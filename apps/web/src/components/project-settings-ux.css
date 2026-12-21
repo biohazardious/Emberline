@@ -26,7 +26,7 @@
 }
 
 .project-settings-section-danger {
-  border-color: color-mix(in hsl, var(--bad) 40%, var(--border));
+  border-color: color-mix(in srgb, var(--bad) 40%, var(--border));
 }
 
 .project-settings-section-head {

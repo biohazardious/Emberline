@@ -49,12 +49,12 @@
 }
 
 .wizard-progress-item-done {
-  border-color: color-mix(in hsl, var(--ok) 55%, var(--border));
+  border-color: color-mix(in srgb, var(--ok) 55%, var(--border));
   color: var(--ok);
 }
 
 .wizard-progress-item-failed {
-  border-color: color-mix(in hsl, var(--bad) 55%, var(--border));
+  border-color: color-mix(in srgb, var(--bad) 55%, var(--border));
   color: var(--bad);
 }
 

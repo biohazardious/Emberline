@@ -24,8 +24,8 @@
 
 .board-select-btn.active {
   color: var(--text);
-  border-color: color-mix(in hsl, var(--ember-1) 45%, var(--border));
-  background: color-mix(in hsl, var(--ember-1) 12%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--ember-1) 45%, var(--border));
+  background: color-mix(in srgb, var(--ember-1) 12%, var(--surface-2));
 }
 
 .quick-add {

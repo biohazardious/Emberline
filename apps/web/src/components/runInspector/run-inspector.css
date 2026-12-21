@@ -512,11 +512,4 @@
   .dock-inspector {
     width: 100vw;
   }
-
-  .dock-head-actions .btn,
-  .dock-prompt-actions .btn,
-  .hold-recovery-item .btn,
-  .terminal-head .icon-btn {
-    min-height: 44px;
-  }
 }

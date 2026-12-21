@@ -410,7 +410,7 @@
   justify-content: space-between;
   gap: 10px 16px;
   padding: 10px 14px;
-  border: 1px solid color-mix(in hsl, var(--ember-1) 45%, var(--border));
+  border: 1px solid color-mix(in srgb, var(--ember-1) 45%, var(--border));
   border-radius: var(--radius);
   background: var(--bg-elevated);
   box-shadow: 0 -4px 18px color-mix(in srgb, var(--bg) 65%, transparent);
@@ -499,21 +499,37 @@
   }
 
   .ui-disclosure-trigger,
-  .ui-more-trigger,
   .ui-more-item,
-  .ui-save-bar .btn,
   .settings-tab {
     min-height: 44px;
   }
 
+  /* One height for every button and field, so that a row of them lines up. */
+  .btn,
+  .input,
+  .segmented button {
+    min-height: 40px;
+  }
+
+  :where(.btn, .icon-btn) {
+    position: relative;
+  }
+
+  .icon-btn:not(.ui-help-trigger) {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
   /* These two keep their size and shape; the area around them takes the finger. */
-  .ui-help-trigger::after,
+  .btn::after,
+  .icon-btn::after,
   .ui-switch::after {
     content: '';
     position: absolute;
     top: 50%;
     left: 50%;
-    width: 44px;
+    width: 100%;
+    min-width: 44px;
     height: 44px;
     transform: translate(-50%, -50%);
   }

@@ -263,7 +263,7 @@
   flex-direction: column;
   gap: 6px;
   padding: 8px 10px;
-  border: 1px solid color-mix(in hsl, var(--warn) 40%, var(--border));
+  border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--border));
   border-radius: var(--radius-sm);
   background: var(--bg);
   font-size: 0.82rem;

@@ -201,8 +201,6 @@
     grid-template-columns: 1fr;
   }
 
-  .settings-section-form .btn,
-  .settings-section-form .segmented button,
   .settings-persona-pill,
   .settings-number-input {
     min-height: 44px;

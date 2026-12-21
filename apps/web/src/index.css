@@ -207,7 +207,7 @@ a {
 }
 
 .btn-primary {
-  border-color: color-mix(in hsl, var(--ember-1) 70%, #fff 15%);
+  border-color: color-mix(in srgb, var(--ember-1) 70%, #fff 15%);
   background: var(--ember-1);
   color: var(--on-accent);
   font-weight: 600;
@@ -286,8 +286,8 @@ a {
 
 .chip-btn:hover:not(:disabled) {
   color: var(--ember-2);
-  border-color: color-mix(in hsl, var(--ember-1) 50%, var(--border));
-  background: color-mix(in hsl, var(--ember-1) 10%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--ember-1) 50%, var(--border));
+  background: color-mix(in srgb, var(--ember-1) 10%, var(--surface-2));
 }
 
 .input {
@@ -307,7 +307,7 @@ a {
 .input:focus {
   outline: none;
   border-color: var(--ember-1);
-  box-shadow: 0 0 0 2px color-mix(in hsl, var(--ember-1) 22%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ember-1) 22%, transparent);
 }
 
 .kbd {
@@ -337,8 +337,8 @@ a {
 
 .pill-attention {
   cursor: pointer;
-  border-color: color-mix(in hsl, var(--warn) 50%, var(--border));
-  background: color-mix(in hsl, var(--warn) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--warn) 50%, var(--border));
+  background: color-mix(in srgb, var(--warn) 12%, var(--surface));
   color: var(--warn);
 }
 
@@ -397,8 +397,8 @@ a {
 }
 
 .badge-soft {
-  border-color: color-mix(in hsl, var(--ember-2) 25%, transparent);
-  background: color-mix(in hsl, var(--ember-2) 10%, transparent);
+  border-color: color-mix(in srgb, var(--ember-2) 25%, transparent);
+  background: color-mix(in srgb, var(--ember-2) 10%, transparent);
   color: var(--ember-2);
 }
 
@@ -993,8 +993,8 @@ a {
 }
 
 .banner-warn {
-  border: 1px solid hsl(40 90% 50% / 0.4);
-  background: hsl(40 80% 20% / 0.2);
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border));
+  background: color-mix(in srgb, var(--warn) 8%, var(--surface));
 }
 
 .security-banner {
@@ -1015,8 +1015,8 @@ a {
 }
 
 .banner-error {
-  border: 1px solid hsl(355 75% 55% / 0.4);
-  background: hsl(355 60% 20% / 0.2);
+  border: 1px solid color-mix(in srgb, var(--bad) 45%, var(--border));
+  background: color-mix(in srgb, var(--bad) 8%, var(--surface));
 }
 
 .banner-info {
@@ -1031,8 +1031,8 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
-  border-color: color-mix(in hsl, var(--info) 45%, var(--border));
-  background: color-mix(in hsl, var(--info) 10%, var(--surface));
+  border-color: color-mix(in srgb, var(--info) 45%, var(--border));
+  background: color-mix(in srgb, var(--info) 10%, var(--surface));
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
@@ -1044,8 +1044,8 @@ a {
 }
 
 .banner-ok {
-  border: 1px solid color-mix(in hsl, var(--ok) 45%, var(--border));
-  background: color-mix(in hsl, var(--ok) 12%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--ok) 45%, var(--border));
+  background: color-mix(in srgb, var(--ok) 12%, var(--surface));
 }
 
 .panel {
@@ -1177,7 +1177,7 @@ a {
 
 .run-row-waiting_input {
   border-left-color: var(--warn);
-  background: color-mix(in hsl, var(--warn) 5%, transparent);
+  background: color-mix(in srgb, var(--warn) 5%, transparent);
 }
 
 .run-form {
@@ -1222,8 +1222,8 @@ a {
 
 .quota-paused {
   --q: hsl(265 75% 74%);
-  border-color: color-mix(in hsl, var(--q) 40%, var(--border));
-  background: color-mix(in hsl, var(--q) 6%, var(--surface));
+  border-color: color-mix(in srgb, var(--q) 40%, var(--border));
+  background: color-mix(in srgb, var(--q) 6%, var(--surface));
 }
 
 .quota-main {
@@ -1266,7 +1266,7 @@ a {
 .quota-stat {
   padding: 2px 8px;
   border-radius: 999px;
-  background: color-mix(in hsl, var(--q) 14%, transparent);
+  background: color-mix(in srgb, var(--q) 14%, transparent);
   color: var(--q);
   font-family: var(--font-mono);
   font-size: 0.7rem;
@@ -1288,9 +1288,9 @@ a {
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
-  border: 1px solid color-mix(in hsl, var(--q) 35%, transparent);
+  border: 1px solid color-mix(in srgb, var(--q) 35%, transparent);
   border-radius: var(--radius-sm);
-  background: color-mix(in hsl, var(--q) 8%, transparent);
+  background: color-mix(in srgb, var(--q) 8%, transparent);
   font-size: 0.78rem;
 }
 
@@ -1442,7 +1442,7 @@ a {
 
 .board-col.drop-target {
   border-color: var(--col);
-  background: color-mix(in hsl, var(--col) 5%, var(--surface));
+  background: color-mix(in srgb, var(--col) 5%, var(--surface));
 }
 
 .board-col-head {
@@ -1548,11 +1548,11 @@ a {
 }
 
 .card-live.card-working {
-  border-color: color-mix(in hsl, var(--ember-1) 50%, var(--border));
+  border-color: var(--control);
 }
 
 .card-live.card-waiting_input {
-  border-color: color-mix(in hsl, var(--warn) 65%, var(--border));
+  border-color: var(--ember-1);
 }
 
 .card-top {
@@ -1929,14 +1929,14 @@ a {
 .roadmap-search .input {
   flex: 1;
   min-width: 0;
-  padding: 5px 9px;
+  padding: 5px 9px 5px 30px;
   font-size: 0.8rem;
 }
 
 .chip-btn.chip-on {
   color: var(--ember-2);
-  border-color: color-mix(in hsl, var(--ember-1) 55%, var(--border));
-  background: color-mix(in hsl, var(--ember-1) 14%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--ember-1) 55%, var(--border));
+  background: color-mix(in srgb, var(--ember-1) 14%, var(--surface-2));
 }
 
 .roadmap-filter-sep {
@@ -2663,7 +2663,7 @@ dialog.cmd-dialog::backdrop {
   width: 100%;
   min-height: 2px;
   border-radius: 6px;
-  background: color-mix(in hsl, var(--ember-2) 70%, transparent);
+  background: color-mix(in srgb, var(--ember-2) 70%, transparent);
 }
 
 .usage-day-label,
@@ -2673,7 +2673,7 @@ dialog.cmd-dialog::backdrop {
 
 .badge-warn {
   color: var(--warn);
-  border-color: color-mix(in hsl, var(--warn) 50%, var(--border));
+  border-color: color-mix(in srgb, var(--warn) 50%, var(--border));
 }
 
 /* Preview & Build: when a target's demo was built, and whether it is stale. */
@@ -2857,12 +2857,12 @@ dialog.cmd-dialog::backdrop {
 
 .badge-ok {
   color: var(--ok);
-  border-color: color-mix(in hsl, var(--ok) 50%, var(--border));
+  border-color: color-mix(in srgb, var(--ok) 50%, var(--border));
 }
 
 .badge-bad {
   color: var(--bad);
-  border-color: color-mix(in hsl, var(--bad) 50%, var(--border));
+  border-color: color-mix(in srgb, var(--bad) 50%, var(--border));
 }
 
 /* --- fleet v2 ---------------------------------------------------------------- */
@@ -4037,7 +4037,7 @@ dialog.cmd-dialog::backdrop {
 
 .wizard-card:has(input:checked) {
   border-color: var(--ember-1);
-  background: color-mix(in hsl, var(--ember-1) 9%, var(--surface));
+  background: color-mix(in srgb, var(--ember-1) 9%, var(--surface));
 }
 
 .wizard-card:has(input:checked)::after {
@@ -4370,9 +4370,9 @@ dialog.cmd-dialog::backdrop {
   display: grid;
   gap: 8px;
   padding: 10px 12px;
-  border: 1px solid hsl(40 90% 50% / 0.4);
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border));
   border-radius: var(--radius-sm);
-  background: hsl(40 80% 20% / 0.12);
+  background: color-mix(in srgb, var(--warn) 8%, var(--surface));
 }
 
 .wizard-tabs {
@@ -4406,7 +4406,7 @@ dialog.cmd-dialog::backdrop {
 }
 
 .wizard-tab.active {
-  border-bottom-color: var(--ember-1);
+  border-bottom-color: var(--text);
   color: var(--text);
   font-weight: 600;
 }
@@ -4564,7 +4564,7 @@ dialog.cmd-dialog::backdrop {
   }
 
   .wizard-rail-step.complete .wizard-rail-index {
-    border-color: color-mix(in hsl, var(--ok) 60%, var(--border));
+    border-color: color-mix(in srgb, var(--ok) 60%, var(--border));
     color: var(--ok);
   }
 

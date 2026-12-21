@@ -142,7 +142,7 @@ export function HomePage({
               <button
                 id="watch-several"
                 type="button"
-                className="btn btn-sm wide-only"
+                className={`btn btn-sm${watching ? '' : ' wide-only'}`}
                 aria-pressed={watching}
                 onClick={() => setView(watching ? null : 'watch')}
               >

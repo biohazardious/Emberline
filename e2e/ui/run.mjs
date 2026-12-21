@@ -159,6 +159,11 @@ await scenario('home: a question is answered in one click plus the answer', asyn
     .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: /Home\s*1/ })
     .waitFor();
+  assert.equal(
+    await page.getByRole('button', { name: 'New task', exact: true }).filter({ visible: true }).count(),
+    1,
+    'the sidebar has New task, so the page does not',
+  );
   await row.getByRole('textbox', { name: 'Your answer' }).fill('Use SQLite for the demo');
   await row.getByRole('button', { name: 'Send', exact: true }).click();
   const run = await latestRun((await ticketByTitle(title)).id);
@@ -497,5 +502,11 @@ await scenario('responsive: 390px viewport has no horizontal overflow', async (p
     await page.goto(`${origin(page)}${p}`);
     await page.locator('h1').first().waitFor();
     await fitsWidth(page, p);
+    // A strip of tabs that is wider than the screen shows the open one.
+    const open = page.locator('main [role="tab"][aria-selected="true"], main .page-views [aria-current]');
+    if (await open.count()) {
+      const box = await open.first().boundingBox();
+      assert.ok(box && box.x >= 0 && box.x + box.width <= 390, `the open tab is off the screen on ${p}`);
+    }
   }
 });

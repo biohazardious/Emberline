@@ -12,9 +12,8 @@
   max-width: none;
 }
 
-.home-project {
-  width: auto;
-  max-width: 200px;
+.input.home-project {
+  width: 200px;
 }
 
 .home-quiet,
@@ -228,9 +227,5 @@
 
   .home-row-more {
     grid-column: 1 / -1;
-  }
-
-  .home-row .btn {
-    min-height: 44px;
   }
 }

@@ -30,7 +30,7 @@
 }
 
 .roadmap-generate-menu .ui-more-trigger {
-  border-color: color-mix(in hsl, var(--ember-1) 70%, var(--text) 15%);
+  border-color: color-mix(in srgb, var(--ember-1) 70%, var(--text) 15%);
   background: var(--ember-1);
   color: var(--on-accent);
   font-size: 0.82rem;

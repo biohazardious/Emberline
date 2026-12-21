@@ -5,8 +5,8 @@
 }
 
 .card-selected {
-  border-color: color-mix(in hsl, var(--ember-1) 60%, var(--border));
-  background: color-mix(in hsl, var(--ember-1) 7%, var(--bg-elevated));
+  border-color: color-mix(in srgb, var(--ember-1) 60%, var(--border));
+  background: color-mix(in srgb, var(--ember-1) 7%, var(--bg-elevated));
 }
 
 .card-selectable:focus-visible {
@@ -51,7 +51,7 @@
   display: grid;
   gap: 8px;
   padding: 8px 10px;
-  border: 1px solid color-mix(in hsl, var(--ember-1) 40%, var(--border));
+  border: 1px solid color-mix(in srgb, var(--ember-1) 40%, var(--border));
   border-radius: var(--radius);
   background: var(--surface-2);
 }

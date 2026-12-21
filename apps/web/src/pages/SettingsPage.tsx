@@ -46,6 +46,7 @@ import { UpdatesSection } from '../components/settings/UpdatesSection';
 import { PageHeader } from '../components/ui/PageHeader';
 import { useQueryParam } from '../hooks/navigation';
 import { useFactorySettings } from '../hooks/useFactorySettings';
+import { useSelectedInView } from '../hooks/useSelectedInView';
 import { DockerPage } from './DockerPage';
 
 export const SETTINGS_TABS = [
@@ -91,6 +92,7 @@ export function SettingsPage({
     : 'autopilot';
   const setActiveTab = (tab: SettingsTab) => setTabParam(tab === 'autopilot' ? null : tab);
   const tabListRef = useRef<HTMLDivElement>(null);
+  useSelectedInView(tabListRef, activeTab);
 
   const settingsQuery = useFactorySettings(false);
   const settings = settingsQuery.data;

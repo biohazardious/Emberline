@@ -1,5 +1,6 @@
-import { createContext, type ReactNode, useContext, useState } from 'react';
+import { createContext, type ReactNode, useContext, useRef, useState } from 'react';
 import { Link } from 'wouter';
+import { useSelectedInView } from '../../hooks/useSelectedInView';
 import './page-frame.css';
 
 /** Where a view's own `PageHeader` puts its actions while a frame shows the page's title. */
@@ -32,6 +33,8 @@ export function PageFrame({
   children: ReactNode;
 }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const strip = useRef<HTMLElement>(null);
+  useSelectedInView(strip, activeView);
   return (
     <div className="page-frame">
       <header className="page-frame-head">
@@ -41,7 +44,7 @@ export function PageFrame({
         </div>
         <div ref={setSlot} className="page-frame-actions" />
       </header>
-      <nav className="page-views" aria-label={`${title} views`}>
+      <nav ref={strip} className="page-views" aria-label={`${title} views`}>
         {views.map((v) => (
           <Link key={v.id} href={v.href} aria-current={v.id === activeView ? 'page' : undefined}>
             {v.label}

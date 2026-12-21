@@ -44,6 +44,7 @@
 
 .sidebar-actions .btn {
   justify-content: flex-start;
+  text-align: left;
   min-height: 34px;
 }
 
@@ -179,17 +180,17 @@
 
 .phone-tabs,
 .phone-project,
-.phone-only {
+.phone-only.phone-only {
   display: none;
 }
 
 @media (max-width: 820px) {
   .sidebar,
-  .wide-only {
+  .wide-only.wide-only {
     display: none;
   }
 
-  .phone-only {
+  .phone-only.phone-only {
     display: inline-flex;
   }
 

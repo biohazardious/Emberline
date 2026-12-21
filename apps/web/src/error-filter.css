@@ -36,7 +36,7 @@
   flex-direction: column;
   gap: 12px;
   padding: 16px 18px;
-  border: 1px solid color-mix(in hsl, var(--bad) 42%, var(--border));
+  border: 1px solid color-mix(in srgb, var(--bad) 42%, var(--border));
   border-radius: var(--radius);
   background: var(--surface);
 }
@@ -55,7 +55,7 @@
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-sm);
-  background: color-mix(in hsl, var(--bad) 14%, var(--surface-2));
+  background: color-mix(in srgb, var(--bad) 14%, var(--surface-2));
   color: var(--bad);
 }
 
@@ -222,14 +222,14 @@
 .board-filter-count {
   padding: 0 4px;
   border-radius: var(--radius-xs);
-  background: color-mix(in hsl, var(--text) 8%, transparent);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
   font-size: 0.66rem;
   font-variant-numeric: tabular-nums;
   line-height: 1.4;
 }
 
 .chip-btn.chip-on .board-filter-count {
-  background: color-mix(in hsl, var(--ember-1) 22%, transparent);
+  background: color-mix(in srgb, var(--ember-1) 22%, transparent);
   color: var(--ember-2);
 }
 

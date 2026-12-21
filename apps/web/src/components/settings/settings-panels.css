@@ -375,10 +375,4 @@
   .quota-lane-actions {
     margin-left: 0;
   }
-
-  .settings-panel .btn,
-  .quota .btn,
-  .quota .segmented button {
-    min-height: 44px;
-  }
 }

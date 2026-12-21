@@ -14,7 +14,7 @@
 }
 
 .live-browser-shell {
-  border: 1px solid color-mix(in hsl, var(--ember-1) 40%, var(--border));
+  border: 1px solid color-mix(in srgb, var(--ember-1) 40%, var(--border));
   border-radius: var(--radius);
   background: var(--surface);
   display: flex;
@@ -119,14 +119,14 @@
 }
 
 .live-browser-status-pill-ready {
-  border-color: color-mix(in hsl, var(--ok) 45%, var(--border));
-  background: color-mix(in hsl, var(--ok) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
+  background: color-mix(in srgb, var(--ok) 12%, var(--surface));
   color: var(--ok);
 }
 
 .live-browser-status-pill-agent {
   border-color: var(--ember-1);
-  background: color-mix(in hsl, var(--ember-1) 18%, var(--surface));
+  background: color-mix(in srgb, var(--ember-1) 18%, var(--surface));
   color: var(--ember-2);
 }
 
@@ -375,11 +375,11 @@
 }
 
 .live-browser-log-card-err {
-  border-color: color-mix(in hsl, var(--bad) 55%, var(--border));
+  border-color: color-mix(in srgb, var(--bad) 55%, var(--border));
 }
 
 .live-browser-log-card-warn {
-  border-color: color-mix(in hsl, var(--warn) 55%, var(--border));
+  border-color: color-mix(in srgb, var(--warn) 55%, var(--border));
 }
 
 .live-browser-log-head {
