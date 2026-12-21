@@ -7,8 +7,14 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 ### Added
 
 - **Home** lists every run once, in every project, by what it needs: **Needs you**, **Ready to review**, **Working**, **Waiting**, **Done**. A question opens in place with the agent's options, so answering is one click. **Watch several** shows the running agents' terminals side by side.
-- **One status everywhere.** The board, the run panel, the review, the project list and notifications show the same five statuses. **Waiting** says what for and until when. What you have seen or dismissed holds on every device.
-- **New task** from anywhere, in any project.
+- **One status everywhere.** The board, the run page, the project list and notifications show the same five statuses. **Waiting** says what for and until when. What you have seen or dismissed holds on every device.
+- **One page per run**, opened from everywhere, with three views:
+  - **Activity** shows each turn as your message, what the agent did, its answer and its test results. It is read from Claude Code's session log; the other CLIs get a simpler version. If the log can't be read, the page says so and opens the terminal.
+  - **Changes** is the diff and its comments.
+  - **Terminal** is the agent's own screen. Watching it no longer resizes the agent's session.
+- What an agent asks stays above the message box, permission prompts with the CLI's own choices. A message you were writing survives a reload.
+- **New task** from anywhere, in any project, also with the `N` key: text, files, **Start** or **Save for later**, with the agent, model, persona and permissions under **Options**. It can plan a larger idea as several tasks first. If a task can't start now, it says why and offers the fix: install the CLI, sign in, use another agent or allow one more at once.
+- A task keeps the permissions you chose for it, also when Auto-start starts it.
 - **Roll back** in **Git → Commits**: open an earlier commit of the working branch and choose **Roll back to this commit**. It names the commits that go, waits for a running merge, refuses while there are uncommitted edits, and keeps the old state as a backup.
 - A bar at the bottom of the screen on phones, with Home, Projects and Settings.
 
@@ -26,8 +32,9 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Removed
 
+- The run panel on the board, the answer window, the separate review page, the **Start run** form, the request box, the board's quick-add and the quick tweak. The run page and **New task** do their work; old review addresses lead to **Changes**.
 - The top bar, the all-projects switches, the Fleet's fixed layouts, thumbnails and prompt to all, the **Next steps** cards and example prompts, and the checkpoint list (rolling back is in Git now).
-- API: `/api/projects/:id/recommendations`, `/api/projects/:id/checkpoints`, `/api/projects/:id/rollback` and `/api/runs/:id/screen-text`.
+- API: `/api/projects/:id/recommendations`, `/api/projects/:id/checkpoints`, `/api/projects/:id/rollback`, `/api/projects/:id/factory-request` (now `/api/projects/:id/tasks`) and `/api/runs/:id/screen-text`.
 
 ### Fixed
 

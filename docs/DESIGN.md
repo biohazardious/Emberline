@@ -94,6 +94,10 @@ Ticket columns are `backlog`, `ready`, `in_progress`, `review` and `done`. A tic
 
 People see one status for a run, everywhere and in every notification: **Needs you**, **Ready to review**, **Working**, **Waiting** (always with what for and until when) or **Done**. Core derives it from the run, its ticket, holds, checks and usage windows (`apps/core/src/runs/status.ts`); the internal run state is never shown. A project takes the most urgent status of its runs. Work stays Ready to review until it is merged, dismissed or sent back; opening it only marks it as seen. Both facts are kept on the server.
 
+A run has one page (`/runs/:id`) with three views: Activity, Changes and Terminal. Activity is a timeline of turns that core builds in one of two ways. An adapter that can read its CLI's session log offers a transcript reader (Claude Code does); core reads the log in steps, only inside the CLI's own folder, takes out secrets and skips entries it does not know. For the other CLIs the timeline comes from hooks and exit statuses, and shows no more than those say. If a log can't be read, the page says so and opens Terminal. The text of a log is untrusted: Markdown is sanitised before it is shown. Watching a terminal never resizes the agent's session.
+
+`POST /api/projects/:id/tasks` is the only way the UI creates a task: start it now, save it, or have a product owner plan it as several. `GET /api/start-check` says which agent would take it and what stands in the way (CLI not installed, signed out, usage limit, no free slot).
+
 - Starting a ticket creates a `queued` run on its own git worktree (`/workspaces/.worktrees/<project>/<id>`) and branch (`emberline/<key>-<slug>`). Plain directories run in place.
 - The ticket stays `in_progress` while its run is queued, working or rate limited. A `Stop` hook moves it to `review`; a follow-up prompt moves it back.
 - Marking a ticket done merges the run's branch into the project's main workspace, under a per-workspace lock.

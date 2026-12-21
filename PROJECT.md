@@ -93,7 +93,7 @@ Milestone 1 serves the contributor and the adapter author. Its acceptance criter
 - **Frontend:** React 19 + Vite, with TanStack Query, wouter, xterm.js and Monaco. A single-page app that covers the board, the terminals and the diff review, with route- and pane-scoped `ErrorBoundary` isolation (`components/ErrorBoundary.tsx`), async loading/retry banners, and client-side search/filter domain modules (`boardFilter.ts`, `runFilter.ts`, `roadmapFilter.ts`).
 - **Backend:** Fastify (REST + `@fastify/websocket`) in `apps/core`, plus `apps/ptyd`, a node-pty host behind a Unix-socket RPC, so agents outlive core restarts.
 - **Database:** SQLite through better-sqlite3 and Drizzle ORM (WAL mode, SQL migrations in `apps/core/drizzle`). It is one embedded file for a single-user install and needs no server.
-- **Styling:** Plain CSS with design tokens as custom properties in `apps/web/src/index.css`, shared UI primitives in `apps/web/src/components/ui/` and `apps/web/src/ui.css`, error/filter UI primitives in `apps/web/src/error-filter.css`, responsive workbench breakpoints in `apps/web/src/responsive.css`, and per-surface CSS files (`sidebar.css`, `dashboard-ux.css`, `project-status.css`, `board-ux.css`, `roadmap-ux.css`, `git-page.css`, `docker-ux.css`, `build-outputs-ux.css`, `code-explorer.css`, `live-browser.css`, `project-settings-ux.css`, `wizard-ux.css`, `inbox-ux.css`, `fleet-ux.css`, `run-inspector.css`, `providers.css`, `settings-panels.css`, `settings-sections.css`). No CSS framework.
+- **Styling:** Plain CSS with design tokens as custom properties in `apps/web/src/index.css`, shared UI primitives in `apps/web/src/components/ui/` and `apps/web/src/ui.css`, error/filter UI primitives in `apps/web/src/error-filter.css`, responsive workbench breakpoints in `apps/web/src/responsive.css`, and per-surface CSS files (`sidebar.css`, `dashboard-ux.css`, `project-status.css`, `board-ux.css`, `roadmap-ux.css`, `git-page.css`, `docker-ux.css`, `build-outputs-ux.css`, `code-explorer.css`, `live-browser.css`, `project-settings-ux.css`, `wizard-ux.css`, `home.css`, `run-page.css`, `run-parts.css`, `ask.css`, `composer.css`, `providers.css`, `settings-panels.css`, `settings-sections.css`). No CSS framework.
 - **Testing:** Vitest for unit and integration tests across all packages (how to run them and what covers which workflow: [`docs/TESTING.md`](docs/TESTING.md)). `e2e/smoke.mjs` is an end-to-end smoke test against an isolated core + runner + ops stack, and `e2e/ui/run.mjs` is a Playwright ticket-to-merge regression suite on the same stack (wizard import from a git URL, a card following the agent, an Inbox question, a blocking review comment closing the merge gate, a usage-limit pause that auto-resumes, a release cut on the Git page). It uses the fake forge (`e2e/fake-forge.mjs`) and a scripted Claude stand-in (`e2e/fake-claude.mjs`, set as `EMBERLINE_CLAUDE_COMMAND`); a failed scenario leaves a trace zip and screenshot in `e2e-results/`, which CI uploads. `e2e/isolation.sh` (with `e2e/isolation/run.mjs`), run by `make e2e` after the smoke test, is the isolation regression suite: SECURITY.md's "The shared runner" guarantees as named tests SR-01–SR-20 (table in `docs/TESTING.md`), checked from an agent terminal (ptyd, inherited terminals, ops and core processes, SSH keys, the browser daemon) and from ops, a container named `docker` and the host (cookie replays, the git gateway, volume scan, mounts); reverting the 0.7.0 terminal-inheritance fix fails SR-05/SR-06. `make e2e-upgrade` (`e2e/upgrade-paths.sh`, CI step) seeds 0.5/0.6/0.7 data volumes, upgrades them to the current images and checks the pre-migration snapshot, seeded rows, secrets, the ops-missing banner and a snapshot rollback; it fails if any migration lacks a snapshot or breaks a seeded row, and checks that an upgraded project has auto-pull on and its default branch as the working branch.
 - **Authentication:** A single admin account with an argon2id password set through a one-time setup token. HTTP-only session cookies, plus a per-login key sent as the CSRF header and the WebSocket subprotocol (DESIGN §3.8).
 - **Wire contracts:** zod schemas in `packages/protocol` validate every boundary: REST bodies, WebSocket events, hook payloads, ptyd RPC and `.emberline/worktree.yml`.
@@ -207,7 +207,7 @@ Tests and `test-*.ts` helpers are exempt, for example core's agent harness start
   returns a `BulkTicketResult` (`updated`, `removed`, `unchanged`, `failed`). `apps/core/src/tickets/bulk.ts` applies each ticket
   through `TicketService.update`/`remove` in board order, so dependents and auto-dispatch behave as for a single edit. It refuses,
   per ticket, a move or delete of a ticket with a live run (`run_active`) and a bulk close of a ticket with a run branch
-  (`merge_required`: closing it from the drawer merges it). The board's **Select** mode (`hooks/useBoardSelection.ts`,
+  (`merge_required`: merging it on its run's page closes it). The board's **Select** mode (`hooks/useBoardSelection.ts`,
   `boardSelection.ts`, `components/BoardBulkBar.tsx`, `board-bulk.css`) keeps refused tickets selected and lists why.
 
 - **Git page:** types in `packages/protocol/src/api/git.ts` (`GitPageStatus`, `GitCommitsPage`, `GitBranch`, `GitSync`,
@@ -273,6 +273,11 @@ and its old address redirects.
   everywhere, notifications included: **Needs you**, **Ready to review**, **Working**, **Waiting** (for what, and until
   when), **Done**. It rolls up from run to task to project. `RunState` is internal and is never shown. The number of
   runs that need you appears once, beside Home. Colour is never the only signal.
+- **One page per run.** Every link to a run leads to `/runs/:id`: Activity, Changes and Terminal under one head with at
+  most one primary action, and one message box. Looking at a run never restarts, resizes or types into its agent. What
+  an agent wrote is untrusted. What a CLI doesn't report is not made up.
+- **One way to start work.** The New task box, opened by the button, `N` or the palette; another page that wants an agent
+  opens it with a prepared text. A task that can't start says why, next to the fix.
 - **The next step is a button.** Something that asks for a person carries the button that answers it, on the row where
   it is shown. Anything that needs attention is never hidden behind a disclosure.
 - **Progressive disclosure.** The default view shows state and the next step. Explanations, rare actions and advanced
@@ -358,7 +363,7 @@ and its old address redirects.
       | AC-3.1 | A ticket created with a priority and persona lands in `backlog` with a project key and moves through `ready → in_progress → review → done`; a malformed body is 400 and an unknown project or ticket 404, writing nothing. | `m3-workflows.test.ts`, `tickets.test.ts`                                               |
       | AC-3.2 | `dependsOn` by key or id fills `blockedBy`; a cycle (self included) is 409 `dependency_cycle` and leaves the stored set alone; moving the dependency to `done` empties `blockedBy`.   | `m3-workflows.test.ts`, `ticket-dependencies.test.ts`                                   |
       | AC-3.3 | Deleting a ticket while an agent still works on it (a turn under way, or a usage-limit pause that will resume; `isLiveRun` in `tickets/bulk.ts`) is refused, 409 `run_active` from `DELETE /api/tickets/:id` and a `run_active` failure in bulk; the drawer disables Delete meanwhile. A finished turn held open for review does not block it; a deleted ticket's runs are kept (`ticketId` null). | `m3-workflows.test.ts`, `tickets.test.ts`, `ticket-bulk-route.test.ts`                  |
-      | AC-3.4 | A bulk close of a ticket with a run branch is refused (`merge_required`); the drawer's accept merges it, or "Move to Done without merging" closes it on purpose.                      | `m3-workflows.test.ts`, `ticket-bulk-route.test.ts`, `worktree-merge.test.ts`           |
+      | AC-3.4 | A bulk close of a ticket with a run branch is refused (`merge_required`); **Merge** on the run's page merges it, or "Move to Done without merging" closes it on purpose.                      | `m3-workflows.test.ts`, `ticket-bulk-route.test.ts`, `worktree-merge.test.ts`           |
       | AC-3.5 | The board export is valid `TicketExport` JSON (or RFC 4180 CSV) with whole-board counts; an unknown format, status or query key is 400.                                              | `m3-workflows.test.ts`, `ticket-export-route.test.ts`, `boardExport.test.ts`            |
       | AC-3.6 | Every board write is 401 without a session and 403 without the CSRF header, and changes nothing.                                                                                     | `m3-workflows.test.ts`, `auth-coverage.test.ts`                                         |
       | AC-3.7 | Review shows a run's diff per file, takes line comments and rounds, and a blocking comment closes the merge gate until it is resolved.                                               | `review*.test.ts`, `reviewGate.test.ts`, `reviewTree.test.ts`, `e2e/ui/run.mjs`         |
@@ -395,7 +400,7 @@ and its old address redirects.
       3. **Escalate to an agent**: the run's own session gets the resolution prompt (as before, `CONFLICT_ATTEMPT_CAP`); when it
       cannot take a prompt (ended and not resumable) or the cap is spent with main still moving, core starts a _resolver run_ on
       the same ticket, worktree and branch (`conflict_resolver_started`), whose completion goes through the normal pipeline. A
-      person's close (drawer accept, drag to Done → `POST /api/projects/:id/sync-worktree`) takes the same ladder instead of
+      person's close (Merge on the run's page, drag to Done → `POST /api/projects/:id/sync-worktree`) takes the same ladder instead of
       returning a bare failure: `SyncWorktreeResponse.resolution` is `auto_resolved | agent_resolving | resolver_started | manual`.
 
       Only when all three fail does the ticket stay in Review with the existing Hold Recovery suggestions.
@@ -406,7 +411,7 @@ and its old address redirects.
       | AC-5.2 | An edit/edit conflict (both change the same line) is never auto-resolved: the heal aborts, the run's worktree, branch tip and index are as before, and the agent is asked. | `factory/conflict-heal.test.ts`, `m5-conflicts.test.ts` |
       | AC-5.3 | A heal whose re-run gate fails is undone and escalated with the gate's failure in the prompt; nothing reaches main.                                                                  | `m5-conflicts.test.ts`                        |
       | AC-5.4 | A conflicting run whose session ended and is not resumable gets a resolver run on the same branch; its successful completion merges and moves the ticket to Done.                 | `m5-conflicts.test.ts`                        |
-      | AC-5.5 | `sync-worktree` on a conflicting run returns `ok: false` with a `resolution` other than `manual` whenever a layer took over, and the drawer says what happens next.                 | `m3-workflows.test.ts`, web tests             |
+      | AC-5.5 | `sync-worktree` on a conflicting run returns `ok: false` with a `resolution` other than `manual` whenever a layer took over, and the run's page says what happens next.                 | `m3-workflows.test.ts`, web tests             |
       | AC-5.6 | With 2 parallel slots, a ready ticket claiming `apps/x/a.ts` waits while a run that changed `apps/x/a.ts` is busy, and its card names the ticket it waits for; a claim on `PROJECT.md` alone never waits. | `ticket-overlap.test.ts`, web tests           |
       | AC-5.7 | The heal runs git in the ops container on the agent-writable worktree with the same refusals as the merge (no planted links in the git dir, no hooks run: `core.hooksPath=/dev/null`). | `factory/conflict-heal.test.ts`               |
 
@@ -444,8 +449,8 @@ and its old address redirects.
       | AC-6.9 | `/settings?tab=<id>` opens the same section for all eight existing ids, and the Playwright suite passes with the selectors it used in 0.9.3.                                                 | `settingsShell.test.ts`, `e2e/ui/run.mjs`                     |
 
 - [ ] **M7 — One attention model, one run view, local models:**
-      The audit, the measurements and the tickets are in [`docs/ux/m7-audit.md`](docs/ux/m7-audit.md). Phase 1 (status,
-      navigation, Home) is built; the run view, tasks and review, local models and settings follow.
+      The audit, the measurements and the tickets are in [`docs/ux/m7-audit.md`](docs/ux/m7-audit.md). Phases 1
+      (status, navigation, Home) and 2 (run page, New task) are built; tasks and review, local models and settings follow.
 
       | AC     | Given / when / then                                                                                                                     | Guard                                              |
       | ------ | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
@@ -454,3 +459,8 @@ and its old address redirects.
       | AC-7.3 | There are three global destinations, and every address from before M7 leads to where its page is now.                                    | `shell.test.ts`, `projectPaths.test.ts`            |
       | AC-7.4 | A run whose agent has not finished is not merged.                                                                                       | core merge tests                                   |
       | AC-7.5 | Rolling main back names the commits that go, waits for a running merge, refuses with uncommitted edits, and keeps a backup.             | `git-page/rollback.test.ts`, `gitRollbackDialog.test.ts` |
+      | AC-7.6 | Every link to a run opens one page with Activity, Changes and Terminal; switching views never restarts, resizes or types into the agent. | `runPage.test.ts`, `e2e/ui/run.mjs` |
+      | AC-7.7 | Activity shows a Claude Code run's turns from its session log without secrets; an unreadable log is said and the terminal opens. | `adapter-claude/src/timeline.test.ts`, `runTurns.test.ts`, `runPage.test.ts` |
+      | AC-7.8 | A question or permission prompt is pinned above the message box with the CLI's own options. | `runPage.test.ts`, `e2e/ui/run.mjs` |
+      | AC-7.9 | New task starts, saves or plans a task from any page, and its text survives a reload. | `newTask.test.ts`, `create-task.test.ts`, `e2e/ui/run.mjs` |
+      | AC-7.10 | A task that can't start names the reason and offers its fix in place. | `newTask.test.ts`, `create-task.test.ts` |
