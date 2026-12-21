@@ -136,8 +136,9 @@
 }
 
 .ui-help-trigger {
-  width: 22px;
-  height: 22px;
+  position: relative;
+  width: 24px;
+  height: 24px;
   border-radius: 999px;
   border: 1px solid var(--border-strong);
   background: var(--surface-2);
@@ -195,13 +196,13 @@
 
 .ui-switch {
   position: relative;
-  width: 38px;
-  height: 22px;
+  width: 42px;
+  height: 24px;
   padding: 2px;
   flex: none;
   display: inline-flex;
   align-items: center;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--control);
   border-radius: 999px;
   background: var(--surface-2);
   cursor: pointer;
@@ -220,8 +221,8 @@
 }
 
 .ui-switch.ui-switch-checked {
-  background: var(--ember-1);
-  border-color: var(--ember-1);
+  background: var(--text);
+  border-color: var(--text);
 }
 
 .ui-switch:disabled {
@@ -230,16 +231,16 @@
 }
 
 .ui-switch-thumb {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
-  background: var(--text);
+  background: var(--muted);
   transition: transform 0.15s ease;
 }
 
 .ui-switch.ui-switch-checked .ui-switch-thumb {
-  transform: translateX(16px);
-  background: var(--on-accent);
+  transform: translateX(18px);
+  background: var(--bg);
 }
 
 /* --- SettingRow ------------------------------------------------------------ */
@@ -471,7 +472,7 @@
 
 .settings-tab[aria-selected='true'] {
   color: var(--text);
-  border-bottom-color: var(--ember-1);
+  border-bottom-color: var(--text);
   font-weight: 600;
 }
 
@@ -498,8 +499,6 @@
   }
 
   .ui-disclosure-trigger,
-  .ui-help-trigger,
-  .ui-switch,
   .ui-more-trigger,
   .ui-more-item,
   .ui-save-bar .btn,
@@ -507,8 +506,15 @@
     min-height: 44px;
   }
 
-  .ui-help-trigger,
-  .ui-switch {
-    min-width: 44px;
+  /* These two keep their size and shape; the area around them takes the finger. */
+  .ui-help-trigger::after,
+  .ui-switch::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
   }
 }

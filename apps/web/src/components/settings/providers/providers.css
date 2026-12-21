@@ -429,13 +429,13 @@
   }
 
   .providers-section .btn,
-  .providers-section .icon-btn,
+  .providers-section .icon-btn:not(.ui-help-trigger),
   .providers-section .segmented button,
   .sdk-panel .btn {
     min-height: 44px;
   }
 
-  .providers-section .icon-btn {
+  .providers-section .icon-btn:not(.ui-help-trigger) {
     min-width: 44px;
   }
 }
