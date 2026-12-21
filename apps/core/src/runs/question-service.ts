@@ -30,7 +30,7 @@ export interface QuestionServiceOptions {
   /** Claude Code executable in the runner. */
   claudeCommand: string;
   /** How long a cancelled picker gets to close before the typed answer follows. */
-  cancelWaitMs: number;
+  cancelWaitMs: () => number;
   /** Whether the runner (ptyd) is connected: a suggestion runs there. */
   runnerConnected: () => boolean;
   /** Warnings (an attachment that could not be removed again). */
@@ -70,6 +70,7 @@ export class QuestionService {
       pendingAsk,
       lastMessage: reason === 'question' ? this.lastMessage(run.id, attention.since) : null,
       notification: reason === 'question' || reason === 'permission' ? attention.detail : null,
+      permissionPrompt: reason === 'permission' ? await this.runs.permissionPrompt(run.id) : null,
       holdWhy: reason === 'held' ? ((await this.recovery.get(run.id))?.why ?? attention.detail) : null,
     });
     return { ...base, suggest: this.suggestAvailability(reason) };
@@ -96,10 +97,20 @@ export class QuestionService {
         'An option is sent on its own. Send your text and files without picking an option.',
       );
     const question = await this.get(runId); // 404 no_question once the run stopped waiting
-    if (body.option !== undefined) return this.answerPicker(runId, question, body.option);
+    if (body.option !== undefined) {
+      return question.kind === 'permission'
+        ? this.answerPermission(runId, question, body.option, body.optionLabel)
+        : this.answerPicker(runId, question, body.option);
+    }
     // Nothing is typed into a permission prompt: Enter or text there would allow or deny it.
     if (question.kind === 'permission')
-      throw new HttpError(409, 'permission_prompt', 'Answer this permission prompt in the terminal.');
+      throw new HttpError(
+        409,
+        'permission_prompt',
+        question.picker
+          ? 'Pick one of the choices of this permission prompt.'
+          : 'Answer this permission prompt in the terminal.',
+      );
     const run = this.runs.getRun(runId);
     const decoded = decodeMaterials(body.attachments, ANSWER_LIMITS);
     // Refused before any file is written where it can be (a refusal after is undone below).
@@ -154,7 +165,7 @@ export class QuestionService {
       // Free text over an open picker: Esc closes it, then the answer is typed as an ordinary prompt.
       if (question.picker) {
         await this.runs.sendKeys(run.id, ESC);
-        await new Promise((resolve) => setTimeout(resolve, this.opts.cancelWaitMs));
+        await new Promise((resolve) => setTimeout(resolve, this.opts.cancelWaitMs()));
       }
       await this.runs.prompt(run.id, text);
       return { delivery: 'session', attachments: paths };
@@ -228,6 +239,39 @@ export class QuestionService {
     if (option >= question.options.length)
       throw new HttpError(400, 'invalid_option', 'That option is not offered.');
     await this.runs.prompt(runId, String(option + 1));
+    return { delivery: 'picker', attachments: [] };
+  }
+
+  /**
+   * Presses the number of a permission choice. What the person saw must still be what is asked: the
+   * agent may have gone on to another prompt meanwhile, and "Yes" to that one was never said.
+   */
+  private async answerPermission(
+    runId: string,
+    question: RunQuestion,
+    option: number,
+    label: string | undefined,
+  ): Promise<AnswerResponse> {
+    const chosen = question.options[option];
+    if (!question.picker || !chosen || chosen.label !== label)
+      throw new HttpError(
+        409,
+        'question_changed',
+        'The agent asks something else now. Read it again before you answer.',
+      );
+    const before = await this.runs.permissionPrompt(runId);
+    await this.runs.sendKeys(runId, String(option + 1));
+    await new Promise((resolve) => setTimeout(resolve, this.opts.cancelWaitMs()));
+    // Where the number only moves the cursor, Enter confirms; a closed prompt gets no more keys.
+    const after = await this.runs.permissionPrompt(runId);
+    if (
+      after &&
+      before &&
+      after.text === before.text &&
+      after.selected === option &&
+      before.selected !== option
+    )
+      await this.runs.sendKeys(runId, '\r');
     return { delivery: 'picker', attachments: [] };
   }
 
@@ -306,7 +350,7 @@ export class QuestionService {
 
   private suggestAvailability(reason: string): RunQuestion['suggest'] {
     if (reason === 'permission')
-      return { available: false, reason: 'A permission prompt is answered in the terminal.' };
+      return { available: false, reason: 'You decide about permissions yourself.' };
     if (!getFactorySettings(this.db).providerAuth?.claude?.authenticated)
       return { available: false, reason: 'Claude Code is not signed in.' };
     if (!this.opts.runnerConnected()) return { available: false, reason: 'The runner is not reachable.' };

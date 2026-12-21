@@ -530,6 +530,72 @@ describe('POST /api/runs/:id/answer', () => {
     expect(calls).toEqual(['prompt:2']);
   });
 
+  describe('a permission prompt on the screen', () => {
+    /** A real terminal that shows the prompt and writes down each key it gets. */
+    async function permission(id: string, onKey: string) {
+      const wt = worktree(id, { 'app.js': 'x\n' });
+      seedRun({ id, ...wt, hold: null, ended: false });
+      const keys = path.join(t.dir, `keys-${id}`);
+      const script = path.join(t.dir, `menu-${id}.sh`);
+      writeFileSync(
+        script,
+        `menu() { clear; printf ' Bash command\\n\\n   pnpm test\\n\\n Do you want to proceed?\\n %s1. Yes\\n %s2. No\\n' "$1" "$2"; }
+stty raw -echo
+menu '❯ ' '  '
+while true; do
+  key=$(dd bs=1 count=1 2>/dev/null | od -An -c | tr -d ' ')
+  echo "$key" >> '${keys}'
+  ${onKey}
+done`,
+      );
+      const session = await t.ptyd.get().spawn({ file: '/bin/bash', args: [script], cwd: t.dir });
+      t.db
+        .update(runs)
+        .set({ state: 'waiting_input', ptydSessionId: session.id })
+        .where(eq(runs.id, id))
+        .run();
+      event(
+        id,
+        'Notification',
+        { notification_type: 'permission_prompt', message: 'Claude needs your permission' },
+        'waiting_input',
+      );
+      await expect.poll(() => t.runs.permissionPrompt(id)).not.toBeNull();
+      return () => (existsSync(keys) ? readFileSync(keys, 'utf8').trim().split('\n') : []);
+    }
+
+    it('offers its own choices and presses the number of the one picked', async () => {
+      const pressed = await permission('pp1', 'clear');
+      expect((await get('/api/runs/pp1/question')).json()).toMatchObject({
+        kind: 'permission',
+        source: 'screen',
+        text: 'Bash command\n\npnpm test\n\nDo you want to proceed?',
+        options: [{ label: 'Yes' }, { label: 'No' }],
+        picker: true,
+        pickerChips: true,
+      });
+      const res = await post('/api/runs/pp1/answer', { option: 1, optionLabel: 'No' });
+      expect(res.statusCode).toBe(200);
+      await expect.poll(pressed).toEqual(['2']);
+    });
+
+    it('confirms with Enter only where the number just moved the cursor', async () => {
+      t.config.pickerCancelWaitMs = 300;
+      const pressed = await permission('pp2', `[ "$key" = 2 ] && menu '  ' '❯ '`);
+      expect((await post('/api/runs/pp2/answer', { option: 1, optionLabel: 'No' })).statusCode).toBe(200);
+      await expect.poll(pressed).toEqual(['2', '\\r']);
+    });
+
+    it('presses nothing when something else is asked by now, or for typed text', async () => {
+      const pressed = await permission('pp3', 'true');
+      const stale = await post('/api/runs/pp3/answer', { option: 0, optionLabel: 'Yes, for all files' });
+      expect([stale.statusCode, stale.json().error]).toEqual([409, 'question_changed']);
+      const typed = await post('/api/runs/pp3/answer', { text: 'yes' });
+      expect([typed.statusCode, typed.json().error]).toEqual([409, 'permission_prompt']);
+      expect(pressed()).toEqual([]);
+    });
+  });
+
   it('a picker of several questions or several choices takes no option, only text', async () => {
     const cases: [string, PickerQuestion[]][] = [
       ['m1', [COLOUR, { question: 'Size?', multiSelect: false }]],

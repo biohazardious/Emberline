@@ -5,7 +5,7 @@ import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import type { Readable } from 'node:stream';
 import { stripVTControlCharacters } from 'node:util';
-import { isPermissionNotification, type RateLimitInfo } from '@emberline/adapter-sdk';
+import { isPermissionNotification, type PermissionPrompt, type RateLimitInfo } from '@emberline/adapter-sdk';
 import { CONTINUE_PROMPT, PERSONA_CATALOG, personaBrief } from '@emberline/adapter-claude';
 import {
   type AgentId,
@@ -1379,6 +1379,18 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         .limit(200)
         .all(),
     );
+  }
+
+  /** The permission prompt on the agent's screen, or null when there is none or its CLI's are not readable. */
+  async permissionPrompt(id: string): Promise<PermissionPrompt | null> {
+    const row = this.row(id);
+    const read = providerAdapter(row.agent).permissionFromScreen;
+    if (!read || !row.ptydSessionId || row.endedAt) return null;
+    try {
+      return read((await this.ptyd.get().snapshot(row.ptydSessionId, 0)).data) ?? null;
+    } catch {
+      return null;
+    }
   }
 
   /** Whether the run already has an event of this type (e.g. a one-shot nudge that was sent). */

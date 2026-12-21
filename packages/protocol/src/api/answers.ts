@@ -21,9 +21,9 @@ export type RunQuestionOption = z.infer<typeof RunQuestionOption>;
 export const RunQuestion = z.object({
   kind: RunQuestionKind,
   text: z.string(),
-  source: z.enum(['blockers', 'ask_user_question', 'last_message', 'notification', 'hold']),
+  source: z.enum(['blockers', 'ask_user_question', 'last_message', 'notification', 'screen', 'hold']),
   options: z.array(RunQuestionOption).max(QUESTION_OPTIONS_MAX),
-  /** Claude's AskUserQuestion picker is open in the terminal. */
+  /** Claude's AskUserQuestion picker, or a permission prompt whose choices core can read, is open. */
   picker: z.boolean(),
   /**
    * An option can answer the open picker by its number: one question, one choice, and every option of
@@ -46,11 +46,13 @@ export interface AskUserQuestionSummary {
   complete: boolean;
 }
 
-/** `POST /api/runs/:id/answer`. `option` answers an open picker by its 0-based index. */
+/** `POST /api/runs/:id/answer`. `option` answers an open picker or permission prompt by its 0-based index. */
 export const AnswerRequest = z
   .object({
     text: z.string().max(RUN_PROMPT_MAX).optional().default(''),
     attachments: z.array(ProjectMaterialInput).max(ANSWER_LIMITS.maxFiles).optional().default([]),
+    /** The option's label as the person saw it: a permission prompt may have changed since. */
+    optionLabel: z.string().max(QUESTION_OPTION_MAX_CHARS).optional(),
     option: z
       .number()
       .int()

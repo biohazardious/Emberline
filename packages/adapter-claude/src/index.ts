@@ -26,6 +26,7 @@ import {
   transientErrorFromHook,
 } from './ratelimit.js';
 import { buildSecondaryCliLaunchSpec, headlessModeProblem, type SecondaryAgent } from './secondary.js';
+import { permissionFromScreen } from './permission.js';
 import { claudeTimeline } from './timeline.js';
 
 export * from './launch.js';
@@ -70,6 +71,7 @@ export const claudeAdapter: ProviderAdapter = {
   hooks: 'native',
   completionSignal: 'tool',
   timeline: claudeTimeline,
+  permissionFromScreen,
   launch: (ctx) =>
     buildLaunchSpec({
       runId: ctx.runId,

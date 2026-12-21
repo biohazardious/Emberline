@@ -42,6 +42,8 @@ export const TerminalServerMessage = z.discriminatedUnion('type', [
     rows: z.number().int(),
     status: z.enum(['running', 'exited']),
   }),
+  /** Another viewer changed the session's size. */
+  z.object({ type: z.literal('resized'), cols: z.number().int(), rows: z.number().int() }),
   z.object({ type: z.literal('output'), data: z.string() }),
   z.object({
     type: z.literal('exit'),

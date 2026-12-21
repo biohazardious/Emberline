@@ -99,6 +99,9 @@ export function registerTerminalRoutes(app: FastifyInstance, { db, config, ptyd,
   });
 }
 
+/** Who watches a session here, to tell the others when one of them changes its size. */
+const viewers = new Map<string, Set<(cols: number, rows: number) => void>>();
+
 /**
  * Pipes one browser WebSocket to one ptyd viewer connection.
  *
@@ -134,8 +137,13 @@ export function attachTerminal(
     if (heldBytes > PRE_READY_CAP) overflow();
     else heldOutput.push(message);
   };
+  const resized = (cols: number, rows: number) => emit({ type: 'resized', cols, rows });
+  const watching = viewers.get(sessionId) ?? new Set();
+  viewers.set(sessionId, watching.add(resized));
   const apply = (message: TerminalClientMessage) => {
     if (!viewer) return;
+    if (message.type === 'resize')
+      for (const tell of watching) if (tell !== resized) tell(message.cols, message.rows);
     const op =
       message.type === 'input'
         ? viewer.write(sessionId, message.data)
@@ -160,6 +168,8 @@ export function attachTerminal(
   });
   socket.on('close', () => {
     closed = true;
+    watching.delete(resized);
+    if (watching.size === 0 && viewers.get(sessionId) === watching) viewers.delete(sessionId);
     viewer?.close();
   });
 

@@ -56,6 +56,15 @@ export interface PersonaBrief {
   rules: string;
 }
 
+/** A permission prompt a CLI shows in its terminal; choice `i` is selected by its number `i + 1`. */
+export interface PermissionPrompt {
+  /** What it wants to do, as the CLI words it. */
+  text: string;
+  options: string[];
+  /** The choice its cursor is on. */
+  selected: number;
+}
+
 export interface ProviderAdapter {
   readonly id: string;
   readonly displayName: string;
@@ -92,6 +101,8 @@ export interface ProviderAdapter {
   ): RateLimitInfo | undefined;
   /** The last usage-limit banner on a terminal snapshot (serialized ANSI), or undefined. */
   rateLimitFromScreen(ansi: string, options?: LimitOptions): RateLimitInfo | undefined;
+  /** The permission prompt open on a terminal snapshot, for a CLI that asks there. */
+  permissionFromScreen?(ansi: string): PermissionPrompt | undefined;
   /** A turn that died on a temporary provider or network error worth retrying, or undefined. */
   transientErrorFromHook(
     event: string,

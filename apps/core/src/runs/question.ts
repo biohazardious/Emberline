@@ -17,6 +17,8 @@ export interface QuestionInput {
   lastMessage: string | null;
   /** The Notification text attention uses (permission prompts, Claude's waiting notice). */
   notification: string | null;
+  /** The permission prompt on the agent's screen, when its CLI's adapter can read it. */
+  permissionPrompt?: { text: string; options: string[] } | null;
   /** RecoveryService's why line for a hold. */
   holdWhy: string | null;
 }
@@ -136,6 +138,15 @@ export function buildRunQuestion(input: QuestionInput): Omit<RunQuestion, 'sugge
     case 'held':
       return { kind: 'held', text: input.holdWhy ?? '', source: 'hold', ...none };
     case 'permission':
+      if (input.permissionPrompt)
+        return {
+          kind: 'permission',
+          text: input.permissionPrompt.text,
+          source: 'screen',
+          options: input.permissionPrompt.options.map((label) => ({ label: clip(label), detail: null })),
+          picker: true,
+          pickerChips: true,
+        };
       return { kind: 'permission', text: input.notification ?? '', source: 'notification', ...none };
     case 'question': {
       const asks = input.pendingAsk?.questions ?? [];

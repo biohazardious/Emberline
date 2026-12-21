@@ -105,6 +105,25 @@ describe('terminals', () => {
     ws.close();
   });
 
+  it('tells the other viewers when one of them changes the size', async () => {
+    const terminal = (await api('POST', '/api/terminals', { kind: 'shell' })).json();
+    const address = await t.app.listen({ port: 0, host: '127.0.0.1' });
+    const url = `${address.replace('http', 'ws')}/api/terminals/${terminal.id}/ws`;
+    const view = () => {
+      const ws = new WebSocket(url, wsProtocols(cookie), { headers: { cookie, origin: address } });
+      const messages: { type: string; cols?: number; rows?: number }[] = [];
+      ws.on('message', (raw) => messages.push(JSON.parse(String(raw))));
+      return { ws, messages, sizes: () => messages.filter((m) => m.type === 'resized') };
+    };
+    const [one, two] = [view(), view()];
+    await expect.poll(() => one.messages.length > 0 && two.messages.length > 0).toBe(true);
+    one.ws.send(JSON.stringify({ type: 'resize', cols: 91, rows: 23 }));
+    await expect.poll(two.sizes).toEqual([{ type: 'resized', cols: 91, rows: 23 }]);
+    expect(one.sizes()).toEqual([]);
+    one.ws.close();
+    two.ws.close();
+  });
+
   it('rejects unauthenticated and cross-origin WebSocket upgrades', async () => {
     const terminal = (await api('POST', '/api/terminals', { kind: 'shell' })).json();
     const address = await t.app.listen({ port: 0, host: '127.0.0.1' });

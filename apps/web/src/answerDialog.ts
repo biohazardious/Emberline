@@ -152,6 +152,7 @@ export const QUESTION_SOURCE_LINES: Record<RunQuestion['source'], string> = {
   ask_user_question: "Claude's question picker",
   hold: 'Why it is held',
   notification: "The agent's notification",
+  screen: "From the agent's terminal",
 };
 
 /** What the options and the typed answer do while Claude's picker is open; null without one. */
