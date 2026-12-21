@@ -1,6 +1,7 @@
 import type { ReviewComment } from '@emberline/protocol';
 import { Link } from 'wouter';
 import { commentActions, commentBadges, commentLocation } from '../../reviewComments';
+import { runPath } from '../../projectPaths';
 
 interface Props {
   comment: ReviewComment;
@@ -65,7 +66,7 @@ export function CommentChip({
       {shortCarried && (
         <p className="muted small">
           Carried to run{' '}
-          <Link href={`/runs/${comment.carriedTo}/review`} className="mono">
+          <Link href={runPath(comment.carriedTo ?? '', 'changes')} className="mono">
             {shortCarried}
           </Link>
         </p>

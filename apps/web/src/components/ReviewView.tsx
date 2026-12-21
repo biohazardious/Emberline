@@ -17,24 +17,15 @@ import { ReviewToolbar } from './review/ReviewToolbar';
 import { useReviewCommentsController } from './review/useReviewCommentsController';
 import { useReviewDiffLoader } from './review/useReviewDiffLoader';
 import { useReviewExtras } from './review/useReviewExtras';
-import { formatAgentDisplayName } from './RunInspector';
+import { formatAgentDisplayName } from '../agentLabel';
 
 interface Props {
   run: Run;
   /** The run was merged into main and its branch has nothing main lacks: the gate says so. */
   merged?: boolean;
-  onRunUpdated?: (run: Run) => void;
-  shortcutSheetOpen?: boolean;
-  onShortcutSheetOpenChange?: (open: boolean) => void;
 }
 
-export function ReviewView({
-  run,
-  merged = false,
-  onRunUpdated,
-  shortcutSheetOpen: controlledSheetOpen,
-  onShortcutSheetOpenChange,
-}: Props) {
+export function ReviewView({ run, merged = false }: Props) {
   const [subTab, setSubTab] = useState<'diff' | 'artifacts'>('diff');
   const [scope, setScope] = useState<DiffScope>('branch');
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
@@ -43,15 +34,7 @@ export function ReviewView({
   const [error, setError] = useState<string | null>(null);
   const [filterQuery, setFilterQuery] = useState('');
   const [filterMode, setFilterMode] = useState<ReviewTreeFilterMode>('all');
-  const [internalSheetOpen, setInternalSheetOpen] = useState(false);
-  const shortcutSheetOpen = controlledSheetOpen ?? internalSheetOpen;
-  const setShortcutSheetOpen = useCallback(
-    (next: boolean) => {
-      setInternalSheetOpen(next);
-      onShortcutSheetOpenChange?.(next);
-    },
-    [onShortcutSheetOpenChange],
-  );
+  const [shortcutSheetOpen, setShortcutSheetOpen] = useState(false);
 
   const resetFocusRef = useRef<() => void>(() => undefined);
   const selectFile = useCallback((path: string, viaKeyboard = false) => {
@@ -72,7 +55,6 @@ export function ReviewView({
     run,
     scope,
     selectedFile,
-    onRunUpdated,
     setError,
     setSummary: diff.setSummary,
     clearDiffCache: diff.clearDiffCache,
@@ -100,7 +82,6 @@ export function ReviewView({
     setShortcutSheetOpen,
     setError,
     setGitNotice: extras.setGitNotice,
-    onRunUpdated,
   });
   resetFocusRef.current = ctrl.resetFileFocus;
 

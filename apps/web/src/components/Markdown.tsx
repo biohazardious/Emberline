@@ -1,0 +1,90 @@
+import { createElement, Fragment, memo, type ReactNode, useMemo } from 'react';
+import { type Block, type Inline, parseMarkdown } from '../markdown';
+import './markdown.css';
+
+const inlineNodes = (nodes: Inline[]): ReactNode =>
+  nodes.map((n, i) => <Fragment key={i}>{inlineNode(n)}</Fragment>);
+
+function inlineNode(n: Inline): ReactNode {
+  switch (n.type) {
+    case 'text':
+      return n.text;
+    case 'code':
+      return <code>{n.text}</code>;
+    case 'break':
+      return <br />;
+    case 'link':
+      return (
+        <a href={n.href} title={n.href} target="_blank" rel="noopener noreferrer nofollow">
+          {inlineNodes(n.children)}
+        </a>
+      );
+    default:
+      return createElement(n.type, null, inlineNodes(n.children));
+  }
+}
+
+function blockNode(b: Block): ReactNode {
+  switch (b.type) {
+    case 'heading':
+      // The page's own headings come first: an agent's "# Title" is below them.
+      return createElement(`h${Math.min(6, b.level + 2)}`, null, inlineNodes(b.children));
+    case 'paragraph':
+      return <p>{inlineNodes(b.children)}</p>;
+    case 'code':
+      return (
+        <pre tabIndex={0}>
+          <code>{b.text}</code>
+        </pre>
+      );
+    case 'quote':
+      return <blockquote>{blockNodes(b.children)}</blockquote>;
+    case 'list': {
+      const items = b.items.map((item, i) => (
+        // A one-line item needs no paragraph around it.
+        <li key={i}>
+          {item.map((child, c) => (
+            <Fragment key={c}>
+              {c === 0 && child.type === 'paragraph' ? inlineNodes(child.children) : blockNode(child)}
+            </Fragment>
+          ))}
+        </li>
+      ));
+      return b.ordered ? <ol start={b.start}>{items}</ol> : <ul>{items}</ul>;
+    }
+    case 'table':
+      return (
+        <div className="markdown-table" tabIndex={0} role="region" aria-label="Table">
+          <table>
+            <thead>
+              <tr>
+                {b.head.map((cell, i) => (
+                  <th key={i}>{inlineNodes(cell)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {b.rows.map((row, r) => (
+                <tr key={r}>
+                  {row.map((cell, i) => (
+                    <td key={i}>{inlineNodes(cell)}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    case 'rule':
+      return <hr />;
+  }
+}
+
+const blockNodes = (blocks: Block[]): ReactNode =>
+  blocks.map((b, i) => <Fragment key={i}>{blockNode(b)}</Fragment>);
+
+/** An agent's Markdown, built from React elements only: nothing it wrote is ever parsed as HTML. */
+export const Markdown = memo(function Markdown({ text }: { text: string }) {
+  const blocks = useMemo(() => parseMarkdown(text), [text]);
+  return <div className="markdown">{blockNodes(blocks)}</div>;
+});

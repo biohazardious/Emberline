@@ -162,7 +162,7 @@ describe('search', () => {
         scheduler: undefined,
         onNewTask: noop,
         onNewProject: noop,
-        onInspectRun: noop,
+        onOpenRun: noop,
         onLogout: noop,
       }),
     );
@@ -223,9 +223,9 @@ describe('the app', () => {
     expect(search.hasAttribute('open')).toBe(true);
     await key({ key: 'k', ctrlKey: true });
     expect(search.hasAttribute('open')).toBe(false);
-    expect(container.querySelector('aside')).toBeNull();
     await key({ key: 'n', code: 'KeyN', altKey: true });
-    await waitFor(() => expect(container.querySelector('aside')?.textContent).toContain('Needs an answer'));
+    await waitFor(() => expect(at()).toBe('/runs/r1'));
+    expect(container.querySelector('h1')?.textContent).toBe('Needs an answer');
   });
 
   it('collapses the sidebar and brings it back', async () => {
@@ -241,6 +241,10 @@ describe('the files of the shell and Home', () => {
   it.each([
     'components/sidebar/sidebar.css',
     'components/home/home.css',
+    'components/run/ask.css',
+    'components/run/run-page.css',
+    'components/run/run-parts.css',
+    'components/markdown.css',
     'components/ui/modal.css',
     'components/ui/page-frame.css',
   ])('%s uses the colour tokens and no text under 0.8rem', (rel) => {
@@ -258,10 +262,23 @@ describe('the files of the shell and Home', () => {
     'components/CommandPalette.tsx',
     'components/NewTaskDialog.tsx',
     'components/SystemLine.tsx',
-    'components/home/AskPanel.tsx',
     'components/home/HomeRow.tsx',
     'components/home/WatchPane.tsx',
+    'components/run/AnswerBox.tsx',
+    'components/run/AskPanel.tsx',
+    'components/run/MessageBox.tsx',
+    'components/run/RunActivity.tsx',
+    'components/run/RunDock.tsx',
+    'components/run/RunEventTimeline.tsx',
+    'components/run/RunFailureBanner.tsx',
+    'components/run/TurnCard.tsx',
+    'components/run/useRunMerge.tsx',
+    'components/HoldRecovery.tsx',
+    'components/RunOutcome.tsx',
+    'components/TerminalView.tsx',
     'pages/HomePage.tsx',
+    'pages/RunPage.tsx',
+    'pages/TerminalPage.tsx',
     'pages/ProjectsPage.tsx',
     'pages/CodePage.tsx',
     'pages/TasksPage.tsx',

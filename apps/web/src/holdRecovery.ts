@@ -1,4 +1,5 @@
 import { NEEDS_PERSON_INPUT, type Run, type RunRecovery, type RecoverySuggestion } from '@emberline/protocol';
+import { runPath } from './projectPaths';
 
 /** Pure helpers of the held-run recovery block (components/HoldRecovery.tsx). */
 
@@ -51,42 +52,12 @@ const MESSAGE_CODES: ReadonlySet<string> = new Set([
   'session_closing',
 ]);
 
-/** A suggestion as offered here; `onTicket`: done on the ticket (a link to it), not here. */
-export type VisibleSuggestion = RecoverySuggestion & { onTicket: boolean };
-
-/**
- * Suggestions that can be acted on here. Discard and merge need their callbacks; without them they
- * become a link to the ticket (keeping label and detail) when the run has one, else they are left out.
- */
-export function visibleSuggestions(
-  rec: RunRecovery | null | undefined,
-  have: { onDiscard?: unknown; onMerge?: unknown; ticket?: boolean },
-): VisibleSuggestion[] {
-  if (!rec) return [];
-  return rec.suggestions.flatMap((s): VisibleSuggestion[] => {
-    const here = s.kind === 'discard' ? !!have.onDiscard : s.kind === 'merge' ? !!have.onMerge : true;
-    if (here) return [{ ...s, onTicket: false }];
-    return have.ticket ? [{ ...s, onTicket: true }] : [];
-  });
-}
-
 /** The API sends a lowercase fragment: first letter up, one final stop. */
 export function sentenceCase(text: string): string {
   const t = text.trim();
   if (!t) return t;
   const up = t[0]!.toUpperCase() + t.slice(1);
   return /[.!?]$/.test(up) ? up : `${up}.`;
-}
-
-/**
- * The head of the recovery block: the hold's label (none in a row that already shows it) and why,
- * as a sentence.
- */
-export function recoveryHeading(
-  rec: Pick<RunRecovery, 'label' | 'why'>,
-  hideLabel: boolean,
-): { label: string | null; why: string } {
-  return { label: hideLabel ? null : rec.label, why: sentenceCase(rec.why) };
 }
 
 /**
@@ -108,7 +79,7 @@ function shellWord(value: string): string {
   return /^[\w@%+=:,./-]+$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
-function shortFileList(files: readonly string[]): string {
+export function shortFileList(files: readonly string[]): string {
   return files.length > 3 ? `${files.slice(0, 3).join(', ')} and ${files.length - 3} more` : files.join(', ');
 }
 
@@ -118,10 +89,10 @@ export function waitSuggestionHref(
   run: Pick<Run, 'id' | 'handedOffTo'>,
   resolverRunId?: string | null,
 ): string | null {
-  if (s.id === 'wait_for_agent') return `/runs/${run.id}/review`;
+  if (s.id === 'wait_for_agent') return runPath(run.id);
   if (s.id === 'wait_for_resolver') {
     const target = resolverRunId?.trim() || run.handedOffTo?.trim() || null;
-    return target ? `/runs/${target}/review` : null;
+    return target ? runPath(target) : null;
   }
   return null;
 }

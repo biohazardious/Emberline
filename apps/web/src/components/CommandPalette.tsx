@@ -25,7 +25,7 @@ export function CommandPalette({
   scheduler,
   onNewTask,
   onNewProject,
-  onInspectRun,
+  onOpenRun,
   onLogout,
 }: {
   open: boolean;
@@ -35,7 +35,7 @@ export function CommandPalette({
   scheduler: SchedulerState | undefined;
   onNewTask: () => void;
   onNewProject: () => void;
-  onInspectRun: (runId: string) => void;
+  onOpenRun: (run: Run) => void;
   onLogout: () => void;
 }) {
   const [, navigate] = useLocation();
@@ -90,7 +90,7 @@ export function CommandPalette({
       meta: projectName.get(r.projectId),
       badge: RUN_STATUS_LABELS[r.status.kind],
       keywords: `run agent ${r.branch ?? ''}`,
-      run: () => onInspectRun(r.id),
+      run: () => onOpenRun(r),
     });
     const waiting = needsYouRuns(runs);
     const go = (id: string, label: string, to: string, keywords: string): CommandItem => ({
@@ -179,7 +179,7 @@ export function CommandPalette({
         run: onLogout,
       },
     ];
-  }, [projects, runs, scheduler, navigate, onNewTask, onNewProject, onInspectRun, onLogout]);
+  }, [projects, runs, scheduler, navigate, onNewTask, onNewProject, onOpenRun, onLogout]);
 
   const filtered = useMemo(() => {
     const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);

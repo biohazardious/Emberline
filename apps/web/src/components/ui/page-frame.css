@@ -32,6 +32,10 @@
   min-width: 0;
 }
 
+.page-frame-slot {
+  display: contents;
+}
+
 .page-views {
   display: flex;
   gap: 16px;

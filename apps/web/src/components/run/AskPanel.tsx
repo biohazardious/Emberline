@@ -1,0 +1,104 @@
+import type { Run } from '@emberline/protocol';
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Link } from 'wouter';
+import { answerOffered } from '../../answer';
+import { api, errorMessage } from '../../api';
+import { recoveryApplies } from '../../holdRecovery';
+import { liveKeys } from '../../hooks/liveData';
+import { runPath } from '../../projectPaths';
+import { statusDetail } from '../../runStatus';
+import { HoldRecovery, useRunRecovery } from '../HoldRecovery';
+import { AnswerBox } from './AnswerBox';
+import { RunFailureBanner } from './RunFailureBanner';
+import { useRunMerge } from './useRunMerge';
+import './ask.css';
+
+/** What a run needs and the ways to give it: an answer, a way out of a hold, or a new try. */
+export function AskPanel({
+  run,
+  onRunPage = false,
+}: {
+  run: Run;
+  /** The run is open already. */ onRunPage?: boolean;
+}) {
+  const client = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [prepared, setPrepared] = useState<{ text: string }>();
+  const held = recoveryApplies(run);
+  const recovery = useRunRecovery(run);
+  const merge = useRunMerge(run, (text) => setPrepared({ text }));
+  const answerable = answerOffered(run, recovery.data);
+
+  if (answerable || held) {
+    return (
+      <>
+        {held && (
+          <HoldRecovery
+            key={run.id}
+            run={run}
+            onAnswer={(text) => setPrepared({ text })}
+            onDiscard={merge.discard}
+            onMerge={() => merge.merge()}
+          />
+        )}
+        {merge.notice}
+        {answerable && <AnswerBox run={run} hasOwnText={held} prepared={prepared} />}
+      </>
+    );
+  }
+
+  const act = async (path: string) => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await api(`/api/runs/${run.id}/${path}`, 'POST', {});
+      await client.invalidateQueries({ queryKey: liveKeys.runs });
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const failed = run.status.reason === 'failed';
+  const detail = statusDetail(run.status);
+  return (
+    <div className="ask">
+      {failed && onRunPage ? <RunFailureBanner run={run} /> : detail && <p className="ask-text">{detail}</p>}
+      <p className="ask-row">
+        {run.resumable && (
+          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void act('resume')}>
+            Try again
+          </button>
+        )}
+        {!failed && run.terminalId && (
+          <Link href={runPath(run.id, 'terminal')} className="btn btn-sm">
+            Open terminal
+          </Link>
+        )}
+        {!onRunPage && (
+          <Link href={runPath(run.id)} className="btn btn-sm">
+            {failed ? 'See what went wrong' : 'Open run'}
+          </Link>
+        )}
+        {failed && (
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost"
+            disabled={busy}
+            onClick={() => void act('dismiss')}
+          >
+            Dismiss
+          </button>
+        )}
+      </p>
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

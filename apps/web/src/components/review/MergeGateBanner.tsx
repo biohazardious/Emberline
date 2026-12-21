@@ -1,6 +1,7 @@
 import { CheckCircle2, OctagonAlert } from 'lucide-react';
 import { Link } from 'wouter';
 import type { MergeGateSummary } from '../../reviewGate';
+import { runPath } from '../../projectPaths';
 
 interface Props {
   gate: MergeGateSummary;
@@ -113,7 +114,7 @@ export function MergeGateBanner({
                 <>
                   {' · '}
                   <Link
-                    href={`/runs/${gate.predecessorBlocking.predecessorRunId}/review`}
+                    href={runPath(gate.predecessorBlocking.predecessorRunId, 'changes')}
                     className="review-gate-link mono"
                   >
                     Inspect run {gate.predecessorBlocking.predecessorRunId.slice(0, 8)}
@@ -135,7 +136,7 @@ export function MergeGateBanner({
                 <>
                   {' ('}
                   <Link
-                    href={`/runs/${gate.carriedBlocking.fromRun}/review`}
+                    href={runPath(gate.carriedBlocking.fromRun, 'changes')}
                     className="review-gate-link mono"
                   >
                     {gate.carriedBlocking.fromRun.slice(0, 8)}

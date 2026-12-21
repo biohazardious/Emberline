@@ -1,4 +1,5 @@
 import type { SyncWorktreeResponse } from '@emberline/protocol';
+import { runPath } from './projectPaths';
 
 export interface SyncResolvingNotice {
   ticketId: string;
@@ -7,12 +8,6 @@ export interface SyncResolvingNotice {
   runId: string;
   href: string;
   linkLabel: string;
-}
-
-export interface ManualConflictState {
-  ticketId: string;
-  runId: string;
-  conflicts: string[];
 }
 
 export type SyncWorktreeOutcome =
@@ -53,8 +48,8 @@ export function syncWorktreeOutcome(sync: SyncWorktreeResponse): SyncWorktreeOut
       resolution: 'agent_resolving',
       text: `The agent is merging main and resolving ${conflicts}; the ticket merges when it finishes`,
       runId: sync.runId,
-      href: `/runs/${sync.runId}/review`,
-      linkLabel: 'Open run →',
+      href: runPath(sync.runId),
+      linkLabel: 'Open run',
     };
   }
 
@@ -69,8 +64,8 @@ export function syncWorktreeOutcome(sync: SyncWorktreeResponse): SyncWorktreeOut
       resolution: 'resolver_started',
       text: `The agent is merging main and resolving ${conflicts}; the ticket merges when it finishes`,
       runId,
-      href: `/runs/${runId}/review`,
-      linkLabel: resolver ? 'Open resolver run →' : 'Open run →',
+      href: runPath(runId),
+      linkLabel: resolver ? 'Open that run' : 'Open run',
     };
   }
 

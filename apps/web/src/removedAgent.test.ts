@@ -1,7 +1,7 @@
 import type { FactorySettings, PersonaRouteMap, Route, Run } from '@emberline/protocol';
 import { describe, expect, it } from 'vitest';
-import { answerErrorText } from './answerDialog';
-import { formatAgentDisplayName, formatAgentResumePlaceholder } from './components/RunInspector';
+import { answerErrorText } from './answer';
+import { formatAgentDisplayName } from './agentLabel';
 import { buildPresetRoutes } from './components/settings/settingsMeta';
 import { handoffCandidates } from './handoffCandidates';
 import { recoverErrorText } from './holdRecovery';
@@ -22,9 +22,6 @@ const geminiRun = {
 describe('an old Gemini CLI run', () => {
   it('is labelled as removed, not as Claude', () => {
     expect(formatAgentDisplayName('gemini')).toBe('Gemini CLI (removed)');
-    expect(formatAgentResumePlaceholder('gemini')).toBe(
-      'Gemini CLI is no longer supported. Hand this run off to another agent.',
-    );
   });
 
   it("words core's agent_removed refusal of a recover or an answer exactly", () => {

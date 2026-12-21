@@ -1,6 +1,7 @@
-import type { BulkTicketResult, Run, SyncWorktreeResponse, Ticket, TicketStatus } from '@emberline/protocol';
+import type { BulkTicketResult, Run, Ticket, TicketStatus } from '@emberline/protocol';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'wouter';
 import { api, errorMessage } from '../api';
 import {
   type BoardFilter,
@@ -23,15 +24,10 @@ import { useRuns, useTickets } from '../hooks/liveData';
 import { useGoBack, useQueryParam, useUpdateQuery } from '../hooks/navigation';
 import { useBoardSelection } from '../hooks/useBoardSelection';
 import { useProject } from '../hooks/useProjects';
-import {
-  DrawerMergeError,
-  mergeNowFailure,
-  mergeNowNext,
-  reviewBlockedCount,
-  type Unmergeable,
-  unmergeable,
-} from '../reviewComments';
-import { type ManualConflictState, type SyncResolvingNotice, syncWorktreeOutcome } from '../syncResolution';
+import { runPath } from '../projectPaths';
+import type { Unmergeable } from '../reviewComments';
+import { mergeRun } from '../runMerge';
+import type { SyncResolvingNotice } from '../syncResolution';
 import { dropIntoInProgress } from '../ticketDeps';
 import { toastError, toastInfo } from '../toast';
 import '../components/board/board-ux.css';
@@ -54,12 +50,13 @@ export function BoardPage({ projectId }: { projectId: string }) {
   const queryClient = useQueryClient();
   const { runs, refresh: refreshRuns } = useRuns();
 
-  // The open ticket lives in the address, so coming back from its terminal or review reopens it.
+  // The open task lives in the address, so coming back from its run reopens it.
   const [openParam] = useQueryParam('ticket');
   const updateQuery = useUpdateQuery();
   const openId = openParam ?? undefined;
   const setOpenId = (id: string | undefined) => updateQuery({ ticket: id ?? null, view: null });
   const goBack = useGoBack();
+  const [, navigate] = useLocation();
 
   const [autoStart, setAutoStart] = useState(true);
   const [armedStart, setArmedStart] = useState<{ id: string; nonce: number }>();
@@ -73,7 +70,7 @@ export function BoardPage({ projectId }: { projectId: string }) {
   const [blockedDrop, setBlockedDrop] = useState<{ ticket: Ticket; target: DropTarget; count: number }>();
   const [missingDrop, setMissingDrop] = useState<{ ticket: Ticket; target: DropTarget; why: Unmergeable }>();
   const [resolvingNotice, setResolvingNotice] = useState<SyncResolvingNotice>();
-  const [manualConflict, setManualConflict] = useState<ManualConflictState>();
+  const [conflictDrop, setConflictDrop] = useState<{ ticket: Ticket; runId: string; files: string[] }>();
 
   useEffect(() => {
     if (!tickets) return;
@@ -81,11 +78,11 @@ export function BoardPage({ projectId }: { projectId: string }) {
       const target = tickets.find((t) => t.id === resolvingNotice.ticketId);
       if (target?.status === 'done') setResolvingNotice(undefined);
     }
-    if (manualConflict) {
-      const target = tickets.find((t) => t.id === manualConflict.ticketId);
-      if (target && target.status !== 'review') setManualConflict(undefined);
+    if (conflictDrop) {
+      const target = tickets.find((t) => t.id === conflictDrop.ticket.id);
+      if (target?.status !== conflictDrop.ticket.status) setConflictDrop(undefined);
     }
-  }, [tickets, resolvingNotice, manualConflict]);
+  }, [tickets, resolvingNotice, conflictDrop]);
 
   const [filter, setFilter] = useState<BoardFilter>(() => {
     try {
@@ -158,11 +155,7 @@ export function BoardPage({ projectId }: { projectId: string }) {
     [visibleColumns],
   );
 
-  const move = async (
-    ticket: Ticket,
-    target: DropTarget,
-    { force = false, skipMerge = false, inDrawer = false } = {},
-  ) => {
+  const move = async (ticket: Ticket, target: DropTarget, { force = false, skipMerge = false } = {}) => {
     const column = (allColumns.get(target.status) ?? []).filter((t) => t.id !== ticket.id);
     const position = slotPosition(column, target.beforeId);
     if (ticket.status === target.status && ticket.position === position) return;
@@ -174,7 +167,7 @@ export function BoardPage({ projectId }: { projectId: string }) {
     setBlockedDrop(undefined);
     setMissingDrop(undefined);
     setResolvingNotice(undefined);
-    setManualConflict(undefined);
+    setConflictDrop(undefined);
 
     if (dropAction === 'confirm') {
       setArmedStart((prev) => ({ id: ticket.id, nonce: (prev?.nonce ?? 0) + 1 }));
@@ -183,58 +176,15 @@ export function BoardPage({ projectId }: { projectId: string }) {
     }
 
     if (target.status === 'done' && ticket.status !== 'done' && currentRun?.branch && !skipMerge) {
-      let sync: SyncWorktreeResponse;
-      try {
-        sync = await api<SyncWorktreeResponse>(`/api/projects/${ticket.projectId}/sync-worktree`, 'POST', {
-          runId: currentRun.id,
-          ...(force ? { force: true } : {}),
-        });
-      } catch (e) {
-        if (inDrawer) throw new DrawerMergeError(mergeNowFailure(e, ticket.key), mergeNowNext(e));
-        const blocking = reviewBlockedCount(e);
-        if (blocking !== null) {
-          setBlockedDrop({ ticket, target, count: blocking });
-          return;
-        }
-        const why = unmergeable(e);
-        if (why) {
-          setMissingDrop({ ticket, target, why });
-          return;
-        }
-        setError(`Not merged: ${errorMessage(e)}`);
-        return;
-      }
-
-      if (!sync.ok && (sync.resolution === 'resolver_started' || sync.resolution === 'agent_resolving')) {
+      const outcome = await mergeRun(currentRun, force);
+      if (outcome.kind === 'blocked') return setBlockedDrop({ ticket, target, count: outcome.count });
+      if (outcome.kind === 'unmergeable') return setMissingDrop({ ticket, target, why: outcome.why });
+      if (outcome.kind === 'error') return setError(outcome.text);
+      if (outcome.kind !== 'merged') {
         void refreshRuns();
-      }
-
-      const outcome = syncWorktreeOutcome(sync);
-      if (outcome.kind === 'resolving') {
         void queryClient.invalidateQueries({ queryKey: ['run-recovery', currentRun.id] });
-        setResolvingNotice({
-          ticketId: ticket.id,
-          resolution: outcome.resolution,
-          text: outcome.text,
-          runId: outcome.runId,
-          href: outcome.href,
-          linkLabel: outcome.linkLabel,
-        });
-        return;
-      }
-      if (outcome.kind === 'manual_conflict') {
-        void queryClient.invalidateQueries({ queryKey: ['run-recovery', currentRun.id] });
-        setManualConflict({
-          ticketId: ticket.id,
-          runId: currentRun.id,
-          conflicts: outcome.conflicts,
-        });
-        if (!inDrawer) setOpenId(ticket.id);
-        return;
-      }
-      if (outcome.kind === 'error') {
-        if (inDrawer) throw new DrawerMergeError(outcome.text, null);
-        setError(outcome.text);
+        if (outcome.kind === 'resolving') setResolvingNotice({ ...outcome, ticketId: ticket.id });
+        else setConflictDrop({ ticket, runId: currentRun.id, files: outcome.conflicts });
         return;
       }
       toastInfo(outcome.toast);
@@ -255,7 +205,6 @@ export function BoardPage({ projectId }: { projectId: string }) {
       }
     } catch (e) {
       patchLocal(ticket);
-      if (inDrawer) throw e;
       setError(errorMessage(e));
     }
   };
@@ -288,12 +237,19 @@ export function BoardPage({ projectId }: { projectId: string }) {
     setError,
     blockedDrop,
     missingDrop,
-    resolvingNotice: openId === resolvingNotice?.ticketId ? undefined : resolvingNotice,
+    resolvingNotice,
+    conflictDrop,
+    clearConflictDrop: () => setConflictDrop(undefined),
     clearBlockedDrop: () => setBlockedDrop(undefined),
     clearMissingDrop: () => setMissingDrop(undefined),
     clearResolvingNotice: () => setResolvingNotice(undefined),
     moveTicket: (ticket, target, opts) => move(ticket, target, opts),
-    openTicket: (id) => setOpenId(id),
+    // A task that was started is its run; its details are behind Edit task there.
+    openTicket: (id) => {
+      const run = latestRun.get(id);
+      if (run) navigate(runPath(run.id));
+      else setOpenId(id);
+    },
   };
 
   return (
@@ -319,17 +275,6 @@ export function BoardPage({ projectId }: { projectId: string }) {
           ticket={open}
           allTickets={tickets ?? []}
           run={latestRun.get(open.id)}
-          resolvingNotice={open.id === resolvingNotice?.ticketId ? resolvingNotice : null}
-          onDismissResolving={() => setResolvingNotice(undefined)}
-          conflictFallback={
-            manualConflict?.ticketId === open.id && manualConflict.runId === latestRun.get(open.id)?.id
-              ? {
-                  conflicts: manualConflict.conflicts,
-                  mainBranch: project?.defaultBranch,
-                  ticketKey: open.key,
-                }
-              : null
-          }
           onClose={() => {
             setArmedStart(undefined);
             setOpenId(undefined);
@@ -337,14 +282,15 @@ export function BoardPage({ projectId }: { projectId: string }) {
           onChanged={patchLocal}
           armStart={armedStart?.id === open.id ? armedStart.nonce : 0}
           onMove={(status) => {
-            if (status !== open.status) void move(open, { status, beforeId: null });
+            if (status === open.status) return;
+            // What a merge answers shows on the board, behind this.
+            if (status === 'done') setOpenId(undefined);
+            void move(open, { status, beforeId: null });
           }}
-          onDiscard={() =>
-            move(open, { status: 'done', beforeId: null }, { skipMerge: true, inDrawer: true })
-          }
-          onAccept={(opts) =>
-            move(open, { status: 'done', beforeId: null }, { inDrawer: true, force: opts?.force ?? false })
-          }
+          onDiscard={async () => {
+            setOpenId(undefined);
+            await move(open, { status: 'done', beforeId: null }, { skipMerge: true });
+          }}
         />
       )}
 

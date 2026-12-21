@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
-import type { Project, Run, RunDetail, RunRecovery, SyncWorktreeResponse, Ticket } from '@emberline/protocol';
+import type { Project, Run, RunDetail, SyncWorktreeResponse, Ticket } from '@emberline/protocol';
 import { FactorySettings } from '@emberline/protocol';
 import { act, createElement, Fragment } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
 import { TicketCard } from './components/BoardCard';
-import { apiRoutes, cleanup, click, getButton, renderDom, waitFor } from './domRender';
+import { apiRoutes, cleanup, renderDom, waitFor } from './domRender';
 import { BoardPage } from './pages/BoardPage';
 import { Toasts } from './toast';
 import { testStatus } from './testStatus';
@@ -114,6 +114,16 @@ function baseBoardRoutes(ticket: Ticket, run: Run) {
     'GET /api/projects/p1/tickets': () => [ticket],
     'GET /api/runs/r1/build-outputs': () => ({ worktreePath: run.worktreePath, outputs: [] }),
   };
+}
+
+/** Picks Done in the open task's Column list, which merges what its run did. */
+async function columnToDone() {
+  await waitFor(() => expect(document.querySelector('#drawer-status')).not.toBeNull());
+  const column = document.querySelector<HTMLSelectElement>('#drawer-status')!;
+  await act(async () => {
+    column.value = 'done';
+    column.dispatchEvent(new Event('change', { bubbles: true }));
+  });
 }
 
 beforeEach(() => {
@@ -232,8 +242,7 @@ describe('BoardPage & TicketDrawer sync-worktree conflict resolutions (Spec 1)',
       { path: '/projects/p1/board?ticket=t1' },
     );
 
-    await waitFor(() => expect(getButton('Accept and merge')).toBeTruthy());
-    await click(getButton('Accept and merge'));
+    await columnToDone();
 
     await waitFor(() => expect(patchBodies).toHaveLength(1));
     expect(patchBodies[0]).toMatchObject({ status: 'done' });
@@ -282,8 +291,7 @@ describe('BoardPage & TicketDrawer sync-worktree conflict resolutions (Spec 1)',
       path: '/projects/p1/board?ticket=t1',
     });
 
-    await waitFor(() => expect(getButton('Accept and merge')).toBeTruthy());
-    await click(getButton('Accept and merge'));
+    await columnToDone();
 
     await waitFor(() => {
       const banner = document.querySelector('.sync-resolution-banner');
@@ -291,22 +299,23 @@ describe('BoardPage & TicketDrawer sync-worktree conflict resolutions (Spec 1)',
         'The agent is merging main and resolving 2 conflicts; the ticket merges when it finishes',
       );
     });
-    expect(document.querySelector('.sync-resolution-banner a')?.getAttribute('href')).toBe('/runs/r1/review');
+    expect(document.querySelector('.sync-resolution-banner a')?.getAttribute('href')).toBe('/runs/r1');
     expect(patchBodies).toHaveLength(0);
 
     resolutionMode = 'resolver_started';
-    await click(getButton('Accept and merge'));
+    await act(async () => window.history.pushState(null, '', '/projects/p1/board?ticket=t1'));
+    await columnToDone();
 
     await waitFor(() => {
       expect(document.querySelector('.sync-resolution-banner a')?.getAttribute('href')).toBe(
-        '/runs/r-resolver-99/review',
+        '/runs/r-resolver-99',
       );
     });
-    expect(document.querySelector('.sync-resolution-banner')?.textContent).toContain('Open resolver run →');
+    expect(document.querySelector('.sync-resolution-banner')?.textContent).toContain('Open that run');
     expect(patchBodies).toHaveLength(0);
   });
 
-  it('keeps ticket in Review and surfaces Hold Recovery suggestions when resolution is manual', async () => {
+  it('keeps ticket in Review and leads to the run when the conflicts need a person', async () => {
     const patchBodies: unknown[] = [];
     const reviewTicket = makeTicket({ status: 'review' });
     const run = makeRun({
@@ -317,28 +326,9 @@ describe('BoardPage & TicketDrawer sync-worktree conflict resolutions (Spec 1)',
         occurrence: 'r1:held:1',
       },
     });
-    const recovery: RunRecovery = {
-      hold: 'merge_failed',
-      label: 'Merge failed',
-      why: '2 files conflict with main',
-      delivery: 'session',
-      suggestions: [
-        {
-          id: 'resolve_conflicts',
-          kind: 'prompt',
-          label: 'Ask agent to resolve conflicts',
-          detail: 'Merges main into the branch and fixes Makefile, ci.yml.',
-          prompt: 'Merge main and resolve conflicts',
-          files: ['Makefile', 'ci.yml'],
-          commands: [],
-        },
-      ],
-    };
-
     vi.mocked(api).mockImplementation(
       apiRoutes({
         ...baseBoardRoutes(reviewTicket, run),
-        'GET /api/runs/r1/recovery': () => recovery,
         'POST /api/projects/p1/sync-worktree': (): SyncWorktreeResponse => ({
           ok: false,
           runId: 'r1',
@@ -362,14 +352,16 @@ describe('BoardPage & TicketDrawer sync-worktree conflict resolutions (Spec 1)',
       path: '/projects/p1/board?ticket=t1',
     });
 
-    await waitFor(() => expect(getButton('Accept and merge')).toBeTruthy());
-    await click(getButton('Accept and merge'));
+    await columnToDone();
 
-    await waitFor(() => {
-      const held = document.querySelector('[aria-label="Held run"]');
-      expect(held?.textContent).toContain('Ask agent to resolve conflicts');
-    });
-    expect(document.querySelector('.form-error')).toBeNull();
+    await waitFor(() =>
+      expect(document.querySelector('.board-blocked-drop')?.textContent).toContain(
+        'EMB-36 conflicts with main in Makefile, ci.yml. Nothing was merged.',
+      ),
+    );
+    expect(document.querySelector('.board-blocked-drop a')?.getAttribute('href')).toBe(
+      '/runs/r1?view=changes',
+    );
     expect(patchBodies).toHaveLength(0);
   });
 
@@ -434,7 +426,7 @@ describe('BoardPage & TicketDrawer sync-worktree conflict resolutions (Spec 1)',
     resolutionMode = 'manual';
     await dragCardToDone();
     await waitFor(() => {
-      expect(document.querySelector('[aria-label="Held run"]')?.textContent).toContain('Makefile');
+      expect(document.querySelector('.board-blocked-drop')?.textContent).toContain('Makefile');
     });
     expect(document.querySelector('#col-review #ticket-EMB-36')).not.toBeNull();
     expect(patchBodies).toHaveLength(0);

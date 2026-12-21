@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../../api';
-import { taskPath } from '../../projectPaths';
+import { runPath, taskPath } from '../../projectPaths';
 import { dependencyCandidates } from '../../ticketDeps';
 import { timeAgo } from '../../time';
 import { BOARD_COLUMNS, BOARD_PRIORITIES, IssueChips } from '../BoardCard';
@@ -99,11 +99,8 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
               <p className="drawer-completion-handoff">{ticket.completion.handoff}</p>
             </>
           )}
-          <div className="muted small mono">
-            <Link href={`/runs/${ticket.completion.runId}/review`}>
-              run {ticket.completion.runId.slice(0, 8)}
-            </Link>
-            {' · '}
+          <div className="muted small">
+            <Link href={runPath(ticket.completion.runId)}>The run that finished it</Link>,{' '}
             {timeAgo(ticket.completion.at)}
           </div>
         </section>

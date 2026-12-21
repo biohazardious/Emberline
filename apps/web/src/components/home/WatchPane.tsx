@@ -61,7 +61,13 @@ export function WatchPane({ run, title, onOpen }: { run: Run; title: string; onO
         {run.terminalId && inView && (
           <ErrorBoundary resetKey={run.terminalId} compact>
             <Suspense fallback={<div className="term-shell term-shell-compact" aria-busy="true" />}>
-              <TerminalView key={run.terminalId} terminalId={run.terminalId} compact autoFocus={false} />
+              <TerminalView
+                key={run.terminalId}
+                terminalId={run.terminalId}
+                compact
+                watch
+                autoFocus={false}
+              />
             </Suspense>
           </ErrorBoundary>
         )}

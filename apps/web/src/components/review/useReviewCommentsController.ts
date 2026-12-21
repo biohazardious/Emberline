@@ -13,9 +13,10 @@ import { api, errorMessage } from '../../api';
 import { requestableComments } from '../../reviewComments';
 import { resolveReviewShortcut } from '../../reviewShortcuts';
 import { indexCommentCounts, type ReviewTreeFilterMode } from '../../reviewTree';
-import { formatAgentDisplayName } from '../RunInspector';
+import { formatAgentDisplayName } from '../../agentLabel';
 import { commentChipId } from './CommentChip';
 import type { CommentDraft } from './CommentComposer';
+import { runPath } from '../../projectPaths';
 
 interface Params {
   run: Run;
@@ -40,7 +41,6 @@ interface Params {
   setShortcutSheetOpen: (open: boolean) => void;
   setError: (msg: string | null) => void;
   setGitNotice: (msg: string | null) => void;
-  onRunUpdated?: (run: Run) => void;
 }
 
 export function useReviewCommentsController({
@@ -62,7 +62,6 @@ export function useReviewCommentsController({
   setShortcutSheetOpen,
   setError,
   setGitNotice,
-  onRunUpdated,
 }: Params) {
   const queryClient = useQueryClient();
   const reviewKey = useMemo(() => ['review', run.id] as const, [run.id]);
@@ -165,13 +164,12 @@ export function useReviewCommentsController({
       setRequestOpen(false);
       await refreshReview();
       if (target === 'new') {
-        navigate(`/runs/${res.run.id}/review`);
+        navigate(runPath(res.run.id));
         return;
       }
       setGitNotice(`Sent ${res.sent} review comment(s) to ${formatAgentDisplayName(run.agent)}.`);
-      onRunUpdated?.(res.run);
     },
-    [run.id, run.agent, refreshReview, navigate, setGitNotice, onRunUpdated],
+    [run.id, run.agent, refreshReview, navigate, setGitNotice],
   );
 
   const jumpToComment = useCallback(

@@ -25,7 +25,7 @@ import { ViewErrorBanner, ViewLoadingState } from '../components/ErrorBoundary';
 import { HelpHint, MoreMenu, PageHeader } from '../components/ui';
 import { useQueryParam } from '../hooks/navigation';
 import { useApi } from '../hooks/useApi';
-import { taskPath } from '../projectPaths';
+import { taskPath, runPath } from '../projectPaths';
 import { timeAgo } from '../time';
 import './build-outputs-ux.css';
 
@@ -47,7 +47,7 @@ function Origin({ output, projectId }: { output: ProjectBuildOutput; projectId: 
   }
   if (!output.runExists) return <span className="muted small">run removed</span>;
   return (
-    <Link href={`/runs/${output.runId}/review`} className="mono build-outputs-ux-origin">
+    <Link href={runPath(output.runId, 'changes')} className="mono build-outputs-ux-origin">
       run {output.runId.slice(0, 8)}
     </Link>
   );

@@ -197,7 +197,6 @@ describe('AC-6.5 word density budgets for BoardHeaderSection and TicketDrawer', 
         armStart: 0,
         onMove: () => undefined,
         onDiscard: () => Promise.resolve(),
-        onAccept: () => Promise.resolve(),
       }),
       { path: '/projects/p1/board?ticket=t1' },
     );
@@ -207,14 +206,11 @@ describe('AC-6.5 word density budgets for BoardHeaderSection and TicketDrawer', 
     expect(drawerWords).toBeLessThanOrEqual(TICKET_DRAWER_REVIEW_WORD_BUDGET);
 
     expect(container.querySelector('[aria-label="Details"]')).not.toBeNull();
-    expect(container.querySelector('[aria-label="Agent"]')).not.toBeNull();
-    expect(container.querySelector('[aria-label="History"]')).not.toBeNull();
 
-    // Exactly one primary button: Accept and merge (#drawer-done) for a ticket in review.
+    // Exactly one primary button: what the agent did is on the run's page.
     const primaries = container.querySelectorAll('.btn-primary');
     expect(primaries).toHaveLength(1);
-    expect(primaries[0]?.id).toBe('drawer-done');
-    expect(primaries[0]?.textContent?.trim()).toBe('Accept and merge');
+    expect(primaries[0]?.id).toBe('drawer-run');
   });
 });
 
@@ -283,7 +279,7 @@ describe('Board header MoreMenu, export dialog, and drawer disclosures', () => {
     await waitFor(() => expect(seeded).toBe(1));
   });
 
-  it('reveals Advanced overrides, History timeline, and MoreMenu actions in TicketDrawer', async () => {
+  it('leads from a working task to its run, and keeps its actions behind More', async () => {
     let discarded = 0;
     const liveRun: Run = { ...runReview, state: 'working', endedAt: null };
 
@@ -324,25 +320,17 @@ describe('Board header MoreMenu, export dialog, and drawer disclosures', () => {
         onDiscard: async () => {
           discarded += 1;
         },
-        onAccept: () => Promise.resolve(),
       }),
     );
 
-    // While live with a worktree, Open review is the single primary action
     const primaries = view.container.querySelectorAll('.btn-primary');
     expect(primaries).toHaveLength(1);
-    expect(primaries[0]?.textContent?.trim()).toBe('Open review');
-
-    // Expand Advanced disclosure
-    await click(getButton('Advanced', view.container));
-    expect(view.container.querySelector('[role="radiogroup"][aria-label="Agent Persona"]')).not.toBeNull();
-
-    // Expand History disclosure
-    await click(getButton('History', view.container));
-    await waitFor(() => expect(view.container.textContent).toContain('Running tests'));
+    expect(primaries[0]?.textContent?.trim()).toBe('Open run');
+    // It runs already: nothing to start.
+    expect(view.container.querySelector('#drawer-start')).toBeNull();
 
     // Open Ticket actions MoreMenu: Delete is disabled while run is live; Move to Done without merging works
-    await click(view.container.querySelector<HTMLButtonElement>('button[aria-label="Ticket actions"]')!);
+    await click(view.container.querySelector<HTMLButtonElement>('button[aria-label="Task actions"]')!);
     const deleteItem = [...view.container.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(
       (el) => el.textContent?.includes('Delete'),
     )!;
@@ -435,7 +423,7 @@ describe('Board header MoreMenu, export dialog, and drawer disclosures', () => {
       'components/board/BoardColumnsSection.tsx',
       'components/board/TicketDrawer.tsx',
       'components/board/DrawerDetailsSection.tsx',
-      'components/board/DrawerAgentSection.tsx',
+      'components/board/DrawerStartSection.tsx',
       'components/board/boardMeta.tsx',
       'components/BoardCard.tsx',
       'components/BoardFilterBar.tsx',

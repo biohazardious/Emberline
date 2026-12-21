@@ -1,6 +1,6 @@
 import type { RunEvent } from '@emberline/protocol';
 import { describe, expect, it } from 'vitest';
-import { handoffTarget, payloadSummary } from './components/RunInspector';
+import { handoffTarget, payloadSummary } from './components/run/runEvents';
 import { conflictEventInfo } from './components/RunOutcome';
 
 describe('payloadSummary', () => {

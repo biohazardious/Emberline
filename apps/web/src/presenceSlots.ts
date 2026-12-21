@@ -1,5 +1,5 @@
-export type PresenceSource = 'inspector' | 'home' | 'watch';
-export const PRESENCE_PRIORITY: readonly PresenceSource[] = ['inspector', 'home', 'watch'];
+export type PresenceSource = 'run' | 'watch';
+export const PRESENCE_PRIORITY: readonly PresenceSource[] = ['run', 'watch'];
 
 /** Run reported by the highest-priority slot that holds one. */
 export function presentRunId(slots: ReadonlyMap<PresenceSource, string>): string | null {

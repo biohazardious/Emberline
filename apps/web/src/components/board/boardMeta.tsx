@@ -1,14 +1,5 @@
-import type {
-  AgentPersona,
-  BulkTicketResult,
-  PermissionMode,
-  Project,
-  Run,
-  Ticket,
-  TicketStatus,
-} from '@emberline/protocol';
+import type { BulkTicketResult, Project, Run, Ticket, TicketStatus } from '@emberline/protocol';
 import type { BoardFilter } from '../../boardFilter';
-import type { ConflictHoldFallback } from '../../holdRecovery';
 import type { BoardSelectionState } from '../../hooks/useBoardSelection';
 import type { Unmergeable } from '../../reviewComments';
 import type { SyncResolvingNotice } from '../../syncResolution';
@@ -32,11 +23,6 @@ export interface DropTarget {
   status: TicketStatus;
   beforeId: string | null;
 }
-
-export const DRAWER_VIEWS = ['details', 'review', 'terminal', 'events'] as const;
-export type DrawerView = (typeof DRAWER_VIEWS)[number];
-export type DrawerPrimaryAction =
-  'start' | 'open_review' | 'accept' | 'send' | 'merge_step' | 'hold_recovery' | 'none';
 
 export interface BoardCtx {
   projectId: string;
@@ -64,6 +50,9 @@ export interface BoardCtx {
   blockedDrop: { ticket: Ticket; target: DropTarget; count: number } | undefined;
   missingDrop: { ticket: Ticket; target: DropTarget; why: Unmergeable } | undefined;
   resolvingNotice?: SyncResolvingNotice | undefined;
+  /** A merge that stopped on conflicts. */
+  conflictDrop: { ticket: Ticket; runId: string; files: string[] } | undefined;
+  clearConflictDrop: () => void;
   clearBlockedDrop: () => void;
   clearMissingDrop: () => void;
   clearResolvingNotice?: () => void;
@@ -78,33 +67,16 @@ export interface BoardCtx {
 export interface DrawerCtx {
   ticket: Ticket;
   allTickets: Ticket[];
-  run: Run | undefined;
-  conflictFallback?: ConflictHoldFallback | null;
-  primaryAction: DrawerPrimaryAction;
   title: string;
   setTitle: (value: string) => void;
   body: string;
   setBody: (value: string) => void;
   priority: number;
   setPriority: (value: number) => void;
-  persona: AgentPersona;
-  setPersona: (value: AgentPersona) => void;
-  permissionMode: PermissionMode;
-  setPermissionMode: (value: PermissionMode) => void;
-  followUp: string;
-  setFollowUp: (value: string) => void;
-  viewTab: DrawerView;
-  setViewTab: (value: DrawerView) => void;
   dirty: boolean;
   busyAction: string | undefined;
   setBusyAction: (value: string | undefined) => void;
-  confirmStart: boolean;
   save: () => Promise<void>;
-  startRun: () => void;
-  sendFollowUp: () => Promise<void>;
-  runAction: (name: 'resume' | 'stop') => Promise<void>;
   onChanged: (ticket: Ticket) => void;
   onMove: (status: TicketStatus) => void;
-  onDiscard: () => Promise<void>;
-  onAccept: (opts?: { force?: boolean }) => Promise<void>;
 }

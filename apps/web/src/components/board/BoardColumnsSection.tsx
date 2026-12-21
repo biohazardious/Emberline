@@ -1,5 +1,8 @@
 import { type DragEvent, useState } from 'react';
 import { EMPTY_BOARD_FILTER } from '../../boardFilter';
+import { Link } from 'wouter';
+import { shortFileList } from '../../holdRecovery';
+import { runPath } from '../../projectPaths';
 import { blockingMessage, unmergeableText } from '../../reviewComments';
 import { BoardBulkBar } from '../BoardBulkBar';
 import { BOARD_COLUMNS, TicketCard } from '../BoardCard';
@@ -43,6 +46,8 @@ export function BoardColumnsSection({
     clearBlockedDrop,
     clearMissingDrop,
     clearResolvingNotice,
+    conflictDrop,
+    clearConflictDrop,
     moveTicket,
     openTicket,
   } = ctx;
@@ -90,6 +95,20 @@ export function BoardColumnsSection({
           </button>
           <button type="button" className="btn btn-sm btn-ghost" onClick={clearBlockedDrop}>
             Cancel
+          </button>
+        </div>
+      )}
+      {conflictDrop && (
+        <div className="banner banner-warn board-blocked-drop" role="alert">
+          <span>
+            {conflictDrop.ticket.key} conflicts with main in {shortFileList(conflictDrop.files)}. Nothing was
+            merged.
+          </span>
+          <Link href={runPath(conflictDrop.runId, 'changes')} className="btn btn-sm">
+            Open run
+          </Link>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={clearConflictDrop}>
+            Dismiss
           </button>
         </div>
       )}

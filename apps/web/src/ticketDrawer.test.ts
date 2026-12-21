@@ -1,12 +1,11 @@
 // @vitest-environment happy-dom
 import type { Run, Ticket, TicketStatus } from '@emberline/protocol';
 import { createElement } from 'react';
-import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
-import { apiRoutes, cleanup, click, getButton, queryButton, renderDom } from './domRender';
+import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, waitFor } from './domRender';
 import { TicketDrawer } from './components/board/TicketDrawer';
-import { DrawerMergeError } from './reviewComments';
 import { testRun } from './testRun';
 
 // Nothing the drawer reads on its own matters here; every read fails as a 404.
@@ -38,67 +37,71 @@ const ticket = (status: TicketStatus): Ticket => ({
   updatedAt: '2026-10-23T10:00:00.000Z',
 });
 
-const BLOCKED = '1 blocking comment is open.';
-let onAccept: Mock<() => Promise<void>>;
-const finished = testRun('r1', { status: { kind: 'ready', reason: 'finished' } });
-const drawer = (status: TicketStatus, run: Run | undefined = finished) =>
+const finished = testRun('r1', {
+  ticketId: 't1',
+  endedAt: '2026-12-01T10:00:00.000Z',
+  status: { kind: 'ready', reason: 'finished' },
+});
+const onMove = vi.fn();
+const drawer = (status: TicketStatus, run?: Run, patch: Partial<Ticket> = {}) =>
   createElement(TicketDrawer, {
-    ticket: ticket(status),
+    ticket: { ...ticket(status), ...patch },
     allTickets: [ticket(status)],
     run,
     onClose: () => undefined,
     onChanged: () => undefined,
     armStart: 0,
-    onMove: () => undefined,
+    onMove,
     onDiscard: () => Promise.resolve(),
-    onAccept,
   });
 
+let runs: Run[];
+let started: unknown[];
 beforeEach(() => {
-  onAccept = vi.fn(() => Promise.reject(new DrawerMergeError(BLOCKED, 'merge_anyway')));
-  vi.mocked(api).mockImplementation(apiRoutes({}));
+  runs = [];
+  started = [];
+  vi.mocked(api).mockImplementation(
+    apiRoutes({
+      'GET /api/runs': () => runs,
+      'POST /api/tickets/t1/start': (body) => {
+        started.push(body);
+        return { ticket: ticket('in_progress'), run: testRun('r9') };
+      },
+    }),
+  );
 });
 afterEach(cleanup);
 
-const shown = () => ({
-  error: document.body.querySelector('.form-error')?.textContent ?? null,
-  mergeAnyway: queryButton('Merge anyway') !== null,
-});
-
-describe('TicketDrawer: a failed Accept and merge (L-13)', () => {
-  it('offers its step while the ticket stays put', async () => {
-    const view = await renderDom(drawer('review'));
-    await click(getButton('Accept and merge'));
-    expect(onAccept).toHaveBeenCalledTimes(1);
-    expect(shown()).toEqual({ error: BLOCKED, mergeAnyway: true });
-    await view.rerender(drawer('review'));
-    expect(shown()).toEqual({ error: BLOCKED, mergeAnyway: true });
+describe('TicketDrawer', () => {
+  it('starts a new task and opens its run', async () => {
+    await renderDom(drawer('ready'));
+    await click(getButton('Start'));
+    await waitFor(() => expect(location.pathname).toBe('/runs/r9'));
+    expect(started).toEqual([{ permissionMode: 'default', persona: 'coder' }]);
   });
 
-  it('retires the step and its sentence on a move, and they do not come back with the ticket', async () => {
-    const view = await renderDom(drawer('review'));
-    await click(getButton('Accept and merge'));
-    expect(onAccept).toHaveBeenCalledTimes(1);
-    expect(shown()).toEqual({ error: BLOCKED, mergeAnyway: true });
-    await view.rerender(drawer('in_progress'));
-    expect(shown()).toEqual({ error: null, mergeAnyway: false });
-    await view.rerender(drawer('review'));
-    expect(shown()).toEqual({ error: null, mergeAnyway: false });
-  });
-});
-
-describe('TicketDrawer: the way to Done (UX-06)', () => {
-  it('merges only what has a branch; a task without one is marked done', async () => {
-    const view = await renderDom(drawer('review'));
-    expect(queryButton('Accept and merge')).not.toBeNull();
-    await view.rerender(drawer('review', { ...finished, branch: null }));
-    expect(queryButton('Accept and merge')).toBeNull();
-    expect(queryButton('Mark done')).not.toBeNull();
+  it('says what a task waits for, and starts it anyway only on a second click', async () => {
+    const blockedBy = [{ id: 't0', key: 'EL-0', title: 'First', status: 'in_progress' as const }];
+    await renderDom(drawer('ready', undefined, { blockedBy }));
+    await click(getButton('Start'));
+    expect(started).toEqual([]);
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe('Still waiting for EL-0.');
+    await click(getButton('Start anyway'));
+    await waitFor(() => expect(started).toHaveLength(1));
   });
 
-  it('is not offered while the agent works', async () => {
+  it('leads to the run of a task that has one, and lists the earlier ones', async () => {
+    runs = [finished, testRun('r0', { ticketId: 't1', createdAt: '2026-11-01T09:00:00.000Z' })];
+    await renderDom(drawer('review', finished));
+    expect(document.querySelector('#drawer-run')?.getAttribute('href')).toBe('/runs/r1');
+    await waitFor(() => expect(queryButton('Earlier runs (1)')).not.toBeNull());
+    await click(getButton('Earlier runs (1)'));
+    expect(document.querySelector('.drawer-runs a')?.getAttribute('href')).toBe('/runs/r0');
+    expect(queryButton('Start a new run')).not.toBeNull();
+  });
+
+  it('offers no start while the agent works', async () => {
     await renderDom(drawer('in_progress', testRun('r1')));
-    expect(queryButton('Accept and merge')).toBeNull();
-    expect(queryButton('Mark done')).toBeNull();
+    expect(document.querySelector('#drawer-start')).toBeNull();
   });
 });

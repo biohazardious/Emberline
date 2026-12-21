@@ -64,8 +64,8 @@ describe('syncWorktreeOutcome', () => {
       resolution: 'agent_resolving',
       text: 'The agent is merging main and resolving 2 conflicts; the ticket merges when it finishes',
       runId: 'run-42',
-      href: '/runs/run-42/review',
-      linkLabel: 'Open run →',
+      href: '/runs/run-42',
+      linkLabel: 'Open run',
     });
 
     const singular = syncWorktreeOutcome(
@@ -97,8 +97,8 @@ describe('syncWorktreeOutcome', () => {
       resolution: 'resolver_started',
       text: 'The agent is merging main and resolving 3 conflicts; the ticket merges when it finishes',
       runId: 'run-resolver-99',
-      href: '/runs/run-resolver-99/review',
-      linkLabel: 'Open resolver run →',
+      href: '/runs/run-resolver-99',
+      linkLabel: 'Open that run',
     });
   });
 
@@ -109,8 +109,8 @@ describe('syncWorktreeOutcome', () => {
     expect(out).toMatchObject({
       kind: 'resolving',
       runId: 'run-old',
-      href: '/runs/run-old/review',
-      linkLabel: 'Open run →',
+      href: '/runs/run-old',
+      linkLabel: 'Open run',
     });
   });
 

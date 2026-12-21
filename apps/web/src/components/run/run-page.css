@@ -1,0 +1,277 @@
+/* A run's page. The view scrolls; the head and the box to write in stay where they are. */
+
+.run-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.run-page .page-frame {
+  min-height: 0;
+}
+
+.run-page .page-frame-head {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.run-page .page-frame-title {
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
+
+.run-page .ui-page-title {
+  overflow-wrap: anywhere;
+}
+
+.run-page .page-views {
+  flex: none;
+}
+
+.run-page .page-frame-actions {
+  flex: none;
+}
+
+.run-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  font-size: 0.8125rem;
+}
+
+.run-meta a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.run-meta .status-label {
+  align-items: center;
+}
+
+.run-notice {
+  margin: 0;
+  max-width: 76ch;
+}
+
+.run-activity {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.run-turns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  max-width: 800px;
+  padding: 8px 0 24px;
+}
+
+.run-turns > .muted {
+  margin: 0;
+}
+
+.turn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.turn > * {
+  margin: 0;
+}
+
+.turn-prompt {
+  justify-self: end;
+  max-width: min(100%, 62ch);
+  padding: 10px 14px;
+  border-radius: 14px 14px 4px;
+  background: var(--surface-2);
+}
+
+.turn-prompt-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.turn-steps summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.turn-steps > summary::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin: 0 3px;
+  border: solid currentcolor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+
+.turn-steps[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.turn-steps summary:hover {
+  color: var(--text);
+}
+
+.turn-steps ol {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0 5px;
+  padding: 0 0 0 16px;
+  border-left: 1px solid var(--border);
+  list-style: none;
+  font-size: 0.8125rem;
+}
+
+.turn-steps li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.turn-steps li summary {
+  display: list-item;
+  color: inherit;
+}
+
+.turn code {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+}
+
+.turn-step-word,
+.turn-now {
+  color: var(--muted);
+}
+
+.turn-now {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.turn-note {
+  max-width: 76ch;
+  padding: 4px 0;
+  white-space: pre-wrap;
+}
+
+.turn-failed {
+  color: var(--bad);
+}
+
+.turn-error {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.turn-check p {
+  margin: 0 0 8px;
+}
+
+.turn-check code {
+  overflow-wrap: anywhere;
+}
+
+.turn-check pre,
+.turn-steps pre {
+  max-height: 320px;
+  overflow: auto;
+  margin: 0;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.turn-made {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.turn-made a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.turn-passed {
+  color: var(--ok);
+}
+
+.turn-files {
+  overflow-wrap: anywhere;
+}
+
+.run-changes {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.run-dock {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  max-width: 800px;
+  max-height: 60%;
+  overflow-y: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.run-page[data-view='terminal'] .run-dock {
+  max-width: none;
+  border-top: 0;
+  padding-top: 0;
+}
+
+.run-pin {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--ember-wash);
+}
+
+.run-wait {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.run-wait p {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .run-page .page-frame-head {
+    gap: 8px;
+  }
+
+  .run-turns {
+    gap: 24px;
+  }
+
+  .run-pin {
+    padding: 12px;
+  }
+}

@@ -10,7 +10,7 @@ import type {
 } from '@emberline/protocol';
 import { withHint } from '@emberline/protocol';
 import { ApiRequestError, errorMessage } from './api';
-import { projectPath } from './projectPaths';
+import { projectPath, runPath } from './projectPaths';
 
 /** The Docker page's groups, in display order. */
 export const DOCKER_GROUPS: { kind: DockerOwnerKind; label: string; hint: string }[] = [
@@ -90,7 +90,7 @@ export function ownerSummary(owner: DockerProjectOwner): OwnerSummary {
         prefix: owner.kind === 'agent' ? 'Agent of' : 'Preview of',
         text: runOwnerName(owner),
         detail: detail || null,
-        href: `/runs/${owner.runId}/review`,
+        href: runPath(owner.runId),
       };
     }
     case 'main':

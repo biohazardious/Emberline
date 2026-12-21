@@ -1,35 +1,13 @@
-import type { RunRecovery, RecoverySuggestion } from '@emberline/protocol';
+import type { RecoverySuggestion } from '@emberline/protocol';
 import { describe, expect, it } from 'vitest';
 import {
   deliveryNote,
   discardConfirm,
   initialAnswerText,
   recoverErrorText,
-  recoveryHeading,
   recoveryApplies,
   sentenceCase,
-  visibleSuggestions,
 } from './holdRecovery';
-
-const sug = (kind: RecoverySuggestion['kind'], prompt: string | null = null): RecoverySuggestion => ({
-  id: kind,
-  kind,
-  label: kind,
-  detail: null,
-  prompt,
-  files: [],
-  commands: [],
-});
-const rec = (
-  kinds: RecoverySuggestion['kind'][],
-  delivery: RunRecovery['delivery'] = 'session',
-): RunRecovery => ({
-  hold: 'merge_failed',
-  label: 'Merge failed',
-  why: 'main moved',
-  delivery,
-  suggestions: kinds.map((k) => sug(k, k === 'prompt' ? 'fix it' : null)),
-});
 
 describe('deliveryNote', () => {
   it('says where the prompt went', () => {
@@ -72,35 +50,6 @@ describe('recoverErrorText', () => {
   });
 });
 
-describe('visibleSuggestions', () => {
-  const shown = (r: RunRecovery, have: Parameters<typeof visibleSuggestions>[1]) =>
-    visibleSuggestions(r, have).map((s) => `${s.kind}${s.onTicket ? '@ticket' : ''}`);
-
-  it('drops discard and merge without callbacks or a ticket', () => {
-    const r = rec(['prompt', 'discard', 'merge', 'manual']);
-    expect(shown(r, {})).toEqual(['prompt', 'manual']);
-    expect(shown(r, { onDiscard: true })).toEqual(['prompt', 'discard', 'manual']);
-    expect(shown(r, { onDiscard: true, onMerge: true })).toEqual(['prompt', 'discard', 'merge', 'manual']);
-  });
-  it('without callbacks, offers discard and merge on the ticket, keeping label and detail', () => {
-    const r = rec(['discard', 'prompt', 'merge']);
-    r.suggestions[0]!.detail = 'EL-10 already added these files (3 of 3 conflicts)';
-    expect(shown(r, { ticket: true })).toEqual(['discard@ticket', 'prompt', 'merge@ticket']);
-    expect(visibleSuggestions(r, { ticket: true })[0]).toMatchObject({
-      label: 'discard',
-      detail: 'EL-10 already added these files (3 of 3 conflicts)',
-    });
-    expect(shown(r, { ticket: true, onDiscard: true, onMerge: true })).toEqual([
-      'discard',
-      'prompt',
-      'merge',
-    ]);
-  });
-  it('is empty for a null recovery', () => {
-    expect(visibleSuggestions(null, {})).toEqual([]);
-  });
-});
-
 describe('sentenceCase', () => {
   it('capitalises and ends with a period', () => {
     expect(sentenceCase('main moved on')).toBe('Main moved on.');
@@ -118,14 +67,6 @@ describe('recoveryApplies', () => {
   });
 });
 
-describe('recoveryHeading', () => {
-  it('drops the hold label in the compact Inbox row and keeps it elsewhere', () => {
-    expect(recoveryHeading(rec(['prompt']), true).label).toBeNull();
-    expect(recoveryHeading(rec(['prompt']), false).label).toBe('Merge failed');
-    expect(recoveryHeading(rec(['prompt']), true).why).toBe('Main moved.');
-  });
-});
-
 describe('discardConfirm', () => {
   it("asks with the suggestion's own label, so it never contradicts the button or its detail", () => {
     expect(discardConfirm({ label: 'Close as not needed' })).toEqual({
@@ -137,6 +78,16 @@ describe('discardConfirm', () => {
       confirm: 'Yes, discard this work',
     });
   });
+});
+
+const sug = (kind: RecoverySuggestion['kind'], prompt: string | null = null): RecoverySuggestion => ({
+  id: kind,
+  kind,
+  label: kind,
+  detail: null,
+  prompt,
+  files: [],
+  commands: [],
 });
 
 describe('initialAnswerText', () => {

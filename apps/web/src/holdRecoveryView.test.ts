@@ -32,6 +32,7 @@ const rec = (delivery: RunRecovery['delivery']): RunRecovery => ({
   ],
 });
 
+const noop = () => undefined;
 const render = (data: RunRecovery, props: Partial<ComponentProps<typeof HoldRecovery>> = {}) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   client.setQueryData(['run-recovery', 'r1'], data);
@@ -39,7 +40,16 @@ const render = (data: RunRecovery, props: Partial<ComponentProps<typeof HoldReco
     createElement(
       QueryClientProvider,
       { client },
-      createElement(Router, { ssrPath: '/', children: createElement(HoldRecovery, { run, ...props }) }),
+      createElement(Router, {
+        ssrPath: '/',
+        children: createElement(HoldRecovery, {
+          run,
+          onAnswer: noop,
+          onDiscard: noop,
+          onMerge: noop,
+          ...props,
+        }),
+      }),
     ),
   );
 };
@@ -51,17 +61,11 @@ describe('HoldRecovery', () => {
     expect(html).not.toContain('hold-recovery-form');
     expect(html).not.toContain('<textarea');
   });
-  it("drops the hold's label only where the caller says it shows it already", () => {
-    const onAnswer = () => undefined;
-    expect(render(rec('session'))).toContain('<strong>Merge failed</strong>');
-    expect(render(rec('session'), { onAnswer })).toContain('<strong>Merge failed</strong>');
-    expect(render(rec('session'), { onAnswer, hideLabel: true })).not.toContain('Merge failed');
-  });
   it('keeps the Copy fallback when the run cannot take a prompt', () => {
     expect(render(rec('none'))).toContain('Copy: Rebase it');
   });
 
-  it('links wait_for_agent and wait_for_resolver suggestions to the resolving run review', () => {
+  it('links wait_for_agent and wait_for_resolver suggestions to the resolving run', () => {
     const agentRec: RunRecovery = {
       hold: 'merge_failed',
       label: 'Merge failed',
@@ -80,7 +84,7 @@ describe('HoldRecovery', () => {
       ],
     };
     const agentHtml = render(agentRec);
-    expect(agentHtml).toContain('href="/runs/r1/review"');
+    expect(agentHtml).toContain('href="/runs/r1"');
     expect(agentHtml).toContain('>Wait for the agent</a>');
 
     const resolverRec: RunRecovery = {
@@ -100,7 +104,7 @@ describe('HoldRecovery', () => {
     const resolverHtml = render(resolverRec, {
       run: { ...run, handedOffTo: 'r-succ-99' } as unknown as Run,
     });
-    expect(resolverHtml).toContain('href="/runs/r-succ-99/review"');
+    expect(resolverHtml).toContain('href="/runs/r-succ-99"');
     expect(resolverHtml).toContain('>Wait for resolver run r-succ-9</a>');
   });
 });

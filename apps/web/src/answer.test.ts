@@ -7,22 +7,19 @@ import {
   answerErrorText,
   answerOffered,
   answerProblems,
-  answerTarget,
   canSend,
   chipAnswers,
   chipSends,
   clearDraft,
-  handleDialogKey,
   loadDraft,
   optionChoice,
   refreshAfterAnswer,
   saveDraft,
-  startText,
   suggestionAction,
   withOption,
-} from './answerDialog';
+} from './answer';
 import { droppedFiles } from './components/wizard/materials';
-import { questionQuery } from './components/useAnswerDialog';
+import { questionQuery } from './components/run/useAnswer';
 
 type Stub = {
   getItem: (k: string) => string | null;
@@ -232,35 +229,6 @@ describe('suggestionAction', () => {
   });
 });
 
-describe('startText', () => {
-  it("opens with the run's draft when the caller gives no prompt or an empty one", () => {
-    saveDraft('r1', 'my draft');
-    expect(startText('', 'r1')).toBe('my draft');
-    expect(startText(undefined, 'r1')).toBe('my draft');
-  });
-  it("a suggestion's prompt wins over the draft", () => {
-    saveDraft('r1', 'my draft');
-    expect(startText('Fix the checks.', 'r1')).toBe('Fix the checks.');
-  });
-});
-
-describe('answerTarget', () => {
-  it('follows the latest copy of the run, and keeps the opened one once it leaves the list', () => {
-    const opened = { id: 'r1', v: 1 };
-    expect(
-      answerTarget(
-        [
-          { id: 'r2', v: 1 },
-          { id: 'r1', v: 2 },
-        ],
-        opened,
-      ),
-    ).toEqual({ id: 'r1', v: 2 });
-    expect(answerTarget([{ id: 'r2', v: 1 }], opened)).toBe(opened);
-    expect(answerTarget(undefined, opened)).toBe(opened);
-  });
-});
-
 describe('answerOffered', () => {
   const run = (reason: string) =>
     ({
@@ -369,7 +337,7 @@ describe('questionQuery', () => {
       id: 'r1',
       attention: { reason: 'question', detail: null, since: '2026-10-23T10:00:00.000Z', occurrence },
     }) as never;
-  it('is per question, and kept no longer than the dialog shows it', () => {
+  it('is per question, and kept no longer than it is on screen', () => {
     expect(questionQuery(run('r1:question:e1')).queryKey).not.toEqual(
       questionQuery(run('r1:question:e2')).queryKey,
     );
@@ -406,35 +374,5 @@ describe('droppedFiles', () => {
     const { added, problems } = addAnswerFiles([], candidates);
     expect(added.map((m) => m.name)).toEqual(['a.txt']);
     expect(problems).toEqual(['pictures is a folder. Add the files inside it instead.']);
-  });
-});
-
-describe('handleDialogKey', () => {
-  const key = (k: string) => {
-    const calls: string[] = [];
-    return {
-      calls,
-      event: {
-        key: k,
-        shiftKey: false,
-        preventDefault: () => calls.push('prevent'),
-        stopPropagation: () => calls.push('stop'),
-      },
-    };
-  };
-  it('Escape dismisses the dialog and goes no further (the ticket drawer stays open)', () => {
-    const { calls, event } = key('Escape');
-    let dismissed = 0;
-    handleDialogKey(event, null, () => dismissed++);
-    expect(dismissed).toBe(1);
-    expect(calls).toEqual(['prevent', 'stop']);
-  });
-  it('Tab stays with the dialog; other keys pass through', () => {
-    const tab = key('Tab');
-    handleDialogKey(tab.event, null, () => undefined);
-    expect(tab.calls).toEqual(['stop']);
-    const other = key('a');
-    handleDialogKey(other.event, null, () => undefined);
-    expect(other.calls).toEqual([]);
   });
 });

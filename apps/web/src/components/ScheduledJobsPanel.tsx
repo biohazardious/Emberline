@@ -13,6 +13,7 @@ import { api, errorMessage } from '../api';
 import { HelpHint } from './ui/HelpHint';
 import { Switch } from './ui/Switch';
 import '../pages/dashboard-ux.css';
+import { runPath } from '../projectPaths';
 
 interface Props {
   projects: Project[];
@@ -342,7 +343,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
                 {job.overlapPolicy === 'queue' && <span className="badge badge-soft">queues overlaps</span>}
                 <span className="row-meta mono">Next: {formatInZone(job.nextRunAt, job.timeZone)}</span>
                 {job.lastRunId && (
-                  <Link href={`/runs/${job.lastRunId}/review`} className="badge mono">
+                  <Link href={runPath(job.lastRunId)} className="badge mono">
                     last run
                   </Link>
                 )}

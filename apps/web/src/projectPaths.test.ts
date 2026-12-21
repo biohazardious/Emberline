@@ -26,7 +26,7 @@ describe('switchProjectPath', () => {
       '/fleet',
       '/docker',
       '/settings',
-      '/runs/r1/review',
+      '/runs/r1',
       '/terminals/t1',
       '/projects',
       '/projects/',
@@ -104,6 +104,7 @@ describe('movedPath', () => {
     ['/projects/p2/board', 'ticket=t1', '/projects/p2/tasks?ticket=t1'],
     ['/projects/p2/roadmap', '', '/projects/p2/tasks?view=plan'],
     ['/projects/p2/outputs', 'run=r1', '/projects/p2/code?run=r1&view=builds'],
+    ['/runs/r1/review', '', '/runs/r1?view=changes'],
     ['/projects/p2/browser', '', '/projects/p2/code?view=browser'],
   ])('%s?%s is now %s', (path, search, now) => {
     expect(movedPath(path, search, 'p1')).toBe(now);
@@ -117,7 +118,7 @@ describe('movedPath', () => {
     '/projects/p1/code',
     '/projects/p1/git',
     '/projects/p1/settings',
-    '/runs/r1/review',
+    '/runs/r1',
     '/terminals/t1',
     '/projects/p1/constructor',
   ])('%s stays', (path) => {

@@ -1,4 +1,4 @@
-/** The Answer dialog's state that is not markup: drafts, limits, error text. */
+/** Answering a run, without the markup: drafts, limits, error text. */
 import {
   ANSWER_LIMITS,
   type Run,
@@ -13,7 +13,6 @@ import {
   type MaterialCandidate,
   type WizardMaterial,
 } from './components/wizard/materials';
-import { trapTab } from './focusTrap';
 import { recoverErrorText } from './holdRecovery';
 
 const DRAFT_PREFIX = 'emberline.answerDraft.';
@@ -102,17 +101,6 @@ export const answerOffered = (
   recovery: Pick<RunRecovery, 'delivery'> | null | undefined,
 ): boolean => !!run.attention && ANSWERABLE.has(run.attention.reason) && recovery?.delivery !== 'none';
 
-/**
- * The run an open Answer dialog shows: its latest copy, or the one it opened with once the run left
- * the list (it stopped waiting). The dialog stays open either way, so the person's files are not lost.
- */
-export const answerTarget = <R extends Pick<Run, 'id'>>(runs: readonly R[] | undefined, opened: R): R =>
-  runs?.find((r) => r.id === opened.id) ?? opened;
-
-/** What the answer box opens with: a suggestion's prompt when there is one, else the run's draft. */
-export const startText = (initialText: string | undefined, runId: string): string =>
-  initialText || loadDraft(runId);
-
 export const canSend = (text: string, files: readonly WizardMaterial[], busy: boolean): boolean =>
   !busy && (text.trim().length > 0 || files.length > 0);
 
@@ -132,7 +120,7 @@ const RECOVERY_CODES: ReadonlySet<string> = new Set([
   'agent_removed',
 ]);
 
-/** Core's own messages are plain sentences; the states the dialog explains itself and recovery's refusals are mapped. */
+/** Core's own messages are plain sentences; the states this page explains itself and recovery's refusals are mapped. */
 export function answerErrorText(code: string, message: string): string {
   if (RECOVERY_CODES.has(code)) return recoverErrorText(code, message);
   switch (code) {
@@ -204,7 +192,7 @@ export function optionChoice(
   return { send: false, text: withOption(text, option.label, placed), placed: option.label };
 }
 
-/** A problem with an attached file, shown in the dialog's live region. */
+/** A problem with an attached file, shown in the box's live region. */
 export interface AnswerProblem {
   id: number;
   text: string;
@@ -223,26 +211,7 @@ export function refreshAfterAnswer(
   client.removeQueries({ queryKey: ['run-question', runId] });
 }
 
-/**
- * The dialog's keydown, registered on window in the capture phase: Escape and a trapped Tab stop
- * there, so a drawer or page behind the dialog never sees them (the ticket drawer closes on Escape).
- */
-export function handleDialogKey(
-  event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'preventDefault' | 'stopPropagation'>,
-  container: HTMLElement | null,
-  dismiss: () => void,
-): void {
-  if (event.key === 'Escape') {
-    event.preventDefault();
-    event.stopPropagation();
-    dismiss();
-  } else if (event.key === 'Tab') {
-    event.stopPropagation();
-    trapTab(container, event as KeyboardEvent);
-  }
-}
-
-/** What a suggestion does when it lands: nothing once the dialog closed or the answer went out, else fill or ask. */
+/** What a suggestion does when it lands: nothing once the box is gone or the answer went out, else fill or ask. */
 export function suggestionAction(closed: boolean, text: string): 'ignore' | 'fill' | 'ask' {
   if (closed) return 'ignore';
   return text.trim() ? 'ask' : 'fill';

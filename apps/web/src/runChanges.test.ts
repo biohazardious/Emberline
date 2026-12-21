@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiRequestError } from './api';
 import type * as ApiModule from './api';
 import { cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
-import { ReviewPage } from './pages/ReviewPage';
+import { RunChanges } from './components/run/RunChanges';
 import { testStatus } from './testStatus';
 
 vi.mock('./api', async (importOriginal) => ({
@@ -73,7 +73,7 @@ function pressKey(key: string, init: KeyboardEventInit = {}) {
   });
 }
 
-describe('ReviewPage: 300-file virtualised tree, inline merge gate, and keyboard shortcuts', () => {
+describe('RunChanges: 300-file virtualised tree, inline merge gate, and keyboard shortcuts', () => {
   let files: DiffFile[];
   let comments: ReviewComment[];
   let fileDiffRequests: string[];
@@ -217,7 +217,9 @@ describe('ReviewPage: 300-file virtualised tree, inline merge gate, and keyboard
   });
 
   it('virtualises a 300-file tree, shows per-file counts & inline merge gate links, and handles shortcuts', async () => {
-    await renderDom(createElement(ReviewPage, { id: 'r-300' }), { path: '/runs/r-300/review' });
+    await renderDom(createElement(RunChanges, { run: runDetail }), {
+      path: '/runs/r-300?view=changes',
+    });
 
     await waitFor(() => {
       const activePath = document.querySelector('[data-testid="active-diff-path"]');

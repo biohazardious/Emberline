@@ -1,0 +1,130 @@
+import type { Run, RunDetail, RunTimeline } from '@emberline/protocol';
+import { type UseQueryResult, useQuery } from '@tanstack/react-query';
+import { useLayoutEffect, useRef } from 'react';
+import { Link } from 'wouter';
+import { formatAgentDisplayName } from '../../agentLabel';
+import { api } from '../../api';
+import { runPath } from '../../projectPaths';
+import { unreadableText } from '../../runTurns';
+import { useNow } from '../../time';
+import { ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
+import { BuildOutputsList, LastScreen } from '../RunOutcome';
+import { Disclosure } from '../ui/Disclosure';
+import { AttemptChain } from './AttemptChain';
+import { RunEventTimeline } from './RunEventTimeline';
+import { TurnCard } from './TurnCard';
+
+/** How often Activity reads on while the agent works. */
+const LIVE_MS = 2_500;
+/** Closer to the end than this counts as reading along. */
+const NEAR_END_PX = 80;
+
+export function useRunTimeline(run: Run | undefined): UseQueryResult<RunTimeline> {
+  const working = run?.status.kind === 'working';
+  return useQuery({
+    // A new state is a new look: what the agent said last is there at once.
+    queryKey: ['run-timeline', run?.id, run?.stateChangedAt],
+    queryFn: () => api<RunTimeline>(`/api/runs/${run!.id}/timeline`),
+    enabled: run !== undefined,
+    placeholderData: (before, query) => (query?.queryKey[1] === run?.id ? before : undefined),
+    refetchInterval: working ? LIVE_MS : false,
+  });
+}
+
+/** Says that the agent's log could not be read, wherever the run is open. */
+export function LogNotice({ run, timeline }: { run: Run; timeline: RunTimeline | undefined }) {
+  if (!timeline?.logUnreadable) return null;
+  return (
+    <p className="run-notice" role="status">
+      {unreadableText(formatAgentDisplayName(run.agent), timeline.logUnreadable)}
+    </p>
+  );
+}
+
+/** The run as a conversation: each message, what the agent did, and what it answered. */
+export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryResult<RunTimeline> }) {
+  const now = useNow(1_000);
+  const scroller = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
+  const { data } = timeline;
+  const working = run.status.kind === 'working';
+
+  // Reading along: new steps push the end down only while the reader is at the end.
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el && following.current) el.scrollTop = el.scrollHeight;
+  }, [data]);
+
+  const detail = useQuery({
+    queryKey: ['run-last-screen', run.id, run.stateChangedAt],
+    queryFn: () => api<RunDetail>(`/api/runs/${run.id}`),
+    enabled: Boolean(run.endedAt) && !run.terminalId,
+  });
+
+  return (
+    <div
+      ref={scroller}
+      className="run-activity"
+      role="region"
+      aria-label="Activity"
+      tabIndex={0}
+      onScroll={(e) => {
+        const el = e.currentTarget;
+        following.current = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_END_PX;
+      }}
+    >
+      <div className="run-turns">
+        {timeline.error && !data && (
+          <ViewErrorBanner
+            compact
+            label="Could not load the activity"
+            error={timeline.error}
+            onRetry={async () => void (await timeline.refetch())}
+          />
+        )}
+        <AttemptChain run={run} />
+        {timeline.isPending && <ViewLoadingState label="Loading the activity…" />}
+        {data && (
+          <>
+            {data.turnsOmitted > 0 && (
+              <p className="muted">
+                {data.turnsOmitted} earlier messages are not shown.
+                {run.terminalId && (
+                  <>
+                    {' '}
+                    <Link href={runPath(run.id, 'terminal')}>Open the terminal</Link> for all of it.
+                  </>
+                )}
+              </p>
+            )}
+            {data.turns.map((turn, i) => (
+              <TurnCard
+                key={turn.id}
+                runId={run.id}
+                turn={turn}
+                active={working && i === data.turns.length - 1 && !turn.endedAt}
+                now={now}
+              />
+            ))}
+            {data.turns.length === 0 && (
+              <p className="muted">
+                {run.status.reason === 'first_message'
+                  ? 'The agent waits for your first message.'
+                  : run.endedAt
+                    ? 'The agent did nothing in this run.'
+                    : 'Nothing yet.'}
+              </p>
+            )}
+          </>
+        )}
+        <BuildOutputsList runId={run.id} refreshKey={run.stateChangedAt} />
+        {detail.data?.lastScreen && <LastScreen text={detail.data.lastScreen} />}
+        {!timeline.isPending && (
+          <Disclosure label="Event log">
+            <RunEventTimeline run={run} />
+          </Disclosure>
+        )}
+      </div>
+    </div>
+  );
+}

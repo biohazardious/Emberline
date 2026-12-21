@@ -1,6 +1,5 @@
 import type { Run, RunEvent } from '@emberline/protocol';
 import { formatAgentDisplayName } from '../../agentLabel';
-import { AGENT_REMOVED_TEXT } from '../../holdRecovery';
 
 export interface StageTemplate {
   id: string;
@@ -39,25 +38,6 @@ export const STAGE_TEMPLATES: StageTemplate[] = [
       'Review your git diff critically for edge cases, security issues, or unintended changes. Fix anything questionable and summarize what was done.',
   },
 ];
-
-export { formatAgentDisplayName };
-
-export function formatAgentResumePlaceholder(agent?: string | null): string {
-  switch (agent) {
-    case 'antigravity':
-      return 'Continue the ended session (agy --continue)…';
-    case 'gemini':
-      return AGENT_REMOVED_TEXT;
-    case 'codex':
-      return 'Continue the ended session (codex)…';
-    case 'copilot':
-      return 'Continue the ended session (copilot)…';
-    case 'aider':
-      return 'Continue the ended session (aider)…';
-    default:
-      return 'Continue the ended session (claude --resume)…';
-  }
-}
 
 /** The tool and the one line shown under a run event. */
 export function payloadSummary(payload: unknown): { tool?: string; detail?: string } {

@@ -1,0 +1,103 @@
+import type { Run } from '@emberline/protocol';
+import { useQueryClient } from '@tanstack/react-query';
+import { type RefObject, useState } from 'react';
+import { Link } from 'wouter';
+import { answerOffered } from '../../answer';
+import { api, errorMessage } from '../../api';
+import { recoveryApplies } from '../../holdRecovery';
+import { canResumeNow } from '../../homeGroups';
+import { liveKeys, useRuns } from '../../hooks/liveData';
+import { runPath } from '../../projectPaths';
+import { statusLine } from '../../runStatus';
+import { useNow } from '../../time';
+import { useRunRecovery } from '../HoldRecovery';
+import { HandoffMenu } from '../QuotaLanes';
+import { AskPanel } from './AskPanel';
+import { MessageBox, takesMessage } from './MessageBox';
+
+/** What a waiting run waits for, with the way to not wait. */
+function WaitRow({ run }: { run: Run }) {
+  const client = useQueryClient();
+  const now = useNow(30_000);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const resume = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await api(`/api/runs/${run.id}/resume`, 'POST', {});
+      await client.invalidateQueries({ queryKey: liveKeys.runs });
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="run-wait">
+      <p>{statusLine(run.status, now)}</p>
+      {canResumeNow(run) && (
+        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void resume()}>
+          Resume now
+        </button>
+      )}
+      <HandoffMenu run={run} />
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Below the run: what it asks, what it waits for, and a box to write to the agent. */
+export function RunDock({
+  run,
+  onTask,
+  pinRef,
+  handoff,
+  prepared,
+}: {
+  run: Run;
+  onTask: boolean;
+  pinRef: RefObject<HTMLDivElement | null>;
+  /** Handing off was picked from More. */
+  handoff: boolean;
+  prepared?: { text: string };
+}) {
+  const recovery = useRunRecovery(run);
+  const { runs } = useRuns();
+  const { kind, reason } = run.status;
+  const needsYou = kind === 'needs_you';
+  const waits = kind === 'waiting' && reason !== 'first_message';
+  // One box at a time: an answer is written in the question's own.
+  const asks = needsYou && (answerOffered(run, recovery.data) || recoveryApplies(run));
+  const next =
+    reason === 'handed_off' || reason === 'superseded'
+      ? (run.handedOffTo ?? runs?.find((r) => r.predecessorRunId === run.id)?.id)
+      : undefined;
+  const message = !asks && !next && takesMessage(run);
+  if (!needsYou && !waits && !next && !message && !handoff) return null;
+
+  return (
+    <div className="run-dock">
+      {needsYou && (
+        <div ref={pinRef} className="run-pin" tabIndex={-1} role="group" aria-label="What the agent needs">
+          <AskPanel key={run.attention?.occurrence ?? run.id} run={run} onRunPage />
+        </div>
+      )}
+      {waits && <WaitRow run={run} />}
+      {handoff && !waits && <HandoffMenu run={run} />}
+      {next && (
+        <p className="run-wait">
+          <span>Another run goes on with this task.</span>
+          <Link href={runPath(next)} className="btn btn-sm">
+            Open it
+          </Link>
+        </p>
+      )}
+      {message && <MessageBox key={run.id} run={run} onTask={onTask} prepared={prepared} />}
+    </div>
+  );
+}

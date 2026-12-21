@@ -1,0 +1,162 @@
+import type { Run } from '@emberline/protocol';
+import { useQueryClient } from '@tanstack/react-query';
+import { Paperclip } from 'lucide-react';
+import { type DragEvent, useEffect, useRef } from 'react';
+import { Link } from 'wouter';
+import { canSend, pickerNote, refreshAfterAnswer } from '../../answer';
+import { runPath } from '../../projectPaths';
+import { statusDetail } from '../../runStatus';
+import { droppedFiles } from '../wizard/materials';
+import { MaterialList } from '../wizard/MaterialList';
+import { useAnswer } from './useAnswer';
+
+/** What the agent asks with its own options, and a box for another answer with files. */
+export function AnswerBox({
+  run,
+  hasOwnText,
+  prepared,
+}: {
+  run: Run;
+  /** The recovery block above already says what the agent needs. */
+  hasOwnText: boolean;
+  /** An answer a button prepared; a new object fills the box again. */
+  prepared?: { text: string };
+}) {
+  const client = useQueryClient();
+  const state = useAnswer({ run, onSent: () => refreshAfterAnswer(client, run.id) });
+  const { question, onFill } = state;
+  const permission = (question?.kind ?? run.status.reason) === 'permission';
+  const text = question?.text || statusDetail(run.status) || 'The agent did not say what it needs.';
+
+  const fill = useRef(onFill);
+  fill.current = onFill;
+  useEffect(() => {
+    if (prepared) fill.current(prepared.text);
+  }, [prepared]);
+
+  const drop = (e: DragEvent) => {
+    e.preventDefault();
+    state.onFiles(droppedFiles(e.dataTransfer));
+  };
+
+  return (
+    <div className="ask">
+      {!hasOwnText && <p className={`ask-text${question?.source === 'screen' ? ' mono' : ''}`}>{text}</p>}
+      {question && question.options.length > 0 && (
+        <div className="ask-row" role="group" aria-label="Options the agent offered">
+          {question.options.map((option, i) => (
+            <button
+              key={`${i}-${option.label}`}
+              type="button"
+              className="btn btn-sm ask-option"
+              disabled={state.busy}
+              onClick={() => state.onOption(i)}
+            >
+              {option.label}
+              {option.detail && <span className="muted">{option.detail}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+      {permission ? (
+        question &&
+        question.options.length === 0 && (
+          <p className="ask-row">
+            {run.terminalId ? (
+              <Link href={runPath(run.id, 'terminal')} className="btn btn-sm">
+                Answer in the terminal
+              </Link>
+            ) : (
+              <span className="muted">This prompt is answered in the agent&apos;s terminal.</span>
+            )}
+          </p>
+        )
+      ) : (
+        <form
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={drop}
+          onSubmit={(e) => {
+            e.preventDefault();
+            state.onSend();
+          }}
+        >
+          <div className="ask-form">
+            <textarea
+              ref={state.textRef}
+              className="input"
+              rows={1}
+              maxLength={20_000}
+              aria-label="Your answer"
+              title={(question && pickerNote(question)) ?? undefined}
+              placeholder={question?.options.length ? 'Write another answer' : 'Write your answer'}
+              value={state.text}
+              onChange={(e) => state.onText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                  e.preventDefault();
+                  state.onSend();
+                }
+              }}
+            />
+            <button
+              type="submit"
+              className="btn btn-sm btn-primary"
+              disabled={!canSend(state.text, state.files, state.busy)}
+            >
+              {state.busy ? 'Sending…' : 'Send'}
+            </button>
+            <label className="btn btn-sm btn-ghost wizard-file">
+              <Paperclip className="icon" aria-hidden /> Attach files
+              <input
+                type="file"
+                className="wizard-file-input"
+                multiple
+                disabled={state.busy}
+                onChange={(e) => {
+                  if (e.target.files)
+                    state.onFiles([...e.target.files].map((file) => ({ file, name: file.name })));
+                  e.target.value = '';
+                }}
+              />
+            </label>
+            {question?.suggest.available && (
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost"
+                disabled={state.suggesting || state.busy}
+                onClick={state.onSuggest}
+              >
+                {state.suggesting ? 'Suggesting…' : 'Suggest an answer'}
+              </button>
+            )}
+          </div>
+          <MaterialList materials={state.files} onRemove={state.busy ? undefined : state.onRemoveFile} />
+        </form>
+      )}
+      {state.confirmReplace && (
+        <div className="ask-row" role="alert">
+          <span>Replace what you wrote?</span>
+          <button type="button" className="btn btn-sm" onClick={state.onReplace}>
+            Replace
+          </button>
+          <button type="button" className="btn btn-sm" onClick={state.onKeepAnswer}>
+            Keep mine
+          </button>
+        </div>
+      )}
+      {/* Always there, so a screen reader hears each problem as it appears. */}
+      <div role="status" aria-live="polite">
+        {state.problems.map((p) => (
+          <p key={p.id} className="form-error">
+            {p.text}
+          </p>
+        ))}
+      </div>
+      {state.error && (
+        <p className="form-error" role="alert">
+          {state.error}
+        </p>
+      )}
+    </div>
+  );
+}

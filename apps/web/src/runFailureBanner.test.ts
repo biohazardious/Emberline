@@ -1,7 +1,8 @@
 import type { Run } from '@emberline/protocol';
 import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
-import { failureFetchNeeded, RunFailureBanner } from './components/RunInspector';
+import { failureFetchNeeded } from './components/run/runEvents';
+import { RunFailureBanner } from './components/run/RunFailureBanner';
 import { renderStatic } from './staticRender';
 
 const run = (over: Partial<Run>) =>

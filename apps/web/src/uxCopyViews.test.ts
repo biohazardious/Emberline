@@ -300,6 +300,8 @@ describe('AC-6.6 rendered UX copy & chrome guards', () => {
       blockedDrop: undefined,
       missingDrop: undefined,
       resolvingNotice: undefined,
+      conflictDrop: undefined,
+      clearConflictDrop: () => undefined,
       clearBlockedDrop: () => undefined,
       clearMissingDrop: () => undefined,
       clearResolvingNotice: () => undefined,

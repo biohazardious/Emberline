@@ -121,18 +121,18 @@ describe('owner labels', () => {
     expect(runOwnerName(agent({ ticketKey: null, runTitle: null }))).toBe('run abcd1234');
   });
 
-  it('links runs to their Review page and main projects to their board', () => {
+  it('links runs to their page and main projects to their board', () => {
     expect(ownerSummary(agent())).toEqual({
       prefix: 'Agent of',
       text: 'SHOP-1',
       detail: 'Login · Shop',
-      href: '/runs/abcd1234-0000-4000-8000-000000000000/review',
+      href: '/runs/abcd1234-0000-4000-8000-000000000000',
     });
     expect(ownerSummary(preview({ ticketKey: null, ticketTitle: null, projectName: null }))).toEqual({
       prefix: 'Preview of',
       text: 'SHOP-1 Login',
       detail: null,
-      href: '/runs/abcd1234-0000-4000-8000-000000000000/review',
+      href: '/runs/abcd1234-0000-4000-8000-000000000000',
     });
     expect(ownerSummary(main)).toEqual({
       prefix: 'Build & Verify of',

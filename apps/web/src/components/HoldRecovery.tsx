@@ -1,8 +1,7 @@
 import type { RecoverySuggestion, Run, RunRecovery } from '@emberline/protocol';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'wouter';
-import { refreshAfterAnswer } from '../answerDialog';
 import { api, errorMessage } from '../api';
 import { copyText } from '../clipboard';
 import {
@@ -12,26 +11,22 @@ import {
   initialAnswerText,
   recoverErrorText,
   recoveryApplies,
-  recoveryHeading,
-  visibleSuggestions,
+  sentenceCase,
   waitSuggestionHref,
 } from '../holdRecovery';
-import { taskPath } from '../projectPaths';
+import { runPath } from '../projectPaths';
 import type { SyncResolvingNotice } from '../syncResolution';
-import { AnswerDialog } from './AnswerDialog';
 import { Disclosure } from './ui/Disclosure';
-import './runInspector/run-inspector.css';
+import './run/run-parts.css';
 
 interface Props {
   run: Run;
-  /** The caller opens the Answer dialog itself (with this start text): Home, and the run dock through `useHoldAnswer`. */
-  onAnswer?: (initialText: string) => void;
-  /** Leaves out the hold's label, for a row that shows it already. */
-  hideLabel?: boolean;
-  /** Without these the suggestion is not offered; the ticket link takes their place. */
-  onDiscard?: () => Promise<void> | void;
-  onMerge?: () => Promise<void> | void;
-  /** Manual conflict fallback when a person's merge failed on an unheld run. */
+  /** Puts a prepared message for the agent in the box where the person can change and send it. */
+  onAnswer: (text: string) => void;
+  /** Closes the task without merging. */
+  onDiscard: () => Promise<void> | void;
+  onMerge: () => Promise<void> | void;
+  /** Conflicts of a merge a person asked for, on a run that is not held. */
   conflictFallback?: ConflictHoldFallback | null;
 }
 
@@ -58,7 +53,7 @@ export function SyncResolutionBanner({
   );
 }
 
-/** The held run's recovery (`GET /api/runs/:id/recovery`), shared by the hold block and Home's Answer. */
+/** The held run's recovery (`GET /api/runs/:id/recovery`), shared by the hold block and the answer box. */
 export function useRunRecovery(run: Run) {
   return useQuery({
     queryKey: ['run-recovery', run.id],
@@ -67,70 +62,25 @@ export function useRunRecovery(run: Run) {
   });
 }
 
-/**
- * The Answer dialog a hold block opens (`open` with its start text), for whoever outlives the block:
- * HoldRecovery itself, or a caller whose block can unmount while the dialog is open (the run dock's
- * tab panes). `dialog` goes outside whatever can unmount, so the person's files stay until they close it.
- */
-export function useHoldAnswer(run: Run): { open: (initialText: string) => void; dialog: ReactNode } {
-  const client = useQueryClient();
-  // The open dialog's start text; undefined: closed.
-  const [answer, setAnswer] = useState<string>();
-  return {
-    open: setAnswer,
-    dialog: answer !== undefined && (
-      <AnswerDialog
-        run={run}
-        heading={{ key: null, title: run.title ?? 'Run' }}
-        initialText={answer}
-        onClose={() => setAnswer(undefined)}
-        onSent={() => refreshAfterAnswer(client, run.id)}
-      />
-    ),
-  };
-}
-
 /** Why a finished run is held and the ways out of it (`GET /api/runs/:id/recovery`). Key it by run id. */
-export function HoldRecovery({ onAnswer, conflictFallback, ...props }: Props) {
+export function HoldRecovery({ conflictFallback, ...props }: Props) {
   const { run } = props;
-  // Without onAnswer the block opens its own dialog. It sits beside the block, not in it: a refetch
-  // that ends the hold (any run event) hides the block, and the dialog stays.
-  const answer = useHoldAnswer(run);
   const query = useRunRecovery(run);
   const rec =
     (recoveryApplies(run) ? query.data : null) ??
     (conflictFallback && conflictFallback.conflicts.length > 0
       ? buildManualConflictRecovery(run, conflictFallback)
       : null);
-
-  return (
-    <>
-      {rec && (
-        <HoldRecoveryBlock
-          {...props}
-          rec={rec}
-          hostHasPrimary={Boolean(onAnswer || props.hideLabel)}
-          onAnswer={onAnswer ?? answer.open}
-        />
-      )}
-      {answer.dialog}
-    </>
-  );
+  return rec && <HoldRecoveryBlock {...props} rec={rec} />;
 }
 
 function HoldRecoveryBlock({
   run,
   rec,
-  hostHasPrimary,
   onAnswer,
-  hideLabel = false,
   onDiscard,
   onMerge,
-}: Omit<Props, 'onAnswer' | 'conflictFallback'> & {
-  rec: RunRecovery;
-  hostHasPrimary: boolean;
-  onAnswer: (initialText: string) => void;
-}) {
+}: Omit<Props, 'conflictFallback'> & { rec: RunRecovery }) {
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -140,10 +90,7 @@ function HoldRecoveryBlock({
   const cachedRuns = client.getQueryData<Run[]>(['runs']);
   const resolverRunId = run.handedOffTo ?? cachedRuns?.find((r) => r.predecessorRunId === run.id)?.id ?? null;
 
-  const ticketHref = run.ticketId ? taskPath(run.projectId, run.ticketId) : null;
-  const suggestions = visibleSuggestions(rec, { onDiscard, onMerge, ticket: !!ticketHref });
   const canDeliver = rec.delivery !== 'none';
-  const linkOnly = !onDiscard && !onMerge && ticketHref && !suggestions.some((s) => s.onTicket);
 
   const guarded = async (action: () => Promise<void> | void) => {
     setBusy(true);
@@ -166,36 +113,36 @@ function HoldRecoveryBlock({
     }
   };
 
-  const primary = !hostHasPrimary ? suggestions[0]?.id : undefined;
-  const btn = (s: RecoverySuggestion) => `btn btn-sm${s.id === primary ? ' btn-primary' : ''}`;
-
   const promptButton = (s: RecoverySuggestion) => {
     const prompt = s.prompt ?? '';
     if (!canDeliver) {
       return (
-        <button type="button" className={btn(s)} onClick={() => void copy(s.id, prompt)}>
+        <button type="button" className="btn btn-sm" onClick={() => void copy(s.id, prompt)}>
           {copied === s.id ? 'Copied' : 'Copy'}: {s.label}
         </button>
       );
     }
     return (
-      <button type="button" className={btn(s)} disabled={busy} onClick={() => onAnswer(initialAnswerText(s))}>
+      <button
+        type="button"
+        className="btn btn-sm"
+        disabled={busy}
+        onClick={() => onAnswer(initialAnswerText(s))}
+      >
         {s.label}
       </button>
     );
   };
 
-  const heading = recoveryHeading(rec, hideLabel);
-
   return (
     <section className="hold-recovery" aria-label="Held run">
       <div className="hold-recovery-head">
-        {heading.label !== null && <strong>{heading.label}</strong>}
-        <span className="muted small">{heading.why}</span>
+        <strong>{rec.label}</strong>
+        <span className="muted small">{sentenceCase(rec.why)}</span>
       </div>
       {!canDeliver && <p className="muted small hold-recovery-none">{recoverErrorText('no_session', '')}</p>}
       <ul className="hold-recovery-list">
-        {suggestions.map((s) => {
+        {rec.suggestions.map((s) => {
           const waitHref = s.kind === 'manual' ? waitSuggestionHref(s, run, resolverRunId) : null;
           const isManualSteps = s.kind === 'manual' && !waitHref;
 
@@ -234,13 +181,7 @@ function HoldRecoveryBlock({
             <li key={s.id} className="hold-recovery-item">
               {s.detail && <span className="muted small hold-recovery-detail">{s.detail}</span>}
               {s.kind === 'prompt' && promptButton(s)}
-              {s.onTicket && (
-                <Link href={ticketHref!} className={btn(s)}>
-                  {s.label}
-                </Link>
-              )}
               {s.kind === 'discard' &&
-                !s.onTicket &&
                 (confirming ? (
                   <span className="hold-recovery-confirm">
                     <span className="small">{discardConfirm(s).question}</span>
@@ -248,7 +189,7 @@ function HoldRecoveryBlock({
                       type="button"
                       className="btn btn-sm danger"
                       disabled={busy}
-                      onClick={() => void guarded(onDiscard!)}
+                      onClick={() => void guarded(onDiscard)}
                     >
                       {discardConfirm(s).confirm}
                     </button>
@@ -263,30 +204,30 @@ function HoldRecoveryBlock({
                 ) : (
                   <button
                     type="button"
-                    className={btn(s)}
+                    className="btn btn-sm"
                     disabled={busy}
                     onClick={() => setConfirming(true)}
                   >
                     {s.label}
                   </button>
                 ))}
-              {s.kind === 'merge' && !s.onTicket && (
+              {s.kind === 'merge' && (
                 <button
                   type="button"
-                  className={btn(s)}
+                  className="btn btn-sm"
                   disabled={busy}
-                  onClick={() => void guarded(onMerge!)}
+                  onClick={() => void guarded(onMerge)}
                 >
                   {s.label}
                 </button>
               )}
               {s.kind === 'open_review' && (
-                <Link href={`/runs/${run.id}/review`} className={btn(s)}>
+                <Link href={runPath(run.id, 'changes')} className="btn btn-sm">
                   {s.label}
                 </Link>
               )}
               {waitHref && (
-                <Link href={waitHref} className={btn(s)}>
+                <Link href={waitHref} className="btn btn-sm">
                   {s.label}
                 </Link>
               )}
@@ -294,11 +235,6 @@ function HoldRecoveryBlock({
           );
         })}
       </ul>
-      {linkOnly && (
-        <Link href={ticketHref} className="btn btn-sm btn-ghost">
-          Open ticket
-        </Link>
-      )}
       {error && (
         <div className="banner banner-error" role="alert">
           {error}

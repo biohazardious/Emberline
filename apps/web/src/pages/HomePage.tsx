@@ -1,19 +1,16 @@
 import { type Project, RUN_STATUS_LABELS, type Run, type Ticket } from '@emberline/protocol';
-import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { useQueries } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-import { answerTarget, refreshAfterAnswer } from '../answerDialog';
+import { useMemo, useState } from 'react';
 import { inboxHeading, type TicketName } from '../attention';
-import { AnswerDialog } from '../components/AnswerDialog';
 import { ViewErrorBanner, ViewLoadingState } from '../components/ErrorBoundary';
-import { AskPanel } from '../components/home/AskPanel';
 import '../components/home/home.css';
 import { useHomeMenu } from '../components/home/HomeMenu';
 import { HomeRow } from '../components/home/HomeRow';
 import { WatchPane } from '../components/home/WatchPane';
+import { AskPanel } from '../components/run/AskPanel';
 import { PageHeader } from '../components/ui/PageHeader';
 import { askLabel, DONE_SHOWN, homeGroups } from '../homeGroups';
-import { clearPresenceRun, setPresenceRun } from '../hooks/eventHub';
 import { ticketsQuery } from '../hooks/liveData';
 import { useQueryParam } from '../hooks/navigation';
 import { useNow } from '../time';
@@ -39,12 +36,11 @@ export function HomePage({
   runsError: unknown;
   onRetryRuns: () => Promise<void>;
   projects: readonly Project[] | undefined;
-  onOpenRun: (runId: string) => void;
+  onOpenRun: (run: Run) => void;
   onNewTask: () => void;
   onNewProject: () => void;
   onSearch: () => void;
 }) {
-  const client = useQueryClient();
   const now = useNow(30_000);
   const [view, setView] = useQueryParam('view');
   const [projectParam, setProjectParam] = useQueryParam('project');
@@ -54,7 +50,6 @@ export function HomePage({
   const [allDone, setAllDone] = useState(false);
   // The question that is open; undefined: the oldest one.
   const [expanded, setExpanded] = useState<string>();
-  const [answering, setAnswering] = useState<{ run: Run; text: string }>();
 
   const scoped = useMemo(
     () => (runs ?? []).filter((r) => !projectId || r.projectId === projectId),
@@ -72,14 +67,6 @@ export function HomePage({
   const names = useQueries({ queries: ticketProjects.map(ticketsQuery), combine: ticketNames });
   const projectName = (id: string) => projects?.find((p) => p.id === id)?.name;
 
-  const answerRun = answering && answerTarget(runs, answering.run);
-  const answerRunId = answerRun?.id;
-  useEffect(() => {
-    if (!answerRunId) return;
-    setPresenceRun(answerRunId, 'home');
-    return () => clearPresenceRun(answerRunId, 'home');
-  }, [answerRunId]);
-
   const row = (run: Run, open: boolean) => (
     <HomeRow
       key={run.id}
@@ -87,7 +74,7 @@ export function HomePage({
       name={inboxHeading(run, names)}
       projectName={projectId ? undefined : projectName(run.projectId)}
       now={now}
-      onOpen={() => onOpenRun(run.id)}
+      onOpen={() => onOpenRun(run)}
       action={
         run.status.kind !== 'needs_you' ? undefined : open ? null : (
           <button
@@ -101,14 +88,7 @@ export function HomePage({
         )
       }
     >
-      {open && answerRunId !== run.id && (
-        <AskPanel
-          key={run.attention?.occurrence ?? run.id}
-          run={run}
-          onOpen={() => onOpenRun(run.id)}
-          onAnswer={(text) => setAnswering({ run, text })}
-        />
-      )}
+      {open && <AskPanel key={run.attention?.occurrence ?? run.id} run={run} />}
     </HomeRow>
   );
 
@@ -197,7 +177,7 @@ export function HomePage({
                 key={run.id}
                 run={run}
                 title={inboxHeading(run, names).title}
-                onOpen={() => onOpenRun(run.id)}
+                onOpen={() => onOpenRun(run)}
               />
             ))}
           </div>
@@ -222,17 +202,6 @@ export function HomePage({
             </section>
           );
         })}
-
-      {answering && answerRun && (
-        <AnswerDialog
-          key={answerRun.id}
-          run={answerRun}
-          heading={inboxHeading(answerRun, names)}
-          initialText={answering.text}
-          onClose={() => setAnswering(undefined)}
-          onSent={() => refreshAfterAnswer(client, answerRun.id)}
-        />
-      )}
     </div>
   );
 }

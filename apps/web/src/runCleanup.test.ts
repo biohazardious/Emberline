@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiRequestError } from './api';
 import type * as ApiModule from './api';
-import { useRunCleanup } from './components/runInspector/useRunCleanup';
+import { useRunCleanup } from './components/run/useRunCleanup';
 import { apiRoutes, cleanup, click, deferred, getButton, renderDom, settle, waitFor } from './domRender';
 import { PRUNE_FAILED_TEXT, PRUNE_PENDING_TEXT } from './gcSummary';
 import { testRun } from './testRun';

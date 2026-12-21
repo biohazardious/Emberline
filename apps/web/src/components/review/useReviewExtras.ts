@@ -13,7 +13,7 @@ import type {
 } from '@emberline/protocol';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { api, errorMessage } from '../../api';
-import { formatAgentDisplayName } from '../RunInspector';
+import { formatAgentDisplayName } from '../../agentLabel';
 
 export function detectLanguage(filePath: string): string {
   const ext = filePath.split('.').pop()?.toLowerCase() ?? '';
@@ -58,7 +58,6 @@ interface UseReviewExtrasParams {
   run: Run;
   scope: DiffScope;
   selectedFile: string | null;
-  onRunUpdated?: (run: Run) => void;
   setError: (msg: string | null) => void;
   setSummary: (summary: RunDiffSummary) => void;
   clearDiffCache: () => void;
@@ -70,7 +69,6 @@ export function useReviewExtras({
   run,
   scope,
   selectedFile,
-  onRunUpdated,
   setError,
   setSummary,
   clearDiffCache,
@@ -176,9 +174,8 @@ export function useReviewExtras({
     setCleaningSlop(true);
     setError(null);
     try {
-      const next = await api<Run>(`/api/runs/${run.id}/prompt`, 'POST', { text: promptToSend });
+      await api<Run>(`/api/runs/${run.id}/prompt`, 'POST', { text: promptToSend });
       setGitNotice(`Dispatched Anti-Slop remediation prompt to ${formatAgentDisplayName(run.agent)}.`);
-      onRunUpdated?.(next);
     } catch (e) {
       setError(errorMessage(e));
     } finally {

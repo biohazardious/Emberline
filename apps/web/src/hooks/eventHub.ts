@@ -34,7 +34,7 @@ function sendPresence(): void {
 }
 
 /** Tells core which run this tab is showing (null clears it). Each UI part owns one source slot. */
-export function setPresenceRun(runId: string | null, source: PresenceSource = 'inspector'): void {
+export function setPresenceRun(runId: string | null, source: PresenceSource): void {
   if (runId) presenceRuns.set(source, runId);
   else presenceRuns.delete(source);
   sendPresence();

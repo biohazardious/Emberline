@@ -67,6 +67,13 @@ export function projectPath(
 export const taskPath = (projectId: string, ticketId: string): string =>
   projectPath(projectId, 'tasks', { ticket: ticketId });
 
+export const RUN_VIEWS = ['activity', 'changes', 'terminal'] as const;
+export type RunView = (typeof RUN_VIEWS)[number];
+
+/** The address of a run; without a view it opens on what it can show best. */
+export const runPath = (runId: string, view?: RunView): string =>
+  `/runs/${encodeURIComponent(runId)}${view ? `?view=${view}` : ''}`;
+
 /** Old project pages that are now a view of Tasks or Code. */
 const MOVED_PROJECT_PAGES: Record<string, { page: ProjectPage; view?: string }> = {
   board: { page: 'tasks' },
@@ -98,6 +105,8 @@ export function movedPath(path: string, search: string, activeProjectId?: string
       return '/';
     }
   }
+  const review = /^\/runs\/([^/]+)\/review\/?$/.exec(path);
+  if (review) return runPath(decodeURIComponent(review[1]!), 'changes');
   const match = /^\/projects\/([^/]+)(?:\/([^/]+))?\/?$/.exec(path);
   if (!match) return null;
   const id = decodeURIComponent(match[1]!);

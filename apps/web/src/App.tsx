@@ -1,6 +1,6 @@
 import type { FactorySettings, Project, Run, SystemStatus, UpdatesResponse } from '@emberline/protocol';
 import { useQueryClient } from '@tanstack/react-query';
-import { lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useCallback, useMemo, useState } from 'react';
 import { Link, Redirect, Route, Switch, useLocation, useSearch } from 'wouter';
 import { AuthGate, useAuth } from './auth';
 import { AppSidebar } from './components/AppSidebar';
@@ -8,11 +8,9 @@ import { CommandPalette } from './components/CommandPalette';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { NewTaskDialog } from './components/NewTaskDialog';
 import { PhoneProjectNav, PhoneTabBar } from './components/PhoneNav';
-import { RunInspector } from './components/RunInspector';
 import { useShellShortcuts, useShellTheme } from './components/sidebar/shellHelpers';
 import { SystemLine } from './components/SystemLine';
 import { ProjectWizard } from './components/wizard/WizardShell';
-import { setPresenceRun } from './hooks/eventHub';
 import { LiveEvents, useRuns, useScheduler } from './hooks/liveData';
 import { useTrackPageViews } from './hooks/navigation';
 import { useActiveProject } from './hooks/useActiveProject';
@@ -21,12 +19,12 @@ import { useAttention } from './hooks/useAttention';
 import { useModelCatalog } from './modelCatalog';
 import { HomePage } from './pages/HomePage';
 import { ProjectsPage } from './pages/ProjectsPage';
-import { movedPath, projectPath, taskPath } from './projectPaths';
+import { RunPage } from './pages/RunPage';
+import { movedPath, projectPath, runPath, taskPath } from './projectPaths';
 import { Toasts } from './toast';
 
 const TerminalPage = lazy(() => import('./pages/TerminalPage').then((m) => ({ default: m.TerminalPage })));
 const TasksPage = lazy(() => import('./pages/TasksPage').then((m) => ({ default: m.TasksPage })));
-const ReviewPage = lazy(() => import('./pages/ReviewPage').then((m) => ({ default: m.ReviewPage })));
 const GitPage = lazy(() => import('./pages/GitPage').then((m) => ({ default: m.GitPage })));
 const CodePage = lazy(() => import('./pages/CodePage').then((m) => ({ default: m.CodePage })));
 const ProjectSettingsPage = lazy(() =>
@@ -71,16 +69,11 @@ function Shell() {
   const [wizardOpen, setWizardOpen] = useState(false);
   const [newTaskOpen, setNewTaskOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
-  const [inspectRunId, setInspectRunId] = useState<string>();
   const [collapsed, setCollapsed] = useState(false);
 
   const projectList = useMemo(() => projects.data ?? [], [projects.data]);
-  const inspectedRun = useMemo(() => (runs ?? []).find((r) => r.id === inspectRunId), [runs, inspectRunId]);
-  const openRun = useCallback((run: Run) => setInspectRunId(run.id), []);
+  const openRun = useCallback((run: Run) => navigate(runPath(run.id)), [navigate]);
   const attention = useAttention(runs, openRun);
-  useEffect(() => {
-    setPresenceRun(inspectRunId ?? null, 'inspector');
-  }, [inspectRunId]);
   useShellShortcuts({
     setCmdOpen,
     onOpenNextAttention: () => {
@@ -131,7 +124,7 @@ function Shell() {
                     runsError={runsError}
                     onRetryRuns={refreshRuns}
                     projects={projects.data}
-                    onOpenRun={setInspectRunId}
+                    onOpenRun={openRun}
                     onNewTask={newTask}
                     onNewProject={() => setWizardOpen(true)}
                     onSearch={() => setCmdOpen(true)}
@@ -163,11 +156,12 @@ function Shell() {
                     </PageSuspense>
                   )}
                 </Route>
-                <Route path="/runs/:id/review">
+                <Route path="/runs/:id">
                   {(p) => (
-                    <PageSuspense>
-                      <ReviewPage key={p.id} id={p.id} onInspectRun={setInspectRunId} />
-                    </PageSuspense>
+                    <RunPage
+                      id={p.id}
+                      projectName={(id) => projectList.find((project) => project.id === id)?.name}
+                    />
                   )}
                 </Route>
                 <Route>
@@ -179,17 +173,6 @@ function Shell() {
               </Switch>
             </ErrorBoundary>
           </main>
-
-          {inspectedRun && (
-            <ErrorBoundary resetKey={inspectedRun.id} compact title="Run inspector error">
-              <RunInspector
-                key={inspectedRun.id}
-                run={inspectedRun}
-                projectName={projectList.find((p) => p.id === inspectedRun.projectId)?.name}
-                onClose={() => setInspectRunId(undefined)}
-              />
-            </ErrorBoundary>
-          )}
         </div>
       </div>
       <PhoneTabBar location={location} needsYou={attention.count} />
@@ -228,9 +211,9 @@ function Shell() {
         projects={projectList}
         runs={runs ?? []}
         scheduler={scheduler}
+        onOpenRun={openRun}
         onNewTask={newTask}
         onNewProject={() => setWizardOpen(true)}
-        onInspectRun={setInspectRunId}
         onLogout={() => void logout()}
       />
     </div>

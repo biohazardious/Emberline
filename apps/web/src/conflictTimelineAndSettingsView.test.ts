@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
-import { RunEventTimeline } from './components/RunInspector';
+import { RunEventTimeline } from './components/run/RunEventTimeline';
 import { apiRoutes, cleanup, click, getButton, renderDom, waitFor } from './domRender';
 import { SettingsPage } from './pages/SettingsPage';
 import { testStatus } from './testStatus';
@@ -146,8 +146,8 @@ describe('RunEventTimeline M5 conflict events (Spec 3)', () => {
       'Started resolver run for 2 conflicted files against fedcba9',
     );
     expect(view.container.textContent).toContain('ci.yml');
-    expect(view.container.querySelector('a[href="/runs/r-resolver-99/review"]')?.textContent).toContain(
-      'run r-resolv',
+    expect(view.container.querySelector('a[href="/runs/r-resolver-99"]')?.textContent).toContain(
+      'Open that run',
     );
   });
 });

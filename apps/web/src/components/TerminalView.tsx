@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { afterSocketClose, signalSignedOut } from '../liveAuth';
 import { sessionProtocols } from '../sessionKey';
 
-export type ConnectionState = 'connecting' | 'live' | 'reconnecting' | 'exited';
+type ConnectionState = 'connecting' | 'live' | 'reconnecting' | 'exited';
 
 const THEME = {
   background: '#090a0d',
@@ -49,19 +49,30 @@ interface Props {
   terminalId: string;
   compact?: boolean;
   autoFocus?: boolean;
-  onStateChange?: (state: ConnectionState) => void;
+  /**
+   * An agent's session, only looked at: it keeps its own size, whatever this window's is, because a new
+   * size makes the agent draw its screen again. The text gets smaller to fit instead.
+   */
+  watch?: boolean;
 }
+
+const FONT_SIZE = 13;
+const MIN_FONT_SIZE = 9;
+
+/** The text size at which `cols` columns fit where `fitting` do at `current`: never so small that it can't be read. */
+export const watchFontSize = (current: number, fitting: number, cols: number): number =>
+  Math.min(FONT_SIZE, Math.max(MIN_FONT_SIZE, Math.floor(((current * fitting) / cols) * 2) / 2));
 
 /**
  * Live terminal bound to `/api/terminals/:id/ws`. Reconnects with backoff and restores the
  * screen from the server snapshot, so reloading the page or losing Wi-Fi never loses context.
  */
-export function TerminalView({ terminalId, compact = false, autoFocus = true, onStateChange }: Props) {
+export function TerminalView({ terminalId, compact = false, autoFocus = true, watch = false }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const sendInputRef = useRef<(data: string) => void>(() => {});
-  const onStateRef = useRef(onStateChange);
-  onStateRef.current = onStateChange;
+  const fitWindowRef = useRef<() => void>(() => {});
   const [state, setState] = useState<ConnectionState>('connecting');
+  const [size, setSize] = useState<{ cols: number; rows: number }>();
 
   useEffect(() => {
     const container = containerRef.current;
@@ -69,7 +80,7 @@ export function TerminalView({ terminalId, compact = false, autoFocus = true, on
 
     const term = new Terminal({
       fontFamily: '"JetBrains Mono", ui-monospace, monospace',
-      fontSize: 13,
+      fontSize: FONT_SIZE,
       cursorBlink: true,
       scrollback: 5000,
       theme: THEME,
@@ -87,16 +98,28 @@ export function TerminalView({ terminalId, compact = false, autoFocus = true, on
     let overflowAt = 0;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
-    const update = (next: ConnectionState) => {
-      setState(next);
-      onStateRef.current?.(next);
-    };
     const send = (message: TerminalClientMessage) => {
       if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
     };
+    // While a size from the session is taken over, it is not sent back.
+    let taking = false;
+    const takeSize = (cols: number, rows: number) => {
+      taking = true;
+      term.resize(cols, rows);
+      taking = false;
+      setSize({ cols, rows });
+    };
     const safeFit = () => {
       try {
-        fit.fit();
+        if (watch) {
+          const fitting = fit.proposeDimensions();
+          if (fitting)
+            term.options.fontSize = watchFontSize(
+              term.options.fontSize ?? FONT_SIZE,
+              fitting.cols,
+              term.cols,
+            );
+        } else fit.fit();
       } catch {
         // Container not laid out yet.
       }
@@ -118,16 +141,20 @@ export function TerminalView({ terminalId, compact = false, autoFocus = true, on
           case 'snapshot':
             if (Date.now() - overflowAt > 10_000) attempt = 0;
             term.reset();
-            // Replay at the server's size, then fit to ours (which triggers a resize upstream).
-            term.resize(message.cols, message.rows);
+            // Replay at the session's size; a shell is then fitted to this window (a resize upstream).
+            takeSize(message.cols, message.rows);
             term.write(message.data, () => {
               safeFit();
-              send({ type: 'resize', cols: term.cols, rows: term.rows });
+              if (!watch) send({ type: 'resize', cols: term.cols, rows: term.rows });
             });
             if (message.status === 'exited') {
               exited = true;
-              update('exited');
-            } else update('live');
+              setState('exited');
+            } else setState('live');
+            break;
+          case 'resized':
+            takeSize(message.cols, message.rows);
+            if (watch) safeFit();
             break;
           case 'output':
             term.write(message.data);
@@ -137,23 +164,23 @@ export function TerminalView({ terminalId, compact = false, autoFocus = true, on
             term.write(
               `\r\n\x1b[2m[process exited${message.exitCode !== null ? ` with code ${message.exitCode}` : ''}]\x1b[0m\r\n`,
             );
-            update('exited');
+            setState('exited');
             break;
           case 'error':
             exited = true;
             if (/no such session/i.test(message.message)) {
-              term.write('\r\n\x1b[2m[terminal session archived — click Resume to continue]\x1b[0m\r\n');
+              term.write('\r\n\x1b[2m[this terminal is closed]\x1b[0m\r\n');
             } else {
               term.write(`\r\n\x1b[31m${message.message}\x1b[0m\r\n`);
             }
-            update('exited');
+            setState('exited');
             break;
         }
       };
       ws.onclose = (close) => {
         if (close.code === 1013) overflowAt = Date.now();
         if (disposed || exited) return;
-        update('reconnecting');
+        setState('reconnecting');
         void afterSocketClose(opened).then((next) => {
           if (disposed) return;
           // Signed out: the sign-in form replaces the app; no reconnect storm.
@@ -164,12 +191,21 @@ export function TerminalView({ terminalId, compact = false, autoFocus = true, on
     };
 
     const dataSub = term.onData((data) => send({ type: 'input', data }));
-    const resizeSub = term.onResize(({ cols, rows }) => send({ type: 'resize', cols, rows }));
+    const resizeSub = term.onResize(({ cols, rows }) => {
+      if (!taking) send({ type: 'resize', cols, rows });
+    });
     const observer = new ResizeObserver(() => safeFit());
     observer.observe(container);
     sendInputRef.current = (data) => {
       send({ type: 'input', data });
       term.focus();
+    };
+
+    // Only when a person asks for it.
+    fitWindowRef.current = () => {
+      term.options.fontSize = FONT_SIZE;
+      fit.fit();
+      setSize({ cols: term.cols, rows: term.rows });
     };
 
     safeFit();
@@ -185,11 +221,29 @@ export function TerminalView({ terminalId, compact = false, autoFocus = true, on
       ws?.close();
       term.dispose();
     };
-  }, [terminalId, compact, autoFocus]);
+  }, [terminalId, compact, autoFocus, watch]);
 
   return (
-    <div className={`term-shell${compact ? ' term-shell-compact' : ''}`} data-state={state}>
+    <div
+      className={`term-shell${compact ? ' term-shell-compact' : ''}${watch ? ' term-shell-watch' : ''}`}
+      data-state={state}
+    >
+      {state === 'reconnecting' && (
+        <p className="term-lost" role="status">
+          Connection lost. Trying again…
+        </p>
+      )}
       <div className="term-container" ref={containerRef} />
+      {watch && !compact && state === 'live' && size && (
+        <div className="term-size">
+          <span>
+            {size.cols} columns, {size.rows} lines
+          </span>
+          <button type="button" className="btn btn-sm" onClick={() => fitWindowRef.current()}>
+            Fit to this window
+          </button>
+        </div>
+      )}
       <div className="keybar" role="toolbar" aria-label="Terminal keys">
         {MOBILE_KEYS.map((key) => (
           <button

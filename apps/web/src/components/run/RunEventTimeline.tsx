@@ -3,19 +3,13 @@ import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { api } from '../../api';
 import { completionEventText } from '../../completionSignal';
+import { runPath } from '../../projectPaths';
 import { EVENT_LABEL } from '../../runEventLabels';
 import { timeAgo } from '../../time';
-import {
-  BuildOutputsList,
-  ConflictEventDetail,
-  conflictEventInfo,
-  ExpandableText,
-  FinalAnswer,
-  LastScreen,
-} from '../RunOutcome';
+import { ConflictEventDetail, conflictEventInfo, ExpandableText } from '../RunOutcome';
 import { Disclosure } from '../ui/Disclosure';
-import { droppedDependencyText, handoffTarget, payloadSummary } from './runInspectorMeta';
-import './run-inspector.css';
+import { droppedDependencyText, handoffTarget, payloadSummary } from './runEvents';
+import './run-parts.css';
 
 function hasEventPayload(payload: unknown): boolean {
   return Boolean(payload && typeof payload === 'object' && Object.keys(payload as object).length > 0);
@@ -45,7 +39,7 @@ export function RunEventTimeline({ run }: { run: Run }) {
   const events: RunEvent[] = (detail?.events ?? []).filter((e) => e.type !== 'last_screen');
 
   if (loading && events.length === 0) {
-    return <p className="muted small">Loading activity timeline…</p>;
+    return <p className="muted small">Loading the events…</p>;
   }
 
   if (events.length === 0) {
@@ -53,17 +47,7 @@ export function RunEventTimeline({ run }: { run: Run }) {
   }
 
   return (
-    <>
-      {detail?.finalMessage && (run.state === 'done' || run.state === 'failed' || run.endedAt) && (
-        <FinalAnswer text={detail.finalMessage} />
-      )}
-      <BuildOutputsList runId={run.id} refreshKey={run.stateChangedAt} />
-      {detail?.lastScreen && !run.terminalId && <LastScreen text={detail.lastScreen} />}
-      <section className="dock-section" aria-label="Activity">
-        <div className="dock-section-head">
-          <span className="eyebrow">Activity</span>
-        </div>
-        <ol className="event-timeline" aria-label="Agent event timeline">
+            <ol className="event-timeline" aria-label="Agent event timeline">
           {[...events].reverse().map((ev) => {
             const summary = payloadSummary(ev.payload);
             const tool = summary.tool;
@@ -75,8 +59,8 @@ export function RunEventTimeline({ run }: { run: Run }) {
                 <div className="event-head">
                   <span className="event-type mono">{EVENT_LABEL[ev.type] ?? ev.type}</span>
                   {handoffTarget(ev) && (
-                    <Link href={`/runs/${handoffTarget(ev)}/review`} className="badge badge-soft mono">
-                      run {handoffTarget(ev)?.slice(0, 8)} →
+                    <Link href={runPath(handoffTarget(ev)!)} >
+                      Open that run
                     </Link>
                   )}
                   {tool && <span className="badge badge-soft mono">{tool}</span>}
@@ -92,7 +76,5 @@ export function RunEventTimeline({ run }: { run: Run }) {
             );
           })}
         </ol>
-      </section>
-    </>
   );
 }

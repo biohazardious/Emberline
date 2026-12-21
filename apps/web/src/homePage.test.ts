@@ -4,17 +4,7 @@ import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
-import {
-  apiRoutes,
-  cleanup,
-  click,
-  getButton,
-  pickFiles,
-  queryButton,
-  renderDom,
-  typeInto,
-  waitFor,
-} from './domRender';
+import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, typeInto, waitFor } from './domRender';
 import { DONE_SHOWN } from './homeGroups';
 import { HomePage } from './pages/HomePage';
 import { installDialog, testProject, testRun } from './testRun';
@@ -129,22 +119,23 @@ describe('Home: what needs you', () => {
     expect(open.textContent).toContain('Run b');
   });
 
-  it('keeps the dialog and its files when the run leaves the list', async () => {
+  it('keeps a half-written answer for the next time the question is open', async () => {
     const view = await renderDom(page([asks('a')]));
-    await click(getButton('Attach files'));
-    const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]');
-    await waitFor(() => expect(dialog()).not.toBeNull());
-    await pickFiles(dialog()!.querySelector('input[type="file"]')!, [new File(['%PDF'], 'spec.pdf')]);
+    const box = () => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Your answer"]');
+    await typeInto(box()!, 'Use the');
     await view.rerender(page([]));
     expect(textOf()).toContain('Nothing needs you right now.');
-    expect(dialog()!.textContent).toContain('spec.pdf');
+    await view.rerender(page([asks('a')]));
+    expect(box()!.value).toBe('Use the');
   });
 
   it('sends a permission prompt to the terminal, where it has to be answered', async () => {
     question = { ...question, kind: 'permission', text: 'Allow rm?', options: [] };
     await renderDom(page([asks('a', { status: { reason: 'permission' } })]));
     await waitFor(() => expect(textOf()).toContain('Allow rm?'));
-    expect(document.querySelector('a[href="/terminals/term-a"]')?.textContent).toBe('Answer in the terminal');
+    expect(document.querySelector('a[href="/runs/a?view=terminal"]')?.textContent).toBe(
+      'Answer in the terminal',
+    );
     expect(document.querySelector('.ask textarea')).toBeNull();
   });
 
@@ -171,7 +162,7 @@ describe('Home: the other groups', () => {
     await renderDom(
       page([testRun('b', { status: ready }), testRun('a', { status: ready, worktreePath: '' })]),
     );
-    expect(document.querySelector('a[href="/runs/b/review"]')?.textContent).toBe('Review');
+    expect(document.querySelector('a[href="/runs/b?view=changes"]')?.textContent).toBe('Review');
     await click(getButton('Mark done'));
     await waitFor(() => expect(posts[0]?.path).toBe('/api/runs/a/dismiss'));
   });

@@ -6,18 +6,13 @@ import {
   blockingMessage,
   carriedMessage,
   commentsOffDiff,
-  DrawerMergeError,
-  drawerFailure,
-  drawerMergeStep,
   escapeDraft,
   glyphHoverText,
-  mergeNowFailure,
-  mergeNowNext,
-  mergeStepRetired,
-  type PendingMergeStep,
   requestTargets,
   reviewBlockedCount,
   runSetAside,
+  unmergeable,
+  unmergeableText,
   worktreeMissing,
   commentActions,
   commentBadges,
@@ -217,22 +212,10 @@ describe('a person merge of a run Match origin set aside', () => {
     expect(runSetAside(new ApiRequestError(409, 'run_set_aside', 'x'))).toEqual({ ticketId: null });
     expect(runSetAside(new ApiRequestError(409, 'worktree_missing', 'x'))).toBeNull();
     expect(runSetAside(new Error('boom'))).toBeNull();
-    expect(mergeNowNext(refused)).toBe('move_without_merge');
-    expect(mergeNowFailure(refused, 'EL-3')).toBe(
+    expect(unmergeable(refused)).toBe('set_aside');
+    expect(unmergeableText('set_aside', 'EL-3')).toBe(
       "EL-3's run was set aside by Match origin: its work is based on the old history, so nothing was merged.",
     );
-  });
-});
-
-describe('mergeNowFailure', () => {
-  it('words each refusal of a merge from the ticket drawer, naming the ticket', () => {
-    expect(mergeNowFailure(new ApiRequestError(409, 'review_blocked', 'x', { blocking: 2 }), 'EL-3')).toBe(
-      '2 blocking comments are open on EL-3, so it was not merged. Resolve them in Review first.',
-    );
-    expect(
-      mergeNowFailure(new ApiRequestError(409, 'worktree_missing', 'x', { ticketId: 't1' }), 'EL-3'),
-    ).toBe("The worktree of EL-3's run is gone and its work isn't in main. Nothing was merged.");
-    expect(mergeNowFailure(new Error('boom'), 'EL-3')).toBe('Not merged: boom');
   });
 });
 
@@ -265,51 +248,5 @@ describe('requestTargets', () => {
   it('offers a new run from main only for a ticket run', () => {
     expect(requestTargets({ ticketId: 't1' })).toEqual(['same', 'new']);
     expect(requestTargets({ ticketId: null })).toEqual(['same']);
-  });
-});
-
-describe('the step a drawer merge failure offers', () => {
-  it('Merge anyway for blocking comments, Move to Done without merging for a missing worktree, else none', () => {
-    expect(mergeNowNext(new ApiRequestError(409, 'review_blocked', 'x', { blocking: 1 }))).toBe(
-      'merge_anyway',
-    );
-    expect(mergeNowNext(new ApiRequestError(409, 'worktree_missing', 'x', { ticketId: 't1' }))).toBe(
-      'move_without_merge',
-    );
-    expect(mergeNowNext(new Error('boom'))).toBeNull();
-  });
-
-  it('keeps core’s own sentence and the offered step; any other error is just its message', () => {
-    expect(drawerFailure(new DrawerMergeError('Merged nothing: main moved.', null))).toEqual({
-      text: 'Merged nothing: main moved.',
-      next: null,
-    });
-    expect(drawerFailure(new DrawerMergeError('2 blocking comments are open', 'merge_anyway'))).toEqual({
-      text: '2 blocking comments are open',
-      next: 'merge_anyway',
-    });
-    expect(drawerFailure(new Error('offline'))).toEqual({ text: 'offline', next: null });
-  });
-});
-
-describe('the drawer merge step', () => {
-  const step: PendingMergeStep = { next: 'merge_anyway', status: 'review' };
-
-  it('shows the offered step only with its sentence and while the ticket is where it failed', () => {
-    expect(drawerMergeStep(step, 'review', '1 blocking comment is open')).toBe('merge_anyway');
-    expect(drawerMergeStep({ next: 'move_without_merge', status: 'review' }, 'review', 'gone')).toBe(
-      'move_without_merge',
-    );
-    expect(drawerMergeStep(step, 'review', undefined)).toBeNull();
-    expect(drawerMergeStep(step, 'in_progress', '1 blocking comment is open')).toBeNull();
-    expect(drawerMergeStep(null, 'review', 'offline')).toBeNull();
-    expect(drawerMergeStep({ next: null, status: 'review' }, 'review', 'Merged nothing')).toBeNull();
-  });
-
-  // The drawer's use of it (the step stays gone when the ticket comes back) is in ticketDrawer.test.ts.
-  it('retires once the ticket moved from where the step was offered', () => {
-    expect(mergeStepRetired(step, 'review')).toBe(false);
-    expect(mergeStepRetired(step, 'in_progress')).toBe(true);
-    expect(mergeStepRetired(null, 'in_progress')).toBe(false);
   });
 });

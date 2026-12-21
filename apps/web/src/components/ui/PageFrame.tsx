@@ -22,12 +22,15 @@ export interface PageView {
 export function PageFrame({
   title,
   context,
+  actions,
   views,
   activeView,
   children,
 }: {
   title: string;
   context?: ReactNode;
+  /** The page's own actions, whatever view is open; a view adds its own before them. */
+  actions?: ReactNode;
   views: readonly PageView[];
   activeView: string;
   children: ReactNode;
@@ -42,7 +45,10 @@ export function PageFrame({
           <h1 className="ui-page-title">{title}</h1>
           {context && <span className="muted">{context}</span>}
         </div>
-        <div ref={setSlot} className="page-frame-actions" />
+        <div className="page-frame-actions">
+          <div ref={setSlot} className="page-frame-slot" />
+          {actions}
+        </div>
       </header>
       <nav ref={strip} className="page-views" aria-label={`${title} views`}>
         {views.map((v) => (

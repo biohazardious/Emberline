@@ -1,10 +1,11 @@
+import { formatAgentDisplayName } from '../../agentLabel';
 import type { Run, RunDetail } from '@emberline/protocol';
 import { KeyRound, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { api } from '../../api';
-import { extractFailureDetails, failureFetchNeeded, formatAgentDisplayName } from './runInspectorMeta';
-import './run-inspector.css';
+import { extractFailureDetails, failureFetchNeeded } from './runEvents';
+import './run-parts.css';
 
 export function RunFailureBanner({ run }: { run: Run }) {
   const [detail, setDetail] = useState<RunDetail>();

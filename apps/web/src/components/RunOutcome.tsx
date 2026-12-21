@@ -7,7 +7,7 @@ import { copyText } from '../clipboard';
 import { timeAgo } from '../time';
 import { CopyFallback } from './CopyFallback';
 import { Disclosure } from './ui/Disclosure';
-import './runInspector/run-inspector.css';
+import './run/run-parts.css';
 
 /** Text longer than this (or with more lines) starts collapsed. */
 const COLLAPSE_CHARS = 420;

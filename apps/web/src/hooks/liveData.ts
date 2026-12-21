@@ -164,3 +164,9 @@ export function useScheduler(): {
     refresh: useRefresh(query.refetch),
   };
 }
+
+/** A run's task; undefined for a run without one, and until the project's tasks are read. */
+export function useProjectTicket(run: Pick<Run, 'projectId' | 'ticketId'>): Ticket | undefined {
+  const { data } = useQuery({ ...ticketsQuery(run.projectId), enabled: run.ticketId !== null });
+  return run.ticketId ? data?.find((t) => t.id === run.ticketId) : undefined;
+}

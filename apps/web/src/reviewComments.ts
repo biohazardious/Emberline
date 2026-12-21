@@ -1,11 +1,5 @@
-import type {
-  ReviewComment,
-  ReviewCommentPriority,
-  Run,
-  RunReviewState,
-  TicketStatus,
-} from '@emberline/protocol';
-import { ApiRequestError, errorMessage } from './api';
+import type { ReviewComment, ReviewCommentPriority, Run, RunReviewState } from '@emberline/protocol';
+import { ApiRequestError } from './api';
 
 export const PRIORITY_ORDER: readonly ReviewCommentPriority[] = ['blocking', 'important', 'suggestion'];
 
@@ -184,59 +178,6 @@ export function unmergeable(error: unknown): Unmergeable | null {
   if (worktreeMissing(error)) return 'worktree_missing';
   if (runSetAside(error)) return 'set_aside';
   return null;
-}
-
-/** Why a merge from the ticket drawer (Mark done, Accept) did not happen, as one sentence for the recovery block. */
-export function mergeNowFailure(error: unknown, ticketKey: string): string {
-  const blocking = reviewBlockedCount(error);
-  if (blocking !== null)
-    return `${blockingMessage(blocking)} on ${ticketKey}, so it was not merged. Resolve them in Review first.`;
-  const why = unmergeable(error);
-  if (why) return unmergeableText(why, ticketKey);
-  return `Not merged: ${errorMessage(error)}`;
-}
-
-/** The step the ticket drawer offers after a merge that did not happen, as the page dialogs do. */
-export type MergeNext = 'merge_anyway' | 'move_without_merge' | null;
-
-export function mergeNowNext(error: unknown): MergeNext {
-  if (reviewBlockedCount(error) !== null) return 'merge_anyway';
-  if (unmergeable(error)) return 'move_without_merge';
-  return null;
-}
-
-/** A merge from the ticket drawer that did not happen: the sentence to show and the step to offer. */
-export class DrawerMergeError extends Error {
-  constructor(
-    message: string,
-    readonly next: MergeNext,
-  ) {
-    super(message);
-    this.name = 'DrawerMergeError';
-  }
-}
-
-export function drawerFailure(error: unknown): { text: string; next: MergeNext } {
-  if (error instanceof DrawerMergeError) return { text: error.message, next: error.next };
-  return { text: errorMessage(error), next: null };
-}
-
-/** A failed Mark done's step in the ticket drawer, with the ticket status it failed at. */
-export type PendingMergeStep = { next: MergeNext; status: TicketStatus };
-
-/** The recovery button the drawer shows: only while the failure's sentence shows and the ticket is still where it failed. */
-export function drawerMergeStep(
-  pending: PendingMergeStep | null,
-  status: TicketStatus,
-  error: string | undefined,
-): MergeNext {
-  if (!error || !pending || pending.status !== status) return null;
-  return pending.next;
-}
-
-/** True once the ticket has moved from where the step was offered: the step and its sentence go for good. */
-export function mergeStepRetired(pending: PendingMergeStep | null, status: TicketStatus): boolean {
-  return pending !== null && pending.status !== status;
 }
 
 /** Markdown characters a hover would render; escaped so a comment body shows as typed. */

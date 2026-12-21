@@ -8,6 +8,7 @@ import { liveKeys } from '../../hooks/liveData';
 import { statusLine } from '../../runStatus';
 import { toastError } from '../../toast';
 import { StatusMark } from '../RunStatus';
+import { runPath } from '../../projectPaths';
 
 export interface RowName {
   key: string | null;
@@ -32,7 +33,7 @@ function RowAction({ run }: { run: Run }) {
 
   if (run.status.kind === 'ready')
     return run.worktreePath ? (
-      <Link href={`/runs/${run.id}/review`} className="btn btn-sm">
+      <Link href={runPath(run.id, 'changes')} className="btn btn-sm">
         Review
       </Link>
     ) : (
@@ -46,10 +47,10 @@ function RowAction({ run }: { run: Run }) {
         Resume now
       </button>
     );
-  if (run.status.reason === 'first_message' && run.terminalId)
+  if (run.status.reason === 'first_message')
     return (
-      <Link href={`/terminals/${run.terminalId}`} className="btn btn-sm">
-        Open terminal
+      <Link href={runPath(run.id)} className="btn btn-sm">
+        Write to it
       </Link>
     );
   return null;

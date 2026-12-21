@@ -4,6 +4,7 @@ import { useLocation } from 'wouter';
 import { PersonaBadge } from '../PersonaBadge';
 import { Switch } from '../ui/Switch';
 import { DemoFreshness } from './projectStatusHelpers';
+import { runPath } from '../../projectPaths';
 
 export function WorktreesSectionView({
   targets,
@@ -156,7 +157,7 @@ export function WorktreesSectionView({
                   <button
                     type="button"
                     className="btn btn-sm btn-ghost"
-                    onClick={() => navigate(`/runs/${target.id}/review`)}
+                    onClick={() => navigate(runPath(target.id, 'changes'))}
                   >
                     Open review
                   </button>

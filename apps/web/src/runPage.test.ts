@@ -1,0 +1,273 @@
+// @vitest-environment happy-dom
+import type { DiffFile, Run, RunQuestion, RunTimeline, Ticket } from '@emberline/protocol';
+import { createElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { api } from './api';
+import type * as ApiModule from './api';
+import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, typeInto, waitFor } from './domRender';
+import { RunPage } from './pages/RunPage';
+import { TerminalPage } from './pages/TerminalPage';
+import { testRun } from './testRun';
+
+vi.mock('./api', async (importOriginal) => ({
+  ...(await importOriginal<typeof ApiModule>()),
+  api: vi.fn(),
+}));
+vi.mock('./components/TerminalView', () => ({
+  TerminalView: ({ watch }: { watch?: boolean }) =>
+    createElement('div', { className: 'test-terminal', 'data-watch': String(watch === true) }),
+}));
+vi.mock('./components/ReviewView', () => ({
+  ReviewView: () => createElement('div', { className: 'test-review' }),
+}));
+
+let run: Run;
+let runs: Run[];
+let timeline: RunTimeline;
+let files: Partial<DiffFile>[];
+let merge: () => unknown;
+let question: RunQuestion;
+let posts: { path: string; body: unknown }[];
+
+const record = (method: string, path: string, answer: () => unknown = () => ({ ok: true })) => ({
+  [`${method} ${path}`]: (body: unknown) => {
+    posts.push({ path, body });
+    return answer();
+  },
+});
+
+beforeEach(() => {
+  localStorage.clear();
+  posts = [];
+  files = [];
+  merge = () => ({
+    ok: true,
+    runId: 'a',
+    summary: 'Merged into main',
+    conflicts: [],
+    autoResolved: [],
+    resolution: null,
+  });
+  question = {
+    kind: 'question',
+    text: 'Which database?',
+    source: 'ask_user_question',
+    options: [{ label: 'SQLite', detail: null }],
+    picker: false,
+    pickerChips: false,
+    suggest: { available: true, reason: null },
+  };
+  timeline = {
+    source: 'log',
+    logUnreadable: null,
+    turnsOmitted: 0,
+    turns: [
+      {
+        id: '1',
+        prompt: 'Fix the login',
+        startedAt: '2026-12-01T10:00:00.000Z',
+        endedAt: '2026-12-01T10:03:00.000Z',
+        steps: [
+          {
+            id: 's1',
+            kind: 'command',
+            text: 'pnpm test',
+            state: 'failed',
+            check: 'test',
+            output: '1 failed',
+            at: null,
+          },
+        ],
+        stepsOmitted: 0,
+        counts: { command: 1 },
+        answer: 'Done with **care**.',
+        error: null,
+        files: ['src/login.ts'],
+      },
+    ],
+  };
+});
+afterEach(async () => {
+  await cleanup();
+  vi.mocked(api).mockReset();
+});
+
+async function open(patch: Parameters<typeof testRun>[1], path = '/runs/a', others: Run[] = []) {
+  run = testRun('a', patch);
+  runs = [run, ...others];
+  vi.mocked(api).mockImplementation(
+    apiRoutes({
+      'GET /api/runs': () => runs,
+      'GET /api/runs/a': () => ({ ...run, events: [], finalMessage: null, lastScreen: null }),
+      'GET /api/runs/a/timeline': () => timeline,
+      'GET /api/runs/a/question': () => question,
+      'GET /api/runs/a/review': () => ({ comments: [], viewed: [], blockingOpen: 0, carriedBlocking: null }),
+      'GET /api/runs/a/diff?scope=branch': () => ({ files }),
+      'GET /api/runs/a/build-outputs': () => ({ worktreePath: '/w/a', outputs: [] }),
+      'GET /api/projects/p1/tickets': () => [
+        { id: 't1', projectId: 'p1', key: 'EL-1', title: 'Login', status: 'review' } as Ticket,
+      ],
+      'GET /api/terminals': () => [{ id: 'term-a', title: 'Run a', runId: 'a' }],
+      ...record('POST', '/api/runs/a/answer', () => ({ delivery: 'session' })),
+      ...record('POST', '/api/runs/a/dismiss'),
+      ...record('POST', '/api/runs/a/prompt'),
+      ...record('POST', '/api/runs/a/stop'),
+      ...record('POST', '/api/tickets/t1/prompt'),
+      ...record('PATCH', '/api/tickets/t1'),
+      ...record('POST', '/api/projects/p1/sync-worktree', () => merge()),
+    }),
+  );
+  const view = await renderDom(createElement(RunPage, { id: 'a', projectName: () => 'Shop' }), { path });
+  await waitFor(() => expect(document.querySelector('h1')).not.toBeNull());
+  return view;
+}
+const text = () => document.body.textContent ?? '';
+const primary = () =>
+  [...document.querySelectorAll('.page-frame-head .btn-primary')].map((b) => b.textContent);
+const ready = { kind: 'ready', reason: 'finished' } as const;
+
+describe('the run page: one action per status', () => {
+  it('a working run has none, and can be stopped', async () => {
+    await open({});
+    expect(primary()).toEqual([]);
+    await click(document.querySelector('[aria-label="More actions for this run"]')!);
+    await click(getButton('Stop run'));
+    await waitFor(() => expect(posts[0]?.path).toBe('/api/runs/a/stop'));
+  });
+
+  it('a question is answered from the pin, with the options the agent gave', async () => {
+    await open({
+      state: 'waiting_input',
+      status: { kind: 'needs_you', reason: 'question' },
+      attention: { reason: 'question', detail: null, since: '2026-12-01T10:00:00.000Z', occurrence: 'a:1' },
+    });
+    expect(primary()).toEqual(['Answer']);
+    await waitFor(() => expect(text()).toContain('Which database?'));
+    // One box at a time: the answer goes where the question is.
+    expect(document.querySelector('#run-message')).toBeNull();
+    expect(queryButton('Suggest an answer')).not.toBeNull();
+    await click(getButton('SQLite'));
+    await waitFor(() =>
+      expect(posts[0]).toMatchObject({ path: '/api/runs/a/answer', body: { text: 'SQLite' } }),
+    );
+  });
+
+  it('finished work with changes leads to them, and there to the merge', async () => {
+    files = [{ path: 'src/login.ts' }];
+    await open({ status: ready, ticketId: 't1' });
+    await waitFor(() => expect(primary()).toEqual(['Review']));
+    // Its turn is over: there is nothing to stop.
+    await click(document.querySelector('[aria-label="More actions for this run"]')!);
+    expect(queryButton('Stop run')).toBeNull();
+    await click(document.querySelector('.page-frame-head a.btn-primary')!);
+    await waitFor(() => expect(primary()).toEqual(['Merge']));
+    await waitFor(() => expect(document.querySelector('.test-review')).not.toBeNull());
+    await click(getButton('Merge'));
+    await waitFor(() => expect(posts).toHaveLength(2));
+    expect(posts).toEqual([
+      { path: '/api/projects/p1/sync-worktree', body: { runId: 'a' } },
+      { path: '/api/tickets/t1', body: { status: 'done' } },
+    ]);
+  });
+
+  it('a merge that conflicts says where, and prepares the message that asks the agent to solve it', async () => {
+    files = [{ path: 'src/login.ts' }];
+    merge = () => ({
+      ok: false,
+      runId: 'a',
+      summary: 'Conflicts',
+      conflicts: ['src/login.ts'],
+      autoResolved: [],
+      resolution: 'manual',
+    });
+    await open({ status: ready, ticketId: 't1' }, '/runs/a?view=changes');
+    await waitFor(() => expect(primary()).toEqual(['Merge']));
+    await click(getButton('Merge'));
+    await waitFor(() => expect(text()).toContain('conflicted: src/login.ts'));
+    expect(posts.map((p) => p.path)).toEqual(['/api/projects/p1/sync-worktree']);
+    await click(getButton('Resolve conflicts'));
+    await waitFor(() =>
+      expect(document.querySelector<HTMLTextAreaElement>('#run-message')?.value).toContain(
+        'Merge main into your branch',
+      ),
+    );
+  });
+
+  it('finished work without changes is marked done', async () => {
+    await open({ status: ready });
+    await waitFor(() => expect(primary()).toEqual(['Mark done']));
+    await click(getButton('Mark done'));
+    await waitFor(() => expect(posts[0]?.path).toBe('/api/runs/a/dismiss'));
+  });
+});
+
+describe('the run page: Activity', () => {
+  it('shows the message, one line of work, the answer as text with emphasis, and a failure opened', async () => {
+    await open({ status: ready });
+    await waitFor(() => expect(text()).toContain('Fix the login'));
+    expect(text()).toContain('Worked for 3m, ran 1 command');
+    expect(document.querySelector('.markdown strong, .md strong')?.textContent).toBe('care');
+    expect(document.querySelector('.turn-check pre')?.textContent).toBe('1 failed');
+    expect(text()).toContain('1 changed file');
+  });
+
+  it("opens the terminal, and says why, when the agent's log can't be read", async () => {
+    timeline = { source: 'hooks', logUnreadable: 'failed', turnsOmitted: 0, turns: [] };
+    await open({});
+    await waitFor(() => expect(document.querySelector('.test-terminal')).not.toBeNull());
+    expect(text()).toContain("can't be shown");
+    expect(document.querySelector('[aria-current="page"]')?.textContent).toBe('Terminal');
+  });
+});
+
+describe('the run page: writing to the agent', () => {
+  it('goes through the task while the run is its newest one', async () => {
+    await open({ ticketId: 't1' });
+    await waitFor(() => expect(text()).toContain('EL-1'));
+    await typeInto(document.querySelector<HTMLTextAreaElement>('#run-message')!, 'Also the tests');
+    await click(getButton('Send'));
+    await waitFor(() =>
+      expect(posts).toEqual([{ path: '/api/tickets/t1/prompt', body: { text: 'Also the tests' } }]),
+    );
+  });
+
+  it('goes to the run itself when the task has a newer one', async () => {
+    const newer = testRun('b', { ticketId: 't1', createdAt: '2026-12-02T09:00:00.000Z' });
+    await open({ ticketId: 't1' }, '/runs/a', [newer]);
+    await waitFor(() => expect(text()).toContain('EL-1'));
+    await typeInto(document.querySelector<HTMLTextAreaElement>('#run-message')!, 'Go on');
+    await click(getButton('Send'));
+    await waitFor(() => expect(posts[0]?.path).toBe('/api/runs/a/prompt'));
+  });
+
+  it('keeps what was typed over a reload', async () => {
+    await open({});
+    await typeInto(document.querySelector<HTMLTextAreaElement>('#run-message')!, 'half a thou');
+    await cleanup();
+    await open({});
+    expect(document.querySelector<HTMLTextAreaElement>('#run-message')!.value).toBe('half a thou');
+  });
+});
+
+describe('the run page: Terminal', () => {
+  it('only watches, so the session keeps its size', async () => {
+    await open({}, '/runs/a?view=terminal');
+    await waitFor(() =>
+      expect(document.querySelector('.test-terminal')?.getAttribute('data-watch')).toBe('true'),
+    );
+  });
+
+  it("an agent's old terminal address leads to its run", async () => {
+    await open({});
+    await cleanup();
+    await renderDom(createElement(TerminalPage, { id: 'term-a' }), { path: '/terminals/term-a' });
+    await waitFor(() => expect(location.pathname + location.search).toBe('/runs/a?view=terminal'));
+    expect(document.querySelector('.test-terminal')).toBeNull();
+  });
+});
+
+it('a run that is gone says so', async () => {
+  vi.mocked(api).mockImplementation(apiRoutes({ 'GET /api/runs': () => [] }));
+  await renderDom(createElement(RunPage, { id: 'x', projectName: () => undefined }), { path: '/runs/x' });
+  await waitFor(() => expect(text()).toContain('This run does not exist any more.'));
+});
