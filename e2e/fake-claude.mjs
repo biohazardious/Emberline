@@ -6,6 +6,7 @@
  *
  *   [e2e:work]    commits a file, finishes after a short while ([e2e:work:NAME]: the file e2e-work-NAME.txt)
  *   [e2e:ask]     commits a file and opens a question picker; finishes when a person answers on its terminal
+ *                 ([e2e:ask:NAME]: the files e2e-ask-NAME.txt and e2e-ask-NAME-answered.txt)
  *   [e2e:review]  commits a file and waits for the file `.e2e-go` in the worktree, so a test can review first
  *   [e2e:append:NAME] appends a `NAME` target to Makefile and a `NAME` section to PROJECT.md (both files exist in main)
  *   [e2e:limit]   hits a usage limit once; after the reset it gets "Continue where you left off." and finishes
@@ -102,7 +103,8 @@ async function finish(summary, blockers = []) {
   await hook('Stop');
 }
 
-const fileName = mode === 'work' && marker?.[2] ? `e2e-work-${marker[2]}.txt` : `e2e-${mode}.txt`;
+const fileName =
+  ['work', 'ask'].includes(mode) && marker?.[2] ? `e2e-${mode}-${marker[2]}.txt` : `e2e-${mode}.txt`;
 console.log(`fake claude ready (${mode}${resumed ? ', resumed' : ''})`);
 
 async function main() {

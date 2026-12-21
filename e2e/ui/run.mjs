@@ -24,7 +24,7 @@ let project;
 
 /** Creates a ticket in Backlog through the board's form and returns its card locator and key. */
 async function addTicket(page, title) {
-  await page.goto(`${new URL(page.url()).origin}/projects/${project.id}/board`);
+  await page.goto(`${new URL(page.url()).origin}/projects/${project.id}/tasks`);
   await page.locator('#ticket-title').fill(title);
   await page.locator('#ticket-add').click();
   const card = page.getByRole('listitem', { name: new RegExp(title.replace(/[[\]]/g, '\\$&')) });
@@ -56,13 +56,13 @@ async function seeInColumn(page, title, status) {
     async () => (await ticketByTitle(title))?.status === status,
     `${title} never reached ${status}`,
   );
-  await page.goto(`${origin(page)}/projects/${project.id}/board`);
+  await page.goto(`${origin(page)}/projects/${project.id}/tasks`);
   await page.locator(`#col-${status}`).getByText(title).waitFor();
 }
 
 /** A person merges a reviewed ticket: the drawer's "Mark done" merges the run's branch into main. */
 async function markDone(page, title) {
-  await page.goto(`${origin(page)}/projects/${project.id}/board`);
+  await page.goto(`${origin(page)}/projects/${project.id}/tasks`);
   await page.locator(`#col-review`).getByText(title).click();
   await page.locator('#drawer-done').click();
 }
@@ -77,7 +77,11 @@ await seedForgeRepo(REPO, {
 });
 
 await scenario('wizard: import a project from a git URL', async (page) => {
-  await page.getByRole('button', { name: /New/ }).first().click();
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Projects', exact: true })
+    .click();
+  await page.locator('#add-project').click();
   const wizard = page.getByRole('dialog');
   const footer = wizard.locator('footer');
   const next = footer.getByRole('button', { name: 'Next', exact: true });
@@ -131,24 +135,32 @@ await scenario('ticket: the card follows the agent from Backlog to Done', async 
   assert.equal(await mainFile(project.id, 'e2e-work.txt'), 'work\n');
 });
 
-await scenario('inbox: an agent asks a question and the answer reaches it', async (page) => {
+/** No page may need a sideways scroll on a phone. */
+async function fitsWidth(page, where) {
+  const over = await page.evaluate(
+    'document.documentElement.scrollWidth - document.documentElement.clientWidth',
+  );
+  assert.ok(over <= 0, `${where} is ${over}px wider than the screen`);
+}
+
+/** The run on Home, in the group of its status. */
+const homeRow = (page, title, status) =>
+  page.locator(`.home-row[data-status="${status}"]`).filter({ hasText: title });
+
+await scenario('home: a question is answered in one click plus the answer', async (page) => {
   const title = 'Needs an answer [e2e:ask]';
   const card = await addTicket(page, title);
   await startTicket(page, card);
-  await until(
-    async () => (await latestRun((await ticketByTitle(title)).id))?.attention?.reason === 'question',
-    'the run never asked',
-  );
-  await page.goto(`${new URL(page.url()).origin}/inbox`);
-  const item = page.locator('.inbox-item[data-reason="question"]').filter({ hasText: title });
-  await item.getByText('Which database should the demo use?').waitFor();
-  await item.getByRole('button', { name: 'Answer' }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('textbox').first().fill('Use SQLite for the demo');
-  await dialog
-    .getByRole('button', { name: /^(Send|Answer|Send answer)/ })
-    .last()
-    .click();
+  await page.goto(`${origin(page)}/`);
+  // The page opens on the question: nothing to expand, no dialog.
+  const row = homeRow(page, title, 'needs_you');
+  await row.getByText('Which database should the demo use?').waitFor();
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: /Home\s*1/ })
+    .waitFor();
+  await row.getByRole('textbox', { name: 'Your answer' }).fill('Use SQLite for the demo');
+  await row.getByRole('button', { name: 'Send', exact: true }).click();
   const run = await latestRun((await ticketByTitle(title)).id);
   await until(async () => {
     const res = await api(
@@ -168,6 +180,33 @@ await scenario('inbox: an agent asks a question and the answer reaches it', asyn
     'the answered ticket never reached Done',
   );
   assert.match((await mainFile(project.id, 'e2e-ask-answered.txt')) ?? '', /Use SQLite for the demo/);
+});
+
+await scenario('phone: answer, review and merge at 390 px', async (page) => {
+  const title = 'From the sofa [e2e:ask:sofa]';
+  const card = await addTicket(page, title);
+  await startTicket(page, card);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${origin(page)}/projects`);
+  await fitsWidth(page, 'Projects');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /Home/ }).click();
+  const asking = homeRow(page, title, 'needs_you');
+  await asking.getByRole('textbox', { name: 'Your answer' }).fill('Use SQLite here too');
+  await fitsWidth(page, 'Home with a question');
+  await asking.getByRole('button', { name: 'Send', exact: true }).click();
+
+  const ready = homeRow(page, title, 'ready');
+  await ready.getByRole('link', { name: 'Review', exact: true }).click();
+  await page.locator('.review-file-item', { hasText: 'e2e-ask-sofa.txt' }).first().waitFor();
+  await fitsWidth(page, 'the review');
+
+  await page.goto(`${origin(page)}/projects/${project.id}/tasks`);
+  await page.locator('#col-review').getByText(title).click();
+  await page.getByRole('button', { name: 'Accept and merge' }).waitFor();
+  await fitsWidth(page, 'the open task');
+  await page.getByRole('button', { name: 'Accept and merge' }).click();
+  await until(async () => (await ticketByTitle(title))?.status === 'done', 'the ticket never merged');
+  assert.match((await mainFile(project.id, 'e2e-ask-sofa-answered.txt')) ?? '', /Use SQLite here too/);
 });
 
 await scenario('review: a blocking comment closes the merge gate until it is resolved', async (page) => {
@@ -262,7 +301,7 @@ await scenario(
     for (const title of titles) cards.push(await addTicket(page, title));
     await startTicket(page, cards[0]);
     // The first ticket's drawer stays open over the board: back to the board for the second card.
-    await page.goto(`${origin(page)}/projects/${project.id}/board`);
+    await page.goto(`${origin(page)}/projects/${project.id}/tasks`);
     await startTicket(page, cards[1]);
     for (const title of titles) await seeInColumn(page, title, 'review');
     for (const title of titles) {
@@ -364,7 +403,7 @@ await scenario('settings: providers agents & routing, save bar, discard, save an
   await saveBar.getByRole('button', { name: 'Discard', exact: true }).click();
 });
 
-await scenario('settings: all eight ?tab= deep links show their section', async (page) => {
+await scenario('settings: every ?tab= deep link shows its section', async (page) => {
   const tabs = [
     'autopilot',
     'providers',
@@ -374,6 +413,7 @@ await scenario('settings: all eight ?tab= deep links show their section', async 
     'ssh_key',
     'updates',
     'account',
+    'docker',
   ];
   for (const tab of tabs) {
     await page.goto(`${origin(page)}/settings?tab=${tab}`);
@@ -412,14 +452,37 @@ await scenario('keyboard: Switch, MoreMenu and Disclosure work by keyboard only'
   await page.getByRole('menu').waitFor({ state: 'hidden' });
 });
 
+await scenario('addresses: every page from before 0.11 leads to where it is now', async (page) => {
+  const own = `/projects/${project.id}`;
+  for (const [from, to] of [
+    ['/inbox', '/'],
+    ['/fleet', '/?view=watch'],
+    ['/docker', '/settings?tab=docker'],
+    [`${own}/board`, `${own}/tasks`],
+    [`${own}/roadmap`, `${own}/tasks?view=plan`],
+    [`${own}/outputs`, `${own}/code?view=builds`],
+    [`${own}/browser`, `${own}/code?view=browser`],
+  ]) {
+    await page.goto(`${origin(page)}${from}`);
+    await page.locator('h1').first().waitFor();
+    await page.waitForURL(`${origin(page)}${to}`);
+  }
+});
+
 await scenario('responsive: 390px viewport has no horizontal overflow', async (page) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  const own = `/projects/${project.id}`;
   const paths = [
     '/',
-    `/projects/${project.id}/board`,
-    `/projects/${project.id}/roadmap`,
-    `/projects/${project.id}/git`,
-    '/inbox',
+    '/?view=watch',
+    '/projects',
+    `${own}/tasks`,
+    `${own}/tasks?view=plan`,
+    `${own}/code`,
+    `${own}/code?view=builds`,
+    `${own}/code?view=browser`,
+    `${own}/git`,
+    `${own}/settings`,
     '/settings?tab=autopilot',
     '/settings?tab=providers',
     '/settings?tab=mcp_plugins',
@@ -428,13 +491,11 @@ await scenario('responsive: 390px viewport has no horizontal overflow', async (p
     '/settings?tab=ssh_key',
     '/settings?tab=updates',
     '/settings?tab=account',
+    '/settings?tab=docker',
   ];
   for (const p of paths) {
     await page.goto(`${origin(page)}${p}`);
     await page.locator('h1').first().waitFor();
-    const ok = await page.evaluate(
-      'document.documentElement.scrollWidth <= document.documentElement.clientWidth',
-    );
-    assert.ok(ok, `horizontal overflow at 390px on ${p}`);
+    await fitsWidth(page, p);
   }
 });
