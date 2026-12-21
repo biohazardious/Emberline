@@ -1,0 +1,2200 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Emberline M7 prototype</title>
+    <meta
+      name="claude:search"
+      content="Clickable static prototype of a calmer Emberline interface: Home, one run view with Activity, Changes and Terminal, a new task composer, and Tasks. Sample data only, for desktop and phone widths, dark and light."
+    />
+    <style>
+      /* Colours, radii and fonts are the tokens of apps/web/src/index.css. Heat has one meaning here: the ember
+   colour marks what needs the person and the one primary action. Every other status is neutral. */
+      :root {
+        --bg: #090a0d;
+        --raised: #0d0f14;
+        --surface: #111319;
+        --surface-2: #161922;
+        --hover: #1b1f2b;
+        --line: hsl(222 15% 17%);
+        --line-strong: hsl(222 16% 25%);
+        --control: hsl(222 14% 42%);
+        --text: hsl(220 22% 93%);
+        --muted: hsl(220 11% 64%);
+        --ember: hsl(20 92% 55%);
+        --ember-text: hsl(28 96% 61%);
+        --ember-wash: hsl(20 60% 9%);
+        --on-ember: #090a0d;
+        --ok: hsl(150 62% 50%);
+        --bad: hsl(355 78% 68%);
+        --add: hsl(150 45% 11%);
+        --del: hsl(355 45% 14%);
+        --s1: 4px;
+        --s2: 8px;
+        --s3: 12px;
+        --s4: 16px;
+        --s5: 24px;
+        --s6: 40px;
+        --t-small: 0.8125rem;
+        --t-body: 0.9375rem;
+        --t-lead: 1.0625rem;
+        --t-title: 1.375rem;
+        --sans: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+        --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+        color-scheme: dark;
+      }
+      :root[data-theme='light'] {
+        --bg: #f6f7f9;
+        --raised: #fff;
+        --surface: #fff;
+        --surface-2: #eef0f5;
+        --hover: #e4e7ef;
+        --line: hsl(220 16% 84%);
+        --line-strong: hsl(220 18% 74%);
+        --control: hsl(220 12% 50%);
+        --text: hsl(222 28% 12%);
+        --muted: hsl(220 12% 38%);
+        --ember: hsl(18 88% 40%);
+        --ember-text: hsl(20 90% 36%);
+        --ember-wash: hsl(24 90% 95%);
+        --on-ember: #fff;
+        --ok: hsl(150 65% 27%);
+        --bad: hsl(355 74% 42%);
+        --add: hsl(145 45% 91%);
+        --del: hsl(355 70% 94%);
+        color-scheme: light;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        background: var(--bg);
+        color: var(--text);
+        font: var(--t-body)/1.5 var(--sans);
+      }
+      button,
+      input,
+      textarea,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ul,
+      ol,
+      pre {
+        margin: 0;
+        padding: 0;
+      }
+      ul,
+      ol {
+        list-style: none;
+      }
+      h1 {
+        font-size: var(--t-title);
+        line-height: 1.25;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+        overflow-wrap: anywhere;
+      }
+      h2 {
+        font-size: var(--t-body);
+        font-weight: 650;
+      }
+      code,
+      .code {
+        font-family: var(--mono);
+        font-size: 0.86em;
+        overflow-wrap: anywhere;
+      }
+      :focus-visible {
+        outline: 2px solid var(--ember-text);
+        outline-offset: 2px;
+        border-radius: 4px;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .small {
+        font-size: var(--t-small);
+      }
+      .num {
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: var(--s2);
+        flex-wrap: wrap;
+      }
+      .grow {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .proto {
+        display: flex;
+        align-items: center;
+        gap: var(--s3);
+        padding: var(--s1) var(--s4);
+        background: var(--text);
+        color: var(--bg);
+        font-size: var(--t-small);
+        flex-wrap: wrap;
+      }
+      .proto button {
+        background: none;
+        border: 0;
+        color: inherit;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        min-height: 28px;
+        cursor: pointer;
+      }
+      .stage {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        justify-content: center;
+      }
+      .app {
+        container: app / inline-size;
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+        position: relative;
+      }
+      .phone .app {
+        flex: 0 1 390px;
+        border-inline: 1px solid var(--line-strong);
+      }
+      .shell {
+        display: grid;
+        grid-template-columns: 236px minmax(0, 1fr);
+        height: 100%;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--s2);
+        min-height: 34px;
+        padding: 0 var(--s3);
+        border: 1px solid var(--control);
+        border-radius: 7px;
+        background: transparent;
+        cursor: pointer;
+        white-space: nowrap;
+        text-decoration: none;
+      }
+      .btn:hover {
+        background: var(--hover);
+      }
+      .btn.primary {
+        background: var(--ember);
+        border-color: var(--ember);
+        color: var(--on-ember);
+        font-weight: 650;
+      }
+      .btn.primary:hover {
+        filter: brightness(1.08);
+      }
+      .btn.quiet {
+        border-color: transparent;
+        color: var(--muted);
+      }
+      .btn.quiet:hover {
+        color: var(--text);
+      }
+      .link {
+        background: none;
+        border: 0;
+        padding: 0;
+        min-height: 24px;
+        text-align: left;
+        cursor: pointer;
+      }
+      .link:hover {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+
+      /* Status mark: shape and word carry the status, colour only repeats it. */
+      .mark {
+        flex: none;
+        width: 12px;
+        height: 12px;
+        display: inline-block;
+      }
+      .mark.needs {
+        background: var(--ember);
+        transform: rotate(45deg) scale(0.86);
+        border-radius: 2px;
+        box-shadow: 0 0 10px hsl(20 92% 55% / 0.65);
+      }
+      .mark.ready {
+        border: 2.5px solid var(--text);
+        border-radius: 50%;
+      }
+      .mark.working {
+        border-radius: 50%;
+        border: 2px solid var(--control);
+        border-top-color: var(--text);
+        animation: turn 1.4s linear infinite;
+      }
+      .mark.waiting {
+        border: 2px dashed var(--control);
+        border-radius: 50%;
+      }
+      .mark.done {
+        background: var(--control);
+        border-radius: 50%;
+        transform: scale(0.6);
+      }
+      @keyframes turn {
+        to {
+          transform: rotate(1turn);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .mark.working {
+          animation: none;
+        }
+      }
+      .status {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--s2);
+        white-space: nowrap;
+        font-size: var(--t-small);
+        font-weight: 600;
+      }
+      .status.needs {
+        color: var(--ember-text);
+      }
+      .status.working,
+      .status.waiting,
+      .status.done {
+        color: var(--muted);
+      }
+
+      .side {
+        background: var(--raised);
+        border-right: 1px solid var(--line);
+        padding: var(--s4) var(--s3);
+        display: flex;
+        flex-direction: column;
+        gap: var(--s4);
+        overflow: auto;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: var(--s2);
+        font-weight: 700;
+        padding: 0 var(--s2);
+      }
+      .nav {
+        display: grid;
+        gap: 2px;
+      }
+      .nav button {
+        display: flex;
+        align-items: center;
+        gap: var(--s2);
+        width: 100%;
+        min-height: 34px;
+        padding: 0 var(--s2);
+        border: 0;
+        border-radius: 7px;
+        background: none;
+        text-align: left;
+        cursor: pointer;
+      }
+      .nav button:hover {
+        background: var(--hover);
+      }
+      .nav [aria-current] {
+        background: var(--surface-2);
+        font-weight: 600;
+      }
+      .nav .sub {
+        padding-left: 30px;
+        color: var(--muted);
+      }
+      .nav .sub[aria-current] {
+        color: var(--text);
+      }
+      .count {
+        margin-left: auto;
+        min-width: 22px;
+        padding: 0 6px;
+        border-radius: 11px;
+        background: var(--ember);
+        color: var(--on-ember);
+        font-size: var(--t-small);
+        font-weight: 700;
+        text-align: center;
+        line-height: 22px;
+      }
+      .search {
+        justify-content: flex-start;
+        color: var(--muted);
+        width: 100%;
+      }
+      .search kbd {
+        margin-left: auto;
+        font: var(--t-small) var(--sans);
+      }
+      .tabbar {
+        display: none;
+      }
+
+      .main {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+      }
+      .top {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--s3);
+        padding: var(--s4) var(--s5) var(--s3);
+      }
+      .scroll {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+        padding: 0 var(--s5) var(--s6);
+      }
+      .home {
+        max-width: 960px;
+      }
+      .home section {
+        margin-top: var(--s5);
+      }
+      .home section > h2 {
+        display: flex;
+        gap: var(--s2);
+        margin-bottom: var(--s2);
+      }
+      .home section > h2 span {
+        color: var(--muted);
+        font-weight: 400;
+      }
+      .rows > li {
+        border-top: 1px solid var(--line);
+      }
+      .rows > li:last-child {
+        border-bottom: 1px solid var(--line);
+      }
+      .item {
+        display: grid;
+        grid-template-columns: 16px minmax(0, 1fr) auto;
+        gap: var(--s1) var(--s3);
+        padding: var(--s3) 0;
+        align-items: center;
+      }
+      .item .mark {
+        align-self: start;
+        margin-top: 6px;
+      }
+      .item .title {
+        font-weight: 550;
+        overflow-wrap: anywhere;
+      }
+      .item .meta {
+        display: flex;
+        flex-wrap: wrap;
+        column-gap: var(--s3);
+        color: var(--muted);
+        font-size: var(--t-small);
+      }
+      .asks > li {
+        background: var(--ember-wash);
+        border: 0 !important;
+        border-radius: 10px;
+        padding: 0 var(--s4);
+      }
+      .asks > li + li {
+        margin-top: var(--s2);
+      }
+      .ask {
+        grid-column: 2 / -1;
+        padding-bottom: var(--s1);
+      }
+      .ask p {
+        margin-bottom: var(--s2);
+        max-width: 70ch;
+      }
+      .opts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--s2);
+      }
+      .opts .btn {
+        white-space: normal;
+        text-align: left;
+        padding-block: 5px;
+        background: var(--surface);
+      }
+      .watch {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: var(--s3);
+      }
+      .pane {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: var(--s3);
+        display: grid;
+        gap: var(--s2);
+        align-content: start;
+        min-width: 0;
+      }
+
+      .box {
+        border: 1px solid var(--control);
+        border-radius: 10px;
+        background: var(--surface);
+        padding: var(--s2);
+      }
+      .box:focus-within {
+        border-color: var(--ember-text);
+      }
+      .box textarea {
+        width: 100%;
+        border: 0;
+        background: none;
+        resize: none;
+        padding: var(--s1) var(--s2);
+        min-height: 44px;
+      }
+      .box textarea:focus {
+        outline: none;
+      }
+
+      .tabs {
+        display: flex;
+        gap: var(--s4);
+        padding: 0 var(--s5);
+        border-bottom: 1px solid var(--line);
+      }
+      .tabs button {
+        background: none;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        padding: var(--s2) 0;
+        min-height: 40px;
+        color: var(--muted);
+        cursor: pointer;
+      }
+      .tabs [aria-selected='true'],
+      .tabs [aria-current] {
+        color: var(--text);
+        border-color: var(--text);
+        font-weight: 600;
+      }
+      .view {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+        padding: var(--s4) var(--s5);
+      }
+      .turns {
+        max-width: 780px;
+        margin: 0 auto;
+        display: grid;
+        gap: var(--s5);
+      }
+      .me {
+        justify-self: end;
+        max-width: 85%;
+        background: var(--surface-2);
+        border-radius: 12px 12px 3px 12px;
+        padding: var(--s2) var(--s3);
+        overflow-wrap: anywhere;
+      }
+      .turn {
+        display: grid;
+        gap: var(--s3);
+      }
+      .answer {
+        display: grid;
+        gap: var(--s2);
+        max-width: 72ch;
+      }
+      .answer ul {
+        list-style: disc;
+        padding-left: 1.2em;
+      }
+      details > summary {
+        cursor: pointer;
+        min-height: 28px;
+        display: flex;
+        align-items: center;
+        gap: var(--s2);
+        color: var(--muted);
+        list-style: none;
+      }
+      details > summary::-webkit-details-marker {
+        display: none;
+      }
+      details > summary::before {
+        content: '';
+        width: 6px;
+        height: 6px;
+        border-right: 1.5px solid;
+        border-bottom: 1.5px solid;
+        transform: rotate(-45deg);
+        flex: none;
+      }
+      details[open] > summary::before {
+        transform: rotate(45deg);
+      }
+      .steps {
+        margin: var(--s1) 0 0 3px;
+        padding-left: var(--s4);
+        border-left: 1px solid var(--line-strong);
+        display: grid;
+        gap: var(--s1);
+        font-size: var(--t-small);
+      }
+      .steps li {
+        display: flex;
+        gap: var(--s2);
+        min-width: 0;
+      }
+      .steps b {
+        font-weight: 500;
+        min-width: 64px;
+        color: var(--muted);
+      }
+      pre {
+        font: var(--t-small)/1.6 var(--mono);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .log {
+        background: var(--surface);
+        border-radius: 8px;
+        padding: var(--s3);
+      }
+      .bad {
+        color: var(--bad);
+      }
+      .ok {
+        color: var(--ok);
+      }
+      .made {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--s2);
+      }
+      .dock {
+        border-top: 1px solid var(--line);
+        padding: var(--s3) var(--s5) var(--s4);
+      }
+      .dock > div {
+        max-width: 780px;
+        margin: 0 auto;
+        display: grid;
+        gap: var(--s2);
+      }
+      .pin {
+        background: var(--ember-wash);
+        border-radius: 10px;
+        padding: var(--s3) var(--s4);
+        display: grid;
+        gap: var(--s2);
+      }
+
+      .verdict {
+        display: flex;
+        gap: var(--s3);
+        align-items: baseline;
+        flex-wrap: wrap;
+        padding: var(--s3) var(--s5);
+      }
+      .verdict strong {
+        font-size: var(--t-lead);
+      }
+      .gates {
+        padding: 0 var(--s5) var(--s3);
+      }
+      .gates li {
+        display: flex;
+        gap: var(--s3);
+        padding: 2px 0;
+      }
+      .gates li b {
+        min-width: 64px;
+        font-weight: 550;
+      }
+      .diffs {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: 250px minmax(0, 1fr);
+        border-top: 1px solid var(--line);
+      }
+      .files {
+        border-right: 1px solid var(--line);
+        overflow: auto;
+        padding: var(--s2);
+      }
+      .files button {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0 var(--s2);
+        width: 100%;
+        border: 0;
+        background: none;
+        border-radius: 7px;
+        padding: var(--s2);
+        text-align: left;
+        cursor: pointer;
+        min-height: 44px;
+      }
+      .files button:hover {
+        background: var(--hover);
+      }
+      .files [aria-current] {
+        background: var(--surface-2);
+      }
+      .patch {
+        overflow: auto;
+      }
+      .patch header {
+        display: flex;
+        gap: var(--s2);
+        align-items: center;
+        padding: var(--s2) var(--s3);
+        border-bottom: 1px solid var(--line);
+        position: sticky;
+        top: 0;
+        background: var(--bg);
+      }
+      .ln {
+        display: grid;
+        grid-template-columns: 44px minmax(0, 1fr);
+        width: 100%;
+        border: 0;
+        background: none;
+        text-align: left;
+        font: var(--t-small)/1.65 var(--mono);
+        padding: 0;
+        cursor: pointer;
+      }
+      .ln i {
+        color: var(--muted);
+        font-style: normal;
+        text-align: right;
+        padding-right: var(--s2);
+      }
+      .ln span {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        padding-right: var(--s2);
+      }
+      .ln.a {
+        background: var(--add);
+      }
+      .ln.d {
+        background: var(--del);
+      }
+      .ln:hover {
+        box-shadow: inset 3px 0 var(--ember-text);
+      }
+      .note {
+        margin: var(--s2) var(--s3) var(--s2) 44px;
+        background: var(--surface-2);
+        border-radius: 8px;
+        padding: var(--s2) var(--s3);
+        font-size: var(--t-small);
+      }
+      .back {
+        display: none;
+      }
+
+      .board {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(170px, 1fr));
+        gap: var(--s4);
+      }
+      .col > h2 {
+        display: flex;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--line-strong);
+        padding-bottom: var(--s2);
+      }
+      .col h2 span {
+        color: var(--muted);
+        font-weight: 400;
+      }
+      .col li {
+        border-bottom: 1px solid var(--line);
+      }
+      .ticket {
+        width: 100%;
+        background: none;
+        border: 0;
+        padding: var(--s3) 0;
+        text-align: left;
+        display: grid;
+        gap: var(--s1);
+        cursor: pointer;
+        overflow-wrap: anywhere;
+      }
+      .ticket:hover .t {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .seg {
+        display: inline-flex;
+        border: 1px solid var(--control);
+        border-radius: 7px;
+      }
+      .seg button {
+        border: 0;
+        background: none;
+        min-height: 32px;
+        padding: 0 var(--s3);
+        cursor: pointer;
+        border-radius: 6px;
+        color: var(--muted);
+      }
+      .seg [aria-pressed='true'] {
+        background: var(--surface-2);
+        color: var(--text);
+        font-weight: 600;
+      }
+      .bar {
+        display: flex;
+        gap: var(--s3);
+        align-items: center;
+        flex-wrap: wrap;
+        margin-bottom: var(--s4);
+      }
+      .switch {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--s2);
+        min-height: 34px;
+        background: none;
+        border: 0;
+        padding: 0;
+        text-align: left;
+        cursor: pointer;
+      }
+      .switch i {
+        width: 34px;
+        height: 20px;
+        border-radius: 10px;
+        border: 1px solid var(--control);
+        position: relative;
+        flex: none;
+      }
+      .switch i::after {
+        content: '';
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: var(--muted);
+      }
+      .switch[aria-checked='true'] i {
+        background: var(--text);
+      }
+      .switch[aria-checked='true'] i::after {
+        left: 17px;
+        background: var(--bg);
+      }
+      .narrow {
+        display: none;
+      }
+      .phone-back {
+        padding: var(--s2) var(--s5) 0;
+      }
+      .item.planned {
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
+      .plan {
+        max-width: 780px;
+        display: grid;
+        gap: var(--s5);
+      }
+
+      dialog {
+        width: min(640px, calc(100vw - 24px));
+        max-height: calc(100dvh - 24px);
+        border: 1px solid var(--line-strong);
+        border-radius: 14px;
+        background: var(--raised);
+        color: var(--text);
+        padding: var(--s5);
+      }
+      dialog::backdrop {
+        background: rgb(0 0 0 / 0.6);
+      }
+      .phone dialog {
+        width: min(374px, calc(100vw - 16px));
+        padding: var(--s4);
+      }
+      dialog form {
+        display: grid;
+        gap: var(--s3);
+      }
+      .field {
+        display: grid;
+        gap: var(--s1);
+        font-size: var(--t-small);
+        color: var(--muted);
+      }
+      .field select,
+      .input {
+        min-height: 36px;
+        border: 1px solid var(--control);
+        border-radius: 7px;
+        background: var(--surface);
+        padding: 0 var(--s2);
+        color: var(--text);
+        width: 100%;
+        font-size: var(--t-body);
+      }
+      .pair {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: var(--s3);
+        padding-top: var(--s2);
+      }
+      .hint {
+        background: var(--surface-2);
+        border-radius: 8px;
+        padding: var(--s3);
+        display: grid;
+        gap: var(--s2);
+      }
+      .results {
+        max-height: 50dvh;
+        overflow: auto;
+      }
+      .results button {
+        width: 100%;
+        border: 0;
+        background: none;
+        border-radius: 7px;
+        padding: var(--s2);
+        min-height: 40px;
+        display: flex;
+        align-items: center;
+        gap: var(--s3);
+        text-align: left;
+        cursor: pointer;
+      }
+      .results button:hover,
+      .results button:focus-visible {
+        background: var(--hover);
+      }
+      .menu {
+        position: relative;
+      }
+      .menu > div {
+        position: absolute;
+        right: 0;
+        top: calc(100% + 4px);
+        z-index: 5;
+        min-width: 210px;
+        background: var(--raised);
+        border: 1px solid var(--line-strong);
+        border-radius: 10px;
+        padding: var(--s1);
+        box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+      }
+      .menu > div button {
+        display: block;
+        width: 100%;
+        min-height: 36px;
+        border: 0;
+        border-radius: 6px;
+        background: none;
+        text-align: left;
+        padding: 0 var(--s3);
+        cursor: pointer;
+      }
+      .menu > div button:hover {
+        background: var(--hover);
+      }
+      .toast {
+        position: absolute;
+        left: 50%;
+        bottom: 84px;
+        transform: translateX(-50%);
+        background: var(--text);
+        color: var(--bg);
+        padding: var(--s2) var(--s4);
+        border-radius: 8px;
+        z-index: 9;
+        max-width: 90%;
+      }
+      .toast:empty {
+        display: none;
+      }
+
+      @media (max-width: 760px) {
+        #p-phone,
+        .proto span:not(.grow) {
+          display: none;
+        }
+      }
+      @container app (max-width: 760px) {
+        .shell {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-rows: minmax(0, 1fr) auto;
+        }
+        .side {
+          display: none;
+        }
+        .tabbar {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          border-top: 1px solid var(--line-strong);
+          background: var(--raised);
+        }
+        .tabbar button {
+          min-height: 52px;
+          border: 0;
+          background: none;
+          color: var(--muted);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: var(--s2);
+          cursor: pointer;
+        }
+        .tabbar [aria-current] {
+          color: var(--text);
+          font-weight: 650;
+        }
+        .tabbar .count {
+          margin-left: 0;
+        }
+        .in-run .tabbar {
+          display: none;
+        }
+        .top {
+          padding: var(--s3) var(--s4) var(--s2);
+        }
+        .scroll {
+          padding: 0 var(--s4) var(--s5);
+        }
+        .view {
+          padding: var(--s3) var(--s4);
+        }
+        .tabs {
+          padding: 0 var(--s4);
+        }
+        .dock {
+          padding: var(--s2) var(--s4) var(--s3);
+        }
+        .verdict,
+        .gates {
+          padding-inline: var(--s4);
+        }
+        h1 {
+          font-size: 1.125rem;
+        }
+        .in-run h1 {
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+        }
+        .btn,
+        .seg button,
+        .switch,
+        .menu > div button {
+          min-height: 44px;
+        }
+        details > summary {
+          min-height: 36px;
+        }
+        .item.plain {
+          grid-template-columns: 16px minmax(0, 1fr);
+        }
+        .item.plain > .act {
+          grid-column: 2;
+        }
+        .opts .btn {
+          width: 100%;
+          justify-content: flex-start;
+        }
+        .wide {
+          display: none !important;
+        }
+        .diffs {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .files {
+          border: 0;
+        }
+        .diffs.file .files,
+        .diffs:not(.file) .patch {
+          display: none;
+        }
+        .diffs.file .back {
+          display: inline-flex;
+        }
+        .board {
+          grid-template-columns: minmax(0, 1fr);
+          gap: var(--s5);
+        }
+        .col.empty {
+          display: none;
+        }
+        .narrow {
+          display: inline-flex;
+        }
+        .tabs.narrow {
+          display: flex;
+          margin-bottom: var(--s3);
+        }
+        .verdict .grow {
+          flex-basis: 100%;
+        }
+        .verdict .grow:empty {
+          display: none;
+        }
+        .phone-back {
+          padding-inline: var(--s4);
+        }
+        .in-run .top {
+          flex-wrap: wrap;
+        }
+        .in-run .top > .grow {
+          flex-basis: 100%;
+        }
+        .in-run .top .row {
+          row-gap: 0;
+        }
+        .col:nth-child(3) {
+          order: -3;
+        }
+        .col:nth-child(4) {
+          order: -2;
+        }
+        .col:nth-child(2) {
+          order: -1;
+        }
+        .note {
+          margin-left: var(--s3);
+        }
+        .ln {
+          grid-template-columns: 34px minmax(0, 1fr);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="proto">
+      <strong>Prototype</strong><span>Sample data, nothing runs.</span><span class="grow"></span
+      ><button data-act="phone" id="p-phone">Show at phone width</button
+      ><button data-act="theme" id="p-theme">Switch theme</button><button data-act="reset">Reset</button>
+    </div>
+    <div class="stage">
+      <div class="app">
+        <div class="shell" id="shell"></div>
+        <div class="toast" id="toast" role="status"></div>
+      </div>
+    </div>
+    <dialog id="dlg" aria-labelledby="dlg-title"></dialog>
+    <script type="module">
+      const LOGO =
+        '<svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="7" fill="#111319" stroke="#f97316" stroke-opacity=".5"/><path d="M9 10l6 5.5L9 21" fill="none" stroke="#fb923c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 22.5h7" stroke="#f43f5e" stroke-width="2.6" stroke-linecap="round"/></svg>';
+      const esc = (s) =>
+        String(s ?? '').replace(
+          /[&<>"]/g,
+          (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c],
+        );
+      const WORD = {
+        needs: 'Needs you',
+        ready: 'Ready to review',
+        working: 'Working',
+        waiting: 'Waiting',
+        done: 'Done',
+      };
+      const ORDER = ['needs', 'ready', 'working', 'waiting', 'done'];
+      const PROJECTS = { shop: 'shop-api', green: 'greenhouse-firmware', notes: 'field-notes-mobile' };
+
+      function seed() {
+        const f = (path, add, del, lines, last) => ({ path, add, del, lines, last });
+        const okGates = [
+          ['Build', 'ok', 'passed in 41s'],
+          ['Lint', 'ok', 'passed'],
+          ['Tests', 'ok', '212 passed'],
+          ['Secrets', 'ok', 'none found'],
+        ];
+        const limiter = [
+          f(
+            'src/middleware/rate-limit.ts',
+            38,
+            0,
+            [
+              ['a', 1, "import { sql } from '../db.js';"],
+              ['a', 2, ''],
+              ['a', 3, '/** Sixty requests a minute per key; the window is kept in Postgres. */'],
+              ['a', 4, 'export async function rateLimit(req, res, next) {'],
+              ['a', 5, "  const key = req.get('x-api-key') ?? req.ip;"],
+              ['a', 6, '  const hits = await countHit(key);'],
+              ['a', 7, '  if (hits <= 60) return next();'],
+              ['a', 8, "  res.set('Retry-After', String(secondsLeft(key)));"],
+              ['a', 9, "  res.status(429).json({ error: 'rate_limited' });"],
+              ['a', 10, '}'],
+            ],
+            true,
+          ),
+          f('src/routes/orders.ts', 3, 1, [
+            ['', 11, "import { Router } from 'express';"],
+            ['a', 12, "import { rateLimit } from '../middleware/rate-limit.js';"],
+            ['', 13, ''],
+            ['d', 14, "router.get('/orders/:id', getOrder);"],
+            ['a', 14, "router.get('/orders/:id', rateLimit, getOrder);"],
+          ]),
+          f('migrations/0014_rate_limit.sql', 7, 0, [
+            ['a', 1, 'CREATE TABLE rate_limit_hits ('],
+            ['a', 2, '  key text NOT NULL,'],
+            ['a', 3, '  window_start timestamptz NOT NULL,'],
+            ['a', 4, '  hits integer NOT NULL DEFAULT 1,'],
+            ['a', 5, '  PRIMARY KEY (key, window_start)'],
+            ['a', 6, ');'],
+          ]),
+          f(
+            'test/rate-limit.test.ts',
+            52,
+            0,
+            [
+              ['a', 1, "it('answers 429 with Retry-After on the 61st request', async () => {"],
+              ['a', 2, "  for (let i = 0; i < 60; i++) await get('/orders/1').expect(200);"],
+              ['a', 3, "  const res = await get('/orders/1').expect(429);"],
+              ['a', 4, "  expect(res.headers['retry-after']).toMatch(/^\\d+$/);"],
+              ['a', 5, '});'],
+            ],
+            true,
+          ),
+        ];
+        const t = (me, live, steps, answer, x = {}) => ({ me, live, steps, answer, ...x });
+        const R = (id, project, title, status, x) => ({
+          id,
+          project,
+          title,
+          status,
+          agent: 'Claude Code',
+          model: 'Opus',
+          time: '',
+          turns: [],
+          files: [],
+          gates: [],
+          comments: [],
+          ...x,
+        });
+        return {
+          route: { page: 'home' },
+          project: 'shop',
+          drafts: {},
+          watch: false,
+          auto: true,
+          planView: false,
+          scope: 'all',
+          open: {},
+          menu: null,
+          runs: [
+            R(
+              'SA-42',
+              'shop',
+              'Choose a database for the order history and migrate the existing JSON files to it without losing the audit trail',
+              'needs',
+              {
+                time: '4 min ago',
+                need: {
+                  kind: 'question',
+                  text: 'Which database should hold the order history? The audit trail needs append-only writes, and the JSON files hold about 1.2 million orders.',
+                  options: [
+                    'Postgres, next to the existing tables',
+                    'SQLite file in the data volume',
+                    'Keep JSON and add an index',
+                  ],
+                },
+                turns: [
+                  t(
+                    'Choose a database for the order history and migrate the existing JSON files to it without losing the audit trail.',
+                    'Worked for 6 min. Read 14 files, ran 3 commands.',
+                    [
+                      ['Read', 'src/orders/store.ts'],
+                      ['Read', 'data/orders/2026-11.json (first 200 lines)'],
+                      ['Ran', 'du -sh data/orders'],
+                      ['Ran', 'jq length data/orders/*.json'],
+                    ],
+                    [
+                      'Order history lives in 23 monthly JSON files, 1.2 million orders in total. Every write rewrites a whole month, which is why saving is slow.',
+                      'The project already runs Postgres for customers, so using it adds no new service. I need your choice before I write the migration.',
+                    ],
+                  ),
+                ],
+              },
+            ),
+            R('FNM-18', 'notes', 'Upgrade the map library and drop the old Android workaround', 'needs', {
+              time: '11 min ago',
+              agent: 'Codex',
+              model: 'GPT-5 Codex',
+              need: {
+                kind: 'permission',
+                text: 'Allow this command?',
+                code: 'npm install maplibre-gl@5 --save-exact',
+                options: ['Allow once', 'Always allow npm install here', "Don't allow"],
+              },
+              turns: [
+                t(
+                  'Upgrade the map library and drop the old Android workaround.',
+                  'Worked for 2 min. Read 5 files.',
+                  [
+                    ['Read', 'package.json'],
+                    ['Read', 'src/map/AndroidTileFix.tsx'],
+                  ],
+                  [
+                    'The workaround is only needed below version 5. I will install version 5 first, then remove it.',
+                  ],
+                ),
+              ],
+            }),
+            R(
+              'GF-9',
+              'green',
+              'Debounce the humidity sensor so the vents stop toggling every few seconds',
+              'needs',
+              {
+                time: '26 min ago',
+                need: {
+                  kind: 'conflict',
+                  text: "Two files changed on main while this ran, and the agent could not combine them. Your work isn't lost; it is on this task's branch.",
+                  options: ['Ask the agent to resolve it', 'Open the two files'],
+                },
+                gates: [
+                  ['Build', 'ok', 'passed in 1 min 12s'],
+                  ['Merge', 'bad', 'conflicts in src/vents.cpp and include/config.h'],
+                ],
+                turns: [
+                  t(
+                    'Debounce the humidity sensor so the vents stop toggling every few seconds.',
+                    'Worked for 9 min. Edited 3 files, ran 4 commands.',
+                    [
+                      ['Read', 'src/vents.cpp'],
+                      ['Edited', 'src/vents.cpp'],
+                      ['Edited', 'include/config.h'],
+                      ['Ran', 'pio run -e esp32dev'],
+                    ],
+                    ['Vents now move only after humidity stays past the threshold for 30 seconds.'],
+                  ),
+                ],
+                files: [
+                  f(
+                    'src/vents.cpp',
+                    12,
+                    4,
+                    [
+                      ['', 40, 'void updateVents(float humidity) {'],
+                      ['d', 41, '  setVents(humidity > OPEN_ABOVE);'],
+                      ['a', 41, '  if (!heldFor(humidity > OPEN_ABOVE, DEBOUNCE_MS)) return;'],
+                      ['a', 42, '  setVents(humidity > OPEN_ABOVE);'],
+                      ['', 43, '}'],
+                    ],
+                    true,
+                  ),
+                  f(
+                    'include/config.h',
+                    1,
+                    0,
+                    [
+                      ['', 8, '#define OPEN_ABOVE 72.0f'],
+                      ['a', 9, '#define DEBOUNCE_MS 30000'],
+                    ],
+                    true,
+                  ),
+                ],
+              },
+            ),
+            R('FNM-20', 'notes', 'Add an offline banner to the sync screen', 'needs', {
+              time: '1 h ago',
+              agent: 'Aider',
+              model: 'qwen3-coder, local',
+              need: {
+                kind: 'failed',
+                text: 'Aider is not installed on the runner, so the task never started. (exit code 127)',
+                options: ['Install Aider and start again', 'Start with Claude Code instead'],
+              },
+              turns: [
+                t(
+                  'Add an offline banner to the sync screen.',
+                  'Failed after 1 second.',
+                  [['Ran', 'aider']],
+                  [],
+                  { log: 'sh: 1: aider: not found', logTitle: 'Could not start' },
+                ),
+              ],
+            }),
+            R('SA-39', 'shop', 'Rate limit the public order endpoint', 'ready', {
+              time: '8 min ago',
+              fresh: true,
+              gates: okGates,
+              files: limiter,
+              turns: [
+                t(
+                  'Rate limit the public order endpoint: 60 requests a minute per API key, with a clear error.',
+                  'Worked for 12 min. Read 9 files, edited 4, ran 5 commands.',
+                  [
+                    ['Read', 'src/routes/orders.ts'],
+                    ['Edited', 'src/middleware/rate-limit.ts'],
+                    ['Edited', 'src/routes/orders.ts'],
+                    ['Ran', 'pnpm test'],
+                  ],
+                  [
+                    'The order endpoint now allows 60 requests a minute per API key and answers 429 after that.',
+                  ],
+                  { made: ['4 changed files'] },
+                ),
+                t(
+                  'Send Retry-After too, so clients know when to try again.',
+                  'Worked for 3 min. Edited 2 files, ran 1 command.',
+                  [
+                    ['Edited', 'src/middleware/rate-limit.ts'],
+                    ['Edited', 'test/rate-limit.test.ts'],
+                    ['Ran', 'pnpm test'],
+                  ],
+                  ['Done. A blocked request now carries Retry-After with the seconds left in the window.'],
+                  { tests: '212 tests passed', made: ['2 changed files', 'Preview'] },
+                ),
+              ],
+            }),
+            R(
+              'GF-12',
+              'green',
+              'Report soil moisture every ten minutes instead of on every loop, and keep the last value across a restart',
+              'ready',
+              {
+                time: '35 min ago',
+                fresh: true,
+                gates: [
+                  ['Build', 'ok', 'passed in 1 min 4s'],
+                  ['Tests', 'none', 'this project has none'],
+                  ['Secrets', 'ok', 'none found'],
+                ],
+                files: [
+                  f(
+                    'src/soil.cpp',
+                    21,
+                    6,
+                    [
+                      ['', 12, 'void reportSoil() {'],
+                      ['d', 13, '  publish("soil", readSoil());'],
+                      ['a', 13, '  if (millis() - lastReport < REPORT_MS) return;'],
+                      ['a', 14, '  prefs.putFloat("soil", readSoil());'],
+                      ['a', 15, '  publish("soil", prefs.getFloat("soil"));'],
+                    ],
+                    true,
+                  ),
+                ],
+                turns: [
+                  t(
+                    'Report soil moisture every ten minutes instead of on every loop, and keep the last value across a restart.',
+                    'Worked for 7 min. Edited 1 file, ran 2 commands.',
+                    [
+                      ['Edited', 'src/soil.cpp'],
+                      ['Ran', 'pio run -e esp32dev'],
+                    ],
+                    ['The sensor reports every ten minutes and the last value is kept in flash.'],
+                    { made: ['1 changed file', 'firmware.bin'] },
+                  ),
+                ],
+              },
+            ),
+            R('run-7f3a', 'shop', 'Explain how the retry queue decides when to give up', 'ready', {
+              time: '52 min ago',
+              adhoc: true,
+              turns: [
+                t(
+                  'Explain how the retry queue decides when to give up.',
+                  'Worked for 1 min. Read 6 files.',
+                  [
+                    ['Read', 'src/queue/retry.ts'],
+                    ['Read', 'src/queue/policy.ts'],
+                  ],
+                  [
+                    'A job is dropped when either limit is reached:',
+                    '- eight attempts, with the wait doubling from 5 seconds',
+                    '- 24 hours since the first attempt',
+                    'Dropped jobs go to the dead_letters table. Nothing reads that table today.',
+                  ],
+                ),
+              ],
+            }),
+            R('SA-44', 'shop', 'Validate webhook signatures before queueing a payment event', 'working', {
+              time: '3 min',
+              files: [
+                f(
+                  'src/webhooks/verify.ts',
+                  24,
+                  0,
+                  [
+                    ['a', 1, 'export function verifySignature(body: Buffer, header: string) {'],
+                    ['a', 2, "  const expected = hmac('sha256', secret).update(body).digest();"],
+                  ],
+                  true,
+                ),
+              ],
+              turns: [
+                t(
+                  'Validate webhook signatures before queueing a payment event.',
+                  'Working for 3 min. Read 12 files, ran 4 commands.',
+                  [
+                    ['Read', 'src/webhooks/payment.ts'],
+                    ['Edited', 'src/webhooks/verify.ts'],
+                    ['Ran', 'pnpm test webhooks'],
+                    ['Running', 'pnpm test'],
+                  ],
+                  [],
+                  {
+                    active: true,
+                    log: 'FAIL test/webhooks.test.ts\n  rejects a replayed event\n  expected 401, received 200',
+                    logTitle: '1 of 38 tests failed',
+                  },
+                ),
+              ],
+            }),
+            R('FNM-21', 'notes', 'Sync notes after reconnecting', 'working', {
+              time: '40 s',
+              agent: 'OpenCode',
+              model: 'qwen3-coder on workstation',
+              local: true,
+              turns: [
+                t(
+                  'Sync notes after reconnecting.',
+                  'Working for 40 s. Read 3 files.',
+                  [
+                    ['Read', 'src/sync/queue.ts'],
+                    ['Reading', 'src/sync/network.ts'],
+                  ],
+                  [],
+                  { active: true },
+                ),
+              ],
+            }),
+            R('SA-45', 'shop', 'Export orders as CSV', 'waiting', {
+              time: '',
+              wait: 'Claude usage limit, continues at 18:40',
+              waitFix: 'Continue on Codex',
+              turns: [
+                t(
+                  'Export orders as CSV.',
+                  'Paused after 5 min. Edited 2 files.',
+                  [['Edited', 'src/export/csv.ts']],
+                  ['The export writes a header and streams rows. The download route is next.'],
+                ),
+              ],
+            }),
+            R(
+              'SA-46',
+              'shop',
+              'Show a refund button only when the payment provider confirms the capture',
+              'waiting',
+              { time: '', wait: 'Starts after SA-44 is merged', waitFix: 'Start now anyway' },
+            ),
+            R('FNM-17', 'notes', 'Keep the draft when the app is closed mid-sentence', 'done', {
+              time: 'Merged 2 h ago',
+              turns: [
+                t(
+                  'Keep the draft when the app is closed mid-sentence.',
+                  'Worked for 8 min. Edited 2 files.',
+                  [['Edited', 'src/editor/draft.ts']],
+                  ['Drafts are saved half a second after the last key press.'],
+                ),
+              ],
+            }),
+          ],
+          saved: {
+            shop: [
+              ['SA-47', 'Cache product lookups for 60 seconds', 'Ready'],
+              ['SA-48', 'Document the webhook retry policy', 'Backlog'],
+              [
+                'SA-49',
+                'Move the nightly report out of the request handler so a slow report cannot block checkout',
+                'Backlog',
+              ],
+            ],
+            green: [['GF-13', 'Warn when the pump runs for more than ten minutes', 'Backlog']],
+            notes: [['FNM-22', 'Search inside attached photos', 'Backlog']],
+          },
+        };
+      }
+      let S = seed();
+      const $ = (q) => document.querySelector(q);
+      const run = (id) => S.runs.find((r) => r.id === id);
+      const mark = (s) => `<span class="mark ${s}" aria-hidden="true"></span>`;
+      const status = (r) => `<span class="status ${r.status}">${mark(r.status)}${WORD[r.status]}</span>`;
+      const needCount = () => S.runs.filter((r) => r.status === 'needs').length;
+      const rollup = (p) =>
+        ORDER.find((s) => S.runs.some((r) => r.project === p && r.status === s)) ?? 'done';
+      const label = (r) => (r.adhoc ? '' : `<span>${r.id}</span>`) + `<span>${PROJECTS[r.project]}</span>`;
+      const go = (page, x = {}) => {
+        S.route = { page, ...x };
+        S.menu = null;
+        if (x.id) {
+          const r = run(x.id);
+          if (r) r.fresh = false;
+        }
+        render();
+        $('.scroll,.view')?.scrollTo(0, 0);
+      };
+
+      function side() {
+        const p = S.route.page,
+          cur = (on) => (on ? ' aria-current="page"' : '');
+        const inProject = ['tasks', 'code', 'git', 'psettings'].includes(p);
+        return `<nav class="side" aria-label="Main"><div class="brand">${LOGO}Emberline</div>
+  <button class="btn${S.route.page === 'run' ? '' : ' primary'}" data-act="compose">New task</button>
+  <button class="btn search" data-act="palette">Search<kbd>Ctrl K</kbd></button>
+  <div class="nav"><button data-go="home"${cur(p === 'home')}>Home${needCount() ? `<span class="count">${needCount()}<span class="sr"> need you</span></span>` : ''}</button></div>
+  <div class="nav"><button data-go="projects"${cur(p === 'projects')}>Projects</button>${Object.entries(
+    PROJECTS,
+  )
+    .map(
+      ([id, n]) =>
+        `<button data-project="${id}">${mark(rollup(id))}<span class="grow">${n}</span><span class="sr">${WORD[rollup(id)]}</span></button>${
+          id === S.project
+            ? [
+                ['tasks', 'Tasks'],
+                ['code', 'Code'],
+                ['git', 'Git'],
+                ['psettings', 'Project settings'],
+              ]
+                .map(
+                  ([k, t]) => `<button class="sub" data-go="${k}"${cur(inProject && p === k)}>${t}</button>`,
+                )
+                .join('')
+            : ''
+        }`,
+    )
+    .join('')}</div>
+  <div class="nav" style="margin-top:auto"><button data-go="settings"${cur(p === 'settings')}>Settings</button></div></nav>`;
+      }
+      const tabbar = () =>
+        `<nav class="tabbar" aria-label="Main">${[
+          ['home', 'Home'],
+          ['projects', 'Projects'],
+          ['settings', 'Settings'],
+        ]
+          .map(
+            ([k, t]) =>
+              `<button data-go="${k}"${S.route.page === k || (k === 'projects' && ['tasks', 'code', 'git', 'psettings'].includes(S.route.page)) ? ' aria-current="page"' : ''}>${t}${k === 'home' && needCount() ? `<span class="count">${needCount()}</span>` : ''}</button>`,
+          )
+          .join('')}</nav>`;
+      const top = (title, right = '') =>
+        `<header class="top"><h1 class="grow">${title}</h1>${right}</header>`;
+
+      const options = (r) =>
+        `<div class="opts">${r.need.options.map((o, i) => `<button class="btn" data-answer="${r.id}" data-i="${i}">${esc(o)}</button>`).join('')}</div>`;
+      const needText = (r) =>
+        `<p>${esc(r.need.text)}</p>${r.need.code ? `<p><code>${esc(r.need.code)}</code></p>` : ''}`;
+      function row(r) {
+        const act = { ready: ['Review', 'changes'], waiting: [r.waitFix, null] }[r.status];
+        const detail = r.status === 'waiting' ? r.wait : r.status === 'working' ? r.turns[0]?.live : r.time;
+        const title = `<button class="link title" data-run="${r.id}">${esc(r.title)}</button>`;
+        const open = (S.expanded ?? S.runs.find((x) => x.status === 'needs')?.id) === r.id;
+        if (r.status === 'needs' && !open)
+          return `<li><div class="item">${mark('needs')}<div>${title}<div class="meta">${label(r)}<span>${r.time}</span><span>${{ question: 'Asks a question', permission: 'Asks for permission', conflict: 'Merge conflict', failed: 'Could not start' }[r.need.kind]}</span></div></div><button class="btn" id="x-${r.id}" data-expand="${r.id}" aria-expanded="false">${/question|permission/.test(r.need.kind) ? 'Answer' : 'Fix'}</button></div></li>`;
+        if (r.status === 'needs')
+          return `<li><div class="item">${mark('needs')}<div>${title}<div class="meta">${label(r)}<span>${r.time}</span></div></div><span></span><div class="ask" id="ask-${r.id}">${needText(r)}${options(r)}${r.need.kind === 'question' ? `<div style="margin-top:8px"><button class="link small muted" data-run="${r.id}" data-focus="msg">Write another answer</button></div>` : ''}</div></div></li>`;
+        return `<li><div class="item plain">${mark(r.status)}<div>${title}<div class="meta">${label(r)}<span>${esc(detail)}</span></div></div><div class="act">${act ? `<button class="btn" ${r.status === 'ready' ? `data-run="${r.id}" data-view="${r.files.length ? 'changes' : 'activity'}"` : `data-unwait="${r.id}"`}>${act[0]}</button>` : ''}</div></div></li>`;
+      }
+      function home() {
+        const by = (s) => S.runs.filter((r) => r.status === s),
+          sec = (s, cls = '') =>
+            by(s).length
+              ? `<section aria-labelledby="h-${s}"><h2 id="h-${s}">${WORD[s]} <span>${by(s).length}</span></h2><ul class="rows ${cls}">${by(s).map(row).join('')}</ul></section>`
+              : '';
+        const live = by('working');
+        const watch = `<section><h2>Working <span>${live.length}</span></h2><div class="watch">${live
+          .map(
+            (r) =>
+              `<article class="pane"><button class="link title" data-run="${r.id}"><strong>${esc(r.title)}</strong></button><p class="small muted">${esc(r.turns[0].live)}</p><ul class="steps">${r.turns[0].steps
+                .slice(-3)
+                .map(([a, b]) => `<li><b>${a}</b><code>${esc(b)}</code></li>`)
+                .join('')}</ul></article>`,
+          )
+          .join('')}</div></section>`;
+        return (
+          top(
+            'Home',
+            `<button class="btn quiet wide" data-act="watch" aria-pressed="${S.watch}">${S.watch ? 'Show as list' : 'Watch several'}</button><button class="btn primary narrow" data-act="compose">New task</button>`,
+          ) +
+          `<div class="scroll"><div class="home">${needCount() ? '' : '<p class="muted">Nothing needs you right now.</p>'}${S.watch ? watch : ''}${sec('needs', 'asks')}${sec('ready')}${S.watch ? '' : sec('working')}${sec('waiting')}${sec('done')}</div></div>`
+        );
+      }
+
+      function primary(r, view) {
+        if (r.status === 'needs')
+          return `<button class="btn primary" data-act="focus-need">${{ question: 'Answer', permission: 'Answer' }[r.need.kind] ?? 'Fix'}</button>`;
+        if (r.status === 'ready') {
+          if (!r.files.length) return `<button class="btn primary" data-merge="${r.id}">Mark done</button>`;
+          if (view !== 'changes')
+            return `<button class="btn primary" data-run="${r.id}" data-view="changes">Review</button>`;
+          return r.comments.length
+            ? `<button class="btn primary" data-changes="${r.id}">Request changes (${r.comments.length})</button>`
+            : `<button class="btn primary" data-merge="${r.id}">Merge</button>`;
+        }
+        return '';
+      }
+      function runView() {
+        const r = run(S.route.id),
+          v = S.route.view ?? 'activity';
+        const more = {
+          working: ['Stop', 'Open preview'],
+          needs: ['Stop', 'Hand off to another agent'],
+          ready: [
+            'Commit only',
+            'Push branch',
+            'Create pull request',
+            'Start preview',
+            'Dismiss without merging',
+          ],
+          waiting: ['Hand off to another agent', 'Cancel'],
+          done: ['Open merge commit', 'Remove run'],
+        }[r.status];
+        const meta = { working: `for ${r.time}`, waiting: r.wait, done: r.time }[r.status] ?? r.time;
+        return `<header class="top"><div class="grow"><h1>${esc(r.title)}</h1><div class="row small muted" style="column-gap:12px;margin-top:4px">${status(r)}<span>${esc(meta)}</span><span class="wide">${r.agent}, ${r.model}</span>${r.local ? '<span class="wide">Stays on your network</span>' : ''}<button class="link" data-project="${r.project}">${PROJECTS[r.project]}</button></div></div>${primary(r, v)}
+  <div class="menu"><button class="btn" data-act="menu" aria-expanded="${S.menu === 'run'}">More</button>${S.menu === 'run' ? `<div>${more.map((m) => `<button data-toast="${m}: not part of the prototype">${m}</button>`).join('')}</div>` : ''}</div></header>
+  <div class="tabs" role="tablist" aria-label="Run views">${[
+    ['activity', 'Activity'],
+    ['changes', `Changes${r.files.length ? ` (${r.files.length})` : ''}`],
+    ['terminal', 'Terminal'],
+  ]
+    .map(
+      ([k, t]) =>
+        `<button role="tab" id="tab-${k}" aria-selected="${k === v}" tabindex="${k === v ? 0 : -1}" data-view-tab="${k}">${t}</button>`,
+    )
+    .join('')}</div>
+  ${v === 'activity' ? activity(r) : v === 'changes' ? changes(r) : terminal(r)}
+  ${v === 'changes' ? '' : dock(r)}`;
+      }
+      function answer(lines) {
+        let out = '',
+          list = [];
+        const flush = () => {
+          if (list.length) out += `<ul>${list.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`;
+          list = [];
+        };
+        for (const l of lines)
+          l.startsWith('- ') ? list.push(l.slice(2)) : (flush(), (out += `<p>${esc(l)}</p>`));
+        flush();
+        return out;
+      }
+      function activity(r) {
+        return `<div class="view" role="tabpanel" aria-labelledby="tab-activity" tabindex="0"><div class="turns">${r.turns.length ? r.turns.map((t) => `<article class="turn"><p class="me"><span class="sr">You: </span>${esc(t.me)}</p><details><summary>${t.active ? mark('working') : ''}${esc(t.live)}</summary><ul class="steps">${t.steps.map(([a, b]) => `<li><b>${a}</b><code>${esc(b)}</code></li>`).join('')}</ul></details>${t.log ? `<div class="log"><p class="bad"><strong>${esc(t.logTitle)}</strong></p><pre>${esc(t.log)}</pre></div>` : ''}${t.answer.length ? `<div class="answer">${answer(t.answer)}</div>` : ''}${t.tests ? `<p class="ok small">${t.tests}</p>` : ''}${t.made ? `<div class="made">${t.made.map((m) => `<button class="btn" ${/file/.test(m) && !/\./.test(m) ? `data-run="${r.id}" data-view="changes"${m.startsWith('2') ? ' data-scope="last"' : ''}` : `data-toast="${m}: not part of the prototype"`}>${m}</button>`).join('')}</div>` : ''}</article>`).join('') : `<p class="muted">Not started yet. ${esc(r.wait)}.</p>`}</div></div>`;
+      }
+      function dock(r) {
+        const pin =
+          r.status === 'needs'
+            ? `<div class="pin" id="need" tabindex="-1">${needText(r)}${options(r)}</div>`
+            : r.status === 'waiting'
+              ? `<div class="row"><span class="grow">${esc(r.wait)}</span><button class="btn" data-unwait="${r.id}">${r.waitFix}</button></div>`
+              : '';
+        const ph =
+          r.status === 'needs' && r.need.kind === 'question'
+            ? 'Write another answer'
+            : r.status === 'working'
+              ? 'Send a message; the agent reads it after this step'
+              : r.status === 'done'
+                ? 'Continue this task'
+                : 'Ask for a change or a follow-up';
+        return `<div class="dock"><div>${pin}<div class="box row"><textarea class="grow" id="msg" rows="1" aria-label="Message to the agent" placeholder="${ph}" data-draft="${r.id}">${esc(S.drafts[r.id])}</textarea><button class="btn" data-send="${r.id}">Send</button></div></div></div>`;
+      }
+      function changes(r) {
+        if (!r.files.length)
+          return `<div class="view"><p class="muted">${r.status === 'working' || r.status === 'waiting' ? 'No files changed yet.' : 'This run changed no files.'}</p></div>`;
+        const files = S.scope === 'last' ? r.files.filter((f) => f.last) : r.files,
+          bad = r.gates.filter((g) => g[1] === 'bad');
+        const verdict =
+          r.status === 'working'
+            ? ['Not yet', 'The agent is still working. You can read along.']
+            : bad.length
+              ? ["Can't merge yet", `${bad[0][0]}: ${bad[0][2]}.`]
+              : r.comments.length
+                ? [
+                    'Not until your comments are handled',
+                    `${r.comments.length} open ${r.comments.length === 1 ? 'comment' : 'comments'}.`,
+                  ]
+                : r.status === 'done'
+                  ? ['Merged into main', '']
+                  : ['Ready to merge into main', ''];
+        const cur = files.find((f) => f.path === S.route.file) ?? files[0];
+        return `<div class="verdict"><strong>${verdict[0]}</strong><span class="muted grow">${esc(verdict[1])}</span>${
+          r.turns.length > 1
+            ? `<div class="seg" role="group" aria-label="Which changes">${[
+                ['all', 'All changes'],
+                ['last', 'Since my last review'],
+              ]
+                .map(([k, t]) => `<button data-setscope="${k}" aria-pressed="${S.scope === k}">${t}</button>`)
+                .join('')}</div>`
+            : ''
+        }</div>
+  ${r.gates.length ? `<details class="gates" ${bad.length ? 'open' : ''}><summary>${bad.length ? `${bad.length} check failed` : `${r.gates.filter((g) => g[1] === 'ok').length} checks passed`}</summary><ul class="steps">${r.gates.map((g) => `<li><b>${g[0]}</b><span class="${g[1]}">${esc(g[2])}</span></li>`).join('')}</ul></details>` : ''}
+  <div class="diffs ${S.route.file ? 'file' : ''}"><div class="files">${files.map((f) => `<button data-file="${f.path}"${f === cur ? ' aria-current="true"' : ''}><code>${esc(f.path)}</code><span class="num small"><span class="ok">+${f.add}</span> <span class="bad">−${f.del}</span></span></button>`).join('')}</div>
+  <div class="patch"><header><button class="btn back" data-file="">Files</button><code class="grow">${esc(cur.path)}</code><span class="small muted wide">Select a line to comment</span></header>${cur.lines
+    .map(
+      ([k, n, x]) =>
+        `<button class="ln ${k}" data-line="${n}" data-path="${cur.path}"><i>${n}</i><span>${k === 'a' ? '+' : k === 'd' ? '−' : ' '} ${esc(x)}</span></button>${r.comments
+          .filter((c) => c.path === cur.path && c.line === n && k !== 'd')
+          .map((c) => `<p class="note"><strong>You</strong> ${esc(c.text)}</p>`)
+          .join('')}`,
+    )
+    .join('')}</div></div>`;
+      }
+      const terminal = (r) =>
+        `<div class="view" role="tabpanel" aria-labelledby="tab-terminal"><pre class="log" tabindex="0">${esc(r.turns.map((t) => `> ${t.me}\n\n${t.steps.map(([a, b]) => `● ${a} ${b}`).join('\n')}${t.log ? `\n${t.log}` : ''}\n\n${t.answer.join('\n')}`).join('\n\n') || 'The terminal opens when the task starts.')}</pre></div>`;
+
+      function tasks() {
+        const col = { Backlog: [], Ready: [], 'In progress': [], Review: [], Done: [] };
+        for (const [id, t, c] of S.saved[S.project])
+          col[c].push(
+            `<button class="ticket" data-start="${id}"><span class="t">${esc(t)}</span><span class="small muted">${id}</span></button>`,
+          );
+        for (const r of S.runs.filter((x) => x.project === S.project && !x.adhoc))
+          col[
+            r.status === 'done'
+              ? 'Done'
+              : r.status === 'ready' || r.need?.kind === 'conflict'
+                ? 'Review'
+                : 'In progress'
+          ].push(
+            `<button class="ticket" data-run="${r.id}"><span class="t">${esc(r.title)}</span>${status(r)}<span class="small muted">${r.id}${r.wait ? `. ${esc(r.wait)}` : ''}</span></button>`,
+          );
+        const board = `<div class="board">${Object.entries(col)
+          .map(
+            ([n, l]) =>
+              `<section class="col${l.length ? '' : ' empty'}"><h2>${n}<span>${l.length}</span></h2><ul>${l.map((x) => `<li>${x}</li>`).join('')}</ul></section>`,
+          )
+          .join('')}</div>`;
+        const plan = `<div class="plan"><section><h2>Payments hardening</h2><p class="small muted">0 of 4 merged</p><ul class="rows">${S.runs
+          .filter((r) => r.project === S.project && !r.adhoc)
+          .slice(0, 4)
+          .map(
+            (r) =>
+              `<li><div class="item planned"><button class="link title" data-run="${r.id}">${esc(r.title)}</button>${status(r)}</div></li>`,
+          )
+          .join(
+            '',
+          )}</ul></section><section><h2>Ideas</h2><ul class="rows"><li><div class="item planned"><span class="title">Let customers reorder with one tap</span><button class="btn act" data-toast="Added to Backlog">Add as task</button></div></li></ul><p style="margin-top:12px"><button class="btn" data-toast="Suggest ideas: not part of the prototype">Suggest ideas</button></p></section></div>`;
+        return (
+          top(
+            PROJECTS[S.project],
+            `<button class="btn primary narrow" data-act="compose">New task</button>`,
+          ) +
+          sub() +
+          `<div class="scroll"><div class="bar"><div class="seg" role="group" aria-label="View"><button data-act="plan0" aria-pressed="${!S.planView}">Board</button><button data-act="plan1" aria-pressed="${S.planView}">Plan</button></div><button class="switch" role="switch" aria-checked="${S.auto}" data-act="auto"><i></i>Start ready tasks automatically</button></div>${S.planView ? plan : board}</div>`
+        );
+      }
+      const sub = () =>
+        `<div class="tabs narrow">${[
+          ['tasks', 'Tasks'],
+          ['code', 'Code'],
+          ['git', 'Git'],
+          ['psettings', 'Settings'],
+        ]
+          .map(
+            ([k, t]) =>
+              `<button data-go="${k}" ${S.route.page === k ? ' aria-current="page"' : ''}>${t}</button>`,
+          )
+          .join('')}</div>`;
+      const stub = (t, text) =>
+        top(t) +
+        (S.route.page === 'settings' ? '' : sub()) +
+        `<div class="scroll"><p class="muted" style="max-width:60ch">${text}</p></div>`;
+      const projects = () =>
+        top(
+          'Projects',
+          '<button class="btn" data-toast="Add project: not part of the prototype">Add project</button>',
+        ) +
+        `<div class="scroll"><ul class="rows home">${Object.entries(PROJECTS)
+          .map(
+            ([id, n]) =>
+              `<li><div class="item">${mark(rollup(id))}<button class="link title" data-project="${id}">${n}</button><span class="small muted">${WORD[rollup(id)]}</span></div></li>`,
+          )
+          .join('')}</ul></div>`;
+
+      function render() {
+        const p = S.route.page,
+          keep = document.activeElement?.id;
+        const page = {
+          home,
+          tasks,
+          projects,
+          run: runView,
+          code: () =>
+            stub(
+              'Code',
+              'Keeps files, editor and search. It gains the worktree list, the project shell, builds and the live browser.',
+            ),
+          git: () => stub('Git', 'Keeps Commits, Branches and Release as they are.'),
+          psettings: () =>
+            stub(
+              'Project settings',
+              'Keeps repository, checks and worktree config. It gains the Local only switch, budget and scheduled jobs.',
+            ),
+          settings: () =>
+            stub(
+              'Settings',
+              'Basic and Advanced, with one search over both. The audit lists where every setting goes.',
+            ),
+        }[p];
+        $('#shell').className = 'shell' + (p === 'run' ? ' in-run' : '');
+        const back =
+          p === 'run'
+            ? '<div class="phone-back"><button class="link small muted" data-go="home">Back to Home</button></div>'
+            : '';
+        $('#shell').innerHTML = side() + `<main class="main">${back}${page()}</main>` + tabbar();
+        if (keep) document.getElementById(keep)?.focus({ preventScroll: true });
+      }
+      let timer;
+      const toast = (m) => {
+        $('#toast').textContent = m;
+        clearTimeout(timer);
+        timer = setTimeout(() => ($('#toast').textContent = ''), 3200);
+      };
+      const work = (r, me) => {
+        r.status = 'working';
+        r.time = '1 s';
+        r.need = null;
+        r.comments = [];
+        r.turns.push({ me, live: 'Working for 1 s.', steps: [], answer: [], active: true });
+      };
+
+      function compose(limit = true) {
+        const d = $('#dlg');
+        d.innerHTML = `<form method="dialog"><div class="row"><h2 id="dlg-title" class="grow" style="font-size:var(--t-lead)">New task</h2><button class="btn quiet" value="x" formnovalidate>Close</button></div>
+  <label class="field">Project<select id="c-project">${Object.entries(PROJECTS)
+    .map(([k, n]) => `<option value="${k}"${k === S.project ? ' selected' : ''}>${n}</option>`)
+    .join('')}</select></label>
+  <div class="box"><textarea id="c-text" rows="4" aria-label="What should the agent do?" placeholder="What should the agent do?" data-draft="new">${esc(S.drafts.new)}</textarea><button type="button" class="btn quiet" data-toast="Attach files: not part of the prototype">Attach files</button></div>
+  <details id="c-options"><summary>Options <span id="c-sum">Claude Code, Opus, Coder</span></summary><div class="pair">
+  <label class="field">Agent<select id="c-agent"><option>Claude Code</option><option>Codex</option><option>OpenCode, on workstation</option></select></label><label class="field">Model<select id="c-model"><option>Opus</option><option>Sonnet</option></select></label><label class="field">Persona<select><option>Coder</option><option>Architect</option><option>QA</option><option>Security</option></select></label><label class="field">Permissions<select><option>Edit files, ask for the rest</option><option>Ask for everything</option><option>Ask for nothing</option></select></label></div>
+  <button type="button" class="switch" role="switch" aria-checked="false" data-act="split" style="margin-top:12px"><i></i>Plan this as several tasks first</button></details>
+  <div class="hint" id="c-limit"><p><strong>This task will wait until 18:40.</strong> Claude has reached its usage limit.</p><div class="row"><button type="button" class="btn" data-act="use-codex">Use Codex instead</button></div></div>
+  <div class="row"><span class="grow"></span><button type="button" class="btn" data-act="save">Save for later</button><button type="button" class="btn primary" data-act="start">Start</button></div></form>`;
+        d.showModal();
+        $('#c-text').focus();
+      }
+      function palette() {
+        const d = $('#dlg');
+        d.innerHTML = `<h2 id="dlg-title" class="sr">Search</h2><input class="input" id="q" placeholder="Search tasks, runs and answers" aria-label="Search tasks, runs and answers" /><div class="results" id="res" style="margin-top:12px"></div>`;
+        const draw = () => {
+          const q = $('#q').value.toLowerCase();
+          const hit = S.runs
+            .map((r) => ({
+              r,
+              a: r.turns.flatMap((t) => t.answer).find((l) => q && l.toLowerCase().includes(q)),
+            }))
+            .filter(
+              ({ r, a }) => !q || a || (r.title + r.id + PROJECTS[r.project]).toLowerCase().includes(q),
+            );
+          $('#res').innerHTML =
+            hit
+              .map(
+                ({ r, a }) =>
+                  `<button data-run="${r.id}">${mark(r.status)}<span class="grow">${esc(r.title)}${a ? `<br><span class="small muted">${esc(a)}</span>` : ''}</span><span class="sr">${WORD[r.status]}</span></button>`,
+              )
+              .join('') || `<p class="muted">Nothing matches "${esc(q)}".</p>`;
+        };
+        d.showModal();
+        $('#q').addEventListener('input', draw);
+        draw();
+        $('#q').focus();
+      }
+      function comment(path, line) {
+        const d = $('#dlg');
+        d.innerHTML = `<form method="dialog"><h2 id="dlg-title">Comment on line ${line}</h2><div class="box"><textarea id="n-text" rows="3" aria-label="Comment"></textarea></div><div class="row"><span class="grow"></span><button class="btn" value="x">Cancel</button><button type="button" class="btn primary" id="n-add">Add comment</button></div></form>`;
+        d.showModal();
+        $('#n-text').focus();
+        $('#n-add').onclick = () => {
+          const text = $('#n-text').value.trim();
+          if (!text) return $('#n-text').focus();
+          run(S.route.id).comments.push({ path, line, text });
+          d.close();
+          render();
+        };
+      }
+      const ACT = {
+        phone() {
+          document.body.classList.toggle('phone');
+          $('#p-phone').textContent = document.body.classList.contains('phone')
+            ? 'Show at full width'
+            : 'Show at phone width';
+        },
+        theme() {
+          const l = document.documentElement.dataset.theme === 'light';
+          document.documentElement.dataset.theme = l ? 'dark' : 'light';
+        },
+        reset() {
+          S = seed();
+          render();
+        },
+        compose,
+        palette,
+        watch() {
+          S.watch = !S.watch;
+          render();
+        },
+        auto() {
+          S.auto = !S.auto;
+          render();
+        },
+        plan0() {
+          S.planView = false;
+          render();
+        },
+        plan1() {
+          S.planView = true;
+          render();
+        },
+        menu() {
+          S.menu = S.menu ? null : 'run';
+          render();
+        },
+        'focus-need'() {
+          if (S.route.view === 'changes') {
+            S.route.view = 'activity';
+            render();
+          }
+          $('#need')?.querySelector('button')?.focus();
+          $('#need')?.scrollIntoView({ block: 'nearest' });
+        },
+        split(b) {
+          b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true');
+        },
+        'use-codex'() {
+          $('#c-agent').value = 'Codex';
+          sync();
+          $('#c-text').focus();
+        },
+        start() {
+          newTask(true);
+        },
+        save() {
+          newTask(false);
+        },
+      };
+      function sync() {
+        const a = $('#c-agent').value;
+        $('#c-model').innerHTML =
+          {
+            'Claude Code': '<option>Opus</option><option>Sonnet</option>',
+            Codex: '<option>GPT-5 Codex</option>',
+          }[a] ?? '<option>qwen3-coder</option>';
+        $('#c-limit').hidden = a !== 'Claude Code';
+        $('#c-limit').style.display = a === 'Claude Code' ? '' : 'none';
+        $('#c-sum').textContent = `${a}, ${$('#c-model').value}, Coder`;
+      }
+      let n = 50;
+      function newTask(start) {
+        const text = $('#c-text').value.trim();
+        if (!text) return $('#c-text').focus();
+        const project = $('#c-project').value,
+          id = { shop: 'SA', green: 'GF', notes: 'FNM' }[project] + '-' + n++,
+          limited = $('#c-agent').value === 'Claude Code';
+        S.drafts.new = '';
+        S.project = project;
+        if (!start) {
+          S.saved[project].push([id, text, 'Backlog']);
+          $('#dlg').close();
+          go('tasks');
+          return toast('Saved to Backlog');
+        }
+        const r = {
+          id,
+          project,
+          title: text,
+          status: 'waiting',
+          agent: $('#c-agent').value,
+          model: $('#c-model').value,
+          time: '',
+          turns: [],
+          files: [],
+          gates: [],
+          comments: [],
+          wait: 'Claude usage limit, starts at 18:40',
+          waitFix: 'Start on Codex',
+        };
+        if (!limited) work(r, text);
+        S.runs.push(r);
+        $('#dlg').close();
+        go('run', { id });
+      }
+      document.addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (!b) {
+          if (S.menu) {
+            S.menu = null;
+            render();
+          }
+          return;
+        }
+        const d = b.dataset;
+        if (d.act) return ACT[d.act]?.(b);
+        if (d.toast) {
+          S.menu = null;
+          render();
+          return toast(d.toast);
+        }
+        if (d.go) return go(d.go);
+        if (d.expand) {
+          S.expanded = d.expand;
+          render();
+          return $(`#ask-${d.expand} button`)?.focus();
+        }
+        if (d.project) {
+          S.project = d.project;
+          return go('tasks');
+        }
+        if (d.answer) {
+          const r = run(d.answer),
+            o = r.need.options[+d.i];
+          if (o === 'Open the two files') return go('run', { id: r.id, view: 'changes' });
+          const kind = r.need.kind;
+          if (o.includes('Claude Code')) {
+            r.agent = 'Claude Code';
+            r.model = 'Opus';
+          }
+          work(r, kind === 'failed' ? r.title : o);
+          S.expanded = undefined;
+          render();
+          return toast('Sent. The agent continues.');
+        }
+        if (d.unwait) {
+          const r = run(d.unwait);
+          if (r.waitFix.includes('Codex')) {
+            r.agent = 'Codex';
+            r.model = 'GPT-5 Codex';
+          }
+          work(r, r.turns.length ? 'Continue.' : r.title);
+          return render();
+        }
+        if (d.merge) {
+          const r = run(d.merge);
+          r.status = 'done';
+          r.time = r.files.length ? 'Merged just now' : 'Marked done just now';
+          go('home');
+          return toast(r.files.length ? 'Merged into main' : 'Marked done');
+        }
+        if (d.changes) {
+          const r = run(d.changes);
+          work(r, r.comments.map((c) => `${c.path}:${c.line} ${c.text}`).join('\n'));
+          S.route.view = 'activity';
+          render();
+          return toast('Changes requested');
+        }
+        if (d.send) {
+          const r = run(d.send),
+            text = (S.drafts[r.id] ?? '').trim();
+          if (!text) return $('#msg').focus();
+          S.drafts[r.id] = '';
+          work(r, text);
+          render();
+          return $('.view').scrollTo(0, 1e6);
+        }
+        if (d.start) {
+          const l = S.saved[S.project],
+            t = l.find((x) => x[0] === d.start);
+          S.drafts.new = t[1];
+          compose();
+          return;
+        }
+        if (d.setscope) {
+          S.scope = d.setscope;
+          return render();
+        }
+        if ('file' in d) {
+          S.route.file = d.file;
+          return render();
+        }
+        if (d.line) {
+          if (run(S.route.id).status !== 'done') comment(d.path, +d.line);
+          return;
+        }
+        if (d.viewTab) {
+          S.route.view = d.viewTab;
+          S.route.file = undefined;
+          return render();
+        }
+        if (d.run) {
+          $('#dlg').close();
+          if (d.scope) S.scope = d.scope;
+          else S.scope = 'all';
+          go('run', { id: d.run, view: d.view });
+          if (d.focus) $('#' + d.focus)?.focus();
+        }
+      });
+      document.addEventListener('input', (e) => {
+        const k = e.target.dataset?.draft;
+        if (k) S.drafts[k] = e.target.value;
+        if (e.target.id === 'c-agent') sync();
+      });
+      document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+          e.preventDefault();
+          if (!$('#dlg').open) palette();
+          return;
+        }
+        if (e.key === 'Escape' && S.menu) {
+          S.menu = null;
+          return render();
+        }
+        const tab = e.target.closest?.('[role=tab]');
+        if (tab && /^Arrow(Left|Right)$/.test(e.key)) {
+          const all = ['activity', 'changes', 'terminal'],
+            i = (all.indexOf(tab.dataset.viewTab) + (e.key === 'ArrowRight' ? 1 : 2)) % 3;
+          S.route.view = all[i];
+          render();
+          return $('#tab-' + all[i]).focus();
+        }
+        if (
+          e.key === 'n' &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) &&
+          !$('#dlg').open
+        ) {
+          e.preventDefault();
+          compose();
+        }
+      });
+      render();
+    </script>
+  </body>
+</html>
