@@ -53,10 +53,7 @@ Each has a recommendation, and the prototype and tickets assume it.
 5. **The merge route does not check whether the agent is still working** (`routes/projects.ts:956`). A clear label is not enough; the server should refuse too.
 6. **Stop is offered on runs whose turn is finished** but whose session is still open.
 7. **Dismissals live in one browser** (`emberline.attention.seen`), so phone and desktop disagree.
-
-8. **Roll back can lose work with one click.** In Overview → Checkpoints it runs `git reset --hard` on main
-   (`factory/checkpoints.ts:43`) with no confirmation and without taking the merge lock. Uncommitted edits are lost and
-   later merges leave the branch.
+8. **Roll back can lose uncommitted work.** In Overview → Checkpoints it runs `git reset --hard` on main (`factory/checkpoints.ts:43`) without taking the merge lock. The browser asks for confirmation but does not say that uncommitted edits are lost and later merges leave the branch.
 
 **In the interface**
 
@@ -250,25 +247,25 @@ list of what was removed, and a stop for approval.
 
 ### Phase 1: attention, navigation, Home
 
-| Ticket | Scope                                                                                                                             | After        |
-| ------ | --------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| 1.1    | `RunStatus` contract in `packages/protocol`: five statuses, reason, action, "waiting for what, until when", and rollup by urgency |              |
-| 1.2    | Core derives it from the run, its ticket, holds and quota windows; a usage limit is Waiting                                       | 1.1          |
-| 1.3    | Persist "seen" and "dismissed" (new migration); a watched run counts as seen                                                      | 1.2          |
-| 1.4    | A missing CLI fails at once with its reason                                                                                       | 1.2          |
-| 1.5    | Notifications follow the status: Needs you, Ready to review; nothing for the run on screen                                        | 1.3          |
-| 1.6    | Server-side merge guard: refuse while the agent works, and for a task that never ran                                              | 1.2          |
-| 1.7    | Ad-hoc runs get a title from the first line of their prompt                                                                       |              |
-| 1.8    | Status mark and label component; replace `RunStatePill`                                                                           | 1.1          |
-| 1.9    | New sidebar and phone bar; delete the top bar tabs                                                                                | 1.8          |
-| 1.10   | Home with the five groups and answering in place; delete Inbox and Overview's Runs                                                | 1.3, 1.9     |
-| 1.11   | **Watch several**; delete Fleet                                                                                                   | 1.10         |
-| 1.12   | Overview's remaining parts to interim homes in Code and Project settings; delete Overview                                         | 1.10         |
-| 1.13   | Redirects, with a test per old address                                                                                            | 1.10 to 1.12 |
-| 1.14   | Rewrite `PROJECT.md` §3.6 and the copy and density tests to the new rule                                                          | 1.9          |
-| 1.15   | Switches, help buttons and light theme contrast                                                                                   |              |
-| 1.16   | One source for the version, with a CI check of tag, changelog, packages and UI                                                    |              |
-| 1.17   | **Roll back main** moves to Git → Commits: confirmation, merge lock, refusal while there are uncommitted edits                    |              |
+| Ticket | Scope                                                                                                                              | After        |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| 1.1    | `RunStatus` contract in `packages/protocol`: five statuses, reason, action, "waiting for what, until when", and rollup by urgency  |              |
+| 1.2    | Core derives it from the run, its ticket, holds and quota windows; a usage limit is Waiting                                        | 1.1          |
+| 1.3    | Persist "seen" and "dismissed" (new migration); a watched run counts as seen                                                       | 1.2          |
+| 1.4    | A missing CLI fails at once with its reason                                                                                        | 1.2          |
+| 1.5    | Notifications follow the status: Needs you, Ready to review; nothing for the run on screen                                         | 1.3          |
+| 1.6    | Server-side merge guard: refuse while the agent works, and for a task that never ran                                               | 1.2          |
+| 1.7    | Ad-hoc runs get a title from the first line of their prompt                                                                        |              |
+| 1.8    | Status mark and label component; replace `RunStatePill`                                                                            | 1.1          |
+| 1.9    | New sidebar and phone bar; delete the top bar tabs                                                                                 | 1.8          |
+| 1.10   | Home with the five groups and answering in place; delete Inbox and Overview's Runs                                                 | 1.3, 1.9     |
+| 1.11   | **Watch several**; delete Fleet                                                                                                    | 1.10         |
+| 1.12   | Overview's remaining parts to interim homes in Code and Project settings; delete Overview                                          | 1.10         |
+| 1.13   | Redirects, with a test per old address                                                                                             | 1.10 to 1.12 |
+| 1.14   | Rewrite `PROJECT.md` §3.6 and the copy and density tests to the new rule                                                           | 1.9          |
+| 1.15   | Switches, help buttons and light theme contrast                                                                                    |              |
+| 1.16   | One source for the version, with a CI check of tag, changelog, packages and UI                                                     |              |
+| 1.17   | **Roll back main** moves to Git → Commits: says what will be lost, takes the merge lock, refuses while there are uncommitted edits |              |
 
 ### Phase 2: run view and composer
 
