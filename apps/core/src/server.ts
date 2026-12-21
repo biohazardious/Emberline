@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import {
   API_VERSION,
   type HealthResponse,
@@ -11,6 +11,7 @@ import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyServerOptions } from 'fastify';
+import { z } from 'zod';
 import { registerAuth } from './auth/plugin.js';
 import type { CoreConfig } from './config.js';
 import { CronService } from './cron/service.js';
@@ -66,7 +67,10 @@ import type { TicketService } from './tickets/service.js';
 import { ToolchainService } from './toolchain/service.js';
 import { UpdateService } from './updates/service.js';
 
-export const VERSION = '0.9.3';
+/** The release this core is, from its own manifest (`scripts/version.ts` keeps every manifest the same). */
+export const VERSION = z
+  .object({ version: z.string() })
+  .parse(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))).version;
 
 export interface CoreDeps {
   config: CoreConfig;

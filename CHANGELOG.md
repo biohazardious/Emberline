@@ -818,7 +818,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.9.3...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/biohazardious/emberline/compare/v0.9.3...v0.10.0
 [0.9.3]: https://github.com/biohazardious/emberline/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/biohazardious/emberline/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/biohazardious/emberline/compare/v0.9.0...v0.9.1

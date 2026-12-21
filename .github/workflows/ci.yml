@@ -68,6 +68,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
+      # package.json holds the version; the packages, the changelog, SECURITY.md and a pushed tag must agree.
+      - name: One version everywhere
+        run: node scripts/version.ts check ${{ github.ref_type == 'tag' && github.ref_name || '' }}
       - name: pnpm (packageManager in package.json)
         run: corepack enable && pnpm --version
       # Fails on a dependency with an install script that package.json neither allows nor lists as reviewed.

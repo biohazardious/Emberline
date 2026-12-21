@@ -294,7 +294,7 @@ action, status or explanation shown in 0.9.3 stays reachable, at most one click 
 - [`docs/DESIGN.md`](docs/DESIGN.md): architecture and design decisions.
 - [`SECURITY.md`](SECURITY.md): threat model, container privileges, secrets, SSH keys and host key checks.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): workflow and conventions.
-- [`CHANGELOG.md`](CHANGELOG.md): release history (current: 0.9.3).
+- [`CHANGELOG.md`](CHANGELOG.md): release history. The current version is in `package.json`.
 
 ---
 
