@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DOCKER_PROMPT_PARAGRAPH } from './docker/engine.js';
-import { presentTurns, SessionLogs, timelineFromHooks } from './runs/timeline.js';
+import { presentTurns, SessionLogs, stoppedAt, timelineFromHooks } from './runs/timeline.js';
 import { maskSecrets } from './secrets/patterns.js';
 import { rmTemp } from './test-rm.js';
 
@@ -133,6 +133,18 @@ it('shows the task as the person wrote it, without what Emberline adds for the a
     { id: 2, at, type: 'UserPromptSubmit', payload: { prompt: `Setup failed.\n\n${sent}` } },
   ]);
   expect(hooks.turns.map((t) => t.prompt)).toEqual([task, `Setup failed.\n\n${task}`]);
+});
+
+it('ends the last turn when the agent finished, not when its session was closed later', () => {
+  const at = (s: number) => new Date(Date.UTC(2026, 11, 1, 10, 0, s));
+  const of = (state: string, changed: number, ended: number | null) =>
+    stoppedAt({ state, stateChangedAt: at(changed), endedAt: ended === null ? null : at(ended) });
+  expect(of('working', 1, null)).toBeNull();
+  expect(of('done', 4, null)).toBe(at(4).toISOString());
+  expect(of('done', 4, 50)).toBe(at(4).toISOString());
+  // Its process ended first, or in the middle of a turn.
+  expect(of('failed', 9, 8)).toBe(at(8).toISOString());
+  expect(of('working', 1, 7)).toBe(at(7).toISOString());
 });
 
 it('presents paths relative to the worktree, closes a stopped turn and stays in size', async () => {

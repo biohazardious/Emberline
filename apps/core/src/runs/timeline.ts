@@ -253,6 +253,16 @@ const weight = (turn: TimelineTurn) =>
   (turn.answer?.length ?? 0) +
   turn.steps.reduce((sum, step) => sum + step.text.length + (step.output?.length ?? 0) + 120, 200);
 
+/** States in which the agent has an open turn. */
+const IN_TURN: ReadonlySet<string> = new Set(['starting', 'working', 'waiting_input']);
+
+/** When the agent stopped, null while it works. A finished session may stay open long after its last turn. */
+export function stoppedAt(run: { state: string; stateChangedAt: Date; endedAt: Date | null }): string | null {
+  const changed = IN_TURN.has(run.state) ? null : run.stateChangedAt;
+  const first = changed && run.endedAt && run.endedAt < changed ? run.endedAt : (changed ?? run.endedAt);
+  return first?.toISOString() ?? null;
+}
+
 /**
  * The turns as the browser gets them: copies, paths relative to the worktree, a turn closed when the
  * agent is not at work, and older turns first without their steps, then left out, to stay in size.

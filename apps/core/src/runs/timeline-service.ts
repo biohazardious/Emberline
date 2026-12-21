@@ -6,7 +6,7 @@ import { notFound } from '../errors.js';
 import { providerKeySecrets } from '../factory/settings.js';
 import { maskSecrets } from '../secrets/patterns.js';
 import { providerAdapter } from './providers.js';
-import { presentTurns, secretsKeyOf, SessionLogs, timelineFromHooks } from './timeline.js';
+import { presentTurns, secretsKeyOf, SessionLogs, stoppedAt, timelineFromHooks } from './timeline.js';
 
 /** The events a hook timeline is made of, and how many of the latest are read. */
 const HOOK_EVENT_TYPES = [
@@ -21,8 +21,6 @@ const HOOK_EVENT_TYPES = [
   'StopFailure',
 ];
 const MAX_HOOK_EVENTS = 4_000;
-/** States in which the agent has an open turn. */
-const IN_TURN: ReadonlySet<string> = new Set(['starting', 'working', 'waiting_input']);
 
 /** What a run's Activity shows (`GET /api/runs/:id/timeline`). */
 export class TimelineService {
@@ -42,8 +40,7 @@ export class TimelineService {
     const clean = (text: string) => maskSecrets(text, secrets);
     const shown = {
       worktree: run.worktreePath,
-      stoppedAt:
-        run.endedAt?.toISOString() ?? (IN_TURN.has(run.state) ? null : run.stateChangedAt.toISOString()),
+      stoppedAt: stoppedAt(run),
     };
     const format = providerAdapter(run.agent).timeline;
     let problem: RunTimeline['logUnreadable'] = null;
