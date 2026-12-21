@@ -6,6 +6,7 @@
  */
 import type { AgentState, LaunchSpec } from './index.js';
 import type { HookPayloadLike, LimitOptions, RateLimitInfo, TransientErrorInfo } from './limits.js';
+import type { TimelineFormat } from './timeline.js';
 
 export type AgentPermissionMode = 'default' | 'acceptEdits' | 'auto' | 'plan' | 'bypassPermissions';
 
@@ -97,6 +98,8 @@ export interface ProviderAdapter {
     payload: HookPayloadLike,
     options?: LimitOptions,
   ): TransientErrorInfo | undefined;
+  /** Reads the CLI's session log for the run's Activity. Without one, Activity comes from its hooks. */
+  readonly timeline?: TimelineFormat;
 }
 
 export function isAutonomousPermissionMode(mode: AgentPermissionMode | undefined): boolean {
@@ -122,6 +125,13 @@ export function headlessAskProblem(
   const label = ASKING_MODE_LABELS.get(mode ?? 'default');
   if (!hasPrompt || !label) return null;
   return `${displayName} runs without a terminal to answer in, so in ${label} mode it would refuse every command without telling anyone. Start it in Autonomous mode, or pick another agent.`;
+}
+
+/** The task of a prompt that {@link decorateWithPersona} framed; any other prompt as it is. */
+export function withoutPersona(prompt: string): string {
+  const task = '\n\n---\nTask:\n';
+  const at = prompt.startsWith('[Role: ') ? prompt.indexOf(task) : -1;
+  return at < 0 ? prompt : prompt.slice(at + task.length);
 }
 
 /** The prompt framing every CLI without a system-prompt flag shares: role, rules, then the task. */

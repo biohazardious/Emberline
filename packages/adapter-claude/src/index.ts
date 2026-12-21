@@ -26,12 +26,14 @@ import {
   transientErrorFromHook,
 } from './ratelimit.js';
 import { buildSecondaryCliLaunchSpec, headlessModeProblem, type SecondaryAgent } from './secondary.js';
+import { claudeTimeline } from './timeline.js';
 
 export * from './launch.js';
 export * from './personas.js';
 export * from './ratelimit.js';
 export * from './secondary.js';
 export * from './settings.js';
+export * from './timeline.js';
 export { isAutonomousPermissionMode, stateAfterExit } from '@emberline/adapter-sdk';
 
 /** How Claude Code's (and its fallbacks') wording drives the shared hook state machine. */
@@ -67,6 +69,7 @@ export const claudeAdapter: ProviderAdapter = {
   displayName: 'Claude',
   hooks: 'native',
   completionSignal: 'tool',
+  timeline: claudeTimeline,
   launch: (ctx) =>
     buildLaunchSpec({
       runId: ctx.runId,

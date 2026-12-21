@@ -21,6 +21,7 @@ import {
   type RunFileDiff,
   type RunQuestion,
   type RunRecovery,
+  type RunTimeline,
   type SuggestAnswerResponse,
   type TicketCompleteBody,
   TicketPromptBody,
@@ -30,6 +31,7 @@ import { badRequest } from '../errors.js';
 import type { QuestionService } from '../runs/question-service.js';
 import type { RecoveryService } from '../runs/recovery-service.js';
 import type { RunService } from '../runs/service.js';
+import type { TimelineService } from '../runs/timeline-service.js';
 import type { Scheduler } from '../scheduler/service.js';
 import { contentDisposition, UNTRUSTED_CONTENT_CSP } from '../security-headers.js';
 
@@ -46,11 +48,17 @@ export function registerRunRoutes(
   scheduler: Scheduler,
   recovery: RecoveryService,
   questions: QuestionService,
+  timelines: TimelineService,
 ): void {
   app.get('/api/runs', async (): Promise<Run[]> => runs.list());
 
   app.get<{ Params: { id: string } }>('/api/runs/:id', async (request): Promise<RunDetail> =>
     runs.get(request.params.id),
+  );
+
+  /** The run's Activity: turns, steps and answers. */
+  app.get<{ Params: { id: string } }>('/api/runs/:id/timeline', async (request): Promise<RunTimeline> =>
+    timelines.get(request.params.id),
   );
 
   /** Queues the run; it starts right away when a slot and quota are available. */

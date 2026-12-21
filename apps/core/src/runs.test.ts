@@ -17,6 +17,7 @@ import {
   setModelCatalog,
   type AskUserQuestionSummary,
   type Run,
+  RunTimeline,
   type RunBuildOutputsResponse,
   type RunDetail,
   type Ticket,
@@ -489,6 +490,34 @@ describe('runs', () => {
     const good = path.join(t.config.transcriptsDir, 'proj', 'run.jsonl');
     await hook(run.id, 'UserPromptSubmit', token, { transcript_path: good });
     expect(t.db.select().from(runs).where(eq(runs.id, run.id)).get()?.transcriptPath).toBe(good);
+  });
+
+  it('serves the timeline from the session log, and says when that log is gone', async () => {
+    const project = await createProject('Timeline', false);
+    const run: Run = (await api('POST', '/api/runs', { projectId: project.id, prompt: 'Say hi' })).json();
+    const token = await tokenFor(run.id);
+    const timeline = async (): Promise<RunTimeline> =>
+      RunTimeline.parse((await api('GET', `/api/runs/${run.id}/timeline`)).json());
+    const log = path.join(t.config.transcriptsDir, 'proj', 'timeline.jsonl');
+    await hook(run.id, 'UserPromptSubmit', token, { transcript_path: log, prompt: 'Say hi' });
+    // Nothing done yet: a log that is not there yet is no problem.
+    expect(await timeline()).toMatchObject({ source: 'hooks', logUnreadable: null });
+    await hook(run.id, 'Stop', token, { last_assistant_message: 'Hi, sk-ant-abcdefghijklmnop1234' });
+    expect(await timeline()).toMatchObject({
+      source: 'hooks',
+      logUnreadable: 'missing',
+      turns: [{ prompt: 'Say hi', answer: 'Hi, [secret]' }],
+    });
+    mkdirSync(path.dirname(log), { recursive: true });
+    const entry = (type: string, content: unknown) =>
+      `${JSON.stringify({ type, message: { role: type, content, stop_reason: 'end_turn' } })}\n`;
+    writeFileSync(log, entry('user', 'Say hi') + entry('assistant', [{ type: 'text', text: 'Hi.' }]));
+    expect(await timeline()).toMatchObject({
+      source: 'log',
+      logUnreadable: null,
+      turns: [{ prompt: 'Say hi', answer: 'Hi.' }],
+    });
+    expect((await api('GET', '/api/runs/none/timeline')).statusCode).toBe(404);
   });
 
   it('garbage collection keeps dirty worktrees and runs of tickets still under review', async () => {

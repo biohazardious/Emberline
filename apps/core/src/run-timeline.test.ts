@@ -1,0 +1,171 @@
+import { claudeTimeline } from '@emberline/adapter-claude';
+import { appendFileSync, mkdirSync, mkdtempSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { presentTurns, SessionLogs, timelineFromHooks } from './runs/timeline.js';
+import { maskSecrets } from './secrets/patterns.js';
+import { rmTemp } from './test-rm.js';
+
+let dir: string;
+let root: string;
+let file: string;
+const line = (type: string, content: unknown) =>
+  `${JSON.stringify({ type, timestamp: '2026-12-01T10:00:00Z', message: { role: type, content } })}\n`;
+const options = { clean: (text: string) => maskSecrets(text), secretsKey: '' };
+
+beforeEach(() => {
+  dir = mkdtempSync(path.join(tmpdir(), 'timeline-'));
+  root = path.join(dir, 'projects');
+  mkdirSync(path.join(root, 'proj'), { recursive: true });
+  file = path.join(root, 'proj', 'a.jsonl');
+});
+afterEach(() => rmTemp(dir));
+
+const prompts = async (logs: SessionLogs, name = file) => {
+  const read = await logs.read(name, claudeTimeline, options);
+  return 'problem' in read ? read.problem : read.turns.map((turn) => turn.prompt);
+};
+
+describe('session logs', () => {
+  it('reads on from where it stopped, also inside a line and a character', async () => {
+    const logs = new SessionLogs(root);
+    writeFileSync(file, line('user', 'one'));
+    expect(await prompts(logs)).toEqual(['one']);
+    const next = Buffer.from(line('user', 'zwei ü'));
+    const cut = next.indexOf(Buffer.from('ü')) + 1;
+    appendFileSync(file, next.subarray(0, cut));
+    expect(await prompts(logs)).toEqual(['one']);
+    appendFileSync(file, next.subarray(cut));
+    expect(await Promise.all([prompts(logs), prompts(logs)])).toEqual([
+      ['one', 'zwei ü'],
+      ['one', 'zwei ü'],
+    ]);
+    // Written anew: read from the start.
+    writeFileSync(file, line('user', 'x'));
+    expect(await prompts(logs)).toEqual(['x']);
+  });
+
+  it('drops a line that is too long and reads the next', async () => {
+    writeFileSync(file, `${'x'.repeat(5 * 1024 * 1024)}\n${line('user', 'after')}`);
+    expect(await prompts(new SessionLogs(root))).toEqual(['after']);
+  });
+
+  it('refuses paths and links outside the root, and says what is wrong with the rest', async () => {
+    const logs = new SessionLogs(root);
+    const outside = path.join(dir, 'outside.jsonl');
+    writeFileSync(outside, line('user', 'secret'));
+    symlinkSync(outside, path.join(root, 'proj', 'link.jsonl'));
+    expect(await prompts(logs, outside)).toBe('failed');
+    expect(await prompts(logs, path.join(root, 'proj', 'link.jsonl'))).toBe('failed');
+    expect(await prompts(logs, path.join(root, 'proj', 'none.jsonl'))).toBe('missing');
+    writeFileSync(file, '');
+    truncateSync(file, 65 * 1024 * 1024);
+    expect(await prompts(logs)).toBe('too_large');
+  });
+});
+
+describe('a timeline from hooks', () => {
+  const event = (type: string, payload: object = {}, id = 0) => ({
+    id,
+    at: new Date('2026-12-01T10:00:00Z'),
+    type,
+    payload,
+  });
+
+  it('tells a wrapped CLI’s run without inventing steps', () => {
+    const { turns } = timelineFromHooks({ agent: 'codex', prompt: 'Fix it' }, [
+      event('launching'),
+      event('UserPromptSubmit', { prompt: 'started' }),
+      event('PreToolUse', { tool_name: 'codex', message: 'Executing codex CLI task' }),
+      event('PreToolUse', { tool_name: 'Edit', message: 'Worktree updated: M src/a.ts' }, 7),
+      event('PostToolUse', { tool_name: 'Edit' }),
+      event('StopFailure', { error: 'cli_exit', message: 'codex exited with code 2' }),
+      event('respawning', { text: 'Try again' }),
+      event('resumed'),
+      event('UserPromptSubmit', { prompt: 'started' }),
+      event('Stop'),
+    ]);
+    expect(turns).toMatchObject([
+      {
+        prompt: 'Fix it',
+        steps: [{ kind: 'edit', text: 'M src/a.ts', state: 'ok' }],
+        error: 'codex exited with code 2',
+      },
+      { prompt: 'Try again', steps: [], answer: null, error: null },
+    ]);
+    expect(turns).toHaveLength(2);
+  });
+
+  it('makes one turn of a prompt and its hook, and one of a prompt typed in the terminal', () => {
+    const { turns } = timelineFromHooks({ agent: 'claude', prompt: 'A' }, [
+      event('launching'),
+      event('UserPromptSubmit', { prompt: 'A' }),
+      event('Stop', { last_assistant_message: 'Done.' }),
+      event('UserPromptSubmit', { prompt: 'B' }),
+      event('prompt_sent', { text: 'B' }),
+      event('Stop', { last_assistant_message: 'Also done.' }),
+      event('UserPromptSubmit', { prompt: 'typed' }),
+    ]);
+    expect(turns.map((t) => [t.prompt, t.answer])).toEqual([
+      ['A', 'Done.'],
+      ['B', 'Also done.'],
+      ['typed', null],
+    ]);
+  });
+});
+
+it('presents paths relative to the worktree, closes a stopped turn and stays in size', async () => {
+  const big = 'y'.repeat(19_000);
+  for (let i = 0; i < 45; i++) {
+    appendFileSync(file, line('user', big));
+    appendFileSync(file, line('assistant', [{ type: 'text', text: big.repeat(2) }]));
+  }
+  appendFileSync(file, line('user', 'last'));
+  const input = { file_path: '/w/r1/src/a.ts' };
+  appendFileSync(file, line('assistant', [{ type: 'tool_use', id: 't', name: 'Edit', input }]));
+  const read = await new SessionLogs(root).read(file, claudeTimeline, options);
+  if ('problem' in read) throw new Error(read.problem);
+  const shown = presentTurns(read, { worktree: '/w/r1', stoppedAt: '2026-12-01T11:00:00.000Z' });
+  expect(shown.turns.at(-1)).toMatchObject({
+    prompt: 'last',
+    endedAt: '2026-12-01T11:00:00.000Z',
+    steps: [{ text: 'src/a.ts', state: 'stopped' }],
+    files: ['src/a.ts'],
+  });
+  expect(JSON.stringify(shown).length).toBeLessThan(1_700_000);
+  expect(shown.turnsOmitted).toBe(46 - shown.turns.length);
+  // The reader's own turns are not touched.
+  expect(read.turns.at(-1)?.endedAt).toBeNull();
+});
+
+describe('maskSecrets', () => {
+  it.each([
+    ['token ghp_abcdefghijklmnopqrstuvwxyz012345 used', 'token [secret] used'],
+    ['https://me:hunter2pass@git.example/o/r', 'https://me:[secret]@git.example/o/r'],
+    ['DB_PASSWORD=correcthorse', 'DB_PASSWORD=[secret]'],
+    ['"api_key": "abc123def456"', '"api_key": "[secret]"'],
+    ['Authorization: Bearer abcdefghij0123456789', 'Authorization: Bearer [secret]'],
+    ['-----BEGIN RSA PRIVATE KEY-----\nAAAA\n-----END RSA PRIVATE KEY-----\nrest', '[secret]\nrest'],
+    ['the key is known-value-1', 'the key is [secret]'],
+  ])('%s', (text, masked) => {
+    expect(maskSecrets(text, ['known-value-1'])).toBe(masked);
+  });
+
+  it.each([
+    'apiKey: process.env.API_KEY',
+    'password: string',
+    'const accessToken = readToken(request)',
+    'mail me@example.com about @emberline/core: soon',
+    'basic understanding of things',
+  ])('leaves "%s" readable', (text) => {
+    expect(maskSecrets(text)).toBe(text);
+  });
+
+  it('is fast on hostile text', () => {
+    const start = performance.now();
+    for (const unit of ['api_', 'a:', '-----BEGIN PRIVATE KEY-----', 'x://a:', 'bearer '])
+      maskSecrets(unit.repeat(200_000 / unit.length));
+    expect(performance.now() - start).toBeLessThan(2_000);
+  });
+});

@@ -82,4 +82,5 @@ export interface LaunchSpec {
 export * from './limits.js';
 export * from './provider.js';
 export * from './state.js';
+export * from './timeline.js';
 export * from './wrapper.js';

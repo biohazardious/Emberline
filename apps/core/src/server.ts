@@ -58,6 +58,7 @@ import { registerTicketRoutes } from './routes/tickets.js';
 import { registerUpdateRoutes } from './routes/updates.js';
 import { ReviewService } from './review/service.js';
 import { QuestionService } from './runs/question-service.js';
+import { TimelineService } from './runs/timeline-service.js';
 import { RecoveryService } from './runs/recovery-service.js';
 import type { RunService } from './runs/service.js';
 import type { Scheduler } from './scheduler/service.js';
@@ -247,6 +248,7 @@ export async function buildServer(
     new RecoveryService(deps.db, deps.runs, deps.scheduler, {
       completionReminder: (run) => deps.tickets.completionReminder(run, '\n\n'),
     });
+  const timelines = new TimelineService(deps.db, deps.config.transcriptsDir);
   const questions = new QuestionService(deps.db, deps.runs, recovery, {
     completionReminder: (run) => deps.tickets.completionReminder(run, '\n\n'),
     suggestModel: deps.config.suggestModel,
@@ -363,7 +365,7 @@ export async function buildServer(
   registerWorktreeConfigRoutes(app, deps);
   registerContainerPreviewRoutes(app, deps);
   registerTerminalRoutes(app, deps);
-  registerRunRoutes(app, deps.runs, deps.scheduler, recovery, questions);
+  registerRunRoutes(app, deps.runs, deps.scheduler, recovery, questions, timelines);
   // The runner's git with a forge account (`/api/internal/git/<capability>/…`): core adds the credential.
   deps.runs.gitGateway.register(app);
   registerBuildOutputRoutes(app, deps.db, deps.runs.outputs);

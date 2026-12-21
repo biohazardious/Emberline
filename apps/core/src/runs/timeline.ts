@@ -1,0 +1,283 @@
+import {
+  type HookPayloadLike,
+  TimelineBuilder,
+  type TimelineFormat,
+  type TimelineReader,
+  type TimelineReaderOptions,
+  type TimelineStepKind,
+  type TimelineTurn,
+  withoutPersona,
+} from '@emberline/adapter-sdk';
+import type { RunTimeline } from '@emberline/protocol';
+import { createHash } from 'node:crypto';
+import { type FileHandle, open, realpath } from 'node:fs/promises';
+import { StringDecoder } from 'node:string_decoder';
+import { isAcceptableTranscriptPath, MAX_TRANSCRIPT_BYTES } from './transcript-usage.js';
+
+/** Read in pieces, so a long log never holds the event loop for its whole length. */
+const CHUNK_BYTES = 1024 * 1024;
+/** A line that grows past this is dropped as it arrives (an image, a pasted file). */
+const MAX_LINE_CHARS = 2 * 1024 * 1024;
+/** Logs kept parsed, the most recently read ones. */
+const MAX_OPEN_LOGS = 12;
+/** What one answer to the browser may weigh, in characters of text. */
+const MAX_TIMELINE_CHARS = 1_500_000;
+
+interface OpenLog {
+  ino: number;
+  offset: number;
+  decoder: StringDecoder;
+  /** Text after the last newline, completed by the next read. */
+  carry: string;
+  /** Inside a line that is too long, until its newline. */
+  skipping: boolean;
+  reader: TimelineReader;
+  /** The format and the secrets it was read with. */
+  key: string;
+}
+
+type LogProblem = NonNullable<RunTimeline['logUnreadable']>;
+export type LogRead = Pick<TimelineReader, 'turns' | 'turnsOmitted'> | { problem: LogProblem };
+
+/** Session logs as turns. Each is read once and then only from where the last read ended. */
+export class SessionLogs {
+  private readonly logs = new Map<string, OpenLog>();
+  /** One read per file at a time: two would push the same lines twice. */
+  private readonly reading = new Map<string, Promise<LogRead>>();
+
+  constructor(private readonly root: string) {}
+
+  async read(filePath: string, format: TimelineFormat, options: LogOptions): Promise<LogRead> {
+    if (!isAcceptableTranscriptPath(filePath, this.root)) return { problem: 'failed' };
+    let real: string;
+    try {
+      // The real path must stay inside the root too (a symlink planted by an agent).
+      real = await realpath(filePath);
+      if (!real.startsWith(`${await realpath(this.root)}/`)) return { problem: 'failed' };
+    } catch (error) {
+      return { problem: (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'failed' };
+    }
+    const before = this.reading.get(real) ?? Promise.resolve();
+    const read = before
+      .then(() => this.readOn(real, format, options))
+      .catch((): LogRead => {
+        this.logs.delete(real);
+        return { problem: 'failed' };
+      });
+    this.reading.set(real, read);
+    try {
+      return await read;
+    } finally {
+      if (this.reading.get(real) === read) this.reading.delete(real);
+    }
+  }
+
+  private async readOn(real: string, format: TimelineFormat, options: LogOptions): Promise<LogRead> {
+    let file: FileHandle | undefined;
+    try {
+      file = await open(real, 'r');
+      const stat = await file.stat();
+      if (!stat.isFile()) return { problem: 'failed' };
+      if (stat.size > MAX_TRANSCRIPT_BYTES) return { problem: 'too_large' };
+      const key = `${format.version}:${options.secretsKey}`;
+      let log = this.logs.get(real);
+      if (!log || log.ino !== stat.ino || log.key !== key || stat.size < log.offset) {
+        log = {
+          ino: stat.ino,
+          offset: 0,
+          decoder: new StringDecoder('utf8'),
+          carry: '',
+          skipping: false,
+          reader: format.createReader({ clean: options.clean }),
+          key,
+        };
+      }
+      // Most recently read last.
+      this.logs.delete(real);
+      this.logs.set(real, log);
+      for (const oldest of this.logs.keys()) {
+        if (this.logs.size <= MAX_OPEN_LOGS) break;
+        this.logs.delete(oldest);
+      }
+      const buffer = Buffer.alloc(Math.min(CHUNK_BYTES, Math.max(1, stat.size - log.offset)));
+      while (log.offset < stat.size) {
+        const { bytesRead } = await file.read(buffer, 0, buffer.length, log.offset);
+        if (bytesRead === 0) break;
+        log.offset += bytesRead;
+        push(log, log.decoder.write(buffer.subarray(0, bytesRead)));
+      }
+      return { turns: log.reader.turns, turnsOmitted: log.reader.turnsOmitted };
+    } finally {
+      await file?.close();
+    }
+  }
+}
+
+function push(log: OpenLog, text: string): void {
+  const lines = (log.carry + text).split('\n');
+  log.carry = lines.pop() ?? '';
+  for (const line of lines) {
+    if (log.skipping) log.skipping = false;
+    else if (line) log.reader.push(line);
+  }
+  if (log.carry.length > MAX_LINE_CHARS || log.skipping) {
+    log.skipping = true;
+    log.carry = '';
+  }
+}
+
+export interface LogOptions {
+  clean: NonNullable<TimelineReaderOptions['clean']>;
+  /** Changes with the known secrets: a log read before a secret was known is read again. */
+  secretsKey: string;
+}
+
+export const secretsKeyOf = (secrets: readonly string[]) =>
+  createHash('sha256').update(JSON.stringify(secrets)).digest('hex');
+
+export interface HookEvent {
+  id: number;
+  at: Date;
+  type: string;
+  payload: unknown;
+}
+
+const HOOK_TOOL_KINDS: Record<string, TimelineStepKind> = {
+  Read: 'read',
+  Edit: 'edit',
+  Write: 'edit',
+  Bash: 'command',
+  Grep: 'search',
+  Glob: 'search',
+  WebFetch: 'web',
+  WebSearch: 'web',
+};
+
+const CHANGED = 'Worktree updated: ';
+
+/**
+ * Turns from what hooks and the exit status told Emberline. It shows only what they said: a tool's
+ * name without its input stays a name, and a CLI that reports nothing between start and end has no steps.
+ */
+export function timelineFromHooks(
+  run: { agent: string; prompt: string },
+  events: readonly HookEvent[],
+  options: TimelineReaderOptions = {},
+): Pick<TimelineReader, 'turns' | 'turnsOmitted'> {
+  const builder = new TimelineBuilder(options);
+  let openStep: string | null = null;
+  const text = (payload: HookPayloadLike, key: string) => {
+    const value = payload[key];
+    return typeof value === 'string' ? value : '';
+  };
+  const words = (value: string) => value.replace(/\s+/g, ' ').trim();
+  /** Emberline's record of a prompt and the CLI's hook for it are one turn, whichever came first. */
+  const begin = (raw: string, at: string) => {
+    const prompt = withoutPersona(raw);
+    const last = builder.turns.at(-1);
+    const untouched = last && last.endedAt === null && last.steps.length === 0 && last.answer === null;
+    if (untouched && (!prompt || (last.prompt !== null && words(last.prompt) === words(prompt)))) return;
+    builder.start(prompt || null, at);
+  };
+  for (const event of events) {
+    const payload = (event.payload ?? {}) as HookPayloadLike;
+    const at = event.at.toISOString();
+    switch (event.type) {
+      case 'launching':
+        if (run.prompt) builder.start(withoutPersona(run.prompt), at);
+        break;
+      case 'respawning':
+      case 'prompt_sent':
+        begin(text(payload, 'text'), at);
+        break;
+      case 'resumed':
+        // After a respawn, `respawning` already told the prompt.
+        if (payload.live === true) begin(text(payload, 'text'), at);
+        break;
+      case 'UserPromptSubmit': {
+        const prompt = text(payload, 'prompt');
+        begin(prompt === 'started' ? '' : prompt, at);
+        break;
+      }
+      case 'PreToolUse': {
+        const tool = text(payload, 'tool_name');
+        // The wrapper's own "Executing codex CLI task" says nothing about the work.
+        if (!tool || tool === run.agent) break;
+        const message = text(payload, 'message');
+        const detail = text(payload, 'tool_input_summary');
+        const changed = message.startsWith(CHANGED) ? message.slice(CHANGED.length) : '';
+        openStep = String(event.id);
+        builder.step(
+          {
+            id: openStep,
+            kind: Object.hasOwn(HOOK_TOOL_KINDS, tool) ? HOOK_TOOL_KINDS[tool]! : 'tool',
+            text: changed || detail || tool.replace(/^mcp__/, '').replaceAll('_', ' '),
+          },
+          at,
+        );
+        break;
+      }
+      case 'PostToolUse':
+        if (openStep) builder.result(openStep, true, '');
+        openStep = null;
+        break;
+      case 'Stop':
+        builder.say(text(payload, 'last_assistant_message'), at);
+        builder.end(at);
+        break;
+      case 'StopFailure':
+        builder.fail(
+          text(payload, 'message') || text(payload, 'error_details') || text(payload, 'error'),
+          at,
+        );
+        break;
+      default:
+        break;
+    }
+  }
+  return { turns: builder.turns, turnsOmitted: builder.turnsOmitted };
+}
+
+const weight = (turn: TimelineTurn) =>
+  (turn.prompt?.length ?? 0) +
+  (turn.answer?.length ?? 0) +
+  turn.steps.reduce((sum, step) => sum + step.text.length + (step.output?.length ?? 0) + 120, 200);
+
+/**
+ * The turns as the browser gets them: copies, paths relative to the worktree, a turn closed when the
+ * agent is not at work, and older turns first without their steps, then left out, to stay in size.
+ */
+export function presentTurns(
+  read: Pick<TimelineReader, 'turns' | 'turnsOmitted'>,
+  options: {
+    worktree: string | null;
+    /** When the agent stopped; null while it works. */ stoppedAt: string | null;
+  },
+): Pick<RunTimeline, 'turns' | 'turnsOmitted'> {
+  const root = options.worktree ? `${options.worktree.replace(/\/+$/, '')}/` : null;
+  const relative = (value: string) => (root ? value.replaceAll(root, '') : value);
+  const turns: TimelineTurn[] = [];
+  let left = MAX_TIMELINE_CHARS;
+  for (const [back, turn] of [...read.turns].reverse().entries()) {
+    const stopped = back === 0 && turn.endedAt === null ? options.stoppedAt : null;
+    let shown: TimelineTurn = {
+      ...turn,
+      endedAt: turn.endedAt ?? stopped,
+      steps: turn.steps.map((step) => ({
+        ...step,
+        text: relative(step.text),
+        state: stopped && step.state === 'running' ? 'stopped' : step.state,
+      })),
+      counts: { ...turn.counts },
+      files: turn.files.filter((f) => !f.startsWith('/') || (root && f.startsWith(root))).map(relative),
+    };
+    // The last turn is always whole: its limits already bound it.
+    if (back > 0 && weight(shown) > left)
+      shown = { ...shown, steps: [], stepsOmitted: turn.stepsOmitted + turn.steps.length };
+    if (back > 0 && weight(shown) > left) break;
+    left -= weight(shown);
+    turns.push(shown);
+  }
+  turns.reverse();
+  return { turns, turnsOmitted: read.turnsOmitted + read.turns.length - turns.length };
+}

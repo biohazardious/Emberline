@@ -1432,7 +1432,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
           source: 'system',
           type: 'resumed',
           state: 'starting',
-          payload: { live: true },
+          payload: { live: true, text: clip(text, LONG_PAYLOAD_MAX) },
         });
       });
       if (live) return live;
@@ -1728,6 +1728,9 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       source: 'system',
       type: options.type === 'spawned' ? 'launching' : 'respawning',
       state: 'starting',
+      ...(options.type === 'resumed' && options.prompt
+        ? { payload: { text: clip(options.prompt, LONG_PAYLOAD_MAX) } }
+        : {}),
       patch: { hookTokenHash: sha256(hookToken), endedAt: null },
     });
 
@@ -2470,7 +2473,11 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         throw conflict(`the agent is ${row.state}; not interrupting it`);
       const stateBefore = this.latestStateEventId(id);
       await this.typePrompt(row.ptydSessionId, text);
-      const run = this.record(id, { source: 'user', type: 'prompt_sent', payload: { length: text.length } });
+      const run = this.record(id, {
+        source: 'user',
+        type: 'prompt_sent',
+        payload: { length: text.length, text: clip(text, LONG_PAYLOAD_MAX) },
+      });
       // The CLI may already have taken the prompt and stopped again: its state changes decided then.
       if (this.latestStateEventId(id) === stateBefore) this.emit('prompted', run);
       return run;

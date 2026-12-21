@@ -56,6 +56,20 @@ function readProviderKeys(db: Db): StoredProviderKeys {
   return getSetting<StoredProviderKeys>(db, FACTORY_KEYS_KEY) ?? {};
 }
 
+/** The API keys Emberline holds or was started with: text shown to a person must not repeat them. */
+export function providerKeySecrets(db: Db): string[] {
+  const keys = readProviderKeys(db);
+  return [
+    keys.anthropicApiKey,
+    keys.openaiApiKey,
+    keys.geminiApiKey,
+    process.env.ANTHROPIC_API_KEY,
+    process.env.OPENAI_API_KEY,
+    process.env.GEMINI_API_KEY,
+    process.env.GOOGLE_API_KEY,
+  ].filter((key): key is string => Boolean(key));
+}
+
 /** Which stored API keys each agent may see; aider talks to any vendor, copilot uses none of them. */
 const PROVIDER_KEY_ACCESS: Record<AgentId, readonly ('anthropic' | 'openai' | 'gemini')[]> = {
   claude: ['anthropic'],

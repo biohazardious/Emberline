@@ -4,7 +4,7 @@ import path from 'node:path';
 /** Agent transcripts live here (the runner's home, mounted read-only into core at the same path). */
 export const TRANSCRIPTS_ROOT = '/home/node/.claude/projects';
 /** Larger transcripts are not parsed for telemetry (estimates are used instead). */
-const MAX_TRANSCRIPT_BYTES = 64 * 1024 * 1024;
+export const MAX_TRANSCRIPT_BYTES = 64 * 1024 * 1024;
 
 export interface TranscriptUsage {
   inputTokens: number;
