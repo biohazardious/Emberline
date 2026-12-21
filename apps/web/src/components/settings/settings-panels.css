@@ -372,6 +372,13 @@
     align-items: stretch;
   }
 
+  /* Their widths in a row would be heights in this column. */
+  .quota-lane-row > *,
+  .settings-panel-head > *,
+  .update-controls-bar > * {
+    flex: none;
+  }
+
   .quota-lane-actions {
     margin-left: 0;
   }

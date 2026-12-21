@@ -221,6 +221,10 @@
 }
 
 @media (max-width: 640px) {
+  .input.home-project {
+    width: 150px;
+  }
+
   .home-row[data-status='needs_you'] {
     padding: 12px;
   }
