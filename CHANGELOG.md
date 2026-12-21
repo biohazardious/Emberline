@@ -4,16 +4,37 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **Home** lists every run once, in every project, by what it needs: **Needs you**, **Ready to review**, **Working**, **Waiting**, **Done**. A question opens in place with the agent's options, so answering is one click. **Watch several** shows the running agents' terminals side by side.
+- **One status everywhere.** The board, the run panel, the review, the project list and notifications show the same five statuses. **Waiting** says what for and until when. What you have seen or dismissed holds on every device.
+- **New task** from anywhere, in any project.
+- **Roll back** in **Git → Commits**: open an earlier commit of the working branch and choose **Roll back to this commit**. It names the commits that go, waits for a running merge, refuses while there are uncommitted edits, and keeps the old state as a backup.
+- A bar at the bottom of the screen on phones, with Home, Projects and Settings.
+
 ### Changed
 
-- **Calmer, shorter screens across the web app.** Every page now shows its state and next step first, with plain headings and short button labels, and puts longer explanations, command lines and secondary actions one click away behind **Details** disclosures, **?** help hints or **More** menus; nothing you could do or read in 0.9.3 is removed, and unsaved settings stay in place when you switch tabs or views, with a sticky **Save** / **Discard** bar.
-- **Settings → Providers (`?tab=providers`) now has three views** (`view=agents`, `routing`, `sdks`):
-  - **Agents:** one row per CLI (Claude Code, Antigravity, Codex, Copilot, Aider) with one status, its version, an on/off switch and at most one next-step button (**Install** or **Sign in**); expanding a row opens its description, terms, sign-in and `make …-login` command, API key field, CLI maintenance and model list, while install errors, sign-in warnings and stored keys stay visible on the collapsed row.
-  - **Routing:** one row per persona with its first route, fallback count and capability rank; expanding a row opens its fallback chain and tier quick-match, with **Apply preset** and the quota-policy selects above the list.
-  - **SDKs:** the project SDK toolchain list.
-- **Renamed navigation items and Settings tabs** (existing `/settings?tab=<id>` addresses still open the same sections):
-  - Sidebar and command palette: **Factory Overview** → **Overview**, **Roadmap & Brainstorm** → **Roadmap**, **Kanban Board** → **Board**, **Code Explorer** → **Code**, **Build Outputs** → **Build outputs**, **Live Browser** → **Live browser**, **Fleet Multiplexer** → **Fleet**, **Factory Settings** → **Settings**.
-  - Settings tabs: **Auto-Pilot & Theme** → **Automation**, **Multi-Agent & Model Matrix** → **Providers**, **MCP & Plugins** → **MCP and skills**, **Quota & Concurrency** → **Usage limits**, **Forge & Webhooks** → **Forges and webhooks**.
+- **One navigation.** The sidebar holds Home, your projects and Settings; the open project shows **Tasks**, **Code**, **Git** and **Project settings**. Old addresses lead to the new places:
+  - Overview, Inbox and Fleet are now **Home**.
+  - Board and Roadmap are **Tasks**, with the roadmap as its **Plan** view.
+  - Build outputs, Live browser, the live demo, worktrees and shells are views of **Code**.
+  - Docker is a tab in **Settings**. Scheduled jobs and the budget are in **Project settings**.
+- Finished work is **Ready to review** until it is merged, dismissed or sent back; opening it no longer hides it. Work that Emberline merged by itself goes to Done and stays on top of it until you have seen it.
+- You get a notification when a run fails, as you do for a question.
+- Messages about Emberline itself are one line on top of the page, the most urgent first.
+- A ticket without files to merge is closed with **Mark done**.
+
+### Removed
+
+- The top bar, the all-projects switches, the Fleet's fixed layouts, thumbnails and prompt to all, the **Next steps** cards and example prompts, and the checkpoint list (rolling back is in Git now).
+- API: `/api/projects/:id/recommendations`, `/api/projects/:id/checkpoints`, `/api/projects/:id/rollback` and `/api/runs/:id/screen-text`.
+
+### Fixed
+
+- A run whose agent is still working or waiting can no longer be merged halfway.
+- An agent CLI that has ended is no longer shown as asking a question.
+- The version Emberline shows is the released one again: 0.10.0 said 0.9.3 and kept offering itself as an update.
+- Switches and help buttons keep their shape on phones, and light theme text and outlines have enough contrast.
 
 ## [0.10.0] - 2026-11-16
 

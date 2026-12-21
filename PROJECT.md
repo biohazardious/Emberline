@@ -65,8 +65,8 @@ Each story names where it is verified today (tests listed in [`docs/TESTING.md`]
   approve. _Edge cases:_ a switch is refused while runs are live or waiting to merge; a conflicting pull leaves the
   branch as it was; a rewritten origin waits for **Match origin**, which keeps a backup ref; no push is ever forced.
 - **US-10 Calm, scannable screens (EMB-39).** As the operator, every page tells me its state and my next step at a
-  glance: short plain labels, one line of help per control, details one click away, and nothing I could do before is
-  gone. Settings → Providers shows one row per agent CLI with a single status and a single next step. Rules in §3.6,
+  glance: short plain labels, one line of help per control, details one click away, and one way to each
+  thing. Settings → Providers shows one row per agent CLI with a single status and a single next step. Rules in §3.6,
   acceptance criteria in M6. _Edge cases:_ a stored secret stays visible and removable while its provider is off; a
   failed install or sign-in shows on the collapsed row; unsaved settings are never lost by switching a tab or view.
 
@@ -257,35 +257,40 @@ Every value that crosses a process boundary is parsed with its zod schema on arr
 The factory build gate (`.emberline/worktree.yml`) runs `pnpm run build`; `pnpm run lint`, `pnpm run typecheck` and
 `pnpm run format:check`; and, as its test check, `docker build --target check .`, the same check stage CI runs.
 
-### 3.6 UI copy and density standards (EMB-39)
+### 3.6 UI rules (M7)
 
-Users found the 0.9.3 screens too wordy and too complicated. The theme (tokens, colours, type) stays; these rules
-govern every web surface and are what a UI ticket is reviewed against. **Nothing useful is removed**: a setting,
-action, status or explanation shown in 0.9.3 stays reachable, at most one click away.
+These rules govern every web surface and are what a UI ticket is reviewed against. The measure is a developer who has
+never seen Emberline: they add a project, start a task, answer a question, review and merge without the README.
 
-- **Progressive disclosure.** The default view shows state and the next step. Explanations, rarely used actions and
-  advanced fields go behind a `Disclosure`, a row expansion, a `HelpHint` or a **More** menu
-  (`apps/web/src/components/ui/`). Anything that needs attention (an error, a warning, a blocked state) is never hidden.
-- **Headings.** One `h1` per page: a plain noun of at most three words ("Settings", "Board"). No eyebrow that repeats
-  the title, no chained headings ("A & B + C"), no marketing words ("Studio", "Hub", "Matrix", "Multiplexer", "Control Center").
-- **Labels.** Sentence case everywhere. Buttons start with a verb and have at most three words; no `✓`, `+` or emoji
-  prefixes. One primary button per view. A toolbar shows at most five actions; the rest go into **More**.
-- **Help text.** At most one visible sentence (about 90 characters) per control. Longer text moves behind a disclosure
-  and is shortened, not deleted, when it says something the UI does not say elsewhere.
-- **Status.** One composite status per object (for a provider: off, not installed, installing, not signed in, ready,
-  error) instead of several badges side by side. Colour is never the only signal.
-- **Essential information is not tooltip-only.** `title=` may repeat a visible label; it never carries the only copy
-  of a fact, since touch and keyboard users cannot reach it.
-- **Legibility and tokens.** No text below `0.8rem`. Colours, radii and fonts come from the tokens in `index.css`; no
-  hardcoded hex in new CSS. Static styles live in CSS classes, not in `style={{…}}`; numbers use tabular numerals.
-- **Interaction states.** Every list and form has loading, empty, error and busy states. On/off controls are
-  `role="switch"`, disclosures carry `aria-expanded`, menus work with arrow keys and Esc, and focus is visible.
-- **Stable anchors.** Deep links (`/settings?tab=<id>` with the eight existing ids), element ids and the labels the
-  Playwright suite uses (`e2e/ui/run.mjs`) keep working. The loading, empty and error strings pinned by the shared
-  view tests (`sectionStates.test.ts`) stay as they are.
-- **Density guard.** `apps/web/src/uxDensity.ts` counts the visible words of a rendered view (closed disclosures,
-  `hidden` and `aria-hidden` content excluded). Each redesigned surface has a `*Density.test.ts` that pins its default
-  view to a word budget, so text cannot creep back.
+**One way to each thing.** Pages may be merged, moved and deleted. What a person can _do_ stays unless the owner
+agrees to drop it; a second route to the same thing goes. A replaced surface is deleted in the change that replaces it,
+and its old address redirects.
+
+- **Navigation.** The sidebar is the only navigation: Home, the projects (the open one with Tasks, Code, Git and
+  Project settings) and Settings. A phone gets the same three destinations as a bar at the bottom. The head of a page
+  holds its title, its context and its own actions, never a link to another page.
+- **Status.** A run has one status, derived on the server (`packages/protocol/src/api/run-status.ts`) and shown the same way
+  everywhere, notifications included: **Needs you**, **Ready to review**, **Working**, **Waiting** (for what, and until
+  when), **Done**. It rolls up from run to task to project. `RunState` is internal and is never shown. The number of
+  runs that need you appears once, beside Home. Colour is never the only signal.
+- **The next step is a button.** Something that asks for a person carries the button that answers it, on the row where
+  it is shown. Anything that needs attention is never hidden behind a disclosure.
+- **Progressive disclosure.** The default view shows state and the next step. Explanations, rare actions and advanced
+  fields go behind a `Disclosure`, a `HelpHint` or a **More** menu (`apps/web/src/components/ui/`).
+- **Words.** One `h1` per page, a plain noun of at most three words. Sentence case everywhere; no eyebrows, no chained
+  headings ("A & B"), no product jargon. A button says what it does in at most three words and keeps that name through
+  the whole flow. At most one visible sentence of help per control. An error says what happened and what to do.
+- **Before something is lost.** An action that removes work names what goes and how much, and asks. What can be kept as
+  a backup is.
+- **Colour and type.** Colours, radii and fonts come from the tokens in `index.css`; no hex in new CSS, no
+  `style={{…}}`. Ember is for the primary action and for Needs you. Monospace is for code, paths and ids. No text below
+  `0.8rem`. No box inside a box and no pill unless it carries a status.
+- **Everyone can use it.** WCAG 2.2 AA in both themes, `prefers-reduced-motion`, visible focus, everything by keyboard.
+  At 390 px no page scrolls sideways and a finger gets 44 px, around a small control rather than by stretching it.
+- **States.** Every list and form has loading, empty, error and busy states. `title=` never carries the only copy of a fact.
+- **Guards.** `uxCopy*.test.ts` checks the words and tokens, `contrast.test.ts` the colours, `*Density.test.ts` that the
+  default view of a surface stays short (`uxDensity.ts` counts the visible words), and `e2e/ui/run.mjs` the main path.
+  A test changes because the design changed, never just to pass.
 
 ---
 
@@ -407,7 +412,7 @@ action, status or explanation shown in 0.9.3 stays reachable, at most one click 
 
 - [x] **M6 — Calm UI: less text, simpler screens, a new Providers tab (EMB-39):**
       User feedback on 0.9.3: too much text and too complicated to use, while the theme is good. Every web surface is
-      reworked against §3.6 without removing a function, and Settings → Providers (`/settings?tab=providers`) is redesigned.
+      reworked without removing a function (M7 replaced that rule, and AC-6.1, 6.5 and 6.9 for the pages it merged), and Settings → Providers (`/settings?tab=providers`) is redesigned.
       Shared primitives come first (`apps/web/src/components/ui/`: `PageHeader`, `Disclosure`, `HelpHint`, `SettingRow`,
       `Switch`, `MoreMenu`, `SaveBar`; styles in `apps/web/src/ui.css`), then one ticket per surface, each with its own
       CSS file and density test, then a cleanup of orphaned CSS and the QA pass.
@@ -437,3 +442,15 @@ action, status or explanation shown in 0.9.3 stays reachable, at most one click 
       | AC-6.7 | No `font-size` below `0.8rem` and no hardcoded hex colour in the CSS files M6 adds, and no `fontSize` below `0.8rem` in any `apps/web/src/**/*.tsx` inline style.                         | `uxCopy.test.ts` (source scan)                                |
       | AC-6.8 | Switches, disclosures and menus are operable by keyboard alone and expose `role="switch"`/`aria-checked`, `aria-expanded` and `role="menu"`; at 390 px width no redesigned page scrolls sideways. | `uiPrimitives.test.ts`, `responsiveViews.test.ts`, `e2e/ui/run.mjs` |
       | AC-6.9 | `/settings?tab=<id>` opens the same section for all eight existing ids, and the Playwright suite passes with the selectors it used in 0.9.3.                                                 | `settingsShell.test.ts`, `e2e/ui/run.mjs`                     |
+
+- [ ] **M7 — One attention model, one run view, local models:**
+      The audit, the measurements and the tickets are in [`docs/ux/m7-audit.md`](docs/ux/m7-audit.md). Phase 1 (status,
+      navigation, Home) is built; the run view, tasks and review, local models and settings follow.
+
+      | AC     | Given / when / then                                                                                                                     | Guard                                              |
+      | ------ | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+      | AC-7.1 | A run has one of five statuses, the same on every page and in notifications; seen and dismissed hold on every device.                   | `run-status.test.ts`, `runs/status.test.ts`        |
+      | AC-7.2 | A question is answered on Home in one click plus the answer.                                                                            | `homePage.test.ts`, `e2e/ui/run.mjs`               |
+      | AC-7.3 | There are three global destinations, and every address from before M7 leads to where its page is now.                                    | `shell.test.ts`, `projectPaths.test.ts`            |
+      | AC-7.4 | A run whose agent has not finished is not merged.                                                                                       | core merge tests                                   |
+      | AC-7.5 | Rolling main back names the commits that go, waits for a running merge, refuses with uncommitted edits, and keeps a backup.             | `git-page/rollback.test.ts`, `gitRollbackDialog.test.ts` |
