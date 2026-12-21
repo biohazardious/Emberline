@@ -591,7 +591,8 @@ describe('scheduler', () => {
       }
       await hook(a.id, 'StopFailure', token, outage);
       const gaveUp = await getRun(a.id);
-      expect(gaveUp).toMatchObject({ state: 'waiting_input', autoRetry: null });
+      // The CLI is gone: its exit fails the run, nobody is asked for input in between.
+      expect(gaveUp).toMatchObject({ state: 'working', autoRetry: null });
       expect(gaveUp.events.at(-1)).toMatchObject({ type: 'retry_gave_up', payload: { attempts: 3 } });
 
       await hook(a.id, 'UserPromptSubmit', token);
@@ -608,7 +609,7 @@ describe('scheduler', () => {
         error: 'cli_exit',
         message: 'Error: 401 Unauthorized, please log in',
       });
-      expect(await getRun(a.id)).toMatchObject({ state: 'waiting_input', autoRetry: null });
+      expect(await getRun(a.id)).toMatchObject({ state: 'working', autoRetry: null });
 
       await hook(a.id, 'UserPromptSubmit', tokenA);
       await hook(a.id, 'StopFailure', tokenA, outage);

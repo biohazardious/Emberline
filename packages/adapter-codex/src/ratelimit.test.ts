@@ -56,7 +56,7 @@ describe('Codex limits from the failure hook (first signal)', () => {
     const payload = hookFixture('hook-billing.json');
     expect(rateLimitFromCodexHook('StopFailure', payload, UTC)).toBeUndefined();
     expect(transientErrorFromCodexHook('StopFailure', payload, UTC)).toBeUndefined();
-    expect(codexAdapter.nextState('working', 'StopFailure', payload, UTC)).toBe('waiting_input');
+    expect(codexAdapter.nextState('working', 'StopFailure', payload, UTC)).toBeUndefined();
   });
 
   it('turns a limit hook into rate_limited, not a transient retry', () => {
@@ -182,7 +182,7 @@ describe('Codex limits from the rollout transcript (second signal)', () => {
       const payload = { error: 'cli_exit', reason: text, message: text, transcript_tail };
       expect(rateLimitFromCodexHook('StopFailure', payload, UTC)).toBeUndefined();
       expect(transientErrorFromCodexHook('StopFailure', payload, UTC)).toBeUndefined();
-      expect(codexAdapter.nextState('working', 'StopFailure', payload, UTC)).toBe('waiting_input');
+      expect(codexAdapter.nextState('working', 'StopFailure', payload, UTC)).toBeUndefined();
     }
   });
 });

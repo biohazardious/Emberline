@@ -63,7 +63,10 @@ export function nextStateFromHookWith(
       next = rules.isRateLimit(event, payload) ? 'rate_limited' : 'done';
       break;
     case 'StopFailure':
-      next = rules.isRateLimit(event, payload) ? 'rate_limited' : 'waiting_input';
+      // `cli_exit` is the wrapper's word that a one-shot CLI is gone: nobody is left to answer, and the
+      // process exit that follows decides the state.
+      if (rules.isRateLimit(event, payload)) next = 'rate_limited';
+      else next = payload.error === 'cli_exit' ? undefined : 'waiting_input';
       break;
     case 'SessionEnd':
       next = current === 'rate_limited' ? undefined : 'done';
