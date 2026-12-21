@@ -6,7 +6,7 @@ import { PtydServer } from '@emberline/ptyd/server';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type ExecRequest, localCommandExecutor, setCommandExecutor } from '../command-exec.js';
-import { forgeAccounts, projects } from '../db/schema.js';
+import { forgeAccounts, projects, runs } from '../db/schema.js';
 import { unavailable } from '../errors.js';
 import { readRepositorySettings, writeRepositorySettings } from '../db/project-settings.js';
 import { withMainWorkspaceLock } from '../factory/merge.js';
@@ -918,8 +918,12 @@ describe('keep main pushed after a ticketless merge', () => {
       expect((await send('POST', `/api/projects/${projectId}/repository/push-main`)).statusCode).toBe(200);
       const run: Run = (await send('POST', '/api/runs', { projectId, prompt: 'x' })).json();
       commit(run.worktreePath, 'loose.txt');
+      const early = await send('POST', `/api/projects/${projectId}/sync-worktree`, { runId: run.id });
+      expect(early.json()).toMatchObject({ error: 'run_unfinished' });
+      t.db.update(runs).set({ state: 'done' }).where(eq(runs.id, run.id)).run();
       const synced = await send('POST', `/api/projects/${projectId}/sync-worktree`, { runId: run.id });
       expect(synced.json()).toMatchObject({ ok: true, alreadyMerged: false });
+      expect(t.runs.getRun(run.id).status).toMatchObject({ kind: 'done', reason: 'merged' });
       await t.mainPush.idle();
       // A new opt-in pushes the integration branch (Push main above published main itself).
       expect(git(forge.bare('alice', 'app'), 'rev-parse', 'refs/heads/emberline/integration')).toBe(

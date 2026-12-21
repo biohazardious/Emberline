@@ -237,6 +237,15 @@ export function slugify(name: string): string {
     .slice(0, 48);
 }
 
+/** A run in one of these has not finished its turn, so its work cannot be merged yet. */
+const UNFINISHED_STATES: ReadonlySet<string> = new Set([
+  'queued',
+  'starting',
+  'working',
+  'waiting_input',
+  'rate_limited',
+]);
+
 export function registerProjectRoutes(
   app: FastifyInstance,
   {
@@ -985,6 +994,14 @@ export function registerProjectRoutes(
           refuseWhileHeld: true,
           // Only work that is not in main yet is held back: a no-op merge needs no override.
           beforeMerge: () => {
+            // Half of a turn is not a result: the diff a person looked at would not be what is merged.
+            // Asked under the lock, so a turn that started meanwhile counts too.
+            if (UNFINISHED_STATES.has(runs.getRun(run.id).state))
+              throw new HttpError(
+                409,
+                'run_unfinished',
+                'The agent has not finished. Wait for it, or stop it first.',
+              );
             if (blocking > 0 && !body.force) {
               throw new HttpError(
                 409,
@@ -1033,6 +1050,7 @@ export function registerProjectRoutes(
         postMerge.enqueue(project.id);
         mainPush.enqueue(project.id, run.id, result.commitOid, result.commitUnverified);
       }
+      if (result.ok) runs.resolve(run.id, 'merged');
       const {
         commitOid: _commitOid,
         commitUnverified: _commitUnverified,

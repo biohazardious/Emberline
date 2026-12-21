@@ -443,25 +443,19 @@ describe("M5 layer 2 on a person's close: the heal never works under an agent", 
   };
   const parents = (dir: string) => wgit(dir, 'rev-list', '--parents', '-n', '1', 'HEAD').trim().split(' ');
 
-  it('skips the heal while the run is live and takes the ordinary conflict path', async () => {
+  it('refuses the merge while the agent works, before any heal or conflict handling', async () => {
     const { project, runB } = await conflictingPair(ADDITIVE);
     const callsBefore = build.calls;
+    const mainBefore = head(project.path);
+    const branchBefore = head(runB.worktreePath);
     const res = await api('POST', `/api/projects/${project.id}/sync-worktree`, { runId: runB.id });
-    // The working agent is not interrupted either, so the conflict is the person's.
-    expect(SyncWorktreeResponse.parse(res.json())).toMatchObject({
-      ok: false,
-      resolution: 'manual',
-      resolverRunId: null,
-      conflicts: ['Makefile'],
-    });
-    expect(await noteOf(runB, 'conflict_resolution_failed')).toEqual([
-      expect.objectContaining({ message: expect.stringContaining('working') }),
-    ]);
-    // No merge of main was made in the worktree, and no check ran for one.
-    expect(parents(runB.worktreePath)).toHaveLength(2);
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({ error: 'run_unfinished' });
+    // Main and the worktree are as they were, and no check ran.
+    expect(head(project.path)).toBe(mainBefore);
+    expect(head(runB.worktreePath)).toBe(branchBefore);
     expect(build.calls).toBe(callsBefore);
-    expect(await eventTypes(runB)).not.toContain('conflict_heal_failed');
-    expect(await eventTypes(runB)).not.toContain('conflict_auto_resolved');
+    expect(await eventTypes(runB)).not.toContain('conflict_resolution_failed');
   });
 
   it("keeps what an agent wrote during the heal's checks when they fail, instead of resetting it", async () => {

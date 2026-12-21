@@ -128,6 +128,10 @@ async function factoryTicket() {
   return { project: project as { id: string; path: string }, ticket, run, token };
 }
 
+/** The agent's turn is over without a completion pass: only a finished run can be merged. */
+const turnOver = (run: { id: string }) =>
+  t.db.update(runs).set({ state: 'done' }).where(eq(runs.id, run.id)).run();
+
 async function finishTurn(run: Run, token: string) {
   const res = await t.app.inject({
     method: 'POST',
@@ -229,6 +233,7 @@ describe('blocking review comments close the merge gate', () => {
       status: wgit(run.worktreePath, 'status', '--porcelain', '--untracked-files=all'),
     });
     const before = branchState();
+    turnOver(run);
     const refused = await api('POST', `/api/projects/${project.id}/sync-worktree`, { runId: run.id });
     expect(refused.statusCode).toBe(409);
     expect(refused.json()).toMatchObject({ blocking: 2 });
@@ -249,6 +254,7 @@ describe('blocking review comments close the merge gate', () => {
   it('a merge without blocking feedback carries no override note', async () => {
     const { project, run } = await factoryTicket();
     await comment(run, 'important');
+    turnOver(run);
     const res = await api('POST', `/api/projects/${project.id}/sync-worktree`, {
       runId: run.id,
       force: true,
@@ -373,6 +379,7 @@ describe('blocking review comments close the merge gate', () => {
 
   it('a merge that is already in main is a no-op, not a 409', async () => {
     const { project, run } = await factoryTicket();
+    turnOver(run);
     expect(
       (await api('POST', `/api/projects/${project.id}/sync-worktree`, { runId: run.id })).json(),
     ).toMatchObject({ ok: true });
@@ -422,6 +429,7 @@ const reviewState = async (run: Run) =>
 describe('a missing worktree on a person merge', () => {
   it('is no merge to make when the run branch is already in main', async () => {
     const { project, run } = await factoryTicket();
+    turnOver(run);
     expect(
       (await api('POST', `/api/projects/${project.id}/sync-worktree`, { runId: run.id })).json(),
     ).toMatchObject({ ok: true });
@@ -435,6 +443,7 @@ describe('a missing worktree on a person merge', () => {
 
   it('answers 409 worktree_missing when its work is not in main', async () => {
     const { project, ticket, run } = await factoryTicket();
+    turnOver(run);
     rmTemp(run.worktreePath);
     const res = await api('POST', `/api/projects/${project.id}/sync-worktree`, { runId: run.id });
     expect(res.statusCode).toBe(409);
@@ -470,14 +479,13 @@ describe('a new run that carried blocking feedback', () => {
       carriedBlocking: { count: 1, fromRun: a.id },
     });
 
-    const refused = await api('POST', `/api/projects/${project.id}/sync-worktree`, { runId: b.id });
-    expect(refused.statusCode).toBe(409);
-    expect(refused.json()).toMatchObject({ error: 'review_blocked', blocking: 1 });
-
     // The person started B; a running chain makes its completion a factory pass.
     t.tickets.setAutoChain(project.id, true);
     await finishTurn(b, tokenB);
     await settled(passes, 2);
+    const refused = await api('POST', `/api/projects/${project.id}/sync-worktree`, { runId: b.id });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({ error: 'review_blocked', blocking: 1 });
     expect(await eventPayload(b, 'review_blocked')).toEqual({ count: 1 });
     expect(await eventTypes(b)).not.toContain('merged_to_main');
     expect(await statusOf(ticket.id)).toBe('review');

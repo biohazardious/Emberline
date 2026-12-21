@@ -1115,6 +1115,10 @@ describe('issue triage', () => {
   });
 });
 
+/** The agent's turn is over without a completion pass: only a finished run can be merged. */
+const turnOver = (run: { id: string }) =>
+  t.db.update(runs).set({ state: 'done' }).where(eq(runs.id, run.id)).run();
+
 describe('a person’s merge from the Board', () => {
   it('drag to Done (sync-worktree, then the move) comments the merge and closes the issue', async () => {
     const seen: { method: string; path: string; body: unknown }[] = [];
@@ -1159,6 +1163,7 @@ describe('a person’s merge from the Board', () => {
     wgit(run.worktreePath, 'add', '-A');
     wgit(run.worktreePath, 'commit', '-q', '-m', 'hand');
 
+    turnOver(run);
     const merged = await api('POST', `/api/projects/${project.id}/sync-worktree`, { runId: run.id });
     expect(merged.json()).toMatchObject({ ok: true });
     const sha = wgit(project.path, 'rev-parse', '--short', 'HEAD').trim();
@@ -1222,6 +1227,7 @@ describe('a person’s merge from the Board', () => {
     writeFileSync(path.join(project.path, 'c.txt'), 'main\n');
     wgit(project.path, 'add', '-A');
     wgit(project.path, 'commit', '-q', '-m', 'main side');
+    turnOver(run);
     expect(
       (await api('POST', `/api/projects/${project.id}/sync-worktree`, { runId: run.id })).json(),
     ).toMatchObject({ ok: false });
@@ -1298,9 +1304,12 @@ describe('a run that changed nothing', () => {
   it('own commits a person already merged before the pipeline ran still reach Done', async () => {
     const { project, ticket, run } = await factoryTicket();
     await begin(run);
+    // Its turn is over, and the merge comes in before the completion checks.
+    turnOver(run);
     expect(
       (await api('POST', `/api/projects/${project.id}/sync-worktree`, { runId: run.id })).json(),
     ).toMatchObject({ ok: true });
+    t.db.update(runs).set({ state: 'working' }).where(eq(runs.id, run.id)).run();
     asCodex(run);
     await stop(run);
     await expect.poll(() => statusOf(ticket.id), { timeout: 10_000 }).toBe('done');
