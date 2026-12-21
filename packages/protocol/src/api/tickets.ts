@@ -64,6 +64,8 @@ export const Ticket = z.object({
   persona: AgentPersona,
   status: TicketStatus,
   priority: TicketPriority,
+  /** What its agent may do without asking, when a person chose that; null follows the default. */
+  permissionMode: PermissionMode.nullable().default(null),
   /** Sort order inside a column (ascending). */
   position: z.number(),
   /** 0 for tickets people create; agent-created tickets are one deeper than the ticket that spawned them. */
@@ -93,6 +95,7 @@ export const CreateTicketBody = z.object({
   body: z.string().max(TICKET_BODY_MAX).default(''),
   persona: AgentPersona.default('coder'),
   priority: TicketPriority.default(1),
+  permissionMode: PermissionMode.optional(),
   status: TicketStatus.default('backlog'),
 });
 export type CreateTicketBody = z.input<typeof CreateTicketBody>;

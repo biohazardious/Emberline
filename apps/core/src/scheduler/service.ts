@@ -218,6 +218,19 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
     };
   }
 
+  /** The first of `chain` a new run could start on now, and when the first one's own limit ends. */
+  startable(chain: readonly Route[]): { open: Route | null; limitedUntil: Date | null | undefined } {
+    const closed = this.openWindows().filter((w) => w.resumeAt.getTime() > Date.now());
+    const usable = (r: Route) => !this.laneClosed(laneOf(r), closed) && routeUsable(this.db, r);
+    const first = chain[0]!;
+    const window = closed.find((w) => laneCovers(w, laneOf(first)));
+    const fallback = getQuotaPolicy(this.db).newRuns === 'fallback';
+    return {
+      open: window ? (fallback ? (chain.slice(1).find(usable) ?? null) : null) : first,
+      limitedUntil: window ? (window.resetsAt ? window.resumeAt : null) : undefined,
+    };
+  }
+
   update(input: UpdateSchedulerBody): SchedulerState {
     const { maxConcurrentRuns } = UpdateSchedulerBodySchema.parse(input);
     this.db

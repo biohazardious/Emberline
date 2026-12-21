@@ -22,7 +22,7 @@ describe('inboxHeading', () => {
     });
     // Tickets not loaded (yet): the run title, which starts with the key.
     expect(inboxHeading(ticketRun, new Map())).toEqual({ key: null, title: 'EMB-4 Old name' });
-    expect(inboxHeading(run('b'), new Map())).toEqual({ key: null, title: 'Ad-hoc run' });
+    expect(inboxHeading(run('b'), new Map())).toEqual({ key: null, title: 'Untitled run' });
   });
 });
 

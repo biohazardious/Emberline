@@ -228,6 +228,19 @@ describe('the app', () => {
     expect(container.querySelector('h1')?.textContent).toBe('Needs an answer');
   });
 
+  it('opens the New task box with N, but not while typing', async () => {
+    const { container } = await renderDom(createElement(App));
+    await waitFor(() => expect(container.textContent).toContain('Needs an answer'));
+    const press = (target: EventTarget) =>
+      act(async () => void target.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true })));
+    const field = document.createElement('input');
+    container.append(field);
+    await press(field);
+    expect(container.querySelector('#new-task-box')).toBeNull();
+    await press(document.body);
+    expect(container.querySelector('#new-task-box')).not.toBeNull();
+  });
+
   it('collapses the sidebar and brings it back', async () => {
     const { container } = await renderDom(createElement(App));
     await click(container.querySelector<HTMLButtonElement>('button[aria-label="Collapse sidebar"]')!);
@@ -240,6 +253,7 @@ describe('the app', () => {
 describe('the files of the shell and Home', () => {
   it.each([
     'components/sidebar/sidebar.css',
+    'components/composer/composer.css',
     'components/home/home.css',
     'components/run/ask.css',
     'components/run/run-page.css',
@@ -260,7 +274,9 @@ describe('the files of the shell and Home', () => {
     'components/AppSidebar.tsx',
     'components/PhoneNav.tsx',
     'components/CommandPalette.tsx',
-    'components/NewTaskDialog.tsx',
+    'components/composer/NewTask.tsx',
+    'components/composer/StartNotice.tsx',
+    'components/composer/TaskOptions.tsx',
     'components/SystemLine.tsx',
     'components/home/HomeRow.tsx',
     'components/home/WatchPane.tsx',

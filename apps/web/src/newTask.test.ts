@@ -1,0 +1,261 @@
+// @vitest-environment happy-dom
+import type { StartCheck } from '@emberline/protocol';
+import { act, createElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { api, ApiRequestError } from './api';
+import type * as ApiModule from './api';
+import { NewTask } from './components/composer/NewTask';
+import { startProblemText } from './components/composer/StartNotice';
+import { apiRoutes, cleanup, click, getButton, pickFiles, renderDom, typeInto, waitFor } from './domRender';
+import { isTyping, type TaskPreset } from './newTask';
+import { installDialog, testProject, testRun } from './testRun';
+
+vi.mock('./api', async (importOriginal) => ({
+  ...(await importOriginal<typeof ApiModule>()),
+  api: vi.fn(),
+}));
+
+const projects = [testProject('p1', 'Alpha'), testProject('p2', 'Beta')];
+const free: StartCheck = { route: { agent: 'claude', model: 'opus' }, problem: null, instead: null };
+const ticket = { id: 't9', key: 'EL-9', projectId: 'p1' };
+const run = testRun('r9');
+let check: StartCheck;
+let sent: { to: string; body: Record<string, unknown> }[];
+let checks: string[];
+let answer: () => unknown;
+const onStarted = vi.fn();
+const onSaved = vi.fn();
+
+beforeEach(() => {
+  installDialog();
+  localStorage.clear();
+  check = free;
+  sent = [];
+  checks = [];
+  answer = () => ({ ticket, run, startError: null });
+  onStarted.mockReset();
+  onSaved.mockReset();
+  const record = (to: string, reply: () => unknown) => (body: unknown) => {
+    sent.push({ to, body: body as Record<string, unknown> });
+    return reply();
+  };
+  const routes = apiRoutes({
+    'POST /api/projects/p1/tasks': record('p1', () => answer()),
+    'POST /api/projects/p2/tasks': record('p2', () => answer()),
+    'POST /api/runs': record('runs', () => run),
+    'PATCH /api/scheduler': record('scheduler', () => ({})),
+    'POST /api/toolchain/codex/action': record('install', () => ({})),
+    'GET /api/factory/settings': () => ({ enabledProviders: ['claude', 'codex'] }),
+    'GET /api/factory/templates': () => [
+      {
+        id: 'bug',
+        label: 'Fix a bug',
+        category: 'bug',
+        persona: 'qa',
+        permissionMode: 'default',
+        titlePlaceholder: '',
+        promptTemplate: 'Steps to reproduce',
+      },
+    ],
+  });
+  vi.mocked(api).mockImplementation(((url: string, ...rest: []) => {
+    if (!url.startsWith('/api/start-check')) return routes(url, ...rest);
+    checks.push(url);
+    return Promise.resolve(check);
+  }) as typeof api);
+});
+afterEach(async () => {
+  await cleanup();
+  vi.mocked(api).mockReset();
+});
+
+const open = (preset?: TaskPreset, list = projects) =>
+  renderDom(
+    createElement(NewTask, {
+      projects: list,
+      initialProjectId: 'p1',
+      preset,
+      onClose: () => undefined,
+      onStarted,
+      onSaved,
+    }),
+  );
+const box = () => document.querySelector<HTMLTextAreaElement>('#task-text')!;
+const pick = (label: string, value: string) =>
+  act(async () => {
+    const field = [...document.querySelectorAll('label')].find((l) => l.textContent?.startsWith(label))!;
+    const select = field.querySelector('select')!;
+    select.value = value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+
+describe('New task', () => {
+  it('starts one agent in the open project and leads to its run', async () => {
+    await open();
+    expect(getButton('Start').disabled).toBe(true);
+    await typeInto(box(), 'Add a dark theme');
+    await click(getButton('Start'));
+    await waitFor(() => expect(onStarted).toHaveBeenCalledWith(run));
+    expect(sent).toMatchObject([
+      { to: 'p1', body: { prompt: 'Add a dark theme', persona: 'coder', plan: false, start: true } },
+    ]);
+    expect(sent[0]?.body).not.toHaveProperty('agent');
+  });
+
+  it('saves it for later, in another project', async () => {
+    answer = () => ({ ticket, run: null, startError: null });
+    await open();
+    await pick('Project', 'p2');
+    await typeInto(box(), 'Fix the build');
+    await click(getButton('Save for later'));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(ticket, null));
+    expect(sent).toMatchObject([{ to: 'p2', body: { start: false } }]);
+  });
+
+  it('hands over why a saved task could not start', async () => {
+    answer = () => ({ ticket, run: null, startError: 'no space left' });
+    await open();
+    await typeInto(box(), 'Fix the build');
+    await click(getButton('Start'));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(ticket, 'no space left'));
+  });
+
+  it('does not ask which project when there is one', async () => {
+    await open(undefined, projects.slice(0, 1));
+    expect(document.querySelector('#task-project')).toBeNull();
+  });
+
+  it('shows what the defaults are, and sends what was picked', async () => {
+    const { container } = await open();
+    await waitFor(() => expect(container.textContent).toContain('Options Claude, '));
+    expect(container.textContent).toContain('Coder');
+    await click(container.querySelector<HTMLButtonElement>('.ui-disclosure-trigger')!);
+    await waitFor(() => expect(container.querySelector('option[value="codex"]')).not.toBeNull());
+    await pick('Agent', 'codex');
+    await pick('Persona', 'qa');
+    await pick('Permissions', 'default');
+    await waitFor(() => expect(checks.at(-1)).toBe('/api/start-check?persona=qa&agent=codex'));
+    await typeInto(box(), 'Check the login');
+    await click(getButton('Start'));
+    expect(sent[0]?.body).toMatchObject({
+      agent: 'codex',
+      model: 'auto',
+      persona: 'qa',
+      permissionMode: 'default',
+    });
+  });
+
+  it('plans several tasks first when asked', async () => {
+    const { container } = await open();
+    await click(container.querySelector<HTMLButtonElement>('.ui-disclosure-trigger')!);
+    const [plan] = container.querySelectorAll<HTMLButtonElement>('[role="switch"]');
+    await click(plan!);
+    await click(container.querySelectorAll<HTMLButtonElement>('[role="switch"]')[1]!);
+    await typeInto(box(), 'A shop');
+    await click(getButton('Start'));
+    expect(sent[0]?.body).toMatchObject({ plan: true, autoStart: false, persona: 'product_owner' });
+  });
+
+  it('opens an agent with nothing to do yet', async () => {
+    const { container } = await open();
+    await click(container.querySelector<HTMLButtonElement>('.ui-disclosure-trigger')!);
+    await click(getButton('Open an empty session instead'));
+    await waitFor(() => expect(onStarted).toHaveBeenCalledWith(run));
+    expect(sent).toMatchObject([{ to: 'runs', body: { projectId: 'p1' } }]);
+  });
+
+  it('starts from files alone', async () => {
+    await open();
+    await pickFiles(document.querySelector<HTMLInputElement>('input[type="file"]')!, [
+      new File(['x'], 'mock.png', { type: 'image/png' }),
+    ]);
+    await click(getButton('Start'));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]?.body).toMatchObject({ prompt: '', attachments: [{ name: 'mock.png' }] });
+  });
+
+  it('keeps what was typed until it is started, also after a refusal', async () => {
+    answer = () => {
+      throw new ApiRequestError(409, 'headless_needs_auto', 'This agent needs Autonomous.');
+    };
+    const first = await open();
+    await typeInto(box(), 'Add a dark theme');
+    await click(getButton('Start'));
+    await waitFor(() =>
+      expect(document.querySelector('[role="alert"]')?.textContent).toContain('Autonomous'),
+    );
+    await first.unmount();
+    await open();
+    expect(box().value).toBe('Add a dark theme');
+    answer = () => ({ ticket, run, startError: null });
+    await click(getButton('Start'));
+    await waitFor(() => expect(onStarted).toHaveBeenCalled());
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('takes a prepared text without touching the draft', async () => {
+    localStorage.setItem('emberline:new-task', 'My own idea');
+    await open({ text: 'Fix a console error', persona: 'qa' });
+    expect(box().value).toBe('Fix a console error');
+    await click(getButton('Start'));
+    await waitFor(() => expect(onStarted).toHaveBeenCalled());
+    expect(sent[0]?.body).toMatchObject({ persona: 'qa' });
+    expect(localStorage.getItem('emberline:new-task')).toBe('My own idea');
+  });
+});
+
+describe('a task that cannot start now', () => {
+  const at = Date.parse('2026-12-22T10:00:00');
+  const why = (problem: StartCheck['problem'], agent: 'claude' | 'codex' = 'claude') =>
+    startProblemText({ route: { agent, model: 'auto' }, problem, instead: null }, at);
+
+  it('says why in one sentence', () => {
+    expect(why(null)).toBeNull();
+    expect(why({ kind: 'usage_limit', until: new Date(at + 3_600_000).toISOString() })).toMatch(
+      /^This task will wait until 11:00.*Claude has reached its usage limit\.$/,
+    );
+    expect(why({ kind: 'usage_limit', until: null })).toContain('has not said when it resets');
+    expect(why({ kind: 'not_installed', installing: false, error: null }, 'codex')).toBe(
+      "Codex is not installed, so this task can't run yet.",
+    );
+    expect(why({ kind: 'signed_out' })).toContain('not signed in');
+    expect(why({ kind: 'no_slot', max: 2, canRaise: true })).toContain('All 2 are in use');
+  });
+
+  it('switches to an agent that can', async () => {
+    check = {
+      ...free,
+      problem: { kind: 'usage_limit', until: null },
+      instead: { agent: 'codex', model: 'auto' },
+    };
+    await open();
+    await waitFor(() => expect(getButton('Use Codex instead')).toBeTruthy());
+    await click(getButton('Use Codex instead'));
+    await waitFor(() => expect(checks.at(-1)).toContain('agent=codex'));
+  });
+
+  it('frees a slot and installs a CLI in place', async () => {
+    check = { ...free, problem: { kind: 'no_slot', max: 2, canRaise: true } };
+    const first = await open();
+    await waitFor(() => expect(getButton('Allow 3 at once')).toBeTruthy());
+    await click(getButton('Allow 3 at once'));
+    expect(sent).toMatchObject([{ to: 'scheduler', body: { maxConcurrentRuns: 3 } }]);
+    await first.unmount();
+    check = {
+      ...free,
+      route: { agent: 'codex', model: 'auto' },
+      problem: { kind: 'not_installed', installing: false, error: null },
+    };
+    await open();
+    await waitFor(() => expect(getButton('Install Codex')).toBeTruthy());
+    await click(getButton('Install Codex'));
+    expect(sent[1]).toMatchObject({ to: 'install', body: { action: 'install' } });
+  });
+});
+
+it('typing the letter n in a field is no shortcut', () => {
+  const field = document.createElement('textarea');
+  expect(isTyping(field)).toBe(true);
+  expect(isTyping(document.createElement('button'))).toBe(false);
+  expect(isTyping(null)).toBe(false);
+});

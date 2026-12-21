@@ -1,15 +1,3 @@
-.template-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.template-label {
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-
 /* --- RunFailureBanner ------------------------------------------------------ */
 
 .run-failure-banner {

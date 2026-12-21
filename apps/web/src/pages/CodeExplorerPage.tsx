@@ -1,18 +1,16 @@
 import type {
-  AgentPersona,
-  FactoryRequestResponse,
   UploadWorkspaceFilesResponse,
   WorkspaceFileContentResponse,
   WorkspaceFileEntry,
 } from '@emberline/protocol';
 import { isEmberlineDirPath, isWorktreeYmlPath } from '@emberline/protocol';
-import { type FormEvent, type MouseEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { type MouseEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { api, errorMessage } from '../api';
 import { CodeExplorerStage } from '../components/codeExplorer/CodeExplorerStage';
+import { useNewTask } from '../newTask';
 import { CodeExplorerToolbar } from '../components/codeExplorer/CodeExplorerToolbar';
 import { CodeExplorerTree } from '../components/codeExplorer/CodeExplorerTree';
 import { type OpenTab, readFileAsBase64 } from '../components/codeExplorer/fileTypes';
-import { PERSONA_BY_ID } from '../components/PersonaBadge';
 import { useRuns } from '../hooks/liveData';
 import { useProject } from '../hooks/useProjects';
 import { useThemeMode } from '../hooks/useThemeMode';
@@ -32,6 +30,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
 
   const [targetId, setTargetId] = useState<string>('main');
   const [filterText, setFilterText] = useState('');
+  const newTask = useNewTask();
   const [collapsedDirs, setCollapsedDirs] = useState<Set<string>>(() => new Set());
   const [tabs, setTabs] = useState<OpenTab[]>([]);
   const [activePath, setActivePath] = useState<string | null>(null);
@@ -40,10 +39,6 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
   const [uploadTargetDir, setUploadTargetDir] = useState('');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const [agentPrompt, setAgentPrompt] = useState('');
-  const [agentPersona, setAgentPersona] = useState<AgentPersona>('coder');
-  const [dispatchingAgent, setDispatchingAgent] = useState(false);
 
   const fileList = useWorkspaceFiles(projectId, targetId);
   const loadWorkspaceFile = useWorkspaceFileLoader(projectId, targetId);
@@ -232,31 +227,6 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
     }
   };
 
-  const handleAskAgentOnFile = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!agentPrompt.trim() || !activeTab) return;
-    setDispatchingAgent(true);
-    setError(null);
-    setStatusMessage(null);
-    try {
-      const contextualPrompt = `Target File: \`${activeTab.path}\`\n\nTask: ${agentPrompt.trim()}`;
-      const res = await api<FactoryRequestResponse>(`/api/projects/${projectId}/factory-request`, 'POST', {
-        prompt: contextualPrompt,
-        leadPersona: agentPersona,
-        permissionMode: 'auto',
-        autoDispatch: true,
-      });
-      setAgentPrompt('');
-      setStatusMessage(
-        `Dispatched ${res.ticket.key} (${PERSONA_BY_ID[agentPersona].label}) for ${activeTab.path}`,
-      );
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setDispatchingAgent(false);
-    }
-  };
-
   const closeTab = (pathToClose: string, e: MouseEvent) => {
     e.stopPropagation();
     const nextTabs = tabs.filter((t) => t.path !== pathToClose);
@@ -360,12 +330,9 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
           onRetryActiveFile={(relPath) => void openFile(relPath, true)}
           onDeleteFile={(p) => void handleDeleteFile(p)}
           themeMode={themeMode}
-          agentPersona={agentPersona}
-          onChangeAgentPersona={setAgentPersona}
-          agentPrompt={agentPrompt}
-          onChangeAgentPrompt={setAgentPrompt}
-          dispatchingAgent={dispatchingAgent}
-          onSubmitAgentPrompt={(e) => void handleAskAgentOnFile(e)}
+          onAskAgent={() => {
+            if (activeTab) newTask({ projectId, text: `Change \`${activeTab.path}\`: ` });
+          }}
         />
       </div>
     </div>

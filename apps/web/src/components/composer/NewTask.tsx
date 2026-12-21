@@ -1,0 +1,281 @@
+import {
+  type CreateTaskResponse,
+  modelLabel,
+  type Project,
+  type Run,
+  type TaskTemplate,
+  type Ticket,
+} from '@emberline/protocol';
+import { Paperclip } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { addAnswerFiles, answerProblems, type AnswerProblem } from '../../answer';
+import { api, errorMessage } from '../../api';
+import { useApi } from '../../hooks/useApi';
+import { loadTaskDraft, saveTaskDraft, type TaskPreset } from '../../newTask';
+import { PERSONA_BY_ID } from '../PersonaBadge';
+import { Disclosure } from '../ui/Disclosure';
+import { Modal } from '../ui/Modal';
+import { MoreMenu } from '../ui/MoreMenu';
+import { MaterialList } from '../wizard/MaterialList';
+import {
+  droppedFiles,
+  encodeMaterials,
+  type MaterialCandidate,
+  materialsErrorMessage,
+  type WizardMaterial,
+} from '../wizard/materials';
+import { agentName, StartNotice, useStartCheck } from './StartNotice';
+import { type TaskChoices, TaskOptions } from './TaskOptions';
+import './composer.css';
+
+/** The one place where work starts: what to do, with files, in which project, now or later. */
+export function NewTask({
+  projects,
+  initialProjectId,
+  preset = {},
+  onClose,
+  onStarted,
+  onSaved,
+}: {
+  projects: readonly Project[];
+  initialProjectId: string | null | undefined;
+  preset?: TaskPreset;
+  onClose: () => void;
+  onStarted: (run: Run) => void;
+  /** Kept in the Backlog; `problem` says why a start that was asked for did not happen. */
+  onSaved: (ticket: Ticket, problem: string | null) => void;
+}) {
+  const [projectId, setProjectId] = useState(preset.projectId ?? initialProjectId ?? projects[0]?.id);
+  const project = projects.find((p) => p.id === projectId) ?? projects[0];
+  // A text another page prepared leaves the person's own draft alone.
+  const drafted = preset.text === undefined;
+  const [text, setTextState] = useState(() => preset.text ?? loadTaskDraft());
+  const [files, setFiles] = useState<WizardMaterial[]>([]);
+  const [problems, setProblems] = useState<AnswerProblem[]>([]);
+  const [choices, setChoices] = useState<TaskChoices>({
+    agent: undefined,
+    model: 'auto',
+    persona: preset.persona ?? 'coder',
+    permissionMode: 'auto',
+    plan: false,
+    autoStart: true,
+  });
+  const [busy, setBusy] = useState<'start' | 'save'>();
+  const sending = useRef(false);
+  const box = useRef<HTMLTextAreaElement>(null);
+  // A prepared text or a draft is continued, so the cursor goes after it.
+  useEffect(() => box.current?.setSelectionRange(box.current.value.length, box.current.value.length), []);
+  const [error, setError] = useState<string>();
+  const templates = useApi<TaskTemplate[]>('/api/factory/templates', 60_000);
+  const persona = choices.plan ? 'product_owner' : choices.persona;
+  const check = useStartCheck({ persona, agent: choices.agent, model: choices.model });
+
+  if (!project) return null;
+
+  const setText = (value: string) => {
+    setTextState(value);
+    if (drafted) saveTaskDraft(value);
+  };
+  const change = (next: Partial<TaskChoices>) => setChoices((c) => ({ ...c, ...next }));
+  const addFiles = (candidates: readonly MaterialCandidate[]) => {
+    const { added, problems: refused } = addAnswerFiles(files, candidates);
+    if (added.length > 0) setFiles((f) => [...f, ...added]);
+    setProblems(answerProblems(refused));
+  };
+
+  const post = async (kind: 'start' | 'save', request: () => Promise<void>) => {
+    if (sending.current) return;
+    sending.current = true;
+    setBusy(kind);
+    setError(undefined);
+    try {
+      await request();
+    } catch (e) {
+      setError(materialsErrorMessage(e, files.length > 0) ?? errorMessage(e));
+      setBusy(undefined);
+    } finally {
+      sending.current = false;
+    }
+  };
+  const empty = !text.trim() && files.length === 0;
+  const submit = (start: boolean) => {
+    if (empty) return;
+    void post(start ? 'start' : 'save', async () => {
+      const { agent, model, permissionMode, plan, autoStart } = choices;
+      const res = await api<CreateTaskResponse>(`/api/projects/${project.id}/tasks`, 'POST', {
+        prompt: text.trim(),
+        attachments: await encodeMaterials(files),
+        persona,
+        ...(agent ? { agent, model } : {}),
+        permissionMode,
+        plan,
+        autoStart,
+        start,
+      });
+      if (drafted) saveTaskDraft('');
+      if (res.run) onStarted(res.run);
+      else onSaved(res.ticket, res.startError);
+    });
+  };
+  const openSession = () =>
+    void post('start', async () => {
+      const { agent, model, permissionMode } = choices;
+      onStarted(
+        await api<Run>('/api/runs', 'POST', {
+          projectId: project.id,
+          persona: choices.persona,
+          permissionMode,
+          ...(agent ? { agent, model } : {}),
+        }),
+      );
+    });
+
+  const route = check.data?.route;
+  const summary = [
+    route && agentName(route.agent),
+    route && route.model !== 'auto' && modelLabel(route.agent, route.model),
+    PERSONA_BY_ID[persona].label,
+  ].filter(Boolean);
+
+  return (
+    <Modal id="new-task-box" title="New task" onClose={onClose}>
+      <form
+        className="composer"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit(true);
+        }}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          if (!busy) addFiles(droppedFiles(e.dataTransfer));
+        }}
+      >
+        {projects.length > 1 && (
+          <label className="modal-field">
+            Project
+            <select
+              id="task-project"
+              className="input"
+              value={project.id}
+              onChange={(e) => setProjectId(e.target.value)}
+            >
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <textarea
+          id="task-text"
+          ref={box}
+          className="input"
+          rows={4}
+          autoFocus
+          aria-label="What should be done?"
+          placeholder={
+            choices.plan
+              ? 'Describe the idea. An agent splits it into tasks.'
+              : 'What should be done? The first line becomes the title.'
+          }
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onPaste={(e) => {
+            if (e.clipboardData.files.length === 0) return;
+            e.preventDefault();
+            addFiles(droppedFiles(e.clipboardData));
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+              e.preventDefault();
+              submit(true);
+            }
+          }}
+        />
+        <div className="composer-row">
+          <label className="btn btn-sm btn-ghost wizard-file">
+            <Paperclip className="icon" aria-hidden /> Attach files
+            <input
+              type="file"
+              className="wizard-file-input"
+              multiple
+              disabled={Boolean(busy)}
+              onChange={(e) => {
+                addFiles([...(e.target.files ?? [])].map((file) => ({ file, name: file.name })));
+                e.target.value = '';
+              }}
+            />
+          </label>
+          {(templates.data?.length ?? 0) > 0 && (
+            <MoreMenu
+              label="Templates"
+              ariaLabel="Task templates"
+              align="left"
+              items={templates.data!.map((t) => ({
+                id: t.id,
+                label: t.label,
+                description: PERSONA_BY_ID[t.persona].label,
+                onSelect: () => {
+                  setText(text.trim() ? `${text.trimEnd()}\n\n${t.promptTemplate}` : t.promptTemplate);
+                  change({ persona: t.persona, permissionMode: t.permissionMode });
+                },
+              }))}
+            />
+          )}
+        </div>
+        <MaterialList
+          materials={files}
+          onRemove={busy ? undefined : (id) => setFiles((f) => f.filter((m) => m.id !== id))}
+        />
+        {problems.map((p) => (
+          <p key={p.id} className="form-error" role="alert">
+            {p.text}
+          </p>
+        ))}
+        <Disclosure
+          label={
+            <>
+              Options <span className="muted">{summary.join(', ')}</span>
+            </>
+          }
+        >
+          <TaskOptions value={choices} onChange={change} onOpenSession={openSession} busy={Boolean(busy)} />
+        </Disclosure>
+        {check.data && (
+          <StartNotice
+            check={check.data}
+            onRefresh={check.refresh}
+            onUse={(r) => change({ agent: r.agent, model: 'auto' })}
+          />
+        )}
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="composer-actions">
+          <button
+            id="task-save"
+            type="button"
+            className="btn"
+            disabled={empty || Boolean(busy)}
+            onClick={() => submit(false)}
+          >
+            {busy === 'save' ? 'Saving…' : 'Save for later'}
+          </button>
+          <button
+            id="task-start"
+            type="submit"
+            className="btn btn-primary"
+            disabled={empty || Boolean(busy)}
+            title="Ctrl+Enter"
+          >
+            {busy === 'start' ? 'Starting…' : 'Start'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

@@ -12,6 +12,7 @@ function ticket(over: Partial<Ticket> & Pick<Ticket, 'id' | 'key' | 'status'>): 
     body: '',
     persona: 'coder',
     priority: 1,
+    permissionMode: null,
     position: 0,
     depth: 0,
     dependsOn: [],

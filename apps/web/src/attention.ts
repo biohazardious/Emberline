@@ -21,7 +21,9 @@ export function inboxHeading(
   ticketsById: ReadonlyMap<string, TicketName>,
 ): { key: string | null; title: string } {
   const ticket = run.ticketId ? ticketsById.get(run.ticketId) : undefined;
-  return ticket ? { key: ticket.key, title: ticket.title } : { key: null, title: run.title ?? 'Ad-hoc run' };
+  return ticket
+    ? { key: ticket.key, title: ticket.title }
+    : { key: null, title: run.title ?? 'Untitled run' };
 }
 
 /** A hold's detail is normally already a label; raw keys map through HOLD_LABELS, anything else (agent text) stays as is. */

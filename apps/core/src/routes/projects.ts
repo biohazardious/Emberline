@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { routingTag } from '../runs/route.js';
+import { startCheck } from '../tickets/start-check.js';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -28,8 +30,10 @@ import {
   DispatchRoadmapItemsBody,
   type DispatchRoadmapItemsResponse,
   type DockerEngineStatus,
-  FactoryRequestBody,
-  type FactoryRequestResponse,
+  CreateTaskBody,
+  type CreateTaskResponse,
+  type StartCheck,
+  StartCheckQuery,
   type FactorySettings,
   type MainPreviewStatus,
   type Project,
@@ -908,15 +912,21 @@ export function registerProjectRoutes(
   );
 
   app.post<{ Params: { id: string } }>(
-    '/api/projects/:id/factory-request',
+    '/api/projects/:id/tasks',
     { bodyLimit: UPLOAD_BODY_LIMIT },
-    async (request, reply): Promise<FactoryRequestResponse> => {
-      const body = FactoryRequestBody.parse(request.body);
-      const result = await tickets.submitFactoryRequest(request.params.id, body);
+    async (request, reply): Promise<CreateTaskResponse> => {
+      const result = await tickets.createTask(request.params.id, CreateTaskBody.parse(request.body));
       reply.code(201);
       return result;
     },
   );
+
+  /** What a task started now would run on, and what would keep it waiting. */
+  app.get('/api/start-check', async (request): Promise<StartCheck> => {
+    const query = StartCheckQuery.parse(request.query ?? {});
+    const tag = query.ticketId && !query.agent ? routingTag(tickets.get(query.ticketId).body) : undefined;
+    return startCheck(db, scheduler, toolchain, { ...query, ...(tag as Partial<StartCheckQuery>) });
+  });
 
   app.post<{ Params: { id: string } }>(
     '/api/projects/:id/delegate-tickets',

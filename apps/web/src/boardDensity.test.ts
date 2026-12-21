@@ -55,6 +55,7 @@ const tReview: Ticket = {
   persona: 'ui_ux',
   status: 'review',
   priority: 2,
+  permissionMode: null,
   position: 1024,
   depth: 0,
   dependsOn: [],
@@ -165,7 +166,9 @@ describe('AC-6.5 word density budgets for BoardHeaderSection and TicketDrawer', 
 
     const primaries = container.querySelectorAll('.btn-primary');
     expect(primaries).toHaveLength(1);
-    expect(primaries[0]?.id).toBe('ticket-add');
+    expect(primaries[0]?.textContent).toBe('New task');
+    // The sidebar has it on a wide screen.
+    expect(primaries[0]?.classList.contains('phone-only')).toBe(true);
 
     const autoStartSwitch = header.querySelector<HTMLButtonElement>('#pipeline-auto-start');
     expect(autoStartSwitch?.getAttribute('role')).toBe('switch');

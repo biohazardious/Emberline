@@ -1142,23 +1142,6 @@ a {
   background: color-mix(in srgb, var(--warn) 5%, transparent);
 }
 
-.run-form {
-  flex-basis: 100%;
-  display: grid;
-  gap: 8px;
-  margin: 4px 8px 6px;
-  padding: 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--bg-elevated);
-}
-
-.run-form textarea {
-  resize: vertical;
-  min-height: 64px;
-  font-family: var(--font-sans);
-}
-
 .run-form-foot {
   display: flex;
   flex-wrap: wrap;
@@ -1324,16 +1307,6 @@ a {
   gap: 8px;
   padding-top: 8px;
   border-top: 1px solid var(--border);
-}
-
-.quick-add {
-  display: flex;
-  gap: 6px;
-  width: min(360px, 100%);
-}
-
-.quick-add .input {
-  flex: 1;
 }
 
 .board {
@@ -1598,18 +1571,6 @@ a {
   gap: 8px;
   padding-top: 12px;
   border-top: 1px solid var(--border);
-}
-
-.template-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-}
-
-.template-label {
-  font-size: 0.68rem;
-  color: var(--muted);
 }
 
 .event-timeline {
@@ -1984,6 +1945,13 @@ dialog.cmd-dialog::backdrop {
   width: max-content;
 }
 
+.term-lost {
+  margin: 0;
+  padding: 6px 10px;
+  background: var(--surface-2);
+  font-size: 0.8125rem;
+}
+
 .term-size {
   display: flex;
   align-items: center;
@@ -2041,10 +2009,6 @@ dialog.cmd-dialog::backdrop {
   .board {
     grid-auto-columns: 85%;
     scroll-snap-type: x mandatory;
-  }
-
-  .quick-add {
-    width: 100%;
   }
 }
 

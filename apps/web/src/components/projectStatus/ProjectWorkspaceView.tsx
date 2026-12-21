@@ -1,16 +1,11 @@
-import type {
-  FactoryRequestResponse,
-  Project,
-  ProjectStatusSummary,
-  SystemStatus,
-  WorkspaceDemoTarget,
-} from '@emberline/protocol';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import type { Project, ProjectStatusSummary, SystemStatus, WorkspaceDemoTarget } from '@emberline/protocol';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { api, errorMessage } from '../../api';
 import { shouldAutoBuild } from '../../demoFreshness';
 import { useQueryParam, useUpdateQuery } from '../../hooks/navigation';
 import { useApi } from '../../hooks/useApi';
+import { useNewTask } from '../../newTask';
 import { projectPath } from '../../projectPaths';
 import { ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
 import { cleanupProjectWorktrees } from '../sidebar/shellHelpers';
@@ -40,6 +35,7 @@ export function ProjectWorkspaceView({ project, view }: { project: Project; view
   const updateQuery = useUpdateQuery();
 
   const [fullscreen, setFullscreen] = useState(false);
+  const newTask = useNewTask();
   const [iframeNonce, setIframeNonce] = useState(0);
   const [syncingRunId, setSyncingRunId] = useState<string>();
   const [buildingTargetId, setBuildingTargetId] = useState<string>();
@@ -47,8 +43,6 @@ export function ProjectWorkspaceView({ project, view }: { project: Project; view
   const [blockedSync, setBlockedSync] = useState<{ runId: string; count: number }>();
   const [missingSync, setMissingSync] = useState<{ ticketId: string }>();
   const [demoErrors, setDemoErrors] = useState<DemoRuntimeError[]>([]);
-  const [quickTweakPrompt, setQuickTweakPrompt] = useState('');
-  const [submittingTweak, setSubmittingTweak] = useState(false);
   const [lastBuildOutput, setLastBuildOutput] = useState('');
   const [hideCompleted, setHideCompleted] = useState(true);
 
@@ -118,34 +112,6 @@ export function ProjectWorkspaceView({ project, view }: { project: Project; view
     );
   if (!activeTarget) return <p className="muted">This project has no workspace yet.</p>;
 
-  const dispatchCoderRequest = async (prompt: string, onSuccess: (ticketKey: string) => void) => {
-    setSubmittingTweak(true);
-    setBanner(undefined);
-    try {
-      const res = await api<FactoryRequestResponse>(`/api/projects/${project.id}/factory-request`, 'POST', {
-        prompt,
-        leadPersona: 'coder',
-        permissionMode: 'auto',
-        autoDispatch: true,
-      });
-      onSuccess(res.ticket.key);
-    } catch (e) {
-      setBanner({ kind: 'err', text: errorMessage(e) });
-    } finally {
-      setSubmittingTweak(false);
-    }
-  };
-
-  const submitTweak = (e: FormEvent) => {
-    e.preventDefault();
-    const text = quickTweakPrompt.trim();
-    if (!text) return;
-    void dispatchCoderRequest(`[Live Demo Quick Tweak] ${text}`, (key) => {
-      setQuickTweakPrompt('');
-      setBanner({ kind: 'ok', text: `Started ${key} for this change.` });
-    });
-  };
-
   const syncToMain = async (runId: string, force = false) => {
     setSyncingRunId(runId);
     setBanner(undefined);
@@ -209,16 +175,8 @@ export function ProjectWorkspaceView({ project, view }: { project: Project; view
           demoFrameRef={demoFrameRef}
           demoErrors={demoErrors}
           onClearDemoErrors={() => setDemoErrors([])}
-          onFixDemoError={(item) =>
-            void dispatchCoderRequest(buildRuntimeErrorPrompt(item), (key) => {
-              setDemoErrors([]);
-              setBanner({ kind: 'ok', text: `Started ${key} to fix this error.` });
-            })
-          }
-          quickTweakPrompt={quickTweakPrompt}
-          onQuickTweakPromptChange={setQuickTweakPrompt}
-          submittingTweak={submittingTweak}
-          onSubmitQuickTweak={submitTweak}
+          onFixDemoError={(item) => newTask({ projectId: project.id, text: buildRuntimeErrorPrompt(item) })}
+          onAskForChange={() => newTask({ projectId: project.id })}
           lastBuildOutput={lastBuildOutput}
           onClearBuildOutput={() => setLastBuildOutput('')}
         />

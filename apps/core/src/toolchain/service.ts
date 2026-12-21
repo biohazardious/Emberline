@@ -274,6 +274,16 @@ export class ToolchainService {
     return 'installed';
   }
 
+  /** Whether the CLI is there, without asking it for its version. */
+  presence(provider: AgentId): { installed: boolean; installing: boolean; error: string | null } {
+    const rt = this.state.get(provider)!;
+    return {
+      installed: Boolean(this.resolveBinaryPath(TOOL_SPECS[provider])),
+      installing: rt.installing,
+      error: rt.lastError,
+    };
+  }
+
   async getToolStatus(provider: AgentId): Promise<CliToolStatus> {
     const spec = TOOL_SPECS[provider];
     const entry = PROVIDER_REGISTRY[provider];

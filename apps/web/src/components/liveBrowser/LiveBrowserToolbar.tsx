@@ -27,7 +27,6 @@ export interface LiveBrowserToolbarProps {
   snap: BrowserViewportSnapshot | null;
   loading: boolean;
   acting: boolean;
-  launchingQa: boolean;
   liveFollow: boolean;
   fullscreen: boolean;
   deviceSize: BrowserDeviceSize;
@@ -59,7 +58,6 @@ export function LiveBrowserToolbar({
   snap,
   loading,
   acting,
-  launchingQa,
   liveFollow,
   fullscreen,
   deviceSize,
@@ -113,10 +111,9 @@ export function LiveBrowserToolbar({
     },
     {
       id: 'qa-check',
-      label: launchingQa ? 'Dispatching QA…' : 'Run QA check',
-      description: 'Dispatch QA agent to verify this app',
+      label: 'Run QA check',
+      description: 'Prepare a task for a QA agent',
       icon: <Bot className="icon" aria-hidden />,
-      disabled: launchingQa,
       onSelect: onRunQaCheck,
     },
     {

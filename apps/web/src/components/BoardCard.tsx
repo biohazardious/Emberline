@@ -1,7 +1,6 @@
-import type { AgentPersona, Run, Ticket, TicketStatus } from '@emberline/protocol';
+import type { Run, Ticket, TicketStatus } from '@emberline/protocol';
 import { Check } from 'lucide-react';
-import { type DragEvent, type FormEvent, useState } from 'react';
-import { api, errorMessage } from '../api';
+import { type DragEvent } from 'react';
 import { issueHref } from '../issueImport';
 import {
   overlapWaitingFor,
@@ -10,7 +9,7 @@ import {
   waitingLabel,
   waitingTitle,
 } from '../ticketDeps';
-import { PERSONA_LIST, PersonaBadge } from './PersonaBadge';
+import { PersonaBadge } from './PersonaBadge';
 import { StatusLabel } from './RunStatus';
 import './board/board-ux.css';
 
@@ -33,63 +32,6 @@ function conflictCardLabel(lastEvent: string | null | undefined): string | null 
   if (lastEvent === 'conflict_resolver_started') return 'resolving conflicts';
   if (lastEvent === 'conflict_heal_failed') return 'conflict';
   return null;
-}
-
-export function QuickAdd({
-  projectId,
-  onCreated,
-  onError,
-}: {
-  projectId: string;
-  onCreated: (ticket: Ticket) => void;
-  onError: (message: string | undefined) => void;
-}) {
-  const [title, setTitle] = useState('');
-  const [persona, setPersona] = useState<AgentPersona>('coder');
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!title.trim()) return;
-    setBusy(true);
-    onError(undefined);
-    try {
-      onCreated(await api<Ticket>(`/api/projects/${projectId}/tickets`, 'POST', { title, persona }));
-      setTitle('');
-    } catch (e) {
-      onError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form className="quick-add" onSubmit={(e) => void submit(e)}>
-      <select
-        className="input quick-add-persona"
-        aria-label="Ticket persona"
-        value={persona}
-        onChange={(e) => setPersona(e.target.value as AgentPersona)}
-      >
-        {PERSONA_LIST.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.label}
-          </option>
-        ))}
-      </select>
-      <input
-        id="ticket-title"
-        className="input"
-        placeholder="New ticket title…"
-        maxLength={200}
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-      />
-      <button id="ticket-add" className="btn btn-primary" disabled={busy || !title.trim()}>
-        Add
-      </button>
-    </form>
-  );
 }
 
 /** The issue a ticket was imported from: `#123` linking to it, its labels, whether it is closed or needs triage. */

@@ -1,14 +1,11 @@
-import type { AgentPersona } from '@emberline/protocol';
 import { isWorktreeYmlPath } from '@emberline/protocol';
-import { Download, Package, Rocket, Save, Trash2, Undo2, X } from 'lucide-react';
-import { type FormEvent, type MouseEvent, useMemo } from 'react';
+import { Download, Package, Save, Trash2, Undo2, X } from 'lucide-react';
+import { type MouseEvent, useMemo } from 'react';
 import { Link } from 'wouter';
 import { monacoTheme } from '../../monaco';
 import { WORKTREE_EDIT_PARAM, worktreeYmlExplorerNote } from '../../projectSettings';
 import { ErrorBoundary, ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
 import { MonacoEditor } from '../MonacoEditor';
-import { PERSONA_LIST } from '../PersonaBadge';
-import { Disclosure } from '../ui/Disclosure';
 import { HelpHint } from '../ui/HelpHint';
 import {
   describeFileType,
@@ -35,12 +32,7 @@ export function CodeExplorerStage({
   onRetryActiveFile,
   onDeleteFile,
   themeMode,
-  agentPersona,
-  onChangeAgentPersona,
-  agentPrompt,
-  onChangeAgentPrompt,
-  dispatchingAgent,
-  onSubmitAgentPrompt,
+  onAskAgent,
 }: {
   projectId: string;
   projectSlug: string | undefined;
@@ -57,12 +49,7 @@ export function CodeExplorerStage({
   onRetryActiveFile?: (relPath: string) => void;
   onDeleteFile: (relPath: string) => void;
   themeMode: 'dark' | 'light';
-  agentPersona: AgentPersona;
-  onChangeAgentPersona: (persona: AgentPersona) => void;
-  agentPrompt: string;
-  onChangeAgentPrompt: (prompt: string) => void;
-  dispatchingAgent: boolean;
-  onSubmitAgentPrompt: (e: FormEvent) => void;
+  onAskAgent: () => void;
 }) {
   const activeFileDescriptor = useMemo(
     () => (activeTab ? describeFileType(activeTab.path) : null),
@@ -280,38 +267,9 @@ export function CodeExplorerStage({
 
       {activeTab && (
         <div className="code-stage-footer">
-          <Disclosure label="Ask agent">
-            <form onSubmit={onSubmitAgentPrompt} className="code-stage-agent-form">
-              <select
-                className="input code-stage-agent-select"
-                aria-label="Agent persona"
-                value={agentPersona}
-                onChange={(e) => onChangeAgentPersona(e.target.value as AgentPersona)}
-              >
-                {PERSONA_LIST.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    [{p.shortLabel}] {p.label}
-                  </option>
-                ))}
-              </select>
-              <input
-                className="input code-stage-agent-input"
-                aria-label={`Task for ${activeTab.path}`}
-                placeholder={`Describe changes for ${activeTab.path}…`}
-                value={agentPrompt}
-                onChange={(e) => onChangeAgentPrompt(e.target.value)}
-              />
-              <button type="submit" className="btn btn-sm" disabled={dispatchingAgent || !agentPrompt.trim()}>
-                {dispatchingAgent ? (
-                  'Dispatching…'
-                ) : (
-                  <>
-                    <Rocket className="icon" aria-hidden /> Ask agent
-                  </>
-                )}
-              </button>
-            </form>
-          </Disclosure>
+          <button type="button" className="btn btn-sm" onClick={onAskAgent}>
+            Ask an agent about this file
+          </button>
         </div>
       )}
     </section>

@@ -9,7 +9,6 @@ export interface LiveBrowserSidePanelProps {
   agentActions: BrowserAgentAction[];
   consoleLogs: BrowserConsoleEntry[];
   errorCount: number;
-  launchingQa: boolean;
   onOpenTerminal: (runId: string) => void;
   onFixConsoleError: (entry: BrowserConsoleEntry) => void;
 }
@@ -21,7 +20,6 @@ export function LiveBrowserSidePanel({
   agentActions,
   consoleLogs,
   errorCount,
-  launchingQa,
   onOpenTerminal,
   onFixConsoleError,
 }: LiveBrowserSidePanelProps) {
@@ -110,12 +108,7 @@ export function LiveBrowserSidePanel({
                     [{entry.level.toUpperCase()}] {new Date(entry.timestamp).toLocaleTimeString()}
                   </span>
                   {isErr && (
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      disabled={launchingQa}
-                      onClick={() => onFixConsoleError(entry)}
-                    >
+                    <button type="button" className="btn btn-sm" onClick={() => onFixConsoleError(entry)}>
                       <Wrench className="icon" aria-hidden /> Fix error
                     </button>
                   )}

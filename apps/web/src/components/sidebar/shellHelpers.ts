@@ -1,6 +1,7 @@
 import type { FactorySettings, GarbageCollectRunsResponse, Project } from '@emberline/protocol';
 import type { QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isTyping } from '../../newTask';
 import { api, errorMessage } from '../../api';
 import { keptWorktreesSummary } from '../../gcSummary';
 import { toastError, toastInfo } from '../../toast';
@@ -76,16 +77,20 @@ export async function cleanupProjectWorktrees(project: Project): Promise<void> {
   }
 }
 
-/** Ctrl or Cmd+K opens search; Alt+N opens the run that has needed you longest. */
+/** Ctrl or Cmd+K opens search, N a new task, and Alt+N the run that has needed you longest. */
 export function useShellShortcuts({
   setCmdOpen,
   onOpenNextAttention,
+  onNewTask,
 }: {
   setCmdOpen: (value: (prev: boolean) => boolean) => void;
   onOpenNextAttention: () => void;
+  onNewTask: () => void;
 }): void {
   const nextRef = useRef(onOpenNextAttention);
   nextRef.current = onOpenNextAttention;
+  const newTaskRef = useRef(onNewTask);
+  newTaskRef.current = onNewTask;
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -95,6 +100,17 @@ export function useShellShortcuts({
       } else if (e.altKey && e.code === 'KeyN') {
         e.preventDefault();
         nextRef.current();
+      } else if (
+        e.key.toLowerCase() === 'n' &&
+        !e.altKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.repeat &&
+        !isTyping(e.target) &&
+        !document.querySelector('dialog[open]')
+      ) {
+        e.preventDefault();
+        newTaskRef.current();
       }
     };
     window.addEventListener('keydown', onKeyDown);

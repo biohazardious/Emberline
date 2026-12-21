@@ -12,78 +12,54 @@ export function sanitizeAttachmentName(name: string, fallback: string): string {
   return name.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || fallback;
 }
 
-export async function persistFactoryAttachments(
+const IMAGE_FILE = /\.(png|jpe?g|webp|gif|svg|ico)$/i;
+
+/** Stores a new task's files in the workspace and returns the list its agent reads them from. */
+export async function persistTaskAttachments(
   workspacePath: string,
   attachments: readonly FactoryAttachmentInput[],
 ): Promise<string> {
-  if (!attachments || attachments.length === 0) return '';
-  const attachDir = path.join(workspacePath, '.emberline', 'attachments');
-  await mkdir(attachDir, { recursive: true });
-
+  if (attachments.length === 0) return '';
+  const dir = path.join(workspacePath, '.emberline', 'attachments');
+  await mkdir(dir, { recursive: true });
   const ts = Date.now();
-  const sections: string[] = [];
-
-  for (let i = 0; i < attachments.length; i += 1) {
-    const att = attachments[i]!;
+  const lines: string[] = [];
+  for (const [i, att] of attachments.entries()) {
     const safeName = sanitizeAttachmentName(att.name, `file-${i + 1}`);
-    const storedName = `${ts}-${i + 1}-${safeName}`;
-    const absPath = path.join(attachDir, storedName);
-
-    const rawBase64 = att.dataBase64.replace(/^data:[^;]+;base64,/, '');
-    const buf = Buffer.from(rawBase64, 'base64');
-    await writeFile(absPath, buf);
-
-    const sizeKb = Math.max(1, Math.round(buf.length / 1024));
-    const ext = path.extname(safeName).toLowerCase();
-    const isImage =
-      att.mimeType.startsWith('image/') ||
-      ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.ico'].includes(ext);
-    const isTextLike =
-      att.mimeType.startsWith('text/') ||
-      att.mimeType === 'application/json' ||
-      [
-        '.md',
-        '.txt',
-        '.json',
-        '.csv',
-        '.ts',
-        '.tsx',
-        '.js',
-        '.jsx',
-        '.css',
-        '.html',
-        '.yaml',
-        '.yml',
-        '.xml',
-        '.svg',
-        '.py',
-        '.sh',
-        '.go',
-        '.rs',
-        '.c',
-        '.cpp',
-        '.h',
-        '.ino',
-        '.ini',
-      ].includes(ext);
-
-    if (isImage) {
-      sections.push(
-        `- 🖼️ **Image / Visual Asset:** \`${att.name}\` (${att.mimeType}, ${sizeKb} KB)\n  - **Absolute Path:** \`${absPath}\`\n  - **Action:** Use your \`Read\` tool on \`${absPath}\` to visually inspect this image/screenshot/diagram/mockup, and copy it into the project assets directory if the user wants it embedded. **Include this exact path \`${absPath}\` in delegated \`ui_ux\` / \`coder\` ticket bodies!**`,
-      );
-    } else if (isTextLike && buf.length <= 16_384 && !buf.subarray(0, 1024).includes(0)) {
-      const preview = buf.toString('utf8').trim();
-      sections.push(
-        `- 📄 **Attached File:** \`${att.name}\` (${att.mimeType}, ${sizeKb} KB)\n  - **Absolute Path:** \`${absPath}\`\n  - **Content Preview:**\n\`\`\`\n${preview.slice(0, 6000)}\n\`\`\``,
-      );
-    } else {
-      sections.push(
-        `- 📎 **Attached File:** \`${att.name}\` (${att.mimeType}, ${sizeKb} KB)\n  - **Absolute Path:** \`${absPath}\`\n  - **Action:** Read or inspect \`${absPath}\` and include this path in delegated specialist ticket bodies.`,
-      );
-    }
+    const stored = path.join(dir, `${ts}-${i + 1}-${safeName}`);
+    await writeFile(stored, Buffer.from(att.dataBase64.replace(/^data:[^;]+;base64,/, ''), 'base64'));
+    const kind = att.mimeType.startsWith('image/') || IMAGE_FILE.test(safeName) ? 'image' : 'file';
+    lines.push(`- \`${stored}\` (${kind})`);
   }
+  return `## Attached files\n\nOpen each one with your \`Read\` tool before you start.\n\n${lines.join('\n')}`;
+}
 
-  return sections.join('\n\n');
+const TITLE_MAX = 120;
+
+/**
+ * The title and text of a task described in one box: its first line is the title, and the text holds
+ * the rest, or everything when the first line was too long for a title.
+ */
+export function splitTaskPrompt(
+  prompt: string,
+  attachmentNames: readonly string[] = [],
+): { title: string; text: string } {
+  const trimmed = prompt.trim();
+  if (!trimmed) {
+    const [first = 'the attached file', ...more] = attachmentNames;
+    return {
+      title: `Work from ${first}${more.length > 0 ? ` and ${more.length} more` : ''}`.slice(0, 200),
+      text: 'The attached files say what to do. Inspect them and make the change they describe.',
+    };
+  }
+  const [head = '', ...rest] = trimmed.split('\n');
+  const line = head.trim();
+  if (line.length <= TITLE_MAX) return { title: line, text: rest.join('\n').trim() };
+  const cut = line.slice(0, TITLE_MAX - 1);
+  return {
+    title: `${cut.slice(0, cut.lastIndexOf(' ') > 60 ? cut.lastIndexOf(' ') : undefined)}…`,
+    text: trimmed,
+  };
 }
 
 /** Title of the `[Factory]` ticket for a request: its first line, cut at 120 chars. */

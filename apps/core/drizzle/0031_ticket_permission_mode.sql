@@ -1,0 +1,1 @@
+ALTER TABLE `tickets` ADD `permission_mode` text;

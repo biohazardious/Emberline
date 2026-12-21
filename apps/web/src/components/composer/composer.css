@@ -1,0 +1,69 @@
+/* The New task box, and the reason a task can't start now (also in a saved task's drawer). */
+
+.composer {
+  display: grid;
+  gap: 12px;
+}
+
+.composer > textarea {
+  min-height: 104px;
+  field-sizing: content;
+  max-height: 40dvh;
+  resize: vertical;
+}
+
+.composer-row,
+.composer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.composer-actions {
+  justify-content: flex-end;
+}
+
+.task-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.task-options > label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.8125rem;
+}
+
+.task-options > :not(label) {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.task-options p {
+  font-size: 0.8125rem;
+}
+
+.start-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.start-notice p {
+  flex: 1 1 260px;
+  margin: 0;
+}
+
+.start-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

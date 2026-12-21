@@ -20,6 +20,7 @@ function makeTicket(overrides: Partial<Ticket> = {}): Ticket {
     persona: 'ui_ux',
     status: 'in_progress',
     priority: 2,
+    permissionMode: null,
     position: 1024,
     depth: 0,
     dependsOn: [],

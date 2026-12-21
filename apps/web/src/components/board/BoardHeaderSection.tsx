@@ -3,9 +3,10 @@ import { Download, FileText, FolderGit2, Play, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { api, errorMessage } from '../../api';
 import { useFactorySettings } from '../../hooks/useFactorySettings';
+import { useNewTask } from '../../newTask';
 import { startableCount } from '../../ticketDeps';
 import { toastInfo } from '../../toast';
-import { BOARD_COLUMNS, QuickAdd } from '../BoardCard';
+import { BOARD_COLUMNS } from '../BoardCard';
 import { BoardExportMenu } from '../BoardExportMenu';
 import { BoardFilterBar } from '../BoardFilterBar';
 import { SectionState } from '../SectionState';
@@ -47,6 +48,7 @@ export function BoardHeaderSection({
   } = ctx;
   const autoPickup = useFactorySettings(false).data?.autoPickupBacklog ?? false;
   const startable = startableCount(tickets ?? [], autoPickup);
+  const newTask = useNewTask();
   const [starting, setStarting] = useState(false);
   const [seeding, setSeeding] = useState(false);
   const [exportFormat, setExportFormat] = useState<TicketExportFormat | null>(null);
@@ -150,7 +152,13 @@ export function BoardHeaderSection({
       }
       actions={
         <div className="board-header-actions">
-          <QuickAdd projectId={projectId} onCreated={patchTicket} onError={setError} />
+          <button
+            type="button"
+            className="btn btn-sm btn-primary phone-only"
+            onClick={() => newTask({ projectId })}
+          >
+            New task
+          </button>
           <div className="board-auto-start">
             <Switch
               id="pipeline-auto-start"

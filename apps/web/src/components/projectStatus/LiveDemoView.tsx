@@ -1,6 +1,6 @@
 import type { Project, WorkspaceDemoTarget } from '@emberline/protocol';
-import { Bug, ExternalLink, Hammer, Maximize2, Minimize2, RotateCw, Sparkles, Wrench } from 'lucide-react';
-import type { FormEvent, RefObject } from 'react';
+import { Bug, ExternalLink, Hammer, Maximize2, Minimize2, RotateCw, Wrench } from 'lucide-react';
+import type { RefObject } from 'react';
 import { DEMO_IFRAME_SANDBOX } from '../../sandbox';
 import { PreviewAndBuildView } from '../PreviewAndBuildView';
 import { Disclosure } from '../ui/Disclosure';
@@ -22,10 +22,7 @@ export function LiveDemoView({
   demoErrors,
   onClearDemoErrors,
   onFixDemoError,
-  quickTweakPrompt,
-  onQuickTweakPromptChange,
-  submittingTweak,
-  onSubmitQuickTweak,
+  onAskForChange,
   lastBuildOutput,
   onClearBuildOutput,
 }: {
@@ -44,10 +41,7 @@ export function LiveDemoView({
   demoErrors: DemoRuntimeError[];
   onClearDemoErrors: () => void;
   onFixDemoError: (errItem: DemoRuntimeError) => void;
-  quickTweakPrompt: string;
-  onQuickTweakPromptChange: (next: string) => void;
-  submittingTweak: boolean;
-  onSubmitQuickTweak: (e: FormEvent) => void;
+  onAskForChange: () => void;
   lastBuildOutput: string;
   onClearBuildOutput: () => void;
 }) {
@@ -109,6 +103,9 @@ export function LiveDemoView({
                 >
                   <RotateCw className="icon" aria-hidden /> Reload
                 </button>
+                <button type="button" className="btn btn-sm" onClick={onAskForChange}>
+                  Ask for a change
+                </button>
                 <button type="button" className="btn btn-sm" onClick={onToggleFullscreen}>
                   {fullscreen ? (
                     <>
@@ -138,7 +135,6 @@ export function LiveDemoView({
                   <button
                     type="button"
                     className="btn btn-sm btn-primary"
-                    disabled={submittingTweak}
                     onClick={() => onFixDemoError(demoErrors[0]!)}
                   >
                     <Wrench className="icon" aria-hidden /> Fix error
@@ -149,34 +145,6 @@ export function LiveDemoView({
                 </div>
               </div>
             )}
-
-            <div className="live-demo-tweak-bar">
-              <Disclosure label="Quick tweak">
-                <form className="live-demo-tweak-form" onSubmit={onSubmitQuickTweak}>
-                  <input
-                    type="text"
-                    className="input live-demo-tweak-input"
-                    aria-label="Quick tweak prompt"
-                    value={quickTweakPrompt}
-                    onChange={(e) => onQuickTweakPromptChange(e.target.value)}
-                    placeholder="Describe a quick UI or logic tweak…"
-                  />
-                  <button
-                    type="submit"
-                    className="btn btn-sm"
-                    disabled={submittingTweak || !quickTweakPrompt.trim()}
-                  >
-                    {submittingTweak ? (
-                      'Sending…'
-                    ) : (
-                      <>
-                        <Sparkles className="icon" aria-hidden /> Apply tweak
-                      </>
-                    )}
-                  </button>
-                </form>
-              </Disclosure>
-            </div>
 
             <iframe
               ref={demoFrameRef}

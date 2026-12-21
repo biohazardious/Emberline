@@ -1,9 +1,4 @@
-import type {
-  BuildDemoResponse,
-  FactoryAttachmentInput,
-  SyncWorktreeResponse,
-  WorkspaceDemoTarget,
-} from '@emberline/protocol';
+import type { BuildDemoResponse, SyncWorktreeResponse, WorkspaceDemoTarget } from '@emberline/protocol';
 import { api, errorMessage } from '../../api';
 import { builtLine, staleBadge } from '../../demoFreshness';
 import { reviewBlockedCount, worktreeMissing } from '../../reviewComments';
@@ -16,11 +11,6 @@ export interface DemoRuntimeError {
   timestamp: string;
 }
 
-export interface AttachedFilePreview extends FactoryAttachmentInput {
-  id: string;
-  previewDataUrl?: string;
-}
-
 export interface StatusBannerMessage {
   kind: 'ok' | 'info' | 'err';
   text: string;
@@ -28,56 +18,9 @@ export interface StatusBannerMessage {
   linkLabel?: string;
 }
 
-export function formatFileSize(bytes?: number): string {
-  if (!bytes || bytes <= 0) return '';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-export function readFileAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result ?? ''));
-    reader.onerror = () => reject(new Error(`Failed to read ${file.name}`));
-    reader.readAsDataURL(file);
-  });
-}
-
-export async function parseAttachmentFiles(
-  files: FileList | File[],
-  existingCount: number,
-  onError: (message: string) => void,
-): Promise<AttachedFilePreview[]> {
-  const list = Array.from(files).slice(0, 10 - existingCount);
-  const added: AttachedFilePreview[] = [];
-  for (const file of list) {
-    if (file.size > 15 * 1024 * 1024) {
-      onError(`File "${file.name}" exceeds the 15 MB per-file limit.`);
-      continue;
-    }
-    try {
-      const dataUrl = await readFileAsDataUrl(file);
-      const rawBase64 = dataUrl.replace(/^data:[^;]+;base64,/, '');
-      const isImage = file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|svg|ico)$/i.test(file.name);
-      added.push({
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        name: file.name || `pasted-image-${Date.now()}.png`,
-        mimeType: file.type || 'application/octet-stream',
-        dataBase64: rawBase64,
-        sizeBytes: file.size,
-        previewDataUrl: isImage ? dataUrl : undefined,
-      });
-    } catch (err) {
-      onError(err instanceof Error ? err.message : String(err));
-    }
-  }
-  return added;
-}
-
 export function buildRuntimeErrorPrompt(errItem: DemoRuntimeError): string {
   const stackBlock = errItem.stack ? `Stack:\n\`\`\`\n${errItem.stack.slice(0, 1200)}\n\`\`\`\n` : '';
-  return `[Runtime Error Fix] The Live Demo threw the following runtime error in the browser:\n\nError: ${errItem.message}\n${stackBlock}\nPlease diagnose and fix the root cause in the codebase and rebuild the bundle.`;
+  return `Fix a runtime error in the preview\n\nThe preview threw this error in the browser:\n\nError: ${errItem.message}\n${stackBlock}\nFind and fix the cause, then build the preview again.`;
 }
 
 export function isCompletedWorktreeTarget(t: WorkspaceDemoTarget): boolean {

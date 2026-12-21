@@ -26,6 +26,7 @@ const ticket = (status: TicketStatus): Ticket => ({
   persona: 'coder',
   status,
   priority: 1,
+  permissionMode: null,
   position: 1024,
   depth: 0,
   dependsOn: [],
@@ -77,7 +78,7 @@ describe('TicketDrawer', () => {
     await renderDom(drawer('ready'));
     await click(getButton('Start'));
     await waitFor(() => expect(location.pathname).toBe('/runs/r9'));
-    expect(started).toEqual([{ permissionMode: 'default', persona: 'coder' }]);
+    expect(started).toEqual([{ permissionMode: 'auto', persona: 'coder' }]);
   });
 
   it('says what a task waits for, and starts it anyway only on a second click', async () => {

@@ -4,7 +4,6 @@ import type {
   BrowserUrlResponse,
   BrowserViewportSnapshot,
   BuildDemoResponse,
-  FactoryRequestResponse,
   Project,
   SystemStatus,
 } from '@emberline/protocol';
@@ -26,6 +25,7 @@ import {
   resolveRunnerBrowserUrl,
 } from '../containerPreview';
 import { useApi } from '../hooks/useApi';
+import { useNewTask } from '../newTask';
 import { LiveBrowserSidePanel } from './liveBrowser/LiveBrowserSidePanel';
 import { type BrowserDeviceSize, LiveBrowserToolbar } from './liveBrowser/LiveBrowserToolbar';
 import { LiveBrowserViewport } from './liveBrowser/LiveBrowserViewport';
@@ -56,7 +56,7 @@ export function LiveBrowserStudio({
   const [clickMarker, setClickMarker] = useState<{ xPct: number; yPct: number; id: number } | null>(null);
   const [banner, setBanner] = useState<LiveBanner>();
   const systemPoll = useApi<SystemStatus>('/api/system', 5_000);
-  const [launchingQa, setLaunchingQa] = useState(false);
+  const newTask = useNewTask();
 
   const inFlightRef = useRef(false);
   const prevErrorCountRef = useRef(0);
@@ -229,55 +229,21 @@ export function LiveBrowserStudio({
     await sendAction({ action: 'type', text, submit: submitKey });
   };
 
+  // The agent's check is watched here, so the browser is on the app's page before it starts.
   const handleRunQaBrowserCheck = async () => {
-    setLaunchingQa(true);
-    setBanner(undefined);
-    try {
-      const url = await targetBrowserUrl().catch(() => null);
-      if (url) await sendAction({ action: 'navigate', url }).catch(() => null);
-      const res = await api<FactoryRequestResponse>(`/api/projects/${project.id}/factory-request`, 'POST', {
-        prompt: qaRequestPrompt(),
-        leadPersona: 'qa',
-        permissionMode: 'auto',
-        autoDispatch: true,
-      });
-      setLiveFollow(true);
-      setSideTab('activity');
-      setPanelOpen(true);
-      setBanner({
-        kind: 'ok',
-        text:
-          targetId === 'main'
-            ? `QA Agent (${res.ticket.key}) dispatched to verify the application in this live browser.`
-            : `QA Agent (${res.ticket.key}) dispatched. Its run previews its own fresh worktree from main.`,
-      });
-    } catch (err) {
-      setBanner({ kind: 'err', text: errorMessage(err) });
-    } finally {
-      setLaunchingQa(false);
-    }
+    const url = await targetBrowserUrl().catch(() => null);
+    if (url) await sendAction({ action: 'navigate', url }).catch(() => null);
+    setLiveFollow(true);
+    setSideTab('activity');
+    setPanelOpen(true);
+    newTask({ projectId: project.id, text: qaRequestPrompt(), persona: 'qa' });
   };
 
-  const handleFixConsoleError = async (entry: BrowserConsoleEntry) => {
-    setLaunchingQa(true);
-    setBanner(undefined);
-    try {
-      const res = await api<FactoryRequestResponse>(`/api/projects/${project.id}/factory-request`, 'POST', {
-        prompt: `[Live Browser Console Error Fix] The shared Live Browser reported the following error on ${snap?.targetUrl ?? 'the active page'}:\n\n\`\`\`\n${entry.text}\n\`\`\`\n\nPlease diagnose and fix the root cause in the codebase and run \`npm run build\`.`,
-        leadPersona: 'coder',
-        permissionMode: 'auto',
-        autoDispatch: true,
-      });
-      setBanner({
-        kind: 'ok',
-        text: `Console error sent to Coder Agent (${res.ticket.key}).`,
-      });
-    } catch (err) {
-      setBanner({ kind: 'err', text: errorMessage(err) });
-    } finally {
-      setLaunchingQa(false);
-    }
-  };
+  const handleFixConsoleError = (entry: BrowserConsoleEntry) =>
+    newTask({
+      projectId: project.id,
+      text: `Fix a browser console error\n\nThe live browser reported this on ${snap?.targetUrl ?? 'the active page'}:\n\n\`\`\`\n${entry.text}\n\`\`\`\n\nFind and fix the cause, then run the project's build.`,
+    });
 
   const consoleLogs = snap?.consoleLogs ?? [];
   const agentActions = snap?.agentActions ?? [];
@@ -298,7 +264,6 @@ export function LiveBrowserStudio({
         snap={snap}
         loading={loading}
         acting={acting}
-        launchingQa={launchingQa}
         liveFollow={liveFollow}
         fullscreen={fullscreen}
         deviceSize={deviceSize}
@@ -378,9 +343,8 @@ export function LiveBrowserStudio({
             agentActions={agentActions}
             consoleLogs={consoleLogs}
             errorCount={errorCount}
-            launchingQa={launchingQa}
             onOpenTerminal={(runId) => navigate(`/runs/${runId}`)}
-            onFixConsoleError={(entry) => void handleFixConsoleError(entry)}
+            onFixConsoleError={handleFixConsoleError}
           />
         )}
       </div>

@@ -218,6 +218,13 @@
       "when": 1797885529088,
       "tag": "0030_run_seen_resolved",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1797894894257,
+      "tag": "0031_ticket_permission_mode",
+      "breakpoints": true
     }
   ]
 }

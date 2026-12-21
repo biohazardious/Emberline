@@ -6,7 +6,9 @@ import { AuthGate, useAuth } from './auth';
 import { AppSidebar } from './components/AppSidebar';
 import { CommandPalette } from './components/CommandPalette';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { NewTaskDialog } from './components/NewTaskDialog';
+import { NewTaskContext, type TaskPreset } from './newTask';
+import { toastError, toastInfo } from './toast';
+import { NewTask } from './components/composer/NewTask';
 import { PhoneProjectNav, PhoneTabBar } from './components/PhoneNav';
 import { useShellShortcuts, useShellTheme } from './components/sidebar/shellHelpers';
 import { SystemLine } from './components/SystemLine';
@@ -67,23 +69,27 @@ function Shell() {
   const [theme, applyTheme] = useShellTheme(factorySettings.data, useQueryClient());
   const { activeId, selectProject } = useActiveProject(projects.data, location);
   const [wizardOpen, setWizardOpen] = useState(false);
-  const [newTaskOpen, setNewTaskOpen] = useState(false);
+  const [newTask, setNewTask] = useState<TaskPreset>();
   const [cmdOpen, setCmdOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
   const projectList = useMemo(() => projects.data ?? [], [projects.data]);
   const openRun = useCallback((run: Run) => navigate(runPath(run.id)), [navigate]);
   const attention = useAttention(runs, openRun);
+  // A task needs a project to be in.
+  const noProject = projectList.length === 0;
+  const openNewTask = useCallback(
+    (preset: TaskPreset = {}) => (noProject ? setWizardOpen(true) : setNewTask(preset)),
+    [noProject],
+  );
   useShellShortcuts({
     setCmdOpen,
+    onNewTask: openNewTask,
     onOpenNextAttention: () => {
       const next = attention.items[0];
       if (next) openRun(next);
     },
   });
-
-  // A task needs a project to be in.
-  const newTask = () => (projectList.length === 0 ? setWizardOpen(true) : setNewTaskOpen(true));
 
   // An address from an earlier version goes to where its page is now. The old Overview's sections
   // belong to the open project, so that one waits until it is known.
@@ -92,130 +98,135 @@ function Shell() {
   if (moved !== null && !waitForProject) return <Redirect to={moved} replace />;
 
   return (
-    <div className={`app workbench${collapsed ? ' sidebar-collapsed' : ''}`}>
-      <LiveEvents />
-      <Toasts />
-      <AppSidebar
-        collapsed={collapsed}
-        onToggleCollapse={() => setCollapsed((c) => !c)}
-        location={location}
-        system={system.data}
-        updatesAvailable={updates.data?.status.available ?? 0}
-        projects={projectList}
-        runs={runs ?? []}
-        activeProject={projectList.find((p) => p.id === activeId)}
-        needsYou={attention.count}
-        onNewTask={newTask}
-        onOpenCommandPalette={() => setCmdOpen(true)}
-      />
-
-      <div className="workbench-main">
-        <PhoneProjectNav location={location} projects={projectList} />
-        <SystemLine system={system.data} />
-
-        <div className="workbench-stage">
-          <main className="content">
-            <ErrorBoundary resetKey={location}>
-              <Switch>
-                <Route path="/">
-                  <HomePage
-                    runs={runs}
-                    runsLoading={runsLoading}
-                    runsError={runsError}
-                    onRetryRuns={refreshRuns}
-                    projects={projects.data}
-                    onOpenRun={openRun}
-                    onNewTask={newTask}
-                    onNewProject={() => setWizardOpen(true)}
-                    onSearch={() => setCmdOpen(true)}
-                  />
-                </Route>
-                <Route path="/projects">
-                  <ProjectsPage
-                    projects={projects.data}
-                    error={projects.error}
-                    onRetry={projects.refresh}
-                    runs={runs ?? []}
-                    onNewProject={() => setWizardOpen(true)}
-                  />
-                </Route>
-                {PROJECT_ROUTES.map(({ name, page }) => (
-                  <Route key={name} path={`/projects/:id/${name}`}>
-                    {(p: { id: string }) => <PageSuspense>{page(p.id)}</PageSuspense>}
-                  </Route>
-                ))}
-                <Route path="/settings">
-                  <PageSuspense>
-                    <SettingsPage theme={theme} onChangeTheme={applyTheme} projects={projects.data} />
-                  </PageSuspense>
-                </Route>
-                <Route path="/terminals/:id">
-                  {(p) => (
-                    <PageSuspense className="term-shell">
-                      <TerminalPage id={p.id} />
-                    </PageSuspense>
-                  )}
-                </Route>
-                <Route path="/runs/:id">
-                  {(p) => (
-                    <RunPage
-                      id={p.id}
-                      projectName={(id) => projectList.find((project) => project.id === id)?.name}
-                    />
-                  )}
-                </Route>
-                <Route>
-                  <div className="empty">
-                    <p>Page not found.</p>
-                    <Link href="/">Go to Home</Link>
-                  </div>
-                </Route>
-              </Switch>
-            </ErrorBoundary>
-          </main>
-        </div>
-      </div>
-      <PhoneTabBar location={location} needsYou={attention.count} />
-
-      <ProjectWizard
-        open={wizardOpen}
-        runnerDown={system.data?.ptyd !== 'connected'}
-        onClose={() => setWizardOpen(false)}
-        onProjectsChanged={() => void projects.refresh()}
-        onCreated={async (project) => {
-          await projects.refresh();
-          selectProject(project.id);
-          navigate(projectPath(project.id));
-        }}
-      />
-
-      {newTaskOpen && (
-        <NewTaskDialog
+    <NewTaskContext.Provider value={openNewTask}>
+      <div className={`app workbench${collapsed ? ' sidebar-collapsed' : ''}`}>
+        <LiveEvents />
+        <Toasts />
+        <AppSidebar
+          collapsed={collapsed}
+          onToggleCollapse={() => setCollapsed((c) => !c)}
+          location={location}
+          system={system.data}
+          updatesAvailable={updates.data?.status.available ?? 0}
           projects={projectList}
-          initialProjectId={activeId}
-          onClose={() => setNewTaskOpen(false)}
-          onCreated={(projectId, ticketId) => {
-            setNewTaskOpen(false);
-            navigate(taskPath(projectId, ticketId));
-          }}
-          onRunStarted={(run) => {
-            setNewTaskOpen(false);
-            openRun(run);
+          runs={runs ?? []}
+          activeProject={projectList.find((p) => p.id === activeId)}
+          needsYou={attention.count}
+          onNewTask={() => openNewTask()}
+          onOpenCommandPalette={() => setCmdOpen(true)}
+        />
+
+        <div className="workbench-main">
+          <PhoneProjectNav location={location} projects={projectList} />
+          <SystemLine system={system.data} />
+
+          <div className="workbench-stage">
+            <main className="content">
+              <ErrorBoundary resetKey={location}>
+                <Switch>
+                  <Route path="/">
+                    <HomePage
+                      runs={runs}
+                      runsLoading={runsLoading}
+                      runsError={runsError}
+                      onRetryRuns={refreshRuns}
+                      projects={projects.data}
+                      onOpenRun={openRun}
+                      onNewTask={() => openNewTask()}
+                      onNewProject={() => setWizardOpen(true)}
+                      onSearch={() => setCmdOpen(true)}
+                    />
+                  </Route>
+                  <Route path="/projects">
+                    <ProjectsPage
+                      projects={projects.data}
+                      error={projects.error}
+                      onRetry={projects.refresh}
+                      runs={runs ?? []}
+                      onNewProject={() => setWizardOpen(true)}
+                    />
+                  </Route>
+                  {PROJECT_ROUTES.map(({ name, page }) => (
+                    <Route key={name} path={`/projects/:id/${name}`}>
+                      {(p: { id: string }) => <PageSuspense>{page(p.id)}</PageSuspense>}
+                    </Route>
+                  ))}
+                  <Route path="/settings">
+                    <PageSuspense>
+                      <SettingsPage theme={theme} onChangeTheme={applyTheme} projects={projects.data} />
+                    </PageSuspense>
+                  </Route>
+                  <Route path="/terminals/:id">
+                    {(p) => (
+                      <PageSuspense className="term-shell">
+                        <TerminalPage id={p.id} />
+                      </PageSuspense>
+                    )}
+                  </Route>
+                  <Route path="/runs/:id">
+                    {(p) => (
+                      <RunPage
+                        id={p.id}
+                        projectName={(id) => projectList.find((project) => project.id === id)?.name}
+                      />
+                    )}
+                  </Route>
+                  <Route>
+                    <div className="empty">
+                      <p>Page not found.</p>
+                      <Link href="/">Go to Home</Link>
+                    </div>
+                  </Route>
+                </Switch>
+              </ErrorBoundary>
+            </main>
+          </div>
+        </div>
+        <PhoneTabBar location={location} needsYou={attention.count} />
+
+        <ProjectWizard
+          open={wizardOpen}
+          runnerDown={system.data?.ptyd !== 'connected'}
+          onClose={() => setWizardOpen(false)}
+          onProjectsChanged={() => void projects.refresh()}
+          onCreated={async (project) => {
+            await projects.refresh();
+            selectProject(project.id);
+            navigate(projectPath(project.id));
           }}
         />
-      )}
 
-      <CommandPalette
-        open={cmdOpen}
-        onClose={() => setCmdOpen(false)}
-        projects={projectList}
-        runs={runs ?? []}
-        scheduler={scheduler}
-        onOpenRun={openRun}
-        onNewTask={newTask}
-        onNewProject={() => setWizardOpen(true)}
-        onLogout={() => void logout()}
-      />
-    </div>
+        {newTask && (
+          <NewTask
+            projects={projectList}
+            initialProjectId={activeId}
+            preset={newTask}
+            onClose={() => setNewTask(undefined)}
+            onStarted={(run) => {
+              setNewTask(undefined);
+              openRun(run);
+            }}
+            onSaved={(ticket, problem) => {
+              setNewTask(undefined);
+              if (!problem) return toastInfo(`Saved ${ticket.key} to the Backlog.`);
+              toastError(`Saved ${ticket.key}, but it could not start: ${problem}`);
+              navigate(taskPath(ticket.projectId, ticket.id));
+            }}
+          />
+        )}
+
+        <CommandPalette
+          open={cmdOpen}
+          onClose={() => setCmdOpen(false)}
+          projects={projectList}
+          runs={runs ?? []}
+          scheduler={scheduler}
+          onOpenRun={openRun}
+          onNewTask={() => openNewTask()}
+          onNewProject={() => setWizardOpen(true)}
+          onLogout={() => void logout()}
+        />
+      </div>
+    </NewTaskContext.Provider>
   );
 }

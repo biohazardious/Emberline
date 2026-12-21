@@ -102,6 +102,7 @@ describe('BoardExportMenu', () => {
         persona: 'coder',
         status: 'ready',
         priority: 1,
+        permissionMode: null,
         position: 1024,
         depth: 0,
         dependsOn: [],

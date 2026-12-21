@@ -139,7 +139,7 @@ export function AppSidebar({
           id="new-task"
           type="button"
           className="btn btn-primary"
-          title="New task"
+          title="New task (N)"
           aria-label="New task"
           onClick={onNewTask}
         >

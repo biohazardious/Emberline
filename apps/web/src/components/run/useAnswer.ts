@@ -33,7 +33,6 @@ const errorText = (e: unknown, filesSent = false): string =>
   materialsErrorMessage(e, filesSent) ??
   (e instanceof ApiRequestError ? answerErrorText(e.code, errorMessage(e)) : errorMessage(e));
 
-
 /**
  * The run's question, cached per occurrence of its wait and only while it is on screen: a copy
  * from an earlier wait would offer that picker's chips, and a chip's number would go to the new one.
@@ -117,8 +116,7 @@ export function useAnswer({ run, onSent }: { run: Run; onSent?: () => void }) {
     if (sending.current) return;
     const choice = question ? optionChoice(question, i, text, files, placed.current) : null;
     if (!choice) return;
-    if (choice.send)
-      void post(async () => ({ option: i, optionLabel: question?.options[i]?.label }));
+    if (choice.send) void post(async () => ({ option: i, optionLabel: question?.options[i]?.label }));
     else {
       setText(choice.text);
       placed.current = choice.placed;

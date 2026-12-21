@@ -67,17 +67,65 @@ export const FactoryAttachmentInput = z.object({
 });
 export type FactoryAttachmentInput = z.infer<typeof FactoryAttachmentInput>;
 
-export const FactoryRequestBody = z.object({
-  prompt: z.string().trim().min(1).max(20_000),
-  leadPersona: AgentPersona.default('product_owner'),
-  permissionMode: PermissionMode.default('auto'),
-  autoDispatch: z.boolean().default(true),
-  attachments: z.array(FactoryAttachmentInput).max(10).optional(),
-});
-export type FactoryRequestBody = z.input<typeof FactoryRequestBody>;
+/** A new task from the New task box: described by a person, saved or started. */
+export const CreateTaskBody = z
+  .object({
+    /** The first line becomes the title. May be empty when files say what to do. */
+    prompt: z
+      .string()
+      .trim()
+      .max(12_000, 'The description can have up to 12,000 characters. Attach longer text as a file.')
+      .default(''),
+    attachments: z.array(FactoryAttachmentInput).max(10).default([]),
+    /** Absent: `coder`, or `product_owner` for a plan. */
+    persona: AgentPersona.optional(),
+    /** Absent: the persona's own route. */
+    agent: AgentId.optional(),
+    model: AgentModelId.default('auto'),
+    permissionMode: PermissionMode.default('auto'),
+    /** An agent splits it into several tasks first. */
+    plan: z.boolean().default(false),
+    /** With `plan`: the planned tasks start by themselves, in order. */
+    autoStart: z.boolean().default(true),
+    /** False saves it to the Backlog. */
+    start: z.boolean().default(true),
+  })
+  .refine((b) => b.prompt || b.attachments.length > 0, 'Describe the task or attach a file.');
+export type CreateTaskBody = z.input<typeof CreateTaskBody>;
 
-export const FactoryRequestResponse = z.object({
+export const CreateTaskResponse = z.object({
   ticket: Ticket,
-  run: Run,
+  /** Null when it was only saved. */
+  run: Run.nullable(),
+  /** Why it was saved but could not start. */
+  startError: z.string().nullable(),
 });
-export type FactoryRequestResponse = z.infer<typeof FactoryRequestResponse>;
+export type CreateTaskResponse = z.infer<typeof CreateTaskResponse>;
+
+export const StartCheckQuery = z.object({
+  /** A saved task: the agent it was given counts when none is named here. */
+  ticketId: z.string().optional(),
+  persona: AgentPersona.default('coder'),
+  agent: AgentId.optional(),
+  model: AgentModelId.default('auto'),
+});
+export type StartCheckQuery = z.input<typeof StartCheckQuery>;
+
+const StartRoute = z.object({ agent: AgentId, model: AgentModelId });
+
+/** What a task started now would run on, and what keeps it from running at once. */
+export const StartCheck = z.object({
+  route: StartRoute,
+  problem: z
+    .discriminatedUnion('kind', [
+      z.object({ kind: z.literal('not_installed'), installing: z.boolean(), error: z.string().nullable() }),
+      z.object({ kind: z.literal('signed_out') }),
+      /** The task waits; `until` is null while the reset time is unknown. */
+      z.object({ kind: z.literal('usage_limit'), until: z.string().nullable() }),
+      z.object({ kind: z.literal('no_slot'), max: z.number().int(), canRaise: z.boolean() }),
+    ])
+    .nullable(),
+  /** Another agent that could start it now. */
+  instead: StartRoute.nullable(),
+});
+export type StartCheck = z.infer<typeof StartCheck>;

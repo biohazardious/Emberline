@@ -399,27 +399,6 @@
   background: var(--surface-2);
 }
 
-.code-stage-agent-form {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.code-stage-agent-select {
-  width: auto;
-  max-width: min(260px, 100%);
-  padding: 4px 8px;
-  font-size: 0.8rem;
-}
-
-.code-stage-agent-input {
-  width: auto;
-  flex: 1 1 200px;
-  padding: 5px 8px;
-  font-size: 0.82rem;
-}
-
 @media (max-width: 820px) {
   .code-explorer-page {
     min-height: 640px;

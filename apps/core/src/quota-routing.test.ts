@@ -1056,10 +1056,11 @@ describe('headless agents refuse modes that would need to ask', () => {
     expect(existsSync(path.join(t.config.workspacesDir, '.worktrees', 'quota'))).toBe(false);
   });
 
-  it('a factory request in Accept edits led by an Antigravity persona leaves no ticket, run or auto-chain', async () => {
-    const res = await api('POST', `/api/projects/${projectId}/factory-request`, {
+  it('a planning task in Accept edits led by an Antigravity persona leaves no ticket, run or auto-chain', async () => {
+    const res = await api('POST', `/api/projects/${projectId}/tasks`, {
       prompt: 'A landing page',
-      leadPersona: 'ui_ux',
+      plan: true,
+      persona: 'ui_ux',
       permissionMode: 'acceptEdits',
     });
     expect(res.statusCode).toBe(409);
@@ -1070,9 +1071,9 @@ describe('headless agents refuse modes that would need to ask', () => {
     expect(t.db.select().from(runsTable).all()).toHaveLength(0);
     expect(t.tickets.isAutoChainActive(projectId)).toBe(false);
     // A route tag in the request leads, as it does for the ticket it would create.
-    const tagged = await api('POST', `/api/projects/${projectId}/factory-request`, {
+    const tagged = await api('POST', `/api/projects/${projectId}/tasks`, {
       prompt: 'A landing page [Preferred Agent: antigravity · Model: argon]',
-      leadPersona: 'product_owner',
+      plan: true,
       permissionMode: 'acceptEdits',
     });
     expect(tagged.statusCode).toBe(409);
@@ -1081,16 +1082,16 @@ describe('headless agents refuse modes that would need to ask', () => {
     );
   });
 
-  it('a factory request whose generated ticket text routes to a headless agent leaves no [Factory] ticket', async () => {
+  it('a planning task whose generated text routes to a headless agent leaves no ticket', async () => {
     updateFactorySettings(t.db, { enabledProviders: ['claude', 'antigravity', 'copilot'] });
     const real = vi.mocked(orchestration.buildFactoryOrchestratorPrompt).getMockImplementation()!;
     vi.mocked(orchestration.buildFactoryOrchestratorPrompt).mockImplementation(
       (...args) => `${real(...args)}\n[Preferred Agent: copilot · Model: auto]`,
     );
     try {
-      const res = await api('POST', `/api/projects/${projectId}/factory-request`, {
+      const res = await api('POST', `/api/projects/${projectId}/tasks`, {
         prompt: 'A landing page',
-        leadPersona: 'product_owner',
+        plan: true,
         permissionMode: 'acceptEdits',
       });
       expect(res.statusCode).toBe(409);

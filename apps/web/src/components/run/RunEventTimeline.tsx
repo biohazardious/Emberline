@@ -47,34 +47,30 @@ export function RunEventTimeline({ run }: { run: Run }) {
   }
 
   return (
-            <ol className="event-timeline" aria-label="Agent event timeline">
-          {[...events].reverse().map((ev) => {
-            const summary = payloadSummary(ev.payload);
-            const tool = summary.tool;
-            const conflict = conflictEventInfo(ev.type, ev.payload);
-            const dropped = ev.type === 'dependency_dropped' ? droppedDependencyText(ev.payload) : undefined;
-            const text = dropped ?? completionEventText(ev.type, ev.payload) ?? summary.detail;
-            return (
-              <li key={ev.id} className={`event-item event-src-${ev.source}`}>
-                <div className="event-head">
-                  <span className="event-type mono">{EVENT_LABEL[ev.type] ?? ev.type}</span>
-                  {handoffTarget(ev) && (
-                    <Link href={runPath(handoffTarget(ev)!)} >
-                      Open that run
-                    </Link>
-                  )}
-                  {tool && <span className="badge badge-soft mono">{tool}</span>}
-                  <span className="event-time mono">{timeAgo(ev.ts)}</span>
-                </div>
-                {conflict ? <ConflictEventDetail info={conflict} /> : text && <ExpandableText text={text} />}
-                {hasEventPayload(ev.payload) && (
-                  <Disclosure label="Payload">
-                    <pre className="event-payload mono">{JSON.stringify(ev.payload, null, 2)}</pre>
-                  </Disclosure>
-                )}
-              </li>
-            );
-          })}
-        </ol>
+    <ol className="event-timeline" aria-label="Agent event timeline">
+      {[...events].reverse().map((ev) => {
+        const summary = payloadSummary(ev.payload);
+        const tool = summary.tool;
+        const conflict = conflictEventInfo(ev.type, ev.payload);
+        const dropped = ev.type === 'dependency_dropped' ? droppedDependencyText(ev.payload) : undefined;
+        const text = dropped ?? completionEventText(ev.type, ev.payload) ?? summary.detail;
+        return (
+          <li key={ev.id} className={`event-item event-src-${ev.source}`}>
+            <div className="event-head">
+              <span className="event-type mono">{EVENT_LABEL[ev.type] ?? ev.type}</span>
+              {handoffTarget(ev) && <Link href={runPath(handoffTarget(ev)!)}>Open that run</Link>}
+              {tool && <span className="badge badge-soft mono">{tool}</span>}
+              <span className="event-time mono">{timeAgo(ev.ts)}</span>
+            </div>
+            {conflict ? <ConflictEventDetail info={conflict} /> : text && <ExpandableText text={text} />}
+            {hasEventPayload(ev.payload) && (
+              <Disclosure label="Payload">
+                <pre className="event-payload mono">{JSON.stringify(ev.payload, null, 2)}</pre>
+              </Disclosure>
+            )}
+          </li>
+        );
+      })}
+    </ol>
   );
 }

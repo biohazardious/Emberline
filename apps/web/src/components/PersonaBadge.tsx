@@ -1,5 +1,4 @@
-import type { AgentPersona, TaskTemplate } from '@emberline/protocol';
-import { useApi } from '../hooks/useApi';
+import type { AgentPersona } from '@emberline/protocol';
 
 export interface PersonaMeta {
   id: AgentPersona;
@@ -97,35 +96,6 @@ export function PersonaPicker({
           {compact ? p.shortLabel : p.label}
         </button>
       ))}
-    </div>
-  );
-}
-
-export function TaskTemplateBar({ onSelect }: { onSelect: (template: TaskTemplate) => void }) {
-  const templates = useApi<TaskTemplate[]>('/api/factory/templates', 60_000);
-  const list = templates.data ?? [];
-  if (list.length === 0) return null;
-
-  return (
-    <div className="template-bar" aria-label="Ready-made task templates">
-      <span className="template-label mono">Templates:</span>
-      {list.map((tpl) => {
-        const personaMeta = PERSONA_BY_ID[tpl.persona] ?? PERSONA_BY_ID.coder;
-        return (
-          <button
-            key={tpl.id}
-            type="button"
-            className="chip-btn"
-            title={`[${personaMeta.label}] ${tpl.titlePlaceholder}`}
-            onClick={() => onSelect(tpl)}
-          >
-            <span className="mono muted" style={{ marginRight: '4px' }}>
-              [{personaMeta.shortLabel}]
-            </span>
-            {tpl.label}
-          </button>
-        );
-      })}
     </div>
   );
 }

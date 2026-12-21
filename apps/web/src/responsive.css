@@ -77,15 +77,6 @@
     scroll-snap-type: x mandatory;
   }
 
-  .quick-add {
-    flex-wrap: wrap;
-    width: 100%;
-  }
-
-  .quick-add .input {
-    min-width: 140px;
-  }
-
   .board-search,
   .run-search,
   .roadmap-search {

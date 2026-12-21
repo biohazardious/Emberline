@@ -11,11 +11,11 @@ import {
   type BulkTicketBody,
   type BulkTicketResult,
   type CreateRunBody,
+  type CreateTaskBody,
+  CreateTaskBody as CreateTaskBodySchema,
+  type CreateTaskResponse,
   type CreateTicketBody,
   CreateTicketBody as CreateTicketBodySchema,
-  type FactoryRequestBody,
-  FactoryRequestBody as FactoryRequestBodySchema,
-  type FactoryRequestResponse,
   coerceModelForProvider,
   type FactorySettings,
   type ForgeIssue,
@@ -55,7 +55,8 @@ import {
   committedWithContent,
   ingestAgentTicketsFiles,
   mainWorkspaceBranch,
-  persistFactoryAttachments,
+  persistTaskAttachments,
+  splitTaskPrompt,
   runBranchBase,
   runProducedChanges,
   type TicketsFileHooks,
@@ -112,7 +113,7 @@ import {
 } from '../runs/gates.js';
 import { type MergeHeal, mergeRunBranch, mergeTarget } from '../runs/worktree.js';
 import { providerAdapter } from '../runs/providers.js';
-import { routingTag } from '../runs/route.js';
+import { ROUTE_TAG, routingTag } from '../runs/route.js';
 import type { RunOrigin, RunService } from '../runs/service.js';
 import type { Scheduler } from '../scheduler/service.js';
 
@@ -219,6 +220,7 @@ export const toTicket = (
   status: row.status as TicketStatus,
   priority: row.priority,
   persona: (row.persona as AgentPersona) ?? 'coder',
+  permissionMode: row.permissionMode ?? null,
   position: row.position,
   depth: row.depth,
   dependsOn: deps.dependsOn,
@@ -877,7 +879,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     else this.chainOff(projectId);
   }
 
-  /** The `[Factory]` ticket for a request (ready, not started); `submitFactoryRequest` and the wizard share it. */
+  /** The `[Factory]` ticket for a request (ready, not started); the project wizard creates it. */
   createFactoryTicket(
     projectId: string,
     prompt: string,
@@ -1048,43 +1050,64 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   }
 
   /**
-   * High-level AI Coding Factory request: creates a Lead Persona (e.g. Product Owner) ticket
-   * that refines the user's request, writes `.emberline/new-tickets.json` for specialist personas
-   * (`coder`, `ui_ux`, `dba`, `qa`), and chains them automatically.
+   * A task from the New task box: one ticket for one agent, or (`plan`) a product owner's ticket that
+   * writes `.emberline/new-tickets.json` for the tasks it splits the request into. Saved to the
+   * Backlog, or started; a start the settings refuse leaves nothing behind.
    */
-  async submitFactoryRequest(projectId: string, input: FactoryRequestBody): Promise<FactoryRequestResponse> {
+  async createTask(projectId: string, input: CreateTaskBody): Promise<CreateTaskResponse> {
     const projectRow = this.project(projectId);
-    const body = FactoryRequestBodySchema.parse(input);
-    // Refused before anything is written (attachments, ticket, auto-chain). The lead run's route tag
-    // comes from the ticket body, the text generated around the request (which may carry a tag too).
-    const maxParallel = getFactorySettings(this.db).maxParallelTicketsPerProject;
-    const leadBody = (attachments: string) =>
-      buildFactoryOrchestratorPrompt(body.prompt, body.autoDispatch, attachments, maxParallel);
-    const tag = routingTag(leadBody(''));
-    this.runs.assertStartable({
-      projectId,
-      prompt: body.prompt,
-      permissionMode: body.permissionMode,
-      persona: body.leadPersona,
-      ...(tag ? { agent: tag.agent, model: tag.model as AgentModelId } : {}),
-    });
-    const attachmentContext =
-      body.attachments && body.attachments.length > 0
-        ? await persistFactoryAttachments(projectRow.path, body.attachments)
-        : '';
-    const ticket = this.createFactoryTicket(projectId, body.prompt, {
-      autoDispatch: body.autoDispatch,
-      attachmentContext,
-      leadPersona: body.leadPersona,
-      body: leadBody(attachmentContext),
-    });
-    if (body.autoDispatch) {
-      this.chainOn(projectId);
+    const body = CreateTaskBodySchema.parse(input);
+    if (body.agent) this.runs.refuseUnknownModel({ agent: body.agent, model: body.model });
+    const persona = body.persona ?? (body.plan ? 'product_owner' : 'coder');
+    const names = body.attachments.map((a) => a.name);
+    const { title, text } = splitTaskPrompt(body.prompt, names);
+    // A picked agent is the ticket's route tag, so a later start follows it too; it replaces a tag in the text.
+    const routed = (raw: string) =>
+      body.agent
+        ? `${raw.replaceAll(new RegExp(ROUTE_TAG.source, 'gi'), '').trim()}\n\n[Preferred Agent: ${body.agent} · Model: ${body.model}]`.trim()
+        : raw;
+    const ticketBody = (files: string) =>
+      routed(
+        body.plan
+          ? buildFactoryOrchestratorPrompt(
+              body.prompt || text,
+              body.autoStart,
+              files,
+              getFactorySettings(this.db).maxParallelTicketsPerProject,
+            )
+          : [text, files].filter(Boolean).join('\n\n'),
+      );
+    if (body.start) {
+      const tag = routingTag(`${title}\n${ticketBody('')}`);
+      this.runs.assertStartable({
+        projectId,
+        prompt: body.prompt || title,
+        permissionMode: body.permissionMode,
+        persona,
+        ...(tag ? { agent: tag.agent, model: tag.model as AgentModelId } : {}),
+      });
     }
-    return this.start(ticket.id, {
+    const files = await persistTaskAttachments(projectRow.path, body.attachments);
+    const ticket = this.create(projectId, {
+      title: body.plan ? `Plan: ${title}`.slice(0, 200) : title,
+      body: ticketBody(files),
+      persona,
       permissionMode: body.permissionMode,
-      persona: body.leadPersona,
+      ...(body.plan ? { priority: 3 } : {}),
     });
+    if (!body.start) return { ticket, run: null, startError: null };
+    if (body.plan && body.autoStart) this.chainOn(projectId);
+    try {
+      const started = await this.start(
+        ticket.id,
+        { permissionMode: body.permissionMode, persona },
+        { byPerson: true },
+      );
+      return { ...started, startError: null };
+    } catch (error) {
+      // The task is kept: starting it again must not need typing it again.
+      return { ticket: this.get(ticket.id), run: null, startError: (error as Error).message };
+    }
   }
 
   /**
@@ -1276,7 +1299,11 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       }
       try {
         started.push(
-          await this.start(next.id, { permissionMode: 'auto', persona: next.persona }, { unattended: true }),
+          await this.start(
+            next.id,
+            { permissionMode: next.permissionMode ?? 'auto', persona: next.persona },
+            { unattended: true },
+          ),
         );
       } catch (error) {
         // Someone started it by hand in the meantime: take the next one.
@@ -2158,6 +2185,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
           status: body.status,
           priority: body.priority,
           persona: body.persona,
+          permissionMode: body.permissionMode,
           position: edgePosition(this.db, projectId, body.status, 'bottom'),
           depth,
           ...(external

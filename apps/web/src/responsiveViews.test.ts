@@ -38,6 +38,7 @@ function makeTicket(overrides: Partial<Ticket>): Ticket {
     persona: 'coder',
     status: 'ready',
     priority: 1,
+    permissionMode: null,
     position: 1024,
     depth: 0,
     dependsOn: [],

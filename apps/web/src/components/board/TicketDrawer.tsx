@@ -45,7 +45,7 @@ export function TicketDrawer({
   const [body, setBody] = useState(ticket.body);
   const [priority, setPriority] = useState(ticket.priority);
   const [persona, setPersona] = useState<AgentPersona>(ticket.persona ?? 'coder');
-  const [mode, setMode] = useState<PermissionMode>(armStart > 0 ? 'auto' : 'default');
+  const [mode, setMode] = useState<PermissionMode>(ticket.permissionMode ?? 'auto');
   const [busy, setBusy] = useState<string>();
   const [error, setError] = useState<string>();
 

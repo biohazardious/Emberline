@@ -1,5 +1,6 @@
 import type { AgentPersona, PermissionMode, Ticket } from '@emberline/protocol';
 import { overlapWaitingFor, overlapWaitingLabel } from '../../ticketDeps';
+import { StartNotice, useStartCheck } from '../composer/StartNotice';
 import { modeHint, PermissionModePicker } from '../PermissionModePicker';
 import { PersonaPicker } from '../PersonaBadge';
 import { Disclosure } from '../ui/Disclosure';
@@ -30,6 +31,7 @@ export function DrawerStartSection({
   disabled: boolean;
   onStart: () => void;
 }) {
+  const check = useStartCheck({ persona, ticketId: ticket.id });
   const blocked = ticket.blockedBy.length > 0;
   const overlap = overlapWaitingFor(ticket);
   return (
@@ -43,6 +45,7 @@ export function DrawerStartSection({
           <p className="muted small">{modeHint(permissionMode)}</p>
         </div>
       </Disclosure>
+      {check.data && !blocked && <StartNotice check={check.data} onRefresh={check.refresh} />}
       <div className="run-form-foot">
         {blocked ? (
           <span className="muted small" role={confirming ? 'alert' : undefined}>

@@ -1,4 +1,4 @@
-import type { Route, TicketCompletion } from '@emberline/protocol';
+import type { PermissionMode, Route, TicketCompletion } from '@emberline/protocol';
 import { sql } from 'drizzle-orm';
 import {
   check,
@@ -186,6 +186,8 @@ export const tickets = sqliteTable(
     title: text('title').notNull(),
     body: text('body').notNull().default(''),
     persona: text('persona').notNull().default('coder'),
+    /** The permission mode a person chose for the task (null: the default). */
+    permissionMode: text('permission_mode').$type<PermissionMode>(),
     status: text('status').notNull(),
     priority: integer('priority').notNull().default(1),
     position: real('position').notNull(),

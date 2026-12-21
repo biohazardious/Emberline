@@ -8,38 +8,6 @@
   cursor: pointer;
 }
 
-.run-form-persona-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.run-form-advanced-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.run-form-overrides-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.run-form-model-select {
-  width: auto;
-  max-width: min(260px, 100%);
-  font-size: 0.8rem;
-  padding: 4px 8px;
-}
-
-.run-form-hint {
-  margin: 0;
-  font-size: 0.8rem;
-}
-
 /* --- ScheduledJobsPanel ---------------------------------------------------- */
 
 .scheduled-jobs-head-meta {

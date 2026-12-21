@@ -28,24 +28,6 @@
   background: color-mix(in srgb, var(--ember-1) 12%, var(--surface-2));
 }
 
-.quick-add {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: min(360px, 100%);
-}
-
-.quick-add-persona {
-  width: auto;
-  min-width: 7.5rem;
-  flex: 0 0 auto;
-  font-size: 0.82rem;
-}
-
-.quick-add .input {
-  font-size: 0.82rem;
-}
-
 /* --- Columns & Cards ------------------------------------------------------- */
 
 .board-col-head h2 {
@@ -282,6 +264,14 @@
   gap: 10px;
 }
 
+.drawer-runs {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .drawer-foot {
   margin-top: auto;
   display: flex;
@@ -319,15 +309,6 @@
 @media (max-width: 640px) {
   .board-header-actions {
     width: 100%;
-  }
-
-  .quick-add {
-    width: 100%;
-    flex-wrap: wrap;
-  }
-
-  .quick-add-persona {
-    flex: 1 1 110px;
   }
 
   .drawer-grid-row {

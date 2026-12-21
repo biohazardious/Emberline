@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
 import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, typeInto, waitFor } from './domRender';
+import { NewTaskContext } from './newTask';
 import { CodeExplorerPage } from './pages/CodeExplorerPage';
 import { LiveBrowserPage } from './pages/LiveBrowserPage';
 import { visibleWordCount } from './uxDensity';
@@ -232,24 +233,24 @@ describe('LiveBrowserStudio interactions and progressive disclosure', () => {
             following: act.action === 'follow_agent' ? true : activeSnapshot.following,
           };
         },
-        'POST /api/projects/p1/factory-request': (body) => {
-          dispatched.push(body);
-          return {
-            ticket: { id: 't9', key: 'EMB-99' },
-            run: { id: 'r9' },
-          };
-        },
       }),
     );
 
-    const { container } = await renderDom(createElement(LiveBrowserPage, { projectId: 'p1' }), {
-      path: '/projects/p1/browser',
-    });
+    const { container } = await renderDom(
+      createElement(
+        NewTaskContext.Provider,
+        { value: (preset) => dispatched.push(preset) },
+        createElement(LiveBrowserPage, { projectId: 'p1' }),
+      ),
+      { path: '/projects/p1/browser' },
+    );
 
     // Console error auto-opens the Console panel so errors are never hidden.
     await waitFor(() => expect(container.textContent).toContain('Uncaught TypeError: boom'));
     await click(getButton('Fix error', container));
-    await waitFor(() => expect(dispatched).toHaveLength(1));
+    expect(dispatched).toMatchObject([
+      { projectId: 'p1', text: expect.stringContaining('Uncaught TypeError: boom') },
+    ]);
 
     // FollowingNote is visible and triggers follow_agent.
     await click(getButton('Follow it', container));
@@ -294,7 +295,7 @@ describe('LiveBrowserStudio interactions and progressive disclosure', () => {
 });
 
 describe('CodeExplorerPage editing, saving and unsaved-change handling', () => {
-  it('opens preferred file, tracks unsaved changes with Discard and Save, and dispatches Ask agent', async () => {
+  it('opens preferred file, tracks unsaved changes with Discard and Save, and asks an agent about the file', async () => {
     const savedBodies: unknown[] = [];
     const agentRequests: unknown[] = [];
 
@@ -344,19 +345,17 @@ describe('CodeExplorerPage editing, saving and unsaved-change handling', () => {
             sizeBytes: payload.content.length,
           };
         },
-        'POST /api/projects/p1/factory-request': (body) => {
-          agentRequests.push(body);
-          return {
-            ticket: { id: 't10', key: 'EMB-100' },
-            run: { id: 'r10' },
-          };
-        },
       }),
     );
 
-    const { container } = await renderDom(createElement(CodeExplorerPage, { projectId: 'p1' }), {
-      path: '/projects/p1/code',
-    });
+    const { container } = await renderDom(
+      createElement(
+        NewTaskContext.Provider,
+        { value: (preset) => agentRequests.push(preset) },
+        createElement(CodeExplorerPage, { projectId: 'p1' }),
+      ),
+      { path: '/projects/p1/code' },
+    );
 
     await waitFor(() => expect(container.querySelector('textarea[aria-label="Code editor"]')).not.toBeNull());
     expect(container.textContent).toContain('Files (2)');
@@ -392,15 +391,8 @@ describe('CodeExplorerPage editing, saving and unsaved-change handling', () => {
     });
     await waitFor(() => expect(container.textContent).toContain('Saved src/App.tsx'));
 
-    // Ask agent disclosure.
-    await click(getButton('Ask agent', container));
-    const taskInput = container.querySelector<HTMLInputElement>('input[aria-label="Task for src/App.tsx"]')!;
-    await typeInto(taskInput, 'Add unit tests');
-    const askSubmit = [...container.querySelectorAll<HTMLButtonElement>('button[type="submit"]')].find((b) =>
-      b.textContent?.includes('Ask agent'),
-    )!;
-    await click(askSubmit);
-    await waitFor(() => expect(agentRequests).toHaveLength(1));
+    await click(getButton('Ask an agent about this file', container));
+    expect(agentRequests).toEqual([{ projectId: 'p1', text: 'Change `src/App.tsx`: ' }]);
   });
 
   it('enforces token-only colours and >= 0.8rem font sizes in live-browser.css and code-explorer.css', () => {
