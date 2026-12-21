@@ -2,6 +2,7 @@ import type { AgentId, AgentModelId, BrainstormSuggestion, RoadmapCategory, Run 
 import { Bot, Rocket, Square, SquareCheck, Trash2, Zap } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'wouter';
+import { StatusMark } from '../RunStatus';
 import { PersonaBadge } from '../PersonaBadge';
 import { SectionState } from '../SectionState';
 import { MoreMenu, type MoreMenuItem } from '../ui';
@@ -188,7 +189,7 @@ export function BrainstormingColumn({
         {activeBrainstormRun && (
           <div className="roadmap-agent-banner">
             <span className="mono roadmap-agent-status">
-              <span className="dot run-working" aria-hidden="true" />
+              <StatusMark kind="working" />
               {`Agent (${activeBrainstormRun.agent}) is inspecting the repository…`}
             </span>
             {activeBrainstormRun.terminalId && (

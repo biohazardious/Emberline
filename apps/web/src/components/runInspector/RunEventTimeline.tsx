@@ -13,7 +13,6 @@ import {
   FinalAnswer,
   LastScreen,
 } from '../RunOutcome';
-import { RunStatePill } from '../RunStatePill';
 import { Disclosure } from '../ui/Disclosure';
 import { droppedDependencyText, handoffTarget, payloadSummary } from './runInspectorMeta';
 import './run-inspector.css';
@@ -81,7 +80,6 @@ export function RunEventTimeline({ run }: { run: Run }) {
                     </Link>
                   )}
                   {tool && <span className="badge badge-soft mono">{tool}</span>}
-                  {ev.state && <RunStatePill state={ev.state} />}
                   <span className="event-time mono">{timeAgo(ev.ts)}</span>
                 </div>
                 {conflict ? <ConflictEventDetail info={conflict} /> : text && <ExpandableText text={text} />}

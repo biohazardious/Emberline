@@ -7,7 +7,7 @@ import { Link } from 'wouter';
 import { api, errorMessage } from '../api';
 import { ErrorBoundary, ViewErrorBanner, ViewLoadingState } from '../components/ErrorBoundary';
 import { ReviewView } from '../components/ReviewView';
-import { RunStatePill } from '../components/RunStatePill';
+import { StatusLabel } from '../components/RunStatus';
 
 export function ReviewPage({ id, onInspectRun }: { id: string; onInspectRun?: (runId: string) => void }) {
   const [run, setRun] = useState<Run | null>(null);
@@ -80,12 +80,7 @@ export function ReviewPage({ id, onInspectRun }: { id: string; onInspectRun?: (r
               ← Board
             </Link>
           )}
-          <RunStatePill
-            state={run.state}
-            cancelled={run.cancelled}
-            autoRetry={run.autoRetry}
-            handedOffTo={run.handedOffTo}
-          />
+          <StatusLabel status={run.status} />
           <strong style={{ fontSize: '0.88rem' }}>{run.title ?? run.prompt.slice(0, 72)}</strong>
           {run.branch && (
             <span className="badge badge-soft mono">

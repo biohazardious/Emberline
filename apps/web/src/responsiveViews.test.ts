@@ -8,6 +8,7 @@ import { apiRoutes, cleanup, click, deferred, getButton, renderDom, typeInto, wa
 import { BoardPage } from './pages/BoardPage';
 import { Dashboard } from './pages/Dashboard';
 import { LiveBrowserPage } from './pages/LiveBrowserPage';
+import { testStatus } from './testStatus';
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiModule>()),
@@ -73,6 +74,7 @@ function makeRun(overrides: Partial<Run>): Run {
     endedAt: null,
     resumable: false,
     cancelled: false,
+    status: testStatus(),
     attention: null,
     reviewReady: false,
     ...overrides,

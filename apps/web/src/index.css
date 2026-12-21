@@ -6,14 +6,16 @@
   --surface-hover: #1b1f2b;
   --border: hsl(222 15% 17%);
   --border-strong: hsl(222 16% 25%);
+  /* Outlines that must be seen to use a control (3:1 on every surface). */
+  --control: hsl(222 14% 42%);
   --text: hsl(220 22% 93%);
-  --muted: hsl(220 11% 57%);
+  --muted: hsl(220 11% 64%);
   --ember-1: hsl(20 92% 55%);
   --ember-2: hsl(28 96% 61%);
   --ember-3: hsl(350 80% 56%);
   --ok: hsl(150 62% 50%);
   --warn: hsl(40 96% 58%);
-  --bad: hsl(355 78% 62%);
+  --bad: hsl(355 78% 68%);
   --info: hsl(210 90% 68%);
   /* Text on ember-filled controls. */
   --on-accent: #090a0d;
@@ -53,14 +55,15 @@
   --surface-hover: #e4e7ef;
   --border: hsl(220 16% 84%);
   --border-strong: hsl(220 18% 74%);
+  --control: hsl(220 12% 50%);
   --text: hsl(222 28% 12%);
-  --muted: hsl(220 12% 42%);
-  --ember-1: hsl(18 88% 46%);
-  --ember-2: hsl(24 90% 42%);
+  --muted: hsl(220 12% 38%);
+  --ember-1: hsl(18 88% 40%);
+  --ember-2: hsl(20 90% 36%);
   --ember-3: hsl(350 75% 48%);
-  --ok: hsl(150 65% 34%);
-  --warn: hsl(36 92% 40%);
-  --bad: hsl(355 74% 48%);
+  --ok: hsl(150 65% 27%);
+  --warn: hsl(36 92% 30%);
+  --bad: hsl(355 74% 42%);
   --info: hsl(212 80% 42%);
   --on-accent: #ffffff;
   --violet: hsl(270 60% 45%);
@@ -872,7 +875,6 @@ a {
 .sidebar-collapsed .sidebar-section-head,
 .sidebar-collapsed .sidebar-empty,
 .sidebar-collapsed .sidebar-quota span:not(.dot),
-.sidebar-collapsed .nav-run .run-pill,
 .sidebar-collapsed .nav-run .persona-badge {
   display: none;
 }
@@ -1550,89 +1552,6 @@ a {
 }
 
 /* --- runs & states --------------------------------------------------------- */
-
-.run-pill {
-  --tone: var(--muted);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in hsl, var(--tone) 38%, transparent);
-  background: color-mix(in hsl, var(--tone) 12%, transparent);
-  color: var(--tone);
-  font-family: var(--font-mono);
-  font-size: 0.69rem;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.run-pill .dot {
-  width: 6px;
-  height: 6px;
-  background: var(--tone);
-}
-
-.run-starting {
-  --tone: var(--muted);
-  background: var(--muted);
-}
-
-.run-working {
-  --tone: var(--ember-2);
-  background: var(--ember-2);
-}
-
-.run-waiting_input {
-  --tone: var(--warn);
-  background: var(--warn);
-}
-
-.run-queued {
-  --tone: hsl(205 65% 68%);
-  background: hsl(205 65% 68%);
-}
-
-.run-rate_limited {
-  --tone: hsl(265 75% 74%);
-  background: hsl(265 75% 74%);
-}
-
-.run-done {
-  --tone: var(--ok);
-  background: var(--ok);
-}
-
-.run-failed {
-  --tone: var(--bad);
-  background: var(--bad);
-}
-
-.run-handed_off {
-  --tone: var(--info);
-  background: var(--info);
-}
-
-.run-cancelled {
-  --tone: var(--muted);
-  background: var(--muted);
-}
-
-.run-pill.run-cancelled,
-.run-pill.run-starting,
-.run-pill.run-working,
-.run-pill.run-waiting_input,
-.run-pill.run-queued,
-.run-pill.run-rate_limited,
-.run-pill.run-done,
-.run-pill.run-handed_off,
-.run-pill.run-failed {
-  background: color-mix(in hsl, var(--tone) 12%, transparent);
-}
-
-.run-pill.run-waiting_input .dot {
-  animation: blink 0.9s infinite;
-}
 
 .run-row {
   border-left: 2px solid transparent;

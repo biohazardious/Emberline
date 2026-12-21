@@ -15,7 +15,7 @@ import { ErrorBoundary } from '../ErrorBoundary';
 import { SyncResolutionBanner } from '../HoldRecovery';
 import { PersonaBadge } from '../PersonaBadge';
 import { RunEventTimeline, RunFailureBanner } from '../RunInspector';
-import { RunStatePill } from '../RunStatePill';
+import { StatusLabel } from '../RunStatus';
 import { ico } from '../SectionState';
 import { Disclosure } from '../ui/Disclosure';
 import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
@@ -284,14 +284,7 @@ export function TicketDrawer({
             {ticket.key}
           </span>
           <PersonaBadge persona={persona} />
-          {run && (
-            <RunStatePill
-              state={run.state}
-              cancelled={run.cancelled}
-              autoRetry={run.autoRetry}
-              handedOffTo={run.handedOffTo}
-            />
-          )}
+          {run && <StatusLabel status={run.status} />}
           <div className="drawer-head-actions">
             <MoreMenu items={moreItems} ariaLabel="Ticket actions" />
             <button id="drawer-close" type="button" className="icon-btn" aria-label="Close" onClick={onClose}>

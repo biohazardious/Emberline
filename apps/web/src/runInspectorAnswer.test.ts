@@ -6,6 +6,7 @@ import { api } from './api';
 import type * as ApiModule from './api';
 import { RunInspector } from './components/RunInspector';
 import { apiRoutes, cleanup, click, getButton, pickFiles, renderDom, waitFor } from './domRender';
+import { testStatus } from './testStatus';
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiModule>()),
@@ -27,6 +28,7 @@ const run = {
   worktreePath: '',
   endedAt: '2026-10-18T12:00:00.000Z',
   stateChangedAt: '2026-10-18T12:00:00.000Z',
+  status: testStatus(),
   resumable: false,
   lastEvent: null,
   attention: { reason: 'held', detail: null, since: '2026-10-18T11:59:00.000Z', occurrence: 'r1:held:e1' },

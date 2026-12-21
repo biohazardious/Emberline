@@ -13,6 +13,7 @@ import { api, ApiRequestError } from './api';
 import type * as ApiModule from './api';
 import { cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
 import { ReviewPage } from './pages/ReviewPage';
+import { testStatus } from './testStatus';
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiModule>()),
@@ -53,6 +54,7 @@ const runDetail = {
   agent: 'claude',
   state: 'done',
   cancelled: false,
+  status: testStatus(),
   autoRetry: null,
   handedOffTo: null,
   branch: 'emberline/emb-21',

@@ -16,7 +16,7 @@ import { timeAgo } from '../time';
 import { ErrorBoundary } from './ErrorBoundary';
 import { HandoffMenu } from './QuotaLanes';
 import { FinalAnswer, LastScreen } from './RunOutcome';
-import { RunStatePill } from './RunStatePill';
+import { StatusLabel } from './RunStatus';
 import { Disclosure } from './ui/Disclosure';
 import { MoreMenu, type MoreMenuItem } from './ui/MoreMenu';
 import './fleet/fleet-ux.css';
@@ -212,12 +212,7 @@ export function FleetPane({
             aria-label={`Select ${run.title ?? 'run'} for a bulk prompt`}
           />
         )}
-        <RunStatePill
-          state={run.state}
-          cancelled={run.cancelled}
-          autoRetry={run.autoRetry}
-          handedOffTo={run.handedOffTo}
-        />
+        <StatusLabel status={run.status} />
         <button type="button" className="fleet-pane-title" onClick={onInspect}>
           {run.title ?? project?.name ?? 'Agent run'}
         </button>

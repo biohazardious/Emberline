@@ -13,6 +13,7 @@ import { IssueImportDialog } from './components/IssueImportDialog';
 import { apiRoutes, cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
 import { BoardPage } from './pages/BoardPage';
 import { visibleWordCount } from './uxDensity';
+import { testStatus } from './testStatus';
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiModule>()),
@@ -103,6 +104,7 @@ const runReview: Run = {
   predecessorRunId: null,
   handedOffTo: null,
   attention: null,
+  status: testStatus(),
   reviewReady: true,
 };
 

@@ -7,6 +7,7 @@ import type * as ApiModule from './api';
 import { RunEventTimeline } from './components/RunInspector';
 import { apiRoutes, cleanup, click, getButton, renderDom, waitFor } from './domRender';
 import { SettingsPage } from './pages/SettingsPage';
+import { testStatus } from './testStatus';
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiModule>()),
@@ -41,6 +42,7 @@ function makeRun(overrides: Partial<Run> = {}): Run {
     predecessorRunId: null,
     handedOffTo: null,
     attention: null,
+    status: testStatus(),
     reviewReady: true,
     ...overrides,
   };

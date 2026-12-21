@@ -115,7 +115,6 @@
   .sidebar-collapsed .sidebar.sidebar-open .sidebar-section-head,
   .sidebar-collapsed .sidebar.sidebar-open .sidebar-empty,
   .sidebar-collapsed .sidebar.sidebar-open .sidebar-quota span:not(.dot),
-  .sidebar-collapsed .sidebar.sidebar-open .nav-run .run-pill,
   .sidebar-collapsed .sidebar.sidebar-open .nav-run .persona-badge {
     display: revert;
   }

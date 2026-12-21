@@ -11,7 +11,7 @@ import {
   waitingTitle,
 } from '../ticketDeps';
 import { PERSONA_LIST, PersonaBadge } from './PersonaBadge';
-import { RunStatePill } from './RunStatePill';
+import { StatusLabel } from './RunStatus';
 import './board/board-ux.css';
 
 export const BOARD_COLUMNS: { status: TicketStatus; label: string; hint: string }[] = [
@@ -205,12 +205,7 @@ export function TicketCard({
         )}
         {run && (
           <div className="card-foot">
-            <RunStatePill
-              state={run.state}
-              cancelled={run.cancelled}
-              autoRetry={run.autoRetry}
-              handedOffTo={run.handedOffTo}
-            />
+            <StatusLabel status={run.status} />
             {conflictNote && <span className="card-conflict-note mono">{conflictNote}</span>}
           </div>
         )}

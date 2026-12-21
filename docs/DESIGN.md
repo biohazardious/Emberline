@@ -90,7 +90,9 @@ Every CLI has one `ProviderAdapter` (`packages/adapter-sdk`): Claude Code and th
 
 ### 3.4 Tickets and runs
 
-Ticket columns are `backlog`, `ready`, `in_progress`, `review` and `done`. A ticket can have many runs; the run's live state (queued, working, needs you, rate limited, failed) is shown on the card.
+Ticket columns are `backlog`, `ready`, `in_progress`, `review` and `done`. A ticket can have many runs.
+
+People see one status for a run, everywhere and in every notification: **Needs you**, **Ready to review**, **Working**, **Waiting** (always with what for and until when) or **Done**. Core derives it from the run, its ticket, holds, checks and usage windows (`apps/core/src/runs/status.ts`); the internal run state is never shown. A project takes the most urgent status of its runs. Work stays Ready to review until it is merged, dismissed or sent back; opening it only marks it as seen. Both facts are kept on the server.
 
 - Starting a ticket creates a `queued` run on its own git worktree (`/workspaces/.worktrees/<project>/<id>`) and branch (`emberline/<key>-<slug>`). Plain directories run in place.
 - The ticket stays `in_progress` while its run is queued, working or rate limited. A `Stop` hook moves it to `review`; a follow-up prompt moves it back.

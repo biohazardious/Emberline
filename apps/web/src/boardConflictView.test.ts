@@ -9,6 +9,7 @@ import { TicketCard } from './components/BoardCard';
 import { apiRoutes, cleanup, click, getButton, renderDom, waitFor } from './domRender';
 import { BoardPage } from './pages/BoardPage';
 import { Toasts } from './toast';
+import { testStatus } from './testStatus';
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiModule>()),
@@ -81,6 +82,7 @@ function makeRun(overrides: Partial<Run> = {}): Run {
     predecessorRunId: null,
     handedOffTo: null,
     attention: null,
+    status: testStatus(),
     reviewReady: true,
     ...overrides,
   };

@@ -3,7 +3,7 @@ import { ArrowLeft, GitCompareArrows, RotateCw } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { ErrorBoundary, ViewErrorBanner } from '../components/ErrorBoundary';
-import { RunStatePill } from '../components/RunStatePill';
+import { StatusLabel } from '../components/RunStatus';
 import { type ConnectionState, TerminalView } from '../components/TerminalView';
 import { useRuns } from '../hooks/liveData';
 import { useGoBack } from '../hooks/navigation';
@@ -33,14 +33,7 @@ export function TerminalPage({ id }: { id: string }) {
           <ArrowLeft className="icon" aria-hidden />
         </button>
         <h1 className="terminal-title">{info?.title ?? 'Terminal'}</h1>
-        {run ? (
-          <RunStatePill
-            state={run.state}
-            cancelled={run.cancelled}
-            autoRetry={run.autoRetry}
-            handedOffTo={run.handedOffTo}
-          />
-        ) : null}
+        {run ? <StatusLabel status={run.status} /> : null}
         <span className={`pill pill-${state}`}>
           <span className="dot" />
           {STATE_LABEL[state]}

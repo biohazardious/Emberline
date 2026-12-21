@@ -6,7 +6,7 @@ import { api, errorMessage } from '../api';
 import { HANDOFF_STATES } from '../handoffCandidates';
 import { HoldRecovery, useHoldAnswer } from './HoldRecovery';
 import { HandoffMenu } from './QuotaLanes';
-import { RunStatePill } from './RunStatePill';
+import { StatusLabel } from './RunStatus';
 import { RunEventTimeline } from './runInspector/RunEventTimeline';
 import { RunFailureBanner } from './runInspector/RunFailureBanner';
 import {
@@ -123,12 +123,7 @@ export function RunInspector({
     <aside className="dock-inspector" aria-label="Run inspector">
       <header className="dock-head">
         <div className="dock-head-main">
-          <RunStatePill
-            state={run.state}
-            cancelled={run.cancelled}
-            autoRetry={run.autoRetry}
-            handedOffTo={run.handedOffTo}
-          />
+          <StatusLabel status={run.status} />
           <strong className="dock-title">{run.title ?? projectName ?? 'Agent run'}</strong>
         </div>
         <div className="dock-head-actions">

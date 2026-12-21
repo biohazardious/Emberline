@@ -8,6 +8,7 @@ import { apiRoutes, cleanup, click, deferred, getButton, renderDom, settle, wait
 import { PRUNE_FAILED_TEXT, PRUNE_PENDING_TEXT } from './gcSummary';
 import { liveKeys } from './hooks/liveData';
 import { Dashboard } from './pages/Dashboard';
+import { testStatus } from './testStatus';
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiModule>()),
@@ -27,6 +28,7 @@ const run = {
   worktreePath: '/workspaces/shop/.worktrees/r1',
   endedAt: '2026-10-23T11:00:00.000Z',
   stateChangedAt: '2026-10-23T11:00:00.000Z',
+  status: testStatus(),
   lastEvent: 'stop',
   resumable: false,
   attention: null,

@@ -79,7 +79,8 @@ export function computeStatus(run: StatusRun, facts: StatusFacts = NO_STATUS_FAC
   if (run.handedOffTo) return make('done', 'handed_off');
   if (run.cancelled) return make('done', 'stopped');
   const finished = run.state === 'done' || run.state === 'failed';
-  if (finished && current(facts.resolvedAt) && facts.resolution) return make('done', facts.resolution);
+  if (finished && current(facts.resolvedAt) && facts.resolution)
+    return make('done', facts.resolution, { since: facts.resolvedAt!.toISOString() });
 
   const attention = run.attention;
   if (attention && attention.reason !== 'rate_limited')

@@ -18,6 +18,7 @@ import { AppSidebar } from './components/AppSidebar';
 import { CommandPalette } from './components/CommandPalette';
 import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, typeInto, waitFor } from './domRender';
 import type * as LiveData from './hooks/liveData';
+import { testStatus } from './testStatus';
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiModule>()),
@@ -86,6 +87,7 @@ function makeRun(id: string, overrides: Partial<Run> = {}): Run {
     endedAt: null,
     resumable: true,
     cancelled: false,
+    status: testStatus(),
     model: 'opus',
     credential: 'login',
     routes: [{ agent: 'claude', model: 'opus', credential: 'login' }],

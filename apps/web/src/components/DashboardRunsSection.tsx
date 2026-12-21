@@ -24,7 +24,7 @@ import { SearchInput } from './BoardFilterBar';
 import { ViewErrorBanner, ViewLoadingState } from './ErrorBoundary';
 import { modeHint, PermissionModePicker } from './PermissionModePicker';
 import { PersonaBadge, PersonaPicker, TaskTemplateBar } from './PersonaBadge';
-import { RunStatePill } from './RunStatePill';
+import { StatusLabel } from './RunStatus';
 import { Disclosure } from './ui/Disclosure';
 import { HelpHint } from './ui/HelpHint';
 import '../pages/dashboard-ux.css';
@@ -203,12 +203,7 @@ function RunRow({
     Boolean(run.endedAt) && run.worktreePath.includes('/.worktrees/') && run.lastEvent !== 'worktree_pruned';
   const body = (
     <>
-      <RunStatePill
-        state={run.state}
-        cancelled={run.cancelled}
-        autoRetry={run.autoRetry}
-        handedOffTo={run.handedOffTo}
-      />
+      <StatusLabel status={run.status} />
       <PersonaBadge persona={run.persona} />
       <span className="row-title">{run.title ?? projectName ?? 'project'}</span>
       {run.title && projectName && <span className="badge">{projectName}</span>}

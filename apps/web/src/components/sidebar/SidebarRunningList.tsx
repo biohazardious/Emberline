@@ -1,6 +1,6 @@
 import type { Project, Run } from '@emberline/protocol';
 import { PersonaBadge } from '../PersonaBadge';
-import { RunStatePill } from '../RunStatePill';
+import { StatusLabel } from '../RunStatus';
 
 export function SidebarRunningList({
   activeRuns,
@@ -35,12 +35,7 @@ export function SidebarRunningList({
                 <span className={`dot run-${r.state}`} />
                 <span className="nav-label">{title}</span>
                 {r.persona && r.persona !== 'coder' && <PersonaBadge persona={r.persona} />}
-                <RunStatePill
-                  state={r.state}
-                  cancelled={r.cancelled}
-                  autoRetry={r.autoRetry}
-                  handedOffTo={r.handedOffTo}
-                />
+                <StatusLabel status={r.status} />
               </button>
             </li>
           );

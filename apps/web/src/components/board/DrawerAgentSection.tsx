@@ -13,7 +13,7 @@ import {
   STAGE_TEMPLATES,
 } from '../RunInspector';
 import { BuildOutputsList } from '../RunOutcome';
-import { RunStatePill } from '../RunStatePill';
+import { StatusLabel } from '../RunStatus';
 import { Disclosure } from '../ui/Disclosure';
 import type { DrawerCtx } from './boardMeta';
 
@@ -41,12 +41,7 @@ export function AttemptChain({ run }: { run: Run }) {
                   {formatAgentDisplayName(p.agent)}
                   {p.model ? ` · ${p.model}` : ''}
                 </span>{' '}
-                <RunStatePill
-                  state={p.state}
-                  cancelled={p.cancelled}
-                  autoRetry={p.autoRetry}
-                  handedOffTo={p.handedOffTo}
-                />{' '}
+                <StatusLabel status={p.status} />{' '}
                 <Link href={`/runs/${id}/review`} className="mono">
                   {id.slice(0, 8)}
                 </Link>

@@ -33,6 +33,7 @@ import { ScheduledJobsPanel } from './components/ScheduledJobsPanel';
 import { apiRoutes, cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
 import { Dashboard } from './pages/Dashboard';
 import { visibleWordCount } from './uxDensity';
+import { testStatus } from './testStatus';
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiModule>()),
@@ -246,6 +247,7 @@ const sampleRun: Run = {
   endedAt: '2026-11-12T00:05:00.000Z',
   resumable: false,
   cancelled: false,
+  status: testStatus(),
   attention: null,
   reviewReady: true,
 } as unknown as Run;

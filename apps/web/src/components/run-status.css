@@ -1,0 +1,66 @@
+/* The one status mark. Ember means "needs you"; the others are neutral and differ in shape. */
+.status-mark {
+  flex: none;
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+}
+
+.status-mark-needs_you {
+  background: var(--ember-1);
+  border-radius: 2px;
+  transform: rotate(45deg) scale(0.86);
+}
+
+.status-mark-ready {
+  border: 2.5px solid var(--text);
+  border-radius: 50%;
+}
+
+.status-mark-working {
+  border: 2px solid var(--control);
+  border-top-color: var(--text);
+  border-radius: 50%;
+  animation: status-turn 1.4s linear infinite;
+}
+
+.status-mark-waiting {
+  border: 2px dashed var(--control);
+  border-radius: 50%;
+}
+
+.status-mark-done {
+  background: var(--control);
+  border-radius: 50%;
+  transform: scale(0.6);
+}
+
+@keyframes status-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-mark-working {
+    animation: none;
+  }
+}
+
+.status-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.status-label-needs_you {
+  color: var(--ember-2);
+}
+
+.status-label-ready {
+  color: var(--text);
+}
