@@ -138,11 +138,12 @@ export function headlessAskProblem(
   return `${displayName} runs without a terminal to answer in, so in ${label} mode it would refuse every command without telling anyone. Start it in Autonomous mode, or pick another agent.`;
 }
 
-/** The task of a prompt that {@link decorateWithPersona} framed; any other prompt as it is. */
+/** The task of a prompt that {@link decorateWithPersona} framed, and what leads it; any other prompt as it is. */
 export function withoutPersona(prompt: string): string {
   const task = '\n\n---\nTask:\n';
-  const at = prompt.startsWith('[Role: ') ? prompt.indexOf(task) : -1;
-  return at < 0 ? prompt : prompt.slice(at + task.length);
+  const lead = prompt.startsWith('[Role: ') ? 0 : prompt.indexOf('\n\n[Role: ') + 2;
+  const at = lead === 1 ? -1 : prompt.indexOf(task, lead);
+  return at < 0 ? prompt : prompt.slice(0, lead) + prompt.slice(at + task.length);
 }
 
 /** The prompt framing every CLI without a system-prompt flag shares: role, rules, then the task. */

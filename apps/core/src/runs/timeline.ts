@@ -1,3 +1,4 @@
+import { COMPLETION_INSTRUCTION } from '@emberline/adapter-claude';
 import {
   type HookPayloadLike,
   TimelineBuilder,
@@ -12,7 +13,16 @@ import type { RunTimeline } from '@emberline/protocol';
 import { createHash } from 'node:crypto';
 import { type FileHandle, open, realpath } from 'node:fs/promises';
 import { StringDecoder } from 'node:string_decoder';
+import { DOCKER_PROMPT_PARAGRAPH } from '../docker/engine.js';
 import { isAcceptableTranscriptPath, MAX_TRANSCRIPT_BYTES } from './transcript-usage.js';
+
+/** A prompt as the person wrote it: without the role and the instructions Emberline adds for the agent. */
+function asWritten(prompt: string): string {
+  let text = withoutPersona(prompt).trimEnd();
+  for (const added of [COMPLETION_INSTRUCTION, DOCKER_PROMPT_PARAGRAPH])
+    if (text.endsWith(added)) text = text.slice(0, -added.length).trimEnd();
+  return text;
+}
 
 /** Read in pieces, so a long log never holds the event loop for its whole length. */
 const CHUNK_BYTES = 1024 * 1024;
@@ -173,7 +183,7 @@ export function timelineFromHooks(
   const words = (value: string) => value.replace(/\s+/g, ' ').trim();
   /** Emberline's record of a prompt and the CLI's hook for it are one turn, whichever came first. */
   const begin = (raw: string, at: string) => {
-    const prompt = withoutPersona(raw);
+    const prompt = asWritten(raw);
     const last = builder.turns.at(-1);
     const untouched = last && last.endedAt === null && last.steps.length === 0 && last.answer === null;
     if (untouched && (!prompt || (last.prompt !== null && words(last.prompt) === words(prompt)))) return;
@@ -184,7 +194,7 @@ export function timelineFromHooks(
     const at = event.at.toISOString();
     switch (event.type) {
       case 'launching':
-        if (run.prompt) builder.start(withoutPersona(run.prompt), at);
+        if (run.prompt) builder.start(asWritten(run.prompt), at);
         break;
       case 'respawning':
       case 'prompt_sent':
@@ -262,6 +272,7 @@ export function presentTurns(
     const stopped = back === 0 && turn.endedAt === null ? options.stoppedAt : null;
     let shown: TimelineTurn = {
       ...turn,
+      prompt: turn.prompt === null ? null : asWritten(turn.prompt),
       endedAt: turn.endedAt ?? stopped,
       steps: turn.steps.map((step) => ({
         ...step,

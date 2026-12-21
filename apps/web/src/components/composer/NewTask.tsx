@@ -63,8 +63,12 @@ export function NewTask({
   const [busy, setBusy] = useState<'start' | 'save'>();
   const sending = useRef(false);
   const box = useRef<HTMLTextAreaElement>(null);
-  // A prepared text or a draft is continued, so the cursor goes after it.
-  useEffect(() => box.current?.setSelectionRange(box.current.value.length, box.current.value.length), []);
+  // The dialog focuses its first button. A prepared text or a draft is continued, so the cursor goes after it.
+  useEffect(() => {
+    const field = box.current;
+    field?.focus();
+    field?.setSelectionRange(field.value.length, field.value.length);
+  }, []);
   const [error, setError] = useState<string>();
   const templates = useApi<TaskTemplate[]>('/api/factory/templates', 60_000);
   const persona = choices.plan ? 'product_owner' : choices.persona;
@@ -173,7 +177,6 @@ export function NewTask({
           ref={box}
           className="input"
           rows={4}
-          autoFocus
           aria-label="What should be done?"
           placeholder={
             choices.plan

@@ -1,8 +1,10 @@
-import { claudeTimeline } from '@emberline/adapter-claude';
+import { claudeTimeline, COMPLETION_INSTRUCTION } from '@emberline/adapter-claude';
+import { decorateWithPersona } from '@emberline/adapter-sdk';
 import { appendFileSync, mkdirSync, mkdtempSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { DOCKER_PROMPT_PARAGRAPH } from './docker/engine.js';
 import { presentTurns, SessionLogs, timelineFromHooks } from './runs/timeline.js';
 import { maskSecrets } from './secrets/patterns.js';
 import { rmTemp } from './test-rm.js';
@@ -113,6 +115,24 @@ describe('a timeline from hooks', () => {
       ['typed', null],
     ]);
   });
+});
+
+it('shows the task as the person wrote it, without what Emberline adds for the agent', async () => {
+  const persona = { roleTitle: 'Coder', systemPrompt: 'Write code.', rules: 'Be brief.' };
+  const task = 'EL-1: Add a theme\n\nDark first.';
+  const sent = `${decorateWithPersona(task, persona)}\n\n${DOCKER_PROMPT_PARAGRAPH}\n\n${COMPLETION_INSTRUCTION}`;
+  const shown = { worktree: null, stoppedAt: null };
+  writeFileSync(file, line('user', sent));
+  const read = await new SessionLogs(root).read(file, claudeTimeline, options);
+  if ('problem' in read) throw new Error(read.problem);
+  expect(presentTurns(read, shown).turns.map((t) => t.prompt)).toEqual([task]);
+  // The CLI's hook repeats the whole text: still the one turn.
+  const at = new Date('2026-12-01T10:00:00Z');
+  const hooks = timelineFromHooks({ agent: 'claude', prompt: task }, [
+    { id: 1, at, type: 'launching', payload: {} },
+    { id: 2, at, type: 'UserPromptSubmit', payload: { prompt: `Setup failed.\n\n${sent}` } },
+  ]);
+  expect(hooks.turns.map((t) => t.prompt)).toEqual([task, `Setup failed.\n\n${task}`]);
 });
 
 it('presents paths relative to the worktree, closes a stopped turn and stays in size', async () => {
