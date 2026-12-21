@@ -11,13 +11,16 @@
  *   [e2e:append:NAME] appends a `NAME` target to Makefile and a `NAME` section to PROJECT.md (both files exist in main)
  *   [e2e:limit]   hits a usage limit once; after the reset it gets "Continue where you left off." and finishes
  *
+ * It keeps a session log where Claude Code keeps its own, so a run's Activity has turns, steps and an answer.
+ *
  * A prompt without a marker behaves like [e2e:work]. Called with --json-schema (`claude -p … --output-format
  * json`, as the release-notes draft calls it), it prints the CLI's result envelope instead: the
  * release-notes answer in `structured_output`, or an error for any other schema.
  * Test-only: the runner image has no real Claude here.
  */
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, existsSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import path from 'node:path';
 
 /** One structured answer and out: no run, no hooks. */
@@ -70,14 +73,49 @@ const hook = (event, payload = {}) =>
 const complete = (summary, blockers = []) =>
   post(`/api/internal/runs/${runId}/complete`, { summary, handoff: 'see the commit', blockers });
 
+const sessionId = `fake-${runId}`;
+const logDir = path.join(homedir(), '.claude', 'projects', process.cwd().replace(/[^a-zA-Z0-9]/g, '-'));
+const sessionLog = path.join(logDir, `${sessionId}.jsonl`);
+let entries = 0;
+/** One line of the session log, in the shape Claude Code writes. */
+function log(role, content) {
+  entries += 1;
+  const line = {
+    parentUuid: entries > 1 ? `${runId}-${entries - 1}` : null,
+    isSidechain: false,
+    type: role,
+    uuid: `${runId}-${entries}`,
+    timestamp: new Date().toISOString(),
+    userType: 'external',
+    cwd: process.cwd(),
+    sessionId,
+    message:
+      role === 'user'
+        ? { role, content }
+        : { id: `msg_${entries}`, type: 'message', role, model: 'fake', content, stop_reason: null },
+  };
+  mkdirSync(logDir, { recursive: true });
+  appendFileSync(sessionLog, `${JSON.stringify(line)}\n`, { mode: 0o600 });
+}
+const say = (text) => log('assistant', [{ type: 'text', text }]);
+function step(name, input, output, failed = false) {
+  const id = `toolu_${entries}`;
+  log('assistant', [{ type: 'tool_use', id, name, input }]);
+  log('user', [{ type: 'tool_result', tool_use_id: id, content: output, is_error: failed }]);
+}
+
 function commitFile(name, content) {
-  if (content !== null) writeFileSync(name, content);
+  if (content !== null) {
+    writeFileSync(name, content);
+    step('Write', { file_path: path.resolve(name), content }, 'File created');
+  }
   const git = (...args) =>
     execFileSync('git', ['-c', 'user.email=agent@e2e', '-c', 'user.name=e2e agent', ...args], {
       stdio: 'ignore',
     });
   git('add', name);
   git('commit', '-q', '-m', `e2e: add ${name}`);
+  step('Bash', { command: `git commit -m 'e2e: add ${name}'` }, `e2e: add ${name}`);
 }
 
 /** What a person typed into this terminal: waits for input, then for a quiet moment after the last chunk. */
@@ -99,6 +137,8 @@ function nextInput() {
 }
 
 async function finish(summary, blockers = []) {
+  step('Bash', { command: 'npm test' }, 'Tests  12 passed (12)');
+  say(`**${summary}.** The change is committed on this branch.`);
   await complete(summary, blockers);
   await hook('Stop');
 }
@@ -110,9 +150,11 @@ console.log(`fake claude ready (${mode}${resumed ? ', resumed' : ''})`);
 async function main() {
   if (!resumed) {
     await post(`/api/internal/runs/${runId}/completion-tool`);
-    await hook('SessionStart', { session_id: `fake-${runId}` });
+    await hook('SessionStart', { session_id: sessionId, transcript_path: sessionLog });
   }
   await hook('UserPromptSubmit');
+  log('user', prompt);
+  say('I will look at the code first.');
 
   if (mode === 'limit' && !existsSync(limitMarker)) {
     writeFileSync(limitMarker, 'hit');
@@ -174,8 +216,9 @@ async function main() {
 /** A finished run keeps its terminal like a real CLI: every later prompt (review feedback) is a new turn. */
 async function followUps() {
   for (;;) {
-    await nextInput();
+    const text = await nextInput();
     await hook('UserPromptSubmit');
+    log('user', text.replaceAll('\u001b[200~', '').replaceAll('\u001b[201~', '').trim());
     await finish('Addressed the feedback');
   }
 }

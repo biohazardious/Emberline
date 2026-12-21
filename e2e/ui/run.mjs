@@ -22,11 +22,12 @@ import {
 const REPO = `ui-app-${Date.now().toString(36)}`;
 let project;
 
-/** Creates a ticket in Backlog through the board's form and returns its card locator and key. */
+/** Saves a task to the Backlog with the New task box and returns its card. */
 async function addTicket(page, title) {
   await page.goto(`${new URL(page.url()).origin}/projects/${project.id}/tasks`);
-  await page.locator('#ticket-title').fill(title);
-  await page.locator('#ticket-add').click();
+  await page.locator('#new-task').click();
+  await page.getByRole('textbox', { name: 'What should be done?' }).fill(title);
+  await page.getByRole('button', { name: 'Save for later' }).click();
   const card = page.getByRole('listitem', { name: new RegExp(title.replace(/[[\]]/g, '\\$&')) });
   await card.waitFor();
   return card;
@@ -37,15 +38,12 @@ const ticketByTitle = async (title) =>
 const latestRun = async (ticketId) =>
   (await api('GET', '/api/runs')).json.find((r) => r.ticketId === ticketId);
 
-/** Opens the ticket's drawer and starts its run. */
+/** Opens the saved task and starts it, which leads to its run; then goes back to the board. */
 async function startTicket(page, card) {
   await card.click();
-  await page
-    .getByRole('button', { name: /^Start/ })
-    .first()
-    .click();
-  const confirm = page.getByRole('button', { name: /^Start anyway|^Confirm/ });
-  if (await confirm.isVisible().catch(() => false)) await confirm.click();
+  await page.locator('#drawer-start').click();
+  await page.waitForURL(/\/runs\//);
+  await page.goto(`${origin(page)}/projects/${project.id}/tasks`);
 }
 
 const origin = (page) => new URL(page.url()).origin;
@@ -60,11 +58,16 @@ async function seeInColumn(page, title, status) {
   await page.locator(`#col-${status}`).getByText(title).waitFor();
 }
 
-/** A person merges a reviewed ticket: the drawer's "Mark done" merges the run's branch into main. */
-async function markDone(page, title) {
+/** From the board, a card with a run opens the run; Review shows its changes, and Merge merges them. */
+async function openChanges(page, title) {
   await page.goto(`${origin(page)}/projects/${project.id}/tasks`);
   await page.locator(`#col-review`).getByText(title).click();
-  await page.locator('#drawer-done').click();
+  await page.waitForURL(/\/runs\//);
+  await page.getByRole('link', { name: /^Changes/ }).click();
+}
+async function mergeRun(page, title) {
+  await openChanges(page, title);
+  await page.getByRole('button', { name: 'Merge', exact: true }).click();
 }
 
 await signInApi();
@@ -126,12 +129,15 @@ await scenario('ticket: the card follows the agent from Backlog to Done', async 
   await hasClass(card, /card-live/);
   await page.locator('#col-in_progress').getByText(title).waitFor();
   await seeInColumn(page, title, 'review');
-  await markDone(page, title);
-  await until(
-    async () => (await ticketByTitle(title))?.status === 'done',
-    'the merged ticket never reached Done',
-  );
-  await page.locator('#col-done').getByText(title).waitFor();
+  await openChanges(page, title);
+  await page.getByRole('link', { name: 'Activity', exact: true }).click();
+  const turn = page.locator('.run-activity');
+  await turn.getByText('Finished work.').waitFor();
+  await turn.getByText('Tests passed').waitFor();
+  await turn.getByText(/^Worked for/).click();
+  await turn.getByText('npm test').first().waitFor();
+  await mergeRun(page, title);
+  await seeInColumn(page, title, 'done');
   assert.equal(await mainFile(project.id, 'e2e-work.txt'), 'work\n');
 });
 
@@ -179,7 +185,7 @@ await scenario('home: a question is answered in one click plus the answer', asyn
     async () => (await latestRun(run.ticketId)).attention === null,
     'the answered run still needs a person',
   );
-  await markDone(page, title);
+  await mergeRun(page, title);
   await until(
     async () => (await ticketByTitle(title))?.status === 'done',
     'the answered ticket never reached Done',
@@ -205,13 +211,38 @@ await scenario('phone: answer, review and merge at 390 px', async (page) => {
   await page.locator('.review-file-item', { hasText: 'e2e-ask-sofa.txt' }).first().waitFor();
   await fitsWidth(page, 'the review');
 
-  await page.goto(`${origin(page)}/projects/${project.id}/tasks`);
-  await page.locator('#col-review').getByText(title).click();
-  await page.getByRole('button', { name: 'Accept and merge' }).waitFor();
-  await fitsWidth(page, 'the open task');
-  await page.getByRole('button', { name: 'Accept and merge' }).click();
+  await page.getByRole('link', { name: 'Activity', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Message to the agent' }).waitFor();
+  await fitsWidth(page, 'the activity');
+  await page.getByRole('link', { name: 'Review', exact: true }).click();
+  await page.getByRole('button', { name: 'Merge', exact: true }).click();
   await until(async () => (await ticketByTitle(title))?.status === 'done', 'the ticket never merged');
   assert.match((await mainFile(project.id, 'e2e-ask-sofa-answered.txt')) ?? '', /Use SQLite here too/);
+});
+
+await scenario('new task: N opens it, a draft survives, Start leads to the run', async (page) => {
+  const title = 'Straight to work [e2e:work:now]';
+  await page.goto(`${origin(page)}/`);
+  await page.getByRole('heading', { name: 'Home', level: 1 }).waitFor();
+  await page.keyboard.press('n');
+  const box = page.getByRole('dialog', { name: 'New task' });
+  await box.getByRole('textbox', { name: 'What should be done?' }).fill(title);
+  await page.reload();
+  await page.getByRole('heading', { name: 'Home', level: 1 }).waitFor();
+  await page.keyboard.press('n');
+  assert.equal(await box.getByRole('textbox', { name: 'What should be done?' }).inputValue(), title);
+  await page.keyboard.press('Control+Enter');
+  await page.waitForURL(/\/runs\//);
+  await page.getByRole('heading', { name: title, level: 1 }).waitFor();
+  // Every view of the run keeps the same head, and looking at them types nothing into the agent.
+  for (const view of ['Terminal', 'Changes', 'Activity']) {
+    await page.getByRole('link', { name: new RegExp(`^${view}`) }).click();
+    await page.getByRole('heading', { name: title, level: 1 }).waitFor();
+  }
+  await page.getByRole('link', { name: 'Review', exact: true }).click();
+  await page.locator('.review-file-item', { hasText: 'e2e-work-now.txt' }).first().waitFor();
+  await page.getByRole('button', { name: 'Merge', exact: true }).click();
+  await until(async () => (await ticketByTitle(title))?.status === 'done', 'the task never merged');
 });
 
 await scenario('review: a blocking comment closes the merge gate until it is resolved', async (page) => {
@@ -229,7 +260,7 @@ await scenario('review: a blocking comment closes the merge gate until it is res
     30_000,
   ).catch(() => undefined);
 
-  await page.goto(`${new URL(page.url()).origin}/runs/${run.id}/review`);
+  await page.goto(`${new URL(page.url()).origin}/runs/${run.id}?view=changes`);
   await page.locator('.review-file-item', { hasText: 'e2e-review.txt' }).click();
   await page.getByRole('button', { name: 'Add file comment' }).click();
   // The file tree's filter has a "Blocking (n)" radio too: pick the comment's own Priority group.
@@ -256,16 +287,16 @@ await scenario('review: a blocking comment closes the merge gate until it is res
   await seeInColumn(page, title, 'review');
   assert.equal(await mainFile(project.id, 'e2e-review.txt'), null, 'nothing merged while the gate is closed');
 
-  await markDone(page, title);
+  await mergeRun(page, title);
   await page.getByRole('button', { name: 'Merge anyway' }).waitFor();
   assert.equal(await mainFile(project.id, 'e2e-review.txt'), null, 'a refused merge changes nothing');
 
-  await page.goto(`${new URL(page.url()).origin}/runs/${run.id}/review`);
+  await page.goto(`${new URL(page.url()).origin}/runs/${run.id}?view=changes`);
   await page.getByRole('button', { name: /^Request changes/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Send', exact: true }).click();
   await page.getByRole('button', { name: 'Mark resolved' }).click();
   await page.getByText('merge gate stays closed').waitFor({ state: 'hidden' });
-  await markDone(page, title);
+  await mergeRun(page, title);
   await until(
     async () => (await ticketByTitle(title))?.status === 'done',
     'the resolved ticket never merged',
@@ -293,8 +324,8 @@ await scenario('quota: a usage limit pauses the run and it resumes by itself', a
   );
   await seeInColumn(page, title, 'review');
   assert.equal(paused.id, (await latestRun(ticket.id)).id, 'the same run resumed');
-  await markDone(page, title);
-  await page.locator('#col-done').getByText(title).waitFor();
+  await mergeRun(page, title);
+  await seeInColumn(page, title, 'done');
   assert.equal(await mainFile(project.id, 'e2e-limit.txt'), 'limit\n');
 });
 
@@ -305,12 +336,10 @@ await scenario(
     const cards = [];
     for (const title of titles) cards.push(await addTicket(page, title));
     await startTicket(page, cards[0]);
-    // The first ticket's drawer stays open over the board: back to the board for the second card.
-    await page.goto(`${origin(page)}/projects/${project.id}/tasks`);
     await startTicket(page, cards[1]);
     for (const title of titles) await seeInColumn(page, title, 'review');
     for (const title of titles) {
-      await markDone(page, title);
+      await mergeRun(page, title);
       await until(
         async () => (await ticketByTitle(title))?.status === 'done',
         `${title} never reached Done (the second merge conflicts and must self-heal)`,
