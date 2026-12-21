@@ -40,7 +40,7 @@ try {
 }
 const notices = new NoticeService(db);
 // Once secrets open, before any service reads settings: what an older core stored for
-// Gemini CLI is rewritten once (and told once in the Inbox). A failure must not stop the start.
+// Gemini CLI is rewritten once (and told once in a notice). A failure must not stop the start.
 let retireGeminiError: unknown;
 try {
   retireGemini(db, { now: new Date(), notices });

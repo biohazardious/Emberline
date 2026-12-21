@@ -24,9 +24,9 @@ import './runInspector/run-inspector.css';
 
 interface Props {
   run: Run;
-  /** The caller opens the Answer dialog itself (with this start text): the Inbox, and the run dock through `useHoldAnswer`. */
+  /** The caller opens the Answer dialog itself (with this start text): Home, and the run dock through `useHoldAnswer`. */
   onAnswer?: (initialText: string) => void;
-  /** Leaves out the hold's label, for a row that shows it already (the Inbox). */
+  /** Leaves out the hold's label, for a row that shows it already. */
   hideLabel?: boolean;
   /** Without these the suggestion is not offered; the ticket link takes their place. */
   onDiscard?: () => Promise<void> | void;
@@ -58,7 +58,7 @@ export function SyncResolutionBanner({
   );
 }
 
-/** The held run's recovery (`GET /api/runs/:id/recovery`), shared by the hold block and the Inbox's Answer. */
+/** The held run's recovery (`GET /api/runs/:id/recovery`), shared by the hold block and Home's Answer. */
 export function useRunRecovery(run: Run) {
   return useQuery({
     queryKey: ['run-recovery', run.id],

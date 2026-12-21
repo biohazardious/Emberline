@@ -118,7 +118,7 @@ export function buildHookSettings(
   }
   const base = {
     hooks,
-    // Classic renderer: Emberline reads the agent's screen (limit banners, Fleet thumbnails), and any
+    // Classic renderer: Emberline reads the agent's screen (limit banners), and any
     // value here also suppresses the "Try the new fullscreen renderer?" dialog mid-turn.
     tui: 'default',
     spinnerTipsEnabled: false,

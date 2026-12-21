@@ -728,7 +728,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
 
   /**
    * Holds each upgrade candidate still in that state, whatever its project's chain does meanwhile: a
-   * `pipeline_interrupted` hold shows it in the Inbox, and the agent's next stop runs its checks
+   * `pipeline_interrupted` hold shows it on Home, and the agent's next stop runs its checks
    * again. One that worked or finished again since it was taken (its own pass decides) is not.
    */
   private holdUpgradeCandidates(): void {

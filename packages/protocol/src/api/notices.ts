@@ -1,10 +1,10 @@
-/** API contracts: Inbox notices, the second kind of Inbox item besides runs. */
+/** API contracts: notices, news about Emberline itself beside the runs. */
 import { z } from 'zod';
 
 export const NoticeKind = z.enum(['new_models', 'models_unread', 'fable_now_fable', 'gemini_removed']);
 export type NoticeKind = z.infer<typeof NoticeKind>;
 
-/** A note for the Inbox that needs no action; it is never counted in the topbar's "need you". */
+/** A note that needs no action; it is never counted in "need you". */
 export const Notice = z.object({
   id: z.string(),
   kind: NoticeKind,

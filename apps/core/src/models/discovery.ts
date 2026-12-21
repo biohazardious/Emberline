@@ -1,6 +1,6 @@
 /**
  * Model discovery: one job per provider reads the models its CLI offers (a listing command, or the
- * `/model` picker read from a background terminal) and folds them into the catalog, with an Inbox
+ * `/model` picker read from a background terminal) and folds them into the catalog, with a
  * notice for new models and for a list that could not be read.
  *
  * Jobs run in the runner, one at a time, each with a hard timeout, in a fixed scratch folder under

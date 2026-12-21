@@ -1,6 +1,6 @@
 /**
  * Until this release a Claude route on Fable launched `--model opus`, so Fable never ran. From now
- * on it runs as Fable; one Inbox notice after the upgrade names the routes that change, so the
+ * on it runs as Fable; one notice after the upgrade names the routes that change, so the
  * person can move them back to Opus.
  */
 import { PERSONA_CATALOG } from '@emberline/adapter-claude';

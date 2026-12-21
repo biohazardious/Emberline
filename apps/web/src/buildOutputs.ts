@@ -92,7 +92,7 @@ export function clampQuotaGb(value: string): number {
 }
 
 /**
- * Fleet badge: where it links and what it says; null when the run has no outputs. Counts the
+ * The outputs badge: where it links and what it says; null when the run has no outputs. Counts the
  * worktree's outputs, or, once there are none there (pruned), what its handoff chain archived.
  */
 export function outputsBadge(

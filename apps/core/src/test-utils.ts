@@ -47,7 +47,7 @@ export interface TestApp {
   tickets: TicketService;
   scheduler: Scheduler;
   presence: PresenceRegistry;
-  /** The server's Inbox notices. */
+  /** The server's notices. */
   notices: NoticeService;
   forge: ForgeService;
   /** The forge's fetch: tests assign `current` to fake the provider (the default is the global fetch). */

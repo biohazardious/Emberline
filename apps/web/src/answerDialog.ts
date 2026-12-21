@@ -94,7 +94,7 @@ export function clearDraft(runId: string): void {
 const ANSWERABLE: ReadonlySet<RunAttentionReason> = new Set(['question', 'permission', 'held', 'blocked']);
 
 /**
- * Whether the Inbox offers Answer: the run waits on a person, and a held run's recovery (once known)
+ * Whether Home offers Answer: the run waits on a person, and a held run's recovery (once known)
  * can still deliver a prompt. One that cannot gets the hold block's Copy fallback and its reason instead.
  */
 export const answerOffered = (

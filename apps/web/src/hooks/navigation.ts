@@ -13,7 +13,7 @@ export function useTrackPageViews(): void {
 }
 
 /**
- * "Back" that returns to the page the user came from (Settings, a board, Fleet, ...) and falls back
+ * "Back" that returns to the page the user came from (Settings, a project's tasks, ...) and falls back
  * to `fallback` when the page was opened directly.
  */
 export function useGoBack(fallback = '/'): () => void {

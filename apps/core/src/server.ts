@@ -87,7 +87,7 @@ export interface CoreDeps {
   scheduler: Scheduler;
   /** Which clients are looking at which run; a fresh registry when omitted. */
   presence?: PresenceRegistry;
-  /** Inbox notices (new models, unread model lists); built from `db` when omitted. */
+  /** Notices (new models, unread model lists); built from `db` when omitted. */
   notices?: NoticeService;
   /** Installs and updates the CLIs in the runner; built when omitted. */
   toolchain?: ToolchainService;

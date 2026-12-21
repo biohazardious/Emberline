@@ -88,7 +88,7 @@ const routeLabel = (r: Route) =>
 
 /**
  * "Continue with…" for a waiting run: its own chain, its persona's chain, then each enabled
- * provider's default route, as one select so it fits the Fleet card and the inspector header.
+ * provider's default route, as one select so it fits the inspector header.
  */
 export function HandoffMenu({ run }: { run: Run }) {
   const [error, setError] = useState<string | null>(null);

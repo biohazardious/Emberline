@@ -34,7 +34,7 @@ interface NoticeServiceEvents {
   change: [notices: Notice[]];
 }
 
-/** Inbox notices: new models, an unread model list, and the one-time Fable and Gemini CLI notices. Stored in settings. */
+/** Notices: new models, an unread model list, and the one-time Fable and Gemini CLI notices. Stored in settings. */
 export class NoticeService extends EventEmitter<NoticeServiceEvents> {
   constructor(private readonly db: Db) {
     super();

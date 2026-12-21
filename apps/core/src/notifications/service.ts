@@ -46,7 +46,7 @@ export interface NotificationMessage {
   tags?: string[];
 }
 
-/** A page quotes the start of the agent's text; the Inbox shows all of it. */
+/** A page quotes the start of the agent's text; Home shows all of it. */
 export const PAGE_BODY_MAX = 300;
 
 /** The page text for a run that needs a person, from its attention, at most PAGE_BODY_MAX characters. */

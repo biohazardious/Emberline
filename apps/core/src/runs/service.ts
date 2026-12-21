@@ -1680,22 +1680,6 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     }
   }
 
-  /**
-   * The last `lines` non-empty lines of the run's terminal as plain text (escape sequences
-   * stripped), for cheap Fleet thumbnails; null when the run has no live terminal.
-   */
-  async screenText(id: string, lines = 24): Promise<string | null> {
-    const screen = await this.screen(id);
-    if (screen === undefined) return null;
-    return stripVTControlCharacters(screen)
-      .replace(/\r/g, '\n')
-      .split('\n')
-      .map((line) => line.replace(/\s+$/, ''))
-      .filter((line) => line.trim().length > 0)
-      .slice(-lines)
-      .join('\n');
-  }
-
   private async spawnAgent(
     row: RunRow,
     options: { prompt?: string; resumeSessionId?: string; type: 'spawned' | 'resumed' },
@@ -4156,7 +4140,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
 
   /**
    * Garbage-collects completed/failed runs, closes lingering PTY sessions, and optionally prunes
-   * their `.worktrees` directories so Fleet Multiplexer and disk stay clean.
+   * their `.worktrees` directories so Home and the disk stay clean.
    */
   async garbageCollect(rawInput?: GarbageCollectRunsBody): Promise<GarbageCollectRunsResponse> {
     const body = GarbageCollectRunsBodySchema.parse(rawInput ?? {});

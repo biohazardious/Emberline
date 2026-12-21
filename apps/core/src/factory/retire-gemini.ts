@@ -1,7 +1,7 @@
 /**
  * Gemini CLI is no longer a provider. At every start this step rewrites what an older core stored
  * under its name (enabled providers, the default agent, route steps, the model catalog, quota
- * windows), ends the Gemini runs nothing can carry on, and posts one Inbox notice naming the routes
+ * windows), ends the Gemini runs nothing can carry on, and posts one notice naming the routes
  * that fell back. It works on the stored JSON as plain strings: `gemini` is not an `AgentId` any
  * more, so nothing here may index a map by it.
  */
