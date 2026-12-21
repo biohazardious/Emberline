@@ -54,14 +54,18 @@ Each has a recommendation, and the prototype and tickets assume it.
 6. **Stop is offered on runs whose turn is finished** but whose session is still open.
 7. **Dismissals live in one browser** (`emberline.attention.seen`), so phone and desktop disagree.
 
+8. **Roll back can lose work with one click.** In Overview → Checkpoints it runs `git reset --hard` on main
+   (`factory/checkpoints.ts:43`) with no confirmation and without taking the merge lock. Uncommitted edits are lost and
+   later merges leave the branch.
+
 **In the interface**
 
-8. Overview renders three sections with no visible tab (`?section=roadmap`, `automation`, `system`).
-9. Light theme text is below WCAG AA (4.5:1): white on the primary button 4.1, accent text 4.0, warnings 3.5, success 4.1.
-10. Touch targets on a phone are inconsistent: help buttons grow to 44 px while the menu button is 33×21, chips are 19 px high and most buttons are 24 px.
-11. Home-like filters exist three times (Overview, Inbox, Fleet), each with its own scope switch.
-12. The palette shows ⌘K on Linux and does not search answers.
-13. Review mixes styles: "Secrets: CLEAN", "MR/PR", "Inline Diff".
+9. Overview renders three sections with no visible tab (`?section=roadmap`, `automation`, `system`).
+10. Light theme text is below WCAG AA (4.5:1): white on the primary button 4.1, accent text 4.0, warnings 3.5, success 4.1.
+11. Touch targets on a phone are inconsistent: help buttons grow to 44 px while the menu button is 33×21, chips are 19 px high and most buttons are 24 px.
+12. Home-like filters exist three times (Overview, Inbox, Fleet), each with its own scope switch.
+13. The palette shows ⌘K on Linux and does not search answers.
+14. Review mixes styles: "Secrets: CLEAN", "MR/PR", "Inline Diff".
 
 ## 4. Where the code or the prototype suggests a change to the brief
 
@@ -264,6 +268,7 @@ list of what was removed, and a stop for approval.
 | 1.14   | Rewrite `PROJECT.md` §3.6 and the copy and density tests to the new rule                                                          | 1.9          |
 | 1.15   | Switches, help buttons and light theme contrast                                                                                   |              |
 | 1.16   | One source for the version, with a CI check of tag, changelog, packages and UI                                                    |              |
+| 1.17   | **Roll back main** moves to Git → Commits: confirmation, merge lock, refusal while there are uncommitted edits                    |              |
 
 ### Phase 2: run view and composer
 
@@ -299,8 +304,7 @@ list of what was removed, and a stop for approval.
 | 3.9    | Drawer only for tasks that have not started; others open their run      | 3.7        |
 | 3.10   | One **Merge when checks pass** setting, with migration                  | 3.1        |
 | 3.11   | Builds and Browser in Code and on the run; delete both pages            | 2.6        |
-| 3.12   | **Roll back main** moves to Git → Commits, with confirmation            | 1.12       |
-| 3.13   | Playwright: the full loop on desktop and phone                          | 3.6, 3.9   |
+| 3.12   | Playwright: the full loop on desktop and phone                          | 3.6, 3.9   |
 
 ### Phase 4: local models
 
