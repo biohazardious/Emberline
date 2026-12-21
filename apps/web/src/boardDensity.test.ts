@@ -160,8 +160,8 @@ describe('AC-6.5 word density budgets for BoardHeaderSection and TicketDrawer', 
 
     const h1s = container.querySelectorAll('h1');
     expect(h1s).toHaveLength(1);
-    expect(h1s[0]?.textContent).toBe('Emberline');
-    expect(header.textContent).toContain('2 tickets');
+    expect(h1s[0]?.textContent).toBe('Board');
+    expect(header.textContent).toContain('2 tasks');
 
     const primaries = container.querySelectorAll('.btn-primary');
     expect(primaries).toHaveLength(1);
@@ -219,7 +219,7 @@ describe('AC-6.5 word density budgets for BoardHeaderSection and TicketDrawer', 
 });
 
 describe('Board header MoreMenu, export dialog, and drawer disclosures', () => {
-  it('exposes Project settings, Demo and status, Open PROJECT.md, Import issues, Export CSV/JSON, and Seed starter backlog in MoreMenu', async () => {
+  it('exposes Start ready tasks, Open PROJECT.md, Import issues, Export CSV/JSON, and Seed starter backlog in MoreMenu', async () => {
     let seeded = 0;
     vi.mocked(api).mockImplementation(
       apiRoutes({
@@ -240,7 +240,7 @@ describe('Board header MoreMenu, export dialog, and drawer disclosures', () => {
       path: '/projects/p1/board',
     });
     await waitFor(() => {
-      expect(container.querySelector('h1')?.textContent).toBe('Emberline');
+      expect(container.querySelector('h1')?.textContent).toBe('Board');
       expect(container.querySelector('button[aria-label="Board actions"]')).not.toBeNull();
       expect(container.textContent).toContain('Ideas and not-yet-ready work');
     });
@@ -251,8 +251,9 @@ describe('Board header MoreMenu, export dialog, and drawer disclosures', () => {
     const menuItems = [...container.querySelectorAll<HTMLElement>('[role="menuitem"]')].map(
       (el) => el.textContent ?? '',
     );
-    expect(menuItems.some((t) => t.includes('Project settings'))).toBe(true);
-    expect(menuItems.some((t) => t.includes('Demo and status'))).toBe(true);
+    expect(menuItems.some((t) => t.includes('Start ready tasks'))).toBe(true);
+    // Project settings has its own page in the sidebar.
+    expect(menuItems.some((t) => t.includes('Project settings'))).toBe(false);
     expect(menuItems.some((t) => t.includes('Open PROJECT.md'))).toBe(true);
     expect(menuItems.some((t) => t.includes('Import issues'))).toBe(true);
     expect(menuItems.some((t) => t.includes('Export CSV'))).toBe(true);

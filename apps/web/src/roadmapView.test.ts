@@ -163,15 +163,12 @@ afterEach(async () => {
 describe('Roadmap view (EMB-47)', () => {
   it('reaches both generation modes from the Generate roadmap MoreMenu and shows the architect working state', async () => {
     const onAutoGenerate = vi.fn();
-    const onOpenBoard = vi.fn();
     const view = await renderDom(
       createElement(RoadmapHeaderPanel, {
-        projectName: 'Emberline',
         roadmap: cloneRoadmap(),
         busy: null,
         isAgentBrainstorming: false,
         onAutoGenerate,
-        onOpenBoard,
         quickAddTarget: 'auto',
         onQuickAddTargetChange: () => undefined,
         quickAddText: '',
@@ -189,7 +186,6 @@ describe('Roadmap view (EMB-47)', () => {
     const h1s = view.container.querySelectorAll('h1');
     expect(h1s).toHaveLength(1);
     expect(h1s[0]?.textContent).toBe('Roadmap');
-    expect(view.container.textContent).toContain('Emberline');
     expect(view.container.textContent).toContain('1/4 done (25%)');
     expect(view.container.textContent).not.toContain('Studio');
 
@@ -222,12 +218,10 @@ describe('Roadmap view (EMB-47)', () => {
     // When the architect agent is working, the menu item reflects its working state and is disabled.
     await view.rerender(
       createElement(RoadmapHeaderPanel, {
-        projectName: 'Emberline',
         roadmap: cloneRoadmap(),
         busy: null,
         isAgentBrainstorming: true,
         onAutoGenerate,
-        onOpenBoard,
         quickAddTarget: 'auto',
         onQuickAddTargetChange: () => undefined,
         quickAddText: '',
@@ -245,9 +239,6 @@ describe('Roadmap view (EMB-47)', () => {
     const workingAgentBtn = view.container.querySelector<HTMLButtonElement>('#roadmap-autogen-agent-btn')!;
     expect(workingAgentBtn.textContent).toContain('Architect working…');
     expect(workingAgentBtn.disabled).toBe(true);
-
-    await click(getButton('Open board', view.container));
-    expect(onOpenBoard).toHaveBeenCalledTimes(1);
   });
 
   it('shows the selection bar only while items or ideas are selected and sends them to the board', async () => {

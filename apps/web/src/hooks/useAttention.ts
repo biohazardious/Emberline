@@ -1,111 +1,50 @@
-import type { Run } from '@emberline/protocol';
-import { dismissable, pendingAttention, pruneSeen, type SeenMap } from '../attention';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { RUN_STATUS_LABELS, type Run } from '@emberline/protocol';
+import { useEffect, useMemo, useRef } from 'react';
+import { needsYouRuns } from '../homeGroups';
+import { statusSummary } from '../runStatus';
 
-const SEEN_KEY = 'emberline.attention.seen';
 const BASE_TITLE = 'Emberline';
-
-/** Short sentence for a desktop notification title. */
-export function attentionReason(run: Run): string {
-  switch (run.attention?.reason) {
-    case 'permission':
-      return 'needs your permission';
-    case 'question':
-      return 'needs your input';
-    case 'blocked':
-      return 'is blocked';
-    case 'held':
-      return 'is held for you';
-    case 'stalled':
-      return 'looks stalled';
-    case 'rate_limited':
-      return 'hit a usage limit';
-    default:
-      return 'failed';
-  }
-}
-
-function readSeen(): SeenMap {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(SEEN_KEY) ?? '{}') as Record<string, unknown>;
-    // The old format keyed by run id with a state timestamp string: those entries match no occurrence.
-    return Object.fromEntries(
-      Object.entries(parsed).filter(([, value]) => typeof value === 'number'),
-    ) as SeenMap;
-  } catch {
-    return {};
-  }
-}
-
-function writeSeen(seen: SeenMap): void {
-  try {
-    localStorage.setItem(SEEN_KEY, JSON.stringify(seen));
-  } catch {
-    // Storage unavailable: acknowledgements last for this page only.
-  }
-}
 
 /** True when the browser can show desktop notifications (secure contexts only: HTTPS or localhost). */
 export const notificationsSupported = () => typeof Notification !== 'undefined' && window.isSecureContext;
 
+/** Identifies one ask: a new question from the same run is news again. Null when there is nothing to tell. */
+export function newsKey(run: Run): string | null {
+  const { kind, seen } = run.status;
+  if (seen || (kind !== 'needs_you' && kind !== 'ready')) return null;
+  return `${run.id}:${kind}:${run.attention?.occurrence ?? ''}`;
+}
+
 /**
- * Runs that need the user (server-computed `run.attention`), oldest first, minus the failures and
- * rate limits already dismissed. Keeps the tab title and favicon badge in sync and raises a desktop
- * notification when a run newly needs attention while the tab is in the background.
+ * The runs that need you in every project, oldest first. Keeps the tab title and favicon badge in
+ * sync, and raises a desktop notification when a run newly needs you or is ready to review while the
+ * tab is in the background. What was seen is the server's to know, so it holds on every device.
  */
 export function useAttention(
   runs: Run[] | undefined,
   onOpen: (run: Run) => void,
-): { items: Run[]; count: number; seen: SeenMap; dismiss: (run: Run) => void } {
-  const [seen, setSeen] = useState<SeenMap>(readSeen);
-  const items = useMemo(() => pendingAttention(runs ?? [], seen), [runs, seen]);
-
-  const dismiss = useCallback((run: Run) => {
-    const attention = run.attention;
-    if (!attention || !dismissable(attention.reason)) return;
-    setSeen((prev) => {
-      const next = { ...prev, [attention.occurrence]: Date.now() };
-      writeSeen(next);
-      return next;
-    });
-  }, []);
-
-  // Forget acknowledgements of occurrences that are gone (only once runs have loaded).
-  useEffect(() => {
-    if (!runs) return;
-    setSeen((prev) => {
-      const next = pruneSeen(prev, runs);
-      if (Object.keys(next).length === Object.keys(prev).length) return prev;
-      writeSeen(next);
-      return next;
-    });
-  }, [runs]);
-
+): { items: Run[]; count: number } {
+  const items = useMemo(() => needsYouRuns(runs ?? []), [runs]);
   const count = items.length;
   useEffect(() => {
     document.title = count > 0 ? `(${count}) ${BASE_TITLE}` : BASE_TITLE;
     setFaviconBadge(count > 0);
   }, [count]);
 
-  // Desktop notifications for runs that just gained an attention occurrence.
   const known = useRef<Set<string> | null>(null);
   const openRef = useRef(onOpen);
   openRef.current = onOpen;
   useEffect(() => {
     if (!runs) return;
     const previous = known.current;
-    known.current = new Set(runs.flatMap((run) => (run.attention ? [run.attention.occurrence] : [])));
+    known.current = new Set(runs.map(newsKey).filter((key) => key !== null));
     if (!previous || !notificationsSupported() || Notification.permission !== 'granted') return;
     if (document.visibilityState === 'visible') return;
     for (const run of runs) {
-      const attention = run.attention;
-      if (!attention || previous.has(attention.occurrence) || seen[attention.occurrence] !== undefined)
-        continue;
-      const note = new Notification(`${run.title ?? 'Agent run'} ${attentionReason(run)}`, {
-        body:
-          attention.reason === 'failed'
-            ? 'Open Emberline to see what went wrong.'
-            : 'Open Emberline to respond.',
+      const key = newsKey(run);
+      if (key === null || previous.has(key)) continue;
+      const note = new Notification(`${RUN_STATUS_LABELS[run.status.kind]}: ${run.title ?? 'Agent run'}`, {
+        body: statusSummary(run.status, Date.now()),
         tag: run.id,
         icon: '/favicon.svg',
       });
@@ -115,11 +54,9 @@ export function useAttention(
         note.close();
       };
     }
-    // `seen` only gates dismissed occurrences; the effect must run on new runs, not on dismissals.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runs]);
 
-  return { items, count, seen, dismiss };
+  return { items, count };
 }
 
 let originalIcon: string | null = null;

@@ -15,20 +15,36 @@ function dismissedBefore(): boolean {
   }
 }
 
+/** Whether to warn about plain HTTP from another machine; dismissed once per browser. */
+export function usePlainHttpWarning(): { shown: boolean; dismiss: () => void } {
+  const [dismissed, setDismissed] = useState(dismissedBefore);
+  return {
+    shown: !dismissed && isPlainHttpOnNetwork(location.protocol, location.hostname),
+    dismiss: () => {
+      setDismissed(true);
+      try {
+        localStorage.setItem(DISMISSED_KEY, '1');
+      } catch {
+        // ignore storage errors
+      }
+    },
+  };
+}
+
 /** Warns once per browser when Emberline is used over plain HTTP from another machine. */
 export function SecurityBanner({ floating = false }: { floating?: boolean }) {
-  const [dismissed, setDismissed] = useState(dismissedBefore);
-  if (dismissed || !isPlainHttpOnNetwork(location.protocol, location.hostname)) return null;
+  const { shown, dismiss } = usePlainHttpWarning();
+  if (!shown) return null;
+  return <PlainHttpBanner floating={floating} onDismiss={dismiss} />;
+}
 
-  const dismiss = () => {
-    setDismissed(true);
-    try {
-      localStorage.setItem(DISMISSED_KEY, '1');
-    } catch {
-      // ignore storage errors
-    }
-  };
-
+export function PlainHttpBanner({
+  floating = false,
+  onDismiss,
+}: {
+  floating?: boolean;
+  onDismiss: () => void;
+}) {
   return (
     <div
       className={`banner banner-warn security-banner${floating ? ' security-banner-floating' : ''}`}
@@ -41,7 +57,7 @@ export function SecurityBanner({ floating = false }: { floating?: boolean }) {
           Security notes
         </a>
       </span>
-      <button className="btn btn-ghost btn-sm" onClick={dismiss}>
+      <button className="btn btn-ghost btn-sm" onClick={onDismiss}>
         Dismiss
       </button>
     </div>

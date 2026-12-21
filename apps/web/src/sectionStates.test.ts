@@ -36,8 +36,6 @@ function makeBoardCtx(overrides: Partial<BoardCtx> = {}): BoardCtx {
     latestRun: new Map(),
     autoStart: false,
     toggleAutoStart: () => undefined,
-    demoPanelOpen: false,
-    toggleDemoPanel: () => undefined,
     canSeed: false,
     bulkSelection: {
       active: false,
@@ -77,13 +75,11 @@ describe('Extracted page sections: loading, empty and error states', () => {
     const retry = vi.fn(() => Promise.resolve());
     const view = await renderDom(
       createElement(RoadmapHeaderPanel, {
-        projectName: 'Emberline',
         roadmap: undefined,
         loading: true,
         busy: null,
         isAgentBrainstorming: false,
         onAutoGenerate: () => undefined,
-        onOpenBoard: () => undefined,
         quickAddTarget: 'auto',
         onQuickAddTargetChange: () => undefined,
         quickAddText: '',

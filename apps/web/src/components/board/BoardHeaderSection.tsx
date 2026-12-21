@@ -1,8 +1,10 @@
 import type { Ticket, TicketExportFormat } from '@emberline/protocol';
-import { Download, FileText, FolderGit2, Play, Settings, Sparkles } from 'lucide-react';
+import { Download, FileText, FolderGit2, Play, Sparkles } from 'lucide-react';
 import { useState } from 'react';
-import { useLocation } from 'wouter';
 import { api, errorMessage } from '../../api';
+import { useFactorySettings } from '../../hooks/useFactorySettings';
+import { startableCount } from '../../ticketDeps';
+import { toastInfo } from '../../toast';
 import { BOARD_COLUMNS, QuickAdd } from '../BoardCard';
 import { BoardExportMenu } from '../BoardExportMenu';
 import { BoardFilterBar } from '../BoardFilterBar';
@@ -34,8 +36,6 @@ export function BoardHeaderSection({
     bulkSelection,
     autoStart,
     toggleAutoStart,
-    demoPanelOpen,
-    toggleDemoPanel,
     filter,
     filterActive,
     filteredCount,
@@ -45,7 +45,9 @@ export function BoardHeaderSection({
     patchTicket,
     setError,
   } = ctx;
-  const [, navigate] = useLocation();
+  const autoPickup = useFactorySettings(false).data?.autoPickupBacklog ?? false;
+  const startable = startableCount(tickets ?? [], autoPickup);
+  const [starting, setStarting] = useState(false);
   const [seeding, setSeeding] = useState(false);
   const [exportFormat, setExportFormat] = useState<TicketExportFormat | null>(null);
 
@@ -74,21 +76,30 @@ export function BoardHeaderSection({
     }
   };
 
+  const startReady = async () => {
+    setStarting(true);
+    setError(undefined);
+    try {
+      await api(`/api/projects/${projectId}/run-pipeline`, 'POST', {});
+      toastInfo('Ready tasks start in dependency order.');
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setStarting(false);
+    }
+  };
+
   const moreItems: MoreMenuItem[] = [];
   if (project) {
     moreItems.push(
       {
-        id: 'project-settings',
-        label: 'Project settings',
-        icon: <Settings className="icon" aria-hidden />,
-        onSelect: () => navigate(`/projects/${project.id}/settings`),
-      },
-      {
-        id: 'demo-status',
-        label: 'Demo and status',
-        description: demoPanelOpen ? 'Hide status and live demo panel' : 'Open status and live demo panel',
+        id: 'start-ready',
+        label:
+          startable > 0 ? `Start ${startable} ready task${startable === 1 ? '' : 's'}` : 'Start ready tasks',
+        description: startable > 0 ? 'In dependency order' : 'No task is ready to start',
         icon: <Play className="icon" aria-hidden />,
-        onSelect: toggleDemoPanel,
+        disabled: startable === 0 || starting,
+        onSelect: () => void startReady(),
       },
       {
         id: 'open-project-md',
@@ -131,10 +142,10 @@ export function BoardHeaderSection({
   return (
     <PageHeader
       className="board-header"
-      title={project?.name ?? 'Board'}
+      title="Board"
       meta={
-        <span className="badge mono board-count-badge">
-          {totalCount} {totalCount === 1 ? 'ticket' : 'tickets'}
+        <span className="muted board-count-badge">
+          {totalCount} {totalCount === 1 ? 'task' : 'tasks'}
         </span>
       }
       actions={

@@ -1,13 +1,10 @@
-import type { Project, WorkspaceDemoTarget } from '@emberline/protocol';
 import { FileText, Paperclip, X } from 'lucide-react';
 import { type ClipboardEvent, type DragEvent, type FormEvent, useEffect, useRef, useState } from 'react';
 import { Disclosure } from '../ui/Disclosure';
 import { Switch } from '../ui/Switch';
-import { type AttachedFilePreview, formatFileSize, getFactoryExamples } from './projectStatusHelpers';
+import { type AttachedFilePreview, formatFileSize } from './projectStatusHelpers';
 
 export function FactoryRequestForm({
-  project,
-  mainTarget,
   prompt,
   onPromptChange,
   attachments,
@@ -18,8 +15,6 @@ export function FactoryRequestForm({
   submitting,
   onSubmitNow,
 }: {
-  project: Project;
-  mainTarget: WorkspaceDemoTarget | undefined;
   prompt: string;
   onPromptChange: (next: string) => void;
   attachments: AttachedFilePreview[];
@@ -71,8 +66,6 @@ export function FactoryRequestForm({
     void onSubmitNow();
   };
 
-  const examples = getFactoryExamples(project, mainTarget);
-
   return (
     <form
       className={`factory-composer-form${dragOver ? ' factory-composer-form-drag' : ''}`}
@@ -121,7 +114,8 @@ export function FactoryRequestForm({
         <textarea
           ref={textareaRef}
           rows={2}
-          aria-label="Factory request"
+          aria-label="What should be done?"
+          autoFocus
           className="factory-textarea"
           value={prompt}
           onChange={(e) => onPromptChange(e.target.value)}
@@ -156,7 +150,7 @@ export function FactoryRequestForm({
               <Paperclip className="icon" aria-hidden /> Attach files
               {attachments.length > 0 && <span className="badge mono">{attachments.length}/10</span>}
             </button>
-            <Switch checked={autoDispatch} onChange={onAutoDispatchChange} label="Auto-dispatch" />
+            <Switch checked={autoDispatch} onChange={onAutoDispatchChange} label="Start right away" />
           </div>
 
           <button
@@ -164,27 +158,12 @@ export function FactoryRequestForm({
             className="btn btn-sm btn-primary"
             disabled={submitting || (!prompt.trim() && attachments.length === 0)}
           >
-            {submitting ? 'Sending…' : 'Send to factory'}
+            {submitting ? 'Creating…' : 'Create task'}
           </button>
         </div>
       </div>
 
       <div className="factory-disclosures-row">
-        <Disclosure label="Example prompts">
-          <div className="factory-examples-list">
-            {examples.map((ex) => (
-              <button
-                key={ex}
-                type="button"
-                className="chip-btn factory-example-chip"
-                onClick={() => onPromptChange(ex)}
-              >
-                {ex}
-              </button>
-            ))}
-          </div>
-        </Disclosure>
-
         <Disclosure label="Attachment rules">
           <p className="muted">
             Attach up to 10 files (15 MB each): reference images, mockups, JSON specs, or logs. Paste

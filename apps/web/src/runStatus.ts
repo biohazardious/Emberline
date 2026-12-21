@@ -66,7 +66,7 @@ export function statusLine(status: RunStatus, now = Date.now()): string {
     case 'merged':
       return `Merged ${ago}`;
     case 'merged_automatically':
-      return 'Merged automatically';
+      return status.seen ? `Merged ${ago}` : 'Merged automatically';
     case 'dismissed':
       return `Closed without merging ${ago}`;
     case 'stopped':

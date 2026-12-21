@@ -10,6 +10,7 @@ import type {
 } from '@emberline/protocol';
 import { withHint } from '@emberline/protocol';
 import { ApiRequestError, errorMessage } from './api';
+import { projectPath } from './projectPaths';
 
 /** The Docker page's groups, in display order. */
 export const DOCKER_GROUPS: { kind: DockerOwnerKind; label: string; hint: string }[] = [
@@ -53,21 +54,14 @@ export function groupDockerProjects(projects: DockerProject[]): DockerGroup[] {
 }
 
 /** The sentence for a page with nothing listed; null when the engine or either listing failed, so "runs nothing" is never claimed without a list. */
-export function dockerEmptyText(data: DockerOverview, scoped: boolean): string | null {
+export function dockerEmptyText(data: DockerOverview): string | null {
   if (data.error) return null;
   if (data.projectsError || data.containersError) return null;
-  return scoped
-    ? 'This project runs no compose projects in the engine right now.'
-    : 'Emberline runs no compose projects in the engine right now.';
+  return 'Emberline runs no compose projects in the engine right now.';
 }
 
-export const DOCKER_CLEANUP_SCOPE_HINT =
-  'Clean up now works on the whole engine, not only on this project: it removes the leftovers of every project, and untagged images and build cache older than 72 hours.';
-
-/** The note under "Clean up now" while the page lists one project only. */
-export function cleanupScopeHint(scoped: boolean): string | null {
-  return scoped ? DOCKER_CLEANUP_SCOPE_HINT : null;
-}
+export const DOCKER_CLEANUP_HINT =
+  'Clean up now works on the whole engine: it removes the leftovers of every project, and untagged images and build cache older than 72 hours.';
 
 type RunOwner = Extract<DockerProjectOwner, { kind: 'agent' | 'preview' }>;
 
@@ -104,7 +98,7 @@ export function ownerSummary(owner: DockerProjectOwner): OwnerSummary {
         prefix: owner.preview ? 'Preview of main ·' : 'Build & Verify of',
         text: owner.projectName,
         detail: null,
-        href: `/projects/${owner.projectId}/board`,
+        href: projectPath(owner.projectId),
       };
     case 'orphan':
       return { prefix: 'No run or project uses it', text: null, detail: null, href: null };

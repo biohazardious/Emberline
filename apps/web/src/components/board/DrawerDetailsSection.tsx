@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../../api';
+import { taskPath } from '../../projectPaths';
 import { dependencyCandidates } from '../../ticketDeps';
 import { timeAgo } from '../../time';
 import { BOARD_COLUMNS, BOARD_PRIORITIES, IssueChips } from '../BoardCard';
@@ -154,10 +155,7 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
                 <li key={id} className="dep-item">
                   {dep ? (
                     <>
-                      <Link
-                        href={`/projects/${ticket.projectId}/board?ticket=${dep.id}`}
-                        className="mono dep-key"
-                      >
+                      <Link href={taskPath(ticket.projectId, dep.id)} className="mono dep-key">
                         {dep.key}
                       </Link>
                       <span className="dep-title">{dep.title}</span>

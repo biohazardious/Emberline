@@ -12,6 +12,7 @@ import {
   tagsDifferText,
   tagsLikeBranchesText,
 } from '../../gitPage';
+import { taskPath } from '../../projectPaths';
 import { timeAgo } from '../../time';
 import { HelpHint, MoreMenu, Switch } from '../ui';
 import {
@@ -317,7 +318,7 @@ export function GitStatusStrip({
               </button>
             )}
             {status.sync.state === 'conflict' && ticketId !== null && (
-              <Link href={`/projects/${projectId}/board?ticket=${ticketId}`}>Open the ticket</Link>
+              <Link href={taskPath(projectId, ticketId)}>Open the ticket</Link>
             )}
           </div>
         </div>

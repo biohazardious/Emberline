@@ -1,5 +1,4 @@
 import type { GitPageStatus } from '@emberline/protocol';
-import { GitBranch } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api';
@@ -9,6 +8,7 @@ import { GitCommitsTab } from '../components/git/GitCommitsTab';
 import { GitReleaseTab } from '../components/git/GitReleaseTab';
 import { GitStatusStrip } from '../components/git/GitStatusStrip';
 import { PageHeader } from '../components/ui/PageHeader';
+import { useProject } from '../hooks/useProjects';
 import { GIT_TABS, type GitTab, gitRefetchMs, tabFromHash } from '../gitPage';
 import '../git-page.css';
 
@@ -30,6 +30,7 @@ function useHashTab(): [GitTab, (tab: GitTab) => void] {
 }
 
 export function GitPage({ projectId }: { projectId: string }) {
+  const { project } = useProject(projectId, 30_000);
   const [tab, setTab] = useHashTab();
   const tabListRef = useRef<HTMLDivElement>(null);
   const status = useQuery({
@@ -61,7 +62,7 @@ export function GitPage({ projectId }: { projectId: string }) {
 
   return (
     <div className="board-page git-page">
-      <PageHeader title="Git" icon={<GitBranch className="icon" aria-hidden="true" />} />
+      <PageHeader title="Git" meta={project && <span className="muted">{project.name}</span>} />
       {data === undefined ? (
         <SectionState
           loading={status.isPending}

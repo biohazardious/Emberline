@@ -1,5 +1,6 @@
 import type { Run, RunDetail, RunDiffSummary, RunReviewState } from '@emberline/protocol';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { projectPath } from '../projectPaths';
 import { mergedWithNothingLeft } from '../reviewGate';
 import { GitBranch, Keyboard } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
@@ -52,7 +53,7 @@ export function ReviewPage({ id, onInspectRun }: { id: string; onInspectRun?: (r
       <div className="board-page">
         <div className="board-head">
           <Link href="/" className="btn btn-sm btn-ghost">
-            ← Overview
+            Go to Home
           </Link>
         </div>
         <ViewErrorBanner label="Could not load run review" error={error} onRetry={loadRun} />
@@ -73,11 +74,11 @@ export function ReviewPage({ id, onInspectRun }: { id: string; onInspectRun?: (r
       <div className="review-page-header">
         <div className="review-toolbar-group">
           <Link href="/" className="btn btn-sm btn-ghost">
-            ← Overview
+            Go to Home
           </Link>
           {run.projectId && (
-            <Link href={`/projects/${run.projectId}/board`} className="btn btn-sm btn-ghost">
-              ← Board
+            <Link href={projectPath(run.projectId)} className="btn btn-sm btn-ghost">
+              Back to tasks
             </Link>
           )}
           <StatusLabel status={run.status} />

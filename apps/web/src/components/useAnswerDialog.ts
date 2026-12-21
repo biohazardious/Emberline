@@ -138,6 +138,15 @@ export function useAnswerDialog({ run, initialText, onClose, onSent }: AnswerDia
     }
   };
 
+  // Where the options stand beside an empty box, one click is the whole answer.
+  const quickOption = (i: number) => {
+    const option = question?.options[i];
+    const choice = question ? optionChoice(question, i, text, files, placed.current) : null;
+    if (option && choice && !choice.send && !text.trim() && files.length === 0)
+      void post(async () => ({ text: option.label }));
+    else chooseOption(i);
+  };
+
   const suggest = async () => {
     setSuggesting(true);
     setError(null);
@@ -193,6 +202,7 @@ export function useAnswerDialog({ run, initialText, onClose, onSent }: AnswerDia
     textRef,
     onText: setText,
     onOption: chooseOption,
+    onQuickOption: quickOption,
     onSuggest: () => void suggest(),
     onReplace: () => {
       if (pending !== null) setText(pending);

@@ -46,7 +46,13 @@ export function LiveEvents(): null {
           void client.invalidateQueries({ queryKey: liveKeys.runs });
           break;
         case 'scheduler':
-          client.setQueryData(liveKeys.scheduler, event.scheduler);
+          {
+            const before = client.getQueryData<SchedulerState>(liveKeys.scheduler);
+            client.setQueryData(liveKeys.scheduler, event.scheduler);
+            // A limit that starts, moves or ends changes until when the paused runs wait.
+            if (JSON.stringify(before?.windows) !== JSON.stringify(event.scheduler.windows))
+              void client.invalidateQueries({ queryKey: liveKeys.runs });
+          }
           break;
         case 'notices':
           client.setQueryData(['api', '/api/notices'], event.notices);

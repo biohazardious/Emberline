@@ -1,0 +1,270 @@
+// @vitest-environment happy-dom
+import type { Run, RunQuestion } from '@emberline/protocol';
+import { createElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { api } from './api';
+import type * as ApiModule from './api';
+import {
+  apiRoutes,
+  cleanup,
+  click,
+  getButton,
+  pickFiles,
+  queryButton,
+  renderDom,
+  typeInto,
+  waitFor,
+} from './domRender';
+import { DONE_SHOWN } from './homeGroups';
+import { HomePage } from './pages/HomePage';
+import { installDialog, testProject, testRun } from './testRun';
+
+vi.mock('./api', async (importOriginal) => ({
+  ...(await importOriginal<typeof ApiModule>()),
+  api: vi.fn(),
+}));
+vi.mock('./components/TerminalView', () => ({
+  TerminalView: ({ terminalId }: { terminalId: string }) =>
+    createElement('div', { className: 'test-terminal' }, terminalId),
+}));
+
+const alpha = testProject('p1', 'Alpha');
+const beta = testProject('p2', 'Beta');
+const asks = (id: string, patch: Parameters<typeof testRun>[1] = {}) =>
+  testRun(id, {
+    state: 'waiting_input',
+    attention: {
+      reason: 'question',
+      detail: null,
+      since: '2026-12-01T10:00:00.000Z',
+      occurrence: `${id}:question:e1`,
+    },
+    ...patch,
+    status: { kind: 'needs_you', reason: 'question', ...patch.status },
+  });
+
+let question: RunQuestion;
+let posts: { path: string; body: unknown }[];
+const record = (path: string, answer: unknown = { ok: true }) => ({
+  [`POST ${path}`]: (body: unknown) => {
+    posts.push({ path, body });
+    return answer;
+  },
+});
+
+beforeEach(() => {
+  installDialog();
+  localStorage.clear();
+  posts = [];
+  question = {
+    kind: 'question',
+    text: 'Which database?',
+    source: 'ask_user_question',
+    options: [
+      { label: 'SQLite', detail: null },
+      { label: 'Postgres', detail: null },
+    ],
+    picker: false,
+    pickerChips: false,
+    suggest: { available: false, reason: 'No.' },
+  } as RunQuestion;
+  vi.mocked(api).mockImplementation(
+    apiRoutes({
+      'GET /api/runs/a/question': () => question,
+      'GET /api/runs/b/question': () => question,
+      ...record('/api/runs/a/answer', { delivery: 'session' }),
+      ...record('/api/runs/a/dismiss'),
+      ...record('/api/runs/a/resume'),
+      ...record('/api/runs/a/stop'),
+      ...record('/api/runs/a/prompt'),
+      ...record('/api/runs/b/stop'),
+      ...record('/api/runs/gc', { removedRuns: 2, closedSessions: 0, prunedWorktrees: 2, keptWorktrees: [] }),
+    }),
+  );
+});
+afterEach(async () => {
+  await cleanup();
+  vi.mocked(api).mockReset();
+});
+
+const noop = () => undefined;
+const page = (runs: Run[] | undefined, patch: Partial<Parameters<typeof HomePage>[0]> = {}) =>
+  createElement(HomePage, {
+    runs,
+    runsLoading: false,
+    runsError: null,
+    onRetryRuns: () => Promise.resolve(),
+    projects: [alpha, beta],
+    onOpenRun: noop,
+    onNewTask: noop,
+    onNewProject: noop,
+    onSearch: noop,
+    ...patch,
+  });
+const textOf = () => document.body.textContent ?? '';
+
+describe('Home: what needs you', () => {
+  it('opens the oldest question in place, and one click on an option answers it', async () => {
+    await renderDom(page([asks('a')]));
+    await waitFor(() => expect(textOf()).toContain('Which database?'));
+    await click(getButton('SQLite'));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]).toMatchObject({ path: '/api/runs/a/answer', body: { text: 'SQLite' } });
+  });
+
+  it('takes an answer in your own words', async () => {
+    await renderDom(page([asks('a')]));
+    const box = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Your answer"]')!;
+    await typeInto(box, 'Use the one we have');
+    await click(getButton('Send'));
+    await waitFor(() => expect(posts[0]?.body).toMatchObject({ text: 'Use the one we have' }));
+  });
+
+  it('shows one question at a time; Answer on another row opens that one', async () => {
+    const later = asks('b', { status: { since: '2026-12-01T11:00:00.000Z' } });
+    await renderDom(page([asks('a'), later]));
+    expect(document.querySelectorAll('.ask')).toHaveLength(1);
+    await click(getButton('Answer'));
+    const open = document.querySelector('.ask')!.closest('.home-row')!;
+    expect(open.textContent).toContain('Run b');
+  });
+
+  it('keeps the dialog and its files when the run leaves the list', async () => {
+    const view = await renderDom(page([asks('a')]));
+    await click(getButton('Attach files'));
+    const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]');
+    await waitFor(() => expect(dialog()).not.toBeNull());
+    await pickFiles(dialog()!.querySelector('input[type="file"]')!, [new File(['%PDF'], 'spec.pdf')]);
+    await view.rerender(page([]));
+    expect(textOf()).toContain('Nothing needs you right now.');
+    expect(dialog()!.textContent).toContain('spec.pdf');
+  });
+
+  it('sends a permission prompt to the terminal, where it has to be answered', async () => {
+    question = { ...question, kind: 'permission', text: 'Allow rm?', options: [] };
+    await renderDom(page([asks('a', { status: { reason: 'permission' } })]));
+    await waitFor(() => expect(textOf()).toContain('Allow rm?'));
+    expect(document.querySelector('a[href="/terminals/term-a"]')?.textContent).toBe('Answer in the terminal');
+    expect(document.querySelector('.ask textarea')).toBeNull();
+  });
+
+  it('a failed run can be tried again or dismissed, and says what went wrong', async () => {
+    const failed = testRun('a', {
+      state: 'failed',
+      endedAt: '2026-12-01T10:00:00.000Z',
+      resumable: true,
+      status: { kind: 'needs_you', reason: 'failed', detail: 'headless_needs_auto' },
+    });
+    await renderDom(page([failed]));
+    expect(textOf()).toContain('it needs Autonomous mode');
+    await click(getButton('Try again'));
+    await click(getButton('Dismiss'));
+    await waitFor(() =>
+      expect(posts.map((p) => p.path)).toEqual(['/api/runs/a/resume', '/api/runs/a/dismiss']),
+    );
+  });
+});
+
+describe('Home: the other groups', () => {
+  it('links finished work to its review and closes work without files in place', async () => {
+    const ready = { kind: 'ready', reason: 'finished' } as const;
+    await renderDom(
+      page([testRun('b', { status: ready }), testRun('a', { status: ready, worktreePath: '' })]),
+    );
+    expect(document.querySelector('a[href="/runs/b/review"]')?.textContent).toBe('Review');
+    await click(getButton('Mark done'));
+    await waitFor(() => expect(posts[0]?.path).toBe('/api/runs/a/dismiss'));
+  });
+
+  it('says until when a run waits, and can resume it now', async () => {
+    const until = new Date(Date.now() + 60_000).toISOString();
+    await renderDom(page([testRun('a', { status: { kind: 'waiting', reason: 'usage_limit', until } })]));
+    expect(textOf()).toContain('Usage limit, continues at');
+    await click(getButton('Resume now'));
+    await waitFor(() => expect(posts[0]?.path).toBe('/api/runs/a/resume'));
+  });
+
+  it(`shows ${DONE_SHOWN} finished runs until asked for all`, async () => {
+    const done = Array.from({ length: DONE_SHOWN + 3 }, (_, i) =>
+      testRun(`d${i}`, { status: { kind: 'done', reason: 'merged' } }),
+    );
+    await renderDom(page(done));
+    expect(document.querySelectorAll('.home-row')).toHaveLength(DONE_SHOWN);
+    await click(getButton(`Show all ${DONE_SHOWN + 3}`));
+    expect(document.querySelectorAll('.home-row')).toHaveLength(DONE_SHOWN + 3);
+  });
+
+  it('shows one project when the address names it', async () => {
+    await renderDom(page([testRun('a'), testRun('b', { projectId: 'p2' })]), { path: '/?project=p2' });
+    expect(textOf()).toContain('Run b');
+    expect(textOf()).not.toContain('Run a');
+  });
+
+  it('starts with adding a project when there is none', async () => {
+    const onNewProject = vi.fn();
+    await renderDom(page([], { projects: [], onNewProject }));
+    await click(document.querySelector<HTMLButtonElement>('#open-project-wizard')!);
+    expect(onNewProject).toHaveBeenCalled();
+    expect(queryButton('New task')).toBeNull();
+  });
+
+  it('says why there is nothing to see when the runs could not be loaded', async () => {
+    const onRetryRuns = vi.fn(() => Promise.resolve());
+    await renderDom(page(undefined, { runsError: new Error('core restarting'), onRetryRuns }));
+    expect(textOf()).toContain('Could not load your runs');
+    expect(textOf()).not.toContain('Nothing needs you');
+    await click(getButton('Retry'));
+    expect(onRetryRuns).toHaveBeenCalled();
+  });
+});
+
+describe('Home: the bulk actions', () => {
+  const openMenu = () =>
+    click(document.querySelector<HTMLButtonElement>('[aria-label="More actions on Home"]')!);
+
+  it('asks before it cleans up, and names the reach', async () => {
+    await renderDom(page([testRun('a', { status: { kind: 'done', reason: 'merged' } })]), {
+      path: '/?project=p1',
+    });
+    await openMenu();
+    await click(getButton('Clean up finished runs'));
+    expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain('in Alpha');
+    expect(posts).toEqual([]);
+    await click(getButton('Clean up'));
+    await waitFor(() => expect(posts[0]).toMatchObject({ path: '/api/runs/gc', body: { projectId: 'p1' } }));
+  });
+
+  it('stops only what runs, after a yes', async () => {
+    const ended = testRun('b', { endedAt: '2026-12-01T10:00:00.000Z', status: { kind: 'done' } });
+    await renderDom(page([testRun('a'), ended]));
+    await openMenu();
+    await click(getButton('Stop all runs'));
+    expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(
+      'Stop 1 run in every project?',
+    );
+    await click(getButton('Cancel'));
+    expect(posts).toEqual([]);
+    await openMenu();
+    await click(getButton('Stop all runs'));
+    await click(getButton('Stop all'));
+    await waitFor(() => expect(posts.map((p) => p.path)).toEqual(['/api/runs/a/stop']));
+  });
+});
+
+describe('Home: watch several', () => {
+  it('shows a pane per running agent, with a line to steer it', async () => {
+    const ended = testRun('c', { endedAt: '2026-12-01T10:00:00.000Z', status: { kind: 'done' } });
+    await renderDom(page([testRun('a'), testRun('b'), ended]), { path: '/?view=watch' });
+    expect(document.querySelectorAll('.watch-pane')).toHaveLength(2);
+    await typeInto(
+      document.querySelector<HTMLInputElement>('input[aria-label="Message to Run a"]')!,
+      'Go on',
+    );
+    await click(getButton('Send', document.querySelector('.watch-pane')!));
+    await waitFor(() =>
+      expect(posts[0]).toMatchObject({ path: '/api/runs/a/prompt', body: { text: 'Go on' } }),
+    );
+    await click(getButton('Show as list'));
+    expect(document.querySelectorAll('.watch-pane')).toHaveLength(0);
+  });
+});

@@ -3,25 +3,17 @@ import { RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../../api';
 import { dockerEngineLine } from '../../dockerEngine';
-import {
-  cleanupLines,
-  cleanupResultText,
-  cleanupScopeHint,
-  DOCKER_CLEANUP_SCOPE_HINT,
-  dockerErrorDetails,
-} from '../../dockerPage';
+import { cleanupLines, cleanupResultText, DOCKER_CLEANUP_HINT, dockerErrorDetails } from '../../dockerPage';
 import { timeAgo } from '../../time';
 import { Disclosure, HelpHint } from '../ui';
 import { DockerAlert, type ErrorDetails } from './DockerAlert';
 
 export function DockerEngineBar({
   data,
-  scoped,
   onStart,
   onCleaned,
 }: {
   data: DockerOverview;
-  scoped: boolean;
   onStart: () => void;
   onCleaned: () => Promise<void>;
 }) {
@@ -30,7 +22,6 @@ export function DockerEngineBar({
   const [error, setError] = useState<ErrorDetails | null>(null);
   const lines = cleanupLines(data.cleanup, timeAgo);
   const sweeping = cleaning || data.cleanup.sweeping;
-  const scopeHint = cleanupScopeHint(scoped);
 
   async function cleanUp() {
     setCleaning(true);
@@ -56,7 +47,7 @@ export function DockerEngineBar({
           </p>
           <HelpHint topic="Docker cleanup">
             <div className="docker-ux-help-copy">
-              <p>{scopeHint ?? DOCKER_CLEANUP_SCOPE_HINT}</p>
+              <p>{DOCKER_CLEANUP_HINT}</p>
               <p>
                 {lines.sweep} {lines.prune}
               </p>

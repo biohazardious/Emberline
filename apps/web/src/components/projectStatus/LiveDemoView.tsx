@@ -1,19 +1,6 @@
 import type { Project, WorkspaceDemoTarget } from '@emberline/protocol';
-import {
-  Bug,
-  ExternalLink,
-  FileCode,
-  Globe,
-  Hammer,
-  Maximize2,
-  Minimize2,
-  RotateCw,
-  Sparkles,
-  Wrench,
-  X,
-} from 'lucide-react';
+import { Bug, ExternalLink, Hammer, Maximize2, Minimize2, RotateCw, Sparkles, Wrench } from 'lucide-react';
 import type { FormEvent, RefObject } from 'react';
-import { useLocation } from 'wouter';
 import { DEMO_IFRAME_SANDBOX } from '../../sandbox';
 import { PreviewAndBuildView } from '../PreviewAndBuildView';
 import { Disclosure } from '../ui/Disclosure';
@@ -26,13 +13,11 @@ export function LiveDemoView({
   engineAvailable,
   fullscreen,
   onToggleFullscreen,
-  onCloseDemo,
   iframeNonce,
   onBumpIframeNonce,
   onSelectTarget,
   buildingTargetId,
   onBuildAndPlay,
-  onOpenBrowser,
   demoFrameRef,
   demoErrors,
   onClearDemoErrors,
@@ -50,13 +35,11 @@ export function LiveDemoView({
   engineAvailable: boolean;
   fullscreen: boolean;
   onToggleFullscreen: () => void;
-  onCloseDemo: () => void;
   iframeNonce: number;
   onBumpIframeNonce: () => void;
   onSelectTarget: (targetId: string) => void;
   buildingTargetId: string | undefined;
-  onBuildAndPlay: (target: WorkspaceDemoTarget, autoOpen?: boolean) => void;
-  onOpenBrowser: () => void;
+  onBuildAndPlay: (target: WorkspaceDemoTarget) => void;
   demoFrameRef: RefObject<HTMLIFrameElement | null>;
   demoErrors: DemoRuntimeError[];
   onClearDemoErrors: () => void;
@@ -68,8 +51,6 @@ export function LiveDemoView({
   lastBuildOutput: string;
   onClearBuildOutput: () => void;
 }) {
-  const [, navigate] = useLocation();
-
   return (
     <PreviewAndBuildView
       project={project}
@@ -142,9 +123,6 @@ export function LiveDemoView({
                 <a href={activeTarget.demoUrl} target="_blank" rel="noreferrer" className="btn btn-sm">
                   <ExternalLink className="icon" aria-hidden /> Open tab
                 </a>
-                <button type="button" className="btn btn-sm btn-ghost" onClick={onCloseDemo}>
-                  <X className="icon" aria-hidden /> Close
-                </button>
               </div>
             </div>
 
@@ -237,7 +215,7 @@ export function LiveDemoView({
                     type="button"
                     className="btn btn-sm btn-primary"
                     disabled={buildingTargetId === activeTarget.id}
-                    onClick={() => onBuildAndPlay(activeTarget, true)}
+                    onClick={() => onBuildAndPlay(activeTarget)}
                   >
                     {buildingTargetId === activeTarget.id ? (
                       'Building…'
@@ -248,16 +226,6 @@ export function LiveDemoView({
                     )}
                   </button>
                 )}
-                <button type="button" className="btn btn-sm" onClick={onOpenBrowser}>
-                  <Globe className="icon" aria-hidden /> Open browser
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => navigate(`/projects/${project.id}/code`)}
-                >
-                  <FileCode className="icon" aria-hidden /> Open code
-                </button>
               </div>
             </div>
 
@@ -283,7 +251,7 @@ export function LiveDemoView({
             </div>
 
             <p className="muted">
-              Run the build check to compile or verify this workspace target, or open the browser to inspect a
+              Run the build check to compile or verify this workspace target, or open Browser to inspect a
               running web server.
             </p>
 

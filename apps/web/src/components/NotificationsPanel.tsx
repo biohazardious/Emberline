@@ -139,8 +139,8 @@ export function NotificationsPanel() {
           <p className="muted">Push alerts via ntfy.sh or webhook.</p>
         </div>
         <div className="actions">
-          <span className={`badge mono${settings?.enabled ? ' badge-soft' : ''}`}>
-            {settings?.enabled ? `${settings.provider.toUpperCase()} ON` : 'NOTIFY OFF'}
+          <span className={`badge${settings?.enabled ? ' badge-soft' : ''}`}>
+            {settings?.enabled ? 'On' : 'Off'}
           </span>
           <button
             type="button"
@@ -268,7 +268,7 @@ export function NotificationsPanel() {
                 checked={onWaitingInput}
                 onChange={(e) => setOnWaitingInput(e.target.checked)}
               />
-              Agent waiting on you
+              Needs you
             </label>
             <label className="review-checkbox-label">
               <input
@@ -276,7 +276,7 @@ export function NotificationsPanel() {
                 checked={onRunFinished}
                 onChange={(e) => setOnRunFinished(e.target.checked)}
               />
-              Run finished
+              Ready to review
             </label>
             <label className="review-checkbox-label">
               <input

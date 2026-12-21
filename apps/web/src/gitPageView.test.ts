@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiRequestError } from './api';
 import type * as ApiModule from './api';
 import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, waitFor } from './domRender';
-import { AppTopbar } from './components/AppTopbar';
 import { GitPage } from './pages/GitPage';
 import { setAsideNoteText } from './components/git/GitStatusStrip';
 
@@ -218,7 +217,7 @@ describe('Git page', () => {
     const alert = view.container.querySelector('.git-strip > [role="alert"]')!;
     const items = [...alert.querySelectorAll('li')].map((li) => li.textContent);
     expect(items).toEqual(['EMB-1 Fix login (running)', 'Tidy up (waiting to merge)', 'Old core']);
-    expect(alert.querySelector('a[href="/projects/p1/board?ticket=t1"]')?.textContent).toBe('EMB-1');
+    expect(alert.querySelector('a[href="/projects/p1/tasks?ticket=t1"]')?.textContent).toBe('EMB-1');
     // Nothing is set aside from here.
     expect(queryButton('Set aside')).toBeNull();
   });
@@ -303,7 +302,7 @@ describe('Git page', () => {
     await waitFor(() => getButton('Resolve with a ticket'));
     await click(getButton('Resolve with a ticket'));
     await waitFor(() =>
-      expect(view.container.querySelector('a[href="/projects/p1/board?ticket=t9"]')).not.toBeNull(),
+      expect(view.container.querySelector('a[href="/projects/p1/tasks?ticket=t9"]')).not.toBeNull(),
     );
   });
 });
@@ -340,8 +339,8 @@ describe('Match origin blocked by runs', () => {
       'EMB-38 Merge origin/main into main (waiting to merge)',
       'EMB-40 Add a page (running)',
     ]);
-    expect(dialog.querySelector('a[href="/projects/p1/board?ticket=t38"]')?.textContent).toBe('EMB-38');
-    expect(dialog.querySelector('a[href="/projects/p1/board?ticket=t40"]')?.textContent).toBe('EMB-40');
+    expect(dialog.querySelector('a[href="/projects/p1/tasks?ticket=t38"]')?.textContent).toBe('EMB-38');
+    expect(dialog.querySelector('a[href="/projects/p1/tasks?ticket=t40"]')?.textContent).toBe('EMB-40');
     expect(dialog.textContent).toContain('develop stays as it is while runs are live.');
     expect(dialog.textContent).toContain(
       'Their branches stay as they are; their tickets go back to Backlog.',
@@ -493,31 +492,5 @@ describe('Git page, main workspace off the working branch', () => {
     const view = await open();
     await waitFor(() => expect(view.container.textContent).toContain('2 new commits on origin'));
     expect(view.container.querySelector('.banner-info')?.textContent).toContain('now matches origin');
-  });
-});
-
-describe('Git nav item', () => {
-  it('is in the top bar after Code Explorer and active on the Git page', async () => {
-    const props = {
-      location: '/projects/p1/git',
-      activeProject: { id: 'p1', name: 'App' },
-      mobileNavOpen: false,
-      onToggleMobileNav: () => {},
-      attentionCount: 0,
-      onOpenWizard: () => {},
-      theme: 'dark',
-      onToggleTheme: () => {},
-      onOpenInbox: () => {},
-      onOpenCommandPalette: () => {},
-      ptyd: 'connecting',
-      onLogout: () => {},
-    };
-    const view = await renderDom(createElement(AppTopbar, props as never), { path: '/projects/p1/git' });
-    const tabs = [...view.container.querySelectorAll('a.topbar-tab')];
-    const git = tabs.find((a) => a.getAttribute('href') === '/projects/p1/git');
-    expect(git?.className).toContain('active');
-    expect(git?.getAttribute('title')).toBe('Git: history, branches and releases');
-    const code = tabs.findIndex((a) => a.getAttribute('href') === '/projects/p1/code');
-    expect(tabs.indexOf(git as Element)).toBe(code + 1);
   });
 });

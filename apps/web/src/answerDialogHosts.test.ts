@@ -6,7 +6,6 @@ import { api } from './api';
 import type * as ApiModule from './api';
 import { HoldRecovery } from './components/HoldRecovery';
 import { apiRoutes, cleanup, click, getButton, pickFiles, renderDom, waitFor } from './domRender';
-import { InboxPage } from './pages/InboxPage';
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiModule>()),
@@ -115,45 +114,6 @@ describe("HoldRecovery's own Answer dialog (the ticket drawer's)", () => {
 
   it('once sent, closes and refetches the recovery', async () => {
     await renderDom(createElement(HoldRecovery, { run: held }));
-    await answerFromBlock();
-    const reads = recoveryReads;
-    await click(getButton('Send', dialog()!));
-    await waitFor(() => expect(dialog()).toBeNull());
-    expect(answers).toHaveLength(1);
-    await waitFor(() => expect(recoveryReads).toBe(reads + 1));
-  });
-});
-
-describe('Inbox Answer dialog', () => {
-  const inbox = (runs: Run[]) =>
-    createElement(InboxPage, {
-      runs,
-      seen: {},
-      activeProjectId: null,
-      onOpenRun: () => undefined,
-      onDismiss: () => undefined,
-    });
-
-  it("opened from the item's hold block, it stays with its files when the run leaves the list", async () => {
-    const view = await renderDom(inbox([held]), { path: '/inbox' });
-    await answerFromBlock();
-    await view.rerender(inbox([]));
-    expect(document.body.textContent).toContain('Nothing needs you right now.');
-    expect(dialog()!.textContent).toContain('shot.png');
-  });
-
-  it('opened by Answer, it stays when the run waits again (the item remounts)', async () => {
-    const view = await renderDom(inbox([held]), { path: '/inbox' });
-    await click(getButton('Answer'));
-    await waitFor(() => expect(dialog()).not.toBeNull());
-    await pickFiles(dialog()!.querySelector('input[type="file"]')!, [new File(['%PDF'], 'spec.pdf')]);
-    const again = { ...held, attention: { ...held.attention!, occurrence: 'r1:held:e2' } } as Run;
-    await view.rerender(inbox([again]));
-    expect(dialog()!.textContent).toContain('spec.pdf');
-  });
-
-  it('once sent, closes and refetches the recovery', async () => {
-    await renderDom(inbox([held]), { path: '/inbox' });
     await answerFromBlock();
     const reads = recoveryReads;
     await click(getButton('Send', dialog()!));

@@ -1,7 +1,6 @@
 import type {
   BuildDemoResponse,
   FactoryAttachmentInput,
-  Project,
   SyncWorktreeResponse,
   WorkspaceDemoTarget,
 } from '@emberline/protocol';
@@ -27,72 +26,6 @@ export interface StatusBannerMessage {
   text: string;
   href?: string;
   linkLabel?: string;
-}
-
-export type StudioTab = 'factory' | 'demo' | 'browser' | 'worktrees' | 'checkpoints';
-
-export function getFactoryExamples(project: Project, target?: WorkspaceDemoTarget): string[] {
-  const appType = project.appType ?? 'fullstack';
-  const layers = target?.detectedLayers ?? [];
-  const stack = (target?.detectedStack ?? '').toLowerCase();
-
-  if (
-    appType === 'embedded_iot' ||
-    layers.includes('Embedded / Hardware Firmware') ||
-    stack.includes('platformio')
-  ) {
-    return [
-      'Implement I2C and SPI bus scanner with EEPROM read/write routine and CRC verification',
-      'Add non-blocking serial command CLI (115200 baud) with diagnostic status output',
-      'Add PlatformIO environment targets, pinout config header, and hardware test routine',
-    ];
-  }
-
-  if (appType === 'cli_tool' || layers.includes('CLI / System Automation') || stack.includes('shell')) {
-    return [
-      'Add --dry-run mode, pre-flight kernel checks, and automatic rollback on failure',
-      'Add structured JSON log output, strict exit codes, and systemd service unit',
-      'Add SHA256 artifact checksum verification and automated smoke test script',
-    ];
-  }
-
-  if (appType === 'mobile_desktop' || layers.includes('Desktop / Mobile Native') || stack.includes('rust')) {
-    return [
-      'Add persistent JSON configuration, multi-monitor window state, and system tray controls',
-      'Implement smooth hardware-accelerated rendering, keyboard shortcuts, and theme presets',
-      'Add typed IPC command bridge between native backend and UI layer',
-    ];
-  }
-
-  if (appType === 'ai_agents') {
-    return [
-      'Build multi-agent DAG task router with live SSE streaming and tool-call execution logs',
-      'Add per-agent token telemetry ledger and automatic fallback circuit breaker',
-      'Add interactive agent workflow inspector and customizable system prompt templates',
-    ];
-  }
-
-  if (appType === 'api_service' || appType === 'library') {
-    return [
-      'Add OpenAPI schema validation, structured error middleware, and /healthz diagnostics',
-      'Implement database migration runner, repository layer, and audit log endpoints',
-      'Add comprehensive integration test suite and request rate-limiting',
-    ];
-  }
-
-  if (appType === 'game_interactive') {
-    return [
-      'Add a live score counter and persistent high-score HUD overlay',
-      'Modernize the visual design, color palette, and UI animations',
-      'Add a game-over summary screen with a local leaderboard',
-    ];
-  }
-
-  return [
-    'Build a multi-step workflow form with validation, status tracking, and CSV/PDF export',
-    'Add role-based dashboard view with filterable data grid and REST API integration',
-    'Modernize UI layout, responsive navigation, dark theme polish, and error boundaries',
-  ];
 }
 
 export function formatFileSize(bytes?: number): string {

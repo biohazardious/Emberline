@@ -16,6 +16,7 @@ import {
   visibleSuggestions,
   waitSuggestionHref,
 } from '../holdRecovery';
+import { taskPath } from '../projectPaths';
 import type { SyncResolvingNotice } from '../syncResolution';
 import { AnswerDialog } from './AnswerDialog';
 import { Disclosure } from './ui/Disclosure';
@@ -139,7 +140,7 @@ function HoldRecoveryBlock({
   const cachedRuns = client.getQueryData<Run[]>(['runs']);
   const resolverRunId = run.handedOffTo ?? cachedRuns?.find((r) => r.predecessorRunId === run.id)?.id ?? null;
 
-  const ticketHref = run.ticketId ? `/projects/${run.projectId}/board?ticket=${run.ticketId}` : null;
+  const ticketHref = run.ticketId ? taskPath(run.projectId, run.ticketId) : null;
   const suggestions = visibleSuggestions(rec, { onDiscard, onMerge, ticket: !!ticketHref });
   const canDeliver = rec.delivery !== 'none';
   const linkOnly = !onDiscard && !onMerge && ticketHref && !suggestions.some((s) => s.onTicket);

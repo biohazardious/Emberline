@@ -11,19 +11,7 @@ export function ProjectSettingsPage({ projectId }: { projectId: string }) {
   const project = projects.data?.find((p) => p.id === projectId);
   return (
     <div className="board-page project-settings-page">
-      <PageHeader
-        title="Project settings"
-        meta={project ? <span className="badge mono">{project.name}</span> : undefined}
-        actions={
-          <Link
-            href={`/projects/${projectId}/board`}
-            className="btn btn-ghost btn-sm"
-            aria-label="Back to the board"
-          >
-            Open board
-          </Link>
-        }
-      />
+      <PageHeader title="Project settings" meta={project && <span className="muted">{project.name}</span>} />
       {Boolean(projects.error && !projects.data) && (
         <ViewErrorBanner
           label="Could not load project settings"
@@ -38,8 +26,8 @@ export function ProjectSettingsPage({ projectId }: { projectId: string }) {
       ) : !projects.error ? (
         <div className="empty">
           <p>No such project.</p>
-          <Link href="/" className="btn btn-sm">
-            Back to dashboard
+          <Link href="/projects" className="btn btn-sm">
+            See all projects
           </Link>
         </div>
       ) : null}

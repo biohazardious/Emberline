@@ -7,7 +7,7 @@ import type {
   Project,
   SystemStatus,
 } from '@emberline/protocol';
-import { createElement } from 'react';
+import { createElement, type FunctionComponent } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
@@ -16,15 +16,13 @@ import { EMPTY_SELECTION } from './boardSelection';
 import { BoardHeaderSection } from './components/board/BoardHeaderSection';
 import type { BoardCtx } from './components/board/boardMeta';
 import { RoadmapHeaderPanel } from './components/roadmap/RoadmapHeaderPanel';
-import { AppSidebar } from './components/AppSidebar';
 import { apiRoutes, cleanup, renderDom, waitFor } from './domRender';
 import { BuildOutputsPage } from './pages/BuildOutputsPage';
 import { CodeExplorerPage } from './pages/CodeExplorerPage';
-import { Dashboard } from './pages/Dashboard';
-import { DockerPage } from './pages/DockerPage';
-import { FleetPage } from './pages/FleetPage';
+import { HomePage } from './pages/HomePage';
+import { ProjectsPage } from './pages/ProjectsPage';
+import { PROJECT_PAGES } from './projectPaths';
 import { GitPage } from './pages/GitPage';
-import { InboxPage } from './pages/InboxPage';
 import { LiveBrowserPage } from './pages/LiveBrowserPage';
 import { ProjectSettingsPage } from './pages/ProjectSettingsPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -205,46 +203,35 @@ const previewInfo = {
   environments: [],
 };
 
-describe('AC-6.6 rendered UX copy & chrome guards', () => {
-  it('checks AppSidebar nav labels for sentence case, <= 3 words, no &/+ and no banned words', async () => {
-    const view = await renderDom(
-      createElement(AppSidebar, {
-        sidebarCollapsed: false,
-        onToggleCollapse: () => undefined,
-        mobileNavOpen: false,
-        onCloseMobileNav: () => undefined,
-        location: '/',
-        system,
-        updatesAvailable: 0,
-        projects: [project],
-        activeProject: project,
-        onSwitchProject: () => undefined,
-        onOpenWizard: () => undefined,
-        onCleanupWorktrees: () => undefined,
-        onProjectDeleted: () => Promise.resolve(),
-        onOpenCommandPalette: () => undefined,
-        attentionCount: 0,
-        activeRuns: [],
-        projectById: new Map([[project.id, project]]),
-        inspectRunId: undefined,
-        onToggleInspectRun: () => undefined,
-        scheduler: undefined,
-        claudeUsage: undefined,
-        factorySettings: undefined,
-        allRuns: [],
-        theme: 'dark',
-        onToggleTheme: () => undefined,
-        onLogout: () => undefined,
-      }),
-      { path: '/' },
-    );
+const nothing = () => Promise.resolve();
 
-    const navLinks = Array.from(view.container.querySelectorAll('.sidebar-nav a.nav-item'));
-    expect(navLinks.length).toBe(11);
-    for (const link of navLinks) {
-      const label = link.querySelector('.nav-label')?.textContent?.trim() ?? '';
-      assertLabelRules(label, 'AppSidebar nav');
-    }
+describe('AC-6.6 rendered UX copy & chrome guards', () => {
+  it('checks the navigation labels: sentence case, at most 3 words, no &/+ and no banned words', () => {
+    for (const { label } of PROJECT_PAGES) assertLabelRules(label, 'project page');
+  });
+
+  it.each([
+    [
+      'HomePage',
+      HomePage,
+      {
+        runsLoading: false,
+        runsError: null,
+        onRetryRuns: nothing,
+        onOpenRun: nothing,
+        onNewTask: nothing,
+        onSearch: nothing,
+      },
+    ],
+    ['ProjectsPage', ProjectsPage, { error: null, onRetry: nothing }],
+  ])('checks %s chrome', async (name, Page, props) => {
+    const view = await renderDom(
+      createElement(
+        Page as FunctionComponent,
+        { projects: [project], runs: [], onNewProject: nothing, ...props } as object,
+      ),
+    );
+    assertPageChrome(view.container, name);
   });
 
   it('checks SettingsPage tab labels, h1, primary button and toolbar actions', async () => {
@@ -271,29 +258,10 @@ describe('AC-6.6 rendered UX copy & chrome guards', () => {
     assertPageChrome(view.container, 'SettingsPage');
 
     const tabs = Array.from(view.container.querySelectorAll('[role="tab"]'));
-    expect(tabs.length).toBe(8);
+    expect(tabs.length).toBe(9);
     for (const tab of tabs) {
       assertLabelRules(tab.textContent ?? '', 'SettingsPage tab');
     }
-  });
-
-  it('checks Overview (Dashboard) chrome', async () => {
-    vi.mocked(api).mockImplementation(
-      apiRoutes({
-        'GET /api/projects': () => [project],
-        'GET /api/projects/p1/tickets': () => [],
-        'GET /api/runs': () => [],
-        'GET /api/projects/p1/cron': () => [],
-        'GET /api/projects/p1/usage': () => ({ todayUsd: 0, monthUsd: 0, runs: [] }),
-        'GET /api/projects/p1/settings': () => projectSettings,
-        'GET /api/projects/p1/path-status': () => pathStatus,
-        'GET /api/projects/p1/container-preview': () => previewInfo,
-      }),
-    );
-
-    const view = await renderDom(createElement(Dashboard, { system, activeProjectId: 'p1' }), { path: '/' });
-    await waitFor(() => expect(view.container.querySelector('h1')).not.toBeNull());
-    assertPageChrome(view.container, 'Dashboard');
   });
 
   it('checks BoardHeaderSection chrome', async () => {
@@ -307,8 +275,6 @@ describe('AC-6.6 rendered UX copy & chrome guards', () => {
       latestRun: new Map(),
       autoStart: true,
       toggleAutoStart: () => undefined,
-      demoPanelOpen: false,
-      toggleDemoPanel: () => undefined,
       canSeed: false,
       bulkSelection: {
         active: false,
@@ -352,7 +318,6 @@ describe('AC-6.6 rendered UX copy & chrome guards', () => {
   it('checks RoadmapHeaderPanel chrome', async () => {
     const view = await renderDom(
       createElement(RoadmapHeaderPanel, {
-        projectName: 'Alpha',
         roadmap: {
           projectId: 'p1',
           visionSummary: 'Build Alpha cleanly.',
@@ -366,7 +331,6 @@ describe('AC-6.6 rendered UX copy & chrome guards', () => {
         busy: null,
         isAgentBrainstorming: false,
         onAutoGenerate: () => undefined,
-        onOpenBoard: () => undefined,
         quickAddTarget: 'auto',
         onQuickAddTargetChange: () => undefined,
         quickAddText: '',
@@ -452,15 +416,6 @@ describe('AC-6.6 rendered UX copy & chrome guards', () => {
     assertPageChrome(view.container, 'GitPage');
   });
 
-  it('checks DockerPage chrome', async () => {
-    mockDefaultApi();
-    const view = await renderDom(createElement(DockerPage, { activeProjectId: 'p1', projects: [project] }), {
-      path: '/docker',
-    });
-    await waitFor(() => expect(view.container.querySelector('h1')).not.toBeNull());
-    assertPageChrome(view.container, 'DockerPage');
-  });
-
   it('checks BuildOutputsPage chrome', async () => {
     mockDefaultApi();
     const view = await renderDom(createElement(BuildOutputsPage, { projectId: 'p1' }), {
@@ -495,35 +450,5 @@ describe('AC-6.6 rendered UX copy & chrome guards', () => {
     });
     await waitFor(() => expect(view.container.querySelector('h1')).not.toBeNull());
     assertPageChrome(view.container, 'ProjectSettingsPage');
-  });
-
-  it('checks InboxPage chrome', async () => {
-    mockDefaultApi();
-    const view = await renderDom(
-      createElement(InboxPage, {
-        runs: [],
-        seen: {},
-        activeProjectId: 'p1',
-        projectName: 'Alpha',
-        onOpenRun: () => undefined,
-        onDismiss: () => undefined,
-      }),
-      { path: '/inbox' },
-    );
-    assertPageChrome(view.container, 'InboxPage');
-  });
-
-  it('checks FleetPage chrome', async () => {
-    mockDefaultApi();
-    const view = await renderDom(
-      createElement(FleetPage, {
-        activeProjectId: 'p1',
-        seen: {},
-        onInspectRun: () => undefined,
-      }),
-      { path: '/fleet' },
-    );
-    await waitFor(() => expect(view.container.querySelector('h1')).not.toBeNull());
-    assertPageChrome(view.container, 'FleetPage');
   });
 });

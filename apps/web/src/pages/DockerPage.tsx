@@ -1,14 +1,13 @@
 import type { DockerOverview, DockerOwnerKind, Project } from '@emberline/protocol';
 import { Container } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AllProjectsToggle, MoreInOtherProjects } from '../components/AllProjectsToggle';
 import { SearchInput } from '../components/BoardFilterBar';
 import { ViewErrorBanner, ViewLoadingState } from '../components/ErrorBoundary';
 import { DockerAlert } from '../components/docker/DockerAlert';
 import { DockerEngineBar } from '../components/docker/DockerEngineBar';
 import { DockerProjectRow } from '../components/docker/DockerProjectRow';
 import '../components/docker/docker-ux.css';
-import { HelpHint, PageHeader } from '../components/ui';
+import { HelpHint } from '../components/ui';
 import { dockerEngineOffState } from '../dockerEngine';
 import {
   type DockerDone,
@@ -18,9 +17,7 @@ import {
   groupDockerProjects,
   ownerSummary,
 } from '../dockerPage';
-import { useAllProjects } from '../hooks/useAllProjects';
 import { useApi } from '../hooks/useApi';
-import { inScope, outOfScope } from '../projectScope';
 
 const GROUP_HEADING: Record<DockerOwnerKind, string> = {
   agent: 'Agents',
@@ -39,15 +36,9 @@ const GROUP_DETAILS: Record<DockerOwnerKind, string> = {
     'Stacks whose run or worktree was already pruned. Automatic cleanup removes up to 10 leftover stacks per pass.',
 };
 
-export function DockerPage({
-  activeProjectId,
-  projects,
-}: {
-  activeProjectId: string | null;
-  projects?: Project[];
-}) {
+/** Settings → Docker: every compose stack the engine runs, by who started it. */
+export function DockerPage({ projects }: { projects?: Project[] }) {
   const { data, error: loadError, loading, refresh } = useApi<DockerOverview>('/api/docker', 10_000);
-  const [all, setAll] = useAllProjects('docker');
   const [query, setQuery] = useState('');
   const names = useMemo(() => new Map((projects ?? []).map((p) => [p.id, p.name])), [projects]);
   const [done, setDone] = useState<DockerDone | null>(null);
@@ -71,11 +62,7 @@ export function DockerPage({
     if (done && data && !doneStillCurrent(done, data.projects)) setDone(null);
   }, [data, done]);
 
-  const shown = useMemo(
-    () => (data ? inScope(data.projects, (p) => p.projectId, { activeProjectId, all }) : []),
-    [data, activeProjectId, all],
-  );
-  const hidden = data ? outOfScope(data.projects, (p) => p.projectId, { activeProjectId, all }) : 0;
+  const shown = useMemo(() => data?.projects ?? [], [data]);
   const filteredProjects = useMemo(() => {
     const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (terms.length === 0) return shown;
@@ -96,17 +83,10 @@ export function DockerPage({
     });
   }, [shown, query, names]);
   const groups = groupDockerProjects(filteredProjects);
-  const scoped = Boolean(activeProjectId) && !all;
   const enabled = data?.engine.enabled ?? false;
 
   return (
-    <div className="board-page docker-ux-page">
-      <PageHeader
-        title="Docker"
-        icon={<Container className="icon" aria-hidden="true" />}
-        actions={activeProjectId ? <AllProjectsToggle on={all} onChange={setAll} /> : undefined}
-      />
-
+    <div className="docker-ux-page">
       {loadError !== undefined && (
         <ViewErrorBanner label="Could not load Docker status" error={loadError} onRetry={refresh} />
       )}
@@ -124,7 +104,7 @@ export function DockerPage({
 
       {data && enabled && (
         <>
-          <DockerEngineBar data={data} onStart={clearDone} onCleaned={refresh} scoped={scoped} />
+          <DockerEngineBar data={data} onStart={clearDone} onCleaned={refresh} />
 
           {done && doneStillCurrent(done, data.projects) && (
             <p ref={statusLine} className="docker-ux-done" role="status" tabIndex={-1}>
@@ -137,8 +117,6 @@ export function DockerPage({
           {data.containersError && (
             <DockerAlert error={`Containers could not be listed: ${data.containersError}`} />
           )}
-
-          <MoreInOtherProjects count={hidden} onShow={() => setAll(true)} />
 
           {(shown.length > 1 || query.trim() !== '') && (
             <div className="board-filter" role="search" aria-label="Filter Docker compose projects">
@@ -172,8 +150,8 @@ export function DockerPage({
             </div>
           )}
 
-          {groups.length === 0 && query.trim() === '' && dockerEmptyText(data, scoped) && (
-            <p className="muted">{dockerEmptyText(data, scoped)}</p>
+          {groups.length === 0 && query.trim() === '' && dockerEmptyText(data) && (
+            <p className="muted">{dockerEmptyText(data)}</p>
           )}
 
           {groups.map((group) => {
@@ -192,7 +170,7 @@ export function DockerPage({
                     <DockerProjectRow
                       key={p.name}
                       project={p}
-                      projectLabel={scoped ? undefined : dockerProjectLabel(p.projectId, names)}
+                      projectLabel={dockerProjectLabel(p.projectId, names)}
                       onStart={clearDone}
                       onDone={onDone}
                     />

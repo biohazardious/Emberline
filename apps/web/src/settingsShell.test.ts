@@ -101,6 +101,7 @@ describe('SettingsPage shell', () => {
       'Providers',
       'MCP and skills',
       'Usage limits',
+      'Docker',
       'Forges and webhooks',
       'SSH key',
       'Updates',

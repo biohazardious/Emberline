@@ -283,7 +283,7 @@ export function AnswerDialog(props: {
   onSent?: () => void;
 }) {
   const { run, heading } = props;
-  const { onClose, ...state } = useAnswerDialog(props);
+  const { onClose, onQuickOption: _quick, ...state } = useAnswerDialog(props);
   const [, navigate] = useLocation();
   const dialogRef = useRef<HTMLElement>(null);
   const dismissRef = useRef(state.onDismiss);

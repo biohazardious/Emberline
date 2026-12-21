@@ -1,262 +1,226 @@
+import { type Project, RUN_STATUS_LABELS, type Run, type SystemStatus } from '@emberline/protocol';
 import {
-  type AgentId,
-  type ClaudeUsageTelemetry,
-  type FactorySettings,
-  type Project,
-  PROVIDER_REGISTRY,
-  type Run,
-  type SchedulerState,
-  type SystemStatus,
-} from '@emberline/protocol';
-import { ChevronsLeft, ChevronsRight, Moon, Search, Sun, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+  ChevronsLeft,
+  ChevronsRight,
+  FileCode,
+  GitBranch,
+  House,
+  type LucideIcon,
+  Plus,
+  Search,
+  Settings,
+  SlidersHorizontal,
+  SquareKanban,
+} from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Link } from 'wouter';
-import { trapTab } from '../focusTrap';
+import {
+  PROJECT_PAGES,
+  type ProjectPage,
+  projectIdFromPath,
+  projectPath,
+  switchProjectPath,
+} from '../projectPaths';
+import { projectRollup } from '../projectRollup';
 import { BrandLogo } from './BrandLogo';
-import type { ProjectDeleted } from './ProjectDeleteConfirm';
-import { SidebarNav } from './sidebar/SidebarNav';
-import { SidebarProjectSwitcher } from './sidebar/SidebarProjectSwitcher';
-import { SidebarProviderTelemetry } from './sidebar/SidebarProviderTelemetry';
-import { SidebarRunningList } from './sidebar/SidebarRunningList';
+import { StatusMark } from './RunStatus';
 import './sidebar/sidebar.css';
 
-const SIDEBAR_PROVIDER_STORAGE_KEY = 'emberline.sidebarProvider';
+const PAGE_ICONS: Record<ProjectPage, LucideIcon> = {
+  tasks: SquareKanban,
+  code: FileCode,
+  git: GitBranch,
+  settings: SlidersHorizontal,
+};
 
+/** The one count of what waits for a person, beside Home. */
+export function NeedsYouCount({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <span className="nav-count">
+      {count}
+      <span className="sr-only"> {count === 1 ? 'needs' : 'need'} you</span>
+    </span>
+  );
+}
+
+function NavLink({
+  href,
+  label,
+  icon,
+  current,
+  sub,
+  children,
+}: {
+  href: string;
+  label: string;
+  icon: ReactNode;
+  current: boolean;
+  sub?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      className={`nav-item${sub ? ' nav-sub' : ''}`}
+      aria-current={current ? 'page' : undefined}
+      title={label}
+    >
+      <span className="nav-icon">{icon}</span>
+      <span className="nav-label">{label}</span>
+      {children}
+    </Link>
+  );
+}
+
+/** The app's one navigation: Home, the projects with the open one's pages, Settings. */
 export function AppSidebar({
-  sidebarCollapsed,
+  collapsed,
   onToggleCollapse,
-  mobileNavOpen,
-  onCloseMobileNav,
   location,
   system,
   updatesAvailable,
   projects,
+  runs,
   activeProject,
-  onSwitchProject,
-  onOpenWizard,
-  onCleanupWorktrees,
-  onProjectDeleted,
+  needsYou,
+  onNewTask,
   onOpenCommandPalette,
-  attentionCount,
-  activeRuns,
-  projectById,
-  inspectRunId,
-  onToggleInspectRun,
-  scheduler,
-  claudeUsage,
-  factorySettings,
-  allRuns,
-  theme,
-  onToggleTheme,
-  onLogout,
 }: {
-  sidebarCollapsed: boolean;
+  collapsed: boolean;
   onToggleCollapse: () => void;
-  mobileNavOpen: boolean;
-  onCloseMobileNav: () => void;
   location: string;
   system: SystemStatus | undefined;
   updatesAvailable: number;
-  projects: Project[];
+  projects: readonly Project[];
+  runs: readonly Run[];
   activeProject: Project | undefined;
-  onSwitchProject: (nextId: string) => void;
-  onOpenWizard: () => void;
-  onCleanupWorktrees: () => void;
-  onProjectDeleted: (res: ProjectDeleted) => Promise<void>;
+  needsYou: number;
+  onNewTask: () => void;
   onOpenCommandPalette: () => void;
-  attentionCount: number;
-  activeRuns: Run[];
-  projectById: ReadonlyMap<string, Project>;
-  inspectRunId: string | undefined;
-  onToggleInspectRun: (id: string) => void;
-  scheduler: SchedulerState | undefined;
-  claudeUsage: ClaudeUsageTelemetry | undefined;
-  factorySettings: FactorySettings | undefined;
-  allRuns: Run[] | undefined;
-  theme: 'dark' | 'light';
-  onToggleTheme: () => void;
-  onLogout: () => void;
 }) {
-  const asideRef = useRef<HTMLElement>(null);
-  const closeBtnRef = useRef<HTMLButtonElement>(null);
-  const closeMobileRef = useRef(onCloseMobileNav);
-  closeMobileRef.current = onCloseMobileNav;
-
-  useEffect(() => {
-    if (!mobileNavOpen) return;
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeBtnRef.current?.focus();
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        closeMobileRef.current();
-      } else {
-        trapTab(asideRef.current, event);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      opener?.focus();
-    };
-  }, [mobileNavOpen]);
-
-  const [sidebarProvider, setSidebarProvider] = useState<AgentId>(() => {
-    try {
-      const saved = localStorage.getItem(SIDEBAR_PROVIDER_STORAGE_KEY) as AgentId | null;
-      if (saved && saved in PROVIDER_REGISTRY) return saved;
-    } catch {
-      // ignore storage errors
-    }
-    return 'claude';
-  });
-
-  const activeSidebarProviders = useMemo<AgentId[]>(() => {
-    const set = new Set<AgentId>(
-      factorySettings?.enabledProviders?.length ? factorySettings.enabledProviders : ['claude'],
-    );
-    const personaAgents = factorySettings?.personaAgents;
-    if (personaAgents) {
-      for (const ag of Object.values(personaAgents)) {
-        if (ag in PROVIDER_REGISTRY) set.add(ag);
-      }
-    }
-    if (set.size === 0) set.add('claude');
-    return Array.from(set);
-  }, [factorySettings]);
-
-  const currentSidebarProvider: AgentId = activeSidebarProviders.includes(sidebarProvider)
-    ? sidebarProvider
-    : (activeSidebarProviders[0] ?? 'claude');
-
-  const selectSidebarProvider = useCallback((next: AgentId) => {
-    setSidebarProvider(next);
-    try {
-      localStorage.setItem(SIDEBAR_PROVIDER_STORAGE_KEY, next);
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
-
-  const effectiveCollapsed = sidebarCollapsed && !mobileNavOpen;
+  const inProject = projectIdFromPath(location);
+  const collapseLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+  const updatesLabel = `${updatesAvailable} update${updatesAvailable === 1 ? '' : 's'} available`;
 
   return (
-    <aside
-      ref={asideRef}
-      id="workspace-sidebar"
-      className={`sidebar${mobileNavOpen ? ' sidebar-open' : ''}`}
-      aria-label="Workspace navigation"
-    >
+    <nav id="workspace-sidebar" className="sidebar" aria-label="Main">
       <div className="sidebar-top">
-        <Link href="/" className="brand" title="Emberline">
+        <span className="brand">
           <BrandLogo size={24} />
           <span className="brand-name">Emberline</span>
-          {system?.version && <span className="brand-version mono">v{system.version}</span>}
-        </Link>
+          {system?.version && <span className="brand-version">v{system.version}</span>}
+        </span>
         {updatesAvailable > 0 && (
           <Link
             href="/settings?tab=updates"
             className="update-dot"
-            aria-label={`${updatesAvailable} update${updatesAvailable === 1 ? '' : 's'} available`}
-            title={`${updatesAvailable} update${updatesAvailable === 1 ? '' : 's'} available`}
+            aria-label={updatesLabel}
+            title={updatesLabel}
           />
         )}
         <button
           type="button"
-          className="icon-btn sidebar-collapse-btn hide-sm"
-          aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          className="icon-btn sidebar-collapse-btn"
+          aria-label={collapseLabel}
+          title={collapseLabel}
           onClick={onToggleCollapse}
         >
-          {sidebarCollapsed ? (
+          {collapsed ? (
             <ChevronsRight className="icon" aria-hidden />
           ) : (
             <ChevronsLeft className="icon" aria-hidden />
           )}
         </button>
-        {mobileNavOpen && (
-          <button
-            ref={closeBtnRef}
-            type="button"
-            className="icon-btn sidebar-mobile-close"
-            aria-label="Close navigation menu"
-            onClick={onCloseMobileNav}
-          >
-            <X className="icon" aria-hidden />
-          </button>
-        )}
       </div>
 
-      {!effectiveCollapsed && (
-        <SidebarProjectSwitcher
-          projects={projects}
-          activeProject={activeProject}
-          onSwitchProject={onSwitchProject}
-          onOpenWizard={onOpenWizard}
-          onCleanupWorktrees={onCleanupWorktrees}
-          onProjectDeleted={onProjectDeleted}
-        />
-      )}
-
-      <button
-        id="cmd-trigger"
-        type="button"
-        className="cmd-trigger"
-        onClick={onOpenCommandPalette}
-        title="Command palette (⌘K)"
-      >
-        <span className="cmd-trigger-icon mono" aria-hidden="true">
+      <div className="sidebar-actions">
+        <button
+          id="new-task"
+          type="button"
+          className="btn btn-primary"
+          title="New task"
+          aria-label="New task"
+          onClick={onNewTask}
+        >
+          <Plus className="icon" aria-hidden />
+          <span className="nav-label">New task</span>
+        </button>
+        <button
+          id="cmd-trigger"
+          type="button"
+          className="btn sidebar-search"
+          title="Search"
+          aria-label="Search"
+          aria-keyshortcuts="Control+K"
+          onClick={onOpenCommandPalette}
+        >
           <Search className="icon" aria-hidden />
-        </span>
-        <span className="cmd-trigger-text">Search or jump…</span>
-        <kbd className="kbd">⌘K</kbd>
-      </button>
+          <span className="nav-label">Search</span>
+          <kbd aria-hidden="true">Ctrl K</kbd>
+        </button>
+      </div>
 
-      <SidebarNav
-        location={location}
-        activeProject={activeProject}
-        attentionCount={attentionCount}
-        dockerEnabled={Boolean(system?.docker?.enabled)}
-      />
+      <div className="sidebar-group">
+        <NavLink
+          href="/"
+          label="Home"
+          icon={<House className="icon" aria-hidden />}
+          current={location === '/'}
+        >
+          <NeedsYouCount count={needsYou} />
+        </NavLink>
+      </div>
 
-      <SidebarRunningList
-        activeRuns={activeRuns}
-        projectById={projectById}
-        inspectRunId={inspectRunId}
-        onToggleInspectRun={onToggleInspectRun}
-      />
+      <div className="sidebar-group">
+        <Link
+          href="/projects"
+          className="nav-item nav-heading"
+          aria-current={location === '/projects' ? 'page' : undefined}
+        >
+          Projects
+        </Link>
+        {projects.map((p) => {
+          const { kind } = projectRollup(runs, p.id);
+          const open = p.id === activeProject?.id;
+          return (
+            <div key={p.id} className="sidebar-group" role="group" aria-label={p.name}>
+              <NavLink
+                // Another project opens on the page you are on; the open one goes to its tasks.
+                href={(p.id !== inProject && switchProjectPath(location, p.id)) || projectPath(p.id)}
+                label={p.name}
+                icon={<StatusMark kind={kind ?? 'done'} />}
+                current={false}
+              >
+                <span className="sr-only">{kind ? RUN_STATUS_LABELS[kind] : 'Nothing open'}</span>
+              </NavLink>
+              {open &&
+                PROJECT_PAGES.map((page) => {
+                  const Icon = PAGE_ICONS[page.id];
+                  return (
+                    <NavLink
+                      key={page.id}
+                      sub
+                      href={projectPath(p.id, page.id)}
+                      label={page.label}
+                      icon={<Icon className="icon" aria-hidden />}
+                      current={location === projectPath(p.id, page.id)}
+                    />
+                  );
+                })}
+            </div>
+          );
+        })}
+      </div>
 
-      <footer className="sidebar-foot">
-        {scheduler && (
-          <div className={`sidebar-quota${scheduler.windows.length > 0 ? ' sidebar-quota-paused' : ''}`}>
-            <span className="dot" />
-            <span className="mono">
-              {scheduler.windows.length > 0
-                ? `${scheduler.windows.length} lane${scheduler.windows.length > 1 ? 's' : ''} out of quota`
-                : `${scheduler.busy}/${scheduler.maxConcurrentRuns} slots`}
-            </span>
-          </div>
-        )}
-        {!effectiveCollapsed && (
-          <SidebarProviderTelemetry
-            activeProviders={activeSidebarProviders}
-            currentProvider={currentSidebarProvider}
-            onSelectProvider={selectSidebarProvider}
-            factorySettings={factorySettings}
-            claudeUsage={claudeUsage}
-            allRuns={allRuns}
-          />
-        )}
-        <div className="sidebar-mobile-actions">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onToggleTheme}>
-            {theme === 'dark' ? <Sun className="icon" aria-hidden /> : <Moon className="icon" aria-hidden />}
-            {theme === 'dark' ? 'Light theme' : 'Dark theme'}
-          </button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onLogout}>
-            Sign out
-          </button>
-        </div>
-      </footer>
-    </aside>
+      <div className="sidebar-group sidebar-end">
+        <NavLink
+          href="/settings"
+          label="Settings"
+          icon={<Settings className="icon" aria-hidden />}
+          current={location === '/settings'}
+        />
+      </div>
+    </nav>
   );
 }

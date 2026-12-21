@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../api';
 import { HANDOFF_STATES } from '../handoffCandidates';
+import { projectPath } from '../projectPaths';
 import { HoldRecovery, useHoldAnswer } from './HoldRecovery';
 import { HandoffMenu } from './QuotaLanes';
 import { StatusLabel } from './RunStatus';
@@ -21,6 +22,7 @@ import {
 } from './runInspector/runInspectorMeta';
 import { Disclosure } from './ui/Disclosure';
 import { MoreMenu, type MoreMenuItem } from './ui/MoreMenu';
+import { useRunCleanup } from './runInspector/useRunCleanup';
 import './runInspector/run-inspector.css';
 
 const TerminalView = lazy(() => import('./TerminalView').then((m) => ({ default: m.TerminalView })));
@@ -54,6 +56,8 @@ export function RunInspector({
   // The hold block's Answer dialog lives here, not in the Events pane: the Terminal tab unmounts that
   // pane, and the dialog with the person's files must stay until they close it.
   const holdAnswer = useHoldAnswer(run);
+
+  const cleanup = useRunCleanup(run, onClose);
 
   const live = !run.endedAt;
   const canPrompt = (live && run.state !== 'queued') || run.resumable;
@@ -90,7 +94,7 @@ export function RunInspector({
       label: 'Open browser',
       description: run.branch ? `Branch: ${run.branch}` : `Mode: ${run.permissionMode}`,
       icon: <Globe className="icon" aria-hidden />,
-      href: `/projects/${run.projectId}/browser`,
+      href: projectPath(run.projectId, 'code', { view: 'browser' }),
     },
   ];
   if (run.worktreePath) {
@@ -118,6 +122,8 @@ export function RunInspector({
       onSelect: () => void act('stop', () => api(`/api/runs/${run.id}/stop`, 'POST')),
     });
   }
+
+  moreItems.push(...cleanup.items);
 
   return (
     <aside className="dock-inspector" aria-label="Run inspector">
@@ -180,6 +186,7 @@ export function RunInspector({
       </header>
 
       {holdAnswer.dialog}
+      {cleanup.notice}
       <div className={`dock-body dock-body-${tab}`}>
         {run.terminalId && (tab === 'split' || tab === 'terminal') && (
           <div className="dock-term-pane">

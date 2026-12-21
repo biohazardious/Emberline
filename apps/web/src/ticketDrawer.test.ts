@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { Ticket, TicketStatus } from '@emberline/protocol';
+import type { Run, Ticket, TicketStatus } from '@emberline/protocol';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { api } from './api';
@@ -7,6 +7,7 @@ import type * as ApiModule from './api';
 import { apiRoutes, cleanup, click, getButton, queryButton, renderDom } from './domRender';
 import { TicketDrawer } from './components/board/TicketDrawer';
 import { DrawerMergeError } from './reviewComments';
+import { testRun } from './testRun';
 
 // Nothing the drawer reads on its own matters here; every read fails as a 404.
 vi.mock('./api', async (importOriginal) => ({
@@ -39,11 +40,12 @@ const ticket = (status: TicketStatus): Ticket => ({
 
 const BLOCKED = '1 blocking comment is open.';
 let onAccept: Mock<() => Promise<void>>;
-const drawer = (status: TicketStatus) =>
+const finished = testRun('r1', { status: { kind: 'ready', reason: 'finished' } });
+const drawer = (status: TicketStatus, run: Run | undefined = finished) =>
   createElement(TicketDrawer, {
     ticket: ticket(status),
     allTickets: [ticket(status)],
-    run: undefined,
+    run,
     onClose: () => undefined,
     onChanged: () => undefined,
     armStart: 0,
@@ -82,5 +84,21 @@ describe('TicketDrawer: a failed Accept and merge (L-13)', () => {
     expect(shown()).toEqual({ error: null, mergeAnyway: false });
     await view.rerender(drawer('review'));
     expect(shown()).toEqual({ error: null, mergeAnyway: false });
+  });
+});
+
+describe('TicketDrawer: the way to Done (UX-06)', () => {
+  it('merges only what has a branch; a task without one is marked done', async () => {
+    const view = await renderDom(drawer('review'));
+    expect(queryButton('Accept and merge')).not.toBeNull();
+    await view.rerender(drawer('review', { ...finished, branch: null }));
+    expect(queryButton('Accept and merge')).toBeNull();
+    expect(queryButton('Mark done')).not.toBeNull();
+  });
+
+  it('is not offered while the agent works', async () => {
+    await renderDom(drawer('in_progress', testRun('r1')));
+    expect(queryButton('Accept and merge')).toBeNull();
+    expect(queryButton('Mark done')).toBeNull();
   });
 });

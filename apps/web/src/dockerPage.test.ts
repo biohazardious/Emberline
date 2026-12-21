@@ -8,7 +8,6 @@ import {
 } from '@emberline/protocol';
 import { describe, expect, it } from 'vitest';
 import { ApiRequestError } from './api';
-import { inScope, outOfScope } from './projectScope';
 import {
   cleanupLines,
   cleanupResultText,
@@ -23,8 +22,6 @@ import {
   doneStillCurrent,
   dockerProjectLabel,
   dockerEmptyText,
-  cleanupScopeHint,
-  DOCKER_CLEANUP_SCOPE_HINT,
   portLink,
   projectServices,
   projectStatusTone,
@@ -141,13 +138,13 @@ describe('owner labels', () => {
       prefix: 'Build & Verify of',
       text: 'Shop',
       detail: null,
-      href: '/projects/p1/board',
+      href: '/projects/p1/tasks',
     });
     expect(ownerSummary(mainPreview)).toEqual({
       prefix: 'Preview of main ·',
       text: 'Shop',
       detail: null,
-      href: '/projects/p1/board',
+      href: '/projects/p1/tasks',
     });
     expect(ownerSummary(orphan)).toEqual({
       prefix: 'No run or project uses it',
@@ -391,22 +388,6 @@ describe('dockerProjectLabel', () => {
   });
 });
 
-describe('Docker scope', () => {
-  it('the active project keeps its groups; unknown projects only under All projects', () => {
-    const list = [
-      project('emberline-main-aaaaaaaa', { kind: 'main', projectId: 'p1', projectName: 'Shop' }),
-      project('emberline-main-bbbbbbbb', { kind: 'main', projectId: 'p2', projectName: 'Blog' }),
-      project('emberline-cccccccc', { kind: 'orphan' }),
-    ];
-    const scoped = inScope(list, (p) => p.projectId, { activeProjectId: 'p1', all: false });
-    expect(groupDockerProjects(scoped).flatMap((g) => g.projects.map((p) => p.name))).toEqual([
-      'emberline-main-aaaaaaaa',
-    ]);
-    expect(outOfScope(list, (p) => p.projectId, { activeProjectId: 'p1', all: false })).toBe(2);
-    expect(inScope(list, (p) => p.projectId, { activeProjectId: 'p1', all: true })).toHaveLength(3);
-  });
-});
-
 describe('dockerEmptyText', () => {
   const base = {
     engine: { enabled: true, available: true },
@@ -416,29 +397,16 @@ describe('dockerEmptyText', () => {
   } as unknown as DockerOverview;
 
   it('says nothing when the engine did not answer', () => {
-    expect(dockerEmptyText({ ...base, error: 'x' }, false)).toBeNull();
+    expect(dockerEmptyText({ ...base, error: 'x' })).toBeNull();
   });
   it('says nothing when neither listing worked', () => {
-    expect(dockerEmptyText({ ...base, projectsError: 'a', containersError: 'b' }, false)).toBeNull();
+    expect(dockerEmptyText({ ...base, projectsError: 'a', containersError: 'b' })).toBeNull();
   });
   it('says nothing when only one listing failed', () => {
-    expect(dockerEmptyText({ ...base, projectsError: 'a' }, false)).toBeNull();
-    expect(dockerEmptyText({ ...base, containersError: 'b' }, true)).toBeNull();
+    expect(dockerEmptyText({ ...base, projectsError: 'a' })).toBeNull();
+    expect(dockerEmptyText({ ...base, containersError: 'b' })).toBeNull();
   });
-  it('says the unscoped or the scoped sentence for empty listings', () => {
-    expect(dockerEmptyText(base, false)).toBe('Emberline runs no compose projects in the engine right now.');
-    expect(dockerEmptyText(base, true)).toBe(
-      'This project runs no compose projects in the engine right now.',
-    );
-  });
-});
-
-describe('cleanupScopeHint', () => {
-  it('explains that Clean up acts on the whole engine, only when scoped', () => {
-    expect(cleanupScopeHint(true)).toBe(
-      'Clean up now works on the whole engine, not only on this project: it removes the leftovers of every project, and untagged images and build cache older than 72 hours.',
-    );
-    expect(cleanupScopeHint(true)).toBe(DOCKER_CLEANUP_SCOPE_HINT);
-    expect(cleanupScopeHint(false)).toBeNull();
+  it('says so when nothing runs', () => {
+    expect(dockerEmptyText(base)).toBe('Emberline runs no compose projects in the engine right now.');
   });
 });

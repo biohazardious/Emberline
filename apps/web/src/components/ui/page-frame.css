@@ -1,0 +1,64 @@
+/* A page's title, its actions and the links to its views. */
+
+.page-frame {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.page-frame-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.page-frame-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+.page-frame-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.page-views {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--border);
+}
+
+.page-views::-webkit-scrollbar {
+  display: none;
+}
+
+.page-views a {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+}
+
+.page-views a:hover {
+  color: var(--text);
+}
+
+.page-views a[aria-current] {
+  border-color: var(--text);
+  color: var(--text);
+  font-weight: 600;
+}

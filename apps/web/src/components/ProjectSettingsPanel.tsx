@@ -1,14 +1,16 @@
 import type { Project } from '@emberline/protocol';
+import { BudgetPanel } from './BudgetPanel';
 import { ContainerPreviewBox } from './ContainerPreviewBox';
 import './project-settings-ux.css';
 import { ProjectDangerSection } from './projectSettings/ProjectDangerSection';
 import { GateRadios, ProjectGatesSection } from './projectSettings/ProjectGatesSection';
 import { WorktreeConfigBanner, WorktreeConfigSection } from './projectSettings/WorktreeConfigSection';
 import { RepositoryPanel } from './RepositoryPanel';
+import { ScheduledJobsPanel } from './ScheduledJobsPanel';
 
 export { GateRadios, WorktreeConfigBanner };
 
-/** Per-project settings: Repository, Gates, Worktree config, Container preview, and Danger zone. */
+/** Per-project settings: how its code is kept, checked and run, its scheduled jobs and its budget. */
 export function ProjectSettingsPanel({ project }: { project: Project }) {
   return (
     <div className="project-settings-stack" aria-label="Project settings">
@@ -16,6 +18,8 @@ export function ProjectSettingsPanel({ project }: { project: Project }) {
       <ProjectGatesSection project={project} />
       <WorktreeConfigSection project={project} />
       <ContainerPreviewBox project={project} />
+      <ScheduledJobsPanel projects={[project]} />
+      <BudgetPanel project={project} />
       <ProjectDangerSection project={project} />
     </div>
   );

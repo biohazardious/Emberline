@@ -1,5 +1,5 @@
 import type { ProjectRoadmapState } from '@emberline/protocol';
-import { Bot, Sparkles, SquareCheck, SquareKanban, Target } from 'lucide-react';
+import { Bot, Sparkles, SquareCheck, Target } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { SectionState } from '../SectionState';
 import { MoreMenu, type MoreMenuItem, PageHeader } from '../ui';
@@ -19,7 +19,6 @@ function MenuItemLabel({ itemId, children }: { itemId: string; children: ReactNo
 }
 
 export function RoadmapHeaderPanel({
-  projectName,
   roadmap,
   loading,
   loadError,
@@ -27,7 +26,6 @@ export function RoadmapHeaderPanel({
   busy,
   isAgentBrainstorming,
   onAutoGenerate,
-  onOpenBoard,
   quickAddTarget,
   onQuickAddTargetChange,
   quickAddText,
@@ -40,7 +38,6 @@ export function RoadmapHeaderPanel({
   banner,
   error,
 }: {
-  projectName: string | undefined;
   roadmap: ProjectRoadmapState | undefined;
   loading?: boolean;
   loadError?: unknown;
@@ -48,7 +45,6 @@ export function RoadmapHeaderPanel({
   busy: string | null;
   isAgentBrainstorming: boolean;
   onAutoGenerate: (mode: 'instant' | 'agent') => void;
-  onOpenBoard: () => void;
   quickAddTarget: string;
   onQuickAddTargetChange: (next: string) => void;
   quickAddText: string;
@@ -112,7 +108,6 @@ export function RoadmapHeaderPanel({
         title="Roadmap"
         meta={
           <>
-            <span className="badge">{projectName ?? 'Project'}</span>
             <span className="badge mono">
               {`${roadmap.completedItems}/${roadmap.totalItems} done (${roadmap.completionPercent}%)`}
             </span>
@@ -133,9 +128,6 @@ export function RoadmapHeaderPanel({
                 items={generateItems}
               />
             </div>
-            <button type="button" className="btn btn-sm" onClick={onOpenBoard}>
-              <SquareKanban className="icon" aria-hidden="true" /> Open board
-            </button>
           </>
         }
       >

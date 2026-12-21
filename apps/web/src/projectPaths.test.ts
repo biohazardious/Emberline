@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  inActiveScope,
   projectIdFromPath,
   resolveActiveProject,
   resolveActiveProjectId,
   switchProjectPath,
+  movedPath,
 } from './projectPaths';
 
 describe('switchProjectPath', () => {
@@ -90,11 +90,55 @@ describe('resolveActiveProject', () => {
   });
 });
 
-describe('inActiveScope', () => {
-  it('shows no runs while pending, all without projects, else the active project only', () => {
-    expect(inActiveScope(undefined, 'p1')).toBe(false);
-    expect(inActiveScope(null, 'p1')).toBe(true);
-    expect(inActiveScope('p1', 'p1')).toBe(true);
-    expect(inActiveScope('p1', 'p2')).toBe(false);
+describe('movedPath', () => {
+  it.each([
+    ['/inbox', '', '/'],
+    ['/fleet', '', '/?view=watch'],
+    ['/docker', '', '/settings?tab=docker'],
+    ['/', 'section=runs', '/'],
+    ['/', 'section=project', '/'],
+    ['/', 'section=system', '/settings?tab=quota'],
+    ['/', 'section=roadmap', '/projects/p1/tasks?view=plan'],
+    ['/', 'section=automation', '/projects/p1/settings'],
+    ['/projects/a%20b', '', '/projects/a%20b/tasks'],
+    ['/projects/p2/board', 'ticket=t1', '/projects/p2/tasks?ticket=t1'],
+    ['/projects/p2/roadmap', '', '/projects/p2/tasks?view=plan'],
+    ['/projects/p2/outputs', 'run=r1', '/projects/p2/code?run=r1&view=builds'],
+    ['/projects/p2/browser', '', '/projects/p2/code?view=browser'],
+  ])('%s?%s is now %s', (path, search, now) => {
+    expect(movedPath(path, search, 'p1')).toBe(now);
+  });
+
+  it.each([
+    '/',
+    '/projects',
+    '/settings',
+    '/projects/p1/tasks',
+    '/projects/p1/code',
+    '/projects/p1/git',
+    '/projects/p1/settings',
+    '/runs/r1/review',
+    '/terminals/t1',
+    '/projects/p1/constructor',
+  ])('%s stays', (path) => {
+    expect(movedPath(path, 'tab=git&view=plan', 'p1')).toBeNull();
+  });
+
+  it('leads nowhere twice: every new address stays', () => {
+    for (const path of [
+      '/inbox',
+      '/fleet',
+      '/docker',
+      '/projects/p1',
+      '/projects/p1/board',
+      '/projects/p1/outputs',
+    ]) {
+      const [to, query = ''] = movedPath(path, '', 'p1')!.split('?');
+      expect(movedPath(to!, query, 'p1')).toBeNull();
+    }
+  });
+
+  it('sends a section of the old Overview Home when there is no project', () => {
+    expect(movedPath('/', 'section=roadmap', null)).toBe('/');
   });
 });

@@ -1,6 +1,5 @@
 import type { AgentId, RoadmapCategory } from '@emberline/protocol';
 import { useEffect, useMemo, useState } from 'react';
-import { useLocation } from 'wouter';
 import { BrainstormingColumn } from '../components/roadmap/BrainstormingColumn';
 import { MilestonesColumn } from '../components/roadmap/MilestonesColumn';
 import { RoadmapHeaderPanel } from '../components/roadmap/RoadmapHeaderPanel';
@@ -29,7 +28,6 @@ export {
 } from '../components/roadmap/RoadmapBadges';
 
 export function RoadmapStudioPanel({ projectId }: { projectId: string }) {
-  const [, navigate] = useLocation();
   const { project } = useProject(projectId, 15_000);
   const roadmapQuery = useProjectRoadmap(projectId);
   const roadmap = roadmapQuery.data;
@@ -170,7 +168,6 @@ export function RoadmapStudioPanel({ projectId }: { projectId: string }) {
   if (!roadmap) {
     return (
       <RoadmapHeaderPanel
-        projectName={project?.name}
         roadmap={undefined}
         loading={roadmapQuery.loading}
         loadError={roadmapQuery.error}
@@ -178,7 +175,6 @@ export function RoadmapStudioPanel({ projectId }: { projectId: string }) {
         busy={busy}
         isAgentBrainstorming={isAgentBrainstorming}
         onAutoGenerate={(mode) => void actions.handleAutoGenerateRoadmap(mode)}
-        onOpenBoard={() => navigate(`/projects/${projectId}/board`)}
         quickAddTarget={quickAddTarget}
         onQuickAddTargetChange={setQuickAddTarget}
         quickAddText={quickAddText}
@@ -197,12 +193,10 @@ export function RoadmapStudioPanel({ projectId }: { projectId: string }) {
   return (
     <div className="roadmap-studio">
       <RoadmapHeaderPanel
-        projectName={project?.name}
         roadmap={roadmap}
         busy={busy}
         isAgentBrainstorming={isAgentBrainstorming}
         onAutoGenerate={(mode) => void actions.handleAutoGenerateRoadmap(mode)}
-        onOpenBoard={() => navigate(`/projects/${projectId}/board`)}
         quickAddTarget={quickAddTarget}
         onQuickAddTargetChange={setQuickAddTarget}
         quickAddText={quickAddText}

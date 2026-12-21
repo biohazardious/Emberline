@@ -1,4 +1,5 @@
 import type { ProjectBuildOutput } from '@emberline/protocol';
+import { projectPath } from './projectPaths';
 
 export type OutputGroup = 'android' | 'installer' | 'firmware' | 'other';
 export type OutputGroupFilter = OutputGroup | 'all';
@@ -103,7 +104,7 @@ export function outputsBadge(
   const count = archivedOnly ? counts.archived : counts.live;
   if (count <= 0) return null;
   return {
-    href: `/projects/${encodeURIComponent(projectId)}/outputs?run=${encodeURIComponent(runId)}`,
+    href: projectPath(projectId, 'code', { view: 'builds', run: runId }),
     label: `${count} ${archivedOnly ? 'archived ' : ''}${count === 1 ? 'output' : 'outputs'}`,
   };
 }

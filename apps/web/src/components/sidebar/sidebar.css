@@ -1,139 +1,258 @@
-/* Sidebar, top bar, and command palette styles (M6 shell, token-only, >= 0.8rem). */
+/* The app's navigation: a sidebar, and below 820px a bar at the bottom instead. */
 
-.sidebar-nav-group {
+.sidebar {
+  flex: none;
+  width: 236px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 16px;
+  padding: 12px 8px;
+  border-right: 1px solid var(--border);
+  background: var(--bg-elevated);
+  overflow: hidden auto;
 }
 
-.sidebar-nav-group + .sidebar-nav-group {
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px solid var(--border);
-}
-
-.sidebar-nav-items {
-  display: grid;
-  gap: 2px;
-}
-
-.sidebar-group-label {
-  margin: 0;
-  padding: 2px 8px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--muted);
-}
-
-.sidebar-project-box {
-  padding: 0 2px 8px;
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.sidebar-project-row {
+.sidebar-top {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 4px 0 8px;
 }
 
-.sidebar-project-select {
-  width: 100%;
-  padding: 6px 8px;
-  font-size: 0.85rem;
+.sidebar-collapse-btn {
+  margin-left: auto;
 }
 
-.sidebar-project-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.sidebar-telemetry {
-  font-size: 0.8rem;
-  padding: 8px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  font-variant-numeric: tabular-nums;
-}
-
-.sidebar-telemetry-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding-bottom: 5px;
-  border-bottom: 1px solid var(--border);
-}
-
-.sidebar-telemetry-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 6px;
-  font-size: 0.8rem;
-  font-family: inherit;
-  border-radius: var(--radius-xs);
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.sidebar-telemetry-tab:hover {
-  color: var(--text);
-  background: var(--surface);
-}
-
-.sidebar-telemetry-tab.active {
-  border-color: var(--ember-1);
-  background: color-mix(in hsl, var(--ember-1) 14%, var(--surface));
-  color: var(--text);
-  font-weight: 600;
-}
-
-.sidebar-telemetry-dot {
-  width: 6px;
-  height: 6px;
+.update-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--warn);
 }
 
-.sidebar-telemetry-dot.ok {
-  background: var(--ok);
+.sidebar-actions,
+.sidebar-group {
+  display: grid;
+  gap: 2px;
 }
 
-.sidebar-telemetry-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.sidebar-actions {
   gap: 8px;
 }
 
-.sidebar-telemetry-head {
+.sidebar-actions .btn {
+  justify-content: flex-start;
+  min-height: 34px;
+}
+
+.sidebar-search {
+  color: var(--muted);
+}
+
+.sidebar-search kbd {
+  margin-left: auto;
+  font-family: inherit;
+  font-size: 0.8rem;
+}
+
+.sidebar-end {
+  margin-top: auto;
+}
+
+.nav-item {
+  min-width: 0;
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+.nav-item:hover {
+  background: var(--surface-hover);
+}
+
+.nav-item[aria-current] {
+  background: var(--surface-2);
+  font-weight: 600;
+}
+
+.nav-heading {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.nav-sub {
+  padding-left: 32px;
+  color: var(--muted);
+}
+
+.nav-sub[aria-current] {
   color: var(--text);
 }
 
-.sidebar-telemetry-status.ok {
-  color: var(--ok);
+.nav-icon {
+  flex: none;
+  width: 16px;
+  display: grid;
+  place-items: center;
 }
 
-.sidebar-telemetry-status.warn {
-  color: var(--warn);
+.nav-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.sidebar-collapsed .sidebar-group-label {
+.nav-count {
+  flex: none;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--ember-2);
+  color: var(--on-accent);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+
+.sidebar-collapsed .sidebar {
+  width: 60px;
+}
+
+.sidebar-collapsed .brand-name,
+.sidebar-collapsed .brand-version,
+.sidebar-collapsed .update-dot,
+.sidebar-collapsed .sidebar .nav-label,
+.sidebar-collapsed .nav-heading,
+.sidebar-collapsed .sidebar-search kbd {
+  display: none;
+}
+
+.sidebar-collapsed .sidebar-top {
+  flex-direction: column;
+  padding: 0;
+}
+
+.sidebar-collapsed .sidebar-collapse-btn {
+  margin: 0;
+}
+
+.sidebar-collapsed .sidebar-actions .btn,
+.sidebar-collapsed .nav-item {
+  position: relative;
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.sidebar-collapsed .nav-count {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  min-width: 16px;
+  padding: 0 4px;
+  line-height: 16px;
+}
+
+/* --- messages about Emberline itself --------------------------------------- */
+
+.system-line {
+  flex: none;
+  max-height: 40dvh;
+  padding: 8px 20px 0;
+  overflow-y: auto;
+}
+
+.system-line .banner {
+  margin: 0 0 8px;
+}
+
+/* --- phone ------------------------------------------------------------------ */
+
+.phone-tabs,
+.phone-project,
+.phone-only {
   display: none;
 }
 
 @media (max-width: 820px) {
-  .sidebar-collapsed .sidebar.sidebar-open .sidebar-group-label {
-    display: revert;
+  .sidebar,
+  .wide-only {
+    display: none;
+  }
+
+  .phone-only {
+    display: inline-flex;
+  }
+
+  .workbench {
+    flex-direction: column;
+  }
+
+  .workbench-main {
+    min-height: 0;
+  }
+
+  .phone-tabs {
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    border-top: 1px solid var(--border);
+    background: var(--bg-elevated);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .phone-tabs a {
+    min-height: 56px;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 2px;
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+
+  .phone-tabs a[aria-current] {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .phone-project {
+    flex: none;
+    display: flex;
+    gap: 4px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-elevated);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .phone-project a {
+    flex: 1 0 auto;
+    min-height: 44px;
+    display: grid;
+    place-items: center;
+    padding: 0 12px;
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+  }
+
+  .phone-project a[aria-current] {
+    border-color: var(--text);
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .system-line {
+    padding-inline: 12px;
   }
 }

@@ -1,0 +1,98 @@
+// @vitest-environment happy-dom
+import { API_VERSION, type Notice, type SystemStatus } from '@emberline/protocol';
+import { createElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { api } from './api';
+import type * as ApiModule from './api';
+import { openNotices, SystemLine, systemMessages } from './components/SystemLine';
+import { apiRoutes, cleanup, click, getButton, renderDom, waitFor } from './domRender';
+
+vi.mock('./api', async (importOriginal) => ({
+  ...(await importOriginal<typeof ApiModule>()),
+  api: vi.fn(),
+}));
+
+const healthy = {
+  version: '1.0.0',
+  apiVersion: API_VERSION,
+  ptyd: 'connected',
+  runnerOutdated: false,
+  runnerUpdateAvailable: false,
+  runnerNotSecured: false,
+  runnerProblem: null,
+  opsMissing: false,
+  sshKeyMissing: [],
+  docker: { enabled: true, checked: true, available: true, version: '27.0' },
+} as unknown as SystemStatus;
+const quiet = { shown: false, dismiss: () => undefined };
+const ids = (patch: Partial<SystemStatus>) =>
+  systemMessages({ ...healthy, ...patch }, quiet).map((m) => m.id);
+
+const notice: Notice = {
+  id: 'n1',
+  kind: 'new_models',
+  title: 'Antigravity has 2 new models',
+  text: 'Gemini 4 Hydrogen',
+  link: '/settings?tab=providers',
+  createdAt: '2026-12-01T00:00:00.000Z',
+  dismissedAt: null,
+  key: 'k1',
+};
+let notices: Notice[];
+
+beforeEach(() => {
+  localStorage.clear();
+  notices = [notice];
+  vi.mocked(api).mockImplementation(
+    apiRoutes({
+      'GET /api/notices': () => notices,
+      'POST /api/notices/n1/dismiss': () => {
+        notices = [{ ...notice, dismissedAt: '2026-12-02T00:00:00.000Z' }];
+        return { ok: true };
+      },
+    }),
+  );
+});
+afterEach(cleanup);
+
+describe('systemMessages', () => {
+  it('says nothing about a healthy system, before the first status, or about a Docker that is off', () => {
+    expect(ids({})).toEqual([]);
+    expect(systemMessages(undefined, quiet)).toEqual([]);
+    expect(ids({ docker: { enabled: false, checked: true, available: false } as never })).toEqual([]);
+  });
+
+  it('puts what stops agents before what only limits them', () => {
+    expect(
+      ids({
+        runnerUpdateAvailable: true,
+        ptyd: 'disconnected' as never,
+        opsMissing: true,
+        apiVersion: API_VERSION + 1,
+        docker: { enabled: true, checked: true, available: false } as never,
+      }),
+    ).toEqual(['ops', 'runner', 'reload', 'docker', 'runner-update']);
+  });
+});
+
+describe('SystemLine', () => {
+  it('shows the most urgent message and keeps the others behind a button', async () => {
+    const { container } = await renderDom(
+      createElement(SystemLine, { system: { ...healthy, ptyd: 'disconnected' as never } }),
+    );
+    await waitFor(() => expect(getButton('1 more message', container)).toBeTruthy());
+    expect(container.textContent).toContain('The runner is not connected');
+    expect(container.textContent).not.toContain('Antigravity');
+    await click(getButton('1 more message', container));
+    expect(container.textContent).toContain('Antigravity has 2 new models');
+  });
+
+  it('dismisses a notice for good, and then takes no room', async () => {
+    const { container } = await renderDom(createElement(SystemLine, { system: healthy }));
+    await waitFor(() => expect(container.textContent).toContain('Antigravity has 2 new models'));
+    expect(container.querySelector('a[href="/settings?tab=providers"]')).not.toBeNull();
+    await click(getButton('Dismiss', container));
+    await waitFor(() => expect(container.querySelector('.system-line')).toBeNull());
+    expect(openNotices(notices)).toEqual([]);
+  });
+});

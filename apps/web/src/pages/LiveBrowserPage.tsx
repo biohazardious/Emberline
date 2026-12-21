@@ -42,8 +42,8 @@ export function LiveBrowserPage({ projectId }: { projectId: string }) {
       <div className="board-page live-browser-page">
         <div className="empty">
           <p>Project not found.</p>
-          <Link href="/" className="btn btn-sm">
-            Open dashboard
+          <Link href="/projects" className="btn btn-sm">
+            See all projects
           </Link>
         </div>
       </div>
@@ -57,7 +57,6 @@ export function LiveBrowserPage({ projectId }: { projectId: string }) {
         icon={<Globe className="icon" aria-hidden />}
         meta={
           <>
-            <span className="badge badge-soft">{project.name}</span>
             <HelpHint topic="live browser">
               Shared runner Chromium over CDP (1280×720 at http://127.0.0.1:9222) and Playwright MCP. Click
               the viewport to send mouse clicks, or open More for playtest, QA checks, device sizes, and

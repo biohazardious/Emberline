@@ -1,118 +1,8 @@
 /* Overview page, advisor, workspace, runs, scheduled jobs, budget and PROJECT.md modal styles (M6 EMB-46). */
 
-.dashboard .stat-label {
-  font-size: 0.8rem;
-}
-
-.dashboard .stat-value {
-  font-variant-numeric: tabular-nums;
-}
-
-.dashboard-docker {
-  font-size: 0.8rem;
-}
-
-.overview-tabs {
-  display: inline-flex;
-  align-items: center;
-}
-
 /* --- ProjectAdvisorPanel ("Next steps") ------------------------------------ */
 
-.advisor-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.advisor-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-}
-
-.advisor-title-group {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.advisor-title {
-  margin: 0;
-  font-size: 0.92rem;
-  font-weight: 600;
-}
-
-.advisor-personas-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border);
-}
-
-.advisor-persona-chip {
-  font-size: 0.8rem;
-}
-
-.advisor-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.advisor-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-}
-
-.advisor-row-high {
-  border-color: color-mix(in hsl, var(--ember-1) 45%, var(--border));
-}
-
-.advisor-row-main {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  flex: 1;
-}
-
-.advisor-row-title {
-  font-size: 0.86rem;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.advisor-row-desc {
-  font-size: 0.82rem;
-  color: var(--muted);
-}
-
 /* --- DashboardWorkspaceGrid & StartRunForm --------------------------------- */
-
-.workspace-row-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
 
 .run-main-clickable {
   cursor: pointer;
@@ -258,11 +148,4 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-
-@media (max-width: 640px) {
-  .advisor-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
 }

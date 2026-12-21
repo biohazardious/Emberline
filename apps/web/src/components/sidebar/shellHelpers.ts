@@ -1,9 +1,8 @@
-import type { FactorySettings, GarbageCollectRunsResponse, Project, Run } from '@emberline/protocol';
+import type { FactorySettings, GarbageCollectRunsResponse, Project } from '@emberline/protocol';
 import type { QueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, errorMessage } from '../../api';
 import { keptWorktreesSummary } from '../../gcSummary';
-import { inActiveScope } from '../../projectPaths';
 import { toastError, toastInfo } from '../../toast';
 
 const THEME_STORAGE_KEY = 'emberline.theme';
@@ -63,29 +62,10 @@ export function useShellTheme(
   return [theme, applyTheme];
 }
 
-export function useScopedActiveRuns(
-  runs: Run[] | undefined,
-  projectsLoaded: boolean,
-  activeProjectId: string | null | undefined,
-): Run[] {
-  return useMemo(() => {
-    const list = (runs ?? []).filter(
-      (r) =>
-        !r.endedAt &&
-        r.state !== 'done' &&
-        r.state !== 'failed' &&
-        inActiveScope(projectsLoaded ? activeProjectId : undefined, r.projectId),
-    );
-    const rank = (s: string) => (s === 'waiting_input' ? 0 : s === 'working' || s === 'starting' ? 1 : 2);
-    return list.sort((a, b) => rank(a.state) - rank(b.state));
-  }, [runs, projectsLoaded, activeProjectId]);
-}
-
-export async function cleanupProjectWorktrees(activeProject: Project | undefined): Promise<void> {
-  if (!activeProject) return;
+export async function cleanupProjectWorktrees(project: Project): Promise<void> {
   try {
     const res = await api<GarbageCollectRunsResponse>(
-      `/api/projects/${activeProject.id}/cleanup-worktrees`,
+      `/api/projects/${project.id}/cleanup-worktrees`,
       'POST',
     );
     const kept = keptWorktreesSummary(res);
@@ -96,18 +76,13 @@ export async function cleanupProjectWorktrees(activeProject: Project | undefined
   }
 }
 
+/** Ctrl or Cmd+K opens search; Alt+N opens the run that has needed you longest. */
 export function useShellShortcuts({
-  mobileNavOpen,
-  setMobileNavOpen,
   setCmdOpen,
   onOpenNextAttention,
-  location,
 }: {
-  mobileNavOpen: boolean;
-  setMobileNavOpen: (value: boolean | ((prev: boolean) => boolean)) => void;
-  setCmdOpen: (value: boolean | ((prev: boolean) => boolean)) => void;
+  setCmdOpen: (value: (prev: boolean) => boolean) => void;
   onOpenNextAttention: () => void;
-  location: string;
 }): void {
   const nextRef = useRef(onOpenNextAttention);
   nextRef.current = onOpenNextAttention;
@@ -120,15 +95,9 @@ export function useShellShortcuts({
       } else if (e.altKey && e.code === 'KeyN') {
         e.preventDefault();
         nextRef.current();
-      } else if (e.key === 'Escape' && mobileNavOpen) {
-        setMobileNavOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mobileNavOpen, setCmdOpen, setMobileNavOpen]);
-
-  useEffect(() => {
-    setMobileNavOpen(false);
-  }, [location, setMobileNavOpen]);
+  }, [setCmdOpen]);
 }

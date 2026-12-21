@@ -1,6 +1,5 @@
 import type { Project, Run } from '@emberline/protocol';
-import { FileCode2, Package, SquareKanban } from 'lucide-react';
-import { useLocation } from 'wouter';
+import { FileCode2, Package } from 'lucide-react';
 import { ViewErrorBanner } from '../ErrorBoundary';
 import { SectionState } from '../SectionState';
 import { HelpHint } from '../ui/HelpHint';
@@ -38,8 +37,6 @@ export function CodeExplorerToolbar({
   error: string | null;
   statusMessage: string | null;
 }) {
-  const [, navigate] = useLocation();
-
   if (!project && (projectLoading || projectError !== undefined)) {
     return (
       <SectionState
@@ -60,12 +57,6 @@ export function CodeExplorerToolbar({
       icon: <Package className="icon" aria-hidden />,
       href: `/api/projects/${projectId}/export.tar.gz`,
     },
-    {
-      id: 'open-board',
-      label: 'Open board',
-      icon: <SquareKanban className="icon" aria-hidden />,
-      onSelect: () => navigate(`/projects/${projectId}/board`),
-    },
   ];
 
   return (
@@ -75,7 +66,6 @@ export function CodeExplorerToolbar({
         icon={<FileCode2 className="icon" aria-hidden />}
         meta={
           <>
-            <span className="badge badge-soft">{project?.name ?? projectId}</span>
             <HelpHint topic="workspace">
               Workspace path:{' '}
               <span className="mono">{workspacePath ?? project?.path ?? 'No workspace path available'}</span>

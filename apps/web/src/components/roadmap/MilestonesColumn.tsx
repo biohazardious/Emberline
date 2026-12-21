@@ -9,6 +9,7 @@ import type {
 import { ChevronRight, Rocket, SquareKanban, X } from 'lucide-react';
 import { type KeyboardEvent as ReactKeyboardEvent, useState } from 'react';
 import { Link } from 'wouter';
+import { projectPath } from '../../projectPaths';
 import {
   EMPTY_ROADMAP_FILTER,
   ROADMAP_CATEGORIES,
@@ -303,7 +304,7 @@ export function MilestonesColumn({
                               </button>
                               {item.ticketKey ? (
                                 <Link
-                                  href={`/projects/${projectId}/board`}
+                                  href={projectPath(projectId)}
                                   className="badge mono roadmap-ticket-link"
                                 >
                                   <SquareKanban className="icon" aria-hidden="true" /> {item.ticketKey}

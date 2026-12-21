@@ -126,7 +126,7 @@ describe('clampQuotaGb', () => {
 describe('outputsBadge', () => {
   it('links to the run-filtered page and pluralises', () => {
     expect(outputsBadge('p1', 'r 1', { live: 1, archived: 0 })).toEqual({
-      href: '/projects/p1/outputs?run=r%201',
+      href: '/projects/p1/code?view=builds&run=r+1',
       label: '1 output',
     });
     expect(outputsBadge('p1', 'r1', { live: 3, archived: 1 })?.label).toBe('3 outputs');

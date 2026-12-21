@@ -5,6 +5,7 @@ import {
   type FactorySettings,
   type McpServerEntry,
   type PersonaRouteMap,
+  type Project,
   type QuotaPolicy,
   type SkillPluginEntry,
   type UpdateFactorySettingsBody,
@@ -13,6 +14,7 @@ import {
   Bell,
   Bot,
   CircleArrowUp,
+  Container,
   KeyRound,
   KeySquare,
   type LucideIcon,
@@ -44,12 +46,14 @@ import { UpdatesSection } from '../components/settings/UpdatesSection';
 import { PageHeader } from '../components/ui/PageHeader';
 import { useQueryParam } from '../hooks/navigation';
 import { useFactorySettings } from '../hooks/useFactorySettings';
+import { DockerPage } from './DockerPage';
 
 export const SETTINGS_TABS = [
   'autopilot',
   'providers',
   'mcp_plugins',
   'quota',
+  'docker',
   'notifications',
   'ssh_key',
   'updates',
@@ -62,6 +66,7 @@ const SETTINGS_TAB_ITEMS: ReadonlyArray<{ id: SettingsTab; label: string; icon: 
   { id: 'providers', label: 'Providers', icon: Bot },
   { id: 'mcp_plugins', label: 'MCP and skills', icon: Plug },
   { id: 'quota', label: 'Usage limits', icon: Timer },
+  { id: 'docker', label: 'Docker', icon: Container },
   { id: 'notifications', label: 'Forges and webhooks', icon: Bell },
   { id: 'ssh_key', label: 'SSH key', icon: KeySquare },
   { id: 'updates', label: 'Updates', icon: CircleArrowUp },
@@ -73,9 +78,11 @@ const SAVED_NOTICE = 'Settings saved.';
 export function SettingsPage({
   theme,
   onChangeTheme,
+  projects,
 }: {
   theme: 'dark' | 'light';
   onChangeTheme: (theme: 'dark' | 'light') => void;
+  projects?: Project[];
 }) {
   // The tab lives in the address, so coming back from a login or install terminal returns to it.
   const [tabParam, setTabParam] = useQueryParam('tab');
@@ -381,6 +388,7 @@ export function SettingsPage({
         )}
 
         {activeTab === 'quota' && <QuotaSection />}
+        {activeTab === 'docker' && <DockerPage projects={projects} />}
         {activeTab === 'notifications' && <ForgeAccountsSection />}
         {activeTab === 'ssh_key' && <SshKeySection />}
         {activeTab === 'updates' && <UpdatesSection />}

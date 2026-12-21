@@ -12,7 +12,7 @@ const M6_CSS_FILES = [
   'components/board/board-ux.css',
   'components/codeExplorer/code-explorer.css',
   'components/docker/docker-ux.css',
-  'components/fleet/fleet-ux.css',
+  'components/home/home.css',
   'components/liveBrowser/live-browser.css',
   'components/project-settings-ux.css',
   'components/projectStatus/project-status.css',
@@ -25,7 +25,6 @@ const M6_CSS_FILES = [
   'components/wizard/wizard-ux.css',
   'pages/build-outputs-ux.css',
   'pages/dashboard-ux.css',
-  'pages/inbox-ux.css',
 ] as const;
 
 function walkFiles(dir: string, ext: string): string[] {

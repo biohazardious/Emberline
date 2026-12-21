@@ -1,0 +1,54 @@
+import { createContext, type ReactNode, useContext, useState } from 'react';
+import { Link } from 'wouter';
+import './page-frame.css';
+
+/** Where a view's own `PageHeader` puts its actions while a frame shows the page's title. */
+const FrameSlot = createContext<HTMLElement | null | undefined>(undefined);
+
+/** The slot of the frame around this view; undefined without a frame, null until it is mounted. */
+export const useFrameSlot = () => useContext(FrameSlot);
+
+export interface PageView {
+  id: string;
+  label: string;
+  href: string;
+}
+
+/**
+ * A page with several views (Tasks, Code): one title and one row of view links, whatever view is
+ * open. The view's `PageHeader` adds its actions beside the title instead of a second title.
+ */
+export function PageFrame({
+  title,
+  context,
+  views,
+  activeView,
+  children,
+}: {
+  title: string;
+  context?: ReactNode;
+  views: readonly PageView[];
+  activeView: string;
+  children: ReactNode;
+}) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  return (
+    <div className="page-frame">
+      <header className="page-frame-head">
+        <div className="page-frame-title">
+          <h1 className="ui-page-title">{title}</h1>
+          {context && <span className="muted">{context}</span>}
+        </div>
+        <div ref={setSlot} className="page-frame-actions" />
+      </header>
+      <nav className="page-views" aria-label={`${title} views`}>
+        {views.map((v) => (
+          <Link key={v.id} href={v.href} aria-current={v.id === activeView ? 'page' : undefined}>
+            {v.label}
+          </Link>
+        ))}
+      </nav>
+      <FrameSlot.Provider value={slot}>{children}</FrameSlot.Provider>
+    </div>
+  );
+}

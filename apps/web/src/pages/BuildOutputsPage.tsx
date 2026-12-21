@@ -25,6 +25,7 @@ import { ViewErrorBanner, ViewLoadingState } from '../components/ErrorBoundary';
 import { HelpHint, MoreMenu, PageHeader } from '../components/ui';
 import { useQueryParam } from '../hooks/navigation';
 import { useApi } from '../hooks/useApi';
+import { taskPath } from '../projectPaths';
 import { timeAgo } from '../time';
 import './build-outputs-ux.css';
 
@@ -39,10 +40,7 @@ const KIND_LABEL: Record<OutputGroup, string> = {
 function Origin({ output, projectId }: { output: ProjectBuildOutput; projectId: string }) {
   if (output.ticketId) {
     return (
-      <Link
-        href={`/projects/${projectId}/board?ticket=${output.ticketId}`}
-        className="mono build-outputs-ux-origin"
-      >
+      <Link href={taskPath(projectId, output.ticketId)} className="mono build-outputs-ux-origin">
         {output.ticketKey ?? output.ticketTitle ?? 'ticket'}
       </Link>
     );

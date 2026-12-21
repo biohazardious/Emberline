@@ -141,12 +141,10 @@ describe('Roadmap density guard (AC-6.5)', () => {
   it('keeps the roadmap header with an empty selection at or below 75% of its 0.9.3 word count', async () => {
     const { container } = await renderDom(
       createElement(RoadmapHeaderPanel, {
-        projectName: 'Emberline',
         roadmap: ROADMAP_DENSITY_FIXTURE,
         busy: null,
         isAgentBrainstorming: false,
         onAutoGenerate: () => undefined,
-        onOpenBoard: () => undefined,
         quickAddTarget: 'auto',
         onQuickAddTargetChange: () => undefined,
         quickAddText: '',
@@ -172,12 +170,10 @@ describe('Roadmap density guard (AC-6.5)', () => {
         'div',
         null,
         createElement(RoadmapHeaderPanel, {
-          projectName: 'Emberline',
           roadmap: ROADMAP_DENSITY_FIXTURE,
           busy: null,
           isAgentBrainstorming: false,
           onAutoGenerate: () => undefined,
-          onOpenBoard: () => undefined,
           quickAddTarget: 'auto',
           onQuickAddTargetChange: () => undefined,
           quickAddText: '',

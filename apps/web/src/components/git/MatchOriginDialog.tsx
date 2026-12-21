@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { Link } from 'wouter';
 import { ApiRequestError, errorMessage } from '../../api';
 import { trapTab } from '../../focusTrap';
+import { taskPath } from '../../projectPaths';
 
 /** A blocking run as the page shows it; `status` is null from a core from before the field. */
 export type BlockingRun = Omit<GitBlockingRun, 'status'> & { status: GitBlockingRun['status'] | null };
@@ -55,7 +56,7 @@ export function BlockingRuns({ projectId, runs }: { projectId: string; runs: Blo
           <li key={r.id}>
             {r.ticketId && r.ticketKey ? (
               <>
-                <Link href={`/projects/${projectId}/board?ticket=${r.ticketId}`}>{r.ticketKey}</Link>
+                <Link href={taskPath(projectId, r.ticketId)}>{r.ticketKey}</Link>
                 {rest}
               </>
             ) : (

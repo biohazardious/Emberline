@@ -293,7 +293,6 @@ describe('AC-6.5 word density budgets: Git, Docker and Build outputs', () => {
 
     const view = await renderDom(
       createElement(DockerPage, {
-        activeProjectId: 'p1',
         projects: [shopProject],
       }),
     );

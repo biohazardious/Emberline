@@ -1,0 +1,236 @@
+/* Home: every run by status. Only what needs you has a coloured ground. */
+
+.home {
+  width: 100%;
+  max-width: 960px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.home:has(.watch-grid) {
+  max-width: none;
+}
+
+.home-project {
+  width: auto;
+  max-width: 200px;
+}
+
+.home-quiet,
+.home-group h2 {
+  margin: 0;
+}
+
+.home-group h2 {
+  margin-bottom: 8px;
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.home-group h2 .muted {
+  font-weight: 400;
+}
+
+.home-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.home-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.home-row:last-child {
+  border-bottom: 1px solid var(--border);
+}
+
+.home-row .status-mark {
+  align-self: start;
+  margin-top: 5px;
+}
+
+.home-row[data-status='needs_you'] {
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ember-wash);
+}
+
+.home-row[data-status='needs_you'] + .home-row {
+  margin-top: 8px;
+}
+
+.home-row-title {
+  min-height: 24px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 550;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.home-row-title:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.home-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.home-row-more {
+  grid-column: 2 / -1;
+  min-width: 0;
+  padding-top: 4px;
+}
+
+.ask {
+  display: grid;
+  gap: 8px;
+}
+
+.ask-text {
+  max-width: 70ch;
+  max-height: 40vh;
+  margin: 0;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ask-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+
+.ask-option {
+  height: auto;
+  min-height: 34px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  padding-block: 6px;
+  background: var(--surface);
+  white-space: normal;
+  text-align: left;
+}
+
+.ask-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.ask-form textarea {
+  flex: 1 1 240px;
+  min-width: 0;
+  min-height: 34px;
+  field-sizing: content;
+  max-height: 30vh;
+  resize: none;
+}
+
+.home-confirm {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.home-confirm p {
+  margin: 0;
+  max-width: 70ch;
+}
+
+.home-start {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  max-width: 60ch;
+}
+
+.home-start h2,
+.home-start p {
+  margin: 0;
+}
+
+.watch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+  gap: 12px;
+}
+
+.watch-pane {
+  display: flex;
+  flex-direction: column;
+  height: 420px;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.watch-pane-head,
+.watch-pane-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.watch-pane-head .home-row-title,
+.watch-pane-foot .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.watch-pane-head .home-row-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.watch-pane-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.watch-pane-body > p {
+  padding: 0 12px;
+}
+
+@media (max-width: 640px) {
+  .home-row[data-status='needs_you'] {
+    padding: 12px;
+  }
+
+  .home-row-more {
+    grid-column: 1 / -1;
+  }
+
+  .home-row .btn {
+    min-height: 44px;
+  }
+}

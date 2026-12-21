@@ -1,0 +1,273 @@
+// @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { ActiveProjectPreference, Run, SystemStatus } from '@emberline/protocol';
+import { act, createElement, type ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { api } from './api';
+import type * as ApiModule from './api';
+import { App } from './App';
+import { AppSidebar } from './components/AppSidebar';
+import { CommandPalette } from './components/CommandPalette';
+import { PhoneProjectNav, PhoneTabBar } from './components/PhoneNav';
+import { apiRoutes, cleanup, click, deferred, renderDom, typeInto, waitFor } from './domRender';
+import type * as LiveData from './hooks/liveData';
+import { installDialog, testProject, testRun } from './testRun';
+
+vi.mock('./api', async (importOriginal) => ({
+  ...(await importOriginal<typeof ApiModule>()),
+  api: vi.fn(),
+}));
+vi.mock('./auth', () => ({
+  AuthGate: ({ children }: { children: ReactNode }) => children,
+  useAuth: () => ({ logout: () => Promise.resolve() }),
+}));
+vi.mock('./hooks/liveData', async (importOriginal) => ({
+  ...(await importOriginal<typeof LiveData>()),
+  LiveEvents: () => null,
+}));
+vi.mock('./components/MonacoEditor', () => ({ MonacoEditor: () => null }));
+vi.mock('./monaco', () => ({ monacoTheme: () => 'vs' }));
+// The project's pages as markers: this file is about how one gets to them.
+const marker = (name: string) => () => createElement('div', { className: 'test-page' }, name);
+vi.mock('./pages/TasksPage', () => ({ TasksPage: marker('tasks') }));
+vi.mock('./pages/CodePage', () => ({ CodePage: marker('code') }));
+vi.mock('./pages/ProjectSettingsPage', () => ({ ProjectSettingsPage: marker('project settings') }));
+vi.mock('./pages/SettingsPage', () => ({ SettingsPage: marker('settings') }));
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const alpha = testProject('p1', 'Alpha');
+const beta = testProject('p2', 'Beta');
+const asks = testRun('r1', {
+  title: 'Needs an answer',
+  status: { kind: 'needs_you', reason: 'question' },
+});
+const system = {
+  version: '0.9.3',
+  apiVersion: 2,
+  ptyd: 'connected',
+  runnerOutdated: false,
+  runnerUpdateAvailable: false,
+  runnerNotSecured: false,
+  runnerProblem: null,
+  opsMissing: false,
+  sshKeyMissing: [],
+  docker: { enabled: false, checked: true, available: false },
+} as unknown as SystemStatus;
+
+let serverChoice: Promise<ActiveProjectPreference>;
+beforeEach(() => {
+  installDialog();
+  localStorage.clear();
+  serverChoice = Promise.resolve({ activeProjectId: 'p1' });
+  vi.mocked(api).mockImplementation(
+    apiRoutes({
+      'GET /api/projects': () => [alpha, beta],
+      'GET /api/projects/active': () => serverChoice,
+      'PUT /api/projects/active': (b) => b,
+      'GET /api/runs': () => [asks],
+      'GET /api/runs/r1': () => ({ ...asks, events: [], finalMessage: null, lastScreen: '' }),
+      'GET /api/system': () => system,
+      'GET /api/notices': () => [],
+      'GET /api/updates': () => ({ status: { available: 0 } }),
+    }),
+  );
+});
+afterEach(async () => {
+  await cleanup();
+  vi.mocked(api).mockReset();
+});
+
+const noop = () => undefined;
+const labels = (root: ParentNode, sel: string) =>
+  [...root.querySelectorAll(sel)].map((el) => el.textContent?.trim());
+
+describe('the sidebar', () => {
+  const sidebar = (path: string, runs: Run[] = [asks]) =>
+    renderDom(
+      createElement(AppSidebar, {
+        collapsed: false,
+        onToggleCollapse: noop,
+        location: path,
+        system,
+        updatesAvailable: 0,
+        projects: [alpha, beta],
+        runs,
+        activeProject: alpha,
+        needsYou: runs.length,
+        onNewTask: noop,
+        onOpenCommandPalette: noop,
+      }),
+      { path },
+    );
+
+  it('has three destinations, and the pages of the open project only', async () => {
+    const { container } = await sidebar('/projects/p1/git');
+    const links = [...container.querySelectorAll<HTMLAnchorElement>('nav a')].map((a) =>
+      a.getAttribute('href'),
+    );
+    expect(links).toEqual([
+      '/',
+      '/projects',
+      '/projects/p1/tasks',
+      '/projects/p1/tasks',
+      '/projects/p1/code',
+      '/projects/p1/git',
+      '/projects/p1/settings',
+      '/projects/p2/git',
+      '/settings',
+    ]);
+    expect(labels(container, '.nav-sub .nav-label')).toEqual(['Tasks', 'Code', 'Git', 'Project settings']);
+    expect(labels(container, '[aria-current="page"] .nav-label')).toEqual(['Git']);
+  });
+
+  it('counts what needs you in one place, beside Home', async () => {
+    const { container } = await sidebar('/');
+    const counts = [...container.querySelectorAll('.nav-count')];
+    expect(counts.map((c) => c.textContent)).toEqual(['1 needs you']);
+    expect(counts[0]!.closest('a')!.getAttribute('href')).toBe('/');
+  });
+
+  it('shows no count when nothing needs you', async () => {
+    const { container } = await sidebar('/', []);
+    expect(container.querySelector('.nav-count')).toBeNull();
+  });
+});
+
+describe('the phone bars', () => {
+  it('hold the same three destinations and the same project pages', async () => {
+    const { container } = await renderDom(
+      createElement(
+        'div',
+        null,
+        createElement(PhoneTabBar, { location: '/projects/p1/code', needsYou: 2 }),
+        createElement(PhoneProjectNav, { location: '/projects/p1/code', projects: [alpha] }),
+      ),
+    );
+    expect(labels(container, '.phone-tabs a')).toEqual(['Home 2 need you', 'Projects', 'Settings']);
+    expect(labels(container, '.phone-project a')).toEqual(['Tasks', 'Code', 'Git', 'Settings']);
+    expect(labels(container, '[aria-current="page"]')).toEqual(['Projects', 'Code']);
+  });
+});
+
+describe('search', () => {
+  const palette = (runs: Run[] = []) =>
+    renderDom(
+      createElement(CommandPalette, {
+        open: true,
+        onClose: noop,
+        projects: [alpha],
+        runs,
+        scheduler: undefined,
+        onNewTask: noop,
+        onNewProject: noop,
+        onInspectRun: noop,
+        onLogout: noop,
+      }),
+    );
+
+  it('starts with the runs that need you', async () => {
+    const { container } = await palette([testRun('r2'), asks]);
+    const first = container.querySelector('.cmd-item')!;
+    expect(first.querySelector('.cmd-label')?.textContent).toBe('Needs an answer');
+    expect(first.querySelector('.cmd-group')?.textContent).toBe('Needs you');
+  });
+
+  it.each([
+    ['kanban', ['Tasks']],
+    ['fleet', ['Watch several agents']],
+    ['inbox', ['Home']],
+    ['roadmap', ['Plan']],
+    ['compose', ['Docker']],
+  ])('finds the page by its earlier name "%s"', async (word, expected) => {
+    const { container } = await palette();
+    await typeInto(container.querySelector<HTMLInputElement>('#cmd-input')!, word);
+    expect(labels(container, '.cmd-label')).toEqual(expected);
+  });
+});
+
+describe('the app', () => {
+  const at = () => `${window.location.pathname}${window.location.search}`;
+
+  it.each([
+    ['/inbox', '/'],
+    ['/fleet', '/?view=watch'],
+    ['/docker', '/settings?tab=docker'],
+    ['/projects/p2', '/projects/p2/tasks'],
+    ['/projects/p2/board?ticket=t1', '/projects/p2/tasks?ticket=t1'],
+    ['/projects/p2/roadmap', '/projects/p2/tasks?view=plan'],
+    ['/projects/p2/outputs?run=r1', '/projects/p2/code?run=r1&view=builds'],
+    ['/projects/p2/browser', '/projects/p2/code?view=browser'],
+  ])('takes the old address %s to %s', async (old, now) => {
+    await renderDom(createElement(App), { path: old });
+    await waitFor(() => expect(at()).toBe(now));
+  });
+
+  it('waits for the open project before it moves a section of the old Overview', async () => {
+    const choice = deferred<ActiveProjectPreference>();
+    serverChoice = choice.promise;
+    await renderDom(createElement(App), { path: '/?section=roadmap' });
+    expect(at()).toBe('/?section=roadmap');
+    choice.resolve({ activeProjectId: 'p2' });
+    await waitFor(() => expect(at()).toBe('/projects/p2/tasks?view=plan'));
+  });
+
+  it('opens search with Ctrl+K and the run that waits longest with Alt+N', async () => {
+    const { container } = await renderDom(createElement(App));
+    await waitFor(() => expect(container.textContent).toContain('Needs an answer'));
+    const key = (init: KeyboardEventInit) =>
+      act(async () => void window.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init })));
+    const search = container.querySelector<HTMLDialogElement>('#command-palette')!;
+    await key({ key: 'k', ctrlKey: true });
+    expect(search.hasAttribute('open')).toBe(true);
+    await key({ key: 'k', ctrlKey: true });
+    expect(search.hasAttribute('open')).toBe(false);
+    expect(container.querySelector('aside')).toBeNull();
+    await key({ key: 'n', code: 'KeyN', altKey: true });
+    await waitFor(() => expect(container.querySelector('aside')?.textContent).toContain('Needs an answer'));
+  });
+
+  it('collapses the sidebar and brings it back', async () => {
+    const { container } = await renderDom(createElement(App));
+    await click(container.querySelector<HTMLButtonElement>('button[aria-label="Collapse sidebar"]')!);
+    expect(container.querySelector('.workbench.sidebar-collapsed')).not.toBeNull();
+    await click(container.querySelector<HTMLButtonElement>('button[aria-label="Expand sidebar"]')!);
+    expect(container.querySelector('.workbench.sidebar-collapsed')).toBeNull();
+  });
+});
+
+describe('the files of the shell and Home', () => {
+  it.each([
+    'components/sidebar/sidebar.css',
+    'components/home/home.css',
+    'components/ui/modal.css',
+    'components/ui/page-frame.css',
+  ])('%s uses the colour tokens and no text under 0.8rem', (rel) => {
+    const css = readFileSync(resolve(HERE, rel), 'utf8');
+    expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(css).not.toMatch(/font-size:\s*[0-9.]+px/);
+    for (const [, rem] of css.matchAll(/font-size:\s*([0-9.]+)rem/g))
+      expect(Number(rem)).toBeGreaterThanOrEqual(0.8);
+  });
+
+  it.each([
+    'App.tsx',
+    'components/AppSidebar.tsx',
+    'components/PhoneNav.tsx',
+    'components/CommandPalette.tsx',
+    'components/NewTaskDialog.tsx',
+    'components/SystemLine.tsx',
+    'components/home/AskPanel.tsx',
+    'components/home/HomeRow.tsx',
+    'components/home/WatchPane.tsx',
+    'pages/HomePage.tsx',
+    'pages/ProjectsPage.tsx',
+    'pages/CodePage.tsx',
+    'pages/TasksPage.tsx',
+  ])('%s has no inline style and stays under 450 lines', (rel) => {
+    const src = readFileSync(resolve(HERE, rel), 'utf8');
+    expect(src).not.toContain('style={{');
+    expect(src.split('\n').length).toBeLessThanOrEqual(450);
+  });
+});

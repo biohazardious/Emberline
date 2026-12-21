@@ -1,5 +1,10 @@
 import type { ContainerPreviewOptionsResponse, ContainerPreviewService } from '@emberline/protocol';
-import type { FlagStorage } from './projectScope';
+
+export interface FlagStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
 
 export const CONTAINER_PREVIEW_TITLE = 'Container preview';
 export const USE_CONTAINER_PREVIEW_LABEL = 'Use container preview';

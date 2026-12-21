@@ -48,8 +48,6 @@ export interface BoardCtx {
   latestRun: Map<string, Run>;
   autoStart: boolean;
   toggleAutoStart: () => void;
-  demoPanelOpen: boolean;
-  toggleDemoPanel: () => void;
   canSeed: boolean;
   bulkSelection: BoardSelectionState;
   onBulkApplied: (result: BulkTicketResult) => void;

@@ -28,9 +28,9 @@ export function ProjectDangerSection({ project }: { project: Project }) {
         <ProjectDeleteConfirm
           project={project}
           onCancel={() => setConfirming(false)}
-          onDeleted={async (res) => {
+          onDeleted={async () => {
             await queryClient.invalidateQueries({ queryKey: ['api', '/api/projects'] });
-            navigate(res.nextActiveProjectId ? `/projects/${res.nextActiveProjectId}/board` : '/');
+            navigate('/projects');
           }}
         />
       )}

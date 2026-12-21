@@ -43,18 +43,65 @@ export function resolveActiveProject(
   return { id: resolveActiveProjectId(projectIds, c), remember: true };
 }
 
-/** Whether a run of `projectId` belongs in the active project's views: none while pending, all without projects. */
-export function inActiveScope(activeId: string | null | undefined, projectId: string): boolean {
-  return activeId === undefined ? false : activeId === null || projectId === activeId;
+/** The pages an open project has, in the sidebar's order. */
+export const PROJECT_PAGES = [
+  { id: 'tasks', label: 'Tasks' },
+  { id: 'code', label: 'Code' },
+  { id: 'git', label: 'Git' },
+  { id: 'settings', label: 'Project settings' },
+] as const;
+export type ProjectPage = (typeof PROJECT_PAGES)[number]['id'];
+
+/** The address of a project's page; `query` picks a view of it, or a task or run on it. */
+export function projectPath(
+  projectId: string,
+  page: ProjectPage = 'tasks',
+  query: Record<string, string | null | undefined> = {},
+): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) if (value) params.set(key, value);
+  const search = params.toString();
+  return `/projects/${encodeURIComponent(projectId)}/${page}${search ? `?${search}` : ''}`;
 }
 
+export const taskPath = (projectId: string, ticketId: string): string =>
+  projectPath(projectId, 'tasks', { ticket: ticketId });
+
+/** Old project pages that are now a view of Tasks or Code. */
+const MOVED_PROJECT_PAGES: Record<string, { page: ProjectPage; view?: string }> = {
+  board: { page: 'tasks' },
+  roadmap: { page: 'tasks', view: 'plan' },
+  outputs: { page: 'code', view: 'builds' },
+  browser: { page: 'code', view: 'browser' },
+};
+
 /**
- * The scope a project-scoped page gets: the active project's id, null for all projects (there are
- * none, or the list could not be loaded), undefined while the active project is still being resolved.
+ * Where an address from before 0.11 lives now, or null when it did not move. What it named (a task,
+ * a run) goes along. `activeProjectId`: the project the old Overview showed.
  */
-export function pageScope(
-  resolvedId: string | null | undefined,
-  projectsLoadFailed: boolean,
-): string | null | undefined {
-  return resolvedId === undefined && projectsLoadFailed ? null : resolvedId;
+export function movedPath(path: string, search: string, activeProjectId?: string | null): string | null {
+  const params = new URLSearchParams(search);
+  switch (path) {
+    case '/inbox':
+      return '/';
+    case '/fleet':
+      return '/?view=watch';
+    case '/docker':
+      return '/settings?tab=docker';
+    case '/': {
+      const section = params.get('section');
+      if (section === null) return null;
+      if (section === 'system') return '/settings?tab=quota';
+      if (section === 'roadmap' && activeProjectId)
+        return projectPath(activeProjectId, 'tasks', { view: 'plan' });
+      if (section === 'automation' && activeProjectId) return projectPath(activeProjectId, 'settings');
+      return '/';
+    }
+  }
+  const match = /^\/projects\/([^/]+)(?:\/([^/]+))?\/?$/.exec(path);
+  if (!match) return null;
+  const id = decodeURIComponent(match[1]!);
+  if (!match[2]) return projectPath(id);
+  const moved = Object.hasOwn(MOVED_PROJECT_PAGES, match[2]) ? MOVED_PROJECT_PAGES[match[2]]! : null;
+  return moved && projectPath(id, moved.page, { ...Object.fromEntries(params), view: moved.view });
 }

@@ -82,6 +82,9 @@ export function TicketDrawer({
     setError(undefined);
   }, [mergeNext, ticket.status]);
 
+  // Core refuses to merge half of a turn, so the button is not offered until the agent is done.
+  const agentBusy = Boolean(run && !run.endedAt && run.status.kind !== 'ready');
+
   const markDone = async (opts?: { force?: boolean }) => {
     setBusy('done');
     setError(undefined);
@@ -376,7 +379,7 @@ export function TicketDrawer({
           </div>
         )}
 
-        {ticket.status !== 'done' && (
+        {ticket.status !== 'done' && !agentBusy && (
           <footer className="drawer-foot">
             <button
               id="drawer-done"
@@ -385,7 +388,7 @@ export function TicketDrawer({
               disabled={!!busy}
               onClick={() => void markDone()}
             >
-              Accept and merge
+              {run?.branch ? 'Accept and merge' : 'Mark done'}
             </button>
           </footer>
         )}

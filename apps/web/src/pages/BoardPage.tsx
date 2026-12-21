@@ -18,7 +18,6 @@ import { type BoardCtx, byPosition, type DropTarget, slotPosition } from '../com
 import { TicketDrawer } from '../components/board/TicketDrawer';
 import { IssueImportDialog } from '../components/IssueImportDialog';
 import { WorktreeConfigBanner } from '../components/ProjectSettingsPanel';
-import { ProjectStatusAndDemoPanel } from '../components/ProjectStatusAndDemoPanel';
 import { QuotaPanel } from '../components/QuotaPanel';
 import { useRuns, useTickets } from '../hooks/liveData';
 import { useGoBack, useQueryParam, useUpdateQuery } from '../hooks/navigation';
@@ -70,7 +69,6 @@ export function BoardPage({ projectId }: { projectId: string }) {
 
   const [blueprintOpen, setBlueprintOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
-  const [demoPanelOpen, setDemoPanelOpen] = useState(false);
   const [error, setError] = useState<string>();
   const [blockedDrop, setBlockedDrop] = useState<{ ticket: Ticket; target: DropTarget; count: number }>();
   const [missingDrop, setMissingDrop] = useState<{ ticket: Ticket; target: DropTarget; why: Unmergeable }>();
@@ -275,8 +273,6 @@ export function BoardPage({ projectId }: { projectId: string }) {
     latestRun,
     autoStart,
     toggleAutoStart: () => setAutoStart((v) => !v),
-    demoPanelOpen,
-    toggleDemoPanel: () => setDemoPanelOpen((v) => !v),
     canSeed,
     bulkSelection: bulk,
     onBulkApplied,
@@ -307,8 +303,6 @@ export function BoardPage({ projectId }: { projectId: string }) {
       <QuotaPanel compact />
 
       {project && <WorktreeConfigBanner key={project.id} project={project} />}
-
-      {demoPanelOpen && project && <ProjectStatusAndDemoPanel project={project} />}
 
       <BoardColumnsSection
         ctx={ctx}

@@ -1,0 +1,96 @@
+import { RUN_STATUS_LABELS, type Run } from '@emberline/protocol';
+import { useQueryClient } from '@tanstack/react-query';
+import { type ReactNode, useState } from 'react';
+import { Link } from 'wouter';
+import { api, errorMessage } from '../../api';
+import { canResumeNow } from '../../homeGroups';
+import { liveKeys } from '../../hooks/liveData';
+import { statusLine } from '../../runStatus';
+import { toastError } from '../../toast';
+import { StatusMark } from '../RunStatus';
+
+export interface RowName {
+  key: string | null;
+  title: string;
+}
+
+/** The one thing a run asks for from its row; working and done ask for nothing. */
+function RowAction({ run }: { run: Run }) {
+  const client = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const post = async (path: string) => {
+    setBusy(true);
+    try {
+      await api(`/api/runs/${run.id}/${path}`, 'POST', {});
+      await client.invalidateQueries({ queryKey: liveKeys.runs });
+    } catch (e) {
+      toastError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (run.status.kind === 'ready')
+    return run.worktreePath ? (
+      <Link href={`/runs/${run.id}/review`} className="btn btn-sm">
+        Review
+      </Link>
+    ) : (
+      <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void post('dismiss')}>
+        Mark done
+      </button>
+    );
+  if (canResumeNow(run))
+    return (
+      <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void post('resume')}>
+        Resume now
+      </button>
+    );
+  if (run.status.reason === 'first_message' && run.terminalId)
+    return (
+      <Link href={`/terminals/${run.terminalId}`} className="btn btn-sm">
+        Open terminal
+      </Link>
+    );
+  return null;
+}
+
+/** One run on Home: its status mark, name, one line that says more, and at most one button. */
+export function HomeRow({
+  run,
+  name,
+  projectName,
+  now,
+  onOpen,
+  action,
+  children,
+}: {
+  run: Run;
+  name: RowName;
+  projectName: string | undefined;
+  now: number;
+  onOpen: () => void;
+  /** Takes the place of the run's own button. */
+  action?: ReactNode;
+  /** Shown under the row, such as the question. */
+  children?: ReactNode;
+}) {
+  return (
+    <li className="home-row" data-status={run.status.kind}>
+      <StatusMark kind={run.status.kind} />
+      <div className="home-row-main">
+        <button type="button" className="home-row-title" onClick={onOpen}>
+          {name.title}
+        </button>
+        <p className="home-row-meta">
+          <span className="sr-only">{RUN_STATUS_LABELS[run.status.kind]}. </span>
+          {name.key && <span>{name.key}</span>}
+          {projectName && <span>{projectName}</span>}
+          <span>{statusLine(run.status, now)}</span>
+        </p>
+      </div>
+      <div className="home-row-action">{action === undefined ? <RowAction run={run} /> : action}</div>
+      {children && <div className="home-row-more">{children}</div>}
+    </li>
+  );
+}

@@ -1,0 +1,47 @@
+/** What Home shows: every run once, in the group of its status. */
+import { type Run, RUN_STATUS_KINDS, type RunStatusKind, runStatusAction } from '@emberline/protocol';
+
+/** Home lists this many finished runs until it is asked for all of them. */
+export const DONE_SHOWN = 8;
+
+export interface HomeGroup {
+  kind: RunStatusKind;
+  runs: Run[];
+}
+
+const time = (run: Run) => Date.parse(run.status.since);
+/** Work that was merged without anyone looking comes first until someone has. */
+const unseenMerge = (run: Run) => run.status.reason === 'merged_automatically' && !run.status.seen;
+
+/** A run another one took over from is that one's history, not a result of its own. */
+const replaced = (run: Run) => run.status.reason === 'handed_off' || run.status.reason === 'superseded';
+
+/**
+ * The groups that have runs, most urgent first. What needs you is oldest first, so nothing waits
+ * forever; finished work is newest first.
+ */
+export function homeGroups(runs: readonly Run[], projectId?: string | null): HomeGroup[] {
+  const scoped = runs.filter((r) => (!projectId || r.projectId === projectId) && !replaced(r));
+  return RUN_STATUS_KINDS.map((kind) => ({
+    kind,
+    runs: scoped
+      .filter((r) => r.status.kind === kind)
+      .sort((a, b) =>
+        kind === 'done'
+          ? Number(unseenMerge(b)) - Number(unseenMerge(a)) || time(b) - time(a)
+          : time(a) - time(b),
+      ),
+  })).filter((g) => g.runs.length > 0);
+}
+
+/** The one count: runs that only a person can move on, in every project. */
+export const needsYouRuns = (runs: readonly Run[]): Run[] =>
+  runs.filter((r) => r.status.kind === 'needs_you').sort((a, b) => time(a) - time(b));
+
+/** The label of a row's button for a run that needs you. */
+export const askLabel = (run: Run): 'Answer' | 'Fix' =>
+  runStatusAction(run.status) === 'answer' ? 'Answer' : 'Fix';
+
+/** Whether a waiting run can be told to go on now instead of at its time. */
+export const canResumeNow = (run: Run): boolean =>
+  run.status.kind === 'waiting' && (run.status.reason === 'usage_limit' || run.status.reason === 'retry');

@@ -261,7 +261,7 @@ describe('AC-6.5 Settings panels density budget (at most 60% of 0.9.3 words)', (
 
   it('keeps Forges and webhooks default view at or below 60% of 0.9.3 words', async () => {
     const view = await renderDom(createElement(ForgeAccountsSection));
-    await waitFor(() => expect(view.container.textContent).toContain('NTFY ON'));
+    await waitFor(() => expect(view.container.textContent).toContain('ntfy.sh'));
     const words = visibleWordCount(view.container);
     const budget = Math.floor(
       SETTINGS_PANELS_093_BASELINE_WORDS.notifications * SETTINGS_PANELS_WORD_BUDGET_RATIO,

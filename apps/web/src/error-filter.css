@@ -9,9 +9,7 @@
 .btn:focus-visible,
 .icon-btn:focus-visible,
 .chip-btn:focus-visible,
-.stat-card-btn:focus-visible,
-.nav-item:focus-visible,
-.topbar-tab:focus-visible {
+.nav-item:focus-visible {
   outline: 2px solid var(--ember-1);
   outline-offset: 2px;
 }
@@ -201,11 +199,6 @@
 .run-search {
   flex: 1 1 220px;
   max-width: 340px;
-}
-
-.fleet-search {
-  flex: 1 1 180px;
-  max-width: 260px;
 }
 
 .roadmap-search {

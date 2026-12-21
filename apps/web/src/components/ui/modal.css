@@ -1,0 +1,61 @@
+/* A dialog over the page. */
+
+.modal {
+  width: min(640px, calc(100vw - 24px));
+  max-height: 88dvh;
+  margin: 8dvh auto auto;
+  padding: 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  color: var(--text);
+}
+
+.modal[open] {
+  display: grid;
+  gap: 16px;
+}
+
+.modal::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+.modal p {
+  margin: 0;
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.modal-head h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.modal-list {
+  max-height: 30dvh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.modal-list li {
+  padding: 4px 0;
+}
+
+.modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.modal-field {
+  display: grid;
+  gap: 4px;
+  font-size: 0.8125rem;
+}
