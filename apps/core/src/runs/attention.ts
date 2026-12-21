@@ -1,11 +1,21 @@
 import { isPermissionNotification } from '@emberline/adapter-sdk';
-import { HOLD_LABELS, holdLabelOf, type Run, type RunAttention } from '@emberline/protocol';
-import { inArray, sql } from 'drizzle-orm';
-import type { Db } from '../db/index.js';
-import { runs, tickets } from '../db/schema.js';
+import {
+  HOLD_LABELS,
+  holdLabelOf,
+  type Lane,
+  laneCovers,
+  laneOf,
+  type Run,
+  type RunAttention,
+} from '@emberline/protocol';
+import { inArray, isNull, sql } from 'drizzle-orm';
+import { type Db, getSetting } from '../db/index.js';
+import { quotaWindows, runs, tickets } from '../db/schema.js';
 import { openBlockingCounts } from '../review/blocking.js';
 import { clipText } from '../text/control-chars.js';
 import { currentHold, decidePipelineOutcome, PIPELINE_OUTCOME_EVENTS } from './hold-outcome.js';
+import { providerAdapter } from './providers.js';
+import { computeStatus, failureText } from './status.js';
 
 /** A failure stays in front of a person this long after the run ended. */
 export const FAILURE_WINDOW_MS = 24 * 60 * 60_000;
@@ -49,6 +59,12 @@ export interface AttentionTicket {
 const WAITING_TYPES = ['Notification', 'stall_detected', 'Stop'];
 /** States whose attention needs the run's events. */
 const FACT_STATES: ReadonlySet<string> = new Set(['waiting_input', 'rate_limited', 'failed', 'done']);
+/**
+ * Settings key of the runs whose completion pipeline is due or going (JSON object: run id -> the
+ * mode of its latest pass): set when a finished turn's settle wait or a pass starts, cleared when its
+ * pass ends or the wait is dropped. What is left at start-up was cut off by the restart.
+ */
+export const PENDING_PIPELINES_KEY = 'factory.pendingPipelines';
 /** Ids per statement; far below SQLite's variable limit. */
 const CHUNK = 500;
 
@@ -289,8 +305,8 @@ export function loadAttentionFacts(db: Db, runIds: string[]): Map<string, Attent
 }
 
 /**
- * Adds `attention` and `reviewReady` to the given runs with batched reads: one facts load for all
- * of them, one ticket lookup, one lookup of each ticket's latest run.
+ * Adds `attention`, `reviewReady` and `status` to the given runs with batched reads: one facts load
+ * for all of them, one ticket lookup, one lookup of each ticket's latest run, one of what people did.
  */
 export function attachAttention(
   db: Db,
@@ -334,7 +350,76 @@ export function attachAttention(
   const candidates = list.filter((r) => r.state === 'done' && r.ticketId).map((r) => r.id);
   const blocking = candidates.length > 0 ? openBlockingCounts(db, candidates) : new Map<string, number>();
 
-  return list.map((run) => {
+  // The rest of what `status` needs: people's marks on finished runs, open usage windows, due checks.
+  const marks = new Map<string, Pick<typeof runs.$inferSelect, 'seenAt' | 'resolvedAt' | 'resolution'>>();
+  const ended = list.filter((r) => r.state === 'done' || r.state === 'failed').map((r) => r.id);
+  for (let i = 0; i < ended.length; i += CHUNK) {
+    for (const row of db
+      .select({
+        id: runs.id,
+        seenAt: runs.seenAt,
+        resolvedAt: runs.resolvedAt,
+        resolution: runs.resolution,
+      })
+      .from(runs)
+      .where(inArray(runs.id, ended.slice(i, i + CHUNK)))
+      .all())
+      marks.set(row.id, row);
+  }
+  const limited = list.some((r) => r.state === 'queued' || r.state === 'rate_limited');
+  const windows = limited
+    ? db
+        .select()
+        .from(quotaWindows)
+        .where(isNull(quotaWindows.resumedAt))
+        .all()
+        .filter((w) => w.resumeAt.getTime() > now)
+    : [];
+  const windowOf = (run: Run) => {
+    const lane: Lane = laneOf(run);
+    return (
+      windows
+        .filter((w) => laneCovers(w, lane))
+        .sort((a, b) => b.resumeAt.getTime() - a.resumeAt.getTime())[0] ?? null
+    );
+  };
+  const due = list.some((r) => r.state === 'done')
+    ? getSetting<Record<string, unknown>>(db, PENDING_PIPELINES_KEY)
+    : null;
+
+  return list.map((plain) => {
+    const run = withReview(plain);
+    const f = facts.get(run.id);
+    const types = (f?.pipeline ?? []).map((e) => e.type);
+    const outcome = decidePipelineOutcome(types);
+    const mark = marks.get(run.id);
+    return {
+      ...run,
+      status: computeStatus(run, {
+        ...(run.ticketId && status.has(run.ticketId)
+          ? {
+              ticket: {
+                status: status.get(run.ticketId) as string,
+                latest: latestRun.get(run.ticketId) === run.id,
+              },
+            }
+          : {}),
+        // A hold that is nobody's to answer: the agent itself was asked to.
+        checking:
+          (outcome === 'held' && currentHold(f?.pipeline ?? []) === null) ||
+          (outcome === null && Boolean(due && Object.hasOwn(due, run.id))),
+        mergedAutomatically: outcome === 'merged',
+        ticketRemoved: types.includes('ticket_removed'),
+        failure: failureText(providerAdapter(run.agent).displayName, f?.failure),
+        window: windowOf(run),
+        seenAt: mark?.seenAt ?? null,
+        resolvedAt: mark?.resolvedAt ?? null,
+        resolution: mark?.resolution ?? null,
+      }),
+    };
+  });
+
+  function withReview(run: Run): Run {
     const f = facts.get(run.id);
     const ticket: AttentionTicket | undefined = run.ticketId
       ? { inReview: status.get(run.ticketId) === 'review', latest: latestRun.get(run.ticketId) === run.id }
@@ -350,5 +435,5 @@ export function attachAttention(
         pipelineClear(f) &&
         !blocking.has(run.id),
     };
-  });
+  }
 }

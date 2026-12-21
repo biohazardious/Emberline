@@ -3,6 +3,7 @@ import {
   NotificationSettings as NotificationSettingsSchema,
   type QuotaWindow,
   type Run,
+  RUN_STATUS_LABELS,
   type SchedulerState,
   type TestNotificationResponse,
   type UpdateNotificationSettingsBody,
@@ -140,11 +141,11 @@ export class NotificationService {
       });
     }
     if (runs) {
-      runs.on('run', (emitted, stateChanged) => {
+      runs.on('run', (emitted) => {
         // Never throws into the emitter (a DB error must not escape RunService.record).
         try {
           // In-process payloads carry no attention; computed once per emit, shared with the events socket.
-          this.onRun(runs.attentionOf(emitted), stateChanged);
+          this.onRun(runs.attentionOf(emitted));
         } catch (error) {
           this.log('notification: handling a run event failed', error);
         }
@@ -247,69 +248,55 @@ export class NotificationService {
     }
   }
 
-  /** A run changed: page for a new attention occurrence, and (opt-in) for a finished run. */
-  private onRun(run: Run, stateChanged: boolean): void {
+  /**
+   * A run changed: page when its status needs you, or when it is ready to review. The switches follow
+   * the statuses: `onWaitingInput` is Needs you (failures too), `onRunFinished` is Ready to review.
+   */
+  private onRun(run: Run): void {
+    const { status, attention } = run;
+    if (status.kind !== 'needs_you' && status.kind !== 'ready') return;
+    const cfg = this.getSettings();
+    if (!cfg.enabled) return;
     const label = run.title ?? run.branch ?? run.id.slice(0, 8);
-    const attention = run.attention;
-    if (attention && attention.reason !== 'rate_limited') {
-      const cfg = this.getSettings();
-      if (!cfg.enabled) return;
-      if (attention.reason === 'failed') {
-        // Failures page under the finished-runs switch, once, when the run fails.
-        if (stateChanged && cfg.onRunFinished) {
-          const timedOut = run.lastEvent === 'waiting_input_timeout';
-          this.send(cfg, {
-            occurrence: attention.occurrence,
-            runId: run.id,
-            since: attention.since,
-            attention: true,
-            wanted: (c) => c.onRunFinished,
-            message: {
-              event: 'run_finished',
-              title: timedOut ? `Run stopped, no one answered: ${label}` : `Run failed: ${label}`,
-              body: timedOut
-                ? `Run "${label}" waited ${minutesOf(WAITING_INPUT_TIMEOUT_MS)} minutes on a permission prompt or a stalled turn with nobody there, so it was stopped.`
-                : `Run "${label}" exited with an error.`,
-              priority: 'high',
-              tags: ['x', 'emberline'],
-            },
-          });
-        }
-        return;
-      }
-      if (!cfg.onWaitingInput) return;
-      this.send(cfg, {
-        occurrence: attention.occurrence,
-        runId: run.id,
-        since: attention.since,
-        attention: true,
-        wanted: (c) => c.onWaitingInput,
-        message: {
-          event: 'waiting_input',
-          title: `Agent waiting on you: ${label}`,
-          body: waitingBody(label, run, attention),
-          priority: 'high',
-          tags: ['hourglass_flowing_sand', 'emberline'],
-        },
-      });
-      return;
-    }
-    if (stateChanged && run.state === 'done' && !run.cancelled && !run.handedOffTo) {
-      const cfg = this.getSettings();
-      if (!cfg.enabled || !cfg.onRunFinished) return;
+    const title = `${RUN_STATUS_LABELS[status.kind]}: ${label}`;
+    if (status.kind === 'ready') {
+      if (!cfg.onRunFinished || status.seen) return;
       this.send(cfg, {
         occurrence: `${run.id}:finished:${this.stateEventId(run.id, 'done', run.stateChangedAt)}`,
         runId: run.id,
+        since: status.since,
         wanted: (c) => c.onRunFinished,
         message: {
           event: 'run_finished',
-          title: `Run completed: ${label}`,
-          body: `Run "${label}" finished its turn and is ready for review.`,
+          title,
+          body: `Run "${label}" finished its turn. Look at its changes, then merge or send them back.`,
           priority: 'default',
           tags: ['white_check_mark', 'emberline'],
         },
       });
+      return;
     }
+    if (!attention || !cfg.onWaitingInput) return;
+    const failed = attention.reason === 'failed';
+    const timedOut = failed && run.lastEvent === 'waiting_input_timeout';
+    this.send(cfg, {
+      occurrence: attention.occurrence,
+      runId: run.id,
+      since: attention.since,
+      attention: true,
+      wanted: (c) => c.onWaitingInput,
+      message: {
+        event: failed ? 'run_finished' : 'waiting_input',
+        title,
+        body: timedOut
+          ? `Run "${label}" waited ${minutesOf(WAITING_INPUT_TIMEOUT_MS)} minutes on a permission prompt or a stalled turn with nobody there, so it was stopped.`
+          : failed
+            ? `Run "${label}" failed${status.detail ? `: ${status.detail.slice(0, 300)}` : '.'}`
+            : waitingBody(label, run, attention),
+        priority: 'high',
+        tags: [failed ? 'x' : 'hourglass_flowing_sand', 'emberline'],
+      },
+    });
   }
 
   /** Fire and forget: a failure is logged, never thrown into the run's event flow. */

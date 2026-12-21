@@ -96,6 +96,7 @@ import {
   reviewUnblockPending,
   stillHeld,
 } from '../runs/hold-outcome.js';
+import { PENDING_PIPELINES_KEY } from '../runs/attention.js';
 import { HOLD_EVENTS } from '../runs/hold-events.js';
 import {
   buildGateRequest,
@@ -136,13 +137,6 @@ const INGESTED_TICKET_FILES_MAX = 50;
 
 /** Settings key of the projects whose factory chain is on (JSON array of project ids). */
 const ACTIVE_CHAINS_KEY = 'factory.activeChains';
-
-/**
- * Settings key of the runs whose completion pipeline is due or going (JSON object: run id -> the
- * mode of its latest pass): set when a finished turn's settle wait or a pass starts, cleared when its
- * pass ends or the wait is dropped. What is left at start-up was cut off by the restart.
- */
-const PENDING_PIPELINES_KEY = 'factory.pendingPipelines';
 
 /**
  * Settings key of the upgrade from a version that kept no pipeline marks (0.6.0 or earlier): the
@@ -509,6 +503,8 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const pending = this.pendingPipelineRuns();
     if (!pending.delete(runId)) return;
     this.savePendingPipelines(pending);
+    // Its status said "Running checks" until now.
+    this.runs.republish(runId);
   }
 
   /** Runs the completion pipeline in the background; it is best effort per run. */

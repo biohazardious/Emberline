@@ -1,6 +1,6 @@
 import { setModelCatalog } from '@emberline/protocol';
 import { afterEach, describe, expect, it } from 'vitest';
-import { currentRoute, parseRouteTag, runModel, runRoutes } from './route.js';
+import { currentRoute, parseRouteTag, promptTitle, runModel, runRoutes } from './route.js';
 
 afterEach(() => setModelCatalog(null));
 
@@ -87,5 +87,21 @@ describe('run routes', () => {
       routeIndex: 1,
     } as never;
     expect(currentRoute(row)).toEqual({ agent: 'claude', model: 'opus', credential: 'login' });
+  });
+});
+
+describe('promptTitle', () => {
+  it('takes the first line that says something, without markdown or a route tag', () => {
+    expect(promptTitle('\n## Fix the login page\n\nIt loops.')).toBe('Fix the login page');
+    expect(promptTitle('[Preferred Agent: codex · Model: gpt-5]\n---\nAdd a test')).toBe('Add a test');
+    expect(promptTitle(' \n---\n')).toBeNull();
+  });
+
+  it('cuts a long line at a word', () => {
+    const title = promptTitle('Look at every place where the scheduler reads its settings and tell me why')!;
+    expect(title).toBe('Look at every place where the scheduler reads its settings and tell me why');
+    const long = promptTitle(`${'word '.repeat(30)}end`)!;
+    expect(long.length).toBeLessThanOrEqual(80);
+    expect(long).toMatch(/word…$/);
   });
 });

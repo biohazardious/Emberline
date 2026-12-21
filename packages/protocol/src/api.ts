@@ -4,6 +4,7 @@ export * from './api/project-materials.js';
 export * from './api/auth.js';
 export * from './api/projects.js';
 export * from './api/terminals.js';
+export * from './api/run-status.js';
 export * from './api/runs.js';
 export * from './api/answers.js';
 export * from './api/routing.js';

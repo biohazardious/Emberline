@@ -6,6 +6,7 @@ import { type Db, openDb } from './db/index.js';
 import { notificationLog, runEvents } from './db/schema.js';
 import { PresenceRegistry } from './notifications/presence.js';
 import { NotificationService, type NotificationServiceOptions } from './notifications/service.js';
+import { computeStatus, NO_STATUS_FACTS, type StatusFacts } from './runs/status.js';
 
 describe('NotificationService.dispatch', () => {
   it('delivers ntfy notifications whose title contains non-Latin-1 characters', async () => {
@@ -68,8 +69,12 @@ async function harness(
   db: Db = openDb(':memory:').db,
 ) {
   const { EventEmitter } = await import('node:events');
+  let facts: StatusFacts = NO_STATUS_FACTS;
   const runs = Object.assign(new EventEmitter(), {
-    attentionOf: (run: { attention?: Attention | null }) => ({ attention: null, ...run }),
+    attentionOf: (run: { attention?: Attention | null }) => {
+      const full = { attention: null, ...run };
+      return { ...full, status: computeStatus(full as never, facts) };
+    },
   });
   const current = new Map<string, unknown>();
   runs.on('run', (r: { id: string }) => current.set(r.id, r));
@@ -105,6 +110,10 @@ async function harness(
     flush,
     set: (patch: Partial<NotificationSettings>) => {
       settings = { ...settings, ...patch };
+    },
+    /** What core knows beyond the run (its checks, whether it was seen). */
+    facts: (patch: Partial<StatusFacts>) => {
+      facts = { ...facts, ...patch };
     },
     failSends: (ok: boolean) => {
       result = ok ? { ok: true, status: 200, error: null } : { ok: false, status: 500, error: 'HTTP 500' };
@@ -205,32 +214,24 @@ describe('NotificationService run events', () => {
     expect(h.logged.join()).toMatch(/notification/i);
   });
 
-  it('maps attention reasons to the toggles: waiting-input covers all but failures, which follow run-finished', async () => {
-    const h = await harness({ onWaitingInput: false, onRunFinished: false });
-    for (const [n, reason] of ['question', 'permission', 'stalled', 'held', 'blocked', 'failed'].entries()) {
-      h.runs.emit('run', run('waiting_input', 'x', att(reason, n + 1)), true);
-    }
+  it('follows the statuses: one switch pages every run that needs you, failures included', async () => {
+    const reasons = ['question', 'permission', 'stalled', 'held', 'blocked', 'failed'];
+    const h = await harness({ onWaitingInput: false, onRunFinished: true });
+    const emitAll = () => {
+      for (const [n, reason] of reasons.entries())
+        h.runs.emit(
+          'run',
+          run(reason === 'failed' ? 'failed' : 'waiting_input', 'x', att(reason, n + 1)),
+          true,
+        );
+    };
+    emitAll();
     await h.flush();
     expect(h.sent).toEqual([]);
     h.set({ onWaitingInput: true });
-    for (const [n, reason] of ['question', 'permission', 'stalled', 'held', 'blocked', 'failed'].entries()) {
-      h.runs.emit(
-        'run',
-        run(reason === 'failed' ? 'failed' : 'waiting_input', 'x', att(reason, n + 1)),
-        true,
-      );
-    }
+    emitAll();
     await h.flush();
-    expect(h.sent.map((m) => m.event)).toEqual([
-      'waiting_input',
-      'waiting_input',
-      'waiting_input',
-      'waiting_input',
-      'waiting_input',
-    ]);
-    h.set({ onRunFinished: true });
-    h.runs.emit('run', run('failed', 'x', att('failed', 6)), true);
-    await h.flush();
+    expect(h.sent.map((m) => m.title)).toEqual(reasons.map(() => 'Needs you: T'));
     expect(h.sent.at(-1)!.event).toBe('run_finished');
     h.set({ enabled: false });
     h.runs.emit('run', run('waiting_input', 'x', att('question', 99)), true);
@@ -238,8 +239,27 @@ describe('NotificationService run events', () => {
     expect(h.sent).toHaveLength(6);
   });
 
+  it('pages "ready to review" when the checks end, not when the turn does, and not when seen', async () => {
+    const h = await harness({ onRunFinished: true });
+    h.facts({ checking: true });
+    h.runs.emit('run', run('done', 'Stop', null), true);
+    await h.flush();
+    expect(h.sent).toEqual([]);
+    h.facts({ checking: false });
+    h.runs.emit('run', run('done', 'Stop', null), false);
+    await h.flush();
+    expect(h.sent.map((m) => m.title)).toEqual(['Ready to review: T']);
+
+    const watched = await harness({ onRunFinished: true });
+    watched.facts({ seenAt: new Date('2026-10-18T10:00:01Z') });
+    watched.runs.emit('run', run('done', 'Stop', null), true);
+    await watched.flush();
+    expect(watched.sent).toEqual([]);
+  });
+
   it('pages a held or blocked ticket with the blockers as text, not on the nudge', async () => {
     const h = await harness();
+    h.facts({ checking: true });
     h.runs.emit('run', run('done', 'completion_nudged', null), false);
     h.runs.emit(
       'run',
@@ -251,7 +271,7 @@ describe('NotificationService run events', () => {
     expect(h.sent).toEqual([
       {
         event: 'waiting_input',
-        title: 'Agent waiting on you: T',
+        title: 'Needs you: T',
         body: 'Run "T" cannot finish its ticket and needs you:\n- No signing key\n- Which store account?',
         priority: 'high',
       },
@@ -277,7 +297,7 @@ describe('NotificationService run events', () => {
     h.runs.emit('run', run('done', 'Stop', null), true);
     h.runs.emit('run', run('done', 'Stop', null), true);
     await h.flush();
-    expect(h.sent.map((m) => m.title)).toEqual(['Run completed: T']);
+    expect(h.sent.map((m) => m.title)).toEqual(['Ready to review: T']);
     const log = h.db.select().from(notificationLog).all();
     expect(log).toHaveLength(1);
     expect(log[0]!.occurrence).toMatch(/^r1:finished:/);

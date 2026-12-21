@@ -16,9 +16,13 @@ export class PresenceRegistry {
 
   constructor(private readonly now: () => number = Date.now) {}
 
+  /** Called with each run a visible client says it has open. */
+  onWatched: ((runId: string) => void) | null = null;
+
   /** Records (or refreshes) one socket's presence. */
   set(socket: symbol, state: { visible: boolean; runId: string | null }): void {
     this.sockets.set(socket, { ...state, at: this.now() });
+    if (state.visible && state.runId) this.onWatched?.(state.runId);
   }
 
   remove(socket: symbol): void {

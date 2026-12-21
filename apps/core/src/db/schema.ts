@@ -218,6 +218,9 @@ export const tickets = sqliteTable(
   ],
 );
 
+/** How a person closed a finished run. */
+export type RunResolution = 'merged' | 'dismissed';
+
 /** One agent session working on a project, optionally for a ticket. */
 export const runs = sqliteTable(
   'runs',
@@ -268,6 +271,12 @@ export const runs = sqliteTable(
     handedOffTo: text('handed_off_to'),
     /** Automatic handoffs so far in this ticket attempt (copied +1 to a successor). */
     handoffCount: integer('handoff_count').notNull().default(0),
+    /** When a person last looked at the finished run; counts only from its latest state change on. */
+    seenAt: integer('seen_at', { mode: 'timestamp_ms' }),
+    /** When a person merged or dismissed the finished run; counts only from its latest state change on. */
+    resolvedAt: integer('resolved_at', { mode: 'timestamp_ms' }),
+    /** `merged` or `dismissed`, with `resolvedAt`. */
+    resolution: text('resolution').$type<RunResolution>(),
   },
   (t) => [
     // A project's runs by age (usage by day); its prefix serves every project_id lookup.

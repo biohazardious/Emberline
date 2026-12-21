@@ -172,6 +172,19 @@ export async function buildServer(
     presence,
     log: (message, err) => app.log.error({ err }, message),
   });
+  // A run on someone's screen counts as seen: when they open it, and when it finishes in front of them.
+  const markSeen = (runId: string) => {
+    try {
+      deps.runs.markSeen(runId);
+    } catch {
+      // Removed meanwhile, or a client named a run that never existed.
+    }
+  };
+  presence.onWatched = markSeen;
+  deps.runs.on('run', (run) => {
+    // After this event reached its other listeners, so that none hears the newer state first.
+    if (presence.isWatched(run.id)) queueMicrotask(() => markSeen(run.id));
+  });
   const forge = deps.forge ?? new ForgeService(deps.db, deps.runs);
   void forge.accounts.start((message) => app.log.warn(message));
   const cron = new CronService(deps.db, deps.runs, deps.scheduler, deps.config.timeZone);

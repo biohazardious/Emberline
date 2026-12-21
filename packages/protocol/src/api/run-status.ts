@@ -1,0 +1,80 @@
+/**
+ * API contract: the one status a person sees for a run, a task or a project. `RunState` stays the
+ * internal state machine; every surface and notification reads this instead (docs/DESIGN.md §3.4).
+ */
+import { z } from 'zod';
+
+/** Most urgent first: the order a task or project takes its status from its runs, and Home its groups. */
+export const RUN_STATUS_KINDS = ['needs_you', 'ready', 'working', 'waiting', 'done'] as const;
+export const RunStatusKind = z.enum(RUN_STATUS_KINDS);
+export type RunStatusKind = z.infer<typeof RunStatusKind>;
+
+export const RunStatusReason = z.enum([
+  // needs_you: only a person can go on
+  'question',
+  'permission',
+  'stalled',
+  'held',
+  'blocked',
+  'failed',
+  // ready
+  'finished',
+  // working
+  'starting',
+  'running',
+  'checks',
+  // waiting: what for
+  'slot',
+  'usage_limit',
+  'retry',
+  'dependency',
+  'first_message',
+  // done
+  'merged',
+  'merged_automatically',
+  'dismissed',
+  'stopped',
+  'handed_off',
+  'superseded',
+  'closed',
+  'failed_earlier',
+]);
+export type RunStatusReason = z.infer<typeof RunStatusReason>;
+
+export const RunStatus = z.object({
+  kind: RunStatusKind,
+  reason: RunStatusReason,
+  /** The question, permission text, hold label, blockers or failure; what a waiting run waits for. */
+  detail: z.string().nullable(),
+  /** ISO time the run got this status. */
+  since: z.string(),
+  /** ISO time a waiting run goes on by itself; null when nobody knows. */
+  until: z.string().nullable(),
+  /** Whether a person has looked at the run since it finished. */
+  seen: z.boolean(),
+});
+export type RunStatus = z.infer<typeof RunStatus>;
+
+/** The words for each status, the same on every surface and in every notification. */
+export const RUN_STATUS_LABELS: Readonly<Record<RunStatusKind, string>> = {
+  needs_you: 'Needs you',
+  ready: 'Ready to review',
+  working: 'Working',
+  waiting: 'Waiting',
+  done: 'Done',
+};
+
+/** The one action a status asks for; working, waiting and done ask for none. */
+export function runStatusAction(
+  status: Pick<RunStatus, 'kind' | 'reason'>,
+): 'answer' | 'fix' | 'review' | null {
+  if (status.kind === 'ready') return 'review';
+  if (status.kind !== 'needs_you') return null;
+  return status.reason === 'question' || status.reason === 'permission' ? 'answer' : 'fix';
+}
+
+/** The status of several runs or tasks together: the most urgent one; null without any. */
+export function rollupStatus(kinds: Iterable<RunStatusKind>): RunStatusKind | null {
+  const present = new Set(kinds);
+  return RUN_STATUS_KINDS.find((kind) => present.has(kind)) ?? null;
+}

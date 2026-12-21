@@ -75,6 +75,11 @@ export function registerRunRoutes(
     runs.stop(request.params.id),
   );
 
+  /** A person is done with a finished or failed run without merging it; its files and branch stay. */
+  app.post<{ Params: { id: string } }>('/api/runs/:id/dismiss', async (request): Promise<Run> =>
+    runs.dismiss(request.params.id),
+  );
+
   /**
    * Manual resume (ignores the quota pause): live session gets a prompt, ended ones `--resume`.
    * Without text, a held run is told what holds it (its recovery's first prompt) instead of a bare "continue".

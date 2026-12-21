@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { AgentPersona, PermissionMode } from './projects.js';
 import { MODEL_ID_RE } from './model-catalog.js';
+import { RunStatus } from './run-status.js';
 
 export * from './model-catalog.js';
 export * from './provider-registry.js';
@@ -176,7 +177,7 @@ export const Run = z.object({
   projectId: z.string(),
   /** Ticket this run works on; null for ad-hoc runs. */
   ticketId: z.string().nullable(),
-  /** Display title (e.g. "DP-1 Fix login" for ticket runs); null for ad-hoc runs. */
+  /** Display title ("DP-1 Fix login" for a ticket run, else the prompt's first line); null without either. */
   title: z.string().nullable(),
   agent: z.string(),
   persona: AgentPersona,
@@ -222,6 +223,8 @@ export const Run = z.object({
   attention: RunAttention.nullable().default(null),
   /** Done, its ticket waits in Review and nothing holds it. */
   reviewReady: z.boolean().default(false),
+  /** The one status people see, derived from everything above; computed by core per read. */
+  status: RunStatus,
   /** Token & tool execution telemetry (no monetary pricing). */
   telemetry: RunTelemetry.optional(),
 });

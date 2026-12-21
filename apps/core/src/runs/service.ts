@@ -122,8 +122,9 @@ import {
 import { composeEngineOffMessage, composePreviewLabel, MainPreviews } from './main-preview.js';
 import { previewUrl } from './preview-url.js';
 import { type AttentionFacts, attachAttention, loadAttentionFacts } from './attention.js';
+import { computeStatus } from './status.js';
 import type { Db } from '../db/index.js';
-import { projects, runEvents, runs, tickets } from '../db/schema.js';
+import { projects, runEvents, type RunResolution, runs, tickets } from '../db/schema.js';
 import {
   allCompactions,
   compactExpiredRunEvents,
@@ -236,6 +237,7 @@ import {
   cliModelOf,
   currentRoute as routeOfRow,
   launchModel,
+  promptTitle,
   routingTag,
   ROUTE_TAG,
   runModel,
@@ -477,14 +479,16 @@ const clip = (value: string, max: number) => (value.length > max ? `${value.slic
 
 /** Scrollback lines read when looking for a limit banner on screen. */
 const SCREEN_SCROLLBACK = 200;
+/** States in which a person can acknowledge or close a run. */
+const FINISHED_STATES: ReadonlySet<string> = new Set(['done', 'failed']);
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 
-export const toRun = (row: RunRow): Run => ({
+const plainRun = (row: RunRow): Omit<Run, 'status'> => ({
   id: row.id,
   projectId: row.projectId,
   ticketId: row.ticketId,
-  title: row.title,
+  title: row.title ?? promptTitle(row.prompt),
   agent: row.agent,
   persona: (row.persona as AgentPersona) ?? 'coder',
   state: row.state as RunState,
@@ -520,6 +524,12 @@ export const toRun = (row: RunRow): Run => ({
   attention: null,
   reviewReady: false,
 });
+
+/** The run without its attention; `status` is provisional too until {@link RunService.withAttention}. */
+export const toRun = (row: RunRow): Run => {
+  const run = plainRun(row);
+  return { ...run, status: computeStatus(run) };
+};
 
 /**
  * A run whose agent this core no longer has (Gemini CLI) cannot be started, resumed, prompted or
@@ -1151,6 +1161,38 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     return this.withAttention([toRun(this.row(id))])[0] as Run;
   }
 
+  /** Publishes the run again when something outside its own row changed its status (its checks ended). */
+  republish(id: string): void {
+    const row = this.db.select().from(runs).where(eq(runs.id, id)).get();
+    if (row) this.emit('run', toRun(row), false);
+  }
+
+  /** A person looked at the finished run. A run that is not finished has nothing to acknowledge. */
+  markSeen(id: string): Run {
+    const run = this.getRun(id);
+    if (run.status.seen || !FINISHED_STATES.has(run.state)) return run;
+    this.db.update(runs).set({ seenAt: new Date() }).where(eq(runs.id, id)).run();
+    this.republish(id);
+    return this.getRun(id);
+  }
+
+  /** A person is done with a finished run that is not merged: ready to review, or failed. */
+  dismiss(id: string): Run {
+    const run = this.getRun(id);
+    if (run.status.kind === 'done') return this.markSeen(id);
+    if (run.status.kind !== 'ready' && run.status.reason !== 'failed')
+      throw conflict('only a finished or failed run can be dismissed', 'not_dismissable');
+    return this.resolve(id, 'dismissed');
+  }
+
+  /** Records how a person closed the finished run; its next turn opens it again. */
+  resolve(id: string, resolution: RunResolution): Run {
+    const now = new Date();
+    this.db.update(runs).set({ seenAt: now, resolvedAt: now, resolution }).where(eq(runs.id, id)).run();
+    this.republish(id);
+    return this.getRun(id);
+  }
+
   /** The route the run uses now (a legacy run's model comes from its prompt's route tag). */
   currentRoute(id: string): Route {
     return routeOfRow(this.row(id));
@@ -1251,7 +1293,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
           permissionMode: body.permissionMode,
           branch: workspace.branch,
           worktreePath: workspace.path,
-          title: origin?.title ?? null,
+          title: origin?.title ?? promptTitle(prompt),
           // Replaced with the real token's hash at launch; nothing can authenticate before that.
           hookTokenHash: sha256(randomBytes(32).toString('base64url')),
           stateChangedAt: now,
@@ -1485,7 +1527,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       },
       {
         ticketId: row.ticketId ?? undefined,
-        title: row.title ?? undefined,
+        title: row.title ?? promptTitle(row.prompt) ?? undefined,
         worktree: { path: row.worktreePath, branch: row.branch },
         routes,
         routeIndex,

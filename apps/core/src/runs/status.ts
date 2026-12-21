@@ -1,0 +1,122 @@
+import type { Run, RunStatus } from '@emberline/protocol';
+import type { RunResolution } from '../db/schema.js';
+
+/** What the run's status needs beyond the run itself; loaded in batches by attachAttention. */
+export interface StatusFacts {
+  /** The run's ticket; undefined for a run without one. */
+  ticket?: { status: string; latest: boolean };
+  /** Its completion checks are due or running, or the agent was asked to fix what they found. */
+  checking: boolean;
+  /** The pipeline merged it by itself since it finished. */
+  mergedAutomatically: boolean;
+  /** Its ticket was deleted after it finished. */
+  ticketRemoved: boolean;
+  /** Why it failed, as text for a person; null when nothing but the failure itself is known. */
+  failure: string | null;
+  /** The open usage window that blocks the run's lane. */
+  window: { resumeAt: Date; resetsAt: Date | null } | null;
+  seenAt: Date | null;
+  resolvedAt: Date | null;
+  resolution: RunResolution | null;
+}
+
+export const NO_STATUS_FACTS: StatusFacts = {
+  checking: false,
+  mergedAutomatically: false,
+  ticketRemoved: false,
+  failure: null,
+  window: null,
+  seenAt: null,
+  resolvedAt: null,
+  resolution: null,
+};
+
+/** A CLI that `sh` could not find ends with this exit code. */
+const COMMAND_NOT_FOUND = 127;
+
+/** What ended a failed run, in words: from its final event (attention's `failure` fact). */
+export function failureText(
+  agentName: string,
+  event: { type: string; payload?: unknown } | null | undefined,
+): string | null {
+  if (!event) return null;
+  const { exitCode, message } = (event.payload ?? {}) as { exitCode?: unknown; message?: unknown };
+  const said = typeof message === 'string' && message.trim() ? message.trim() : null;
+  switch (event.type) {
+    case 'process_exited':
+      if (exitCode === COMMAND_NOT_FOUND)
+        return `${agentName} is not installed on the runner. Install it in Settings, or continue with another agent.`;
+      return said ?? `${agentName} stopped with exit code ${String(exitCode ?? 'unknown')}.`;
+    case 'waiting_input_timeout':
+      return 'Nobody answered in time, so it was stopped.';
+    case 'session_lost':
+      return 'Its session ended when the runner restarted.';
+    default:
+      return said;
+  }
+}
+
+type StatusRun = Pick<
+  Run,
+  'state' | 'stateChangedAt' | 'attention' | 'autoRetry' | 'cancelled' | 'handedOffTo' | 'ticketId'
+>;
+
+/**
+ * The one status people see (docs/DESIGN.md §3.4). Pure. `attention` is computed first and stays the
+ * only judge of what needs a person, with one exception: a usage limit ends by itself, so it waits.
+ */
+export function computeStatus(run: StatusRun, facts: StatusFacts = NO_STATUS_FACTS): RunStatus {
+  const changed = Date.parse(run.stateChangedAt);
+  // What a person did counts for the finished turn they saw, not for a later one.
+  const current = (at: Date | null) => at !== null && at.getTime() >= changed;
+  const seen = current(facts.seenAt);
+  const make = (
+    kind: RunStatus['kind'],
+    reason: RunStatus['reason'],
+    extra: Partial<Pick<RunStatus, 'detail' | 'since' | 'until'>> = {},
+  ): RunStatus => ({ kind, reason, detail: null, since: run.stateChangedAt, until: null, seen, ...extra });
+
+  if (run.handedOffTo) return make('done', 'handed_off');
+  if (run.cancelled) return make('done', 'stopped');
+  const finished = run.state === 'done' || run.state === 'failed';
+  if (finished && current(facts.resolvedAt) && facts.resolution) return make('done', facts.resolution);
+
+  const attention = run.attention;
+  if (attention && attention.reason !== 'rate_limited')
+    return make('needs_you', attention.reason, {
+      detail: attention.reason === 'failed' ? facts.failure : attention.detail,
+      since: attention.since,
+    });
+
+  const limited = () =>
+    make('waiting', 'usage_limit', { until: facts.window ? facts.window.resumeAt.toISOString() : null });
+  switch (run.state) {
+    case 'queued':
+      return facts.window ? limited() : make('waiting', 'slot');
+    case 'rate_limited':
+      return run.autoRetry ? make('waiting', 'retry', { until: run.autoRetry.at }) : limited();
+    case 'starting':
+      return make('working', 'starting');
+    case 'working':
+      return make('working', 'running');
+    case 'waiting_input':
+      // The session is open and was never told what to do (core sees no attention in it).
+      return make('waiting', 'first_message');
+    case 'failed':
+      return make('done', 'failed_earlier');
+    case 'done': {
+      if (facts.mergedAutomatically) return make('done', 'merged_automatically');
+      if (facts.ticketRemoved) return make('done', 'closed');
+      if (run.ticketId) {
+        // The ticket decides whether its run is still open: Done, sent back or worked on by a newer run.
+        if (facts.ticket && !facts.ticket.latest) return make('done', 'superseded');
+        if (facts.ticket?.status !== 'review' && facts.ticket?.status !== 'in_progress')
+          return make('done', 'closed');
+      }
+      if (facts.checking) return make('working', 'checks');
+      // A prompt was typed into its session; the agent's own report of it is still on the way.
+      if (facts.ticket?.status === 'in_progress') return make('working', 'running');
+      return make('ready', 'finished');
+    }
+  }
+}

@@ -117,3 +117,24 @@ export function cliModelOf(
   if (!model || model === 'auto' || !isKnownAgent(agent)) return undefined;
   return launchModel(agent, model, listRead).cliModel;
 }
+
+const TITLE_MAX = 80;
+
+/** The title of a run without a ticket: the first line of its prompt that says something, cut at a word. */
+export function promptTitle(prompt: string): string | null {
+  const line = prompt
+    .replaceAll(new RegExp(ROUTE_TAG.source, 'gi'), '')
+    .split('\n')
+    .map((l) =>
+      l
+        .replace(/^[\s#>*-]+/, '')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    )
+    .find((l) => /[\p{L}\p{N}]/u.test(l));
+  if (!line) return null;
+  if (line.length <= TITLE_MAX) return line;
+  const cut = line.slice(0, TITLE_MAX - 1);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > TITLE_MAX / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
