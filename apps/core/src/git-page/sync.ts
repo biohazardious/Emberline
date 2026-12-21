@@ -964,21 +964,25 @@ async function pulledCommits(ctx: PullContext): Promise<string[]> {
 const backupStamp = (at = new Date()) => at.toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
 
 /** Keeps `oid` as `refs/emberline/backup/<branch>-<stamp>` (never overwriting one); returns the ref. */
-async function keepBackup(mainPath: string, branch: string, oid: string): Promise<string> {
+export async function keepBackup(
+  mainPath: string,
+  branch: string,
+  oid: string,
+  before = 'Match origin',
+): Promise<string> {
   const stamp = backupStamp();
   for (let n = 1; n <= 20; n++) {
     const ref = `${BACKUP_PREFIX}${branch}-${stamp}${n > 1 ? `-${n}` : ''}`;
     // The empty old value makes this a create: an existing backup is never moved.
-    const made = await execGitFile(
-      ['update-ref', '-m', 'emberline: backup before Match origin', ref, oid, ''],
-      { cwd: mainPath },
-    ).then(() => true, unlessRunnerUnavailable(false));
+    const made = await execGitFile(['update-ref', '-m', `emberline: backup before ${before}`, ref, oid, ''], {
+      cwd: mainPath,
+    }).then(() => true, unlessRunnerUnavailable(false));
     if (made) return ref;
   }
   throw conflict(`Could not keep a backup of ${branch}, so it was not changed.`, 'backup_failed');
 }
 
-/** The backups Match origin kept, by name under refs/emberline/backup/. */
+/** The backups Match origin and Roll back kept, by name under refs/emberline/backup/. */
 export async function listBackups(mainPath: string): Promise<string[]> {
   const out = (await realGit(['for-each-ref', '--format=%(refname)', BACKUP_PREFIX], mainPath)).stdout;
   return out

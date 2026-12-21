@@ -407,20 +407,6 @@ export const UploadWorkspaceFilesResponse = z.object({
 });
 export type UploadWorkspaceFilesResponse = z.infer<typeof UploadWorkspaceFilesResponse>;
 
-export const ProjectCheckpoint = z.object({
-  sha: z.string(),
-  shortSha: z.string(),
-  subject: z.string(),
-  author: z.string(),
-  createdAt: z.string(),
-});
-export type ProjectCheckpoint = z.infer<typeof ProjectCheckpoint>;
-
-export const RollbackCheckpointBody = z.object({
-  sha: z.string().trim().min(4).max(64),
-});
-export type RollbackCheckpointBody = z.input<typeof RollbackCheckpointBody>;
-
 export const BrowserTabInfo = z.object({
   id: z.string(),
   title: z.string(),

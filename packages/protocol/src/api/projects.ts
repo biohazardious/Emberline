@@ -438,20 +438,6 @@ export const ActiveProjectPreference = z.object({
 });
 export type ActiveProjectPreference = z.infer<typeof ActiveProjectPreference>;
 
-export const ProjectRecommendation = z.object({
-  id: z.string(),
-  priority: z.enum(['high', 'medium', 'low']),
-  category: z.enum(['blueprint', 'backlog', 'execution', 'qa', 'review']),
-  title: z.string(),
-  description: z.string(),
-  persona: AgentPersona,
-  actionLabel: z.string(),
-  actionType: z.enum(['open_blueprint', 'seed_tickets', 'start_run', 'open_board', 'open_review']),
-  prompt: z.string().optional(),
-  runId: z.string().optional(),
-});
-export type ProjectRecommendation = z.infer<typeof ProjectRecommendation>;
-
 /** Claude Code `--permission-mode`. `bypassPermissions` is only sane inside the isolated runner. */
 /**
  * `auto` and `bypassPermissions` run unattended (pre-approved tools, no prompts). `default` and

@@ -128,7 +128,7 @@ describe('GitCommitsTab', () => {
     expect(rows[0]?.textContent).toContain('develop');
     expect(rows[1]?.textContent).toContain('from origin');
     const link = rows[0]?.querySelector('a');
-    expect(link?.getAttribute('href')).toBe('/projects/p1/board?ticket=t4');
+    expect(link?.getAttribute('href')).toBe('/projects/p1/tasks?ticket=t4');
     expect(link?.textContent).toBe('EMB-4');
   });
 

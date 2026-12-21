@@ -3,12 +3,11 @@ import path from 'node:path';
 import { decoratePromptWithPersona, PERSONA_CATALOG } from '@emberline/adapter-claude';
 import { GitBranchName } from '@emberline/protocol';
 import type {
+  GitCommitsPage,
   ActiveProjectPreference,
   CreateProjectResponse,
   FactorySettings,
   ProjectBlueprintResponse,
-  ProjectCheckpoint,
-  ProjectRecommendation,
   ProjectStatusSummary,
   TaskTemplate,
   Ticket,
@@ -121,25 +120,11 @@ describe('AI Coding Factory (F1–F4)', () => {
     expect(bpPut.statusCode).toBe(200);
     expect((bpPut.json() as ProjectBlueprintResponse).content).toContain('# Updated Blueprint');
 
-    // Verify Smart Project Advisor recommendations
-    const recsRes = await t.app.inject({
-      url: `/api/projects/${project.id}/recommendations`,
-      headers: { cookie },
-    });
-    expect(recsRes.statusCode).toBe(200);
-    const recs = recsRes.json() as ProjectRecommendation[];
-    expect(recs.length).toBeGreaterThan(0);
-    expect(recs.some((r) => r.id === 'dispatch-next-ticket')).toBe(true);
-
-    // Faz F9: Checkpoints list on git-initialized wizard project
-    const checkpointsRes = await t.app.inject({
-      url: `/api/projects/${project.id}/checkpoints`,
-      headers: { cookie },
-    });
-    expect(checkpointsRes.statusCode).toBe(200);
-    const checkpoints = checkpointsRes.json() as ProjectCheckpoint[];
-    expect(checkpoints.length).toBeGreaterThanOrEqual(1);
-    expect(checkpoints[0]?.subject).toContain('chore: initialize project blueprint');
+    // The wizard's git repository starts with one commit.
+    const commits = (
+      await t.app.inject({ url: `/api/projects/${project.id}/git/commits`, headers: { cookie } })
+    ).json() as GitCommitsPage;
+    expect(commits.commits.at(-1)?.subject).toContain('chore: initialize project blueprint');
   });
 
   it('serves ready-made task templates and supports manual project seeding & switching', async () => {
@@ -164,13 +149,6 @@ describe('AI Coding Factory (F1–F4)', () => {
     const p1 = (p1Res.json() as CreateProjectResponse).project;
     // Runs need git for worktrees and review, so manual projects get a repository too.
     expect(existsSync(path.join(p1.path, '.git'))).toBe(true);
-
-    // Advisor should recommend creating PROJECT.md and seeding starter backlog
-    const recsBefore = (
-      await t.app.inject({ url: `/api/projects/${p1.id}/recommendations`, headers: { cookie } })
-    ).json() as ProjectRecommendation[];
-    expect(recsBefore.some((r) => r.id === 'create-blueprint')).toBe(true);
-    expect(recsBefore.some((r) => r.id === 'seed-starter-backlog')).toBe(true);
 
     // Seed tickets on demand via POST /api/projects/:id/seed-tickets
     const seedRes = await t.app.inject({

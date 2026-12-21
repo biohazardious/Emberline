@@ -9,6 +9,8 @@ import {
   type GitCompare,
   type GitFileDiff,
   type GitPageStatus,
+  type GitRollbackPreview,
+  type GitRollbackResult,
   type GitSync,
   type ReleaseDraft,
   type ReleaseJob,
@@ -55,6 +57,7 @@ import {
   listCommits,
   ticketKeyOf,
 } from './history.js';
+import { previewRollback, rollback } from './rollback.js';
 import { currentReleaseDraft, DraftJobs, draftReleaseNotes } from './release-notes.js';
 import { hasChangelog, latestVersionTag, ReleaseJobs } from './release.js';
 import {
@@ -501,6 +504,15 @@ export class GitPageService {
   fetch(projectId: string): Promise<GitSync> {
     this.project(projectId);
     return fetchOrigin(this.syncDeps(), projectId);
+  }
+
+  /** What rolling the working branch back to a commit takes away. */
+  previewRollback(projectId: string, raw: unknown): Promise<GitRollbackPreview> {
+    return previewRollback(this.db, projectId, raw);
+  }
+
+  rollback(projectId: string, raw: unknown): Promise<GitRollbackResult> {
+    return rollback(this.syncDeps(), projectId, raw);
   }
 
   matchOrigin(projectId: string, raw: unknown): Promise<GitSync> {

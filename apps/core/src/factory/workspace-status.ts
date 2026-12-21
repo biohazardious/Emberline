@@ -1,12 +1,10 @@
-/** Workspace inspection: stack detection, demo entry discovery, status summary and recommendations. */
+/** Workspace inspection: stack detection, demo entry discovery and status summary. */
 import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
   type DemoBuildRecord,
   type Project,
-  type ProjectBlueprintResponse,
-  type ProjectRecommendation,
   type ProjectStatusSummary,
   type Run,
   type Ticket,
@@ -14,123 +12,6 @@ import {
 } from '@emberline/protocol';
 import { workspaceHeadSha } from '../runs/git.js';
 import { isDemoStale } from './demo-builds.js';
-
-export function computeProjectRecommendations(
-  project: Project,
-  blueprint: ProjectBlueprintResponse,
-  projectTickets: Ticket[],
-  projectRuns: Run[],
-): ProjectRecommendation[] {
-  const recommendations: ProjectRecommendation[] = [];
-
-  // 1. Missing or minimal PROJECT.md blueprint
-  if (!blueprint.exists || blueprint.content.trim().length < 80) {
-    recommendations.push({
-      id: 'create-blueprint',
-      priority: 'high',
-      category: 'blueprint',
-      title: 'Generate or complete PROJECT.md Blueprint',
-      description:
-        'Agents perform significantly better when PROJECT.md defines the vision, tech stack, and architectural boundaries.',
-      persona: 'product_owner',
-      actionLabel: 'Open Blueprint Editor',
-      actionType: 'open_blueprint',
-    });
-  }
-
-  // 2. Completed runs waiting in Review
-  const reviewTickets = projectTickets.filter((t) => t.status === 'review');
-  const finishedRuns = projectRuns.filter((r) => r.state === 'done' && !r.handedOffTo);
-  if (reviewTickets.length > 0) {
-    const latestReviewRun =
-      finishedRuns.find((r) => reviewTickets.some((t) => t.id === r.ticketId)) ?? finishedRuns[0];
-    recommendations.push({
-      id: 'review-pending-work',
-      priority: 'high',
-      category: 'review',
-      title: `${reviewTickets.length} ticket${reviewTickets.length > 1 ? 's' : ''} ready for Code Review`,
-      description:
-        'Inspect the git diff, run a live preview server, or open a Pull Request before moving to Done.',
-      persona: 'architect',
-      actionLabel: latestReviewRun ? 'Inspect Diff & Review' : 'Open Board',
-      actionType: latestReviewRun ? 'open_review' : 'open_board',
-      runId: latestReviewRun?.id,
-    });
-  }
-
-  // 3. Empty board — offer 1-click starter ticket seeding
-  if (projectTickets.length === 0) {
-    recommendations.push({
-      id: 'seed-starter-backlog',
-      priority: 'high',
-      category: 'backlog',
-      title: 'Seed AI Factory Starter Backlog (PO → Architect → Coder → QA)',
-      description:
-        'Populate the Kanban board with 4 structured starter tickets tailored to your project blueprint and tech stack.',
-      persona: 'product_owner',
-      actionLabel: 'Seed 4 Starter Tickets',
-      actionType: 'seed_tickets',
-    });
-  }
-
-  // 4. Ready/Backlog tickets ready to be dispatched when no agent is actively running
-  const queuedTickets = projectTickets.filter((t) => t.status === 'ready' || t.status === 'backlog');
-  const activeRuns = projectRuns.filter(
-    (r) =>
-      r.state === 'working' || r.state === 'starting' || r.state === 'queued' || r.state === 'waiting_input',
-  );
-  const nextTicket = queuedTickets.find((t) => t.status === 'ready') ?? queuedTickets[0];
-  if (nextTicket && activeRuns.length === 0) {
-    recommendations.push({
-      id: 'dispatch-next-ticket',
-      priority: 'medium',
-      category: 'execution',
-      title: `Start next backlog ticket: ${nextTicket.key} (${nextTicket.title.slice(0, 48)})`,
-      description: `${queuedTickets.length} ticket${queuedTickets.length > 1 ? 's are' : ' is'} waiting on the board and no agent is currently running on this project.`,
-      persona: nextTicket.persona,
-      actionLabel: 'Open Project Board',
-      actionType: 'open_board',
-    });
-  }
-
-  // 5. Recommend QA verification if coder runs completed without a QA run
-  const hasCoderDone = projectRuns.some((r) => r.state === 'done' && !r.handedOffTo && r.persona === 'coder');
-  const hasQaRun = projectRuns.some((r) => r.persona === 'qa');
-  if (hasCoderDone && !hasQaRun) {
-    recommendations.push({
-      id: 'run-qa-verification',
-      priority: 'medium',
-      category: 'qa',
-      title: 'Run QA & Regression Verification Pass',
-      description:
-        'Feature runs have completed without a dedicated QA Engineer pass. Dispatch a QA agent to verify test coverage and edge cases.',
-      persona: 'qa',
-      actionLabel: 'Launch QA Agent',
-      actionType: 'start_run',
-      prompt:
-        'Read PROJECT.md, run the full test and build suite, identify any untested edge cases from recent changes, and add regression tests.',
-    });
-  }
-
-  // 6. Recommend Architecture / PO refinement if blueprint exists and board is quiet
-  if (recommendations.length < 3 && blueprint.exists) {
-    recommendations.push({
-      id: 'po-next-milestone',
-      priority: 'low',
-      category: 'blueprint',
-      title: 'Ask Product Owner Agent to plan the next milestone',
-      description:
-        'Have the Product Owner agent inspect the current repository state against PROJECT.md and propose the next set of deliverables.',
-      persona: 'product_owner',
-      actionLabel: 'Run PO Planning Pass',
-      actionType: 'start_run',
-      prompt:
-        'Inspect PROJECT.md and the current codebase progress. Update the Milestone checklist in PROJECT.md and outline the next 3 concrete engineering tasks.',
-    });
-  }
-
-  return recommendations;
-}
 
 const IGNORED_WALK_DIRS = new Set([
   '.git',

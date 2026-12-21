@@ -132,8 +132,8 @@ await step('wizard project: git init runs (in the ops service)', async () => {
   });
   assert.equal(res.status, 201, res.text);
   project = res.json.project;
-  const checkpoints = (await api('GET', `/api/projects/${project.id}/checkpoints`)).json;
-  assert.ok(Array.isArray(checkpoints) && checkpoints.length >= 1, 'initial commit is visible');
+  const { commits } = (await api('GET', `/api/projects/${project.id}/git/commits`)).json;
+  assert.ok(commits.length >= 1, 'initial commit is visible');
 });
 
 await step('container preview: the engine is off, so the box is not offered and says why', async () => {

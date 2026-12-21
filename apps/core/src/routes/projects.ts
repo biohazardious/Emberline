@@ -37,15 +37,12 @@ import {
   ProjectPreviewBody,
   type ProjectPreviewResponse,
   type ProjectBlueprintResponse,
-  type ProjectCheckpoint,
-  type ProjectRecommendation,
   type ProjectRoadmapState,
   type ProjectStatusSummary,
   type ProjectTechStack,
   PROVIDER_REGISTRY,
   ProviderLoginBody,
   type ProviderLoginResponse,
-  RollbackCheckpointBody,
   RunCrossCriticBody,
   type RunTelemetry,
   SdkActionBody,
@@ -129,7 +126,6 @@ import {
   buildDemoTarget,
   isDemoBuildRunning,
   captureBrowserViewportSnapshot,
-  computeProjectRecommendations,
   computeProjectStatusSummary,
   deleteWorkspaceFileEntry,
   exportProjectTarGz,
@@ -141,12 +137,10 @@ import {
   readProjectGates,
   getSavedCrossCriticResult,
   initLocalGitRepository,
-  listProjectCheckpoints,
   listWorkspaceFilesFlat,
   readProjectBlueprint,
   readWorkspaceFileContent,
   readWorkspaceFileRaw,
-  rollbackProjectCheckpoint,
   runCrossProviderCritic,
   runSetAside,
   seedStarterTickets,
@@ -894,19 +888,6 @@ export function registerProjectRoutes(
   );
 
   app.get<{ Params: { id: string } }>(
-    '/api/projects/:id/recommendations',
-    async (request): Promise<ProjectRecommendation[]> => {
-      const row = db.select().from(projects).where(eq(projects.id, request.params.id)).get();
-      if (!row) throw notFound('no such project');
-      const project = toProject(row);
-      const blueprint = await readProjectBlueprint(project);
-      const projectTickets = tickets.list(project.id);
-      const projectRuns = runs.list().filter((r) => r.projectId === project.id);
-      return computeProjectRecommendations(project, blueprint, projectTickets, projectRuns);
-    },
-  );
-
-  app.get<{ Params: { id: string } }>(
     '/api/projects/:id/status',
     async (request): Promise<ProjectStatusSummary> => {
       const row = db.select().from(projects).where(eq(projects.id, request.params.id)).get();
@@ -1492,26 +1473,6 @@ export function registerProjectRoutes(
       }
     },
   );
-
-  app.get<{ Params: { id: string } }>(
-    '/api/projects/:id/checkpoints',
-    async (request): Promise<ProjectCheckpoint[]> => {
-      const row = db.select().from(projects).where(eq(projects.id, request.params.id)).get();
-      if (!row) throw notFound('no such project');
-      return listProjectCheckpoints(row.path);
-    },
-  );
-
-  app.post<{ Params: { id: string } }>('/api/projects/:id/rollback', async (request) => {
-    const row = db.select().from(projects).where(eq(projects.id, request.params.id)).get();
-    if (!row) throw notFound('no such project');
-    const body = RollbackCheckpointBody.parse(request.body);
-    try {
-      return await rollbackProjectCheckpoint(row.path, body.sha);
-    } catch (err) {
-      throw badRequest((err as Error).message);
-    }
-  });
 
   app.get<{ Params: { id: string } }>('/api/projects/:id/export.tar.gz', async (request, reply) => {
     const row = db.select().from(projects).where(eq(projects.id, request.params.id)).get();

@@ -3,9 +3,11 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { Link } from 'wouter';
 import { api } from '../../api';
+import { taskPath } from '../../projectPaths';
 import { timeAgo } from '../../time';
 import { SectionState } from '../SectionState';
 import { GitDiffView } from './GitDiffView';
+import { RollbackDialog } from './RollbackDialog';
 
 /** A history the tab can show: `ref` is what core reads (null: the working branch, its default). */
 export interface HistoryChoice {
@@ -92,6 +94,9 @@ export function GitCommitsTab({ projectId, status }: { projectId: string; status
     ...new Map((list.data?.pages ?? []).flatMap((p) => p.commits).map((c) => [c.sha, c])).values(),
   ];
   const sha = picked ?? commits[0]?.sha ?? null;
+  // Only the working branch goes back, and only to an earlier commit of its own.
+  const canRollBack = ref === null && sha !== null && commits.length > 0 && sha !== commits[0]!.sha;
+  const [rollingBack, setRollingBack] = useState(false);
   const show = (next: string | null) =>
     setShown(next === null ? null : { branch: status.workingBranch, ref: next });
 
@@ -177,12 +182,12 @@ export function GitCommitsTab({ projectId, status }: { projectId: string; status
                 >
                   <span className="commit-subject">{c.subject}</span>
                   <span className="commit-meta">
-                    {c.authorName} · {timeAgo(c.authoredAt)} · <code>{c.shortSha}</code>
+                    {c.authorName}, {timeAgo(c.authoredAt)} <code>{c.shortSha}</code>
                   </span>
                 </button>
                 <span className="commit-chips">
                   {c.ticketKey !== null && c.ticketId !== null && (
-                    <Link className="chip" href={`/projects/${projectId}/board?ticket=${c.ticketId}`}>
+                    <Link className="chip" href={taskPath(projectId, c.ticketId)}>
                       {c.ticketKey}
                     </Link>
                   )}
@@ -219,12 +224,27 @@ export function GitCommitsTab({ projectId, status }: { projectId: string; status
             />
           ) : (
             <>
+              {canRollBack && (
+                <p>
+                  <button
+                    id="git-roll-back"
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => setRollingBack(true)}
+                  >
+                    Roll back to this commit
+                  </button>
+                </p>
+              )}
               <pre className="git-commit-message">{detail.data.message}</pre>
               <GitDiffView files={detail.data.files} loadFile={loadFile} />
             </>
           )}
         </div>
       </div>
+      {rollingBack && canRollBack && (
+        <RollbackDialog projectId={projectId} sha={sha} onClose={() => setRollingBack(false)} />
+      )}
     </>
   );
 }

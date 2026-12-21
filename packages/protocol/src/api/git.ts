@@ -265,6 +265,34 @@ export const MatchOriginBody = z.object({
 });
 export type MatchOriginBody = z.infer<typeof MatchOriginBody>;
 
+/** `head`: the branch's newest commit when the person looked; it must still be that one. */
+export const RollbackBody = z.object({
+  sha: z.string().regex(/^[0-9a-f]{40,64}$/),
+  head: z.string().optional(),
+});
+export type RollbackBody = z.infer<typeof RollbackBody>;
+
+/** What rolling the working branch back to a commit takes off it, and what would bring it back. */
+export const GitRollbackPreview = z.object({
+  branch: z.string(),
+  head: z.string(),
+  /** How many commits go; `commits` names the newest of them. */
+  count: z.number().int(),
+  commits: z.array(z.object({ shortSha: z.string(), subject: z.string() })),
+  /** The main workspace has uncommitted changes, so a roll back is refused. */
+  dirty: z.boolean(),
+  /** origin has some of the commits: a pull brings them back. */
+  onOrigin: z.boolean(),
+  autoPull: z.boolean(),
+  /** Runs whose work is based on the commits: merging them brings the commits back. */
+  runs: z.array(GitBlockingRun),
+});
+export type GitRollbackPreview = z.infer<typeof GitRollbackPreview>;
+
+/** `backup`: the name the old newest commit is kept under, as the Git page lists it. */
+export const GitRollbackResult = z.object({ branch: z.string(), sha: z.string(), backup: z.string() });
+export type GitRollbackResult = z.infer<typeof GitRollbackResult>;
+
 /** A release version as a person types it: an optional "v", three numbers, an optional pre-release. */
 export const RELEASE_VERSION = /^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 

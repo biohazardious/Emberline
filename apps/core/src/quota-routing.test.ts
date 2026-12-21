@@ -6,7 +6,6 @@ import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as orchestration from './factory/orchestration.js';
 import { quotaWindows, runs as runsTable, tickets as ticketsTable } from './db/schema.js';
-import { computeProjectRecommendations } from './factory/workspace-status.js';
 import { retireGemini } from './factory/retire-gemini.js';
 import { updateFactorySettings } from './factory/settings.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
@@ -1011,20 +1010,6 @@ describe('handed-off runs are not finished work', () => {
     const res = await api('POST', `/api/runs/${run.id}/worktree/prune`);
     expect(res.statusCode).toBe(200);
     expect(existsSync(successor.worktreePath)).toBe(false);
-  });
-});
-
-describe('workspace status ignores handed-off runs', () => {
-  it('a handed-off coder run does not trigger the QA recommendation', () => {
-    const recommend = (handedOffTo: string | null) =>
-      computeProjectRecommendations(
-        { id: 'p' } as never,
-        { exists: true, content: 'x'.repeat(200) } as never,
-        [],
-        [{ id: 'r', state: 'done', persona: 'coder', handedOffTo }] as never,
-      ).map((r) => r.id);
-    expect(recommend(null)).toContain('run-qa-verification');
-    expect(recommend('successor')).not.toContain('run-qa-verification');
   });
 });
 

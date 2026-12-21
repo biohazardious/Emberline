@@ -48,5 +48,9 @@ export function registerGitRoutes(app: FastifyInstance, git: GitPageService): vo
     reply.code(202).send(await git.retryRelease(r.params.id)),
   );
   app.post<P>('/api/projects/:id/git/release/undo-promote', async (r) => git.undoPromote(r.params.id));
+  app.get<P & { Querystring: { sha?: string } }>('/api/projects/:id/git/rollback', async (r) =>
+    git.previewRollback(r.params.id, { sha: r.query.sha }),
+  );
+  app.post<P>('/api/projects/:id/git/rollback', async (r) => git.rollback(r.params.id, r.body));
   app.post<P>('/api/projects/:id/git/match-origin', async (r) => git.matchOrigin(r.params.id, r.body));
 }
