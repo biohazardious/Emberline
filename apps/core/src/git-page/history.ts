@@ -10,9 +10,10 @@ import type {
 import { and, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { readRepositorySettings, workingBranchOf } from '../db/project-settings.js';
-import { tickets } from '../db/schema.js';
+import { runEvents, runs, tickets } from '../db/schema.js';
 import { badRequest, notFound } from '../errors.js';
 import { commitIdentityFor } from '../factory/commit-identity.js';
+import { MERGE_NOTES, MERGE_UNDO_NOTES } from '../factory/post-merge.js';
 import { isRunnerUnavailable } from '../command-exec.js';
 import { realGit } from '../repository/git.js';
 import { FULL_OID } from '../repository/service.js';
@@ -26,10 +27,13 @@ const BINARY_PROBE = 8000;
 
 const CONVENTIONAL_KEY = /^\w+\(([A-Z][A-Z0-9]*-\d+)\)!?:/;
 const MERGE_KEY = /^Merge ([A-Z][A-Z0-9]*-\d+) \(/;
+const UNDO_KEY = /^(?:Revert|Reapply) "Merge ([A-Z][A-Z0-9]*-\d+) \(/;
 
-/** The ticket key in a commit subject: `feat(EMB-4): …` or the factory's `Merge EMB-4 (…)`. */
+/** The ticket key in a commit subject: `feat(EMB-4): …` or the factory's `Merge EMB-4 (…)`, undone or not. */
 export function ticketKeyOf(subject: string): string | null {
-  return CONVENTIONAL_KEY.exec(subject)?.[1] ?? MERGE_KEY.exec(subject)?.[1] ?? null;
+  return (
+    CONVENTIONAL_KEY.exec(subject)?.[1] ?? MERGE_KEY.exec(subject)?.[1] ?? UNDO_KEY.exec(subject)?.[1] ?? null
+  );
 }
 
 const isFactoryMerge = (subject: string) => MERGE_KEY.test(subject);
@@ -138,6 +142,22 @@ export async function refLabels(
   return labels;
 }
 
+/** The run each merge commit of the project brought in, by the commit's full id. */
+function runsByMergeCommit(db: Db, projectId: string): Map<string, string> {
+  const notes = db
+    .select({ runId: runEvents.runId, payload: runEvents.payload })
+    .from(runEvents)
+    .innerJoin(runs, eq(runs.id, runEvents.runId))
+    .where(and(eq(runs.projectId, projectId), inArray(runEvents.type, [...MERGE_NOTES, ...MERGE_UNDO_NOTES])))
+    .all();
+  return new Map(
+    notes.flatMap(({ runId, payload }): [string, string][] => {
+      const oid = (payload as { commitOid?: unknown } | null)?.commitOid;
+      return typeof oid === 'string' ? [[oid, runId]] : [];
+    }),
+  );
+}
+
 export async function listCommits(
   db: Db,
   project: { id: string; path: string; defaultBranch: string },
@@ -178,6 +198,7 @@ export async function listCommits(
   const labels = await refLabels(project.path, working, project.defaultBranch);
   const factoryEmail = commitIdentityFor(db, project.id).email;
   const pulled = new Set(settings.pulledOids);
+  const mergedRuns = runsByMergeCommit(db, project.id);
   const commits: GitCommitSummary[] = rows
     .slice(0, COMMITS_PAGE)
     .map(([sha, shortSha, parents, authorName, authorEmail, authoredAt, subject]) => {
@@ -195,6 +216,7 @@ export async function listCommits(
         ticketId: ticketKey ? (ticketIds.get(ticketKey) ?? null) : null,
         labels: labels.get(sha) ?? [],
         fromOrigin: pulled.has(sha),
+        mergedRunId: mergedRuns.get(sha) ?? null,
       };
     });
   return {

@@ -376,7 +376,7 @@ export async function buildServer(
     sshKeyMissing: sshKeyMissingProjects(deps.db),
     docker: deps.runs.docker.status,
   }));
-  registerProjectRoutes(app, { ...deps, postMerge, mainPush, gitPage, toolchain });
+  registerProjectRoutes(app, { ...deps, postMerge, gitPage, toolchain });
   registerProjectImportRoutes(app, deps);
   registerWorktreeConfigRoutes(app, deps);
   registerContainerPreviewRoutes(app, deps);

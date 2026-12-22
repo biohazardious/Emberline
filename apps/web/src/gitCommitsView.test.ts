@@ -37,6 +37,7 @@ const commit = (n: number, over: Partial<GitCommitSummary> = {}): GitCommitSumma
   ticketId: null,
   labels: [],
   fromOrigin: false,
+  mergedRunId: null,
   ...over,
 });
 const status = { workingBranch: 'develop' } as GitPageStatus;

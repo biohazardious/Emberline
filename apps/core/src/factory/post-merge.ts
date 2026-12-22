@@ -18,6 +18,9 @@ export const POST_MERGE_STOP_TIMEOUT_MS = 5_000;
 /** Run notes of work merged into main: by the pipeline, or by a person (sync-worktree). */
 export const MERGE_NOTES: readonly string[] = ['merged_to_main', 'merged_by_person'];
 
+/** Notes of a run whose merge was undone in main, or brought back: main got a new commit too. */
+export const MERGE_UNDO_NOTES: readonly string[] = ['merge_undone', 'merge_restored'];
+
 export interface PostMergeContext {
   projectId: string;
   /** The project's main workspace. */
@@ -151,7 +154,7 @@ export class PostMergeJobs {
   }
 
   private readonly onNote = (run: Run, type: string): void => {
-    if (MERGE_NOTES.includes(type)) this.enqueue(run.projectId);
+    if (MERGE_NOTES.includes(type) || MERGE_UNDO_NOTES.includes(type)) this.enqueue(run.projectId);
   };
 
   private async drain(projectId: string, state: JobState): Promise<void> {

@@ -73,6 +73,7 @@ import {
   occupiesTicketSlot,
   onKnownAgent,
 } from './columns.js';
+import { mergeUndone, ticketMergeUndone } from '../git-page/merge-line.js';
 import { BranchFootprints, type BusyFootprint, busyFootprint, claimedPaths, overlapWait } from './overlap.js';
 import {
   type CreatedDraft,
@@ -1305,7 +1306,10 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const queue = [
       ...allTickets.filter((t) => t.status === 'ready').sort(byPriority),
       ...(fSettings.autoPickupBacklog
-        ? allTickets.filter((t) => t.status === 'backlog').sort(byPriority)
+        ? allTickets
+            // A person took its work out again: only a person starts it over.
+            .filter((t) => t.status === 'backlog' && !ticketMergeUndone(this.db, t.id))
+            .sort(byPriority)
         : []),
     ];
     if (queue.length === 0) {
@@ -1915,6 +1919,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       ticketKey,
       stale,
       setAside: () => this.runs.wasSetAside(run.id),
+      undone: () => mergeUndone(this.db, mainWorkspacePath, run.id),
       heal,
       commit,
       workingBranch,

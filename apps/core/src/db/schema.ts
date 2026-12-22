@@ -259,7 +259,7 @@ export const tickets = sqliteTable(
 );
 
 /** How a person closed a finished run. */
-export type RunResolution = 'merged' | 'dismissed';
+export type RunResolution = 'merged' | 'dismissed' | 'undone';
 
 /** One agent session working on a project, optionally for a ticket. */
 export const runs = sqliteTable(
