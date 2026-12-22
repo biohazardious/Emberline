@@ -158,7 +158,7 @@ describe('notifications settings', () => {
     await click(getButton('Remove', root));
     await waitFor(() => expect(root.textContent).toContain('Address removed.'));
     expect(sent[1]!.body).toEqual({ enabled: false, url: '', token: null });
-    expect(queryButton('Add an address', root)).toBeTruthy();
+    await waitFor(() => expect(queryButton('Add an address', root)).toBeTruthy());
   });
 
   it('saves each event at once and keeps the rare ones folded', async () => {
