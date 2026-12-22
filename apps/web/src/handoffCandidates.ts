@@ -58,6 +58,8 @@ export function defaultRouteFor(
   agent: AgentId,
   persona?: AgentPersona,
 ): Route | undefined {
+  // OpenCode has the models of your own servers and no other.
+  if (agent === 'opencode' && getModelsForProvider(agent).length === 0) return undefined;
   const allowed = PROVIDER_RUNTIME[agent]?.credentials ?? ['login'];
   const model = persona
     ? selectProviderModelByRank(agent, PERSONA_CAPABILITY_TARGETS[persona].recommendedRank)

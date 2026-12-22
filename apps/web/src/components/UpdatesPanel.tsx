@@ -134,7 +134,7 @@ export function UpdatesPanel() {
         </div>
         <div className="actions">
           {status && status.available > 0 && (
-            <span className="badge badge-warn mono">{status.available} available</span>
+            <span className="badge badge-warn">{status.available} available</span>
           )}
           <button
             type="button"
@@ -200,7 +200,7 @@ export function UpdatesPanel() {
                   <strong>{item.name}</strong>
                   {item.note && <span className="muted small">{item.note}</span>}
                 </div>
-                <span className="mono update-versions">
+                <span className="update-versions">
                   {item.installed ?? '—'}
                   {item.latest && item.latest !== item.installed ? ` → ${item.latest}` : ''}
                 </span>

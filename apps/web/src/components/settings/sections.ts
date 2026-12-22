@@ -99,7 +99,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     icon: KeySquare,
     level: 'basic',
     settings: [
-      { label: 'Forge accounts', also: 'github gitlab gitea token pull request push' },
+      { label: 'Git accounts', also: 'forge github gitlab gitea token pull request push' },
       { label: 'SSH key', also: 'deploy key public' },
       { label: 'Trusted host keys', also: 'known hosts fingerprint ssh' },
     ],

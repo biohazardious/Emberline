@@ -301,7 +301,7 @@ export function ProviderRowDetails({
           </pre>
         )}
         {(toolStatus?.binaryPath || toolStatus?.installCommand) && (
-          <div className="provider-cli-meta mono muted">
+          <div className="provider-cli-meta muted">
             {toolStatus?.binaryPath && (
               <div>
                 Binary: <code>{toolStatus.binaryPath}</code>

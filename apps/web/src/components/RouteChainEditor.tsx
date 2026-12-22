@@ -9,6 +9,7 @@ import {
   type Route,
 } from '@emberline/protocol';
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
+import { onOwnServer } from '../localModels';
 
 export const CREDENTIAL_LABEL = { login: 'Sign-in', api_key: 'API key', credits: 'AI credits' } as const;
 
@@ -86,24 +87,28 @@ export function RouteChainEditor({
                 <option value={route.model}>{route.model}</option>
               )}
             </select>
-            <select
-              className="input"
-              value={route.credential}
-              onChange={(e) => set(index, { credential: e.target.value as Route['credential'] })}
-              aria-label="Sign-in method"
-              disabled={PROVIDER_RUNTIME[route.agent].credentials.length === 1}
-            >
-              {PROVIDER_RUNTIME[route.agent].credentials.map((c) => (
-                <option
-                  key={c}
-                  value={c}
-                  disabled={c === 'api_key' && !keyConfigured[route.agent] && route.credential !== c}
-                >
-                  {CREDENTIAL_LABEL[c]}
-                  {c === 'api_key' && !keyConfigured[route.agent] ? ' (no key saved)' : ''}
-                </option>
-              ))}
-            </select>
+            {onOwnServer(route) ? (
+              <span className="muted">On your server</span>
+            ) : (
+              <select
+                className="input"
+                value={route.credential}
+                onChange={(e) => set(index, { credential: e.target.value as Route['credential'] })}
+                aria-label="Sign-in method"
+                disabled={PROVIDER_RUNTIME[route.agent].credentials.length === 1}
+              >
+                {PROVIDER_RUNTIME[route.agent].credentials.map((c) => (
+                  <option
+                    key={c}
+                    value={c}
+                    disabled={c === 'api_key' && !keyConfigured[route.agent] && route.credential !== c}
+                  >
+                    {CREDENTIAL_LABEL[c]}
+                    {c === 'api_key' && !keyConfigured[route.agent] ? ' (no key saved)' : ''}
+                  </option>
+                ))}
+              </select>
+            )}
             {route.credential === 'api_key' && <span className="badge badge-warn">paid</span>}
             {route.credential === 'credits' && <span className="badge badge-warn">paid</span>}
             {route.agent === 'antigravity' && route.credential !== 'api_key' && (

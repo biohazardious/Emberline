@@ -28,6 +28,11 @@ const run = (patch: Partial<Run> = {}) =>
   }) as Run;
 
 describe('handoffCandidates', () => {
+  it('leaves OpenCode out while no server of your own has a model for it', () => {
+    const list = handoffCandidates(run(), settings({ enabledProviders: ['opencode', 'claude'] }));
+    expect(list.map((c) => c.route.agent)).toEqual(['claude']);
+  });
+
   it('offers a default route per enabled provider for a single-route run', () => {
     const list = handoffCandidates(run(), settings());
     // The run's own provider gets its persona-rank model (another Antigravity model), Claude its own.

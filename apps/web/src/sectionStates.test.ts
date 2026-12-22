@@ -109,7 +109,7 @@ describe('Extracted page sections: loading, empty and error states', () => {
 
     const git = await renderDom(createElement(GitSection));
     await waitFor(() => expect(git.container.textContent).toContain('ssh store offline'));
-    expect(git.container.textContent).toContain('Forge accounts');
+    expect(git.container.textContent).toContain('Git accounts');
   });
 
   it('renders loading, empty and error+Retry states for Board and Code Explorer sections', async () => {

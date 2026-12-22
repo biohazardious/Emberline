@@ -20,7 +20,7 @@ export function GitSection() {
           loadingText="Loading forge accounts…"
           emptyText="No forge accounts yet."
           errorPrefix="Could not load forge accounts"
-          ariaLabel="Forge accounts"
+          ariaLabel="Git accounts"
         />
       )}
       {shared.data ? (

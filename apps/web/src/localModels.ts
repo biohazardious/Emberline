@@ -13,6 +13,10 @@ import {
 } from '@emberline/protocol';
 import { formatAgentDisplayName } from './agentLabel';
 
+/** Whether a step runs on a server of the user's own, so there is no sign-in to choose. */
+export const onOwnServer = (route: { agent: string; model: string }): boolean =>
+  route.agent === 'opencode' || isLocalModel(route.model);
+
 /** The agents that can work on one of a server's models, by the name people know them by. */
 export function agentsFor(endpoint: Pick<ModelEndpoint, 'apis'>, model: EndpointModel): string[] {
   return (Object.keys(LOCAL_AGENT_API) as AgentId[])

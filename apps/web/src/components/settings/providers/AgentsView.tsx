@@ -75,7 +75,7 @@ export function AgentsView({
           <HelpHint topic="the runner">
             <div className="providers-hint-body">
               {toolchain && (
-                <p className="mono">
+                <p>
                   {toolchain.osInfo}, Node {toolchain.nodeVersion}, {toolchain.toolsDir}
                 </p>
               )}

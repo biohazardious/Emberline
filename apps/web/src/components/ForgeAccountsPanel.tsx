@@ -149,7 +149,7 @@ export function ForgeAccountsPanel() {
       <header className="settings-panel-head">
         <div className="settings-panel-title-group">
           <div className="settings-panel-heading-row">
-            <h2 id="forge-accounts-title">Forge accounts</h2>
+            <h2 id="forge-accounts-title">Git accounts</h2>
             <HelpHint topic="forge accounts">
               Emberline keeps forge tokens in core and sends each token only to its own server. Agents clone
               and push through one-time gateway URLs.
@@ -210,7 +210,7 @@ export function ForgeAccountsPanel() {
             <li key={a.id} className="forge-account-row">
               <div className="forge-account-main">
                 <span className="badge badge-soft">{PROVIDER_LABEL[a.provider]}</span>
-                <span className="mono">{accountHost(a)}</span>
+                <span>{accountHost(a)}</span>
                 <p className="muted small">{accountUserLine(a)}</p>
                 {a.scopesHint && (
                   <HelpHint topic={`${accountHost(a)} scopes`}>

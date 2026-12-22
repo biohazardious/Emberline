@@ -73,8 +73,8 @@ export function RoutingSection({
                 you chose that under Usage limits.
               </p>
               <p>
-                Each persona has a recommended model rank from ★1 to ★5: the highest for Architect and Product
-                Owner, a middle one for QA.
+                Each persona has a recommended model strength from 1 to 5: the highest for Architect and
+                Product Owner, a middle one for QA.
               </p>
             </div>
           </HelpHint>
@@ -91,7 +91,6 @@ export function RoutingSection({
             <PersonaRouteRow
               personaKey={meta.id}
               label={meta.label}
-              shortLabel={meta.shortLabel}
               chain={personaRoutes[meta.id] ?? []}
               enabledProviders={enabledProviders}
               settings={settings}

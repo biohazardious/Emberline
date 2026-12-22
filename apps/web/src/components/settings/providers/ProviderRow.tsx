@@ -182,22 +182,22 @@ export function ProviderRow({
           <ProviderMark id={entry.id} />
           <strong className="provider-row-name">{entry.label}</strong>
           {toolStatus?.installed && toolStatus.version && (
-            <span className="provider-row-version mono muted">{toolStatus.version}</span>
+            <span className="provider-row-version muted">{toolStatus.version}</span>
           )}
           <span
-            className={`badge mono provider-status provider-status-${status.kind}`}
+            className={`badge provider-status provider-status-${status.kind}`}
             data-provider-status={status.kind}
           >
             {statusIcon(status.kind)}
             <span>{status.label}</span>
           </span>
-          {isKeyStored && <span className="badge mono provider-marker-key">{ico(KeyRound)} Key stored</span>}
+          {isKeyStored && <span className="badge provider-marker-key">{ico(KeyRound)} Key stored</span>}
           {warningFirstLine && (
             <span className="provider-row-warning">
               {ico(TriangleAlert)} {warningFirstLine}
             </span>
           )}
-          {errorFirstLine && <span className="provider-row-error-inline mono">{errorFirstLine}</span>}
+          {errorFirstLine && <span className="provider-row-error-inline">{errorFirstLine}</span>}
         </div>
 
         <div className="provider-row-controls">

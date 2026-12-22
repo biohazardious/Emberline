@@ -11,6 +11,7 @@ import {
 } from '@emberline/protocol';
 import { Brain, ChevronRight, Laptop, type LucideIcon, Palette, Zap } from 'lucide-react';
 import { useId } from 'react';
+import { onOwnServer } from '../../../localModels';
 import { CREDENTIAL_LABEL, RouteChainEditor } from '../../RouteChainEditor';
 import { ico } from '../../SectionState';
 import './providers.css';
@@ -25,7 +26,6 @@ const CAPABILITY_TAG_META: Record<ModelCapabilityTag, { label: string; icon: Luc
 export interface PersonaRouteRowProps {
   personaKey: AgentPersona;
   label: string;
-  shortLabel: string;
   chain: Route[];
   enabledProviders: AgentId[];
   settings: FactorySettings | undefined;
@@ -38,7 +38,6 @@ export interface PersonaRouteRowProps {
 export function PersonaRouteRow({
   personaKey,
   label,
-  shortLabel,
   chain,
   enabledProviders,
   settings,
@@ -59,14 +58,13 @@ export function PersonaRouteRow({
   const activeRank = modelInfo?.rank ?? targetSpec.recommendedRank;
   const fallbackCount = Math.max(0, chain.length - 1);
 
-  const firstRouteSummary = `${providerEntry.shortLabel}, ${modelInfo?.shortLabel ?? selectedModel}, ${CREDENTIAL_LABEL[selectedCredential].toLowerCase()}`;
+  const firstRouteSummary = `${providerEntry.shortLabel}, ${modelInfo?.shortLabel ?? selectedModel}, ${onOwnServer({ agent: selectedAgent, model: selectedModel }) ? 'on your server' : CREDENTIAL_LABEL[selectedCredential].toLowerCase()}`;
 
   return (
     <div className="persona-route-row" data-persona-row={personaKey}>
       <div className="persona-route-row-main">
         <div className="persona-route-identity">
           <strong className="persona-route-name">{label}</strong>
-          <span className="badge mono">{shortLabel}</span>
         </div>
 
         <div className="persona-route-summary">
@@ -115,7 +113,9 @@ export function PersonaRouteRow({
           />
 
           <div className="persona-tier-bar">
-            <span className="muted mono persona-tier-target">Target ★{targetSpec.recommendedRank}</span>
+            <span className="muted persona-tier-target">
+              Aims for strength {targetSpec.recommendedRank} of 5
+            </span>
             <div className="segmented" role="radiogroup" aria-label={`${label} tier`}>
               {(['low', 'medium', 'high'] as const).map((tierKey) => {
                 const isCurrentTier = activeTier === tierKey && selectedModel !== 'auto';
@@ -142,7 +142,7 @@ export function PersonaRouteRow({
                 {modelInfo.capabilities.map((cap) => {
                   const cMeta = CAPABILITY_TAG_META[cap];
                   return (
-                    <span key={cap} className="mono persona-model-tag">
+                    <span key={cap} className="persona-model-tag">
                       {ico(cMeta.icon)} {cMeta.label}
                     </span>
                   );
