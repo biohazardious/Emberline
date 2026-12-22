@@ -1,9 +1,9 @@
 import type { GitBranch, GitCompare, GitFileDiff, GitPageStatus } from '@emberline/protocol';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, X } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { api } from '../../api';
-import { trapTab } from '../../focusTrap';
+import { useModalFocus } from '../../hooks/useModalFocus';
 import { isRunBranch, remoteStateText, splitBranches } from '../../gitPage';
 import { SectionState } from '../SectionState';
 import { HelpHint } from '../ui';
@@ -56,24 +56,7 @@ function DeleteDialog({
   const dialogRef = useRef<HTMLElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
 
-  // Mount-only: a parent re-render must not move the focus. `onClose` is read through a ref.
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    cancelRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        closeRef.current();
-      } else trapTab(dialogRef.current, e);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      opener?.focus();
-    };
-  }, []);
+  useModalFocus(dialogRef, onClose, cancelRef);
 
   const confirm = async () => {
     setBusy(true);

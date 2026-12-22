@@ -249,6 +249,16 @@ describe('search over tasks, runs and answers', () => {
     expect(document.body.textContent).not.toContain('Nothing matches');
   });
 
+  it('never opens a result of the words before', async () => {
+    await open();
+    await typeInto(box(), 'tax');
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    await typeInto(box(), 'known hosts');
+    expect(rows().map((r) => r.label)).toEqual(['Trusted host keys']);
+    await press('Enter');
+    expect(at()).toBe('/settings?tab=git&setting=Trusted%20host%20keys');
+  });
+
   it('leads to one setting', async () => {
     await open();
     await typeInto(box(), 'known hosts');

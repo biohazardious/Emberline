@@ -1,6 +1,7 @@
 import type { AgentPersona, PermissionMode, Run, Ticket, TicketStatus } from '@emberline/protocol';
 import { X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useModalFocus } from '../../hooks/useModalFocus';
 import { Link, useLocation } from 'wouter';
 import { api, errorMessage } from '../../api';
 import { useRuns } from '../../hooks/liveData';
@@ -71,11 +72,8 @@ export function TicketDrawer({
     priority !== ticket.priority ||
     persona !== (ticket.persona ?? 'coder');
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  const panelRef = useRef<HTMLElement>(null);
+  useModalFocus(panelRef, onClose);
 
   const act = async (name: string, fn: () => Promise<void>) => {
     setBusy(name);
@@ -169,6 +167,7 @@ export function TicketDrawer({
   return (
     <div className="drawer-backdrop" onClick={onClose}>
       <aside
+        ref={panelRef}
         className="drawer"
         role="dialog"
         aria-modal="true"

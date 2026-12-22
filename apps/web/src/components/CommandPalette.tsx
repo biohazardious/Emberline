@@ -38,8 +38,16 @@ function useSearchHits(text: string, open: boolean) {
     placeholderData: (previous) => previous,
     staleTime: 10_000,
   });
+  const hits = enabled ? (query.data?.hits ?? []) : [];
+  // Until the answer for these words is here, only what is known to match them stays in the list.
+  const current = asked === text.trim() && !query.isPlaceholderData;
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = (hit: SearchResponse['hits'][number]) => {
+    const shown = `${hit.title} ${hit.excerpt ?? ''}`.toLowerCase();
+    return words.every((word) => shown.includes(word));
+  };
   return {
-    hits: enabled ? (query.data?.hits ?? []) : [],
+    hits: current ? hits : hits.filter(matches),
     searching: text.trim().length >= SEARCH_MIN_LENGTH && (asked !== text.trim() || query.isFetching),
     failed: enabled && query.isError,
   };

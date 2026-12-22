@@ -120,7 +120,7 @@ export function BoardExportMenu({
           type="button"
           className={`btn btn-sm${open ? ' active' : ''}`}
           aria-expanded={open}
-          aria-controls={panelId}
+          aria-controls={open ? panelId : undefined}
           onClick={() => setInternalOpen((v) => !v)}
         >
           <Download className="icon" aria-hidden /> Export

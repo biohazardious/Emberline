@@ -297,13 +297,13 @@ describe('Project settings and Wizard interactive flows and disclosures', () => 
     expect(view.container.querySelector('.eyebrow')).toBeNull();
 
     // All sections exist
-    const headings = [...view.container.querySelectorAll('h3')].map((h) => h.textContent?.trim());
+    const headings = [...view.container.querySelectorAll('h2')].map((h) => h.textContent?.trim());
     expect(headings).toEqual([
       'Repository',
       'Checks',
       'Models',
       'Worktree config',
-      'Container preview',
+      'Scheduled jobs',
       'Danger zone',
     ]);
 

@@ -59,9 +59,9 @@ export function SdkToolchainPanel({
     <section className="sdk-panel" aria-labelledby="providers-sdks-heading">
       <header className="providers-view-head">
         <div className="providers-view-title-group">
-          <h3 id="providers-sdks-heading" className="providers-view-title">
+          <h2 id="providers-sdks-heading" className="providers-view-title">
             Project SDKs
-          </h3>
+          </h2>
           <HelpHint topic="project SDKs">
             <div className="providers-hint-body">
               <p>

@@ -1,9 +1,9 @@
 import type { GitBlockingRun } from '@emberline/protocol';
 import { X } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { Link } from 'wouter';
 import { ApiRequestError, errorMessage } from '../../api';
-import { trapTab } from '../../focusTrap';
+import { useModalFocus } from '../../hooks/useModalFocus';
 import { taskPath } from '../../projectPaths';
 
 /** A blocking run as the page shows it; `status` is null from a core from before the field. */
@@ -123,24 +123,7 @@ export function MatchOriginDialog({
 }) {
   const dialogRef = useRef<HTMLElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
-  // Mount-only: a parent re-render must not move the focus. `onClose` is read through a ref.
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    cancelRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        closeRef.current();
-      } else trapTab(dialogRef.current, e);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      opener?.focus();
-    };
-  }, []);
+  useModalFocus(dialogRef, onClose, cancelRef);
   return (
     <div className="drawer-backdrop" onClick={onClose}>
       <aside

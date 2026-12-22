@@ -15,9 +15,9 @@ export function ProjectDangerSection({ project }: { project: Project }) {
       aria-labelledby="project-danger-title"
     >
       <div className="project-settings-section-head">
-        <h3 id="project-danger-title" className="project-settings-section-title">
+        <h2 id="project-danger-title" className="project-settings-section-title">
           Danger zone
-        </h3>
+        </h2>
         {!confirming && (
           <button type="button" className="btn btn-sm danger" onClick={() => setConfirming(true)}>
             Remove project

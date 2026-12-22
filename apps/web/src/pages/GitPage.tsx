@@ -90,7 +90,7 @@ export function GitPage({ projectId }: { projectId: string }) {
                     role="tab"
                     id={`git-tab-${t}`}
                     aria-selected={tab === t}
-                    aria-controls={`git-panel-${t}`}
+                    aria-controls={tab === t ? `git-panel-${t}` : undefined}
                     tabIndex={tab === t ? 0 : -1}
                     className={`wizard-tab${tab === t ? ' active' : ''}`}
                     onClick={() => setTab(t)}

@@ -126,6 +126,8 @@ export function MonacoDiff({
             theme: monacoTheme(themeRef.current),
             readOnly: true,
             originalEditable: false,
+            originalAriaLabel: 'Before',
+            modifiedAriaLabel: 'After',
             renderSideBySide: initialSideBySideRef.current,
             automaticLayout: true,
             minimap: { enabled: false },

@@ -65,9 +65,9 @@ export function ProjectGatesSection({ project }: { project: Project }) {
     <section className="project-settings-section" aria-labelledby="project-gates-title">
       <div className="project-settings-section-head">
         <div className="project-settings-section-title">
-          <h3 id="project-gates-title" className="project-settings-section-title">
+          <h2 id="project-gates-title" className="project-settings-section-title">
             Checks
-          </h3>
+          </h2>
           <HelpHint topic="project checks">
             The default comes from Settings and follows later changes there. On and Off are for this project
             alone.

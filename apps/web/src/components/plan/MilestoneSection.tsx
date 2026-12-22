@@ -41,7 +41,12 @@ export function MilestoneSection({
     <section className="plan-milestone" aria-labelledby={`${bodyId}-title`}>
       <header className="plan-milestone-head">
         <h2 id={`${bodyId}-title`}>
-          <button type="button" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(!open)}>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={open ? bodyId : undefined}
+            onClick={() => setOpen(!open)}
+          >
             <ChevronRight className={`icon${open ? ' plan-chevron-open' : ''}`} aria-hidden />
             {milestone.title}
           </button>

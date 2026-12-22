@@ -74,11 +74,21 @@
   gap: 6px;
 }
 
+/* The smallest target a pointer has to hit (WCAG 2.2, 2.5.8); phones get 44 px below. */
+:where(button, select, a.btn, a.icon-btn) {
+  min-height: 24px;
+}
+
+:where(.btn, .icon-btn) {
+  min-width: 24px;
+}
+
 .ui-disclosure-trigger {
   align-self: flex-start;
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  min-height: 24px;
   padding: 3px 6px;
   margin-left: -6px;
   border: 1px solid transparent;

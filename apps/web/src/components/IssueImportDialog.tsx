@@ -1,6 +1,7 @@
 import type { Ticket } from '@emberline/protocol';
 import { X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
+import { useModalFocus } from '../hooks/useModalFocus';
 import { IssueImportTab } from './issueImport/IssueImportTab';
 import { IssueSyncTab } from './issueImport/IssueSyncTab';
 import './board/board-ux.css';
@@ -23,17 +24,13 @@ export function IssueImportDialog({
 }) {
   const [tab, setTab] = useState<Tab>('import');
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  const dialogRef = useRef<HTMLElement>(null);
+  useModalFocus(dialogRef, onClose);
 
   return (
     <div className="drawer-backdrop" onClick={onClose}>
       <aside
+        ref={dialogRef}
         className="drawer drawer-wide issue-dialog"
         role="dialog"
         aria-modal="true"

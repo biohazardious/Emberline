@@ -229,6 +229,8 @@
 }
 
 .code-stage-tab-close {
+  justify-content: center;
+  min-width: 24px;
   background: none;
   border: none;
   color: var(--muted);

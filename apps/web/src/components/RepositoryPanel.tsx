@@ -91,9 +91,9 @@ export function RepositoryPanel({ project }: { project: Project }) {
   return (
     <section className="project-settings-section repo-block" aria-labelledby="repository-title">
       <div className="project-settings-section-head">
-        <h3 id="repository-title" className="project-settings-section-title">
+        <h2 id="repository-title" className="project-settings-section-title">
           Repository
-        </h3>
+        </h2>
       </div>
       <ImportRecovery project={project} />
       {status.error !== undefined && !s && (

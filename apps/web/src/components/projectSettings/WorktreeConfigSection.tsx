@@ -168,9 +168,9 @@ export function WorktreeConfigSection({ project }: { project: Project }) {
   return (
     <section className="project-settings-section" aria-labelledby="worktree-config-title">
       <div className="project-settings-section-head">
-        <h3 id="worktree-config-title" className="project-settings-section-title">
+        <h2 id="worktree-config-title" className="project-settings-section-title">
           Worktree config
-        </h3>
+        </h2>
         {!editing && (
           <button
             type="button"

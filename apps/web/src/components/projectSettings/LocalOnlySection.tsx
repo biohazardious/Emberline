@@ -29,9 +29,9 @@ export function LocalOnlySection({ project }: { project: Project }) {
 
   return (
     <section className="project-settings-section" aria-labelledby="project-local-title">
-      <h3 id="project-local-title" className="project-settings-section-title">
+      <h2 id="project-local-title" className="project-settings-section-title">
         Models
-      </h3>
+      </h2>
       <SettingRow
         label="Use only local models"
         summary="No agent, review, suggested answer or plan in this project uses a model in the cloud."

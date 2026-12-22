@@ -34,7 +34,7 @@ export function Disclosure({
         type="button"
         className="ui-disclosure-trigger"
         aria-expanded={isOpen}
-        aria-controls={panelId}
+        aria-controls={isOpen ? panelId : undefined}
         onClick={handleToggle}
       >
         <ChevronRight
