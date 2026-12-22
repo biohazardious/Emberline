@@ -4,8 +4,10 @@
  */
 import {
   PLAYTEST_HELD_MESSAGE,
+  type BrowserAgentAction,
   type BrowserUrlResponse,
   type BrowserViewportSnapshot,
+  type Run,
   type RunPreviewStatus,
   type WorkspaceDemoTarget,
 } from '@emberline/protocol';
@@ -259,6 +261,100 @@ export async function resolveRunnerBrowserUrl(
   return { url: res.url, message: res.note ? tServer(res.note) : null, problem: false };
 }
 
+/**
+ * What a browser tool call did, in words: the values of its summary (`url: … · element: …`, written by
+ * core) in a sentence. The playtest's steps are sentences already.
+ */
+export function browserStepText(act: Pick<BrowserAgentAction, 'toolName' | 'summary'>): string {
+  const values: Record<string, string> = {};
+  for (const part of act.summary.split(' · ')) {
+    const m = /^(url|element|text|key|filename): ([\s\S]+)$/.exec(part);
+    if (m) values[m[1]!] = m[2]!;
+  }
+  const { url, element, text, key } = values;
+  switch (act.toolName) {
+    case 'browser_navigate':
+      return url ? t('Opened {url}', { url }) : t('Opened a page');
+    case 'browser_navigate_back':
+      return t('Went back');
+    case 'browser_click':
+      return element ? t('Clicked {element}', { element }) : t('Clicked on the page');
+    case 'browser_hover':
+      return element ? t('Pointed at {element}', { element }) : t('Pointed at the page');
+    case 'browser_type':
+      return element ? t('Typed into {element}', { element }) : t('Typed text');
+    case 'browser_fill_form':
+      return t('Filled in a form');
+    case 'browser_select_option':
+      return element ? t('Chose an option in {element}', { element }) : t('Chose an option');
+    case 'browser_press_key':
+      return key ? t('Pressed {key}', { key }) : t('Pressed a key');
+    case 'browser_snapshot':
+      return t('Read the page');
+    case 'browser_take_screenshot':
+      return t('Took a screenshot');
+    case 'browser_console_messages':
+      return t('Checked the console for errors');
+    case 'browser_network_requests':
+      return t('Checked the network requests');
+    case 'browser_wait_for':
+      return text ? t('Waited for "{text}"', { text }) : t('Waited for the page');
+    case 'browser_evaluate':
+    case 'browser_run_code':
+      return t('Ran a script in the page');
+    case 'browser_resize':
+      return t('Resized the page');
+    case 'playwright_cli':
+      return t('Ran a browser script: {summary}', { summary: act.summary });
+    default:
+      return tServer(act.summary) || act.toolName.replaceAll('_', ' ');
+  }
+}
+
+/** How long the place of a click or of typing stays marked on the picture. */
+const POINTER_SHOWN_MS = 4_000;
+
+/** The marker of the last input on the shown page, null when there was none lately. */
+export function shownPointer(
+  snap: Pick<BrowserViewportSnapshot, 'pointer' | 'capturedAt'> | null,
+): { left: string; top: string; text: string } | null {
+  const p = snap?.pointer;
+  if (!p || Date.parse(snap.capturedAt) - Date.parse(p.at) > POINTER_SHOWN_MS) return null;
+  return {
+    left: `${p.x * 100}%`,
+    top: `${p.y * 100}%`,
+    text:
+      p.kind === 'type' ? t('Typing: {label}', { label: p.label }) : t('Click: {label}', { label: p.label }),
+  };
+}
+
+/** A click on the picture in the screenshot's own pixels, which is what the browser daemon takes. */
+export function screenshotPoint(
+  at: { x: number; y: number },
+  shown: { width: number; height: number },
+  image: { naturalWidth: number; naturalHeight: number },
+): { x: number; y: number } {
+  return {
+    x: Math.round((at.x / shown.width) * (image.naturalWidth || 1280)),
+    y: Math.round((at.y / shown.height) * (image.naturalHeight || 720)),
+  };
+}
+
+/** Where the QA check of the Live Browser is, for the line above the picture. */
+export function qaCheckText(
+  run: Pick<Run, 'id' | 'state' | 'status'>,
+  actions: readonly BrowserAgentAction[],
+): string {
+  if (run.state === 'done') return t('The QA check is done. Its result is in the task.');
+  if (run.state === 'failed') return t('The QA check failed. The reason is in the task.');
+  if (run.status.kind === 'needs_you') return t('The QA check needs your answer. Open the task.');
+  if (run.status.kind === 'waiting') return t('The QA check is waiting to continue.');
+  const latest = actions.find((a) => a.runId === run.id);
+  if (!latest)
+    return t('The QA check is getting the app ready. You can watch it here once it opens the app.');
+  return t('QA check: {step}', { step: browserStepText(latest) });
+}
+
 export const LIVE_BROWSER_FOLLOWING_NOTE = t(
   "An agent of this project is using the browser, so this shows its tab. The project's own tab comes back when it stops.",
 );
@@ -287,7 +383,7 @@ export const PLAYTEST_ELSEWHERE_TEXT = t(
   'Auto-Interact is running for another project. Start it here once that one stops.',
 );
 export const PLAYTEST_STARTED_TEXT = t(
-  'Browser Auto-Interact started! Watch the viewport and Agent Activity stream in real time.',
+  'Playtest started. For 45 seconds it fills in fields and clicks through the app, or plays it if it is a game.',
 );
 
 export const PLAYTEST_SHARED_ONLY_TEXT = t(

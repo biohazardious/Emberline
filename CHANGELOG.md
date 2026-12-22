@@ -13,6 +13,11 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 ### Fixed
 
 - The browser no longer fills your Emberline password into **Settings → Local models**, from where it could have been sent to a model server as its key.
+- **Start playtest** in **Code → Browser** uses the page it is on. It fills in fields, picks options, presses buttons and follows links of the app, and leaves alone what deletes, pays or signs out. A page that is a game is played with Space, the arrow keys and clicks. It says each step under **Activity** and ends with the number of console errors.
+- **Run QA check** can be watched in **Code → Browser**: the page stays open when the check starts, and one line says what the agent does now, with a link to its task. The picture marks where an agent or the playtest clicks and types.
+- **Activity** in **Code → Browser** says each step in words, such as "Clicked Sign in".
+- **Code → Browser** opens the project's container preview when it runs. It stayed on the static demo, "No playable demo bundle found", until you chose **Open project demo**.
+- A click in **Code → Browser** landed below the place you clicked, for example in the password field instead of the e-mail field above it.
 
 ## [0.13.0] - 2026-12-22
 

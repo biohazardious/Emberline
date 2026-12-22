@@ -4,6 +4,8 @@ import type { RunnerBrowserDaemon, RunnerBrowserQuery, RunnerBrowserSnapshot } f
 
 export interface BrowserTabOptions {
   defaultUrl: string | null;
+  /** The runner-side URL of the target's running preview, null when none runs. Asked only when needed. */
+  previewUrl?: () => Promise<string | null>;
   /** Follow the agent's tab: this is the only project whose agent uses a browser now. */
   follow: boolean;
   /** This project's agent uses a browser now (maybe alongside another project's). */
@@ -31,6 +33,8 @@ export class ProjectBrowserTabs {
   private swept: { tabs: string; at: number } | null = null;
   /** Orphan tab id -> when its close was asked: not asked again while that close is on its way. */
   private readonly closeAsked = new Map<string, number>();
+  /** Project id -> when its preview was last asked for while its tab showed the static demo. */
+  private readonly previewAsked = new Map<string, number>();
 
   /**
    * @param knownProjects which of these project ids still exist: tabs labelled with any other are
@@ -51,7 +55,8 @@ export class ProjectBrowserTabs {
       if (!d) return null;
       const follow = this.followNow(projectId, opts);
       try {
-        const snap = await this.settle(d, projectId, follow, (q) => d.state(q));
+        const settled = await this.settle(d, projectId, follow, (q) => d.state(q));
+        const snap = await this.leaveStaticDemo(d, projectId, opts, settled);
         this.sweepOrphans(projectId, snap);
         return projectView(projectId, snap, this.offersFollow(projectId, opts));
       } catch {
@@ -90,6 +95,29 @@ export class ProjectBrowserTabs {
     });
   }
 
+  /**
+   * A tab that still shows the static demo goes to the target's preview once that runs, as Open project
+   * demo does. A page the person opened, and a playtest on the demo, are left alone.
+   */
+  private async leaveStaticDemo(
+    d: RunnerBrowserDaemon,
+    projectId: string,
+    opts: BrowserTabOptions,
+    snap: RunnerBrowserSnapshot,
+    now = Date.now(),
+  ): Promise<RunnerBrowserSnapshot> {
+    if (snap.following || snap.playtestActive || !snap.activeTabId) return snap;
+    if (!isStaticDemo(snap.targetUrl, opts.defaultUrl)) return snap;
+    if (now - (this.previewAsked.get(projectId) ?? -Infinity) < PREVIEW_ASK_MS) return snap;
+    this.previewAsked.set(projectId, now);
+    const url = await opts.previewUrl?.().catch(() => null);
+    if (!url) return snap;
+    return d.action(
+      { action: 'navigate', url },
+      query(projectId, snap.activeTabId, { ...opts, follow: false }),
+    );
+  }
+
   /** The project was deleted: close its tabs (only if the daemon already runs) and forget it. */
   forget(projectId: string): Promise<void> {
     this.swept = null; // the known projects changed: the next poll checks the tabs again
@@ -100,6 +128,7 @@ export class ProjectBrowserTabs {
     return this.lock.run(projectId, async () => {
       this.selected.delete(projectId);
       this.pinnedToOwn.delete(projectId);
+      this.previewAsked.delete(projectId);
       const d = await this.daemon({ start: false });
       if (d)
         await d.action(
@@ -178,8 +207,9 @@ export class ProjectBrowserTabs {
           : { ...again, ...reason };
       }
     }
+    const preview = await opts.previewUrl?.().catch(() => null);
     const opened = await d.action(
-      { action: 'open_tab', url: opts.defaultUrl ?? 'about:blank' },
+      { action: 'open_tab', url: preview ?? opts.defaultUrl ?? 'about:blank' },
       query(projectId, null, opts),
     );
     if (!opened.tabMissing && opened.activeTabId) this.selected.set(projectId, opened.activeTabId);
@@ -191,6 +221,15 @@ export class ProjectBrowserTabs {
 const SWEEP_RECHECK_MS = 60_000;
 /** How long a tab whose close was asked is left to close before it is asked again. */
 const CLOSE_ASKED_MS = 10_000;
+
+/** How often a tab on the static demo asks for a running preview: the view polls more often than that. */
+const PREVIEW_ASK_MS = 4_000;
+
+/** Whether `url` is on core's static demo; its token differs from the one in `demoUrl`. */
+function isStaticDemo(url: string | null, demoUrl: string | null): boolean {
+  const base = /^.*\/api\/demo\//.exec(demoUrl ?? '')?.[0];
+  return Boolean(base && url?.startsWith(base));
+}
 
 function query(projectId: string, tabId: string | null, opts: BrowserTabOptions): RunnerBrowserQuery {
   return {

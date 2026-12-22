@@ -37,6 +37,19 @@ export interface BrowserUrlDeps {
   demoTokens?: DemoTokens;
 }
 
+/** The runner-side URL of the target's preview while it runs; null when none does. */
+export async function runningPreviewUrl(
+  deps: Pick<BrowserUrlDeps, 'config' | 'runPreviewStatus' | 'mainPreviews'>,
+  projectId: string,
+  target: string,
+): Promise<string | null> {
+  const preview =
+    target === 'main' ? await deps.mainPreviews.status(projectId) : await deps.runPreviewStatus(target);
+  return preview.status === 'running' && preview.port
+    ? runnerPreviewUrl(preview.kind, preview.port, deps.config.dockerHost)
+    : null;
+}
+
 /**
  * The runner-side URL of `target` ('main' or a run id of the project): a running compose preview →
  * `http://<engine host>:<port>/`; a running command preview of a run → `http://localhost:<port>/`;

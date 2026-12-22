@@ -7,7 +7,7 @@
 import path from 'node:path';
 import { PLAYTEST_HELD_MESSAGE } from '@emberline/protocol';
 
-export const BROWSER_DAEMON_VERSION = '1.6.0';
+export const BROWSER_DAEMON_VERSION = '1.7.0';
 
 /** Where the runner image keeps the daemon's script and the hook (root's, 0644). */
 export const RUNNER_BROWSER_FILES_DIR = '/opt/emberline/browser';
@@ -119,9 +119,11 @@ try {
  *    and also detects any ephemeral Playwright Chromium instance on `127.0.0.1:9223`. Each
  *    project's Live Browser has its own tabs (labelled in `browser-tabs.json`); any other tab is
  *    an agent's.
- * 3. Runs the built-in Live AI Playtest Bot (`start_playtest` / `stop_playtest`) so users and
- *    agents can watch an autonomous AI playtest games and web apps live in the browser.
- * 4. Exposes `/health`, `/state` and `/action` over `/run/emberline/browser/browser.sock` (0666:
+ * 3. Runs the playtest (`start_playtest` / `stop_playtest`): for 45 s it fills the fields and clicks
+ *    the controls of the page it is on, or plays it with keys and clicks when the page is a game.
+ * 4. Notes where a page was last clicked or typed into (`pointer`), so a view of an agent's tab shows
+ *    what the agent does.
+ * 5. Exposes `/health`, `/state` and `/action` over `/run/emberline/browser/browser.sock` (0666:
  *    core and the agents' tools; only `browser` can write its directory).
  */
 export const BROWSER_DAEMON_SCRIPT = `#!/usr/bin/env node
@@ -165,6 +167,18 @@ let launchingBrowser = null;
 let playtestTimer = null;
 let playtestEndsAt = 0;
 let playtestTickCount = 0;
+/** Grows with every start and stop: a step still under way after a stop ends without another one. */
+let playtestRun = 0;
+let playtestSteps = 0;
+let playtestErrors = 0;
+/** The page the playtest started on: it returns there when a click leads to another site. */
+let playtestHome = null;
+/** The controls the playtest used already (their keys from \`planPlaytestStep\`). */
+let playtestTried = new Set();
+/** tab id -> where its page was last clicked or typed into: x and y are fractions of the viewport. */
+const pointerByTab = new Map();
+/** tab id -> until when input on it is the daemon's own, which is not reported as an agent's. */
+const ownInputUntil = new Map();
 
 function loadTabProjects() {
   try {
@@ -264,6 +278,7 @@ function readHookEvents() {
 
 function pushConsole(level, text, tabId) {
   if (!text) return;
+  if (level === 'error' && tabId === playtestTabId) playtestErrors++;
   const clean = String(text).slice(0, 600);
   pushCapped(
     consoleByTab,
@@ -362,7 +377,10 @@ async function ensureChromium() {
       if (!spawned) return false;
       for (let i = 0; i < 25; i++) {
         await new Promise((r) => setTimeout(r, 200));
-        if (await isCdpAlive()) return true;
+        if (await isCdpAlive()) {
+          await fitWindow().catch(() => {});
+          return true;
+        }
       }
       return false;
     } finally {
@@ -371,6 +389,28 @@ async function ensureChromium() {
   })();
 
   return launchingBrowser;
+}
+
+/**
+ * Makes the page area 1280x720: --window-size is the whole window, whose browser bars take part of the
+ * height even without a display. All tabs share the window. It is measured on a tab of its own, as the
+ * first one also carries a notice of Chromium's about its flags.
+ */
+async function fitWindow() {
+  const res = await fetch(CDP_BASE + '/json/new?about:blank', { method: 'PUT', signal: AbortSignal.timeout(2000) });
+  const page = await res.json();
+  await withCdpPage(page, async (call) => {
+    // A new window reports its size before it has settled, so it is measured again after each change.
+    for (let i = 0; i < 8; i++) {
+      const { windowId, bounds } = await call('Browser.getWindowForTarget');
+      const { cssLayoutViewport: view } = await call('Page.getLayoutMetrics');
+      const width = bounds.width + 1280 - view.clientWidth;
+      const height = bounds.height + 720 - view.clientHeight;
+      if (width === bounds.width && height === bounds.height && i > 1) return;
+      await call('Browser.setWindowBounds', { windowId, bounds: { width, height } });
+      await new Promise((r) => setTimeout(r, 150));
+    }
+  }).finally(() => fetch(CDP_BASE + '/json/close/' + encodeURIComponent(page.id)));
 }
 
 function normalizeNavigateUrl(rawUrl) {
@@ -393,6 +433,60 @@ function normalizeNavigateUrl(rawUrl) {
   return parsed.href;
 }
 
+/** What a page's element is called: its label, else its text. Runs inside pages, so it uses nothing from here. */
+function elementLabel(el) {
+  const text = (v) => String(v || '').replace(/\\s+/g, ' ').trim();
+  // A label may hold the field itself, with a list's options as text.
+  const caption = el.labels && el.labels[0] ? el.labels[0].cloneNode(true) : null;
+  if (caption) for (const inner of caption.querySelectorAll('input, textarea, select, button')) inner.remove();
+  const named = caption ? text(caption.textContent) : '';
+  const isField = /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+  return (
+    text(el.getAttribute('aria-label')) ||
+    named ||
+    text(el.getAttribute('placeholder')) ||
+    text(isField ? el.getAttribute('name') : el.textContent) ||
+    text(el.getAttribute('title')) ||
+    el.tagName.toLowerCase()
+  ).slice(0, 60);
+}
+
+/**
+ * Runs in every page, in a world of its own that the page's scripts cannot see: reports where the page
+ * is clicked and which field is typed into, never what is typed.
+ */
+function watchInput(labelOf) {
+  if (window.top !== window) return;
+  const report = (kind, el, x, y) => {
+    if (!(el instanceof Element)) return;
+    const control = el.closest('button, a, input, textarea, select, label, [role]') || el;
+    globalThis.__emberlineInput(
+      JSON.stringify({ kind, label: labelOf(control), x: x / window.innerWidth, y: y / window.innerHeight }),
+    );
+  };
+  window.addEventListener('pointerdown', (e) => e.isTrusted && report('click', e.target, e.clientX, e.clientY), true);
+  window.addEventListener(
+    'input',
+    (e) => {
+      if (!(e.target instanceof Element)) return;
+      const box = e.target.getBoundingClientRect();
+      report('type', e.target, box.left + box.width / 2, box.top + box.height / 2);
+    },
+    true,
+  );
+}
+
+function setPointer(tabId, kind, label, x, y) {
+  const inside = (v) => Math.min(1, Math.max(0, Number(v) || 0));
+  pointerByTab.set(tabId, {
+    kind: kind === 'type' ? 'type' : 'click',
+    label: String(label || '').slice(0, 60),
+    x: inside(x),
+    y: inside(y),
+    at: new Date().toISOString(),
+  });
+}
+
 function attachConsoleListener(tab) {
   if (!tab || !tab.webSocketDebuggerUrl || attachedTabs.has(tab.id)) return;
   attachedTabs.add(tab.id);
@@ -401,11 +495,45 @@ function attachConsoleListener(tab) {
     ws.onopen = () => {
       ws.send(JSON.stringify({ id: 1, method: 'Runtime.enable', params: {} }));
       ws.send(JSON.stringify({ id: 2, method: 'Log.enable', params: {} }));
+      ws.send(JSON.stringify({ id: 3, method: 'Page.enable', params: {} }));
+      ws.send(
+        JSON.stringify({
+          id: 4,
+          method: 'Runtime.addBinding',
+          params: { name: '__emberlineInput', executionContextName: 'emberline' },
+        }),
+      );
+      ws.send(
+        JSON.stringify({
+          id: 5,
+          method: 'Page.addScriptToEvaluateOnNewDocument',
+          params: {
+            source: '(' + watchInput + ')(' + elementLabel + ')',
+            worldName: 'emberline',
+            runImmediately: true,
+          },
+        }),
+      );
     };
     ws.onmessage = (ev) => {
       try {
         const msg = JSON.parse(String(ev.data));
-        if (msg.method === 'Runtime.consoleAPICalled') {
+        if (msg.method === 'Runtime.bindingCalled' && msg.params?.name === '__emberlineInput') {
+          if (Date.now() < (ownInputUntil.get(tab.id) || 0)) return;
+          const input = JSON.parse(msg.params.payload);
+          setPointer(tab.id, input.kind, input.label, input.x, input.y);
+        } else if (msg.method === 'Page.javascriptDialogOpening') {
+          // A dialog would hold the playtest up. An agent's or a person's page keeps its dialogs.
+          if (tab.id !== playtestTabId) return;
+          ws.send(
+            JSON.stringify({
+              id: 6,
+              method: 'Page.handleJavaScriptDialog',
+              params: { accept: msg.params?.type !== 'confirm' && msg.params?.type !== 'prompt' },
+            }),
+          );
+          pushDaemonAction('playtest_dialog', 'Closed the message "' + String(msg.params?.message || '').slice(0, 120) + '"', 'qa', tab.id);
+        } else if (msg.method === 'Runtime.consoleAPICalled') {
           const type = msg.params?.type || 'log';
           const args = (msg.params?.args || [])
             .map((a) => a.value ?? a.description ?? '')
@@ -468,7 +596,12 @@ async function sharedPages() {
   // Nobody follows the agent's own Chromium any more (or it is gone): its tabs' buffers go too.
   if (Date.now() - ephemeralSeenAt > 10_000) ephemeralTabIds = new Set();
   const labelled = [...tabProjects.keys()];
-  const buffered = { console: [...consoleByTab.keys()], actions: [...actionsByTab.keys()] };
+  const buffered = {
+    console: [...consoleByTab.keys()],
+    actions: [...actionsByTab.keys()],
+    pointers: [...pointerByTab.keys()],
+    ownInput: [...ownInputUntil.keys()],
+  };
   const res = await fetch(CDP_BASE + '/json/list', { signal: AbortSignal.timeout(2000) });
   let pages = (await res.json()).filter(isUserPage);
   if (pages.length === 0) {
@@ -487,6 +620,8 @@ async function sharedPages() {
   const live = new Set([...pages.map((p) => p.id), ...ephemeralTabIds]);
   pruneTabBuffers(consoleByTab, buffered.console, live);
   pruneTabBuffers(actionsByTab, buffered.actions, live);
+  pruneTabBuffers(pointerByTab, buffered.pointers, live);
+  pruneTabBuffers(ownInputUntil, buffered.ownInput, live);
   return pages;
 }
 
@@ -596,12 +731,13 @@ const KEY_MAP = {
   ArrowRight: { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39 },
 };
 
-function stopPlaytestLoop(reason = 'Stopped Live AI Playtest Bot') {
+function stopPlaytestLoop(reason = 'Playtest stopped') {
   if (playtestTimer) {
-    clearInterval(playtestTimer);
+    clearTimeout(playtestTimer);
     playtestTimer = null;
+    playtestRun++;
     playtestEndsAt = 0;
-    pushDaemonAction('ai_playtest_stop', reason, 'qa', playtestTabId);
+    pushDaemonAction('playtest_stop', reason, 'qa', playtestTabId);
     playtestTabId = null;
     playtestProjectId = null;
   }
@@ -612,106 +748,293 @@ function playtestHeldByOther(running, owner, projectId) {
   return Boolean(running) && owner !== projectId;
 }
 
-async function runPlaytestTick() {
-  if (Date.now() > playtestEndsAt) {
-    stopPlaytestLoop('Completed 45s Live AI Playtest session');
-    return;
-  }
-  playtestTickCount++;
-  try {
-    const tab = (await sharedPages()).find((p) => p.id === playtestTabId);
-    if (!tab) {
-      stopPlaytestLoop('Tab closed');
-      return;
+/**
+ * Runs inside the page: picks the playtest's next step there. A page that is mostly a canvas, without
+ * fields, is a game. On any other page it is the first control in view not used yet: a start button,
+ * then empty fields, then buttons, then links that stay on the site; then further down the page.
+ * Controls that delete, pay or sign out are left alone.
+ */
+function planPlaytestStep(tried, labelOf) {
+  const used = new Set(tried);
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  const START = /^(start|play|restart|retry|try again|new game|launch|başla|oyna|tekrar|yeniden|yeni oyun)/iu;
+  const LEAVE_ALONE =
+    /(^|[^\\p{L}])(delete|remove|erase|destroy|unsubscribe|deactivate|pay|buy|purchase|checkout|log ?out|sign ?out|log ?off|sil|kaldır|öde|satın al|çıkış|oturumu kapat|hesabı kapat)($|[^\\p{L}])/iu;
+  const visible = (el) => {
+    const style = getComputedStyle(el);
+    return style.visibility !== 'hidden' && style.display !== 'none' && style.opacity !== '0';
+  };
+  /** The middle of the part of the element in view, or null when something else covers it. */
+  const spot = (el) => {
+    const r = el.getBoundingClientRect();
+    const left = Math.max(0, r.left);
+    const right = Math.min(width, r.right);
+    const top = Math.max(0, r.top);
+    const bottom = Math.min(height, r.bottom);
+    if (right - left < 4 || bottom - top < 4 || !visible(el)) return null;
+    const x = (left + right) / 2;
+    const y = (top + bottom) / 2;
+    const hit = document.elementFromPoint(x, y);
+    return hit && (el.contains(hit) || hit.contains(el)) ? { x, y } : null;
+  };
+  const keyOf = (el) => {
+    const path = [];
+    for (let e = el; e && e.parentElement; e = e.parentElement) {
+      path.push(e.tagName + [...e.parentElement.children].indexOf(e));
     }
-    await withCdpPage(tab, async (call) => {
-      // 1. Evaluate smart DOM/Canvas helper inside the page
-      const evalRes = await call(
-        'Runtime.evaluate',
-        {
-          expression: \`(() => {
-            const buttons = Array.from(document.querySelectorAll('button, [role="button"], .btn'));
-            // Click start / play / retry / restart buttons if visible
-            for (const b of buttons) {
-              const txt = (b.textContent || '').trim().toLowerCase();
-              const style = window.getComputedStyle(b);
-              if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') continue;
-              if (/^(start|play|play again|restart|retry|try again|new game|launch)/i.test(txt)) {
-                b.click();
-                return { action: 'clicked_button', label: (b.textContent || '').trim() };
-              }
-            }
-            // Enable built-in autopilot button if the game has one and it's not active yet
-            const autoBtn = document.querySelector('#autopilot-btn, [data-autopilot], .autopilot-btn');
-            if (autoBtn && autoBtn.getAttribute('aria-pressed') !== 'true' && !autoBtn.classList.contains('active')) {
-              autoBtn.click();
-              return { action: 'enabled_autopilot', label: (autoBtn.textContent || 'Autopilot').trim() };
-            }
-            const scoreEl = document.querySelector('#hud-score, .score, [data-score], #score');
-            const scoreText = scoreEl ? (scoreEl.textContent || '').trim() : null;
-            return { action: 'flap', score: scoreText };
-          })()\`,
-          returnByValue: true,
-        },
-        1200,
-      ).catch(() => null);
+    return location.pathname + ' ' + path.join('<');
+  };
 
-      const info = evalRes?.result?.value;
-      if (info?.action === 'clicked_button') {
-        pushDaemonAction('auto_interact_click', 'Clicked "' + info.label + '" button', 'qa', playtestTabId);
-      } else if (info?.action === 'enabled_autopilot') {
-        pushDaemonAction('auto_interact_autopilot', 'Activated Autopilot (' + info.label + ')', 'qa', playtestTabId);
-      }
+  const buttons = [...document.querySelectorAll('button, [role="button"], [role="tab"], .btn, input[type="submit"], input[type="button"]')];
+  const fields = [...document.querySelectorAll('input, textarea, select')].filter(
+    (el) => !el.disabled && !el.readOnly && !/^(hidden|file|submit|button|reset|image)$/.test(el.type),
+  );
+  const links = [...document.querySelectorAll('a[href]')].filter((el) => {
+    if (el.target === '_blank' || el.hasAttribute('download') || el.origin !== location.origin) return false;
+    return el.pathname !== location.pathname || el.search !== location.search;
+  });
+  const nameOf = (el) => (el.tagName === 'INPUT' && el.value ? el.value : labelOf(el));
+  const pick = (list) => {
+    for (const el of list) {
+      const key = keyOf(el);
+      if (el.disabled || used.has(key) || LEAVE_ALONE.test(nameOf(el))) continue;
+      const at = spot(el);
+      if (at) return { el, key, ...at };
+    }
+    return null;
+  };
+  const click = (c) => ({ action: 'click', key: c.key, label: nameOf(c.el), x: c.x, y: c.y });
 
-      // 2. Dispatch Space key when interacting with an active page
-      const shouldPress = playtestTickCount % 2 === 0;
-      if (shouldPress) {
-        const k = KEY_MAP.Space;
-        await call('Input.dispatchKeyEvent', {
-          type: 'keyDown',
-          key: k.key,
-          code: k.code,
-          text: k.text,
-          unmodifiedText: k.text,
-          windowsVirtualKeyCode: k.keyCode,
-          nativeVirtualKeyCode: k.keyCode,
-        });
-        await call('Input.dispatchKeyEvent', {
-          type: 'keyUp',
-          key: k.key,
-          code: k.code,
-          windowsVirtualKeyCode: k.keyCode,
-          nativeVirtualKeyCode: k.keyCode,
-        });
-        if (playtestTickCount % 8 === 0) {
-          const scoreNote = info?.score ? ' · Metric: ' + info.score : '';
-          pushDaemonAction('auto_interact_key', 'Sent Space key' + scoreNote, 'qa', playtestTabId);
-        }
-      }
+  const canvas = [...document.querySelectorAll('canvas')]
+    .map((el) => ({ el, box: el.getBoundingClientRect(), at: spot(el) }))
+    .filter((c) => c.at && c.box.width * c.box.height > width * height * 0.3)[0];
+  const autopilot = document.querySelector('#autopilot-btn, [data-autopilot], .autopilot-btn');
+  const game = (canvas || autopilot) && !fields.some((el) => spot(el));
+
+  const start = buttons.find((el) => START.test(nameOf(el)) && !el.disabled && spot(el));
+  // A game's start button comes back after every round; a page's is used once.
+  if (start && (game || !used.has(keyOf(start)))) return click({ el: start, key: keyOf(start), ...spot(start) });
+
+  if (game) {
+    if (
+      autopilot &&
+      spot(autopilot) &&
+      !used.has(keyOf(autopilot)) &&
+      autopilot.getAttribute('aria-pressed') !== 'true' &&
+      !autopilot.classList.contains('active')
+    ) {
+      return click({ el: autopilot, key: keyOf(autopilot), ...spot(autopilot) });
+    }
+    const active = document.activeElement;
+    if (active && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(active.tagName)) active.blur();
+    const score = document.querySelector('#hud-score, .score, [data-score], #score');
+    return {
+      action: 'play',
+      x: canvas ? canvas.at.x : width / 2,
+      y: canvas ? canvas.at.y : height / 2,
+      score: score ? score.textContent.replace(/\\s+/g, ' ').trim().slice(0, 40) : null,
+    };
+  }
+
+  const isChoice = (el) => el.type === 'checkbox' || el.type === 'radio';
+  const field = pick(fields.filter((el) => isChoice(el) ? !el.checked : el.tagName === 'SELECT' || !el.value));
+  if (field) {
+    const el = field.el;
+    if (isChoice(el)) return click(field);
+    const label = labelOf(el);
+    const step = { key: field.key, label, x: field.x, y: field.y };
+    const today = new Date().toISOString();
+    const set = (value) => {
+      const proto = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    if (el.tagName === 'SELECT') {
+      const option = [...el.options].find((o) => !o.disabled && o.value && o.value !== el.value);
+      if (option) set(option.value);
+      return { ...step, action: 'choose', value: (option || el.selectedOptions[0] || {}).text || '' };
+    }
+    const dates = { date: today.slice(0, 10), month: today.slice(0, 7), time: '10:00', 'datetime-local': today.slice(0, 16) };
+    if (dates[el.type]) {
+      set(dates[el.type]);
+      return { ...step, action: 'choose', value: dates[el.type] };
+    }
+    const samples = { email: 'playtest@example.com', password: 'Playtest-123', tel: '5551234567', url: 'https://example.com', number: el.min || '1' };
+    const isEmail = /e-?(mail|posta)/i.test(label + ' ' + el.name);
+    return { ...step, action: 'fill', text: samples[el.type] || (isEmail ? samples.email : 'Playtest'), secret: el.type === 'password' };
+  }
+
+  const control = pick(buttons) || pick(links);
+  if (control) return click(control);
+
+  if (window.scrollY + height < document.documentElement.scrollHeight - 4) {
+    window.scrollBy({ top: height * 0.7 });
+    return { action: 'scroll' };
+  }
+  window.scrollTo({ top: 0 });
+  return { action: 'again' };
+}
+
+async function pressKey(call, k, holdMs = 0) {
+  await call('Input.dispatchKeyEvent', {
+    type: k.text ? 'keyDown' : 'rawKeyDown',
+    key: k.key,
+    code: k.code,
+    text: k.text,
+    unmodifiedText: k.text,
+    windowsVirtualKeyCode: k.keyCode,
+    nativeVirtualKeyCode: k.keyCode,
+  });
+  if (holdMs > 0) await new Promise((r) => setTimeout(r, holdMs));
+  await call('Input.dispatchKeyEvent', {
+    type: 'keyUp',
+    key: k.key,
+    code: k.code,
+    windowsVirtualKeyCode: k.keyCode,
+    nativeVirtualKeyCode: k.keyCode,
+  });
+}
+
+async function clickAt(call, x, y, button = 'left') {
+  await call('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none' });
+  await call('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button, clickCount: 1 });
+  await call('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button, clickCount: 1 });
+}
+
+/** The page's size and pixel ratio: a click comes in the pixels of the screenshot. */
+async function viewportOf(call) {
+  const res = await call('Runtime.evaluate', {
+    expression: '({ width: innerWidth, height: innerHeight, ratio: devicePixelRatio || 1, url: location.href, origin: location.origin })',
+    returnByValue: true,
+  });
+  return res.result.value;
+}
+
+/** Between two steps: long enough on a page to be followed by eye, short in a game. */
+const PLAYTEST_PAGE_MS = 1300;
+const PLAYTEST_GAME_MS = 80;
+const GAME_KEYS = ['ArrowRight', 'ArrowUp', 'ArrowLeft', 'ArrowDown'];
+
+/** Does one step and answers how long to wait for the next; null when the playtest ended. */
+async function runPlaytestTick() {
+  const run = playtestRun;
+  const tabId = playtestTabId;
+  if (Date.now() > playtestEndsAt) {
+    stopPlaytestLoop('Playtest finished: ' + playtestSteps + ' steps, ' + playtestErrors + ' console errors');
+    return null;
+  }
+  const tab = (await sharedPages()).find((p) => p.id === tabId);
+  if (run !== playtestRun) return null;
+  if (!tab) {
+    stopPlaytestLoop('Tab closed');
+    return null;
+  }
+  const did = (tool, summary) => {
+    playtestSteps++;
+    pushDaemonAction(tool, summary, 'qa', tabId);
+  };
+  playtestTickCount++;
+  return withCdpPage(tab, async (call) => {
+    const view = await viewportOf(call);
+    if (!playtestHome) playtestHome = view.url;
+    if (view.origin !== new URL(playtestHome).origin) {
+      await call('Page.navigate', { url: playtestHome });
+      did('playtest_open', 'Went back to the app');
+      return PLAYTEST_PAGE_MS;
+    }
+    const plan = await call('Runtime.evaluate', {
+      expression: '(' + planPlaytestStep + ')(' + JSON.stringify([...playtestTried]) + ', ' + elementLabel + ')',
+      returnByValue: true,
     });
-  } catch {}
+    const step = plan.result.value;
+    if (!step || run !== playtestRun) return PLAYTEST_PAGE_MS;
+    ownInputUntil.set(tabId, Date.now() + 1000);
+    if (step.key) playtestTried.add(step.key);
+    const point = (kind) => setPointer(tabId, kind, step.label, step.x / view.width, step.y / view.height);
+
+    if (step.action === 'play') {
+      // Space every other time, as most games jump, shoot or drop with it; the arrows in between.
+      const turn = playtestTickCount;
+      if (turn % 12 === 0) {
+        await clickAt(call, step.x, step.y);
+        point('click');
+      } else if (turn % 2 === 0) await pressKey(call, KEY_MAP.Space, 60);
+      else await pressKey(call, KEY_MAP[GAME_KEYS[((turn - 1) / 2) % 4]], 160);
+      if (turn % 12 === 0) {
+        did('playtest_play', step.score ? 'Played with Space, the arrow keys and clicks. Score: ' + step.score : 'Played with Space, the arrow keys and clicks');
+      }
+      return PLAYTEST_GAME_MS;
+    }
+    if (step.action === 'click') {
+      point('click');
+      await clickAt(call, step.x, step.y);
+      did('playtest_click', 'Clicked "' + step.label + '"');
+    } else if (step.action === 'fill') {
+      point('type');
+      await clickAt(call, step.x, step.y);
+      await call('Input.insertText', { text: step.text });
+      did('playtest_fill', step.secret ? 'Filled in "' + step.label + '"' : 'Typed "' + step.text + '" into "' + step.label + '"');
+    } else if (step.action === 'choose') {
+      point('click');
+      did('playtest_choose', 'Chose "' + step.value + '" in "' + step.label + '"');
+    } else if (step.action === 'scroll') {
+      did('playtest_scroll', 'Scrolled down');
+    } else if (playtestTried.size > 0) {
+      playtestTried = new Set();
+      did('playtest_again', 'Used everything on this page, starting over');
+    }
+    return PLAYTEST_PAGE_MS;
+  });
+}
+
+async function playtestLoop() {
+  const run = playtestRun;
+  // A step that failed (a page still loading) is tried again.
+  const wait = await runPlaytestTick().catch(() => PLAYTEST_PAGE_MS);
+  if (wait === null || run !== playtestRun) return;
+  playtestTimer = setTimeout(() => void playtestLoop(), wait);
+}
+
+/**
+ * Whether the playtest stays on the tab's page: the project's app, or a server the person opened on the
+ * runner's own localhost. It never types into another site.
+ */
+function playtestStaysOn(tabUrl, targetUrl) {
+  try {
+    const at = new URL(tabUrl);
+    if (at.protocol !== 'http:' && at.protocol !== 'https:') return false;
+    if (/^(localhost|127\\.0\\.0\\.1)$/.test(at.hostname)) return true;
+    return at.origin === new URL(targetUrl).origin;
+  } catch {
+    return false;
+  }
 }
 
 async function startPlaytestLoop(tab, targetUrl, projectId) {
   stopPlaytestLoop();
-  await ensureChromium();
   playtestTabId = tab.id;
   playtestProjectId = projectId;
-  if (targetUrl && (!tab.url || tab.url === 'about:blank')) {
-    const navUrl = normalizeNavigateUrl(targetUrl);
+  playtestRun++;
+  playtestTickCount = 0;
+  playtestSteps = 0;
+  playtestErrors = 0;
+  playtestTried = new Set();
+  playtestHome = null;
+  playtestEndsAt = Date.now() + 45_000;
+  const run = playtestRun;
+  // Set before anything is awaited: from here on the playtest runs and can be stopped.
+  playtestTimer = setTimeout(() => {}, 0);
+  pushDaemonAction('playtest_start', 'Playtest started, for 45 seconds', 'qa', tab.id);
+  if (targetUrl && !playtestStaysOn(tab.url, targetUrl)) {
+    playtestHome = normalizeNavigateUrl(targetUrl);
     await withCdpPage(tab, async (call) => {
-      await call('Page.enable');
-      await call('Page.navigate', { url: navUrl });
-      await new Promise((r) => setTimeout(r, 500));
+      await call('Page.navigate', { url: playtestHome });
+      await new Promise((r) => setTimeout(r, 800));
     }).catch(() => {});
   }
-  playtestEndsAt = Date.now() + 45_000;
-  playtestTickCount = 0;
-  pushDaemonAction('auto_interact_start', 'Started Browser Auto-Interact session (45s)', 'qa', playtestTabId);
-  await runPlaytestTick();
-  playtestTimer = setInterval(() => {
-    void runPlaytestTick();
-  }, 260);
+  if (run === playtestRun) void playtestLoop();
 }
 
 async function captureState(q) {
@@ -788,12 +1111,13 @@ async function captureState(q) {
       .reverse(),
     agentActive: Boolean(ephemeral || playtestHere),
     playtestActive: playtestHere,
+    pointer: pointerByTab.get(tab.id) || null,
     playtestElsewhere: playtestHeldByOther(playtestRunning, playtestProjectId, q.projectId),
     following,
     imageDataUrl,
     capturedAt: nowIso,
     message: playtestHere
-      ? '🤖 Browser Auto-Interact is active!'
+      ? 'The playtest is running'
       : ephemeral
         ? '⚡ Streaming Agent Playwright session (:9223) live!'
         : imageDataUrl
@@ -884,12 +1208,16 @@ async function handleAction(body, q) {
     return captureState(q);
   }
 
+  if (action === 'click' || action === 'type' || action === 'key') {
+    ownInputUntil.set(tab.id, Date.now() + 1000);
+    pointerByTab.delete(tab.id);
+  }
   await withCdpPage(tab, async (call) => {
     await call('Page.enable');
     if (action === 'navigate') {
       const url = normalizeNavigateUrl(body.url || q.defaultUrl || 'about:blank');
       await call('Page.navigate', { url });
-      pushDaemonAction('browser_navigate', 'Navigated to ' + url, 'coder', tab.id);
+      pushDaemonAction('browser_navigate', 'url: ' + url, 'coder', tab.id);
       await new Promise((r) => setTimeout(r, 450));
     } else if (action === 'reload') {
       await call('Page.reload', { ignoreCache: true });
@@ -901,24 +1229,10 @@ async function handleAction(body, q) {
       await call('Runtime.evaluate', { expression: 'window.history.forward()' });
       await new Promise((r) => setTimeout(r, 250));
     } else if (action === 'click') {
-      const x = Math.max(0, Math.min(1280, Math.round(Number(body.x) || 0)));
-      const y = Math.max(0, Math.min(720, Math.round(Number(body.y) || 0)));
-      const button = body.button === 'right' ? 'right' : 'left';
-      await call('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button });
-      await call('Input.dispatchMouseEvent', {
-        type: 'mousePressed',
-        x,
-        y,
-        button,
-        clickCount: 1,
-      });
-      await call('Input.dispatchMouseEvent', {
-        type: 'mouseReleased',
-        x,
-        y,
-        button,
-        clickCount: 1,
-      });
+      // The screenshot's pixels, whatever size the page has: an agent may have resized its tab.
+      const view = await viewportOf(call);
+      const inside = (v, max) => Math.max(0, Math.min(max - 1, (Number(v) || 0) / view.ratio));
+      await clickAt(call, inside(body.x, view.width), inside(body.y, view.height), body.button === 'right' ? 'right' : 'left');
       await new Promise((r) => setTimeout(r, 180));
     } else if (action === 'type') {
       const text = String(body.text ?? '');
@@ -957,22 +1271,7 @@ async function handleAction(body, q) {
         keyCode: rawKey.length === 1 ? rawKey.toUpperCase().charCodeAt(0) : 0,
         text: rawKey.length === 1 ? rawKey : undefined,
       };
-      await call('Input.dispatchKeyEvent', {
-        type: mapped.text ? 'keyDown' : 'rawKeyDown',
-        key: mapped.key,
-        code: mapped.code,
-        text: mapped.text,
-        unmodifiedText: mapped.text,
-        windowsVirtualKeyCode: mapped.keyCode,
-        nativeVirtualKeyCode: mapped.keyCode,
-      });
-      await call('Input.dispatchKeyEvent', {
-        type: 'keyUp',
-        key: mapped.key,
-        code: mapped.code,
-        windowsVirtualKeyCode: mapped.keyCode,
-        nativeVirtualKeyCode: mapped.keyCode,
-      });
+      await pressKey(call, mapped);
       await new Promise((r) => setTimeout(r, 150));
     }
   }).catch(() => {});

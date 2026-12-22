@@ -2153,7 +2153,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
             runTitle: runRow?.title ?? null,
             persona: (runRow?.persona as AgentPersona) ?? 'coder',
             toolName: shortTool,
-            summary: detail ? `${shortTool} (${detail})` : shortTool,
+            summary: detail,
             timestamp: e.ts.toISOString(),
           });
         }

@@ -229,7 +229,8 @@ function Shell() {
             onClose={() => setNewTask(undefined)}
             onStarted={(run) => {
               setNewTask(undefined);
-              openRun(run);
+              if (newTask.onStarted) newTask.onStarted(run);
+              else openRun(run);
             }}
             onSaved={(ticket, problem) => {
               setNewTask(undefined);

@@ -1,5 +1,6 @@
 import type { BrowserViewportSnapshot } from '@emberline/protocol';
 import type { FormEvent, MouseEvent } from 'react';
+import { shownPointer } from '../../containerPreview';
 import { Disclosure } from '../ui/Disclosure';
 import type { BrowserDeviceSize } from './LiveBrowserToolbar';
 import { t } from '../../i18n';
@@ -48,6 +49,8 @@ export function LiveBrowserViewport({
         ? ' live-browser-frame-mobile'
         : '';
 
+  const pointer = shownPointer(snap);
+
   return (
     <div className="live-browser-stage-col">
       <div className="live-browser-canvas-wrap">
@@ -59,7 +62,13 @@ export function LiveBrowserViewport({
               className="live-browser-canvas-img"
               onClick={onCanvasClick}
             />
-            {clickMarker && (
+            {pointer && (
+              <span className="live-browser-pointer" style={{ left: pointer.left, top: pointer.top }}>
+                <span className="live-browser-click-marker" />
+                <span className="live-browser-pointer-label">{pointer.text}</span>
+              </span>
+            )}
+            {clickMarker && !pointer && (
               <span
                 key={clickMarker.id}
                 className="live-browser-click-marker"

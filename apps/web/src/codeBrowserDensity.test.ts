@@ -11,12 +11,13 @@ import type {
   WorkspaceFileContentResponse,
   WorkspaceFileListResponse,
 } from '@emberline/protocol';
-import { createElement } from 'react';
+import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
 import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, typeInto, waitFor } from './domRender';
-import { NewTaskContext } from './newTask';
+import { NewTaskContext, type TaskPreset } from './newTask';
+import { testRun } from './testRun';
 import { CodeExplorerPage } from './pages/CodeExplorerPage';
 import { BrowserView } from './components/code/BrowserView';
 import { visibleWordCount } from './uxDensity';
@@ -291,6 +292,60 @@ describe('LiveBrowserStudio interactions and progressive disclosure', () => {
 
     await click(getButton('Press Esc', container));
     expect(actions).toContainEqual(expect.objectContaining({ action: 'key', key: 'Escape' }));
+  });
+});
+
+describe('LiveBrowserStudio clicks and the QA check', () => {
+  it('sends a click in screenshot pixels, stays here when a QA check starts and says what it does', async () => {
+    sessionStorage.clear();
+    const actions: BrowserActionBody[] = [];
+    let preset: TaskPreset | undefined;
+    const snapshot: BrowserViewportSnapshot = { ...idleSnapshot, imageDataUrl: 'data:image/png;base64,AA==' };
+    vi.mocked(api).mockImplementation(
+      apiRoutes({
+        'GET /api/projects': () => [project],
+        'GET /api/projects/p1/status': () => statusSummary,
+        'GET /api/system': () => ({ apiVersion: '1', ptyd: 'connected', docker: { available: true } }),
+        'GET /api/projects/p1/preview': () => ({ status: 'running', kind: 'compose', port: 4348 }),
+        'GET /api/projects/p1/browser-url?target=main': () => ({
+          url: 'http://docker:4348/',
+          kind: 'compose',
+        }),
+        'GET /api/projects/p1/browser-viewport?targetId=main': () => snapshot,
+        'GET /api/runs/r7': () => testRun('r7'),
+        'POST /api/projects/p1/browser-action': (body) => {
+          actions.push(body as BrowserActionBody);
+          return snapshot;
+        },
+      }),
+    );
+    const { container } = await renderDom(
+      createElement(
+        NewTaskContext.Provider,
+        { value: (p) => (preset = p) },
+        createElement(BrowserView, { projectId: 'p1' }),
+      ),
+      { path: '/projects/p1/browser' },
+    );
+    await waitFor(() => expect(container.querySelector('.live-browser-canvas-img')).not.toBeNull());
+    const image = container.querySelector<HTMLImageElement>('.live-browser-canvas-img')!;
+    Object.defineProperties(image, { naturalWidth: { value: 1280 }, naturalHeight: { value: 631 } });
+    image.getBoundingClientRect = () => ({ left: 0, top: 0, width: 640, height: 315.5 }) as DOMRect;
+    await act(async () =>
+      image.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 100, clientY: 200 })),
+    );
+    expect(actions).toContainEqual(expect.objectContaining({ action: 'click', x: 200, y: 400 }));
+
+    await click(container.querySelector<HTMLButtonElement>('button[aria-label="Browser tools"]')!);
+    const qa = [...container.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) =>
+      el.textContent?.includes('Run QA check'),
+    )!;
+    await click(qa);
+    await waitFor(() => expect(preset?.persona).toBe('qa'));
+    await act(async () => preset!.onStarted!(testRun('r7')));
+    await waitFor(() => expect(container.textContent).toContain('getting the app ready'));
+    expect(actions.at(-1)).toMatchObject({ action: 'follow_agent' });
+    expect(container.querySelector('a[href="/runs/r7"]')).not.toBeNull();
   });
 });
 

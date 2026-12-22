@@ -1,4 +1,4 @@
-import type { AgentPersona } from '@emberline/protocol';
+import type { AgentPersona, Run } from '@emberline/protocol';
 import { createContext, useContext } from 'react';
 
 /** What a page fills in before it opens the New task box. */
@@ -6,6 +6,8 @@ export interface TaskPreset {
   projectId?: string;
   text?: string;
   persona?: AgentPersona;
+  /** Told the started run instead of opening it: the page that asked shows the work itself. */
+  onStarted?: (run: Run) => void;
 }
 
 export const NewTaskContext = createContext<(preset?: TaskPreset) => void>(() => undefined);
