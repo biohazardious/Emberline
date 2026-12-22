@@ -159,7 +159,7 @@ export function SdkToolchainPanel({
 
                 <Disclosure label={t('Details')}>
                   <div className="sdk-details-body">
-                    <p className="muted">{sdk.description}</p>
+                    <p className="muted">{t(sdk.description)}</p>
                     <p className="mono muted">
                       <code>{sdk.id}</code>, {sdk.sizeHint}
                       {sdk.version ? `, v${sdk.version}` : ''},{' '}

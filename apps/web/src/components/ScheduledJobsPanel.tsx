@@ -14,7 +14,7 @@ import { HelpHint } from './ui/HelpHint';
 import { Switch } from './ui/Switch';
 import '../pages/dashboard-ux.css';
 import { runPath } from '../projectPaths';
-import { t } from '../i18n';
+import { dateLocale, t } from '../i18n';
 
 interface Props {
   projects: Project[];
@@ -50,9 +50,9 @@ const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone |
 
 const formatInZone = (iso: string, timeZone: string) => {
   try {
-    return new Date(iso).toLocaleString(undefined, { timeZone, dateStyle: 'medium', timeStyle: 'short' });
+    return new Date(iso).toLocaleString(dateLocale, { timeZone, dateStyle: 'medium', timeStyle: 'short' });
   } catch {
-    return new Date(iso).toLocaleString();
+    return new Date(iso).toLocaleString(dateLocale);
   }
 };
 

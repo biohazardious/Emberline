@@ -1,7 +1,7 @@
 import type { RoadmapCategory, RoadmapItem, RoadmapItemStatus, RoadmapMilestone } from '@emberline/protocol';
 import { PRIORITY_LABELS } from './boardFilter';
 import { PERSONA_BY_ID } from './components/PersonaBadge';
-import { t } from './i18n';
+import { fold, t } from './i18n';
 
 export const PLAN_STATUS_LABELS: Record<RoadmapItemStatus, string> = {
   idea: t('Idea'),
@@ -19,7 +19,7 @@ export const CATEGORY_LABELS: Record<RoadmapCategory, string> = {
 };
 
 function searchable(item: RoadmapItem, milestone: RoadmapMilestone): string {
-  return [
+  const words = [
     item.title,
     item.description,
     item.ticketKey ?? '',
@@ -29,9 +29,8 @@ function searchable(item: RoadmapItem, milestone: RoadmapMilestone): string {
     PRIORITY_LABELS[item.priority],
     milestone.code,
     milestone.title,
-  ]
-    .join(' ')
-    .toLowerCase();
+  ];
+  return fold(words.join(' '));
 }
 
 /** The milestones with the items that hold every word of `query`; without words, all of them. */
@@ -39,7 +38,7 @@ export function filterPlan(
   milestones: readonly RoadmapMilestone[],
   query: string,
 ): { milestone: RoadmapMilestone; items: RoadmapItem[] }[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = fold(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) return milestones.map((milestone) => ({ milestone, items: milestone.items }));
   return milestones
     .map((milestone) => ({

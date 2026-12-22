@@ -18,7 +18,7 @@ import { runPath } from '../projectPaths';
 import type { SyncResolvingNotice } from '../syncResolution';
 import { Disclosure } from './ui/Disclosure';
 import './run/run-parts.css';
-import { t } from '../i18n';
+import { t, tServer } from '../i18n';
 
 interface Props {
   run: Run;
@@ -119,7 +119,7 @@ function HoldRecoveryBlock({
     if (!canDeliver) {
       return (
         <button type="button" className="btn btn-sm" onClick={() => void copy(s.id, prompt)}>
-          {copied === s.id ? t('Copied') : t('Copy')}: {s.label}
+          {copied === s.id ? t('Copied') : t('Copy')}: {tServer(s.label)}
         </button>
       );
     }
@@ -130,7 +130,7 @@ function HoldRecoveryBlock({
         disabled={busy}
         onClick={() => onAnswer(initialAnswerText(s))}
       >
-        {s.label}
+        {tServer(s.label)}
       </button>
     );
   };
@@ -138,8 +138,8 @@ function HoldRecoveryBlock({
   return (
     <section className="hold-recovery" aria-label={t('Held run')}>
       <div className="hold-recovery-head">
-        <strong>{rec.label}</strong>
-        <span className="muted small">{sentenceCase(rec.why)}</span>
+        <strong>{tServer(rec.label)}</strong>
+        <span className="muted small">{sentenceCase(tServer(rec.why))}</span>
       </div>
       {!canDeliver && <p className="muted small hold-recovery-none">{recoverErrorText('no_session', '')}</p>}
       <ul className="hold-recovery-list">
@@ -150,8 +150,8 @@ function HoldRecoveryBlock({
           if (isManualSteps) {
             return (
               <li key={s.id} className="hold-recovery-item">
-                {s.detail && <span className="muted small hold-recovery-detail">{s.detail}</span>}
-                <Disclosure label={s.label}>
+                {s.detail && <span className="muted small hold-recovery-detail">{tServer(s.detail)}</span>}
+                <Disclosure label={tServer(s.label)}>
                   <div className="hold-recovery-manual">
                     {s.files.length > 0 && (
                       <ul className="hold-recovery-files mono small">
@@ -180,7 +180,7 @@ function HoldRecoveryBlock({
 
           return (
             <li key={s.id} className="hold-recovery-item">
-              {s.detail && <span className="muted small hold-recovery-detail">{s.detail}</span>}
+              {s.detail && <span className="muted small hold-recovery-detail">{tServer(s.detail)}</span>}
               {s.kind === 'prompt' && promptButton(s)}
               {s.kind === 'discard' &&
                 (confirming ? (
@@ -209,7 +209,7 @@ function HoldRecoveryBlock({
                     disabled={busy}
                     onClick={() => setConfirming(true)}
                   >
-                    {s.label}
+                    {tServer(s.label)}
                   </button>
                 ))}
               {s.kind === 'merge' && (
@@ -219,17 +219,17 @@ function HoldRecoveryBlock({
                   disabled={busy}
                   onClick={() => void guarded(onMerge)}
                 >
-                  {s.label}
+                  {tServer(s.label)}
                 </button>
               )}
               {s.kind === 'open_review' && (
                 <Link href={runPath(run.id, 'changes')} className="btn btn-sm">
-                  {s.label}
+                  {tServer(s.label)}
                 </Link>
               )}
               {waitHref && (
                 <Link href={waitHref} className="btn btn-sm">
-                  {s.label}
+                  {tServer(s.label)}
                 </Link>
               )}
             </li>

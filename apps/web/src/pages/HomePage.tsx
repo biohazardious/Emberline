@@ -178,7 +178,7 @@ export function HomePage({
           return (
             <section key={kind} className="home-group" aria-labelledby={`home-${kind}`}>
               <h2 id={`home-${kind}`}>
-                {RUN_STATUS_LABELS[kind]} <span className="muted">{list.length}</span>
+                {t(RUN_STATUS_LABELS[kind])} <span className="muted">{list.length}</span>
               </h2>
               <ul className="home-rows">{shown.map((r) => row(r, r.id === openAsk?.id))}</ul>
               {shown.length < list.length && (

@@ -24,7 +24,7 @@ import {
 import { MonacoEditor } from './MonacoEditor';
 import './project-settings-ux.css';
 import { Disclosure } from './ui/Disclosure';
-import { t, tx } from '../i18n';
+import { t, tServer, tx } from '../i18n';
 
 /** Edits .emberline/worktree.yml: validated as you type, saved as one commit on main and approved. */
 export function WorktreeEditor({
@@ -127,7 +127,7 @@ export function WorktreeEditor({
       {errors.length > 0 && (
         <ul className="worktree-review-errors" role="alert">
           {errors.map((e) => (
-            <li key={e}>{e}</li>
+            <li key={e}>{tServer(e)}</li>
           ))}
         </ul>
       )}
@@ -142,7 +142,7 @@ export function WorktreeEditor({
           {failure.errors.length > 0 && (
             <ul>
               {failure.errors.map((e) => (
-                <li key={e}>{e}</li>
+                <li key={e}>{tServer(e)}</li>
               ))}
             </ul>
           )}

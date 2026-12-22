@@ -22,7 +22,7 @@ import {
 import { SyncBanners } from './SyncBanners';
 import { WorktreesSectionView } from './WorktreesView';
 import './project-status.css';
-import { t } from '../../i18n';
+import { dateLocale, t } from '../../i18n';
 
 /**
  * Code → Preview and Code → Worktrees: what the project's workspace and each run's worktree build
@@ -56,7 +56,7 @@ export function ProjectWorkspaceView({ project, view }: { project: Project; view
       const data = ev.data as { type?: string; message?: string; stack?: string } | undefined;
       if (data && data.type === 'emberline:demo-error' && typeof data.message === 'string') {
         setDemoErrors((prev) => [
-          { message: data.message!, stack: data.stack, timestamp: new Date().toLocaleTimeString() },
+          { message: data.message!, stack: data.stack, timestamp: new Date().toLocaleTimeString(dateLocale) },
           ...prev.slice(0, 4),
         ]);
       }

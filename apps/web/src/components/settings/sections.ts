@@ -13,7 +13,7 @@ import {
   SlidersHorizontal,
   Timer,
 } from 'lucide-react';
-import { t } from '../../i18n';
+import { fold, t } from '../../i18n';
 
 export type SettingsTab =
   | 'general'
@@ -46,6 +46,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     level: 'basic',
     settings: [
       { label: t('Theme'), also: t('dark light appearance colors') },
+      { label: t('Language'), also: 'english turkish türkçe dil' },
       { label: t('Account'), also: t('admin password change sign out sessions logout') },
       { label: t('Updates'), also: t('version release upgrade github token') },
     ],
@@ -199,12 +200,12 @@ export const settingsPath = (section: SettingsTab, setting?: string): string =>
 
 /** Every setting whose words hold all words of `query`, in the order of the page. */
 export function searchSettings(query: string): SettingsHit[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = fold(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
   return SETTINGS_SECTIONS.flatMap((section) =>
     section.settings
       .filter(({ label, also = '' }) => {
-        const text = `${label} ${also} ${section.label}`.toLowerCase();
+        const text = fold(`${label} ${also} ${section.label}`);
         return words.every((word) => text.includes(word));
       })
       .map(({ label }) => ({ section, label })),

@@ -22,7 +22,7 @@ import { OAUTH_LOGIN_PROVIDERS, providerStatus, type ProviderStatusKind } from '
 import type { SettingsForm } from '../useSettingsForm';
 import { ProviderRowDetails } from './ProviderRowDetails';
 import './providers.css';
-import { t } from '../../../i18n';
+import { t, tServer } from '../../../i18n';
 
 function statusIcon(kind: ProviderStatusKind) {
   switch (kind) {
@@ -170,8 +170,9 @@ export function ProviderRow({
     onStartLogin();
   };
 
-  const warningFirstLine = authStatus?.warning ? authStatus.warning.split(/\r?\n/)[0] : null;
-  const errorFirstLine = !isOpen && toolStatus?.lastError ? toolStatus.lastError.split(/\r?\n/)[0] : null;
+  const warningFirstLine = authStatus?.warning ? tServer(authStatus.warning).split(/\r?\n/)[0] : null;
+  const errorFirstLine =
+    !isOpen && toolStatus?.lastError ? tServer(toolStatus.lastError).split(/\r?\n/)[0] : null;
 
   const showInstallNextStep = isEnabled && !isInstalled && !isToolBusy;
   const showSignInNextStep = isEnabled && isInstalled && !isAuthReady && supportsOAuthLogin && !isToolBusy;

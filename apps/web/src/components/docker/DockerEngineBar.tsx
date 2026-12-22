@@ -7,7 +7,7 @@ import { cleanupLines, cleanupResultText, DOCKER_CLEANUP_HINT, dockerErrorDetail
 import { timeAgo } from '../../time';
 import { Disclosure, HelpHint } from '../ui';
 import { DockerAlert, type ErrorDetails } from './DockerAlert';
-import { t } from '../../i18n';
+import { t, tServer } from '../../i18n';
 
 export function DockerEngineBar({
   data,
@@ -77,7 +77,7 @@ export function DockerEngineBar({
           <DockerAlert error={result.text} />
         ))}
       {error && <DockerAlert error={error} />}
-      {data.error && <DockerAlert error={data.error} />}
+      {data.error && <DockerAlert error={tServer(data.error)} />}
       {data.disk.error && (
         <DockerAlert error={t('Disk use could not be read: {error}', { error: data.disk.error })} />
       )}

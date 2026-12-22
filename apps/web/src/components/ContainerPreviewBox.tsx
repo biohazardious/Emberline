@@ -31,7 +31,7 @@ import { useApi } from '../hooks/useApi';
 import { refreshWorktreeConfigViews, WORKTREE_EDIT_HINT, worktreeSaveFailure } from '../projectSettings';
 import './project-settings-ux.css';
 import { Disclosure } from './ui/Disclosure';
-import { t } from '../i18n';
+import { t, tServer } from '../i18n';
 
 /** Spec §2: pick a compose service and port, see the worktree.yml diff, then commit + approve it. */
 export function ContainerPreviewBox({ project }: { project: Project }) {
@@ -180,7 +180,7 @@ export function ContainerPreviewBox({ project }: { project: Project }) {
       </div>
       {!data.available ? (
         <p className="banner banner-warn" role="alert">
-          {data.reason}
+          {data.reason && tServer(data.reason)}
         </p>
       ) : (
         <>
@@ -247,7 +247,7 @@ export function ContainerPreviewBox({ project }: { project: Project }) {
               {diffError.errors.length > 0 && (
                 <ul>
                   {diffError.errors.map((e) => (
-                    <li key={e}>{e}</li>
+                    <li key={e}>{tServer(e)}</li>
                   ))}
                 </ul>
               )}
@@ -264,7 +264,7 @@ export function ContainerPreviewBox({ project }: { project: Project }) {
               {failure.errors.length > 0 && (
                 <ul>
                   {failure.errors.map((e) => (
-                    <li key={e}>{e}</li>
+                    <li key={e}>{tServer(e)}</li>
                   ))}
                 </ul>
               )}

@@ -16,7 +16,7 @@ import {
 } from '../../projectSettings';
 import { WorktreeEditor } from '../WorktreeEditor';
 import { Disclosure } from '../ui/Disclosure';
-import { t, tx } from '../../i18n';
+import { t, tServer, tx } from '../../i18n';
 
 /** The unified diff, the schema errors and Approve for HEAD's .emberline/worktree.yml. */
 export function WorktreeReviewBody({
@@ -54,7 +54,7 @@ export function WorktreeReviewBody({
       {banner.errors.length > 0 && (
         <ul className="worktree-review-errors" role="alert">
           {banner.errors.map((e) => (
-            <li key={e}>{e}</li>
+            <li key={e}>{tServer(e)}</li>
           ))}
         </ul>
       )}

@@ -101,7 +101,7 @@ export function PersonaRouteRow({
 
       {expanded && (
         <div id={detailsId} className="persona-route-details">
-          <p className="muted persona-target-summary">{targetSpec.summary}</p>
+          <p className="muted persona-target-summary">{t(targetSpec.summary)}</p>
 
           <RouteChainEditor
             persona={personaKey}
@@ -154,7 +154,7 @@ export function PersonaRouteRow({
                   );
                 })}
               </div>
-              <p className="muted persona-model-desc">{modelInfo.description}</p>
+              <p className="muted persona-model-desc">{t(modelInfo.description)}</p>
             </div>
           )}
         </div>

@@ -88,7 +88,7 @@ export function HomeRow({
           {name.title}
         </button>
         <p className="home-row-meta">
-          <span className="sr-only">{RUN_STATUS_LABELS[run.status.kind]}. </span>
+          <span className="sr-only">{t(RUN_STATUS_LABELS[run.status.kind])}. </span>
           {name.key && <span>{name.key}</span>}
           {projectName && <span>{projectName}</span>}
           <span>{statusLine(run.status, now)}</span>

@@ -19,7 +19,7 @@ import {
   type WizardAction,
   type WizardState,
 } from './wizardLogic';
-import { t } from '../../i18n';
+import { language, t } from '../../i18n';
 
 const OTHER = '__other';
 
@@ -55,7 +55,7 @@ function DimensionRow({
     <div className="wizard-dim">
       <div className="wizard-dim-head">
         <label htmlFor={id} className="wizard-dim-label">
-          {dimension.label}
+          {t(dimension.label)}
           {edited && <span className="wizard-dim-edited">{t('changed')}</span>}
         </label>
       </div>
@@ -75,14 +75,16 @@ function DimensionRow({
             <optgroup label={t('For {typeLabel}', { typeLabel })}>
               {options.map((o) => (
                 <option key={o.id} value={o.id}>
-                  {o.label}
+                  {t(o.label)}
                 </option>
               ))}
             </optgroup>
           )}
           <optgroup label={t('Other choices')}>
             <option value="none">
-              {t('None (this project has no {label})', { label: dimension.label.toLowerCase() })}
+              {t('None (this project has no {label})', {
+                label: t(dimension.label).toLocaleLowerCase(language),
+              })}
             </option>
             <option value="agent">{t('Let the agent decide')}</option>
             <option value={OTHER}>{t('Other…')}</option>
@@ -155,9 +157,9 @@ export function StepStack({ state, dispatch }: { state: WizardState; dispatch: D
             data-autofocus=""
             onChange={(e) => dispatch({ type: 'appType', appType: e.target.value as ProjectTypeId })}
           >
-            {PROJECT_TYPES.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
+            {PROJECT_TYPES.map((type) => (
+              <option key={type.id} value={type.id}>
+                {t(type.label)}
               </option>
             ))}
           </select>
@@ -216,12 +218,12 @@ export function StepStack({ state, dispatch }: { state: WizardState; dispatch: D
                   >
                     {VERSION_POLICIES.map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.label}
+                        {t(p.label)}
                       </option>
                     ))}
                   </select>
                   <p id="wizard-version-policy-hint" className="muted small">
-                    {VERSION_POLICIES.find((p) => p.id === state.versionPolicy)?.hint}
+                    {t(VERSION_POLICIES.find((p) => p.id === state.versionPolicy)?.hint ?? '')}
                   </p>
                 </div>
               </div>

@@ -1,6 +1,6 @@
 import type { Run, RunEvent } from '@emberline/protocol';
 import { formatAgentDisplayName } from '../../agentLabel';
-import { t } from '../../i18n';
+import { t, tServer } from '../../i18n';
 
 export interface StageTemplate {
   id: string;
@@ -59,7 +59,8 @@ export function payloadSummary(payload: unknown): { tool?: string; detail?: stri
     // A merge's outcome (why it failed).
     (typeof rec.summary === 'string' && rec.summary) ||
     undefined;
-  const detail = exitPrefix && msg ? `${exitPrefix}: ${msg}` : msg || exitPrefix;
+  const said = msg && tServer(msg);
+  const detail = exitPrefix && said ? `${exitPrefix}: ${said}` : said || exitPrefix;
   return { tool, detail };
 }
 
@@ -102,7 +103,7 @@ export function extractFailureDetails(
     lower.includes('oauth') ||
     lower.includes('credentials');
 
-  if (!reason || reason === `${agent ?? t('Agent')} exited with non-zero code`) {
+  if (!reason || reason === `${agent ?? 'Agent'} exited with non-zero code`) {
     if (exitCode === 41) {
       reason = t(
         '{agentDisplayName} exited with code 41 (Authentication / API Key required). Open Settings → Agents to sign in or save your API key.',
@@ -117,7 +118,7 @@ export function extractFailureDetails(
       reason = t('{agentDisplayName} execution failed.', { agentDisplayName: formatAgentDisplayName(agent) });
     }
   }
-  return { reason, exitCode, needsAuth };
+  return { reason: tServer(reason), exitCode, needsAuth };
 }
 
 /**
@@ -146,6 +147,6 @@ export function handoffTarget(ev: RunEvent): string | undefined {
 export function droppedDependencyText(payload: unknown): string | undefined {
   const rec = (payload ?? {}) as Record<string, unknown>;
   if (typeof rec.ticket !== 'string' || typeof rec.ref !== 'string') return undefined;
-  const reason = typeof rec.reason === 'string' ? ` (${rec.reason.replace(/_/g, ' ')})` : '';
+  const reason = typeof rec.reason === 'string' ? ` (${tServer(rec.reason.replace(/_/g, ' '))})` : '';
   return `${rec.ticket} → ${rec.ref}${reason}`;
 }

@@ -33,7 +33,7 @@ import {
 import { useApi } from '../hooks/useApi';
 import { DEMO_IFRAME_SANDBOX } from '../sandbox';
 import './projectStatus/project-status.css';
-import { t } from '../i18n';
+import { t, tServer } from '../i18n';
 
 type PreviewStatus = RunPreviewStatus | MainPreviewStatus;
 
@@ -300,7 +300,7 @@ function ContainerPreview({
       )}
       {status.note && status.status !== 'stopped' && (
         <p className="muted small container-preview-note" role="status">
-          {status.note}
+          {tServer(status.note)}
         </p>
       )}
       {unavailable && status.status !== 'stopped' && (
