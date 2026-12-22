@@ -189,6 +189,10 @@
   max-width: 100%;
 }
 
+.sidebar-collapsed .instance-badge {
+  padding: 2px 4px;
+}
+
 .sidebar-collapsed .sidebar-top {
   flex-direction: column;
   padding: 0;

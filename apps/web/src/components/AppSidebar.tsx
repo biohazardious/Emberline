@@ -126,7 +126,11 @@ export function AppSidebar({
           <BrandLogo size={24} />
           <span className="brand-name">{t('Emberline')}</span>
           <InstanceBadge name={instanceName} />
-          {system?.version && <span className="brand-version">v{system.version}</span>}
+          {system?.version && (
+            <span className="brand-version" title={`v${system.version}`}>
+              v{system.version}
+            </span>
+          )}
         </span>
         {updatesAvailable > 0 && (
           <Link
