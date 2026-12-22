@@ -33,7 +33,7 @@ See the layout in the [README](README.md#architecture) and the reasoning in [doc
 - **Every wire contract is a zod schema** in `packages/protocol`. Change the schema first, then core and web.
 - **Secrets are write-only.** API responses expose `…Configured` booleans, never the secret itself.
 - **Database changes are migrations.** Edit `apps/core/src/db/schema.ts`, then `make db-generate`, and commit the generated migration.
-- **Everything is in English**: code, comments, UI text and docs.
+- **Everything is written in English**: code, comments, UI text and docs. The interface is also translated: wrap each text people read in `t()` and add its translation, as [docs/TRANSLATING.md](docs/TRANSLATING.md) describes.
 
 ## Pull requests
 

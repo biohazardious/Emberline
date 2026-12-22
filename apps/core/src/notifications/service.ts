@@ -13,6 +13,7 @@ import { and, eq, lt, max } from 'drizzle-orm';
 import { type Db, getSetting, setSetting } from '../db/index.js';
 import { notificationLog, runEvents } from '../db/schema.js';
 import { badRequest } from '../errors.js';
+import { speakerOf } from '../i18n.js';
 import { providerAdapter } from '../runs/providers.js';
 import { minutesOf, type RunService, STALL_WATCHDOG_MS, WAITING_INPUT_TIMEOUT_MS } from '../runs/service.js';
 import type { Scheduler } from '../scheduler/service.js';
@@ -55,9 +56,17 @@ type Channel = 'webhook' | 'push';
 /** A page quotes the start of the agent's text; Home shows all of it. */
 export const PAGE_BODY_MAX = 300;
 
-/** The page text for a run that needs a person, from its attention, at most PAGE_BODY_MAX characters. */
-function waitingBody(label: string, run: Run, attention: NonNullable<Run['attention']>): string {
-  const body = waitingText(label, run, attention);
+/**
+ * The page text for a run that needs a person, from its attention, at most PAGE_BODY_MAX characters.
+ * Translated before it is cut: a cut text is no longer one the catalog knows.
+ */
+function waitingBody(
+  label: string,
+  run: Run,
+  attention: NonNullable<Run['attention']>,
+  say: (message: string) => string,
+): string {
+  const body = say(waitingText(label, run, attention));
   return body.length > PAGE_BODY_MAX ? `${body.slice(0, PAGE_BODY_MAX - 1)}…` : body;
 }
 
@@ -318,7 +327,7 @@ export class NotificationService {
           ? `Run "${label}" waited ${minutesOf(WAITING_INPUT_TIMEOUT_MS)} minutes on a permission prompt or a stalled turn with nobody there, so it was stopped.`
           : failed
             ? `Run "${label}" failed${status.detail ? `: ${status.detail.slice(0, 300)}` : '.'}`
-            : waitingBody(label, run, attention),
+            : waitingBody(label, run, attention, speakerOf(this.db).say),
         priority: 'high',
         tags: [failed ? 'x' : 'hourglass_flowing_sand', 'emberline'],
         path: `/runs/${run.id}`,
@@ -368,12 +377,19 @@ export class NotificationService {
     this.retries.add(timer);
   }
 
+  /** The message in the language chosen in Settings. */
+  private translated<T extends { title: string; body: string }>(message: T): T {
+    const { say } = speakerOf(this.db);
+    return { ...message, title: say(message.title), body: say(message.body) };
+  }
+
   /** Sends over every way that is set up and returns the ones that failed. */
   private async deliver(
     cfg: NotificationSettings,
-    message: NotificationMessage,
+    english: NotificationMessage,
     only: readonly Channel[] = ['webhook', 'push'],
   ): Promise<Channel[]> {
+    const message = this.translated(english);
     const attempts: Promise<Channel | null>[] = [];
     if (cfg.enabled && only.includes('webhook')) {
       attempts.push(this.dispatch(cfg, message).then((r) => (r.ok ? null : 'webhook')));
@@ -445,18 +461,20 @@ export class NotificationService {
 
     const cfg = this.getSettings();
     if (!this.anyone(cfg)) return;
+    const { say, locale } = speakerOf(this.db);
 
     for (const window of next) {
       if (wasOpen(window) || !cfg.onRateLimited) continue;
-      const resumeAt = new Date(window.resumeAt).toLocaleTimeString();
+      const resumeAt = new Date(window.resumeAt).toLocaleTimeString(locale);
       const resetNote = window.resetsAt
-        ? `Resets at ${new Date(window.resetsAt).toLocaleTimeString()}.`
+        ? `Resets at ${new Date(window.resetsAt).toLocaleTimeString(locale)}.`
         : `Reset time unknown; probing again at ${resumeAt}.`;
       await this.deliver(cfg, {
         path: '/settings?tab=quota',
         event: 'rate_limited',
         title: `${laneLabel(window)} quota reached`,
-        body: `${window.message ? `${window.message}\n` : ''}Its runs wait until ${resumeAt}; other providers keep running. ${resetNote}`,
+        // The provider's own words stay as they are, so only the rest is translated.
+        body: `${window.message ? `${window.message}\n` : ''}${say(`Its runs wait until ${resumeAt}; other providers keep running. ${resetNote}`)}`,
         priority: 'default',
         tags: ['warning', 'emberline'],
       });
@@ -528,24 +546,30 @@ export class NotificationService {
     if (!cfg.url.trim()) {
       throw badRequest('configure a notification URL first');
     }
-    return this.dispatch(cfg, {
-      event: 'test',
-      title: 'Emberline test notification',
-      body: 'Notifications are connected and working.',
-      priority: 'default',
-      tags: ['fire', 'emberline'],
-    });
+    return this.dispatch(
+      cfg,
+      this.translated<NotificationMessage>({
+        event: 'test',
+        title: 'Emberline test notification',
+        body: 'Notifications are connected and working.',
+        priority: 'default',
+        tags: ['fire', 'emberline'],
+      }),
+    );
   }
 
   /** A test message to one browser, so the person sees that it arrives. */
   testDevice(id: string): Promise<TestNotificationResponse> {
-    return this.push.sendTo(id, {
-      title: 'Emberline notifications work',
-      body: 'You get one here when an agent needs you.',
-      path: '/',
-      tag: 'test',
-      urgent: false,
-    });
+    return this.push.sendTo(
+      id,
+      this.translated({
+        title: 'Emberline notifications work',
+        body: 'You get one here when an agent needs you.',
+        path: '/',
+        tag: 'test',
+        urgent: false,
+      }),
+    );
   }
 
   async dispatch(cfg: NotificationSettings, msg: NotificationMessage): Promise<TestNotificationResponse> {

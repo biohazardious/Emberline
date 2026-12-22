@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import tr from './tr.js';
+import { type Catalog, fillIn, lookUp, messageTranslator } from './translate.js';
+
+describe('lookUp and fillIn', () => {
+  it('keep the English text a catalog lacks', () => {
+    expect(fillIn(lookUp({}, 'tr', 'Saved {key}'), { key: 'T-1' })).toBe('Saved T-1');
+  });
+
+  it('leave braces alone that name no value', () => {
+    expect(fillIn('{a} {b}', { a: 1 })).toBe('1 {b}');
+  });
+
+  it('choose the plural form by the value the entry names', () => {
+    const catalog: Catalog = { '{n} files': { by: 'n', one: '{n} file!', other: '{n} files!' } };
+    expect(lookUp(catalog, 'en', '{n} files', { n: 1 })).toBe('{n} file!');
+    expect(lookUp(catalog, 'en', '{n} files', { n: 2 })).toBe('{n} files!');
+  });
+});
+
+describe('messageTranslator', () => {
+  const catalog: Catalog = {
+    'no such run': 'yok',
+    'Skipped {name}: {reason}': '{name} atlandı: {reason}',
+    'Skipped {name}: no key saved': '{name} atlandı: anahtar yok',
+    'It stopped.': 'Durdu.',
+    'Try again in {n} s.': '{n} sn sonra deneyin.',
+  };
+  const say = messageTranslator(catalog, 'tr');
+
+  it('translates a message whose values are filled in already', () => {
+    expect(say('Skipped Codex: out of slots')).toBe('Codex atlandı: out of slots');
+  });
+
+  it('prefers the text with the most fixed words', () => {
+    expect(say('Skipped Codex: no key saved')).toBe('Codex atlandı: anahtar yok');
+  });
+
+  it('translates a value that is a message itself, and no other value', () => {
+    expect(say('Skipped no such run: no such run')).toBe('no such run atlandı: yok');
+  });
+
+  it('translates several sentences and lines when it knows all of them', () => {
+    expect(say('It stopped. Try again in 5 s.')).toBe('Durdu. 5 sn sonra deneyin.');
+    expect(say('no such run\nIt stopped. Try again in 5 s.')).toBe('yok\nDurdu. 5 sn sonra deneyin.');
+    expect(say('It stopped. Nobody knows why.')).toBe('It stopped. Nobody knows why.');
+  });
+
+  it('knows messages of core in Turkish', () => {
+    const turkish = messageTranslator(tr, 'tr');
+    expect(turkish('no such run')).toBe('böyle bir çalıştırma yok');
+    expect(turkish('an agent is still working on DEM-4; stop its run first')).toBe(
+      'bir ajan hâlâ DEM-4 üzerinde çalışıyor; önce çalıştırmasını durdurun',
+    );
+  });
+});
