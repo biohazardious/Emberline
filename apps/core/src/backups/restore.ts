@@ -9,6 +9,7 @@ import { copyFile } from 'node:fs/promises';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { eq, notInArray } from 'drizzle-orm';
+import { AWAY_KEY } from '../away/service.js';
 import { computeNextCronDate } from '../cron/schedule.js';
 import { type Db, newestMigration, lastAppliedMigration, openDb, setSetting } from '../db/index.js';
 import { readRepositorySettings, writeRepositorySettings } from '../db/project-settings.js';
@@ -25,8 +26,11 @@ export const PENDING_FILE = `${DATABASE_FILE}.restore`;
 const STAGING_DIR = 'restore-staging';
 
 export const LAST_RESTORE_KEY = 'backups.lastRestore';
-/** Kept from the live database, so a restore neither brings an old password back nor changes the schedule. */
-const KEPT_SETTINGS = ['auth.passwordHash', 'backups.schedule', 'backups.state'];
+/**
+ * Kept from the live database: a restore neither brings an old password back nor changes the
+ * schedule, and Home does not take the time since the backup for an absence.
+ */
+const KEPT_SETTINGS = ['auth.passwordHash', 'backups.schedule', 'backups.state', AWAY_KEY];
 
 export const DAMAGED_BACKUP =
   'This backup is damaged or is not an Emberline database, so nothing was changed.';

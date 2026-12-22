@@ -14,6 +14,7 @@ import type { BackupsResponse } from '@emberline/protocol';
 import Database from 'better-sqlite3';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AWAY_KEY } from './away/service.js';
 import { applyPendingRestore, PENDING_FILE } from './backups/restore.js';
 import { BackupService } from './backups/service.js';
 import { getSetting, openDb, type OpenedDb, setSetting } from './db/index.js';
@@ -196,16 +197,19 @@ describe('restoring', () => {
         .run();
     setSetting(live.db, 'auth.passwordHash', 'old password');
     signIn('revoked since');
+    setSetting(live.db, AWAY_KEY, { activeAt: 1, away: null });
     await service.create();
     setSetting(live.db, 'auth.passwordHash', 'new password');
     live.db.delete(sessions).run();
     signIn('today');
+    setSetting(live.db, AWAY_KEY, { activeAt: 2, away: null });
     service.updateSchedule({ every: 'day' });
     await service.restore(service.get().backups[0]!.name);
     reopen();
     expect(getSetting(live.db, 'auth.passwordHash')).toBe('new password');
     expect(live.db.select().from(sessions).all()).toMatchObject([{ id: 'today' }]);
     expect(service.get().schedule.every).toBe('day');
+    expect(getSetting(live.db, AWAY_KEY)).toEqual({ activeAt: 2, away: null });
   });
 
   it('starts nothing that was under way when the backup was made', async () => {
