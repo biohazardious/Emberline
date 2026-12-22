@@ -3,13 +3,13 @@
 :root {
   --bg: #090a0d;
   --bg-elevated: #0d0f14;
-  --surface: #111319;
-  --surface-2: #161922;
-  --surface-hover: #1b1f2b;
-  --border: hsl(222 15% 17%);
+  --surface: #13161d;
+  --surface-2: #191d26;
+  --surface-hover: #1f2430;
+  --border: hsl(222 15% 18%);
   --border-strong: hsl(222 16% 25%);
   /* Outlines that must be seen to use a control (3:1 on every surface). */
-  --control: hsl(222 14% 42%);
+  --control: hsl(222 14% 45%);
   /* The ground of what needs you. */
   --ember-wash: hsl(20 60% 9%);
   --text: hsl(220 22% 93%);
@@ -32,6 +32,17 @@
   --text-xl: 1.58rem;
   --radius: 8px;
   --radius-sm: 6px;
+  /* Cards: a white (or raised) ground, a light outline and this shadow. */
+  --radius-lg: 12px;
+  --shadow-sm: 0 1px 2px hsl(222 40% 2% / 0.4);
+  --shadow-md: 0 12px 32px hsl(222 40% 2% / 0.55);
+  /* Between the rows of a card. */
+  --line: hsl(222 15% 16%);
+  /* What the person can type in. */
+  --field: #0d0f14;
+  /* A ground that holds cards or choices, and what lies on it: a card, a button, the chosen one. */
+  --well: #0e1016;
+  --raised: #1a1e28;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
@@ -48,6 +59,7 @@
   --text-secondary: var(--muted);
   --radius-xs: 4px;
 
+  accent-color: var(--ember-1);
   color-scheme: dark;
   font-family: var(--font-sans);
   font-size: 14px;
@@ -58,13 +70,19 @@
 }
 
 :root[data-theme='light'] {
-  --bg: #f6f7f9;
+  --bg: #f5f6f8;
   --bg-elevated: #ffffff;
   --surface: #ffffff;
-  --surface-2: #eef0f5;
-  --surface-hover: #e4e7ef;
-  --border: hsl(220 16% 84%);
-  --border-strong: hsl(220 18% 74%);
+  --surface-2: #f0f2f6;
+  --surface-hover: #e8ebf1;
+  --border: hsl(220 18% 89%);
+  --border-strong: hsl(220 16% 81%);
+  --line: hsl(220 20% 93%);
+  --field: #ffffff;
+  --well: #eceff4;
+  --raised: #ffffff;
+  --shadow-sm: 0 1px 2px hsl(222 30% 20% / 0.06), 0 1px 4px hsl(222 30% 20% / 0.04);
+  --shadow-md: 0 12px 32px hsl(222 30% 20% / 0.16);
   --control: hsl(220 12% 50%);
   --ember-wash: hsl(24 90% 95%);
   --text: hsl(222 28% 12%);

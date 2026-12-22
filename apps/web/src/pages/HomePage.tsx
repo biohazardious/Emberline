@@ -1,6 +1,6 @@
 import { type Project, RUN_STATUS_LABELS, type Run, type Ticket } from '@emberline/protocol';
 import { useQueries } from '@tanstack/react-query';
-import { Search } from 'lucide-react';
+import { Activity, Check, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { inboxHeading, type TicketName } from '../attention';
 import { ViewErrorBanner, ViewLoadingState } from '../components/ErrorBoundary';
@@ -11,8 +11,9 @@ import { useHomeMenu } from '../components/home/HomeMenu';
 import { HomeRow } from '../components/home/HomeRow';
 import { WatchPane } from '../components/home/WatchPane';
 import { AskPanel } from '../components/run/AskPanel';
+import { EmptyState } from '../components/ui/EmptyState';
 import { PageHeader } from '../components/ui/PageHeader';
-import { askLabel, DONE_SHOWN, homeGroups, liveRuns } from '../homeGroups';
+import { askLabel, byDay, DONE_SHOWN, homeGroups, liveRuns } from '../homeGroups';
 import { ticketsQuery } from '../hooks/liveData';
 import { NARROW, useMediaQuery } from '../hooks/mediaQuery';
 import { useQueryParam } from '../hooks/navigation';
@@ -157,11 +158,27 @@ export function HomePage({
       ) : (
         runs &&
         !only &&
-        (running ? live : asking).length === 0 && (
-          <p className="muted home-quiet">
-            {running ? t('No agent is running right now.') : t('Nothing needs you right now.')}
+        (running ? live : asking).length === 0 &&
+        (running ? (
+          <EmptyState
+            icon={Activity}
+            title={t('No agent is running right now.')}
+            action={
+              <button type="button" className="btn wide-only" onClick={onNewTask}>
+                {t('New task')}
+              </button>
+            }
+          >
+            {t('Start a task and watch its agent work here.')}
+          </EmptyState>
+        ) : (
+          <p className="home-quiet ui-card">
+            <span className="home-quiet-mark" aria-hidden>
+              <Check className="icon" />
+            </span>
+            {t('Nothing needs you right now.')}
           </p>
-        )
+        ))
       )}
 
       {report && (
@@ -171,7 +188,7 @@ export function HomePage({
       {running && live.length > 0 && (
         <section className="home-group" aria-label={t('Running agents')}>
           {narrow ? (
-            <ul className="home-rows">{live.map((r) => row(r, r.id === openAsk?.id))}</ul>
+            <ul className="home-rows home-card ui-card">{live.map((r) => row(r, r.id === openAsk?.id))}</ul>
           ) : (
             <div className="watch-grid">
               {live.map((run) => (
@@ -196,12 +213,23 @@ export function HomePage({
               <h2 id={`home-${kind}`}>
                 {t(RUN_STATUS_LABELS[kind])} <span className="muted">{list.length}</span>
               </h2>
-              <ul className="home-rows">{shown.map((r) => row(r, r.id === openAsk?.id))}</ul>
-              {shown.length < list.length && (
-                <button type="button" className="btn btn-sm btn-ghost" onClick={() => setAllDone(true)}>
-                  {t('Show all {count}', { count: list.length })}
-                </button>
-              )}
+              <div className="home-card ui-card">
+                {kind === 'done' ? (
+                  byDay(shown, now).map(({ day, runs: ofDay }) => (
+                    <section key={ofDay[0]!.id} aria-label={day}>
+                      <h3>{day}</h3>
+                      <ul className="home-rows">{ofDay.map((r) => row(r, false))}</ul>
+                    </section>
+                  ))
+                ) : (
+                  <ul className="home-rows">{shown.map((r) => row(r, r.id === openAsk?.id))}</ul>
+                )}
+                {shown.length < list.length && (
+                  <button type="button" className="home-all" onClick={() => setAllDone(true)}>
+                    {t('Show all {count}', { count: list.length })}
+                  </button>
+                )}
+              </div>
             </section>
           );
         })}

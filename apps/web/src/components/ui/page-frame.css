@@ -5,7 +5,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
 
 .page-frame-head {
@@ -38,7 +38,7 @@
 
 .page-views {
   display: flex;
-  gap: 16px;
+  gap: 24px;
   overflow-x: auto;
   scrollbar-width: none;
   border-bottom: 1px solid var(--border);

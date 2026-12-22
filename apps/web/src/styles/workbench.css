@@ -28,14 +28,14 @@
   flex: 1;
   min-width: 0;
   overflow-y: auto;
-  padding: 16px 20px;
+  padding: 24px 32px;
   display: flex;
   flex-direction: column;
 }
 
 /* Two-column workbenches stack on narrow screens. */
 .code-explorer-grid {
-  grid-template-columns: 290px minmax(0, 1fr);
+  grid-template-columns: 320px minmax(0, 1fr);
 }
 
 .browser-studio-grid {

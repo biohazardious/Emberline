@@ -17,6 +17,7 @@ import {
 } from '../../buildOutputs';
 import { copyText } from '../../clipboard';
 import { SearchInput } from '../ui/SearchInput';
+import { EmptyState } from '../ui/EmptyState';
 import { CopyFallback } from '../CopyFallback';
 import { ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
 import { HelpHint, MoreMenu, PageHeader } from '../ui';
@@ -278,17 +279,11 @@ export function BuildsView({ projectId }: { projectId: string }) {
       {loading && !data && !loadError && <ViewLoadingState label={t('Loading the builds…')} />}
 
       {data && total === 0 && (
-        <div className="builds-empty">
-          <Package className="icon" aria-hidden="true" />
-          <p>
-            <strong>{t('No builds yet.')}</strong>
-          </p>
-          <p className="muted small">
-            {t(
-              'APKs, installers and firmware that a run builds are kept here when it finishes. Collect now looks in the worktrees of runs that still work.',
-            )}
-          </p>
-        </div>
+        <EmptyState icon={Package} title={t('No builds yet.')}>
+          {t(
+            'APKs, installers and firmware that a run builds are kept here when it finishes. Collect now looks in the worktrees of runs that still work.',
+          )}
+        </EmptyState>
       )}
 
       {total > 0 && outputs.length === 0 && (

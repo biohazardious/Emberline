@@ -8,6 +8,7 @@ import { DockerEngineBar } from '../components/docker/DockerEngineBar';
 import { DockerProjectRow } from '../components/docker/DockerProjectRow';
 import '../components/docker/docker-ux.css';
 import { HelpHint } from '../components/ui';
+import { EmptyState } from '../components/ui/EmptyState';
 import { dockerEngineOffState } from '../dockerEngine';
 import {
   type DockerDone,
@@ -97,13 +98,9 @@ export function DockerPage({ projects }: { projects?: Project[] }) {
       {loading && !data && !loadError && <ViewLoadingState label={t('Loading Docker engine status…')} />}
 
       {data && !enabled && (
-        <div className="docker-ux-empty">
-          <Container className="icon" aria-hidden="true" />
-          <p>
-            <strong>{dockerEngineOffState(data.engine).title}</strong>
-          </p>
-          <p className="muted small">{dockerEngineOffState(data.engine).text}</p>
-        </div>
+        <EmptyState icon={Container} title={dockerEngineOffState(data.engine).title}>
+          {dockerEngineOffState(data.engine).text}
+        </EmptyState>
       )}
 
       {data && enabled && (

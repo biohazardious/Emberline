@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { askLabel, canResumeNow, homeGroups, needsYouRuns } from './homeGroups';
+import { askLabel, byDay, canResumeNow, homeGroups, needsYouRuns } from './homeGroups';
 import { testRun } from './testRun';
 
 const at = (hour: number) => `2026-12-01T${String(hour).padStart(2, '0')}:00:00.000Z`;
@@ -46,6 +46,21 @@ describe('homeGroups', () => {
     ];
     expect(homeGroups(runs, 'p2').flatMap((g) => g.runs.map((r) => r.id))).toEqual(['b']);
     expect(ids('done', runs)).toBeUndefined();
+  });
+});
+
+describe('byDay', () => {
+  it('names today and yesterday, and lists the newest day first', () => {
+    // Local times, so that the days are the same in every time zone.
+    const now = new Date(2026, 11, 22, 12).getTime();
+    const done = (id: string, day: number) =>
+      testRun(id, {
+        status: { kind: 'done', reason: 'merged', since: new Date(2026, 11, day, 9).toISOString() },
+      });
+    const days = byDay([done('unseen', 21), done('a', 22), done('b', 21), done('c', 3)], now);
+    expect(days.map((d) => d.runs.map((r) => r.id))).toEqual([['a'], ['unseen', 'b'], ['c']]);
+    expect(days.slice(0, 2).map((d) => d.day)).toEqual(['Today', 'Yesterday']);
+    expect(days[2]!.day).toContain('3');
   });
 });
 

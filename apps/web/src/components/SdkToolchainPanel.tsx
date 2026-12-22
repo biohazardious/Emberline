@@ -110,10 +110,10 @@ export function SdkToolchainPanel({
                       <Icon className="icon" aria-hidden="true" /> {sdk.label}
                     </strong>
                     {sdk.installed && sdk.version && (
-                      <span className="mono muted sdk-row-meta">{sdk.version}</span>
+                      <span className="muted sdk-row-meta">{sdk.version}</span>
                     )}
-                    <span className="mono muted sdk-row-meta">{tServer(sdk.sizeHint)}</span>
-                    <span className={`badge mono provider-status ${statusClass}`}>
+                    <span className="muted sdk-row-meta">{tServer(sdk.sizeHint)}</span>
+                    <span className={`badge provider-status ${statusClass}`}>
                       {sdk.installing ? ico(LoaderCircle, true) : sdk.installed ? ico(Check) : ico(CircleOff)}
                       <span>
                         {sdk.installing ? t('Working…') : sdk.installed ? t('Installed') : t('Not installed')}

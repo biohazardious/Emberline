@@ -1,5 +1,6 @@
 /** What Home shows: every run once, in the group of its status. */
 import { type Run, RUN_STATUS_KINDS, type RunStatusKind, runStatusAction } from '@emberline/protocol';
+import { dayName } from './time';
 import { t } from './i18n';
 
 /** Home lists this many finished runs until it is asked for all of them. */
@@ -33,6 +34,19 @@ export function homeGroups(runs: readonly Run[], projectId?: string | null): Hom
           : time(a) - time(b),
       ),
   })).filter((g) => g.runs.length > 0);
+}
+
+/** Finished work by the day it ended, the newest day first; within a day the order stays. */
+export function byDay(runs: readonly Run[], now: number): { day: string; runs: Run[] }[] {
+  const days = new Map<string, Run[]>();
+  for (const run of runs) {
+    const day = dayName(run.status.since, now);
+    days.set(day, [...(days.get(day) ?? []), run]);
+  }
+  const newest = (list: Run[]) => Math.max(...list.map(time));
+  return [...days]
+    .map(([day, list]) => ({ day, runs: list }))
+    .sort((a, b) => newest(b.runs) - newest(a.runs));
 }
 
 /** The one count: runs that only a person can move on, in every project. */

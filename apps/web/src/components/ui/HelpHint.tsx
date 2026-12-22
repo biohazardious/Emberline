@@ -1,3 +1,4 @@
+import { CircleHelp } from 'lucide-react';
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
@@ -67,7 +68,7 @@ export function HelpHint({ topic, children, className }: HelpHintProps) {
         onClick={() => setOpen((prev) => !prev)}
         onKeyDown={handleTriggerKeyDown}
       >
-        <span aria-hidden="true">?</span>
+        <CircleHelp className="icon" aria-hidden="true" />
       </button>
       {open && (
         <div id={popoverId} role="dialog" aria-label={ariaLabel} className="ui-help-popover">

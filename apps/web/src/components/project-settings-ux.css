@@ -1,6 +1,9 @@
 /* Project settings M6 layout and component styles. */
 
 .project-settings-page {
+  width: 100%;
+  max-width: 960px;
+  margin-inline: auto;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -18,10 +21,11 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 16px;
+  padding: 20px 24px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--surface);
+  box-shadow: var(--shadow-sm);
   min-width: 0;
 }
 
@@ -42,8 +46,8 @@
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: var(--text-md);
-  font-weight: 600;
+  font-size: var(--text-lg);
+  font-weight: 650;
   color: var(--text);
 }
 
@@ -59,9 +63,8 @@
   gap: 10px;
   padding: 12px;
   margin-top: 4px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg-elevated);
+  border-radius: var(--radius);
+  background: var(--surface-2);
   min-width: 0;
 }
 

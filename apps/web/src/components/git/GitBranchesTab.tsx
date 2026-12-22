@@ -356,44 +356,46 @@ export function GitBranchesTab({ projectId, status }: { projectId: string; statu
 
       {problem && <GitProblemBanner projectId={projectId} problem={problem} />}
 
-      <table className="git-branch-table">
-        <thead>
-          <tr>
-            <th>{t('Branch')}</th>
-            <th>{t('Kind')}</th>
-            <th>{t('Against {defaultBranch}', { defaultBranch: status.defaultBranch })}</th>
-            <th>{t('Origin')}</th>
-            <th>
-              <span className="sr-only">{t('Actions')}</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(row)}
-          {runBranches.length > 0 && (
+      <div className="git-branch-table-card">
+        <table className="git-branch-table">
+          <thead>
             <tr>
-              <td colSpan={5}>
-                <button
-                  type="button"
-                  className="link-btn git-run-toggle"
-                  aria-expanded={showRuns}
-                  onClick={() => setShowRuns((v) => !v)}
-                >
-                  {showRuns ? (
-                    <ChevronDown className="icon" aria-hidden />
-                  ) : (
-                    <ChevronRight className="icon" aria-hidden />
-                  )}
-                  {runBranches.length === 1
-                    ? t('{count} run branch', { count: runBranches.length })
-                    : t('{count} run branches', { count: runBranches.length })}
-                </button>
-              </td>
+              <th>{t('Branch')}</th>
+              <th>{t('Kind')}</th>
+              <th>{t('Against {defaultBranch}', { defaultBranch: status.defaultBranch })}</th>
+              <th>{t('Origin')}</th>
+              <th>
+                <span className="sr-only">{t('Actions')}</span>
+              </th>
             </tr>
-          )}
-          {showRuns && runBranches.map(row)}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map(row)}
+            {runBranches.length > 0 && (
+              <tr>
+                <td colSpan={5}>
+                  <button
+                    type="button"
+                    className="link-btn git-run-toggle"
+                    aria-expanded={showRuns}
+                    onClick={() => setShowRuns((v) => !v)}
+                  >
+                    {showRuns ? (
+                      <ChevronDown className="icon" aria-hidden />
+                    ) : (
+                      <ChevronRight className="icon" aria-hidden />
+                    )}
+                    {runBranches.length === 1
+                      ? t('{count} run branch', { count: runBranches.length })
+                      : t('{count} run branches', { count: runBranches.length })}
+                  </button>
+                </td>
+              </tr>
+            )}
+            {showRuns && runBranches.map(row)}
+          </tbody>
+        </table>
+      </div>
 
       {status.backups.length > 0 && (
         <section aria-label={t('Backups')}>

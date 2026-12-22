@@ -23,7 +23,8 @@
 
 .provider-row-main,
 .persona-route-row-main {
-  padding: 12px 14px;
+  min-height: 56px;
+  padding: 10px 0;
 }
 
 .providers-view,
@@ -97,9 +98,6 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-elevated);
 }
 
 .provider-row,
@@ -107,18 +105,15 @@
 .sdk-row {
   display: flex;
   flex-direction: column;
-  border-bottom: 1px solid var(--border);
 }
 
 .sdk-row {
-  gap: 10px;
-  padding: 12px 14px;
+  gap: 8px;
+  padding: 14px 0;
 }
 
-.provider-row:last-child,
-.persona-route-row:last-child,
-.sdk-row:last-child {
-  border-bottom: 0;
+:is(.provider-list, .persona-route-list, .sdk-list) > * + * {
+  border-top: 1px solid var(--line);
 }
 
 .provider-row-off .provider-row-name {
@@ -237,7 +232,7 @@
 }
 
 .provider-row-message {
-  margin: 0 14px 10px;
+  margin: 0 0 10px;
   padding: 6px 10px;
   border-radius: var(--radius-sm);
   border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border));
@@ -248,9 +243,10 @@
 
 .provider-details,
 .persona-route-details {
-  padding: 12px 14px 14px;
-  border-top: 1px solid var(--border);
-  background: var(--surface);
+  margin-bottom: 14px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
 }
 
 .provider-detail-heading {
@@ -260,10 +256,10 @@
 
 .provider-cmd-pill,
 .persona-model-meta {
-  padding: 4px 8px;
+  padding: 6px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--surface-2);
+  background: var(--surface);
 }
 
 .provider-key-field {

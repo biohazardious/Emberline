@@ -290,6 +290,10 @@ and its old address redirects.
   a backup is.
 - **Colour and type.** Colours, corners, fonts and the five text sizes come from the tokens in `styles/base.css`; no hex in new CSS, no
   `style={{…}}`. Ember is for the primary action and for Needs you. Monospace is for code, paths and ids. No box inside a box and no pill unless it carries a status.
+- **Cards.** What belongs together lies on one card: `--surface`, a `--border`, `--radius-lg` and `--shadow-sm` (`.ui-card`).
+  Its rows are parted by `--line`, never by boxes of their own. Lists, settings and forms are centred with a width that
+  reads well; the board, Git and code take the whole page. Cards and chosen options on a tinted ground use `--raised` on `--well`.
+  Buttons and fields in a row are equally high. A page or column with nothing in it says what goes there (`EmptyState`).
 - **Everyone can use it.** WCAG 2.2 AA in both themes, `prefers-reduced-motion`, visible focus, everything by keyboard.
   At 390 px no page scrolls sideways and a finger gets 44 px, around a small control rather than by stretching it.
 - **Settings have two levels.** Basic is what a person needs in the first week; Advanced is the rest. Every setting has one

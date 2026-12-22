@@ -39,10 +39,10 @@
 
 .ui-page-title {
   margin: 0;
-  font-size: var(--text-lg);
+  font-size: var(--text-xl);
   font-weight: 650;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
+  letter-spacing: -0.025em;
+  line-height: 1.3;
 }
 
 .ui-page-meta {
@@ -127,12 +127,11 @@
 }
 
 .ui-disclosure-panel {
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg-elevated);
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
   font-size: var(--text-xs);
-  line-height: 1.45;
+  line-height: 1.5;
   color: var(--muted);
 }
 
@@ -150,19 +149,13 @@
   width: 24px;
   height: 24px;
   border-radius: 999px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface-2);
   color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  line-height: 1;
+  font-size: var(--text-md);
 }
 
 .ui-help-trigger:hover,
 .ui-help-trigger[aria-expanded='true'] {
   color: var(--text);
-  border-color: var(--ember-1);
   background: var(--surface-hover);
 }
 
@@ -186,7 +179,56 @@
   font-size: var(--text-xs);
   font-weight: 400;
   line-height: 1.45;
-  box-shadow: 0 12px 28px color-mix(in srgb, var(--bg) 75%, transparent);
+  box-shadow: var(--shadow-md);
+}
+
+/* --- EmptyState and cards --------------------------------------------------- */
+
+.ui-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 56px 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  text-align: center;
+}
+
+.ui-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: var(--text-lg);
+}
+
+.ui-empty p {
+  margin: 0;
+  max-width: 52ch;
+}
+
+.ui-empty-title {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.ui-empty .actions {
+  margin-top: 12px;
+}
+
+/* Rows that belong together lie on one ground, parted by a light line. */
+.ui-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
 }
 
 /* --- Switch ---------------------------------------------------------------- */
@@ -214,7 +256,7 @@
   align-items: center;
   border: 1px solid var(--control);
   border-radius: 999px;
-  background: var(--surface-2);
+  background: var(--control);
   cursor: pointer;
   transition:
     background 0.15s ease,
@@ -231,8 +273,8 @@
 }
 
 .ui-switch.ui-switch-checked {
-  background: var(--text);
-  border-color: var(--text);
+  background: var(--ok);
+  border-color: var(--ok);
 }
 
 .ui-switch:disabled {
@@ -244,13 +286,13 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--muted);
+  background: var(--bg-elevated);
   transition: transform 0.15s ease;
 }
 
 .ui-switch.ui-switch-checked .ui-switch-thumb {
   transform: translateX(18px);
-  background: var(--bg);
+  background: var(--bg-elevated);
 }
 
 /* --- SettingRow ------------------------------------------------------------ */
@@ -258,9 +300,9 @@
 .ui-setting-row {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--border);
+  gap: 8px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
 }
 
 .ui-setting-row:last-child {
@@ -271,7 +313,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 16px;
+  gap: 12px 24px;
 }
 
 .ui-setting-copy {
@@ -334,7 +376,7 @@
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--bg-elevated);
-  box-shadow: 0 12px 32px color-mix(in srgb, var(--bg) 75%, transparent);
+  box-shadow: var(--shadow-md);
 }
 
 .ui-more-item {
@@ -416,10 +458,10 @@
   justify-content: space-between;
   gap: 10px 16px;
   padding: 10px 14px;
-  border: 1px solid color-mix(in srgb, var(--ember-1) 45%, var(--border));
-  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
   background: var(--bg-elevated);
-  box-shadow: 0 -4px 18px color-mix(in srgb, var(--bg) 65%, transparent);
+  box-shadow: var(--shadow-md);
 }
 
 .ui-save-bar-msg {
@@ -438,9 +480,12 @@
 /* --- Settings page shell --------------------------------------------------- */
 
 .settings-page {
+  width: 100%;
+  max-width: 1120px;
+  margin-inline: auto;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
 }
 
 /* --- Phone-width hit targets (>= 44px) ------------------------------------- */

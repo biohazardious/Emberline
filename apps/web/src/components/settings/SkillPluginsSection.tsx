@@ -66,7 +66,7 @@ export function SkillPluginsSection({
       <header className="settings-group-head settings-group-head-split">
         <div className="settings-group-title-row">
           <h2 id="skills-heading">{t('Skills')}</h2>
-          <span className="badge mono">
+          <span className="badge">
             {t('{activeSkillCount} of {count} on', { activeSkillCount, count: skills.length })}
           </span>
           <HelpHint topic={t('skills')}>

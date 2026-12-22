@@ -4,6 +4,16 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- A new look for every page, in both themes. Lists, settings and forms lie on cards in the middle of the page instead of thin lines at its left edge; buttons, fields and lists to choose from share one height and style; switches that are on are green, and each status has a clearer mark.
+- **Home** groups finished work by day and shows each run on one line with its task, project and time. **Running**, the board's empty columns and other empty places say what goes there.
+- The board's columns look alike, a milestone in the plan shows its progress as a bar, and **Git** shows commits, branches and the release on cards, with a diff that uses the height of the window.
+
+### Fixed
+
+- The browser no longer fills your Emberline password into **Settings → Local models**, from where it could have been sent to a model server as its key.
+
 ## [0.13.0] - 2026-12-22
 
 ### Added

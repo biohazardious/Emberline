@@ -1,9 +1,12 @@
 import type { Project, Run } from '@emberline/protocol';
+import { FolderGit2 } from 'lucide-react';
 import { Link } from 'wouter';
 import { ViewErrorBanner, ViewLoadingState } from '../components/ErrorBoundary';
 import '../components/home/home.css';
 import { UnfinishedImportNote } from '../components/ImportRecovery';
+import { ProjectTile } from '../components/ProjectTile';
 import { StatusMark } from '../components/RunStatus';
+import { EmptyState } from '../components/ui/EmptyState';
 import { PageHeader } from '../components/ui/PageHeader';
 import { projectPath } from '../projectPaths';
 import { projectRollup, rollupText } from '../projectRollup';
@@ -43,15 +46,15 @@ export function ProjectsPage({
           <ViewLoadingState label={t('Loading projects…')} />
         ))}
       {projects?.length === 0 && (
-        <p className="muted home-quiet">{t('No projects yet. Add one to give its tasks to an agent.')}</p>
+        <EmptyState icon={FolderGit2} title={t('No projects yet. Add one to give its tasks to an agent.')} />
       )}
       {projects && projects.length > 0 && (
-        <ul className="home-rows">
+        <ul className="home-rows home-card ui-card">
           {projects.map((p) => {
             const rollup = projectRollup(runs, p.id);
             return (
-              <li key={p.id} className="home-row">
-                <StatusMark kind={rollup.kind ?? 'done'} />
+              <li key={p.id} className="home-row project-row">
+                <ProjectTile name={p.name} />
                 <div className="home-row-main">
                   <Link href={projectPath(p.id)} className="home-row-title">
                     {p.name}
@@ -61,6 +64,7 @@ export function ProjectsPage({
                     <span className="mono">{p.repoUrl ?? p.path}</span>
                   </p>
                 </div>
+                {rollup.kind && <StatusMark kind={rollup.kind} />}
               </li>
             );
           })}
