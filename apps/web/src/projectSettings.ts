@@ -20,7 +20,10 @@ export const GATE_LABELS: Record<ProjectGateKey, { label: string; hint: string }
   antiSlopGate: { label: 'Anti-slop audit', hint: 'Block placeholder code and leftover debug output' },
   secretGuardGate: { label: 'Secret guard', hint: 'Block a merge or commit that contains credentials' },
   crossProviderCritic: { label: 'Cross-provider critic', hint: 'A second agent reviews each finished run' },
-  autoSyncToMain: { label: 'Auto-merge to main', hint: 'Merge a finished run into the main workspace' },
+  mergeWhenChecksPass: {
+    label: 'Merge when checks pass',
+    hint: 'Merge finished work into main and close its task, without waiting for you',
+  },
   requireCompletionSignal: {
     label: 'Require completion signal',
     hint: 'A stop is not "done" unless the agent called ticket_complete',

@@ -1207,7 +1207,7 @@ export function registerProjectRoutes(
     antiSlopGate: s.antiSlopGate,
     secretGuardGate: s.secretGuardGate,
     crossProviderCritic: s.crossProviderCritic,
-    autoSyncToMain: s.autoSyncToMain,
+    mergeWhenChecksPass: s.mergeWhenChecksPass,
     requireCompletionSignal: s.requireCompletionSignal,
   });
   const projectSettingsResponse = (projectId: string): ProjectSettingsResponse => ({

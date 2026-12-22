@@ -702,9 +702,9 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     }
     const candidates: UpgradeCandidate[] = [];
     for (const projectId of this.autoChainProjects) {
-      const { autoSyncToMain, autoMoveToDone } = effectiveFactorySettings(this.db, projectId);
-      // With neither, a pass that ended leaves its ticket in Review without an outcome too.
-      if (!autoSyncToMain && !autoMoveToDone) continue;
+      const { mergeWhenChecksPass } = effectiveFactorySettings(this.db, projectId);
+      // Without it, a pass that ended leaves its ticket in Review without an outcome too.
+      if (!mergeWhenChecksPass) continue;
       let reviewTickets: Ticket[];
       try {
         reviewTickets = this.list(projectId).filter((t) => t.status === 'review');
@@ -805,7 +805,6 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       liftedHolds = false,
     }: { finalizing?: boolean; cutOff: Map<string, PendingPipeline>; liftedHolds?: boolean },
   ): void {
-    const { autoMoveToDone } = getFactorySettings(this.db);
     for (const reviewTicket of this.list(projectId).filter((t) => t.status === 'review')) {
       const latestRun = this.runs.latestRunForTicket(reviewTicket.id);
       const wasCutOff = latestRun !== undefined && cutOff.has(latestRun.id);
@@ -829,7 +828,6 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       if (outcome === 'held' && !(wasCutOff && this.pendingFixRequest(latestRun) !== null)) continue;
       if (outcome === 'merged') {
         // Merged, but the move to Done was cut off.
-        if (!autoMoveToDone) continue;
         try {
           this.moveToTop(reviewTicket.id, 'done');
         } catch {
@@ -1250,7 +1248,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     }
 
     // Finalize any tickets left in 'review' with a completed run (e.g. if core restarted mid-pipeline)
-    if (fSettings.autoMoveToDone && !only) {
+    if (!only && effectiveFactorySettings(this.db, projectId).mergeWhenChecksPass) {
       this.finalizeLeftoverReviews(projectId, {
         finalizing: true,
         cutOff: this.pendingPipelineRuns(),
@@ -1709,7 +1707,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     let mergeBlocked = blockedBy.size > 0;
     if (
       !mergeBlocked &&
-      fSettings.autoSyncToMain &&
+      fSettings.mergeWhenChecksPass &&
       run.worktreePath &&
       run.worktreePath !== projectRow.path
     ) {
@@ -1757,7 +1755,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     // 4. Auto-move completed factory ticket to Done when enabled (keep it in Review when the merge was
     //    blocked by Secret Guard or refused because of conflicts, so a human resolves it).
     let movedToDone = false;
-    if (!mergeBlocked && fSettings.autoMoveToDone && run.ticketId) {
+    if (!mergeBlocked && fSettings.mergeWhenChecksPass && run.ticketId) {
       try {
         this.moveToTop(run.ticketId, 'done');
         movedToDone = true;

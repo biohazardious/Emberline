@@ -627,7 +627,7 @@ describe('a lifted review hold keeps a run in the factory only until the next ou
   });
 
   it('after an unblocked, accepted pass with merging off, a follow-up in a quiet project is not piped', async () => {
-    await api('PATCH', '/api/factory/settings', { autoSyncToMain: false, autoMoveToDone: false });
+    await api('PATCH', '/api/factory/settings', { mergeWhenChecksPass: false });
     const { project, ticket, run, token } = await factoryTicket();
     const c = await comment(run, 'blocking');
     const passes = trackPipelines();

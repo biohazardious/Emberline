@@ -96,7 +96,7 @@ export const ProjectGateOverrides = z
     antiSlopGate: z.boolean().optional(),
     secretGuardGate: z.boolean().optional(),
     crossProviderCritic: z.boolean().optional(),
-    autoSyncToMain: z.boolean().optional(),
+    mergeWhenChecksPass: z.boolean().optional(),
     requireCompletionSignal: z.boolean().optional(),
   })
   .strict();
@@ -383,7 +383,7 @@ export const PROJECT_GATE_KEYS = [
   'antiSlopGate',
   'secretGuardGate',
   'crossProviderCritic',
-  'autoSyncToMain',
+  'mergeWhenChecksPass',
   'requireCompletionSignal',
 ] as const;
 export type ProjectGateKey = (typeof PROJECT_GATE_KEYS)[number];
@@ -395,7 +395,7 @@ export const ProjectGateUpdates = z
     antiSlopGate: z.boolean().nullable().optional(),
     secretGuardGate: z.boolean().nullable().optional(),
     crossProviderCritic: z.boolean().nullable().optional(),
-    autoSyncToMain: z.boolean().nullable().optional(),
+    mergeWhenChecksPass: z.boolean().nullable().optional(),
     requireCompletionSignal: z.boolean().nullable().optional(),
   })
   .strict();
@@ -408,7 +408,7 @@ const GateValues = z.object({
   antiSlopGate: z.boolean(),
   secretGuardGate: z.boolean(),
   crossProviderCritic: z.boolean(),
-  autoSyncToMain: z.boolean(),
+  mergeWhenChecksPass: z.boolean(),
   requireCompletionSignal: z.boolean(),
 });
 

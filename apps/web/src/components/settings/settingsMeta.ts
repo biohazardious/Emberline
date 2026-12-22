@@ -107,7 +107,7 @@ export interface AutopilotDraft {
   themePref: ThemeMode;
   autoPickupReady: boolean;
   autoPickupBacklog: boolean;
-  autoSyncToMain: boolean;
+  mergeWhenChecksPass: boolean;
   autoResolveAdditiveConflicts: boolean;
   serializeOverlappingTickets: boolean;
   selfHealingBuildGate: boolean;
@@ -115,7 +115,6 @@ export interface AutopilotDraft {
   secretGuardGate: boolean;
   requireCompletionSignal: boolean;
   crossProviderCritic: boolean;
-  autoMoveToDone: boolean;
   maxTicketDepth: number;
   maxParallelTickets: string;
   buildOutputsQuotaGb: string;

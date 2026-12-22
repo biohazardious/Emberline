@@ -112,7 +112,7 @@ describe('gate controls', () => {
       antiSlopGate: true,
       secretGuardGate: false,
       crossProviderCritic: false,
-      autoSyncToMain: true,
+      mergeWhenChecksPass: true,
       requireCompletionSignal: true,
     },
     global: {
@@ -120,7 +120,7 @@ describe('gate controls', () => {
       antiSlopGate: false,
       secretGuardGate: true,
       crossProviderCritic: false,
-      autoSyncToMain: true,
+      mergeWhenChecksPass: true,
       requireCompletionSignal: true,
     },
   };
@@ -128,7 +128,7 @@ describe('gate controls', () => {
   it('maps overrides to a choice', () => {
     expect(gateChoice(settings.gates, 'secretGuardGate')).toBe('off');
     expect(gateChoice(settings.gates, 'antiSlopGate')).toBe('on');
-    expect(gateChoice(settings.gates, 'autoSyncToMain')).toBe('inherit');
+    expect(gateChoice(settings.gates, 'mergeWhenChecksPass')).toBe('inherit');
   });
 
   it('labels Inherit with the global value', () => {

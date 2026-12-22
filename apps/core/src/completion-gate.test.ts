@@ -390,7 +390,7 @@ describe('completion gate', () => {
   });
 
   it('without merge and Done (both off), an accepted signal ends the hold: a later follow-up is not piped or paged', async () => {
-    await api('PATCH', '/api/factory/settings', { autoSyncToMain: false, autoMoveToDone: false });
+    await api('PATCH', '/api/factory/settings', { mergeWhenChecksPass: false });
     const { project, ticket, run } = await factoryTicket();
     const passes = trackPipelines();
     // Keep the CLI open after the step, so a person can continue the session.

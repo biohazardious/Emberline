@@ -11,34 +11,27 @@ export function MergingAndCommitSection({
   onChangeDraft: (patch: Partial<AutopilotDraft>) => void;
 }) {
   const mergingOnCount =
-    Number(draft.autoSyncToMain) +
+    Number(draft.mergeWhenChecksPass) +
     Number(draft.autoResolveAdditiveConflicts) +
-    Number(draft.serializeOverlappingTickets) +
-    Number(draft.autoMoveToDone);
+    Number(draft.serializeOverlappingTickets);
 
   return (
     <>
       <section className="settings-group" aria-labelledby="automation-merging-heading">
         <header className="settings-group-head">
           <h2 id="automation-merging-heading">Merging</h2>
-          <span className="badge mono">{mergingOnCount} of 4 on</span>
+          <span className="badge mono">{mergingOnCount} of 3 on</span>
         </header>
         <div className="settings-group-rows">
           <SettingRow
-            label="Merge finished work into main"
-            summary="Merges each completed branch into the main workspace with git."
-            details={
-              <>
-                Merges into <code>/workspaces/&lt;slug&gt;</code> so subsequent specialists and the Live Demo
-                stay up to date. Conflicts keep the ticket in Review; untracked files such as{' '}
-                <code>.env</code> are never touched.
-              </>
-            }
+            label="Merge when checks pass"
+            summary="Finished work that passes every check is merged into main and its task is done, without waiting for you."
+            details="Off: finished work waits in Ready to review until you merge it. On: work with conflicts, blocking comments or a failed check still waits for you."
             control={
               <Switch
-                checked={draft.autoSyncToMain}
-                onChange={(autoSyncToMain) => onChangeDraft({ autoSyncToMain })}
-                ariaLabel="Merge finished work into main"
+                checked={draft.mergeWhenChecksPass}
+                onChange={(mergeWhenChecksPass) => onChangeDraft({ mergeWhenChecksPass })}
+                ariaLabel="Merge when checks pass"
               />
             }
           />
@@ -65,24 +58,6 @@ export function MergingAndCommitSection({
                 checked={draft.serializeOverlappingTickets}
                 onChange={(serializeOverlappingTickets) => onChangeDraft({ serializeOverlappingTickets })}
                 ariaLabel="Serialize overlapping tickets"
-              />
-            }
-          />
-
-          <SettingRow
-            label="Move verified tickets to Done"
-            summary="Moves factory tickets to Done once their build and merge succeed."
-            details={
-              <>
-                Advances verified pipeline tickets directly to the <code>Done</code> column without waiting in
-                Review.
-              </>
-            }
-            control={
-              <Switch
-                checked={draft.autoMoveToDone}
-                onChange={(autoMoveToDone) => onChangeDraft({ autoMoveToDone })}
-                ariaLabel="Move verified tickets to Done"
               />
             }
           />

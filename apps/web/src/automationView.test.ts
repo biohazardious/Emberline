@@ -39,7 +39,7 @@ afterEach(async () => {
 });
 
 describe('Automation view (Settings → Automation)', () => {
-  it('renders all 16 controls under grouped headings with n-of-m switch counts, toggles one control per group, clamps numbers onBlur, and saves the full PATCH payload', async () => {
+  it('renders all 15 controls under grouped headings with n-of-m switch counts, toggles one control per group, clamps numbers onBlur, and saves the full PATCH payload', async () => {
     const savedPatches: Record<string, unknown>[] = [];
     const themeChanges: Array<'dark' | 'light'> = [];
     const initial = makeSettings();
@@ -77,7 +77,7 @@ describe('Automation view (Settings → Automation)', () => {
 
     expect(view.container.textContent).toContain('1 of 2 on');
     expect(view.container.textContent).toContain('4 of 5 on');
-    expect(view.container.textContent).toContain('4 of 4 on');
+    expect(view.container.textContent).toContain('3 of 3 on');
 
     // 1. Appearance: switch theme to Light via segmented radio control
     const lightRadio = view.container.querySelector<HTMLButtonElement>(
@@ -120,14 +120,14 @@ describe('Automation view (Settings → Automation)', () => {
     expect(diffAuditSwitch.getAttribute('aria-checked')).toBe('false');
     expect(view.container.textContent).toContain('3 of 5 on');
 
-    // 4. Merging: toggle "Move verified tickets to Done"
-    const moveDoneSwitch = view.container.querySelector<HTMLButtonElement>(
-      'button[role="switch"][aria-label="Move verified tickets to Done"]',
+    // 4. Merging: toggle "Merge when checks pass"
+    const mergeSwitch = view.container.querySelector<HTMLButtonElement>(
+      'button[role="switch"][aria-label="Merge when checks pass"]',
     )!;
-    expect(moveDoneSwitch.getAttribute('aria-checked')).toBe('true');
-    await click(moveDoneSwitch);
-    expect(moveDoneSwitch.getAttribute('aria-checked')).toBe('false');
-    expect(view.container.textContent).toContain('3 of 4 on');
+    expect(mergeSwitch.getAttribute('aria-checked')).toBe('true');
+    await click(mergeSwitch);
+    expect(mergeSwitch.getAttribute('aria-checked')).toBe('false');
+    expect(view.container.textContent).toContain('2 of 3 on');
 
     // 5. Storage: test clamping on "Build outputs archive (GB)"
     const quotaInput = view.container.querySelector<HTMLInputElement>('#setting-build-outputs-quota')!;
@@ -162,10 +162,9 @@ describe('Automation view (Settings → Automation)', () => {
       secretGuardGate: true,
       requireCompletionSignal: true,
       crossProviderCritic: false,
-      autoSyncToMain: true,
+      mergeWhenChecksPass: false,
       autoResolveAdditiveConflicts: true,
       serializeOverlappingTickets: true,
-      autoMoveToDone: false,
       buildOutputsQuotaGb: 0.5,
       commitIdentity: { name: 'Ada Lovelace', email: 'ada@emberline.dev' },
     });
@@ -194,7 +193,7 @@ describe('Automation view (Settings → Automation)', () => {
     const disclosureTriggers = [
       ...view.container.querySelectorAll<HTMLButtonElement>('.ui-disclosure-trigger'),
     ];
-    expect(disclosureTriggers.length).toBe(15);
+    expect(disclosureTriggers.length).toBe(14);
     for (const btn of disclosureTriggers) {
       await click(btn);
     }
@@ -240,7 +239,7 @@ describe('MCP and skills view (Settings → MCP and skills)', () => {
     await waitFor(() => expect(view.container.textContent).toContain('MCP servers'));
     expect(view.container.textContent).toContain('1 of 6 on');
     expect(view.container.textContent).toContain('Skills');
-    expect(view.container.textContent).toContain('4 of 4 on');
+    expect(view.container.textContent).toContain('3 of 3 on');
 
     // Toggle Context7 MCP server on
     const context7Switch = view.container.querySelector<HTMLButtonElement>(

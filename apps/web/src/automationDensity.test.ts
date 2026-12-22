@@ -102,7 +102,7 @@ describe('AC-6.5 Settings → Automation and MCP and skills density budget (<= 6
     const labels = [...autoView.container.querySelectorAll('.ui-setting-label')].map(
       (l) => l.textContent?.trim() ?? '',
     );
-    expect(labels).toHaveLength(16);
+    expect(labels).toHaveLength(15);
     for (const label of labels) {
       expect(label.split(/\s+/).length).toBeLessThanOrEqual(5);
       expect(label).not.toContain('&');
@@ -114,7 +114,7 @@ describe('AC-6.5 Settings → Automation and MCP and skills density budget (<= 6
     const summaries = [...autoView.container.querySelectorAll('.ui-setting-summary')].map(
       (s) => s.textContent?.trim() ?? '',
     );
-    expect(summaries).toHaveLength(16);
+    expect(summaries).toHaveLength(15);
     for (const summary of summaries) {
       // At most one sentence (no internal sentence break followed by another sentence)
       expect(summary).not.toMatch(/[.!?]\s+[A-Z]/);

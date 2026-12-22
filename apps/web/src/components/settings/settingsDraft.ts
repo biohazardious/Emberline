@@ -38,7 +38,7 @@ export function autopilotDraftFrom(
     themePref: settings?.theme ?? fallbackTheme,
     autoPickupReady: settings?.autoPickupReady ?? true,
     autoPickupBacklog: settings?.autoPickupBacklog ?? false,
-    autoSyncToMain: settings?.autoSyncToMain ?? true,
+    mergeWhenChecksPass: settings?.mergeWhenChecksPass ?? true,
     autoResolveAdditiveConflicts: settings?.autoResolveAdditiveConflicts ?? true,
     serializeOverlappingTickets: settings?.serializeOverlappingTickets ?? true,
     selfHealingBuildGate: settings?.selfHealingBuildGate ?? true,
@@ -46,7 +46,6 @@ export function autopilotDraftFrom(
     secretGuardGate: settings?.secretGuardGate ?? true,
     requireCompletionSignal: settings?.requireCompletionSignal ?? true,
     crossProviderCritic: settings?.crossProviderCritic ?? false,
-    autoMoveToDone: settings?.autoMoveToDone ?? true,
     maxTicketDepth: settings?.maxTicketDepth ?? 3,
     maxAutoRunsPerDay: settings?.maxAutoRunsPerProjectPerDay ?? 40,
     maxParallelTickets: String(settings?.maxParallelTicketsPerProject ?? 2),
@@ -104,7 +103,7 @@ export function isAutopilotDirty(draft: AutopilotDraft, settings: FactorySetting
     draft.themePref !== saved.themePref ||
     draft.autoPickupReady !== saved.autoPickupReady ||
     draft.autoPickupBacklog !== saved.autoPickupBacklog ||
-    draft.autoSyncToMain !== saved.autoSyncToMain ||
+    draft.mergeWhenChecksPass !== saved.mergeWhenChecksPass ||
     draft.autoResolveAdditiveConflicts !== saved.autoResolveAdditiveConflicts ||
     draft.serializeOverlappingTickets !== saved.serializeOverlappingTickets ||
     draft.selfHealingBuildGate !== saved.selfHealingBuildGate ||
@@ -112,7 +111,6 @@ export function isAutopilotDirty(draft: AutopilotDraft, settings: FactorySetting
     draft.secretGuardGate !== saved.secretGuardGate ||
     draft.requireCompletionSignal !== saved.requireCompletionSignal ||
     draft.crossProviderCritic !== saved.crossProviderCritic ||
-    draft.autoMoveToDone !== saved.autoMoveToDone ||
     draft.maxTicketDepth !== saved.maxTicketDepth ||
     draft.maxAutoRunsPerDay !== saved.maxAutoRunsPerDay ||
     clampParallel(draft.maxParallelTickets) !== clampParallel(saved.maxParallelTickets) ||
@@ -268,7 +266,7 @@ export function buildSettingsPatch(
     theme: autopilot.themePref,
     autoPickupReady: autopilot.autoPickupReady,
     autoPickupBacklog: autopilot.autoPickupBacklog,
-    autoSyncToMain: autopilot.autoSyncToMain,
+    mergeWhenChecksPass: autopilot.mergeWhenChecksPass,
     autoResolveAdditiveConflicts: autopilot.autoResolveAdditiveConflicts,
     serializeOverlappingTickets: autopilot.serializeOverlappingTickets,
     selfHealingBuildGate: autopilot.selfHealingBuildGate,
@@ -276,7 +274,6 @@ export function buildSettingsPatch(
     secretGuardGate: autopilot.secretGuardGate,
     requireCompletionSignal: autopilot.requireCompletionSignal,
     crossProviderCritic: autopilot.crossProviderCritic,
-    autoMoveToDone: autopilot.autoMoveToDone,
     maxTicketDepth: autopilot.maxTicketDepth,
     maxAutoRunsPerProjectPerDay: autopilot.maxAutoRunsPerDay,
     maxParallelTicketsPerProject: clampParallel(autopilot.maxParallelTickets),

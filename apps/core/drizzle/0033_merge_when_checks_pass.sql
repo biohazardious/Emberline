@@ -1,0 +1,3 @@
+-- "Merge finished work into main" and "Move verified tickets to Done" became one switch. What decided the merge decides it still.
+UPDATE `settings` SET `value` = json_remove(json_set(`value`, '$.mergeWhenChecksPass', json(CASE json_extract(`value`, '$.autoSyncToMain') WHEN 0 THEN 'false' ELSE 'true' END)), '$.autoSyncToMain', '$.autoMoveToDone') WHERE `key` = 'factory.settings' AND json_type(`value`) = 'object';--> statement-breakpoint
+UPDATE `project_settings` SET `settings` = json_remove(json_set(`settings`, '$.gates.mergeWhenChecksPass', json(CASE json_extract(`settings`, '$.gates.autoSyncToMain') WHEN 0 THEN 'false' ELSE 'true' END)), '$.gates.autoSyncToMain') WHERE json_type(`settings`, '$.gates.autoSyncToMain') IN ('true', 'false');

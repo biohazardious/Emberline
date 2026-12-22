@@ -51,7 +51,7 @@ describe('effective gates', () => {
   });
 
   it('keeps global-only settings global', async () => {
-    await patch('a', { gates: { autoSyncToMain: false } });
+    await patch('a', { gates: { mergeWhenChecksPass: false } });
     expect(effectiveFactorySettings(t.db, 'a').maxTicketDepth).toBe(
       effectiveFactorySettings(t.db, 'b').maxTicketDepth,
     );
@@ -61,11 +61,11 @@ describe('effective gates', () => {
 describe('PATCH /api/projects/:id/settings', () => {
   it('reports overrides, effective and global values', async () => {
     await patch('a', { gates: { secretGuardGate: false } });
-    updateFactorySettings(t.db, { autoSyncToMain: false });
+    updateFactorySettings(t.db, { mergeWhenChecksPass: false });
     const s = await get('a');
     expect(s.gates).toEqual({ secretGuardGate: false });
     expect(s.effective.secretGuardGate).toBe(false);
-    expect(s.effective.autoSyncToMain).toBe(false);
+    expect(s.effective.mergeWhenChecksPass).toBe(false);
     expect(s.global.secretGuardGate).toBe(true);
     expect((await get('b')).gates).toEqual({});
   });

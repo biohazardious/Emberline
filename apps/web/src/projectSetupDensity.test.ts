@@ -92,7 +92,7 @@ const gateSettings: ProjectSettingsResponse = {
     antiSlopGate: true,
     secretGuardGate: false,
     crossProviderCritic: false,
-    autoSyncToMain: true,
+    mergeWhenChecksPass: true,
     requireCompletionSignal: true,
   },
   global: {
@@ -100,7 +100,7 @@ const gateSettings: ProjectSettingsResponse = {
     antiSlopGate: false,
     secretGuardGate: true,
     crossProviderCritic: false,
-    autoSyncToMain: true,
+    mergeWhenChecksPass: true,
     requireCompletionSignal: true,
   },
 };
@@ -210,7 +210,7 @@ function installRoutes(overrides: Record<string, (body?: unknown) => unknown> = 
         antiSlopGate: true,
         secretGuardGate: true,
         crossProviderCritic: false,
-        autoSyncToMain: true,
+        mergeWhenChecksPass: true,
         requireCompletionSignal: true,
         personaRoutes: {},
       }),

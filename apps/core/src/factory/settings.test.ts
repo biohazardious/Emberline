@@ -13,7 +13,7 @@ afterEach(async () => {
 
 describe('conflict self-heal settings', () => {
   it('reads true for both flags from a stored row written before they existed', () => {
-    const value = { autoSyncToMain: true, maxParallelTicketsPerProject: 3 };
+    const value = { mergeWhenChecksPass: true, maxParallelTicketsPerProject: 3 };
     t.db
       .insert(settings)
       .values({ key: 'factory.settings', value })

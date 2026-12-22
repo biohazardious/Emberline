@@ -262,12 +262,11 @@ export const FactorySettings = z.object({
   quotaPolicy: QuotaPolicy.default({ newRuns: 'wait', inFlight: 'wait' }),
   autoPickupReady: z.boolean().default(true),
   autoPickupBacklog: z.boolean().default(false),
-  autoSyncToMain: z.boolean().default(true),
+  mergeWhenChecksPass: z.boolean().default(true),
   selfHealingBuildGate: z.boolean().default(true),
   antiSlopGate: z.boolean().default(true),
   secretGuardGate: z.boolean().default(true),
   crossProviderCritic: z.boolean().default(false),
-  autoMoveToDone: z.boolean().default(true),
   /**
    * Guardrails against runaway factories (S16): how many generations of agent-created tickets
    * may follow a human ticket, and how many runs auto-dispatch may start per project per 24 h
@@ -328,12 +327,11 @@ export const UpdateFactorySettingsBody = z
     quotaPolicy: QuotaPolicy.partial(),
     autoPickupReady: z.boolean(),
     autoPickupBacklog: z.boolean(),
-    autoSyncToMain: z.boolean(),
+    mergeWhenChecksPass: z.boolean(),
     selfHealingBuildGate: z.boolean(),
     antiSlopGate: z.boolean(),
     secretGuardGate: z.boolean(),
     crossProviderCritic: z.boolean(),
-    autoMoveToDone: z.boolean(),
     maxTicketDepth: z.number().int().min(1).max(10),
     maxAutoRunsPerProjectPerDay: z.number().int().min(0).max(1000),
     maxParallelTicketsPerProject: z.number().int().min(1).max(4),
