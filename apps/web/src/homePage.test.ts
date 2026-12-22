@@ -282,10 +282,10 @@ describe('Home: the bulk actions', () => {
   });
 });
 
-describe('Home: watch several', () => {
+describe('Running', () => {
   it('shows a pane per running agent, with a line to steer it', async () => {
     const ended = testRun('c', { endedAt: '2026-12-01T10:00:00.000Z', status: { kind: 'done' } });
-    await renderDom(page([testRun('a'), testRun('b'), ended]), { path: '/?view=watch' });
+    await renderDom(page([testRun('a'), testRun('b'), ended], { running: true }), { path: '/running' });
     expect(document.querySelectorAll('.watch-pane')).toHaveLength(2);
     await typeInto(
       document.querySelector<HTMLInputElement>('input[aria-label="Message to Run a"]')!,
@@ -295,7 +295,33 @@ describe('Home: watch several', () => {
     await waitFor(() =>
       expect(posts[0]).toMatchObject({ path: '/api/runs/a/prompt', body: { text: 'Go on' } }),
     );
-    await click(getButton('Show as list'));
-    expect(document.querySelectorAll('.watch-pane')).toHaveLength(0);
+    // Finished work is Home's.
+    expect(textOf()).not.toContain('Run c');
+  });
+
+  it('is a list with the agent of each run on a phone', async () => {
+    const wide = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('820px'),
+      addEventListener: noop,
+      removeEventListener: noop,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      await renderDom(page([testRun('a', { agent: 'claude', model: 'opus' })], { running: true }), {
+        path: '/running',
+      });
+      expect(document.querySelectorAll('.watch-pane')).toHaveLength(0);
+      const row = document.querySelector('.home-row')!.textContent;
+      expect(row).toContain('Run a');
+      expect(row).toContain('Alpha');
+      expect(row).toContain('opus');
+    } finally {
+      window.matchMedia = wide;
+    }
+  });
+
+  it('says so when nothing runs', async () => {
+    await renderDom(page([], { running: true }), { path: '/running' });
+    expect(textOf()).toContain('No agent is running right now.');
   });
 });

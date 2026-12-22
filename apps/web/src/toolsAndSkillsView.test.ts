@@ -58,8 +58,7 @@ describe('Settings, Tools and skills', () => {
       { path: '/settings?tab=mcp_plugins' },
     );
 
-    await waitFor(() => expect(view.container.textContent).toContain('MCP servers'));
-    expect(view.container.textContent).toContain('1 of 6 on');
+    await waitFor(() => expect(view.container.textContent).toContain('1 of 6 on'));
     expect(view.container.textContent).toContain('Skills');
     expect(view.container.textContent).toContain('4 of 4 on');
 

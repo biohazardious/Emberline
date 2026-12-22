@@ -1,3 +1,7 @@
+import { ArrowLeft } from 'lucide-react';
+import { NARROW, useMediaQuery } from '../../hooks/mediaQuery';
+import { useOverlayParam } from '../../hooks/navigation';
+import { useScrollTurns } from '../../hooks/scrollTurns';
 import type { GitCommitDetail, GitCommitsPage, GitFileDiff, GitPageStatus } from '@emberline/protocol';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
@@ -93,7 +97,12 @@ export function GitCommitsTab({ projectId, status }: { projectId: string; status
   const commits = [
     ...new Map((list.data?.pages ?? []).flatMap((p) => p.commits).map((c) => [c.sha, c])).values(),
   ];
-  const sha = picked ?? commits[0]?.sha ?? null;
+  // On a phone the list and a commit take turns.
+  const narrow = useMediaQuery(NARROW);
+  const [commitParam, openCommit, closeCommit] = useOverlayParam('commit');
+  const commitOpen = narrow && commitParam !== null;
+  const turns = useScrollTurns(commitOpen);
+  const sha = (commitOpen ? commitParam : picked) ?? commits[0]?.sha ?? null;
   // Only the working branch goes back, and only to an earlier commit of its own.
   const canRollBack = ref === null && sha !== null && commits.length > 0 && sha !== commits[0]!.sha;
   const [rollingBack, setRollingBack] = useState(false);
@@ -165,9 +174,9 @@ export function GitCommitsTab({ projectId, status }: { projectId: string; status
 
   return (
     <>
-      {picker}
-      <div className="git-commits">
-        <div className="git-commit-list">
+      {!commitOpen && picker}
+      <div ref={turns} className="git-commits">
+        <div className="git-commit-list" hidden={commitOpen}>
           <ul>
             {commits.map((c) => (
               <li
@@ -178,7 +187,10 @@ export function GitCommitsTab({ projectId, status }: { projectId: string; status
                   type="button"
                   className="commit-row-main"
                   aria-current={c.sha === sha ? 'true' : undefined}
-                  onClick={() => setPick({ branch: status.workingBranch, ref, sha: c.sha })}
+                  onClick={() => {
+                    setPick({ branch: status.workingBranch, ref, sha: c.sha });
+                    if (narrow) openCommit(c.sha);
+                  }}
                 >
                   <span className="commit-subject">{c.subject}</span>
                   <span className="commit-meta">
@@ -213,7 +225,13 @@ export function GitCommitsTab({ projectId, status }: { projectId: string; status
             </button>
           )}
         </div>
-        <div className="git-commit-detail">
+        <div className="git-commit-detail" hidden={narrow && !commitOpen}>
+          {commitOpen && (
+            <button type="button" className="btn btn-sm btn-ghost turn-back" onClick={() => closeCommit()}>
+              <ArrowLeft className="icon" aria-hidden />
+              Commits
+            </button>
+          )}
           {detail.data === undefined ? (
             <SectionState
               loading={detail.isPending}

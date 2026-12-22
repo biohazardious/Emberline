@@ -123,7 +123,9 @@ describe('the settings page', () => {
     expect(container.querySelector('h1')?.textContent).toBe('Settings');
     const groups = [...container.querySelectorAll('.settings-nav-list section')].map((group) => [
       group.querySelector('h2')?.textContent,
-      ...[...group.querySelectorAll('a')].map((a) => a.textContent?.trim()),
+      ...[...group.querySelectorAll('a')].map(
+        (a) => a.querySelector('.settings-nav-label')?.firstChild?.textContent,
+      ),
     ]);
     expect(groups).toEqual([
       [
@@ -138,9 +140,28 @@ describe('the settings page', () => {
       ],
       ['Advanced', 'Checks and limits', 'Agent per persona', 'Tools and skills', 'Project SDKs', 'Docker'],
     ]);
-    expect(container.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('General');
-    // A phone has one select in place of the list.
-    expect(container.querySelectorAll('.settings-nav-select option')).toHaveLength(SETTINGS_SECTIONS.length);
+    expect(
+      container.querySelector('[aria-current="page"] .settings-nav-label')?.firstChild?.textContent,
+    ).toBe('General');
+  });
+
+  it('on a phone titles an open section, and its back button returns to the list', async () => {
+    vi.mocked(api).mockImplementation(defaultRoutes());
+    const wide = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('860px'),
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      const { container } = await open('/settings?tab=quota&setting=Usage%20limits');
+      expect(container.querySelector('h1')?.textContent).toBe('Usage limits');
+      await click(container.querySelector('[aria-label="Back to Settings"]')!);
+      expect(container.querySelector('h1')?.textContent).toBe('Settings');
+      expect(window.location.pathname + window.location.search).toBe('/settings');
+    } finally {
+      window.matchMedia = wide;
+    }
   });
 
   it.each([

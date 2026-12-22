@@ -226,6 +226,38 @@ describe('AC-6.5 word density budgets for BoardHeaderSection and TicketDrawer', 
 });
 
 describe('Board header MoreMenu, export dialog, and drawer disclosures', () => {
+  it('shows the newest finished tasks first, and the rest when asked', async () => {
+    const finished = Array.from({ length: 12 }, (_, i) => ({
+      ...tReady,
+      id: `d${i + 1}`,
+      key: `EMB-${100 + i + 1}`,
+      title: `Finished ${i + 1}`,
+      status: 'done' as const,
+      position: i + 1,
+    }));
+    vi.mocked(api).mockImplementation(
+      apiRoutes({
+        'GET /api/projects': () => [project],
+        'GET /api/runs': () => [],
+        'GET /api/factory/claude-usage': () => ({ authenticated: false }),
+        'GET /api/factory/settings': () => makeSettings(),
+        'GET /api/projects/p1/worktree-config': () => ({ configured: false, entries: [] }),
+        'GET /api/projects/p1/tickets': () => finished,
+      }),
+    );
+    const { container } = await renderDom(createElement(BoardPage, { projectId: 'p1' }), {
+      path: '/projects/p1/tasks',
+    });
+    const keys = () =>
+      [...container.querySelectorAll('#col-done .card-key')].map((el) => el.textContent?.trim());
+    await waitFor(() => expect(keys()).toHaveLength(10));
+    expect(keys()[0]).toBe('EMB-112');
+    expect(container.querySelector('#col-done .board-count')?.textContent).toBe('12');
+    await click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Show all 12')!);
+    expect(keys()).toHaveLength(12);
+    expect(keys().at(-1)).toBe('EMB-101');
+  });
+
   it('keeps importing, exporting and starter tasks behind More', async () => {
     let seeded = 0;
     vi.mocked(api).mockImplementation(

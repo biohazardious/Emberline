@@ -1,5 +1,7 @@
+import { ChevronRight } from 'lucide-react';
 import { type KeyboardEvent as ReactKeyboardEvent, useState } from 'react';
 import { Link, useLocation } from 'wouter';
+import { overlayState } from '../../hooks/navigation';
 import { ico } from '../SectionState';
 import {
   searchSettings,
@@ -9,6 +11,9 @@ import {
   type SettingsTab,
 } from './sections';
 import './settings-page.css';
+
+/** So that Back returns from a section to the list of them. */
+const OPENED = overlayState('tab');
 
 const LEVELS = [
   { id: 'basic', label: 'Basic' },
@@ -26,11 +31,18 @@ function SectionLinks({
 }) {
   return (
     <ul>
-      {sections.map(({ id, label, icon }) => (
+      {sections.map(({ id, label, icon, settings }) => (
         <li key={id}>
-          <Link href={settingsPath(id)} aria-current={active === id ? 'page' : undefined}>
-            {ico(icon)} {label}
+          <Link href={settingsPath(id)} state={OPENED} aria-current={active === id ? 'page' : undefined}>
+            {ico(icon)}
+            <span className="settings-nav-label">
+              {label}
+              {settings[0]?.label !== label && (
+                <span className="muted settings-nav-hint">{settings.map((s) => s.label).join(', ')}</span>
+              )}
+            </span>
             {unsaved.includes(id) && <span className="settings-nav-unsaved">Not saved</span>}
+            <ChevronRight className="icon settings-nav-go" aria-hidden />
           </Link>
         </li>
       ))}
@@ -50,7 +62,7 @@ function SearchHits({ query, onPick }: { query: string; onPick: () => void }) {
       <ul>
         {hits.map(({ section, label }) => (
           <li key={`${section.id} ${label}`}>
-            <Link href={settingsPath(section.id, label)} onClick={onPick}>
+            <Link href={settingsPath(section.id, label)} state={OPENED} onClick={onPick}>
               {label}
               {section.label !== label && <span className="muted">{section.label}</span>}
             </Link>
@@ -61,7 +73,7 @@ function SearchHits({ query, onPick }: { query: string; onPick: () => void }) {
   );
 }
 
-/** The sections, or what the search field finds in them. On a phone the sections are one select. */
+/** The sections, or what the search field finds in them. On a phone they are the page, and a section opens over them. */
 export function SettingsNav({ active, unsaved }: { active: SettingsTab; unsaved: readonly SettingsTab[] }) {
   const [, navigate] = useLocation();
   const [query, setQuery] = useState('');
@@ -69,7 +81,7 @@ export function SettingsNav({ active, unsaved }: { active: SettingsTab; unsaved:
     if (event.key === 'Escape') setQuery('');
     const first = searchSettings(query)[0];
     if (event.key === 'Enter' && first) {
-      navigate(settingsPath(first.section.id, first.label));
+      navigate(settingsPath(first.section.id, first.label), { state: OPENED });
       setQuery('');
     }
   };
@@ -88,23 +100,6 @@ export function SettingsNav({ active, unsaved }: { active: SettingsTab; unsaved:
         <SearchHits query={query} onPick={() => setQuery('')} />
       ) : (
         <>
-          <select
-            className="input settings-nav-select"
-            aria-label="Section"
-            value={active}
-            onChange={(e) => navigate(settingsPath(e.target.value as SettingsTab))}
-          >
-            {LEVELS.map(({ id, label }) => (
-              <optgroup key={id} label={label}>
-                {SETTINGS_SECTIONS.filter((s) => s.level === id).map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.label}
-                    {unsaved.includes(s.id) ? ' (not saved)' : ''}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
           <div className="settings-nav-list">
             {LEVELS.map(({ id, label }) => (
               <section key={id} aria-label={label}>

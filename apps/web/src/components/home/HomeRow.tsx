@@ -61,6 +61,7 @@ export function HomeRow({
   run,
   name,
   projectName,
+  agent,
   now,
   onOpen,
   action,
@@ -69,6 +70,8 @@ export function HomeRow({
   run: Run;
   name: RowName;
   projectName: string | undefined;
+  /** The agent and its model, where that is what the list is about. */
+  agent?: string;
   now: number;
   onOpen: () => void;
   /** Takes the place of the run's own button. */
@@ -88,6 +91,7 @@ export function HomeRow({
           {name.key && <span>{name.key}</span>}
           {projectName && <span>{projectName}</span>}
           <span>{statusLine(run.status, now)}</span>
+          {agent && <span>{agent}</span>}
         </p>
       </div>
       <div className="home-row-action">{action === undefined ? <RowAction run={run} /> : action}</div>

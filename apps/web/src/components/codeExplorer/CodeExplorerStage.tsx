@@ -1,5 +1,5 @@
 import { isWorktreeYmlPath } from '@emberline/protocol';
-import { Download, Package, Save, Trash2, Undo2, X } from 'lucide-react';
+import { ArrowLeft, Download, Package, Save, Trash2, Undo2, X } from 'lucide-react';
 import { type MouseEvent, useMemo } from 'react';
 import { Link } from 'wouter';
 import { monacoTheme } from '../../monaco';
@@ -23,6 +23,7 @@ export function CodeExplorerStage({
   tabs,
   activePath,
   activeTab,
+  onBack,
   onSelectTab,
   onCloseTab,
   onChangeActiveContent,
@@ -40,6 +41,8 @@ export function CodeExplorerStage({
   tabs: OpenTab[];
   activePath: string | null;
   activeTab: OpenTab | null;
+  /** On a phone, where the file took the place of the list. */
+  onBack?: () => void;
   onSelectTab: (path: string) => void;
   onCloseTab: (path: string, e: MouseEvent) => void;
   onChangeActiveContent: (nextVal: string) => void;
@@ -68,6 +71,12 @@ export function CodeExplorerStage({
 
   return (
     <section className="panel code-stage-panel">
+      {onBack && (
+        <button type="button" className="btn btn-sm btn-ghost turn-back" onClick={onBack}>
+          <ArrowLeft className="icon" aria-hidden />
+          Files
+        </button>
+      )}
       {tabs.length > 0 && (
         <div className="code-stage-tabs-bar">
           {tabs.map((tab) => {

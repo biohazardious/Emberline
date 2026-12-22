@@ -1,3 +1,6 @@
+import { NARROW, useMediaQuery } from '../hooks/mediaQuery';
+import { useOverlayParam } from '../hooks/navigation';
+import { useScrollTurns } from '../hooks/scrollTurns';
 import type {
   UploadWorkspaceFilesResponse,
   WorkspaceFileContentResponse,
@@ -88,8 +91,21 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
     [tabs, loadWorkspaceFile],
   );
 
+  // On a phone the files and an open one take turns, so the open one is in the address and Back works.
+  const narrow = useMediaQuery(NARROW);
+  const [fileParam, openFileParam, closeFileParam] = useOverlayParam('file');
+  const fileOpen = narrow && fileParam !== null;
+  const turns = useScrollTurns(fileOpen);
+  const showFile = (path: string) => {
+    void openFile(path);
+    if (narrow) openFileParam(path);
+  };
   useEffect(() => {
-    if (tabs.length > 0 || activePath) return;
+    if (fileOpen && activePath !== fileParam) void openFile(fileParam);
+  }, [fileOpen, fileParam, activePath, openFile]);
+
+  useEffect(() => {
+    if (tabs.length > 0 || activePath || fileOpen) return;
     const files = (fileList.data?.entries ?? []).filter((f: WorkspaceFileEntry) => f.kind === 'file');
     if (files.length === 0) return;
     const preferred =
@@ -99,7 +115,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
       files.find((f) => f.path === 'index.html') ??
       files[0];
     if (preferred) void openFile(preferred.path);
-  }, [fileList.data, tabs.length, activePath, openFile]);
+  }, [fileList.data, tabs.length, activePath, openFile, fileOpen]);
 
   const activeTab = useMemo(() => tabs.find((t) => t.path === activePath) ?? null, [tabs, activePath]);
   const anyDirty = useMemo(() => tabs.some((t) => !t.binary && t.content !== t.savedContent), [tabs]);
@@ -217,6 +233,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
     try {
       await api(`/api/projects/${projectId}/files`, 'DELETE', { targetId, path: relPath });
       setTabs((prev) => prev.filter((t) => t.path !== relPath));
+      if (fileOpen) closeFileParam();
       if (activePath === relPath) {
         const remaining = tabs.filter((t) => t.path !== relPath);
         setActivePath(remaining[0]?.path ?? null);
@@ -232,6 +249,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
     const nextTabs = tabs.filter((t) => t.path !== pathToClose);
     setTabs(nextTabs);
     if (activePath === pathToClose) {
+      if (fileOpen) closeFileParam();
       setActivePath(nextTabs[nextTabs.length - 1]?.path ?? null);
     }
   };
@@ -281,7 +299,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
         statusMessage={statusMessage}
       />
 
-      <div className="code-explorer-grid">
+      <div ref={turns} className="code-explorer-grid" data-turn={fileOpen ? 'file' : 'files'}>
         <CodeExplorerTree
           projectId={projectId}
           targetId={targetId}
@@ -296,7 +314,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
           collapsedDirs={collapsedDirs}
           onToggleDir={toggleDir}
           activePath={activePath}
-          onOpenFile={(p) => void openFile(p)}
+          onOpenFile={showFile}
           onDeleteFile={(p) => void handleDeleteFile(p)}
           onRefresh={() => void fileList.refresh()}
           uploading={uploading}
@@ -313,7 +331,11 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
           tabs={tabs}
           activePath={activePath}
           activeTab={activeTab}
-          onSelectTab={setActivePath}
+          onBack={fileOpen ? () => closeFileParam() : undefined}
+          onSelectTab={(path) => {
+            setActivePath(path);
+            if (fileOpen) openFileParam(path);
+          }}
           onCloseTab={closeTab}
           onChangeActiveContent={(nextVal) => {
             if (!activeTab) return;

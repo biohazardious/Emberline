@@ -226,6 +226,14 @@ await scenario('phone: answer, review and merge at 390 px', async (page) => {
   const asking = homeRow(page, title, 'needs_you');
   await asking.getByRole('textbox', { name: 'Your answer' }).fill('Use SQLite here too');
   await fitsWidth(page, 'Home with a question');
+  // What runs now is one tap away, with its agent.
+  const running = page.locator('.phone-tabs').getByRole('link', { name: 'Running 1', exact: true });
+  await running.click();
+  await homeRow(page, title, 'needs_you')
+    .getByText(/Claude/)
+    .waitFor();
+  await fitsWidth(page, 'Running with a question');
+  await page.goBack();
   await asking.getByRole('button', { name: 'Send', exact: true }).click();
 
   const ready = homeRow(page, title, 'ready');
@@ -288,6 +296,114 @@ await scenario(
     await bar.waitFor();
     const { height } = await bar.boundingBox();
     assert.ok(height >= 44 && height <= 48, `the bar is ${height}px high`);
+  },
+  { context: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+);
+
+await scenario(
+  'phone: a run leads to its project, and Back closes a task',
+  async (page) => {
+    const run = (await api('GET', '/api/runs')).json.find((r) => r.projectId === project.id && r.ticketId);
+    const tabs = page.getByRole('navigation', { name: project.name, exact: true });
+    await page.goto(`${origin(page)}/runs/${run.id}`);
+    await tabs.getByRole('link', { name: 'Code', exact: true }).waitFor();
+    await fitsWidth(page, 'a run with its project');
+    await tabs.getByRole('link', { name: 'Tasks', exact: true }).click();
+    await page.waitForURL(`**/projects/${project.id}/tasks`);
+
+    const title = 'Only on the board [e2e:idle]';
+    await api('POST', `/api/projects/${project.id}/tickets`, { title });
+    await page.getByText(title).click();
+    await page.getByRole('dialog').waitFor();
+    await page.goBack();
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    assert.equal(new URL(page.url()).pathname, `/projects/${project.id}/tasks`);
+
+    // Closed with its button, a task leaves nothing behind for Back to stop at.
+    await page.getByText(title).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await page.goBack();
+    await page.waitForURL(`**/runs/${run.id}`);
+  },
+  { context: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+);
+
+await scenario(
+  'phone: a file and a commit open in place of their list',
+  async (page) => {
+    const own = `${origin(page)}/projects/${project.id}`;
+    const inView = async (locator) => {
+      await locator.waitFor();
+      const box = await locator.boundingBox();
+      assert.ok(box.y >= 0 && box.y < 790, `opened off the screen, at ${box.y}`);
+    };
+    await page.goto(`${own}/code`);
+    const file = page.getByText('CLAUDE.md', { exact: true }).first();
+    await file.click();
+    await inView(page.getByRole('button', { name: 'Files', exact: true }));
+    await page.locator('.monaco-editor').first().waitFor();
+    await fitsWidth(page, 'an open file');
+    await page.goBack();
+    await file.waitFor();
+    assert.equal(page.url(), `${own}/code`);
+
+    await page.goto(`${own}/git`);
+    const last = page.locator('.commit-row-main').last();
+    await last.click();
+    const back = page.getByRole('button', { name: 'Commits', exact: true });
+    await inView(back);
+    await page.locator('.git-commit-message').waitFor();
+    await fitsWidth(page, 'an open commit');
+    await back.click();
+    // The list is where it was.
+    await inView(last);
+  },
+  { context: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+);
+
+await scenario(
+  'phone: the settings are a list, and each section a page',
+  async (page) => {
+    const list = page.getByRole('navigation', { name: 'Settings sections' });
+    const back = page.getByRole('button', { name: 'Back to Settings' });
+    await page.goto(`${origin(page)}/`);
+    await page.locator('.phone-tabs').getByRole('link', { name: 'Settings' }).click();
+    await list.waitFor();
+    await fitsWidth(page, 'the settings list');
+    for (const label of [
+      'General',
+      'Agents',
+      'Local models',
+      'Usage limits',
+      'Finished work',
+      'Git accounts',
+      'Notifications',
+      'Checks and limits',
+      'Agent per persona',
+      'Tools and skills',
+      'Project SDKs',
+      'Docker',
+    ]) {
+      const link = list.getByRole('link', { name: new RegExp(`^${label}`) }).first();
+      await link.scrollIntoViewIfNeeded();
+      await link.click();
+      await page.getByRole('heading', { level: 1, name: label, exact: true }).waitFor({ state: 'attached' });
+      const { y } = await back.boundingBox();
+      assert.ok(y >= 0 && y < 400, `${label} opened scrolled to ${y}`);
+      await fitsWidth(page, label);
+      if (label === 'Agents') await page.goBack();
+      else await back.click();
+      await list.waitFor();
+    }
+    // The list is where it was: Back from it leaves Settings.
+    await page.goBack();
+    await page.waitForURL(`${origin(page)}/`);
+    // A link straight to a section has the list behind its back button too.
+    await page.goto(`${origin(page)}/settings?tab=quota`);
+    await back.click();
+    await list.waitFor();
+    assert.equal(page.url(), `${origin(page)}/settings`);
   },
   { context: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
 );
@@ -716,7 +832,7 @@ await scenario('addresses: every page from before 0.11 leads to where it is now'
   const own = `/projects/${project.id}`;
   for (const [from, to] of [
     ['/inbox', '/'],
-    ['/fleet', '/?view=watch'],
+    ['/fleet', '/running'],
     ['/docker', '/settings?tab=docker'],
     [`${own}/board`, `${own}/tasks`],
     [`${own}/roadmap`, `${own}/tasks?view=plan`],
@@ -735,11 +851,12 @@ await scenario('responsive: 390px viewport has no horizontal overflow', async (p
   const settings = (tab) => `/settings?tab=${tab}`;
   const paths = [
     '/',
-    '/?view=watch',
+    '/running',
     '/projects',
     `${own}/tasks`,
     `${own}/tasks?view=plan`,
     `${own}/code`,
+    `${own}/code?view=preview`,
     `${own}/code?view=builds`,
     `${own}/code?view=browser`,
     `${own}/git`,
@@ -751,6 +868,10 @@ await scenario('responsive: 390px viewport has no horizontal overflow', async (p
     await page.goto(`${origin(page)}${p}`);
     await page.locator('h1').first().waitFor();
     await fitsWidth(page, p);
+    const extra = await page.evaluate(
+      "(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth)(document.querySelector('main.content'))",
+    );
+    assert.ok(extra <= 0, `${p} scrolls ${extra}px sideways`);
     // A strip of tabs that is wider than the screen shows the open one.
     const open = page.locator('main [role="tab"][aria-selected="true"], main .page-views [aria-current]');
     if (await open.count()) {

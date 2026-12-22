@@ -1,5 +1,5 @@
-import type { Run, SchedulerState, Ticket } from '@emberline/protocol';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { Run, RunDetail, SchedulerState, Ticket } from '@emberline/protocol';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { api } from '../api';
 import { ticketEventRecomputesAttention } from '../attention';
@@ -87,6 +87,14 @@ function useRefresh(refetch: () => Promise<unknown>): () => Promise<void> {
 }
 
 /** All runs, kept live by {@link LiveEvents}. */
+/** One run by itself: one that has only just started is not in the list yet. */
+export const runQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['run', id],
+    queryFn: () => api<RunDetail>(`/api/runs/${encodeURIComponent(id)}`),
+    retry: false,
+  });
+
 export function useRuns(): {
   runs: Run[] | undefined;
   loading: boolean;

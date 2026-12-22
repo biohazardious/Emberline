@@ -14,7 +14,7 @@ import { IssueImportDialog } from '../components/IssueImportDialog';
 import { WorktreeConfigBanner } from '../components/ProjectSettingsPanel';
 import { QuotaPanel } from '../components/QuotaPanel';
 import { useRuns, useTickets } from '../hooks/liveData';
-import { useQueryParam, useUpdateQuery } from '../hooks/navigation';
+import { useOverlayParam } from '../hooks/navigation';
 import { useBoardSelection } from '../hooks/useBoardSelection';
 import { useProject } from '../hooks/useProjects';
 import { runPath } from '../projectPaths';
@@ -63,10 +63,8 @@ export function BoardPage({ projectId }: { projectId: string }) {
   const { runs, refresh: refreshRuns } = useRuns();
 
   // The open task lives in the address, so coming back from its run reopens it.
-  const [openParam] = useQueryParam('ticket');
-  const updateQuery = useUpdateQuery();
+  const [openParam, openTicket, closeTicket] = useOverlayParam('ticket');
   const openId = openParam ?? undefined;
-  const setOpenId = (id: string | undefined) => updateQuery({ ticket: id ?? null, view: null });
   const [, navigate] = useLocation();
 
   const [armedStart, setArmedStart] = useState<{ id: string; nonce: number }>();
@@ -148,7 +146,7 @@ export function BoardPage({ projectId }: { projectId: string }) {
 
     if (dropAction === 'confirm') {
       setArmedStart((prev) => ({ id: ticket.id, nonce: (prev?.nonce ?? 0) + 1 }));
-      setOpenId(ticket.id);
+      openTicket(ticket.id, ['view']);
       return;
     }
 
@@ -220,7 +218,7 @@ export function BoardPage({ projectId }: { projectId: string }) {
     openTicket: (id) => {
       const run = latestRun.get(id);
       if (run) navigate(runPath(run.id));
-      else setOpenId(id);
+      else openTicket(id, ['view']);
     },
   };
 
@@ -249,18 +247,18 @@ export function BoardPage({ projectId }: { projectId: string }) {
           run={latestRun.get(open.id)}
           onClose={() => {
             setArmedStart(undefined);
-            setOpenId(undefined);
+            closeTicket();
           }}
           onChanged={patchLocal}
           armStart={armedStart?.id === open.id ? armedStart.nonce : 0}
           onMove={(status) => {
             if (status === open.status) return;
             // What a merge answers shows on the board, behind this.
-            if (status === 'done') setOpenId(undefined);
+            if (status === 'done') closeTicket();
             void move(open, { status, beforeId: null });
           }}
           onDiscard={async () => {
-            setOpenId(undefined);
+            closeTicket();
             await move(open, { status: 'done', beforeId: null }, { skipMerge: true });
           }}
         />

@@ -407,7 +407,21 @@
   }
 
   .code-explorer-grid {
+    flex: none;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(180px, 32%) minmax(0, 1fr);
+  }
+
+  .code-stage-panel {
+    height: max(420px, calc(100dvh - 170px));
+  }
+
+  .code-stage-panel > :not(.code-stage-body) {
+    flex-shrink: 0;
+  }
+
+  /* The files and an open one take turns. */
+  .code-explorer-grid[data-turn='files'] .code-stage-panel,
+  .code-explorer-grid[data-turn='file'] > :not(.code-stage-panel) {
+    display: none;
   }
 }

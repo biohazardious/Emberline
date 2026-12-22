@@ -11,6 +11,8 @@ import { NewTaskContext, type TaskPreset } from './newTask';
 import { toastError, toastInfo } from './toast';
 import { NewTask } from './components/composer/NewTask';
 import { PhoneProjectNav, PhoneTabBar } from './components/PhoneNav';
+import { liveRuns } from './homeGroups';
+import { usePageProjectId } from './hooks/pageProject';
 import { useShellShortcuts, useShellTheme } from './components/sidebar/shellHelpers';
 import { SystemLine } from './components/SystemLine';
 import { ProjectWizard } from './components/wizard/WizardShell';
@@ -70,6 +72,8 @@ function Shell() {
   const { scheduler } = useScheduler();
   const [theme, applyTheme] = useShellTheme(factorySettings.data, useQueryClient());
   const { activeId, selectProject } = useActiveProject(projects.data, location);
+  // A run of another project than the last one opened belongs to its own.
+  const openId = usePageProjectId(location) ?? activeId;
   const [wizardOpen, setWizardOpen] = useState(false);
   const [newTask, setNewTask] = useState<TaskPreset>();
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -78,6 +82,7 @@ function Shell() {
   const projectList = useMemo(() => projects.data ?? [], [projects.data]);
   const openRun = useCallback((run: Run) => navigate(runPath(run.id)), [navigate]);
   const attention = useAttention(runs);
+  const runningCount = useMemo(() => liveRuns(runs ?? []).length, [runs]);
   useEffect(() => onNotificationOpen(navigate), [navigate]);
   // A task needs a project to be in.
   const noProject = projectList.length === 0;
@@ -113,8 +118,9 @@ function Shell() {
           updatesAvailable={updates.data?.status.available ?? 0}
           projects={projectList}
           runs={runs ?? []}
-          activeProject={projectList.find((p) => p.id === activeId)}
+          activeProject={projectList.find((p) => p.id === openId)}
           needsYou={attention.count}
+          running={runningCount}
           onNewTask={() => openNewTask()}
           onOpenCommandPalette={() => setCmdOpen(true)}
         />
@@ -127,19 +133,22 @@ function Shell() {
             <main className="content">
               <ErrorBoundary resetKey={location}>
                 <Switch>
-                  <Route path="/">
-                    <HomePage
-                      runs={runs}
-                      runsLoading={runsLoading}
-                      runsError={runsError}
-                      onRetryRuns={refreshRuns}
-                      projects={projects.data}
-                      onOpenRun={openRun}
-                      onNewTask={() => openNewTask()}
-                      onNewProject={() => setWizardOpen(true)}
-                      onSearch={() => setCmdOpen(true)}
-                    />
-                  </Route>
+                  {['/', '/running'].map((path) => (
+                    <Route key={path} path={path}>
+                      <HomePage
+                        running={path === '/running'}
+                        runs={runs}
+                        runsLoading={runsLoading}
+                        runsError={runsError}
+                        onRetryRuns={refreshRuns}
+                        projects={projects.data}
+                        onOpenRun={openRun}
+                        onNewTask={() => openNewTask()}
+                        onNewProject={() => setWizardOpen(true)}
+                        onSearch={() => setCmdOpen(true)}
+                      />
+                    </Route>
+                  ))}
                   <Route path="/projects">
                     <ProjectsPage
                       projects={projects.data}
@@ -189,7 +198,7 @@ function Shell() {
             </main>
           </div>
         </div>
-        <PhoneTabBar location={location} needsYou={attention.count} />
+        <PhoneTabBar location={location} needsYou={attention.count} running={runningCount} />
 
         <ProjectWizard
           open={wizardOpen}
@@ -206,7 +215,7 @@ function Shell() {
         {newTask && (
           <NewTask
             projects={projectList}
-            initialProjectId={activeId}
+            initialProjectId={openId}
             preset={newTask}
             onClose={() => setNewTask(undefined)}
             onStarted={(run) => {

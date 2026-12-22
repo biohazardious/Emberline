@@ -171,7 +171,9 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
         <div className="settings-panel-title-group">
           <div className="settings-panel-heading-row">
             <span className="quota-orb" aria-hidden="true" />
-            <h2 id="quota-title">Usage limits</h2>
+            <h2 id="quota-title" className="settings-own-title">
+              Usage limits
+            </h2>
             <HelpHint topic="usage limits">
               An agent that reaches the limit of its subscription waits until it resets and then goes on by
               itself. Tasks at the same time counts all projects; tasks on your own model servers come on top.

@@ -38,6 +38,10 @@ export function homeGroups(runs: readonly Run[], projectId?: string | null): Hom
 export const needsYouRuns = (runs: readonly Run[]): Run[] =>
   runs.filter((r) => r.status.kind === 'needs_you').sort((a, b) => time(a) - time(b));
 
+/** The runs an agent is working on now, also while it waits for your answer: the Running page and its count. */
+export const liveRuns = (runs: readonly Run[]): Run[] =>
+  runs.filter((r) => !r.endedAt && (r.status.kind === 'working' || r.status.kind === 'needs_you'));
+
 /** The label of a row's button for a run that needs you. */
 export const askLabel = (run: Run): 'Answer' | 'Fix' =>
   runStatusAction(run.status) === 'answer' ? 'Answer' : 'Fix';

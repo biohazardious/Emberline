@@ -125,6 +125,11 @@
   text-align: center;
 }
 
+.nav-count-quiet {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
 .sidebar-collapsed .sidebar {
   width: 60px;
 }
@@ -205,7 +210,8 @@
   .phone-tabs {
     flex: none;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, auto);
+    justify-content: space-around;
     border-top: 1px solid var(--border);
     background: var(--bg-elevated);
   }

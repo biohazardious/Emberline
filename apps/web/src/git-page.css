@@ -315,7 +315,11 @@
   font-size: var(--text-xs);
 }
 
-@media (max-width: 760px) {
+.git-commits > [hidden] {
+  display: none;
+}
+
+@media (max-width: 820px) {
   .git-commits,
   .git-diff {
     grid-template-columns: minmax(0, 1fr);

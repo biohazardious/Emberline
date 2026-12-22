@@ -65,7 +65,9 @@ export function RoutingSection({
     >
       <header className="providers-view-head">
         <div className="providers-view-title-group">
-          <h2 id="providers-routing-heading">Agent per persona</h2>
+          <h2 id="providers-routing-heading" className="settings-own-title">
+            Agent per persona
+          </h2>
           <HelpHint topic="how ranks work">
             <div className="providers-hint-body">
               <p>

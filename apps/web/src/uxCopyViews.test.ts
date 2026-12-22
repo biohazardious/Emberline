@@ -258,7 +258,10 @@ describe('AC-6.6 rendered UX copy & chrome guards', () => {
     const tabs = Array.from(view.container.querySelectorAll('.settings-nav-list a'));
     expect(tabs.length).toBe(12);
     for (const tab of tabs) {
-      assertLabelRules(tab.textContent ?? '', 'SettingsPage section');
+      assertLabelRules(
+        tab.querySelector('.settings-nav-label')?.firstChild?.textContent ?? '',
+        'SettingsPage section',
+      );
     }
   });
 

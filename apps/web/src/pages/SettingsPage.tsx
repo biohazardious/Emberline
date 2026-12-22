@@ -1,4 +1,5 @@
 import type { Project } from '@emberline/protocol';
+import { ArrowLeft } from 'lucide-react';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { useSearchParams } from 'wouter';
 import { SectionState } from '../components/SectionState';
@@ -17,7 +18,13 @@ import { sectionOf, SETTINGS_SECTIONS, type SettingsTab } from '../components/se
 import { SettingsNav } from '../components/settings/SettingsNav';
 import { type SettingsForm, useSettingsForm } from '../components/settings/useSettingsForm';
 import { PageHeader } from '../components/ui/PageHeader';
+import { useMediaQuery } from '../hooks/mediaQuery';
+import { useOverlayParam } from '../hooks/navigation';
+import { useScrollTurns } from '../hooks/scrollTurns';
 import { DockerPage } from './DockerPage';
+
+/** Where the sections and an open one do not fit beside each other; settings-page.css uses the same width. */
+const SETTINGS_NARROW = '(max-width: 860px)';
 
 /** Brings the setting that the address names into view, once its section has loaded. */
 function useShownSetting(setting: string | null, section: SettingsTab) {
@@ -70,7 +77,9 @@ export function SettingsPage({
 }) {
   // The section lives in the address, so coming back from a sign-in or install terminal returns to it.
   const [params] = useSearchParams();
-  const active = sectionOf(params.get('tab'), params.get('view'));
+  const [tab, , closeSection] = useOverlayParam('tab');
+  const active = sectionOf(tab, params.get('view'));
+  const label = SETTINGS_SECTIONS.find((s) => s.id === active)?.label;
   const { query, form, notice, error, unsaved, setNotice, setError } = useSettingsForm();
   const contentRef = useShownSetting(params.get('setting'), active);
 
@@ -79,18 +88,30 @@ export function SettingsPage({
     setError(null);
   }, [active, setNotice, setError]);
 
+  // On a phone the list of sections and an open section take turns.
+  const sectionPage = useMediaQuery(SETTINGS_NARROW) && tab !== null;
+  const pageRef = useScrollTurns(sectionPage);
+
   const formSection = FORM_SECTIONS[active];
   return (
-    <div className="settings-page">
-      <PageHeader title="Settings" />
+    <div ref={pageRef} className="settings-page" data-open={tab !== null}>
+      <div className="settings-head">
+        {sectionPage && (
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost turn-back"
+            aria-label="Back to Settings"
+            onClick={() => closeSection(['view', 'setting'])}
+          >
+            <ArrowLeft className="icon" aria-hidden />
+            Settings
+          </button>
+        )}
+        <PageHeader title={sectionPage ? label : 'Settings'} />
+      </div>
       <div className="settings-layout">
         <SettingsNav active={active} unsaved={unsaved} />
-        <div
-          ref={contentRef}
-          className="settings-content"
-          role="region"
-          aria-label={SETTINGS_SECTIONS.find((s) => s.id === active)?.label}
-        >
+        <div ref={contentRef} className="settings-content" role="region" aria-label={label}>
           {error && (
             <div className="banner banner-error" role="alert">
               {error}

@@ -41,6 +41,50 @@ export function useUpdateQuery(): (patch: Record<string, string | null>) => void
   );
 }
 
+/** Marks a history entry that was added over its page; for a link that opens an overlay itself. */
+export const overlayState = (name: string) => ({ overlay: name });
+
+/**
+ * Something that opens over a page and is named in the address (`?ticket=…`). Opening it adds a
+ * history entry, so Back closes it and stays on the page; closing it takes that entry away again.
+ */
+export function useOverlayParam(
+  name: string,
+): [
+  value: string | null,
+  open: (value: string, drop?: readonly string[]) => void,
+  close: (drop?: readonly string[]) => void,
+] {
+  const [location, navigate] = useLocation();
+  const value = new URLSearchParams(useSearch()).get(name);
+  const go = useCallback(
+    (next: string | null, drop: readonly string[] = []) => {
+      const params = new URLSearchParams(window.location.search);
+      const open = params.has(name);
+      for (const key of drop) params.delete(key);
+      if (next === null) params.delete(name);
+      else params.set(name, next);
+      const query = params.toString();
+      navigate(query ? `${location}?${query}` : location, {
+        replace: open || next === null,
+        state: next === null ? null : open ? window.history.state : overlayState(name),
+      });
+    },
+    [location, name, navigate],
+  );
+  const open = useCallback((next: string, drop?: readonly string[]) => go(next, drop), [go]);
+  const close = useCallback(
+    (drop?: readonly string[]) => {
+      const state = window.history.state as { overlay?: string } | null;
+      // Opened by its own link there is no page under it to go back to.
+      if (state?.overlay === name) window.history.back();
+      else go(null, drop);
+    },
+    [go, name],
+  );
+  return [value, open, close];
+}
+
 /**
  * Page state kept in the address (`?tab=quota`), so going back to a page, reloading it or sharing
  * the link restores it. Changing it replaces the current history entry instead of adding one.

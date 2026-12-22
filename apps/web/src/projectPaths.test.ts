@@ -93,7 +93,8 @@ describe('resolveActiveProject', () => {
 describe('movedPath', () => {
   it.each([
     ['/inbox', '', '/'],
-    ['/fleet', '', '/?view=watch'],
+    ['/fleet', '', '/running'],
+    ['/', '?view=watch', '/running'],
     ['/docker', '', '/settings?tab=docker'],
     ['/', 'section=runs', '/'],
     ['/', 'section=project', '/'],

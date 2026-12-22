@@ -68,6 +68,10 @@ beforeEach(() => {
       'PUT /api/projects/active': (b) => b,
       'GET /api/runs': () => [asks],
       'GET /api/runs/r1': () => ({ ...asks, events: [], finalMessage: null, lastScreen: '' }),
+      'GET /api/terminals': () => [
+        { id: 't1', projectId: 'p2' },
+        { id: 't2', projectId: null },
+      ],
       'GET /api/system': () => system,
       'GET /api/notices': () => [],
       'GET /api/updates': () => ({ status: { available: 0 } }),
@@ -96,19 +100,21 @@ describe('the sidebar', () => {
         runs,
         activeProject: alpha,
         needsYou: runs.length,
+        running: 3,
         onNewTask: noop,
         onOpenCommandPalette: noop,
       }),
       { path },
     );
 
-  it('has three destinations, and the pages of the open project only', async () => {
+  it('has four destinations, and the pages of the open project only', async () => {
     const { container } = await sidebar('/projects/p1/git');
     const links = [...container.querySelectorAll<HTMLAnchorElement>('nav a')].map((a) =>
       a.getAttribute('href'),
     );
     expect(links).toEqual([
       '/',
+      '/running',
       '/projects',
       '/projects/p1/tasks',
       '/projects/p1/tasks',
@@ -125,29 +131,60 @@ describe('the sidebar', () => {
   it('counts what needs you in one place, beside Home', async () => {
     const { container } = await sidebar('/');
     const counts = [...container.querySelectorAll('.nav-count')];
-    expect(counts.map((c) => c.textContent)).toEqual(['1 needs you']);
+    expect(counts.map((c) => c.textContent)).toEqual(['1 needs you', '3']);
     expect(counts[0]!.closest('a')!.getAttribute('href')).toBe('/');
   });
 
   it('shows no count when nothing needs you', async () => {
     const { container } = await sidebar('/', []);
-    expect(container.querySelector('.nav-count')).toBeNull();
+    expect(labels(container, '.nav-count')).toEqual(['3']);
   });
 });
 
 describe('the phone bars', () => {
-  it('hold the same three destinations and the same project pages', async () => {
+  it('hold the same four destinations and the same project pages', async () => {
     const { container } = await renderDom(
       createElement(
         'div',
         null,
-        createElement(PhoneTabBar, { location: '/projects/p1/code', needsYou: 2 }),
+        createElement(PhoneTabBar, { location: '/projects/p1/code', needsYou: 2, running: 1 }),
         createElement(PhoneProjectNav, { location: '/projects/p1/code', projects: [alpha] }),
       ),
     );
-    expect(labels(container, '.phone-tabs a')).toEqual(['Home 2 need you', 'Projects', 'Settings']);
+    expect(labels(container, '.phone-tabs a')).toEqual([
+      'Home 2 need you',
+      'Running 1',
+      'Projects',
+      'Settings',
+    ]);
     expect(labels(container, '.phone-project a')).toEqual(['Tasks', 'Code', 'Git', 'Settings']);
     expect(labels(container, '[aria-current="page"]')).toEqual(['Projects', 'Code']);
+  });
+
+  const projectNav = (location: string) =>
+    renderDom(createElement(PhoneProjectNav, { location, projects: [alpha, beta] }), { path: location });
+
+  it('show the project of a run, also of one that is not in the list yet', async () => {
+    const { container } = await projectNav('/runs/r1');
+    await waitFor(() => expect(container.querySelector('nav')?.getAttribute('aria-label')).toBe(alpha.name));
+    expect([...container.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+      '/projects/p1/tasks',
+      '/projects/p1/code',
+      '/projects/p1/git',
+      '/projects/p1/settings',
+    ]);
+    // The run is not the Tasks page itself, so its tab still leads there.
+    expect(container.querySelector('[aria-current="page"]')).toBeNull();
+    expect(labels(container, '[aria-current="true"]')).toEqual(['Tasks']);
+  });
+
+  it('show the project of a terminal, and nothing for one without a project', async () => {
+    const { container } = await projectNav('/terminals/t1');
+    await waitFor(() => expect(container.querySelector('nav')?.getAttribute('aria-label')).toBe(beta.name));
+    await cleanup();
+    const other = await projectNav('/terminals/t2');
+    await waitFor(() => expect(vi.mocked(api)).toHaveBeenCalledWith('/api/terminals'));
+    expect(other.container.querySelector('nav')).toBeNull();
   });
 });
 
@@ -176,7 +213,7 @@ describe('search', () => {
 
   it.each([
     ['kanban', ['Tasks']],
-    ['fleet', ['Watch several agents']],
+    ['fleet', ['Running']],
     ['inbox', ['Home']],
     ['roadmap', ['Plan']],
     ['compose', ['Docker']],
@@ -273,7 +310,7 @@ describe('the app', () => {
 
   it.each([
     ['/inbox', '/'],
-    ['/fleet', '/?view=watch'],
+    ['/fleet', '/running'],
     ['/docker', '/settings?tab=docker'],
     ['/projects/p2', '/projects/p2/tasks'],
     ['/projects/p2/board?ticket=t1', '/projects/p2/tasks?ticket=t1'],

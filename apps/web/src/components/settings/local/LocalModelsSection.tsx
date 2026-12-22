@@ -63,7 +63,9 @@ export function LocalModelsSection() {
     <section className="local-models" aria-labelledby="local-models-title">
       <header className="local-models-head">
         <div>
-          <h2 id="local-models-title">Local models</h2>
+          <h2 id="local-models-title" className="settings-own-title">
+            Local models
+          </h2>
           <p className="muted">
             Let agents work with a model on a computer of your own. Your subscriptions and cloud keys are
             never sent there.

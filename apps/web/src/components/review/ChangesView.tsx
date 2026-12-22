@@ -1,12 +1,12 @@
 import type { DiffScope, ReviewComment, Run, RunMergeCheck } from '@emberline/protocol';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation } from 'wouter';
+import { Link } from 'wouter';
 import { formatAgentDisplayName } from '../../agentLabel';
 import { api, errorMessage } from '../../api';
 import { askLabel } from '../../homeGroups';
 import { NARROW, useMediaQuery } from '../../hooks/mediaQuery';
-import { useQueryParam } from '../../hooks/navigation';
+import { useOverlayParam } from '../../hooks/navigation';
 import { runPath } from '../../projectPaths';
 import { commentsOffDiff, requestTargets } from '../../reviewComments';
 import { draftPlaceIn, lastDraftPlace } from '../../reviewDrafts';
@@ -35,10 +35,9 @@ import './comments.css';
 /** What a run changed: whether it can be merged, its checks, and its files to read and comment on. */
 export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
   const client = useQueryClient();
-  const [, navigate] = useLocation();
   const narrow = useMediaQuery(NARROW);
   // On a phone the list and a file take turns, so the open file is in the address and Back works.
-  const [fileParam, setFileParam] = useQueryParam('file');
+  const [fileParam, openFileParam, closeFileParam] = useOverlayParam('file');
   const [scope, setScope] = useState<DiffScope>('branch');
   const [selectedFile, setSelectedFile] = useState<string | null>(
     () => fileParam ?? lastDraftPlace(run.id)?.filePath ?? null,
@@ -76,12 +75,9 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
   const openFile = useCallback(
     (path: string) => {
       setSelectedFile(path);
-      if (!narrow) return;
-      navigate(`${runPath(run.id, 'changes')}&file=${encodeURIComponent(path)}`, {
-        replace: new URLSearchParams(window.location.search).has('file'),
-      });
+      if (narrow) openFileParam(path);
     },
-    [narrow, navigate, run.id],
+    [narrow, openFileParam],
   );
   const selectFile = useCallback(
     (path: string, viaKeyboard = false) => {
@@ -369,7 +365,7 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
               activeFileDiff={diff.fileDiff}
               loadingFile={diff.loadingFile}
               renderSideBySide={sideBySide && !narrow}
-              onBack={fileOpen ? () => setFileParam(null) : null}
+              onBack={fileOpen ? () => closeFileParam() : null}
               draft={ctrl.draft}
               onDraftChange={ctrl.setDraft}
               commentBusy={ctrl.commentBusy}

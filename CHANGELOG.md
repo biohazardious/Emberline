@@ -7,10 +7,19 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 ### Changed
 
 - The bar at the bottom of a phone's screen is one low row, with each icon beside its name.
+- On a phone a run and a terminal show their project's pages at the top like the rest of the project.
+- What runs now has its own page, **Running**, in the sidebar and in the phone's bottom bar, with a count. It was behind **Watch several** on Home, which a phone never showed. On a phone it is a list with each run's agent, model and time.
+- The **Done** column of the board shows the ten newest finished tasks, newest first, and the rest behind **Show all**.
+- **Settings** on a phone opens on a list of its sections instead of a dropdown. Each section is a page of its own, and Back returns to the list.
 
 ### Fixed
 
 - In Firefox on Android an empty strip as tall as the system's buttons stood under that bar, and under the buttons of the new project steps.
+- On a phone, tapping a file in **Code** or a commit in **Git** seemed to do nothing: it opened far below the list. The list and what you open now take turns, and Back returns to the list where you left it.
+- On a phone a whole row on **Home** and **Projects** opens it, not only the words of its title.
+- On a run of another project than the last one opened, the sidebar showed the wrong project's pages.
+- **Code → Preview** was a little wider than a phone's screen.
+- Back closes an open task and stays on the board, instead of leaving the project.
 
 ## [0.11.2] - 2026-12-22
 

@@ -52,6 +52,10 @@ export const PROJECT_PAGES = [
 ] as const;
 export type ProjectPage = (typeof PROJECT_PAGES)[number]['id'];
 
+/** The project page that a run or a terminal is marked under: neither is a page of its own there. */
+export const pageInside = (location: string): ProjectPage | null =>
+  location.startsWith('/runs/') ? 'tasks' : location.startsWith('/terminals/') ? 'code' : null;
+
 /** The address of a project's page; `query` picks a view of it, or a task or run on it. */
 export function projectPath(
   projectId: string,
@@ -92,10 +96,11 @@ export function movedPath(path: string, search: string, activeProjectId?: string
     case '/inbox':
       return '/';
     case '/fleet':
-      return '/?view=watch';
+      return '/running';
     case '/docker':
       return '/settings?tab=docker';
     case '/': {
+      if (params.get('view') === 'watch') return '/running';
       const section = params.get('section');
       if (section === null) return null;
       if (section === 'system') return '/settings?tab=quota';

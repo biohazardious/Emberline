@@ -1,11 +1,20 @@
 import type { Project } from '@emberline/protocol';
-import { FolderGit2, House, Settings } from 'lucide-react';
+import { Activity, FolderGit2, House, Settings } from 'lucide-react';
 import { Link } from 'wouter';
-import { PROJECT_PAGES, projectIdFromPath, projectPath } from '../projectPaths';
-import { NeedsYouCount } from './AppSidebar';
+import { usePageProjectId } from '../hooks/pageProject';
+import { pageInside, PROJECT_PAGES, projectPath } from '../projectPaths';
+import { NeedsYouCount, RunningCount } from './AppSidebar';
 
-/** The sidebar's three destinations as a bar at the bottom of a phone screen. */
-export function PhoneTabBar({ location, needsYou }: { location: string; needsYou: number }) {
+/** The sidebar's four destinations as a bar at the bottom of a phone screen. */
+export function PhoneTabBar({
+  location,
+  needsYou,
+  running,
+}: {
+  location: string;
+  needsYou: number;
+  running: number;
+}) {
   const current = (on: boolean) => (on ? 'page' : undefined);
   return (
     <nav className="phone-tabs" aria-label="Main">
@@ -15,7 +24,16 @@ export function PhoneTabBar({ location, needsYou }: { location: string; needsYou
           Home <NeedsYouCount count={needsYou} />
         </span>
       </Link>
-      <Link href="/projects" aria-current={current(location.startsWith('/projects'))}>
+      <Link href="/running" aria-current={current(location === '/running')}>
+        <Activity className="icon" aria-hidden />
+        <span>
+          Running <RunningCount count={running} />
+        </span>
+      </Link>
+      <Link
+        href="/projects"
+        aria-current={current(location.startsWith('/projects') || location.startsWith('/runs/'))}
+      >
         <FolderGit2 className="icon" aria-hidden />
         Projects
       </Link>
@@ -27,16 +45,22 @@ export function PhoneTabBar({ location, needsYou }: { location: string; needsYou
   );
 }
 
-/** The open project's pages, above the page on a phone, where there is no sidebar to hold them. */
+/** The project's pages, above everything that belongs to it on a phone, where there is no sidebar. */
 export function PhoneProjectNav({ location, projects }: { location: string; projects: readonly Project[] }) {
-  const project = projects.find((p) => p.id === projectIdFromPath(location));
+  const projectId = usePageProjectId(location);
+  const project = projects.find((p) => p.id === projectId);
   if (!project) return null;
+  const inside = pageInside(location);
   return (
     <nav className="phone-project" aria-label={project.name}>
       {PROJECT_PAGES.map((page) => {
         const href = projectPath(project.id, page.id);
         return (
-          <Link key={page.id} href={href} aria-current={location === href ? 'page' : undefined}>
+          <Link
+            key={page.id}
+            href={href}
+            aria-current={location === href ? 'page' : page.id === inside ? 'true' : undefined}
+          >
             {page.id === 'settings' ? 'Settings' : page.label}
           </Link>
         );

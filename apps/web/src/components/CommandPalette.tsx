@@ -171,7 +171,7 @@ export function CommandPalette({
         run: onNewProject,
       },
       go('home', 'Home', '/', 'overview inbox runs dashboard'),
-      go('watch', 'Watch several agents', '/?view=watch', 'fleet terminals live'),
+      go('running', 'Running', '/running', 'fleet watch several agents terminals live'),
       go('projects', 'Projects', '/projects', 'list repositories'),
       go('settings', 'Settings', '/settings', 'theme providers updates'),
       go('docker', 'Docker', '/settings?tab=docker', 'settings engine compose containers'),

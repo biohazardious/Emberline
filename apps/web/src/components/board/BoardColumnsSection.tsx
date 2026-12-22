@@ -10,6 +10,9 @@ import { ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
 import { SyncResolutionBanner } from '../HoldRecovery';
 import type { BoardCtx, DropTarget } from './boardMeta';
 
+/** The board shows this many finished tasks until it is asked for all of them. */
+const DONE_SHOWN = 10;
+
 /** On a phone the board is one list, and what is going on comes first. */
 const PHONE_ORDER = (['in_progress', 'review', 'ready', 'backlog', 'done'] as const).flatMap((status) =>
   BOARD_COLUMNS.filter((c) => c.status === status),
@@ -56,6 +59,7 @@ export function BoardColumnsSection({
   } = ctx;
   const narrow = useMediaQuery(NARROW);
   const columns = narrow ? PHONE_ORDER : BOARD_COLUMNS;
+  const [allDone, setAllDone] = useState(false);
   const [dragId, setDragId] = useState<string>();
   const [drop, setDrop] = useState<DropTarget>();
 
@@ -167,9 +171,16 @@ export function BoardColumnsSection({
             }}
           >
             {columns.map((col) => {
-              const list = visibleColumns.get(col.status) ?? [];
+              const whole = visibleColumns.get(col.status) ?? [];
+              // Finished work only grows: the newest is on top, and the rest waits behind a button.
+              const done = col.status === 'done';
+              const list = !done
+                ? whole
+                : allDone || filterActive
+                  ? [...whole].reverse()
+                  : whole.slice(-DONE_SHOWN).reverse();
               // The list on a phone names only the columns that hold something.
-              if (narrow && list.length === 0) return null;
+              if (narrow && whole.length === 0) return null;
               const totalInCol = (allColumns.get(col.status) ?? []).length;
               const isTarget = drop?.status === col.status;
               return (
@@ -204,12 +215,13 @@ export function BoardColumnsSection({
                       </button>
                     )}
                     <span className="board-count">
-                      {filterActive && list.length !== totalInCol
-                        ? `${list.length}/${totalInCol}`
-                        : list.length}
+                      {filterActive && whole.length !== totalInCol
+                        ? `${whole.length}/${totalInCol}`
+                        : whole.length}
                     </span>
                   </header>
                   <ol className="board-cards">
+                    {done && isTarget && <li className="drop-marker" aria-hidden="true" />}
                     {list.map((ticket) => (
                       <TicketCard
                         key={ticket.id}
@@ -235,6 +247,7 @@ export function BoardColumnsSection({
                           if (!dragId) return;
                           e.preventDefault();
                           e.stopPropagation();
+                          if (done) return setDrop({ status: 'done', beforeId: null });
                           const rect = e.currentTarget.getBoundingClientRect();
                           const after = e.clientY > rect.top + rect.height / 2;
                           const beforeId = after ? (list[list.indexOf(ticket) + 1]?.id ?? null) : ticket.id;
@@ -242,8 +255,15 @@ export function BoardColumnsSection({
                         }}
                       />
                     ))}
-                    {isTarget && drop?.beforeId === null && <li className="drop-marker" aria-hidden="true" />}
+                    {!done && isTarget && drop?.beforeId === null && (
+                      <li className="drop-marker" aria-hidden="true" />
+                    )}
                   </ol>
+                  {list.length < whole.length && (
+                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => setAllDone(true)}>
+                      Show all {whole.length}
+                    </button>
+                  )}
                   {list.length === 0 && !isTarget && (
                     <p className="board-empty">
                       {filterActive && totalInCol > 0 ? 'No matching task' : col.hint}

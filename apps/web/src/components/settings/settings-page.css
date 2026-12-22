@@ -15,7 +15,8 @@
   gap: 16px;
 }
 
-.settings-nav-select {
+.settings-nav-hint,
+.settings-nav-go {
   display: none;
 }
 
@@ -182,17 +183,83 @@
     gap: 10px;
   }
 
-  .settings-nav-select {
-    display: block;
-  }
-
-  .settings-nav-list {
+  /* The list of sections and an open section take turns. */
+  .settings-page[data-open='false'] .settings-content,
+  .settings-page[data-open='true'] .settings-nav {
     display: none;
   }
 
-  .settings-nav a,
+  .settings-head {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .settings-nav ul {
+    gap: 0;
+  }
+
+  .settings-nav h2 {
+    padding: 0;
+  }
+
+  .settings-nav a {
+    min-height: 56px;
+    gap: 14px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+  }
+
+  .settings-nav a[aria-current='page'] {
+    background: none;
+    font-weight: inherit;
+  }
+
+  .settings-hits a {
+    justify-content: center;
+    gap: 0;
+  }
+
+  .settings-hits p {
+    padding: 0;
+  }
+
+  .settings-nav-label {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+  }
+
+  .settings-nav-hint {
+    display: block;
+    overflow: hidden;
+    font-size: var(--text-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .settings-nav-unsaved {
+    margin-left: 0;
+  }
+
+  .settings-nav-go {
+    display: block;
+    flex: none;
+    color: var(--muted);
+  }
+
   .settings-access label {
     min-height: 44px;
+  }
+
+  /* A section that opens with its own name needs no second title above it. */
+  .settings-page:has(.settings-own-title) .settings-head h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   .settings-saved {

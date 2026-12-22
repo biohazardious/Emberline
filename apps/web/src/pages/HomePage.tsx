@@ -11,9 +11,11 @@ import { HomeRow } from '../components/home/HomeRow';
 import { WatchPane } from '../components/home/WatchPane';
 import { AskPanel } from '../components/run/AskPanel';
 import { PageHeader } from '../components/ui/PageHeader';
-import { askLabel, DONE_SHOWN, homeGroups } from '../homeGroups';
+import { askLabel, DONE_SHOWN, homeGroups, liveRuns } from '../homeGroups';
 import { ticketsQuery } from '../hooks/liveData';
+import { NARROW, useMediaQuery } from '../hooks/mediaQuery';
 import { useQueryParam } from '../hooks/navigation';
+import { runsOn } from '../localModels';
 import { useNow } from '../time';
 
 /** Ticket key and title by id, from the projects' ticket lists (stable reference: re-run only on new data). */
@@ -31,6 +33,7 @@ export function HomePage({
   onNewTask,
   onNewProject,
   onSearch,
+  running = false,
 }: {
   runs: Run[] | undefined;
   runsLoading: boolean;
@@ -41,13 +44,14 @@ export function HomePage({
   onNewTask: () => void;
   onNewProject: () => void;
   onSearch: () => void;
+  /** The Running page: only what works now, on a wide screen with its terminals. */
+  running?: boolean;
 }) {
   const now = useNow(30_000);
-  const [view, setView] = useQueryParam('view');
+  const narrow = useMediaQuery(NARROW);
   const [projectParam, setProjectParam] = useQueryParam('project');
   const project = projects?.find((p) => p.id === projectParam);
   const projectId = project?.id ?? null;
-  const watching = view === 'watch';
   const [allDone, setAllDone] = useState(false);
   // The question that is open; undefined: the oldest one.
   const [expanded, setExpanded] = useState<string>();
@@ -74,6 +78,7 @@ export function HomePage({
       run={run}
       name={inboxHeading(run, names)}
       projectName={projectId ? undefined : projectName(run.projectId)}
+      agent={running ? runsOn(run) : undefined}
       now={now}
       onOpen={() => onOpenRun(run)}
       action={
@@ -93,15 +98,12 @@ export function HomePage({
     </HomeRow>
   );
 
-  // Only what runs has something to watch.
-  const live = scoped.filter(
-    (r) => !r.endedAt && (r.status.kind === 'working' || r.status.kind === 'needs_you'),
-  );
+  const live = useMemo(() => liveRuns(scoped), [scoped]);
 
   return (
     <div className="home">
       <PageHeader
-        title="Home"
+        title={running ? 'Running' : 'Home'}
         actions={
           <>
             {(projects?.length ?? 0) > 1 && (
@@ -118,17 +120,6 @@ export function HomePage({
                   </option>
                 ))}
               </select>
-            )}
-            {(live.length > 1 || watching) && (
-              <button
-                id="watch-several"
-                type="button"
-                className={`btn btn-sm${watching ? '' : ' wide-only'}`}
-                aria-pressed={watching}
-                onClick={() => setView(watching ? null : 'watch')}
-              >
-                {watching ? 'Show as list' : 'Watch several'}
-              </button>
             )}
             <button type="button" className="icon-btn phone-only" aria-label="Search" onClick={onSearch}>
               <Search className="icon" aria-hidden />
@@ -149,29 +140,38 @@ export function HomePage({
       )}
       {runsLoading && !runs && !runsError && <ViewLoadingState label="Loading your runs…" />}
 
-      {projects && runs?.length === 0 ? (
+      {!running && projects && runs?.length === 0 ? (
         <FirstSteps hasProject={projects.length > 0} onNewProject={onNewProject} onNewTask={onNewTask} />
       ) : (
-        runs && asking.length === 0 && <p className="muted home-quiet">Nothing needs you right now.</p>
+        runs &&
+        (running ? live : asking).length === 0 && (
+          <p className="muted home-quiet">
+            {running ? 'No agent is running right now.' : 'Nothing needs you right now.'}
+          </p>
+        )
       )}
 
-      {watching && live.length > 0 && (
+      {running && live.length > 0 && (
         <section className="home-group" aria-label="Running agents">
-          <div className="watch-grid">
-            {live.map((run) => (
-              <WatchPane
-                key={run.id}
-                run={run}
-                title={inboxHeading(run, names).title}
-                onOpen={() => onOpenRun(run)}
-              />
-            ))}
-          </div>
+          {narrow ? (
+            <ul className="home-rows">{live.map((r) => row(r, r.id === openAsk?.id))}</ul>
+          ) : (
+            <div className="watch-grid">
+              {live.map((run) => (
+                <WatchPane
+                  key={run.id}
+                  run={run}
+                  title={inboxHeading(run, names).title}
+                  onOpen={() => onOpenRun(run)}
+                />
+              ))}
+            </div>
+          )}
         </section>
       )}
 
       {groups
-        .filter((g) => !watching || g.kind !== 'working')
+        .filter((g) => !running || g.kind === 'waiting')
         .map(({ kind, runs: list }) => {
           const shown = kind === 'done' && !allDone ? list.slice(0, DONE_SHOWN) : list;
           return (

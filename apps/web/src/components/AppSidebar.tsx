@@ -1,5 +1,6 @@
 import { type Project, RUN_STATUS_LABELS, type Run, type SystemStatus } from '@emberline/protocol';
 import {
+  Activity,
   ChevronsLeft,
   ChevronsRight,
   FileCode,
@@ -15,6 +16,7 @@ import {
 import type { ReactNode } from 'react';
 import { Link } from 'wouter';
 import {
+  pageInside,
   PROJECT_PAGES,
   type ProjectPage,
   projectIdFromPath,
@@ -42,6 +44,10 @@ export function NeedsYouCount({ count }: { count: number }) {
       <span className="sr-only"> {count === 1 ? 'needs' : 'need'} you</span>
     </span>
   );
+}
+
+export function RunningCount({ count }: { count: number }) {
+  return count === 0 ? null : <span className="nav-count nav-count-quiet">{count}</span>;
 }
 
 function NavLink({
@@ -73,7 +79,7 @@ function NavLink({
   );
 }
 
-/** The app's one navigation: Home, the projects with the open one's pages, Settings. */
+/** The app's one navigation: Home, what is running, the projects with the open one's pages, Settings. */
 export function AppSidebar({
   collapsed,
   onToggleCollapse,
@@ -84,6 +90,7 @@ export function AppSidebar({
   runs,
   activeProject,
   needsYou,
+  running,
   onNewTask,
   onOpenCommandPalette,
 }: {
@@ -96,6 +103,7 @@ export function AppSidebar({
   runs: readonly Run[];
   activeProject: Project | undefined;
   needsYou: number;
+  running: number;
   onNewTask: () => void;
   onOpenCommandPalette: () => void;
 }) {
@@ -170,6 +178,14 @@ export function AppSidebar({
         >
           <NeedsYouCount count={needsYou} />
         </NavLink>
+        <NavLink
+          href="/running"
+          label="Running"
+          icon={<Activity className="icon" aria-hidden />}
+          current={location === '/running'}
+        >
+          <RunningCount count={running} />
+        </NavLink>
       </div>
 
       <div className="sidebar-group">
@@ -204,7 +220,7 @@ export function AppSidebar({
                       href={projectPath(p.id, page.id)}
                       label={page.label}
                       icon={<Icon className="icon" aria-hidden />}
-                      current={location === projectPath(p.id, page.id)}
+                      current={location === projectPath(p.id, page.id) || pageInside(location) === page.id}
                     />
                   );
                 })}

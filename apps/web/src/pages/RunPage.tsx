@@ -1,4 +1,4 @@
-import type { Run, RunDetail } from '@emberline/protocol';
+import type { Run } from '@emberline/protocol';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Globe, Square } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
@@ -17,7 +17,7 @@ import { PageFrame } from '../components/ui/PageFrame';
 import { HANDOFF_STATES } from '../handoffCandidates';
 import { askLabel } from '../homeGroups';
 import { clearPresenceRun, setPresenceRun } from '../hooks/eventHub';
-import { liveKeys, useProjectTicket, useRuns } from '../hooks/liveData';
+import { liveKeys, runQuery, useProjectTicket, useRuns } from '../hooks/liveData';
 import { useQueryParam } from '../hooks/navigation';
 import { runsOn } from '../localModels';
 import { projectPath, RUN_VIEWS, runPath, type RunView, taskPath } from '../projectPaths';
@@ -50,10 +50,8 @@ export function RunPage({
   const listed = runs?.find((r) => r.id === id);
   // One that has only just started is not in the list yet.
   const single = useQuery({
-    queryKey: ['run', id],
-    queryFn: () => api<RunDetail>(`/api/runs/${id}`),
+    ...runQuery(id),
     enabled: runs !== undefined && !listed,
-    retry: false,
   });
   const run = listed ?? single.data;
   if (run) return <RunView key={run.id} run={run} projectName={projectName(run.projectId)} />;

@@ -8,7 +8,7 @@ import { StatusLabel } from '../RunStatus';
 
 const TerminalView = lazy(() => import('../TerminalView').then((m) => ({ default: m.TerminalView })));
 
-/** One running agent in "Watch several": its terminal, and a line to steer it. */
+/** One agent on the Running page of a wide screen: its terminal, and a line to steer it. */
 export function WatchPane({ run, title, onOpen }: { run: Run; title: string; onOpen: () => void }) {
   const [prompt, setPrompt] = useState('');
   const [busy, setBusy] = useState(false);
