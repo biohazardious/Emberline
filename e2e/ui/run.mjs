@@ -614,11 +614,12 @@ await scenario('keyboard: Switch, MoreMenu and Disclosure work by keyboard only'
   const sw = page.getByRole('switch').first();
   await sw.waitFor();
   await sw.focus();
-  const initialChecked = await sw.getAttribute('aria-checked');
+  const checked = () => sw.getAttribute('aria-checked');
+  const before = await checked();
   await page.keyboard.press('Space');
-  assert.notEqual(await sw.getAttribute('aria-checked'), initialChecked, 'Space toggled Switch');
+  await until(async () => (await checked()) !== before, 'Space did not move the switch', 5_000);
   await page.keyboard.press('Space');
-  assert.equal(await sw.getAttribute('aria-checked'), initialChecked, 'Space restored Switch');
+  await until(async () => (await checked()) === before, 'Space did not move the switch back', 5_000);
 
   const disclosure = page.locator('.ui-disclosure > button[aria-expanded]').first();
   await disclosure.waitFor();

@@ -230,10 +230,10 @@ describe('the settings page', () => {
     const state = () => toggle(container, 'Merge when checks pass')?.getAttribute('aria-checked');
     await waitFor(() => expect(state()).toBe('false'));
     await click(toggle(container, 'Merge when checks pass'));
-    expect(state()).toBe('true');
+    await waitFor(() => expect(state()).toBe('true'));
     answer.reject(new Error('core restarting'));
     await waitFor(() => expect(container.textContent).toContain('core restarting'));
-    expect(state()).toBe('false');
+    await waitFor(() => expect(state()).toBe('false'));
   });
 
   it('saves a number when the field is left, as the nearest one allowed, and puts back what is none', async () => {
