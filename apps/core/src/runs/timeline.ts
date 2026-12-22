@@ -1,6 +1,8 @@
 import { COMPLETION_INSTRUCTION } from '@emberline/adapter-claude';
 import {
+  browserStepText,
   type HookPayloadLike,
+  isBrowserTool,
   TimelineBuilder,
   type TimelineFormat,
   type TimelineReader,
@@ -163,6 +165,35 @@ const HOOK_TOOL_KINDS: Record<string, TimelineStepKind> = {
   WebSearch: 'web',
 };
 
+/** The tools of CLIs that name them their own way (Antigravity). */
+const OTHER_TOOL_KINDS: readonly [RegExp, TimelineStepKind][] = [
+  [/^(?:read_file|view_file|view_file_outline|view_code_item)$/, 'read'],
+  [/^(?:write_file|write_to_file|edit_file|replace|(?:multi_)?replace_file_content)$/, 'edit'],
+  [/^(?:run_command|run_shell_command|command_status|send_command_input)$/, 'command'],
+  [/^(?:grep_search|find_by_name|codebase_search|list_dir|list_directory|glob)$/, 'search'],
+  [/^(?:search_web|read_url_content|web_fetch|google_web_search)$/, 'web'],
+];
+const toolKind = (tool: string): TimelineStepKind =>
+  isBrowserTool(tool)
+    ? 'browser'
+    : Object.hasOwn(HOOK_TOOL_KINDS, tool)
+      ? HOOK_TOOL_KINDS[tool]!
+      : (OTHER_TOOL_KINDS.find(([names]) => names.test(tool))?.[1] ?? 'tool');
+
+/**
+ * What a CLI's own hook message says the tool works on (`read_file: src/app.ts`). Input it could not
+ * sum up arrives as the start of its JSON: then the first value is what it is about.
+ */
+function messageDetail(tool: string, message: string): string {
+  if (!message.startsWith(`${tool}: `)) return '';
+  const about = message.slice(tool.length + 2).trim();
+  return about.startsWith('{') ? (/:\s*"([^"]+)"/.exec(about)?.[1] ?? '') : about;
+}
+
+/** The value a browser step is about, from its summary (`element: Save · ref: e12`). */
+const browserDetail = (summary: string): string =>
+  /^(?:url|element|text|key|filename): (.+?)(?: · |$)/.exec(summary)?.[1] ?? '';
+
 const CHANGED = 'Worktree updated: ';
 
 /**
@@ -216,12 +247,19 @@ export function timelineFromHooks(
         const message = text(payload, 'message');
         const detail = text(payload, 'tool_input_summary');
         const changed = message.startsWith(CHANGED) ? message.slice(CHANGED.length) : '';
+        const kind = toolKind(tool);
         openStep = String(event.id);
         builder.step(
           {
             id: openStep,
-            kind: Object.hasOwn(HOOK_TOOL_KINDS, tool) ? HOOK_TOOL_KINDS[tool]! : 'tool',
-            text: changed || detail || tool.replace(/^mcp__/, '').replaceAll('_', ' '),
+            kind,
+            text:
+              kind === 'browser'
+                ? browserStepText(tool, browserDetail(detail))
+                : changed ||
+                  detail ||
+                  messageDetail(tool, message) ||
+                  tool.replace(/^mcp__/, '').replaceAll('_', ' '),
           },
           at,
         );

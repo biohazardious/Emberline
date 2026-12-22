@@ -20,6 +20,24 @@ export interface McpServerSpec {
   type?: 'stdio' | 'sse' | 'http';
 }
 
+/**
+ * What a wrapped CLI gets for the browser: the live browser's tools, and Emberline's own to open the
+ * run's preview and to report how a check ended. Both find their run themselves (packages/hook).
+ */
+export const CLI_BROWSER_SERVERS = {
+  emberline_browser: { command: 'emberline-browser-mcp', args: [] },
+  emberline: { command: 'emberline-mcp', args: ['--cli'] },
+} as const satisfies Record<string, { command: string; args: readonly string[] }>;
+/** The preview tool waits up to 6 minutes for a container to be built. */
+export const CLI_TOOL_TIMEOUT_MS = 7 * 60_000;
+/** The variables both servers need, for a CLI that starts its servers with a cleaned environment. */
+export const CLI_BROWSER_ENV = [
+  'EMBERLINE_RUN_ID',
+  'EMBERLINE_HOOK_TOKEN',
+  'EMBERLINE_CORE_URL',
+  'EMBERLINE_BROWSER_TOOLS',
+] as const;
+
 /** Everything a provider needs to build the command line for one agent session. */
 export interface ProviderLaunchContext {
   runId: string;
@@ -41,10 +59,11 @@ export interface ProviderLaunchContext {
    * `endpointApi`, and then gives no provider credentials in `extraEnv`.
    */
   endpoint?: LocalEndpoint;
+  /** The run gets the live browser's tools; core sets it only for an adapter with `browserTools`. */
+  browserTools?: boolean;
   /** Claude-native extras; adapters whose `hooks` are `wrapper` ignore them. */
   claude: {
     command?: string;
-    playwrightMcp: boolean;
     /** The run works on a ticket (its prompt carries the completion instruction). */
     ticketRun?: boolean;
     customMcpServers?: Record<string, McpServerSpec>;
@@ -83,6 +102,8 @@ export interface ProviderAdapter {
   readonly hooks: 'native' | 'wrapper';
   /** How a ticket run says it is finished: the `ticket_complete` MCP tool, or the CLI's exit code. */
   readonly completionSignal: 'tool' | 'exit';
+  /** The CLI takes MCP servers, so its runs can use the live browser. */
+  readonly browserTools: boolean;
   /** The API the CLI needs to work with a model server of the user's own; none: it cannot. */
   readonly endpointApi?: 'chat' | 'responses' | 'messages';
   /** Command line and environment for ptyd, including the CLI's hook and settings installation. */

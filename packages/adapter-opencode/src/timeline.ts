@@ -30,6 +30,8 @@ const TOOL_KINDS: Readonly<Record<string, TimelineStepKind>> = {
   subagent: 'agent',
   task: 'agent',
 };
+/** The live browser's tools as OpenCode names them: the server, then the tool. */
+const BROWSER_TOOL = /^emberline_browser_browser_/;
 const TOOL_TEXT = ['command', 'path', 'filePath', 'pattern', 'query', 'url', 'description'];
 
 class OpenCodeTimelineReader implements TimelineReader {
@@ -75,6 +77,13 @@ class OpenCodeTimelineReader implements TimelineReader {
     const name = str(part.tool);
     const state = isObject(part.state) ? part.state : {};
     const input = isObject(state.input) ? state.input : {};
+    if (BROWSER_TOOL.test(name)) {
+      const detail = ['url', 'element', 'text', 'key'].map((key) => str(input[key])).find(Boolean) ?? '';
+      const text = `${name.replace(BROWSER_TOOL, '').replaceAll('_', ' ')} ${detail}`.trim();
+      this.builder.step({ id, kind: 'browser', text, files: [] }, at);
+      this.finish(id, state);
+      return;
+    }
     const kind = Object.hasOwn(TOOL_KINDS, name) ? TOOL_KINDS[name]! : 'tool';
     const file = str(input.path) || str(input.filePath);
     this.builder.step(
@@ -86,12 +95,16 @@ class OpenCodeTimelineReader implements TimelineReader {
       },
       at,
     );
+    this.finish(id, state);
+  }
+
+  private finish(id: string, state: Json): void {
     if (state.status === 'completed') this.builder.result(id, true, str(state.output));
     else if (state.status === 'error') this.builder.result(id, false, str(state.error) || str(state.output));
   }
 }
 
 export const openCodeTimeline: TimelineFormat = {
-  version: 1,
+  version: 2,
   createReader: (options) => new OpenCodeTimelineReader(options),
 };

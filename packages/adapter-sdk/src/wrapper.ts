@@ -16,6 +16,8 @@ export interface WrappedCliOptions {
   /** The CLI's command line; it reads the task from `"$EMBERLINE_PROMPT"`. */
   command: string;
   autoApprove: boolean;
+  /** The run may use the live browser; `emberline-browser-mcp` serves its tools only then. */
+  browserTools?: boolean;
   /**
    * Shell run after a prompted CLI exits, with `$STATUS` set and the CLI's output in `logFile`; it may
    * change `STATUS` (a CLI that exits 0 on a failed sign-in).
@@ -97,6 +99,7 @@ export function buildWrappedCliLaunchSpec(options: WrappedCliOptions): LaunchSpe
       EMBERLINE_PROMPT: prompt ?? '',
       // Read by the runner's CLI wrappers (e.g. `agy`) to decide whether to skip approval prompts.
       EMBERLINE_AUTO_APPROVE: options.autoApprove ? '1' : '0',
+      EMBERLINE_BROWSER_TOOLS: options.browserTools ? '1' : '0',
       ...options.env,
     },
   };

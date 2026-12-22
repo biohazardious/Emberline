@@ -7,6 +7,7 @@ const DID: [kind: TimelineStep['kind'], say: (n: number) => string][] = [
   ['read', (n) => (n === 1 ? t('read {n} file', { n }) : t('read {n} files', { n }))],
   ['search', (n) => (n === 1 ? t('searched once') : t('searched {n} times', { n }))],
   ['web', (n) => (n === 1 ? t('looked up {n} page', { n }) : t('looked up {n} pages', { n }))],
+  ['browser', (n) => (n === 1 ? t('took {n} browser step', { n }) : t('took {n} browser steps', { n }))],
   ['edit', (n) => (n === 1 ? t('made {n} edit', { n }) : t('made {n} edits', { n }))],
   ['command', (n) => (n === 1 ? t('ran {n} command', { n }) : t('ran {n} commands', { n }))],
   ['agent', (n) => (n === 1 ? t('started {n} agent', { n }) : t('started {n} agents', { n }))],
@@ -39,11 +40,27 @@ const STEP_WORDS: Record<TimelineStep['kind'], string> = {
   command: t('Run'),
   search: t('Search'),
   web: t('Look up'),
+  browser: t('Browser'),
   agent: t('Agent'),
   tool: t('Use'),
   note: '',
 };
 export const stepWord = (step: TimelineStep): string => STEP_WORDS[step.kind];
+
+const LIVE_STEPS = 4;
+/** Models think for a while between steps; longer than this is worth a word. */
+const QUIET_MS = 30_000;
+
+/** The latest steps of a turn at work, and how long nothing new began (null: not worth telling). */
+export function liveSteps(
+  turn: TimelineTurn,
+  now: number,
+): { steps: TimelineStep[]; quietFor: number | null } {
+  const steps = turn.steps.filter((s) => s.kind !== 'note').slice(-LIVE_STEPS);
+  const last = steps.at(-1);
+  const quiet = last?.at && last.state !== 'running' ? now - Date.parse(last.at) : 0;
+  return { steps, quietFor: quiet >= QUIET_MS ? quiet : null };
+}
 
 const CHECK_NAMES = { test: t('Tests'), build: t('Build'), lint: t('Lint') } as const;
 

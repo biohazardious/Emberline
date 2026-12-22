@@ -84,7 +84,7 @@ function run(events: object[], { hangs = false, question = false } = {}) {
           prompt: 'create hello.txt',
           extraEnv: {},
           endpoint,
-          claude: { playwrightMcp: false },
+          claude: {},
         } satisfies ProviderLaunchContext);
   } finally {
     delete process.env.EMBERLINE_OPENCODE_COMMAND;

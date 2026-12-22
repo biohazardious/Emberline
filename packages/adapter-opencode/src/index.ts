@@ -5,6 +5,8 @@
  */
 import {
   buildWrappedCliLaunchSpec,
+  CLI_BROWSER_SERVERS,
+  CLI_TOOL_TIMEOUT_MS,
   decorateWithPersona,
   DEFAULT_CONTEXT_TOKENS,
   headlessAskProblem,
@@ -29,12 +31,24 @@ const PROVIDER = 'emberline';
 /** The runner's script around `opencode run`; it logs, shows and ends a run. */
 const RUNNER_SCRIPT = 'emberline-opencode.mjs';
 
+/** `codemode: false` gives the model the tools themselves; otherwise it has to write code to call them. */
+const BROWSER_SERVERS = Object.fromEntries(
+  Object.entries(CLI_BROWSER_SERVERS).map(([name, { command, args }]) => [
+    name,
+    { type: 'local', command: [command, ...args], codemode: false, timeout: CLI_TOOL_TIMEOUT_MS },
+  ]),
+);
+
 /**
  * OpenCode's whole configuration for one run, passed as OPENCODE_CONFIG_CONTENT, which wins over a
  * project's own opencode.json. The policies refuse every provider but the server, so no setting of
  * the project can send the work to a model in the cloud.
  */
-export function openCodeConfig(endpoint: LocalEndpoint, access: 'edit' | 'read'): Record<string, unknown> {
+export function openCodeConfig(
+  endpoint: LocalEndpoint,
+  access: 'edit' | 'read',
+  browserTools = false,
+): Record<string, unknown> {
   const context = endpoint.contextTokens ?? DEFAULT_CONTEXT_TOKENS;
   const rule = (effect: 'allow' | 'deny') => (action: string) => ({ action, resource: '*', effect });
   const deny = rule('deny');
@@ -57,6 +71,7 @@ export function openCodeConfig(endpoint: LocalEndpoint, access: 'edit' | 'read')
         },
       },
     },
+    ...(browserTools && access === 'edit' ? { mcp: { servers: BROWSER_SERVERS } } : {}),
     policies: [
       { action: 'provider.use', resource: '*', effect: 'deny' },
       { action: 'provider.use', resource: PROVIDER, effect: 'allow' },
@@ -70,10 +85,14 @@ export function openCodeConfig(endpoint: LocalEndpoint, access: 'edit' | 'read')
   };
 }
 
-const environment = (endpoint: LocalEndpoint, access: 'edit' | 'read'): Record<string, string> => ({
+const environment = (
+  endpoint: LocalEndpoint,
+  access: 'edit' | 'read',
+  browserTools = false,
+): Record<string, string> => ({
   ...NO_CLOUD_KEYS,
   EMBERLINE_LOCAL_KEY: endpoint.key,
-  OPENCODE_CONFIG_CONTENT: JSON.stringify(openCodeConfig(endpoint, access)),
+  OPENCODE_CONFIG_CONTENT: JSON.stringify(openCodeConfig(endpoint, access, browserTools)),
   OPENCODE_DISABLE_AUTOUPDATE: '1',
   OPENCODE_DISABLE_MODELS_FETCH: '1',
   OPENCODE_DISABLE_FREE_MODELS: '1',
@@ -91,6 +110,8 @@ export function buildOpenCodeLaunchSpec(ctx: ProviderLaunchContext): LaunchSpec 
   // The same id each time: OpenCode makes the session at the first start and continues it at the next.
   const session = `ses_${ctx.runId.replaceAll(/[^A-Za-z0-9]/g, '')}`;
   const model = `--model "$EMBERLINE_LOCAL_MODEL" --session ${session}`;
+  const access = ctx.permissionMode === 'plan' ? 'read' : 'edit';
+  const browserTools = access === 'edit' && ctx.browserTools;
   const log = `$HOME/.claude/projects/emberline-opencode/${ctx.runId}.jsonl`;
   return buildWrappedCliLaunchSpec({
     agent: OPENCODE_ADAPTER_ID,
@@ -103,10 +124,11 @@ export function buildOpenCodeLaunchSpec(ctx: ProviderLaunchContext): LaunchSpec 
       ? `${ownState}EMBERLINE_OPENCODE_LOG="${log}" ${RUNNER_SCRIPT} ${model}`
       : `${ownState}${bin} --standalone --auto ${model}`,
     autoApprove: isAutonomousPermissionMode(ctx.permissionMode),
+    browserTools,
     ...(ctx.prompt ? { transcriptPath: log } : {}),
     extraEnv: ctx.extraEnv,
     env: {
-      ...environment(endpoint, ctx.permissionMode === 'plan' ? 'read' : 'edit'),
+      ...environment(endpoint, access, browserTools),
       EMBERLINE_LOCAL_MODEL: `${PROVIDER}/${endpoint.model}`,
       EMBERLINE_OPENCODE_COMMAND: bin,
     },
@@ -139,6 +161,7 @@ export const openCodeAdapter: ProviderAdapter = {
   displayName: 'OpenCode',
   hooks: 'wrapper',
   completionSignal: 'exit',
+  browserTools: true,
   endpointApi: 'chat',
   launch: buildOpenCodeLaunchSpec,
   decoratePrompt: decorateWithPersona,

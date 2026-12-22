@@ -18,6 +18,8 @@ export const HOLD_EVENTS: readonly string[] = [
   'review_blocked',
   // The run changed nothing and did not say why: the person decides (no prompt to the agent).
   'no_changes',
+  // A check of the app in the browser found problems, could not test it, or ended without a result.
+  'browser_check',
   // The first start after an upgrade could not tell whether the run's checks finished (TicketService.holdUpgradeCandidates).
   'pipeline_interrupted',
 ];

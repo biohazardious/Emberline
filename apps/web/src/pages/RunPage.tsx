@@ -9,6 +9,7 @@ import { ErrorBoundary, ViewErrorBanner, ViewLoadingState } from '../components/
 import { MergeUndoDialog, mergeUndoLabel } from '../components/git/MergeUndoDialog';
 import { LogNotice, RunActivity, useRunTimeline } from '../components/run/RunActivity';
 import { branchDiffQuery } from '../components/run/branchDiff';
+import { RunBrowserPanel } from '../components/run/RunBrowserPanel';
 import { RunDock } from '../components/run/RunDock';
 import { useRunMerge } from '../components/run/useRunMerge';
 import { useRunCleanup } from '../components/run/useRunCleanup';
@@ -22,6 +23,7 @@ import { liveKeys, runQuery, useProjectTicket, useRuns } from '../hooks/liveData
 import { useQueryParam } from '../hooks/navigation';
 import { runsOn } from '../localModels';
 import { projectPath, RUN_VIEWS, runPath, type RunView, taskPath } from '../projectPaths';
+import { useRunBrowser } from '../runBrowser';
 import { statusLine } from '../runStatus';
 import { useNow } from '../time';
 import '../components/run/run-page.css';
@@ -91,6 +93,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
     ticket !== undefined &&
     !runs?.some((r) => r.ticketId === ticket.id && Date.parse(r.createdAt) > Date.parse(run.createdAt));
   const timeline = useRunTimeline(run);
+  const browser = useRunBrowser(run).data;
   const cleanup = useRunCleanup(run, () => navigate('/'));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -215,6 +218,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
       )
     );
 
+  const panel = view === 'activity' && browser?.shown ? browser : undefined;
   const { title } = inboxHeading(run, new Map(ticket ? [[ticket.id, ticket]] : []));
   return (
     <div className="run-page" data-view={view}>
@@ -257,31 +261,36 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
         {cleanup.notice}
         {merge.notice}
         {view !== 'changes' && <LogNotice run={run} timeline={timeline.data} />}
-        <ErrorBoundary resetKey={`${run.id}:${view}`} compact>
-          {view === 'activity' && <RunActivity run={run} timeline={timeline} />}
-          {view === 'changes' && (
-            <Suspense fallback={<ViewLoadingState label={t('Loading the changes…')} />}>
-              <ChangesView run={run} merge={merge} />
-            </Suspense>
-          )}
-          {view === 'terminal' &&
-            (run.terminalId ? (
-              <Suspense fallback={<div className="term-shell" aria-busy="true" />}>
-                <TerminalView key={run.terminalId} terminalId={run.terminalId} watch autoFocus={false} />
-              </Suspense>
-            ) : (
-              <p className="muted run-activity">
-                {run.endedAt
-                  ? t('The terminal of this run is closed. Its last screen is in Activity.')
-                  : run.state === 'queued'
-                    ? t('The terminal opens when the run starts.')
-                    : t('This agent works without a terminal.')}
-              </p>
-            ))}
-        </ErrorBoundary>
-        {view !== 'changes' && (
-          <RunDock run={run} onTask={onTask} pinRef={pinRef} handoff={handoff} prepared={prepared} />
-        )}
+        <div className="run-layout" data-browser={panel !== undefined}>
+          {panel && <RunBrowserPanel run={run} browser={panel} />}
+          <div className="run-main">
+            <ErrorBoundary resetKey={`${run.id}:${view}`} compact>
+              {view === 'activity' && <RunActivity run={run} timeline={timeline} />}
+              {view === 'changes' && (
+                <Suspense fallback={<ViewLoadingState label={t('Loading the changes…')} />}>
+                  <ChangesView run={run} merge={merge} />
+                </Suspense>
+              )}
+              {view === 'terminal' &&
+                (run.terminalId ? (
+                  <Suspense fallback={<div className="term-shell" aria-busy="true" />}>
+                    <TerminalView key={run.terminalId} terminalId={run.terminalId} watch autoFocus={false} />
+                  </Suspense>
+                ) : (
+                  <p className="muted run-activity">
+                    {run.endedAt
+                      ? t('The terminal of this run is closed. Its last screen is in Activity.')
+                      : run.state === 'queued'
+                        ? t('The terminal opens when the run starts.')
+                        : t('This agent works without a terminal.')}
+                  </p>
+                ))}
+            </ErrorBoundary>
+            {view !== 'changes' && (
+              <RunDock run={run} onTask={onTask} pinRef={pinRef} handoff={handoff} prepared={prepared} />
+            )}
+          </div>
+        </div>
       </PageFrame>
     </div>
   );

@@ -4,10 +4,11 @@
   "version": "0.14.0",
   "private": true,
   "type": "module",
-  "description": "emberline-hook: forwards Claude Code hook payloads to Emberline core; emberline-mcp serves the ticket_complete and preview tools.",
+  "description": "emberline-hook: forwards Claude Code hook payloads to Emberline core; emberline-mcp serves Emberline's own tools; emberline-browser-mcp the live browser's.",
   "bin": {
     "emberline-hook": "./dist/main.js",
-    "emberline-mcp": "./dist/mcp.js"
+    "emberline-mcp": "./dist/mcp.js",
+    "emberline-browser-mcp": "./dist/browser-mcp.js"
   },
   "files": [
     "dist",

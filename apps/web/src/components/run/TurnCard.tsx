@@ -1,7 +1,7 @@
 import type { TimelineStep, TimelineTurn } from '@emberline/protocol';
 import { Link } from 'wouter';
 import { runPath } from '../../projectPaths';
-import { stepWord, turnChecks, turnLine } from '../../runTurns';
+import { duration, liveSteps, stepWord, turnChecks, turnLine } from '../../runTurns';
 import { Markdown } from '../Markdown';
 import { ExpandableText } from '../RunOutcome';
 import { StatusMark } from '../RunStatus';
@@ -33,6 +33,34 @@ function Step({ step }: { step: TimelineStep }) {
   );
 }
 
+/** What the agent does now, with how long it is at it, so waiting looks different from working. */
+function LiveSteps({ turn, now }: { turn: TimelineTurn; now: number }) {
+  const { steps, quietFor } = liveSteps(turn, now);
+  if (steps.length === 0) return null;
+  return (
+    <div className="turn-live">
+      <ol aria-label={t('Latest steps')}>
+        {steps.map((step) => (
+          <li key={step.id} data-state={step.state}>
+            <span className="turn-step-word">{stepWord(step)}</span> <code>{step.text}</code>
+            {step.state === 'failed' && <span className="turn-failed">{t('failed')}</span>}
+            {step.state === 'running' && step.at && (
+              <span className="turn-live-time">{duration(now - Date.parse(step.at))}</span>
+            )}
+          </li>
+        ))}
+      </ol>
+      {quietFor !== null && (
+        <p>
+          {t('No new step for {duration}. The agent is thinking, or its model is slow to answer.', {
+            duration: duration(quietFor),
+          })}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** One message to the agent and everything that came of it. */
 export function TurnCard({
   runId,
@@ -47,7 +75,6 @@ export function TurnCard({
   now: number;
 }) {
   const checks = turnChecks(turn);
-  const current = active ? turn.steps.findLast((s) => s.state === 'running') : undefined;
   const more = turn.files.length - FILES_NAMED;
   return (
     <article className="turn">
@@ -75,11 +102,7 @@ export function TurnCard({
           </ol>
         </details>
       )}
-      {current && (
-        <p className="turn-now">
-          {stepWord(current)} <code>{current.text}</code>
-        </p>
-      )}
+      {active && <LiveSteps turn={turn} now={now} />}
       {checks
         .filter((c) => c.failed)
         .map(({ step, text }) => (

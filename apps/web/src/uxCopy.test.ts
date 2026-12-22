@@ -21,6 +21,7 @@ const M6_CSS_FILES = [
   'components/board/board.css',
   'components/run/run-parts.css',
   'components/run/run-page.css',
+  'components/run/run-browser.css',
   'components/run/ask.css',
   'components/markdown.css',
   'components/settings/providers/providers.css',

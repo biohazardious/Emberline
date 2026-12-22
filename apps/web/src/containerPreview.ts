@@ -3,11 +3,11 @@
  * texts of a preview's state, the runner browser's URL for a target, and the QA request text.
  */
 import {
+  BROWSER_CHECK_TITLE,
   PLAYTEST_HELD_MESSAGE,
   type BrowserAgentAction,
   type BrowserUrlResponse,
   type BrowserViewportSnapshot,
-  type Run,
   type RunPreviewStatus,
   type WorkspaceDemoTarget,
 } from '@emberline/protocol';
@@ -176,16 +176,20 @@ export async function recheckFraming<T>(
 }
 
 /**
- * The factory request of Live Browser's QA check. It names no URL: the QA run opens its own work
- * through the `preview` tool, which knows where the run's preview answers for the runner.
+ * The task of Live Browser's QA check, for whichever agent gets it. It names no URL: the run opens its
+ * own work through the `preview` tool, which knows where the run's preview answers for the runner.
  */
 export function qaRequestPrompt(): string {
-  return [
-    "[Live Browser QA Verification] Open this run's preview with the `preview` tool: it starts the preview if needed and returns the URL that serves this run's own work.",
-    'If the tool is not available, build the project and open $EMBERLINE_DEMO_URL instead.',
-    'Use your Playwright MCP browser tools (mcp__playwright__browser_navigate, mcp__playwright__browser_snapshot, mcp__playwright__browser_click / mcp__playwright__browser_press_key, mcp__playwright__browser_take_screenshot) to interact with the primary UI controls and flows,',
-    'check that there are no console errors, and leave the app open in the browser.',
-  ].join(' ');
+  return `${BROWSER_CHECK_TITLE}
+
+Use the app the way a person would and report what works and what doesn't. This is a check: don't change any files.
+
+1. Call the \`preview\` tool. It starts this run's own app if needed and returns the address to open. Without that tool, build the project and open $EMBERLINE_DEMO_URL.
+2. Open that address with your browser tools (their names start with \`browser_\`) and try the main controls and flows: click, type, and look at the page after each step.
+3. Read the browser console for errors, and leave the app open.
+4. Finish with the \`check_result\` tool: \`passed\`, \`problems\` with each problem as a finding, or \`not_tested\` with the reason.
+
+If you have no browser tools, don't guess from the code: report \`not_tested\`, or say so in your answer.`;
 }
 
 export interface RunnerBrowserDeps {
@@ -338,21 +342,6 @@ export function screenshotPoint(
     x: Math.round((at.x / shown.width) * (image.naturalWidth || 1280)),
     y: Math.round((at.y / shown.height) * (image.naturalHeight || 720)),
   };
-}
-
-/** Where the QA check of the Live Browser is, for the line above the picture. */
-export function qaCheckText(
-  run: Pick<Run, 'id' | 'state' | 'status'>,
-  actions: readonly BrowserAgentAction[],
-): string {
-  if (run.state === 'done') return t('The QA check is done. Its result is in the task.');
-  if (run.state === 'failed') return t('The QA check failed. The reason is in the task.');
-  if (run.status.kind === 'needs_you') return t('The QA check needs your answer. Open the task.');
-  if (run.status.kind === 'waiting') return t('The QA check is waiting to continue.');
-  const latest = actions.find((a) => a.runId === run.id);
-  if (!latest)
-    return t('The QA check is getting the app ready. You can watch it here once it opens the app.');
-  return t('QA check: {step}', { step: browserStepText(latest) });
 }
 
 export const LIVE_BROWSER_FOLLOWING_NOTE = t(

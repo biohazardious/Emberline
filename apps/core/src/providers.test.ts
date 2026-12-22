@@ -10,7 +10,7 @@ const ctx = (overrides: Partial<ProviderLaunchContext> = {}): ProviderLaunchCont
   model: 'auto',
   prompt: 'do it',
   extraEnv: {},
-  claude: { playwrightMcp: false },
+  claude: {},
   ...overrides,
 });
 
@@ -37,9 +37,7 @@ describe('provider adapters', () => {
   });
 
   it('builds Claude launches with hooks and secondary launches through the wrapper script', () => {
-    const claude = providerAdapter('claude').launch(
-      ctx({ claude: { command: 'claude', playwrightMcp: false } }),
-    );
+    const claude = providerAdapter('claude').launch(ctx({ claude: { command: 'claude' } }));
     expect(claude.args).toContain('--settings');
     expect(claude.env.EMBERLINE_RUN_ID).toBe('run-1');
 

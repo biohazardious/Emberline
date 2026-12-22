@@ -3,7 +3,7 @@ import { z } from 'zod';
 /** A run as a person reads it: one turn per prompt (the adapter SDK's `TimelineTurn`). */
 export const TimelineStep = z.object({
   id: z.string(),
-  kind: z.enum(['read', 'edit', 'command', 'search', 'web', 'agent', 'tool', 'note']),
+  kind: z.enum(['read', 'edit', 'command', 'search', 'web', 'browser', 'agent', 'tool', 'note']),
   /** The file, command, query or tool name; for a note, the agent's words between two steps. */
   text: z.string(),
   state: z.enum(['running', 'ok', 'failed', 'stopped']),

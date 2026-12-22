@@ -8,6 +8,7 @@ import {
   AgentCreateTicketsPayload as AgentCreateTicketsPayloadSchema,
   type AgentModelId,
   type AgentPersona,
+  type BrowserCheckHold,
   type BulkTicketBody,
   type BulkTicketResult,
   type CreateRunBody,
@@ -22,6 +23,7 @@ import {
   type ForgeProvider,
   type ProjectAutoStart,
   type ProjectNotice,
+  isBrowserCheck,
   normalizeTicketRef,
   type Run,
   RUN_PROMPT_MAX,
@@ -1643,6 +1645,9 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       }
     }
 
+    const browserCheck = Boolean(ticketRow) && !isFactoryOrchestratorTicket && isBrowserCheck(run);
+    if (browserCheck && !stale() && (await this.settleBrowserCheck(run, projectRow.path, stale))) return;
+
     const fSettings = effectiveFactorySettings(this.db, run.projectId);
     const projectTickets = this.db.select().from(tickets).where(eq(tickets.projectId, run.projectId)).all();
     const hasFactoryPipeline =
@@ -1707,7 +1712,13 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       !(await runProducedChanges(run.worktreePath, projectRow.path))
     ) {
       if (stale()) return;
-      this.runs.note(run.id, 'no_changes', { autoFix: false });
+      // A check of the app changes nothing by design: what is missing is its result.
+      if (browserCheck)
+        this.runs.note(run.id, 'browser_check', {
+          outcome: 'no_result' satisfies BrowserCheckHold,
+          browser: this.runs.browserOf(run.id).mode !== 'no_tools',
+        });
+      else this.runs.note(run.id, 'no_changes', { autoFix: false });
       if (!run.endedAt) await this.runs.closeHeldSession(run.id).catch(() => undefined);
       if (this.autoChainProjects.has(run.projectId) && fSettings.autoPickupReady) {
         await this.dispatchNextReadyTicket(run.projectId).catch(() => undefined);
@@ -1836,6 +1847,45 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   }
 
   /**
+   * Ends a check of the app in the browser by the result its agent reported, whoever started it. A
+   * check that passed and changed nothing has nothing left to review: its ticket is Done. Problems,
+   * an app that could not be tested, or a pass without one step in the browser hold it for a person. False when there is no result, or the
+   * agent also changed files: those go through the checks and the merge like any other work.
+   */
+  private async settleBrowserCheck(run: Run, projectPath: string, stale: () => boolean): Promise<boolean> {
+    const result = this.runs.latestCheckResult(run.id);
+    if (!result) return false;
+    const unseen = result.outcome === 'passed' && this.runs.browserOf(run.id).steps === 0;
+    if (result.outcome !== 'passed' || unseen) {
+      this.runs.note(
+        run.id,
+        'browser_check',
+        unseen ? { ...result, outcome: 'not_tested' satisfies BrowserCheckHold, unseen } : result,
+      );
+      await this.closeAndGoOn(run);
+      return true;
+    }
+    // Ends the hold of an earlier check that found problems.
+    this.runs.note(run.id, 'completion_accepted', {});
+    if (run.worktreePath !== projectPath && (await runProducedChanges(run.worktreePath, projectPath)))
+      return false;
+    if (stale()) return true;
+    try {
+      this.moveToTop(run.ticketId!, 'done');
+    } catch {
+      return true; // the ticket was removed
+    }
+    if (!run.endedAt)
+      await this.runs
+        .stop(run.id, { source: 'system', reason: 'factory_step_finished' })
+        .catch(() => undefined);
+    if (this.autoChainProjects.has(run.projectId))
+      await this.dispatchNextReadyTicket(run.projectId).catch(() => undefined);
+    else this.dispatchUnblocked(run.projectId, dependentIds(this.db, run.ticketId!));
+    return true;
+  }
+
+  /**
    * Whether the run's agent has the `ticket_complete` tool: a Claude CLI whose `emberline-mcp`
    * checked in. Secondary CLIs never have it; neither has a Claude run on an older runner image.
    */
@@ -1861,7 +1911,10 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
    * by the agent's next stop like every other gate's.
    */
   private async completionGatePasses(run: Run): Promise<boolean> {
-    const signal = this.runs.latestCompletion(run.id);
+    const signal =
+      this.runs.latestCompletion(run.id) ??
+      // A browser check ends with its own result; only one that passed gets here.
+      (isBrowserCheck(run) && this.runs.latestCheckResult(run.id) ? { blockers: [] } : null);
     if (signal && signal.blockers.length === 0) {
       // Ends an earlier hold of this gate (stillHeld) even when no merge follows.
       this.runs.note(run.id, 'completion_accepted', {});

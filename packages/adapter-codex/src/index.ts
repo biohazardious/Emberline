@@ -6,6 +6,9 @@
 import {
   type AgentPermissionMode,
   buildWrappedCliLaunchSpec,
+  CLI_BROWSER_ENV,
+  CLI_BROWSER_SERVERS,
+  CLI_TOOL_TIMEOUT_MS,
   decorateWithPersona,
   isAutonomousPermissionMode,
   type LaunchSpec,
@@ -37,6 +40,8 @@ export interface CodexLaunchOptions {
   extraEnv?: Record<string, string>;
   /** The user's own model server; Codex then runs with a home of its own, which holds no login. */
   endpoint?: LocalEndpoint;
+  /** The live browser's tools. */
+  browserTools?: boolean;
   /** The `codex` executable; defaults to `$EMBERLINE_CODEX_COMMAND` or `codex`. */
   command?: string;
 }
@@ -74,6 +79,19 @@ function localFlags(endpoint: LocalEndpoint): string {
   return `${settings.map((s) => `-c "${s}"`).join(' ')} --model "$EMBERLINE_LOCAL_MODEL" `;
 }
 
+/** The live browser's MCP servers as `-c` flags. Codex cleans a server's environment, so it is told what to pass. */
+const BROWSER_FLAGS = Object.entries(CLI_BROWSER_SERVERS)
+  .flatMap(([name, { command, args }]) =>
+    [
+      `command=${JSON.stringify(command)}`,
+      `args=${JSON.stringify(args)}`,
+      `env_vars=${JSON.stringify(CLI_BROWSER_ENV)}`,
+      `tool_timeout_sec=${CLI_TOOL_TIMEOUT_MS / 1000}`,
+      'default_tools_approval_mode="approve"',
+    ].map((setting) => `-c 'mcp_servers.${name}.${setting}' `),
+  )
+  .join('');
+
 export function buildCodexLaunchSpec(options: CodexLaunchOptions): LaunchSpec {
   const bin = options.command ?? (process.env.EMBERLINE_CODEX_COMMAND?.trim() || 'codex');
   const autoApprove = isAutonomousPermissionMode(options.permissionMode);
@@ -87,6 +105,7 @@ export function buildCodexLaunchSpec(options: CodexLaunchOptions): LaunchSpec {
   // `--full-auto` no longer exists; unattended means no approvals and no inner sandbox.
   const access = autoApprove ? '--dangerously-bypass-approvals-and-sandbox ' : '-s danger-full-access ';
   const noUpdate = '-c check_for_update_on_startup=false ';
+  const browser = options.browserTools ? BROWSER_FLAGS : '';
   // `codex exec` reads CODEX_API_KEY, not OPENAI_API_KEY.
   const credentials = endpoint
     ? `${LOCAL_DIR_SETUP}export CODEX_HOME="$EMBERLINE_LOCAL_DIR/codex"; mkdir -p "$CODEX_HOME"; `
@@ -95,8 +114,8 @@ export function buildCodexLaunchSpec(options: CodexLaunchOptions): LaunchSpec {
   const trust =
     '-c "projects.\\"$(dirname "$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || pwd)")\\".trust_level=\\"trusted\\"" ';
   const command = options.prompt
-    ? `${credentials}${bin} exec ${noUpdate}${access}--skip-git-repo-check ${codexModel}"$EMBERLINE_PROMPT"`
-    : `${credentials}${bin} ${noUpdate}${trust}${autoApprove ? '--dangerously-bypass-approvals-and-sandbox ' : ''}${codexModel}`.trim();
+    ? `${credentials}${bin} exec ${noUpdate}${access}--skip-git-repo-check ${browser}${codexModel}"$EMBERLINE_PROMPT"`
+    : `${credentials}${bin} ${noUpdate}${trust}${autoApprove ? '--dangerously-bypass-approvals-and-sandbox ' : ''}${browser}${codexModel}`.trim();
   return buildWrappedCliLaunchSpec({
     agent: CODEX_ADAPTER_ID,
     runId: options.runId,
@@ -106,6 +125,7 @@ export function buildCodexLaunchSpec(options: CodexLaunchOptions): LaunchSpec {
     prompt: options.prompt,
     command,
     autoApprove,
+    browserTools: options.browserTools,
     transcriptProbe: CODEX_TRANSCRIPT_PROBE,
     extraEnv: options.extraEnv,
     ...(endpoint
@@ -126,6 +146,7 @@ export const codexAdapter: ProviderAdapter = {
   displayName: 'Codex',
   hooks: 'wrapper',
   completionSignal: 'exit',
+  browserTools: true,
   endpointApi: 'responses',
   launch: (ctx) =>
     buildCodexLaunchSpec({
@@ -138,6 +159,7 @@ export const codexAdapter: ProviderAdapter = {
       prompt: ctx.prompt,
       extraEnv: ctx.extraEnv,
       endpoint: ctx.endpoint,
+      browserTools: ctx.browserTools,
     }),
   decoratePrompt: decorateWithPersona,
   // `codex exec` never stops to ask: its approval policy is `never` without a terminal.

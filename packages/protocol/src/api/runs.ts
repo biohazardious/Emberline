@@ -100,6 +100,7 @@ export const HOLD_LABELS: Readonly<Record<string, string>> = {
   completion_blocked: 'Blocked',
   review_blocked: 'Blocking review comments',
   no_changes: 'Finished without changes',
+  browser_check: 'The check gave no result',
   pipeline_interrupted: 'Checks cut off by an update',
 };
 
@@ -123,11 +124,25 @@ export function worktreeCheckOf(type: string, payload: unknown): 'worktree_yml' 
   return null;
 }
 
-/** A hold's label: the worktree config checks (both are `build_gate_failed` notes) have their own; every other hold uses HOLD_LABELS. */
+/** Why a `browser_check` note holds a run; `no_result`: the agent ended without saying how the check went. */
+export type BrowserCheckHold = 'problems' | 'not_tested' | 'no_result';
+const BROWSER_CHECK_LABELS: Readonly<Record<string, string>> = {
+  problems: 'Problems found',
+  not_tested: 'The app was not tested',
+};
+
+/**
+ * A hold's label: the worktree config checks (both are `build_gate_failed` notes) and the outcomes of a
+ * browser check have their own; every other hold uses HOLD_LABELS.
+ */
 export function holdLabelOf(type: string, payload: unknown): string {
   const check = worktreeCheckOf(type, payload);
   if (check === 'worktree_yml') return 'Worktree config is not valid';
   if (check === 'worktree_commands') return 'Worktree commands are missing';
+  if (type === 'browser_check') {
+    const outcome = String((payload as { outcome?: unknown } | null)?.outcome);
+    if (Object.hasOwn(BROWSER_CHECK_LABELS, outcome)) return BROWSER_CHECK_LABELS[outcome]!;
+  }
   return HOLD_LABELS[type] ?? 'Held for review';
 }
 

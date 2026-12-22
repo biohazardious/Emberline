@@ -1,4 +1,6 @@
 import {
+  browserStepText,
+  isBrowserTool,
   stripAnsi,
   TimelineBuilder,
   type TimelineFormat,
@@ -38,6 +40,8 @@ const TOOL_KINDS: Record<string, TimelineStepKind> = {
   Agent: 'agent',
 };
 
+/** What a browser step was about, best first. */
+const BROWSER_TEXT = ['element', 'url', 'key', 'text', 'filename'];
 const TOOL_TEXT = ['file_path', 'notebook_path', 'command', 'pattern', 'query', 'url', 'description', 'path'];
 
 /** `mcp__playwright__browser_click` reads as "playwright browser click". */
@@ -129,7 +133,8 @@ class ClaudeTimelineReader implements TimelineReader {
       if (part.type !== 'tool_use' || !str(part.id)) continue;
       const name = str(part.name);
       const input = isObject(part.input) ? part.input : {};
-      const kind = Object.hasOwn(TOOL_KINDS, name) ? TOOL_KINDS[name]! : 'tool';
+      const browser = isBrowserTool(name);
+      const kind = browser ? 'browser' : Object.hasOwn(TOOL_KINDS, name) ? TOOL_KINDS[name]! : 'tool';
       const detail = TOOL_TEXT.map((key) => str(input[key])).find(Boolean);
       const asked = name === 'AskUserQuestion' ? askedOf(input) : '';
       const file = str(input.file_path) || str(input.notebook_path);
@@ -137,7 +142,13 @@ class ClaudeTimelineReader implements TimelineReader {
         {
           id: str(part.id),
           kind,
-          text: asked ? `Asked: ${asked}` : kind === 'tool' ? toolName(name) : (detail ?? toolName(name)),
+          text: asked
+            ? `Asked: ${asked}`
+            : browser
+              ? browserStepText(name, BROWSER_TEXT.map((key) => str(input[key])).find(Boolean) ?? '')
+              : kind === 'tool'
+                ? toolName(name)
+                : (detail ?? toolName(name)),
           files: kind === 'edit' && file ? [file] : [],
         },
         at,
@@ -166,6 +177,6 @@ class ClaudeTimelineReader implements TimelineReader {
 }
 
 export const claudeTimeline: TimelineFormat = {
-  version: 1,
+  version: 2,
   createReader: (options) => new ClaudeTimelineReader(options),
 };

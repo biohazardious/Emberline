@@ -70,6 +70,7 @@ export const claudeAdapter: ProviderAdapter = {
   displayName: 'Claude',
   hooks: 'native',
   completionSignal: 'tool',
+  browserTools: true,
   endpointApi: 'messages',
   timeline: claudeTimeline,
   permissionFromScreen,
@@ -84,7 +85,7 @@ export const claudeAdapter: ProviderAdapter = {
       model: ctx.model,
       prompt: ctx.prompt,
       resumeSessionId: ctx.resumeSessionId,
-      playwrightMcp: ctx.claude.playwrightMcp,
+      playwrightMcp: ctx.browserTools,
       ticketRun: ctx.claude.ticketRun,
       customMcpServers: ctx.claude.customMcpServers,
       extraSystemPrompt: ctx.claude.extraSystemPrompt,
@@ -123,6 +124,8 @@ export function secondaryCliAdapter(agent: SecondaryAgent, displayName: string):
     displayName,
     hooks: 'wrapper',
     completionSignal: 'exit',
+    // Aider can't take MCP servers.
+    browserTools: agent !== 'aider',
     ...(agent === 'aider' ? { endpointApi: 'chat' as const } : {}),
     launch: (launch) =>
       buildSecondaryCliLaunchSpec({
@@ -137,6 +140,7 @@ export function secondaryCliAdapter(agent: SecondaryAgent, displayName: string):
         resumeSessionId: launch.resumeSessionId,
         extraEnv: launch.extraEnv,
         endpoint: launch.endpoint,
+        browserTools: launch.browserTools,
       }),
     decoratePrompt: decorateWithPersona,
     headlessProblem: (mode, hasPrompt) => headlessModeProblem(agent, mode, hasPrompt),
