@@ -91,12 +91,14 @@ function Shell() {
   const attention = useAttention(runs);
   const runningCount = useMemo(() => liveRuns(runs ?? []).length, [runs]);
   useEffect(() => onNotificationOpen(navigate), [navigate]);
-  // A task needs a project to be in.
-  const noProject = projectList.length === 0;
-  const openNewTask = useCallback(
-    (preset: TaskPreset = {}) => (noProject ? setWizardOpen(true) : setNewTask(preset)),
-    [noProject],
-  );
+  const openNewTask = useCallback((preset: TaskPreset = {}) => setNewTask(preset), []);
+  // A task needs a project to be in. One asked for before the projects are known waits for them.
+  const noProject = projects.data?.length === 0;
+  useEffect(() => {
+    if (!newTask || !noProject) return;
+    setNewTask(undefined);
+    setWizardOpen(true);
+  }, [newTask, noProject]);
   useShellShortcuts({
     setCmdOpen,
     onNewTask: openNewTask,
@@ -219,7 +221,7 @@ function Shell() {
           }}
         />
 
-        {newTask && (
+        {newTask && projectList.length > 0 && openId !== undefined && (
           <NewTask
             projects={projectList}
             initialProjectId={openId}
