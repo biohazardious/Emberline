@@ -5,7 +5,7 @@ import { api, errorMessage } from '../../api';
 import { describeSyncNow, parseTrustedAuthors, syncSettingsProblem } from '../../issueImport';
 import { timeAgo } from '../../time';
 import { HelpHint } from '../ui/HelpHint';
-import { t } from '../../i18n';
+import { dateLocale, t, tServer } from '../../i18n';
 
 export function IssueSyncTab({ projectId }: { projectId: string }) {
   const client = useQueryClient();
@@ -163,7 +163,7 @@ export function IssueSyncTab({ projectId }: { projectId: string }) {
             <dt>{t('Paused until')}</dt>
             <dd>
               {t('{toLocaleTimeString} (rate limit)', {
-                toLocaleTimeString: new Date(st.pausedUntil).toLocaleTimeString(),
+                toLocaleTimeString: new Date(st.pausedUntil).toLocaleTimeString(dateLocale),
               })}
             </dd>
           </>
@@ -171,7 +171,7 @@ export function IssueSyncTab({ projectId }: { projectId: string }) {
       </dl>
       {st.lastError && (
         <div className="banner banner-error" role="alert">
-          {t('Last sync failed: {lastError}', { lastError: st.lastError })}
+          {t('Last sync failed: {lastError}', { lastError: tServer(st.lastError) })}
         </div>
       )}
       {problem && (

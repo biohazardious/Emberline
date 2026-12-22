@@ -5,7 +5,7 @@ import {
   type ForgeProvider,
   type UpdateForgeAccountBody,
 } from '@emberline/protocol';
-import { t } from './i18n';
+import { language, t } from './i18n';
 
 export const PROVIDER_LABEL: Record<ForgeProvider, string> = {
   github: 'GitHub',
@@ -63,7 +63,7 @@ export function replaceTokenBody(token: string): { body: UpdateForgeAccountBody 
 export function asSentence(message: string): string {
   const text = message.trim();
   if (!text) return text;
-  const capital = text.charAt(0).toUpperCase() + text.slice(1);
+  const capital = text.charAt(0).toLocaleUpperCase(language) + text.slice(1);
   return /[.!?]$/.test(capital) ? capital : `${capital}.`;
 }
 

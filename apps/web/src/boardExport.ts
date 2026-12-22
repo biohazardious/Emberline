@@ -1,6 +1,7 @@
 import { CSRF_HEADER, type TicketExportFormat, TicketStatus } from '@emberline/protocol';
 import { ApiRequestError } from './api';
 import { getSessionKey } from './sessionKey';
+import { tServer } from './i18n';
 
 export interface BoardExportRequest {
   projectId: string;
@@ -42,7 +43,8 @@ async function errorOf(res: Response): Promise<ApiRequestError> {
     if (!(error instanceof SyntaxError)) throw error;
   }
   const code = typeof body.error === 'string' ? body.error : 'http_error';
-  const message = typeof body.message === 'string' ? body.message : res.statusText || `HTTP ${res.status}`;
+  const message =
+    typeof body.message === 'string' ? tServer(body.message) : res.statusText || `HTTP ${res.status}`;
   return new ApiRequestError(res.status, code, message, body);
 }
 

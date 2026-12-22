@@ -25,7 +25,7 @@ import {
 } from './quota/QuotaUsageDetails';
 import './settings/settings-panels.css';
 import { HelpHint } from './ui/HelpHint';
-import { t } from '../i18n';
+import { t, tServer } from '../i18n';
 
 export { formatClaudePlanLabel, formatTokensCompact };
 
@@ -294,7 +294,7 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
               )}
 
               {laneWindow?.message && (
-                <span className="quota-lane-message muted small">{laneWindow.message}</span>
+                <span className="quota-lane-message muted small">{tServer(laneWindow.message)}</span>
               )}
             </div>
 

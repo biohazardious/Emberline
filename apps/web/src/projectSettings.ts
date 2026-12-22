@@ -230,7 +230,7 @@ export function worktreeReloadStep(v: {
 /** The Code Explorer's note on worktree.yml: main's file is edited in Project settings, a run's copy is read-only. */
 export function worktreeYmlExplorerNote(targetId: string): { text: string; link: string } {
   return targetId === 'main'
-    ? { text: WORKTREE_YML_EDIT_IN_SETTINGS, link: t('Open Project settings') }
+    ? { text: t(WORKTREE_YML_EDIT_IN_SETTINGS), link: t('Open Project settings') }
     : {
         text: t(
           "This is the run's copy. Runs use the approved file from main, which you edit in Project settings.",

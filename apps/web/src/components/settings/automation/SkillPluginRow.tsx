@@ -17,8 +17,8 @@ export function SkillPluginRow({
 }) {
   return (
     <SettingRow
-      label={skill.name}
-      summary={skill.description}
+      label={t(skill.name)}
+      summary={t(skill.description)}
       control={
         <>
           {!skill.builtIn && (
@@ -57,7 +57,7 @@ export function SkillPluginRow({
           </label>
 
           <AccessField
-            name={skill.name}
+            name={t(skill.name)}
             personas={skill.personas}
             onChange={(personas) => onUpdate(skill.id, { personas })}
           />

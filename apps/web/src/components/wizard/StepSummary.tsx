@@ -24,7 +24,7 @@ import {
   type WizardAction,
   type WizardState,
 } from './wizardLogic';
-import { t } from '../../i18n';
+import { dateLocale, t, tServer } from '../../i18n';
 
 export type { PreviewState, SummaryPreview };
 
@@ -101,7 +101,7 @@ export function StepSummary({
 }) {
   const imported = isImport(state.source);
   const links = parseReferenceUrls(state.referenceUrlsText).urls;
-  const type = state.appType ? getProjectType(state.appType)?.label : undefined;
+  const type = state.appType ? t(getProjectType(state.appType)?.label ?? '') : undefined;
   const preset = state.presetId ? getPreset(state.presetId) : undefined;
   const data = preview.preview;
 
@@ -148,7 +148,7 @@ export function StepSummary({
               <>
                 <strong>{state.name.trim()}</strong>
                 {type ? `, ${type}` : ''}
-                {preset ? `, ${preset.label}` : ''}
+                {preset ? `, ${t(preset.label)}` : ''}
                 {state.vision.trim() ? ` — ${truncate(state.vision.trim())}` : ''}
               </>
             }
@@ -179,8 +179,12 @@ export function StepSummary({
                     : ''}
                   {state.referenceDocs.trim()
                     ? state.materials.length > 0 || links.length > 0
-                      ? t(', {count} chars', { count: state.referenceDocs.trim().length.toLocaleString() })
-                      : t('{count} chars', { count: state.referenceDocs.trim().length.toLocaleString() })
+                      ? t(', {count} chars', {
+                          count: state.referenceDocs.trim().length.toLocaleString(dateLocale),
+                        })
+                      : t('{count} chars', {
+                          count: state.referenceDocs.trim().length.toLocaleString(dateLocale),
+                        })
                     : ''}
                 </>
               }
@@ -209,7 +213,7 @@ export function StepSummary({
                       {links.map((u, i) => (
                         <li key={`${i} ${u.url}`}>
                           <span className="mono">{u.url}</span>
-                          {u.note && <span className="muted small">, {u.note}</span>}
+                          {u.note && <span className="muted small">, {tServer(u.note)}</span>}
                         </li>
                       ))}
                     </ul>
@@ -260,7 +264,7 @@ export function StepSummary({
                     <span className="mono">{state.defaultBranch.trim()}</span>
                   </Item>
                   <Item label={t('Version policy')}>
-                    {VERSION_POLICIES.find((p) => p.id === state.versionPolicy)?.label}
+                    {t(VERSION_POLICIES.find((p) => p.id === state.versionPolicy)?.label ?? '')}
                   </Item>
                 </>
               )}

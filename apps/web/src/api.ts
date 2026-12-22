@@ -1,6 +1,6 @@
 import { CSRF_HEADER } from '@emberline/protocol';
 import { getSessionKey } from './sessionKey';
-import { t } from './i18n';
+import { t, tServer } from './i18n';
 
 export class ApiRequestError extends Error {
   constructor(
@@ -51,7 +51,12 @@ export async function api<T>(path: string, method: Method = 'GET', body?: unknow
       message?: string;
     };
     if (res.status === 401) window.dispatchEvent(new Event('emberline:unauthorized'));
-    throw new ApiRequestError(res.status, err.error ?? 'http_error', err.message ?? res.statusText, err);
+    throw new ApiRequestError(
+      res.status,
+      err.error ?? 'http_error',
+      err.message ? tServer(err.message) : res.statusText,
+      err,
+    );
   }
   return json as T;
 }

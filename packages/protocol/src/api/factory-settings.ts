@@ -5,6 +5,7 @@ import { AgentPersona } from './projects.js';
 import { TerminalInfo } from './terminals.js';
 import { AgentId } from './runs.js';
 import { PersonaRouteMap, QuotaPolicy } from './routing.js';
+import { DEFAULT_LANGUAGE, Language } from '../i18n/translate.js';
 
 export const ThemeMode = z.enum(['dark', 'light']);
 export type ThemeMode = z.infer<typeof ThemeMode>;
@@ -216,6 +217,8 @@ export const DEFAULT_SKILL_PLUGINS: SkillPluginEntry[] = [
 
 export const FactorySettings = z.object({
   theme: ThemeMode.default('dark'),
+  /** Of the interface where a browser has not picked its own, and of notifications. */
+  language: Language.default(DEFAULT_LANGUAGE),
   defaultAgent: AgentId.default('claude'),
   enabledProviders: z.array(AgentId).default(['claude']),
   /**
@@ -285,6 +288,7 @@ export type ProviderLoginResponse = z.infer<typeof ProviderLoginResponse>;
 export const UpdateFactorySettingsBody = z
   .object({
     theme: ThemeMode,
+    language: Language,
     defaultAgent: AgentId,
     enabledProviders: z.array(AgentId).min(1),
     antigravityTermsAcknowledged: z.boolean(),

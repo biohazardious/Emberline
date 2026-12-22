@@ -28,4 +28,4 @@ export function projectRollup(runs: readonly Run[], projectId: string): ProjectR
 export const rollupText = (rollup: ProjectRollup): string =>
   rollup.kind === null
     ? t('Nothing open')
-    : rollup.counts.map((c) => `${RUN_STATUS_LABELS[c.kind]}: ${c.count}`).join(', ');
+    : rollup.counts.map((c) => `${t(RUN_STATUS_LABELS[c.kind])}: ${c.count}`).join(', ');

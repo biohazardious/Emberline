@@ -14,7 +14,7 @@ import { SettingRow } from '../../ui/SettingRow';
 import { Switch } from '../../ui/Switch';
 import { SettingsGroup } from '../fields';
 import { useAct } from './useAct';
-import { t } from '../../../i18n';
+import { dateLocale, t } from '../../../i18n';
 
 const WHY_NOT: Record<Exclude<PushSupport, 'ready'>, string> = {
   insecure: t('Browsers allow this only over HTTPS, and this page is on plain HTTP. Use ntfy below instead.'),
@@ -88,7 +88,7 @@ export function PushDevicesGroup() {
           key={d.id}
           label={d.name}
           summary={t('Added {toLocaleDateString}', {
-            toLocaleDateString: new Date(d.createdAt).toLocaleDateString(),
+            toLocaleDateString: new Date(d.createdAt).toLocaleDateString(dateLocale),
           })}
           control={
             <button

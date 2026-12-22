@@ -17,7 +17,7 @@ import {
   worktreeYmlImportNote,
   writableFiles,
 } from './wizardLogic';
-import { t, tx } from '../../i18n';
+import { t, tServer, tx } from '../../i18n';
 
 export type SummaryPreview =
   { kind: 'new'; data: ProjectPreviewResponse } | { kind: 'adopt'; data: AdoptPreviewResponse };
@@ -177,7 +177,7 @@ export function SummaryFilesSection({
                   </label>
                   {ignoredFile(detect, f) && (
                     <p className="field-warn" id={`wizard-ignored-${f}`}>
-                      {IGNORED_FILE_NOTE}
+                      {t(IGNORED_FILE_NOTE)}
                     </p>
                   )}
                 </li>
@@ -277,8 +277,8 @@ export function SummaryFilesSection({
               data.data.notes.length > 0 ? (
                 <div>
                   {data.data.notes.map((note) => (
-                    <p key={note} className="small">
-                      {note}
+                    <p key={tServer(note)} className="small">
+                      {tServer(note)}
                     </p>
                   ))}
                 </div>

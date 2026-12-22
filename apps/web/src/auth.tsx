@@ -26,6 +26,8 @@ import {
   useState,
 } from 'react';
 import { api, ApiRequestError, errorMessage } from './api';
+import { LanguageChoice } from './components/LanguageChoice';
+import { asSentence } from './forgeAccounts';
 import { turnOffPush } from './push';
 import { BrandLogo } from './components/BrandLogo';
 import { SecurityBanner } from './components/SecurityBanner';
@@ -38,7 +40,7 @@ import {
   signOut,
   storageProbe,
 } from './sessionKey';
-import { t } from './i18n';
+import { switchLanguage, t, tServer } from './i18n';
 
 interface AuthContextValue {
   logout: () => Promise<void>;
@@ -171,6 +173,9 @@ function AuthLayout({
               {subtitle && <p className="auth-subtitle">{subtitle}</p>}
             </header>
             {children}
+            <div className="auth-language">
+              <LanguageChoice onChoose={(next) => switchLanguage(next, false)} />
+            </div>
           </div>
         </section>
       </main>
@@ -458,9 +463,7 @@ function LoginForm({ onDone, notice }: { onDone: () => Promise<void>; notice?: s
         e instanceof ApiRequestError && e.status === 401
           ? t('That password is not correct.')
           : e instanceof ApiRequestError && e.status === 429
-            ? t('Too many attempts: {replace}.', {
-                replace: e.message.replace(/^too many failed attempts, /, ''),
-              })
+            ? asSentence(e.message)
             : errorMessage(e),
       );
       setBusy(false);
@@ -483,7 +486,7 @@ function LoginForm({ onDone, notice }: { onDone: () => Promise<void>; notice?: s
         {notice && !error && (
           <p className="auth-notice" role="status">
             {/* "signed out: …" from core; shown as a sentence. */}
-            {t('{charAt}. Sign in again.', { charAt: notice.charAt(0).toUpperCase() + notice.slice(1) })}
+            {t('{notice} Sign in again.', { notice: asSentence(tServer(notice)) })}
           </p>
         )}
         {error && (

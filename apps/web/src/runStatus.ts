@@ -2,17 +2,17 @@
 import { RUN_STATUS_LABELS, type RunStatus } from '@emberline/protocol';
 import { holdLabel } from './attention';
 import { timeAgo } from './time';
-import { t } from './i18n';
+import { dateLocale, t, tServer } from './i18n';
 
 const DAY_MS = 86_400_000;
 
 /** A clock time today, with the date when it is further away: "18:40", "Dec 24, 18:40". */
 export function clockTime(iso: string, now = Date.now()): string {
   const at = new Date(iso);
-  const time = at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const time = at.toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' });
   const today = new Date(now).toDateString() === at.toDateString();
   if (today || (at.getTime() - now < DAY_MS / 2 && at.getTime() > now)) return time;
-  return `${at.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`;
+  return `${at.toLocaleDateString(dateLocale, { month: 'short', day: 'numeric' })}, ${time}`;
 }
 
 /** The failure type of a headless agent started outside Autonomous mode (core's `headless_needs_auto`). */
@@ -24,7 +24,7 @@ const HEADLESS_NEEDS_AUTO = t(
 export function statusDetail(status: Pick<RunStatus, 'reason' | 'detail'>): string | null {
   if (status.detail === null) return null;
   if (status.reason === 'failed' && status.detail === 'headless_needs_auto') return HEADLESS_NEEDS_AUTO;
-  return status.reason === 'held' ? holdLabel(status.detail) : status.detail;
+  return status.reason === 'held' ? holdLabel(status.detail) : tServer(status.detail);
 }
 
 /** One short line under a run's title: what it asks, does or waits for, and until when. */
@@ -96,4 +96,4 @@ export function statusLine(status: RunStatus, now = Date.now()): string {
 
 /** The label with its line, for a tooltip or a screen reader where only the mark is shown. */
 export const statusSummary = (status: RunStatus, now = Date.now()): string =>
-  `${RUN_STATUS_LABELS[status.kind]}: ${statusLine(status, now)}`;
+  `${t(RUN_STATUS_LABELS[status.kind])}: ${statusLine(status, now)}`;

@@ -6,7 +6,7 @@ import type {
   ReleaseJob,
   ReleaseStepName,
 } from '@emberline/protocol';
-import { t } from './i18n';
+import { t, tServer } from './i18n';
 
 const commits = (n: number) => `${n} ${n === 1 ? 'commit' : 'commits'}`;
 
@@ -64,29 +64,32 @@ export function syncText(sync: GitSync, pulledCount?: number): string | null {
     case 'conflict':
       // Core's message says what to do (Resolve with a ticket, Match origin), naming ten files at most.
       return (
-        sync.message ?? t('Pull stopped: {fileList} conflict', { fileList: fileList(sync.files) || 'files' })
+        (sync.message && tServer(sync.message)) ??
+        t('Pull stopped: {fileList} conflict', { fileList: fileList(sync.files) || 'files' })
       );
     case 'workspace_dirty':
       return t('Pull waits: the main workspace has uncommitted changes');
     case 'main_unpushed':
       // Core says what to do: push main, or Retry / Undo promote after a release that stopped.
-      return sync.message ?? t('Main has commits origin lacks; push or promote first');
+      return (
+        (sync.message && tServer(sync.message)) ?? t('Main has commits origin lacks; push or promote first')
+      );
     case 'rewritten':
       // Core says why it reads as rewritten (no shared history, or the commits under new hashes).
       return (
-        sync.message ??
+        (sync.message && tServer(sync.message)) ??
         t("Origin's history was rewritten. Match origin keeps your old commits under a backup.")
       );
     case 'diverged':
-      return sync.message ?? remoteStateText('diverged');
+      return (sync.message && tServer(sync.message)) ?? remoteStateText('diverged');
     case 'error':
-      return sync.message ?? t('The last pull failed.');
+      return (sync.message && tServer(sync.message)) ?? t('The last pull failed.');
     case 'pulled':
       return pulledCount !== undefined
         ? t('Pulled {commits}', { commits: commits(pulledCount) })
-        : (sync.message ?? t('Pulled from origin'));
+        : ((sync.message && tServer(sync.message)) ?? t('Pulled from origin'));
     case 'idle':
-      return sync.message;
+      return sync.message && tServer(sync.message);
     case 'up_to_date':
     case 'no_remote':
       return null;
@@ -137,7 +140,9 @@ export function releaseBlockedText(status: GitPageStatus): string | null {
   if (!status.isGitRepo) return t('This project folder is not a git repository.');
   if (status.releaseJob?.state === 'running') return t('A release is running.');
   if (status.release.ok) return null;
-  return status.release.reason ?? t('A release is not possible right now.');
+  return (
+    (status.release.reason && tServer(status.release.reason)) ?? t('A release is not possible right now.')
+  );
 }
 
 /** A run branch of the factory's (`emberline/…`), here or only on origin. */

@@ -8,7 +8,7 @@ import {
   type WizardSource,
   type WizardState,
 } from './wizardLogic';
-import { t } from '../../i18n';
+import { t, tServer } from '../../i18n';
 
 export function stepGuidance(step: StepId, source: WizardSource | null): string {
   switch (step) {
@@ -128,7 +128,7 @@ export function WizardDoneView({
         {t('{name} was created', { name })}
       </h3>
       <p className="banner banner-warn" role="alert">
-        {warning}
+        {tServer(warning)}
       </p>
       <div className="actions">
         <button type="button" className="btn btn-primary" data-autofocus="" onClick={onClose}>

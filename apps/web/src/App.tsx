@@ -2,6 +2,7 @@ import type { FactorySettings, Project, Run, SystemStatus, UpdatesResponse } fro
 import { useQueryClient } from '@tanstack/react-query';
 import { lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Redirect, Route, Switch, useLocation, useSearch } from 'wouter';
+import { api } from './api';
 import { AuthGate, useAuth } from './auth';
 import { AppSidebar } from './components/AppSidebar';
 import { CommandPalette } from './components/CommandPalette';
@@ -28,7 +29,7 @@ import { ProjectsPage } from './pages/ProjectsPage';
 import { RunPage } from './pages/RunPage';
 import { movedPath, projectPath, runPath, taskPath } from './projectPaths';
 import { Toasts } from './toast';
-import { t } from './i18n';
+import { syncLanguage, t } from './i18n';
 
 const TerminalPage = lazy(() => import('./pages/TerminalPage').then((m) => ({ default: m.TerminalPage })));
 const TasksPage = lazy(() => import('./pages/TasksPage').then((m) => ({ default: m.TasksPage })));
@@ -72,6 +73,11 @@ function Shell() {
   useModelCatalog();
   const { scheduler } = useScheduler();
   const [theme, applyTheme] = useShellTheme(factorySettings.data, useQueryClient());
+  const serverLanguage = factorySettings.data?.language;
+  useEffect(() => {
+    if (serverLanguage)
+      syncLanguage(serverLanguage, (language) => api('/api/factory/settings', 'PATCH', { language }));
+  }, [serverLanguage]);
   const { activeId, selectProject } = useActiveProject(projects.data, location);
   // A run of another project than the last one opened belongs to its own.
   const openId = usePageProjectId(location) ?? activeId;

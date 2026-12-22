@@ -1,6 +1,6 @@
 import { NEEDS_PERSON_INPUT, type Run, type RunRecovery, type RecoverySuggestion } from '@emberline/protocol';
 import { runPath } from './projectPaths';
-import { t } from './i18n';
+import { language, t, tServer } from './i18n';
 
 /** Pure helpers of the held-run recovery block (components/HoldRecovery.tsx). */
 
@@ -55,9 +55,9 @@ const MESSAGE_CODES: ReadonlySet<string> = new Set([
 
 /** The API sends a lowercase fragment: first letter up, one final stop. */
 export function sentenceCase(text: string): string {
-  const t = text.trim();
-  if (!t) return t;
-  const up = t[0]!.toUpperCase() + t.slice(1);
+  const said = text.trim();
+  if (!said) return said;
+  const up = said[0]!.toLocaleUpperCase(language) + said.slice(1);
   return /[.!?]$/.test(up) ? up : `${up}.`;
 }
 
@@ -66,8 +66,11 @@ export function sentenceCase(text: string): string {
  * work"); its detail, shown beside it, says what happens to the ticket and the branch.
  */
 export function discardConfirm(s: Pick<RecoverySuggestion, 'label'>): { question: string; confirm: string } {
-  const label = s.label.trim();
-  return { question: `${label}?`, confirm: `Yes, ${label.charAt(0).toLowerCase()}${label.slice(1)}` };
+  const label = tServer(s.label.trim());
+  return {
+    question: `${label}?`,
+    confirm: t('Yes, {label}', { label: `${label.charAt(0).toLocaleLowerCase(language)}${label.slice(1)}` }),
+  };
 }
 
 export interface ConflictHoldFallback {

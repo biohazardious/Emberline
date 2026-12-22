@@ -345,7 +345,7 @@ export function ForgeAccountsPanel() {
               />
             </label>
           </div>
-          <p className="muted small">{FORGE_SCOPE_HINTS[provider]}</p>
+          <p className="muted small">{t(FORGE_SCOPE_HINTS[provider])}</p>
           {isPlainHttpServer(serverUrl) && (
             <label className="review-checkbox-label">
               <input type="checkbox" checked={allowHttp} onChange={(e) => setAllowHttp(e.target.checked)} />

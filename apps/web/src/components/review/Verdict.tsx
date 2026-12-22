@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'wouter';
 import { runPath } from '../../projectPaths';
 import { commentLocation } from '../../reviewComments';
-import { t } from '../../i18n';
+import { t, tServer } from '../../i18n';
 
 const HEADLINE: Record<RunMergeCheck['state'], (target: string) => string> = {
   ready: (target) => t('Ready to merge into {target}', { target }),
@@ -48,14 +48,14 @@ export function Verdict({ run, check, blocking, busy, onOpenComment, onVerifyCar
         <p className="verdict-line">
           <Icon className="icon" aria-hidden />
           <strong>{HEADLINE[check.state](check.target)}</strong>
-          {single && <span>{first.text}</span>}
+          {single && <span>{tServer(first.text)}</span>}
           {check.state === 'empty' && <span>{t('This run changed no files.')}</span>}
         </p>
         {!single && check.reasons.length > 0 && (
           <ul className="verdict-reasons">
             {check.reasons.map((reason) => (
               <li key={reason.code}>
-                {reason.text}{' '}
+                {tServer(reason.text)}{' '}
                 {reason.code === 'comments' && (
                   <span className="verdict-links">
                     {blocking.map((c) => (

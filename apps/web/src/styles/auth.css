@@ -115,6 +115,11 @@
   gap: 24px;
 }
 
+.auth-language {
+  display: flex;
+  justify-content: center;
+}
+
 .auth-card-logo {
   display: none;
   align-items: center;
