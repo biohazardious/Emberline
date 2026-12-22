@@ -8,6 +8,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 - Emberline speaks Turkish. Choose the language under **Settings → General** or on the sign-in page; English stays the default. The interface, the errors and statuses, and the notifications are translated. Prompts, logs and what agents write stay as they are. [docs/TRANSLATING.md](docs/TRANSLATING.md) says how to add another language.
 
+### Fixed
+
+- **New task** (or N) right after a page opens no longer shows the project wizard when you already have projects. It opens the task box as soon as they are loaded.
+
 ## [0.12.0] - 2026-12-22
 
 ### Changed
