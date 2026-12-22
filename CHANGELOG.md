@@ -4,6 +4,14 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- The bar at the bottom of a phone's screen is one low row, with each icon beside its name.
+
+### Fixed
+
+- In Firefox on Android an empty strip as tall as the system's buttons stood under that bar, and under the buttons of the new project steps.
+
 ## [0.11.2] - 2026-12-22
 
 ### Fixed

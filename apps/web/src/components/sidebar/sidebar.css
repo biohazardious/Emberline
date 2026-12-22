@@ -208,15 +208,15 @@
     grid-template-columns: repeat(3, 1fr);
     border-top: 1px solid var(--border);
     background: var(--bg-elevated);
-    padding-bottom: env(safe-area-inset-bottom);
   }
 
+  /* One row, icon beside its name: as low as a finger still hits well. */
   .phone-tabs a {
-    min-height: 56px;
-    display: grid;
-    place-content: center;
-    justify-items: center;
-    gap: 2px;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     color: var(--muted);
     font-size: var(--text-xs);
   }

@@ -278,6 +278,21 @@ await scenario(
 );
 
 await scenario(
+  'phone: the bottom bar is one low row',
+  async (page) => {
+    // Firefox on Android reports the height of the system's buttons, though the page ends above them.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: 52 } });
+    await page.goto(`${origin(page)}/`);
+    const bar = page.locator('.phone-tabs');
+    await bar.waitFor();
+    const { height } = await bar.boundingBox();
+    assert.ok(height >= 44 && height <= 48, `the bar is ${height}px high`);
+  },
+  { context: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+);
+
+await scenario(
   'phone: the browser tools menu opens inside the screen',
   async (page) => {
     await page.goto(`${origin(page)}/projects/${project.id}/code?view=browser`);
