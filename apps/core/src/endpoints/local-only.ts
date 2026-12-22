@@ -4,7 +4,7 @@ import { NO_KEY } from '@emberline/adapter-sdk';
 import { openCodeQuestion } from '@emberline/adapter-opencode';
 import { type AgentId, isLocalModel, LOCAL_AGENT_API, type Route, sameRoute } from '@emberline/protocol';
 import { eq } from 'drizzle-orm';
-import { execCommand } from '../command-exec.js';
+import { execCommand, lastWords } from '../command-exec.js';
 import type { Db } from '../db/index.js';
 import { projectSettings } from '../db/schema.js';
 import { conflict } from '../errors.js';
@@ -123,7 +123,7 @@ export async function askLocalModel(
     });
     if (result.timedOut) return { ok: false, reason: `${model} took too long` };
     if (result.exitCode !== 0) {
-      const said = (result.stderr || result.stdout).trim().split('\n').at(-1)?.slice(0, 200);
+      const said = lastWords(result);
       return { ok: false, reason: said || `OpenCode exited ${result.exitCode}` };
     }
     const output = jsonIn(result.stdout);

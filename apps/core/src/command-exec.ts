@@ -192,6 +192,13 @@ export function setCommandExecutor(next: CommandExecutor): void {
   executor = next;
 }
 
+/** What a failed command said, in one line; Node ends a crash with its own version, which says nothing. */
+export function lastWords(result: { stdout: string; stderr: string }): string {
+  const lines = (result.stderr.trim() || result.stdout).split('\n').map((line) => line.trim());
+  const said = lines.filter((line) => line && !/^Node\.js v\d/.test(line) && !/^at /.test(line));
+  return (said.findLast((line) => /error/i.test(line)) ?? said.at(-1) ?? '').slice(0, 200);
+}
+
 export function execCommand(request: ExecRequest): Promise<ExecResult> {
   return executor(request);
 }

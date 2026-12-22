@@ -10,6 +10,7 @@ import {
   cancelCommand,
   type ExecRequest,
   execCommand,
+  lastWords,
   execFileChecked,
   isRunnerTimeout,
   isRunnerUnavailable,
@@ -206,5 +207,14 @@ describe('a failed command', () => {
     expect(error.stderr).toBe(stderr);
     expect(Object.keys(error).sort()).toEqual(['code', 'name']);
     expect(JSON.stringify(error)).not.toContain('tok3n');
+  });
+});
+
+describe('lastWords', () => {
+  it("says the error, not Node's last line or a stack frame", () => {
+    const stderr = "Error: ENOENT, open 'x'\n    at open (node:fs:1:1)\n\nNode.js v24.0.0\n";
+    expect(lastWords({ stdout: '', stderr })).toBe("Error: ENOENT, open 'x'");
+    expect(lastWords({ stdout: 'one\ntwo\n', stderr: '' })).toBe('two');
+    expect(lastWords({ stdout: '', stderr: '' })).toBe('');
   });
 });

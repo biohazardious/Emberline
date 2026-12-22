@@ -3,7 +3,7 @@ import path from 'node:path';
 import { type AgentId, type AgentModelId, CrossCriticIssue } from '@emberline/protocol';
 import { resolveClaudeCliModelFlag } from '@emberline/adapter-claude';
 import { z } from 'zod';
-import { execCommand, RUNNER_BIN, runnerSystemCommand } from '../command-exec.js';
+import { execCommand, lastWords, RUNNER_BIN, runnerSystemCommand } from '../command-exec.js';
 import type { Db } from '../db/index.js';
 import { askLocalModel, projectIsLocalOnly } from '../endpoints/local-only.js';
 import { execGitFile } from '../git-exec.js';
@@ -188,7 +188,7 @@ export async function runStructuredCommand(
   try {
     envelope = JSON.parse(result.stdout.trim()) as typeof envelope;
   } catch {
-    const detail = (result.stderr || result.stdout).trim().split('\n').at(-1)?.slice(0, 200) ?? '';
+    const detail = lastWords(result);
     return { ok: false, reason: `${agent} exited ${result.exitCode}${detail ? `: ${detail}` : ''}` };
   }
   if (envelope.is_error) return { ok: false, reason: `${agent} reported an error` };

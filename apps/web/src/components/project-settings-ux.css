@@ -162,6 +162,15 @@
     padding: 12px;
   }
 
+  /* Addresses and names need the width; what can be done with them goes below. */
+  .repo-block .ui-setting-main {
+    flex-wrap: wrap;
+  }
+
+  .repo-block .ui-setting-copy {
+    flex-basis: 100%;
+  }
+
   .container-preview-row,
   .container-preview-controls {
     flex-direction: column;

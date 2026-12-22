@@ -19,7 +19,7 @@ import {
   type RunFileDiff,
 } from '@emberline/protocol';
 import { badRequest, conflict, HttpError, notFound } from '../errors.js';
-import { unstageScratchFiles, withMainWorkspaceLock } from '../factory/merge.js';
+import { SCRATCH_EXCLUDES, unstageScratchFiles, withMainWorkspaceLock } from '../factory/merge.js';
 import { doneStarting, markStarting } from './starting.js';
 import { execGitFile, NO_SUBMODULES } from '../git-exec.js';
 import { describeGitError, type KnownSecrets, redactGitText } from '../git-gateway/gateway.js';
@@ -157,7 +157,16 @@ interface PorcelainEntry {
 }
 
 async function readPorcelainStatus(worktreePath: string): Promise<Map<string, PorcelainEntry>> {
-  const raw = await gitRaw(worktreePath, ['status', '--porcelain=v1', '-z', '-uall']);
+  // Emberline's own scratch files are never committed, so they are no part of the work to review.
+  const raw = await gitRaw(worktreePath, [
+    'status',
+    '--porcelain=v1',
+    '-z',
+    '-uall',
+    '--',
+    '.',
+    ...SCRATCH_EXCLUDES,
+  ]);
   const tokens = raw.split('\0');
   const map = new Map<string, PorcelainEntry>();
   for (let i = 0; i < tokens.length; i++) {

@@ -86,6 +86,10 @@ describe('M6 review, git commit/push, and artifacts', () => {
     mkdirSync(path.join(run.worktreePath, 'src'), { recursive: true });
     writeFileSync(path.join(run.worktreePath, 'src', 'index.ts'), 'export const x = 42;\n');
 
+    // What Emberline keeps beside the work, such as another agent's review, is not part of it
+    mkdirSync(path.join(run.worktreePath, '.emberline'), { recursive: true });
+    writeFileSync(path.join(run.worktreePath, '.emberline', `cross-critic-${run.id}.json`), '{}');
+
     // 1. Inspect unstaged diff
     const unstagedRes = await api('GET', `/api/runs/${run.id}/diff?scope=unstaged`);
     expect(unstagedRes.statusCode).toBe(200);

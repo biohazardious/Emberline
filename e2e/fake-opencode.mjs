@@ -18,7 +18,9 @@ const prompt = args[args.indexOf('--') + 1] ?? '';
 const [providerId, ...rest] = (args[args.indexOf('--model') + 1] ?? '').split('/');
 const provider = config.providers[providerId];
 const key = provider.settings.apiKey.replace(/^\{env:(.+)\}$/, (_, name) => process.env[name] ?? '');
-const mayEdit = !config.permissions.some((p) => p.action === 'edit' && p.effect === 'deny');
+// The last rule that fits decides, as in the real one.
+const mayEdit =
+  config.permissions.findLast((p) => p.action === 'edit' || p.action === '*')?.effect !== 'deny';
 const emit = (type, more) => console.log(JSON.stringify({ type, timestamp: Date.now(), ...more }));
 
 const messages = [{ role: 'user', content: prompt }];

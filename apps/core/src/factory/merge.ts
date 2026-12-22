@@ -27,7 +27,8 @@ export const EMBERLINE_SCRATCH_PATHS = [
   '.emberline/attachments/**',
 ] as const;
 
-const SCRATCH_EXCLUDES = EMBERLINE_SCRATCH_PATHS.map((p) => `:(exclude,glob)**/${p}`);
+/** Pathspecs that leave the scratch files out. */
+export const SCRATCH_EXCLUDES = EMBERLINE_SCRATCH_PATHS.map((p) => `:(exclude,glob)**/${p}`);
 
 /** Never committed from a run's worktree even when the project forgot to ignore them. */
 const RUN_OUTPUT_EXCLUDES = [':(exclude,glob)**/node_modules/**', ...SCRATCH_EXCLUDES];
