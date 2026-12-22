@@ -239,6 +239,13 @@
       "when": 1797899223264,
       "tag": "0033_merge_when_checks_pass",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1797901007322,
+      "tag": "0034_model_endpoints",
+      "breakpoints": true
     }
   ]
 }

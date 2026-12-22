@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { Db } from '../db/index.js';
 import { readRepositorySettings, workingBranchOf, writeRepositorySettings } from '../db/project-settings.js';
 import { tickets } from '../db/schema.js';
+import { askLocalModel, firstLocalRoute, projectIsLocalOnly } from '../endpoints/local-only.js';
 import { badRequest } from '../errors.js';
 import { getFactorySettings } from '../factory/settings.js';
 import { runStructuredCommand, structuredCommand, supportsRivalReview } from '../factory/rival-critic.js';
@@ -31,6 +32,8 @@ const MAX_COMMITS = 300;
 const MAX_BODY_CHARS = 2_000;
 const MAX_DIFFSTAT_CHARS = 20_000;
 const DRAFT_TIMEOUT_MS = 5 * 60_000;
+/** A local model reads the changes more slowly, and may have to be loaded first. */
+const LOCAL_DRAFT_TIMEOUT_MS = 15 * 60_000;
 const DRAFT_STOP_TIMEOUT_MS = 2_000;
 /** Agents that can write the notes, in the order they are tried. */
 const NOTES_AGENTS: AgentId[] = ['claude', 'antigravity'];
@@ -283,7 +286,8 @@ export async function draftReleaseNotes(
       throw badRequest('The working branch has no commits to write release notes for.');
     },
   );
-  const agent = notesAgent(db);
+  const localOnly = projectIsLocalOnly(db, project.id);
+  const agent = localOnly ? (firstLocalRoute(db, ['opencode'])?.agent ?? null) : notesAgent(db);
   const at = new Date().toISOString();
   const base: ReleaseDraft = {
     status: 'drafting',
@@ -321,14 +325,19 @@ export async function draftReleaseNotes(
               .from(tickets)
               .where(and(eq(tickets.projectId, project.id), inArray(tickets.key, keys)))
               .all();
-      const command = structuredCommand(
-        agent,
-        buildReleaseNotesPrompt(range, titles),
-        selectProviderModelByRank(agent, 4),
-        RELEASE_NOTES_JSON_SCHEMA,
-      );
-      if (!command) return finish({ status: 'failed', baseTag, error: NO_AGENT_MESSAGE });
-      const run = await runStructuredCommand(agent, command, project.path, DRAFT_TIMEOUT_MS);
+      const prompt = buildReleaseNotesPrompt(range, titles);
+      const command = localOnly
+        ? null
+        : structuredCommand(agent, prompt, selectProviderModelByRank(agent, 4), RELEASE_NOTES_JSON_SCHEMA);
+      if (!command && !localOnly) return finish({ status: 'failed', baseTag, error: NO_AGENT_MESSAGE });
+      const run = command
+        ? await runStructuredCommand(agent, command, project.path, DRAFT_TIMEOUT_MS)
+        : await askLocalModel(db, {
+            prompt,
+            schema: RELEASE_NOTES_JSON_SCHEMA,
+            cwd: project.path,
+            timeoutMs: LOCAL_DRAFT_TIMEOUT_MS,
+          });
       if (!run.ok) {
         return finish({
           status: 'failed',

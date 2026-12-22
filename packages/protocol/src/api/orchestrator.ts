@@ -105,6 +105,8 @@ export type CreateTaskResponse = z.infer<typeof CreateTaskResponse>;
 export const StartCheckQuery = z.object({
   /** A saved task: the agent it was given counts when none is named here. */
   ticketId: z.string().optional(),
+  /** Its rules count too: a project may use only local models. */
+  projectId: z.string().optional(),
   persona: AgentPersona.default('coder'),
   agent: AgentId.optional(),
   model: AgentModelId.default('auto'),
@@ -122,6 +124,11 @@ export const StartCheck = z.object({
       z.object({ kind: z.literal('signed_out') }),
       /** The task waits; `until` is null while the reset time is unknown. */
       z.object({ kind: z.literal('usage_limit'), until: z.string().nullable() }),
+      /** OpenCode, or a project that uses only local models, and no model server is ready for it. */
+      z.object({ kind: z.literal('no_local_model'), localOnly: z.boolean() }),
+      /** The task waits until the model server answers, or has a free place. */
+      z.object({ kind: z.literal('server_away'), reason: z.string() }),
+      z.object({ kind: z.literal('server_busy'), name: z.string(), max: z.number().int() }),
       z.object({ kind: z.literal('no_slot'), max: z.number().int(), canRaise: z.boolean() }),
     ])
     .nullable(),

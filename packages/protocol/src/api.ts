@@ -8,6 +8,7 @@ export * from './api/run-status.js';
 export * from './api/runs.js';
 export * from './api/timeline.js';
 export * from './api/answers.js';
+export * from './api/model-endpoints.js';
 export * from './api/routing.js';
 export * from './api/scheduler.js';
 export * from './api/tickets.js';

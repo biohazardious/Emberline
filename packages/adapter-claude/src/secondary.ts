@@ -1,21 +1,16 @@
-/**
- * The wrapped CLIs that fall back to Claude Code when their binary is missing: Antigravity,
- * Copilot and Aider, on the SDK's generic wrapper.
- */
+/** The CLIs without hooks of their own: Antigravity, Copilot and Aider, on the SDK's generic wrapper. */
 import {
   buildWrappedCliLaunchSpec,
+  DEFAULT_CONTEXT_TOKENS,
   headlessAskProblem,
   isAutonomousPermissionMode,
   type LaunchSpec,
+  LOCAL_DIR_SETUP,
+  type LocalEndpoint,
+  NO_CLOUD_KEYS,
+  outputTokens,
 } from '@emberline/adapter-sdk';
-import { resolveClaudeCliModelFlag } from './launch.js';
-import {
-  buildHookSettings,
-  CLAUDE_DIALOG_ENV,
-  type ClaudeHookSettings,
-  type ClaudePermissionMode,
-  EMBERLINE_TOOLS,
-} from './settings.js';
+import type { ClaudePermissionMode } from './settings.js';
 
 /** Wrapped CLIs that run a prompt with `-p`: nobody can answer their approval questions. Names as the web shows them. */
 const HEADLESS_AGENT_NAMES: ReadonlyMap<string, string> = new Map([
@@ -42,8 +37,6 @@ export interface SecondaryCliLaunchOptions {
   agent: SecondaryAgent;
   /** The CLI's own model id, passed to its `--model`; none leaves the CLI on its default. */
   model?: string;
-  /** The route's Emberline model id: the Claude fallback maps it to a Claude tier. */
-  routeModel?: string;
   runId: string;
   hookToken: string;
   coreUrl: string;
@@ -52,32 +45,59 @@ export interface SecondaryCliLaunchOptions {
   prompt?: string;
   resumeSessionId?: string;
   extraEnv?: Record<string, string>;
+  /** The user's own model server (Aider only). */
+  endpoint?: LocalEndpoint;
 }
 
-/** Run settings for the Claude fallback of a secondary CLI: every pre-answered dialog, no hooks. */
-function claudeFallbackSettings(autonomous: boolean): Omit<ClaudeHookSettings, 'hooks'> {
-  const { hooks: _hooks, ...dialogs } = buildHookSettings('emberline-hook', 5, autonomous);
-  // Secondary CLIs have no `emberline` MCP server and signal completion by their exit code.
-  const { allow, ...permissions } = dialogs.permissions ?? {};
-  const kept = (allow ?? []).filter((rule) => !EMBERLINE_TOOLS.includes(rule));
-  return { ...dialogs, permissions: { ...permissions, ...(kept.length > 0 ? { allow: kept } : {}) } };
+/** A CLI that is missing says so and ends the run: another agent in its place would be one nobody chose. */
+const notInstalled = (name: string) =>
+  `{ echo "${name} is not installed. Install it in Settings, under Agents."; (exit 127); }`;
+
+/**
+ * Aider's flags for a run on the user's own server. Each model it uses is the server's, and it reads
+ * neither the user's settings nor a login: flags win over its config files and any .env.
+ */
+const AIDER_LOCAL_FLAGS = [
+  '--model "openai/$EMBERLINE_LOCAL_MODEL"',
+  '--weak-model "openai/$EMBERLINE_LOCAL_MODEL"',
+  '--editor-model "openai/$EMBERLINE_LOCAL_MODEL"',
+  '--openai-api-base "$EMBERLINE_LOCAL_URL"',
+  '--openai-api-key "$EMBERLINE_LOCAL_KEY"',
+  '--config "$EMBERLINE_LOCAL_DIR/aider.conf.yml"',
+  '--env-file "$EMBERLINE_LOCAL_DIR/aider.env"',
+  '--model-metadata-file "$EMBERLINE_LOCAL_DIR/aider.models.json" ',
+].join(' ');
+const AIDER_LOCAL_SETUP =
+  `${LOCAL_DIR_SETUP}: > "$EMBERLINE_LOCAL_DIR/aider.conf.yml"; : > "$EMBERLINE_LOCAL_DIR/aider.env"; ` +
+  'printf "%s" "$EMBERLINE_LOCAL_MODEL_INFO" > "$EMBERLINE_LOCAL_DIR/aider.models.json"; ';
+
+function aiderLocalEnv(endpoint: LocalEndpoint): Record<string, string> {
+  const context = endpoint.contextTokens ?? DEFAULT_CONTEXT_TOKENS;
+  return {
+    ...NO_CLOUD_KEYS,
+    EMBERLINE_LOCAL_URL: `${endpoint.baseUrl}/v1`,
+    EMBERLINE_LOCAL_KEY: endpoint.key,
+    EMBERLINE_LOCAL_MODEL: endpoint.model,
+    EMBERLINE_LOCAL_MODEL_INFO: JSON.stringify({
+      [`openai/${endpoint.model}`]: {
+        max_input_tokens: context,
+        max_output_tokens: outputTokens(context),
+        input_cost_per_token: 0,
+        output_cost_per_token: 0,
+        litellm_provider: 'openai',
+        mode: 'chat',
+      },
+    }),
+  };
 }
 
 /**
- * Builds a launch spec for the wrapped CLIs that fall back to Claude (`antigravity`, `copilot`,
- * `aider`) on the SDK's generic wrapper, which reports `working` -> `done` / `failed` through
- * `emberline-hook`. If the CLI binary is not installed in the runner image, Antigravity and Copilot
- * fall back to `claude` with the corresponding model so runs never fail with `command not found`.
- * Codex has its own adapter package.
+ * Builds a launch spec for Antigravity, Copilot or Aider on the SDK's generic wrapper, which reports
+ * `working` -> `done` / `failed` through `emberline-hook`. Codex and OpenCode have their own packages.
  */
 export function buildSecondaryCliLaunchSpec(options: SecondaryCliLaunchOptions): LaunchSpec {
   const autoApprove = isAutonomousPermissionMode(options.permissionMode);
-  // The other CLI's id (`gemini-4-argon-high`) means nothing to Claude; the route's id has a tier.
-  const fallbackModel = resolveClaudeCliModelFlag(options.routeModel ?? options.model) ?? 'sonnet';
   const modelFlag = options.model && options.model !== 'auto' ? `--model ${options.model} ` : '';
-  // The Claude fallback gets the same pre-answered dialogs as a Claude run (its state comes from this
-  // script's hooks, so not Claude's own).
-  const claudeFallback = `claude --settings "$EMBERLINE_CLAUDE_SETTINGS" --no-chrome --permission-mode ${autoApprove ? 'auto' : 'default'} --model ${fallbackModel} -- "$EMBERLINE_PROMPT"`;
   const extraEnv: Record<string, string> = {};
 
   // Every CLI below has first-run questions (folder trust, update offers, onboarding) that would wait
@@ -88,16 +108,16 @@ export function buildSecondaryCliLaunchSpec(options: SecondaryCliLaunchOptions):
     const bin = process.env.EMBERLINE_ANTIGRAVITY_COMMAND?.trim() || 'agy';
     const continueFlag = options.resumeSessionId ? '-c ' : '';
     cliCmd = options.prompt
-      ? `if command -v ${bin} >/dev/null 2>&1; then ${bin} ${continueFlag}${modelFlag}-p "$EMBERLINE_PROMPT"; elif command -v antigravity >/dev/null 2>&1; then antigravity ${continueFlag}${modelFlag}-p "$EMBERLINE_PROMPT"; else ${claudeFallback}; fi`
-      : `if command -v ${bin} >/dev/null 2>&1; then ${bin} ${continueFlag}; else claude --model ${fallbackModel}; fi`;
+      ? `if command -v ${bin} >/dev/null 2>&1; then ${bin} ${continueFlag}${modelFlag}-p "$EMBERLINE_PROMPT"; elif command -v antigravity >/dev/null 2>&1; then antigravity ${continueFlag}${modelFlag}-p "$EMBERLINE_PROMPT"; else ${notInstalled('Antigravity')}; fi`
+      : `if command -v ${bin} >/dev/null 2>&1; then ${bin} ${continueFlag}; else ${notInstalled('Antigravity')}; fi`;
   } else if (options.agent === 'copilot') {
     const bin = process.env.EMBERLINE_COPILOT_COMMAND?.trim() || 'copilot';
     // Unattended runs may use every tool and never ask; otherwise -p denies what needs approval.
     const flags = `${autoApprove ? '--allow-all --no-ask-user ' : ''}${modelFlag}`;
     extraEnv.COPILOT_AUTO_UPDATE = 'false';
     cliCmd = options.prompt
-      ? `if command -v ${bin} >/dev/null 2>&1; then ${bin} ${flags}-p "$EMBERLINE_PROMPT"; elif command -v gh >/dev/null 2>&1 && gh copilot --version >/dev/null 2>&1; then gh copilot suggest -t shell "$EMBERLINE_PROMPT"; else ${claudeFallback}; fi`
-      : `if command -v ${bin} >/dev/null 2>&1; then ${`${bin} ${flags}`.trim()}; else claude --model sonnet; fi`;
+      ? `if command -v ${bin} >/dev/null 2>&1; then ${bin} ${flags}-p "$EMBERLINE_PROMPT"; else ${notInstalled('Copilot')}; fi`
+      : `if command -v ${bin} >/dev/null 2>&1; then ${`${bin} ${flags}`.trim()}; else ${notInstalled('Copilot')}; fi`;
   } else {
     const bin = process.env.EMBERLINE_AIDER_COMMAND?.trim() || 'aider';
     // First-run questions (gitignore, release notes, analytics, model warnings, URLs, updates) would
@@ -109,8 +129,11 @@ export function buildSecondaryCliLaunchSpec(options: SecondaryCliLaunchOptions):
     const noAttribution =
       '--no-attribute-author --no-attribute-committer --no-attribute-commit-message-author ' +
       '--no-attribute-commit-message-committer --no-attribute-co-authored-by ';
-    const flags = `${autoApprove ? '--yes-always ' : ''}${quiet}${noAttribution}${modelFlag}`;
-    cliCmd = options.prompt ? `${bin} ${flags}--message "$EMBERLINE_PROMPT"` : `${bin} ${flags}`.trim();
+    const { endpoint } = options;
+    if (endpoint) Object.assign(extraEnv, aiderLocalEnv(endpoint));
+    const flags = `${autoApprove ? '--yes-always ' : ''}${quiet}${noAttribution}${endpoint ? AIDER_LOCAL_FLAGS : modelFlag}`;
+    const start = `${endpoint ? AIDER_LOCAL_SETUP : ''}${bin} ${flags}`;
+    cliCmd = options.prompt ? `${start}--message "$EMBERLINE_PROMPT"` : start.trim();
   }
 
   return buildWrappedCliLaunchSpec({
@@ -129,10 +152,6 @@ export function buildSecondaryCliLaunchSpec(options: SecondaryCliLaunchOptions):
             `if [ "$STATUS" -eq 0 ] && grep -qi "not able to authenticate" "${log}" 2>/dev/null; then STATUS=1; fi`
         : undefined,
     extraEnv: options.extraEnv,
-    env: {
-      EMBERLINE_CLAUDE_SETTINGS: JSON.stringify(claudeFallbackSettings(autoApprove)),
-      ...CLAUDE_DIALOG_ENV,
-      ...extraEnv,
-    },
+    env: extraEnv,
   });
 }

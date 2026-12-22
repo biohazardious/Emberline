@@ -44,7 +44,7 @@ function withWorkspace(yaml: string, body: (root: string) => void): void {
   }
 }
 
-const APACHE_PACKAGES = ['packages/protocol', 'packages/adapter-sdk'];
+const APACHE_PACKAGES = ['packages/protocol', 'packages/adapter-sdk', 'packages/adapter-opencode'];
 
 describe('workspace package discovery', () => {
   it('finds every package pnpm-workspace.yaml declares', () => {
@@ -54,6 +54,7 @@ describe('workspace package discovery', () => {
       'apps/web',
       'packages/adapter-claude',
       'packages/adapter-codex',
+      'packages/adapter-opencode',
       'packages/adapter-sdk',
       'packages/hook',
       'packages/protocol',

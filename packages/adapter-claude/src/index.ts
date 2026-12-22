@@ -70,6 +70,7 @@ export const claudeAdapter: ProviderAdapter = {
   displayName: 'Claude',
   hooks: 'native',
   completionSignal: 'tool',
+  endpointApi: 'messages',
   timeline: claudeTimeline,
   permissionFromScreen,
   launch: (ctx) =>
@@ -87,6 +88,9 @@ export const claudeAdapter: ProviderAdapter = {
       ticketRun: ctx.claude.ticketRun,
       customMcpServers: ctx.claude.customMcpServers,
       extraSystemPrompt: ctx.claude.extraSystemPrompt,
+      ...(ctx.endpoint && ctx.claude.localConfigDir
+        ? { local: { endpoint: ctx.endpoint, configDir: ctx.claude.localConfigDir } }
+        : {}),
     }),
   decoratePrompt: decorateWithPersona,
   headlessProblem: () => null,
@@ -111,7 +115,7 @@ export const claudeAdapter: ProviderAdapter = {
     transientErrorFromHook(event, payload, { agent: CLAUDE_ADAPTER_ID, model: options?.model }),
 };
 
-/** A wrapped CLI with a Claude fallback (Antigravity, Copilot, Aider). */
+/** The wrapped CLIs of this package: Antigravity, Copilot and Aider. */
 export function secondaryCliAdapter(agent: SecondaryAgent, displayName: string): ProviderAdapter {
   const ctx = (model?: string | null): LimitContext => ({ agent, model });
   return {
@@ -119,11 +123,11 @@ export function secondaryCliAdapter(agent: SecondaryAgent, displayName: string):
     displayName,
     hooks: 'wrapper',
     completionSignal: 'exit',
+    ...(agent === 'aider' ? { endpointApi: 'chat' as const } : {}),
     launch: (launch) =>
       buildSecondaryCliLaunchSpec({
         agent,
         model: launch.model,
-        routeModel: launch.routeModel,
         runId: launch.runId,
         hookToken: launch.hookToken,
         coreUrl: launch.coreUrl,
@@ -132,6 +136,7 @@ export function secondaryCliAdapter(agent: SecondaryAgent, displayName: string):
         prompt: launch.prompt,
         resumeSessionId: launch.resumeSessionId,
         extraEnv: launch.extraEnv,
+        endpoint: launch.endpoint,
       }),
     decoratePrompt: decorateWithPersona,
     headlessProblem: (mode, hasPrompt) => headlessModeProblem(agent, mode, hasPrompt),

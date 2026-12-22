@@ -83,7 +83,12 @@ describe('cross-provider critic', () => {
         ],
       },
     });
-    const res = await runCrossProviderCritic({ run: run('claude'), workspacePath: repo, settings });
+    const res = await runCrossProviderCritic({
+      run: run('claude'),
+      workspacePath: repo,
+      settings,
+      local: null,
+    });
     expect(res).toMatchObject({
       reviewerAgent: 'antigravity',
       reviewSource: 'rival',
@@ -101,7 +106,12 @@ describe('cross-provider critic', () => {
 
   it('reviews an old Gemini CLI run without throwing, naming its author as it ran', async () => {
     process.env.EMBERLINE_AGY_COMMAND = fakeReviewer('agy', null, 1);
-    const res = await runCrossProviderCritic({ run: run('gemini'), workspacePath: repo, settings });
+    const res = await runCrossProviderCritic({
+      run: run('gemini'),
+      workspacePath: repo,
+      settings,
+      local: null,
+    });
     expect(res).toMatchObject({ authorAgent: 'gemini', reviewerAgent: 'antigravity' });
     expect(res.reviewSource).toBe('deterministic');
   });
@@ -127,7 +137,12 @@ describe('cross-provider critic', () => {
 
   it('falls back to the deterministic audit and says why when the rival cannot review', async () => {
     process.env.EMBERLINE_AGY_COMMAND = fakeReviewer('agy', null, 1);
-    const res = await runCrossProviderCritic({ run: run('claude'), workspacePath: repo, settings });
+    const res = await runCrossProviderCritic({
+      run: run('claude'),
+      workspacePath: repo,
+      settings,
+      local: null,
+    });
     expect(res.reviewSource).toBe('deterministic');
     expect(res.summary).toMatch(
       /Rival review by antigravity did not run: antigravity exited 1: not logged in/,
@@ -139,7 +154,12 @@ describe('cross-provider critic', () => {
       status: 'SUCCESS',
       structured_output: { verdict: 'MAYBE' },
     });
-    const res = await runCrossProviderCritic({ run: run('claude'), workspacePath: repo, settings });
+    const res = await runCrossProviderCritic({
+      run: run('claude'),
+      workspacePath: repo,
+      settings,
+      local: null,
+    });
     expect(res.reviewSource).toBe('deterministic');
     expect(res.summary).toContain('returned no valid structured review');
   });
@@ -150,7 +170,12 @@ describe('cross-provider critic', () => {
       is_error: false,
       structured_output: { verdict: 'PASS', score: 90, summary: 'Fine.', issues: [] },
     });
-    const res = await runCrossProviderCritic({ run: run('antigravity'), workspacePath: repo, settings });
+    const res = await runCrossProviderCritic({
+      run: run('antigravity'),
+      workspacePath: repo,
+      settings,
+      local: null,
+    });
     expect(res).toMatchObject({ reviewerAgent: 'claude', reviewSource: 'rival', verdict: 'PASS' });
     expect(readFileSync(path.join(dir, 'claude.args'), 'utf8')).toMatch(/--permission-mode\nplan/);
   });

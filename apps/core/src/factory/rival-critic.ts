@@ -4,6 +4,8 @@ import { type AgentId, type AgentModelId, CrossCriticIssue } from '@emberline/pr
 import { resolveClaudeCliModelFlag } from '@emberline/adapter-claude';
 import { z } from 'zod';
 import { execCommand, RUNNER_BIN, runnerSystemCommand } from '../command-exec.js';
+import type { Db } from '../db/index.js';
+import { askLocalModel, projectIsLocalOnly } from '../endpoints/local-only.js';
 import { execGitFile } from '../git-exec.js';
 import { branchBase } from './slop-guard.js';
 
@@ -11,6 +13,8 @@ import { branchBase } from './slop-guard.js';
 const MAX_DIFF_CHARS = 60_000;
 const MAX_UNTRACKED_FILE_LINES = 200;
 const REVIEW_TIMEOUT_MS = 5 * 60_000;
+/** A local model reads a diff more slowly, and may have to be loaded first. */
+const LOCAL_REVIEW_TIMEOUT_MS = 15 * 60_000;
 
 export const RivalReview = z.object({
   verdict: z.enum(['PASS', 'NEEDS_FIX']),
@@ -189,6 +193,42 @@ export async function runStructuredCommand(
   }
   if (envelope.is_error) return { ok: false, reason: `${agent} reported an error` };
   return { ok: true, output: envelope.structured_output };
+}
+
+export type LocalReviewer = (
+  workspacePath: string,
+  prompt: string,
+) => Promise<RivalReviewOutcome & { model?: string }>;
+
+/** Who reviews the runs of a project that uses only local models: such a model. Null for other projects. */
+export function localReviewer(
+  db: Db,
+  run: { projectId: string; model: string | null },
+): LocalReviewer | null {
+  return projectIsLocalOnly(db, run.projectId)
+    ? (workspacePath, prompt) => runLocalReview(db, { workspacePath, prompt, preferred: run.model })
+    : null;
+}
+
+async function runLocalReview(
+  db: Db,
+  params: { workspacePath: string; prompt: string; preferred: string | null },
+): Promise<RivalReviewOutcome & { model?: string }> {
+  const answer = await askLocalModel(db, {
+    prompt: params.prompt,
+    schema: RIVAL_REVIEW_JSON_SCHEMA,
+    cwd: params.workspacePath,
+    timeoutMs: LOCAL_REVIEW_TIMEOUT_MS,
+    preferred: params.preferred,
+  });
+  if (!answer.ok) return answer;
+  const parsed = RivalReview.safeParse(answer.output);
+  if (!parsed.success) return { ok: false, reason: `${answer.model} returned no valid structured review` };
+  return {
+    ok: true,
+    review: { ...parsed.data, score: Math.round(parsed.data.score) },
+    model: answer.model,
+  };
 }
 
 /** Runs the reviewer CLI once in the runner and validates its structured answer. */

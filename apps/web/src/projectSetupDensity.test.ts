@@ -86,6 +86,7 @@ const repoStatus: RepositoryStatus = {
 };
 
 const gateSettings: ProjectSettingsResponse = {
+  localOnly: false,
   gates: { secretGuardGate: false, antiSlopGate: true },
   effective: {
     selfHealingBuildGate: true,

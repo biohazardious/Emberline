@@ -1,5 +1,6 @@
 import { type FactorySettings, type Run, WORKTREE_YML_INVALID, worktreeCheckOf } from '@emberline/protocol';
 import { and, asc, eq, inArray } from 'drizzle-orm';
+import { localReviewer } from '../factory/rival-critic.js';
 import type { Db } from '../db/index.js';
 import { readRepositorySettings, readWizardTickets } from '../db/project-settings.js';
 import { runEvents } from '../db/schema.js';
@@ -411,6 +412,7 @@ export async function criticGate(pass: GatePass): Promise<GateOutcome> {
     ticketBody: ticket?.body ?? null,
     workspacePath: run.worktreePath,
     settings,
+    local: localReviewer(db, run),
   }).catch(() => null);
   // The agent worked again meanwhile: the pass of its newer turn asks the critic about that tree.
   if (pass.stale()) return HALT;

@@ -2,6 +2,7 @@ import type { RunTimeline } from '@emberline/protocol';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { forgeAccounts, runEvents, runs } from '../db/schema.js';
+import { endpointSecrets } from '../endpoints/store.js';
 import { notFound } from '../errors.js';
 import { providerKeySecrets } from '../factory/settings.js';
 import { maskSecrets } from '../secrets/patterns.js';
@@ -52,9 +53,13 @@ export class TimelineService {
         return { source: 'log', logUnreadable: null, ...presentTurns(read, shown) };
       problem = 'problem' in read ? read.problem : 'failed';
     }
-    const fromHooks = timelineFromHooks(run, this.hookEvents(id), { clean });
-    // The log is written a moment after the first prompt: until the agent did something, nothing is missing.
-    const didSomething = fromHooks.turns.some((turn) => turn.steps.length > 0 || turn.answer !== null);
+    const events = this.hookEvents(id);
+    const fromHooks = timelineFromHooks(run, events, { clean });
+    // The log is written a moment after the first prompt: until the agent did something or ended its
+    // turn, nothing is missing.
+    const didSomething =
+      events.some((event) => event.type === 'Stop') ||
+      fromHooks.turns.some((turn) => turn.steps.length > 0 || turn.answer !== null);
     return {
       source: 'hooks',
       logUnreadable: didSomething ? problem : null,
@@ -76,6 +81,10 @@ export class TimelineService {
   /** The credentials Emberline itself holds; everything else goes by its shape. */
   private knownSecrets(): string[] {
     const tokens = this.db.select({ token: forgeAccounts.token }).from(forgeAccounts).all();
-    return [...providerKeySecrets(this.db), ...tokens.map((t) => t.token)].filter(Boolean);
+    return [
+      ...providerKeySecrets(this.db),
+      ...endpointSecrets(this.db),
+      ...tokens.map((t) => t.token),
+    ].filter(Boolean);
   }
 }

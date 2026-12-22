@@ -1,7 +1,8 @@
 import { claudeAdapter, secondaryCliAdapter } from '@emberline/adapter-claude';
 import { codexAdapter } from '@emberline/adapter-codex';
-import type { ProviderAdapter } from '@emberline/adapter-sdk';
-import { AgentId } from '@emberline/protocol';
+import { openCodeAdapter } from '@emberline/adapter-opencode';
+import { onLocalEndpoint, type ProviderAdapter } from '@emberline/adapter-sdk';
+import { AgentId, isLocalModel } from '@emberline/protocol';
 
 export type { ProviderAdapter, ProviderLaunchContext } from '@emberline/adapter-sdk';
 
@@ -15,12 +16,19 @@ const PROVIDERS: Readonly<Record<AgentId, ProviderAdapter>> = {
   copilot: secondaryCliAdapter('copilot', 'Copilot'),
   codex: codexAdapter,
   aider: secondaryCliAdapter('aider', 'Aider'),
+  opencode: openCodeAdapter,
 };
 
 /** The adapter for a run's `agent`; unknown ids (e.g. a stale prompt route tag) run Claude. */
 export function providerAdapter(agent: string): ProviderAdapter {
   const id = AgentId.safeParse(agent);
   return id.success ? PROVIDERS[id.data] : PROVIDERS.claude;
+}
+
+/** The adapter of a run: on a model server of the user's own, a CLI's words about usage limits mean nothing. */
+export function runAdapter(agent: string, model: string | null | undefined): ProviderAdapter {
+  const adapter = providerAdapter(agent);
+  return isLocalModel(model) ? onLocalEndpoint(adapter) : adapter;
 }
 
 export function providerIds(): AgentId[] {

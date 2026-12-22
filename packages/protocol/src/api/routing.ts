@@ -1,6 +1,7 @@
 /** API contracts: quota-aware routing (fallback chains, lanes, policy). */
 import { z } from 'zod';
 import { BUILTIN_MODELS } from './model-catalog.js';
+import { ENDPOINT_LANE, parseLocalModel } from './model-endpoints.js';
 import { AgentId, AgentModelId } from './runs.js';
 
 export const MAX_ROUTES = 4;
@@ -53,6 +54,8 @@ export const PROVIDER_RUNTIME: Record<AgentId, { credentials: Credential[]; resu
   codex: { credentials: ['login', 'api_key'], resumeMode: 'fresh' },
   copilot: { credentials: ['login'], resumeMode: 'fresh' },
   aider: { credentials: ['api_key'], resumeMode: 'fresh' },
+  // Its models are the ones on your own servers: there is nothing to sign in to.
+  opencode: { credentials: ['login'], resumeMode: 'session' },
 };
 
 /** A quota lane: limits of one agent signed in one way, for one pool of models (`*` = all). */
@@ -88,6 +91,9 @@ export function quotaPoolFor(agent: string, model: string | null | undefined): s
 }
 
 export function laneOf(route: { agent: string; model: string | null | undefined; credential: string }): Lane {
+  // A model of your own waits for its server, whichever CLI drives it.
+  const local = parseLocalModel(route.model);
+  if (local) return { agent: ENDPOINT_LANE, credential: local.endpointId, pool: '*' };
   return { agent: route.agent, credential: route.credential, pool: quotaPoolFor(route.agent, route.model) };
 }
 

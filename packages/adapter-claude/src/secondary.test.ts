@@ -10,12 +10,9 @@ describe('secondary CLIs are launched with their own model id', () => {
       ...base,
       agent: 'antigravity',
       model: 'gemini-4-argon-high',
-      routeModel: 'argon',
     });
     expect(script(spec)).toContain('agy --model gemini-4-argon-high -p "$EMBERLINE_PROMPT"');
-    const unresolved = script(
-      buildSecondaryCliLaunchSpec({ ...base, agent: 'antigravity', routeModel: 'argon' }),
-    );
+    const unresolved = script(buildSecondaryCliLaunchSpec({ ...base, agent: 'antigravity' }));
     expect(unresolved).toContain('agy -p "$EMBERLINE_PROMPT"');
     expect(unresolved).not.toContain('--model argon');
   });
@@ -35,34 +32,12 @@ describe('secondary CLIs are launched with their own model id', () => {
     );
   });
 
-  it("the Claude fallback folds the route's Emberline id, not the other CLI's id, into a Claude tier", () => {
-    const agy = script(
-      buildSecondaryCliLaunchSpec({
-        ...base,
-        agent: 'antigravity',
-        model: 'gemini-4-argon-high',
-        routeModel: 'argon',
-      }),
-    );
-    expect(agy).toContain('--model sonnet -- "$EMBERLINE_PROMPT"');
-    const copilot = script(
-      buildSecondaryCliLaunchSpec({
-        ...base,
-        agent: 'copilot',
-        model: 'claude-opus-4.5',
-        routeModel: 'opus',
-      }),
-    );
-    expect(copilot).toContain('--model opus -- "$EMBERLINE_PROMPT"');
-    const discovered = script(
-      buildSecondaryCliLaunchSpec({
-        ...base,
-        agent: 'antigravity',
-        model: 'claude-opus-5-5-high',
-        routeModel: 'claude-opus-5-5-high',
-      }),
-    );
-    expect(discovered).toContain('claude --settings');
-    expect(discovered).toContain('--model opus -- "$EMBERLINE_PROMPT"');
+  it.each([
+    ['antigravity', 'Antigravity'],
+    ['copilot', 'Copilot'],
+  ] as const)('%s that is not installed says so; no Claude stands in for it', (agent, name) => {
+    const text = script(buildSecondaryCliLaunchSpec({ ...base, agent }));
+    expect(text).toContain(`${name} is not installed`);
+    expect(text).not.toMatch(/\bclaude\b/);
   });
 });

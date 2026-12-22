@@ -15,6 +15,7 @@ x-dev-volumes: &dev-volumes
   - nm-adapter-sdk:/workspace/packages/adapter-sdk/node_modules
   - nm-adapter-claude:/workspace/packages/adapter-claude/node_modules
   - nm-adapter-codex:/workspace/packages/adapter-codex/node_modules
+  - nm-adapter-opencode:/workspace/packages/adapter-opencode/node_modules
   - nm-hook:/workspace/packages/hook/node_modules
   - pnpm-store:/pnpm-store
   - ptyd-socket:/run/emberline
@@ -94,6 +95,7 @@ volumes:
   nm-adapter-sdk:
   nm-adapter-claude:
   nm-adapter-codex:
+  nm-adapter-opencode:
   nm-hook:
   pnpm-store:
   ptyd-socket:

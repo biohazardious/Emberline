@@ -2,10 +2,14 @@
 import { resolveClaudeCliModelFlag } from '@emberline/adapter-claude';
 import type { AgentModelId, RunQuestion } from '@emberline/protocol';
 import { execCommand } from '../command-exec.js';
+import type { Db } from '../db/index.js';
+import { askLocalModel } from '../endpoints/local-only.js';
 import { HttpError } from '../errors.js';
 import { clipCodeUnits } from '../text/control-chars.js';
 
 export const SUGGEST_TIMEOUT_MS = 60_000;
+/** A local model may have to be loaded first. */
+const LOCAL_SUGGEST_TIMEOUT_MS = 3 * 60_000;
 const CLIP = 8_000;
 const SCHEMA = JSON.stringify({
   type: 'object',
@@ -40,6 +44,18 @@ export function buildSuggestPrompt(input: {
   if (input.lastMessage && input.lastMessage !== input.question.text)
     parts.push(`The agent's last message:\n${clip(input.lastMessage)}`);
   return parts.join('\n\n');
+}
+
+/** The suggestion for a project that uses only local models. */
+export async function runLocalSuggestion(
+  db: Db,
+  params: { cwd: string; prompt: string; preferred: string | null },
+): Promise<string> {
+  const said = await askLocalModel(db, { ...params, schema: SCHEMA, timeoutMs: LOCAL_SUGGEST_TIMEOUT_MS });
+  const answer = said.ok ? (said.output as { answer?: unknown } | null)?.answer : undefined;
+  if (typeof answer === 'string' && answer.trim()) return answer.trim();
+  const reason = said.ok ? `${said.model} gave none` : said.reason;
+  throw new HttpError(502, 'suggest_failed', `The local model could not suggest an answer: ${reason}`);
 }
 
 export async function runSuggestion(params: {

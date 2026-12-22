@@ -1,0 +1,151 @@
+/**
+ * OpenCode adapter (docs/DESIGN.md §3.3): OpenCode on a model server of the user's own. Emberline
+ * hands it its whole configuration for one run, so the user's own OpenCode settings and logins are
+ * neither read nor changed. Checked with OpenCode 2.6.6.
+ */
+import {
+  buildWrappedCliLaunchSpec,
+  decorateWithPersona,
+  DEFAULT_CONTEXT_TOKENS,
+  headlessAskProblem,
+  isAutonomousPermissionMode,
+  type LaunchSpec,
+  LOCAL_DIR_SETUP,
+  type LocalEndpoint,
+  localErrorFromHook,
+  nextStateFromHookWith,
+  NO_CLOUD_KEYS,
+  outputTokens,
+  type ProviderAdapter,
+  type ProviderLaunchContext,
+} from '@emberline/adapter-sdk';
+import { openCodeTimeline } from './timeline.js';
+
+export { openCodeTimeline } from './timeline.js';
+
+export const OPENCODE_ADAPTER_ID = 'opencode';
+/** The one provider OpenCode may use in an Emberline run. */
+const PROVIDER = 'emberline';
+/** The runner's script around `opencode run`; it logs, shows and ends a run. */
+const RUNNER_SCRIPT = 'emberline-opencode.mjs';
+
+/**
+ * OpenCode's whole configuration for one run, passed as OPENCODE_CONFIG_CONTENT, which wins over a
+ * project's own opencode.json. The policies refuse every provider but the server, so no setting of
+ * the project can send the work to a model in the cloud.
+ */
+export function openCodeConfig(endpoint: LocalEndpoint, access: 'edit' | 'read'): Record<string, unknown> {
+  const context = endpoint.contextTokens ?? DEFAULT_CONTEXT_TOKENS;
+  const deny = (action: string) => ({ action, resource: '*', effect: 'deny' });
+  return {
+    model: `${PROVIDER}/${endpoint.model}`,
+    update: 'disable',
+    // Snapshots of the worktree pile up in the user's home; the run's branch is its undo.
+    snapshot: false,
+    providers: {
+      [PROVIDER]: {
+        name: 'Local',
+        package: '@opencode/ai/providers/openai-compatible',
+        settings: { baseURL: `${endpoint.baseUrl}/v1`, apiKey: '{env:EMBERLINE_LOCAL_KEY}' },
+        models: {
+          [endpoint.model]: {
+            modelID: endpoint.model,
+            capabilities: { tools: true, input: ['text'], output: ['text'] },
+            limit: { context, output: outputTokens(context) },
+          },
+        },
+      },
+    },
+    policies: [
+      { action: 'provider.use', resource: '*', effect: 'deny' },
+      { action: 'provider.use', resource: PROVIDER, effect: 'allow' },
+    ],
+    permissions: [
+      // Nobody is there to answer, and a web search would send the task to a search service.
+      deny('question'),
+      deny('websearch'),
+      ...(access === 'read' ? [deny('edit'), deny('shell'), deny('execute'), deny('webfetch')] : []),
+    ],
+  };
+}
+
+const environment = (endpoint: LocalEndpoint, access: 'edit' | 'read'): Record<string, string> => ({
+  ...NO_CLOUD_KEYS,
+  EMBERLINE_LOCAL_KEY: endpoint.key,
+  OPENCODE_CONFIG_CONTENT: JSON.stringify(openCodeConfig(endpoint, access)),
+  OPENCODE_DISABLE_AUTOUPDATE: '1',
+  OPENCODE_DISABLE_MODELS_FETCH: '1',
+  OPENCODE_DISABLE_FREE_MODELS: '1',
+});
+
+/** The state OpenCode keeps for a run, in the run's own folder. */
+const ownState =
+  `${LOCAL_DIR_SETUP}export OPENCODE_CONFIG_DIR="$EMBERLINE_LOCAL_DIR/opencode" ` +
+  'OPENCODE_DB="$EMBERLINE_LOCAL_DIR/opencode.db"; mkdir -p "$OPENCODE_CONFIG_DIR"; ';
+
+export function buildOpenCodeLaunchSpec(ctx: ProviderLaunchContext): LaunchSpec {
+  const { endpoint } = ctx;
+  if (!endpoint) throw new Error('OpenCode runs on a model server of your own; this run names none.');
+  const bin = process.env.EMBERLINE_OPENCODE_COMMAND?.trim() || 'opencode';
+  // The same id each time: OpenCode makes the session at the first start and continues it at the next.
+  const session = `ses_${ctx.runId.replaceAll(/[^A-Za-z0-9]/g, '')}`;
+  const model = `--model "$EMBERLINE_LOCAL_MODEL" --session ${session}`;
+  const log = `$HOME/.claude/projects/emberline-opencode/${ctx.runId}.jsonl`;
+  return buildWrappedCliLaunchSpec({
+    agent: OPENCODE_ADAPTER_ID,
+    runId: ctx.runId,
+    hookToken: ctx.hookToken,
+    coreUrl: ctx.coreUrl,
+    hookCommand: ctx.hookCommand,
+    prompt: ctx.prompt,
+    command: ctx.prompt
+      ? `${ownState}EMBERLINE_OPENCODE_LOG="${log}" ${RUNNER_SCRIPT} ${model}`
+      : `${ownState}${bin} --standalone --auto ${model}`,
+    autoApprove: isAutonomousPermissionMode(ctx.permissionMode),
+    ...(ctx.prompt ? { transcriptPath: log } : {}),
+    extraEnv: ctx.extraEnv,
+    env: {
+      ...environment(endpoint, ctx.permissionMode === 'plan' ? 'read' : 'edit'),
+      EMBERLINE_LOCAL_MODEL: `${PROVIDER}/${endpoint.model}`,
+      EMBERLINE_OPENCODE_COMMAND: bin,
+    },
+  });
+}
+
+/**
+ * One question to the server without tools that change anything: the script prints only the answer.
+ * Its state is a folder that is gone afterwards.
+ */
+export function openCodeQuestion(endpoint: LocalEndpoint, prompt: string): LaunchSpec {
+  const script =
+    'D=$(mktemp -d); trap \'rm -rf "$D"\' EXIT; export OPENCODE_CONFIG_DIR="$D" OPENCODE_DB="$D/opencode.db"; ' +
+    `${RUNNER_SCRIPT} --model "$EMBERLINE_LOCAL_MODEL"`;
+  return {
+    file: 'sh',
+    args: ['-c', script],
+    env: {
+      ...environment(endpoint, 'read'),
+      EMBERLINE_LOCAL_MODEL: `${PROVIDER}/${endpoint.model}`,
+      EMBERLINE_OPENCODE_COMMAND: process.env.EMBERLINE_OPENCODE_COMMAND?.trim() || 'opencode',
+      EMBERLINE_OPENCODE_ANSWER_ONLY: '1',
+      EMBERLINE_PROMPT: prompt,
+    },
+  };
+}
+
+export const openCodeAdapter: ProviderAdapter = {
+  id: OPENCODE_ADAPTER_ID,
+  displayName: 'OpenCode',
+  hooks: 'wrapper',
+  completionSignal: 'exit',
+  endpointApi: 'chat',
+  launch: buildOpenCodeLaunchSpec,
+  decoratePrompt: decorateWithPersona,
+  headlessProblem: (mode, hasPrompt) => headlessAskProblem('OpenCode', mode, hasPrompt),
+  nextState: (current, event, payload) =>
+    nextStateFromHookWith({ isRateLimit: () => false }, current, event, payload),
+  rateLimitFromHook: () => undefined,
+  rateLimitFromScreen: () => undefined,
+  transientErrorFromHook: localErrorFromHook,
+  timeline: openCodeTimeline,
+};

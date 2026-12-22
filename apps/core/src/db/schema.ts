@@ -1,4 +1,12 @@
-import type { PermissionMode, Route, TicketCompletion } from '@emberline/protocol';
+import type {
+  EndpointApi,
+  EndpointCheck,
+  EndpointKind,
+  EndpointModel,
+  PermissionMode,
+  Route,
+  TicketCompletion,
+} from '@emberline/protocol';
 import { sql } from 'drizzle-orm';
 import {
   check,
@@ -45,6 +53,25 @@ export const forgeAccounts = sqliteTable(
   },
   (t) => [uniqueIndex('forge_accounts_server_url_idx').on(t.serverUrl)],
 );
+
+/**
+ * Servers that run models on the user's own hardware. `id` is part of the ids of their models
+ * (`local/<id>/<model>`), so it never changes. The key is sealed at rest and never returned by the API.
+ */
+export const modelEndpoints = sqliteTable('model_endpoints', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  kind: text('kind').$type<EndpointKind>().notNull(),
+  /** `http(s)://host[:port][/path]`, without `/v1`. */
+  baseUrl: text('base_url').notNull(),
+  apiKey: secretText('api_key'),
+  apis: text('apis', { mode: 'json' }).$type<EndpointApi[]>().notNull(),
+  models: text('models', { mode: 'json' }).$type<EndpointModel[]>().notNull(),
+  maxParallel: integer('max_parallel').notNull().default(1),
+  lastCheck: text('last_check', { mode: 'json' }).$type<EndpointCheck>(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+});
 
 /**
  * One row per paged attention occurrence (`Run.attention.occurrence`): a logged occurrence is never

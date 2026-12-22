@@ -29,6 +29,8 @@ export interface WrappedCliOptions {
    * run's own session instead of whatever another run on the runner wrote last.
    */
   transcriptProbe?: string;
+  /** The session log core reads for the run's Activity, as a shell word (`$HOME` is expanded). */
+  transcriptPath?: string;
   /** Provider credentials and settings for the run; merged first. */
   extraEnv?: Record<string, string>;
   /** The adapter's own environment (first-run answers); merged last. */
@@ -58,12 +60,14 @@ export function buildWrappedCliLaunchSpec(options: WrappedCliOptions): LaunchSpe
     ? `TRANSCRIPT_TAIL=$( { ${options.transcriptProbe}; } 2>/dev/null | tail -n 1 | head -c ${TRANSCRIPT_TAIL_BYTES} | base64 | tr -d '\\n'); `
     : '';
   const transcriptField = options.transcriptProbe ? `,\\"transcript_tail\\":\\"$TRANSCRIPT_TAIL\\"` : '';
+  // The path is the adapter's own text around `$HOME`, so it needs no JSON quoting.
+  const logField = options.transcriptPath ? `,"transcript_path":"'"${options.transcriptPath}"'"` : '';
   const runStarted = `/tmp/emberline-cli-${options.runId}.started`;
 
   const script = [
     // Merges the per-CLI config entries that pre-answer first-run questions (never blocks the run).
     `emberline-cli-seed.mjs ${agent} >/dev/null 2>&1 || true`,
-    `echo '{"session_id":"'${agent}-${options.runId.slice(0, 8)}'"}' | ${hook} SessionStart >/dev/null 2>&1 || true`,
+    `echo '{"session_id":"'${agent}-${options.runId.slice(0, 8)}'"${logField}}' | ${hook} SessionStart >/dev/null 2>&1 || true`,
     prompt ? `echo '{"prompt":"started"}' | ${hook} UserPromptSubmit >/dev/null 2>&1 || true` : '',
     prompt
       ? `echo '{"tool_name":"${agent}","message":"Executing ${agent} CLI task"}' | ${hook} PreToolUse >/dev/null 2>&1 || true`

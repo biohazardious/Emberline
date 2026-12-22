@@ -72,7 +72,12 @@ export function NewTask({
   const [error, setError] = useState<string>();
   const templates = useApi<TaskTemplate[]>('/api/factory/templates', 60_000);
   const persona = choices.plan ? 'product_owner' : choices.persona;
-  const check = useStartCheck({ persona, agent: choices.agent, model: choices.model });
+  const check = useStartCheck({
+    persona,
+    agent: choices.agent,
+    model: choices.model,
+    projectId: project?.id,
+  });
 
   if (!project) return null;
 

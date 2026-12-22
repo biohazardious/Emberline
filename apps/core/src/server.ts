@@ -39,6 +39,7 @@ import { registerSshKeyRoutes } from './routes/ssh-keys.js';
 import { sshKeyMissingProjects } from './ssh-keys/remote.js';
 import { registerIssueRoutes } from './routes/issues.js';
 import { registerModelRoutes } from './routes/models.js';
+import { registerModelEndpointRoutes } from './routes/model-endpoints.js';
 import { registerNoticeRoutes } from './routes/notices.js';
 import { registerNotificationRoutes } from './routes/notifications.js';
 import { registerProjectImportRoutes } from './routes/project-import.js';
@@ -52,6 +53,7 @@ import { registerWorktreeConfigRoutes } from './routes/worktree-config.js';
 import { registerReviewRoutes } from './routes/review.js';
 import { registerBuildOutputRoutes } from './routes/build-outputs.js';
 import { registerRunRoutes } from './routes/runs.js';
+import { probeEndpoint } from './endpoints/probe.js';
 import { registerSchedulerRoutes } from './routes/scheduler.js';
 import { registerTerminalRoutes } from './routes/terminals.js';
 import { registerTicketRoutes } from './routes/tickets.js';
@@ -110,6 +112,8 @@ export interface CoreDeps {
   repository?: RepositoryService;
   /** Keep main pushed after merges; built when omitted. */
   mainPush?: KeepMainPushed;
+  /** Asks a model server from the runner; the tests replace it. */
+  probeEndpoint?: typeof probeEndpoint;
 }
 
 /** Fastify's request serializer, with a git gateway capability in the URL redacted (see `requestUrlForLog`). */
@@ -389,6 +393,11 @@ export async function buildServer(
   registerUpdateRoutes(app, updates);
   registerNoticeRoutes(app, notices);
   registerModelRoutes(app, deps.db, discovery);
+  registerModelEndpointRoutes(app, deps.db, {
+    hookUrl: deps.config.hookUrl,
+    onChange: () => deps.scheduler.wake(),
+    ...(deps.probeEndpoint ? { probe: deps.probeEndpoint } : {}),
+  });
   registerEventRoutes(app, deps.runs, deps.tickets, deps.scheduler, presence, notices);
 
   const { webDir } = deps.config;

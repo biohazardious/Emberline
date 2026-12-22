@@ -106,6 +106,7 @@ describe('worktreeBanner', () => {
 
 describe('gate controls', () => {
   const settings: ProjectSettingsResponse = {
+    localOnly: false,
     gates: { secretGuardGate: false, antiSlopGate: true },
     effective: {
       selfHealingBuildGate: true,

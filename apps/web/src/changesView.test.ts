@@ -304,7 +304,9 @@ describe('ChangesView', () => {
     await click(getButton('Discard'));
 
     await pressKey('?', { shiftKey: true });
-    await waitFor(() => expect(document.querySelector('dialog')?.textContent).toContain('Keyboard shortcuts'));
+    await waitFor(() =>
+      expect(document.querySelector('dialog')?.textContent).toContain('Keyboard shortcuts'),
+    );
   });
 
   it('comments make Request changes the first action, and Merge the second', async () => {
@@ -335,7 +337,13 @@ describe('ChangesView', () => {
     comments = [];
     check = {
       checks: [
-        { id: 'build', state: 'failed', summary: 'Failed', output: '1 test failed', fixPrompt: 'Fix the test' },
+        {
+          id: 'build',
+          state: 'failed',
+          summary: 'Failed',
+          output: '1 test failed',
+          fixPrompt: 'Fix the test',
+        },
         { id: 'secrets', state: 'passed', summary: 'None found', output: null, fixPrompt: null },
       ],
     };

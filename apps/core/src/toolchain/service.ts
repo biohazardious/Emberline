@@ -80,6 +80,17 @@ const TOOL_SPECS: Record<AgentId, ToolSpec> = {
       'pipx upgrade aider-chat || pipx install --force --python 3.12 --fetch-missing-python aider-chat',
     uninstallCommand: 'pipx uninstall aider-chat',
   },
+  // Its major version is the one Emberline was checked with: the CLI's configuration and its event
+  // log changed between majors.
+  opencode: {
+    provider: 'opencode',
+    binaryName: 'opencode',
+    installMethod: 'npm',
+    npmPackage: '@opencode/cli',
+    installCommand: 'npm install -g --allow-scripts=@opencode/cli @opencode/cli@2',
+    updateCommand: 'npm install -g --allow-scripts=@opencode/cli @opencode/cli@2',
+    uninstallCommand: 'npm uninstall -g @opencode/cli',
+  },
 };
 
 const SDK_SPECS: Record<SdkId, Pick<SdkStatus, 'label' | 'description' | 'sizeHint'>> = {

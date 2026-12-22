@@ -6,6 +6,7 @@
  */
 import type { AgentState, LaunchSpec } from './index.js';
 import type { HookPayloadLike, LimitOptions, RateLimitInfo, TransientErrorInfo } from './limits.js';
+import type { LocalEndpoint } from './local.js';
 import type { TimelineFormat } from './timeline.js';
 
 export type AgentPermissionMode = 'default' | 'acceptEdits' | 'auto' | 'plan' | 'bypassPermissions';
@@ -31,12 +32,15 @@ export interface ProviderLaunchContext {
    * CLI's `--model` as it is; undefined leaves the CLI on its own default.
    */
   model?: string;
-  /** The route's Emberline model id (`auto`, `argon`, ...): what a fallback to another CLI maps from. */
-  routeModel?: string;
   prompt?: string;
   resumeSessionId?: string;
   /** Provider credentials and settings for this run (API keys scoped to this agent). */
   extraEnv: Record<string, string>;
+  /**
+   * The user's own model server this run works on. Core sets it only for an adapter that names an
+   * `endpointApi`, and then gives no provider credentials in `extraEnv`.
+   */
+  endpoint?: LocalEndpoint;
   /** Claude-native extras; adapters whose `hooks` are `wrapper` ignore them. */
   claude: {
     command?: string;
@@ -45,6 +49,8 @@ export interface ProviderLaunchContext {
     ticketRun?: boolean;
     customMcpServers?: Record<string, McpServerSpec>;
     extraSystemPrompt?: string;
+    /** Claude Code's settings folder for runs on `endpoint`: never the one with the user's login. */
+    localConfigDir?: string;
   };
 }
 
@@ -77,6 +83,8 @@ export interface ProviderAdapter {
   readonly hooks: 'native' | 'wrapper';
   /** How a ticket run says it is finished: the `ticket_complete` MCP tool, or the CLI's exit code. */
   readonly completionSignal: 'tool' | 'exit';
+  /** The API the CLI needs to work with a model server of the user's own; none: it cannot. */
+  readonly endpointApi?: 'chat' | 'responses' | 'messages';
   /** Command line and environment for ptyd, including the CLI's hook and settings installation. */
   launch(ctx: ProviderLaunchContext): LaunchSpec;
   /** Folds a persona's instructions into the first prompt the CLI receives. */

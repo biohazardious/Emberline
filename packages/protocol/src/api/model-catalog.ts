@@ -3,6 +3,7 @@
  * reported (see model discovery) and is set once at start-up and after each refresh. The helpers
  * here read both, so a model the CLI added last week is selectable without a release.
  */
+import { isLocalModel } from './model-endpoints.js';
 import { PERSONA_CAPABILITY_TARGETS, PROVIDER_REGISTRY } from './provider-registry.js';
 import type { ModelRank, ProviderModelInfo } from './provider-registry.js';
 import type { AgentId, AgentModelId, ModelCapabilityTier } from './runs.js';
@@ -64,6 +65,7 @@ export const KNOWN_AT_RELEASE: Record<AgentId, string[]> = {
     'gpt-5.5',
   ],
   aider: [],
+  opencode: [],
 };
 
 export type ModelCatalog = Record<AgentId, ProviderModelInfo[]>;
@@ -189,7 +191,7 @@ export function resolveCliModel(agent: AgentId, id: string): string | null {
     date: number | null;
   };
   const matches = (catalog[agent] ?? [])
-    .filter((m) => m.source !== 'manual')
+    .filter((m) => m.source !== 'manual' && m.source !== 'local')
     .map((m): Match | null => {
       const tokens = m.id.split('-');
       const end = tokenSubsequenceEnd(tokens, family);
@@ -237,9 +239,14 @@ export function getModelInfoForProvider(agent: AgentId, model: AgentModelId): Pr
   return null;
 }
 
+/** A model on your own server is chosen by naming it: no rank ever moves a route onto one, or off it. */
+const rankedModels = (agent: AgentId): ProviderModelInfo[] =>
+  getModelsForProvider(agent).filter((m) => m.source !== 'local');
+
 /** Selects the best model from `agent` whose rank is closest to `targetRank` (1..5). */
 export function selectProviderModelByRank(agent: AgentId, targetRank: number): string {
-  const models = getModelsForProvider(agent);
+  const models = rankedModels(agent);
+  if (models.length === 0) return 'auto';
   const clamped = Math.max(1, Math.min(5, Math.round(targetRank)));
   let best = models[0]!;
   let bestDiff = Math.abs(best.rank - clamped);
@@ -259,7 +266,7 @@ export function selectProviderModelByTier(
   tier: ModelCapabilityTier,
   persona?: keyof typeof PERSONA_CAPABILITY_TARGETS,
 ): string {
-  const models = getModelsForProvider(agent);
+  const models = rankedModels(agent);
   const tierMatches = models.filter((m) => m.tier === tier);
   if (tierMatches.length > 0) {
     if (tier === 'high' && persona) {
@@ -291,6 +298,9 @@ export function coerceModelForProvider(
 ): AgentModelId {
   if (currentModel === 'auto') return 'auto';
   if (isModelValidForProvider(agent, currentModel)) return currentModel;
+  // A local model that is gone, or that this agent cannot use, is refused at the start of the run.
+  // Any other model in its place would be one in the cloud, which nobody chose.
+  if (isLocalModel(currentModel)) return currentModel;
   // Find the rank of currentModel in whichever provider it came from, or use the persona's recommended rank
   const priorInfo = getModelInfoForProvider(agent, currentModel);
   const targetRank = priorInfo?.rank ?? (persona ? PERSONA_CAPABILITY_TARGETS[persona].recommendedRank : 4);

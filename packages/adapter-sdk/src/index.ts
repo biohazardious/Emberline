@@ -80,6 +80,7 @@ export interface LaunchSpec {
 }
 
 export * from './limits.js';
+export * from './local.js';
 export * from './provider.js';
 export * from './state.js';
 export * from './timeline.js';

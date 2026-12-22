@@ -26,7 +26,7 @@ export const RunState = z.enum([
 export type RunState = z.infer<typeof RunState>;
 
 /** Supported CLI coding agent adapters. */
-export const AgentId = z.enum(['claude', 'antigravity', 'copilot', 'codex', 'aider']);
+export const AgentId = z.enum(['claude', 'antigravity', 'copilot', 'codex', 'aider', 'opencode']);
 export type AgentId = z.infer<typeof AgentId>;
 
 /**
@@ -60,6 +60,8 @@ export const RunTelemetry = z.object({
   toolCalls: z.number().int().nonnegative(),
   durationSec: z.number().int().nonnegative(),
   isEstimated: z.boolean(),
+  /** How fast a local model wrote, where its CLI times it. */
+  tokensPerSecond: z.number().nonnegative().nullable().default(null),
 });
 export type RunTelemetry = z.infer<typeof RunTelemetry>;
 

@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { localReviewer } from '../factory/rival-critic.js';
+import { projectIsLocalOnly } from '../endpoints/local-only.js';
 import { routingTag } from '../runs/route.js';
 import { startCheck } from '../tickets/start-check.js';
 import { existsSync } from 'node:fs';
@@ -1207,6 +1209,7 @@ export function registerProjectRoutes(
     requireCompletionSignal: s.requireCompletionSignal,
   });
   const projectSettingsResponse = (projectId: string): ProjectSettingsResponse => ({
+    localOnly: projectIsLocalOnly(db, projectId),
     gates: readProjectGates(db, projectId),
     effective: gateValues(effectiveFactorySettings(db, projectId)),
     global: gateValues(getFactorySettings(db)),
@@ -1228,13 +1231,16 @@ export function registerProjectRoutes(
       if (!row) throw notFound('no such project');
       const body = UpdateProjectSettingsBody.safeParse(request.body ?? {});
       if (!body.success)
-        throw badRequest('send { gates: { <gate>: true | false | null } } with known gate names only');
+        throw badRequest(
+          'send { gates: { <gate>: true | false | null }, localOnly: true | false } with known gate names only',
+        );
       const gates: Record<string, boolean> = { ...readProjectGates(db, row.id) };
-      for (const [key, value] of Object.entries(body.data.gates)) {
+      for (const [key, value] of Object.entries(body.data.gates ?? {})) {
         if (value === null) delete gates[key];
         else if (value !== undefined) gates[key] = value;
       }
-      writeProjectSettings(db, row.id, { gates });
+      const { localOnly } = body.data;
+      writeProjectSettings(db, row.id, { gates, ...(localOnly === undefined ? {} : { localOnly }) });
       return projectSettingsResponse(row.id);
     },
   );
@@ -1314,6 +1320,10 @@ export function registerProjectRoutes(
       aider: {
         cmd: 'aider --version',
         instructions: 'Aider uses your configured Anthropic, OpenAI, or Gemini credentials.',
+      },
+      opencode: {
+        cmd: 'opencode --version',
+        instructions: 'OpenCode uses the models of your own servers and needs no sign-in.',
       },
     };
 
@@ -1785,6 +1795,7 @@ export function registerProjectRoutes(
         workspacePath,
         settings: fSettings,
         preferredReviewer: body.reviewerAgent,
+        local: localReviewer(db, run),
       });
       if (body.autoDispatchFix && result.followUpPrompt) {
         await runs.prompt(run.id, result.followUpPrompt).catch(() => undefined);

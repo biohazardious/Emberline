@@ -5,11 +5,14 @@ import type { RateLimitInfo } from '@emberline/adapter-sdk';
 import {
   type AgentId,
   type CreateRunBody,
+  ENDPOINT_LANE,
   isKnownAgent,
+  isLocalModel,
   type Lane,
   laneCovers,
   laneOf,
   MAX_HANDOFFS,
+  parseLocalModel,
   PROVIDER_RUNTIME,
   type QuotaWindow,
   type ResetSource,
@@ -25,11 +28,14 @@ import type { CoreConfig } from '../config.js';
 import type { Db } from '../db/index.js';
 import { quotaWindows, runs, settings, tickets } from '../db/schema.js';
 import { HttpError } from '../errors.js';
+import { withLocalModel } from '../endpoints/local-only.js';
+import { probeEndpoint, unreachableReason } from '../endpoints/probe.js';
+import { endpointBusy, endpointRow, HOLDS_A_SLOT } from '../endpoints/store.js';
 import { getQuotaPolicy, routeUsable } from '../factory/settings.js';
 import type { PtydBridge } from '../ptyd-bridge.js';
-import { providerAdapter } from '../runs/providers.js';
+import { runAdapter } from '../runs/providers.js';
 import { providerListRead } from '../models/catalog.js';
-import { cliModelOf, currentRoute, runRoutes } from '../runs/route.js';
+import { cliModelOf, currentRoute, routeName, runRoutes } from '../runs/route.js';
 import type { RunOrigin, RunService } from '../runs/service.js';
 import { onKnownAgent } from '../tickets/columns.js';
 import { MAX_TIMER_MS, nextWakeAt } from './next-wake.js';
@@ -47,6 +53,8 @@ export interface SchedulerOptions {
   tickMs: number;
   /** Wait before reading the screen after a limit hook, so the banner has been rendered. */
   screenSettleMs: number;
+  /** Asks whether a model server answers, before a run starts on it. */
+  probe: typeof probeEndpoint;
 }
 
 export const DEFAULT_SCHEDULER_OPTIONS: SchedulerOptions = {
@@ -56,7 +64,14 @@ export const DEFAULT_SCHEDULER_OPTIONS: SchedulerOptions = {
   reopenWithinMs: 5 * 60_000,
   tickMs: 5_000,
   screenSettleMs: 1_500,
+  probe: probeEndpoint,
 };
+
+/** A model server that answered is not asked again for this long. */
+const SERVER_ANSWERED_MS = 60_000;
+/** One that does not answer is asked again after this long, and later as long as it has been away. */
+const SERVER_RETRY_MIN_MS = 30_000;
+const SERVER_RETRY_MAX_MS = 15 * 60_000;
 
 const MAX_CONCURRENCY_KEY = 'scheduler.maxConcurrentRuns';
 
@@ -120,6 +135,8 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
   /** Runs with an automatic handoff under way (from the limit hook or a dispatch pass). */
   private readonly handingOff = new Set<string>();
   private readonly options: SchedulerOptions;
+  /** When each model server last answered, or since when it does not. */
+  private readonly servers = new Map<string, { answeredAt: number } | { awaySince: number }>();
 
   constructor(
     private readonly db: Db,
@@ -267,7 +284,8 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
    * agent cannot sign in that way, when an API-key route has no key saved, or while that route is
    * out of quota too.
    */
-  async handOff(runId: string, route: Route): Promise<Run> {
+  async handOff(runId: string, target: Route): Promise<Run> {
+    const route = withLocalModel(this.db, target);
     const run = this.runs.getRun(runId); // 404 for an unknown run first
     if (!MANUAL_HANDOFF_STATES.has(run.state)) {
       throw new HttpError(
@@ -306,11 +324,19 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
       throw new HttpError(
         409,
         'route_unusable',
-        `${route.agent} (${route.model}) needs an API key; none is saved`,
+        isLocalModel(route.model) || route.agent === 'opencode'
+          ? `${routeName(route)} is not ready. Test it in Settings, under Local models.`
+          : `${routeName(route)} needs an API key; none is saved`,
       );
     }
     if (this.laneClosed(laneOf(route), this.openWindows())) {
-      throw new HttpError(409, 'lane_exhausted', `${route.agent} (${route.model}) is out of quota too`);
+      throw new HttpError(
+        409,
+        'lane_exhausted',
+        isLocalModel(route.model)
+          ? 'That server does not answer at the moment.'
+          : `${routeName(route)} is out of quota too`,
+      );
     }
   }
 
@@ -369,25 +395,33 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
     await this.moveWaitingRuns(policy.inFlight === 'fallback');
     let slots = this.maxConcurrentRuns() - this.busyCount();
     for (const candidate of this.candidates()) {
-      if (slots <= 0) break;
       // Re-read: a limit hit by a run we just started closes its lane synchronously.
       const closed = this.openWindows();
       const row = this.db.select().from(runs).where(eq(runs.id, candidate.id)).get();
       // A run on an agent that is gone (Gemini CLI) is refused on every resume. The upgrade ended the
       // open ones (retire-gemini); one an older core wrote since is skipped and holds no slot either.
       if (!row || row.handedOffTo || !isKnownAgent(row.agent)) continue;
-      if (this.laneClosed(laneOf(currentRoute(row)), closed)) {
+      let route = currentRoute(row);
+      let index = -1;
+      if (this.laneClosed(laneOf(route), closed)) {
         // Rate-limited runs wait for their own lane; a queued run may start on a fallback route.
         if (candidate.state !== 'queued' || policy.newRuns !== 'fallback') continue;
-        const index = runRoutes(row).findIndex((r) => this.routeOpen(row.id, r, closed));
+        index = runRoutes(row).findIndex((r) => this.routeOpen(row.id, r, closed));
         if (index < 0) continue;
+        route = runRoutes(row)[index]!;
+      }
+      // Each model server has places of its own; the others share the global ones.
+      if (isLocalModel(route.model)) {
+        if (!(await this.serverReady(row.id, route))) continue;
+      } else if (slots <= 0) continue;
+      if (index >= 0) {
         try {
           this.runs.bindRoute(row.id, index);
         } catch {
           continue; // stopped meanwhile
         }
       }
-      slots--;
+      if (!isLocalModel(route.model)) slots--;
       try {
         if (candidate.state === 'queued') await this.runs.launch(candidate.id);
         else await this.runs.resume(candidate.id);
@@ -395,6 +429,54 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
         // Recorded on the run (spawn_failed / resume_failed); move on to the next one.
       }
     }
+  }
+
+  /**
+   * Whether the model server of `route` has a free place and answers. One that does not answer closes
+   * its lane for a while, so its runs wait with that reason instead of failing.
+   */
+  private async serverReady(runId: string, route: Route): Promise<boolean> {
+    const row = endpointRow(this.db, parseLocalModel(route.model)?.endpointId ?? '');
+    // Gone: the start says so on the run.
+    if (!row) return true;
+    if (endpointBusy(this.db, row.id) >= row.maxParallel) return false;
+    const known = this.servers.get(row.id);
+    const now = Date.now();
+    if (known && 'answeredAt' in known && now - known.answeredAt < SERVER_ANSWERED_MS) return true;
+    const probe = await this.options.probe(row, { pingOnly: true }).catch(() => null);
+    // The runner could not ask at all: the next pass does.
+    if (!probe || this.disposed) return false;
+    if (probe.reachable) {
+      this.servers.set(row.id, { answeredAt: Date.now() });
+      return true;
+    }
+    const awaySince = known && 'awaySince' in known ? known.awaySince : now;
+    this.servers.set(row.id, { awaySince });
+    const wait = Math.min(Math.max(now - awaySince, SERVER_RETRY_MIN_MS), SERVER_RETRY_MAX_MS);
+    this.recordServerAway(runId, laneOf(route), {
+      resumeAt: new Date(Date.now() + wait),
+      message: `${row.name} cannot be used. ${unreachableReason(row, probe) ?? ''}`.trim(),
+    });
+    return false;
+  }
+
+  /** Closes a model server's lane until it is asked again. */
+  private recordServerAway(runId: string, lane: Lane, fields: { resumeAt: Date; message: string }): void {
+    const sameLane = and(eq(quotaWindows.agent, ENDPOINT_LANE), eq(quotaWindows.credential, lane.credential));
+    const values = { ...fields, resetsAt: null, startedAt: null, source: 'probe', resumedAt: null };
+    const latest = this.db
+      .select({ id: quotaWindows.id })
+      .from(quotaWindows)
+      .where(sameLane)
+      .orderBy(desc(quotaWindows.exhaustedAt))
+      .get();
+    if (latest) this.db.update(quotaWindows).set(values).where(eq(quotaWindows.id, latest.id)).run();
+    else
+      this.db
+        .insert(quotaWindows)
+        .values({ id: randomUUID(), exhaustedAt: new Date(), runId, ...lane, ...values })
+        .run();
+    this.publish(true);
   }
 
   /**
@@ -490,7 +572,9 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
         and(
           isNull(runs.endedAt),
           onKnownAgent(),
-          sql`(${runs.state} in ('starting', 'working') or (${runs.state} = 'waiting_input' and ${runs.lastEvent} = 'SessionStart' and ${runs.prompt} != ''))`,
+          HOLDS_A_SLOT,
+          // A run on the user's own server takes one of that server's places instead.
+          sql`coalesce(${runs.model}, '') not like 'local/%'`,
         ),
       )
       .get();
@@ -538,7 +622,7 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
       this.skipped.add(key);
       this.runs.note(runId, 'route_skipped', {
         route,
-        message: `Skipped ${route.agent} (${route.model}): no API key saved`,
+        message: `Skipped ${routeName(route)}: ${isLocalModel(route.model) || route.agent === 'opencode' ? 'its server does not offer it' : 'no API key saved'}`,
       });
     }
     return false;
@@ -562,7 +646,7 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
     const screen = await this.runs.screen(run.id).catch(() => undefined);
     if (this.disposed) return;
     const onScreen = screen
-      ? providerAdapter(run.agent).rateLimitFromScreen(screen, {
+      ? runAdapter(run.agent, run.model).rateLimitFromScreen(screen, {
           timeZone: this.config.timeZone,
           model: run.model,
           cliModel: cliModelOf(run.agent, run.model, providerListRead(this.db, run.agent as AgentId)),

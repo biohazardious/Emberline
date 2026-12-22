@@ -3,6 +3,7 @@ import {
   BUILTIN_MODELS,
   getModelsForProvider,
   isKnownAgent,
+  localModelName,
   MODEL_ID_RE,
   PROVIDER_REGISTRY,
   resolveCliModel,
@@ -138,3 +139,7 @@ export function promptTitle(prompt: string): string | null {
   const space = cut.lastIndexOf(' ');
   return `${(space > TITLE_MAX / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
+
+/** A step of a chain in a message: the agent and its model. */
+export const routeName = (route: { agent: string; model: string }): string =>
+  `${route.agent} (${localModelName(route.model)})`;

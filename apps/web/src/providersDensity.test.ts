@@ -165,6 +165,13 @@ export function makeSettings(overrides: Partial<FactorySettings> = {}): FactoryS
         cliInstalled: true,
         loginCommandHint: '',
       },
+      opencode: {
+        authenticated: true,
+        method: 'none',
+        label: 'Uses your local models',
+        cliInstalled: true,
+        loginCommandHint: '',
+      },
     },
     ...overrides,
   });
@@ -208,6 +215,7 @@ beforeEach(() => {
           codex: { models: [], read: null },
           copilot: { models: [], read: null },
           aider: { models: [], read: null },
+          opencode: { models: [], read: null },
         },
       }),
     }),

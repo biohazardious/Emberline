@@ -116,6 +116,7 @@ function makeSettings(overrides: Partial<FactorySettings> = {}): FactorySettings
       codex: auth(false, 'none', 'Not signed in', false),
       copilot: auth(false, 'none', 'Not signed in'),
       aider: auth(false, 'none', 'No API key'),
+      opencode: auth(true, 'none', 'Uses your local models'),
     },
     ...overrides,
   });

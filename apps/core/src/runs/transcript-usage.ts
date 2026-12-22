@@ -10,6 +10,8 @@ export interface TranscriptUsage {
   inputTokens: number;
   outputTokens: number;
   cachedTokens: number;
+  /** Output tokens per second of the model's own time; only an OpenCode log says how long that was. */
+  tokensPerSecond?: number;
 }
 
 /**
@@ -28,11 +30,41 @@ interface CacheEntry {
   /** Bytes after the last newline, completed by the next read. */
   carry: string;
   usage: TranscriptUsage;
+  /** When OpenCode's open step began, and the time its finished steps took. */
+  stepAt: number | null;
+  stepsMs: number;
 }
 
 const cache = new Map<string, CacheEntry>();
 
-function addLine(usage: TranscriptUsage, line: string): void {
+/** OpenCode's own log: each step with its tokens, as `opencode run --format json` prints them. */
+function addOpenCodeLine(entry: CacheEntry, line: string): void {
+  try {
+    const { type, timestamp, part } = JSON.parse(line) as {
+      type?: string;
+      timestamp?: number;
+      part?: {
+        tokens?: { input?: number; output?: number; reasoning?: number; cache?: Record<string, number> };
+      };
+    };
+    if (type === 'step_start') entry.stepAt = Number(timestamp) || null;
+    if (type !== 'step_finish' || !part?.tokens) return;
+    const { tokens } = part;
+    entry.usage.inputTokens += Number(tokens.input ?? 0);
+    entry.usage.outputTokens += Number(tokens.output ?? 0) + Number(tokens.reasoning ?? 0);
+    entry.usage.cachedTokens += Number(tokens.cache?.read ?? 0) + Number(tokens.cache?.write ?? 0);
+    if (entry.stepAt && Number(timestamp) > entry.stepAt) entry.stepsMs += Number(timestamp) - entry.stepAt;
+    entry.stepAt = null;
+    if (entry.stepsMs > 0)
+      entry.usage.tokensPerSecond = Math.round((entry.usage.outputTokens / entry.stepsMs) * 10_000) / 10;
+  } catch {
+    // Partial or malformed line.
+  }
+}
+
+function addLine(entry: CacheEntry, line: string): void {
+  if (line.includes('"step_')) return addOpenCodeLine(entry, line);
+  const { usage } = entry;
   if (!line.includes('"usage"')) return;
   try {
     const parsed = JSON.parse(line) as {
@@ -71,6 +103,8 @@ export function readTranscriptUsage(filePath: string, root = TRANSCRIPTS_ROOT): 
         offset: 0,
         carry: '',
         usage: { inputTokens: 0, outputTokens: 0, cachedTokens: 0 },
+        stepAt: null,
+        stepsMs: 0,
       };
       cache.set(real, entry);
     }
@@ -81,7 +115,7 @@ export function readTranscriptUsage(filePath: string, root = TRANSCRIPTS_ROOT): 
       const text = entry.carry + buffer.subarray(0, read).toString('utf8');
       const lines = text.split('\n');
       entry.carry = lines.pop() ?? '';
-      for (const line of lines) addLine(entry.usage, line);
+      for (const line of lines) addLine(entry, line);
     }
     return { ...entry.usage };
   } catch {
@@ -113,8 +147,15 @@ export function readLastAssistantText(filePath: string, root = TRANSCRIPTS_ROOT)
     const lines = buffer.subarray(0, read).toString('utf8').split('\n');
     for (let i = lines.length - 1; i >= 0; i--) {
       const line = lines[i];
-      if (!line?.includes('"assistant"')) continue;
+      if (!line) continue;
       try {
+        // OpenCode's log has the text alone, whole, as an entry of its own.
+        if (line.includes('"text"') && !line.includes('"assistant"')) {
+          const { type, part } = JSON.parse(line) as { type?: string; part?: { text?: unknown } };
+          if (type === 'text' && typeof part?.text === 'string' && part.text.trim()) return part.text.trim();
+          continue;
+        }
+        if (!line.includes('"assistant"')) continue;
         const entry = JSON.parse(line) as { type?: string; message?: { content?: unknown } };
         if (entry.type !== 'assistant' || !Array.isArray(entry.message?.content)) continue;
         const text = (entry.message.content as { type?: string; text?: unknown }[])

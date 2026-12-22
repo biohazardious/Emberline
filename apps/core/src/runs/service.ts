@@ -65,6 +65,8 @@ import {
   dockerEngineOffText,
   withHint,
   type AskUserQuestionSummary,
+  isLocalModel,
+  localModelName,
 } from '@emberline/protocol';
 import {
   and,
@@ -220,7 +222,10 @@ import {
 } from './handoff.js';
 import { latestDoneEventId } from './hold-outcome.js';
 import { HOLD_ENDING_EVENTS, HOLD_EVENTS } from './hold-events.js';
-import { providerAdapter } from './providers.js';
+import { providerAdapter, runAdapter } from './providers.js';
+import { routeName } from './route.js';
+import { adapterEndpoint, localOnlyRoutes, projectIsLocalOnly } from '../endpoints/local-only.js';
+import { localRoute } from '../endpoints/store.js';
 import { detectPreviewCommand } from './preview-command.js';
 import { cancelCommand } from '../command-exec.js';
 import {
@@ -1119,13 +1124,15 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const durationSec = Math.max(0, Math.round((endMs - row.createdAt.getTime()) / 1000));
     const toolCalls = liveToolCalls + (compaction?.toolCalls ?? 0);
 
-    const usage =
-      (row.transcriptPath ? readTranscriptUsage(row.transcriptPath, this.config.transcriptsDir) : null) ??
-      storedUsage(compaction);
+    const measured = row.transcriptPath
+      ? readTranscriptUsage(row.transcriptPath, this.config.transcriptsDir)
+      : null;
+    const usage = measured ?? storedUsage(compaction);
     if (usage && usage.inputTokens + usage.outputTokens > 0) {
       return {
         runId: row.id,
         ...usage,
+        tokensPerSecond: isLocalModel(row.model) ? (measured?.tokensPerSecond ?? null) : null,
         totalTokens: usage.inputTokens + usage.outputTokens + usage.cachedTokens,
         toolCalls,
         durationSec,
@@ -1143,6 +1150,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         toolCalls: 0,
         durationSec: 0,
         isEstimated: true,
+        tokensPerSecond: null,
       };
     }
 
@@ -1158,6 +1166,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       toolCalls,
       durationSec,
       isEstimated: true,
+      tokensPerSecond: null,
     };
   }
 
@@ -1212,6 +1221,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     if (origin?.routes) return;
     const body = CreateRunBodySchema.parse(input);
     const { route, prompt } = this.startRoute(input, body, origin);
+    this.refuseWithoutLocalModel(route);
     this.refuseHeadlessAsk(route.agent, body.permissionMode, prompt);
   }
 
@@ -1239,11 +1249,24 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       );
       return input.agent && !tag ? chain.slice(0, 1) : chain;
     };
-    const routes = origin?.routes ?? resolved();
-    const routeIndex = origin?.routeIndex ?? 0;
+    let routes = origin?.routes ?? resolved();
+    let routeIndex = origin?.routeIndex ?? 0;
+    if (projectIsLocalOnly(this.db, body.projectId)) {
+      const picked = Boolean(origin?.routes) || (!tag && Boolean(input.agent ?? explicitModel));
+      ({ routes, routeIndex } = localOnlyRoutes(this.db, routes, routeIndex, picked));
+    }
     const route = routes[routeIndex] ?? routes[0]!;
     const prompt = (body.prompt ?? '').replaceAll(new RegExp(ROUTE_TAG.source, 'gi'), '').trim();
     return { persona, routes, routeIndex, route, prompt };
+  }
+
+  /** OpenCode without a model it can use could only fail, and the reason is known before it starts. */
+  private refuseWithoutLocalModel(route: Route): void {
+    if (route.agent === 'opencode' && !isLocalModel(route.model))
+      throw conflict(
+        'OpenCode works with a model on your own server, and none is ready. Connect one in Settings, under Local models.',
+        'no_local_model',
+      );
   }
 
   /** Refuses (400) a run asked for with a model its agent does not offer; see refuseUnknownRunModel. */
@@ -1261,7 +1284,10 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     if (!project) throw notFound('no such project');
     const { persona, routes, routeIndex, route, prompt } = this.startRoute(input, body, origin);
     // Before the worktree exists, so a refused start leaves nothing behind.
-    if (!origin?.routes) this.refuseHeadlessAsk(route.agent, body.permissionMode, prompt);
+    if (!origin?.routes) {
+      this.refuseWithoutLocalModel(route);
+      this.refuseHeadlessAsk(route.agent, body.permissionMode, prompt);
+    }
     this.ptyd.assertCanStart(); // fail fast (503: unreachable or outdated) before touching git
 
     const id = randomUUID();
@@ -1555,7 +1581,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     this.note(successor.id, 'handoff_from', {
       fromRunId: row.id,
       reason: opts.reason,
-      message: `Took over from ${row.agent} (${runModel(row) ?? 'auto'}): ${opts.reason}`,
+      message: `Took over from ${routeName({ agent: row.agent, model: runModel(row) ?? 'auto' })}: ${opts.reason}`,
     });
     const latest = this.row(id);
     const sessionId = latest.ptydSessionId && !latest.endedAt ? latest.ptydSessionId : null;
@@ -1567,7 +1593,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         toRunId: successor.id,
         route,
         reason: opts.reason,
-        message: `Handed off to ${route.agent} (${route.model}): ${opts.reason}`,
+        message: `Handed off to ${routeName(route)}: ${opts.reason}`,
       },
       patch: { endedAt: latest.endedAt ?? new Date(), handedOffTo: successor.id, autoRetryAt: null },
     });
@@ -1628,7 +1654,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       payload: {
         route,
         routeIndex,
-        message: `Starting on ${route.agent} (${route.model}) because the first route is out of quota`,
+        message: `Starting on ${routeName(route)} because the agent chosen first cannot take work now`,
       },
       patch: { agent: route.agent, model: route.model, credential: route.credential, routeIndex },
     });
@@ -1707,7 +1733,11 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     if (!project) throw notFound('no such project');
     // Without a login Claude Code would sit at its sign-in screen in the run's terminal, which looks
     // like a hang. Say so instead (the tests' fake CLI needs no login).
-    if (row.agent === 'claude' && (this.config.claudeCommand ?? 'claude') === 'claude') {
+    if (
+      row.agent === 'claude' &&
+      !isLocalModel(runModel(row)) &&
+      (this.config.claudeCommand ?? 'claude') === 'claude'
+    ) {
       const auth = getFactorySettings(this.db).providerAuth?.claude;
       if (auth && !auth.authenticated) {
         const message =
@@ -1917,6 +1947,21 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       resolveModelForPersona(this.db, persona, undefined, row.agent as AgentId)) as AgentModelId;
 
     const provider = providerAdapter(row.agent);
+    // Read last, right before the start: a run that named a local model, or whose project allows only
+    // those, never starts on anything else.
+    const local = localRoute(this.db, row.agent, resolvedModel);
+    if (!local && (isLocalModel(resolvedModel) || projectIsLocalOnly(this.db, row.projectId))) {
+      const message = isLocalModel(resolvedModel)
+        ? `${localModelName(resolvedModel)} can no longer be used by ${provider.displayName}. Test the server in Settings, under Local models, or move the run to another agent.`
+        : `This project uses only local models, and ${provider.displayName} would use one in the cloud. Move the run to a local model.`;
+      return this.record(row.id, {
+        source: 'system',
+        type: 'local_model_refused',
+        state: 'failed',
+        payload: { reason: 'local_model_refused', message },
+        patch: { endedAt: new Date() },
+      });
+    }
     const dockerEnv = await this.dockerEnvFor(row);
     const personaPrompt =
       options.type === 'spawned' && options.prompt
@@ -1939,7 +1984,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       row.routes.length === 0
         ? defaultCredentialFor(this.db, row.agent as AgentId)
         : (row.credential as Credential);
-    const extraEnv = getProviderEnvFromSettings(this.db, row.agent, credential);
+    // A run on the user's own server gets no key of a provider: it would be sent there.
+    const extraEnv = local ? {} : getProviderEnvFromSettings(this.db, row.agent, credential);
     // Antigravity AI credits are a setting in agy's shared settings.json; the CLI seed writes it per run.
     if (row.agent === 'antigravity')
       extraEnv.EMBERLINE_USE_CREDITS = row.credential === 'credits' ? '1' : '0';
@@ -1967,7 +2013,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     // runs on the CLI's default rather than failing, and the run says so. A stand-in for Claude
     // takes no model at all.
     const { cliModel, unresolved } =
-      provider.hooks === 'native' && !isRealClaude
+      local || (provider.hooks === 'native' && !isRealClaude)
         ? {}
         : launchModel(row.agent as AgentId, resolvedModel, providerListRead(this.db, row.agent as AgentId));
     if (unresolved) {
@@ -1983,11 +2029,12 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       hookCommand: this.config.hookCommand,
       permissionMode: row.permissionMode as Run['permissionMode'],
       model: cliModel,
-      routeModel: resolvedModel,
       prompt: effectivePrompt,
       resumeSessionId: options.resumeSessionId,
       extraEnv,
+      ...(local ? { endpoint: adapterEndpoint(local) } : {}),
       claude: {
+        localConfigDir: `${this.config.transcriptsDir}/emberline-local`,
         command: this.config.claudeCommand,
         playwrightMcp: enablePlaywrightMcp,
         // Only a fresh start carries the ticket prompt; a resumed session already has the instruction.
@@ -2001,7 +2048,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const personaPrefix =
       persona !== 'coder' && PERSONA_CATALOG[persona] ? `[${PERSONA_CATALOG[persona].shortLabel}] ` : '';
     const modelSuffix =
-      isRealClaude && resolvedModel && resolvedModel !== 'auto' ? ` (${resolvedModel})` : '';
+      isRealClaude && resolvedModel && resolvedModel !== 'auto' ? ` (${localModelName(resolvedModel)})` : '';
     // The hook is the runner image's (root's): no agent can replace what its node processes preload.
     // The dev stack's is the checkout's (written by ensureRunnerBrowserDaemon above).
     const playwrightEnv: Record<string, string> =
@@ -2167,7 +2214,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     // The agent is alive: the stall watchdog starts over.
     if (live) this.stallWatch.delete(row.id);
     // The run's agent and model decide how its limit messages read and which quota pool they hit.
-    const provider = providerAdapter(row.agent);
+    const provider = runAdapter(row.agent, runModel(row));
     const limits = {
       model: runModel(row),
       cliModel: cliModelOf(row.agent, runModel(row), providerListRead(this.db, row.agent as AgentId)),

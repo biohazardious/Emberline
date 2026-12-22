@@ -9,7 +9,10 @@ import {
   decorateWithPersona,
   isAutonomousPermissionMode,
   type LaunchSpec,
+  LOCAL_DIR_SETUP,
+  type LocalEndpoint,
   nextStateFromHookWith,
+  NO_CLOUD_KEYS,
   type ProviderAdapter,
 } from '@emberline/adapter-sdk';
 import {
@@ -32,6 +35,8 @@ export interface CodexLaunchOptions {
   model?: string;
   prompt?: string;
   extraEnv?: Record<string, string>;
+  /** The user's own model server; Codex then runs with a home of its own, which holds no login. */
+  endpoint?: LocalEndpoint;
   /** The `codex` executable; defaults to `$EMBERLINE_CODEX_COMMAND` or `codex`. */
   command?: string;
 }
@@ -47,23 +52,51 @@ export const CODEX_TRANSCRIPT_PROBE = [
   `while IFS= read -r f; do head -n 1 "$f" | grep -qF -e "\\"cwd\\":\\"$PWD\\"" -e "\\"cwd\\":\\"$(pwd -P)\\"" && grep -h '"rate_limits"' "$f"; done`,
 ].join(' | ');
 
+/**
+ * Codex's settings for a run on the user's own server, as `-c` flags: they win over every config
+ * file, the project's too. Each model Codex uses for background work is the server's as well.
+ */
+function localFlags(endpoint: LocalEndpoint): string {
+  const model = '\\"$EMBERLINE_LOCAL_MODEL\\"';
+  const settings = [
+    'model_provider=\\"emberline\\"',
+    'model_providers.emberline.name=\\"Local\\"',
+    'model_providers.emberline.base_url=\\"$EMBERLINE_LOCAL_URL\\"',
+    'model_providers.emberline.env_key=\\"EMBERLINE_LOCAL_KEY\\"',
+    'model_providers.emberline.wire_api=\\"responses\\"',
+    `review_model=${model}`,
+    `memories.consolidation_model=${model}`,
+    `memories.extract_model=${model}`,
+    'web_search=\\"disabled\\"',
+    'analytics.enabled=false',
+    ...(endpoint.contextTokens ? [`model_context_window=${endpoint.contextTokens}`] : []),
+  ];
+  return `${settings.map((s) => `-c "${s}"`).join(' ')} --model "$EMBERLINE_LOCAL_MODEL" `;
+}
+
 export function buildCodexLaunchSpec(options: CodexLaunchOptions): LaunchSpec {
   const bin = options.command ?? (process.env.EMBERLINE_CODEX_COMMAND?.trim() || 'codex');
   const autoApprove = isAutonomousPermissionMode(options.permissionMode);
-  const codexModel = options.model && options.model !== 'auto' ? `--model ${options.model} ` : '';
+  const { endpoint } = options;
+  const codexModel = endpoint
+    ? localFlags(endpoint)
+    : options.model && options.model !== 'auto'
+      ? `--model ${options.model} `
+      : '';
   // Codex's own sandbox (bubblewrap) cannot run inside the runner container, which is the sandbox.
   // `--full-auto` no longer exists; unattended means no approvals and no inner sandbox.
   const access = autoApprove ? '--dangerously-bypass-approvals-and-sandbox ' : '-s danger-full-access ';
   const noUpdate = '-c check_for_update_on_startup=false ';
   // `codex exec` reads CODEX_API_KEY, not OPENAI_API_KEY.
-  const apiKey =
-    'if [ -n "${OPENAI_API_KEY:-}" ] && [ -z "${CODEX_API_KEY:-}" ]; then export CODEX_API_KEY="$OPENAI_API_KEY"; fi; ';
+  const credentials = endpoint
+    ? `${LOCAL_DIR_SETUP}export CODEX_HOME="$EMBERLINE_LOCAL_DIR/codex"; mkdir -p "$CODEX_HOME"; `
+    : 'if [ -n "${OPENAI_API_KEY:-}" ] && [ -z "${CODEX_API_KEY:-}" ]; then export CODEX_API_KEY="$OPENAI_API_KEY"; fi; ';
   // The interactive UI asks to trust the repository root (where the worktree's .git lives).
   const trust =
     '-c "projects.\\"$(dirname "$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || pwd)")\\".trust_level=\\"trusted\\"" ';
   const command = options.prompt
-    ? `${apiKey}${bin} exec ${noUpdate}${access}--skip-git-repo-check ${codexModel}"$EMBERLINE_PROMPT"`
-    : `${apiKey}${bin} ${noUpdate}${trust}${autoApprove ? '--dangerously-bypass-approvals-and-sandbox ' : ''}${codexModel}`.trim();
+    ? `${credentials}${bin} exec ${noUpdate}${access}--skip-git-repo-check ${codexModel}"$EMBERLINE_PROMPT"`
+    : `${credentials}${bin} ${noUpdate}${trust}${autoApprove ? '--dangerously-bypass-approvals-and-sandbox ' : ''}${codexModel}`.trim();
   return buildWrappedCliLaunchSpec({
     agent: CODEX_ADAPTER_ID,
     runId: options.runId,
@@ -75,6 +108,16 @@ export function buildCodexLaunchSpec(options: CodexLaunchOptions): LaunchSpec {
     autoApprove,
     transcriptProbe: CODEX_TRANSCRIPT_PROBE,
     extraEnv: options.extraEnv,
+    ...(endpoint
+      ? {
+          env: {
+            ...NO_CLOUD_KEYS,
+            EMBERLINE_LOCAL_URL: `${endpoint.baseUrl}/v1`,
+            EMBERLINE_LOCAL_KEY: endpoint.key,
+            EMBERLINE_LOCAL_MODEL: endpoint.model,
+          },
+        }
+      : {}),
   });
 }
 
@@ -83,6 +126,7 @@ export const codexAdapter: ProviderAdapter = {
   displayName: 'Codex',
   hooks: 'wrapper',
   completionSignal: 'exit',
+  endpointApi: 'responses',
   launch: (ctx) =>
     buildCodexLaunchSpec({
       runId: ctx.runId,
@@ -93,6 +137,7 @@ export const codexAdapter: ProviderAdapter = {
       model: ctx.model,
       prompt: ctx.prompt,
       extraEnv: ctx.extraEnv,
+      endpoint: ctx.endpoint,
     }),
   decoratePrompt: decorateWithPersona,
   // `codex exec` never stops to ask: its approval policy is `never` without a terminal.

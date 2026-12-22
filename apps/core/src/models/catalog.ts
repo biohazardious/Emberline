@@ -15,6 +15,7 @@ import {
 } from '@emberline/protocol';
 import { EventEmitter } from 'node:events';
 import { type Db, getSetting, setSetting } from '../db/index.js';
+import { localModelsFor } from '../endpoints/store.js';
 
 const SETTINGS_KEY = 'models.catalog';
 const AGENTS = Object.keys(BUILTIN_MODELS) as AgentId[];
@@ -35,6 +36,22 @@ export function readCatalog(db: Db): StoredCatalog {
   return Object.fromEntries(
     AGENTS.map((a) => [a, { models: stored[a]?.models ?? [], read: stored[a]?.read ?? null }]),
   ) as StoredCatalog;
+}
+
+/**
+ * The stored catalog with the models of your own servers in it, as the pickers list them. They come
+ * from the endpoints each time and are never stored here.
+ */
+export function readCatalogWithLocal(db: Db): StoredCatalog {
+  const catalog = readCatalog(db);
+  const at = new Date(0).toISOString();
+  for (const agent of AGENTS) {
+    catalog[agent].models = [
+      ...catalog[agent].models,
+      ...localModelsFor(db, agent).map((m) => newEntry(m.id, m.label, m.description, 'local', at)),
+    ];
+  }
+  return catalog;
 }
 
 function save(db: Db, catalog: StoredCatalog): void {
@@ -62,7 +79,7 @@ catalogEvents.setMaxListeners(0);
 
 /** Gives the protocol the stored entries; the built-ins are merged on its side. */
 export function publishCatalog(db: Db): void {
-  const stored = readCatalog(db);
+  const stored = readCatalogWithLocal(db);
   setModelCatalog(
     Object.fromEntries(
       AGENTS.map((a) => [a, stored[a].models.map(({ firstSeen: _f, lastSeen: _l, ...m }) => m)]),

@@ -33,7 +33,7 @@ describe('models routes', () => {
     const res = await call('GET', '/api/models');
     expect(res.statusCode).toBe(200);
     expect(Object.keys(res.json<{ catalog: Catalog }>().catalog).sort()).toEqual(
-      ['aider', 'antigravity', 'claude', 'codex', 'copilot'].sort(),
+      ['aider', 'antigravity', 'claude', 'codex', 'copilot', 'opencode'].sort(),
     );
   });
 

@@ -9,12 +9,14 @@
  * Only missing keys are added and nothing is removed. The file is replaced atomically, so Claude Code
  * (which re-reads it before writing) keeps its own changes; a file that cannot be parsed is left alone.
  */
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 
 const home = process.env.HOME || homedir();
-const file = path.join(home, '.claude.json');
+// A run on a model server of the user's own keeps its settings apart (CLAUDE_CONFIG_DIR).
+const configDir = process.env.CLAUDE_CONFIG_DIR?.trim();
+const file = configDir ? path.join(configDir, '.claude.json') : path.join(home, '.claude.json');
 
 let config = {};
 if (existsSync(file)) {
@@ -37,6 +39,7 @@ const ensure = (key, value) => {
 const apiKey = (process.env.ANTHROPIC_API_KEY ?? '').trim();
 const signedIn =
   existsSync(path.join(home, '.claude', '.credentials.json')) ||
+  Boolean(process.env.ANTHROPIC_AUTH_TOKEN?.trim()) ||
   Boolean(config.oauthAccount) ||
   apiKey !== '';
 // Without credentials the onboarding is where the user logs in; never skip it then.
@@ -84,6 +87,7 @@ if (apiKey !== '') {
 }
 
 if (changed) {
+  mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.emberline-${process.pid}.tmp`;
   writeFileSync(tmp, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 });
   renameSync(tmp, file);

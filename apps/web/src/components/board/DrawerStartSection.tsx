@@ -31,7 +31,7 @@ export function DrawerStartSection({
   disabled: boolean;
   onStart: () => void;
 }) {
-  const check = useStartCheck({ persona, ticketId: ticket.id });
+  const check = useStartCheck({ persona, ticketId: ticket.id, projectId: ticket.projectId });
   const blocked = ticket.blockedBy.length > 0;
   const overlap = overlapWaitingFor(ticket);
   return (

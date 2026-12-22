@@ -252,12 +252,14 @@ export const localCommandCanceller: CommandCanceller = async (execId) => {
 
 /**
  * Runs commands in this process's container. Only for tests and local development tools. `runAs` is
- * ignored: the command runs as this process's user (no service users here).
+ * ignored: the command runs as this process's user (no service users here), and the runner image's
+ * node is this process's own, which may be elsewhere.
  */
 export const localCommandExecutor: CommandExecutor = (request) =>
   new Promise((resolve) => {
     const max = request.maxOutputBytes ?? MAX_EXEC_OUTPUT_BYTES;
-    const child = spawn(request.file, request.args, {
+    const file = request.file === RUNNER_BIN.node ? process.execPath : request.file;
+    const child = spawn(file, request.args, {
       cwd: request.cwd,
       // As ptyd does: `inheritEnv: false` gets only the variables given.
       env: request.inheritEnv === false ? { ...request.env } : { ...process.env, ...request.env },

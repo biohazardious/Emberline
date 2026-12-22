@@ -52,6 +52,9 @@ importers:
       '@emberline/adapter-codex':
         specifier: workspace:*
         version: link:../../packages/adapter-codex
+      '@emberline/adapter-opencode':
+        specifier: workspace:*
+        version: link:../../packages/adapter-opencode
       '@emberline/adapter-sdk':
         specifier: workspace:*
         version: link:../../packages/adapter-sdk
@@ -189,6 +192,12 @@ importers:
         version: link:../protocol
 
   packages/adapter-codex:
+    dependencies:
+      '@emberline/adapter-sdk':
+        specifier: workspace:*
+        version: link:../adapter-sdk
+
+  packages/adapter-opencode:
     dependencies:
       '@emberline/adapter-sdk':
         specifier: workspace:*

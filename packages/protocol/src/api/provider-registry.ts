@@ -18,8 +18,8 @@ export interface ProviderModelInfo {
   badge: string;
   capabilities: ModelCapabilityTag[];
   description: string;
-  /** Where the entry came from: shipped with Emberline, read from the CLI, a picker, or typed in. */
-  source: 'builtin' | 'cli' | 'picker' | 'manual';
+  /** Where the entry came from: shipped with Emberline, read from the CLI, a picker, typed in, or on a server of yours. */
+  source: 'builtin' | 'cli' | 'picker' | 'manual' | 'local';
   /** ISO time the entry was last absent from a discovery; null or unset while it is present. */
   missingSince?: string | null;
 }
@@ -40,7 +40,7 @@ export interface ProviderRegistryEntry {
   label: string;
   shortLabel: string;
   badge: string;
-  authKind: 'host_or_key' | 'api_key' | 'cli_auth';
+  authKind: 'host_or_key' | 'api_key' | 'cli_auth' | 'none';
   keyConfigField?: 'anthropicKeyConfigured' | 'openaiKeyConfigured';
   description: string;
   terms: ProviderTerms;
@@ -333,6 +333,21 @@ const REGISTRY_DEFS: Record<AgentId, Omit<ProviderRegistryEntry, 'models'> & { m
         description: 'Lightweight patches and quick edits.',
       },
     ],
+  },
+  opencode: {
+    id: 'opencode',
+    label: 'OpenCode',
+    shortLabel: 'OpenCode',
+    badge: 'Local models',
+    authKind: 'none',
+    description: 'The open-source agent CLI. Emberline runs it on the models of your own servers.',
+    terms: {
+      url: 'https://github.com/anomalyco/opencode/blob/dev/LICENSE',
+      checked: '2026-12-22',
+      risk: 'low',
+      summary: 'MIT licensed, and it needs no account.',
+    },
+    models: [],
   },
 };
 

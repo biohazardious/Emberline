@@ -13,6 +13,7 @@ import {
   DEFAULT_SKILL_PLUGINS,
   FactorySettings,
   getModelsForProvider,
+  isLocalModel,
   isModelValidForProvider,
   MAX_ROUTES,
   type McpServerEntry,
@@ -28,6 +29,8 @@ import {
   UpdateFactorySettingsBody,
 } from '@emberline/protocol';
 import { type Db, getSetting, setSetting } from '../db/index.js';
+import { withLocalModel } from '../endpoints/local-only.js';
+import { localRoute } from '../endpoints/store.js';
 import { HttpError } from '../errors.js';
 import { readProjectSettings } from '../db/project-settings.js';
 
@@ -78,6 +81,7 @@ const PROVIDER_KEY_ACCESS: Record<AgentId, readonly ('anthropic' | 'openai' | 'g
   antigravity: [],
   aider: ['anthropic', 'openai', 'gemini'],
   copilot: [],
+  opencode: [],
 };
 
 export const DEFAULT_PERSONA_MODELS: Record<AgentPersona, AgentModelId> = {
@@ -351,6 +355,13 @@ function detectRunnerProviderAuth(params: {
             cliInstalled: true,
             loginCommandHint: 'aider',
           },
+    opencode: {
+      authenticated: true,
+      method: 'none' as const,
+      label: 'Uses your local models',
+      cliInstalled: true,
+      loginCommandHint: 'opencode',
+    },
   };
 }
 
@@ -689,8 +700,9 @@ export function resolveRunRoutes(
     head = { ...chain[0], model: coerceModelForProvider(chain[0].agent, preferredModel, persona) };
   }
   const rest = normalizeChain(chain, persona, enabled, chain[0]!);
-  const out: Route[] = head ? [head] : [];
-  for (const route of rest) {
+  const out: Route[] = head ? [withLocalModel(db, head)] : [];
+  for (const step of rest) {
+    const route = withLocalModel(db, step);
     if (!out.some((r) => sameRoute(r, route))) out.push(route);
   }
   return out.slice(0, MAX_ROUTES);
@@ -702,8 +714,13 @@ export function defaultCredentialFor(db: Db, agent: AgentId): Credential {
   return defaultCredential(agent, keys);
 }
 
-/** An API-key route is only usable while its provider's key is stored; login and credits routes always are. */
+/**
+ * A step on a local model is usable while the server lists it and the agent can work with it, an
+ * API-key step while its key is stored; login and credits steps always are.
+ */
 export function routeUsable(db: Db, route: Route): boolean {
+  if (route.agent === 'opencode' || isLocalModel(route.model))
+    return localRoute(db, route.agent, route.model) !== undefined;
   if (route.credential !== 'api_key') return true;
   const keys = readProviderKeys(db);
   return keyStoredFor(route.agent, keys);

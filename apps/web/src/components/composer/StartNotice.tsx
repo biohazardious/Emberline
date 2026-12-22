@@ -18,16 +18,18 @@ export interface StartChoice {
   agent?: AgentId;
   model?: AgentModelId;
   ticketId?: string;
+  projectId?: string;
 }
 
 export const agentName = (agent: AgentId): string => PROVIDER_REGISTRY[agent].shortLabel;
 
 /** What the choice would run on now, asked again while it is on screen. */
-export function useStartCheck({ persona, agent, model, ticketId }: StartChoice) {
+export function useStartCheck({ persona, agent, model, ticketId, projectId }: StartChoice) {
   const query = new URLSearchParams({ persona });
   if (agent) query.set('agent', agent);
   if (model && model !== 'auto') query.set('model', model);
   if (ticketId) query.set('ticketId', ticketId);
+  if (projectId) query.set('projectId', projectId);
   return useApi<StartCheck>(`/api/start-check?${query}`, 5_000);
 }
 
@@ -46,6 +48,14 @@ export function startProblemText({ route, problem }: StartCheck, now = Date.now(
       return problem.until
         ? `This task will wait until ${clockTime(problem.until, now)}. ${name} has reached its usage limit.`
         : `This task will wait. ${name} has reached its usage limit and has not said when it resets.`;
+    case 'no_local_model':
+      return problem.localOnly
+        ? "This project uses only local models, and none is ready, so this task can't run yet."
+        : `${name} works with a model on your own server, and none is ready yet.`;
+    case 'server_away':
+      return `This task will wait. ${problem.reason}`;
+    case 'server_busy':
+      return `This task will wait. ${problem.name} takes ${problem.max === 1 ? 'one task' : `${problem.max} tasks`} at a time.`;
     case 'no_slot':
       return `This task will wait for a free slot. ${problem.max === 1 ? 'The only one is' : `All ${problem.max} are`} in use.`;
     default:
@@ -117,6 +127,11 @@ export function StartNotice({
         {problem.kind === 'signed_out' && agent === 'aider' && (
           <button type="button" className="btn btn-sm" onClick={() => navigate('/settings?tab=providers')}>
             Add an API key
+          </button>
+        )}
+        {(problem.kind === 'no_local_model' || problem.kind === 'server_away') && (
+          <button type="button" className="btn btn-sm" onClick={() => navigate('/settings?tab=local-models')}>
+            Local models
           </button>
         )}
         {problem.kind === 'no_slot' && problem.canRaise && (

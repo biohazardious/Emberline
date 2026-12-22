@@ -134,7 +134,7 @@ describe('New task', () => {
     await pick('Agent', 'codex');
     await pick('Persona', 'qa');
     await pick('Permissions', 'default');
-    await waitFor(() => expect(checks.at(-1)).toBe('/api/start-check?persona=qa&agent=codex'));
+    await waitFor(() => expect(checks.at(-1)).toBe('/api/start-check?persona=qa&agent=codex&projectId=p1'));
     await typeInto(box(), 'Check the login');
     await click(getButton('Start'));
     expect(sent[0]?.body).toMatchObject({

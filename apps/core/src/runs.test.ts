@@ -492,6 +492,20 @@ describe('runs', () => {
     expect(t.db.select().from(runs).where(eq(runs.id, run.id)).get()?.transcriptPath).toBe(good);
   });
 
+  it('says that a session log cannot be read when the turn is over and no hook told anything', async () => {
+    const project = await createProject('Garbled', false);
+    const run: Run = (await api('POST', '/api/runs', { projectId: project.id, prompt: 'Say hi' })).json();
+    const token = await tokenFor(run.id);
+    const log = path.join(t.config.transcriptsDir, 'proj', 'garbled.jsonl');
+    mkdirSync(path.dirname(log), { recursive: true });
+    writeFileSync(log, 'v99 1 user\nv99 2 assistant\n');
+    const logUnreadable = async () => (await api('GET', `/api/runs/${run.id}/timeline`)).json().logUnreadable;
+    await hook(run.id, 'UserPromptSubmit', token, { transcript_path: log, prompt: 'Say hi' });
+    expect(await logUnreadable()).toBeNull();
+    await hook(run.id, 'Stop', token, {});
+    expect(await logUnreadable()).toBe('failed');
+  });
+
   it('serves the timeline from the session log, and says when that log is gone', async () => {
     const project = await createProject('Timeline', false);
     const run: Run = (await api('POST', '/api/runs', { projectId: project.id, prompt: 'Say hi' })).json();

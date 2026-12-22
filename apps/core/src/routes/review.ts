@@ -14,9 +14,8 @@ export function registerReviewRoutes(
   mergeChecks: MergeCheckService,
 ): void {
   /** Can this run be merged, and if not, why? */
-  app.get<{ Params: { id: string } }>(
-    '/api/runs/:id/merge-check',
-    async (request): Promise<RunMergeCheck> => mergeChecks.get(request.params.id),
+  app.get<{ Params: { id: string } }>('/api/runs/:id/merge-check', async (request): Promise<RunMergeCheck> =>
+    mergeChecks.get(request.params.id),
   );
   app.get<{ Params: { id: string } }>(
     '/api/runs/:id/review',

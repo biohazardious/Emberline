@@ -19,6 +19,7 @@
   "dependencies": {
     "@emberline/adapter-claude": "workspace:*",
     "@emberline/adapter-codex": "workspace:*",
+    "@emberline/adapter-opencode": "workspace:*",
     "@emberline/adapter-sdk": "workspace:*",
     "@emberline/protocol": "workspace:*",
     "@emberline/ptyd": "workspace:*",

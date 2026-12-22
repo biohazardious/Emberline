@@ -76,6 +76,7 @@ RUN mkdir -p /pnpm-store /run/emberline /data /workspaces \
     /workspace/packages/adapter-sdk/node_modules \
     /workspace/packages/adapter-claude/node_modules \
     /workspace/packages/adapter-codex/node_modules \
+    /workspace/packages/adapter-opencode/node_modules \
     /workspace/packages/hook/node_modules \
   && chown -R node:node /pnpm-store /run/emberline /data /workspaces /workspace
 USER node
@@ -99,6 +100,7 @@ COPY packages/protocol/package.json packages/protocol/
 COPY packages/adapter-sdk/package.json packages/adapter-sdk/
 COPY packages/adapter-claude/package.json packages/adapter-claude/
 COPY packages/adapter-codex/package.json packages/adapter-codex/
+COPY packages/adapter-opencode/package.json packages/adapter-opencode/
 COPY packages/hook/package.json packages/hook/
 RUN --mount=type=cache,id=emberline-pnpm,target=/pnpm-store pnpm install --frozen-lockfile
 COPY . .
@@ -322,6 +324,7 @@ ENV SHELL=/bin/bash \
     EMBERLINE_PTYD_LOG_DIR=/var/log/emberline
 COPY --from=build /out/ptyd /opt/emberline/ptyd
 COPY --from=build /out/hook /opt/emberline/hook
+COPY --from=build /src/packages/adapter-opencode/runner /opt/emberline/opencode
 # The browser daemon's script and the Playwright hook preloaded into the agents' node processes
 # (written by core's build): root's, so no agent can replace them. The daemon runs as browser.
 # (COPY --chmod gives the directory it makes 0644 too: the RUN below makes it 0755.)
@@ -337,7 +340,7 @@ RUN chmod +x /opt/emberline/hook/dist/main.js /opt/emberline/hook/dist/mcp.js \
   && ln -sf /opt/emberline/hook/dist/main.js /usr/local/bin/emberline-hook \
   && ln -sf /opt/emberline/hook/dist/mcp.js /usr/local/bin/emberline-mcp \
   && mkdir -p /opt/emberline/wrappers \
-  && cp /opt/emberline/hook/wrappers/* /opt/emberline/wrappers/ \
+  && cp /opt/emberline/hook/wrappers/* /opt/emberline/opencode/* /opt/emberline/wrappers/ \
   && chmod +x /opt/emberline/wrappers/* \
   && ln -sf /opt/emberline/wrappers/agy /opt/emberline/wrappers/antigravity \
   && mkdir -p /workspaces /opt/ai-tools/bin /opt/ai-tools/npm/bin /opt/ai-tools/pipx /opt/ai-tools/sdk \

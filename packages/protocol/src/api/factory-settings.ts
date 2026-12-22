@@ -47,6 +47,7 @@ export const ProviderAuthStatusMap = z.object({
   codex: ProviderAuthStatus,
   copilot: ProviderAuthStatus,
   aider: ProviderAuthStatus,
+  opencode: ProviderAuthStatus,
 });
 export type ProviderAuthStatusMap = z.infer<typeof ProviderAuthStatusMap>;
 

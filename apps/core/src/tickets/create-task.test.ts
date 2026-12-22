@@ -133,7 +133,7 @@ describe('POST /api/projects/:id/tasks', () => {
 
 describe('the start check', () => {
   const scheduler = (busy = 0) => ({
-    state: () => ({ busy, maxConcurrentRuns: 2 }),
+    state: () => ({ busy, maxConcurrentRuns: 2, windows: [] }),
     startable: t.scheduler.startable.bind(t.scheduler),
   });
   const tools = (...missing: string[]) => ({

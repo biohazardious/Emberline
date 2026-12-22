@@ -21,7 +21,8 @@ import { assertSuccessorExtraFits } from './handoff.js';
 import { buildRunQuestion } from './question.js';
 import type { RecoveryService } from './recovery-service.js';
 import type { RunService } from './service.js';
-import { buildSuggestPrompt, runSuggestion } from './suggest.js';
+import { firstLocalRoute, projectIsLocalOnly } from '../endpoints/local-only.js';
+import { buildSuggestPrompt, runLocalSuggestion, runSuggestion } from './suggest.js';
 
 export interface QuestionServiceOptions {
   completionReminder: (run: Run) => string;
@@ -73,7 +74,7 @@ export class QuestionService {
       permissionPrompt: reason === 'permission' ? await this.runs.permissionPrompt(run.id) : null,
       holdWhy: reason === 'held' ? ((await this.recovery.get(run.id))?.why ?? attention.detail) : null,
     });
-    return { ...base, suggest: this.suggestAvailability(reason) };
+    return { ...base, suggest: this.suggestAvailability(reason, run.projectId) };
   }
 
   /** Stores the answer's files in the run's worktree, then delivers the prompt the answer becomes. */
@@ -305,12 +306,14 @@ export class QuestionService {
             ? this.lastMessage(run.id, run.attention?.since ?? new Date(0).toISOString())
             : null,
       });
-      const answer = await runSuggestion({
-        command: this.opts.claudeCommand,
-        model: this.opts.suggestModel,
-        cwd: run.worktreePath,
-        prompt,
-      });
+      const answer = projectIsLocalOnly(this.db, run.projectId)
+        ? await runLocalSuggestion(this.db, { cwd: run.worktreePath, prompt, preferred: run.model })
+        : await runSuggestion({
+            command: this.opts.claudeCommand,
+            model: this.opts.suggestModel,
+            cwd: run.worktreePath,
+            prompt,
+          });
       return { answer };
     } finally {
       this.suggesting.delete(runId);
@@ -348,10 +351,13 @@ export class QuestionService {
     return typeof said === 'string' && said.trim() ? said.trim() : null;
   }
 
-  private suggestAvailability(reason: string): RunQuestion['suggest'] {
+  private suggestAvailability(reason: string, projectId: string): RunQuestion['suggest'] {
     if (reason === 'permission')
       return { available: false, reason: 'You decide about permissions yourself.' };
-    if (!getFactorySettings(this.db).providerAuth?.claude?.authenticated)
+    if (projectIsLocalOnly(this.db, projectId)) {
+      if (!firstLocalRoute(this.db, ['opencode']))
+        return { available: false, reason: 'This project uses only local models, and none is ready.' };
+    } else if (!getFactorySettings(this.db).providerAuth?.claude?.authenticated)
       return { available: false, reason: 'Claude Code is not signed in.' };
     if (!this.opts.runnerConnected()) return { available: false, reason: 'The runner is not reachable.' };
     return { available: true, reason: null };

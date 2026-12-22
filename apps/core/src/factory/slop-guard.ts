@@ -17,7 +17,13 @@ import {
 import { execGitFile } from '../git-exec.js';
 import { SECRET_PATTERNS } from '../secrets/patterns.js';
 import { maskNonCode } from './code-mask.js';
-import { buildRivalPrompt, collectReviewDiff, runRivalReview, supportsRivalReview } from './rival-critic.js';
+import {
+  buildRivalPrompt,
+  collectReviewDiff,
+  type LocalReviewer,
+  runRivalReview,
+  supportsRivalReview,
+} from './rival-critic.js';
 
 const IGNORED_PATH_SEGMENTS = [
   'node_modules/',
@@ -781,10 +787,14 @@ export async function runCrossProviderCritic(params: {
   workspacePath: string;
   settings: FactorySettings;
   preferredReviewer?: AgentId;
+  /** Set for a project that uses only local models: nobody else reviews its runs. */
+  local: LocalReviewer | null;
 }): Promise<CrossCriticResult> {
-  const { run, workspacePath, settings, preferredReviewer } = params;
+  const { run, workspacePath, settings, preferredReviewer, local } = params;
   const authorAgent = run.agent || 'claude';
-  const { reviewerAgent, reviewerModel } = selectRivalCriticAgent(authorAgent, settings, preferredReviewer);
+  const { reviewerAgent, reviewerModel } = local
+    ? { reviewerAgent: 'opencode' as const, reviewerModel: 'auto' }
+    : selectRivalCriticAgent(authorAgent, settings, preferredReviewer);
 
   const slopReport = await auditWorktreeSlop({ runId: run.id, workspacePath });
 
@@ -799,22 +809,25 @@ export async function runCrossProviderCritic(params: {
   // The rival CLI reviews the diff read-only in the runner. Without a usable rival (author reviewing
   // itself, CLI missing or not logged in, timeout) only the deterministic audit counts, and the
   // summary says so.
+  const review = async () => {
+    const { diff } = await collectReviewDiff(workspacePath);
+    const prompt = buildRivalPrompt({
+      authorAgent,
+      ticketTitle: params.ticketTitle,
+      ticketBody: params.ticketBody,
+      diff,
+    });
+    return local
+      ? local(workspacePath, prompt)
+      : runRivalReview({ reviewer: reviewerAgent, model: reviewerModel, workspacePath, prompt });
+  };
   const rival =
-    reviewerAgent === authorAgent
+    !local && reviewerAgent === authorAgent
       ? ({ ok: false, reason: 'no other provider is available' } as const)
-      : await collectReviewDiff(workspacePath).then(({ diff }) =>
-          runRivalReview({
-            reviewer: reviewerAgent,
-            model: reviewerModel,
-            workspacePath,
-            prompt: buildRivalPrompt({
-              authorAgent,
-              ticketTitle: params.ticketTitle,
-              ticketBody: params.ticketBody,
-              diff,
-            }),
-          }),
-        );
+      : await review();
+  const reviewer = local
+    ? ('model' in rival && rival.model) || 'a local model'
+    : `${reviewerAgent} (${reviewerModel})`;
 
   const auditSummary = slopReport.passed
     ? `Deterministic audit passed (Grade ${slopReport.grade}, ${slopReport.score}/100, ${slopReport.filesAudited} file(s)).`
@@ -828,13 +841,15 @@ export async function runCrossProviderCritic(params: {
   if (rival.ok) {
     verdict = rival.review.verdict === 'NEEDS_FIX' || !slopReport.passed ? 'NEEDS_FIX' : 'PASS';
     score = rival.review.score;
-    summary = `${reviewerAgent} (${reviewerModel}) review: ${rival.review.summary} ${auditSummary}`;
+    summary = `${reviewer} review: ${rival.review.summary} ${auditSummary}`;
     criticIssues = [...rival.review.issues, ...auditIssues];
-    header = `[Cross-Provider Review · ${reviewerAgent.toUpperCase()} (${reviewerModel}) -> ${authorAgent.toUpperCase()}]`;
+    header = local
+      ? `[Review by ${reviewer} on your own server]`
+      : `[Cross-Provider Review · ${reviewerAgent.toUpperCase()} (${reviewerModel}) -> ${authorAgent.toUpperCase()}]`;
   } else {
     verdict = slopReport.passed ? 'PASS' : 'NEEDS_FIX';
     score = slopReport.score;
-    summary = `${auditSummary} Rival review by ${reviewerAgent} did not run: ${rival.reason}.`;
+    summary = `${auditSummary} Rival review by ${local ? reviewer : reviewerAgent} did not run: ${rival.reason}.`;
     criticIssues = auditIssues;
     header = `[Code Audit · deterministic checks -> ${authorAgent.toUpperCase()}]`;
   }

@@ -1,5 +1,11 @@
 /** The command line and environment of a Claude Code session. */
-import { isAutonomousPermissionMode, type LaunchSpec } from '@emberline/adapter-sdk';
+import {
+  isAutonomousPermissionMode,
+  type LaunchSpec,
+  type LocalEndpoint,
+  NO_CLOUD_KEYS,
+  outputTokens,
+} from '@emberline/adapter-sdk';
 import { AUTONOMOUS_EXECUTION_POLICY, REPOSITORY_RULES, RUNNER_ENVIRONMENT } from './personas.js';
 import {
   buildEmberlineMcpConfig,
@@ -50,6 +56,38 @@ export interface ClaudeLaunchOptions {
   ticketRun?: boolean;
   /** Optional active Skill / Rule Plugin instructions to append to the system prompt. */
   extraSystemPrompt?: string;
+  /** The user's own model server, and the Claude Code settings folder kept for runs on one. */
+  local?: { endpoint: LocalEndpoint; configDir: string };
+}
+
+/**
+ * Claude Code on a model server of the user's own (experimental: Anthropic does not support it with
+ * other models). Claude Code sends its login to whatever ANTHROPIC_BASE_URL names unless a token is
+ * set, so one always is; and its own settings folder holds no login to send. Every name it has for a
+ * model, the ones for background work included, is the server's model.
+ */
+function localEnv({ model, baseUrl, contextTokens }: LocalEndpoint): Record<string, string> {
+  return {
+    ANTHROPIC_BASE_URL: baseUrl,
+    ANTHROPIC_MODEL: model,
+    ANTHROPIC_DEFAULT_FABLE_MODEL: model,
+    ANTHROPIC_DEFAULT_OPUS_MODEL: model,
+    ANTHROPIC_DEFAULT_SONNET_MODEL: model,
+    ANTHROPIC_DEFAULT_HAIKU_MODEL: model,
+    ANTHROPIC_SMALL_FAST_MODEL: model,
+    CLAUDE_CODE_SUBAGENT_MODEL: model,
+    CLAUDE_CODE_AUTO_MODE_MODEL: model,
+    CLAUDE_CODE_DISABLE_ADVISOR_TOOL: '1',
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+    CLAUDE_CODE_USE_BEDROCK: '',
+    CLAUDE_CODE_USE_VERTEX: '',
+    ...(contextTokens
+      ? {
+          CLAUDE_CODE_MAX_CONTEXT_TOKENS: String(contextTokens),
+          CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(outputTokens(contextTokens)),
+        }
+      : {}),
+  };
 }
 
 /** Claude's model families, as Claude Code's aliases name them. */
@@ -101,7 +139,15 @@ export function buildLaunchSpec(options: ClaudeLaunchOptions): LaunchSpec {
   }
   // Claude in Chrome would offer to drive the user's own browser (its extension is found through the
   // account) in a dialog nobody answers; runs use the runner's headless Chromium instead.
-  const args = ['--settings', JSON.stringify(settings), '--no-chrome'];
+  const { local } = options;
+  const model = local ? local.endpoint.model : options.model;
+  // As settings too: a project's own .claude/settings.json could name another server or model, and
+  // these win over it.
+  const args = [
+    '--settings',
+    JSON.stringify(local ? { ...settings, env: localEnv(local.endpoint) } : settings),
+    '--no-chrome',
+  ];
   // `emberline` is added last so a registry server can never shadow it.
   const mergedServers: Record<string, ClaudeMcpServerSpec> = {
     ...(options.playwrightMcp ? buildPlaywrightMcpConfig().mcpServers : {}),
@@ -110,14 +156,16 @@ export function buildLaunchSpec(options: ClaudeLaunchOptions): LaunchSpec {
   };
   args.push('--mcp-config', JSON.stringify({ mcpServers: mergedServers }));
   // Core hands over Claude Code's own id (an alias or a discovered id); Fable runs as Fable.
-  if (options.model && options.model !== 'auto') {
-    args.push('--model', options.model);
+  if (model && model !== 'auto') {
+    args.push('--model', model);
   }
   if (isAutonomous) {
-    const cliMode = options.permissionMode === 'bypassPermissions' ? 'bypassPermissions' : 'auto';
+    // Auto mode asks a Claude model whether a command is safe; on another model nobody could answer
+    // that, and the runner is the sandbox, as for every other CLI.
+    const cliMode = options.permissionMode === 'bypassPermissions' || local ? 'bypassPermissions' : 'auto';
     args.push('--permission-mode', cliMode);
     let extraPolicy =
-      options.model && namesFamily(options.model, 'fable')
+      model && namesFamily(model, 'fable')
         ? `${AUTONOMOUS_EXECUTION_POLICY}\n[FABLE DEEP-ANALYSIS MODE: Perform deep architectural synthesis, edge-case analysis, and root-cause verification before writing code.]`
         : AUTONOMOUS_EXECUTION_POLICY;
     extraPolicy = `${extraPolicy}\n\n${RUNNER_ENVIRONMENT}`;
@@ -152,6 +200,14 @@ export function buildLaunchSpec(options: ClaudeLaunchOptions): LaunchSpec {
       // is the sandbox boundary; this tells Claude Code so.
       CLAUDE_CODE_SANDBOXED: '1',
       ...CLAUDE_DIALOG_ENV,
+      ...(local
+        ? {
+            ...NO_CLOUD_KEYS,
+            ...localEnv(local.endpoint),
+            ANTHROPIC_AUTH_TOKEN: local.endpoint.key,
+            CLAUDE_CONFIG_DIR: local.configDir,
+          }
+        : {}),
     },
   };
 }

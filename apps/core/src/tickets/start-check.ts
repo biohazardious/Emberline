@@ -1,17 +1,23 @@
 /** Why a task started now would not run at once, asked before it is started. */
 import {
   type AgentId,
+  isLocalModel,
+  laneCovers,
+  laneOf,
   MAX_CONCURRENCY,
+  parseLocalModel,
   type Route,
   type SchedulerState,
   type StartCheck,
   type StartCheckQuery,
 } from '@emberline/protocol';
 import type { Db } from '../db/index.js';
-import { getFactorySettings, resolveRunRoutes } from '../factory/settings.js';
+import { localOnlyRoutes, projectIsLocalOnly } from '../endpoints/local-only.js';
+import { endpointBusy, endpointRow } from '../endpoints/store.js';
+import { getFactorySettings, resolveRunRoutes, routeUsable } from '../factory/settings.js';
 
 export interface StartCheckScheduler {
-  state(): Pick<SchedulerState, 'busy' | 'maxConcurrentRuns'>;
+  state(): Pick<SchedulerState, 'busy' | 'maxConcurrentRuns' | 'windows'>;
   startable(chain: readonly Route[]): { open: Route | null; limitedUntil: Date | null | undefined };
 }
 export interface StartCheckTools {
@@ -28,22 +34,46 @@ export function startCheck(
 ): StartCheck {
   const persona = query.persona ?? 'coder';
   const settings = getFactorySettings(db);
-  const signedIn = (agent: AgentId) => settings.providerAuth?.[agent].authenticated ?? true;
+  const localOnly = Boolean(query.projectId) && projectIsLocalOnly(db, query.projectId!);
+  const signedIn = ({ agent, model }: Pick<Route, 'agent' | 'model'>) =>
+    isLocalModel(model) || (settings.providerAuth?.[agent].authenticated ?? true);
   const chainOf = (agent?: AgentId) => resolveRunRoutes(db, persona, { agent, model: query.model });
-  const chain = chainOf(query.agent);
+  const wanted = chainOf(query.agent);
+  let chain = wanted;
+  if (localOnly) {
+    try {
+      const picked = Boolean(query.agent ?? (query.model !== 'auto' && query.model));
+      const { routes, routeIndex } = localOnlyRoutes(db, wanted, 0, picked);
+      chain = routes.slice(routeIndex);
+    } catch {
+      return {
+        route: shown(wanted[0]!),
+        problem: { kind: 'no_local_model', localOnly: true },
+        instead: null,
+      };
+    }
+  }
   const { open, limitedUntil } = scheduler.startable(chain);
   const route = open ?? chain[0]!;
 
   /** Another enabled agent that is installed, signed in and not at its limit. */
   const instead = (): StartCheck['instead'] => {
+    if (localOnly) return null;
     for (const agent of settings.enabledProviders) {
-      if (agent === route.agent || !tools.presence(agent).installed || !signedIn(agent)) continue;
+      if (agent === route.agent || !tools.presence(agent).installed) continue;
       const [first] = resolveRunRoutes(db, persona, { agent });
-      if (first && scheduler.startable([first]).open) return shown(first);
+      if (first && signedIn(first) && routeUsable(db, first) && scheduler.startable([first]).open)
+        return shown(first);
     }
     return null;
   };
 
+  if (route.agent === 'opencode' && !isLocalModel(route.model))
+    return {
+      route: shown(route),
+      problem: { kind: 'no_local_model', localOnly: false },
+      instead: instead(),
+    };
   const tool = tools.presence(route.agent);
   if (!tool.installed)
     return {
@@ -51,8 +81,25 @@ export function startCheck(
       problem: { kind: 'not_installed', installing: tool.installing, error: tool.error },
       instead: instead(),
     };
-  if (!signedIn(route.agent))
-    return { route: shown(route), problem: { kind: 'signed_out' }, instead: instead() };
+  if (!signedIn(route)) return { route: shown(route), problem: { kind: 'signed_out' }, instead: instead() };
+  const server = endpointRow(db, parseLocalModel(route.model)?.endpointId ?? '');
+  if (server) {
+    const away = scheduler.state().windows.find((w) => laneCovers(w, laneOf(route)));
+    if (!open)
+      return {
+        route: shown(route),
+        problem: { kind: 'server_away', reason: away?.message ?? `${server.name} cannot be used.` },
+        instead: instead(),
+      };
+    return {
+      route: shown(route),
+      problem:
+        endpointBusy(db, server.id) >= server.maxParallel
+          ? { kind: 'server_busy', name: server.name, max: server.maxParallel }
+          : null,
+      instead: null,
+    };
+  }
   if (!open)
     return {
       route: shown(route),

@@ -304,7 +304,8 @@ describe('headlessModeProblem', () => {
 });
 
 describe('secondary CLIs start without first-run questions', () => {
-  const base = { runId: 'r1234567', hookToken: 't', coreUrl: 'http://core:7420', prompt: 'do it' };
+  // Its own id: the wrapper's files in /tmp are named after it, and Codex's tests run beside these.
+  const base = { runId: 'claude-secondary', hookToken: 't', coreUrl: 'http://core:7420', prompt: 'do it' };
   const script = (spec: { args: string[] }) => spec.args[1] ?? '';
 
   it('copilot: unattended runs may use every tool and never ask; no auto-update', () => {
@@ -340,16 +341,6 @@ describe('secondary CLIs start without first-run questions', () => {
         expect(text).toContain(flag);
       }
     }
-  });
-
-  it('the Claude fallback gets the same pre-answered dialogs', () => {
-    const spec = buildSecondaryCliLaunchSpec({ ...base, agent: 'copilot' });
-    expect(script(spec)).toContain('claude --settings "$EMBERLINE_CLAUDE_SETTINGS" --no-chrome');
-    const settings = JSON.parse(spec.env.EMBERLINE_CLAUDE_SETTINGS ?? '{}');
-    expect(settings).toMatchObject({ tui: 'default', skipDangerousModePermissionPrompt: true });
-    expect(settings).toMatchObject({ attribution: { commit: '', pr: '' }, includeCoAuthoredBy: false });
-    expect(settings).not.toHaveProperty('hooks');
-    expect(spec.env.CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY).toBe('1');
   });
 
   /** Runs a launch spec's script in a git repo with a fake CLI that records its arguments. */

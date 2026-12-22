@@ -1,0 +1,26 @@
+{
+  "name": "@emberline/adapter-opencode",
+  "license": "Apache-2.0",
+  "version": "0.10.0",
+  "private": true,
+  "type": "module",
+  "description": "OpenCode adapter: runs OpenCode on a model server of your own, with settings for one run only.",
+  "exports": {
+    ".": {
+      "@emberline/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "runner"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@emberline/adapter-sdk": "workspace:*"
+  }
+}
