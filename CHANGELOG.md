@@ -4,6 +4,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-22
+
 ### Added
 
 - **Home** lists every run once, in every project, by what it needs: **Needs you**, **Ready to review**, **Working**, **Waiting**, **Done**. A question opens in place with the agent's options, so answering is one click. **Watch several** shows the running agents' terminals side by side.
@@ -62,6 +64,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - A time zone that is not a name, such as `TZ=UTC+3`, no longer makes the usage figures of a project fail; core says at start which one it uses instead.
 - The version Emberline shows is the released one again: 0.10.0 said 0.9.3 and kept offering itself as an update.
 - Switches and help buttons keep their shape on phones, and light theme text and outlines have enough contrast.
+
+### Security
+
+- Updated `ws`, `cross-spawn` and `vite` to versions without the high and critical advisories published in December 2026.
 
 ## [0.10.0] - 2026-11-16
 
@@ -866,7 +872,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/biohazardious/emberline/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/biohazardious/emberline/compare/v0.9.3...v0.10.0
 [0.9.3]: https://github.com/biohazardious/emberline/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/biohazardious/emberline/compare/v0.9.1...v0.9.2
