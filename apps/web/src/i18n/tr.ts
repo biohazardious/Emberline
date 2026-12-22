@@ -3098,6 +3098,10 @@ const tr: Catalog = {
   'Restore this backup': 'Bu yedeği geri yükle',
   'schedule daily weekly snapshot': 'zamanla günlük haftalık anlık görüntü',
   'restore download database export': 'geri yükle indir veritabanı dışa aktar',
+  'Start a task and watch its agent work here.':
+    'Bir görev başlatın ve ajanının çalışmasını buradan izleyin.',
+  Today: 'Bugün',
+  Yesterday: 'Dün',
 };
 
 export default tr;

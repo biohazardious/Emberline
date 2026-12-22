@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { t } from './i18n';
+import { dateLocale, t } from './i18n';
 
 /** The largest unit that fits the time since `iso`: seconds, minutes, hours or days. */
 function since(iso: string, now: number): { unit: 's' | 'm' | 'h' | 'd'; n: number } {
@@ -26,6 +26,20 @@ export function timeSince(iso: string, now = Date.now()): string {
   if (unit === 'm') return t('{n}m', { n });
   if (unit === 'h') return t('{n}h', { n });
   return t('{n}d', { n });
+}
+
+/** The day of `iso` in this time zone: "Today", "Yesterday", or its date. */
+export function dayName(iso: string, now = Date.now()): string {
+  const day = new Date(iso);
+  const today = new Date(now);
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  if (day.toDateString() === today.toDateString()) return t('Today');
+  if (day.toDateString() === yesterday.toDateString()) return t('Yesterday');
+  return day.toLocaleDateString(dateLocale, {
+    day: 'numeric',
+    month: 'long',
+    ...(day.getFullYear() !== today.getFullYear() && { year: 'numeric' }),
+  });
 }
 
 /** Re-renders every `ms` so countdowns stay fresh. */

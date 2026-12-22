@@ -88,7 +88,7 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
         <header className="settings-group-head settings-group-head-split">
           <div className="settings-group-title-row">
             <h2 id="mcp-servers-heading">{t('MCP servers')}</h2>
-            <span className="badge mono">
+            <span className="badge">
               {t('{activeMcpCount} of {count} on', { activeMcpCount, count: servers.length })}
             </span>
             <HelpHint topic={t('MCP servers')}>

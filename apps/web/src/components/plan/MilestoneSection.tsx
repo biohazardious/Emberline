@@ -52,6 +52,7 @@ export function MilestoneSection({
             {milestone.title}
           </button>
         </h2>
+        {total > 0 && <progress className="plan-progress" value={done} max={total} aria-hidden="true" />}
         <span className="muted plan-milestone-count">
           {total > 0 ? t('{done} of {total} done', { done, total }) : t('Empty')}
         </span>

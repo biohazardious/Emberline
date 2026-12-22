@@ -2,7 +2,8 @@
 
 .home {
   width: 100%;
-  max-width: 960px;
+  max-width: 1120px;
+  margin-inline: auto;
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -16,13 +17,26 @@
   width: 200px;
 }
 
-.home-quiet,
-.home-group h2 {
+.home-quiet {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin: 0;
+  padding: 14px 20px;
+}
+
+.home-quiet-mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  color: var(--ok);
 }
 
 .home-group h2 {
-  margin-bottom: 8px;
+  margin: 0 0 10px;
   font-size: var(--text-md);
   font-weight: 650;
 }
@@ -33,10 +47,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
-  padding: 12px 16px;
+  padding: 16px 20px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .home-away h2 {
@@ -65,17 +80,30 @@
   padding: 0;
 }
 
-.home-row {
-  display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 4px 12px;
-  padding: 12px 0;
-  border-top: 1px solid var(--border);
+.home-card {
+  overflow: hidden;
 }
 
-.home-row:last-child {
-  border-bottom: 1px solid var(--border);
+/* The day finished work ended on. */
+.home-card h3 {
+  margin: 0;
+  padding: 8px 20px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.home-row {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 14px 20px;
+}
+
+.home-row + .home-row {
+  border-top: 1px solid var(--line);
 }
 
 .home-row .status-mark {
@@ -83,15 +111,110 @@
   margin-top: 5px;
 }
 
+/* A check mark is for work that came to something. */
+.home-row:is([data-reason='stopped'], [data-reason='dismissed']) .status-mark-done {
+  background: var(--surface-hover);
+}
+
+.home-row:is([data-reason='stopped'], [data-reason='dismissed']) .status-mark-done::after {
+  border-color: var(--muted);
+  border-width: 0 0 1.5px;
+  top: 1px;
+  transform: none;
+}
+
 .home-row[data-status='needs_you'] {
-  padding: 12px 16px;
-  border: 0;
-  border-radius: var(--radius);
   background: var(--ember-wash);
 }
 
 .home-row[data-status='needs_you'] + .home-row {
-  margin-top: 8px;
+  border-top-color: color-mix(in srgb, var(--ember-1) 22%, transparent);
+}
+
+.home-all {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.home-all:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.home-all:focus-visible {
+  outline: 2px solid var(--ember-2);
+  outline-offset: -3px;
+}
+
+/* The Projects page: the project's letter first, its status at the end. */
+.project-row {
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+}
+
+.project-row .project-tile {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius);
+  font-size: var(--text-md);
+}
+
+.project-row .status-mark {
+  align-self: center;
+  margin: 0;
+}
+
+/* Finished work is one line each, its details in columns. */
+@media (min-width: 1000px) {
+  .home-row[data-status='done'] {
+    padding-block: 10px;
+  }
+
+  .home-row[data-status='done'] .home-row-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 24px;
+  }
+
+  .home-row[data-status='done'] .home-row-title {
+    overflow: hidden;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .home-row[data-status='done'] .home-row-meta {
+    display: grid;
+    grid-template-columns: 64px 170px 130px;
+    gap: 16px;
+  }
+
+  .home-row-meta > span:not(.sr-only) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .home-row[data-status='done'] .home-row-key {
+    grid-column: 1;
+  }
+
+  .home-row[data-status='done'] .home-row-project {
+    grid-column: 2;
+  }
+
+  .home-row[data-status='done'] .home-row-when {
+    grid-column: 3;
+    text-align: right;
+  }
 }
 
 .home-row-title {
@@ -140,7 +263,7 @@
 }
 
 .first-steps h2 {
-  margin: 0 0 8px;
+  margin: 0 0 12px;
   font-size: var(--text-lg);
   font-weight: 650;
 }
@@ -155,13 +278,12 @@
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px 14px;
-  padding: 16px 0;
-  border-top: 1px solid var(--border);
+  gap: 8px 16px;
+  padding: 20px;
 }
 
-.first-steps li:last-child {
-  border-bottom: 1px solid var(--border);
+.first-steps li + li {
+  border-top: 1px solid var(--line);
 }
 
 .first-steps h3,
@@ -213,16 +335,18 @@
 .watch-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
-  gap: 12px;
+  gap: 16px;
 }
 
 .watch-pane {
   display: flex;
   flex-direction: column;
-  height: 420px;
+  height: 460px;
   min-width: 0;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
   overflow: hidden;
 }
 
@@ -260,11 +384,13 @@
 
 @media (max-width: 640px) {
   .input.home-project {
-    width: 150px;
+    flex: 1 1 96px;
+    width: auto;
+    min-width: 0;
   }
 
-  .home-row[data-status='needs_you'] {
-    padding: 12px;
+  .home-row {
+    padding-inline: 16px;
   }
 
   .home-row-more {

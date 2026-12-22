@@ -11,6 +11,17 @@ import { t } from '../../../i18n';
 
 const KINDS = Object.entries(ENDPOINT_KINDS) as [EndpointKind, (typeof ENDPOINT_KINDS)[EndpointKind]][];
 
+/**
+ * A name beside a password looks like a sign-in, and browsers put Emberline's own password there.
+ * They leave a `new-password` field empty; password managers need these to stay away.
+ */
+const NOT_A_SIGN_IN = {
+  'data-1p-ignore': true,
+  'data-bwignore': true,
+  'data-lpignore': 'true',
+  'data-form-type': 'other',
+};
+
 /** Adds a server, or changes one. Its saved key is never shown: an empty field keeps it. */
 export function EndpointForm({
   endpoint,
@@ -97,7 +108,10 @@ export function EndpointForm({
         {t('Name')}
         <input
           className="input"
+          name="model-server-name"
           maxLength={40}
+          {...NOT_A_SIGN_IN}
+          autoComplete="off"
           placeholder={ENDPOINT_KINDS[kind].label}
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -108,7 +122,9 @@ export function EndpointForm({
         <input
           className="input"
           type="password"
-          autoComplete="off"
+          name="model-server-key"
+          {...NOT_A_SIGN_IN}
+          autoComplete="new-password"
           disabled={removeKey}
           placeholder={endpoint?.keyConfigured ? t('Saved. Type to replace it.') : ''}
           value={apiKey}

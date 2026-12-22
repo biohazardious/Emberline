@@ -12,13 +12,14 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 290px minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 16px;
 }
 
 .code-target-select {
   width: auto;
-  max-width: min(300px, 100%);
+  min-width: 0;
+  max-width: 300px;
   padding: 5px 10px;
   font-size: var(--text-xs);
 }
@@ -135,7 +136,7 @@
 
 .code-tree-row-selected {
   background: var(--surface-hover);
-  border-left-color: var(--ember-1);
+  border-left-color: var(--text);
 }
 
 .code-tree-row-name {
@@ -148,7 +149,6 @@
 
 .code-tree-row-dir {
   font-weight: 600;
-  color: var(--ember-2);
 }
 
 .code-tree-row-selected .code-tree-row-name {

@@ -91,6 +91,8 @@ export function TicketCard({
   onDragOver: (e: DragEvent<HTMLLIElement>) => void;
 }) {
   const overlapWait = overlapWaitingFor(ticket);
+  // In Done the column says so already.
+  const finished = ticket.status === 'done' && run?.status.kind === 'done';
   const conflictNote = conflictCardLabel(run?.lastEvent);
   const activate = (range: boolean) => (selection ? selection.onToggle(range) : onOpen());
   return (
@@ -144,9 +146,9 @@ export function TicketCard({
             {overlapWaitingLabel(overlapWait)}
           </span>
         )}
-        {run && (
+        {run && (conflictNote || !finished) && (
           <div className="card-foot">
-            <StatusLabel status={run.status} />
+            {!finished && <StatusLabel status={run.status} />}
             {conflictNote && <span className="card-conflict-note">{conflictNote}</span>}
           </div>
         )}

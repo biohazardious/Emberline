@@ -66,7 +66,7 @@ beforeEach(() => {
             ticketId: 't4',
             labels: [{ kind: 'working', name: 'develop' }],
           }),
-          commit(2, { fromOrigin: true }),
+          commit(2, { fromOrigin: true, byFactory: true }),
         ],
       }),
       [`GET ${B}?ref=refs%2Fremotes%2Forigin%2Fmain`]: () => {
@@ -123,9 +123,9 @@ describe('GitCommitsTab', () => {
     const { container } = await render();
     await waitFor(() => expect(container.textContent).toContain('subject 2'));
     const rows = container.querySelectorAll('.commit-row');
-    expect(rows[0]?.classList.contains('commit-row--factory')).toBe(true);
-    expect(rows[1]?.classList.contains('commit-row--factory')).toBe(false);
-    expect(rows[0]?.textContent).toContain('factory');
+    // A task's key says that the factory made the commit; only one without a task needs the word.
+    expect(rows[0]?.textContent).not.toContain('factory');
+    expect(rows[1]?.textContent).toContain('factory');
     expect(rows[0]?.textContent).toContain('develop');
     expect(rows[1]?.textContent).toContain('from origin');
     const link = rows[0]?.querySelector('a');

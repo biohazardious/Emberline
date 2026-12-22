@@ -1,4 +1,4 @@
-import type { AgentId, RoadmapItem, Run } from '@emberline/protocol';
+import { type AgentId, type RoadmapItem, type Run, RUN_STATUS_LABELS } from '@emberline/protocol';
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { PRIORITY_LABELS } from '../../boardFilter';
@@ -6,7 +6,7 @@ import type { Plan } from '../../hooks/usePlan';
 import { PLAN_STATUS_LABELS } from '../../planFilter';
 import { runPath, taskPath } from '../../projectPaths';
 import { PERSONA_BY_ID } from '../PersonaBadge';
-import { StatusLabel } from '../RunStatus';
+import { StatusMark } from '../RunStatus';
 import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
 import { AgentChoice, agentChoiceText } from './AgentChoice';
 import { t } from '../../i18n';
@@ -72,6 +72,11 @@ export function PlanItemRow({
 
   return (
     <li className={`plan-item${done ? ' plan-item-done' : ''}`}>
+      {run || done ? (
+        <StatusMark kind={done ? 'done' : run!.status.kind} />
+      ) : (
+        <span className="plan-item-open" aria-hidden="true" />
+      )}
       <div className="plan-item-main">
         {item.ticketId ? (
           <Link className="plan-item-title" href={run ? runPath(run.id) : taskPath(projectId, item.ticketId)}>
@@ -84,7 +89,13 @@ export function PlanItemRow({
       </div>
       <div className="plan-item-side">
         {item.ticketKey && <span className="plan-item-key mono">{item.ticketKey}</span>}
-        {run && !done ? <StatusLabel status={run.status} /> : <span>{PLAN_STATUS_LABELS[item.status]}</span>}
+        {run && !done ? (
+          <span className={`plan-item-status status-label-${run.status.kind}`}>
+            {t(RUN_STATUS_LABELS[run.status.kind])}
+          </span>
+        ) : (
+          <span>{PLAN_STATUS_LABELS[item.status]}</span>
+        )}
         {!item.ticketId && !done && (
           <button
             type="button"

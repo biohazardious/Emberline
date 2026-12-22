@@ -167,20 +167,20 @@
 
 .wizard-tablist {
   display: flex;
-  gap: 2px;
+  gap: 24px;
   overflow-x: auto;
   border-bottom: 1px solid var(--border);
 }
 
 .wizard-tab {
-  min-height: 36px;
-  padding: 6px 12px;
+  min-height: 40px;
+  padding: 6px 0;
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: var(--text-xs);
+  font-size: var(--text-md);
   white-space: nowrap;
   cursor: pointer;
 }

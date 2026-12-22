@@ -1,25 +1,27 @@
-/* The one status mark. Ember means "needs you"; the others are neutral and differ in shape. */
+/* The one status mark. Ember means "needs you" and nothing else; every status also has its own shape. */
 .status-mark {
+  position: relative;
   flex: none;
   display: inline-block;
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
 }
 
 .status-mark-needs_you {
   background: var(--ember-1);
   border-radius: 2px;
-  transform: rotate(45deg) scale(0.86);
+  transform: rotate(45deg) scale(0.76);
 }
 
 .status-mark-ready {
-  border: 2.5px solid var(--text);
+  border: 2px solid var(--violet);
   border-radius: 50%;
+  background: radial-gradient(circle, var(--violet) 2.5px, transparent 3px);
 }
 
 .status-mark-working {
-  border: 2px solid var(--control);
-  border-top-color: var(--text);
+  border: 2px solid color-mix(in srgb, var(--info) 28%, transparent);
+  border-top-color: var(--info);
   border-radius: 50%;
   animation: status-turn 1.4s linear infinite;
 }
@@ -30,9 +32,20 @@
 }
 
 .status-mark-done {
-  background: var(--control);
   border-radius: 50%;
-  transform: scale(0.6);
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+}
+
+.status-mark-done::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 5px;
+  width: 4px;
+  height: 6px;
+  border: solid var(--ok);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
 }
 
 @keyframes status-turn {
@@ -62,5 +75,13 @@
 }
 
 .status-label-ready {
-  color: var(--text);
+  color: var(--violet);
+}
+
+.status-label-working {
+  color: var(--info);
+}
+
+.status-label-done {
+  color: var(--ok);
 }

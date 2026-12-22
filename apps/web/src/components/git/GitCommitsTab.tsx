@@ -195,10 +195,7 @@ export function GitCommitsTab({ projectId, status }: { projectId: string; status
         <div className="git-commit-list" hidden={commitOpen}>
           <ul>
             {commits.map((c) => (
-              <li
-                key={c.sha}
-                className={`commit-row${c.byFactory ? ' commit-row--factory' : ''}${c.sha === sha ? ' active' : ''}`}
-              >
+              <li key={c.sha} className={`commit-row${c.sha === sha ? ' active' : ''}`}>
                 <button
                   type="button"
                   className="commit-row-main"
@@ -219,7 +216,7 @@ export function GitCommitsTab({ projectId, status }: { projectId: string; status
                       {c.ticketKey}
                     </Link>
                   )}
-                  {c.byFactory && <span className="chip">{t('factory')}</span>}
+                  {c.byFactory && c.ticketKey === null && <span className="chip">{t('factory')}</span>}
                   {c.fromOrigin && <span className="chip">{t('from origin')}</span>}
                   {c.labels.map((l) => (
                     <span key={`${l.kind}:${l.name}`} className={`chip chip-${l.kind}`}>

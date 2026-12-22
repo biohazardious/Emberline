@@ -81,7 +81,7 @@ export function HomeRow({
   children?: ReactNode;
 }) {
   return (
-    <li className="home-row" data-status={run.status.kind}>
+    <li className="home-row" data-status={run.status.kind} data-reason={run.status.reason}>
       <StatusMark kind={run.status.kind} />
       <div className="home-row-main">
         <button type="button" className="home-row-title" onClick={onOpen}>
@@ -89,9 +89,9 @@ export function HomeRow({
         </button>
         <p className="home-row-meta">
           <span className="sr-only">{t(RUN_STATUS_LABELS[run.status.kind])}. </span>
-          {name.key && <span>{name.key}</span>}
-          {projectName && <span>{projectName}</span>}
-          <span>{statusLine(run.status, now)}</span>
+          {name.key && <span className="home-row-key">{name.key}</span>}
+          {projectName && <span className="home-row-project">{projectName}</span>}
+          <span className="home-row-when">{statusLine(run.status, now)}</span>
           {agent && <span>{agent}</span>}
         </p>
       </div>

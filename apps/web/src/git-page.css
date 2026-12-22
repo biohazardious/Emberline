@@ -1,20 +1,21 @@
 /* The Git page: what is specific to it. Everything else uses the shared tokens and classes. */
 .git-page {
   display: grid;
-  gap: 12px;
+  gap: 16px;
   align-content: start;
 }
 
 .git-strip {
   display: grid;
   gap: 10px;
+  padding: 12px 16px;
 }
 
 .git-strip-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
+  gap: 8px 20px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -63,6 +64,7 @@
 }
 
 .git-tab-panel {
+  padding-top: 16px;
   min-width: 0;
 }
 
@@ -79,25 +81,77 @@
 
 .git-commits {
   display: grid;
-  grid-template-columns: minmax(280px, 2fr) 3fr;
+  grid-template-columns: minmax(300px, 440px) minmax(0, 1fr);
   gap: 16px;
   align-items: start;
+}
+
+/* The list, the open commit, the branches and the release each lie on a card. */
+.git-commit-list,
+.git-commit-detail,
+.git-branches > .git-new-branch,
+.git-branch-table-card,
+.git-release {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.git-commit-list {
+  overflow: hidden;
+}
+
+.git-commit-list > .btn {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.git-commit-detail {
+  min-width: 0;
+  padding: 20px;
 }
 .git-commit-list ul,
 .git-files {
   list-style: none;
-  margin: 0 0 8px;
+  margin: 0;
   padding: 0;
 }
 .commit-row {
-  border-bottom: 1px solid var(--border);
-  padding: 6px 4px;
+  position: relative;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
 }
-.commit-row.active {
+.commit-row:hover {
   background: var(--surface-2);
 }
-.commit-row--factory {
-  border-left: 3px solid var(--accent);
+.commit-row.active {
+  background: var(--surface-hover);
+}
+.commit-subject {
+  overflow-wrap: anywhere;
+  font-weight: 500;
+  line-height: 1.4;
+}
+/* The whole row opens its commit; the links on it stay above. */
+.commit-row-main::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.commit-row-main:focus-visible {
+  outline: none;
+}
+.commit-row-main:focus-visible::after {
+  outline: 2px solid var(--ember-2);
+  outline-offset: -2px;
+}
+.commit-chips a {
+  position: relative;
+  z-index: 1;
 }
 .commit-row-main,
 .git-file {
@@ -106,39 +160,67 @@
   width: 100%;
   text-align: left;
   background: none;
+  padding: 0;
   border: 0;
   color: inherit;
+  font: inherit;
+  font-size: var(--text-sm);
   cursor: pointer;
 }
 .commit-meta {
+  margin-top: 2px;
+  color: var(--muted);
   font-size: var(--text-xs);
-  opacity: 0.7;
   font-variant-numeric: tabular-nums;
 }
 .commit-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin-top: 4px;
+}
+.commit-chips:not(:empty) {
+  margin-top: 6px;
 }
 .git-commit-message {
-  white-space: pre-wrap;
-  margin: 0 0 12px;
+  margin: 0 0 16px;
+  max-width: 100ch;
+  color: var(--muted);
   font: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.git-commit-message::first-line {
+  color: var(--text);
+  font-size: var(--text-lg);
+  font-weight: 650;
+}
+.git-commit-detail > .actions {
+  float: right;
+  margin: 0 0 8px 16px;
 }
 .git-diff {
   display: grid;
-  grid-template-columns: minmax(180px, 1fr) 3fr;
-  gap: 12px;
+  clear: both;
+  grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
 }
 .git-file {
   flex-direction: row;
   gap: 6px;
-  padding: 3px 4px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
-.git-file.active {
+.git-file:hover {
   background: var(--surface-2);
+}
+.git-file.active {
+  background: var(--surface-hover);
 }
 .git-file-path {
   flex: 1;
@@ -154,7 +236,9 @@
   color: var(--danger);
 }
 .git-diff-pane {
-  min-height: 320px;
+  display: flex;
+  flex-direction: column;
+  height: max(420px, calc(100dvh - 420px));
   min-width: 0;
 }
 
@@ -172,7 +256,7 @@
   margin: 0;
 }
 .git-new-branch {
-  margin-bottom: 12px;
+  padding: 16px 20px;
 }
 .git-branch-table {
   width: 100%;
@@ -182,8 +266,46 @@
 .git-branch-table th,
 .git-branch-table td {
   text-align: left;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--border);
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.git-branch-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.git-branch-table thead {
+  background: var(--surface-2);
+}
+.git-branch-table thead th {
+  padding-block: 8px;
+}
+.git-branch-table .git-branch-actions {
+  display: table-cell;
+  text-align: right;
+}
+.git-branch-actions > * {
+  vertical-align: middle;
+}
+.git-branch-actions > * + * {
+  margin-left: 8px;
+}
+.git-branch-table-card {
+  overflow: hidden;
+}
+.git-new-branch .input {
+  flex: 0 1 340px;
+}
+.git-new-branch label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 8px;
+}
+.git-branch-actions .input {
+  width: 190px;
+}
+.git-branches {
+  display: grid;
+  gap: 16px;
 }
 .git-backups {
   list-style: none;
@@ -200,14 +322,18 @@
 
 .chip {
   display: inline-block;
-  padding: 1px 6px;
-  border-radius: var(--radius-xs);
-  border: 1px solid var(--border-subtle);
-  background: var(--surface-1);
+  padding: 1px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
   color: var(--text-muted);
   font-size: var(--text-xs);
   line-height: 1.5;
   text-decoration: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .chip-working {
   color: var(--accent);
@@ -231,8 +357,14 @@
 
 .git-release {
   display: grid;
-  gap: 12px;
-  max-width: 760px;
+  gap: 16px;
+  width: 100%;
+  max-width: 820px;
+  margin-inline: auto;
+  padding: 24px;
+}
+.git-release section p {
+  margin: 0;
 }
 .git-release-field {
   display: grid;
@@ -349,12 +481,19 @@
   }
 
   .git-branch-table tr {
-    padding: 8px 0;
-    border-bottom: 1px solid var(--border);
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
   }
 
-  .git-branch-table td {
+  .git-branch-table tr:last-child {
+    border-bottom: 0;
+  }
+
+  .git-branch-table td,
+  .git-branch-table .git-branch-actions {
+    display: block;
     padding: 2px 0;
     border-bottom: 0;
+    text-align: left;
   }
 }

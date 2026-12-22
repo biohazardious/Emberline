@@ -25,6 +25,7 @@ import {
 } from '../projectPaths';
 import { projectRollup } from '../projectRollup';
 import { BrandLogo } from './BrandLogo';
+import { ProjectTile } from './ProjectTile';
 import { StatusMark } from './RunStatus';
 import './sidebar/sidebar.css';
 import { t } from '../i18n';
@@ -209,25 +210,29 @@ export function AppSidebar({
                 // Another project opens on the page you are on; the open one goes to its tasks.
                 href={(p.id !== inProject && switchProjectPath(location, p.id)) || projectPath(p.id)}
                 label={p.name}
-                icon={<StatusMark kind={kind ?? 'done'} />}
+                icon={<ProjectTile name={p.name} />}
                 current={false}
               >
+                {kind && <StatusMark kind={kind} />}
                 <span className="sr-only">{kind ? t(RUN_STATUS_LABELS[kind]) : t('Nothing open')}</span>
               </NavLink>
-              {open &&
-                PROJECT_PAGES.map((page) => {
-                  const Icon = PAGE_ICONS[page.id];
-                  return (
-                    <NavLink
-                      key={page.id}
-                      sub
-                      href={projectPath(p.id, page.id)}
-                      label={page.label}
-                      icon={<Icon className="icon" aria-hidden />}
-                      current={location === projectPath(p.id, page.id) || pageInside(location) === page.id}
-                    />
-                  );
-                })}
+              {open && (
+                <div className="sidebar-group sidebar-pages">
+                  {PROJECT_PAGES.map((page) => {
+                    const Icon = PAGE_ICONS[page.id];
+                    return (
+                      <NavLink
+                        key={page.id}
+                        sub
+                        href={projectPath(p.id, page.id)}
+                        label={page.label}
+                        icon={<Icon className="icon" aria-hidden />}
+                        current={location === projectPath(p.id, page.id) || pageInside(location) === page.id}
+                      />
+                    );
+                  })}
+                </div>
+              )}
             </div>
           );
         })}

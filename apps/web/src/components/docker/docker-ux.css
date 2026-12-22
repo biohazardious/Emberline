@@ -104,22 +104,6 @@
   font-weight: 500;
 }
 
-.docker-ux-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 32px 16px;
-  text-align: center;
-  color: var(--muted);
-}
-
-.docker-ux-empty p {
-  margin: 0;
-  max-width: 56ch;
-  font-size: var(--text-sm);
-}
-
 .docker-ux-done {
   margin: 0;
   font-size: var(--text-xs);
@@ -164,19 +148,16 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.docker-ux-projects {
-  gap: 8px;
-}
-
 .docker-ux-project {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
+  padding: 14px 0;
   min-width: 0;
+}
+
+.docker-ux-project + .docker-ux-project {
+  border-top: 1px solid var(--line);
 }
 
 .docker-ux-project-bar {
@@ -218,7 +199,7 @@
   flex-direction: column;
   gap: 8px;
   padding-top: 8px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
   min-width: 0;
 }
 

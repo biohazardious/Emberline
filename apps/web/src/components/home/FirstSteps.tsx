@@ -87,7 +87,7 @@ export function FirstSteps({
   return (
     <section className="first-steps" aria-labelledby="first-steps">
       <h2 id="first-steps">{t('Three steps to your first task')}</h2>
-      <ol>
+      <ol className="ui-card">
         {steps.map((step, i) => (
           <li
             key={step.title}
