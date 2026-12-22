@@ -1,5 +1,6 @@
 # Lint, typecheck, test, secret scan, the supply-chain gate and the end-to-end tests (smoke + isolation +
-# Playwright) on every push and pull request. No image is published unless all of them pass.
+# Playwright) on every push to main and every version tag, not on pull requests: run `make ci` and
+# `make e2e` for those. No image is published unless all of them pass.
 # Pushes to main publish the images as `edge`; a version tag (v0.1.0) publishes them as `0.1.0`,
 # `0.1` and `latest` and creates a GitHub release from that version's CHANGELOG section.
 #
@@ -15,8 +16,6 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -94,7 +93,7 @@ jobs:
       # Keyless cosign signing: the workflow's OIDC token gets the Fulcio certificate.
       id-token: write
     env:
-      PUSH: ${{ github.event_name != 'pull_request' }}
+      PUSH: true
     steps:
       # Full history with tags: the upgrade job reads the 0.5, 0.6 and 0.7 releases' compose files and migrations.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
