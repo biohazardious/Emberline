@@ -458,12 +458,11 @@ await scenario('local models: a task goes through its checks without the cloud',
   await page.getByRole('link', { name: 'Activity', exact: true }).click();
   await page.getByText('Done on your own server.').waitFor();
   await page.getByText(/^Read [\d,]+ tokens and wrote/).waitFor();
-  const run = await latestRun((await ticketByTitle(title)).id);
-  await until(
-    async () =>
-      JSON.stringify((await api('GET', `/api/runs/${run.id}`)).json).includes('Reviewed on your own'),
-    'the review did not come from the model server',
-  );
+  // Started by hand, so the second agent is asked by hand too; it works on the same server.
+  await openChanges(page, title);
+  await page.getByRole('button', { name: 'More for these changes' }).click();
+  await page.getByRole('menuitem', { name: 'Have another agent review it' }).click();
+  await page.getByText(/asks for no changes\. Its review is with the checks\./).waitFor({ timeout: 60_000 });
   await mergeRun(page, title);
   await seeInColumn(page, title, 'done');
   assert.equal(await mainFile(project.id, 'local.txt'), 'made on your own server\n');
