@@ -19,6 +19,9 @@ Makefile
 backups
 docs
 deploy
-e2e
+e2e/*
+# The stand-ins core tests use too; no image contains them.
+!e2e/fake-models.mjs
+!e2e/fake-opencode.mjs
 .playwright-mcp
 *.md
