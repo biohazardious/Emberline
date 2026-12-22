@@ -1,5 +1,6 @@
 /** API contracts: live events (`/api/events` WebSocket). */
 import { z } from 'zod';
+import { Away } from './away.js';
 import { Notice } from './notices.js';
 import { Run } from './runs.js';
 import { SchedulerState } from './scheduler.js';
@@ -28,6 +29,8 @@ export const ServerEvent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('project_notice'), notice: ProjectNotice }),
   /** The notices changed: the whole current list. */
   z.object({ type: z.literal('notices'), notices: z.array(Notice) }),
+  /** The absence that Home reports changed. */
+  z.object({ type: z.literal('away'), away: Away.nullable() }),
   /** The model catalog changed (a read, a refresh, an id added or removed): fetch `/api/models` again. */
   z.object({ type: z.literal('models') }),
 ]);
@@ -38,5 +41,7 @@ export const ClientPresenceMessage = z.object({
   type: z.literal('presence'),
   visible: z.boolean(),
   runId: z.string().min(1).nullable(),
+  /** Whether a person opened the page or did something on it since the last message. */
+  active: z.boolean().optional(),
 });
 export type ClientPresenceMessage = z.infer<typeof ClientPresenceMessage>;
