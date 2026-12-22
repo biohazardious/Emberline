@@ -34,6 +34,7 @@ services:
       # Where the browser opens previews (`http://previews.lan`); unset: the host name you opened Emberline by.
       EMBERLINE_PREVIEW_HOST: ${EMBERLINE_PREVIEW_HOST:-}
       EMBERLINE_METRICS_TOKEN: ${EMBERLINE_METRICS_TOKEN:-}
+      EMBERLINE_INSTANCE_NAME: ${EMBERLINE_INSTANCE_NAME:-}
       # Key for the secrets stored in the database (32 bytes, base64); unset: core creates /data/secrets.key.
       EMBERLINE_SECRETS_KEY: ${EMBERLINE_SECRETS_KEY:-}
       # Shows host paths of build outputs when EMBERLINE_WORKSPACES is a host path.

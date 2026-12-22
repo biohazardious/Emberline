@@ -27,4 +27,15 @@ describe('useAttention', () => {
     await view.rerender(createElement(Probe, { runs: [testRun('b')] }));
     expect(document.title).toBe('Emberline');
   });
+
+  it('starts the tab title of a named install with its name', async () => {
+    const Named = ({ runs }: { runs: Run[] }) => {
+      useAttention(runs, 'Test');
+      return null;
+    };
+    const view = await renderDom(createElement(Named, { runs: [asks('a')] }));
+    expect(document.title).toBe('(1) Test · Emberline');
+    await view.rerender(createElement(Named, { runs: [] }));
+    expect(document.title).toBe('Test · Emberline');
+  });
 });

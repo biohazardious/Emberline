@@ -482,6 +482,30 @@ describe('auth', () => {
     expect((await t.app.inject({ url: '/api/projects', headers: { cookie: auth } })).statusCode).toBe(200);
   });
 
+  it('a named install keeps its sign-in apart from another one on the same host', async () => {
+    expect(loadConfig({}).instanceName).toBeUndefined();
+    expect(loadConfig({ EMBERLINE_INSTANCE_NAME: '  Test  ' }).instanceName).toBe('Test');
+    t = await createTestApp({ instanceName: 'Test' });
+    const state = await t.app.inject({ url: '/api/auth/state' });
+    expect(state.json()).toMatchObject({ setupRequired: true, instanceName: 'Test' });
+    const res = await t.app.inject({
+      method: 'POST',
+      url: '/api/auth/setup',
+      headers: CSRF,
+      payload: { password: 'the right password', setupToken: TEST_SETUP_TOKEN },
+    });
+    expect(res.statusCode).toBe(200);
+    // Browsers send cookies to every port of a host: under the usual name this would replace the other's.
+    expect(res.cookies).toHaveLength(1);
+    const [cookie] = res.cookies;
+    expect(cookie!.name).toMatch(/^emberline_session_[0-9a-f]{8}$/);
+    const { app } = t;
+    const projects = (name: string) =>
+      app.inject({ url: '/api/projects', headers: { cookie: `${name}=${cookie!.value}` } });
+    expect((await projects(cookie!.name)).statusCode).toBe(200);
+    expect((await projects('emberline_session')).statusCode).toBe(401);
+  });
+
   it('closes open WebSockets when their session logs out (S18)', async () => {
     t = await createTestApp();
     const cookie = await setupAndLogin(t.app);

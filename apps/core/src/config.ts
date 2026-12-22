@@ -38,6 +38,8 @@ export interface CoreConfig {
    * `trustProxy`). Default true; `EMBERLINE_SESSION_BIND_IP=false` turns it off.
    */
   sessionBindIp?: boolean;
+  /** Shown beside the logo; it also gives the session cookie a name of its own (EMBERLINE_INSTANCE_NAME). */
+  instanceName?: string;
   /**
    * Host names of Emberline's own containers (compose services `runner`, `ops`, `docker`): a session
    * cookie that arrives from their addresses is refused. `EMBERLINE_CONTAINER_HOSTS`, comma list.
@@ -234,6 +236,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CoreConfig {
     trustProxy: env.EMBERLINE_TRUST_PROXY === 'true',
     sessionTtlMs: Number(env.EMBERLINE_SESSION_TTL_DAYS ?? 30) * 86_400_000,
     sessionBindIp: env.EMBERLINE_SESSION_BIND_IP?.trim().toLowerCase() !== 'false',
+    instanceName: env.EMBERLINE_INSTANCE_NAME?.trim().slice(0, 20).trim() || undefined,
     containerHosts: (env.EMBERLINE_CONTAINER_HOSTS ?? 'runner,ops,docker')
       .split(',')
       .map((h) => h.trim())

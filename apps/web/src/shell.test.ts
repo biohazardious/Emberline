@@ -161,6 +161,15 @@ describe('the phone bars', () => {
     expect(labels(container, '[aria-current="page"]')).toEqual(['Projects', 'Code']);
   });
 
+  it('says which install this is, only when it has a name', async () => {
+    const bar = (instanceName?: string) =>
+      createElement(PhoneTabBar, { location: '/', needsYou: 0, running: 0, instanceName });
+    const { container, rerender } = await renderDom(bar('Test'));
+    expect(labels(container, '.instance-badge')).toEqual(['Test']);
+    await rerender(bar());
+    expect(labels(container, '.instance-badge')).toEqual([]);
+  });
+
   const projectNav = (location: string) =>
     renderDom(createElement(PhoneProjectNav, { location, projects: [alpha, beta] }), { path: location });
 

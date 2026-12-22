@@ -25,6 +25,7 @@ import {
 } from '../projectPaths';
 import { projectRollup } from '../projectRollup';
 import { BrandLogo } from './BrandLogo';
+import { InstanceBadge } from './InstanceBadge';
 import { ProjectTile } from './ProjectTile';
 import { StatusMark } from './RunStatus';
 import './sidebar/sidebar.css';
@@ -95,6 +96,7 @@ export function AppSidebar({
   running,
   onNewTask,
   onOpenCommandPalette,
+  instanceName,
 }: {
   collapsed: boolean;
   onToggleCollapse: () => void;
@@ -108,6 +110,7 @@ export function AppSidebar({
   running: number;
   onNewTask: () => void;
   onOpenCommandPalette: () => void;
+  instanceName?: string;
 }) {
   const inProject = projectIdFromPath(location);
   const collapseLabel = collapsed ? t('Expand sidebar') : t('Collapse sidebar');
@@ -122,6 +125,7 @@ export function AppSidebar({
         <span className="brand">
           <BrandLogo size={24} />
           <span className="brand-name">{t('Emberline')}</span>
+          <InstanceBadge name={instanceName} />
           {system?.version && <span className="brand-version">v{system.version}</span>}
         </span>
         {updatesAvailable > 0 && (

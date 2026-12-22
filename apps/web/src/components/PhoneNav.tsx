@@ -4,6 +4,7 @@ import { Link } from 'wouter';
 import { usePageProjectId } from '../hooks/pageProject';
 import { pageInside, PROJECT_PAGES, projectPath } from '../projectPaths';
 import { NeedsYouCount, RunningCount } from './AppSidebar';
+import { InstanceBadge } from './InstanceBadge';
 import { t } from '../i18n';
 
 /** The sidebar's four destinations as a bar at the bottom of a phone screen. */
@@ -11,14 +12,17 @@ export function PhoneTabBar({
   location,
   needsYou,
   running,
+  instanceName,
 }: {
   location: string;
   needsYou: number;
   running: number;
+  instanceName?: string;
 }) {
   const current = (on: boolean) => (on ? 'page' : undefined);
   return (
     <nav className="phone-tabs" aria-label={t('Main')}>
+      <InstanceBadge name={instanceName} />
       <Link href="/" aria-current={current(location === '/')}>
         <House className="icon" aria-hidden />
         <span>

@@ -8,7 +8,7 @@ import {
   type SessionIssued,
   SetupBody,
 } from '@emberline/protocol';
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
 import { hash, verify } from '@node-rs/argon2';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -19,9 +19,15 @@ import type { PtydBridge } from '../ptyd-bridge.js';
 import { ContainerAddresses } from './container-addresses.js';
 import { SessionStore } from './sessions.js';
 
-export const SESSION_COOKIE = 'emberline_session';
-/** Over HTTPS the cookie carries the `__Host-` prefix: Secure, host-only, path `/` (S18). */
-export const SECURE_SESSION_COOKIE = `__Host-${SESSION_COOKIE}`;
+/**
+ * Browsers send a cookie to every port of its host, so a named install (EMBERLINE_INSTANCE_NAME) beside
+ * another one has a cookie of its own: signing in to one leaves the sign-in to the other alone.
+ */
+function sessionCookieName(instanceName: string | undefined): string {
+  if (!instanceName) return 'emberline_session';
+  return `emberline_session_${createHash('sha256').update(instanceName).digest('hex').slice(0, 8)}`;
+}
+
 const PASSWORD_KEY = 'auth.passwordHash';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const PUBLIC_ROUTES = new Set([
@@ -95,6 +101,9 @@ export function registerAuth(
   { db, config, ptyd }: { db: Db; config: CoreConfig; ptyd: PtydBridge },
 ): SessionStore {
   const store = new SessionStore(db, config.sessionTtlMs);
+  const plainCookie = sessionCookieName(config.instanceName);
+  /** Over HTTPS the cookie carries the `__Host-` prefix: Secure, host-only, path `/` (S18). */
+  const secureCookie = `__Host-${plainCookie}`;
   store.purgeExpired();
   const failures = new Map<string, { count: number; since: number }>();
 
@@ -106,7 +115,7 @@ export function registerAuth(
   }
 
   const sessionToken = (request: FastifyRequest) =>
-    request.cookies[SECURE_SESSION_COOKIE] ?? request.cookies[SESSION_COOKIE];
+    request.cookies[secureCookie] ?? request.cookies[plainCookie];
 
   // Cookies ignore ports: a browser sends the session cookie to every preview server on Emberline's
   // host, where agent-written code runs and could replay it to core (from the runner over
@@ -142,13 +151,13 @@ export function registerAuth(
   const issueSession = (request: FastifyRequest, reply: FastifyReply): string => {
     // This browser's previous session (address changed, from before the key, or still live) ends
     // here, with its WebSockets: whoever gets that address next cannot use its cookie.
-    store.revoke(request.cookies[SECURE_SESSION_COOKIE]);
-    store.revoke(request.cookies[SESSION_COOKIE]);
+    store.revoke(request.cookies[secureCookie]);
+    store.revoke(request.cookies[plainCookie]);
     const { token, key, expiresAt } = store.create(request.headers['user-agent'], request.ip);
     // HTTPS is detected per request (X-Forwarded-Proto counts with EMBERLINE_TRUST_PROXY), so a TLS
     // proxy gets Secure cookies without extra configuration; plain-HTTP LAN access keeps working.
     const secure = config.secureCookies || request.protocol === 'https';
-    reply.setCookie(secure ? SECURE_SESSION_COOKIE : SESSION_COOKIE, token, {
+    reply.setCookie(secure ? secureCookie : plainCookie, token, {
       httpOnly: true,
       sameSite: 'lax',
       secure,
@@ -226,6 +235,7 @@ export function registerAuth(
     return {
       setupRequired: getSetting<string>(db, PASSWORD_KEY) === undefined,
       authenticated: session === 'ok',
+      ...(config.instanceName ? { instanceName: config.instanceName } : {}),
       ...(session === 'address_changed' ? { signedOut: ADDRESS_CHANGED_MESSAGE } : {}),
       ...(session === 'key_missing' ? { signedOut: SESSION_KEY_MISSING_MESSAGE } : {}),
     };
@@ -314,9 +324,9 @@ export function registerAuth(
 
   app.post('/api/auth/logout', async (request, reply) => {
     store.revoke(sessionToken(request));
-    reply.clearCookie(SESSION_COOKIE, { path: '/' });
-    if (request.cookies[SECURE_SESSION_COOKIE] !== undefined) {
-      reply.clearCookie(SECURE_SESSION_COOKIE, { path: '/', secure: true });
+    reply.clearCookie(plainCookie, { path: '/' });
+    if (request.cookies[secureCookie] !== undefined) {
+      reply.clearCookie(secureCookie, { path: '/', secure: true });
     }
     return { ok: true };
   });

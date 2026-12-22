@@ -30,6 +30,8 @@ import { LanguageChoice } from './components/LanguageChoice';
 import { asSentence } from './forgeAccounts';
 import { turnOffPush } from './push';
 import { BrandLogo } from './components/BrandLogo';
+import { InstanceBadge } from './components/InstanceBadge';
+import { pageTitle } from './hooks/useAttention';
 import { SecurityBanner } from './components/SecurityBanner';
 import { shareInFlight } from './liveAuth';
 import {
@@ -44,6 +46,8 @@ import { switchLanguage, t, tServer } from './i18n';
 
 interface AuthContextValue {
   logout: () => Promise<void>;
+  /** What this install is called, when it has a name. */
+  instanceName?: string;
 }
 
 const AuthContext = createContext<AuthContextValue>({ logout: async () => {} });
@@ -55,6 +59,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string>();
   // Probed once per mount, and only for a sign-in notice.
   const [storageBlocked] = useState(() => storageProbe());
+  const instanceName = state?.instanceName;
+  useEffect(() => {
+    document.title = pageTitle(instanceName);
+  }, [instanceName]);
 
   const refresh = useCallback(async () => {
     try {
@@ -97,10 +105,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
     );
   }
   if (!state) return <div className="splash" aria-busy="true" />;
-  if (state.setupRequired) return <SetupForm onDone={refresh} />;
+  if (state.setupRequired) return <SetupForm onDone={refresh} instanceName={instanceName} />;
   const gate = authGateState(state, getSessionKey(), storageBlocked);
-  if (!gate.signedIn) return <LoginForm onDone={refresh} notice={gate.notice} />;
-  return <AuthContext.Provider value={{ logout }}>{children}</AuthContext.Provider>;
+  if (!gate.signedIn) return <LoginForm onDone={refresh} notice={gate.notice} instanceName={instanceName} />;
+  return <AuthContext.Provider value={{ logout, instanceName }}>{children}</AuthContext.Provider>;
 }
 
 const FEATURES = [
@@ -129,10 +137,12 @@ const FEATURES = [
 function AuthLayout({
   title,
   subtitle,
+  instanceName,
   children,
 }: {
   title: string;
   subtitle?: string;
+  instanceName?: string;
   children: ReactNode;
 }) {
   return (
@@ -144,6 +154,7 @@ function AuthLayout({
             <div className="auth-logo">
               <BrandLogo size={40} />
               <span>{t('Emberline')}</span>
+              <InstanceBadge name={instanceName} />
             </div>
             <p className="auth-tagline">{t('Self-hosted AI coding factory.')}</p>
             <ul className="auth-features">
@@ -167,6 +178,7 @@ function AuthLayout({
             <div className="auth-card-logo">
               <BrandLogo size={30} />
               <span>{t('Emberline')}</span>
+              <InstanceBadge name={instanceName} />
             </div>
             <header>
               <h1>{title}</h1>
@@ -309,7 +321,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
   );
 }
 
-function SetupForm({ onDone }: { onDone: () => Promise<void> }) {
+function SetupForm({ onDone, instanceName }: { onDone: () => Promise<void>; instanceName?: string }) {
   const [setupToken, setSetupToken] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -348,7 +360,11 @@ function SetupForm({ onDone }: { onDone: () => Promise<void> }) {
   };
 
   return (
-    <AuthLayout title={t('Set up Emberline')} subtitle={t('Claim this server and set the admin password.')}>
+    <AuthLayout
+      title={t('Set up Emberline')}
+      subtitle={t('Claim this server and set the admin password.')}
+      instanceName={instanceName}
+    >
       <form className="form auth-form" onSubmit={(e) => void submit(e)}>
         {/* Single-user app: a fixed username lets password managers file the credential. */}
         <input type="text" name="username" autoComplete="username" value="admin" readOnly hidden />
@@ -445,7 +461,15 @@ function SetupForm({ onDone }: { onDone: () => Promise<void> }) {
   );
 }
 
-function LoginForm({ onDone, notice }: { onDone: () => Promise<void>; notice?: string }) {
+function LoginForm({
+  onDone,
+  notice,
+  instanceName,
+}: {
+  onDone: () => Promise<void>;
+  notice?: string;
+  instanceName?: string;
+}) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -471,7 +495,7 @@ function LoginForm({ onDone, notice }: { onDone: () => Promise<void>; notice?: s
   };
 
   return (
-    <AuthLayout title={t('Sign in')} subtitle={t('Enter the admin password.')}>
+    <AuthLayout title={t('Sign in')} subtitle={t('Enter the admin password.')} instanceName={instanceName}>
       <form className="form auth-form" onSubmit={(e) => void submit(e)}>
         {/* Single-user app: a fixed username lets password managers file the credential. */}
         <input type="text" name="username" autoComplete="username" value="admin" readOnly hidden />

@@ -2,19 +2,25 @@ import type { Run } from '@emberline/protocol';
 import { useEffect, useMemo } from 'react';
 import { needsYouRuns } from '../homeGroups';
 
-const BASE_TITLE = 'Emberline';
+/** The browser tab's title; a named install starts with its name, as tabs cut off the end. */
+export const pageTitle = (instanceName?: string) =>
+  instanceName ? `${instanceName} · Emberline` : 'Emberline';
 
 /**
  * The runs that need you in every project, oldest first. Keeps the tab title and favicon badge in
  * sync. Notifications come from the server (Web Push, ntfy, webhook), which knows what was seen.
  */
-export function useAttention(runs: Run[] | undefined): { items: Run[]; count: number } {
+export function useAttention(
+  runs: Run[] | undefined,
+  instanceName?: string,
+): { items: Run[]; count: number } {
   const items = useMemo(() => needsYouRuns(runs ?? []), [runs]);
   const count = items.length;
   useEffect(() => {
-    document.title = count > 0 ? `(${count}) ${BASE_TITLE}` : BASE_TITLE;
+    const title = pageTitle(instanceName);
+    document.title = count > 0 ? `(${count}) ${title}` : title;
     setFaviconBadge(count > 0);
-  }, [count]);
+  }, [count, instanceName]);
 
   return { items, count };
 }

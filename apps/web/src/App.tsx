@@ -61,7 +61,7 @@ export function App() {
 }
 
 function Shell() {
-  const { logout } = useAuth();
+  const { logout, instanceName } = useAuth();
   const [location, navigate] = useLocation();
   const search = useSearch();
   useTrackPageViews();
@@ -88,7 +88,7 @@ function Shell() {
 
   const projectList = useMemo(() => projects.data ?? [], [projects.data]);
   const openRun = useCallback((run: Run) => navigate(runPath(run.id)), [navigate]);
-  const attention = useAttention(runs);
+  const attention = useAttention(runs, instanceName);
   const runningCount = useMemo(() => liveRuns(runs ?? []).length, [runs]);
   useEffect(() => onNotificationOpen(navigate), [navigate]);
   const openNewTask = useCallback((preset: TaskPreset = {}) => setNewTask(preset), []);
@@ -120,6 +120,7 @@ function Shell() {
         <LiveEvents />
         <Toasts />
         <AppSidebar
+          instanceName={instanceName}
           collapsed={collapsed}
           onToggleCollapse={() => setCollapsed((c) => !c)}
           location={location}
@@ -207,7 +208,12 @@ function Shell() {
             </main>
           </div>
         </div>
-        <PhoneTabBar location={location} needsYou={attention.count} running={runningCount} />
+        <PhoneTabBar
+          location={location}
+          needsYou={attention.count}
+          running={runningCount}
+          instanceName={instanceName}
+        />
 
         <ProjectWizard
           open={wizardOpen}

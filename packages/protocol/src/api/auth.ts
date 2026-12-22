@@ -6,6 +6,8 @@ export const AuthState = z.object({
   authenticated: z.boolean(),
   /** Why a session cookie the browser holds no longer signs it in (e.g. its network address changed). */
   signedOut: z.string().optional(),
+  /** What this install is called (EMBERLINE_INSTANCE_NAME), to tell two of them apart. */
+  instanceName: z.string().optional(),
 });
 export type AuthState = z.infer<typeof AuthState>;
 

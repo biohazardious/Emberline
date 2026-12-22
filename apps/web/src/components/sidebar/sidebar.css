@@ -184,6 +184,11 @@
   display: none;
 }
 
+.sidebar-collapsed .brand {
+  flex-direction: column;
+  max-width: 100%;
+}
+
 .sidebar-collapsed .sidebar-top {
   flex-direction: column;
   padding: 0;
@@ -279,12 +284,23 @@
   }
 
   .phone-tabs {
+    position: relative;
     flex: none;
     display: grid;
     grid-template-columns: repeat(4, auto);
     justify-content: space-around;
     border-top: 1px solid var(--border);
     background: var(--bg-elevated);
+  }
+
+  /* On the bar's top edge, where it takes no room from the page or the bar. */
+  .phone-tabs .instance-badge {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% - 4px);
+    transform: translateX(-50%);
+    max-width: 60%;
+    pointer-events: none;
   }
 
   /* One row, icon beside its name: as low as a finger still hits well. */
