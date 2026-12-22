@@ -23,3 +23,18 @@ description = "Fake forge token in the forge-accounts web test"
 condition = "AND"
 paths = ['''(^|/)apps/web/src/forgeAccounts\.test\.ts$''']
 regexes = ['''ghp_secret123''']
+
+# The public example of RFC 8291, section 5, in the Web Push encryption test.
+[[allowlists]]
+description = "RFC 8291 example secret in the web push test"
+condition = "AND"
+paths = ['''(^|/)apps/core/src/web-push\.test\.ts$''']
+regexes = ['''BTBZMqHH6r4Tts7J_aSIgg''']
+
+# Invented keys that the test of masking secrets in a run's activity masks.
+[[allowlists]]
+description = "Invented keys in the secret-masking test"
+condition = "AND"
+regexTarget = "match"
+paths = ['''(^|/)apps/core/src/run-timeline\.test\.ts$''']
+regexes = ['''abc123def456''', '''BEGIN RSA PRIVATE KEY-----\\nAAAA\\n-----END''']
