@@ -219,7 +219,9 @@ export function TerminalView({ terminalId, compact = false, autoFocus = true, wa
       dataSub.dispose();
       resizeSub.dispose();
       ws?.close();
-      term.dispose();
+      // xterm measures itself once in a timer it sets while it opens and never clears: leaving the page
+      // before that timer ran would make it read a renderer that is gone.
+      setTimeout(() => term.dispose());
     };
   }, [terminalId, compact, autoFocus, watch]);
 
