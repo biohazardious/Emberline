@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
-import { SearchInput } from '../BoardFilterBar';
+import { SearchInput } from '../ui/SearchInput';
 import { ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
 import { describeFileType, FileTypeIcon, formatBytes, getFileDownloadUrl } from './fileTypes';
 

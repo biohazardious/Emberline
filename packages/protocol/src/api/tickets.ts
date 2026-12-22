@@ -41,7 +41,7 @@ export const TicketExternal = z.object({
   labels: z.array(z.string()),
   /**
    * Label sync imported it from an author not in trustedAuthors: automatic dispatch (Backlog
-   * auto-pickup, Run pipeline, chains) skips it until a person moves or edits the ticket.
+   * automatic starts, chains) skips it until a person moves or edits the ticket.
    */
   triage: z.boolean().default(false),
 });

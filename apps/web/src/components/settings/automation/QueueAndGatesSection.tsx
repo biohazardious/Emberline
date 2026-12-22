@@ -70,14 +70,14 @@ export function QueueAndGatesSection({
         </header>
         <div className="settings-group-rows">
           <SettingRow
-            label="Start ready tickets"
-            summary="Starts the highest-priority Ready ticket when the previous specialist finishes."
-            details="Dispatches the next unblocked ticket in the Ready column as soon as a project slot frees up."
+            label="Start ready tasks automatically"
+            summary="Lets a project start its ready tasks when the switch on its board is on."
+            details="With the switch on, the next ready task starts as soon as the project has room, highest priority first."
             control={
               <Switch
                 checked={draft.autoPickupReady}
                 onChange={(autoPickupReady) => onChangeDraft({ autoPickupReady })}
-                ariaLabel="Start ready tickets"
+                ariaLabel="Start ready tasks automatically"
               />
             }
           />
@@ -119,7 +119,7 @@ export function QueueAndGatesSection({
           <SettingRow
             label="Daily run budget per project"
             htmlFor="setting-daily-budget"
-            summary="Stops auto-dispatch once this many runs started in the last 24 hours."
+            summary="Stops automatic starts once this many runs started in the last 24 hours."
             details="Clamped between 0 and 1000 (0 = unlimited). Manual starts are not limited by the budget."
             control={
               <input

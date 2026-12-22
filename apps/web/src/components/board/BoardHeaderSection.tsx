@@ -1,69 +1,24 @@
 import type { Ticket, TicketExportFormat } from '@emberline/protocol';
-import { Download, FileText, FolderGit2, Play, Sparkles } from 'lucide-react';
+import { Download, FolderGit2, ListChecks, Sparkles } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'wouter';
 import { api, errorMessage } from '../../api';
-import { useFactorySettings } from '../../hooks/useFactorySettings';
+import { useAutoStart } from '../../hooks/useAutoStart';
 import { useNewTask } from '../../newTask';
-import { startableCount } from '../../ticketDeps';
-import { toastInfo } from '../../toast';
 import { BOARD_COLUMNS } from '../BoardCard';
 import { BoardExportMenu } from '../BoardExportMenu';
-import { BoardFilterBar } from '../BoardFilterBar';
-import { SectionState } from '../SectionState';
-import { HelpHint } from '../ui/HelpHint';
 import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
 import { PageHeader } from '../ui/PageHeader';
+import { SearchInput } from '../ui/SearchInput';
 import { Switch } from '../ui/Switch';
 import type { BoardCtx } from './boardMeta';
-import './board-ux.css';
 
-export function BoardHeaderSection({
-  ctx,
-  standaloneLoading,
-  standaloneError,
-  onRetry,
-}: {
-  ctx: BoardCtx;
-  standaloneLoading?: boolean;
-  standaloneError?: unknown;
-  onRetry?: () => void | Promise<void>;
-}) {
-  const {
-    projectId,
-    project,
-    tickets,
-    latestRun,
-    canSeed,
-    bulkSelection,
-    autoStart,
-    toggleAutoStart,
-    filter,
-    filterActive,
-    filteredCount,
-    updateFilter,
-    openBlueprint,
-    openImport,
-    patchTicket,
-    setError,
-  } = ctx;
-  const autoPickup = useFactorySettings(false).data?.autoPickupBacklog ?? false;
-  const startable = startableCount(tickets ?? [], autoPickup);
+export function BoardHeaderSection({ ctx }: { ctx: BoardCtx }) {
+  const { projectId, project, tickets, canSeed, bulkSelection, patchTicket, setError } = ctx;
   const newTask = useNewTask();
-  const [starting, setStarting] = useState(false);
   const [seeding, setSeeding] = useState(false);
   const [exportFormat, setExportFormat] = useState<TicketExportFormat | null>(null);
-
-  if (standaloneLoading || standaloneError !== undefined) {
-    return (
-      <SectionState
-        loading={standaloneLoading}
-        error={standaloneError}
-        onRetry={onRetry}
-        loadingText="Loading board header…"
-        errorPrefix="Could not load project details"
-      />
-    );
-  }
+  const total = tickets?.length ?? 0;
 
   const seedTickets = async () => {
     setSeeding(true);
@@ -78,80 +33,48 @@ export function BoardHeaderSection({
     }
   };
 
-  const startReady = async () => {
-    setStarting(true);
-    setError(undefined);
-    try {
-      await api(`/api/projects/${projectId}/run-pipeline`, 'POST', {});
-      toastInfo('Ready tasks start in dependency order.');
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setStarting(false);
-    }
-  };
-
-  const moreItems: MoreMenuItem[] = [];
+  const items: MoreMenuItem[] = [];
+  if (total > 0) {
+    items.push({
+      id: 'board-select-mode',
+      label: bulkSelection.active ? 'Stop selecting' : 'Select tasks',
+      description: 'Move, prioritise or delete several at once',
+      icon: <ListChecks className="icon" aria-hidden />,
+      onSelect: () => bulkSelection.setActive(!bulkSelection.active),
+    });
+  }
   if (project) {
-    moreItems.push(
-      {
-        id: 'start-ready',
-        label:
-          startable > 0 ? `Start ${startable} ready task${startable === 1 ? '' : 's'}` : 'Start ready tasks',
-        description: startable > 0 ? 'In dependency order' : 'No task is ready to start',
-        icon: <Play className="icon" aria-hidden />,
-        disabled: startable === 0 || starting,
-        onSelect: () => void startReady(),
-      },
-      {
-        id: 'open-project-md',
-        label: 'Open PROJECT.md',
-        icon: <FileText className="icon" aria-hidden />,
-        onSelect: openBlueprint,
-      },
+    items.push(
       {
         id: 'import-issues',
         label: 'Import issues',
         icon: <FolderGit2 className="icon" aria-hidden />,
-        onSelect: openImport,
+        onSelect: ctx.openImport,
       },
-      {
-        id: 'export-csv',
-        label: 'Export CSV',
+      ...(['csv', 'json'] as const).map((format) => ({
+        id: `export-${format}`,
+        label: `Export ${format.toUpperCase()}`,
         icon: <Download className="icon" aria-hidden />,
-        onSelect: () => setExportFormat('csv'),
-      },
-      {
-        id: 'export-json',
-        label: 'Export JSON',
-        icon: <Download className="icon" aria-hidden />,
-        onSelect: () => setExportFormat('json'),
-      },
+        onSelect: () => setExportFormat(format),
+      })),
     );
   }
   if (canSeed) {
-    moreItems.push({
+    items.push({
       id: 'seed-backlog',
-      label: seeding ? 'Seeding…' : 'Seed starter backlog',
+      label: seeding ? 'Adding…' : 'Add starter tasks',
       icon: <Sparkles className="icon" aria-hidden />,
       disabled: seeding,
       onSelect: () => void seedTickets(),
     });
   }
 
-  const totalCount = tickets?.length ?? 0;
-
   return (
     <PageHeader
       className="board-header"
       title="Board"
-      meta={
-        <span className="muted board-count-badge">
-          {totalCount} {totalCount === 1 ? 'task' : 'tasks'}
-        </span>
-      }
       actions={
-        <div className="board-header-actions">
+        <>
           <button
             type="button"
             className="btn btn-sm btn-primary phone-only"
@@ -159,41 +82,30 @@ export function BoardHeaderSection({
           >
             New task
           </button>
-          <div className="board-auto-start">
-            <Switch
-              id="pipeline-auto-start"
-              checked={autoStart}
-              onChange={() => toggleAutoStart()}
-              label="Auto-start"
-            />
-            <HelpHint topic="auto-start">
-              When enabled, dragging a ticket into In progress automatically starts an agent run.
-            </HelpHint>
-          </div>
-          {totalCount > 0 && (
-            <button
-              id="board-select-mode"
-              type="button"
-              className={`btn btn-sm board-select-btn${bulkSelection.active ? ' active' : ''}`}
-              aria-pressed={bulkSelection.active}
-              onClick={() => bulkSelection.setActive(!bulkSelection.active)}
-            >
-              Select
-            </button>
-          )}
-          {moreItems.length > 0 && <MoreMenu items={moreItems} ariaLabel="Board actions" />}
-        </div>
+          {items.length > 0 && <MoreMenu items={items} ariaLabel="Board actions" />}
+        </>
       }
     >
-      {(totalCount > 0 || filterActive) && (
-        <BoardFilterBar
-          tickets={tickets ?? []}
-          latestRunByTicket={latestRun}
-          filter={filter}
-          shown={filteredCount}
-          onChange={updateFilter}
-        />
-      )}
+      <div className="board-bar">
+        {(total > 0 || ctx.filterActive) && (
+          <SearchInput
+            id="board-search"
+            className="board-search"
+            ariaLabel="Filter tasks"
+            placeholder="Filter by text, status, persona or priority"
+            value={ctx.filter}
+            onChange={ctx.updateFilter}
+          />
+        )}
+        {tickets && (
+          <span className="muted board-total" role="status">
+            {ctx.filterActive
+              ? `${ctx.filteredCount} of ${total} tasks`
+              : `${total} ${total === 1 ? 'task' : 'tasks'}`}
+          </span>
+        )}
+        <AutoStartSwitch projectId={projectId} onError={setError} />
+      </div>
       {project && (
         <BoardExportMenu
           projectId={project.id}
@@ -205,5 +117,46 @@ export function BoardHeaderSection({
         />
       )}
     </PageHeader>
+  );
+}
+
+function AutoStartSwitch({
+  projectId,
+  onError,
+}: {
+  projectId: string;
+  onError: (message: string | undefined) => void;
+}) {
+  const { state, set } = useAutoStart(projectId);
+  const [busy, setBusy] = useState(false);
+  if (!state) return null;
+  if (!state.available) {
+    return (
+      <p className="board-auto-start muted">
+        Automatic starts are off in <Link href="/settings?tab=automation">Settings</Link>.
+      </p>
+    );
+  }
+  const change = async (enabled: boolean) => {
+    setBusy(true);
+    onError(undefined);
+    try {
+      await set(enabled);
+    } catch (err) {
+      onError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="board-auto-start">
+      <Switch
+        id="board-auto-start"
+        checked={state.enabled}
+        disabled={busy}
+        onChange={(enabled) => void change(enabled)}
+        label="Start ready tasks automatically"
+      />
+    </div>
   );
 }

@@ -1,0 +1,170 @@
+import type { Run } from '@emberline/protocol';
+import { type FormEvent, useMemo, useState } from 'react';
+import { Link } from 'wouter';
+import { Ideas } from '../components/plan/Ideas';
+import { MilestoneSection } from '../components/plan/MilestoneSection';
+import { SectionState } from '../components/SectionState';
+import { MoreMenu } from '../components/ui/MoreMenu';
+import { PageHeader } from '../components/ui/PageHeader';
+import { SearchInput } from '../components/ui/SearchInput';
+import { useRuns } from '../hooks/liveData';
+import { useFactorySettings } from '../hooks/useFactorySettings';
+import { type Plan, usePlan } from '../hooks/usePlan';
+import { filterPlan } from '../planFilter';
+import { runPath } from '../projectPaths';
+import '../components/plan/plan.css';
+
+const NEW_MILESTONE = 'new';
+
+/** Where a project's tasks come from: milestones with their tasks, and ideas for more. */
+export function PlanPage({ projectId }: { projectId: string }) {
+  const plan = usePlan(projectId);
+  const { runs } = useRuns();
+  const enabled = useFactorySettings().data?.enabledProviders ?? ['claude'];
+  const [filter, setFilter] = useState('');
+  const latestRun = useMemo(() => {
+    const map = new Map<string, Run>();
+    // Runs arrive newest first.
+    for (const run of runs ?? []) if (run.ticketId && !map.has(run.ticketId)) map.set(run.ticketId, run);
+    return map;
+  }, [runs]);
+
+  if (!plan.plan) {
+    return (
+      <SectionState
+        loading={!plan.loadError}
+        error={plan.loadError}
+        onRetry={plan.retry}
+        loadingText="Loading the plan…"
+        errorPrefix="Could not load the plan"
+      />
+    );
+  }
+  const { milestones, totalItems, completedItems } = plan.plan;
+  const shown = filterPlan(milestones, filter);
+
+  return (
+    <div className="plan-page">
+      <PageHeader
+        title="Plan"
+        actions={
+          <MoreMenu
+            label="Write the plan"
+            ariaLabel="Write the plan"
+            items={[
+              {
+                id: 'plan-from-project',
+                label: 'From PROJECT.md',
+                description: 'At once',
+                disabled: plan.busy !== undefined,
+                onSelect: () => void plan.generate('instant'),
+              },
+              {
+                id: 'plan-from-agent',
+                label: plan.planning ? 'An agent is working on it' : 'With an agent',
+                description: 'Reads the code first; takes a few minutes',
+                disabled: plan.busy !== undefined || plan.planning,
+                onSelect: () => void plan.generate('agent'),
+              },
+            ]}
+          />
+        }
+      >
+        <div className="board-bar">
+          {totalItems > 0 && (
+            <SearchInput
+              className="board-search"
+              ariaLabel="Filter the plan"
+              placeholder="Filter by text, status, persona or priority"
+              value={filter}
+              onChange={setFilter}
+            />
+          )}
+          <span className="muted board-total">
+            {completedItems} of {totalItems} done
+          </span>
+        </div>
+      </PageHeader>
+
+      {plan.planningRun && (
+        <p className="plan-notice" role="status">
+          {plan.planningRun.title?.includes('[Brainstorm]')
+            ? 'An agent is looking for ideas. '
+            : 'An agent is writing the plan. '}
+          <Link href={runPath(plan.planningRun.id)}>Open its run</Link>
+        </p>
+      )}
+      {plan.notice && (
+        <p className="plan-notice" role="status">
+          {plan.notice}
+        </p>
+      )}
+      {plan.error && (
+        <div className="banner banner-error" role="alert">
+          {plan.error}
+        </div>
+      )}
+
+      <AddToPlan plan={plan} />
+
+      {filter.trim() && shown.length === 0 && <p className="muted">Nothing in the plan matches.</p>}
+      {shown.map(({ milestone, items }) => (
+        <MilestoneSection
+          key={milestone.id}
+          projectId={projectId}
+          plan={plan}
+          milestone={milestone}
+          items={items}
+          runs={latestRun}
+          enabled={enabled}
+          removable={milestones.length > 1}
+        />
+      ))}
+
+      <Ideas plan={plan} enabled={enabled} />
+    </div>
+  );
+}
+
+/** A task whose milestone Emberline picks, or a new milestone. */
+function AddToPlan({ plan }: { plan: Plan }) {
+  const [text, setText] = useState('');
+  const [what, setWhat] = useState('auto');
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const title = text.trim();
+    if (!title) return;
+    const added = await (what === NEW_MILESTONE
+      ? plan.addMilestone(title)
+      : plan.addItem({ milestoneId: 'auto', title }));
+    if (!added) return;
+    setText('');
+    setWhat('auto');
+  };
+  return (
+    <form className="plan-add-any" onSubmit={(e) => void submit(e)}>
+      <select
+        className="input"
+        aria-label="What to add"
+        value={what}
+        onChange={(e) => setWhat(e.target.value)}
+      >
+        <option value="auto">Task</option>
+        <option value={NEW_MILESTONE}>Milestone</option>
+      </select>
+      <input
+        id="plan-add"
+        className="input"
+        aria-label={what === NEW_MILESTONE ? 'New milestone' : 'New task'}
+        placeholder={
+          what === NEW_MILESTONE ? 'Name the milestone' : 'Add a task; it goes to the milestone it fits'
+        }
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <button type="submit" className="btn btn-sm" disabled={plan.busy !== undefined || !text.trim()}>
+        Add
+      </button>
+    </form>
+  );
+}

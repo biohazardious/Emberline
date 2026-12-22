@@ -40,6 +40,7 @@ export function registerTicketRoutes(app: FastifyInstance, tickets: TicketServic
 
   app.post<{ Params: { projectId: string } }>('/api/projects/:projectId/tickets', async (request, reply) => {
     const ticket = tickets.create(request.params.projectId, request.body as never);
+    if (ticket.status === 'ready') tickets.madeReady(ticket.projectId);
     reply.code(201);
     return ticket;
   });
@@ -47,17 +48,22 @@ export function registerTicketRoutes(app: FastifyInstance, tickets: TicketServic
   /** One action (move, priority, persona, delete) over up to `BULK_TICKET_LIMIT` tickets. */
   app.post<{ Params: { projectId: string } }>(
     '/api/projects/:projectId/tickets/bulk',
-    async (request): Promise<BulkTicketResult> =>
-      tickets.bulk(request.params.projectId, BulkTicketBody.parse(request.body ?? {})),
+    async (request): Promise<BulkTicketResult> => {
+      const result = tickets.bulk(request.params.projectId, BulkTicketBody.parse(request.body ?? {}));
+      if (result.updated.some((t) => t.status === 'ready')) tickets.madeReady(request.params.projectId);
+      return result;
+    },
   );
 
   app.get<{ Params: { id: string } }>('/api/tickets/:id', async (request): Promise<Ticket> =>
     tickets.get(request.params.id),
   );
 
-  app.patch<{ Params: { id: string } }>('/api/tickets/:id', async (request): Promise<Ticket> =>
-    tickets.update(request.params.id, (request.body ?? {}) as never, { byPerson: true }),
-  );
+  app.patch<{ Params: { id: string } }>('/api/tickets/:id', async (request): Promise<Ticket> => {
+    const ticket = tickets.update(request.params.id, (request.body ?? {}) as never, { byPerson: true });
+    if (ticket.status === 'ready') tickets.madeReady(ticket.projectId);
+    return ticket;
+  });
 
   app.delete<{ Params: { id: string } }>('/api/tickets/:id', async (request) => {
     tickets.remove(request.params.id);

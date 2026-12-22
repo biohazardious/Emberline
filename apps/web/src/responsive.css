@@ -16,36 +16,6 @@
   min-height: calc(100dvh - 84px);
 }
 
-/* The board's column jump bar: phones and narrow tablets only. */
-.mobile-col-nav {
-  display: none;
-}
-
-@media (max-width: 900px) {
-  .mobile-col-nav {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    overflow-x: auto;
-    padding: 2px 0 4px;
-    scrollbar-width: none;
-  }
-
-  .mobile-col-nav::-webkit-scrollbar {
-    display: none;
-  }
-
-  .mobile-col-chip {
-    flex: none;
-    padding: 4px 9px;
-  }
-
-  .board {
-    grid-auto-columns: minmax(250px, 78%);
-    scroll-snap-type: x proximity;
-  }
-}
-
 @media (max-width: 820px) {
   .settings-tabs {
     flex-wrap: nowrap;
@@ -70,22 +40,6 @@
 @media (max-width: 640px) {
   .content {
     padding: 12px;
-  }
-
-  .board {
-    grid-auto-columns: 88%;
-    scroll-snap-type: x mandatory;
-  }
-
-  .board-search,
-  .run-search,
-  .roadmap-search {
-    flex: 1 1 100%;
-    max-width: none;
-  }
-
-  .board-filter-status {
-    margin-left: 0;
   }
 
   .cmd-item {

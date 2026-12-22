@@ -1,95 +1,4 @@
-/* M6 Board, ticket drawer, cards, export menu and issue import dialog styles. */
-
-.board-header {
-  position: relative;
-}
-
-.board-count-badge {
-  font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.board-header-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.board-auto-start {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.board-select-btn.active {
-  color: var(--text);
-  border-color: color-mix(in srgb, var(--ember-1) 45%, var(--border));
-  background: color-mix(in srgb, var(--ember-1) 12%, var(--surface-2));
-}
-
-/* --- Columns & Cards ------------------------------------------------------- */
-
-.board-col-head h2 {
-  font-size: 0.82rem;
-  text-transform: none;
-  letter-spacing: -0.01em;
-}
-
-.board-count {
-  font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.board-empty {
-  font-size: 0.8rem;
-}
-
-.card-key {
-  font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.card-prio {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-
-.card-prio .prio-dot {
-  margin-left: 0;
-}
-
-.card-title {
-  font-size: 0.85rem;
-}
-
-.card-waiting {
-  font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.card-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.card-conflict-note {
-  font-size: 0.8rem;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.card-issue-label,
-.issue-label {
-  font-size: 0.8rem;
-}
+/* The task drawer, the export dialog and the issue import dialog. */
 
 /* --- Export menu / dialog -------------------------------------------------- */
 
@@ -122,24 +31,75 @@
   font-weight: 600;
 }
 
+.board-export {
+  position: relative;
+}
+
+.board-export-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 .board-export-group legend {
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--muted);
   font-size: 0.8rem;
-  text-transform: none;
-  letter-spacing: 0;
+  font-weight: 600;
 }
 
 .board-export-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
   font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.board-export-option:hover {
+  background: var(--surface-2);
+}
+
+.board-export-option input {
+  margin: 0;
+  accent-color: var(--ember-1);
+}
+
+.board-export-option input:focus-visible {
+  outline: 2px solid var(--ember-2);
+  outline-offset: 2px;
+}
+
+.board-export-label {
+  flex: 1;
 }
 
 .board-export-count,
 .board-export-total {
+  color: var(--muted);
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
 }
 
 .board-export-error {
+  margin: 0;
+  color: var(--bad);
   font-size: 0.8rem;
+}
+
+.board-export-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
 }
 
 /* --- Ticket Drawer --------------------------------------------------------- */
@@ -307,10 +267,6 @@
 /* --- Responsive phone layout ----------------------------------------------- */
 
 @media (max-width: 640px) {
-  .board-header-actions {
-    width: 100%;
-  }
-
   .drawer-grid-row {
     flex-direction: column;
     align-items: stretch;

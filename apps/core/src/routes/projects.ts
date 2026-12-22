@@ -53,6 +53,7 @@ import {
   type SdkActionResponse,
   SdkId,
   type SlopAuditReport,
+  SetProjectAutoStartBody,
   SyncWorktreeBody,
   type SyncWorktreeResponse,
   type TaskTemplate,
@@ -938,19 +939,14 @@ export function registerProjectRoutes(
     },
   );
 
-  app.post<{ Params: { id: string } }>('/api/projects/:id/run-pipeline', async (request) => {
-    const row = db.select().from(projects).where(eq(projects.id, request.params.id)).get();
-    if (!row) throw notFound('no such project');
-    tickets.setAutoChain(row.id, true);
-    const dispatched = await tickets.dispatchNextReadyTicket(row.id);
-    return {
-      ok: true,
-      autoChainActive: tickets.isAutoChainActive(row.id),
-      // `started` keeps its pre-0.2.0 shape (the first ticket or null); `dispatched` lists them all.
-      started: dispatched[0] ?? null,
-      dispatched,
-    };
-  });
+  /** Whether ready tasks of the project start by themselves. */
+  app.get<{ Params: { id: string } }>('/api/projects/:id/auto-start', async (request) =>
+    tickets.autoStart(request.params.id),
+  );
+
+  app.put<{ Params: { id: string } }>('/api/projects/:id/auto-start', async (request) =>
+    tickets.switchAutoStart(request.params.id, SetProjectAutoStartBody.parse(request.body).enabled),
+  );
 
   app.post<{ Params: { id: string } }>(
     '/api/projects/:id/sync-worktree',

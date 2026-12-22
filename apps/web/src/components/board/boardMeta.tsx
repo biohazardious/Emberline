@@ -1,5 +1,4 @@
 import type { BulkTicketResult, Project, Run, Ticket, TicketStatus } from '@emberline/protocol';
-import type { BoardFilter } from '../../boardFilter';
 import type { BoardSelectionState } from '../../hooks/useBoardSelection';
 import type { Unmergeable } from '../../reviewComments';
 import type { SyncResolvingNotice } from '../../syncResolution';
@@ -30,20 +29,16 @@ export interface BoardCtx {
   tickets: Ticket[] | undefined;
   allColumns: Map<TicketStatus, Ticket[]>;
   visibleColumns: Map<TicketStatus, Ticket[]>;
-  columnCounts: Map<TicketStatus, number>;
   latestRun: Map<string, Run>;
-  autoStart: boolean;
-  toggleAutoStart: () => void;
   canSeed: boolean;
   bulkSelection: BoardSelectionState;
   onBulkApplied: (result: BulkTicketResult) => void;
-  filter: BoardFilter;
+  /** What the filter field holds. */
+  filter: string;
   filterActive: boolean;
   filteredCount: number;
-  updateFilter: (next: BoardFilter) => void;
-  openBlueprint: () => void;
+  updateFilter: (next: string) => void;
   openImport: () => void;
-  goBack: () => void;
   patchTicket: (ticket: Ticket) => void;
   error: string | undefined;
   setError: (message: string | undefined) => void;

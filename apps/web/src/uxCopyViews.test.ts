@@ -11,11 +11,10 @@ import { createElement, type FunctionComponent } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
-import { EMPTY_BOARD_FILTER } from './boardFilter';
 import { EMPTY_SELECTION } from './boardSelection';
 import { BoardHeaderSection } from './components/board/BoardHeaderSection';
 import type { BoardCtx } from './components/board/boardMeta';
-import { RoadmapHeaderPanel } from './components/roadmap/RoadmapHeaderPanel';
+import { PlanPage } from './pages/PlanPage';
 import { apiRoutes, cleanup, renderDom, waitFor } from './domRender';
 import { BuildOutputsPage } from './pages/BuildOutputsPage';
 import { CodeExplorerPage } from './pages/CodeExplorerPage';
@@ -175,7 +174,6 @@ const projectSettings = {
   defaultAgent: 'claude',
   defaultPersona: 'coder',
   defaultPermissionMode: 'default',
-  autoStart: true,
   autoMerge: false,
   mergeStrategy: 'squash',
   maxConcurrentRuns: 2,
@@ -271,10 +269,7 @@ describe('AC-6.6 rendered UX copy & chrome guards', () => {
       tickets: [],
       allColumns: new Map(),
       visibleColumns: new Map(),
-      columnCounts: new Map(),
       latestRun: new Map(),
-      autoStart: true,
-      toggleAutoStart: () => undefined,
       canSeed: false,
       bulkSelection: {
         active: false,
@@ -287,13 +282,11 @@ describe('AC-6.6 rendered UX copy & chrome guards', () => {
         setActive: () => undefined,
       },
       onBulkApplied: () => undefined,
-      filter: EMPTY_BOARD_FILTER,
+      filter: '',
       filterActive: false,
       filteredCount: 0,
       updateFilter: () => undefined,
-      openBlueprint: () => undefined,
       openImport: () => undefined,
-      goBack: () => undefined,
       patchTicket: () => undefined,
       error: undefined,
       setError: () => undefined,
@@ -317,36 +310,25 @@ describe('AC-6.6 rendered UX copy & chrome guards', () => {
     assertPageChrome(view.container, 'BoardHeaderSection', { allowProperNounH1: true });
   });
 
-  it('checks RoadmapHeaderPanel chrome', async () => {
-    const view = await renderDom(
-      createElement(RoadmapHeaderPanel, {
-        roadmap: {
+  it('checks PlanPage chrome', async () => {
+    vi.mocked(api).mockImplementation(
+      apiRoutes({
+        'GET /api/runs': () => [],
+        'GET /api/projects/p1/roadmap': () => ({
           projectId: 'p1',
-          visionSummary: 'Build Alpha cleanly.',
+          visionSummary: '',
           totalItems: 0,
           completedItems: 0,
           completionPercent: 0,
           milestones: [],
           suggestions: [],
           updatedAt: '2026-11-16T00:00:00.000Z',
-        },
-        busy: null,
-        isAgentBrainstorming: false,
-        onAutoGenerate: () => undefined,
-        quickAddTarget: 'auto',
-        onQuickAddTargetChange: () => undefined,
-        quickAddText: '',
-        onQuickAddTextChange: () => undefined,
-        onSmartQuickAdd: () => undefined,
-        selectedSuggestionsCount: 0,
-        selectedItemsCount: 0,
-        onClearSelection: () => undefined,
-        onDispatchSelected: () => undefined,
-        banner: null,
-        error: null,
+        }),
       }),
     );
-    assertPageChrome(view.container, 'RoadmapHeaderPanel');
+    const view = await renderDom(createElement(PlanPage, { projectId: 'p1' }));
+    await waitFor(() => expect(view.container.querySelector('h1')).not.toBeNull());
+    assertPageChrome(view.container, 'PlanPage');
   });
 
   function mockDefaultApi() {

@@ -1,0 +1,225 @@
+/* The board: five columns on a wide screen, one list on a phone. */
+
+.board-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+.board-header {
+  position: relative;
+}
+
+.board-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.board-search {
+  flex: 0 1 380px;
+}
+
+.board-total {
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.board-auto-start {
+  margin: 0 0 0 auto;
+  font-size: 0.82rem;
+}
+
+.board-blocked-drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.board-blocked-drop > span {
+  flex: 1 1 220px;
+}
+
+.board {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(212px, 1fr);
+  gap: 4px;
+  overflow-x: auto;
+}
+
+.board-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 240px;
+  padding: 8px;
+  border-radius: var(--radius);
+  overflow-y: auto;
+}
+
+/* Every other column is tinted: enough to tell them apart without five boxes. */
+.board-col:nth-child(odd) {
+  background: var(--surface);
+}
+
+.board-col.drop-target {
+  background: var(--surface-2);
+}
+
+.board-col-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 2px;
+}
+
+.board-col-head h2 {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.board-count {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.board-cards {
+  flex: 1;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.board-empty {
+  margin: 0;
+  padding: 0 2px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.card {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  cursor: grab;
+}
+
+.card:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--ember-1);
+  outline-offset: 1px;
+}
+
+.card-needs-you {
+  border-color: var(--ember-1);
+}
+
+.card.dragging {
+  opacity: 0.35;
+}
+
+.card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.card-key {
+  flex: none;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.card-prio {
+  margin-left: auto;
+  color: var(--text);
+}
+
+.card-title {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.card-foot,
+.card-issue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 2px;
+}
+
+.card-conflict-note,
+.card-waiting,
+.card-issue-label {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.card-overlap-wait {
+  justify-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-overlap-wait:focus-visible {
+  outline: 2px solid var(--ember-1);
+  outline-offset: 1px;
+}
+
+.drop-marker {
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ember-1);
+}
+
+@media (max-width: 820px) {
+  .board {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    overflow: visible;
+  }
+
+  .board-col,
+  .board-col:nth-child(odd) {
+    min-height: 0;
+    padding: 0;
+    background: none;
+    overflow: visible;
+  }
+
+  .board-search {
+    flex: 1 1 100%;
+  }
+}

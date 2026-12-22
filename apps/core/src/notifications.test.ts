@@ -447,7 +447,7 @@ describe('NotificationService factory pause', () => {
     const h = await harness({ onRunFinished: false });
     const r = run('failed', 'factory_chain_paused', null, { title: 'DP-3: Build the APK' });
     const message =
-      '2 ticket runs failed in a row; the factory paused — fix the cause and click Run pipeline';
+      '2 ticket runs failed in a row; the factory paused — fix the cause and turn on Start ready tasks automatically';
     h.runs.emit('note', r, 'retry_scheduled', {});
     await h.flush();
     expect(h.sent).toEqual([]);

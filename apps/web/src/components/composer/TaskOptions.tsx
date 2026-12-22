@@ -116,7 +116,7 @@ export function TaskOptions({
         <Switch
           checked={value.autoStart}
           onChange={(autoStart) => onChange({ autoStart })}
-          label="Auto-start the planned tasks"
+          label="Start the planned tasks automatically"
         />
       )}
       <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={onOpenSession}>

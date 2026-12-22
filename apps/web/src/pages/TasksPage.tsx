@@ -4,7 +4,7 @@ import { useQueryParam } from '../hooks/navigation';
 import { useProject } from '../hooks/useProjects';
 import { projectPath } from '../projectPaths';
 import { BoardPage } from './BoardPage';
-import { RoadmapPage } from './RoadmapPage';
+import { PlanPage } from './PlanPage';
 
 /** A project's tasks: the board, and the plan they come from. */
 export function TasksPage({ projectId }: { projectId: string }) {
@@ -22,7 +22,7 @@ export function TasksPage({ projectId }: { projectId: string }) {
       ]}
     >
       {project && <UnfinishedImportNote project={project} />}
-      {plan ? <RoadmapPage projectId={projectId} /> : <BoardPage projectId={projectId} />}
+      {plan ? <PlanPage projectId={projectId} /> : <BoardPage projectId={projectId} />}
     </PageFrame>
   );
 }

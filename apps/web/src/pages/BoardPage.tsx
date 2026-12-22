@@ -3,15 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'wouter';
 import { api, errorMessage } from '../api';
-import {
-  type BoardFilter,
-  EMPTY_BOARD_FILTER,
-  filterBoardTickets,
-  isBoardFilterActive,
-  parseBoardFilter,
-} from '../boardFilter';
+import { filterTickets } from '../boardFilter';
 import { bulkResultSummary, selectionAfter } from '../boardSelection';
-import { BlueprintModal } from '../components/BlueprintModal';
 import { BOARD_COLUMNS } from '../components/BoardCard';
 import { BoardColumnsSection } from '../components/board/BoardColumnsSection';
 import { BoardHeaderSection } from '../components/board/BoardHeaderSection';
@@ -21,7 +14,7 @@ import { IssueImportDialog } from '../components/IssueImportDialog';
 import { WorktreeConfigBanner } from '../components/ProjectSettingsPanel';
 import { QuotaPanel } from '../components/QuotaPanel';
 import { useRuns, useTickets } from '../hooks/liveData';
-import { useGoBack, useQueryParam, useUpdateQuery } from '../hooks/navigation';
+import { useQueryParam, useUpdateQuery } from '../hooks/navigation';
 import { useBoardSelection } from '../hooks/useBoardSelection';
 import { useProject } from '../hooks/useProjects';
 import { runPath } from '../projectPaths';
@@ -30,12 +23,31 @@ import { mergeRun } from '../runMerge';
 import type { SyncResolvingNotice } from '../syncResolution';
 import { dropIntoInProgress } from '../ticketDeps';
 import { toastError, toastInfo } from '../toast';
+import '../components/board/board.css';
 import '../components/board/board-ux.css';
 
 export { TicketDrawer } from '../components/board/TicketDrawer';
 
 function boardFilterKey(projectId: string): string {
   return `emberline.board.filter.${projectId}`;
+}
+
+function readFilter(projectId: string): string {
+  try {
+    const stored = JSON.parse(localStorage.getItem(boardFilterKey(projectId)) ?? 'null') as {
+      query?: unknown;
+    } | null;
+    return typeof stored?.query === 'string' ? stored.query : '';
+  } catch {
+    return '';
+  }
+}
+
+function byColumn(tickets: readonly Ticket[]): Map<TicketStatus, Ticket[]> {
+  const grouped = new Map<TicketStatus, Ticket[]>(BOARD_COLUMNS.map((c) => [c.status, []]));
+  for (const ticket of tickets) grouped.get(ticket.status)?.push(ticket);
+  for (const list of grouped.values()) list.sort(byPosition);
+  return grouped;
 }
 
 export function BoardPage({ projectId }: { projectId: string }) {
@@ -55,16 +67,13 @@ export function BoardPage({ projectId }: { projectId: string }) {
   const updateQuery = useUpdateQuery();
   const openId = openParam ?? undefined;
   const setOpenId = (id: string | undefined) => updateQuery({ ticket: id ?? null, view: null });
-  const goBack = useGoBack();
   const [, navigate] = useLocation();
 
-  const [autoStart, setAutoStart] = useState(true);
   const [armedStart, setArmedStart] = useState<{ id: string; nonce: number }>();
   useEffect(() => {
     setArmedStart((prev) => (prev && prev.id !== openId ? undefined : prev));
   }, [openId]);
 
-  const [blueprintOpen, setBlueprintOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [error, setError] = useState<string>();
   const [blockedDrop, setBlockedDrop] = useState<{ ticket: Ticket; target: DropTarget; count: number }>();
@@ -84,24 +93,14 @@ export function BoardPage({ projectId }: { projectId: string }) {
     }
   }, [tickets, resolvingNotice, conflictDrop]);
 
-  const [filter, setFilter] = useState<BoardFilter>(() => {
-    try {
-      return parseBoardFilter(localStorage.getItem(boardFilterKey(projectId)));
-    } catch {
-      return EMPTY_BOARD_FILTER;
-    }
-  });
-
-  const updateFilter = (next: BoardFilter) => {
+  const [filter, setFilter] = useState(() => readFilter(projectId));
+  const updateFilter = (next: string) => {
     setFilter(next);
     try {
-      if (isBoardFilterActive(next)) {
-        localStorage.setItem(boardFilterKey(projectId), JSON.stringify(next));
-      } else {
-        localStorage.removeItem(boardFilterKey(projectId));
-      }
+      if (next.trim()) localStorage.setItem(boardFilterKey(projectId), JSON.stringify({ query: next }));
+      else localStorage.removeItem(boardFilterKey(projectId));
     } catch {
-      // ignore storage errors
+      // Storage unavailable: the filter lasts for this visit.
     }
   };
 
@@ -116,26 +115,10 @@ export function BoardPage({ projectId }: { projectId: string }) {
     return map;
   }, [runs]);
 
-  const allColumns = useMemo(() => {
-    const grouped = new Map<TicketStatus, Ticket[]>(BOARD_COLUMNS.map((c) => [c.status, []]));
-    for (const ticket of tickets ?? []) grouped.get(ticket.status)?.push(ticket);
-    for (const list of grouped.values()) list.sort(byPosition);
-    return grouped;
-  }, [tickets]);
-
-  const filteredBoard = useMemo(
-    () => filterBoardTickets(tickets ?? [], latestRun, filter),
-    [tickets, latestRun, filter],
-  );
-  const filterActive = isBoardFilterActive(filter);
-
-  const visibleColumns = useMemo(() => {
-    if (!filterActive) return allColumns;
-    const grouped = new Map<TicketStatus, Ticket[]>(BOARD_COLUMNS.map((c) => [c.status, []]));
-    for (const ticket of filteredBoard.tickets) grouped.get(ticket.status)?.push(ticket);
-    for (const list of grouped.values()) list.sort(byPosition);
-    return grouped;
-  }, [allColumns, filterActive, filteredBoard.tickets]);
+  const filterActive = filter.trim() !== '';
+  const shown = useMemo(() => filterTickets(tickets ?? [], latestRun, filter), [tickets, latestRun, filter]);
+  const allColumns = useMemo(() => byColumn(tickets ?? []), [tickets]);
+  const visibleColumns = useMemo(() => byColumn(shown), [shown]);
 
   const orderedVisible = useMemo(
     () => BOARD_COLUMNS.flatMap((c) => (visibleColumns.get(c.status) ?? []).map((t) => t.id)),
@@ -150,19 +133,13 @@ export function BoardPage({ projectId }: { projectId: string }) {
     bulk.replace(selectionAfter(result));
   };
 
-  const columnCounts = useMemo(
-    () => new Map(BOARD_COLUMNS.map((c) => [c.status, (visibleColumns.get(c.status) ?? []).length])),
-    [visibleColumns],
-  );
-
   const move = async (ticket: Ticket, target: DropTarget, { force = false, skipMerge = false } = {}) => {
     const column = (allColumns.get(target.status) ?? []).filter((t) => t.id !== ticket.id);
     const position = slotPosition(column, target.beforeId);
     if (ticket.status === target.status && ticket.position === position) return;
     const currentRun = latestRun.get(ticket.id);
     const hasLiveRun = Boolean(currentRun && !currentRun.endedAt);
-    const dropAction =
-      target.status === 'in_progress' ? dropIntoInProgress(ticket, { autoStart, hasLiveRun }) : 'move';
+    const dropAction = target.status === 'in_progress' ? dropIntoInProgress(ticket, hasLiveRun) : 'move';
     setError(undefined);
     setBlockedDrop(undefined);
     setMissingDrop(undefined);
@@ -218,20 +195,15 @@ export function BoardPage({ projectId }: { projectId: string }) {
     tickets,
     allColumns,
     visibleColumns,
-    columnCounts,
     latestRun,
-    autoStart,
-    toggleAutoStart: () => setAutoStart((v) => !v),
     canSeed,
     bulkSelection: bulk,
     onBulkApplied,
     filter,
     filterActive,
-    filteredCount: filteredBoard.shown,
+    filteredCount: shown.length,
     updateFilter,
-    openBlueprint: () => setBlueprintOpen(true),
     openImport: () => setImportOpen(true),
-    goBack,
     patchTicket: patchLocal,
     error,
     setError,
@@ -301,10 +273,6 @@ export function BoardPage({ projectId }: { projectId: string }) {
           onClose={() => setImportOpen(false)}
           onImported={(created) => created.forEach(patchLocal)}
         />
-      )}
-
-      {project && (
-        <BlueprintModal project={project} open={blueprintOpen} onClose={() => setBlueprintOpen(false)} />
       )}
     </div>
   );

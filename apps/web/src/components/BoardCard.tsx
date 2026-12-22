@@ -9,23 +9,22 @@ import {
   waitingLabel,
   waitingTitle,
 } from '../ticketDeps';
-import { PersonaBadge } from './PersonaBadge';
+import { PRIORITY_LABELS } from '../boardFilter';
+import { PERSONA_BY_ID } from './PersonaBadge';
 import { StatusLabel } from './RunStatus';
-import './board/board-ux.css';
+import './board/board.css';
 
 export const BOARD_COLUMNS: { status: TicketStatus; label: string; hint: string }[] = [
-  { status: 'backlog', label: 'Backlog', hint: 'Ideas and not-yet-ready work' },
-  { status: 'ready', label: 'Ready', hint: 'Specified and ready to hand to an agent' },
+  { status: 'backlog', label: 'Backlog', hint: 'Work that is not ready yet' },
+  { status: 'ready', label: 'Ready', hint: 'Ready for an agent to start' },
   {
     status: 'in_progress',
     label: 'In progress',
-    hint: 'Drop here to dispatch agent (or monitor active run)',
+    hint: 'Drop a task here to start an agent on it',
   },
-  { status: 'review', label: 'Review', hint: 'Agent finished its turn; review or send a follow-up' },
-  { status: 'done', label: 'Done', hint: 'Accepted; runs never move tickets out of here' },
+  { status: 'review', label: 'Review', hint: 'Finished runs wait here for your review' },
+  { status: 'done', label: 'Done', hint: 'Merged or closed tasks' },
 ];
-
-export const BOARD_PRIORITIES = ['Low', 'Normal', 'High', 'Urgent'] as const;
 
 function conflictCardLabel(lastEvent: string | null | undefined): string | null {
   if (lastEvent === 'conflict_auto_resolved') return 'auto-resolved';
@@ -90,7 +89,6 @@ export function TicketCard({
   onDragStart: (e: DragEvent<HTMLLIElement>) => void;
   onDragOver: (e: DragEvent<HTMLLIElement>) => void;
 }) {
-  const live = run && !run.endedAt;
   const overlapWait = overlapWaitingFor(ticket);
   const conflictNote = conflictCardLabel(run?.lastEvent);
   const activate = (range: boolean) => (selection ? selection.onToggle(range) : onOpen());
@@ -99,7 +97,7 @@ export function TicketCard({
       {dropBefore && <li className="drop-marker" aria-hidden="true" />}
       <li
         id={`ticket-${ticket.key}`}
-        className={`card prio-${ticket.priority}${dragging ? ' dragging' : ''}${live ? ` card-live card-${run.state}` : ''}${selection ? ' card-selectable' : ''}${selection?.selected ? ' card-selected' : ''}`}
+        className={`card prio-${ticket.priority}${dragging ? ' dragging' : ''}${run?.status.kind === 'needs_you' ? ' card-needs-you' : ''}${selection ? ' card-selectable' : ''}${selection?.selected ? ' card-selected' : ''}`}
         draggable={!selection}
         tabIndex={0}
         role={selection ? 'checkbox' : undefined}
@@ -122,22 +120,22 @@ export function TicketCard({
             </span>
           )}
           <span className="card-key mono">{ticket.key}</span>
-          <PersonaBadge persona={ticket.persona} />
-          <span className="card-prio mono">
-            <span className="prio-dot" aria-hidden="true" />
-            {BOARD_PRIORITIES[ticket.priority]}
-          </span>
+          {ticket.persona !== 'coder' && (
+            <span className="card-persona">{PERSONA_BY_ID[ticket.persona].label}</span>
+          )}
+          {/* Normal is what a task is; only the others are worth a word. */}
+          {ticket.priority !== 1 && <span className="card-prio">{PRIORITY_LABELS[ticket.priority]}</span>}
         </div>
         <p className="card-title">{ticket.title}</p>
         <IssueChips external={ticket.external} />
         {waitingLabel(ticket.blockedBy) && (
-          <span className="card-waiting mono" title={waitingTitle(ticket.blockedBy)}>
+          <span className="card-waiting" title={waitingTitle(ticket.blockedBy)}>
             {waitingLabel(ticket.blockedBy)}
           </span>
         )}
         {overlapWait && (
           <span
-            className="card-waiting card-overlap-wait mono"
+            className="card-waiting card-overlap-wait"
             tabIndex={0}
             title={overlapWaitingTitle(overlapWait)}
             aria-label={overlapWaitingTitle(overlapWait).replace(/\n/g, ', ')}
@@ -148,7 +146,7 @@ export function TicketCard({
         {run && (
           <div className="card-foot">
             <StatusLabel status={run.status} />
-            {conflictNote && <span className="card-conflict-note mono">{conflictNote}</span>}
+            {conflictNote && <span className="card-conflict-note">{conflictNote}</span>}
           </div>
         )}
       </li>

@@ -177,7 +177,7 @@ export class NotificationService {
         body:
           typeof message === 'string' && message
             ? message
-            : 'The factory chain paused after failing ticket runs; fix the cause and click Run pipeline.',
+            : 'The factory chain paused after failing ticket runs; fix the cause and turn on Start ready tasks automatically.',
         priority: 'high',
         tags: ['pause_button', 'emberline'],
       },

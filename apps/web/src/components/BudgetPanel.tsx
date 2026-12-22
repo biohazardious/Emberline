@@ -36,8 +36,8 @@ export function BudgetPanel({ project }: { project: Project }) {
             <h2 id="budget-title">Usage and budget</h2>
             <HelpHint topic="usage and budget">
               Shows 7-day token and run totals for {project.name}, runs started in the last 24 hours against
-              the daily auto-dispatch budget, and the maximum depth of agent-created tickets configured in
-              Settings.
+              the daily budget of automatic starts, and the maximum depth of agent-created tickets configured
+              in Settings.
             </HelpHint>
           </div>
           <p className="muted budget-summary">
@@ -55,7 +55,7 @@ export function BudgetPanel({ project }: { project: Project }) {
       </header>
       {data.budgetExhausted && (
         <p className="banner banner-warn" role="status">
-          Daily run budget reached: auto-dispatch is paused for this project until older runs leave the
+          Daily run budget reached: automatic starts are paused for this project until older runs leave the
           24-hour window. Manual starts still work; raise the budget in Settings if this is intended.
         </p>
       )}

@@ -20,6 +20,7 @@ import {
   type FactorySettings,
   type ForgeIssue,
   type ForgeProvider,
+  type ProjectAutoStart,
   type ProjectNotice,
   normalizeTicketRef,
   type Run,
@@ -138,6 +139,8 @@ const INGESTED_TICKET_FILES_MAX = 50;
 
 /** Settings key of the projects whose factory chain is on (JSON array of project ids). */
 const ACTIVE_CHAINS_KEY = 'factory.activeChains';
+/** Projects whose "Start ready tasks automatically" switch a person turned on. */
+const AUTO_START_KEY = 'factory.autoStartProjects';
 
 /**
  * Settings key of the upgrade from a version that kept no pipeline marks (0.6.0 or earlier): the
@@ -545,8 +548,8 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       this.runs.note(run.id, 'factory_chain_paused', {
         reason: neverWorked ? 'failed_before_working' : 'failed_in_a_row',
         message: neverWorked
-          ? 'A ticket run failed before it got to work; the factory paused — fix the cause and click Run pipeline'
-          : `${inARow} ticket runs failed in a row; the factory paused — fix the cause and click Run pipeline`,
+          ? 'A ticket run failed before it got to work; the factory paused — fix the cause and turn on Start ready tasks automatically'
+          : `${inARow} ticket runs failed in a row; the factory paused — fix the cause and turn on Start ready tasks automatically`,
       });
       return true;
     }
@@ -628,9 +631,48 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     this.saveActiveChains();
   }
 
+  /** Ends the chain, and with it the person's switch: what the board shows is what happens. */
   private chainOff(projectId: string): void {
+    this.setSwitchedOn(projectId, false);
     if (!this.autoChainProjects.delete(projectId)) return;
     this.saveActiveChains();
+  }
+
+  /** A chain a person switched on waits for the next ready task; the factory's own ends with its queue. */
+  private switchedOn(projectId: string): boolean {
+    const ids = getSetting<unknown>(this.db, AUTO_START_KEY);
+    return Array.isArray(ids) && ids.includes(projectId);
+  }
+
+  private setSwitchedOn(projectId: string, on: boolean): void {
+    if (this.switchedOn(projectId) === on) return;
+    const ids = getSetting<string[]>(this.db, AUTO_START_KEY) ?? [];
+    setSetting(this.db, AUTO_START_KEY, on ? [...ids, projectId] : ids.filter((id) => id !== projectId));
+  }
+
+  /** Whether ready tasks of the project start by themselves now, and whether they may at all. */
+  autoStart(projectId: string): ProjectAutoStart {
+    const available = effectiveFactorySettings(this.db, projectId).autoPickupReady;
+    return { enabled: available && this.autoChainProjects.has(projectId), available };
+  }
+
+  /** The person's switch: on starts what is ready now and whatever becomes ready later. */
+  async switchAutoStart(projectId: string, enabled: boolean): Promise<ProjectAutoStart> {
+    this.project(projectId);
+    if (!enabled) this.chainOff(projectId);
+    else if (this.autoStart(projectId).available) {
+      this.failedInARow.delete(projectId);
+      this.chainOn(projectId);
+      this.setSwitchedOn(projectId, true);
+      await this.dispatchNextReadyTicket(projectId);
+    }
+    return this.autoStart(projectId);
+  }
+
+  /** A person made a task ready: it starts by itself where the switch is on. */
+  madeReady(projectId: string): void {
+    if (!this.switchedOn(projectId) || !this.autoStart(projectId).available) return;
+    void this.dispatchNextReadyTicket(projectId).catch(() => undefined);
   }
 
   private saveActiveChains(): void {
@@ -640,7 +682,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   /**
    * After a core restart: runs again, in every project (a hand-started run's too, with the chain on
    * or off), the pipelines the restart cut off, then dispatches every project whose chain was on, so
-   * the factory carries on without a person pressing "Run pipeline".
+   * the factory carries on without a person starting it.
    */
   async resumeChains(): Promise<void> {
     const known = new Set(
@@ -1269,7 +1311,9 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     if (queue.length === 0) {
       // The chain ends only once its last ticket run is through: a parallel sibling still working
       // must be merged and moved to Done by its own pipeline when it finishes.
-      if (chain && this.busyTicketRuns(projectId) === 0) this.chainOff(projectId);
+      if (chain && this.busyTicketRuns(projectId) === 0 && !this.switchedOn(projectId)) {
+        this.chainOff(projectId);
+      }
       return [];
     }
     if (chain) this.chainOn(projectId);

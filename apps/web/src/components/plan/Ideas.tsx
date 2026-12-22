@@ -1,0 +1,150 @@
+import type { AgentId, BrainstormSuggestion } from '@emberline/protocol';
+import { type FormEvent, useState } from 'react';
+import type { Plan } from '../../hooks/usePlan';
+import { CATEGORY_LABELS } from '../../planFilter';
+import { PERSONA_BY_ID } from '../PersonaBadge';
+import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
+import { AgentChoice, agentChoiceText } from './AgentChoice';
+
+/** What could come next: suggested by Emberline or an agent, kept or dismissed by the person. */
+export function Ideas({ plan, enabled }: { plan: Plan; enabled: readonly AgentId[] }) {
+  const [focus, setFocus] = useState('');
+  const ideas = plan.plan?.suggestions ?? [];
+  const busy = plan.busy !== undefined;
+
+  const suggest = (e: FormEvent) => {
+    e.preventDefault();
+    void plan.suggest('instant', focus);
+  };
+  const more: MoreMenuItem[] = [
+    {
+      id: 'ideas-agent',
+      label: plan.planning ? 'An agent is working on it' : 'Ask an agent for ideas',
+      description: 'Reads the code first; takes a few minutes',
+      disabled: busy || plan.planning,
+      onSelect: () => void plan.suggest('agent', focus),
+    },
+    ...(ideas.length > 0
+      ? [
+          {
+            id: 'ideas-start-all',
+            label: 'Start all ideas',
+            disabled: busy,
+            onSelect: () =>
+              void plan.startIdeas(
+                'ideas',
+                ideas.map((i) => i.id),
+              ),
+          },
+          {
+            id: 'ideas-clear',
+            label: 'Dismiss all ideas',
+            danger: true,
+            disabled: busy,
+            onSelect: () => void plan.clearIdeas(),
+          },
+        ]
+      : []),
+  ];
+
+  return (
+    <section className="plan-ideas" aria-labelledby="plan-ideas-title">
+      <h2 id="plan-ideas-title">Ideas</h2>
+      <form className="plan-ideas-form" onSubmit={suggest}>
+        <input
+          className="input"
+          aria-label="What the ideas should be about"
+          placeholder="About anything, or a topic you name"
+          value={focus}
+          onChange={(e) => setFocus(e.target.value)}
+        />
+        <button type="submit" className="btn btn-sm" disabled={busy}>
+          {plan.busy === 'suggest-instant' ? 'Thinking…' : 'Suggest ideas'}
+        </button>
+        <MoreMenu items={more} ariaLabel="More for ideas" />
+      </form>
+      {ideas.length === 0 ? (
+        <p className="muted">No ideas yet. The ones you like become tasks in a milestone.</p>
+      ) : (
+        <ul className="plan-items">
+          {ideas.map((idea) => (
+            <Idea key={idea.id} idea={idea} plan={plan} enabled={enabled} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function Idea({
+  idea,
+  plan,
+  enabled,
+}: {
+  idea: BrainstormSuggestion;
+  plan: Plan;
+  enabled: readonly AgentId[];
+}) {
+  const [choosing, setChoosing] = useState(false);
+  const busy = plan.busy !== undefined;
+  const details = [
+    CATEGORY_LABELS[idea.category],
+    `${idea.impact} impact`,
+    PERSONA_BY_ID[idea.persona].label,
+    agentChoiceText(idea.preferredAgent, idea.preferredModel),
+  ].join(', ');
+  return (
+    <li className="plan-item">
+      <div className="plan-item-main">
+        <span className="plan-item-title">{idea.title}</span>
+        <p className="plan-idea-why">{idea.rationale}</p>
+        <span className="plan-item-details">{details}</span>
+      </div>
+      <div className="plan-item-side">
+        <button
+          type="button"
+          className="btn btn-sm"
+          disabled={busy}
+          aria-label={`Add ${idea.title} to the plan`}
+          onClick={() => void plan.addIdea(idea)}
+        >
+          Add to plan
+        </button>
+        <MoreMenu
+          ariaLabel={`More for ${idea.title}`}
+          items={[
+            {
+              id: `idea-start-${idea.id}`,
+              label: 'Start now',
+              disabled: busy,
+              onSelect: () => void plan.startIdeas(idea.id, [idea.id]),
+            },
+            {
+              id: `idea-agent-${idea.id}`,
+              label: 'Choose agent and model',
+              onSelect: () => setChoosing(true),
+            },
+            {
+              id: `idea-dismiss-${idea.id}`,
+              label: 'Dismiss',
+              danger: true,
+              disabled: busy,
+              onSelect: () => void plan.removeItem(idea.id),
+            },
+          ]}
+        />
+      </div>
+      {choosing && (
+        <AgentChoice
+          agent={idea.preferredAgent}
+          model={idea.preferredModel}
+          persona={idea.persona}
+          enabled={enabled}
+          disabled={busy}
+          onChange={(agent, model) => void plan.setAgent(idea.id, agent, model)}
+          onClose={() => setChoosing(false)}
+        />
+      )}
+    </li>
+  );
+}

@@ -137,6 +137,7 @@ afterEach(async () => {
 
 describe('AC-6.5 word density budgets for BoardHeaderSection and TicketDrawer', () => {
   it('keeps the board header (a project with tickets) at or under 75% of its 0.9.3 word count', async () => {
+    const switched: unknown[] = [];
     vi.mocked(api).mockImplementation(
       apiRoutes({
         'GET /api/projects': () => [project],
@@ -145,6 +146,11 @@ describe('AC-6.5 word density budgets for BoardHeaderSection and TicketDrawer', 
         'GET /api/factory/settings': () => makeSettings(),
         'GET /api/projects/p1/worktree-config': () => ({ configured: false, entries: [] }),
         'GET /api/projects/p1/tickets': () => [tReview, tReady],
+        'GET /api/projects/p1/auto-start': () => ({ enabled: false, available: true }),
+        'PUT /api/projects/p1/auto-start': (body) => {
+          switched.push(body);
+          return { enabled: true, available: true };
+        },
       }),
     );
 
@@ -153,6 +159,7 @@ describe('AC-6.5 word density budgets for BoardHeaderSection and TicketDrawer', 
     });
     await waitFor(() => expect(container.querySelector('#ticket-EMB-36')).not.toBeNull());
 
+    await waitFor(() => expect(container.querySelector('#board-auto-start')).not.toBeNull());
     const header = container.querySelector('header.ui-page-header')!;
     expect(header).not.toBeNull();
     const headerWords = visibleWordCount(header);
@@ -163,6 +170,9 @@ describe('AC-6.5 word density budgets for BoardHeaderSection and TicketDrawer', 
     expect(h1s).toHaveLength(1);
     expect(h1s[0]?.textContent).toBe('Board');
     expect(header.textContent).toContain('2 tasks');
+    // One field filters; no chips beside it.
+    expect(header.querySelectorAll('input[type="search"]')).toHaveLength(1);
+    expect(header.querySelectorAll('[aria-pressed]')).toHaveLength(0);
 
     const primaries = container.querySelectorAll('.btn-primary');
     expect(primaries).toHaveLength(1);
@@ -170,14 +180,13 @@ describe('AC-6.5 word density budgets for BoardHeaderSection and TicketDrawer', 
     // The sidebar has it on a wide screen.
     expect(primaries[0]?.classList.contains('phone-only')).toBe(true);
 
-    const autoStartSwitch = header.querySelector<HTMLButtonElement>('#pipeline-auto-start');
-    expect(autoStartSwitch?.getAttribute('role')).toBe('switch');
-    expect(autoStartSwitch?.getAttribute('aria-checked')).toBe('true');
-
-    await click(header.querySelector<HTMLButtonElement>('button[aria-label="About auto-start"]')!);
-    expect(header.querySelector('[role="dialog"]')?.textContent).toContain(
-      'dragging a ticket into In progress automatically starts an agent run',
-    );
+    const autoStart = header.querySelector<HTMLButtonElement>('#board-auto-start')!;
+    expect(autoStart.getAttribute('role')).toBe('switch');
+    expect(autoStart.getAttribute('aria-checked')).toBe('false');
+    expect(header.textContent).toContain('Start ready tasks automatically');
+    await click(autoStart);
+    await waitFor(() => expect(autoStart.getAttribute('aria-checked')).toBe('true'));
+    expect(switched).toEqual([{ enabled: true }]);
   });
 
   it('keeps an opened drawer for a ticket in review at or under 75% of its 0.9.3 word count', async () => {
@@ -218,7 +227,7 @@ describe('AC-6.5 word density budgets for BoardHeaderSection and TicketDrawer', 
 });
 
 describe('Board header MoreMenu, export dialog, and drawer disclosures', () => {
-  it('exposes Start ready tasks, Open PROJECT.md, Import issues, Export CSV/JSON, and Seed starter backlog in MoreMenu', async () => {
+  it('keeps importing, exporting and starter tasks behind More', async () => {
     let seeded = 0;
     vi.mocked(api).mockImplementation(
       apiRoutes({
@@ -241,7 +250,7 @@ describe('Board header MoreMenu, export dialog, and drawer disclosures', () => {
     await waitFor(() => {
       expect(container.querySelector('h1')?.textContent).toBe('Board');
       expect(container.querySelector('button[aria-label="Board actions"]')).not.toBeNull();
-      expect(container.textContent).toContain('Ideas and not-yet-ready work');
+      expect(container.textContent).toContain('Work that is not ready yet');
     });
 
     const moreTrigger = container.querySelector<HTMLButtonElement>('button[aria-label="Board actions"]')!;
@@ -250,14 +259,10 @@ describe('Board header MoreMenu, export dialog, and drawer disclosures', () => {
     const menuItems = [...container.querySelectorAll<HTMLElement>('[role="menuitem"]')].map(
       (el) => el.textContent ?? '',
     );
-    expect(menuItems.some((t) => t.includes('Start ready tasks'))).toBe(true);
-    // Project settings has its own page in the sidebar.
-    expect(menuItems.some((t) => t.includes('Project settings'))).toBe(false);
-    expect(menuItems.some((t) => t.includes('Open PROJECT.md'))).toBe(true);
     expect(menuItems.some((t) => t.includes('Import issues'))).toBe(true);
     expect(menuItems.some((t) => t.includes('Export CSV'))).toBe(true);
     expect(menuItems.some((t) => t.includes('Export JSON'))).toBe(true);
-    expect(menuItems.some((t) => t.includes('Seed starter backlog'))).toBe(true);
+    expect(menuItems.some((t) => t.includes('Add starter tasks'))).toBe(true);
 
     // Click Export JSON to open the export dialog pre-set to JSON
     const exportJsonBtn = [...container.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) =>
@@ -273,10 +278,10 @@ describe('Board header MoreMenu, export dialog, and drawer disclosures', () => {
     await click(exportDialog!.querySelector<HTMLButtonElement>('button[aria-label="Close export"]')!);
     expect(container.querySelector('[role="dialog"][aria-label="Export tickets"]')).toBeNull();
 
-    // Seed starter backlog
+    // Add starter tasks
     await click(moreTrigger);
     const seedBtn = [...container.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) =>
-      el.textContent?.includes('Seed starter backlog'),
+      el.textContent?.includes('Add starter tasks'),
     )!;
     await click(seedBtn);
     await waitFor(() => expect(seeded).toBe(1));
@@ -409,7 +414,7 @@ describe('Board header MoreMenu, export dialog, and drawer disclosures', () => {
   });
 
   it('enforces token-only colours, >= 0.8rem font sizes, < 450 lines, and zero inline styles in target files', () => {
-    for (const rel of ['components/board/board-ux.css', 'board-bulk.css']) {
+    for (const rel of ['components/board/board.css', 'components/board/board-ux.css', 'board-bulk.css']) {
       const css = readFileSync(resolve(HERE, rel), 'utf8');
       expect(css, `${rel} must not contain hardcoded hex`).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
       expect(css, `${rel} must not contain px font-size`).not.toMatch(/font-size:\s*[0-9.]+px/);
@@ -429,7 +434,7 @@ describe('Board header MoreMenu, export dialog, and drawer disclosures', () => {
       'components/board/DrawerStartSection.tsx',
       'components/board/boardMeta.tsx',
       'components/BoardCard.tsx',
-      'components/BoardFilterBar.tsx',
+      'components/ui/SearchInput.tsx',
       'components/BoardBulkBar.tsx',
       'components/BoardExportMenu.tsx',
       'components/IssueImportDialog.tsx',

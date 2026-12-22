@@ -62,7 +62,7 @@ afterEach(async () => {
 });
 
 describe('BoardPage filtering, loading, and error recovery', () => {
-  it('shows loading state, recovers from a failed ticket read via Retry without offering Seed starter backlog on error, and filters cards', async () => {
+  it('shows loading state, recovers from a failed ticket read via Retry without offering starter tasks on error, and filters cards', async () => {
     const ticketsGate = deferred<Ticket[]>();
     let shouldFailTickets = true;
     const tickets = [
@@ -91,15 +91,15 @@ describe('BoardPage filtering, loading, and error recovery', () => {
     );
 
     await renderDom(createElement(BoardPage, { projectId: 'p1' }), { path: '/projects/p1/board' });
-    expect(document.body.textContent).toContain('Loading project tickets…');
+    expect(document.body.textContent).toContain('Loading tasks…');
 
     ticketsGate.reject(new Error('Database connection busy'));
     await waitFor(() =>
       expect(document.querySelector('[role="alert"]')?.textContent).toContain(
-        'Could not load board tickets: Database connection busy',
+        'Could not load the tasks: Database connection busy',
       ),
     );
-    expect(document.body.textContent).not.toContain('Seed starter backlog');
+    expect(document.body.textContent).not.toContain('Add starter tasks');
 
     shouldFailTickets = false;
     await click(getButton(/Retry/));
@@ -113,8 +113,35 @@ describe('BoardPage filtering, loading, and error recovery', () => {
     expect(document.body.textContent).toContain('SQLite WAL Checkpoint');
     expect(document.body.textContent).toContain('1 of 2');
 
-    await click(getButton('Clear'));
+    await click(document.querySelector('button[aria-label="Clear filter tasks"]')!);
     await waitFor(() => expect(document.body.textContent).toContain('Responsive Kanban Filter'));
+  });
+
+  it('is one list on a phone: what is going on first, and only columns that hold something', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }) as never,
+    );
+    vi.mocked(api).mockImplementation(
+      apiRoutes({
+        'GET /api/projects': () => [project],
+        'GET /api/runs': () => [],
+        'GET /api/factory/claude-usage': () => ({ authenticated: false }),
+        'GET /api/projects/p1/worktree-config': () => ({ configured: false, entries: [] }),
+        'GET /api/projects/p1/tickets': () => [
+          makeTicket({ id: 't1', key: 'EMB-1', status: 'backlog' }),
+          makeTicket({ id: 't2', key: 'EMB-2', status: 'in_progress' }),
+          makeTicket({ id: 't3', key: 'EMB-3', status: 'review' }),
+        ],
+      }),
+    );
+    await renderDom(createElement(BoardPage, { projectId: 'p1' }));
+    await waitFor(() => expect(document.querySelector('#ticket-EMB-1')).not.toBeNull());
+    expect([...document.querySelectorAll('.board-col h2')].map((h) => h.textContent)).toEqual([
+      'In progress',
+      'Review',
+      'Backlog',
+    ]);
+    vi.restoreAllMocks();
   });
 });
 

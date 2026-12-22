@@ -1,0 +1,118 @@
+import type { AgentId, RoadmapItem, RoadmapMilestone, Run } from '@emberline/protocol';
+import { ChevronRight } from 'lucide-react';
+import { type FormEvent, useState } from 'react';
+import type { Plan } from '../../hooks/usePlan';
+import { MoreMenu } from '../ui/MoreMenu';
+import { PlanItemRow } from './PlanItemRow';
+
+export function MilestoneSection({
+  projectId,
+  plan,
+  milestone,
+  items,
+  runs,
+  enabled,
+  removable,
+}: {
+  projectId: string;
+  plan: Plan;
+  milestone: RoadmapMilestone;
+  /** The items the filter leaves. */
+  items: readonly RoadmapItem[];
+  runs: ReadonlyMap<string, Run>;
+  enabled: readonly AgentId[];
+  removable: boolean;
+}) {
+  const [open, setOpen] = useState(true);
+  const [title, setTitle] = useState('');
+  const total = milestone.items.length;
+  const done = milestone.items.filter((i) => i.status === 'done').length;
+  const left = milestone.items.filter((i) => i.status !== 'done' && !runs.has(i.ticketId ?? ''));
+  const bodyId = `plan-milestone-${milestone.id}`;
+  const busy = plan.busy !== undefined;
+
+  const add = async (e: FormEvent) => {
+    e.preventDefault();
+    if (title.trim() && (await plan.addItem({ milestoneId: milestone.id, title: title.trim() })))
+      setTitle('');
+  };
+
+  return (
+    <section className="plan-milestone" aria-labelledby={`${bodyId}-title`}>
+      <header className="plan-milestone-head">
+        <h2 id={`${bodyId}-title`}>
+          <button type="button" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(!open)}>
+            <ChevronRight className={`icon${open ? ' plan-chevron-open' : ''}`} aria-hidden />
+            {milestone.title}
+          </button>
+        </h2>
+        <span className="muted plan-milestone-count">{total > 0 ? `${done} of ${total} done` : 'Empty'}</span>
+        {left.length > 0 && (
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={busy}
+            aria-label={`Start ${milestone.title}`}
+            onClick={() =>
+              void plan.sendItems(
+                milestone.id,
+                left.map((i) => i.id),
+                true,
+              )
+            }
+          >
+            {plan.busy === milestone.id ? 'Starting…' : 'Start milestone'}
+          </button>
+        )}
+        {removable && (
+          <MoreMenu
+            ariaLabel={`More for ${milestone.title}`}
+            items={[
+              {
+                id: `plan-remove-${milestone.id}`,
+                label: 'Remove milestone',
+                description: 'Its tasks move to another one',
+                danger: true,
+                disabled: busy,
+                onSelect: () => void plan.removeMilestone(milestone.id),
+              },
+            ]}
+          />
+        )}
+      </header>
+      {open && (
+        <div id={bodyId} className="plan-milestone-body">
+          {milestone.description && <p className="muted">{milestone.description}</p>}
+          {items.length > 0 && (
+            <ul className="plan-items">
+              {items.map((item) => (
+                <PlanItemRow
+                  key={item.id}
+                  projectId={projectId}
+                  plan={plan}
+                  item={item}
+                  run={item.ticketId ? runs.get(item.ticketId) : undefined}
+                  enabled={enabled}
+                />
+              ))}
+            </ul>
+          )}
+          <form className="plan-add" onSubmit={(e) => void add(e)}>
+            <input
+              className="input"
+              aria-label={`New task in ${milestone.title}`}
+              placeholder="Add a task"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+            {title.trim() && (
+              <button type="submit" className="btn btn-sm" disabled={busy}>
+                Add
+              </button>
+            )}
+          </form>
+        </div>
+      )}
+    </section>
+  );
+}

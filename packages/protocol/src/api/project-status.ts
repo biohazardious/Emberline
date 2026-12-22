@@ -52,6 +52,16 @@ export const WorkspaceDemoTarget = z.object({
 });
 export type WorkspaceDemoTarget = z.infer<typeof WorkspaceDemoTarget>;
 
+/** The project's "Start ready tasks automatically" switch. */
+export const ProjectAutoStart = z.object({
+  enabled: z.boolean(),
+  /** False when Settings turns automatic starts off for this installation or project. */
+  available: z.boolean(),
+});
+export type ProjectAutoStart = z.infer<typeof ProjectAutoStart>;
+
+export const SetProjectAutoStartBody = z.object({ enabled: z.boolean() });
+
 export const ProjectStatusSummary = z.object({
   projectId: z.string(),
   workspaceRoot: z.string(),

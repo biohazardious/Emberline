@@ -89,7 +89,7 @@ afterEach(async () => {
   await t.close();
 });
 
-const api = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) =>
+const api = (method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url: string, payload?: object) =>
   t.app.inject({ method, url, payload, headers: authHeaders(cookie) });
 
 const hook = (runId: string, event: string, token: string, payload: object = {}) =>
@@ -1092,11 +1092,10 @@ describe('issue triage', () => {
     const [ticket] = t.tickets.list(project.id);
     expect(ticket).toMatchObject({ status: 'backlog', external: { number: 1, triage: true } });
 
-    // "Run pipeline", a chaining dispatch and a restart's resumeChains all pass it by.
-    const run = (await api('POST', `/api/projects/${project.id}/run-pipeline`)).json() as {
-      dispatched: unknown[];
-    };
-    expect(run.dispatched).toEqual([]);
+    // The switch, a chaining dispatch and a restart's resumeChains all pass it by.
+    await api('PUT', `/api/projects/${project.id}/auto-start`, { enabled: true });
+    expect(runsFor(ticket!.id)).toEqual([]);
+    await api('PUT', `/api/projects/${project.id}/auto-start`, { enabled: false });
     t.tickets.setAutoChain(project.id, true);
     expect(await t.tickets.dispatchNextReadyTicket(project.id)).toEqual([]);
     t.tickets.setAutoChain(project.id, true);
@@ -1107,10 +1106,7 @@ describe('issue triage', () => {
     // A person moves it to Ready: that is the triage.
     const moved = (await api('PATCH', `/api/tickets/${ticket!.id}`, { status: 'ready' })).json() as Ticket;
     expect(moved.external).toMatchObject({ triage: false });
-    const again = (await api('POST', `/api/projects/${project.id}/run-pipeline`)).json() as {
-      dispatched: { ticket: Ticket }[];
-    };
-    expect(again.dispatched.map((d) => d.ticket.id)).toEqual([ticket!.id]);
+    await api('PUT', `/api/projects/${project.id}/auto-start`, { enabled: true });
     expect(runsFor(ticket!.id)).toHaveLength(1);
   });
 });

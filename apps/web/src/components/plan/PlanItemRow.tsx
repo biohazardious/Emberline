@@ -1,0 +1,113 @@
+import type { AgentId, RoadmapItem, Run } from '@emberline/protocol';
+import { useState } from 'react';
+import { Link } from 'wouter';
+import { PRIORITY_LABELS } from '../../boardFilter';
+import type { Plan } from '../../hooks/usePlan';
+import { PLAN_STATUS_LABELS } from '../../planFilter';
+import { runPath, taskPath } from '../../projectPaths';
+import { PERSONA_BY_ID } from '../PersonaBadge';
+import { StatusLabel } from '../RunStatus';
+import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
+import { AgentChoice, agentChoiceText } from './AgentChoice';
+
+/** One planned task: what it is, who does it, and its run once it has one. */
+export function PlanItemRow({
+  projectId,
+  plan,
+  item,
+  run,
+  enabled,
+}: {
+  projectId: string;
+  plan: Plan;
+  item: RoadmapItem;
+  /** The newest run of the item's task. */
+  run: Run | undefined;
+  enabled: readonly AgentId[];
+}) {
+  const [choosing, setChoosing] = useState(false);
+  const busy = plan.busy !== undefined;
+  const done = item.status === 'done';
+  const details = [
+    PERSONA_BY_ID[item.persona].label,
+    agentChoiceText(item.preferredAgent, item.preferredModel),
+    ...(item.priority === 1 ? [] : [`${PRIORITY_LABELS[item.priority]} priority`]),
+  ].join(', ');
+
+  const more: MoreMenuItem[] = [
+    ...(item.ticketId || done
+      ? []
+      : [
+          {
+            id: `plan-board-${item.id}`,
+            label: 'Add to the board',
+            disabled: busy,
+            onSelect: () => void plan.sendItems(item.id, [item.id], false),
+          },
+        ]),
+    ...(done
+      ? []
+      : [
+          {
+            id: `plan-agent-${item.id}`,
+            label: 'Choose agent and model',
+            onSelect: () => setChoosing(true),
+          },
+        ]),
+    {
+      id: `plan-done-${item.id}`,
+      label: done ? 'Reopen' : 'Mark done',
+      disabled: busy,
+      onSelect: () => void plan.setDone(item, !done),
+    },
+    {
+      id: `plan-remove-${item.id}`,
+      label: 'Remove from the plan',
+      danger: true,
+      disabled: busy,
+      onSelect: () => void plan.removeItem(item.id),
+    },
+  ];
+
+  return (
+    <li className={`plan-item${done ? ' plan-item-done' : ''}`}>
+      <div className="plan-item-main">
+        {item.ticketId ? (
+          <Link className="plan-item-title" href={run ? runPath(run.id) : taskPath(projectId, item.ticketId)}>
+            {item.title}
+          </Link>
+        ) : (
+          <span className="plan-item-title">{item.title}</span>
+        )}
+        <span className="plan-item-details">{details}</span>
+      </div>
+      <div className="plan-item-side">
+        {item.ticketKey && <span className="plan-item-key mono">{item.ticketKey}</span>}
+        {run && !done ? <StatusLabel status={run.status} /> : <span>{PLAN_STATUS_LABELS[item.status]}</span>}
+        {!item.ticketId && !done && (
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={busy}
+            aria-label={`Start ${item.title}`}
+            onClick={() => void plan.sendItems(item.id, [item.id], true)}
+          >
+            {plan.busy === item.id ? 'Starting…' : 'Start'}
+          </button>
+        )}
+        <MoreMenu items={more} ariaLabel={`More for ${item.title}`} />
+      </div>
+      {choosing && (
+        <AgentChoice
+          agent={item.preferredAgent}
+          model={item.preferredModel}
+          persona={item.persona}
+          enabled={enabled}
+          disabled={busy}
+          onChange={(agent, model) => void plan.setAgent(item.id, agent, model)}
+          onClose={() => setChoosing(false)}
+        />
+      )}
+    </li>
+  );
+}

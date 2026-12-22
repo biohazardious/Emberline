@@ -1,0 +1,193 @@
+/* The plan: milestones with their tasks, and ideas. One reading column, rows parted by a line. */
+
+.plan-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 980px;
+}
+
+.plan-notice {
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.plan-add-any,
+.plan-ideas-form,
+.plan-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.plan-add-any select {
+  width: auto;
+  flex: none;
+}
+
+.plan-add-any .input:not(select),
+.plan-ideas-form .input,
+.plan-add .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.plan-milestone-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.plan-milestone-head h2,
+.plan-ideas h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.plan-milestone-head h2 {
+  min-width: 0;
+}
+
+.plan-milestone-head h2 button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.plan-milestone-head h2 .icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.plan-milestone-head h2 .plan-chevron-open {
+  transform: rotate(90deg);
+}
+
+.plan-milestone-count {
+  margin-right: auto;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-milestone-body,
+.plan-ideas {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.plan-milestone-body > p,
+.plan-ideas > p {
+  margin: 0;
+  max-width: 70ch;
+  font-size: 0.88rem;
+}
+
+.plan-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.plan-item-main {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.plan-item-title {
+  font-size: 0.92rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+a.plan-item-title {
+  color: var(--text);
+  text-decoration: none;
+}
+
+a.plan-item-title:hover {
+  text-decoration: underline;
+}
+
+.plan-item-done .plan-item-title {
+  color: var(--muted);
+}
+
+.plan-item-details {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.plan-idea-why {
+  margin: 0;
+  max-width: 70ch;
+  font-size: 0.88rem;
+}
+
+.plan-item-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.plan-item-key {
+  font-size: 0.8rem;
+}
+
+.plan-agent {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.plan-agent label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+@media (max-width: 640px) {
+  .plan-item-side {
+    flex-basis: 100%;
+  }
+
+  .plan-item-side > :last-child {
+    margin-left: auto;
+  }
+
+  .plan-ideas-form {
+    flex-wrap: wrap;
+  }
+
+  .plan-ideas-form .input {
+    flex-basis: 100%;
+  }
+}

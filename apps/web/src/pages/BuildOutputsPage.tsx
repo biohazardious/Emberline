@@ -19,7 +19,7 @@ import {
   usageText,
 } from '../buildOutputs';
 import { copyText } from '../clipboard';
-import { SearchInput } from '../components/BoardFilterBar';
+import { SearchInput } from '../components/ui/SearchInput';
 import { CopyFallback } from '../components/CopyFallback';
 import { ViewErrorBanner, ViewLoadingState } from '../components/ErrorBoundary';
 import { HelpHint, MoreMenu, PageHeader } from '../components/ui';

@@ -1,14 +1,7 @@
-import type { Run, Ticket } from '@emberline/protocol';
+import { type Run, RUN_STATUS_LABELS, type Ticket } from '@emberline/protocol';
 import { describe, expect, it } from 'vitest';
-import {
-  countBoardFlags,
-  countBoardPersonas,
-  EMPTY_BOARD_FILTER,
-  filterBoardTickets,
-  isBoardFilterActive,
-  parseBoardFilter,
-  ticketMatchesBoardFilter,
-} from './boardFilter';
+import { filterTickets } from './boardFilter';
+import { testStatus } from './testStatus';
 
 function makeTicket(overrides: Partial<Ticket> = {}): Ticket {
   return {
@@ -57,120 +50,51 @@ function makeRun(overrides: Partial<Run> = {}): Run {
     cancelled: false,
     attention: null,
     reviewReady: false,
+    status: testStatus(),
     ...overrides,
   } as Run;
 }
 
-describe('boardFilter', () => {
-  it('recognizes when a filter is empty versus active', () => {
-    expect(isBoardFilterActive(EMPTY_BOARD_FILTER)).toBe(false);
-    expect(isBoardFilterActive({ ...EMPTY_BOARD_FILTER, query: '   ' })).toBe(false);
-    expect(isBoardFilterActive({ ...EMPTY_BOARD_FILTER, query: 'emb' })).toBe(true);
-    expect(isBoardFilterActive({ ...EMPTY_BOARD_FILTER, personas: ['qa'] })).toBe(true);
-    expect(isBoardFilterActive({ ...EMPTY_BOARD_FILTER, priorities: [3] })).toBe(true);
-    expect(isBoardFilterActive({ ...EMPTY_BOARD_FILTER, onlyBlocked: true })).toBe(true);
-    expect(isBoardFilterActive({ ...EMPTY_BOARD_FILTER, onlyActiveRun: true })).toBe(true);
+describe('the one filter field of the board', () => {
+  const urgent = makeTicket({
+    id: 't1',
+    key: 'EMB-1',
+    priority: 3,
+    external: {
+      source: 'github',
+      number: 404,
+      url: 'https://github.com/org/repo/issues/404',
+      state: 'open',
+      labels: ['accessibility'],
+      triage: false,
+    },
+  });
+  const blocked = makeTicket({
+    id: 't2',
+    key: 'EMB-2',
+    title: 'Add the orders table',
+    persona: 'dba',
+    priority: 1,
+    blockedBy: [{ id: 't1', key: 'EMB-1', title: 'Dep', status: 'in_progress' }],
+  });
+  const runs = new Map([['t1', makeRun({ agent: 'codex', branch: 'feat/mobile-drawer' })]]);
+  const find = (query: string) => filterTickets([urgent, blocked], runs, query).map((t) => t.key);
+
+  it('shows every task without a word', () => {
+    expect(find('')).toEqual(['EMB-1', 'EMB-2']);
+    expect(find('   ')).toEqual(['EMB-1', 'EMB-2']);
   });
 
-  it('matches multi-word queries across ticket fields, external labels, and linked run branch', () => {
-    const ticket = makeTicket({
-      external: {
-        source: 'github',
-        number: 404,
-        url: 'https://github.com/org/repo/issues/404',
-        state: 'open',
-        labels: ['accessibility', 'frontend'],
-        triage: false,
-      },
-    });
-    const run = makeRun({ branch: 'feat/mobile-drawer', agent: 'codex' });
-
-    expect(
-      ticketMatchesBoardFilter(ticket, run, { ...EMPTY_BOARD_FILTER, query: 'emb-19 accessibility' }),
-    ).toBe(true);
-    expect(
-      ticketMatchesBoardFilter(ticket, run, { ...EMPTY_BOARD_FILTER, query: '#404 mobile-drawer' }),
-    ).toBe(true);
-    expect(ticketMatchesBoardFilter(ticket, run, { ...EMPTY_BOARD_FILTER, query: 'codex dashboard' })).toBe(
-      true,
-    );
-    expect(ticketMatchesBoardFilter(ticket, run, { ...EMPTY_BOARD_FILTER, query: 'emb-19 postgres' })).toBe(
-      false,
-    );
+  it('finds every word in the task, its issue, its branch and its agent', () => {
+    expect(find('emb-1 accessibility')).toEqual(['EMB-1']);
+    expect(find('#404 mobile-drawer codex')).toEqual(['EMB-1']);
+    expect(find('emb-1 orders')).toEqual([]);
   });
 
-  it('filters by persona, priority, blocked status, and live run state', () => {
-    const t1 = makeTicket({ id: 't1', key: 'EMB-1', persona: 'ui_ux', priority: 3 });
-    const t2 = makeTicket({
-      id: 't2',
-      key: 'EMB-2',
-      persona: 'dba',
-      priority: 1,
-      blockedBy: [{ id: 't1', key: 'EMB-1', title: 'Dep', status: 'in_progress' }],
-    });
-    const t3 = makeTicket({
-      id: 't3',
-      key: 'EMB-3',
-      persona: 'qa',
-      priority: 2,
-      completion: {
-        runId: 'r3',
-        summary: 'Tested',
-        handoff: '',
-        blockers: ['Missing staging credentials'],
-        at: '2026-11-12T01:00:00.000Z',
-      },
-    });
-
-    const runs = new Map<string, Run>([
-      ['t1', makeRun({ id: 'r1', ticketId: 't1', state: 'working', endedAt: null })],
-      ['t2', makeRun({ id: 'r2', ticketId: 't2', state: 'done', endedAt: '2026-11-12T01:00:00.000Z' })],
-    ]);
-
-    const tickets = [t1, t2, t3];
-    expect(countBoardPersonas(tickets)).toMatchObject({ ui_ux: 1, dba: 1, qa: 1, coder: 0 });
-    expect(countBoardFlags(tickets, runs)).toEqual({ blocked: 2, activeRun: 1 });
-
-    expect(
-      filterBoardTickets(tickets, runs, { ...EMPTY_BOARD_FILTER, onlyBlocked: true }).tickets.map(
-        (t) => t.key,
-      ),
-    ).toEqual(['EMB-2', 'EMB-3']);
-
-    expect(
-      filterBoardTickets(tickets, runs, { ...EMPTY_BOARD_FILTER, onlyActiveRun: true }).tickets.map(
-        (t) => t.key,
-      ),
-    ).toEqual(['EMB-1']);
-
-    expect(
-      filterBoardTickets(tickets, runs, {
-        ...EMPTY_BOARD_FILTER,
-        personas: ['ui_ux', 'qa'],
-        priorities: [3],
-      }).tickets.map((t) => t.key),
-    ).toEqual(['EMB-1']);
-  });
-
-  it('safely parses stored board filters and discards unknown values or invalid JSON', () => {
-    expect(parseBoardFilter(null)).toEqual(EMPTY_BOARD_FILTER);
-    expect(parseBoardFilter('{broken-json')).toEqual(EMPTY_BOARD_FILTER);
-    expect(
-      parseBoardFilter(
-        JSON.stringify({
-          query: 'kanban',
-          personas: ['ui_ux', 'not_a_persona'],
-          priorities: [3, 99, -1],
-          onlyBlocked: 1,
-          onlyActiveRun: false,
-        }),
-      ),
-    ).toEqual({
-      query: 'kanban',
-      personas: ['ui_ux'],
-      priorities: [3],
-      onlyBlocked: true,
-      onlyActiveRun: false,
-    });
+  it('finds a priority, a persona, a status and what waits, by the words on the card', () => {
+    expect(find('urgent')).toEqual(['EMB-1']);
+    expect(find('DBA')).toEqual(['EMB-2']);
+    expect(find('blocked')).toEqual(['EMB-2']);
+    expect(find(RUN_STATUS_LABELS[runs.get('t1')!.status.kind])).toEqual(['EMB-1']);
   });
 });

@@ -10,7 +10,7 @@ import { Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api, errorMessage } from '../api';
 import type { BoardSelection } from '../boardSelection';
-import { BOARD_PRIORITIES } from './BoardCard';
+import { PRIORITY_LABELS } from '../boardFilter';
 import { PERSONA_LIST } from './PersonaBadge';
 
 interface Props {
@@ -100,14 +100,14 @@ export function BoardBulkBar({ projectId, columns, selection, onApplied, onExit 
             value=""
             disabled={disabled}
             onChange={(e) => {
-              const priority = BOARD_PRIORITIES.findIndex((p) => p === e.target.value);
+              const priority = PRIORITY_LABELS.findIndex((p) => p === e.target.value);
               if (priority !== -1) void apply({ action: 'priority', ids, priority });
             }}
           >
             <option value="" disabled>
               Set…
             </option>
-            {BOARD_PRIORITIES.map((p) => (
+            {PRIORITY_LABELS.map((p) => (
               <option key={p} value={p}>
                 {p}
               </option>

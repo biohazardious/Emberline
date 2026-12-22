@@ -1,7 +1,7 @@
 import type { DockerOverview, DockerOwnerKind, Project } from '@emberline/protocol';
 import { Container } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { SearchInput } from '../components/BoardFilterBar';
+import { SearchInput } from '../components/ui/SearchInput';
 import { ViewErrorBanner, ViewLoadingState } from '../components/ErrorBoundary';
 import { DockerAlert } from '../components/docker/DockerAlert';
 import { DockerEngineBar } from '../components/docker/DockerEngineBar';

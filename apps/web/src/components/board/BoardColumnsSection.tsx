@@ -1,15 +1,19 @@
 import { type DragEvent, useState } from 'react';
-import { EMPTY_BOARD_FILTER } from '../../boardFilter';
 import { Link } from 'wouter';
 import { shortFileList } from '../../holdRecovery';
 import { runPath } from '../../projectPaths';
 import { blockingMessage, unmergeableText } from '../../reviewComments';
 import { BoardBulkBar } from '../BoardBulkBar';
 import { BOARD_COLUMNS, TicketCard } from '../BoardCard';
-import { MobileColumnNav } from '../BoardFilterBar';
+import { NARROW, useMediaQuery } from '../../hooks/mediaQuery';
 import { ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
 import { SyncResolutionBanner } from '../HoldRecovery';
 import type { BoardCtx, DropTarget } from './boardMeta';
+
+/** On a phone the board is one list, and what is going on comes first. */
+const PHONE_ORDER = (['in_progress', 'review', 'ready', 'backlog', 'done'] as const).flatMap((status) =>
+  BOARD_COLUMNS.filter((c) => c.status === status),
+);
 
 export function BoardColumnsSection({
   ctx,
@@ -32,7 +36,6 @@ export function BoardColumnsSection({
     tickets,
     allColumns,
     visibleColumns,
-    columnCounts,
     latestRun,
     bulkSelection,
     onBulkApplied,
@@ -51,6 +54,8 @@ export function BoardColumnsSection({
     moveTicket,
     openTicket,
   } = ctx;
+  const narrow = useMediaQuery(NARROW);
+  const columns = narrow ? PHONE_ORDER : BOARD_COLUMNS;
   const [dragId, setDragId] = useState<string>();
   const [drop, setDrop] = useState<DropTarget>();
 
@@ -73,7 +78,7 @@ export function BoardColumnsSection({
         />
       )}
       {Boolean(loadError) && (
-        <ViewErrorBanner label="Could not load board tickets" error={loadError} onRetry={onRetry} />
+        <ViewErrorBanner label="Could not load the tasks" error={loadError} onRetry={onRetry} />
       )}
       {error && (
         <div className="banner banner-error" role="alert">
@@ -139,19 +144,18 @@ export function BoardColumnsSection({
       )}
 
       {loading && !tickets ? (
-        <ViewLoadingState label="Loading project tickets…" />
+        <ViewLoadingState label="Loading tasks…" />
       ) : !tickets && !loadError ? (
         <div className="empty">
-          <p>No tickets available for this project yet.</p>
+          <p>This project has no tasks yet.</p>
         </div>
       ) : (
         <>
-          <MobileColumnNav columns={BOARD_COLUMNS} counts={columnCounts} />
           {filterActive && filteredCount === 0 && (tickets?.length ?? 0) > 0 && (
             <div className="empty board-filter-empty">
-              <p>No tickets match the current search or filters.</p>
-              <button type="button" className="btn btn-sm" onClick={() => updateFilter(EMPTY_BOARD_FILTER)}>
-                Clear filters
+              <p>No task matches the filter.</p>
+              <button type="button" className="btn btn-sm" onClick={() => updateFilter('')}>
+                Clear filter
               </button>
             </div>
           )}
@@ -162,8 +166,10 @@ export function BoardColumnsSection({
               setDrop(undefined);
             }}
           >
-            {BOARD_COLUMNS.map((col) => {
+            {columns.map((col) => {
               const list = visibleColumns.get(col.status) ?? [];
+              // The list on a phone names only the columns that hold something.
+              if (narrow && list.length === 0) return null;
               const totalInCol = (allColumns.get(col.status) ?? []).length;
               const isTarget = drop?.status === col.status;
               return (
@@ -191,13 +197,13 @@ export function BoardColumnsSection({
                       <button
                         type="button"
                         className="btn btn-xs btn-ghost board-col-select"
-                        aria-label={`${bulkSelection.columnSelected(list.map((t) => t.id)) ? 'Unselect' : 'Select'} every shown ticket in ${col.label}`}
+                        aria-label={`${bulkSelection.columnSelected(list.map((t) => t.id)) ? 'Unselect' : 'Select'} every shown task in ${col.label}`}
                         onClick={() => bulkSelection.toggleColumn(list.map((t) => t.id))}
                       >
                         {bulkSelection.columnSelected(list.map((t) => t.id)) ? 'None' : 'All'}
                       </button>
                     )}
-                    <span className="board-count mono">
+                    <span className="board-count">
                       {filterActive && list.length !== totalInCol
                         ? `${list.length}/${totalInCol}`
                         : list.length}
@@ -240,7 +246,7 @@ export function BoardColumnsSection({
                   </ol>
                   {list.length === 0 && !isTarget && (
                     <p className="board-empty">
-                      {filterActive && totalInCol > 0 ? 'No matching tickets' : col.hint}
+                      {filterActive && totalInCol > 0 ? 'No matching task' : col.hint}
                     </p>
                   )}
                 </section>

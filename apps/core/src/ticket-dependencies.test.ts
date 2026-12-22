@@ -124,7 +124,7 @@ afterEach(async () => {
   await t.close();
 });
 
-const api = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) =>
+const api = (method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url: string, payload?: object) =>
   t.app.inject({ method, url, payload, headers: authHeaders(cookie) });
 
 const hook = (runId: string, event: string, token: string, payload: object = {}) =>
@@ -692,6 +692,38 @@ describe('dependency-aware dispatch', () => {
     await api('DELETE', `/api/tickets/${a.id}`);
     await expect.poll(() => runsFor(b.id).length, { timeout: 5_000 }).toBe(1);
     await settle(project.id);
+  });
+
+  it('the switch starts what is ready now and what a person makes ready later, until it is turned off', async () => {
+    const project = await createProject();
+    const url = `/api/projects/${project.id}/auto-start`;
+    expect((await api('GET', url)).json()).toEqual({ enabled: false, available: true });
+
+    // With nothing to start it stays on, where a chain of the factory's own ends.
+    expect((await api('PUT', url, { enabled: true })).json()).toEqual({ enabled: true, available: true });
+    await t.tickets.dispatchNextReadyTicket(project.id);
+    expect((await api('GET', url)).json().enabled).toBe(true);
+
+    const created = await createTicket(project.id, { title: 'A', status: 'ready' });
+    await expect.poll(() => runsFor(created.id).length, { timeout: 5_000 }).toBe(1);
+    const moved = await createTicket(project.id, { title: 'B', status: 'backlog' });
+    await settle(project.id);
+    expect(runsFor(moved.id)).toEqual([]);
+    await api('PATCH', `/api/tickets/${moved.id}`, { status: 'ready' });
+    await expect.poll(() => runsFor(moved.id).length, { timeout: 5_000 }).toBe(1);
+
+    expect((await api('PUT', url, { enabled: false })).json().enabled).toBe(false);
+    const later = await createTicket(project.id, { title: 'C', status: 'ready' });
+    await settle(project.id);
+    expect(runsFor(later.id)).toEqual([]);
+  });
+
+  it('the switch cannot be turned on where Settings turns automatic starts off', async () => {
+    const project = await createProject();
+    await api('PATCH', '/api/factory/settings', { autoPickupReady: false });
+    const res = await api('PUT', `/api/projects/${project.id}/auto-start`, { enabled: true });
+    expect(res.json()).toEqual({ enabled: false, available: false });
+    expect(t.tickets.isAutoChainActive(project.id)).toBe(false);
   });
 
   it('a manual move to done in a plain project starts nothing', async () => {
@@ -1272,7 +1304,8 @@ describe('factory chain robustness', () => {
     expect(await eventTypes(runX)).not.toContain('factory_chain_paused');
     const detail = (await api('GET', `/api/runs/${runY.id}`)).json() as RunDetail;
     expect(detail.events.find((e) => e.type === 'factory_chain_paused')?.payload).toMatchObject({
-      message: '2 ticket runs failed in a row; the factory paused — fix the cause and click Run pipeline',
+      message:
+        '2 ticket runs failed in a row; the factory paused — fix the cause and turn on Start ready tasks automatically',
     });
     await settle(project.id);
   });

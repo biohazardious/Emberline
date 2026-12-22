@@ -1,3 +1,4 @@
+import { PRIORITY_LABELS } from '../../boardFilter';
 import type { Ticket, TicketStatus } from '@emberline/protocol';
 import { X } from 'lucide-react';
 import { useState } from 'react';
@@ -6,7 +7,7 @@ import { api, errorMessage } from '../../api';
 import { runPath, taskPath } from '../../projectPaths';
 import { dependencyCandidates } from '../../ticketDeps';
 import { timeAgo } from '../../time';
-import { BOARD_COLUMNS, BOARD_PRIORITIES, IssueChips } from '../BoardCard';
+import { BOARD_COLUMNS, IssueChips } from '../BoardCard';
 import { ico } from '../SectionState';
 import type { DrawerCtx } from './boardMeta';
 
@@ -131,7 +132,7 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
             value={priority}
             onChange={(e) => setPriority(Number(e.target.value))}
           >
-            {BOARD_PRIORITIES.map((label, value) => (
+            {PRIORITY_LABELS.map((label, value) => (
               <option key={label} value={value}>
                 {label}
               </option>
