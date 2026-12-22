@@ -12,7 +12,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Changed
 
-- A run's activity lies on a card, and shows the latest steps while the agent works. After half a minute without a new one it says so.
+- A run's activity lies on a card, and shows the latest steps while the agent works. After half a minute without a new one it says so. **Changes** lies on cards too, with all its buttons in one row.
 - What the browser tools save goes to `.emberline/browser` in the run's worktree and is never committed. It went to `artifacts`, and from there into the project.
 
 ### Fixed

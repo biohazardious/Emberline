@@ -272,14 +272,19 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
   const reviewedAt = check.data?.reviewedAt;
   const noRepository = diff.summary !== null && !diff.summary.isGitRepo;
 
+  const moreMenu = <MoreMenu items={more} ariaLabel={t('More for these changes')} className="changes-more" />;
+
   return (
     <div className="changes" data-file-open={fileOpen || undefined}>
       {!fileOpen && (
-        <>
+        <div className="changes-summary">
           {check.error && !check.data ? (
-            <p className="form-error" role="alert">
-              {errorMessage(check.error)}
-            </p>
+            <div className="verdict">
+              <p className="form-error" role="alert">
+                {errorMessage(check.error)}
+              </p>
+              {moreMenu}
+            </div>
           ) : (
             <Verdict
               run={run}
@@ -288,7 +293,12 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
               busy={ctrl.commentBusy}
               onOpenComment={ctrl.jumpToComment}
               onVerifyCarried={ctrl.handleVerifyCarried}
-              actions={actions}
+              actions={
+                <>
+                  {actions}
+                  {moreMenu}
+                </>
+              }
             />
           )}
           <CheckSummary
@@ -325,9 +335,8 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
               </span>
             )}
             {tools.status}
-            <MoreMenu items={more} ariaLabel={t('More for these changes')} className="changes-more" />
           </div>
-        </>
+        </div>
       )}
       {error && (
         <p className="form-error" role="alert">
