@@ -87,7 +87,7 @@ afterEach(() => t.close());
 
 describe('undoing one merge', () => {
   it('takes only that work out, keeps what was merged later, and sends its ticket to Backlog', async () => {
-    const bad = await mergedRun('bad', { 'bad.txt': 'bad\n', 'app.txt': 'ONE\ntwo\nthree\n' });
+    const bad = await mergedRun('bad', { 'bad.txt': 'bad\n', 'app.txt': 'ONE changed\ntwo\nthree\n' });
     await mergedRun('good', { 'good.txt': 'good\n' });
     const head = git(dir, 'rev-parse', 'HEAD');
 
@@ -176,8 +176,8 @@ describe('undoing one merge', () => {
   });
 
   it('names the files later work changed in the same place, changes nothing, and makes one ticket for it', async () => {
-    await mergedRun('first', { 'app.txt': 'ONE\ntwo\nthree\n' });
-    await mergedRun('second', { 'app.txt': 'ONE more\ntwo\nthree\n' });
+    await mergedRun('first', { 'app.txt': 'ONE changed\ntwo\nthree\n' });
+    await mergedRun('second', { 'app.txt': 'ONE changed again\ntwo\nthree\n' });
     const head = git(dir, 'rev-parse', 'HEAD');
     expect((await preview('first')).json()).toMatchObject({ conflicts: ['app.txt'], conflictTicketId: null });
     expect((await act('first')).json()).toMatchObject({ error: 'undo_conflict' });
