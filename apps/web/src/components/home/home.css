@@ -111,16 +111,75 @@
   max-width: 70ch;
 }
 
-.home-start {
-  display: grid;
-  justify-items: start;
-  gap: 12px;
-  max-width: 60ch;
+.first-steps h2 {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+  font-weight: 650;
 }
 
-.home-start h2,
-.home-start p {
+.first-steps ol {
   margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.first-steps li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 16px 0;
+  border-top: 1px solid var(--border);
+}
+
+.first-steps li:last-child {
+  border-bottom: 1px solid var(--border);
+}
+
+.first-steps h3,
+.first-steps p {
+  margin: 0;
+}
+
+.first-steps h3 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.first-steps li[data-done] h3 {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.first-step-mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.first-steps li[data-done] .first-step-mark {
+  border-color: transparent;
+  color: var(--ok);
+}
+
+.first-steps li[aria-current] .first-step-mark {
+  border-color: var(--text);
+  color: var(--text);
+}
+
+@media (max-width: 640px) {
+  .first-steps li {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+
+  .first-steps .actions {
+    grid-column: 2;
+  }
 }
 
 .watch-grid {

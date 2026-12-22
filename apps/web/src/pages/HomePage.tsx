@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { inboxHeading, type TicketName } from '../attention';
 import { ViewErrorBanner, ViewLoadingState } from '../components/ErrorBoundary';
 import '../components/home/home.css';
+import { FirstSteps } from '../components/home/FirstSteps';
 import { useHomeMenu } from '../components/home/HomeMenu';
 import { HomeRow } from '../components/home/HomeRow';
 import { WatchPane } from '../components/home/WatchPane';
@@ -133,7 +134,7 @@ export function HomePage({
               <Search className="icon" aria-hidden />
             </button>
             {scoped.length > 0 && menu.menu}
-            {(projects?.length ?? 0) > 0 && (
+            {(runs?.length ?? 0) > 0 && (
               <button type="button" className="btn btn-sm btn-primary phone-only" onClick={onNewTask}>
                 New task
               </button>
@@ -148,25 +149,10 @@ export function HomePage({
       )}
       {runsLoading && !runs && !runsError && <ViewLoadingState label="Loading your runs…" />}
 
-      {projects?.length === 0 ? (
-        <div className="home-start">
-          <h2>Add your first project</h2>
-          <p className="muted">
-            Clone a repository, use a folder you already have, or start a new one. Then describe a task and an
-            agent works on it in its own branch.
-          </p>
-          <button id="open-project-wizard" type="button" className="btn btn-primary" onClick={onNewProject}>
-            Add project
-          </button>
-        </div>
+      {projects && runs?.length === 0 ? (
+        <FirstSteps hasProject={projects.length > 0} onNewProject={onNewProject} onNewTask={onNewTask} />
       ) : (
-        runs &&
-        asking.length === 0 && (
-          <p className="muted home-quiet">
-            Nothing needs you right now.
-            {scoped.length === 0 && ' Start a task and it shows up here.'}
-          </p>
-        )
+        runs && asking.length === 0 && <p className="muted home-quiet">Nothing needs you right now.</p>
       )}
 
       {watching && live.length > 0 && (

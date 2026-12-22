@@ -4,7 +4,8 @@ import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
-import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, typeInto, waitFor } from './domRender';
+import { apiRoutes, cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
+import { agentConnected } from './components/home/FirstSteps';
 import { DONE_SHOWN } from './homeGroups';
 import { HomePage } from './pages/HomePage';
 import { installDialog, testProject, testRun } from './testRun';
@@ -33,6 +34,7 @@ const asks = (id: string, patch: Parameters<typeof testRun>[1] = {}) =>
     status: { kind: 'needs_you', reason: 'question', ...patch.status },
   });
 
+let providerAuth = true;
 let question: RunQuestion;
 let posts: { path: string; body: unknown }[];
 const record = (path: string, answer: unknown = { ok: true }) => ({
@@ -60,6 +62,11 @@ beforeEach(() => {
   } as RunQuestion;
   vi.mocked(api).mockImplementation(
     apiRoutes({
+      'GET /api/model-endpoints': () => [],
+      'GET /api/factory/settings': () => ({
+        enabledProviders: ['claude'],
+        providerAuth: { claude: { authenticated: providerAuth } },
+      }),
       'GET /api/runs/a/question': () => question,
       'GET /api/runs/b/question': () => question,
       ...record('/api/runs/a/answer', { delivery: 'session' }),
@@ -123,7 +130,7 @@ describe('Home: what needs you', () => {
     const view = await renderDom(page([asks('a')]));
     const box = () => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Your answer"]');
     await typeInto(box()!, 'Use the');
-    await view.rerender(page([]));
+    await view.rerender(page([testRun('b')]));
     expect(textOf()).toContain('Nothing needs you right now.');
     await view.rerender(page([asks('a')]));
     expect(box()!.value).toBe('Use the');
@@ -191,12 +198,45 @@ describe('Home: the other groups', () => {
     expect(textOf()).not.toContain('Run a');
   });
 
-  it('starts with adding a project when there is none', async () => {
+  it('leads a new installation to its first task, ticking what is there', async () => {
     const onNewProject = vi.fn();
-    await renderDom(page([], { projects: [], onNewProject }));
+    const onNewTask = vi.fn();
+    const steps = () =>
+      [...document.querySelectorAll('.first-steps li')].map((li) => ({
+        title: li.querySelector('h3')!.textContent,
+        next: li.getAttribute('aria-current') === 'step',
+      }));
+    const filled = () =>
+      [...document.querySelectorAll('.first-steps .btn-primary')].map((b) => b.textContent);
+    providerAuth = false;
+    const view = await renderDom(page([], { projects: [], onNewProject, onNewTask }));
+    await waitFor(() => expect(steps()).toHaveLength(3));
+    expect(steps()[0]).toEqual({ title: 'Connect an agent', next: true });
+    expect(filled()).toEqual(['Sign in to an agent']);
+    expect(getButton('New task', document.querySelector('.first-steps')!).disabled).toBe(true);
     await click(document.querySelector<HTMLButtonElement>('#open-project-wizard')!);
     expect(onNewProject).toHaveBeenCalled();
-    expect(queryButton('New task')).toBeNull();
+
+    // Left and picked up later: the ticks come from the server, not from this browser.
+    await view.unmount();
+    providerAuth = true;
+    await renderDom(page([], { projects: [alpha], onNewProject, onNewTask }));
+    await waitFor(() => expect(steps()).toHaveLength(3));
+    expect(steps().map((s) => s.title)).toEqual([
+      'Connect an agent (done)',
+      'Add a project (done)',
+      'Start a task',
+    ]);
+    await click(getButton('New task', document.querySelector('.first-steps')!));
+    expect(onNewTask).toHaveBeenCalled();
+  });
+
+  it('counts a model server that answers as a connected agent', () => {
+    const none = { enabledProviders: ['claude' as const] };
+    expect(agentConnected(none, [])).toBe(false);
+    const check = { at: '', reachable: true, problem: null };
+    expect(agentConnected(none, [{ lastCheck: check }])).toBe(true);
+    expect(agentConnected(none, [{ lastCheck: { ...check, problem: 'No models.' } }])).toBe(false);
   });
 
   it('says why there is nothing to see when the runs could not be loaded', async () => {

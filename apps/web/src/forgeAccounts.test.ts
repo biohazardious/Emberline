@@ -1,9 +1,5 @@
 // @vitest-environment happy-dom
-import {
-  FORGE_SCOPE_HINTS,
-  type ForgeAccountsResponse,
-  type NotificationSettingsView,
-} from '@emberline/protocol';
+import { FORGE_SCOPE_HINTS, type ForgeAccountsResponse } from '@emberline/protocol';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
