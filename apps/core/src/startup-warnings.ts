@@ -5,6 +5,7 @@ import {
   invalidPreviewLimitVars,
   invalidPreviewPortVars,
   parseAllowedHosts,
+  parseTimeZone,
   previewPortRangesOverlap,
 } from './config.js';
 import { previewFrameTooLong, previewPortList } from './security-headers.js';
@@ -26,6 +27,14 @@ export function startupWarnings(
     out.push({
       data: { ignored: ignoredHosts },
       message: 'EMBERLINE_ALLOWED_HOSTS: ignoring entries that are not host names',
+    });
+  }
+  const { zone, ignored: unknownZone } = parseTimeZone(env.EMBERLINE_TIMEZONE || env.TZ);
+  if (unknownZone) {
+    out.push({
+      data: { ignored: unknownZone, using: zone },
+      message:
+        'TZ: not a time zone name, so its clock may be hours off. Use one like Europe/Berlin or Etc/UTC',
     });
   }
   const { invalid: invalidNetworks } = parseCidrList(env.EMBERLINE_CONTAINER_NETWORKS ?? '');

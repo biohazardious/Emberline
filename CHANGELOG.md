@@ -59,6 +59,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - An agent CLI that has ended is no longer shown as asking a question.
 - The report of a second agent's review no longer shows up among a run's changed files.
 - A review by another agent that could not run says what went wrong.
+- A time zone that is not a name, such as `TZ=UTC+3`, no longer makes the usage figures of a project fail; core says at start which one it uses instead.
 - The version Emberline shows is the released one again: 0.10.0 said 0.9.3 and kept offering itself as an update.
 - Switches and help buttons keep their shape on phones, and light theme text and outlines have enough contrast.
 

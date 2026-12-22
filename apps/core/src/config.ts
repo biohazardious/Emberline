@@ -189,6 +189,24 @@ export function parseRetentionDays(raw: string | undefined): number {
   return /^\d{1,5}$/.test(value) ? Number(value) : DEFAULT_EVENT_RETENTION_DAYS;
 }
 
+/**
+ * The time zone to count days and read usage resets in. A name that is not known (TZ=UTC+3) would fail
+ * every date in it, so the offset the containers' clocks run at takes its place.
+ */
+export function parseTimeZone(raw: string | undefined): { zone: string; ignored: string | null } {
+  const name = raw?.trim() || 'UTC';
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: name });
+    return { zone: name, ignored: null };
+  } catch {
+    const minutes = -new Date().getTimezoneOffset();
+    const two = (n: number) => String(n).padStart(2, '0');
+    const size = Math.abs(minutes);
+    const zone = `${minutes < 0 ? '-' : '+'}${two(Math.floor(size / 60))}:${two(size % 60)}`;
+    return { zone, ignored: name };
+  }
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): CoreConfig {
   const port = Number(env.EMBERLINE_PORT ?? 7420);
   const engineSetting = env.EMBERLINE_DOCKER_ENGINE?.trim() ?? '';
@@ -233,7 +251,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CoreConfig {
     suggestModel: env.EMBERLINE_SUGGEST_MODEL?.trim() || 'haiku',
     // Verified live: 1.5 s after Esc the picker has closed and a typed prompt arrives as a message.
     pickerCancelWaitMs: 1_500,
-    timeZone: env.EMBERLINE_TIMEZONE || env.TZ || 'UTC',
+    timeZone: parseTimeZone(env.EMBERLINE_TIMEZONE || env.TZ).zone,
     setupToken: env.EMBERLINE_SETUP_TOKEN?.trim() || undefined,
     allowedHosts: parseAllowedHosts(env.EMBERLINE_ALLOWED_HOSTS ?? '').hosts,
     transcriptsDir: env.EMBERLINE_TRANSCRIPTS_DIR ?? '/home/node/.claude/projects',
