@@ -55,7 +55,7 @@ export function WizardTopBar({
         <h2 id="wizard-title">New project</h2>
         {!done && (
           <span className="wizard-top-step muted small">
-            Step {index + 1} of {total} · {stepLabel(step, source)}
+            Step {index + 1} of {total}: {stepLabel(step, source)}
           </span>
         )}
       </div>

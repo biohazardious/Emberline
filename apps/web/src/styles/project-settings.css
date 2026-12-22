@@ -1,0 +1,148 @@
+/* Git accounts and project settings. */
+
+/* --- settings: forge accounts ---------------------------------------------------- */
+.forge-account-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.forge-account-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+}
+
+.forge-account-token {
+  display: flex;
+  flex: 1 0 100%;
+  gap: 8px;
+}
+
+.forge-account-token .input {
+  flex: 1;
+}
+
+.forge-account-feedback {
+  flex: 1 0 100%;
+}
+
+.forge-account-feedback:empty,
+.forge-accounts p.form-error:empty,
+.forge-accounts p.muted.small:empty {
+  display: none;
+}
+
+.forge-account-row .mono {
+  overflow-wrap: anywhere;
+}
+
+/* --- project settings: gates and the worktree.yml review ----------------------- */
+.gate-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gate-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.gate-row p {
+  margin: 0;
+}
+
+.worktree-banner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.worktree-review {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.worktree-review-diff {
+  max-height: 320px;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-size: var(--text-xs);
+  white-space: pre;
+}
+
+.container-preview-setup {
+  margin: 16px 0;
+}
+
+.worktree-editor {
+  height: 360px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.worktree-review-errors {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--danger, inherit);
+}
+
+.worktree-note {
+  margin: 0;
+  font-size: var(--text-xs);
+}
+
+.segmented-radios label {
+  position: relative;
+  padding: 4px 9px;
+  border-radius: var(--radius-xs);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.segmented-radios label:hover {
+  color: var(--text);
+}
+
+.segmented-radios label.active {
+  background: var(--surface-hover);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.segmented-radios label:focus-within {
+  outline: 2px solid var(--ember-2);
+  outline-offset: 1px;
+}
+
+.segmented-radios input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}

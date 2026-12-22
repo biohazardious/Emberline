@@ -2,7 +2,7 @@
 
 .btn-xs {
   padding: 3px 8px;
-  font-size: 0.74rem;
+  font-size: var(--text-xs);
   gap: 4px;
 }
 
@@ -61,7 +61,7 @@
 
 .error-boundary-title {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: var(--text-md);
   font-weight: 600;
   color: var(--text);
 }
@@ -80,7 +80,7 @@
   border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--bad);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   line-height: 1.45;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -103,7 +103,7 @@
 
 .view-error-banner-compact {
   padding: 7px 10px;
-  font-size: 0.78rem;
+  font-size: var(--text-xs);
 }
 
 .view-error-copy {
@@ -151,13 +151,13 @@
   position: absolute;
   left: 9px;
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: var(--text-xs);
   pointer-events: none;
 }
 
 .search-field-input {
   padding: 5px 28px 5px 28px;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   height: 30px;
 }
 
@@ -175,7 +175,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.76rem;
+  font-size: var(--text-xs);
 }
 
 .run-filter-bar {

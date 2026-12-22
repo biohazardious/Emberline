@@ -114,6 +114,20 @@ describe('AC-6.7 & AC-6.6 source guards (uxCopy)', () => {
     expect(fontSizeViolations).toEqual([]);
   });
 
+  it('takes every text size and round corner from the scales in styles/base.css', () => {
+    const own = walkFiles(SRC_ROOT, '.css').flatMap((file) => {
+      const rel = relative(SRC_ROOT, file);
+      const css = readFileSync(file, 'utf8');
+      const sizes = [...css.matchAll(/font-size:\s*([^;]+);/g)]
+        .map((m) => m[1]!)
+        .filter((size) => !/^(var\(--text-(xs|sm|md|lg|xl)\)|inherit|[0-9.]+em)$/.test(size));
+      const corners = [...css.matchAll(/border-radius:\s*((?:[3-9]|10)px);/g)].map((m) => m[1]!);
+      return [...sizes, ...corners].map((value) => `${rel}: ${value}`);
+    });
+    // Only the root sets a size of its own.
+    expect(own).toEqual(['styles/base.css: 14px']);
+  });
+
   it('ensures no page file declares more than one h1 or PageHeader', () => {
     const pageFiles = walkFiles(resolve(SRC_ROOT, 'pages'), '.tsx');
     const violations: string[] = [];

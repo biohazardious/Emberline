@@ -2,7 +2,7 @@
 
 .wizard-step-lead {
   margin: -6px 0 4px;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   line-height: 1.4;
   color: var(--muted);
 }
@@ -12,11 +12,11 @@
 .wizard-dim-edited,
 .wizard-file-preview,
 .wizard-tail {
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
 }
 
 .wizard-rail-index {
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -38,7 +38,7 @@
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--surface);
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 
@@ -59,7 +59,7 @@
 }
 
 .wizard-progress-state {
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 
@@ -77,7 +77,7 @@
   display: grid;
   gap: 6px;
   margin: 0;
-  font-size: 0.82rem;
+  font-size: var(--text-xs);
 }
 
 .wizard-preset-details dt {

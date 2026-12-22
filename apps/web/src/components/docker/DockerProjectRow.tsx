@@ -51,7 +51,7 @@ function ContainerRow({ container }: { container: DockerContainer }) {
       ))}
       <span className="mono muted docker-ux-image">{container.image}</span>
       <span className="muted small">
-        {container.status} · created {container.runningFor}
+        {container.status}, created {container.runningFor}
       </span>
     </li>
   );
@@ -266,7 +266,7 @@ export function DockerProjectRow({
                 </Link>
               </>
             )}
-            {owner.detail && <span className="muted"> · {owner.detail}</span>}
+            {owner.detail && <span className="muted">, {owner.detail}</span>}
           </p>
           {project.containers.length > 0 ? (
             <ul className="docker-ux-containers" aria-label={`Containers of ${project.name}`}>

@@ -94,7 +94,7 @@ export function WorktreesSectionView({
 
                 {target.topFiles.length > 0 && (
                   <div className="mono muted worktree-card-files">
-                    {target.topFiles.slice(0, 8).join(' · ')}
+                    {target.topFiles.slice(0, 8).join(', ')}
                     {target.topFiles.length > 8 ? ` +${target.topFiles.length - 8} more` : ''}
                   </div>
                 )}

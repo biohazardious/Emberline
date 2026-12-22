@@ -42,7 +42,7 @@
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 0.95rem;
+  font-size: var(--text-md);
   font-weight: 600;
   color: var(--text);
 }
@@ -104,7 +104,7 @@
   align-items: center;
   gap: 6px;
   margin-bottom: 4px;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--text);
 }
@@ -131,7 +131,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 0.82rem;
+  font-size: var(--text-xs);
   font-weight: 500;
   min-width: 120px;
 }
@@ -149,12 +149,12 @@
 }
 
 .worktree-review-diff {
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 
 .segmented-radios label {
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
 }
 
 @media (max-width: 640px) {

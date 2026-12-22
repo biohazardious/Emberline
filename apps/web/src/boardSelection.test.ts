@@ -72,7 +72,7 @@ describe('bulk results', () => {
       bulkResultSummary(
         result({ updated: [{} as Ticket, {} as Ticket], unchanged: ['u'], failed: [failure('f', 'K-1')] }),
       ),
-    ).toBe('Updated 2 tickets · 1 already set · 1 skipped');
+    ).toBe('Updated 2 tickets, 1 already set, 1 skipped');
     expect(bulkResultSummary(result({ action: 'delete', removed: ['a', 'b', 'c'] }))).toBe(
       'Deleted 3 tickets',
     );

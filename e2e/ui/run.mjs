@@ -9,6 +9,7 @@
 import assert from 'node:assert/strict';
 import {
   api,
+  BASE,
   ensureForgeAccount,
   FORGE,
   mainFile,
@@ -121,6 +122,26 @@ await scenario('wizard: import a project from a git URL', async (page) => {
     'the clone holds the repository files',
   );
 });
+
+await scenario(
+  'first run: three steps lead to the first task, picked up where they were left',
+  async (page) => {
+    // The stack has runs and projects by now: a new installation is one whose lists are empty.
+    const empty = (route) => route.fulfill({ json: [] });
+    await page.route('**/api/runs', empty);
+    await page.route('**/api/projects', empty);
+    await page.goto(`${origin(page)}/`);
+    const steps = page.getByRole('region', { name: 'Three steps to your first task' });
+    await steps.getByRole('button', { name: 'Add project' }).click();
+    const wizard = page.getByRole('dialog');
+    await wizard.getByRole('heading', { level: 3, name: 'Start', exact: true }).waitFor();
+    await page.unroute('**/api/projects');
+    await page.goto(`${origin(page)}/`);
+    await steps.getByRole('heading', { name: 'Add a project (done)' }).waitFor();
+    await steps.getByRole('button', { name: 'New task' }).click();
+    await page.getByRole('textbox', { name: 'What should be done?' }).waitFor();
+  },
+);
 
 await scenario('ticket: the card follows the agent from Backlog to Done', async (page) => {
   const title = 'Follow the agent [e2e:work]';
@@ -502,6 +523,85 @@ await scenario(
     await page.getByRole('link', { name: /Agent per persona\s*Not saved/ }).click();
     await saveBar.getByRole('button', { name: 'Discard', exact: true }).click();
     await saveBar.waitFor({ state: 'hidden' });
+  },
+);
+
+await scenario('search: a task and what an agent said are found from any page', async (page) => {
+  const runs = (await api('GET', '/api/runs')).json;
+  const said = runs.find((r) => r.ticketId && r.state === 'done');
+  const { ticketId } = said;
+  const task = (await api('GET', `/api/projects/${project.id}/tickets`)).json.find((t) => t.id === ticketId);
+  await page.keyboard.press('Control+k');
+  const box = page.getByRole('combobox', { name: /Search tasks/ });
+  await box.fill(task.key);
+  await page.getByRole('option', { name: new RegExp(`Tasks.*${task.key}`) }).waitFor();
+  await box.fill('committed on this branch'); // how the fake agent ends its turn
+  const row = page.getByRole('option', { name: /Said in runs/ }).first();
+  await row.waitFor();
+  await row.click();
+  await page.waitForURL(/\/runs\//);
+  await page.keyboard.press('Control+k');
+  await box.fill('known hosts');
+  await page.keyboard.press('Enter');
+  await page.waitForURL(/tab=git/);
+});
+
+await scenario(
+  'notifications: on plain HTTP Emberline offers ntfy, not a switch that cannot work',
+  async (page) => {
+    await page.goto(`${origin(page)}/settings?tab=notifications`);
+    await page.getByText('only over HTTPS').waitFor();
+    assert.equal(await page.getByRole('switch', { name: 'Notify this browser' }).count(), 0);
+    await page.getByRole('button', { name: 'Add an address' }).waitFor();
+  },
+);
+
+await scenario(
+  'notifications: the installed app shows one and a click opens its run',
+  async (page) => {
+    const cdp = await page.context().newCDPSession(page);
+    assert.deepEqual((await cdp.send('Page.getAppManifest')).errors, []);
+    assert.deepEqual((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors, []);
+
+    await page.goto(`${origin(page)}/settings?tab=notifications`);
+    await page.getByRole('switch', { name: 'Notify this browser' }).waitFor();
+    // Subscribing needs a push service on the internet, so the message is handed to the worker directly.
+    const versions = new Promise((resolve) =>
+      cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => {
+        if (registrations[0]) resolve(registrations[0].registrationId);
+      }),
+    );
+    await cdp.send('ServiceWorker.enable');
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.register('/sw.js');
+      await navigator.serviceWorker.ready;
+    });
+    const run = (await api('GET', '/api/runs')).json[0];
+    await cdp.send('ServiceWorker.deliverPushMessage', {
+      origin: origin(page),
+      registrationId: await versions,
+      data: JSON.stringify({ title: 'Needs you: Sitemap', body: 'Which domain?', path: `/runs/${run.id}` }),
+    });
+    const shown = () =>
+      page.evaluate(async () => {
+        const registration = await navigator.serviceWorker.ready;
+        return (await registration.getNotifications()).map((n) => `${n.title} | ${n.body}`);
+      });
+    await until(async () => (await shown()).length > 0, 'the worker showed no notification', 10_000);
+    assert.deepEqual(await shown(), ['Needs you: Sitemap | Which domain?']);
+
+    const [worker] = page.context().serviceWorkers();
+    await worker.evaluate(async () => {
+      /* global self, NotificationEvent */
+      const [notification] = await self.registration.getNotifications();
+      self.dispatchEvent(new NotificationEvent('notificationclick', { notification }));
+    });
+    await page.waitForURL(`${origin(page)}/runs/${run.id}`);
+  },
+  {
+    // The stack has no certificate: this makes Chromium treat its address like HTTPS.
+    args: [`--unsafely-treat-insecure-origin-as-secure=${new URL(BASE).origin}`],
+    permissions: ['notifications'],
   },
 );
 

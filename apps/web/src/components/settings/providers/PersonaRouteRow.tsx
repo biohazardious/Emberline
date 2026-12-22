@@ -2,7 +2,6 @@ import {
   type AgentId,
   type AgentPersona,
   type FactorySettings,
-  formatRankStars,
   getModelInfoForProvider,
   type ModelCapabilityTag,
   type ModelCapabilityTier,
@@ -60,7 +59,7 @@ export function PersonaRouteRow({
   const activeRank = modelInfo?.rank ?? targetSpec.recommendedRank;
   const fallbackCount = Math.max(0, chain.length - 1);
 
-  const firstRouteSummary = `${providerEntry.shortLabel} · ${modelInfo?.shortLabel ?? selectedModel} · ${CREDENTIAL_LABEL[selectedCredential]}`;
+  const firstRouteSummary = `${providerEntry.shortLabel}, ${modelInfo?.shortLabel ?? selectedModel}, ${CREDENTIAL_LABEL[selectedCredential].toLowerCase()}`;
 
   return (
     <div className="persona-route-row" data-persona-row={personaKey}>
@@ -71,18 +70,16 @@ export function PersonaRouteRow({
         </div>
 
         <div className="persona-route-summary">
-          <span className="persona-route-first mono">{firstRouteSummary}</span>
+          <span className="persona-route-first">{firstRouteSummary}</span>
           {fallbackCount > 0 && (
-            <span className="persona-route-fallbacks mono">
+            <span className="persona-route-fallbacks">
               +{fallbackCount} {fallbackCount === 1 ? 'fallback' : 'fallbacks'}
             </span>
           )}
         </div>
 
         <div className="persona-route-controls">
-          <span className={`badge mono persona-tier-pill persona-tier-${activeTier}`}>
-            {formatRankStars(activeRank)} · {activeTier}
-          </span>
+          {activeRank !== undefined && <span className="muted small">Strength {activeRank} of 5</span>}
           <button
             type="button"
             className="icon-btn"

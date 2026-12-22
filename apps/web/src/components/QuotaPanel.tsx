@@ -46,7 +46,9 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
       ? settingsPoll.data.enabledProviders
       : ['claude'];
     const authMap = settingsPoll.data?.providerAuth;
-    return enabled.map((providerId) => {
+    // OpenCode has no subscription: it works on servers of your own.
+    const metered = enabled.filter((id) => id !== 'opencode');
+    return metered.map((providerId) => {
       const entry = PROVIDER_REGISTRY[providerId];
       const providerRuns = (runs ?? []).filter((r) => r.agent === providerId);
       const activeCount = providerRuns.filter(
@@ -114,18 +116,18 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
   if (compact) {
     if (!window) return null;
     return (
-      <section id="quota-panel" className="quota quota-paused quota-compact" aria-label="Quota scheduler">
+      <section id="quota-panel" className="quota quota-paused quota-compact" aria-label="Usage limits">
         <div className="quota-main">
           <span className="quota-orb" aria-hidden="true" />
           <div className="quota-text">
-            <strong>Out of quota</strong>
+            <strong>Usage limit reached</strong>
             <QuotaLanes windows={windows} compact />
           </div>
         </div>
 
         <div className="quota-side">
-          <span className="quota-stat mono">
-            {scheduler.rateLimited} paused · {scheduler.queued} queued
+          <span className="quota-stat">
+            {scheduler.rateLimited} at a limit, {scheduler.queued} waiting
           </span>
         </div>
         {error && <p className="form-error quota-error">{error}</p>}
@@ -163,7 +165,7 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
     <section
       id="quota-panel"
       className={`quota quota-panel settings-panel ${window ? 'quota-paused' : 'quota-ok'}`}
-      aria-label="Quota scheduler"
+      aria-label="Usage limits"
     >
       <header className="settings-panel-head">
         <div className="settings-panel-title-group">
@@ -216,7 +218,7 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
         </div>
       </header>
 
-      <ul className="quota-lane-list" aria-label="Provider lanes">
+      <ul className="quota-lane-list" aria-label="Agents">
         {lanes.map(({ provider: p, window: laneWindow, hasMeter, stateKind, stateText }) => (
           <li key={p.providerId} className="quota-lane-row">
             <div className="quota-lane-identity">
@@ -225,24 +227,28 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
             </div>
 
             <div className="quota-lane-metrics">
-              <span className={`badge mono quota-state-${stateKind}`}>{stateText}</span>
+              <span className={`badge quota-state-${stateKind}`}>{stateText}</span>
 
               {hasMeter && usage && (
-                <span className="quota-lane-meter mono">
+                <span className="quota-lane-meter">
                   <QuotaMeterBar percent={fivePct} />
                   <span>
-                    5h {usage.fiveHour ? `${fivePct}%` : '—'}
-                    {usage.fiveHour?.resetsAt ? ` · ${formatCountdown(usage.fiveHour.resetsAt, now)}` : ''}
+                    5 hours {usage.fiveHour ? `${fivePct}%` : '—'}
+                    {usage.fiveHour?.resetsAt
+                      ? `, resets in ${formatCountdown(usage.fiveHour.resetsAt, now)}`
+                      : ''}
                   </span>
                   <span className="muted">
-                    7d {usage.sevenDay ? `${sevenPct}%` : '—'}
-                    {usage.sevenDay?.resetsAt ? ` · ${formatCountdown(usage.sevenDay.resetsAt, now)}` : ''}
+                    7 days {usage.sevenDay ? `${sevenPct}%` : '—'}
+                    {usage.sevenDay?.resetsAt
+                      ? `, resets in ${formatCountdown(usage.sevenDay.resetsAt, now)}`
+                      : ''}
                   </span>
                 </span>
               )}
 
               {!hasMeter && laneWindow && (
-                <span className="mono muted">Resets in {formatCountdown(laneWindow.resumeAt, now)}</span>
+                <span className="muted">Resets in {formatCountdown(laneWindow.resumeAt, now)}</span>
               )}
 
               {laneWindow?.message && (

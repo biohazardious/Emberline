@@ -126,8 +126,8 @@ export function UpdatesPanel() {
               stops running agents.
             </HelpHint>
           </div>
-          <p className="muted mono">
-            Running v{status?.currentVersion ?? '—'} ·{' '}
+          <p className="muted">
+            Running v{status?.currentVersion ?? '—'},{' '}
             {status?.checkedAt ? `checked ${new Date(status.checkedAt).toLocaleString()}` : 'not checked yet'}
             .
           </p>

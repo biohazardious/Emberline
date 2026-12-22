@@ -131,7 +131,7 @@ function TokenBucketCard({
       <div className="quota-bucket-head">
         <span className="quota-bucket-title">{label}</span>
         <span className="muted mono quota-bucket-sub">
-          {sublabel} · {bucket.turnCount} turns
+          {sublabel}, {bucket.turnCount} turns
         </span>
       </div>
       <div className="quota-bucket-total">
@@ -169,11 +169,11 @@ export function QuotaUsageDetails({
         {usage && (
           <>
             <p className="muted quota-details-note mono">
-              {formatClaudePlanLabel(usage)} · OAuth {usage.authenticated ? 'active' : 'inactive'}
+              {formatClaudePlanLabel(usage)}, OAuth {usage.authenticated ? 'active' : 'inactive'}
               {usage.tokenExpiresAt ? ` (valid ${formatCountdown(usage.tokenExpiresAt, now)})` : ''}
               {usage.limitsUpdatedAt
-                ? ` · reported ${dateTimeShort(usage.limitsUpdatedAt)}.`
-                : ' · limits appear after the next Claude run.'}
+                ? `, reported ${dateTimeShort(usage.limitsUpdatedAt)}.`
+                : ', limits appear after the next Claude run.'}
             </p>
             <div className="quota-gauges">
               <LimitGauge

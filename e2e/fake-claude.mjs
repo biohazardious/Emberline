@@ -140,9 +140,10 @@ function nextInput() {
 
 async function finish(summary, blockers = []) {
   step('Bash', { command: 'npm test' }, 'Tests  12 passed (12)');
-  say(`**${summary}.** The change is committed on this branch.`);
+  const answer = `**${summary}.** The change is committed on this branch.`;
+  say(answer);
   await complete(summary, blockers);
-  await hook('Stop');
+  await hook('Stop', { last_assistant_message: answer });
 }
 
 const fileName =

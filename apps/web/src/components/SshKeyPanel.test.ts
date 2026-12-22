@@ -90,7 +90,7 @@ describe('Settings → Git accounts', () => {
     await renderDom(createElement(SshKeyPanel));
     await waitFor(() => expect(text()).toContain(keyA.publicKey));
     expect(text()).toContain('SHA256:aaaa');
-    expect(text()).toContain('ed25519 · created 10 Nov 2026');
+    expect(text()).toContain('ed25519, created 10 Nov 2026');
     expect(text()).not.toContain('GitHub → Settings → SSH and GPG keys');
     await click(getButton('Where to add this key'));
     expect(text()).toContain('GitHub → Settings → SSH and GPG keys');

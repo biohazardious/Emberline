@@ -73,7 +73,7 @@ describe('account lines', () => {
     expect(accountUserLine({ username: 'octo', source: 'settings' })).toBe('Signed in as octo');
     expect(accountUserLine({ username: null, source: 'settings' })).toBe('Not checked yet');
     expect(accountUserLine({ username: 'octo', source: 'environment' })).toBe(
-      'Signed in as octo · from environment',
+      'Signed in as octo, from environment',
     );
   });
 });

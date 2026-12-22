@@ -10,7 +10,7 @@
 
 .off-diff h3 {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
 }
 
 .diff-comments {
@@ -23,7 +23,7 @@
   display: grid;
   gap: 8px;
   padding: 8px 0 12px 16px;
-  font-size: 0.8125rem;
+  font-size: var(--text-xs);
 }
 
 .comment-composer textarea {
@@ -50,7 +50,7 @@
   padding: 8px 12px;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
-  font-size: 0.8125rem;
+  font-size: var(--text-xs);
 }
 
 .comment-chip-head {

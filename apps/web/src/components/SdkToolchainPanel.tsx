@@ -156,8 +156,8 @@ export function SdkToolchainPanel({
                   <div className="sdk-details-body">
                     <p className="muted">{sdk.description}</p>
                     <p className="mono muted">
-                      <code>{sdk.id}</code> · {sdk.sizeHint}
-                      {sdk.version ? ` · v${sdk.version}` : ''} · <code>emberline-sdk install {sdk.id}</code>
+                      <code>{sdk.id}</code>, {sdk.sizeHint}
+                      {sdk.version ? `, v${sdk.version}` : ''}, <code>emberline-sdk install {sdk.id}</code>
                     </p>
                     {sdk.installed && !sdk.installing && (
                       <div>

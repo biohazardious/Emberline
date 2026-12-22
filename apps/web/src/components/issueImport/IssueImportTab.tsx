@@ -193,7 +193,7 @@ export function IssueImportTab({
                             </span>
                           ))}
                           <span className="muted small">
-                            {item.author ?? 'unknown'} · {timeAgo(item.updatedAt)}
+                            {item.author ?? 'unknown'}, {timeAgo(item.updatedAt)}
                           </span>
                         </div>
                       </div>

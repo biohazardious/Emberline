@@ -108,13 +108,13 @@
 .builds-empty p {
   margin: 0;
   max-width: 52ch;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
 }
 
 .builds-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
 
@@ -122,7 +122,7 @@
   text-align: left;
   font-weight: 600;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   padding: 6px 10px;
   border-bottom: 1px solid var(--border);
 }
@@ -142,7 +142,7 @@
 }
 
 .builds-origin {
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
 }
 
 .builds-actions {

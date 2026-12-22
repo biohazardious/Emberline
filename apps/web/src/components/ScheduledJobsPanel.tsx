@@ -297,7 +297,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
             {preview.error
               ? `Invalid schedule: ${preview.error}`
               : preview.runs.length > 0
-                ? `Next runs: ${preview.runs.map((iso) => formatInZone(iso, timeZone)).join(' · ')}`
+                ? `Next runs: ${preview.runs.map((iso) => formatInZone(iso, timeZone)).join(', ')}`
                 : ' '}
           </p>
 

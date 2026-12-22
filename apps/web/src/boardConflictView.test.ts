@@ -163,7 +163,7 @@ describe('BoardCard overlap waitingOn line (Spec 2)', () => {
 
     const badge = view.container.querySelector<HTMLElement>('.card-overlap-wait');
     expect(badge).not.toBeNull();
-    expect(badge?.textContent).toBe('Waits for EMB-12 · Makefile +1');
+    expect(badge?.textContent).toBe('Waits for EMB-12 (Makefile +1)');
     expect(badge?.tabIndex).toBe(0);
     expect(badge?.getAttribute('title')).toBe('Waits for EMB-12:\nMakefile\n.github/workflows/ci.yml');
 
@@ -187,7 +187,7 @@ describe('BoardCard overlap waitingOn line (Spec 2)', () => {
       ),
     );
     expect(view.container.querySelector('.card-overlap-wait')?.textContent).toBe(
-      'Waits for EMB-12 · Makefile',
+      'Waits for EMB-12 (Makefile)',
     );
 
     await view.rerender(

@@ -177,7 +177,7 @@ export function RepositoryRemoteForms({
               >
                 {accounts.data?.accounts.map((a) => (
                   <option key={a.id} value={a.id}>
-                    {PROVIDER_LABEL[a.provider]} · {accountHost(a)}
+                    {PROVIDER_LABEL[a.provider]}, {accountHost(a)}
                   </option>
                 ))}
               </select>

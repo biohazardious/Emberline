@@ -60,9 +60,9 @@ export function CodeExplorerStage({
   const activeDirty = Boolean(activeTab && !activeTab.binary && activeTab.content !== activeTab.savedContent);
   const activeStateLine = activeTab
     ? activeTab.binary
-      ? `${activeFileDescriptor?.label ?? 'Binary file'} · ${formatBytes(activeTab.sizeBytes)}`
-      : `${detectLanguage(activeTab.path)} · ${formatBytes(activeTab.sizeBytes)}${
-          isWorktreeYmlPath(activeTab.path) ? ' · Read-only' : activeDirty ? ' · Unsaved changes' : ' · Saved'
+      ? `${activeFileDescriptor?.label ?? 'Binary file'}, ${formatBytes(activeTab.sizeBytes)}`
+      : `${detectLanguage(activeTab.path)}, ${formatBytes(activeTab.sizeBytes)}${
+          isWorktreeYmlPath(activeTab.path) ? ', Read-only' : activeDirty ? ', Unsaved changes' : ', Saved'
         }`
     : '';
 

@@ -62,7 +62,7 @@ export function bulkResultSummary(result: BulkTicketResult): string {
   const parts = [done];
   if (result.unchanged.length > 0) parts.push(`${result.unchanged.length} already set`);
   if (result.failed.length > 0) parts.push(`${result.failed.length} skipped`);
-  return parts.join(' · ');
+  return parts.join(', ');
 }
 
 /** The ids a bulk action leaves picked: only the tickets it could not change, so a retry targets them. */

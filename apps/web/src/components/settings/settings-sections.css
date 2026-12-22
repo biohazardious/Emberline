@@ -32,7 +32,7 @@
 
 .settings-group-head h2 {
   margin: 0;
-  font-size: 0.98rem;
+  font-size: var(--text-md);
   font-weight: 650;
   letter-spacing: -0.01em;
   color: var(--text);
@@ -40,7 +40,7 @@
 
 .settings-group-help {
   margin: 0;
-  font-size: 0.82rem;
+  font-size: var(--text-xs);
   line-height: 1.4;
 }
 
@@ -110,7 +110,7 @@
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   color: var(--text);
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   overflow-wrap: anywhere;
 }
 

@@ -418,7 +418,6 @@ describe('Board header MoreMenu, export dialog, and drawer disclosures', () => {
       expect(css, `${rel} must not contain hardcoded hex`).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
       expect(css, `${rel} must not contain px font-size`).not.toMatch(/font-size:\s*[0-9.]+px/);
       const fontSizes = [...css.matchAll(/font-size:\s*([0-9.]+)rem/g)].map((m) => Number(m[1]));
-      expect(fontSizes.length).toBeGreaterThan(0);
       for (const rem of fontSizes) {
         expect(rem).toBeGreaterThanOrEqual(0.8);
       }

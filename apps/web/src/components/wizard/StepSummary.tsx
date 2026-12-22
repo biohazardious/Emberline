@@ -108,7 +108,7 @@ export function StepSummary({
     .map((d) => choiceLabel(d.id, state.choices[d.id]))
     .filter((v) => v !== 'None' && v !== 'Let the agent decide' && v !== 'Not set')
     .slice(0, 4);
-  const stackSummary = primaryStack.length > 0 ? primaryStack.join(' · ') : 'Agent decides stack';
+  const stackSummary = primaryStack.length > 0 ? primaryStack.join(', ') : 'Agent decides stack';
 
   const overrideCount = PROJECT_GATE_KEYS.filter((k) => state.gates[k] !== undefined).length;
   const gateSummary =
@@ -128,7 +128,7 @@ export function StepSummary({
                 <span className="mono">
                   {state.source === 'import_folder' ? state.folder : state.repoUrl.trim()}
                 </span>{' '}
-                · {state.name.trim()} · {type ?? 'Custom'}
+                , {state.name.trim()}, {type ?? 'Custom'}
               </>
             }
           />
@@ -138,8 +138,8 @@ export function StepSummary({
             summary={
               <>
                 <strong>{state.name.trim()}</strong>
-                {type ? ` · ${type}` : ''}
-                {preset ? ` · ${preset.label}` : ''}
+                {type ? `, ${type}` : ''}
+                {preset ? `, ${preset.label}` : ''}
                 {state.vision.trim() ? ` — ${truncate(state.vision.trim())}` : ''}
               </>
             }
@@ -163,9 +163,9 @@ export function StepSummary({
               summary={
                 <>
                   {state.materials.length > 0 ? `${state.materials.length} files` : ''}
-                  {links.length > 0 ? `${state.materials.length > 0 ? ' · ' : ''}${links.length} links` : ''}
+                  {links.length > 0 ? `${state.materials.length > 0 ? ', ' : ''}${links.length} links` : ''}
                   {state.referenceDocs.trim()
-                    ? `${state.materials.length > 0 || links.length > 0 ? ' · ' : ''}${state.referenceDocs.trim().length.toLocaleString()} chars`
+                    ? `${state.materials.length > 0 || links.length > 0 ? ', ' : ''}${state.referenceDocs.trim().length.toLocaleString()} chars`
                     : ''}
                 </>
               }
@@ -194,7 +194,7 @@ export function StepSummary({
                       {links.map((u, i) => (
                         <li key={`${i} ${u.url}`}>
                           <span className="mono">{u.url}</span>
-                          {u.note && <span className="muted small"> · {u.note}</span>}
+                          {u.note && <span className="muted small">, {u.note}</span>}
                         </li>
                       ))}
                     </ul>
@@ -216,7 +216,7 @@ export function StepSummary({
               {stackSummary}
               {!imported && (
                 <>
-                  {' · '}
+                  {', '}
                   <span className="mono">{state.defaultBranch.trim()}</span>
                 </>
               )}
@@ -255,7 +255,7 @@ export function StepSummary({
 
         <SettingRow
           label="Factory"
-          summary={`${startModeLabel} · ${gateSummary}`}
+          summary={`${startModeLabel}, ${gateSummary}`}
           control={
             <button
               type="button"
@@ -295,7 +295,7 @@ export function StepSummary({
                 ? `[Factory] from vision (${PERSONA_BY_ID.product_owner.label})`
                 : 'No initial tickets'
               : data?.kind === 'new'
-                ? data.data.tickets.map((t) => t.title).join(' · ')
+                ? data.data.tickets.map((t) => t.title).join(', ')
                 : preview.loading
                   ? 'Loading…'
                   : '—'

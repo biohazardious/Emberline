@@ -33,7 +33,7 @@
 
 .modal-head h2 {
   margin: 0;
-  font-size: 1.0625rem;
+  font-size: var(--text-lg);
 }
 
 .modal-list {
@@ -57,5 +57,5 @@
 .modal-field {
   display: grid;
   gap: 4px;
-  font-size: 0.8125rem;
+  font-size: var(--text-xs);
 }

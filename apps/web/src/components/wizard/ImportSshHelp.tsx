@@ -40,7 +40,7 @@ export function ImportProgressSteps({
           className={`wizard-progress-item ${failed ? 'wizard-progress-item-failed' : 'wizard-progress-item-active'}`}
         >
           <span>Inspect files</span>
-          <span className="wizard-progress-state">· {failed ? 'Failed' : 'Running'}</span>
+          <span className="wizard-progress-state">{failed ? 'Failed' : 'Running'}</span>
         </li>
       </ol>
     );
@@ -62,7 +62,7 @@ export function ImportProgressSteps({
           }`}
         >
           <span>1. Deploy key</span>
-          <span className="wizard-progress-state">· {keyDone ? 'Ready' : 'Waiting'}</span>
+          <span className="wizard-progress-state">{keyDone ? 'Ready' : 'Waiting'}</span>
         </li>
       )}
       <li
@@ -78,7 +78,7 @@ export function ImportProgressSteps({
       >
         <span>{usesOwnKey ? '2. Clone' : '1. Clone'}</span>
         <span className="wizard-progress-state">
-          · {cloneFailed ? 'Failed' : cloneDone ? 'Done' : cloneActive ? 'Running' : 'Pending'}
+          : {cloneFailed ? 'Failed' : cloneDone ? 'Done' : cloneActive ? 'Running' : 'Pending'}
         </span>
       </li>
       <li
@@ -88,7 +88,7 @@ export function ImportProgressSteps({
       >
         <span>{usesOwnKey ? '3. Inspect' : '2. Inspect'}</span>
         <span className="wizard-progress-state">
-          · {inspectFailed ? 'Failed' : inspectActive ? 'Running' : 'Pending'}
+          : {inspectFailed ? 'Failed' : inspectActive ? 'Running' : 'Pending'}
         </span>
       </li>
     </ol>

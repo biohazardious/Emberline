@@ -139,7 +139,7 @@ export function SummaryFilesSection({
                 return (
                   <li key={f}>
                     <span className="mono">{path}</span>{' '}
-                    <span className="muted small">· in the repository, kept as is</span>
+                    <span className="muted small">in the repository, kept as is</span>
                   </li>
                 );
               }
@@ -147,7 +147,7 @@ export function SummaryFilesSection({
                 return (
                   <li key={f}>
                     <span className="mono">{path}</span>{' '}
-                    <span className="muted small">· missing; nothing to suggest</span>
+                    <span className="muted small">missing; nothing to suggest</span>
                   </li>
                 );
               }

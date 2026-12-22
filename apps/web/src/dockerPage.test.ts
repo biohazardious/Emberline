@@ -125,7 +125,7 @@ describe('owner labels', () => {
     expect(ownerSummary(agent())).toEqual({
       prefix: 'Agent of',
       text: 'SHOP-1',
-      detail: 'Login · Shop',
+      detail: 'Login, Shop',
       href: '/runs/abcd1234-0000-4000-8000-000000000000',
     });
     expect(ownerSummary(preview({ ticketKey: null, ticketTitle: null, projectName: null }))).toEqual({
@@ -141,7 +141,7 @@ describe('owner labels', () => {
       href: '/projects/p1/tasks',
     });
     expect(ownerSummary(mainPreview)).toEqual({
-      prefix: 'Preview of main ·',
+      prefix: 'Preview of main in',
       text: 'Shop',
       detail: null,
       href: '/projects/p1/tasks',

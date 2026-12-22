@@ -23,7 +23,7 @@ const providerLabel = (agent: string) => PROVIDER_REGISTRY[agent as AgentId]?.sh
 
 export const laneLabel = (w: QuotaWindow) => {
   const pool = w.pool === '*' ? 'all models' : w.pool;
-  return `${providerLabel(w.agent)} · ${pool}${w.credential === 'login' ? '' : ` · ${CREDENTIAL_LABEL[w.credential as Credential] ?? w.credential}`}`;
+  return `${providerLabel(w.agent)}, ${pool}${w.credential === 'login' ? '' : `, ${CREDENTIAL_LABEL[w.credential as Credential] ?? w.credential}`}`;
 };
 
 /** One row per exhausted lane, each with its own countdown and "Resume now". */
@@ -84,7 +84,7 @@ const SOURCE_LABEL = {
 const routeKey = (r: Route) => `${r.agent}|${r.model}|${r.credential}`;
 
 const routeLabel = (r: Route) =>
-  `${providerLabel(r.agent)} · ${r.model}${r.credential === 'login' ? '' : ` (${CREDENTIAL_LABEL[r.credential]}, paid)`}`;
+  `${providerLabel(r.agent)}, ${r.model}${r.credential === 'login' ? '' : ` (${CREDENTIAL_LABEL[r.credential]}, paid)`}`;
 
 /**
  * "Continue with…" for a waiting run: its own chain, its persona's chain, then each enabled

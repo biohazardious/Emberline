@@ -173,7 +173,7 @@ export function StepType({ state, dispatch }: { state: WizardState; dispatch: Di
                 <div key={p.id}>
                   <dt>{p.label}</dt>
                   <dd>
-                    {p.bestFor} · Trade-off: {p.tradeoff}
+                    {p.bestFor}. Trade-off: {p.tradeoff}
                   </dd>
                 </div>
               ))}

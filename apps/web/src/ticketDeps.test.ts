@@ -42,9 +42,9 @@ describe('overlapWaiting', () => {
 
   it('formats single and multi-path compact card labels', () => {
     expect(overlapWaitingLabel({ ticketId: 't-12', key: 'EMB-12', paths: ['Makefile'] })).toBe(
-      'Waits for EMB-12 · Makefile',
+      'Waits for EMB-12 (Makefile)',
     );
-    expect(overlapWaitingLabel(wait)).toBe('Waits for EMB-12 · Makefile +1');
+    expect(overlapWaitingLabel(wait)).toBe('Waits for EMB-12 (Makefile +1)');
     expect(overlapWaitingLabel({ ticketId: 't-12', key: 'EMB-12', paths: [] })).toBe('Waits for EMB-12');
   });
 

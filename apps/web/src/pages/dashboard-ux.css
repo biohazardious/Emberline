@@ -32,7 +32,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
 }
 
 .scheduled-job-fields {
@@ -43,14 +43,14 @@
 
 .scheduled-job-preview {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 
 .scheduled-job-notice {
   margin: 0;
   padding: 0 4px;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -68,7 +68,7 @@
 .scheduled-job-mode-select {
   width: auto;
   max-width: 190px;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   padding: 4px 8px;
 }
 
@@ -82,12 +82,12 @@
 
 .budget-summary {
   margin: 2px 0 0;
-  font-size: 0.82rem;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 
 .usage-day-label,
 .usage-day-runs {
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }

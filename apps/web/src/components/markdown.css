@@ -20,7 +20,7 @@
 
 .markdown :is(h3, h4, h5, h6) {
   margin: 20px 0 8px;
-  font-size: 0.9375rem;
+  font-size: var(--text-md);
   font-weight: 650;
 }
 
@@ -43,7 +43,7 @@
   border-radius: var(--radius-xs);
   background: var(--surface-2);
   font-family: var(--font-mono);
-  font-size: 0.8125rem;
+  font-size: var(--text-xs);
 }
 
 .markdown pre {

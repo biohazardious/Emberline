@@ -20,7 +20,7 @@
   width: auto;
   max-width: min(300px, 100%);
   padding: 5px 10px;
-  font-size: 0.82rem;
+  font-size: var(--text-xs);
 }
 
 .code-banner {
@@ -62,7 +62,7 @@
 
 .code-tree-action-btn {
   padding: 3px 7px;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
 }
 
 .code-tree-upload-box {
@@ -76,14 +76,14 @@
 }
 
 .code-tree-upload-label {
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
 }
 
 .code-tree-upload-input,
 .code-tree-create-input {
   flex: 1;
   padding: 4px 6px;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
 }
 
 .code-tree-upload-actions {
@@ -95,7 +95,7 @@
 .code-tree-upload-choose {
   flex: 1;
   padding: 4px 8px;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
 }
 
 .code-tree-create-form {
@@ -105,7 +105,7 @@
 
 .code-tree-create-btn {
   padding: 4px 8px;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
 }
 
 .code-tree-list {
@@ -121,11 +121,11 @@
   align-items: center;
   justify-content: space-between;
   padding: 4px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
   background: transparent;
   border-left: 2px solid transparent;
-  font-size: 0.82rem;
+  font-size: var(--text-xs);
   gap: 4px;
 }
 
@@ -164,13 +164,13 @@
 }
 
 .code-tree-row-size {
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   margin-right: 2px;
 }
 
 .code-tree-row-icon-btn {
   padding: 0 4px;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   opacity: 0.75;
   text-decoration: none;
 }
@@ -203,9 +203,9 @@
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   background: transparent;
   border: 1px solid transparent;
   color: var(--muted);
@@ -234,7 +234,7 @@
   color: var(--muted);
   cursor: pointer;
   padding: 0;
-  font-size: 0.82rem;
+  font-size: var(--text-xs);
   display: inline-flex;
   align-items: center;
 }
@@ -263,7 +263,7 @@
 }
 
 .code-stage-filepath {
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -271,7 +271,7 @@
 }
 
 .code-stage-stateline {
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -334,7 +334,7 @@
 .code-stage-empty-line,
 .code-stage-binary-note {
   margin: 0;
-  font-size: 0.88rem;
+  font-size: var(--text-sm);
   max-width: 440px;
 }
 
@@ -353,13 +353,13 @@
 }
 
 .code-stage-binary-icon {
-  font-size: 2.2rem;
+  font-size: var(--text-xl);
   line-height: 1;
 }
 
 .code-stage-binary-title {
   margin: 0 0 4px 0;
-  font-size: 1rem;
+  font-size: var(--text-md);
 }
 
 .code-stage-binary-badges,

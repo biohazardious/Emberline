@@ -165,7 +165,7 @@ export function ProviderModels({ providerId }: { providerId: AgentId }) {
             <span className={read.ok ? '' : 'badge badge-bad'}>{read.ok ? 'ok' : 'failed'}</span>{' '}
             <span className="muted">
               {timeAgo(read.at)}
-              {read.cliVersion ? ` · CLI ${read.cliVersion}` : ''}
+              {read.cliVersion ? `, CLI ${read.cliVersion}` : ''}
             </span>
             {read.error && <div className="provider-models-error">{read.error}</div>}
           </>
@@ -185,11 +185,11 @@ export function ProviderModels({ providerId }: { providerId: AgentId }) {
                 <strong>{m.label}</strong>
                 <code className="mono">{m.id}</code>
                 <span className="muted">
-                  · {SOURCE_LABEL[m.source] ?? m.source}
-                  {m.firstSeen ? ` · first seen ${timeAgo(m.firstSeen)}` : ''}
+                  , {SOURCE_LABEL[m.source] ?? m.source}
+                  {m.firstSeen ? `, first seen ${timeAgo(m.firstSeen)}` : ''}
                 </span>
                 {m.missingSince && (
-                  <span className="provider-models-missing"> · missing since {timeAgo(m.missingSince)}</span>
+                  <span className="provider-models-missing">, missing since {timeAgo(m.missingSince)}</span>
                 )}
               </span>
               {m.source === 'manual' && (

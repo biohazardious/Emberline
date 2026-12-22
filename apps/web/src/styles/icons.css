@@ -1,0 +1,94 @@
+/*  */
+
+/* --- fleet v2 ---------------------------------------------------------------- */
+
+/* --- icons (lucide-react) ------------------------------------------------------- */
+
+/* Icons size with the surrounding text and inherit its color, so they follow the theme. */
+.icon {
+  flex: none;
+  width: 1.05em;
+  height: 1.05em;
+  vertical-align: -0.15em;
+}
+
+.icon-spin {
+  animation: icon-spin 1s linear infinite;
+}
+
+@keyframes icon-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Provider marks (ProviderMark.tsx) */
+.provider-mark {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: 0.05em;
+  flex-shrink: 0;
+  background: var(--muted);
+}
+.provider-mark-claude {
+  background: var(--violet);
+}
+.provider-mark-antigravity {
+  background: var(--info);
+}
+.provider-mark-codex {
+  background: var(--ok);
+}
+.provider-mark-aider {
+  background: var(--warn);
+}
+
+/* Settings > Quota: per-provider limit gauges (QuotaPanel.tsx) */
+.quota-gauges {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  align-items: start;
+  gap: 10px;
+}
+.quota-gauge {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elevated);
+}
+.quota-gauge-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.quota-gauge-title {
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.quota-gauge-head strong {
+  font-size: var(--text-lg);
+}
+.quota-gauge-bar {
+  height: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+}
+.quota-gauge-bar > div {
+  height: 100%;
+  transition: width 250ms ease;
+}
+.quota-gauge-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--text-xs);
+}

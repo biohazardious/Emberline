@@ -1,7 +1,6 @@
 import {
   type AgentId,
   type AgentPersona,
-  formatRankStars,
   getModelsForProvider,
   MAX_ROUTES,
   PERSONA_CAPABILITY_TARGETS,
@@ -61,7 +60,7 @@ export function RouteChainEditor({
               className="input"
               value={route.agent}
               onChange={(e) => set(index, { agent: e.target.value as AgentId })}
-              aria-label="Provider"
+              aria-label="Agent"
             >
               {providers.map((agent) => (
                 <option key={agent} value={agent}>
@@ -77,11 +76,11 @@ export function RouteChainEditor({
             >
               {models.map((m) => (
                 <option key={m.id} value={m.id}>
-                  {formatRankStars(m.rank)} [{m.rank}/5 · {m.tier.toUpperCase()}] {m.label}
+                  {m.label}, strength {m.rank} of 5
                 </option>
               ))}
               <option value="auto">
-                Auto (Match Persona Target Rank ★{PERSONA_CAPABILITY_TARGETS[persona].recommendedRank})
+                Automatic, strength {PERSONA_CAPABILITY_TARGETS[persona].recommendedRank} of 5
               </option>
               {route.model !== 'auto' && !models.some((m) => m.id === route.model) && (
                 <option value={route.model}>{route.model}</option>

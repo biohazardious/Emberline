@@ -20,7 +20,7 @@
 
 .run-failure-title {
   color: var(--bad);
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
 }
 
 .run-failure-auth-link {
@@ -31,7 +31,7 @@
   margin: 0;
   white-space: pre-wrap;
   word-break: break-word;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   color: var(--bad);
   background: var(--surface-2);
   padding: 6px 8px;
@@ -64,25 +64,25 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
 }
 
 .event-type {
-  font-size: 0.82rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   color: var(--text);
 }
 
 .event-time {
   margin-left: auto;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
 .event-detail {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   color: var(--muted);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -95,7 +95,7 @@
   padding: 6px 8px;
   border-radius: var(--radius-sm);
   background: var(--bg);
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--muted);
@@ -114,13 +114,13 @@
   display: grid;
   gap: 2px;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   overflow-wrap: anywhere;
 }
 
 .conflict-event-file code {
   font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   color: var(--text);
 }
 
@@ -137,12 +137,12 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
 }
 
 .run-outcome-text {
   margin: 0;
-  font-size: 0.82rem;
+  font-size: var(--text-xs);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -154,7 +154,7 @@
   padding: 8px;
   border-radius: var(--radius-sm);
   background: var(--bg);
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   white-space: pre;
 }
 
@@ -182,7 +182,7 @@
 .hold-recovery .small,
 .hold-recovery .btn-sm,
 .hold-recovery .btn-xs {
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
 }
 
 .hold-recovery-head {
@@ -190,12 +190,12 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 6px 8px;
-  font-size: 0.84rem;
+  font-size: var(--text-sm);
 }
 
 .hold-recovery-none {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
 }
 
 .hold-recovery-list {
@@ -217,7 +217,7 @@
 
 .hold-recovery-detail {
   flex: 1 1 160px;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
 }
 
 .hold-recovery-confirm {
@@ -238,7 +238,7 @@
   margin: 0;
   padding-left: 1.1em;
   overflow-wrap: anywhere;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
 }
 
 .hold-recovery-command {
@@ -252,7 +252,7 @@
   flex: 1 1 auto;
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
 }
 
 /* --- TerminalPage ---------------------------------------------------------- */

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 // WCAG 2.2 AA for the colour tokens: 4.5:1 for text, 3:1 for what outlines a control or marks a status.
 
-const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), 'index.css'), 'utf8');
+const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), 'styles/base.css'), 'utf8');
 
 function tokens(selector: string): Map<string, string> {
   const start = css.indexOf(`${selector} {`);

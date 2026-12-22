@@ -1,0 +1,371 @@
+/* Add project: the fields of its steps. */
+
+.wizard-dim {
+  display: grid;
+  gap: 5px;
+}
+
+.wizard-dim-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+/* Label and what the dimension affects, stacked in the row's first column. */
+.wizard-dim-head {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wizard-dim-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.wizard-dim-edited {
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.wizard-dim-control {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wizard-dim-control select.input,
+.wizard-dim select.input,
+.wizard-step select.input {
+  min-height: 36px;
+}
+
+.wizard-section {
+  display: grid;
+  gap: 8px;
+}
+
+.wizard-readonly {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+
+.wizard-gate-radios {
+  display: inline-flex;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.wizard-routes {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--text-xs);
+}
+
+.wizard-routes div {
+  display: grid;
+  gap: 2px;
+}
+
+.wizard-routes dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Summary */
+.wizard-sum-group {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.wizard-sum-group h4 {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.wizard-sum-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: var(--text-xs);
+}
+
+.wizard-sum-list div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 12px;
+}
+
+.wizard-sum-list dt {
+  color: var(--muted);
+}
+
+.wizard-sum-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.wizard-files {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--text-xs);
+  padding-left: 0;
+  list-style: none;
+}
+
+.wizard-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.wizard-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--ember-1);
+}
+
+.wizard-own-yml {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--warn) 8%, var(--surface));
+}
+
+.wizard-tabs {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+}
+
+.wizard-tablist {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+}
+
+.wizard-tab {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.wizard-tab:hover {
+  color: var(--text);
+}
+
+.wizard-tab.active {
+  border-bottom-color: var(--text);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.wizard-tab:focus-visible,
+.wizard-file-preview:focus-visible,
+.wizard-tail:focus-visible {
+  outline: 2px solid var(--ember-2);
+  outline-offset: -2px;
+}
+
+.wizard-file-preview,
+.wizard-tail {
+  max-height: 340px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-top: 0;
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  background: var(--bg);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.wizard-tail {
+  max-height: 260px;
+  border-top: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  white-space: pre;
+}
+
+.wizard-status {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+@media (min-width: 560px) {
+  .wizard-cards-2,
+  .wizard-cards-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 640px) {
+  .wizard-dim {
+    grid-template-columns: 190px minmax(0, 1fr);
+    gap: 5px 12px;
+    align-items: start;
+  }
+
+  .wizard-dim-label {
+    min-height: 24px;
+  }
+
+  .wizard-sum-list div {
+    grid-template-columns: 180px minmax(0, 1fr);
+  }
+
+  .wizard-foot-actions {
+    justify-content: flex-end;
+  }
+}
+
+@media (min-width: 900px) {
+  .wizard-backdrop {
+    align-items: center;
+    padding: 24px;
+  }
+
+  .wizard {
+    grid-template-columns: 196px minmax(0, 1fr);
+    grid-template-areas: 'top top' 'rail body' 'rail foot';
+    width: min(960px, 100%);
+    height: min(780px, 100%);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: 0 24px 64px rgb(0 0 0 / 0.45);
+  }
+
+  .wizard-top-step {
+    display: none;
+  }
+
+  .wizard-rail {
+    display: block;
+    padding: 14px 10px;
+    border-right: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .wizard-rail ol {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .wizard-rail-step {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 7px 8px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: var(--text-xs);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .wizard-rail-step:hover:not(:disabled) {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
+
+  .wizard-rail-step:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .wizard-rail-step:focus-visible {
+    outline: 2px solid var(--ember-2);
+    outline-offset: 1px;
+  }
+
+  .wizard-rail-step.current {
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .wizard-rail-index {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 22px;
+    height: 22px;
+    border: 1px solid var(--border-strong);
+    border-radius: 50%;
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .wizard-rail-step.current .wizard-rail-index {
+    border-color: var(--ember-1);
+    color: var(--ember-1);
+  }
+
+  .wizard-rail-step.complete .wizard-rail-index {
+    border-color: color-mix(in srgb, var(--ok) 60%, var(--border));
+    color: var(--ok);
+  }
+
+  .wizard-body {
+    padding: 18px 22px;
+  }
+
+  .wizard-foot {
+    padding: 10px 22px;
+  }
+
+  .wizard-cards-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Status lines that take focus while their buttons are busy: no ring on a non-control. */
+.wizard-step p[tabindex='-1']:focus {
+  outline: none;
+}

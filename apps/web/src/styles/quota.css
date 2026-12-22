@@ -1,0 +1,77 @@
+/* Usage limits: the panel, its gauges and lanes. */
+
+/* --- quota scheduler ------------------------------------------------------- */
+
+.quota {
+  --q: var(--ember-1);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--q);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.quota-paused {
+  --q: hsl(265 75% 74%);
+  border-color: color-mix(in srgb, var(--q) 40%, var(--border));
+  background: color-mix(in srgb, var(--q) 6%, var(--surface));
+}
+
+.quota-main {
+  flex: 1 1 260px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.quota-orb {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--q);
+}
+
+.quota-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+  font-size: var(--text-xs);
+}
+
+.quota-text strong {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.quota-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.quota-stat {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--q) 14%, transparent);
+  color: var(--q);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.quota-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.quota-compact {
+  padding: 7px 12px;
+}

@@ -49,7 +49,7 @@ export function accountHost(a: Pick<ForgeAccount, 'serverUrl'>): string {
 
 export function accountUserLine(a: Pick<ForgeAccount, 'username' | 'source'>): string {
   const user = a.username ? `Signed in as ${a.username}` : 'Not checked yet';
-  return a.source === 'environment' ? `${user} · from environment` : user;
+  return a.source === 'environment' ? `${user}, from environment` : user;
 }
 
 /** The PATCH body for a new token; a blank token is never sent (core would keep the old one silently). */

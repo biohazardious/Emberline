@@ -147,7 +147,7 @@ export function SshKeyPanel() {
           <p className="ssh-key-meta">
             <strong>Emberline SSH key</strong>
             <span className="muted small mono">
-              {key.algorithm} · created {createdText(key.createdAt)}
+              {key.algorithm}, created {createdText(key.createdAt)}
             </span>
             <span className="muted small mono">Fingerprint {key.fingerprint}</span>
           </p>
@@ -204,7 +204,7 @@ export function SshKeyPanel() {
                 <span className="mono">{hostLabel(h)}</span>
                 <span className="badge badge-soft">{h.keyType}</span>
                 <p className="muted small mono">
-                  {h.fingerprint} · trusted {createdText(h.trustedAt)}
+                  {h.fingerprint}, trusted {createdText(h.trustedAt)}
                 </p>
               </div>
               <div className="actions">

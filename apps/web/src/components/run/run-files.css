@@ -7,7 +7,7 @@
 
 .run-files h2 {
   margin: 0;
-  font-size: 0.92rem;
+  font-size: var(--text-md);
   font-weight: 600;
 }
 
@@ -23,7 +23,7 @@
   align-items: center;
   gap: 4px 12px;
   padding: 4px 0;
-  font-size: 0.82rem;
+  font-size: var(--text-xs);
 }
 
 .run-file-name {

@@ -21,7 +21,7 @@ const CHAIN_PERSONAS: { id: AgentPersona; label: string; runs: string }[] = [
 ];
 
 const routeLabel = (r: Route) =>
-  `${PROVIDER_REGISTRY[r.agent as AgentId]?.shortLabel ?? r.agent} · ${r.model}${r.credential === 'login' ? '' : ` (${r.credential})`}`;
+  `${PROVIDER_REGISTRY[r.agent as AgentId]?.shortLabel ?? r.agent}, ${r.model}${r.credential === 'login' ? '' : ` (${r.credential})`}`;
 
 export function StepFactory({
   state,
@@ -169,7 +169,7 @@ export function StepFactory({
           Routes
         </h4>
         <p className="muted small">
-          Global persona routing ·{' '}
+          Global persona routing,{' '}
           <Link href="/settings" onClick={onSettings}>
             Change them in Settings
           </Link>
@@ -180,7 +180,7 @@ export function StepFactory({
               {CHAIN_PERSONAS.filter((p) => !imported || p.id !== 'architect').map((p) => (
                 <div key={p.id}>
                   <dt>
-                    {p.label} <span className="muted">· {p.runs}</span>
+                    {p.label} <span className="muted">{p.runs}</span>
                   </dt>
                   <dd className="mono">
                     {(factory.personaRoutes[p.id] ?? []).map(routeLabel).join(' → ') || 'Not set'}

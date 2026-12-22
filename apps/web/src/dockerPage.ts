@@ -85,7 +85,7 @@ export function ownerSummary(owner: DockerProjectOwner): OwnerSummary {
     case 'preview': {
       const detail = [owner.ticketKey ? owner.ticketTitle : null, owner.projectName]
         .filter(Boolean)
-        .join(' · ');
+        .join(', ');
       return {
         prefix: owner.kind === 'agent' ? 'Agent of' : 'Preview of',
         text: runOwnerName(owner),
@@ -95,7 +95,7 @@ export function ownerSummary(owner: DockerProjectOwner): OwnerSummary {
     }
     case 'main':
       return {
-        prefix: owner.preview ? 'Preview of main ·' : 'Build & Verify of',
+        prefix: owner.preview ? 'Preview of main in' : 'Build & Verify of',
         text: owner.projectName,
         detail: null,
         href: projectPath(owner.projectId),

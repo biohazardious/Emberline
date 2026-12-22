@@ -21,12 +21,12 @@ export function overlapWaitingFor(ticket: Pick<Ticket, 'status' | 'waitingOn'>):
   return ticket.status === 'ready' && ticket.waitingOn ? ticket.waitingOn : null;
 }
 
-/** Compact single-line summary for a Ready card's file-overlap wait, e.g. "Waits for EMB-12 · Makefile". */
+/** Compact single-line summary for a Ready card's file-overlap wait, e.g. "Waits for EMB-12 (Makefile)". */
 export function overlapWaitingLabel(waitingOn: TicketOverlapWait): string {
   const [first, ...rest] = waitingOn.paths;
   if (!first) return `Waits for ${waitingOn.key}`;
   const extra = rest.length > 0 ? ` +${rest.length}` : '';
-  return `Waits for ${waitingOn.key} · ${first}${extra}`;
+  return `Waits for ${waitingOn.key} (${first}${extra})`;
 }
 
 /** Full tooltip text listing the busy ticket key and every overlapping path. */

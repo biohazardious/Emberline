@@ -43,7 +43,8 @@ self.addEventListener('notificationclick', (event) => {
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       const open = windows.find((w) => w.visibilityState === 'visible') ?? windows[0];
       if (!open) return self.clients.openWindow(path);
-      await open.focus();
+      // Refused in some browsers when the system is slow to hand over the click; the page still moves.
+      await open.focus().catch(() => undefined);
       open.postMessage({ type: 'emberline:open', path });
     })(),
   );

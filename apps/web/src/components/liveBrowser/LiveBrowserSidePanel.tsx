@@ -79,7 +79,7 @@ export function LiveBrowserSidePanel({
                 </div>
                 <div className="mono muted live-browser-log-text">{act.summary}</div>
                 <div className="mono muted live-browser-log-meta">
-                  {new Date(act.timestamp).toLocaleTimeString()} · {act.runTitle ?? act.runId.slice(0, 8)}
+                  {new Date(act.timestamp).toLocaleTimeString()}, {act.runTitle ?? act.runId.slice(0, 8)}
                 </div>
               </div>
             ))

@@ -114,11 +114,11 @@ export function RepositoryPanel({ project }: { project: Project }) {
                   <span className="mono">{s.originUrl ?? 'No remote yet'}</span>
                   {account && (
                     <>
-                      {' · '}
+                      {', '}
                       {account.text}
                       {account.addAccount && (
                         <>
-                          {' · '}
+                          {', '}
                           <Link href={FORGE_ACCOUNTS_HREF}>Add account</Link>
                         </>
                       )}
@@ -126,13 +126,13 @@ export function RepositoryPanel({ project }: { project: Project }) {
                   )}
                   {s.isGitRepo ? (
                     <>
-                      {' · '}
+                      {', '}
                       <span className="mono">{s.defaultBranch}</span> ({mainStateText(s)})
                     </>
                   ) : (
-                    <> · {mainStateText(s)}</>
+                    <>, {mainStateText(s)}</>
                   )}
-                  {s.isGitRepo && !separate && blocked !== null ? <> · {blocked}</> : null}
+                  {s.isGitRepo && !separate && blocked !== null ? <>, {blocked}</> : null}
                 </>
               }
               control={
@@ -203,11 +203,11 @@ export function RepositoryPanel({ project }: { project: Project }) {
                     <span className="mono">{s.workingBranch}</span>
                     {!separate && tip ? (
                       <>
-                        {' · '}
+                        {', '}
                         <span className="mono">{tip}</span>
                       </>
                     ) : null}
-                    {separate ? <> · {keepPushedText(s)}</> : null}
+                    {separate ? <>, {keepPushedText(s)}</> : null}
                   </>
                 }
                 control={

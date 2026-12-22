@@ -46,7 +46,7 @@ export function MaterialList({
                 {materialDetail(m)}
                 {paths?.[i] && (
                   <>
-                    {' · '}
+                    {', '}
                     <span className="mono">{paths[i]}</span>
                   </>
                 )}
