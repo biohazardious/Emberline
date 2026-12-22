@@ -230,6 +230,14 @@
 }
 
 .files-dir:hover,
+.files-viewed {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+}
+
 .files-file:hover {
   background: var(--surface-2);
 }

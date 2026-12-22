@@ -126,8 +126,6 @@ export function MonacoDiff({
             theme: monacoTheme(themeRef.current),
             readOnly: true,
             originalEditable: false,
-            originalAriaLabel: 'Before',
-            modifiedAriaLabel: 'After',
             renderSideBySide: initialSideBySideRef.current,
             automaticLayout: true,
             minimap: { enabled: false },
@@ -154,6 +152,16 @@ export function MonacoDiff({
 
           const modEditor = diffEditor.getModifiedEditor();
           const origEditor = diffEditor.getOriginalEditor();
+
+          // Monaco's own options for these names are lost each time it lays the diff out again.
+          const keepName = (side: Monaco.editor.ICodeEditor, ariaLabel: string) => {
+            const set = () => {
+              if (side.getRawOptions().ariaLabel !== ariaLabel) side.updateOptions({ ariaLabel });
+            };
+            set();
+            return side.onDidChangeConfiguration(set);
+          };
+          const subNames = [keepName(origEditor, 'Before'), keepName(modEditor, 'After')];
 
           const onDown = (side: 'modified' | 'original') => (e: Monaco.editor.IEditorMouseEvent) => {
             const line = e.target.position?.lineNumber;
@@ -195,6 +203,7 @@ export function MonacoDiff({
             subOrig.dispose();
             subCursorMod.dispose();
             subCursorOrig.dispose();
+            for (const sub of subNames) sub.dispose();
           };
         })
         .catch((err: unknown) => {

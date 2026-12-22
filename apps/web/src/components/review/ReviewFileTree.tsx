@@ -303,18 +303,19 @@ export function ReviewFileTree({
                   onClick={() => onSelectFile(row.path, false)}
                   onKeyDown={(e) => handleRowKeyDown(e, row, absoluteIdx)}
                 >
-                  <input
-                    type="checkbox"
-                    aria-label={
-                      row.viewed === 'changed'
-                        ? `${row.label} viewed, but changed since`
-                        : `${row.label} viewed`
-                    }
-                    title={row.viewed === 'changed' ? 'Changed since you viewed it' : 'Viewed'}
-                    checked={row.viewed === 'viewed'}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={(e) => onToggleViewed(f, e.target.checked)}
-                  />
+                  <label className="files-viewed" onClick={(e) => e.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      aria-label={
+                        row.viewed === 'changed'
+                          ? `${row.label} viewed, but changed since`
+                          : `${row.label} viewed`
+                      }
+                      title={row.viewed === 'changed' ? 'Changed since you viewed it' : 'Viewed'}
+                      checked={row.viewed === 'viewed'}
+                      onChange={(e) => onToggleViewed(f, e.target.checked)}
+                    />
+                  </label>
                   <span className="files-name" data-status={f.status} title={row.path}>
                     {row.label}
                   </span>

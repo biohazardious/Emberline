@@ -23,6 +23,9 @@ const fake = vi.hoisted(() => {
   const side = {
     onMouseDown: () => sub,
     onDidChangeCursorPosition: () => sub,
+    onDidChangeConfiguration: () => sub,
+    getRawOptions: () => ({}),
+    updateOptions: () => undefined,
     createDecorationsCollection: () => ({ set: () => undefined }),
     revealLineInCenter: () => undefined,
     setPosition: () => undefined,
