@@ -119,12 +119,13 @@ describe('ImportRecovery (Project settings → Repository)', () => {
         return base(path, method, body) as never;
       });
       await renderDom(createElement(ImportRecovery, { project }), { path: '/projects/p1/settings' });
-      await waitFor(() => expect(vi.mocked(api)).toHaveBeenCalledWith('/api/projects/p1/ssh-key'));
-      await settle(30);
-      await click(getButton('Cancel and remove the project'));
-      expect(confirm.mock.calls[1]?.[0]).toContain(
-        "with its own SSH key (remove it from the repository's deploy keys too)",
-      );
+      // Nothing on the page tells when the key is loaded, so ask until the question names it.
+      await waitFor(() => {
+        getButton('Cancel and remove the project').click();
+        expect(confirm.mock.lastCall?.[0]).toContain(
+          "with its own SSH key (remove it from the repository's deploy keys too)",
+        );
+      });
       expect(text()).toContain('Cancel removes the project and its own key.');
     } finally {
       confirm.mockRestore();
