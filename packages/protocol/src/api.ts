@@ -13,6 +13,7 @@ export * from './api/scheduler.js';
 export * from './api/tickets.js';
 export * from './api/ticket-export.js';
 export * from './api/ticket-bulk.js';
+export * from './api/merge-check.js';
 export * from './api/review.js';
 export * from './api/notifications.js';
 export * from './api/forge.js';

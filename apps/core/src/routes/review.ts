@@ -1,8 +1,23 @@
-import type { RequestChangesResponse, ReviewComment, RunReviewState } from '@emberline/protocol';
+import type {
+  RequestChangesResponse,
+  ReviewComment,
+  RunMergeCheck,
+  RunReviewState,
+} from '@emberline/protocol';
 import type { FastifyInstance } from 'fastify';
+import type { MergeCheckService } from '../review/merge-check.js';
 import type { ReviewService } from '../review/service.js';
 
-export function registerReviewRoutes(app: FastifyInstance, review: ReviewService): void {
+export function registerReviewRoutes(
+  app: FastifyInstance,
+  review: ReviewService,
+  mergeChecks: MergeCheckService,
+): void {
+  /** Can this run be merged, and if not, why? */
+  app.get<{ Params: { id: string } }>(
+    '/api/runs/:id/merge-check',
+    async (request): Promise<RunMergeCheck> => mergeChecks.get(request.params.id),
+  );
   app.get<{ Params: { id: string } }>(
     '/api/runs/:id/review',
     async (request): Promise<RunReviewState> => await review.state(request.params.id),

@@ -5,9 +5,10 @@ import type { Run } from './runs.js';
 
 /**
  * `branch` compares the working tree against the merge-base with the project's default branch.
+ * `review` compares it against the work as it was when the person last asked for changes.
  * `unstaged` is working tree vs index (including untracked files); `staged` is index vs HEAD.
  */
-export const DiffScope = z.enum(['branch', 'unstaged', 'staged']);
+export const DiffScope = z.enum(['branch', 'review', 'unstaged', 'staged']);
 export type DiffScope = z.infer<typeof DiffScope>;
 
 export const DiffFileStatus = z.enum(['added', 'modified', 'deleted', 'renamed', 'untracked']);

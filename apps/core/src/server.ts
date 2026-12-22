@@ -56,6 +56,7 @@ import { registerSchedulerRoutes } from './routes/scheduler.js';
 import { registerTerminalRoutes } from './routes/terminals.js';
 import { registerTicketRoutes } from './routes/tickets.js';
 import { registerUpdateRoutes } from './routes/updates.js';
+import { MergeCheckService } from './review/merge-check.js';
 import { ReviewService } from './review/service.js';
 import { QuestionService } from './runs/question-service.js';
 import { TimelineService } from './runs/timeline-service.js';
@@ -370,7 +371,7 @@ export async function buildServer(
   deps.runs.gitGateway.register(app);
   registerBuildOutputRoutes(app, deps.db, deps.runs.outputs);
   registerDockerRoutes(app, deps.runs);
-  registerReviewRoutes(app, review);
+  registerReviewRoutes(app, review, new MergeCheckService(deps.db, deps.runs));
   registerTicketRoutes(app, deps.tickets);
   registerSchedulerRoutes(app, deps.scheduler);
   registerNotificationRoutes(app, notifications);

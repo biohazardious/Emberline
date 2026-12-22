@@ -20,6 +20,9 @@ import { WORKTREE_COMMANDS_PROMPT, worktreeYmlFixPrompt } from './recovery.js';
 /** The checks behind a `build_gate_failed` hold. */
 export type FixCheck = 'worktree_yml' | 'worktree_commands' | 'build';
 
+/** The build gate let this turn's work through (`ran: false`: the project has nothing to check). */
+export const BUILD_CHECKED_EVENT = 'build_gate_checked';
+
 /** Hold payload text kept for the recovery prompts: at most this many characters. */
 const HOLD_PAYLOAD_MAX = 4_000;
 export const holdText = (text: string): string => text.slice(0, HOLD_PAYLOAD_MAX);
@@ -300,14 +303,20 @@ export async function buildGate(pass: GatePass): Promise<GateOutcome> {
   const { db, run, settings } = pass;
   if (!settings.selfHealingBuildGate || !takesPrompt(run)) return PASS;
   const buildRes = await runBuildChecks(pass);
-  if (buildRes === null) return PASS;
+  if (buildRes === null) {
+    pass.note(BUILD_CHECKED_EVENT, { ran: false });
+    return PASS;
+  }
   // B17: a gate that could not run is not a pass; leave the ticket for a person.
   if (buildRes instanceof Error) {
     if (pass.stale()) return HALT;
     pass.note('build_gate_error', { message: buildRes.message?.slice(0, 500) });
     return HALT;
   }
-  if (buildRes.ok) return PASS;
+  if (buildRes.ok) {
+    pass.note(BUILD_CHECKED_EVENT, { ran: true });
+    return PASS;
+  }
   if (pass.stale()) return HALT;
   const errorExcerpt = buildRes.output.slice(-2_400);
   const gateNote = { output: holdText(errorExcerpt) };

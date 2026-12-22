@@ -456,6 +456,8 @@ export async function inspectDiff(
   scope: DiffScope,
   runId: string,
   branch: string | null,
+  /** Scope `review`: the work as it was reviewed, and as it is now (both commits hold untracked files). */
+  review?: { from: string; to: string },
 ): Promise<RunDiffSummary> {
   if (!existsSync(worktreePath) || !existsSync(path.join(worktreePath, '.git'))) {
     return {
@@ -485,7 +487,13 @@ export async function inspectDiff(
   const clean = statusMap.size === 0;
 
   const diffArgs =
-    scope === 'staged' ? ['diff', '--cached'] : scope === 'unstaged' ? ['diff'] : ['diff', baseRef];
+    scope === 'review' && review
+      ? ['diff', review.from, review.to]
+      : scope === 'staged'
+        ? ['diff', '--cached']
+        : scope === 'unstaged'
+          ? ['diff']
+          : ['diff', baseRef];
 
   const [numstatOut, nameStatusOut, rawOut] = await Promise.all([
     gitRaw(worktreePath, [...diffArgs, '--numstat', '-z']),
@@ -632,6 +640,8 @@ export async function inspectFileDiff(
   baseBranch: string,
   scope: DiffScope,
   relPath: string,
+  /** Scope `review`: the commit of the reviewed work. */
+  reviewed?: string,
 ): Promise<RunFileDiff> {
   const { abs, rel } = resolveSafeWorktreePath(worktreePath, relPath);
   const baseRef = await resolveBaseRef(worktreePath, baseBranch);
@@ -650,9 +660,10 @@ export async function inspectFileDiff(
     modBlob = await readWorktreeFile(abs);
     patch = await gitRaw(worktreePath, ['diff', '--', rel]).catch(() => '');
   } else {
-    origBlob = await readGitBlob(worktreePath, `${baseRef}:${rel}`);
+    const from = (scope === 'review' && reviewed) || baseRef;
+    origBlob = await readGitBlob(worktreePath, `${from}:${rel}`);
     modBlob = await readWorktreeFile(abs);
-    patch = await gitRaw(worktreePath, ['diff', baseRef, '--', rel]).catch(() => '');
+    patch = await gitRaw(worktreePath, ['diff', from, '--', rel]).catch(() => '');
   }
 
   const binary = Boolean(origBlob?.binary || modBlob?.binary);

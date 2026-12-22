@@ -66,6 +66,7 @@ const BOOKKEEPING_EVENT_TYPES = new Set([
   'docker_project_removed',
   // The pipeline's own records: the critic ran, where a shared worktree's outputs went.
   'critic_reviewed',
+  'build_gate_checked',
   'build_outputs_archive_shared',
 ]);
 

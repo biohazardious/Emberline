@@ -208,8 +208,45 @@ async function buildRunOutputCommit(
   pending: PendingOperation,
 ): Promise<string | null> {
   const inWorktree = { cwd: worktreePath };
+  const tree = await runOutputTree(worktreePath, head, 'output');
+  const headTree = (await execGitFile(['rev-parse', `${head}^{tree}`], inWorktree)).stdout.trim();
+  if (tree === headTree) return null;
+  // `git commit` during a cherry-pick keeps the picked commit's author.
+  const author = pending.cherryPick
+    ? (
+        await execGitFile(
+          ['show', '-s', '--format=%an%n%ae%n%ad', '--date=raw', pending.cherryPick],
+          inWorktree,
+        )
+      ).stdout.split('\n')
+    : null;
+  const parents = pending.parents.flatMap((p) => ['-p', p]);
+  return (
+    await execGitFile([...commit.identity, 'commit-tree', tree, ...parents, '-m', commit.subject], {
+      ...inWorktree,
+      env: author
+        ? {
+            GIT_AUTHOR_NAME: author[0] ?? '',
+            GIT_AUTHOR_EMAIL: author[1] ?? '',
+            GIT_AUTHOR_DATE: author[2] ?? '',
+          }
+        : undefined,
+    })
+  ).stdout.trim();
+}
+
+/**
+ * The tree of a run's output as it is now, built in a copy of the worktree's index (see
+ * buildRunOutputCommit); `use` names the copy, so a reader never touches the merge's own.
+ */
+async function runOutputTree(
+  worktreePath: string,
+  head: string,
+  use: 'output' | 'snapshot',
+): Promise<string> {
+  const inWorktree = { cwd: worktreePath };
   const index = await gitDirFile(worktreePath, 'index');
-  const scratchIndex = `${index}.emberline-output`;
+  const scratchIndex = `${index}.emberline-${use}`;
   const env = { GIT_INDEX_FILE: scratchIndex };
   // The runner image's own rm, sh and cp (systemCommand, in the ops container): a planted one never copies the index.
   const inOps = (file: string, args: string[]) =>
@@ -222,34 +259,43 @@ async function buildRunOutputCommit(
       (await inOps(RUNNER_BIN.sh, ['-c', COPY_INDEX, 'sh', index, scratchIndex])).stdout === 'y';
     if (!hasIndex) await execGitFile(['read-tree', head], { ...inWorktree, env });
     await stageRunOutput(worktreePath, env);
-    const tree = (await execGitFile(['write-tree'], { ...inWorktree, env })).stdout.trim();
-    const headTree = (await execGitFile(['rev-parse', `${head}^{tree}`], inWorktree)).stdout.trim();
-    if (tree === headTree) return null;
-    // `git commit` during a cherry-pick keeps the picked commit's author.
-    const author = pending.cherryPick
-      ? (
-          await execGitFile(
-            ['show', '-s', '--format=%an%n%ae%n%ad', '--date=raw', pending.cherryPick],
-            inWorktree,
-          )
-        ).stdout.split('\n')
-      : null;
-    const parents = pending.parents.flatMap((p) => ['-p', p]);
-    return (
-      await execGitFile([...commit.identity, 'commit-tree', tree, ...parents, '-m', commit.subject], {
-        ...inWorktree,
-        env: author
-          ? {
-              GIT_AUTHOR_NAME: author[0] ?? '',
-              GIT_AUTHOR_EMAIL: author[1] ?? '',
-              GIT_AUTHOR_DATE: author[2] ?? '',
-            }
-          : undefined,
-      })
-    ).stdout.trim();
+    return (await execGitFile(['write-tree'], { ...inWorktree, env })).stdout.trim();
   } finally {
     await inOps(RUNNER_BIN.rm, ['-f', '--', scratchIndex]).catch(() => undefined);
   }
+}
+
+/** Who a snapshot is by, and when: fixed, so the same work always gives the same commit. */
+const SNAPSHOT_ENV = {
+  GIT_AUTHOR_NAME: 'Emberline',
+  GIT_AUTHOR_EMAIL: 'emberline@localhost',
+  GIT_AUTHOR_DATE: '1000000000 +0000',
+  GIT_COMMITTER_NAME: 'Emberline',
+  GIT_COMMITTER_EMAIL: 'emberline@localhost',
+  GIT_COMMITTER_DATE: '1000000000 +0000',
+};
+
+const snapshots = new KeyedMutex();
+
+/**
+ * A run's work as it is now, uncommitted files included, as a commit on top of its HEAD; HEAD itself
+ * when everything is committed. Nothing in the worktree, its index or its branch changes, and no ref
+ * names the commit (review/snapshot.ts keeps the ones it needs).
+ */
+export async function snapshotRunOutput(worktreePath: string): Promise<string> {
+  return snapshots.run(worktreePath, async () => {
+    const inWorktree = { cwd: worktreePath };
+    const head = (await execGitFile(['rev-parse', 'HEAD'], inWorktree)).stdout.trim();
+    const tree = await runOutputTree(worktreePath, head, 'snapshot');
+    const headTree = (await execGitFile(['rev-parse', `${head}^{tree}`], inWorktree)).stdout.trim();
+    if (tree === headTree) return head;
+    return (
+      await execGitFile(['commit-tree', tree, '-p', head, '-m', 'Emberline snapshot'], {
+        ...inWorktree,
+        env: SNAPSHOT_ENV,
+      })
+    ).stdout.trim();
+  });
 }
 
 /**

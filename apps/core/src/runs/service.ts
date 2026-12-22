@@ -160,6 +160,8 @@ import {
   resolveSkillPluginPromptForPersona,
 } from '../factory/service.js';
 import { commitIdentityFor, gitIdentityEnv } from '../factory/commit-identity.js';
+import { snapshotRunOutput } from '../factory/merge.js';
+import { predecessorChain } from './handoff-chain.js';
 import { assertCommitSecretFree } from './gates.js';
 import {
   applyRunEvent,
@@ -394,7 +396,10 @@ export const PRUNE_PROTECTED_EVENT_TYPES = [
   'respawning',
   // The pipeline runs the critic once per run, also across a restart.
   'critic_reviewed',
+  'build_gate_checked',
 ];
+/** Keeps the commit of a reviewed state (`<run id>`) from git's clean-up; never pushed. */
+const REVIEW_REF_PREFIX = 'refs/emberline/review/';
 type PreviewKind = RunPreviewStatus['kind'];
 
 /** What `preview_started` carries: both kinds have `port`; compose adds where it runs. */
@@ -2597,12 +2602,51 @@ export class RunService extends EventEmitter<RunServiceEvents> {
 
   async diff(id: string, scope: DiffScope = 'branch'): Promise<RunDiffSummary> {
     const row = this.row(id);
-    return inspectDiff(row.worktreePath, this.defaultBranch(row.projectId), scope, row.id, row.branch);
+    const reviewed = scope === 'review' ? this.reviewed(id) : null;
+    if (scope === 'review' && !reviewed) throw conflict('no changes were asked for on this run yet');
+    return inspectDiff(
+      row.worktreePath,
+      this.defaultBranch(row.projectId),
+      scope,
+      row.id,
+      row.branch,
+      reviewed && existsSync(row.worktreePath)
+        ? { from: reviewed.commit, to: await snapshotRunOutput(row.worktreePath) }
+        : undefined,
+    );
+  }
+
+  /** The run's work as it was when a person last asked for changes on its branch; null before that. */
+  reviewed(id: string): { commit: string; at: Date } | null {
+    const row = this.row(id);
+    for (const runId of predecessorChain(this.db, id)) {
+      const of = this.row(runId);
+      // A run that took over works on the same branch: the review of its predecessor still counts.
+      if (of.branch === row.branch && of.reviewedCommit && of.reviewedAt)
+        return { commit: of.reviewedCommit, at: of.reviewedAt };
+    }
+    return null;
+  }
+
+  /** Remembers the run's work as a person reviewed it, so a later look can show only what is new. */
+  async markReviewed(id: string): Promise<void> {
+    const row = this.row(id);
+    if (!row.worktreePath || !existsSync(row.worktreePath)) return;
+    const commit = await snapshotRunOutput(row.worktreePath);
+    // The ref keeps the commit from git's clean-up; it is never pushed.
+    await execGitFile(['update-ref', `${REVIEW_REF_PREFIX}${id}`, commit], { cwd: row.worktreePath });
+    this.db.update(runs).set({ reviewedCommit: commit, reviewedAt: new Date() }).where(eq(runs.id, id)).run();
   }
 
   async fileDiff(id: string, relPath: string, scope: DiffScope = 'branch'): Promise<RunFileDiff> {
     const row = this.row(id);
-    return inspectFileDiff(row.worktreePath, this.defaultBranch(row.projectId), scope, relPath);
+    return inspectFileDiff(
+      row.worktreePath,
+      this.defaultBranch(row.projectId),
+      scope,
+      relPath,
+      scope === 'review' ? this.reviewed(id)?.commit : undefined,
+    );
   }
 
   /** Content hash of one file as the diff listing reports it (null when unhashable). */
@@ -4153,6 +4197,11 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         .some((r) => composeProjectName(r.id, r.worktreePath) === agentProject);
       if (!shared) await this.downComposeProjects([agentProject], null).catch(() => undefined);
     }
+    const project = this.db.select().from(projects).where(eq(projects.id, row.projectId)).get();
+    if (row.reviewedCommit && project)
+      await execGitFile(['update-ref', '-d', `${REVIEW_REF_PREFIX}${id}`], { cwd: project.path }).catch(
+        () => undefined,
+      );
     this.db.delete(runs).where(eq(runs.id, id)).run();
     this.emit('removed', id);
   }

@@ -279,6 +279,9 @@ export const runs = sqliteTable(
     resolvedAt: integer('resolved_at', { mode: 'timestamp_ms' }),
     /** `merged` or `dismissed`, with `resolvedAt`. */
     resolution: text('resolution').$type<RunResolution>(),
+    /** The run's work as it was when a person last asked for changes (review/snapshot.ts). */
+    reviewedCommit: text('reviewed_commit'),
+    reviewedAt: integer('reviewed_at', { mode: 'timestamp_ms' }),
   },
   (t) => [
     // A project's runs by age (usage by day); its prefix serves every project_id lookup.
