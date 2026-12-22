@@ -17,7 +17,7 @@ import { deleteKey, ed25519KeyPair, generateKey } from './ssh-keys/store.js';
 import { SSHD, type SshForge, startSshForge } from './test-ssh-forge.js';
 import { authHeaders, createTestApp, setupAndLogin, startGitGateway, type TestApp } from './test-utils.js';
 
-const MISSING = "Create a key in Settings → SSH key, or in this project's settings.";
+const MISSING = "Create a key in Settings → Git accounts, or in this project's settings.";
 const git = (dir: string, ...args: string[]) =>
   execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim();
 const commit = (dir: string, file: string) => {

@@ -28,7 +28,7 @@ import { HelpHint } from './ui/HelpHint';
 
 const PROVIDERS: ForgeProvider[] = ['github', 'gitlab', 'gitea'];
 
-/** Settings → Forges and webhooks → Forge accounts: one account per server; tokens are write-only. */
+/** Settings → Git accounts → Forge accounts: one account per server; tokens are write-only. */
 export function ForgeAccountsPanel() {
   const list = useApi<ForgeAccountsResponse>('/api/forge/accounts', 60_000);
   const [adding, setAdding] = useState(false);

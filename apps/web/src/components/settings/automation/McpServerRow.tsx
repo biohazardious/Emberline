@@ -1,8 +1,8 @@
-import type { AgentPersona, McpServerEntry } from '@emberline/protocol';
+import type { McpServerEntry } from '@emberline/protocol';
 import { useEffect, useState } from 'react';
 import { SettingRow } from '../../ui/SettingRow';
 import { Switch } from '../../ui/Switch';
-import { PersonaScopePills } from './SkillPluginRow';
+import { AccessField } from './AccessField';
 
 export function formatEnvLines(env: Record<string, string>): string {
   return Object.entries(env)
@@ -27,15 +27,11 @@ export function parseEnvLines(raw: string): Record<string, string> {
 export function McpServerRow({
   server,
   onToggleEnabled,
-  onTogglePersona,
-  onSelectAllPersonas,
   onUpdate,
   onRemove,
 }: {
   server: McpServerEntry;
   onToggleEnabled: (id: string) => void;
-  onTogglePersona: (id: string, persona: AgentPersona) => void;
-  onSelectAllPersonas: (id: string) => void;
   onUpdate: (id: string, patch: Partial<McpServerEntry>) => void;
   onRemove: (id: string) => void;
 }) {
@@ -145,11 +141,10 @@ export function McpServerRow({
             />
           </label>
 
-          <PersonaScopePills
+          <AccessField
+            name={server.name}
             personas={server.personas}
-            onSelectAll={() => onSelectAllPersonas(server.id)}
-            onToggle={(persona) => onTogglePersona(server.id, persona)}
-            itemTitle={server.name}
+            onChange={(personas) => onUpdate(server.id, { personas })}
           />
         </div>
       }

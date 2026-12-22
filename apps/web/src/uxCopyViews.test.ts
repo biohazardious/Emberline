@@ -36,7 +36,7 @@ vi.mock('./monaco', () => ({ monacoTheme: () => 'vs' }));
 afterEach(cleanup);
 
 const BANNED_WORDS = ['Studio', 'Hub', 'Matrix', 'Multiplexer', 'Control Center'] as const;
-const ACRONYMS = new Set(['MCP', 'SSH', 'CLI', 'SDK', 'UI', 'PR', 'API', 'URL', 'AI']);
+const ACRONYMS = new Set(['MCP', 'SSH', 'CLI', 'SDK', 'SDKs', 'UI', 'PR', 'API', 'URL', 'AI']);
 
 function assertLabelRules(label: string, context: string, { allowProperNoun = false } = {}) {
   const trimmed = label.trim();
@@ -232,7 +232,7 @@ describe('AC-6.6 rendered UX copy & chrome guards', () => {
     assertPageChrome(view.container, name);
   });
 
-  it('checks SettingsPage tab labels, h1, primary button and toolbar actions', async () => {
+  it('checks SettingsPage sections, h1 and actions', async () => {
     vi.mocked(api).mockImplementation(
       apiRoutes({
         'GET /api/factory/settings': () => ({}),
@@ -255,10 +255,10 @@ describe('AC-6.6 rendered UX copy & chrome guards', () => {
     await waitFor(() => expect(view.container.querySelector('h1')).not.toBeNull());
     assertPageChrome(view.container, 'SettingsPage');
 
-    const tabs = Array.from(view.container.querySelectorAll('[role="tab"]'));
-    expect(tabs.length).toBe(10);
+    const tabs = Array.from(view.container.querySelectorAll('.settings-nav-list a'));
+    expect(tabs.length).toBe(12);
     for (const tab of tabs) {
-      assertLabelRules(tab.textContent ?? '', 'SettingsPage tab');
+      assertLabelRules(tab.textContent ?? '', 'SettingsPage section');
     }
   });
 

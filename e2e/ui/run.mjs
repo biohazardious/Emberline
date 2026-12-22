@@ -466,85 +466,47 @@ await scenario('local models: a task goes through its checks without the cloud',
   await api('PATCH', '/api/factory/settings', { anthropicApiKey: null });
 });
 
-await scenario('settings: providers agents & routing, save bar, discard, save and reload', async (page) => {
-  await page.goto(`${origin(page)}/settings?tab=providers`);
-  const rows = page.locator('.provider-row');
-  await rows.first().waitFor();
-  assert.ok((await rows.count()) >= 5, 'at least 5 provider rows rendered');
+await scenario(
+  'settings: found by search, a switch saves at once, persona routes save together',
+  async (page) => {
+    await page.goto(`${origin(page)}/settings`);
+    const search = page.getByRole('searchbox', { name: 'Search settings' });
+    await search.fill('todo');
+    await page.getByRole('link', { name: 'Look for unfinished code' }).click();
+    await page.waitForURL(/tab=checks/);
+    const gate = page.getByRole('switch', { name: 'Look for unfinished code' });
+    const before = await gate.getAttribute('aria-checked');
+    await gate.click();
+    await page.getByText('Saved.', { exact: true }).waitFor();
+    await page.reload();
+    await gate.waitFor();
+    assert.notEqual(await gate.getAttribute('aria-checked'), before, 'the switch is saved');
+    await gate.click();
+    await page.getByText('Saved.', { exact: true }).waitFor();
 
-  // Each provider row has a single composite status.
-  const rowCount = await rows.count();
-  for (let i = 0; i < rowCount; i++) {
-    assert.equal(await rows.nth(i).locator('.provider-status').count(), 1);
-  }
+    await page.getByRole('link', { name: 'Agents', exact: true }).click();
+    const rows = page.locator('.provider-row');
+    await rows.first().waitFor();
+    assert.equal(await rows.count(), 6);
+    assert.equal(await rows.locator('.provider-status').count(), 6, 'one status on each row');
+    const more = rows.first().locator('button[aria-expanded]').first();
+    await more.click();
+    assert.equal(await more.getAttribute('aria-expanded'), 'true');
 
-  // Expand the first provider row.
-  const firstExpand = rows.first().locator('button[aria-expanded]').first();
-  await firstExpand.click();
-  assert.equal(await firstExpand.getAttribute('aria-expanded'), 'true');
-
-  // Toggle a provider switch (last row, e.g. Aider, so we never hit last-enabled refusal),
-  // see the save bar, Discard, then toggle again, Save, reload and verify.
-  const targetSwitch = rows.last().getByRole('switch');
-  const before = await targetSwitch.getAttribute('aria-checked');
-  await targetSwitch.click();
-  const saveBar = page.locator('.ui-save-bar');
-  await saveBar.waitFor();
-  await saveBar.getByRole('button', { name: 'Discard', exact: true }).click();
-  await saveBar.waitFor({ state: 'hidden' });
-  assert.equal(await targetSwitch.getAttribute('aria-checked'), before);
-
-  await targetSwitch.click();
-  await saveBar.waitFor();
-  await saveBar.getByRole('button', { name: 'Save', exact: true }).click();
-  await saveBar.waitFor({ state: 'hidden' });
-
-  await page.reload();
-  await rows.first().waitFor();
-  const afterReload = await rows.last().getByRole('switch').getAttribute('aria-checked');
-  assert.notEqual(afterReload, before, 'saved provider switch persisted across reload');
-
-  // Restore original state.
-  await rows.last().getByRole('switch').click();
-  await saveBar.getByRole('button', { name: 'Save', exact: true }).click();
-  await saveBar.waitFor({ state: 'hidden' });
-
-  // Open view=routing, expand a persona row, and apply a preset from the menu.
-  await page.goto(`${origin(page)}/settings?tab=providers&view=routing`);
-  const personaExpand = page.locator('button[aria-label*="routing"][aria-expanded]').first();
-  await personaExpand.waitFor();
-  await personaExpand.click();
-  assert.equal(await personaExpand.getAttribute('aria-expanded'), 'true');
-
-  await page.getByRole('button', { name: 'Apply preset', exact: true }).click();
-  await page.getByRole('menu').waitFor();
-  await page.getByRole('menuitem').first().click();
-  await saveBar.waitFor();
-  await saveBar.getByRole('button', { name: 'Discard', exact: true }).click();
-});
-
-await scenario('settings: every ?tab= deep link shows its section', async (page) => {
-  const tabs = [
-    'autopilot',
-    'providers',
-    'local-models',
-    'mcp_plugins',
-    'quota',
-    'notifications',
-    'ssh_key',
-    'updates',
-    'account',
-    'docker',
-  ];
-  for (const tab of tabs) {
-    await page.goto(`${origin(page)}/settings?tab=${tab}`);
-    await page.locator('[role="tab"][aria-selected="true"]').waitFor();
-    await page.locator('[role="tabpanel"]').waitFor();
-  }
-});
+    await page.getByRole('link', { name: 'Agent per persona' }).click();
+    await page.getByRole('button', { name: 'Apply preset', exact: true }).click();
+    await page.getByRole('menuitem').first().click();
+    const saveBar = page.locator('.ui-save-bar');
+    await saveBar.waitFor();
+    await page.getByRole('link', { name: 'General', exact: true }).click();
+    await page.getByRole('link', { name: /Agent per persona\s*Not saved/ }).click();
+    await saveBar.getByRole('button', { name: 'Discard', exact: true }).click();
+    await saveBar.waitFor({ state: 'hidden' });
+  },
+);
 
 await scenario('keyboard: Switch, MoreMenu and Disclosure work by keyboard only', async (page) => {
-  await page.goto(`${origin(page)}/settings?tab=autopilot`);
+  await page.goto(`${origin(page)}/settings?tab=checks`);
   const sw = page.getByRole('switch').first();
   await sw.waitFor();
   await sw.focus();
@@ -593,6 +555,7 @@ await scenario('addresses: every page from before 0.11 leads to where it is now'
 await scenario('responsive: 390px viewport has no horizontal overflow', async (page) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const own = `/projects/${project.id}`;
+  const settings = (tab) => `/settings?tab=${tab}`;
   const paths = [
     '/',
     '/?view=watch',
@@ -604,16 +567,8 @@ await scenario('responsive: 390px viewport has no horizontal overflow', async (p
     `${own}/code?view=browser`,
     `${own}/git`,
     `${own}/settings`,
-    '/settings?tab=autopilot',
-    '/settings?tab=providers',
-    '/settings?tab=local-models',
-    '/settings?tab=mcp_plugins',
-    '/settings?tab=quota',
-    '/settings?tab=notifications',
-    '/settings?tab=ssh_key',
-    '/settings?tab=updates',
-    '/settings?tab=account',
-    '/settings?tab=docker',
+    ...['general', 'providers', 'local-models', 'quota', 'autopilot', 'git', 'notifications'].map(settings),
+    ...['checks', 'routing', 'mcp_plugins', 'sdks', 'docker'].map(settings),
   ];
   for (const p of paths) {
     await page.goto(`${origin(page)}${p}`);

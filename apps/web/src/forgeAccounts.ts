@@ -11,7 +11,7 @@ export const PROVIDER_LABEL: Record<ForgeProvider, string> = {
   gitlab: 'GitLab',
   gitea: 'Gitea / Forgejo',
 };
-export const FORGE_ACCOUNTS_HREF = '/settings?tab=notifications#forge-accounts';
+export const FORGE_ACCOUNTS_HREF = '/settings?tab=git#forge-accounts';
 
 export const isPlainHttpServer = (url: string) => /^http:\/\//i.test(url.trim());
 

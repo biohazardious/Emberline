@@ -52,6 +52,8 @@ type StoredFactorySettings = Partial<Omit<FactorySettings, 'personaRoutes' | 'qu
   personaRoutes?: Partial<Record<AgentPersona, StoredRoute[]>>;
   quotaPolicy?: Partial<QuotaPolicy>;
   quotaAutoDowngrade?: boolean;
+  personaAgents?: Partial<Record<AgentPersona, AgentId>>;
+  personaModels?: Partial<Record<AgentPersona, AgentModelId>>;
 };
 
 /** The stored provider keys, opened in memory (sealed at rest). */
@@ -425,8 +427,6 @@ export function getFactorySettings(db: Db): FactorySettings {
       : (enabledProviders[0] ?? 'claude');
 
   const personaRoutes = {} as Record<AgentPersona, Route[]>;
-  const normalizedAgents = {} as Record<AgentPersona, AgentId>;
-  const normalizedModels = {} as Record<AgentPersona, AgentModelId>;
   for (const p of ALL_PERSONA_KEYS) {
     const fallback: Route = {
       agent: defaultAgent,
@@ -435,8 +435,6 @@ export function getFactorySettings(db: Db): FactorySettings {
     };
     const stored = raw.personaRoutes?.[p] ?? legacyChain(p, raw, keys, defaultAgent);
     personaRoutes[p] = normalizeChain(stored, p, enabledSet, fallback);
-    normalizedAgents[p] = personaRoutes[p][0]!.agent;
-    normalizedModels[p] = personaRoutes[p][0]!.model;
   }
 
   const storedMcpList = Array.isArray(raw.mcpServers) ? raw.mcpServers : [];
@@ -476,8 +474,6 @@ export function getFactorySettings(db: Db): FactorySettings {
     defaultAgent,
     enabledProviders,
     antigravityTermsAcknowledged: raw.antigravityTermsAcknowledged ?? false,
-    personaAgents: normalizedAgents,
-    personaModels: normalizedModels,
     personaRoutes,
     quotaPolicy: quotaPolicyOf(raw),
     autoPickupReady: raw.autoPickupReady ?? true,
@@ -532,7 +528,7 @@ function unknownModel(agent: AgentId, model: string): HttpError {
   return new HttpError(
     400,
     'unknown_model',
-    `${model} is not a ${PROVIDER_REGISTRY[agent].shortLabel} model Emberline knows. Add it in Settings → Providers, or pick one of: ${ids}.`,
+    `${model} is not a ${PROVIDER_REGISTRY[agent].shortLabel} model Emberline knows. Add it in Settings → Agents, or pick one of: ${ids}.`,
   );
 }
 
@@ -621,18 +617,7 @@ export function updateFactorySettings(db: Db, input: UpdateFactorySettingsBody):
       ];
     }
   }
-  for (const p of ALL_PERSONA_KEYS) {
-    const chain = body.personaRoutes?.[p] ?? nextRoutes[p];
-    const legacyAgent = body.personaAgents?.[p];
-    const legacyModel = body.personaModels?.[p];
-    nextRoutes[p] =
-      !body.personaRoutes?.[p] && (legacyAgent || legacyModel)
-        ? [
-            { ...chain[0]!, agent: legacyAgent ?? chain[0]!.agent, model: legacyModel ?? chain[0]!.model },
-            ...chain.slice(1),
-          ]
-        : chain;
-  }
+  Object.assign(nextRoutes, body.personaRoutes);
 
   const nextValue = {
     theme: body.theme ?? current.theme,
@@ -760,28 +745,14 @@ export function getProviderEnvFromSettings(
   return env;
 }
 
-export function resolveAgentForPersona(db: Db, persona: AgentPersona, explicitAgent?: AgentId): AgentId {
-  const cfg = getFactorySettings(db);
-  if (explicitAgent && cfg.enabledProviders.includes(explicitAgent)) return explicitAgent;
-  const personaAgent = cfg.personaAgents[persona];
-  if (personaAgent && cfg.enabledProviders.includes(personaAgent)) return personaAgent;
-  return cfg.defaultAgent ?? 'claude';
-}
-
-export function resolveModelForPersona(
-  db: Db,
-  persona: AgentPersona,
-  explicitModel?: AgentModelId,
-  explicitAgent?: AgentId,
-): AgentModelId {
-  const cfg = getFactorySettings(db);
-  const agent = resolveAgentForPersona(db, persona, explicitAgent);
-  const rawCandidate =
-    explicitModel && explicitModel !== 'auto'
-      ? explicitModel
-      : (cfg.personaModels?.[persona] ?? DEFAULT_PERSONA_MODELS[persona] ?? 'opus');
-  const candidate = coerceModelForProvider(agent, rawCandidate, persona);
-  return candidate;
+/** The model a run of `agent` gets when none was recorded: the persona's own, in the agent's terms. */
+export function personaModelFor(db: Db, persona: AgentPersona, agent: AgentId): AgentModelId {
+  const model = getFactorySettings(db).personaRoutes[persona][0]?.model;
+  return coerceModelForProvider(
+    agent,
+    model && model !== 'auto' ? model : DEFAULT_PERSONA_MODELS[persona],
+    persona,
+  );
 }
 
 export function resolveMcpServersForPersona(

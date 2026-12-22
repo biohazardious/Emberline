@@ -9,14 +9,14 @@ describe('SshKeyMissingBanner', () => {
     expect(renderStatic(createElement(SshKeyMissingBanner, { projects: [] }))).toBe('');
   });
 
-  it('names the project, links to its settings and to Settings → SSH key', () => {
+  it('names the project, links to its settings and to Settings → Git accounts', () => {
     const html = renderStatic(
       createElement(SshKeyMissingBanner, { projects: [{ projectId: 'p1', name: 'Shop' }] }),
     );
     expect(html).toContain('href="/projects/p1/settings"');
     expect(html).toContain('>Shop</a> reaches its repository over ssh');
-    expect(html).toContain('href="/settings?tab=ssh_key#ssh-key"');
-    expect(html).toContain('Settings → SSH key');
+    expect(html).toContain('href="/settings?tab=git#ssh-key"');
+    expect(html).toContain('Settings → Git accounts');
   });
 
   it('names three projects and counts the rest', () => {

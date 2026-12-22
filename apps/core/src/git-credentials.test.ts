@@ -110,7 +110,7 @@ describe('gitCredentialForRemote', () => {
   it('a Gitea account without a username must be checked first', () => {
     seedForgeAccount(t.db, { provider: 'gitea', serverUrl: 'https://gitea.example.com', token: 'gt' });
     expect(() => gitCredentialForRemote(t.db, 'https://gitea.example.com/a/b.git', {})).toThrow(
-      'Check the account for gitea.example.com in Settings → Forge accounts first.',
+      'Check the account for gitea.example.com in Settings → Git accounts first.',
     );
   });
 });

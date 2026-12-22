@@ -220,7 +220,7 @@ describe('ImportProgress: ssh clone failures', () => {
     await waitFor(() => expect(text()).toContain("The server's host key is not the one Emberline knows."));
     expect(queryButton(/^Trust/)).toBeNull();
     const link = document.body.querySelector<HTMLAnchorElement>(
-      'a[href="/settings?tab=ssh_key#trusted-host-keys"]',
+      'a[href="/settings?tab=git#trusted-host-keys"]',
     );
     expect(link?.target).toBe('_blank');
   });

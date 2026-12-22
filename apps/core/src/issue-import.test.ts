@@ -127,7 +127,7 @@ describe('GET /api/projects/:id/issues', () => {
     t.db.delete(forgeAccounts).run();
     const res = await get('/api/projects/p1/issues');
     expect(res.statusCode).toBe(409);
-    expect(res.json().message).toMatch(/Add a forge account for github\.com in Settings → Forge accounts\./);
+    expect(res.json().message).toMatch(/Add a forge account for github\.com in Settings → Git accounts\./);
     expect((await get('/api/projects/nope/issues')).statusCode).toBe(404);
     seedForgeAccount(t.db, { provider: 'github', serverUrl: 'https://github.com', token: 'secret' });
     expect((await get('/api/projects/p1/issues?state=bogus')).statusCode).toBe(400);
@@ -361,7 +361,7 @@ describe('POST /api/projects/:id/issues/import', () => {
     const res = await post('/api/projects/p1/issues/import', sel(1));
     expect(res.statusCode).toBe(409);
     expect(res.json().message).toMatch(
-      /Add a forge account for evil\.example\.org in Settings → Forge accounts\./,
+      /Add a forge account for evil\.example\.org in Settings → Git accounts\./,
     );
     expect(seen).toEqual([]);
   });

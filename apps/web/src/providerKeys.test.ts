@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
 import { ProviderRow } from './components/settings/providers/ProviderRow';
-import type { ProviderSectionForm } from './components/settings/settingsMeta';
+import type { SettingsForm } from './components/settings/useSettingsForm';
 import { apiRoutes, cleanup, click, getButton, renderDom, waitFor } from './domRender';
 
 vi.mock('./api', async (importOriginal) => ({
@@ -33,8 +33,10 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const settings = (stored: boolean) =>
+const settings = (stored: boolean, enabledProviders: AgentId[] = ['claude']) =>
   ({
+    enabledProviders,
+    antigravityTermsAcknowledged: false,
     geminiKeyStored: stored,
     geminiKeyConfigured: stored,
     providerAuth: {},
@@ -44,17 +46,13 @@ const row = (enabled: AgentId[], stored: boolean) =>
   createElement(ProviderRow, {
     providerId: 'aider',
     form: {
-      settings: settings(stored),
+      settings: settings(stored, enabled),
+      save: () => Promise.resolve(true),
       setSettings: (next: FactorySettings) => (shown = next),
-      enabledProviders: enabled,
-      antigravityAck: false,
-      setAntigravityAck: () => undefined,
-      apiKeys: { anthropic: '', openai: '', gemini: '' },
-      patchApiKeys: () => undefined,
       setNotice: (next: string | null) => (notice = next),
       setError: () => undefined,
-    } as unknown as ProviderSectionForm,
-    settings: settings(stored),
+    } as unknown as SettingsForm,
+    settings: settings(stored, enabled),
     toolStatus: undefined,
     busyToolProvider: null,
     updatingAllTools: false,
@@ -68,11 +66,11 @@ describe('the Gemini API key on the Aider row', () => {
   it('shows Key stored on the collapsed row even with Aider off, and Remove key in details clears it', async () => {
     const { container } = await renderDom(row(['claude'], true));
     expect(container.textContent).toContain('Key stored');
-    expect(container.textContent).not.toContain('Google Gemini API Key');
+    expect(container.textContent).not.toContain('Google Gemini API key');
 
     const expandBtn = container.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')!;
     await click(expandBtn);
-    expect(container.textContent).toContain('Google Gemini API Key');
+    expect(container.textContent).toContain('Google Gemini API key');
 
     await click(getButton(/Remove key/, container));
     await waitFor(() => expect(patches).toEqual([{ geminiApiKey: null }]));
@@ -85,7 +83,7 @@ describe('the Gemini API key on the Aider row', () => {
     expect(container.textContent).not.toContain('Key stored');
     const expandBtn = container.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')!;
     await click(expandBtn);
-    expect(container.textContent).not.toContain('Google Gemini API Key');
+    expect(container.textContent).not.toContain('Google Gemini API key');
   });
 
   it('with Aider on and no key stored, shows the field when expanded without Remove key', async () => {
@@ -93,7 +91,7 @@ describe('the Gemini API key on the Aider row', () => {
     expect(container.textContent).not.toContain('Key stored');
     const expandBtn = container.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')!;
     await click(expandBtn);
-    expect(container.textContent).toContain('Google Gemini API Key');
+    expect(container.textContent).toContain('Google Gemini API key');
     expect(container.textContent).not.toContain('Remove key');
   });
 });

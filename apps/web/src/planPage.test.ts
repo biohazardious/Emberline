@@ -17,7 +17,6 @@ function makeSettings(): FactorySettings {
   const defaultChain = [{ agent: 'claude' as const, model: 'opus' as const, credential: 'login' as const }];
   return FactorySettings.parse({
     enabledProviders: ['claude', 'codex'],
-    personaAgents: {},
     personaRoutes: {
       product_owner: defaultChain,
       architect: defaultChain,

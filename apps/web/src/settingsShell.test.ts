@@ -3,11 +3,12 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FactorySettings } from '@emberline/protocol';
-import { act, createElement } from 'react';
+import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
-import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, typeInto, waitFor } from './domRender';
+import { searchSettings, SETTINGS_SECTIONS } from './components/settings/sections';
+import { apiRoutes, choose, cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
 import { SettingsPage } from './pages/SettingsPage';
 
 vi.mock('./api', async (importOriginal) => ({
@@ -20,7 +21,6 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 function makeSettings(overrides: Partial<FactorySettings> = {}): FactorySettings {
   const defaultChain = [{ agent: 'claude' as const, model: 'opus' as const, credential: 'login' as const }];
   return FactorySettings.parse({
-    personaAgents: {},
     personaRoutes: {
       product_owner: defaultChain,
       architect: defaultChain,
@@ -81,229 +81,220 @@ afterEach(async () => {
   vi.mocked(api).mockReset();
 });
 
-describe('SettingsPage shell', () => {
-  it('renders a single h1 "Settings" and plain tab labels of at most three words', async () => {
+const open = (path: string) =>
+  renderDom(createElement(SettingsPage, { theme: 'dark', onChangeTheme: () => undefined }), { path });
+
+/** Opens a section with a core that takes changes, and returns what is sent. */
+async function editing(tab: string, overrides: Partial<FactorySettings> = {}) {
+  let stored = makeSettings(overrides);
+  const patches: unknown[] = [];
+  vi.mocked(api).mockImplementation(
+    defaultRoutes(stored, (body) => {
+      patches.push(body);
+      stored = { ...stored, ...(body as Partial<FactorySettings>) };
+      return stored;
+    }),
+  );
+  const { container } = await open(`/settings?tab=${tab}`);
+  await waitFor(() => expect(container.querySelector('.settings-group')).not.toBeNull());
+  return { container, patches };
+}
+
+const toggle = (root: ParentNode, name: string) =>
+  root.querySelector<HTMLButtonElement>(`[role="switch"][aria-label="${name}"]`)!;
+
+describe('the settings page', () => {
+  it('lists its sections as Basic and Advanced, and marks the open one', async () => {
     vi.mocked(api).mockImplementation(defaultRoutes());
-    const { container } = await renderDom(
-      createElement(SettingsPage, { theme: 'dark', onChangeTheme: () => undefined }),
-      { path: '/settings' },
-    );
-
-    const h1s = container.querySelectorAll('h1');
-    expect(h1s).toHaveLength(1);
-    expect(h1s[0]?.textContent).toBe('Settings');
-    expect(container.textContent).not.toContain('Control Center');
-    expect(container.textContent).not.toContain('Factory Settings & Multi-Agent Model Routing');
-
-    const tabs = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-    expect(tabs.map((t) => t.textContent?.trim())).toEqual([
-      'Automation',
-      'Providers',
-      'Local models',
-      'MCP and skills',
-      'Usage limits',
-      'Docker',
-      'Forges and webhooks',
-      'SSH key',
-      'Updates',
-      'Account',
+    const { container } = await open('/settings');
+    expect(container.querySelector('h1')?.textContent).toBe('Settings');
+    const groups = [...container.querySelectorAll('.settings-nav-list section')].map((group) => [
+      group.querySelector('h2')?.textContent,
+      ...[...group.querySelectorAll('a')].map((a) => a.textContent?.trim()),
     ]);
-    for (const tab of tabs) {
-      const words = (tab.textContent?.trim() ?? '').split(/\s+/);
-      expect(words.length).toBeLessThanOrEqual(3);
-      expect(tab.classList.contains('btn-primary')).toBe(false);
-    }
+    expect(groups).toEqual([
+      [
+        'Basic',
+        'General',
+        'Agents',
+        'Local models',
+        'Usage limits',
+        'Finished work',
+        'Git accounts',
+        'Notifications',
+      ],
+      ['Advanced', 'Checks and limits', 'Agent per persona', 'Tools and skills', 'Project SDKs', 'Docker'],
+    ]);
+    expect(container.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('General');
+    // A phone has one select in place of the list.
+    expect(container.querySelectorAll('.settings-nav-select option')).toHaveLength(SETTINGS_SECTIONS.length);
   });
 
-  it('opens each of the eight ?tab= ids and falls back to Automation for an unknown id', async () => {
+  it.each([
+    ['autopilot', 'Finished work'],
+    ['automation', 'Finished work'],
+    ['providers', 'Agents'],
+    ['providers&view=routing', 'Agent per persona'],
+    ['providers&view=sdks', 'Project SDKs'],
+    ['ssh_key', 'Git accounts'],
+    ['updates', 'General'],
+    ['account', 'General'],
+    ['notifications', 'Notifications'],
+    ['docker', 'Docker'],
+    ['no_such_tab', 'General'],
+  ])('opens ?tab=%s at %s, so old links keep working', async (tab, section) => {
     vi.mocked(api).mockImplementation(defaultRoutes());
+    const { container } = await open(`/settings?tab=${tab}`);
+    expect(container.querySelector('[role="region"]')?.getAttribute('aria-label')).toBe(section);
+  });
 
-    const cases: ReadonlyArray<{ query: string; expectedTabId: string; expectedPanelId: string }> = [
-      {
-        query: '?tab=autopilot',
-        expectedTabId: 'settings-tab-autopilot',
-        expectedPanelId: 'settings-panel-autopilot',
-      },
-      {
-        query: '?tab=providers',
-        expectedTabId: 'settings-tab-providers',
-        expectedPanelId: 'settings-panel-providers',
-      },
-      {
-        query: '?tab=mcp_plugins',
-        expectedTabId: 'settings-tab-mcp_plugins',
-        expectedPanelId: 'settings-panel-mcp_plugins',
-      },
-      { query: '?tab=quota', expectedTabId: 'settings-tab-quota', expectedPanelId: 'settings-panel-quota' },
-      {
-        query: '?tab=notifications',
-        expectedTabId: 'settings-tab-notifications',
-        expectedPanelId: 'settings-panel-notifications',
-      },
-      {
-        query: '?tab=ssh_key',
-        expectedTabId: 'settings-tab-ssh_key',
-        expectedPanelId: 'settings-panel-ssh_key',
-      },
-      {
-        query: '?tab=updates',
-        expectedTabId: 'settings-tab-updates',
-        expectedPanelId: 'settings-panel-updates',
-      },
-      {
-        query: '?tab=account',
-        expectedTabId: 'settings-tab-account',
-        expectedPanelId: 'settings-panel-account',
-      },
-      {
-        query: '?tab=unknown_section',
-        expectedTabId: 'settings-tab-autopilot',
-        expectedPanelId: 'settings-panel-autopilot',
-      },
-    ];
+  it('finds a setting of either level by its name or by another word for it, and goes to it', async () => {
+    vi.mocked(api).mockImplementation(defaultRoutes());
+    const { container } = await open('/settings');
+    const field = container.querySelector<HTMLInputElement>('input[type="search"]')!;
+    await typeInto(field, 'secret');
+    const hit = [...container.querySelectorAll<HTMLAnchorElement>('.settings-hits a')];
+    expect(hit.map((a) => a.textContent)).toEqual(['Look for secretsChecks and limits']);
+    await click(hit[0]!);
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Look for secrets'));
+    expect(field.value).toBe('');
 
-    for (const { query, expectedTabId, expectedPanelId } of cases) {
-      const view = await renderDom(
-        createElement(SettingsPage, { theme: 'dark', onChangeTheme: () => undefined }),
-        { path: `/settings${query}` },
+    expect(searchSettings('ollama').map((h) => h.section.id)).toEqual(['local-models']);
+    expect(searchSettings('sign out').map((h) => h.label)).toEqual(['Account']);
+    await typeInto(field, 'zeppelin');
+    expect(container.querySelector('.settings-hits')?.textContent).toBe('No setting has these words.');
+  });
+
+  it('names in its index only what the pages show', async () => {
+    for (const id of ['autopilot', 'checks', 'quota', 'providers', 'routing', 'mcp_plugins', 'general']) {
+      vi.mocked(api).mockImplementation(
+        apiRoutes({
+          'GET /api/factory/settings': () => makeSettings(),
+          'GET /api/toolchain/status': () => ({
+            toolsDir: '',
+            osInfo: '',
+            nodeVersion: '',
+            tools: [],
+            sdks: [],
+          }),
+          'GET /api/factory/claude-usage': () => ({ authenticated: false }),
+          'GET /api/models': () => ({ catalog: {} }),
+          'GET /api/runs': () => [],
+          'GET /api/scheduler': () => ({
+            maxConcurrentRuns: 2,
+            busy: 0,
+            queued: 0,
+            rateLimited: 0,
+            windows: [],
+          }),
+          'GET /api/updates': () => ({ config: { autoCheck: true, tokenConfigured: false }, status: null }),
+        }),
       );
-      const selectedTab = view.container.querySelector('[role="tab"][aria-selected="true"]');
-      expect(selectedTab?.id).toBe(expectedTabId);
-      expect(selectedTab?.getAttribute('tabindex')).toBe('0');
-
-      const panel = view.container.querySelector('[role="tabpanel"]');
-      expect(panel?.id).toBe(expectedPanelId);
-      expect(panel?.getAttribute('aria-labelledby')).toBe(expectedTabId);
-      await view.unmount();
+      const { container, unmount } = await open(`/settings?tab=${id}`);
+      for (const { label } of SETTINGS_SECTIONS.find((s) => s.id === id)!.settings) {
+        await waitFor(() =>
+          expect(container.querySelector('.settings-content')?.textContent).toContain(label),
+        );
+      }
+      await unmount();
     }
   });
 
-  it('moves between tabs with Left, Right, Home and End keys with roving tabIndex', async () => {
-    vi.mocked(api).mockImplementation(defaultRoutes());
-    const { container } = await renderDom(
-      createElement(SettingsPage, { theme: 'dark', onChangeTheme: () => undefined }),
-      { path: '/settings' },
-    );
-
-    const tablist = container.querySelector<HTMLElement>('[role="tablist"]')!;
-    const fire = (key: string) =>
-      act(async () => {
-        tablist.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
-      });
-
-    await fire('ArrowRight');
-    expect(container.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe('settings-tab-providers');
-    expect(window.location.search).toBe('?tab=providers');
-
-    await fire('End');
-    expect(container.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe('settings-tab-account');
-    expect(window.location.search).toBe('?tab=account');
-
-    await fire('ArrowRight');
-    expect(container.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe('settings-tab-autopilot');
-    expect(window.location.search).toBe('');
-
-    await fire('ArrowLeft');
-    expect(container.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe('settings-tab-account');
-
-    await fire('Home');
-    expect(container.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe('settings-tab-autopilot');
+  it('saves a switch at once, and only that field', async () => {
+    const { container, patches } = await editing('autopilot', { mergeWhenChecksPass: false });
+    await click(toggle(container, 'Merge when checks pass'));
+    await waitFor(() => expect(patches).toEqual([{ mergeWhenChecksPass: true }]));
+    expect(container.querySelector('.settings-saved')?.textContent).toBe('Saved.');
+    expect(toggle(container, 'Merge when checks pass').getAttribute('aria-checked')).toBe('true');
   });
 
-  it('preserves an edited draft across tab visits, restores saved values on Discard, and sends the exact PATCH body on Save', async () => {
-    const patches: Record<string, unknown>[] = [];
-    const initial = makeSettings();
+  it('saves a number when the field is left, as the nearest one allowed, and puts back what is none', async () => {
+    const { container, patches } = await editing('checks');
+    const field = [...container.querySelectorAll<HTMLInputElement>('input[type="number"]')][0]!;
+    expect(field.value).toBe('2');
+    const leave = async (text: string) => {
+      await typeInto(field, text);
+      field.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    };
+    await leave('9');
+    await waitFor(() => expect(patches).toEqual([{ maxParallelTicketsPerProject: 4 }]));
+    await waitFor(() => expect(field.value).toBe('4'));
+    await leave('');
+    await waitFor(() => expect(field.value).toBe('4'));
+    expect(patches).toHaveLength(1);
+  });
+
+  it('says why a change was refused and keeps the old value', async () => {
     vi.mocked(api).mockImplementation(
-      defaultRoutes(initial, (body) => {
-        const patch = body as Record<string, unknown>;
-        patches.push(patch);
-        return makeSettings({
-          ...(patch as Partial<FactorySettings>),
-          commitIdentity:
-            (patch.commitIdentity as FactorySettings['commitIdentity']) ?? initial.commitIdentity,
-        });
+      defaultRoutes(makeSettings({ mergeWhenChecksPass: false }), () => {
+        throw new Error('core is not reachable');
       }),
     );
-
-    const { container } = await renderDom(
-      createElement(SettingsPage, { theme: 'dark', onChangeTheme: () => undefined }),
-      { path: '/settings' },
+    const { container } = await open('/settings?tab=autopilot');
+    await waitFor(() => expect(toggle(container, 'Merge when checks pass')).not.toBeNull());
+    await click(toggle(container, 'Merge when checks pass'));
+    await waitFor(() =>
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain('core is not reachable'),
     );
-
-    await waitFor(() => expect(container.textContent).toContain('Commit identity'));
-    expect(queryButton('Save', container)).toBeNull();
-
-    const getNameInput = () =>
-      [...container.querySelectorAll('label.field')]
-        .find((l) => l.textContent?.includes('Name'))
-        ?.querySelector('input') as HTMLInputElement;
-
-    await typeInto(getNameInput(), 'Grace Hopper');
-    expect(getNameInput().value).toBe('Grace Hopper');
-    expect(getButton('Save', container)).toBeTruthy();
-
-    const beforeUnloadDirty = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(beforeUnloadDirty);
-    expect(beforeUnloadDirty.defaultPrevented).toBe(true);
-
-    // Switch to another tab and come back: the unsaved draft survives.
-    await click(getButton('Account', container));
-    expect(container.querySelector('[role="tabpanel"]')?.id).toBe('settings-panel-account');
-
-    await click(getButton('Automation', container));
-    expect(getNameInput().value).toBe('Grace Hopper');
-    expect(getButton('Save', container)).toBeTruthy();
-
-    // Discard restores the saved value and hides the SaveBar.
-    await click(getButton('Discard', container));
-    expect(getNameInput().value).toBe(initial.commitIdentity.name);
-    expect(queryButton('Save', container)).toBeNull();
-
-    const beforeUnloadClean = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(beforeUnloadClean);
-    expect(beforeUnloadClean.defaultPrevented).toBe(false);
-
-    // Edit again and Save: sends one PATCH with the full settings payload and shows "Settings saved.".
-    await typeInto(getNameInput(), 'Linus Torvalds');
-    await click(getButton('Save', container));
-    await waitFor(() => expect(patches).toHaveLength(1));
-
-    expect(patches[0]).toEqual({
-      theme: initial.theme,
-      autoPickupReady: initial.autoPickupReady,
-      autoPickupBacklog: initial.autoPickupBacklog,
-      mergeWhenChecksPass: initial.mergeWhenChecksPass,
-      autoResolveAdditiveConflicts: initial.autoResolveAdditiveConflicts,
-      serializeOverlappingTickets: initial.serializeOverlappingTickets,
-      selfHealingBuildGate: initial.selfHealingBuildGate,
-      antiSlopGate: initial.antiSlopGate,
-      secretGuardGate: initial.secretGuardGate,
-      requireCompletionSignal: initial.requireCompletionSignal,
-      crossProviderCritic: initial.crossProviderCritic,
-      maxTicketDepth: initial.maxTicketDepth,
-      maxAutoRunsPerProjectPerDay: initial.maxAutoRunsPerProjectPerDay,
-      maxParallelTicketsPerProject: initial.maxParallelTicketsPerProject,
-      buildOutputsQuotaGb: initial.buildOutputsQuotaGb,
-      commitIdentity: { name: 'Linus Torvalds', email: initial.commitIdentity.email },
-      defaultAgent: initial.defaultAgent,
-      enabledProviders: initial.enabledProviders,
-      antigravityTermsAcknowledged: initial.antigravityTermsAcknowledged,
-      personaRoutes: initial.personaRoutes,
-      quotaPolicy: initial.quotaPolicy,
-      mcpServers: initial.mcpServers,
-      skillPlugins: initial.skillPlugins,
-    });
-
-    await waitFor(() => expect(container.textContent).toContain('Settings saved.'));
-    expect(queryButton('Save', container)).toBeNull();
-
-    // Next edit clears the "Settings saved." notice.
-    await typeInto(getNameInput(), 'Margaret Hamilton');
-    expect(container.textContent).not.toContain('Settings saved.');
+    expect(toggle(container, 'Merge when checks pass').getAttribute('aria-checked')).toBe('false');
   });
 
-  it('enforces token-only colours and minimum 0.8rem font sizes in ui.css', () => {
-    const css = readFileSync(resolve(HERE, 'ui.css'), 'utf8');
+  it('asks one question about limits for new and running tasks', async () => {
+    vi.mocked(api).mockImplementation(defaultRoutes());
+    const { container, patches } = await editing('quota');
+    const choice = container.querySelector<HTMLSelectElement>('#setting-limit-policy')!;
+    expect(choice.value).toBe('wait');
+    await choose(choice, 'fallback');
+    await waitFor(() =>
+      expect(patches).toEqual([{ quotaPolicy: { newRuns: 'fallback', inFlight: 'fallback' } }]),
+    );
+  });
+
+  it('keeps edited persona routes while another section is open, and says they are not saved', async () => {
+    vi.mocked(api).mockImplementation(defaultRoutes(makeSettings({ enabledProviders: ['claude', 'codex'] })));
+    const { container } = await open('/settings?tab=routing');
+    await waitFor(() => expect(container.querySelector('[data-persona-row="qa"]')).not.toBeNull());
+    await click(getButton('Apply preset', container));
+    await click(
+      [...container.querySelectorAll('[role="menuitem"]')].find((el) =>
+        el.textContent?.includes('Match each persona'),
+      )!,
+    );
+    const link = (name: string) =>
+      [...container.querySelectorAll<HTMLAnchorElement>('.settings-nav-list a')].find((a) =>
+        a.textContent?.includes(name),
+      )!;
+    await waitFor(() => expect(link('Agent per persona').textContent).toContain('Not saved'));
+    await click(link('General'));
+    expect(link('Agent per persona').textContent).toContain('Not saved');
+    await click(link('Agent per persona'));
+    await click(getButton('Discard', container));
+    expect(link('Agent per persona').textContent).not.toContain('Not saved');
+  });
+
+  it('writes short labels and one sentence for each setting', async () => {
+    for (const tab of ['autopilot', 'checks']) {
+      const { container } = await editing(tab);
+      for (const el of container.querySelectorAll('.ui-setting-label')) {
+        const label = el.textContent!.trim();
+        expect(label.split(/\s+/).length, label).toBeLessThanOrEqual(8);
+        expect(label).not.toMatch(/[&+(]/);
+      }
+      for (const el of container.querySelectorAll('.ui-setting-summary')) {
+        expect(el.textContent!.trim()).not.toMatch(/[.!?]\s+[A-Z]/);
+      }
+      await cleanup();
+    }
+  });
+
+  it('enforces token-only colours and minimum 0.8rem font sizes in the settings styles', () => {
+    const css = [
+      'ui.css',
+      'components/settings/settings-page.css',
+      'components/settings/settings-sections.css',
+    ]
+      .map((file) => readFileSync(resolve(HERE, file), 'utf8'))
+      .join('\n');
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
 
     const fontSizes = [...css.matchAll(/font-size:\s*([0-9.]+)rem/g)].map((m) => Number(m[1]));

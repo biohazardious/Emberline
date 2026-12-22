@@ -23,6 +23,7 @@ const M6_CSS_FILES = [
   'components/run/ask.css',
   'components/markdown.css',
   'components/settings/providers/providers.css',
+  'components/settings/settings-page.css',
   'components/settings/settings-panels.css',
   'components/settings/settings-sections.css',
   'components/sidebar/sidebar.css',
@@ -147,7 +148,7 @@ describe('AC-6.7 & AC-6.6 source guards (uxCopy)', () => {
         if (hits.length > 0) violations.push(`${rel} <PageHeader>: ${hits.join(', ')}`);
       }
 
-      if (rel.includes('SidebarNav.tsx') || rel.includes('SettingsPage.tsx')) {
+      if (rel.includes('SidebarNav.tsx') || rel.includes('settings/sections.ts')) {
         for (const m of source.matchAll(/\blabel:\s*['"]([^'"]+)['"]/g)) {
           const hits = findBannedHeadingWords(m[1] ?? '');
           if (hits.length > 0) violations.push(`${rel} label: ${hits.join(', ')}`);

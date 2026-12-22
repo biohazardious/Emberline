@@ -1,26 +1,18 @@
 import {
   type AgentId,
   type CliToolStatus,
-  type FactorySettings,
   type ModelCapabilityTier,
   PERSONA_CAPABILITY_TARGETS,
   type PersonaRouteMap,
   PROVIDER_RUNTIME,
   type ProviderAuthStatus,
-  type QuotaPolicy,
   type Route,
   selectProviderModelByRank,
-  selectProviderModelByTier,
-  type ThemeMode,
 } from '@emberline/protocol';
-import type { FormEvent } from 'react';
 import { PERSONA_BY_ID, PERSONA_LIST } from '../PersonaBadge';
 
-export const ALL_PROVIDER_IDS: AgentId[] = ['claude', 'antigravity', 'codex', 'copilot', 'aider'];
+export const ALL_PROVIDER_IDS: AgentId[] = ['claude', 'codex', 'antigravity', 'copilot', 'aider', 'opencode'];
 export const OAUTH_LOGIN_PROVIDERS: AgentId[] = ['claude', 'antigravity', 'codex', 'copilot'];
-
-export const PROVIDER_VIEWS = ['agents', 'routing', 'sdks'] as const;
-export type ProviderView = (typeof PROVIDER_VIEWS)[number];
 
 export type ProviderStatusKind = 'installing' | 'error' | 'off' | 'not_installed' | 'not_signed_in' | 'ready';
 
@@ -43,7 +35,7 @@ export interface ProviderStatusInput {
 }
 
 /**
- * Composite status for a provider row in Settings → Providers → Agents.
+ * Composite status for a provider row in Settings → Agents.
  * Precedence: installing → error → off → not_installed → not_signed_in → ready.
  */
 export function providerStatus(input: ProviderStatusInput): ProviderStatusResult {
@@ -103,70 +95,13 @@ export const TIER_COLORS: Record<
   },
 };
 
-export interface AutopilotDraft {
-  themePref: ThemeMode;
-  autoPickupReady: boolean;
-  autoPickupBacklog: boolean;
-  mergeWhenChecksPass: boolean;
-  autoResolveAdditiveConflicts: boolean;
-  serializeOverlappingTickets: boolean;
-  selfHealingBuildGate: boolean;
-  antiSlopGate: boolean;
-  secretGuardGate: boolean;
-  requireCompletionSignal: boolean;
-  crossProviderCritic: boolean;
-  maxTicketDepth: number;
-  maxParallelTickets: string;
-  buildOutputsQuotaGb: string;
-  maxAutoRunsPerDay: number;
-  /** Who Emberline's and the agents' commits are made as. */
-  commitName: string;
-  commitEmail: string;
-}
-
-export interface ApiKeyDraft {
-  anthropic: string;
-  openai: string;
-  gemini: string;
-}
-
-export interface ProviderSectionForm {
-  settings: FactorySettings | undefined;
-  setSettings: (next: FactorySettings) => void;
-  defaultAgent: AgentId;
-  setDefaultAgent: (next: AgentId) => void;
-  enabledProviders: AgentId[];
-  setEnabledProviders: (updater: AgentId[] | ((prev: AgentId[]) => AgentId[])) => void;
-  antigravityAck: boolean;
-  setAntigravityAck: (next: boolean) => void;
-  personaRoutes: PersonaRouteMap | null;
-  setPersonaRoutes: (
-    updater: PersonaRouteMap | ((prev: PersonaRouteMap | null) => PersonaRouteMap | null),
-  ) => void;
-  quotaPolicy: QuotaPolicy;
-  setQuotaPolicy: (next: QuotaPolicy) => void;
-  apiKeys: ApiKeyDraft;
-  patchApiKeys: (patch: Partial<ApiKeyDraft>) => void;
-  dirty: boolean;
-  onDiscard: () => void;
-  saving: boolean;
-  onSave: (e: FormEvent) => void;
-  setNotice: (next: string | null) => void;
-  setError: (next: string | null) => void;
-}
-
-/** The parallel-tickets field as a whole number between 1 and 4 (anything unreadable counts as 1). */
-export function clampParallel(value: string): number {
-  return Math.max(1, Math.min(4, Math.trunc(Number(value)) || 1));
-}
-
 /** A single route; keeps `prior` (the credential the user had on the first route) when the provider still supports it. */
 export function defaultRoute(agent: AgentId, model: Route['model'], prior?: Route['credential']): Route {
   const allowed = PROVIDER_RUNTIME[agent].credentials;
   return { agent, model, credential: prior && allowed.includes(prior) ? prior : allowed[0]! };
 }
 
-export type CapabilityPreset = 'auto-rank' | 'all-high' | 'all-medium' | 'all-low' | 'multi-provider';
+export type CapabilityPreset = 'auto-rank' | 'multi-provider';
 
 export function buildPresetRoutes(
   preset: CapabilityPreset,
@@ -213,7 +148,7 @@ export function buildPresetRoutes(
           defaultRoute(core, selectProviderModelByRank(core, 4), personaRoutes.security[0]?.credential),
         ],
       },
-      notice: `Multi-provider split applied. ${fallbacks} Click Save to persist.`,
+      notice: `The work is split over your agents. ${fallbacks} Save to keep it.`,
     };
   }
 
@@ -221,24 +156,11 @@ export function buildPresetRoutes(
   for (const meta of PERSONA_LIST) {
     const p = meta.id;
     const agent = personaRoutes[p][0]?.agent ?? defaultAgent ?? 'claude';
-    const model =
-      preset === 'auto-rank'
-        ? selectProviderModelByRank(agent, PERSONA_CAPABILITY_TARGETS[p].recommendedRank)
-        : selectProviderModelByTier(
-            agent,
-            preset === 'all-high' ? 'high' : preset === 'all-medium' ? 'medium' : 'low',
-            p,
-          );
+    const model = selectProviderModelByRank(agent, PERSONA_CAPABILITY_TARGETS[p].recommendedRank);
     next[p] = [defaultRoute(agent, model, personaRoutes[p][0]?.credential)];
   }
-  const labelMap = {
-    'auto-rank': 'Auto-match by rank',
-    'all-high': 'All high (★4–5)',
-    'all-medium': 'All medium (★3)',
-    'all-low': 'All low (★1–2)',
-  };
   return {
     routes: next,
-    notice: `${labelMap[preset]} applied. Fallbacks were reset. Click Save to persist.`,
+    notice: 'Each persona has the model of its rank. Fallbacks were reset. Save to keep it.',
   };
 }

@@ -127,7 +127,7 @@ export function parseForgeRemote(
 }
 
 export function noAccountMessage(host: string): string {
-  return `Add a forge account for ${host} in Settings → Forge accounts.`;
+  return `Add a forge account for ${host} in Settings → Git accounts.`;
 }
 
 /** A server under a sub-path (`https://host/gitea`) has it in every remote's path: it is not part of the repository's. */

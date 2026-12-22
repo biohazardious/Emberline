@@ -1,70 +1,16 @@
-import type { AgentPersona, SkillPluginEntry } from '@emberline/protocol';
-import { PERSONA_LIST } from '../../PersonaBadge';
+import type { SkillPluginEntry } from '@emberline/protocol';
 import { SettingRow } from '../../ui/SettingRow';
 import { Switch } from '../../ui/Switch';
-
-export function PersonaScopePills({
-  labelPrefix = 'Personas',
-  personas,
-  onSelectAll,
-  onToggle,
-  itemTitle,
-}: {
-  labelPrefix?: string;
-  personas: AgentPersona[];
-  onSelectAll: () => void;
-  onToggle: (persona: AgentPersona) => void;
-  itemTitle?: string;
-}) {
-  const scopeSummary = personas.length === 0 ? 'All personas' : `${personas.length} selected`;
-
-  return (
-    <div className="settings-persona-scope">
-      <div className="settings-persona-head">
-        <strong>{labelPrefix}</strong>
-        <span className="muted mono">{scopeSummary}</span>
-      </div>
-      <div className="settings-persona-pills">
-        <button
-          type="button"
-          onClick={onSelectAll}
-          aria-pressed={personas.length === 0}
-          className={`settings-persona-pill${personas.length === 0 ? ' settings-persona-pill-all' : ''}`}
-        >
-          All
-        </button>
-        {PERSONA_LIST.map((p) => {
-          const active = personas.includes(p.id);
-          return (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => onToggle(p.id)}
-              aria-pressed={active}
-              aria-label={itemTitle ? `${p.label} access for ${itemTitle}` : p.label}
-              className={`settings-persona-pill${active ? ' settings-persona-pill-active' : ''}`}
-            >
-              {p.shortLabel}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
+import { AccessField } from './AccessField';
 
 export function SkillPluginRow({
   skill,
   onToggleEnabled,
-  onTogglePersona,
-  onSelectAllPersonas,
   onUpdate,
   onRemove,
 }: {
   skill: SkillPluginEntry;
   onToggleEnabled: (id: string) => void;
-  onTogglePersona: (id: string, persona: AgentPersona) => void;
-  onSelectAllPersonas: (id: string) => void;
   onUpdate: (id: string, patch: Partial<SkillPluginEntry>) => void;
   onRemove: (id: string) => void;
 }) {
@@ -109,11 +55,10 @@ export function SkillPluginRow({
             />
           </label>
 
-          <PersonaScopePills
+          <AccessField
+            name={skill.name}
             personas={skill.personas}
-            onSelectAll={() => onSelectAllPersonas(skill.id)}
-            onToggle={(persona) => onTogglePersona(skill.id, persona)}
-            itemTitle={skill.name}
+            onChange={(personas) => onUpdate(skill.id, { personas })}
           />
         </div>
       }

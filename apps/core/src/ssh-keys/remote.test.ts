@@ -92,7 +92,7 @@ describe('gatewayRemoteFor', () => {
     expect(error).toMatchObject({
       statusCode: 409,
       code: 'ssh_key_missing',
-      message: "Create a key in Settings → SSH key, or in this project's settings.",
+      message: "Create a key in Settings → Git accounts, or in this project's settings.",
     });
     expect(gatewayRemoteFor(db, gateway, project(), 'https://example.com/a.git')).toBeNull();
     generateKey(db, 'shared');

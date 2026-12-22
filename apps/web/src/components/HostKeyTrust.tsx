@@ -85,7 +85,7 @@ export function HostKeyChangedNote({
   /** Open Settings in a new tab (from the wizard, which must stay open). */
   newTab?: boolean;
 }) {
-  const where = 'Settings → SSH key → Trusted host keys';
+  const where = 'Settings → Git accounts → Trusted host keys';
   return (
     <div className="banner banner-error host-key-changed">
       <p>

@@ -1,0 +1,47 @@
+import { SettingsGroup, SwitchRow, useCommitted } from './fields';
+import type { SettingsForm } from './useSettingsForm';
+
+export function FinishedWorkSection({ form: { settings, save } }: { form: SettingsForm }) {
+  const { commitIdentity } = settings;
+  const name = useCommitted(commitIdentity.name, (text) =>
+    save({ commitIdentity: { ...commitIdentity, name: text.trim() } }),
+  );
+  const email = useCommitted(commitIdentity.email, (text) =>
+    save({ commitIdentity: { ...commitIdentity, email: text.trim() } }),
+  );
+  return (
+    <>
+      <SettingsGroup title="When an agent finishes">
+        <SwitchRow
+          label="Merge when checks pass"
+          summary="Work that passes every check is merged into main and its task is done, without waiting for you."
+          details="Off: finished work waits in Ready to review until you merge it. On: work with conflicts, blocking comments or a failed check still waits for you. A project can choose for itself in its settings."
+          checked={settings.mergeWhenChecksPass}
+          onChange={(mergeWhenChecksPass) => void save({ mergeWhenChecksPass })}
+        />
+        <SwitchRow
+          label="Review by a second agent"
+          summary="Another agent reads the finished work before you do."
+          details="It needs a second agent that is on and signed in. What it finds goes back to the first agent once, then waits for you."
+          checked={settings.crossProviderCritic}
+          onChange={(crossProviderCritic) => void save({ crossProviderCritic })}
+        />
+      </SettingsGroup>
+      <SettingsGroup
+        title="Commit identity"
+        help="Commits by agents and by Emberline carry this name, unless a project has its own."
+      >
+        <div className="settings-commit-grid">
+          <label className="field">
+            Name
+            <input className="input" maxLength={100} autoComplete="off" {...name} />
+          </label>
+          <label className="field">
+            Email
+            <input className="input" type="email" maxLength={254} autoComplete="off" {...email} />
+          </label>
+        </div>
+      </SettingsGroup>
+    </>
+  );
+}

@@ -19,7 +19,8 @@ import { type RefObject, useState } from 'react';
 import { api, errorMessage } from '../../../api';
 import { ico } from '../../SectionState';
 import { ProviderModels } from '../ProviderModels';
-import { OAUTH_LOGIN_PROVIDERS, type ProviderSectionForm } from '../settingsMeta';
+import { OAUTH_LOGIN_PROVIDERS } from '../settingsMeta';
+import type { SettingsForm } from '../useSettingsForm';
 
 export const MAKE_LOGIN_CMD: Partial<Record<AgentId, string>> = {
   antigravity: 'make agy-login',
@@ -28,38 +29,49 @@ export const MAKE_LOGIN_CMD: Partial<Record<AgentId, string>> = {
   copilot: 'make copilot-login',
 };
 
+/** A key is sent once, by its own button, and never shown again. */
 function ApiKeyField({
   label,
   configured,
   placeholder,
-  value,
-  onChange,
+  onSave,
 }: {
   label: string;
   configured: boolean;
   placeholder: string;
-  value: string;
-  onChange: (next: string) => void;
+  onSave: (key: string) => Promise<boolean>;
 }) {
+  const [key, setKey] = useState('');
+  const save = async () => {
+    if (key.trim() && (await onSave(key.trim()))) setKey('');
+  };
   return (
-    <label className="field provider-key-field">
-      <span className="muted mono provider-key-label">{label}</span>
-      <input
-        type="password"
-        autoComplete="new-password"
-        className="input mono provider-key-input"
-        placeholder={configured ? '•••••••••••••••• (Configured)' : placeholder}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    </label>
+    <div className="provider-key-row">
+      <label className="field provider-key-field">
+        {label}
+        <input
+          type="password"
+          autoComplete="new-password"
+          className="input mono provider-key-input"
+          placeholder={configured ? 'Saved. Type to replace it.' : placeholder}
+          value={key}
+          onChange={(e) => setKey(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') void save();
+          }}
+        />
+      </label>
+      <button type="button" className="btn btn-sm" disabled={!key.trim()} onClick={() => void save()}>
+        Save key
+      </button>
+    </div>
   );
 }
 
 export interface ProviderRowDetailsProps {
   id: string;
   providerId: AgentId;
-  form: ProviderSectionForm;
+  form: SettingsForm;
   settings: FactorySettings;
   toolStatus: CliToolStatus | undefined;
   isEnabled: boolean;
@@ -87,7 +99,7 @@ export function ProviderRowDetails({
   onToolchainAction,
   onStartLogin,
 }: ProviderRowDetailsProps) {
-  const { antigravityAck, apiKeys, patchApiKeys } = form;
+  const antigravityAck = settings.antigravityTermsAcknowledged;
   const entry = PROVIDER_REGISTRY[providerId];
   const authStatus = settings.providerAuth?.[providerId];
   const supportsOAuthLogin = OAUTH_LOGIN_PROVIDERS.includes(providerId);
@@ -107,7 +119,6 @@ export function ProviderRowDetails({
     setRemovingKey(true);
     try {
       form.setSettings(await api<FactorySettings>('/api/factory/settings', 'PATCH', { geminiApiKey: null }));
-      patchApiKeys({ gemini: '' });
       form.setNotice('Gemini API key removed.');
     } catch (err) {
       form.setError(errorMessage(err));
@@ -146,7 +157,7 @@ export function ProviderRowDetails({
             {entry.terms.risk} risk
           </span>
           <span className="muted">
-            {entry.terms.summary} · checked {entry.terms.checked} ·
+            {entry.terms.summary}, checked {entry.terms.checked}.
           </span>
           <a href={entry.terms.url} target="_blank" rel="noreferrer">
             terms
@@ -209,30 +220,27 @@ export function ProviderRowDetails({
           <h4 className="provider-detail-heading">API key</h4>
           {providerId === 'claude' && (
             <ApiKeyField
-              label="Anthropic API Key (Optional Override · CLI OAuth used by default)"
+              label="Anthropic API key, if you do not want to use your sign-in"
               configured={isKeyConfigured}
               placeholder="sk-ant-..."
-              value={apiKeys.anthropic}
-              onChange={(anthropic) => patchApiKeys({ anthropic })}
+              onSave={(anthropicApiKey) => form.save({ anthropicApiKey })}
             />
           )}
           {providerId === 'codex' && (
             <ApiKeyField
-              label="OpenAI API Key (Optional Override · ChatGPT Account OAuth supported)"
+              label="OpenAI API key, if you do not want to use your sign-in"
               configured={isKeyConfigured}
               placeholder="sk-proj-..."
-              value={apiKeys.openai}
-              onChange={(openai) => patchApiKeys({ openai })}
+              onSave={(openaiApiKey) => form.save({ openaiApiKey })}
             />
           )}
           {providerId === 'aider' && (isEnabled || Boolean(settings.geminiKeyStored)) && (
             <>
               <ApiKeyField
-                label="Google Gemini API Key (Optional · for Aider's Gemini models)"
+                label="Google Gemini API key, for Aider's Gemini models"
                 configured={Boolean(settings.geminiKeyConfigured)}
                 placeholder="AIzaSy..."
-                value={apiKeys.gemini}
-                onChange={(gemini) => patchApiKeys({ gemini })}
+                onSave={(geminiApiKey) => form.save({ geminiApiKey })}
               />
               {settings.geminiKeyStored && (
                 <div className="provider-key-actions">

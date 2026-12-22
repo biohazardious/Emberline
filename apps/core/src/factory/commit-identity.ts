@@ -1,6 +1,6 @@
 /**
  * Who Emberline's commits are made as, and what its run-output commits are called. The identity is
- * the factory's (Settings → Factory) unless the project has its own (Project settings → Repository);
+ * the factory's (Settings → Finished work) unless the project has its own (Project settings → Repository);
  * Emberline's git commands get it as `-c` options and the agents' sessions as GIT_AUTHOR_* /
  * GIT_COMMITTER_* environment variables, so whichever CLI commits, the commit says the same.
  */

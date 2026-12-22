@@ -967,7 +967,7 @@ describe('GET /api/projects/:id/import-status', () => {
       expect(res.statusCode, res.body).toBe(409);
       expect(res.json()).toMatchObject({
         error: 'ssh_key_missing',
-        message: "Create a key in Settings → SSH key, or in this project's settings.",
+        message: "Create a key in Settings → Git accounts, or in this project's settings.",
       });
       expect(spawn).not.toHaveBeenCalled();
       expect(t.db.select().from(projects).all()).toEqual([]);
@@ -1023,7 +1023,7 @@ describe('GET /api/projects/:id/import-status', () => {
       expect(await status(project.id)).toMatchObject({
         code: 'auth_refused',
         reason:
-          "The server refused Emberline's SSH key: add the public key shown in Settings → SSH key to the repository or account.",
+          "The server refused Emberline's SSH key: add the public key shown in Settings → Git accounts to the repository or account.",
       });
     });
 
@@ -1114,7 +1114,7 @@ describe('GET /api/projects/:id/import-status', () => {
         expect(res.statusCode).toBe(409);
         expect(res.json()).toMatchObject({
           error: 'ssh_key_missing',
-          message: "Create a key in Settings → SSH key, or in this project's settings.",
+          message: "Create a key in Settings → Git accounts, or in this project's settings.",
         });
         expect(spawn).not.toHaveBeenCalled();
         expect(forge.sessions()).toEqual([]);

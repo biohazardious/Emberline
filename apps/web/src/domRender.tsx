@@ -98,6 +98,14 @@ export async function typeInto(el: HTMLInputElement | HTMLTextAreaElement, value
   });
 }
 
+/** Picks an option of a select, as a person does. */
+export async function choose(el: HTMLSelectElement, value: string): Promise<void> {
+  await act(async () => {
+    el.value = value;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}
+
 /** Picks `files` in a file input, as the file chooser does. */
 export async function pickFiles(input: HTMLInputElement, files: File[]): Promise<void> {
   Object.defineProperty(input, 'files', { configurable: true, value: files });

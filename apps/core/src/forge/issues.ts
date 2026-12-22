@@ -39,12 +39,12 @@ function redirectError(location: string | null): HttpError {
     return new ForgeRedirectError(
       502,
       'forge_error',
-      'the forge redirected without a Location; check Settings → Forge accounts',
+      'the forge redirected without a Location; check Settings → Git accounts',
     );
   return new ForgeRedirectError(
     502,
     'forge_error',
-    `the forge redirected to ${location.slice(0, 300)} — has the repository moved? update the remote, or check Settings → Forge accounts`,
+    `the forge redirected to ${location.slice(0, 300)} — has the repository moved? update the remote, or check Settings → Git accounts`,
   );
 }
 

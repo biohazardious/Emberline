@@ -98,8 +98,8 @@ export function ProjectSshKey({ project, originUrl }: { project: Project; origin
           {s.choice === 'shared' && !s.shared && (
             <p className="muted small ssh-key-detail">
               <span>
-                Create it in <Link href={SSH_KEY_HREF}>Settings → SSH key</Link>, or use this project&apos;s
-                own key.
+                Create it in <Link href={SSH_KEY_HREF}>Settings → Git accounts</Link>, or use this
+                project&apos;s own key.
               </span>
             </p>
           )}

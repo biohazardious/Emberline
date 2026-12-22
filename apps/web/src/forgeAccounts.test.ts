@@ -8,7 +8,8 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
-import { ForgeAccountsSection } from './components/settings/ForgeAccountsSection';
+import { NotificationsPanel } from './components/NotificationsPanel';
+import { GitSection } from './components/settings/GitSection';
 import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, typeInto, waitFor } from './domRender';
 import {
   accountHost,
@@ -115,7 +116,7 @@ describe('feedback helpers', () => {
   });
 });
 
-describe('ForgeAccountsSection (Forges and webhooks)', () => {
+describe('Git accounts', () => {
   it('opens Add account on click, adds and removes a forge account, and tests/removes a webhook', async () => {
     let accounts: ForgeAccountsResponse['accounts'] = [
       {
@@ -179,7 +180,7 @@ describe('ForgeAccountsSection (Forges and webhooks)', () => {
     );
 
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-    const view = await renderDom(createElement(ForgeAccountsSection));
+    const view = await renderDom(createElement(GitSection));
     await waitFor(() => expect(view.container.textContent).toContain('Signed in as octo'));
 
     // Add account form is closed by default
@@ -196,26 +197,28 @@ describe('ForgeAccountsSection (Forges and webhooks)', () => {
     await click(submitBtns[0]!);
     await waitFor(() => expect(view.container.textContent).toContain('Signed in as gl-user'));
 
-    // Test webhook from the row
-    await click(getButton('Test', view.container));
-    await waitFor(() => expect(testedWebhook).toBe(1));
-    expect(view.container.textContent).toContain('Test notification delivered');
-
     // Remove forge account (danger styled + confirmed)
     const removeButtons = [...view.container.querySelectorAll<HTMLButtonElement>('button.danger')].filter(
       (b) => b.textContent?.trim() === 'Remove',
     );
-    expect(removeButtons.length).toBeGreaterThanOrEqual(2);
+    expect(removeButtons.length).toBeGreaterThanOrEqual(1);
     await click(removeButtons[0]!);
     expect(confirm).toHaveBeenCalled();
     await waitFor(() => expect(deletedAccountIds).toEqual(['a1']));
 
+    const hooks = await renderDom(createElement(NotificationsPanel));
+    await waitFor(() => expect(hooks.container.textContent).toContain('ntfy'));
+    // Test webhook from the row
+    await click(getButton('Test', hooks.container));
+    await waitFor(() => expect(testedWebhook).toBe(1));
+    expect(hooks.container.textContent).toContain('Test notification delivered');
+
     // Remove webhook and re-add via Add webhook
-    const removeWebhookBtn = [...view.container.querySelectorAll<HTMLButtonElement>('button.danger')].find(
+    const removeWebhookBtn = [...hooks.container.querySelectorAll<HTMLButtonElement>('button.danger')].find(
       (b) => b.textContent?.trim() === 'Remove' && b.closest('[aria-labelledby="notifications-title"]'),
     )!;
     await click(removeWebhookBtn);
-    await waitFor(() => expect(view.container.textContent).toContain('Webhook removed.'));
-    expect(queryButton('Add webhook', view.container)).toBeTruthy();
+    await waitFor(() => expect(hooks.container.textContent).toContain('Webhook removed.'));
+    expect(queryButton('Add webhook', hooks.container)).toBeTruthy();
   });
 });

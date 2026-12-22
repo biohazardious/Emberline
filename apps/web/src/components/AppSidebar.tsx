@@ -113,7 +113,7 @@ export function AppSidebar({
         </span>
         {updatesAvailable > 0 && (
           <Link
-            href="/settings?tab=updates"
+            href="/settings?tab=general&setting=Updates"
             className="update-dot"
             aria-label={updatesLabel}
             title={updatesLabel}

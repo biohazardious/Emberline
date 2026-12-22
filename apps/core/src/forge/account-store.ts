@@ -182,7 +182,7 @@ function listUsableRecords(db: Db, env: NodeJS.ProcessEnv): ForgeAccountRecord[]
 }
 
 export function tokenMissingMessage(host: string): string {
-  return `The account for ${host} has no token. Enter the token again in Settings → Forge accounts.`;
+  return `The account for ${host} has no token. Enter the token again in Settings → Git accounts.`;
 }
 
 /**
@@ -294,7 +294,7 @@ export function gitCredentialForRemote(
   const username = BASIC_USER[account.provider] ?? account.username;
   if (!username) {
     throw conflict(
-      `Check the account for ${serverHost(account.serverUrl)} in Settings → Forge accounts first.`,
+      `Check the account for ${serverHost(account.serverUrl)} in Settings → Git accounts first.`,
       'forge_account_unchecked',
     );
   }

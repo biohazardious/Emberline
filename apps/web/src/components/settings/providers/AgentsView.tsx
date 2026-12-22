@@ -4,12 +4,13 @@ import { useState } from 'react';
 import { errorMessage } from '../../../api';
 import { ico } from '../../SectionState';
 import { HelpHint } from '../../ui/HelpHint';
-import { ALL_PROVIDER_IDS, type ProviderSectionForm } from '../settingsMeta';
+import { ALL_PROVIDER_IDS } from '../settingsMeta';
+import type { SettingsForm } from '../useSettingsForm';
 import { ProviderRow } from './ProviderRow';
 import './providers.css';
 
 export interface AgentsViewProps {
-  form: ProviderSectionForm;
+  form: SettingsForm;
   settings: FactorySettings;
   toolchain: ToolchainStatusResponse | undefined;
   toolchainError: unknown;
@@ -41,7 +42,7 @@ export function AgentsView({
   onToolchainAction,
   onStartLogin,
 }: AgentsViewProps) {
-  const { enabledProviders } = form;
+  const { enabledProviders } = settings;
   const [expandedProviders, setExpandedProviders] = useState<Set<AgentId>>(() => new Set());
   const [rowMessages, setRowMessages] = useState<Partial<Record<AgentId, string | null>>>({});
 
@@ -67,17 +68,15 @@ export function AgentsView({
     <section className="providers-view" aria-labelledby="providers-agents-heading">
       <header className="providers-view-head">
         <div className="providers-view-title-group">
-          <h3 id="providers-agents-heading" className="providers-view-title">
-            Agents
-          </h3>
-          <span className="muted mono providers-view-count">
+          <h2 id="providers-agents-heading">Agents</h2>
+          <span className="muted providers-view-count">
             {enabledProviders.length} of {ALL_PROVIDER_IDS.length} on
           </span>
           <HelpHint topic="the runner">
             <div className="providers-hint-body">
               {toolchain && (
                 <p className="mono">
-                  {toolchain.osInfo} · Node {toolchain.nodeVersion} · {toolchain.toolsDir}
+                  {toolchain.osInfo}, Node {toolchain.nodeVersion}, {toolchain.toolsDir}
                 </p>
               )}
               <p>

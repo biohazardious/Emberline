@@ -1,4 +1,4 @@
-import type { Run, RunDetail, RunTimeline } from '@emberline/protocol';
+import { isLocalModel, type Run, type RunDetail, type RunTimeline } from '@emberline/protocol';
 import { type UseQueryResult, useQuery } from '@tanstack/react-query';
 import { useLayoutEffect, useRef } from 'react';
 import { Link } from 'wouter';
@@ -51,7 +51,6 @@ export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryRes
   const { data } = timeline;
   const working = run.status.kind === 'working';
   const switched = switchedFrom(run);
-  const usage = localUsage(run);
 
   // Reading along: new steps push the end down only while the reader is at the end.
   useLayoutEffect(() => {
@@ -59,11 +58,14 @@ export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryRes
     if (el && following.current) el.scrollTop = el.scrollHeight;
   }, [data]);
 
+  const closed = Boolean(run.endedAt) && !run.terminalId;
   const detail = useQuery({
     queryKey: ['run-last-screen', run.id, run.stateChangedAt],
     queryFn: () => api<RunDetail>(`/api/runs/${run.id}`),
-    enabled: Boolean(run.endedAt) && !run.terminalId,
+    enabled: closed || isLocalModel(run.model),
   });
+  // A live update brings the run without its token counts; the run by itself always has them.
+  const usage = localUsage({ model: run.model, telemetry: detail.data?.telemetry ?? run.telemetry });
 
   return (
     <div
@@ -124,7 +126,7 @@ export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryRes
         )}
         {usage && <p className="muted">{usage}</p>}
         <RunFiles runId={run.id} refreshKey={run.stateChangedAt} />
-        {detail.data?.lastScreen && <LastScreen text={detail.data.lastScreen} />}
+        {closed && detail.data?.lastScreen && <LastScreen text={detail.data.lastScreen} />}
         {!timeline.isPending && (
           <Disclosure label="Event log">
             <RunEventTimeline run={run} />

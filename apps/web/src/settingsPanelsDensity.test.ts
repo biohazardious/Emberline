@@ -16,12 +16,12 @@ import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
-import { AccountSection } from './components/settings/AccountSection';
-import { ForgeAccountsSection } from './components/settings/ForgeAccountsSection';
-import { QuotaSection } from './components/settings/QuotaSection';
-import { SshKeySection } from './components/settings/SshKeySection';
+import { AccountPanel } from './components/AccountPanel';
+import { NotificationsPanel } from './components/NotificationsPanel';
+import { SshKeyPanel } from './components/SshKeyPanel';
+import { QuotaPanel } from './components/QuotaPanel';
 import { UpdatesSection } from './components/settings/UpdatesSection';
-import { apiRoutes, cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
+import { apiRoutes, choose, cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
 import { visibleWordCount } from './uxDensity';
 
 vi.mock('./api', async (importOriginal) => ({
@@ -252,15 +252,15 @@ afterEach(async () => {
 
 describe('AC-6.5 Settings panels density budget (at most 60% of 0.9.3 words)', () => {
   it('keeps Usage limits default view at or below 60% of 0.9.3 words', async () => {
-    const view = await renderDom(createElement(QuotaSection));
+    const view = await renderDom(createElement(QuotaPanel));
     await waitFor(() => expect(view.container.textContent).toContain('Claude Max 20x'));
     const words = visibleWordCount(view.container);
     const budget = Math.floor(SETTINGS_PANELS_093_BASELINE_WORDS.quota * SETTINGS_PANELS_WORD_BUDGET_RATIO);
     expect(words).toBeLessThanOrEqual(budget);
   });
 
-  it('keeps Forges and webhooks default view at or below 60% of 0.9.3 words', async () => {
-    const view = await renderDom(createElement(ForgeAccountsSection));
+  it('keeps Notifications default view at or below 60% of 0.9.3 words', async () => {
+    const view = await renderDom(createElement(NotificationsPanel));
     await waitFor(() => expect(view.container.textContent).toContain('ntfy.sh'));
     const words = visibleWordCount(view.container);
     const budget = Math.floor(
@@ -270,7 +270,7 @@ describe('AC-6.5 Settings panels density budget (at most 60% of 0.9.3 words)', (
   });
 
   it('keeps SSH key default view at or below 60% of 0.9.3 words', async () => {
-    const view = await renderDom(createElement(SshKeySection));
+    const view = await renderDom(createElement(SshKeyPanel));
     await waitFor(() => expect(view.container.textContent).toContain('git.example.com:2222'));
     const words = visibleWordCount(view.container);
     const budget = Math.floor(SETTINGS_PANELS_093_BASELINE_WORDS.ssh_key * SETTINGS_PANELS_WORD_BUDGET_RATIO);
@@ -286,7 +286,7 @@ describe('AC-6.5 Settings panels density budget (at most 60% of 0.9.3 words)', (
   });
 
   it('keeps Account default view at or below 60% of 0.9.3 words', async () => {
-    const view = await renderDom(createElement(AccountSection));
+    const view = await renderDom(createElement(AccountPanel));
     const words = visibleWordCount(view.container);
     const budget = Math.floor(SETTINGS_PANELS_093_BASELINE_WORDS.account * SETTINGS_PANELS_WORD_BUDGET_RATIO);
     expect(words).toBeLessThanOrEqual(budget);
@@ -294,7 +294,7 @@ describe('AC-6.5 Settings panels density budget (at most 60% of 0.9.3 words)', (
 });
 
 describe('Settings panels interactive actions and disclosures', () => {
-  it('resumes a paused lane, updates parallel runs, and expands Usage details in QuotaSection', async () => {
+  it('resumes a paused lane, updates parallel runs, and expands Usage details in QuotaPanel', async () => {
     const resumedCalls: unknown[] = [];
     const concurrencyCalls: unknown[] = [];
     installBaseRoutes({
@@ -304,11 +304,11 @@ describe('Settings panels interactive actions and disclosures', () => {
       },
       'PATCH /api/scheduler': (body) => {
         concurrencyCalls.push(body);
-        return { ...schedulerFixture, maxConcurrentRuns: 4 };
+        return { ...schedulerFixture, maxConcurrentRuns: 6 };
       },
     });
 
-    const view = await renderDom(createElement(QuotaSection));
+    const view = await renderDom(createElement(QuotaPanel));
     await waitFor(() => expect(view.container.textContent).toContain('Claude Max 20x'));
     expect(view.container.textContent).toContain('Paused until');
     expect(view.container.textContent).toContain('Unknown');
@@ -319,9 +319,10 @@ describe('Settings panels interactive actions and disclosures', () => {
     await waitFor(() => expect(view.container.textContent).toContain('Available'));
 
     // Change parallel runs
-    const radio4 = view.container.querySelector<HTMLButtonElement>('#concurrency-4')!;
-    await click(radio4);
-    await waitFor(() => expect(concurrencyCalls).toEqual([{ maxConcurrentRuns: 4 }]));
+    const places = view.container.querySelector<HTMLSelectElement>('.quota-slots select')!;
+    expect([...places.options].map((o) => o.value)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
+    await choose(places, '6');
+    await waitFor(() => expect(concurrencyCalls).toEqual([{ maxConcurrentRuns: 6 }]));
 
     // Expand Usage details disclosure
     expect(view.container.textContent).not.toContain('Hourly token usage');
@@ -374,7 +375,7 @@ describe('Settings panels interactive actions and disclosures', () => {
     await waitFor(() => expect(configPatches).toEqual([{ autoCheck: false }]));
   });
 
-  it('changes password and signs out in AccountSection', async () => {
+  it('changes password and signs out in AccountPanel', async () => {
     const passwordBodies: unknown[] = [];
     let loggedOut = 0;
     installBaseRoutes({
@@ -388,7 +389,7 @@ describe('Settings panels interactive actions and disclosures', () => {
       },
     });
 
-    const view = await renderDom(createElement(AccountSection));
+    const view = await renderDom(createElement(AccountPanel));
 
     // HelpHint reveals password rules and reset command
     expect(view.container.textContent).not.toContain('make reset-password');
@@ -438,10 +439,8 @@ describe('Settings panels interactive actions and disclosures', () => {
       'components/UpdatesPanel.tsx',
       'components/AccountPanel.tsx',
       'components/settings/QuotaSection.tsx',
-      'components/settings/ForgeAccountsSection.tsx',
-      'components/settings/SshKeySection.tsx',
+      'components/settings/GitSection.tsx',
       'components/settings/UpdatesSection.tsx',
-      'components/settings/AccountSection.tsx',
     ];
     for (const rel of targetComponentFiles) {
       const src = readFileSync(resolve(HERE, rel), 'utf8');

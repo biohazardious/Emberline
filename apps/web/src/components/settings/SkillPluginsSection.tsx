@@ -1,10 +1,8 @@
-import type { AgentPersona, SkillPluginCategory, SkillPluginEntry } from '@emberline/protocol';
+import type { SkillPluginCategory, SkillPluginEntry } from '@emberline/protocol';
 import { useState } from 'react';
 import { HelpHint } from '../ui/HelpHint';
-import { PersonaScopePills, SkillPluginRow } from './automation/SkillPluginRow';
+import { SkillPluginRow } from './automation/SkillPluginRow';
 import './settings-sections.css';
-
-export { PersonaScopePills };
 
 export function SkillPluginsSection({
   skills,
@@ -21,21 +19,6 @@ export function SkillPluginsSection({
 
   const toggleSkillEnabled = (id: string) => {
     onChangeSkillPlugins(skills.map((sk) => (sk.id === id ? { ...sk, enabled: !sk.enabled } : sk)));
-  };
-
-  const toggleSkillPersona = (id: string, persona: AgentPersona) => {
-    onChangeSkillPlugins(
-      skills.map((sk) => {
-        if (sk.id !== id) return sk;
-        const exists = sk.personas.includes(persona);
-        const nextPersonas = exists ? sk.personas.filter((p) => p !== persona) : [...sk.personas, persona];
-        return { ...sk, personas: nextPersonas };
-      }),
-    );
-  };
-
-  const setSkillAllPersonas = (id: string) => {
-    onChangeSkillPlugins(skills.map((sk) => (sk.id === id ? { ...sk, personas: [] } : sk)));
   };
 
   const updateSkill = (id: string, patch: Partial<SkillPluginEntry>) => {
@@ -172,8 +155,6 @@ export function SkillPluginsSection({
               key={sk.id}
               skill={sk}
               onToggleEnabled={toggleSkillEnabled}
-              onTogglePersona={toggleSkillPersona}
-              onSelectAllPersonas={setSkillAllPersonas}
               onUpdate={updateSkill}
               onRemove={removeCustomSkill}
             />

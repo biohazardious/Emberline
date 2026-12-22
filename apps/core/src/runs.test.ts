@@ -1687,7 +1687,7 @@ describe('runs', () => {
       const typo = await api('POST', '/api/runs', { projectId: project.id, agent: 'claude', model: 'opsu' });
       expect(typo.statusCode).toBe(400);
       expect(typo.json().message).toBe(
-        'opsu is not a Claude model Emberline knows. Add it in Settings → Providers, or pick one of: fable, opus, sonnet, haiku.',
+        'opsu is not a Claude model Emberline knows. Add it in Settings → Agents, or pick one of: fable, opus, sonnet, haiku.',
       );
       // Another provider's model on a named agent is refused too.
       expect(

@@ -75,7 +75,7 @@ afterEach(async () => {
 
 const text = () => document.body.textContent ?? '';
 
-describe('Settings → SSH key', () => {
+describe('Settings → Git accounts', () => {
   it('without a key says so and creates one on request', async () => {
     await renderDom(createElement(SshKeyPanel));
     await waitFor(() => expect(text()).toContain('Emberline has no SSH key yet'));

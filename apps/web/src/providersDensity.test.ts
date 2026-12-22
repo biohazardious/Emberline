@@ -13,10 +13,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
 import { SdkToolchainPanel } from './components/SdkToolchainPanel';
-import { ProvidersSection } from './components/settings/ProvidersSection';
-import { RoutingView } from './components/settings/providers/RoutingView';
-import { providerDraftFrom } from './components/settings/settingsDraft';
-import type { ProviderSectionForm } from './components/settings/settingsMeta';
+import { AgentsSection } from './components/settings/AgentsSection';
+import { RoutingSection } from './components/settings/RoutingSection';
+import type { SettingsForm } from './components/settings/useSettingsForm';
 import { apiRoutes, cleanup, click, getButton, renderDom, waitFor } from './domRender';
 import { visibleWordCount } from './uxDensity';
 
@@ -116,7 +115,6 @@ export function makeSettings(overrides: Partial<FactorySettings> = {}): FactoryS
   return FactorySettings.parse({
     enabledProviders: ['claude', 'antigravity', 'codex'],
     antigravityTermsAcknowledged: true,
-    personaAgents: {},
     personaRoutes: {
       product_owner: [{ agent: 'claude', model: 'fable', credential: 'login' }],
       architect: [{ agent: 'claude', model: 'fable', credential: 'login' }],
@@ -177,29 +175,15 @@ export function makeSettings(overrides: Partial<FactorySettings> = {}): FactoryS
   });
 }
 
-function makeForm(settings: FactorySettings): ProviderSectionForm {
-  const draft = providerDraftFrom(settings);
+function makeForm(settings: FactorySettings): SettingsForm {
   return {
     settings,
+    save: () => Promise.resolve(true),
     setSettings: () => undefined,
-    defaultAgent: draft.defaultAgent,
-    setDefaultAgent: () => undefined,
-    enabledProviders: draft.enabledProviders,
-    setEnabledProviders: () => undefined,
-    antigravityAck: draft.antigravityAck,
-    setAntigravityAck: () => undefined,
-    personaRoutes: draft.personaRoutes,
-    setPersonaRoutes: () => undefined,
-    quotaPolicy: draft.quotaPolicy,
-    setQuotaPolicy: () => undefined,
-    apiKeys: draft.apiKeys,
-    patchApiKeys: () => undefined,
-    dirty: false,
-    onDiscard: () => undefined,
-    saving: false,
-    onSave: () => undefined,
     setNotice: () => undefined,
     setError: () => undefined,
+    drafts: { routes: null, tools: null },
+    setDraft: () => undefined,
   };
 }
 
@@ -230,7 +214,7 @@ afterEach(async () => {
 describe('AC-6.5 Providers tab density budget (at most 50% of 0.9.3 words)', () => {
   it('keeps the default Agents view at or under 50% of the 0.9.3 tab word count', async () => {
     const settings = makeSettings();
-    const view = await renderDom(createElement(ProvidersSection, { form: makeForm(settings) }), {
+    const view = await renderDom(createElement(AgentsSection, { form: makeForm(settings) }), {
       path: '/settings?tab=providers',
     });
     await waitFor(() => {
@@ -254,9 +238,7 @@ describe('AC-6.5 Providers tab density budget (at most 50% of 0.9.3 words)', () 
 
   it('keeps the default Routing and SDKs views at or under 50% of their 0.9.3 word counts', async () => {
     const settings = makeSettings();
-    const routing = await renderDom(
-      createElement(RoutingView, { form: makeForm(settings), claudeUsage: undefined }),
-    );
+    const routing = await renderDom(createElement(RoutingSection, { form: makeForm(settings) }));
     const routingWords = visibleWordCount(routing.container);
     expect(routingWords).toBeLessThanOrEqual(
       Math.floor(PROVIDERS_ROUTING_093_BASELINE_WORDS * PROVIDERS_WORD_BUDGET_RATIO),
@@ -289,13 +271,13 @@ describe('AC-6.5 Providers tab density budget (at most 50% of 0.9.3 words)', () 
     }
 
     const targetComponentFiles = [
-      'components/settings/ProvidersSection.tsx',
+      'components/settings/AgentsSection.tsx',
       'components/settings/ProviderModels.tsx',
       'components/settings/settingsMeta.ts',
       'components/settings/providers/AgentsView.tsx',
       'components/settings/providers/ProviderRow.tsx',
       'components/settings/providers/ProviderRowDetails.tsx',
-      'components/settings/providers/RoutingView.tsx',
+      'components/settings/RoutingSection.tsx',
       'components/settings/providers/PersonaRouteRow.tsx',
       'components/settings/providers/PresetMenu.tsx',
       'components/SdkToolchainPanel.tsx',

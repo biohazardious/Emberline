@@ -266,7 +266,7 @@ class Session {
       // Only the known key types were offered, and the server has none of them any more.
       return new GitGatewayError(
         'host_key_changed',
-        `${this.where} no longer offers the host key Emberline knows for it, so Emberline did not connect. If the server's key really changed, remove the stored key in Settings → SSH key.`,
+        `${this.where} no longer offers the host key Emberline knows for it, so Emberline did not connect. If the server's key really changed, remove the stored key in Settings → Git accounts.`,
       );
     }
     return new GitGatewayError('network', `The ssh connection to ${this.where} failed.`);

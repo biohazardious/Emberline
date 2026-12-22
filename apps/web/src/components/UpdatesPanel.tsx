@@ -138,7 +138,7 @@ export function UpdatesPanel() {
           )}
           <button
             type="button"
-            className="btn btn-sm btn-primary"
+            className="btn btn-sm"
             disabled={busy !== null}
             onClick={() => void checkNow()}
           >

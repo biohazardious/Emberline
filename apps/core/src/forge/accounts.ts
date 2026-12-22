@@ -113,7 +113,7 @@ export class ForgeAccountsService {
     try {
       if (migrateLegacyForgeToken(this.db) === 'unmatched') {
         log(
-          'forge: the earlier forge token could not be matched to one server; add it again in Settings → Forge accounts',
+          'forge: the earlier forge token could not be matched to one server; add it again in Settings → Git accounts',
         );
       }
     } catch (error) {

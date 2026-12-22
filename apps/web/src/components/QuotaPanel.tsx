@@ -171,37 +171,39 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
             <span className="quota-orb" aria-hidden="true" />
             <h2 id="quota-title">Usage limits</h2>
             <HelpHint topic="usage limits">
-              When an agent CLI hits a subscription limit, its lane pauses until the reset time and resumes on
-              its own. Parallel runs sets how many agents may run at once across all projects.
+              An agent that reaches the limit of its subscription waits until it resets and then goes on by
+              itself. Tasks at the same time counts all projects; tasks on your own model servers come on top.
             </HelpHint>
           </div>
-          <p className="muted mono">
-            {scheduler.busy}/{scheduler.maxConcurrentRuns} slots busy
-            {scheduler.queued > 0 ? ` · ${scheduler.queued} queued` : ''}
-            {scheduler.rateLimited > 0 ? ` · ${scheduler.rateLimited} paused` : ''}.
+          <p className="muted">
+            {scheduler.busy} of {scheduler.maxConcurrentRuns} places taken
+            {scheduler.queued > 0 ? `, ${scheduler.queued} waiting` : ''}
+            {scheduler.rateLimited > 0 ? `, ${scheduler.rateLimited} at a limit` : ''}.
           </p>
         </div>
 
         <div className="quota-side">
-          <div className="segmented" role="radiogroup" aria-label="Parallel runs">
-            {Array.from({ length: Math.min(4, MAX_CONCURRENCY) }, (_, i) => i + 1).map((n) => (
-              <button
-                key={n}
-                type="button"
-                role="radio"
-                id={`concurrency-${n}`}
-                aria-checked={scheduler.maxConcurrentRuns === n}
-                aria-label={`${n} parallel run${n > 1 ? 's' : ''}`}
-                className={scheduler.maxConcurrentRuns === n ? 'active' : ''}
-                disabled={busy}
-                onClick={() =>
-                  void call(() => api<SchedulerState>('/api/scheduler', 'PATCH', { maxConcurrentRuns: n }))
-                }
-              >
-                {n}
-              </button>
-            ))}
-          </div>
+          <label className="quota-slots">
+            Tasks at the same time
+            <select
+              className="input"
+              value={scheduler.maxConcurrentRuns}
+              disabled={busy}
+              onChange={(e) =>
+                void call(() =>
+                  api<SchedulerState>('/api/scheduler', 'PATCH', {
+                    maxConcurrentRuns: Number(e.target.value),
+                  }),
+                )
+              }
+            >
+              {Array.from({ length: MAX_CONCURRENCY }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
           <button
             type="button"
             className="btn btn-sm btn-ghost"

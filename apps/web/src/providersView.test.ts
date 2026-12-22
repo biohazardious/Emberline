@@ -5,7 +5,7 @@ import {
   type SdkStatus,
   type ToolchainStatusResponse,
 } from '@emberline/protocol';
-import { act, createElement } from 'react';
+import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
@@ -97,7 +97,6 @@ function makeSettings(overrides: Partial<FactorySettings> = {}): FactorySettings
   return FactorySettings.parse({
     enabledProviders: ['claude', 'antigravity', 'codex'],
     antigravityTermsAcknowledged: true,
-    personaAgents: {},
     personaRoutes: {
       product_owner: [{ agent: 'claude', model: 'fable', credential: 'login' }],
       architect: [{ agent: 'claude', model: 'fable', credential: 'login' }],
@@ -162,7 +161,7 @@ describe('providerStatus composite status helper', () => {
   });
 });
 
-describe('ProvidersSection Agents, Routing and SDKs views (AC-6.2, AC-6.3, AC-6.4)', () => {
+describe('Settings: agents, agent per persona and project SDKs (AC-6.2, AC-6.3, AC-6.4)', () => {
   it('AC-6.2: shows one status, one switch and at most one next-step button per collapsed row, plus error, warning and Key stored markers', async () => {
     const initial = makeSettings({
       enabledProviders: ['claude', 'codex', 'copilot'],
@@ -209,10 +208,11 @@ describe('ProvidersSection Agents, Routing and SDKs views (AC-6.2, AC-6.3, AC-6.
     const rows = [...container.querySelectorAll<HTMLElement>('[data-provider-row]')];
     expect(rows.map((r) => r.getAttribute('data-provider-row'))).toEqual([
       'claude',
-      'antigravity',
       'codex',
+      'antigravity',
       'copilot',
       'aider',
+      'opencode',
     ]);
 
     for (const row of rows) {
@@ -249,7 +249,7 @@ describe('ProvidersSection Agents, Routing and SDKs views (AC-6.2, AC-6.3, AC-6.
     expect(aiderRow.textContent).toContain('Key stored');
   });
 
-  it('AC-6.3: expands Antigravity row when enabled without acknowledgement, refuses disabling last provider inline, and reroutes personas on disable', async () => {
+  it('AC-6.3: expands Antigravity row when enabled without acknowledgement, and refuses to turn off the last one', async () => {
     const initial = makeSettings({
       enabledProviders: ['claude', 'codex'],
       antigravityTermsAcknowledged: false,
@@ -259,9 +259,16 @@ describe('ProvidersSection Agents, Routing and SDKs views (AC-6.2, AC-6.3, AC-6.
       },
     });
 
+    let stored = initial;
+    const patches: unknown[] = [];
     vi.mocked(api).mockImplementation(
       apiRoutes({
-        'GET /api/factory/settings': () => initial,
+        'GET /api/factory/settings': () => stored,
+        'PATCH /api/factory/settings': (body) => {
+          patches.push(body);
+          stored = { ...stored, ...(body as Partial<FactorySettings>) };
+          return stored;
+        },
         'GET /api/toolchain/status': () => makeToolchain(),
         'GET /api/factory/claude-usage': () => ({ available: false, authenticated: false }),
         'GET /api/models': () => ({ catalog: {} }),
@@ -273,7 +280,7 @@ describe('ProvidersSection Agents, Routing and SDKs views (AC-6.2, AC-6.3, AC-6.
       { path: '/settings?tab=providers' },
     );
     await waitFor(() => {
-      expect(container.textContent).toContain('2 of 5 on');
+      expect(container.textContent).toContain('2 of 6 on');
       expect(container.textContent).toContain('1.0.21');
     });
 
@@ -295,23 +302,25 @@ describe('ProvidersSection Agents, Routing and SDKs views (AC-6.2, AC-6.3, AC-6.
     await click(agySwitch);
     const codexRow = container.querySelector<HTMLElement>('[data-provider-row="codex"]')!;
     await click(codexRow.querySelector<HTMLButtonElement>('[role="switch"]')!);
-    expect(container.textContent).toContain('1 of 5 on');
+    expect(container.textContent).toContain('1 of 6 on');
 
     const claudeRow = container.querySelector<HTMLElement>('[data-provider-row="claude"]')!;
     const claudeSwitch = claudeRow.querySelector<HTMLButtonElement>('[role="switch"]')!;
     await click(claudeSwitch);
     expect(claudeSwitch.getAttribute('aria-checked')).toBe('true');
     expect(claudeRow.querySelector('[role="alert"]')?.textContent).toContain(
-      'At least one AI provider must remain active.',
+      'At least one agent must stay on.',
     );
 
-    await click(getButton('Routing', container));
-    expect(container.querySelector<HTMLElement>('[data-persona-row="qa"]')?.textContent).toContain(
-      'Claude · sonnet · Sign-in',
-    );
+    expect(patches).toEqual([
+      { antigravityTermsAcknowledged: true },
+      { enabledProviders: ['claude', 'codex', 'antigravity'] },
+      { enabledProviders: ['claude', 'codex'] },
+      { enabledProviders: ['claude'] },
+    ]);
   });
 
-  it('AC-6.4: opens view=routing and view=sdks, preserves draft across views, restores on Discard, and sends exact PATCH on Save', async () => {
+  it('AC-6.4: installs, updates and removes an agent, keeps a key out of sight, and starts an SDK install', async () => {
     const patches: Record<string, unknown>[] = [];
     const cliActions: { provider: string; body: unknown }[] = [];
     const sdkActions: { id: string; body: unknown }[] = [];
@@ -353,34 +362,9 @@ describe('ProvidersSection Agents, Routing and SDKs views (AC-6.2, AC-6.3, AC-6.
       }),
     );
 
-    const { container } = await renderDom(
-      createElement(SettingsPage, { theme: 'dark', onChangeTheme: () => undefined }),
-      { path: '/settings?tab=providers&view=routing' },
-    );
-    await waitFor(() => {
-      expect(container.textContent).toContain('When a provider runs out of quota');
-      expect(container.textContent).toContain('Claude extra usage: on · $4.50 of $50.00 this month');
-    });
-
-    const qaRow = container.querySelector<HTMLElement>('[data-persona-row="qa"]')!;
-    const poRow = container.querySelector<HTMLElement>('[data-persona-row="product_owner"]')!;
-    await click(qaRow.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')!);
-    await click(poRow.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')!);
-    expect(qaRow.querySelector('button[aria-expanded="true"]')).not.toBeNull();
-    expect(poRow.querySelector('button[aria-expanded="true"]')).not.toBeNull();
-
-    const newRunsSelect = [...container.querySelectorAll('label')]
-      .find((l) => l.textContent?.includes('New runs'))
-      ?.querySelector('select') as HTMLSelectElement;
-    await act(async () => {
-      newRunsSelect.value = 'fallback';
-      newRunsSelect.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    await waitFor(() => expect(getButton('Save', container)).toBeTruthy());
-
-    await click(getButton('Agents', container));
+    const page = createElement(SettingsPage, { theme: 'dark', onChangeTheme: () => undefined });
+    const { container } = await renderDom(page, { path: '/settings?tab=providers' });
     await waitFor(() => expect(container.textContent).toContain('1.0.21'));
-    expect(getButton('Save', container)).toBeTruthy();
     await click(getButton('Update all', container));
     await waitFor(() => expect(updateAllCount).toBe(1));
     await waitFor(() => expect(getButton('Update all', container).disabled).toBe(false));
@@ -399,7 +383,11 @@ describe('ProvidersSection Agents, Routing and SDKs views (AC-6.2, AC-6.3, AC-6.
     await click(claudeRow.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')!);
     expect(claudeRow.textContent).toContain('make claude-login');
     expect(claudeRow.textContent).toContain('/opt/ai-tools/bin/claude');
-    await typeInto(claudeRow.querySelector<HTMLInputElement>('input[type="password"]')!, 'sk-ant-test-999');
+    const key = claudeRow.querySelector<HTMLInputElement>('input[type="password"]')!;
+    await typeInto(key, 'sk-ant-test-999');
+    await click(getButton('Save key', claudeRow));
+    await waitFor(() => expect(patches).toEqual([{ anthropicApiKey: 'sk-ant-test-999' }]));
+    await waitFor(() => expect(key.value).toBe(''));
 
     await click(getButton('Update', claudeRow));
     await waitFor(() =>
@@ -419,30 +407,41 @@ describe('ProvidersSection Agents, Routing and SDKs views (AC-6.2, AC-6.3, AC-6.
     );
     await waitFor(() => expect(getButton('Uninstall', claudeRow).disabled).toBe(false));
 
-    await click(getButton('SDKs', container));
-    await waitFor(() => expect(container.textContent).toContain('PlatformIO Core'));
-    expect(window.location.search).toContain('view=sdks');
-    expect(getButton('Save', container)).toBeTruthy();
-
-    await click(getButton('Routing', container));
-    await click(getButton('Discard', container));
-    expect(queryButton('Save', container)).toBeNull();
-
-    await click(getButton('Apply preset', container));
-    const allLowItem = [...container.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) =>
-      el.textContent?.includes('All low'),
-    )!;
-    await click(allLowItem);
-    await click(getButton('Save', container));
-    await waitFor(() => expect(patches).toHaveLength(1));
-    const patchedRoutes = patches[0]?.personaRoutes as Record<string, { model: string }[]>;
-    expect(patchedRoutes.coder?.[0]?.model).toBe('haiku');
-    await waitFor(() => expect(queryButton('Save', container)).toBeNull());
-
-    await click(getButton('SDKs', container));
-    const androidRow = container.querySelector<HTMLElement>('[data-sdk-row="android"]')!;
+    const sdks = await renderDom(page, { path: '/settings?tab=providers&view=sdks' });
+    await waitFor(() => expect(sdks.container.textContent).toContain('PlatformIO Core'));
+    const androidRow = sdks.container.querySelector<HTMLElement>('[data-sdk-row="android"]')!;
     await click(getButton('Install', androidRow));
     await waitFor(() => expect(sdkActions).toEqual([{ id: 'android', body: { action: 'install' } }]));
     await waitFor(() => expect(window.location.pathname).toBe('/terminals/term-sdk'));
+  });
+
+  it('saves edited persona routes together, and only them', async () => {
+    const patches: Record<string, unknown>[] = [];
+    vi.mocked(api).mockImplementation(
+      apiRoutes({
+        'GET /api/factory/settings': () => makeSettings(),
+        'PATCH /api/factory/settings': (body) => {
+          patches.push(body as Record<string, unknown>);
+          return makeSettings(body as Partial<FactorySettings>);
+        },
+        'GET /api/models': () => ({ catalog: {} }),
+      }),
+    );
+    const { container } = await renderDom(
+      createElement(SettingsPage, { theme: 'dark', onChangeTheme: () => undefined }),
+      { path: '/settings?tab=routing' },
+    );
+    await waitFor(() => expect(container.querySelector('[data-persona-row="ui_ux"]')).not.toBeNull());
+    expect(queryButton('Save', container)).toBeNull();
+    await click(getButton('Apply preset', container));
+    const items = [...container.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    expect(items).toHaveLength(2);
+    await click(items.find((el) => el.textContent?.includes('Match each persona'))!);
+    await click(getButton('Save', container));
+    await waitFor(() => expect(patches).toHaveLength(1));
+    expect(Object.keys(patches[0]!)).toEqual(['personaRoutes']);
+    // Matching to ranks starts each chain anew.
+    expect((patches[0]!.personaRoutes as Record<string, unknown[]>).ui_ux).toHaveLength(1);
+    await waitFor(() => expect(queryButton('Save', container)).toBeNull());
   });
 });

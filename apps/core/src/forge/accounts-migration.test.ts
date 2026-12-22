@@ -236,7 +236,7 @@ describe('callers pick the account by host', () => {
     await expect(new ForgeService(t.db, t.runs).projectRemote('x1')).rejects.toMatchObject({
       statusCode: 409,
       code: 'forge_account_missing',
-      message: 'Add a forge account for codeberg.org in Settings → Forge accounts.',
+      message: 'Add a forge account for codeberg.org in Settings → Git accounts.',
     });
   });
 });

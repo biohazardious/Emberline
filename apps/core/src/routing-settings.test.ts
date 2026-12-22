@@ -65,7 +65,6 @@ describe('persona routes', () => {
     expect(cfg.personaRoutes.ui_ux).toEqual([{ agent: 'antigravity', model: 'argon', credential: 'login' }]);
     // A stored Anthropic key is used by Claude runs today, so the migrated route keeps it.
     expect(cfg.personaRoutes.coder).toEqual([{ agent: 'claude', model: 'opus', credential: 'api_key' }]);
-    expect(cfg.personaAgents.ui_ux).toBe('antigravity');
     expect(cfg.quotaPolicy).toEqual({ newRuns: 'wait', inFlight: 'wait' });
   });
 
@@ -126,22 +125,6 @@ describe('persona routes', () => {
       { agent: 'antigravity', model: 'argon', credential: 'credits' },
       { agent: 'claude', model: 'opus', credential: 'api_key' },
     ]);
-  });
-
-  it('a legacy personaAgents PATCH rewrites route 0 and keeps the fallbacks', () => {
-    updateFactorySettings(t.db, {
-      enabledProviders: ['claude', 'antigravity'],
-      antigravityTermsAcknowledged: true,
-      personaRoutes: {
-        qa: [
-          { agent: 'claude', model: 'sonnet', credential: 'login' },
-          { agent: 'claude', model: 'haiku', credential: 'login' },
-        ],
-      },
-    });
-    const saved = updateFactorySettings(t.db, { personaAgents: { qa: 'antigravity' } });
-    expect(saved.personaRoutes.qa[0]?.agent).toBe('antigravity');
-    expect(saved.personaRoutes.qa[1]).toEqual({ agent: 'claude', model: 'haiku', credential: 'login' });
   });
 
   it('builds a run chain from a ticket tag followed by the persona chain', () => {
@@ -631,7 +614,7 @@ describe('a route model the agent lacks, over HTTP', () => {
     const refused = await patch('gemini-4-carbon-high');
     expect(refused.statusCode).toBe(400);
     expect(refused.json().message).toBe(
-      `gemini-4-carbon-high is not a Claude model Emberline knows. Add it in Settings → Providers, or pick one of: ${ids}.`,
+      `gemini-4-carbon-high is not a Claude model Emberline knows. Add it in Settings → Agents, or pick one of: ${ids}.`,
     );
 
     const added: ProviderModelInfo = {

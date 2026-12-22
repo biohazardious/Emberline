@@ -564,7 +564,7 @@ describe('M6 review, git commit/push, and artifacts', () => {
       const createPrRes = await api('POST', `/api/runs/${run.id}/forge/pr`, { pushFirst: false });
       expect(createPrRes.statusCode).toBe(409);
       expect(createPrRes.json().message).toBe(
-        `Add a forge account for 127.0.0.1:${port} in Settings → Forge accounts.`,
+        `Add a forge account for 127.0.0.1:${port} in Settings → Git accounts.`,
       );
       expect(seen).toHaveLength(0);
     } finally {

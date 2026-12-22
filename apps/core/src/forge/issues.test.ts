@@ -427,7 +427,7 @@ describe('ForgeService.projectRemote', () => {
     const forge = new ForgeService(t.db, t.runs);
     await expect(forge.projectRemote('p3')).rejects.toMatchObject({
       statusCode: 409,
-      message: 'Add a forge account for github.com in Settings → Forge accounts.',
+      message: 'Add a forge account for github.com in Settings → Git accounts.',
     });
     account('github', 'https://github.com');
     await expect(forge.projectRemote('p4')).rejects.toMatchObject({
@@ -444,7 +444,7 @@ describe('ForgeService.projectRemote', () => {
     // No account has the origin's host, so the token is not sent there.
     await expect(forge.projectRemote('p5')).rejects.toMatchObject({
       statusCode: 409,
-      message: 'Add a forge account for evil.example.org in Settings → Forge accounts.',
+      message: 'Add a forge account for evil.example.org in Settings → Git accounts.',
     });
   });
 
@@ -687,7 +687,7 @@ describe('forge fetch hardening', () => {
       statusCode: 502,
       code: 'forge_error',
       message:
-        'the forge redirected to https://evil.example.org/x — has the repository moved? update the remote, or check Settings → Forge accounts',
+        'the forge redirected to https://evil.example.org/x — has the repository moved? update the remote, or check Settings → Git accounts',
     });
     expect(calls).toHaveLength(1);
   });

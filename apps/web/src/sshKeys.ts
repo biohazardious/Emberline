@@ -8,13 +8,13 @@ import type {
   SshRemoteProblem,
 } from '@emberline/protocol';
 
-/** Settings → SSH key (the tab, scrolled to the shared key). */
-export const SSH_KEY_HREF = '/settings?tab=ssh_key#ssh-key';
-/** Settings → SSH key → Trusted host keys. */
-export const TRUSTED_HOSTS_HREF = '/settings?tab=ssh_key#trusted-host-keys';
+/** Settings → Git accounts (the tab, scrolled to the shared key). */
+export const SSH_KEY_HREF = '/settings?tab=git#ssh-key';
+/** Settings → Git accounts → Trusted host keys. */
+export const TRUSTED_HOSTS_HREF = '/settings?tab=git#trusted-host-keys';
 
 /** Core's `ssh_key_missing` message, word for word (spec). */
-export const MISSING_KEY_TEXT = "Create a key in Settings → SSH key, or in this project's settings.";
+export const MISSING_KEY_TEXT = "Create a key in Settings → Git accounts, or in this project's settings.";
 export const SHARED_KEY_LABEL = "Emberline's shared key";
 export const OWN_KEY_LABEL = "This project's own key";
 export const OWN_KEY_BUTTON = 'Use a key for this project only';

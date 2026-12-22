@@ -1,39 +1,30 @@
-import type { AgentPersona, McpServerEntry, McpServerTransport, SkillPluginEntry } from '@emberline/protocol';
+import type { McpServerEntry, McpServerTransport, SkillPluginEntry } from '@emberline/protocol';
 import { type FormEvent, useState } from 'react';
-import { SectionState } from '../SectionState';
 import { HelpHint } from '../ui/HelpHint';
 import { SaveBar } from '../ui/SaveBar';
 import { McpServerRow, parseEnvLines } from './automation/McpServerRow';
 import './settings-sections.css';
+import { isMcpDraftDirty, mcpDraftFrom } from './settingsDraft';
 import { SkillPluginsSection } from './SkillPluginsSection';
+import type { SettingsForm } from './useSettingsForm';
 
-export interface McpPluginsSectionProps {
-  mcpServers: McpServerEntry[];
-  skillPlugins: SkillPluginEntry[];
-  dirty?: boolean;
-  onDiscard?: () => void;
-  saving: boolean;
-  loading?: boolean;
-  loadError?: unknown;
-  onRetry?: () => Promise<void>;
-  onChangeMcpServers: (next: McpServerEntry[]) => void;
-  onChangeSkillPlugins: (next: SkillPluginEntry[]) => void;
-  onSave: (e: FormEvent) => void;
-}
-
-export function McpPluginsSection({
-  mcpServers: servers,
-  skillPlugins: skills,
-  dirty = false,
-  onDiscard = () => undefined,
-  saving,
-  loading,
-  loadError,
-  onRetry,
-  onChangeMcpServers,
-  onChangeSkillPlugins,
-  onSave,
-}: McpPluginsSectionProps) {
+/** The tools and instructions agents get. Edited as a whole, then saved. */
+export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }: { form: SettingsForm }) {
+  const [saving, setSaving] = useState(false);
+  const current = drafts.tools ?? mcpDraftFrom(settings);
+  const { mcpServers: servers, skillPlugins: skills } = current;
+  const dirty = isMcpDraftDirty(current, settings);
+  const onChangeMcpServers = (mcpServers: McpServerEntry[]) =>
+    setDraft({ tools: { ...current, mcpServers } });
+  const onChangeSkillPlugins = (skillPlugins: SkillPluginEntry[]) =>
+    setDraft({ tools: { ...current, skillPlugins } });
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!dirty) return;
+    setSaving(true);
+    if (await save(current)) setDraft({ tools: null });
+    setSaving(false);
+  };
   const [showAddMcp, setShowAddMcp] = useState(false);
   const [mcpId, setMcpId] = useState('');
   const [mcpName, setMcpName] = useState('');
@@ -44,36 +35,8 @@ export function McpPluginsSection({
   const [mcpUrl, setMcpUrl] = useState('');
   const [mcpEnv, setMcpEnv] = useState('');
 
-  if ((loadError !== undefined || loading) && servers.length === 0 && skills.length === 0) {
-    return (
-      <SectionState
-        loading={loading}
-        error={loadError}
-        onRetry={onRetry}
-        loadingText="Loading MCP servers & skill plugins…"
-        emptyText="No MCP servers or skill plugins registered."
-        errorPrefix="Could not load MCP & plugin registry"
-      />
-    );
-  }
-
   const toggleMcpEnabled = (id: string) => {
     onChangeMcpServers(servers.map((s) => (s.id === id ? { ...s, enabled: !s.enabled } : s)));
-  };
-
-  const toggleMcpPersona = (id: string, persona: AgentPersona) => {
-    onChangeMcpServers(
-      servers.map((s) => {
-        if (s.id !== id) return s;
-        const exists = s.personas.includes(persona);
-        const nextPersonas = exists ? s.personas.filter((p) => p !== persona) : [...s.personas, persona];
-        return { ...s, personas: nextPersonas };
-      }),
-    );
-  };
-
-  const setMcpAllPersonas = (id: string) => {
-    onChangeMcpServers(servers.map((s) => (s.id === id ? { ...s, personas: [] } : s)));
   };
 
   const updateMcpServer = (id: string, patch: Partial<McpServerEntry>) => {
@@ -119,7 +82,7 @@ export function McpPluginsSection({
   const activeMcpCount = servers.filter((s) => s.enabled).length;
 
   return (
-    <form onSubmit={onSave} className="panel settings-section-form">
+    <form onSubmit={(e) => void submit(e)} className="settings-stack">
       <section className="settings-group" aria-labelledby="mcp-servers-heading">
         <header className="settings-group-head settings-group-head-split">
           <div className="settings-group-title-row">
@@ -259,8 +222,6 @@ export function McpPluginsSection({
                 key={srv.id}
                 server={srv}
                 onToggleEnabled={toggleMcpEnabled}
-                onTogglePersona={toggleMcpPersona}
-                onSelectAllPersonas={setMcpAllPersonas}
                 onUpdate={updateMcpServer}
                 onRemove={removeCustomMcp}
               />
@@ -271,7 +232,7 @@ export function McpPluginsSection({
 
       <SkillPluginsSection skills={skills} onChangeSkillPlugins={onChangeSkillPlugins} />
 
-      <SaveBar dirty={dirty} saving={saving} onDiscard={onDiscard} />
+      <SaveBar dirty={dirty} saving={saving} onDiscard={() => setDraft({ tools: null })} />
     </form>
   );
 }

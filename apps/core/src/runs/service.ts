@@ -156,7 +156,7 @@ import {
   defaultCredentialFor,
   getProviderEnvFromSettings,
   resolveMcpServersForPersona,
-  resolveModelForPersona,
+  personaModelFor,
   refuseUnknownRunModel,
   resolveRunRoutes,
   resolveSkillPluginPromptForPersona,
@@ -1741,7 +1741,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       const auth = getFactorySettings(this.db).providerAuth?.claude;
       if (auth && !auth.authenticated) {
         const message =
-          'Claude Code is not signed in. Log in under Settings → Multi-Agent & Model Matrix (CLI OAuth Login) or add an Anthropic API key there, then start the run again.';
+          'Claude Code is not signed in. Log in under Settings → Agents or add an Anthropic API key there, then start the run again.';
         return this.record(row.id, {
           source: 'system',
           type: 'agent_not_signed_in',
@@ -1944,7 +1944,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const ptyd = this.ptyd.get();
     const persona = (row.persona as AgentPersona) ?? 'coder';
     const resolvedModel = (runModel(row) ??
-      resolveModelForPersona(this.db, persona, undefined, row.agent as AgentId)) as AgentModelId;
+      personaModelFor(this.db, persona, row.agent as AgentId)) as AgentModelId;
 
     const provider = providerAdapter(row.agent);
     // Read last, right before the start: a run that named a local model, or whose project allows only

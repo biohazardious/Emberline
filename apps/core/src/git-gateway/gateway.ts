@@ -205,7 +205,7 @@ const httpCredential = (grant: GatewayGrant): GitHttpCredential | null =>
 
 const GZIP = new Set(['gzip', 'x-gzip']);
 /** The copy for an ssh address without a usable key (spec). */
-export const MISSING_KEY = "Create a key in Settings → SSH key, or in this project's settings.";
+export const MISSING_KEY = "Create a key in Settings → Git accounts, or in this project's settings.";
 
 const plain = (reply: FastifyReply, status: number, message: string) =>
   reply.code(status).type('text/plain; charset=utf-8').send(`${message}\n`);
@@ -659,7 +659,7 @@ export class GitGateway {
         signal,
         idleTimeoutMs: this.idleTimeoutMs,
         hostKeyTypes: knownHostKeyTypes(db, remote.host, remote.port),
-        keyShownIn: credential.keyScope === 'shared' ? 'Settings → SSH key' : "this project's settings",
+        keyShownIn: credential.keyScope === 'shared' ? 'Settings → Git accounts' : "this project's settings",
         hostKey: (info) => {
           const status = hostKeyStatus(db, info.host, info.port, info.keyType, info.key);
           if (status === 'pinned' || status === 'trusted') return 'ok';
@@ -672,7 +672,7 @@ export class GitGateway {
               )
             : new GitGatewayError(
                 'host_key_changed',
-                `The host key of ${where} is not the one Emberline knows (${info.keyType} ${hostKey.fingerprint} offered), so Emberline did not connect. If the server's key really changed, remove the stored key in Settings → SSH key.`,
+                `The host key of ${where} is not the one Emberline knows (${info.keyType} ${hostKey.fingerprint} offered), so Emberline did not connect. If the server's key really changed, remove the stored key in Settings → Git accounts.`,
                 { hostKey },
               );
         },

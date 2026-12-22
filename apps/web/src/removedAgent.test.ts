@@ -67,7 +67,7 @@ describe('the multi-provider preset', () => {
     );
     expect(next.ui_ux[0]?.agent).toBe('antigravity');
     expect(next.qa[0]?.agent).toBe('antigravity');
-    expect(notice).toContain('Fallbacks were reset. Click Save to persist.');
+    expect(notice).toContain('Fallbacks were reset. Save to keep it.');
   });
 
   it('leaves UI/UX and QA on their routes while Antigravity is not ready', () => {

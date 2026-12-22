@@ -81,7 +81,7 @@ export const RepositoryStatus = z.object({
    * successful push and when the push target changes.
    */
   lastMainPushError: z.string().nullable(),
-  /** This project's own commit identity; null: the factory's (Settings → Factory) is used. */
+  /** This project's own commit identity; null: the factory's (Settings → Finished work) is used. */
   commitIdentity: CommitIdentity.nullable(),
   /** The factory's commit identity, what a project without its own uses. */
   factoryCommitIdentity: CommitIdentity,

@@ -440,7 +440,7 @@ describe.skipIf(!SSHD)('the git gateway over ssh', () => {
     writeFileSync(path.join(dir, 'authorized_keys'), '');
     const shared = await failure(viaGateway(grant('app'), (url) => ['ls-remote', '--', url]));
     expect(shared.message).toBe(
-      "The server refused Emberline's SSH key: add the public key shown in Settings → SSH key to the repository or account.",
+      "The server refused Emberline's SSH key: add the public key shown in Settings → Git accounts to the repository or account.",
     );
   });
 
@@ -486,7 +486,7 @@ describe.skipIf(!SSHD)('the git gateway over ssh', () => {
     deleteKey(db, 'shared');
     const e = await failure(viaGateway(grant('app'), (u) => ['ls-remote', '--', u]));
     expect(e.code).toBe('ssh_key_missing');
-    expect(e.message).toBe("Create a key in Settings → SSH key, or in this project's settings.");
+    expect(e.message).toBe("Create a key in Settings → Git accounts, or in this project's settings.");
     expect(sessions()).toEqual([]);
   });
 

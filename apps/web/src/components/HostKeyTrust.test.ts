@@ -78,7 +78,7 @@ describe('HostKeyChangedNote', () => {
     expect(text()).toContain('SHA256:Hk3y');
     expect(document.body.querySelector('button')).toBeNull();
     const link = document.body.querySelector('a');
-    expect(link?.getAttribute('href')).toBe('/settings?tab=ssh_key#trusted-host-keys');
+    expect(link?.getAttribute('href')).toBe('/settings?tab=git#trusted-host-keys');
   });
 
   it('copes without the offered key', async () => {

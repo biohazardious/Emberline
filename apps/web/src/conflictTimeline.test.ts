@@ -1,12 +1,11 @@
 // @vitest-environment happy-dom
-import { FactorySettings, type Run, type RunDetail } from '@emberline/protocol';
+import type { Run, RunDetail } from '@emberline/protocol';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
 import { RunEventTimeline } from './components/run/RunEventTimeline';
-import { apiRoutes, cleanup, click, getButton, renderDom, waitFor } from './domRender';
-import { SettingsPage } from './pages/SettingsPage';
+import { apiRoutes, cleanup, renderDom, waitFor } from './domRender';
 import { testStatus } from './testStatus';
 
 vi.mock('./api', async (importOriginal) => ({
@@ -46,23 +45,6 @@ function makeRun(overrides: Partial<Run> = {}): Run {
     reviewReady: true,
     ...overrides,
   };
-}
-
-function makeSettings(overrides: Partial<FactorySettings> = {}): FactorySettings {
-  const defaultChain = [{ agent: 'claude' as const, model: 'opus' as const, credential: 'login' as const }];
-  return FactorySettings.parse({
-    personaAgents: {},
-    personaRoutes: {
-      product_owner: defaultChain,
-      architect: defaultChain,
-      ui_ux: defaultChain,
-      coder: defaultChain,
-      dba: defaultChain,
-      qa: defaultChain,
-      security: defaultChain,
-    },
-    ...overrides,
-  });
 }
 
 beforeEach(() => {
@@ -149,59 +131,5 @@ describe('RunEventTimeline M5 conflict events (Spec 3)', () => {
     expect(view.container.querySelector('a[href="/runs/r-resolver-99"]')?.textContent).toContain(
       'Open that run',
     );
-  });
-});
-
-describe('SettingsPage conflict & overlap toggles (Spec 4)', () => {
-  it('hydrates and saves autoResolveAdditiveConflicts and serializeOverlappingTickets', async () => {
-    const savedPayloads: Record<string, unknown>[] = [];
-    const initial = makeSettings({
-      autoResolveAdditiveConflicts: true,
-      serializeOverlappingTickets: true,
-    });
-
-    vi.mocked(api).mockImplementation(
-      apiRoutes({
-        'GET /api/factory/settings': () => initial,
-        'PATCH /api/factory/settings': (body) => {
-          const patch = body as Record<string, unknown>;
-          savedPayloads.push(patch);
-          return makeSettings({
-            autoResolveAdditiveConflicts: Boolean(patch.autoResolveAdditiveConflicts),
-            serializeOverlappingTickets: Boolean(patch.serializeOverlappingTickets),
-          });
-        },
-      }),
-    );
-
-    const view = await renderDom(
-      createElement(SettingsPage, { theme: 'dark', onChangeTheme: () => undefined }),
-      { path: '/settings' },
-    );
-
-    await waitFor(() => expect(view.container.textContent).toContain('Auto-resolve additive conflicts'));
-    expect(view.container.textContent).toContain('Serialize overlapping tickets');
-
-    const autoResolveSwitch = view.container.querySelector<HTMLButtonElement>(
-      'button[role="switch"][aria-label="Auto-resolve additive conflicts"]',
-    );
-    const serializeSwitch = view.container.querySelector<HTMLButtonElement>(
-      'button[role="switch"][aria-label="Serialize overlapping tickets"]',
-    );
-
-    expect(autoResolveSwitch?.getAttribute('aria-checked')).toBe('true');
-    expect(serializeSwitch?.getAttribute('aria-checked')).toBe('true');
-
-    await click(autoResolveSwitch!);
-    await click(serializeSwitch!);
-    expect(autoResolveSwitch?.getAttribute('aria-checked')).toBe('false');
-    expect(serializeSwitch?.getAttribute('aria-checked')).toBe('false');
-
-    await click(getButton('Save', view.container));
-    await waitFor(() => expect(savedPayloads).toHaveLength(1));
-    expect(savedPayloads[0]).toMatchObject({
-      autoResolveAdditiveConflicts: false,
-      serializeOverlappingTickets: false,
-    });
   });
 });

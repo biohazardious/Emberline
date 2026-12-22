@@ -131,7 +131,7 @@ describe('Project settings → Repository → SSH key', () => {
     state = { choice: 'shared', key: null, shared: null };
     await mount();
     await waitFor(() => expect(text()).toContain('none yet'));
-    expect(document.body.querySelector('a')?.getAttribute('href')).toBe('/settings?tab=ssh_key#ssh-key');
+    expect(document.body.querySelector('a')?.getAttribute('href')).toBe('/settings?tab=git#ssh-key');
     expect(queryButton('Delete')).toBeNull();
   });
 });

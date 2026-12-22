@@ -53,7 +53,7 @@ import { registerWorktreeConfigRoutes } from './routes/worktree-config.js';
 import { registerReviewRoutes } from './routes/review.js';
 import { registerBuildOutputRoutes } from './routes/build-outputs.js';
 import { registerRunRoutes } from './routes/runs.js';
-import { probeEndpoint } from './endpoints/probe.js';
+import type { probeEndpoint } from './endpoints/probe.js';
 import { registerSchedulerRoutes } from './routes/scheduler.js';
 import { registerTerminalRoutes } from './routes/terminals.js';
 import { registerTicketRoutes } from './routes/tickets.js';

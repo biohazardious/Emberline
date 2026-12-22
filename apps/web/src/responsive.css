@@ -1,13 +1,5 @@
 /* How the pages adapt to narrower screens. */
 
-.settings-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-}
-
 .code-explorer-page {
   display: flex;
   flex-direction: column;
@@ -17,21 +9,6 @@
 }
 
 @media (max-width: 820px) {
-  .settings-tabs {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: 2px;
-    scrollbar-width: none;
-  }
-
-  .settings-tab {
-    flex: none;
-  }
-
-  .settings-tabs::-webkit-scrollbar {
-    display: none;
-  }
-
   .code-explorer-page {
     min-height: 640px;
   }

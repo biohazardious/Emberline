@@ -1,18 +1,4 @@
-/* M6 Settings sections: Automation and MCP and skills. */
-
-.settings-section-form {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  padding: 20px;
-}
-
-.settings-section-form .small,
-.settings-section-form .badge,
-.settings-section-form .segmented button,
-.settings-section-form .btn-sm {
-  font-size: 0.8rem;
-}
+/* What settings sections share: groups, fields and the rows of tools and skills. */
 
 .settings-group {
   display: flex;
@@ -128,80 +114,11 @@
   overflow-wrap: anywhere;
 }
 
-.settings-persona-scope {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.settings-persona-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.settings-persona-head strong {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.settings-persona-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.settings-persona-pill {
-  padding: 3px 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  cursor: pointer;
-  transition:
-    color 0.15s ease,
-    border-color 0.15s ease,
-    background 0.15s ease;
-}
-
-.settings-persona-pill:hover {
-  color: var(--text);
-  border-color: var(--border-strong);
-  background: var(--surface-2);
-}
-
-.settings-persona-pill:focus-visible {
-  outline: 2px solid var(--ember-2);
-  outline-offset: 2px;
-}
-
-.settings-persona-pill-all {
-  color: var(--info);
-  border-color: color-mix(in srgb, var(--info) 50%, var(--border));
-  background: color-mix(in srgb, var(--info) 16%, transparent);
-}
-
-.settings-persona-pill-active {
-  color: var(--ok);
-  border-color: color-mix(in srgb, var(--ok) 50%, var(--border));
-  background: color-mix(in srgb, var(--ok) 16%, transparent);
-}
-
 @media (max-width: 640px) {
-  .settings-section-form {
-    padding: 14px;
-  }
-
   .settings-stdio-grid {
     grid-template-columns: 1fr;
   }
 
-  .settings-persona-pill,
   .settings-number-input {
     min-height: 44px;
   }

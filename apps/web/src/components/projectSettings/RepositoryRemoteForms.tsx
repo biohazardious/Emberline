@@ -33,7 +33,7 @@ export function SshProblemHelp({ error, onTrusted }: { error: RepoError; onTrust
     return (
       <p className="muted small">
         Choose or create this project&apos;s key under SSH key above, or create the shared key in{' '}
-        <Link href={SSH_KEY_HREF}>Settings → SSH key</Link>.
+        <Link href={SSH_KEY_HREF}>Settings → Git accounts</Link>.
       </p>
     );
   return null;
@@ -149,7 +149,7 @@ export function RepositoryRemoteForms({
         <summary>Create a repository</summary>
         {accounts.data && accounts.data.accounts.length === 0 ? (
           <p className="muted small">
-            Add a forge account in <Link href={FORGE_ACCOUNTS_HREF}>Settings → Forge accounts</Link> first.
+            Add a forge account in <Link href={FORGE_ACCOUNTS_HREF}>Settings → Git accounts</Link> first.
           </p>
         ) : (
           <form className="repo-form-constrained" onSubmit={submitCreate}>

@@ -270,10 +270,7 @@ describe('AI Coding Factory (F1–F4)', () => {
       payload: {
         theme: 'light',
         autoPickupBacklog: true,
-        personaAgents: {
-          ui_ux: 'codex',
-          coder: 'claude',
-        },
+        personaRoutes: { ui_ux: [{ agent: 'codex', model: 'auto', credential: 'api_key' }] },
         openaiApiKey: 'test-openai-key-123',
         geminiApiKey: 'test-gemini-key-123',
       },
@@ -282,7 +279,7 @@ describe('AI Coding Factory (F1–F4)', () => {
     const updatedSettings = patchSettingsRes.json() as FactorySettings;
     expect(updatedSettings.theme).toBe('light');
     expect(updatedSettings.autoPickupBacklog).toBe(true);
-    expect(updatedSettings.personaAgents.ui_ux).toBe('codex');
+    expect(updatedSettings.personaRoutes.ui_ux[0]?.agent).toBe('codex');
     expect(updatedSettings.geminiKeyConfigured).toBe(true);
     // The Gemini key is Aider's; saving it enables no provider.
     expect(updatedSettings.enabledProviders).toEqual(initialSettings.enabledProviders.concat('codex'));

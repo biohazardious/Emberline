@@ -9,28 +9,6 @@ import { PersonaRouteMap, QuotaPolicy } from './routing.js';
 export const ThemeMode = z.enum(['dark', 'light']);
 export type ThemeMode = z.infer<typeof ThemeMode>;
 
-export const PersonaAgentMap = z.object({
-  product_owner: AgentId.default('claude'),
-  architect: AgentId.default('claude'),
-  ui_ux: AgentId.default('claude'),
-  coder: AgentId.default('claude'),
-  dba: AgentId.default('claude'),
-  qa: AgentId.default('claude'),
-  security: AgentId.default('claude'),
-});
-export type PersonaAgentMap = z.infer<typeof PersonaAgentMap>;
-
-export const PersonaModelMap = z.object({
-  product_owner: AgentModelId.default('fable'),
-  architect: AgentModelId.default('fable'),
-  ui_ux: AgentModelId.default('opus'),
-  coder: AgentModelId.default('opus'),
-  dba: AgentModelId.default('opus'),
-  qa: AgentModelId.default('sonnet'),
-  security: AgentModelId.default('opus'),
-});
-export type PersonaModelMap = z.infer<typeof PersonaModelMap>;
-
 export const ProviderAuthStatus = z.object({
   authenticated: z.boolean(),
   method: z.enum(['oauth_cli', 'api_key', 'host_auth', 'none']),
@@ -246,18 +224,6 @@ export const FactorySettings = z.object({
    * enabled keep running without it.
    */
   antigravityTermsAcknowledged: z.boolean().default(false),
-  /** @deprecated derived from personaRoutes[p][0] */
-  personaAgents: PersonaAgentMap,
-  /** @deprecated derived from personaRoutes[p][0] */
-  personaModels: PersonaModelMap.default({
-    product_owner: 'fable',
-    architect: 'fable',
-    ui_ux: 'opus',
-    coder: 'opus',
-    dba: 'opus',
-    qa: 'sonnet',
-    security: 'opus',
-  }),
   /** Per persona: the route to use first and the fallbacks after it. */
   personaRoutes: PersonaRouteMap,
   quotaPolicy: QuotaPolicy.default({ newRuns: 'wait', inFlight: 'wait' }),
@@ -322,8 +288,6 @@ export const UpdateFactorySettingsBody = z
     defaultAgent: AgentId,
     enabledProviders: z.array(AgentId).min(1),
     antigravityTermsAcknowledged: z.boolean(),
-    personaAgents: PersonaAgentMap.partial(),
-    personaModels: PersonaModelMap.partial(),
     personaRoutes: PersonaRouteMap.partial(),
     quotaPolicy: QuotaPolicy.partial(),
     autoPickupReady: z.boolean(),

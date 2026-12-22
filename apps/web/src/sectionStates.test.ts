@@ -7,12 +7,10 @@ import { EMPTY_SELECTION } from './boardSelection';
 import { BoardColumnsSection } from './components/board/BoardColumnsSection';
 import type { BoardCtx } from './components/board/boardMeta';
 import { CodeExplorerTree } from './components/codeExplorer/CodeExplorerTree';
-import { AccountSection } from './components/settings/AccountSection';
-import { McpPluginsSection } from './components/settings/McpPluginsSection';
-import { QuotaSection } from './components/settings/QuotaSection';
-import { SshKeySection } from './components/settings/SshKeySection';
+import { GitSection } from './components/settings/GitSection';
 import { apiRoutes, cleanup, click, deferred, getButton, renderDom, waitFor } from './domRender';
 import { PlanPage } from './pages/PlanPage';
+import { SettingsPage } from './pages/SettingsPage';
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiModule>()),
@@ -82,45 +80,36 @@ describe('Extracted page sections: loading, empty and error states', () => {
     await waitFor(() => expect(container.textContent).toContain('No ideas yet.'));
   });
 
-  it('renders loading, empty and error+Retry states for Settings sections', async () => {
+  it('shows a settings section loading, failing with a retry, and each git panel failing by itself', async () => {
     const pending = deferred<unknown>();
+    let answer: () => unknown = () => pending.promise;
     vi.mocked(api).mockImplementation(
       apiRoutes({
-        'GET /api/scheduler': () => pending.promise,
+        'GET /api/factory/settings': () => answer(),
+        'GET /api/forge/accounts': () => ({ accounts: [], legacyTokenUnmatched: false }),
         'GET /api/ssh-key': () => {
           throw new ApiRequestError(503, 'unavailable', 'ssh store offline');
         },
         'GET /api/ssh-host-keys': () => ({ hosts: [] }),
       }),
     );
-
-    const quotaView = await renderDom(createElement(QuotaSection));
-    expect(quotaView.container.querySelector('[aria-busy="true"]')?.textContent).toContain('Loading quota');
-
-    const sshView = await renderDom(createElement(SshKeySection));
-    await waitFor(() => {
-      expect(sshView.container.querySelector('[role="alert"]')?.textContent).toContain('ssh store offline');
-    });
-
-    const acctView = await renderDom(createElement(AccountSection, { empty: true }));
-    expect(acctView.container.textContent).toContain('Account settings are not available.');
-
-    const retryMcp = vi.fn(() => Promise.resolve());
-    const mcpView = await renderDom(
-      createElement(McpPluginsSection, {
-        mcpServers: [],
-        skillPlugins: [],
-        saving: false,
-        loadError: new Error('registry unreachable'),
-        onRetry: retryMcp,
-        onChangeMcpServers: () => undefined,
-        onChangeSkillPlugins: () => undefined,
-        onSave: () => undefined,
-      }),
+    const { container } = await renderDom(
+      createElement(SettingsPage, { theme: 'dark', onChangeTheme: () => undefined }),
+      { path: '/settings?tab=checks' },
     );
-    expect(mcpView.container.querySelector('[role="alert"]')?.textContent).toContain('registry unreachable');
-    await click(getButton('Retry', mcpView.container));
-    expect(retryMcp).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[aria-busy="true"]')?.textContent).toContain('Loading the settings');
+    answer = () => {
+      throw new Error('settings unreachable');
+    };
+    pending.reject(new Error('settings unreachable'));
+    await waitFor(() =>
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain('settings unreachable'),
+    );
+    expect(getButton('Retry', container)).toBeTruthy();
+
+    const git = await renderDom(createElement(GitSection));
+    await waitFor(() => expect(git.container.textContent).toContain('ssh store offline'));
+    expect(git.container.textContent).toContain('Forge accounts');
   });
 
   it('renders loading, empty and error+Retry states for Board and Code Explorer sections', async () => {

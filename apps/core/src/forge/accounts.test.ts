@@ -665,7 +665,7 @@ describe('accounts without a token', () => {
       seedForgeAccount(t.db, { provider: 'github', serverUrl: 'https://github.com', token: '' });
       seedForgeAccount(t.db, { provider: 'gitlab', serverUrl: 'https://gitlab.example.com', token: 'gl' });
       expect(() => credentialAccountForRemote(t.db, 'https://github.com/a/b.git', {})).toThrow(
-        'The account for github.com has no token. Enter the token again in Settings → Forge accounts.',
+        'The account for github.com has no token. Enter the token again in Settings → Git accounts.',
       );
       expect(credentialAccountForRemote(t.db, 'https://gitlab.example.com/a/b.git', {})?.token).toBe('gl');
       // The listing still shows the account.
@@ -695,7 +695,7 @@ describe('accounts without a token', () => {
       const { seedForgeAccount } = await import('../test-utils.js');
       seedForgeAccount(t.db, { provider: 'github', serverUrl: 'https://github.com', token: '' });
       expect(() => gitCredentialForRemote(t.db, 'https://github.com/a/b.git', {})).toThrow(
-        'The account for github.com has no token. Enter the token again in Settings → Forge accounts.',
+        'The account for github.com has no token. Enter the token again in Settings → Git accounts.',
       );
     } finally {
       await t.close();

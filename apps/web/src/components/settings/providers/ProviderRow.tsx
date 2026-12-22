@@ -18,12 +18,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ProviderMark } from '../../ProviderMark';
 import { ico } from '../../SectionState';
 import { Switch } from '../../ui/Switch';
-import {
-  OAUTH_LOGIN_PROVIDERS,
-  type ProviderSectionForm,
-  providerStatus,
-  type ProviderStatusKind,
-} from '../settingsMeta';
+import { OAUTH_LOGIN_PROVIDERS, providerStatus, type ProviderStatusKind } from '../settingsMeta';
+import type { SettingsForm } from '../useSettingsForm';
 import { ProviderRowDetails } from './ProviderRowDetails';
 import './providers.css';
 
@@ -46,7 +42,7 @@ function statusIcon(kind: ProviderStatusKind) {
 
 export interface ProviderRowProps {
   providerId: AgentId;
-  form: ProviderSectionForm;
+  form: SettingsForm;
   settings: FactorySettings;
   toolStatus: CliToolStatus | undefined;
   busyToolProvider: AgentId | null;
@@ -79,7 +75,7 @@ export function ProviderRow({
   onToolchainAction,
   onStartLogin,
 }: ProviderRowProps) {
-  const { enabledProviders, antigravityAck, setAntigravityAck } = form;
+  const { enabledProviders, antigravityTermsAcknowledged: antigravityAck } = settings;
   const isEnabled = enabledProviders.includes(providerId);
   const entry = PROVIDER_REGISTRY[providerId];
   const authStatus = settings.providerAuth?.[providerId];
@@ -153,7 +149,7 @@ export function ProviderRow({
       return;
     }
     if (isEnabled && enabledProviders.length <= 1) {
-      setMessage('At least one AI provider must remain active.');
+      setMessage('At least one agent must stay on.');
       return;
     }
     setMessage(null);
@@ -161,8 +157,8 @@ export function ProviderRow({
   };
 
   const handleChangeAntigravityAck = (checked: boolean) => {
-    setAntigravityAck(checked);
     if (checked) setMessage(null);
+    void form.save({ antigravityTermsAcknowledged: checked });
   };
 
   const handleNextStepSignIn = () => {

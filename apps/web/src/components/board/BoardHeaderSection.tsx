@@ -133,7 +133,7 @@ function AutoStartSwitch({
   if (!state.available) {
     return (
       <p className="board-auto-start muted">
-        Automatic starts are off in <Link href="/settings?tab=automation">Settings</Link>.
+        Automatic starts are off in <Link href="/settings?tab=checks">Settings</Link>.
       </p>
     );
   }

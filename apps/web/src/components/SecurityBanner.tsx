@@ -160,7 +160,7 @@ export function SshKeyMissingBanner({ projects }: { projects: SshKeyMissingProje
         {one
           ? 'reaches its repository over ssh, but the key it uses does not exist, so Refresh and pushes fail.'
           : 'reach their repositories over ssh, but the keys they use do not exist, so Refresh and pushes fail.'}{' '}
-        Create a key in <Link href={SSH_KEY_HREF}>Settings → SSH key</Link>, or in{' '}
+        Create a key in <Link href={SSH_KEY_HREF}>Settings → Git accounts</Link>, or in{' '}
         {one ? "the project's" : "each project's"} settings.
       </span>
     </div>

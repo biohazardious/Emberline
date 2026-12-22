@@ -16,7 +16,7 @@ const NEW_KEY_QUESTION =
 const DELETE_QUESTION =
   'Delete the shared key? Projects that use it cannot reach their ssh repositories until you create a key. Also remove its public key from GitHub, GitLab or your server.';
 
-/** Settings → SSH key: Emberline's shared key (the private half stays in core) and the host keys a person trusted. */
+/** Settings → Git accounts: Emberline's shared key (the private half stays in core) and the host keys a person trusted. */
 export function SshKeyPanel() {
   const shared = useApi<SshKeyResponse>('/api/ssh-key', 60_000);
   const hosts = useApi<TrustedHostKeysResponse>('/api/ssh-host-keys', 60_000);
