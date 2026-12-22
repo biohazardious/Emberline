@@ -25,6 +25,8 @@ export const EMBERLINE_SCRATCH_PATHS = [
   '.emberline/*.rejected.json',
   '.emberline/cross-critic-*.json',
   '.emberline/attachments/**',
+  // What the browser tools save while an agent looks at the app: snapshots, screenshots, console logs.
+  '.emberline/browser/**',
 ] as const;
 
 /** Pathspecs that leave the scratch files out. */

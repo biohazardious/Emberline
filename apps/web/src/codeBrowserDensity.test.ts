@@ -312,7 +312,15 @@ describe('LiveBrowserStudio clicks and the QA check', () => {
           kind: 'compose',
         }),
         'GET /api/projects/p1/browser-viewport?targetId=main': () => snapshot,
+        'GET /api/runs': () => [],
         'GET /api/runs/r7': () => testRun('r7'),
+        'GET /api/runs/r7/browser': () => ({
+          shown: true,
+          mode: 'not_opened',
+          steps: 0,
+          recent: [],
+          result: null,
+        }),
         'POST /api/projects/p1/browser-action': (body) => {
           actions.push(body as BrowserActionBody);
           return snapshot;
@@ -343,7 +351,7 @@ describe('LiveBrowserStudio clicks and the QA check', () => {
     await click(qa);
     await waitFor(() => expect(preset?.persona).toBe('qa'));
     await act(async () => preset!.onStarted!(testRun('r7')));
-    await waitFor(() => expect(container.textContent).toContain('getting the app ready'));
+    await waitFor(() => expect(container.textContent).toContain('Not in the browser yet'));
     expect(actions.at(-1)).toMatchObject({ action: 'follow_agent' });
     expect(container.querySelector('a[href="/runs/r7"]')).not.toBeNull();
   });

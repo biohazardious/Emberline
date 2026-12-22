@@ -436,14 +436,9 @@ function browserCheck(input: RecoveryInput): { why: string; suggestions: Recover
   if (payload?.outcome === 'problems') {
     const findings = strings(payload, 'findings');
     const list = findings.length > 0 ? findings.map((f) => `- ${f}`).join('\n') : (summary ?? '');
-    const n = findings.length;
+    const found = findings.length > 0 ? findings.join('; ') : summary;
     return {
-      why:
-        n > 0
-          ? `the check found ${plural(n, 'problem', 'problems')}: ${findings.join('; ')}`
-          : summary
-            ? `the check found problems: ${summary}`
-            : 'the check found problems',
+      why: found ? `the check found problems: ${found}` : 'the check found problems',
       suggestions: [
         suggestion({
           id: 'fix_findings',

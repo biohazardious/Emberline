@@ -1,7 +1,15 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { IssueSyncSettings, type Run, type RunDetail, type Ticket } from '@emberline/protocol';
+import {
+  BROWSER_CHECK_TITLE,
+  IssueSyncSettings,
+  type Run,
+  type RunBrowser,
+  type RunDetail,
+  type RunRecovery,
+  type Ticket,
+} from '@emberline/protocol';
 import { PtydServer } from '@emberline/ptyd/server';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -1241,6 +1249,85 @@ describe('a run that changed nothing', () => {
   }
   const asCodex = (run: Run) => t.db.update(runs).set({ agent: 'codex' }).where(eq(runs.id, run.id)).run();
   const runDetail = async (run: Run) => (await api('GET', `/api/runs/${run.id}`)).json() as RunDetail;
+
+  describe('a check of the app in the browser', () => {
+    /** Runs a check by a CLI without hooks of its own, which reports `result` and then ends its turn. */
+    async function check(result: object | null, { steps = 1, writes = false } = {}) {
+      const { ticket, run } = await emptyFactoryTicket(BROWSER_CHECK_TITLE);
+      const passes = trackPipelines();
+      const token = await begin(run);
+      asCodex(run);
+      for (let i = 0; i < steps; i++)
+        await hook(run.id, 'PreToolUse', token, {
+          tool_name: 'mcp__playwright__browser_navigate',
+          tool_input: { url: 'http://localhost:5173/' },
+        });
+      // What the browser tools save is no change of the run.
+      mkdirSync(path.join(run.worktreePath, '.emberline/browser'), { recursive: true });
+      writeFileSync(path.join(run.worktreePath, '.emberline/browser/page.yml'), '- button\n');
+      if (writes) writeFileSync(path.join(run.worktreePath, 'fix.txt'), 'fixed\n');
+      if (result) {
+        const res = await t.app.inject({
+          method: 'POST',
+          url: `/api/internal/runs/${run.id}/check-result`,
+          headers: { authorization: `Bearer ${token}` },
+          payload: result,
+        });
+        expect(res.statusCode).toBe(200);
+      }
+      await stop(run);
+      await settled(passes, 1);
+      return { ticket, run };
+    }
+    const recovery = async (run: Run) =>
+      (await api('GET', `/api/runs/${run.id}/recovery`)).json() as RunRecovery;
+
+    it('that passed is Done, without a merge', async () => {
+      const { ticket, run } = await check({ outcome: 'passed', summary: 'Everything works.' });
+      expect(await statusOf(ticket.id)).toBe('done');
+      const types = await eventTypes(run);
+      expect(types).not.toContain('merged_to_main');
+      expect(types).not.toContain('browser_check');
+      const browser = (await api('GET', `/api/runs/${run.id}/browser`)).json() as RunBrowser;
+      expect(browser).toMatchObject({ shown: true, steps: 1, result: { outcome: 'passed' } });
+    });
+
+    it('that passed and changed files goes through the merge', async () => {
+      const { ticket, run } = await check({ outcome: 'passed' }, { writes: true });
+      expect(await eventTypes(run)).toContain('merged_to_main');
+      expect(await statusOf(ticket.id)).toBe('done');
+    });
+
+    it('that found problems is held with them, and the fix is one step away', async () => {
+      const { ticket, run } = await check({ outcome: 'problems', findings: ['Save does nothing'] });
+      expect(await statusOf(ticket.id)).toBe('review');
+      expect((await runDetail(run)).attention).toMatchObject({ reason: 'held', detail: 'Problems found' });
+      const { why, suggestions } = await recovery(run);
+      expect(why).toBe('the check found problems: Save does nothing');
+      expect(suggestions.map((s) => s.id)).toEqual(['fix_findings', 'merge_now']);
+      expect(suggestions[0]!.prompt).toContain('- Save does nothing');
+    });
+
+    it('that could not test the app is held with the reason', async () => {
+      const { run } = await check({ outcome: 'not_tested', summary: 'No browser.' }, { steps: 0 });
+      expect((await runDetail(run)).attention?.detail).toBe('The app was not tested');
+      expect((await recovery(run)).why).toBe('the agent could not test the app: No browser.');
+    });
+
+    it('that passed without a look at the app is not believed', async () => {
+      const { ticket, run } = await check({ outcome: 'passed' }, { steps: 0 });
+      expect(await statusOf(ticket.id)).toBe('review');
+      expect((await recovery(run)).why).toContain('never opened the browser');
+    });
+
+    it('without a result says so, not that nothing was changed', async () => {
+      const { run } = await check(null);
+      const types = await eventTypes(run);
+      expect(types).toContain('browser_check');
+      expect(types).not.toContain('no_changes');
+      expect((await runDetail(run)).attention?.detail).toBe('The check gave no result');
+    });
+  });
 
   it('a secondary CLI run without commits or a completion is held (no_changes), not merged or Done', async () => {
     const { project, ticket, run } = await emptyFactoryTicket();

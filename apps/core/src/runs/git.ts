@@ -29,7 +29,7 @@ import { isMissing, type OpenedFile, openVerifiedFile, UnsafePathError } from '.
 
 const MAX_TEXT_BYTES = 512 * 1024;
 const MAX_ARTIFACTS = 200;
-const ARTIFACT_DIRS = ['artifacts', 'screenshots', 'test-results', 'playwright-report'];
+const ARTIFACT_DIRS = ['.emberline/browser', 'artifacts', 'screenshots', 'test-results', 'playwright-report'];
 const IGNORED_DIRS = new Set(['.git', 'node_modules', '.pnpm-store', '.turbo', '.next']);
 
 /** Runs git without ever prompting (no TTY in core) and returns trimmed stdout. */

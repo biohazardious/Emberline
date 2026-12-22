@@ -29,7 +29,7 @@ function serveBrowser(): void {
   const watch = new BrowserCallWatch(report);
   const child = spawn(
     'playwright-mcp',
-    ['--cdp-endpoint', 'http://127.0.0.1:9222', '--output-dir', './artifacts'],
+    ['--cdp-endpoint', 'http://127.0.0.1:9222', '--output-dir', './.emberline/browser'],
     { stdio: ['pipe', 'pipe', 'inherit'] },
   );
   child.stdin.on('error', () => undefined);
