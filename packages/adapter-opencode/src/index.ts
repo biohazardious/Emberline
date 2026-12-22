@@ -36,7 +36,8 @@ const RUNNER_SCRIPT = 'emberline-opencode.mjs';
  */
 export function openCodeConfig(endpoint: LocalEndpoint, access: 'edit' | 'read'): Record<string, unknown> {
   const context = endpoint.contextTokens ?? DEFAULT_CONTEXT_TOKENS;
-  const deny = (action: string) => ({ action, resource: '*', effect: 'deny' });
+  const rule = (effect: 'allow' | 'deny') => (action: string) => ({ action, resource: '*', effect });
+  const deny = rule('deny');
   return {
     model: `${PROVIDER}/${endpoint.model}`,
     update: 'disable',
@@ -60,12 +61,12 @@ export function openCodeConfig(endpoint: LocalEndpoint, access: 'edit' | 'read')
       { action: 'provider.use', resource: '*', effect: 'deny' },
       { action: 'provider.use', resource: PROVIDER, effect: 'allow' },
     ],
-    permissions: [
-      // Nobody is there to answer, and a web search would send the task to a search service.
-      deny('question'),
-      deny('websearch'),
-      ...(access === 'read' ? [deny('edit'), deny('shell'), deny('execute'), deny('webfetch')] : []),
-    ],
+    permissions:
+      access === 'read'
+        ? // Reading alone: OpenCode also has tools that make worktrees, sessions and automations.
+          [deny('*'), ...['read', 'glob', 'grep'].map(rule('allow'))]
+        : // Nobody is there to answer, and a web search would send the task to a search service.
+          [deny('question'), deny('websearch')],
   };
 }
 

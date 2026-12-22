@@ -167,9 +167,12 @@ describe('an OpenCode run', () => {
   it('answers a question with its words only and may change nothing', () => {
     const { result } = run(EVENTS, { question: true });
     expect(result.stdout).toBe('All done here.');
-    const denied = (openCodeConfig(endpoint, 'read').permissions as { action: string }[]).map(
-      (p) => p.action,
-    );
-    expect(denied).toEqual(expect.arrayContaining(['edit', 'shell', 'execute']));
+    const rules = openCodeConfig(endpoint, 'read').permissions as { action: string; effect: string }[];
+    expect(rules[0]).toMatchObject({ action: '*', effect: 'deny' });
+    expect(rules.slice(1).map((r) => `${r.effect} ${r.action}`)).toEqual([
+      'allow read',
+      'allow glob',
+      'allow grep',
+    ]);
   }, 30_000);
 });
