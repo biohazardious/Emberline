@@ -7,6 +7,12 @@ import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
 import { AgentChoice, agentChoiceText } from './AgentChoice';
 import { t } from '../../i18n';
 
+const IMPACT_LABELS: Record<BrainstormSuggestion['impact'], string> = {
+  high: t('high impact'),
+  medium: t('medium impact'),
+  low: t('low impact'),
+};
+
 /** What could come next: suggested by Emberline or an agent, kept or dismissed by the person. */
 export function Ideas({ plan, enabled }: { plan: Plan; enabled: readonly AgentId[] }) {
   const [focus, setFocus] = useState('');
@@ -90,7 +96,7 @@ function Idea({
   const busy = plan.busy !== undefined;
   const details = [
     CATEGORY_LABELS[idea.category],
-    `${idea.impact} impact`,
+    IMPACT_LABELS[idea.impact],
     PERSONA_BY_ID[idea.persona].label,
     agentChoiceText(idea.preferredAgent, idea.preferredModel),
   ].join(', ');

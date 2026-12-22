@@ -39,7 +39,10 @@ export function accountText(s: RepositoryStatus): { text: string; addAccount: bo
       addAccount: true,
     };
   return {
-    text: `${PROVIDER_LABEL[s.account.provider]} account ${s.account.username ?? s.originHost ?? ''}`.trim(),
+    text: t('{provider} account {name}', {
+      provider: PROVIDER_LABEL[s.account.provider],
+      name: s.account.username ?? s.originHost,
+    }).trim(),
     addAccount: false,
   };
 }

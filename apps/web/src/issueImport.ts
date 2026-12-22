@@ -68,7 +68,7 @@ export function describeImportResult(r: ImportIssuesResponse): string {
         ? t('{count} was already imported', { count: r.existing.length })
         : t('{count} were already imported', { count: r.existing.length }),
     );
-  if (r.skipped.length) parts.push(`${r.skipped.length} skipped`);
+  if (r.skipped.length) parts.push(t('{count} skipped', { count: r.skipped.length }));
   if (created === 0 && r.skipped.length === 0) return t('Nothing new: {parts}.', { parts: parts.join(', ') });
   return (
     [

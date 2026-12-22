@@ -28,7 +28,9 @@ export function agentsFor(endpoint: Pick<ModelEndpoint, 'apis'>, model: Endpoint
 }
 
 const list = (words: string[]): string =>
-  words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+  words.length < 2
+    ? (words[0] ?? '')
+    : t('{first} and {last}', { first: words.slice(0, -1).join(', '), last: words.at(-1) });
 
 /** What Emberline found out about a model, in one sentence. */
 export function modelSummary(endpoint: Pick<ModelEndpoint, 'apis'>, model: EndpointModel): string {

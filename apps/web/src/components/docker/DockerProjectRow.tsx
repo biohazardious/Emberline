@@ -123,8 +123,12 @@ function LogsPanel({ project }: { project: DockerProject }) {
       </div>
       {error && <DockerAlert error={error} />}
       {logs !== null && (
-        <pre className="docker-ux-output mono" tabIndex={0} aria-label={`Logs of ${project.name}`}>
-          {logs || '(no output)'}
+        <pre
+          className="docker-ux-output mono"
+          tabIndex={0}
+          aria-label={t('Logs of {name}', { name: project.name })}
+        >
+          {logs || t('(no output)')}
         </pre>
       )}
     </div>

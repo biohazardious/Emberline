@@ -59,7 +59,7 @@ export function WorktreeReviewBody({
         </ul>
       )}
       {banner.diff ? (
-        <pre className="worktree-review-diff mono" tabIndex={0} aria-label="Changes to worktree.yml">
+        <pre className="worktree-review-diff mono" tabIndex={0} aria-label={t('Changes to worktree.yml')}>
           {banner.diff}
         </pre>
       ) : banner.kind === 'unusable' ? null : (
@@ -79,7 +79,7 @@ export function WorktreeReviewBody({
             {fullFileShown ? t('Hide full file') : t('Show full file')}
           </button>
           {fullFileShown && (
-            <pre className="worktree-review-diff mono" tabIndex={0} aria-label="HEAD's worktree.yml">
+            <pre className="worktree-review-diff mono" tabIndex={0} aria-label={t("HEAD's worktree.yml")}>
               {banner.fullFile}
             </pre>
           )}

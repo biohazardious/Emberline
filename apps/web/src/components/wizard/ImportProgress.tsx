@@ -366,8 +366,8 @@ export function ImportProgress({
         />
       )}
       {source === 'import_url' && (tail || phase.kind === 'cloning') && (
-        <pre className="wizard-tail mono" tabIndex={0} aria-label="Clone output">
-          {tail || 'Waiting for output…'}
+        <pre className="wizard-tail mono" tabIndex={0} aria-label={t('Clone output')}>
+          {tail || t('Waiting for output…')}
         </pre>
       )}
       {phase.kind === 'cloneFailed' && (
