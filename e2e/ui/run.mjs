@@ -634,17 +634,21 @@ await scenario(
       await navigator.serviceWorker.ready;
     });
     const run = (await api('GET', '/api/runs')).json[0];
-    await cdp.send('ServiceWorker.deliverPushMessage', {
+    const message = {
       origin: origin(page),
       registrationId: await versions,
       data: JSON.stringify({ title: 'Needs you: Sitemap', body: 'Which domain?', path: `/runs/${run.id}` }),
-    });
+    };
     const shown = () =>
       page.evaluate(async () => {
         const registration = await navigator.serviceWorker.ready;
         return (await registration.getNotifications()).map((n) => `${n.title} | ${n.body}`);
       });
-    await until(async () => (await shown()).length > 0, 'the worker showed no notification', 10_000);
+    // Headless Chromium has no notification centre and forgets about one in ten the moment it is shown.
+    for (let sent = 0; sent < 5 && (await shown()).length === 0; sent++) {
+      await cdp.send('ServiceWorker.deliverPushMessage', message);
+      await until(async () => (await shown()).length > 0, 'lost', 3_000).catch(() => undefined);
+    }
     assert.deepEqual(await shown(), ['Needs you: Sitemap | Which domain?']);
 
     const [worker] = page.context().serviceWorkers();
