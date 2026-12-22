@@ -104,7 +104,10 @@ export class BackupService {
   }
 
   async create(): Promise<BackupsResponse> {
-    await this.exclusive(() => this.write('manual', this.manualKeep));
+    await this.exclusive(async () => {
+      await this.write('manual');
+      pruneBackups(this.options.dataDir, 'manual', this.manualKeep);
+    });
     return this.get();
   }
 
@@ -137,8 +140,9 @@ export class BackupService {
     const source = this.find(name);
     this.assertIdle();
     this.busy = true;
+    let before: string | undefined;
     try {
-      await this.write('before_restore', KEPT_BEFORE_RESTORE, source.file);
+      before = await this.write('before_restore');
       await prepareRestore({
         dataDir: this.options.dataDir,
         source,
@@ -149,8 +153,16 @@ export class BackupService {
         assertIdle: () => this.assertIdle(),
       });
     } catch (error) {
+      // Nothing changed, so this one leads back to nothing; it would push out one that does.
+      if (before) rmSync(before, { force: true });
       this.busy = false;
       throw error;
+    }
+    try {
+      pruneBackups(this.options.dataDir, 'before_restore', KEPT_BEFORE_RESTORE, source.file);
+    } catch (error) {
+      // The restore is ready: one backup too many must not stop it half way.
+      this.options.log?.('could not delete an old backup', error);
     }
     // From here on core only restarts, so `busy` stays set.
     await this.closeIdleSessions();
@@ -164,7 +176,10 @@ export class BackupService {
     if (!next || next > now || this.busy) return;
     let lastError: ScheduleState['lastError'] = null;
     try {
-      await this.exclusive(() => this.write('scheduled', this.schedule().keep));
+      await this.exclusive(async () => {
+        await this.write('scheduled');
+        pruneBackups(this.options.dataDir, 'scheduled', this.schedule().keep);
+      });
     } catch (error) {
       lastError = { at: now.toISOString(), message: (error as Error).message };
       this.options.log?.('the scheduled backup failed', error);
@@ -218,9 +233,9 @@ export class BackupService {
 
   /**
    * Copies the live database page by page, so that core goes on answering meanwhile. The copy gets
-   * its name once it is complete. `spare`: a file that pruning leaves alone.
+   * its name once it is complete. Answers with its path.
    */
-  private async write(kind: 'manual' | 'scheduled' | 'before_restore', keep: number, spare?: string) {
+  private async write(kind: 'manual' | 'scheduled' | 'before_restore'): Promise<string> {
     const { dataDir } = this.options;
     const dir = backupsDir(dataDir);
     const partial = path.join(dir, 'backup.partial');
@@ -236,7 +251,9 @@ export class BackupService {
       } finally {
         copy.close();
       }
-      renameSync(partial, newBackupFile(dir, kind, new Date()));
+      const file = newBackupFile(dir, kind, new Date());
+      renameSync(partial, file);
+      return file;
     } catch (error) {
       try {
         rmSync(partial, { force: true });
@@ -245,7 +262,6 @@ export class BackupService {
       }
       throw new HttpError(500, 'backup_failed', `Could not make the backup: ${(error as Error).message}`);
     }
-    pruneBackups(dataDir, kind, keep, spare);
   }
 
   /** Runs with an agent at work or waiting for an answer, and those whose checks or merge go on. */

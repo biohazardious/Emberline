@@ -287,6 +287,9 @@ describe('restoring', () => {
     sqlite.prepare('insert into __drizzle_migrations (hash, created_at) values (?, ?)').run('x', 9e12);
     sqlite.close();
     new Database(path.join(folder, 'emberline-20200103T000000Z.db')).exec('create table t (a)').close();
+    // The way back from an earlier restore: refused ones must not push it out.
+    const wayBack = [1, 2, 3].map((n) => `emberline-2020020${n}T000000Z.before-restore.db`);
+    for (const name of wayBack) copyFileSync(path.join(folder, good!.name), path.join(folder, name));
 
     for (const [name, code] of [
       ['emberline-20200101T000000Z.db', 'backup_damaged'],
@@ -297,6 +300,7 @@ describe('restoring', () => {
     }
     expect(existsSync(path.join(dir, PENDING_FILE))).toBe(false);
     expect(readdirSync(dir)).not.toContain('restore-staging');
+    expect(readdirSync(folder).filter((name) => name.includes('before-restore'))).toEqual(wayBack);
     expect(restart).not.toHaveBeenCalled();
     await service.restore(good!.name);
     expect(restart).toHaveBeenCalledOnce();
