@@ -277,6 +277,28 @@ await scenario(
   { context: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
 );
 
+await scenario(
+  'phone: the browser tools menu opens inside the screen',
+  async (page) => {
+    await page.goto(`${origin(page)}/projects/${project.id}/code?view=browser`);
+    await page.getByRole('button', { name: 'Browser tools' }).tap();
+    const menu = page.getByRole('menu', { name: 'Browser tools' });
+    await menu.waitFor();
+    const box = await menu.boundingBox();
+    const nav = await page.locator('.phone-tabs').boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= 390, `the menu spans ${box.x} to ${box.x + box.width}`);
+    assert.ok(box.y >= 0 && box.y + box.height <= nav.y, 'the menu runs under the bottom bar');
+    // In a menu that scrolls, every item keeps its height.
+    const squeezed = await menu
+      .getByRole('menuitem')
+      .evaluateAll((items) => items.filter((item) => item.scrollHeight > item.clientHeight).length);
+    assert.equal(squeezed, 0, 'items of the menu overlap');
+    // A tap has to reach the last item too.
+    await menu.getByRole('menuitem').last().click({ trial: true });
+  },
+  { context: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+);
+
 await scenario('new task: N opens it, a draft survives, Start leads to the run', async (page) => {
   const title = 'Straight to work [e2e:work:now]';
   await page.goto(`${origin(page)}/`);

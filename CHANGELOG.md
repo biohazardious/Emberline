@@ -4,6 +4,12 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- **Container previews** all failed with **docker compose up failed (exit 1)**: Emberline wrote their memory limit in a form that its version of Docker Compose refuses.
+- A **More** menu could open past the edge of a phone's screen or behind the bar at its bottom, for example in **Code → Browser**. Menus now stay inside the screen, open upwards where there is more room, and scroll when they are too tall.
+- What a build or a merge says no longer touches the view under it in **Code → Preview**.
+
 ## [0.11.1] - 2026-12-22
 
 ### Fixed

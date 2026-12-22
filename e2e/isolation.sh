@@ -111,5 +111,25 @@ check_mounts() {
 }
 check "SR-20 only core and ops mount ops' socket, and ops mounts none of the runner's home, tools, logs or socket" check_mounts
 
+# SR-21: the preview's override (its cpu and memory limits) as core writes it, read by the real compose in
+# ops: no engine runs in e2e, and a file compose refuses would fail every container preview.
+preview_limits() {
+  override="$(docker exec "${project}-core-1" node --input-type=module -e "
+    import { composeOverrideYaml } from '/app/dist/docker/compose.js';
+    process.stdout.write(composeOverrideYaml({ service: 'web', port: 80, hostPort: 4300, services: ['web', 'db'],
+      limits: { cpus: 0.5, memoryMb: 256 } }));")" || return 1
+  resolved="$(printf '%s' "$override" | docker exec -i "${project}-ops-1" sh -c '
+    cd "$(mktemp -d)" && printf "services:\n  web: { image: x }\n  db: { image: x }\n" > c.yaml &&
+    docker compose -p sr21 -f c.yaml -f - config 2>&1')" || {
+    echo "$resolved"
+    return 1
+  }
+  [ "$(echo "$resolved" | grep -c 'memory: "268435456"')" -eq 2 ] || {
+    echo "$resolved"
+    return 1
+  }
+}
+check 'SR-21 compose accepts the preview limits, and they reach every service' preview_limits
+
 [ "$failed" -eq 0 ] && echo "isolation suite passed" || echo "isolation suite FAILED"
 exit "$failed"

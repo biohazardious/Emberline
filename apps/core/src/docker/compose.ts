@@ -101,7 +101,7 @@ export function composeShell(args: string[]): { file: string; args: string[] } {
  * project's own fixed host ports), and every other service publishes none (`!reset`), so two runs'
  * projects never claim the same port in the engine. Every service gets the preview limits, whatever
  * the file sets: `cpus` and `mem_limit` plus the same values under `deploy.resources.limits` (compose
- * refuses the two when they differ), and `memswap_limit` equal to the memory (no swap on top).
+ * refuses the two when they differ, and a `memory` there that is not a string), and `memswap_limit` equal to the memory (no swap on top).
  * Fixed `container_name`s and volume or network names are refused before this runs
  * (compose-isolation.ts). Names are JSON-quoted (valid YAML keys).
  */
@@ -130,7 +130,7 @@ export function composeOverrideYaml(opts: {
       '      resources:',
       '        limits: !override',
       `          cpus: ${JSON.stringify(cpus)}`,
-      `          memory: ${memory}`,
+      `          memory: ${JSON.stringify(String(memory))}`,
     );
   }
   return `${lines.join('\n')}\n`;

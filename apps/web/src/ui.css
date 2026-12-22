@@ -321,10 +321,10 @@
 }
 
 .ui-more-menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
+  /* MoreMenu.tsx places it. */
+  position: fixed;
   z-index: 40;
+  overflow-y: auto;
   min-width: 200px;
   max-width: min(300px, calc(100vw - 32px));
   display: flex;
@@ -337,12 +337,8 @@
   box-shadow: 0 12px 32px color-mix(in srgb, var(--bg) 75%, transparent);
 }
 
-.ui-more-menu-left {
-  right: auto;
-  left: 0;
-}
-
 .ui-more-item {
+  flex: none;
   width: 100%;
   display: flex;
   align-items: flex-start;

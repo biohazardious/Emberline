@@ -4,9 +4,11 @@ import {
   type ReactNode,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
+import { menuPlace } from './menuPlace';
 
 export interface MoreMenuItem {
   id?: string;
@@ -55,6 +57,43 @@ export function MoreMenu({
     const elements = menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]');
     elements?.[index]?.focus();
   };
+
+  // Fixed to the screen: beside its button it was cut off by whatever scrolls, and by a phone's edges.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const button = triggerRef.current;
+      const menu = menuRef.current;
+      if (!button || !menu) return;
+      // `main` ends where a phone's bottom bar begins; a menu outside it (a dialog) has the whole window.
+      const main = button.closest('main')?.getBoundingClientRect();
+      const area = {
+        left: Math.max(0, main?.left ?? 0),
+        top: Math.max(0, main?.top ?? 0),
+        right: Math.min(window.innerWidth, main?.right ?? window.innerWidth),
+        bottom: Math.min(window.innerHeight, main?.bottom ?? window.innerHeight),
+      };
+      Object.assign(menu.style, { left: '0px', top: '0px', maxHeight: '' });
+      // Not always 0, 0: an ancestor with a transform moves what is fixed inside it.
+      const at = menu.getBoundingClientRect();
+      const to = menuPlace(button.getBoundingClientRect(), at, area, align);
+      Object.assign(menu.style, {
+        left: `${to.left - at.left}px`,
+        top: `${to.top - at.top}px`,
+        maxHeight: `${to.maxHeight}px`,
+      });
+    };
+    const onScroll = (event: Event) => {
+      if (event.target !== menuRef.current) place();
+    };
+    place();
+    window.addEventListener('resize', place);
+    document.addEventListener('scroll', onScroll, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      document.removeEventListener('scroll', onScroll, true);
+    };
+  }, [open, align]);
 
   useEffect(() => {
     if (!open) return;
@@ -159,7 +198,7 @@ export function MoreMenu({
           ref={menuRef}
           role="menu"
           aria-label={ariaLabel ?? (typeof label === 'string' ? label : 'More actions')}
-          className={`ui-more-menu${align === 'left' ? ' ui-more-menu-left' : ''}`}
+          className="ui-more-menu"
           onKeyDown={handleMenuKeyDown}
         >
           {items.map((item, index) => {

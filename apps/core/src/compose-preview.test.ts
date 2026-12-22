@@ -611,7 +611,8 @@ describe('compose previews (worktree.yml v2)', () => {
         }
         expect(stdin.match(/^ {4}cpus: 0\.5$/gm)).toHaveLength(2);
         expect(stdin.match(/^ {4}mem_limit: 268435456$/gm)).toHaveLength(2);
-        expect(stdin.match(/^ {10}memory: 268435456$/gm)).toHaveLength(2);
+        // Compose refuses a number here (e2e SR-21 asks the real one).
+        expect(stdin.match(/^ {10}memory: "268435456"$/gm)).toHaveLength(2);
       });
 
       it('moving the ticket to Done tears its stack down with its volumes and frees the port', async () => {

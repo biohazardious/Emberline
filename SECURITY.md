@@ -107,7 +107,7 @@ What does hold:
 - **No agent can reach or replace ptyd.** The runner starts as root only to make its services' directories afresh (ptyd's socket directory, the browser daemon's, the one the agents' Playwright hook reports to, and ptyd's logs), following no link, and then runs ptyd as `ptyd`. It changes nothing in the workspaces, the runner's home or the AI tools folder. ptyd starts nothing if its switch to `node` does not work, and core then starts nothing in the runner: every page says "Runner not secured". A runner started as another user (`user:` in a compose file) stops at once, and its log says to remove `user:`. Because the container starts as root, `docker compose exec runner …` opens a root shell; use `docker compose exec -u node runner …` for the agents' user.
 - **Core refuses an older runner or ops.** A runner image older than core gets no agent, terminal or command from core until it is updated; every page then says "Security update required: update the runner image". An `ops` service on an older image counts as missing.
 
-`make e2e` checks these guarantees from an agent terminal and from the other containers; each one has a named test (SR-01 to SR-20, listed in [docs/TESTING.md](docs/TESTING.md#isolation-suite-securitymd-the-shared-runner)).
+`make e2e` checks these guarantees from an agent terminal and from the other containers; each one has a named test (SR-01 to SR-21, listed in [docs/TESTING.md](docs/TESTING.md#isolation-suite-securitymd-the-shared-runner)).
 
 Still shared: agents with each other (one user, one runner for every project), the projects' repositories, and the Docker engine.
 
