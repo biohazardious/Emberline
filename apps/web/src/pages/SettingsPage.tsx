@@ -1,7 +1,6 @@
 import type { Project } from '@emberline/protocol';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { useSearchParams } from 'wouter';
-import { NotificationsPanel } from '../components/NotificationsPanel';
 import { SectionState } from '../components/SectionState';
 import { AgentsSection } from '../components/settings/AgentsSection';
 import { ChecksSection } from '../components/settings/ChecksSection';
@@ -9,6 +8,7 @@ import { FinishedWorkSection } from '../components/settings/FinishedWorkSection'
 import { GeneralSection } from '../components/settings/GeneralSection';
 import { GitSection } from '../components/settings/GitSection';
 import { LocalModelsSection } from '../components/settings/local/LocalModelsSection';
+import { NotificationsSection } from '../components/settings/NotificationsSection';
 import { McpPluginsSection } from '../components/settings/McpPluginsSection';
 import { QuotaSection } from '../components/settings/QuotaSection';
 import { RoutingSection } from '../components/settings/RoutingSection';
@@ -102,7 +102,7 @@ export function SettingsPage({
           {active === 'general' && <GeneralSection theme={theme} onChangeTheme={onChangeTheme} />}
           {active === 'local-models' && <LocalModelsSection />}
           {active === 'git' && <GitSection />}
-          {active === 'notifications' && <NotificationsPanel />}
+          {active === 'notifications' && <NotificationsSection />}
           {active === 'sdks' && <SdksSection />}
           {active === 'docker' && <DockerPage projects={projects} />}
           {formSection && form && formSection(form)}

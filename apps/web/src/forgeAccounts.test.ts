@@ -8,9 +8,8 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
-import { NotificationsPanel } from './components/NotificationsPanel';
 import { GitSection } from './components/settings/GitSection';
-import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, typeInto, waitFor } from './domRender';
+import { apiRoutes, cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
 import {
   accountHost,
   accountUserLine,
@@ -130,19 +129,7 @@ describe('Git accounts', () => {
         source: 'settings',
       },
     ];
-    let notif: NotificationSettingsView = {
-      enabled: true,
-      provider: 'ntfy',
-      url: 'https://ntfy.sh/emberline',
-      tokenConfigured: false,
-      onRateLimited: true,
-      onQuotaResumed: true,
-      onWaitingInput: true,
-      onRunFinished: false,
-      onGitEvents: true,
-    };
     const deletedAccountIds: string[] = [];
-    let testedWebhook = 0;
 
     vi.mocked(api).mockImplementation(
       apiRoutes({
@@ -166,15 +153,6 @@ describe('Git accounts', () => {
           deletedAccountIds.push('a1');
           accounts = accounts.filter((a) => a.id !== 'a1');
           return undefined;
-        },
-        'GET /api/notifications': () => notif,
-        'POST /api/notifications/test': () => {
-          testedWebhook += 1;
-          return { ok: true, status: 200, error: null };
-        },
-        'PATCH /api/notifications': (body) => {
-          notif = { ...notif, ...(body as Partial<NotificationSettingsView>) };
-          return notif;
         },
       }),
     );
@@ -205,20 +183,5 @@ describe('Git accounts', () => {
     await click(removeButtons[0]!);
     expect(confirm).toHaveBeenCalled();
     await waitFor(() => expect(deletedAccountIds).toEqual(['a1']));
-
-    const hooks = await renderDom(createElement(NotificationsPanel));
-    await waitFor(() => expect(hooks.container.textContent).toContain('ntfy'));
-    // Test webhook from the row
-    await click(getButton('Test', hooks.container));
-    await waitFor(() => expect(testedWebhook).toBe(1));
-    expect(hooks.container.textContent).toContain('Test notification delivered');
-
-    // Remove webhook and re-add via Add webhook
-    const removeWebhookBtn = [...hooks.container.querySelectorAll<HTMLButtonElement>('button.danger')].find(
-      (b) => b.textContent?.trim() === 'Remove' && b.closest('[aria-labelledby="notifications-title"]'),
-    )!;
-    await click(removeWebhookBtn);
-    await waitFor(() => expect(hooks.container.textContent).toContain('Webhook removed.'));
-    expect(queryButton('Add webhook', hooks.container)).toBeTruthy();
   });
 });

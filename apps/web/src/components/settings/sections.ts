@@ -109,7 +109,11 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     label: 'Notifications',
     icon: Bell,
     level: 'basic',
-    settings: [{ label: 'Webhooks', also: 'ntfy phone push alert discord slack events notify' }],
+    settings: [
+      { label: 'Notify this browser', also: 'web push desktop phone alert device' },
+      { label: 'ntfy or webhook', also: 'phone push alert discord slack notify webhooks' },
+      { label: 'Tell me when', also: 'events needs you ready to review usage limit git' },
+    ],
   },
   {
     id: 'checks',

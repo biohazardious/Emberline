@@ -202,3 +202,15 @@
     text-align: center;
   }
 }
+
+.notify-address {
+  overflow-wrap: anywhere;
+}
+
+.notify-add {
+  align-self: flex-start;
+}
+
+.notify-form {
+  max-width: 480px;
+}

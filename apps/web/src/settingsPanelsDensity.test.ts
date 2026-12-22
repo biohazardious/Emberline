@@ -17,7 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
 import { AccountPanel } from './components/AccountPanel';
-import { NotificationsPanel } from './components/NotificationsPanel';
+import { NotificationsSection } from './components/settings/NotificationsSection';
 import { SshKeyPanel } from './components/SshKeyPanel';
 import { QuotaPanel } from './components/QuotaPanel';
 import { UpdatesSection } from './components/settings/UpdatesSection';
@@ -37,7 +37,6 @@ const HERE = dirname(fileURLToPath(import.meta.url));
  */
 export const SETTINGS_PANELS_093_BASELINE_WORDS = {
   quota: 211,
-  notifications: 65,
   ssh_key: 125,
   updates: 159,
   account: 32,
@@ -149,6 +148,7 @@ const notificationsFixture: NotificationSettingsView = {
   onWaitingInput: true,
   onRunFinished: false,
   onGitEvents: true,
+  baseUrl: '',
 };
 
 const sshKeyFixture: SshKeyPublic = {
@@ -232,6 +232,7 @@ function installBaseRoutes(overrides: Record<string, (body?: unknown) => unknown
       }),
       'GET /api/forge/accounts': () => forgeAccountsFixture,
       'GET /api/notifications': () => notificationsFixture,
+      'GET /api/notifications/devices': () => ({ publicKey: 'AQID', devices: [] }),
       'GET /api/ssh-key': () => ({ key: sshKeyFixture }),
       'GET /api/ssh-host-keys': () => ({ hosts: [hostKeyFixture] }),
       'GET /api/updates': () => updatesFixture,
@@ -259,14 +260,11 @@ describe('AC-6.5 Settings panels density budget (at most 60% of 0.9.3 words)', (
     expect(words).toBeLessThanOrEqual(budget);
   });
 
-  it('keeps Notifications default view at or below 60% of 0.9.3 words', async () => {
-    const view = await renderDom(createElement(NotificationsPanel));
+  // Since M7 this page also holds the devices and shows its two main events, so it has a limit of its own.
+  it('keeps Notifications within 100 words', async () => {
+    const view = await renderDom(createElement(NotificationsSection));
     await waitFor(() => expect(view.container.textContent).toContain('ntfy.sh'));
-    const words = visibleWordCount(view.container);
-    const budget = Math.floor(
-      SETTINGS_PANELS_093_BASELINE_WORDS.notifications * SETTINGS_PANELS_WORD_BUDGET_RATIO,
-    );
-    expect(words).toBeLessThanOrEqual(budget);
+    expect(visibleWordCount(view.container)).toBeLessThanOrEqual(100);
   });
 
   it('keeps SSH key default view at or below 60% of 0.9.3 words', async () => {
@@ -433,7 +431,7 @@ describe('Settings panels interactive actions and disclosures', () => {
       'components/QuotaLanes.tsx',
       'components/quota/QuotaUsageDetails.tsx',
       'components/ForgeAccountsPanel.tsx',
-      'components/NotificationsPanel.tsx',
+      'components/settings/NotificationsSection.tsx',
       'components/SshKeyPanel.tsx',
       'components/SshKeyLine.tsx',
       'components/UpdatesPanel.tsx',

@@ -1,6 +1,6 @@
 import type { FactorySettings, Project, Run, SystemStatus, UpdatesResponse } from '@emberline/protocol';
 import { useQueryClient } from '@tanstack/react-query';
-import { lazy, type ReactNode, Suspense, useCallback, useMemo, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Redirect, Route, Switch, useLocation, useSearch } from 'wouter';
 import { AuthGate, useAuth } from './auth';
 import { AppSidebar } from './components/AppSidebar';
@@ -18,6 +18,7 @@ import { useTrackPageViews } from './hooks/navigation';
 import { useActiveProject } from './hooks/useActiveProject';
 import { useApi } from './hooks/useApi';
 import { useAttention } from './hooks/useAttention';
+import { onNotificationOpen } from './push';
 import { useModelCatalog } from './modelCatalog';
 import { HomePage } from './pages/HomePage';
 import { ProjectsPage } from './pages/ProjectsPage';
@@ -75,7 +76,8 @@ function Shell() {
 
   const projectList = useMemo(() => projects.data ?? [], [projects.data]);
   const openRun = useCallback((run: Run) => navigate(runPath(run.id)), [navigate]);
-  const attention = useAttention(runs, openRun);
+  const attention = useAttention(runs);
+  useEffect(() => onNotificationOpen(navigate), [navigate]);
   // A task needs a project to be in.
   const noProject = projectList.length === 0;
   const openNewTask = useCallback(

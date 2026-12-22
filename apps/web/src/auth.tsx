@@ -26,6 +26,7 @@ import {
   useState,
 } from 'react';
 import { api, ApiRequestError, errorMessage } from './api';
+import { turnOffPush } from './push';
 import { BrandLogo } from './components/BrandLogo';
 import { SecurityBanner } from './components/SecurityBanner';
 import { shareInFlight } from './liveAuth';
@@ -72,6 +73,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
+      // Messages quote agents; a browser that signed out gets no more of them.
+      await turnOffPush().catch(() => null);
       await signOut(() => api('/api/auth/logout', 'POST'));
     } finally {
       await refresh();

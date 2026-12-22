@@ -56,7 +56,7 @@ function defaultRoutes(initial = makeSettings(), onPatch?: (body: unknown) => Fa
       lanes: [],
     }),
     'GET /api/forge-accounts': () => ({ accounts: [] }),
-    'GET /api/notifications/webhooks': () => ({ webhooks: [] }),
+    'GET /api/notifications/devices': () => ({ publicKey: 'AQID', devices: [] }),
     'GET /api/ssh-key': () => ({ configured: false, publicKey: null, fingerprint: null }),
     'GET /api/ssh-host-keys': () => ({ hosts: [] }),
     'GET /api/updates/status': () => ({
