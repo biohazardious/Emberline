@@ -288,11 +288,12 @@ and its old address redirects.
   the whole flow. At most one visible sentence of help per control. An error says what happened and what to do.
 - **Before something is lost.** An action that removes work names what goes and how much, and asks. What can be kept as
   a backup is.
-- **Colour and type.** Colours, radii and fonts come from the tokens in `index.css`; no hex in new CSS, no
-  `style={{…}}`. Ember is for the primary action and for Needs you. Monospace is for code, paths and ids. No text below
-  `0.8rem`. No box inside a box and no pill unless it carries a status.
+- **Colour and type.** Colours, corners, fonts and the five text sizes come from the tokens in `styles/base.css`; no hex in new CSS, no
+  `style={{…}}`. Ember is for the primary action and for Needs you. Monospace is for code, paths and ids. No box inside a box and no pill unless it carries a status.
 - **Everyone can use it.** WCAG 2.2 AA in both themes, `prefers-reduced-motion`, visible focus, everything by keyboard.
   At 390 px no page scrolls sideways and a finger gets 44 px, around a small control rather than by stretching it.
+- **Settings have two levels.** Basic is what a person needs in the first week; Advanced is the rest. Every setting has one
+  place, and the search on the page and the palette both find it by the words people use for it (`settings/sections.ts`).
 - **States.** Every list and form has loading, empty, error and busy states. `title=` never carries the only copy of a fact.
 - **Guards.** `uxCopy*.test.ts` checks the words and tokens, `contrast.test.ts` the colours, `*Density.test.ts` that the
   default view of a surface stays short (`uxDensity.ts` counts the visible words), and `e2e/ui/run.mjs` the main path.
@@ -450,8 +451,9 @@ and its old address redirects.
       | AC-6.9 | `/settings?tab=<id>` opens the same section for all eight existing ids, and the Playwright suite passes with the selectors it used in 0.9.3.                                                 | `settingsShell.test.ts`, `e2e/ui/run.mjs`                     |
 
 - [ ] **M7 — One attention model, one run view, local models:**
-      The audit, the measurements and the tickets are in [`docs/ux/m7-audit.md`](docs/ux/m7-audit.md). Phases 1
-      (status, navigation, Home) and 2 (run page, New task) are built; tasks and review, local models and settings follow.
+      The audit, the measurements and the tickets are in [`docs/ux/m7-audit.md`](docs/ux/m7-audit.md). All
+      five phases are built: status, navigation and Home; run page and New task; tasks and review; local models; settings,
+      first steps, search and notifications.
 
       | AC     | Given / when / then                                                                                                                     | Guard                                              |
       | ------ | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
@@ -469,3 +471,7 @@ and its old address redirects.
       | AC-7.12 | A run on a model server does its work there and through its checks; no subscription login or cloud key is in any request it sends. | `local-models.test.ts`, `adapter-*/src/local.test.ts`, `e2e/ui/run.mjs` |
       | AC-7.13 | With Use only local models, no agent, review, suggested answer or plan starts on a cloud model, also when the setting can't be read. | `local-models.test.ts` |
       | AC-7.14 | A model server that is busy or away makes its runs wait with that reason; cloud slots and usage limits don't touch them. | `local-models.test.ts` |
+      | AC-7.15 | Settings are Basic or Advanced, one search finds each, and every earlier `?tab=` address still opens its section. | `settingsShell.test.ts`, `e2e/ui/run.mjs` |
+      | AC-7.16 | A new installation gets from sign-in to its first task by the three steps on Home alone. | `homePage.test.ts`, `e2e/ui/run.mjs` |
+      | AC-7.17 | `Ctrl K` finds a task by its text and a run by what its agent said, from any page. | `search.test.ts`, `shell.test.ts`, `e2e/ui/run.mjs` |
+      | AC-7.18 | Over HTTPS a browser is notified while Emberline is closed and a click opens the run; over HTTP the page offers ntfy. | `web-push.test.ts`, `notificationsSection.test.ts`, `e2e/ui/run.mjs` |

@@ -23,6 +23,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
   - A local model can stand in an agent's fallback chain. The run then says that it switched, and shows tokens and speed.
   - **Use only local models** in a project's settings: no agent, review, suggested answer or plan there uses a model in the cloud. This is not a network block.
   - Your logins and cloud keys are never sent to such a server.
+- **Notifications in your browser**, also while Emberline is closed: **Settings → Notifications → Notify this browser**, per device. Needs HTTPS; on plain HTTP the page offers ntfy instead. Tapping a message, in ntfy too, opens the run it is about. Nothing new is installed for it.
+- **Emberline installs as an app** on a phone or computer, over HTTPS.
+- **The first three steps on Home**: connect an agent (a login or your own model server), add a project, start a task. They pick up where you left them.
+- **Search** (`Ctrl K`) also finds tasks, runs, what an agent said or was told, and single settings.
 - A bar at the bottom of the screen on phones, with Home, Projects and Settings.
 
 ### Changed
@@ -35,6 +39,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - Finished work is **Ready to review** until it is merged, dismissed or sent back; opening it no longer hides it. Work that Emberline merged by itself goes to Done and stays on top of it until you have seen it.
 - **Merge when checks pass** is one switch, in Settings and per project. It replaces the separate settings for merging and for moving a task to Done.
 - The board has one filter field for text, agents, personas and labels, and **Start ready tasks automatically** is a switch on the board.
+- **Settings has two levels**, Basic and Advanced, with one search over every setting. **Agents**, **Usage limits**, **Finished work**, **Git accounts** and **Notifications** are pages of their own. Old `?tab=` links still work.
+- One type scale, one corner size per kind of element, fewer boxes and badges, and monospace only for code, paths and ids.
 - Project settings show one row per check: the default, on or off.
 - You get a notification when a run fails, as you do for a question.
 - Messages about Emberline itself are one line on top of the page, the most urgent first.
@@ -44,6 +50,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 - The run panel on the board, the answer window, the separate review page, the **Start run** form, the request box, the board's quick-add and the quick tweak. The run page and **New task** do their work; old review addresses lead to **Changes**.
 - The top bar, the all-projects switches, the Fleet's fixed layouts, thumbnails and prompt to all, the **Next steps** cards and example prompts, and the checkpoint list (rolling back is in Git now).
+- The routing presets that set every persona to one level, and the settings `personaAgents` and `personaModels`, which `personaRoutes` replaced in 0.2.0.
 - API: `/api/projects/:id/recommendations`, `/api/projects/:id/checkpoints`, `/api/projects/:id/rollback`, `/api/projects/:id/factory-request` (now `/api/projects/:id/tasks`) and `/api/runs/:id/screen-text`.
 
 ### Fixed

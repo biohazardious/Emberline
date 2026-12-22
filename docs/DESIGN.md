@@ -131,7 +131,7 @@ A run has one page (`/runs/:id`) with three views: Activity, Changes and Termina
 
 - A Monaco diff per run (branch vs. base, staged, unstaged) with stage/unstage per file.
 - Line comments are collected and sent back to the agent as one structured revision prompt.
-- Commit, push and pull requests to GitHub, GitLab or Gitea. Forge accounts (one per server) hold the tokens, and a token never leaves core: REST calls send it only to its own account's server, and Emberline's own git (run and main pushes, fetches, the import clone) runs in the runner without credentials against a one-time gateway URL in core, which adds the token for that one operation and repository; the runner and agents never get it. Run branches are pushed on request; the default branch is pushed only when a person clicks Push main, or after each merge when the project turns on Keep main pushed, and never with --force.
+- Commit, push and pull requests to GitHub, GitLab or Gitea. Git accounts (one per server) hold the tokens, and a token never leaves core: REST calls send it only to its own account's server, and Emberline's own git (run and main pushes, fetches, the import clone) runs in the runner without credentials against a one-time gateway URL in core, which adds the token for that one operation and repository; the runner and agents never get it. Run branches are pushed on request; the default branch is pushed only when a person clicks Push main, or after each merge when the project turns on Keep main pushed, and never with --force.
 - Optional gates before merge: build, lint and test in the runner; a scan for leftover secrets and debug code over everything the branch changed; and a read-only review of the diff by a different provider's CLI.
 - The main workspace can be rolled back to an earlier commit of its branch (`git-page/rollback.ts`): under the merge lock, never over uncommitted edits, with the old tip kept under `refs/emberline/backup/`. A project can be exported as an archive.
 
@@ -158,6 +158,7 @@ A run has one page (`/runs/:id`) with three views: Activity, Changes and Termina
 | `review_comments`, `review_file_views` | Line comments and per-file review state                                       |
 | `build_outputs`                        | Archived run deliverables (APKs, installers, firmware); they outlive the run  |
 | `notification_log`                     | Paged attention occurrences, so none is paged twice                           |
+| `push_devices`                         | Browsers that asked to be notified; address and secret sealed at rest         |
 
 `apps/core/src/db/schema.ts` is the source of truth; migrations in `apps/core/drizzle` are generated from it
 and append-only. `apps/core/src/db-schema.test.ts` fails when the schema and the newest migration snapshot
@@ -189,6 +190,12 @@ e2e/               end-to-end smoke test against an isolated stack
 ### 3.10 Stack
 
 TypeScript everywhere in a pnpm monorepo on Node.js LTS. Backend: Fastify, node-pty, WebSockets, SQLite with Drizzle (WAL mode) and zod for every wire contract. Frontend: React, Vite, xterm.js and Monaco. Tests: Vitest, plus an end-to-end smoke test against a real core and runner.
+
+### 3.11 Notifications and search
+
+- **Notifications** (`notifications/service.ts`) follow the statuses of §3.2 and go to an ntfy topic or webhook and to browsers. Each occurrence is sent once per channel, a failed channel is retried alone, and a run open on some screen is not announced. Every message names the page it is about.
+- **Browsers** (`notifications/web-push.ts`) get Web Push: a VAPID signature (RFC 8292) and `aes128gcm` encryption (RFC 8291) on `node:crypto`, checked against the RFC's own example. The installation's key and each browser's address and secret are sealed at rest; a browser that its push service reports gone is forgotten. The service worker shows the message and opens the run; it caches nothing.
+- **Search** (`search/service.ts`) looks through tasks, runs, what was said in them, and projects in SQLite, on request; there is no index to keep up to date. The palette adds pages and settings, which only the web app knows.
 
 ## 4. Open questions
 
