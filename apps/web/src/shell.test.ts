@@ -359,6 +359,25 @@ describe('the app', () => {
     expect(container.querySelector('#new-task-box')).not.toBeNull();
   });
 
+  it.each([
+    { name: 'opens New task', projects: [alpha, beta], opens: '#new-task-box' },
+    { name: 'opens the project wizard when there is none', projects: [], opens: '#wizard-title' },
+  ])('N pressed before the projects are known waits for them, then $name', async ({ projects, opens }) => {
+    const loading = deferred<typeof projects>();
+    const routes = vi.mocked(api).getMockImplementation()!;
+    vi.mocked(api).mockImplementation((path, ...rest) =>
+      path === '/api/projects' ? loading.promise : routes(path, ...rest),
+    );
+    const { container } = await renderDom(createElement(App));
+    const dialogs = () => container.querySelector('#new-task-box, #wizard-title');
+    await act(
+      async () => void document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true })),
+    );
+    expect(dialogs()).toBeNull();
+    await act(async () => loading.resolve(projects));
+    await waitFor(() => expect(dialogs()?.matches(opens)).toBe(true));
+  });
+
   it('collapses the sidebar and brings it back', async () => {
     const { container } = await renderDom(createElement(App));
     await click(container.querySelector<HTMLButtonElement>('button[aria-label="Collapse sidebar"]')!);
