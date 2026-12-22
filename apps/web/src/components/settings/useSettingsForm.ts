@@ -1,5 +1,5 @@
 import type { FactorySettings, PersonaRouteMap, UpdateFactorySettingsBody } from '@emberline/protocol';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, errorMessage } from '../../api';
 import { useFactorySettings } from '../../hooks/useFactorySettings';
 import type { SettingsTab } from './sections';
@@ -28,25 +28,37 @@ export interface SettingsForm {
  */
 export function useSettingsForm() {
   const query = useFactorySettings(10_000);
-  const { data: settings, setData } = query;
+  const { data: settings, setData, refresh } = query;
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<SettingsDrafts>({ routes: null, tools: null });
+
+  const lastSave = useRef(0);
 
   const save = useCallback(
     async (patch: UpdateFactorySettingsBody): Promise<boolean> => {
       setError(null);
       setNotice(null);
+      const mine = ++lastSave.current;
+      // A switch moves when it is pressed, not when the server has answered; a failure moves it back.
+      const flipped = Object.entries(patch).filter(([, value]) => typeof value === 'boolean');
+      const put = (entries: [string, unknown][]) =>
+        setData((prev) => prev && ({ ...prev, ...Object.fromEntries(entries) } as FactorySettings));
+      put(flipped);
       try {
-        setData(await api<FactorySettings>('/api/factory/settings', 'PATCH', patch));
+        const saved = await api<FactorySettings>('/api/factory/settings', 'PATCH', patch);
+        // Pressed again meanwhile: the answer to the later one decides.
+        if (mine === lastSave.current) setData(saved);
         setNotice('Saved.');
         return true;
       } catch (e) {
+        put(flipped.map(([key, value]) => [key, !value]));
         setError(errorMessage(e));
+        void refresh();
         return false;
       }
     },
-    [setData],
+    [setData, refresh],
   );
   const setDraft = useCallback((patch: Partial<SettingsDrafts>) => {
     setNotice(null);

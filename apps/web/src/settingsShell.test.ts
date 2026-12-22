@@ -8,7 +8,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
 import { searchSettings, SETTINGS_SECTIONS } from './components/settings/sections';
-import { apiRoutes, choose, cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
+import {
+  apiRoutes,
+  choose,
+  cleanup,
+  click,
+  deferred,
+  getButton,
+  renderDom,
+  typeInto,
+  waitFor,
+} from './domRender';
 import { SettingsPage } from './pages/SettingsPage';
 
 vi.mock('./api', async (importOriginal) => ({
@@ -34,7 +44,10 @@ function makeSettings(overrides: Partial<FactorySettings> = {}): FactorySettings
   });
 }
 
-function defaultRoutes(initial = makeSettings(), onPatch?: (body: unknown) => FactorySettings) {
+function defaultRoutes(
+  initial = makeSettings(),
+  onPatch?: (body: unknown) => FactorySettings | Promise<FactorySettings>,
+) {
   return apiRoutes({
     'GET /api/factory/settings': () => initial,
     'PATCH /api/factory/settings': (body) =>
@@ -206,6 +219,21 @@ describe('the settings page', () => {
     await waitFor(() => expect(patches).toEqual([{ mergeWhenChecksPass: true }]));
     expect(container.querySelector('.settings-saved')?.textContent).toBe('Saved.');
     expect(toggle(container, 'Merge when checks pass').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('moves a switch when it is pressed, and back when it could not be saved', async () => {
+    const answer = deferred<FactorySettings>();
+    vi.mocked(api).mockImplementation(
+      defaultRoutes(makeSettings({ mergeWhenChecksPass: false }), () => answer.promise),
+    );
+    const { container } = await open('/settings?tab=autopilot');
+    const state = () => toggle(container, 'Merge when checks pass')?.getAttribute('aria-checked');
+    await waitFor(() => expect(state()).toBe('false'));
+    await click(toggle(container, 'Merge when checks pass'));
+    expect(state()).toBe('true');
+    answer.reject(new Error('core restarting'));
+    await waitFor(() => expect(container.textContent).toContain('core restarting'));
+    expect(state()).toBe('false');
   });
 
   it('saves a number when the field is left, as the nearest one allowed, and puts back what is none', async () => {
