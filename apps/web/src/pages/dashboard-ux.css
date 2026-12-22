@@ -91,29 +91,3 @@
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
 }
-
-/* --- BlueprintModal -------------------------------------------------------- */
-
-.blueprint-modal-title {
-  margin: 0;
-  font-size: 1.05rem;
-}
-
-.blueprint-modal-sub {
-  margin: 0;
-  font-size: 0.82rem;
-}
-
-.blueprint-editor {
-  font-size: 0.84rem;
-  line-height: 1.5;
-}
-
-.blueprint-saved-notice {
-  margin: 0;
-  font-size: 0.82rem;
-  color: var(--ok);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}

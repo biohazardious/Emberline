@@ -16,13 +16,13 @@ import { BoardHeaderSection } from './components/board/BoardHeaderSection';
 import type { BoardCtx } from './components/board/boardMeta';
 import { PlanPage } from './pages/PlanPage';
 import { apiRoutes, cleanup, renderDom, waitFor } from './domRender';
-import { BuildOutputsPage } from './pages/BuildOutputsPage';
+import { BuildsView } from './components/code/BuildsView';
 import { CodeExplorerPage } from './pages/CodeExplorerPage';
 import { HomePage } from './pages/HomePage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { PROJECT_PAGES } from './projectPaths';
 import { GitPage } from './pages/GitPage';
-import { LiveBrowserPage } from './pages/LiveBrowserPage';
+import { BrowserView } from './components/code/BrowserView';
 import { ProjectSettingsPage } from './pages/ProjectSettingsPage';
 import { SettingsPage } from './pages/SettingsPage';
 
@@ -400,13 +400,13 @@ describe('AC-6.6 rendered UX copy & chrome guards', () => {
     assertPageChrome(view.container, 'GitPage');
   });
 
-  it('checks BuildOutputsPage chrome', async () => {
+  it('checks BuildsView chrome', async () => {
     mockDefaultApi();
-    const view = await renderDom(createElement(BuildOutputsPage, { projectId: 'p1' }), {
+    const view = await renderDom(createElement(BuildsView, { projectId: 'p1' }), {
       path: '/projects/p1/outputs',
     });
     await waitFor(() => expect(view.container.querySelector('h1')).not.toBeNull());
-    assertPageChrome(view.container, 'BuildOutputsPage');
+    assertPageChrome(view.container, 'BuildsView');
   });
 
   it('checks CodeExplorerPage chrome', async () => {
@@ -418,13 +418,13 @@ describe('AC-6.6 rendered UX copy & chrome guards', () => {
     assertPageChrome(view.container, 'CodeExplorerPage');
   });
 
-  it('checks LiveBrowserPage chrome', async () => {
+  it('checks BrowserView chrome', async () => {
     mockDefaultApi();
-    const view = await renderDom(createElement(LiveBrowserPage, { projectId: 'p1' }), {
+    const view = await renderDom(createElement(BrowserView, { projectId: 'p1' }), {
       path: '/projects/p1/browser',
     });
     await waitFor(() => expect(view.container.querySelector('h1')).not.toBeNull());
-    assertPageChrome(view.container, 'LiveBrowserPage');
+    assertPageChrome(view.container, 'BrowserView');
   });
 
   it('checks ProjectSettingsPage chrome', async () => {

@@ -61,7 +61,7 @@ export function Ideas({ plan, enabled }: { plan: Plan; enabled: readonly AgentId
         <button type="submit" className="btn btn-sm" disabled={busy}>
           {plan.busy === 'suggest-instant' ? 'Thinking…' : 'Suggest ideas'}
         </button>
-        <MoreMenu items={more} ariaLabel="More for ideas" />
+        <MoreMenu compact items={more} ariaLabel="More for ideas" />
       </form>
       {ideas.length === 0 ? (
         <p className="muted">No ideas yet. The ones you like become tasks in a milestone.</p>
@@ -111,6 +111,7 @@ function Idea({
           Add to plan
         </button>
         <MoreMenu
+          compact
           ariaLabel={`More for ${idea.title}`}
           items={[
             {

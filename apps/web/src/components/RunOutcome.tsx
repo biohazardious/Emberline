@@ -1,11 +1,4 @@
-import type { RunBuildOutput, RunBuildOutputsResponse } from '@emberline/protocol';
-import { Copy, Download, Package } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { api } from '../api';
-import { formatBytes } from '../buildOutputs';
-import { copyText } from '../clipboard';
-import { timeAgo } from '../time';
-import { CopyFallback } from './CopyFallback';
+import { useState } from 'react';
 import { Disclosure } from './ui/Disclosure';
 import './run/run-parts.css';
 
@@ -35,16 +28,6 @@ export function ExpandableText({
   );
 }
 
-/** The agent's outcome summary / last answer. */
-export function FinalAnswer({ text }: { text: string }) {
-  return (
-    <section className="run-outcome" aria-label="Outcome">
-      <span className="eyebrow">Outcome</span>
-      <ExpandableText text={text} className="run-outcome-text" />
-    </section>
-  );
-}
-
 /** The terminal's last screen, kept behind a disclosure after its session closed. */
 export function LastScreen({ text }: { text: string }) {
   return (
@@ -52,71 +35,6 @@ export function LastScreen({ text }: { text: string }) {
       <Disclosure label="Last terminal screen">
         <pre className="run-outcome-screen mono">{text}</pre>
       </Disclosure>
-    </section>
-  );
-}
-
-/**
- * Deliverables a run built (APKs, installers, firmware), wherever the build wrote them, with their
- * full paths. Renders nothing when there are none.
- */
-export function BuildOutputsList({ runId, refreshKey }: { runId: string; refreshKey?: string | null }) {
-  const [data, setData] = useState<RunBuildOutputsResponse | null>(null);
-  const [manualCopy, setManualCopy] = useState<string | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    void api<RunBuildOutputsResponse>(`/api/runs/${runId}/build-outputs`)
-      .then((res) => {
-        if (!cancelled) setData(res);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [runId, refreshKey]);
-
-  if (!data || data.outputs.length === 0) return null;
-  const fullPath = (o: RunBuildOutput) => `${data.hostWorktreePath ?? data.worktreePath}/${o.path}`;
-  return (
-    <section className="run-outcome" aria-label="Build outputs">
-      <span className="eyebrow">
-        <Package className="icon" aria-hidden /> Build outputs ({data.outputs.length})
-      </span>
-      <ul className="build-outputs">
-        {data.outputs.map((o) => (
-          <li key={o.path} className="build-output">
-            <div className="build-output-main">
-              <strong className="mono">{o.name}</strong>
-              <span className="muted build-output-meta">
-                {formatBytes(o.sizeBytes)} · {timeAgo(o.mtime)}
-                {!o.tracked && ' · not in git (stays in this run’s worktree)'}
-              </span>
-              <code className="build-output-path mono">{fullPath(o)}</code>
-            </div>
-            <div className="build-output-actions">
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label={`Copy path for ${o.name}`}
-                onClick={() =>
-                  void copyText(fullPath(o)).then((ok) => setManualCopy(ok ? null : fullPath(o)))
-                }
-              >
-                <Copy className="icon" aria-hidden />
-              </button>
-              <a
-                className="icon-btn"
-                aria-label={`Download ${o.name}`}
-                href={`/api/runs/${runId}/build-outputs/download?path=${encodeURIComponent(o.path)}`}
-                download={o.name}
-              >
-                <Download className="icon" aria-hidden />
-              </a>
-            </div>
-          </li>
-        ))}
-      </ul>
-      {manualCopy && <CopyFallback text={manualCopy} onClose={() => setManualCopy(null)} />}
     </section>
   );
 }

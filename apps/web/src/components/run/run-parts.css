@@ -167,37 +167,6 @@
   gap: 6px;
 }
 
-.build-output {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.build-output-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.build-output-meta {
-  font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.build-output-path {
-  font-size: 0.8rem;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-
-.build-output-actions {
-  flex: none;
-  display: flex;
-  gap: 4px;
-}
-
 /* --- HoldRecovery ---------------------------------------------------------- */
 
 .hold-recovery {

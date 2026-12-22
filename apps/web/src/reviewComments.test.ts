@@ -2,11 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { ReviewComment } from '@emberline/protocol';
 import { ApiRequestError } from './api';
 import {
-  blockingBanner,
   blockingMessage,
-  carriedMessage,
   commentsOffDiff,
-  escapeDraft,
   glyphHoverText,
   requestTargets,
   reviewBlockedCount,
@@ -17,8 +14,6 @@ import {
   commentActions,
   commentBadges,
   commentLocation,
-  fileCommentCounts,
-  groupByPriority,
   requestableComments,
   requestSummary,
   viewedState,
@@ -49,20 +44,6 @@ function comment(over: Partial<ReviewComment> = {}): ReviewComment {
   };
 }
 
-describe('groupByPriority', () => {
-  it('orders blocking, important, suggestion and drops empty groups', () => {
-    const groups = groupByPriority([
-      comment({ id: 'a', priority: 'suggestion' }),
-      comment({ id: 'b', priority: 'blocking' }),
-      comment({ id: 'c', priority: 'suggestion' }),
-    ]);
-    expect(groups.map((g) => [g.priority, g.label, g.comments.map((c) => c.id)])).toEqual([
-      ['blocking', 'Blocking', ['b']],
-      ['suggestion', 'Suggestions', ['a', 'c']],
-    ]);
-  });
-});
-
 describe('commentBadges', () => {
   it('names intent and priority', () => {
     expect(commentBadges(comment({ intent: 'question', priority: 'blocking' }))).toEqual({
@@ -88,37 +69,6 @@ describe('commentActions', () => {
     expect(commentActions(comment({ status: 'sent' }))).toEqual(['resolve']);
     expect(commentActions(comment({ status: 'addressed' }))).toEqual(['verify', 'notDone']);
     expect(commentActions(comment({ status: 'resolved' }))).toEqual([]);
-  });
-});
-
-describe('blocking and counts', () => {
-  const list = [
-    comment({ id: 'a', priority: 'blocking', status: 'open' }),
-    comment({ id: 'b', priority: 'blocking', status: 'addressed', outdated: true, currentLine: null }),
-    comment({ id: 'c', priority: 'blocking', status: 'resolved' }),
-    comment({ id: 'd', priority: 'suggestion', status: 'sent', filePath: 'b.ts' }),
-  ];
-  it('takes the blocking count from the server, apart from what a new run carried', () => {
-    expect(blockingBanner({ blockingOpen: 3, carriedBlocking: null })).toEqual({
-      comments: 3,
-      carried: null,
-    });
-    expect(blockingBanner({ blockingOpen: 3, carriedBlocking: { count: 2, fromRun: 'r0' } })).toEqual({
-      comments: 1,
-      carried: { count: 2, fromRun: 'r0' },
-    });
-    expect(blockingBanner(undefined)).toEqual({ comments: 0, carried: null });
-    expect(carriedMessage(1)).toBe(
-      "This run carries 1 blocking item from the previous attempt — check it's done",
-    );
-    expect(carriedMessage(2)).toBe(
-      "This run carries 2 blocking items from the previous attempt — check they're done",
-    );
-  });
-  it('counts open and blocking per file', () => {
-    expect(fileCommentCounts(list, 'a.ts')).toEqual({ open: 2, blocking: 2 });
-    expect(fileCommentCounts(list, 'b.ts')).toEqual({ open: 1, blocking: 0 });
-    expect(fileCommentCounts(list, 'none.ts')).toEqual({ open: 0, blocking: 0 });
   });
 });
 
@@ -232,15 +182,6 @@ describe('glyphHoverText', () => {
     expect(glyphHoverText(comment({ body: 'x'.repeat(400) })).length).toBeLessThanOrEqual(
       'important: '.length + 161,
     );
-  });
-});
-
-describe('escapeDraft', () => {
-  it('closes an empty draft, asks before discarding a written one, and keeps it on a second Escape', () => {
-    expect(escapeDraft('', false)).toBe('close');
-    expect(escapeDraft('   ', false)).toBe('close');
-    expect(escapeDraft('half a thought', false)).toBe('confirm');
-    expect(escapeDraft('half a thought', true)).toBe('keep');
   });
 });
 

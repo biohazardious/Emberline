@@ -208,8 +208,13 @@ await scenario('phone: answer, review and merge at 390 px', async (page) => {
 
   const ready = homeRow(page, title, 'ready');
   await ready.getByRole('link', { name: 'Review', exact: true }).click();
-  await page.locator('.review-file-item', { hasText: 'e2e-ask-sofa.txt' }).first().waitFor();
+  await page.locator('[data-file-path]', { hasText: 'e2e-ask-sofa.txt' }).first().waitFor();
   await fitsWidth(page, 'the review');
+  // A file opens over the list and Back returns to it.
+  await page.locator('[data-file-path]', { hasText: 'e2e-ask-sofa.txt' }).first().click();
+  await page.getByRole('button', { name: 'Back to the files' }).waitFor();
+  await fitsWidth(page, 'a changed file');
+  await page.getByRole('button', { name: 'Back to the files' }).click();
 
   await page.getByRole('link', { name: 'Activity', exact: true }).click();
   await page.getByRole('textbox', { name: 'Message to the agent' }).waitFor();
@@ -240,7 +245,7 @@ await scenario('new task: N opens it, a draft survives, Start leads to the run',
     await page.getByRole('heading', { name: title, level: 1 }).waitFor();
   }
   await page.getByRole('link', { name: 'Review', exact: true }).click();
-  await page.locator('.review-file-item', { hasText: 'e2e-work-now.txt' }).first().waitFor();
+  await page.locator('[data-file-path]', { hasText: 'e2e-work-now.txt' }).first().waitFor();
   await page.getByRole('button', { name: 'Merge', exact: true }).click();
   await until(async () => (await ticketByTitle(title))?.status === 'done', 'the task never merged');
 });
@@ -261,18 +266,12 @@ await scenario('review: a blocking comment closes the merge gate until it is res
   ).catch(() => undefined);
 
   await page.goto(`${new URL(page.url()).origin}/runs/${run.id}?view=changes`);
-  await page.locator('.review-file-item', { hasText: 'e2e-review.txt' }).click();
-  await page.getByRole('button', { name: 'Add file comment' }).click();
-  // The file tree's filter has a "Blocking (n)" radio too: pick the comment's own Priority group.
-  await page.getByRole('radiogroup', { name: 'Priority' }).getByRole('radio', { name: 'Blocking' }).check();
-  await page.getByLabel('Comment', { exact: true }).fill('This must change before it merges');
+  await page.locator('[data-file-path]', { hasText: 'e2e-review.txt' }).click();
+  await page.getByRole('button', { name: 'Comment on file' }).click();
+  await page.getByRole('combobox', { name: 'Priority' }).selectOption('blocking');
+  await page.locator('#comment-body').fill('This must change before it merges');
   await page.getByRole('button', { name: 'Add comment' }).click();
-  // The comment shows in its thread and, being blocking, among the merge gate's reasons.
   await page.locator('.comment-chip-body', { hasText: 'This must change before it merges' }).waitFor();
-  await page
-    .getByRole('list', { name: 'Blocking reasons' })
-    .getByText('This must change before it merges')
-    .waitFor();
 
   await api('PUT', `/api/projects/${project.id}/files/content`, {
     targetId: run.id,
@@ -283,25 +282,49 @@ await scenario('review: a blocking comment closes the merge gate until it is res
     async () => (await latestRun(ticket.id))?.state === 'done',
     'the agent never finished its turn',
   );
-  await page.getByRole('alert').filter({ hasText: 'merge gate stays closed' }).waitFor();
-  await seeInColumn(page, title, 'review');
-  assert.equal(await mainFile(project.id, 'e2e-review.txt'), null, 'nothing merged while the gate is closed');
-
-  await mergeRun(page, title);
-  await page.getByRole('button', { name: 'Merge anyway' }).waitFor();
+  // The merge line says why the run cannot be merged and leads to the comment.
+  const verdict = page.getByRole('region', { name: 'Merge status' });
+  await verdict.getByRole('button', { name: /e2e-review\.txt/ }).waitFor();
+  assert.equal(
+    await verdict.getByRole('button', { name: 'Merge', exact: true }).count(),
+    0,
+    'a run that cannot be merged offers no Merge',
+  );
+  assert.equal((await api('POST', `/api/tickets/${ticket.id}/merge`, {})).status, 409, 'nor does the server');
   assert.equal(await mainFile(project.id, 'e2e-review.txt'), null, 'a refused merge changes nothing');
+  await page.getByRole('button', { name: 'More for these changes' }).click();
+  await page.getByRole('menuitem', { name: 'Merge anyway' }).waitFor();
+  await page.keyboard.press('Escape');
 
-  await page.goto(`${new URL(page.url()).origin}/runs/${run.id}?view=changes`);
-  await page.getByRole('button', { name: /^Request changes/ }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Send', exact: true }).click();
+  await verdict.getByRole('button', { name: /^Request changes/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Send to the agent' }).click();
+  await until(async () => {
+    const comments = (await api('GET', `/api/runs/${run.id}/review`)).json.comments;
+    return comments.length === 1 && comments[0].status !== 'open';
+  }, 'the comment was never sent');
+  await seeInColumn(page, title, 'review');
+  await openChanges(page, title);
+  await page.locator('[data-file-path]', { hasText: 'e2e-review.txt' }).click();
   await page.getByRole('button', { name: 'Mark resolved' }).click();
-  await page.getByText('merge gate stays closed').waitFor({ state: 'hidden' });
-  await mergeRun(page, title);
+  await page.getByRole('button', { name: 'Merge', exact: true }).click();
   await until(
     async () => (await ticketByTitle(title))?.status === 'done',
     'the resolved ticket never merged',
   );
   assert.equal(await mainFile(project.id, 'e2e-review.txt'), 'review\n');
+});
+
+await scenario('activity: a session log Emberline cannot read is said, not hidden', async (page) => {
+  const title = 'Speak another dialect [e2e:garbled]';
+  await startTicket(page, await addTicket(page, title));
+  await seeInColumn(page, title, 'review');
+  await openChanges(page, title);
+  await page.getByRole('link', { name: 'Activity', exact: true }).click();
+  await page.getByRole('status').filter({ hasText: "can't be shown" }).waitFor();
+  await page.getByRole('link', { name: 'Terminal', exact: true }).click();
+  await page.locator('.xterm').waitFor();
+  await mergeRun(page, title);
+  await seeInColumn(page, title, 'done');
 });
 
 await scenario('quota: a usage limit pauses the run and it resumes by itself', async (page) => {

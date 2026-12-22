@@ -6,7 +6,7 @@ import { api } from './api';
 import type * as ApiModule from './api';
 import { apiRoutes, cleanup, click, deferred, getButton, renderDom, typeInto, waitFor } from './domRender';
 import { BoardPage } from './pages/BoardPage';
-import { LiveBrowserPage } from './pages/LiveBrowserPage';
+import { BrowserView } from './components/code/BrowserView';
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiModule>()),
@@ -145,7 +145,7 @@ describe('BoardPage filtering, loading, and error recovery', () => {
   });
 });
 
-describe('LiveBrowserPage missing-project and error states', () => {
+describe('BrowserView missing-project and error states', () => {
   it('renders an actionable empty state instead of hanging when the project is missing', async () => {
     vi.mocked(api).mockImplementation(
       apiRoutes({
@@ -154,7 +154,7 @@ describe('LiveBrowserPage missing-project and error states', () => {
       }),
     );
 
-    await renderDom(createElement(LiveBrowserPage, { projectId: 'missing' }), {
+    await renderDom(createElement(BrowserView, { projectId: 'missing' }), {
       path: '/projects/missing/browser',
     });
 

@@ -27,9 +27,18 @@ export interface MoreMenuProps {
   ariaLabel?: string;
   align?: 'left' | 'right';
   className?: string;
+  /** Shows the dots alone, for a menu on every row of a list; needs `ariaLabel`. */
+  compact?: boolean;
 }
 
-export function MoreMenu({ items, label = 'More', ariaLabel, align = 'right', className }: MoreMenuProps) {
+export function MoreMenu({
+  items,
+  label = 'More',
+  ariaLabel,
+  align = 'right',
+  className,
+  compact = false,
+}: MoreMenuProps) {
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -133,7 +142,7 @@ export function MoreMenu({ items, label = 'More', ariaLabel, align = 'right', cl
       <button
         ref={triggerRef}
         type="button"
-        className={`btn btn-sm ui-more-trigger${open ? ' active' : ''}`}
+        className={`${compact ? 'icon-btn' : 'btn btn-sm'} ui-more-trigger${open ? ' active' : ''}`}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -142,7 +151,7 @@ export function MoreMenu({ items, label = 'More', ariaLabel, align = 'right', cl
         onKeyDown={handleTriggerKeyDown}
       >
         <MoreHorizontal className="icon" aria-hidden="true" />
-        <span>{label}</span>
+        {!compact && <span>{label}</span>}
       </button>
       {open && (
         <div

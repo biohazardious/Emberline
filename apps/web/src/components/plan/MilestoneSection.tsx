@@ -66,6 +66,7 @@ export function MilestoneSection({
         )}
         {removable && (
           <MoreMenu
+            compact
             ariaLabel={`More for ${milestone.title}`}
             items={[
               {

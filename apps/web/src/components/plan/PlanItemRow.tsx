@@ -95,7 +95,7 @@ export function PlanItemRow({
             {plan.busy === item.id ? 'Starting…' : 'Start'}
           </button>
         )}
-        <MoreMenu items={more} ariaLabel={`More for ${item.title}`} />
+        <MoreMenu compact items={more} ariaLabel={`More for ${item.title}`} />
       </div>
       {choosing && (
         <AgentChoice

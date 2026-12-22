@@ -163,9 +163,9 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
       : []),
     {
       id: 'browser',
-      label: 'Open browser',
+      label: 'See the app in the browser',
       icon: <Globe className="icon" aria-hidden />,
-      onSelect: () => navigate(projectPath(run.projectId, 'code', { view: 'browser' })),
+      onSelect: () => navigate(projectPath(run.projectId, 'code', { view: 'browser', target: run.id })),
     },
     ...(stoppable
       ? [

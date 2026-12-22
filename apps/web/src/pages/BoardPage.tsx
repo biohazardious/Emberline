@@ -225,7 +225,7 @@ export function BoardPage({ projectId }: { projectId: string }) {
   };
 
   return (
-    <div className="board-page">
+    <div className="page-fill">
       <BoardHeaderSection ctx={ctx} />
 
       <QuotaPanel compact />

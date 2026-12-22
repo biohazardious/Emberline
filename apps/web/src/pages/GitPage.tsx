@@ -61,7 +61,7 @@ export function GitPage({ projectId }: { projectId: string }) {
   };
 
   return (
-    <div className="board-page git-page">
+    <div className="page-fill git-page">
       <PageHeader title="Git" meta={project && <span className="muted">{project.name}</span>} />
       {data === undefined ? (
         <SectionState

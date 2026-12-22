@@ -27,7 +27,8 @@ const M6_CSS_FILES = [
   'components/settings/settings-sections.css',
   'components/sidebar/sidebar.css',
   'components/wizard/wizard-ux.css',
-  'pages/build-outputs-ux.css',
+  'components/code/builds.css',
+  'components/run/run-files.css',
   'pages/dashboard-ux.css',
 ] as const;
 

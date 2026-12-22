@@ -8,10 +8,11 @@ import { runPath } from '../../projectPaths';
 import { unreadableText } from '../../runTurns';
 import { useNow } from '../../time';
 import { ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
-import { BuildOutputsList, LastScreen } from '../RunOutcome';
+import { LastScreen } from '../RunOutcome';
 import { Disclosure } from '../ui/Disclosure';
 import { AttemptChain } from './AttemptChain';
 import { RunEventTimeline } from './RunEventTimeline';
+import { RunFiles } from './RunFiles';
 import { TurnCard } from './TurnCard';
 
 /** How often Activity reads on while the agent works. */
@@ -117,7 +118,7 @@ export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryRes
             )}
           </>
         )}
-        <BuildOutputsList runId={run.id} refreshKey={run.stateChangedAt} />
+        <RunFiles runId={run.id} refreshKey={run.stateChangedAt} />
         {detail.data?.lastScreen && <LastScreen text={detail.data.lastScreen} />}
         {!timeline.isPending && (
           <Disclosure label="Event log">

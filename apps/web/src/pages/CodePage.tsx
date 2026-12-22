@@ -9,10 +9,12 @@ import { projectPath } from '../projectPaths';
 const CodeExplorerPage = lazy(() =>
   import('./CodeExplorerPage').then((m) => ({ default: m.CodeExplorerPage })),
 );
-const BuildOutputsPage = lazy(() =>
-  import('./BuildOutputsPage').then((m) => ({ default: m.BuildOutputsPage })),
+const BuildsView = lazy(() =>
+  import('../components/code/BuildsView').then((m) => ({ default: m.BuildsView })),
 );
-const LiveBrowserPage = lazy(() => import('./LiveBrowserPage').then((m) => ({ default: m.LiveBrowserPage })));
+const BrowserView = lazy(() =>
+  import('../components/code/BrowserView').then((m) => ({ default: m.BrowserView })),
+);
 
 const CODE_VIEWS = [
   { id: 'files', label: 'Files' },
@@ -41,8 +43,8 @@ export function CodePage({ projectId }: { projectId: string }) {
     >
       <Suspense fallback={<div aria-busy="true" />}>
         {view === 'files' && <CodeExplorerPage projectId={projectId} />}
-        {view === 'builds' && <BuildOutputsPage projectId={projectId} />}
-        {view === 'browser' && <LiveBrowserPage projectId={projectId} />}
+        {view === 'builds' && <BuildsView projectId={projectId} />}
+        {view === 'browser' && <BrowserView projectId={projectId} />}
         {project && (view === 'preview' || view === 'worktrees') && (
           <ProjectWorkspaceView project={project} view={view} />
         )}

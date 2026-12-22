@@ -4,9 +4,8 @@ import {
   clampQuotaGb,
   filterOutputs,
   formatBytes,
-  outputGroup,
+  outputKind,
   outputPath,
-  outputsBadge,
   usageFraction,
   usageText,
 } from './buildOutputs';
@@ -30,24 +29,24 @@ const out = (overrides: Partial<ProjectBuildOutput> = {}): ProjectBuildOutput =>
   ...overrides,
 });
 
-describe('outputGroup', () => {
+describe('outputKind', () => {
   it.each([
-    ['app.apk', 'android'],
-    ['App.AAB', 'android'],
-    ['setup.exe', 'installer'],
-    ['x.msi', 'installer'],
-    ['x.dmg', 'installer'],
-    ['x.deb', 'installer'],
-    ['x.AppImage', 'installer'],
-    ['x.ipa', 'installer'],
-    ['fw.hex', 'firmware'],
-    ['fw.UF2', 'firmware'],
-    ['fw.elf', 'firmware'],
-    ['fw.bin', 'firmware'],
-    ['readme', 'other'],
-    ['thing.zip', 'other'],
+    ['app.apk', 'Android app'],
+    ['App.AAB', 'Android app'],
+    ['setup.exe', 'Installer'],
+    ['x.msi', 'Installer'],
+    ['x.dmg', 'Installer'],
+    ['x.deb', 'Installer'],
+    ['x.AppImage', 'Installer'],
+    ['x.ipa', 'Installer'],
+    ['fw.hex', 'Firmware'],
+    ['fw.UF2', 'Firmware'],
+    ['fw.elf', 'Firmware'],
+    ['fw.bin', 'Firmware'],
+    ['readme', 'Other'],
+    ['thing.zip', 'Other'],
   ])('%s is %s', (name, group) => {
-    expect(outputGroup(name)).toBe(group);
+    expect(outputKind(name)).toBe(group);
   });
 });
 
@@ -82,33 +81,20 @@ describe('filterOutputs', () => {
     out({ id: 'o3', name: 'fw.hex', runId: 'run-2', ticketId: null, ticketKey: null, ticketTitle: null }),
   ];
   it('keeps everything with no filter', () => {
-    expect(filterOutputs(list, { group: 'all', query: '', runIds: null })).toHaveLength(3);
+    expect(filterOutputs(list, { query: '', runIds: null })).toHaveLength(3);
   });
-  it('filters by group', () => {
-    expect(filterOutputs(list, { group: 'firmware', query: '', runIds: null }).map((o) => o.id)).toEqual([
-      'o3',
-    ]);
+  it('filters by kind', () => {
+    expect(filterOutputs(list, { query: 'firmware', runIds: null }).map((o) => o.id)).toEqual(['o3']);
   });
   it('searches name, ticket key and title case-insensitively', () => {
-    expect(filterOutputs(list, { group: 'all', query: 'SETUP', runIds: null }).map((o) => o.id)).toEqual([
-      'o2',
-    ]);
-    expect(filterOutputs(list, { group: 'all', query: 'emb-7', runIds: null }).map((o) => o.id)).toEqual([
-      'o1',
-    ]);
-    expect(filterOutputs(list, { group: 'all', query: 'installer', runIds: null }).map((o) => o.id)).toEqual([
-      'o2',
-    ]);
+    expect(filterOutputs(list, { query: 'SETUP', runIds: null }).map((o) => o.id)).toEqual(['o2']);
+    expect(filterOutputs(list, { query: 'emb-7', runIds: null }).map((o) => o.id)).toEqual(['o1']);
+    expect(filterOutputs(list, { query: 'Installer', runIds: null }).map((o) => o.id)).toEqual(['o2']);
   });
   it('filters by run, matching every run of its handoff chain', () => {
-    expect(filterOutputs(list, { group: 'all', query: '', runIds: ['run-2'] }).map((o) => o.id)).toEqual([
-      'o2',
-      'o3',
-    ]);
-    expect(
-      filterOutputs(list, { group: 'all', query: '', runIds: ['run-3', 'run-1'] }).map((o) => o.id),
-    ).toEqual(['o1']);
-    expect(filterOutputs(list, { group: 'all', query: '', runIds: [] })).toEqual([]);
+    expect(filterOutputs(list, { query: '', runIds: ['run-2'] }).map((o) => o.id)).toEqual(['o2', 'o3']);
+    expect(filterOutputs(list, { query: '', runIds: ['run-3', 'run-1'] }).map((o) => o.id)).toEqual(['o1']);
+    expect(filterOutputs(list, { query: '', runIds: [] })).toEqual([]);
   });
 });
 
@@ -120,23 +106,6 @@ describe('clampQuotaGb', () => {
     expect(clampQuotaGb('7.3')).toBe(7.3);
     expect(clampQuotaGb('')).toBe(5);
     expect(clampQuotaGb('abc')).toBe(5);
-  });
-});
-
-describe('outputsBadge', () => {
-  it('links to the run-filtered page and pluralises', () => {
-    expect(outputsBadge('p1', 'r 1', { live: 1, archived: 0 })).toEqual({
-      href: '/projects/p1/code?view=builds&run=r+1',
-      label: '1 output',
-    });
-    expect(outputsBadge('p1', 'r1', { live: 3, archived: 1 })?.label).toBe('3 outputs');
-  });
-  it('counts the archived outputs once the worktree has none', () => {
-    expect(outputsBadge('p1', 'r1', { live: 0, archived: 1 })?.label).toBe('1 archived output');
-    expect(outputsBadge('p1', 'r1', { live: 0, archived: 2 })?.label).toBe('2 archived outputs');
-  });
-  it('renders nothing for zero', () => {
-    expect(outputsBadge('p1', 'r1', { live: 0, archived: 0 })).toBeNull();
   });
 });
 

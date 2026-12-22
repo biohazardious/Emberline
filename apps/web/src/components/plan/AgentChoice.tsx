@@ -12,7 +12,7 @@ import { agentName } from '../composer/StartNotice';
 export function agentChoiceText(agent: AgentId, model: AgentModelId): string {
   const known = coerceModelForProvider(agent, model);
   const info = known === 'auto' ? undefined : getModelInfoForProvider(agent, known);
-  return `${agentName(agent)}, ${info?.shortLabel ?? 'automatic model'}`;
+  return `${agentName(agent)}, ${info?.label ?? 'automatic model'}`;
 }
 
 /** Picks the agent and model a planned task starts with. */

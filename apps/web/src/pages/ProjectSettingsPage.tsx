@@ -10,7 +10,7 @@ export function ProjectSettingsPage({ projectId }: { projectId: string }) {
   const projects = useApi<Project[]>('/api/projects', 10_000);
   const project = projects.data?.find((p) => p.id === projectId);
   return (
-    <div className="board-page project-settings-page">
+    <div className="page-fill project-settings-page">
       <PageHeader title="Project settings" meta={project && <span className="muted">{project.name}</span>} />
       {Boolean(projects.error && !projects.data) && (
         <ViewErrorBanner

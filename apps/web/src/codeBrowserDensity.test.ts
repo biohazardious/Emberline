@@ -18,7 +18,7 @@ import type * as ApiModule from './api';
 import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, typeInto, waitFor } from './domRender';
 import { NewTaskContext } from './newTask';
 import { CodeExplorerPage } from './pages/CodeExplorerPage';
-import { LiveBrowserPage } from './pages/LiveBrowserPage';
+import { BrowserView } from './components/code/BrowserView';
 import { visibleWordCount } from './uxDensity';
 
 vi.mock('./api', async (importOriginal) => ({
@@ -148,7 +148,7 @@ describe('AC-6.5 word density budgets for Live browser and Code explorer', () =>
       }),
     );
 
-    const { container } = await renderDom(createElement(LiveBrowserPage, { projectId: 'p1' }), {
+    const { container } = await renderDom(createElement(BrowserView, { projectId: 'p1' }), {
       path: '/projects/p1/browser',
     });
     await waitFor(() => expect(container.textContent).toContain('No browser frame available yet.'));
@@ -159,7 +159,7 @@ describe('AC-6.5 word density budgets for Live browser and Code explorer', () =>
 
     const h1s = container.querySelectorAll('h1');
     expect(h1s).toHaveLength(1);
-    expect(h1s[0]?.textContent).toBe('Live browser');
+    expect(h1s[0]?.textContent).toBe('Browser');
     expect(container.textContent).toContain('Emberline');
     expect(container.textContent).toContain('A Chromium in the runner that agents and you share');
 
@@ -240,7 +240,7 @@ describe('LiveBrowserStudio interactions and progressive disclosure', () => {
       createElement(
         NewTaskContext.Provider,
         { value: (preset) => dispatched.push(preset) },
-        createElement(LiveBrowserPage, { projectId: 'p1' }),
+        createElement(BrowserView, { projectId: 'p1' }),
       ),
       { path: '/projects/p1/browser' },
     );

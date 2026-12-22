@@ -1,13 +1,8 @@
-import type { ReviewComment, ReviewCommentPriority, Run, RunReviewState } from '@emberline/protocol';
+import type { ReviewComment, ReviewCommentPriority, Run } from '@emberline/protocol';
 import { ApiRequestError } from './api';
 
 export const PRIORITY_ORDER: readonly ReviewCommentPriority[] = ['blocking', 'important', 'suggestion'];
 
-const PRIORITY_GROUP_LABEL: Record<ReviewCommentPriority, string> = {
-  blocking: 'Blocking',
-  important: 'Important',
-  suggestion: 'Suggestions',
-};
 const PRIORITY_LABEL: Record<ReviewCommentPriority, string> = {
   blocking: 'Blocking',
   important: 'Important',
@@ -25,21 +20,6 @@ export const INTENT_OPTIONS = (['fix', 'change', 'question', 'approve'] as const
   label: INTENT_LABEL[value],
 }));
 export const PRIORITY_OPTIONS = PRIORITY_ORDER.map((value) => ({ value, label: PRIORITY_LABEL[value] }));
-
-export interface CommentGroup {
-  priority: ReviewCommentPriority;
-  label: string;
-  comments: ReviewComment[];
-}
-
-/** Comments grouped blocking → important → suggestion; empty groups are left out. */
-export function groupByPriority(comments: readonly ReviewComment[]): CommentGroup[] {
-  return PRIORITY_ORDER.map((priority) => ({
-    priority,
-    label: PRIORITY_GROUP_LABEL[priority],
-    comments: comments.filter((c) => c.priority === priority),
-  })).filter((g) => g.comments.length > 0);
-}
 
 export function commentBadges(c: ReviewComment): { intent: string; priority: string } {
   return { intent: INTENT_LABEL[c.intent], priority: PRIORITY_LABEL[c.priority] };
@@ -69,25 +49,6 @@ export function commentActions(c: Pick<ReviewComment, 'status'>): CommentAction[
 }
 
 /**
- * What the blocking banners show, from core's own count (`blockingOpen`, chain-aware): the blocking
- * comments, and apart from them what a new run carried from the previous attempt.
- */
-export function blockingBanner(state: Pick<RunReviewState, 'blockingOpen' | 'carriedBlocking'> | undefined): {
-  comments: number;
-  carried: RunReviewState['carriedBlocking'];
-} {
-  if (!state) return { comments: 0, carried: null };
-  const carried = state.carriedBlocking;
-  return { comments: Math.max(0, state.blockingOpen - (carried?.count ?? 0)), carried };
-}
-
-export function carriedMessage(count: number): string {
-  return count === 1
-    ? "This run carries 1 blocking item from the previous attempt — check it's done"
-    : `This run carries ${count} blocking items from the previous attempt — check they're done`;
-}
-
-/**
  * Unresolved comments whose file is not in the diff any more (it was reverted, or the worktree is
  * gone), by file: they are listed apart so they can still be resolved. None until the diff loaded.
  */
@@ -100,14 +61,6 @@ export function commentsOffDiff(
   return comments
     .filter((c) => c.status !== 'resolved' && !inDiff.has(c.filePath))
     .sort((a, b) => a.filePath.localeCompare(b.filePath) || (a.line ?? 0) - (b.line ?? 0));
-}
-
-export function fileCommentCounts(
-  comments: readonly ReviewComment[],
-  filePath: string,
-): { open: number; blocking: number } {
-  const mine = comments.filter((c) => c.filePath === filePath && c.status !== 'resolved');
-  return { open: mine.length, blocking: mine.filter((c) => c.priority === 'blocking').length };
 }
 
 /** What a send carries from the person's side: new comments plus addressed ones they have not verified. */
@@ -187,15 +140,6 @@ const MARKDOWN_SPECIAL = /[\\`*_{}[\]()#+\-.!|<>~&]/g;
 export function glyphHoverText(c: Pick<ReviewComment, 'priority' | 'body'>): string {
   const body = c.body.replace(/\s+/g, ' ').trim().slice(0, 160);
   return `${c.priority}: ${body.replace(MARKDOWN_SPECIAL, '\\$&')}`;
-}
-
-/**
- * Escape on something a person is writing (a comment, a note): an empty one closes, a written one
- * asks first ("Discard draft?"), and Escape on that question keeps the text. Never dropped silently.
- */
-export function escapeDraft(text: string, confirming: boolean): 'close' | 'confirm' | 'keep' {
-  if (confirming) return 'keep';
-  return text.trim() === '' ? 'close' : 'confirm';
 }
 
 /** Where Request changes can send: a new run from main needs the run's ticket. */

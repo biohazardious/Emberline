@@ -1,41 +1,28 @@
 import type { ProjectBuildOutput } from '@emberline/protocol';
-import { projectPath } from './projectPaths';
 
-export type OutputGroup = 'android' | 'installer' | 'firmware' | 'other';
-export type OutputGroupFilter = OutputGroup | 'all';
-
-export const OUTPUT_GROUPS: { id: OutputGroupFilter; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'android', label: 'APK / AAB' },
-  { id: 'installer', label: 'Installers' },
-  { id: 'firmware', label: 'Firmware' },
-  { id: 'other', label: 'Other' },
-];
-
-const GROUP_BY_EXTENSION: Record<string, OutputGroup> = {
-  '.apk': 'android',
-  '.aab': 'android',
-  '.ipa': 'installer',
-  '.appimage': 'installer',
-  '.deb': 'installer',
-  '.rpm': 'installer',
-  '.snap': 'installer',
-  '.flatpak': 'installer',
-  '.exe': 'installer',
-  '.msi': 'installer',
-  '.dmg': 'installer',
-  '.pkg': 'installer',
-  '.elf': 'firmware',
-  '.hex': 'firmware',
-  '.uf2': 'firmware',
-  '.bin': 'firmware',
+const KIND_BY_EXTENSION: Record<string, string> = {
+  '.apk': 'Android app',
+  '.aab': 'Android app',
+  '.ipa': 'Installer',
+  '.appimage': 'Installer',
+  '.deb': 'Installer',
+  '.rpm': 'Installer',
+  '.snap': 'Installer',
+  '.flatpak': 'Installer',
+  '.exe': 'Installer',
+  '.msi': 'Installer',
+  '.dmg': 'Installer',
+  '.pkg': 'Installer',
+  '.elf': 'Firmware',
+  '.hex': 'Firmware',
+  '.uf2': 'Firmware',
+  '.bin': 'Firmware',
 };
 
-/** The filter chip a file belongs to, from its extension. */
-export function outputGroup(name: string): OutputGroup {
+/** What a file is, from its extension. */
+export function outputKind(name: string): string {
   const dot = name.lastIndexOf('.');
-  if (dot < 0) return 'other';
-  return GROUP_BY_EXTENSION[name.slice(dot).toLowerCase()] ?? 'other';
+  return (dot < 0 ? undefined : KIND_BY_EXTENSION[name.slice(dot).toLowerCase()]) ?? 'Other';
 }
 
 export function formatBytes(bytes: number): string {
@@ -68,7 +55,6 @@ export function usageFraction(usedBytes: number, quotaBytes: number): number {
 }
 
 export interface OutputFilter {
-  group: OutputGroupFilter;
   query: string;
   /** The filtered run and the rest of its handoff chain; null for no run filter. */
   runIds: readonly string[] | null;
@@ -78,9 +64,8 @@ export function filterOutputs(outputs: ProjectBuildOutput[], filter: OutputFilte
   const q = filter.query.trim().toLowerCase();
   return outputs.filter((o) => {
     if (filter.runIds && !filter.runIds.includes(o.runId)) return false;
-    if (filter.group !== 'all' && outputGroup(o.name) !== filter.group) return false;
     if (!q) return true;
-    return [o.name, o.ticketKey, o.ticketTitle].some((v) => v?.toLowerCase().includes(q));
+    return [o.name, outputKind(o.name), o.ticketKey, o.ticketTitle].some((v) => v?.toLowerCase().includes(q));
   });
 }
 
@@ -89,24 +74,6 @@ export function clampQuotaGb(value: string): number {
   const n = Number(value);
   if (value.trim() === '' || !Number.isFinite(n)) return 5;
   return Math.max(0.5, Math.min(1000, n));
-}
-
-/**
- * The outputs badge: where it links and what it says; null when the run has no outputs. Counts the
- * worktree's outputs, or, once there are none there (pruned), what its handoff chain archived.
- */
-export function outputsBadge(
-  projectId: string,
-  runId: string,
-  counts: { live: number; archived: number },
-): { href: string; label: string } | null {
-  const archivedOnly = counts.live <= 0;
-  const count = archivedOnly ? counts.archived : counts.live;
-  if (count <= 0) return null;
-  return {
-    href: projectPath(projectId, 'code', { view: 'builds', run: runId }),
-    label: `${count} ${archivedOnly ? 'archived ' : ''}${count === 1 ? 'output' : 'outputs'}`,
-  };
 }
 
 /** The path to show and copy: on the host when core knows the host mapping, else in the container. */

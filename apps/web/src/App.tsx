@@ -34,7 +34,7 @@ const ProjectSettingsPage = lazy(() =>
 );
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 
-function PageSuspense({ className = 'board-page', children }: { className?: string; children: ReactNode }) {
+function PageSuspense({ className = 'page-fill', children }: { className?: string; children: ReactNode }) {
   return <Suspense fallback={<div className={className} aria-busy="true" />}>{children}</Suspense>;
 }
 

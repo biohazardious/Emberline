@@ -14,7 +14,7 @@ import type * as ApiModule from './api';
 import { GitReleaseTab } from './components/git/GitReleaseTab';
 import { GitStatusStrip } from './components/git/GitStatusStrip';
 import { apiRoutes, cleanup, click, getButton, renderDom, waitFor } from './domRender';
-import { BuildOutputsPage } from './pages/BuildOutputsPage';
+import { BuildsView } from './components/code/BuildsView';
 import { DockerPage } from './pages/DockerPage';
 import { visibleWordCount } from './uxDensity';
 
@@ -341,11 +341,11 @@ describe('AC-6.5 word density budgets: Git, Docker and Build outputs', () => {
       }),
     );
 
-    const view = await renderDom(createElement(BuildOutputsPage, { projectId: 'p1' }));
+    const view = await renderDom(createElement(BuildsView, { projectId: 'p1' }));
     await waitFor(() => expect(view.container.textContent).toContain('app-release.apk'));
 
     const headerEl = view.container.querySelector('.ui-page-header')!;
-    const usageEl = view.container.querySelector('.build-outputs-ux-usage')!;
+    const usageEl = view.container.querySelector('.builds-usage')!;
     const headerWords = visibleWordCount(headerEl) + visibleWordCount(usageEl);
     expect(headerWords).toBeLessThanOrEqual(Math.floor(BUILD_OUTPUTS_HEADER_093_WORDS * BUDGET_RATIO));
 

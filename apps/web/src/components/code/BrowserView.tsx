@@ -1,25 +1,26 @@
 import type { Project, ProjectStatusSummary } from '@emberline/protocol';
-import { Globe } from 'lucide-react';
-import { useState } from 'react';
 import { Link } from 'wouter';
-import { ErrorBoundary, ViewErrorBanner, ViewLoadingState } from '../components/ErrorBoundary';
-import { LiveBrowserStudio } from '../components/LiveBrowserStudio';
-import { HelpHint } from '../components/ui/HelpHint';
-import { PageHeader } from '../components/ui/PageHeader';
-import { useApi } from '../hooks/useApi';
-import '../components/liveBrowser/live-browser.css';
+import { ErrorBoundary, ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
+import { LiveBrowserStudio } from '../LiveBrowserStudio';
+import { HelpHint } from '../ui/HelpHint';
+import { PageHeader } from '../ui/PageHeader';
+import { useQueryParam } from '../../hooks/navigation';
+import { useApi } from '../../hooks/useApi';
+import '../liveBrowser/live-browser.css';
 
-export function LiveBrowserPage({ projectId }: { projectId: string }) {
+export function BrowserView({ projectId }: { projectId: string }) {
   const projectsPoll = useApi<Project[]>('/api/projects', 10_000);
   const statusPoll = useApi<ProjectStatusSummary>(`/api/projects/${projectId}/status`, 5_000);
-  const [targetId, setTargetId] = useState('main');
+  // A run's page opens the browser on that run's own worktree.
+  const [target, setTarget] = useQueryParam('target');
 
   const project = (projectsPoll.data ?? []).find((p) => p.id === projectId);
   const targets = statusPoll.data?.targets ?? [];
+  const targetId = targets.some((t) => t.id === target) ? (target as string) : 'main';
 
   if (projectsPoll.error && !projectsPoll.data) {
     return (
-      <div className="board-page live-browser-page">
+      <div className="page-fill live-browser-page">
         <ViewErrorBanner
           label="Could not load project"
           error={projectsPoll.error}
@@ -31,15 +32,15 @@ export function LiveBrowserPage({ projectId }: { projectId: string }) {
 
   if (projectsPoll.loading && !project) {
     return (
-      <div className="board-page live-browser-page">
-        <ViewLoadingState label="Loading live browser…" />
+      <div className="page-fill live-browser-page">
+        <ViewLoadingState label="Loading the browser…" />
       </div>
     );
   }
 
   if (!project) {
     return (
-      <div className="board-page live-browser-page">
+      <div className="page-fill live-browser-page">
         <div className="empty">
           <p>Project not found.</p>
           <Link href="/projects" className="btn btn-sm">
@@ -51,10 +52,9 @@ export function LiveBrowserPage({ projectId }: { projectId: string }) {
   }
 
   return (
-    <div className="board-page live-browser-page">
+    <div className="page-fill live-browser-page">
       <PageHeader
-        title="Live browser"
-        icon={<Globe className="icon" aria-hidden />}
+        title="Browser"
         meta={
           <>
             <HelpHint topic="live browser">
@@ -69,9 +69,9 @@ export function LiveBrowserPage({ projectId }: { projectId: string }) {
           targets.length > 1 ? (
             <select
               className="input live-browser-target-select"
-              aria-label="Live browser target"
+              aria-label="Show the app of"
               value={targetId}
-              onChange={(e) => setTargetId(e.target.value)}
+              onChange={(e) => setTarget(e.target.value)}
             >
               {targets.map((t) => (
                 <option key={t.id} value={t.id}>

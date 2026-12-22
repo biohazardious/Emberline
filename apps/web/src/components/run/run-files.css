@@ -1,0 +1,49 @@
+/* What a run left behind besides code, below its last turn. */
+
+.run-files {
+  display: grid;
+  gap: 8px;
+}
+
+.run-files h2 {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.run-files ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.run-files li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 4px 0;
+  font-size: 0.82rem;
+}
+
+.run-file-name {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.run-pictures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.run-pictures img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}

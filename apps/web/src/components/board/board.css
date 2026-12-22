@@ -1,13 +1,5 @@
 /* The board: five columns on a wide screen, one list on a phone. */
 
-.board-page {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-height: 0;
-}
-
 .board-header {
   position: relative;
 }
@@ -217,6 +209,14 @@
     padding: 0;
     background: none;
     overflow: visible;
+  }
+
+  .board-col-dot {
+    display: none;
+  }
+
+  .board-col-head {
+    padding: 2px 0;
   }
 
   .board-search {

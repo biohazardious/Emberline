@@ -1,23 +1,23 @@
 /* Build outputs page M6 styles: tokens only, no font-size below 0.8rem, tabular numerals. */
 
-.build-outputs-ux-page {
+.builds-page {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
-.build-outputs-ux-usage {
+.builds-usage {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.build-outputs-ux-usage p {
+.builds-usage p {
   margin: 0;
 }
 
-.build-outputs-ux-meter-line {
+.builds-meter-line {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -25,7 +25,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.build-outputs-ux-meter {
+.builds-meter {
   flex: 1 1 160px;
   max-width: 280px;
   height: 8px;
@@ -36,44 +36,44 @@
   overflow: hidden;
 }
 
-.build-outputs-ux-meter::-webkit-progress-bar {
+.builds-meter::-webkit-progress-bar {
   background: var(--surface-2);
   border-radius: 999px;
 }
 
-.build-outputs-ux-meter::-webkit-progress-value {
+.builds-meter::-webkit-progress-value {
   background: var(--ok);
   border-radius: 999px;
 }
 
-.build-outputs-ux-meter::-moz-progress-bar {
+.builds-meter::-moz-progress-bar {
   background: var(--ok);
   border-radius: 999px;
 }
 
-.build-outputs-ux-meter.warn::-webkit-progress-value {
+.builds-meter.warn::-webkit-progress-value {
   background: var(--warn);
 }
 
-.build-outputs-ux-meter.warn::-moz-progress-bar {
+.builds-meter.warn::-moz-progress-bar {
   background: var(--warn);
 }
 
-.build-outputs-ux-help-copy {
+.builds-help-copy {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.build-outputs-ux-help-copy p {
+.builds-help-copy p {
   margin: 0;
 }
 
-.build-outputs-ux-help-copy code {
+.builds-help-copy code {
   overflow-wrap: anywhere;
 }
 
-.build-outputs-ux-filters {
+.builds-filters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -81,13 +81,7 @@
   gap: 8px;
 }
 
-.build-outputs-ux-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.build-outputs-ux-search {
+.builds-search {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -96,12 +90,12 @@
   color: var(--muted);
 }
 
-.build-outputs-ux-search .input {
+.builds-search .input {
   flex: 1;
   min-width: 0;
 }
 
-.build-outputs-ux-empty {
+.builds-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -111,20 +105,20 @@
   color: var(--muted);
 }
 
-.build-outputs-ux-empty p {
+.builds-empty p {
   margin: 0;
   max-width: 52ch;
   font-size: 0.85rem;
 }
 
-.build-outputs-ux-table {
+.builds-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
 }
 
-.build-outputs-ux-table th {
+.builds-table th {
   text-align: left;
   font-weight: 600;
   color: var(--muted);
@@ -133,13 +127,13 @@
   border-bottom: 1px solid var(--border);
 }
 
-.build-outputs-ux-table td {
+.builds-table td {
   padding: 8px 10px;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
 }
 
-.build-outputs-ux-name-cell {
+.builds-name-cell {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -147,11 +141,11 @@
   overflow-wrap: anywhere;
 }
 
-.build-outputs-ux-origin {
+.builds-origin {
   font-size: 0.8rem;
 }
 
-.build-outputs-ux-actions {
+.builds-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -159,33 +153,33 @@
 }
 
 @media (max-width: 640px) {
-  .build-outputs-ux-search {
+  .builds-search {
     flex-basis: 100%;
   }
 
-  .build-outputs-ux-table thead {
+  .builds-table thead {
     display: none;
   }
 
-  .build-outputs-ux-table,
-  .build-outputs-ux-table tbody,
-  .build-outputs-ux-table tr,
-  .build-outputs-ux-table td {
+  .builds-table,
+  .builds-table tbody,
+  .builds-table tr,
+  .builds-table td {
     display: block;
     width: 100%;
   }
 
-  .build-outputs-ux-table tr {
+  .builds-table tr {
     padding: 10px 0;
     border-bottom: 1px solid var(--border);
   }
 
-  .build-outputs-ux-table td {
+  .builds-table td {
     padding: 3px 0;
     border-bottom: 0;
   }
 
-  .build-outputs-ux-actions {
+  .builds-actions {
     justify-content: flex-start;
     padding-top: 4px;
   }
