@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
-import type {
-  ActiveProjectPreference,
-  GitBranch,
-  GitCommitsPage,
-  GitPageStatus,
-  Project,
-  SystemStatus,
+import {
+  FactorySettings,
+  type ActiveProjectPreference,
+  type GitBranch,
+  type GitCommitsPage,
+  type GitPageStatus,
+  type Project,
+  type SystemStatus,
 } from '@emberline/protocol';
 import { createElement, type FunctionComponent } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -235,7 +236,7 @@ describe('AC-6.6 rendered UX copy & chrome guards', () => {
   it('checks SettingsPage sections, h1 and actions', async () => {
     vi.mocked(api).mockImplementation(
       apiRoutes({
-        'GET /api/factory/settings': () => ({}),
+        'GET /api/factory/settings': () => FactorySettings.parse({}),
         'GET /api/setup/providers': () => ({ providers: [] }),
         'GET /api/usage': () => ({ lanes: [], summary: {} }),
         'GET /api/mcp/servers': () => ({ servers: [] }),
@@ -253,6 +254,8 @@ describe('AC-6.6 rendered UX copy & chrome guards', () => {
     );
 
     await waitFor(() => expect(view.container.querySelector('h1')).not.toBeNull());
+    // The section under the header is checked too, so it has to have its settings.
+    await waitFor(() => expect(view.container.textContent).toContain('Agent for new tasks'));
     assertPageChrome(view.container, 'SettingsPage');
 
     const tabs = Array.from(view.container.querySelectorAll('.settings-nav-list a'));
