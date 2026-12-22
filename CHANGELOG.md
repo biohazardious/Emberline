@@ -4,6 +4,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-22
+
 ### Fixed
 
 - **Pasting into a terminal on a phone**, for example the code of a CLI's sign-in: the keys under the terminal have **Paste**, which opens a field where the phone's own Paste works (also over plain HTTP), and **Enter**.
@@ -881,7 +883,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.11.1...HEAD
+[0.11.1]: https://github.com/biohazardious/emberline/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/biohazardious/emberline/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/biohazardious/emberline/compare/v0.9.3...v0.10.0
 [0.9.3]: https://github.com/biohazardious/emberline/compare/v0.9.2...v0.9.3
