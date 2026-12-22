@@ -130,6 +130,8 @@ await scenario(
     const empty = (route) => route.fulfill({ json: [] });
     await page.route('**/api/runs', empty);
     await page.route('**/api/projects', empty);
+    // Nor does it hear of a run: a late event about one from an earlier check would end the first steps.
+    await page.routeWebSocket('**/api/events', () => undefined);
     await page.goto(`${origin(page)}/`);
     const steps = page.getByRole('region', { name: 'Three steps to your first task' });
     await steps.getByRole('button', { name: 'Add project' }).click();
