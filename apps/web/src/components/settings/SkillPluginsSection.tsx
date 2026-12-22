@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { HelpHint } from '../ui/HelpHint';
 import { SkillPluginRow } from './automation/SkillPluginRow';
 import './settings-sections.css';
+import { t } from '../../i18n';
 
 export function SkillPluginsSection({
   skills,
@@ -42,7 +43,7 @@ export function SkillPluginsSection({
     const entry: SkillPluginEntry = {
       id: slug,
       name: cleanName,
-      description: skillDesc.trim() || 'Custom skill plugin.',
+      description: skillDesc.trim() || t('Custom skill plugin.'),
       icon: '🧩',
       category: skillCategory,
       instructions: cleanInst,
@@ -64,12 +65,14 @@ export function SkillPluginsSection({
     <section className="settings-group" aria-labelledby="skills-heading">
       <header className="settings-group-head settings-group-head-split">
         <div className="settings-group-title-row">
-          <h2 id="skills-heading">Skills</h2>
+          <h2 id="skills-heading">{t('Skills')}</h2>
           <span className="badge mono">
-            {activeSkillCount} of {skills.length} on
+            {t('{activeSkillCount} of {count} on', { activeSkillCount, count: skills.length })}
           </span>
           <HelpHint topic="skills">
-            Enabled domain skills and coding rules are injected into matching specialist personas on launch.
+            {t(
+              'Enabled domain skills and coding rules are injected into matching specialist personas on launch.',
+            )}
           </HelpHint>
         </div>
         <button
@@ -78,7 +81,7 @@ export function SkillPluginsSection({
           aria-expanded={showAddSkill}
           onClick={() => setShowAddSkill((v) => !v)}
         >
-          {showAddSkill ? 'Cancel' : 'Add skill'}
+          {showAddSkill ? t('Cancel') : t('Add skill')}
         </button>
       </header>
 
@@ -86,36 +89,36 @@ export function SkillPluginsSection({
         <div className="settings-add-box">
           <div className="settings-field-grid">
             <label className="field">
-              <span>Skill name</span>
+              <span>{t('Skill name')}</span>
               <input
                 type="text"
                 className="input"
-                placeholder="Hexagonal domain architecture"
+                placeholder={t('Hexagonal domain architecture')}
                 value={skillName}
                 onChange={(e) => setSkillName(e.target.value)}
               />
             </label>
             <label className="field">
-              <span>Category</span>
+              <span>{t('Category')}</span>
               <select
                 className="input"
                 value={skillCategory}
                 onChange={(e) => setSkillCategory(e.target.value as SkillPluginCategory)}
               >
-                <option value="custom">Custom</option>
-                <option value="ui_ux">UI and design</option>
-                <option value="architecture">Architecture and types</option>
-                <option value="security">Security</option>
-                <option value="qa">QA and testing</option>
-                <option value="workflow">Workflow</option>
+                <option value="custom">{t('Custom')}</option>
+                <option value="ui_ux">{t('UI and design')}</option>
+                <option value="architecture">{t('Architecture and types')}</option>
+                <option value="security">{t('Security')}</option>
+                <option value="qa">{t('QA and testing')}</option>
+                <option value="workflow">{t('Workflow')}</option>
               </select>
             </label>
             <label className="field">
-              <span>Description</span>
+              <span>{t('Description')}</span>
               <input
                 type="text"
                 className="input"
-                placeholder="One-line summary"
+                placeholder={t('One-line summary')}
                 value={skillDesc}
                 onChange={(e) => setSkillDesc(e.target.value)}
               />
@@ -123,11 +126,11 @@ export function SkillPluginsSection({
           </div>
 
           <label className="field">
-            <span>Rule text</span>
+            <span>{t('Rule text')}</span>
             <textarea
               className="input mono"
               rows={3}
-              placeholder="Write engineering or design rules for agents to follow…"
+              placeholder={t('Write engineering or design rules for agents to follow…')}
               value={skillInstructions}
               onChange={(e) => setSkillInstructions(e.target.value)}
             />
@@ -140,14 +143,14 @@ export function SkillPluginsSection({
               onClick={handleCreateCustomSkill}
               disabled={!skillName.trim() || !skillInstructions.trim()}
             >
-              Add skill
+              {t('Add skill')}
             </button>
           </div>
         </div>
       )}
 
       {skills.length === 0 ? (
-        <p className="muted small">No skill plugins configured yet.</p>
+        <p className="muted small">{t('No skill plugins configured yet.')}</p>
       ) : (
         <div className="settings-group-rows">
           {skills.map((sk) => (

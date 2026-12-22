@@ -19,6 +19,7 @@ import { errorMessage } from '../../api';
 import { Disclosure } from '../ui/Disclosure';
 import { ReferenceMaterial } from './ReferenceMaterial';
 import { nameProblem, type WizardAction, type WizardState } from './wizardLogic';
+import { t } from '../../i18n';
 
 const ICONS: Record<string, LucideIcon> = {
   Bot,
@@ -49,7 +50,7 @@ export function NameField({
   const problem = state.nameError ?? local;
   return (
     <div className="field">
-      <label htmlFor="wizard-name">Project name</label>
+      <label htmlFor="wizard-name">{t('Project name')}</label>
       <input
         id="wizard-name"
         className="input"
@@ -73,8 +74,9 @@ export function NameField({
 
 const REFERENCE_DOCS_MAX = 40_000;
 
-const VISION_EXAMPLE =
-  'A booking site for a small yoga studio: the weekly class schedule, sign-up for a class, and a simple admin page for the teacher.';
+const VISION_EXAMPLE = t(
+  'A booking site for a small yoga studio: the weekly class schedule, sign-up for a class, and a simple admin page for the teacher.',
+);
 
 export function StepType({ state, dispatch }: { state: WizardState; dispatch: Dispatch<WizardAction> }) {
   const presets = state.appType ? presetsForType(state.appType) : [];
@@ -101,11 +103,13 @@ export function StepType({ state, dispatch }: { state: WizardState; dispatch: Di
       const joined = [state.referenceDocs.trim(), ...parts].filter(Boolean).join('\n\n');
       if (joined.length > REFERENCE_DOCS_MAX)
         setFileError(
-          `Reference docs are limited to ${REFERENCE_DOCS_MAX.toLocaleString()} characters; the end was cut.`,
+          t('Reference docs are limited to {REFERENCE_DOCS_MAX} characters; the end was cut.', {
+            REFERENCE_DOCS_MAX: REFERENCE_DOCS_MAX.toLocaleString(),
+          }),
         );
       dispatch({ type: 'field', field: 'referenceDocs', value: joined.slice(0, REFERENCE_DOCS_MAX) });
     } catch (err) {
-      setFileError(`Couldn't read the file: ${errorMessage(err)}`);
+      setFileError(t("Couldn't read the file: {error}", { error: errorMessage(err) }));
     }
   };
 
@@ -114,7 +118,7 @@ export function StepType({ state, dispatch }: { state: WizardState; dispatch: Di
       <NameField state={state} dispatch={dispatch} autoFocus={!state.name} />
 
       <fieldset className="wizard-fieldset">
-        <legend className="wizard-legend">Project type</legend>
+        <legend className="wizard-legend">{t('Project type')}</legend>
         <div className="wizard-cards wizard-cards-3">
           {PROJECT_TYPES.map((t, i) => {
             const Icon = ICONS[t.icon] ?? Layers;
@@ -137,7 +141,7 @@ export function StepType({ state, dispatch }: { state: WizardState; dispatch: Di
             );
           })}
         </div>
-        <Disclosure label="Details">
+        <Disclosure label={t('Details')}>
           <dl className="wizard-preset-details">
             {PROJECT_TYPES.map((t) => (
               <div key={t.id}>
@@ -151,7 +155,7 @@ export function StepType({ state, dispatch }: { state: WizardState; dispatch: Di
 
       {state.appType && (
         <fieldset className="wizard-fieldset">
-          <legend className="wizard-legend">Preset</legend>
+          <legend className="wizard-legend">{t('Preset')}</legend>
           <div className="wizard-cards wizard-cards-2">
             {presets.map((p) => (
               <label key={p.id} className="wizard-card">
@@ -167,13 +171,13 @@ export function StepType({ state, dispatch }: { state: WizardState; dispatch: Di
               </label>
             ))}
           </div>
-          <Disclosure label="Details">
+          <Disclosure label={t('Details')}>
             <dl className="wizard-preset-details">
               {presets.map((p) => (
                 <div key={p.id}>
                   <dt>{p.label}</dt>
                   <dd>
-                    {p.bestFor}. Trade-off: {p.tradeoff}
+                    {t('{bestFor}. Trade-off: {tradeoff}', { bestFor: p.bestFor, tradeoff: p.tradeoff })}
                   </dd>
                 </div>
               ))}
@@ -183,7 +187,7 @@ export function StepType({ state, dispatch }: { state: WizardState; dispatch: Di
       )}
 
       <div className="field">
-        <label htmlFor="wizard-vision">Vision{required ? ' (required)' : ''}</label>
+        <label htmlFor="wizard-vision">{required ? t('Vision (required)') : t('Vision')}</label>
         <textarea
           id="wizard-vision"
           className="input wizard-textarea"
@@ -197,14 +201,20 @@ export function StepType({ state, dispatch }: { state: WizardState; dispatch: Di
         <div id="wizard-vision-hint" className="wizard-vision-hint muted small">
           <p>
             {required
-              ? `Describe what the product does and for whom (at least ${VISION_MIN_LENGTH} characters${
-                  visionLength < VISION_MIN_LENGTH ? `, ${visionLength} so far` : ''
-                }).`
-              : 'What the product does and for whom.'}
+              ? visionLength < VISION_MIN_LENGTH
+                ? t(
+                    'Describe what the product does and for whom (at least {VISION_MIN_LENGTH} characters, {visionLength} so far).',
+                    { VISION_MIN_LENGTH, visionLength },
+                  )
+                : t(
+                    'Describe what the product does and for whom (at least {VISION_MIN_LENGTH} characters).',
+                    { VISION_MIN_LENGTH },
+                  )
+              : t('What the product does and for whom.')}
           </p>
           {required && (
-            <Disclosure label="Details">
-              <p>Example: {VISION_EXAMPLE}</p>
+            <Disclosure label={t('Details')}>
+              <p>{t('Example: {VISION_EXAMPLE}', { VISION_EXAMPLE })}</p>
             </Disclosure>
           )}
         </div>
@@ -215,9 +225,9 @@ export function StepType({ state, dispatch }: { state: WizardState; dispatch: Di
         open={materialOpen}
         onToggle={(e) => setMaterialOpen(e.currentTarget.open)}
       >
-        <summary>Reference material (optional)</summary>
+        <summary>{t('Reference material (optional)')}</summary>
         <div className="field">
-          <label htmlFor="wizard-ref-docs">Reference material for the agents</label>
+          <label htmlFor="wizard-ref-docs">{t('Reference material for the agents')}</label>
           <textarea
             id="wizard-ref-docs"
             className="input wizard-textarea"
@@ -229,7 +239,7 @@ export function StepType({ state, dispatch }: { state: WizardState; dispatch: Di
           <div className="actions">
             <label className="btn btn-sm wizard-file">
               <Paperclip className="icon" aria-hidden />
-              Attach .md / .txt / .json / .yaml
+              {t('Attach .md / .txt / .json / .yaml')}
               <input
                 type="file"
                 className="wizard-file-input"

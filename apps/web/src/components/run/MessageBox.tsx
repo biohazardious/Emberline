@@ -6,16 +6,17 @@ import { api, errorMessage } from '../../api';
 import { liveKeys } from '../../hooks/liveData';
 import { MoreMenu } from '../ui/MoreMenu';
 import { STAGE_TEMPLATES } from './runEvents';
+import { t } from '../../i18n';
 
 /** Whether the run takes a message: its agent is up, or its session can be continued. */
 export const takesMessage = (run: Run): boolean =>
   (!run.endedAt && run.state !== 'queued' && run.state !== 'starting') || run.resumable;
 
 function placeholder(run: Run): string {
-  if (run.status.reason === 'first_message') return 'Write the first message';
-  if (run.status.kind === 'working') return 'Send a message; the agent reads it after this step';
-  if (run.status.kind === 'done') return 'Continue this task';
-  return 'Ask for a change or a follow-up';
+  if (run.status.reason === 'first_message') return t('Write the first message');
+  if (run.status.kind === 'working') return t('Send a message; the agent reads it after this step');
+  if (run.status.kind === 'done') return t('Continue this task');
+  return t('Ask for a change or a follow-up');
 }
 
 /** A message to the agent at any time. What is typed is kept as a draft until it is sent. */
@@ -86,7 +87,7 @@ export function MessageBox({
           className="input"
           rows={1}
           maxLength={20_000}
-          aria-label="Message to the agent"
+          aria-label={t('Message to the agent')}
           placeholder={placeholder(run)}
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -98,11 +99,11 @@ export function MessageBox({
           }}
         />
         <button type="submit" className="btn btn-sm" disabled={busy || (!text.trim() && !canContinue)}>
-          {busy ? 'Sending…' : text.trim() || !canContinue ? 'Send' : 'Continue'}
+          {busy ? t('Sending…') : text.trim() || !canContinue ? t('Send') : t('Continue')}
         </button>
         <MoreMenu
-          label="Prepared"
-          ariaLabel="Prepared messages"
+          label={t('Prepared')}
+          ariaLabel={t('Prepared messages')}
           items={STAGE_TEMPLATES.map((t) => ({
             id: t.id,
             label: t.label,

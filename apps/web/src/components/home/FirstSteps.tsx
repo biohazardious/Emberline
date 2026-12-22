@@ -5,6 +5,7 @@ import { Link } from 'wouter';
 import { useApi } from '../../hooks/useApi';
 import { useModelEndpoints } from '../../hooks/useSettingsQueries';
 import { settingsPath } from '../settings/sections';
+import { t } from '../../i18n';
 
 /** Whether a run could start now: an agent that is on and signed in, or a model server that answers. */
 export function agentConnected(
@@ -46,37 +47,37 @@ export function FirstSteps({
 
   const steps: Step[] = [
     {
-      title: 'Connect an agent',
-      help: 'Sign in with your subscription or a key, or use a model on a computer of your own.',
+      title: t('Connect an agent'),
+      help: t('Sign in with your subscription or a key, or use a model on a computer of your own.'),
       done: agentConnected(settings.data, servers.data ?? []),
       actions: (main) => (
         <>
           <Link href={settingsPath('providers')} className={main}>
-            Sign in to an agent
+            {t('Sign in to an agent')}
           </Link>
           <Link href={settingsPath('local-models')} className="btn btn-ghost">
-            Use a local model
+            {t('Use a local model')}
           </Link>
         </>
       ),
     },
     {
-      title: 'Add a project',
-      help: 'Clone a repository, use a folder you already have, or start a new one.',
+      title: t('Add a project'),
+      help: t('Clone a repository, use a folder you already have, or start a new one.'),
       done: hasProject,
       actions: (main) => (
         <button id="open-project-wizard" type="button" className={main} onClick={onNewProject}>
-          Add project
+          {t('Add project')}
         </button>
       ),
     },
     {
-      title: 'Start a task',
-      help: 'Describe it in a sentence or two. The agent works in its own branch until you merge.',
+      title: t('Start a task'),
+      help: t('Describe it in a sentence or two. The agent works in its own branch until you merge.'),
       done: false,
       actions: (main) => (
         <button type="button" className={main} disabled={!hasProject} onClick={onNewTask}>
-          New task
+          {t('New task')}
         </button>
       ),
     },
@@ -85,7 +86,7 @@ export function FirstSteps({
 
   return (
     <section className="first-steps" aria-labelledby="first-steps">
-      <h2 id="first-steps">Three steps to your first task</h2>
+      <h2 id="first-steps">{t('Three steps to your first task')}</h2>
       <ol>
         {steps.map((step, i) => (
           <li
@@ -99,7 +100,7 @@ export function FirstSteps({
             <div>
               <h3>
                 {step.title}
-                {step.done && <span className="sr-only"> (done)</span>}
+                {step.done && <span className="sr-only"> {t('(done)')}</span>}
               </h3>
               {!step.done && <p className="muted">{step.help}</p>}
             </div>

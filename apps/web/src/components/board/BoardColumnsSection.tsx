@@ -9,6 +9,7 @@ import { NARROW, useMediaQuery } from '../../hooks/mediaQuery';
 import { ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
 import { SyncResolutionBanner } from '../HoldRecovery';
 import type { BoardCtx, DropTarget } from './boardMeta';
+import { t } from '../../i18n';
 
 /** The board shows this many finished tasks until it is asked for all of them. */
 const DONE_SHOWN = 10;
@@ -76,13 +77,13 @@ export function BoardColumnsSection({
     <>
       {Boolean(projectError && !project) && (
         <ViewErrorBanner
-          label="Could not load project details"
+          label={t('Could not load project details')}
           error={projectError}
           onRetry={onRetryProject}
         />
       )}
       {Boolean(loadError) && (
-        <ViewErrorBanner label="Could not load the tasks" error={loadError} onRetry={onRetry} />
+        <ViewErrorBanner label={t('Could not load the tasks')} error={loadError} onRetry={onRetry} />
       )}
       {error && (
         <div className="banner banner-error" role="alert">
@@ -93,31 +94,36 @@ export function BoardColumnsSection({
       {blockedDrop && (
         <div className="banner banner-warn board-blocked-drop" role="alert">
           <span>
-            {blockingMessage(blockedDrop.count)} on {blockedDrop.ticket.key}. It was not moved to Done.
+            {t('{blockingMessage} on {key}. It was not moved to Done.', {
+              blockingMessage: blockingMessage(blockedDrop.count),
+              key: blockedDrop.ticket.key,
+            })}
           </span>
           <button
             type="button"
             className="btn btn-sm"
             onClick={() => void moveTicket(blockedDrop.ticket, blockedDrop.target, { force: true })}
           >
-            Merge anyway
+            {t('Merge anyway')}
           </button>
           <button type="button" className="btn btn-sm btn-ghost" onClick={clearBlockedDrop}>
-            Cancel
+            {t('Cancel')}
           </button>
         </div>
       )}
       {conflictDrop && (
         <div className="banner banner-warn board-blocked-drop" role="alert">
           <span>
-            {conflictDrop.ticket.key} conflicts with main in {shortFileList(conflictDrop.files)}. Nothing was
-            merged.
+            {t('{key} conflicts with main in {shortFileList}. Nothing was merged.', {
+              key: conflictDrop.ticket.key,
+              shortFileList: shortFileList(conflictDrop.files),
+            })}
           </span>
           <Link href={runPath(conflictDrop.runId, 'changes')} className="btn btn-sm">
-            Open run
+            {t('Open run')}
           </Link>
           <button type="button" className="btn btn-sm btn-ghost" onClick={clearConflictDrop}>
-            Dismiss
+            {t('Dismiss')}
           </button>
         </div>
       )}
@@ -129,10 +135,10 @@ export function BoardColumnsSection({
             className="btn btn-sm"
             onClick={() => void moveTicket(missingDrop.ticket, missingDrop.target, { skipMerge: true })}
           >
-            Move to Done without merging
+            {t('Move to Done without merging')}
           </button>
           <button type="button" className="btn btn-sm btn-ghost" onClick={clearMissingDrop}>
-            Cancel
+            {t('Cancel')}
           </button>
         </div>
       )}
@@ -148,18 +154,18 @@ export function BoardColumnsSection({
       )}
 
       {loading && !tickets ? (
-        <ViewLoadingState label="Loading tasks…" />
+        <ViewLoadingState label={t('Loading tasks…')} />
       ) : !tickets && !loadError ? (
         <div className="empty">
-          <p>This project has no tasks yet.</p>
+          <p>{t('This project has no tasks yet.')}</p>
         </div>
       ) : (
         <>
           {filterActive && filteredCount === 0 && (tickets?.length ?? 0) > 0 && (
             <div className="empty board-filter-empty">
-              <p>No task matches the filter.</p>
+              <p>{t('No task matches the filter.')}</p>
               <button type="button" className="btn btn-sm" onClick={() => updateFilter('')}>
-                Clear filter
+                {t('Clear filter')}
               </button>
             </div>
           )}
@@ -206,10 +212,14 @@ export function BoardColumnsSection({
                       <button
                         type="button"
                         className="btn btn-xs btn-ghost board-col-select"
-                        aria-label={`${bulkSelection.columnSelected(list.map((t) => t.id)) ? 'Unselect' : 'Select'} every shown task in ${col.label}`}
+                        aria-label={
+                          bulkSelection.columnSelected(list.map((t) => t.id))
+                            ? t('Unselect every shown task in {label}', { label: col.label })
+                            : t('Select every shown task in {label}', { label: col.label })
+                        }
                         onClick={() => bulkSelection.toggleColumn(list.map((t) => t.id))}
                       >
-                        {bulkSelection.columnSelected(list.map((t) => t.id)) ? 'None' : 'All'}
+                        {bulkSelection.columnSelected(list.map((t) => t.id)) ? t('None') : t('All')}
                       </button>
                     )}
                     <span className="board-count">
@@ -255,12 +265,12 @@ export function BoardColumnsSection({
                   </ol>
                   {list.length < whole.length && (
                     <button type="button" className="btn btn-sm btn-ghost" onClick={() => setAllDone(true)}>
-                      Show all {whole.length}
+                      {t('Show all {count}', { count: whole.length })}
                     </button>
                   )}
                   {list.length === 0 && !isTarget && (
                     <p className="board-empty">
-                      {filterActive && totalInCol > 0 ? 'No matching task' : col.hint}
+                      {filterActive && totalInCol > 0 ? t('No matching task') : col.hint}
                     </p>
                   )}
                 </section>

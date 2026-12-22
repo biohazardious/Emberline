@@ -7,6 +7,7 @@ import './settings-sections.css';
 import { isMcpDraftDirty, mcpDraftFrom } from './settingsDraft';
 import { SkillPluginsSection } from './SkillPluginsSection';
 import type { SettingsForm } from './useSettingsForm';
+import { t, tx } from '../../i18n';
 
 /** The tools and instructions agents get. Edited as a whole, then saved. */
 export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }: { form: SettingsForm }) {
@@ -59,7 +60,7 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
     const entry: McpServerEntry = {
       id: slug,
       name: cleanName,
-      description: mcpDesc.trim() || 'Custom user-configured MCP tool server.',
+      description: mcpDesc.trim() || t('Custom user-configured MCP tool server.'),
       icon: '🔌',
       transport: mcpTransport,
       command: mcpTransport === 'stdio' ? mcpCommand.trim() : '',
@@ -86,13 +87,15 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
       <section className="settings-group" aria-labelledby="mcp-servers-heading">
         <header className="settings-group-head settings-group-head-split">
           <div className="settings-group-title-row">
-            <h2 id="mcp-servers-heading">MCP servers</h2>
+            <h2 id="mcp-servers-heading">{t('MCP servers')}</h2>
             <span className="badge mono">
-              {activeMcpCount} of {servers.length} on
+              {t('{activeMcpCount} of {count} on', { activeMcpCount, count: servers.length })}
             </span>
-            <HelpHint topic="MCP servers">
-              Active MCP servers are wired into <code>--mcp-config</code> and pre-authorized in autonomous
-              runs.
+            <HelpHint topic={t('MCP servers')}>
+              {tx(
+                'Active MCP servers are wired into <code>--mcp-config</code> and pre-authorized in autonomous runs.',
+                { code: <code /> },
+              )}
             </HelpHint>
           </div>
           <button
@@ -101,7 +104,7 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
             aria-expanded={showAddMcp}
             onClick={() => setShowAddMcp((v) => !v)}
           >
-            {showAddMcp ? 'Cancel' : 'Add server'}
+            {showAddMcp ? t('Cancel') : t('Add server')}
           </button>
         </header>
 
@@ -109,17 +112,17 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
           <div className="settings-add-box">
             <div className="settings-field-grid">
               <label className="field">
-                <span>Server name</span>
+                <span>{t('Server name')}</span>
                 <input
                   type="text"
                   className="input"
-                  placeholder="Stripe"
+                  placeholder={t('Stripe')}
                   value={mcpName}
                   onChange={(e) => setMcpName(e.target.value)}
                 />
               </label>
               <label className="field">
-                <span>Server ID</span>
+                <span>{t('Server ID')}</span>
                 <input
                   type="text"
                   className="input mono"
@@ -129,15 +132,15 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
                 />
               </label>
               <label className="field">
-                <span>Transport</span>
+                <span>{t('Transport')}</span>
                 <select
                   className="input"
                   value={mcpTransport}
                   onChange={(e) => setMcpTransport(e.target.value as McpServerTransport)}
                 >
-                  <option value="stdio">stdio</option>
-                  <option value="sse">sse</option>
-                  <option value="http">http</option>
+                  <option value="stdio">{t('stdio')}</option>
+                  <option value="sse">{t('sse')}</option>
+                  <option value="http">{t('http')}</option>
                 </select>
               </label>
             </div>
@@ -145,21 +148,21 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
             {mcpTransport === 'stdio' ? (
               <div className="settings-stdio-grid">
                 <label className="field">
-                  <span>Command</span>
+                  <span>{t('Command')}</span>
                   <input
                     type="text"
                     className="input mono"
-                    placeholder="npx"
+                    placeholder={t('npx')}
                     value={mcpCommand}
                     onChange={(e) => setMcpCommand(e.target.value)}
                   />
                 </label>
                 <label className="field">
-                  <span>Arguments</span>
+                  <span>{t('Arguments')}</span>
                   <input
                     type="text"
                     className="input mono"
-                    placeholder="-y @upstash/context7-mcp"
+                    placeholder={t('-y @upstash/context7-mcp')}
                     value={mcpArgs}
                     onChange={(e) => setMcpArgs(e.target.value)}
                   />
@@ -167,7 +170,7 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
               </div>
             ) : (
               <label className="field">
-                <span>Endpoint URL</span>
+                <span>{t('Endpoint URL')}</span>
                 <input
                   type="url"
                   className="input mono"
@@ -179,7 +182,7 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
             )}
 
             <label className="field">
-              <span>Environment variables</span>
+              <span>{t('Environment variables')}</span>
               <textarea
                 className="input mono"
                 rows={2}
@@ -190,11 +193,11 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
             </label>
 
             <label className="field">
-              <span>Description</span>
+              <span>{t('Description')}</span>
               <input
                 type="text"
                 className="input"
-                placeholder="Tools provided to agents"
+                placeholder={t('Tools provided to agents')}
                 value={mcpDesc}
                 onChange={(e) => setMcpDesc(e.target.value)}
               />
@@ -207,14 +210,14 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
                 onClick={handleCreateCustomMcp}
                 disabled={!mcpName.trim()}
               >
-                Add server
+                {t('Add server')}
               </button>
             </div>
           </div>
         )}
 
         {servers.length === 0 ? (
-          <p className="muted small">No MCP tool servers registered yet.</p>
+          <p className="muted small">{t('No MCP tool servers registered yet.')}</p>
         ) : (
           <div className="settings-group-rows">
             {servers.map((srv) => (

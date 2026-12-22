@@ -2,6 +2,7 @@ import type { ReviewCommentIntent, ReviewCommentPriority } from '@emberline/prot
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { INTENT_OPTIONS, PRIORITY_OPTIONS } from '../../reviewComments';
 import { type CommentDraft, type DraftPlace, loadCommentDraft, saveCommentDraft } from '../../reviewDrafts';
+import { t } from '../../i18n';
 
 interface Props {
   runId: string;
@@ -41,20 +42,22 @@ export function CommentComposer({ runId, place, busy, onSubmit, onClose }: Props
   };
   const where =
     place.target === 'file'
-      ? 'the whole file'
-      : `line ${place.target.line}${place.target.side === 'original' ? ' of the old version' : ''}`;
+      ? t('the whole file')
+      : place.target.side === 'original'
+        ? t('line {line} of the old version', { line: place.target.line })
+        : t('line {line}', { line: place.target.line });
 
   return (
     <form
       className="comment-composer"
-      aria-label={`Comment on ${where}`}
+      aria-label={t('Comment on {where}', { where })}
       onKeyDown={onKeyDown}
       onSubmit={(e) => {
         e.preventDefault();
         submit();
       }}
     >
-      <label htmlFor="comment-body">Comment on {where}</label>
+      <label htmlFor="comment-body">{t('Comment on {where}', { where })}</label>
       <textarea
         id="comment-body"
         ref={areaRef}
@@ -62,13 +65,13 @@ export function CommentComposer({ runId, place, busy, onSubmit, onClose }: Props
         rows={3}
         value={draft.body}
         maxLength={10_000}
-        placeholder="What should the agent change?"
+        placeholder={t('What should the agent change?')}
         onChange={(e) => setDraft({ body: e.target.value })}
       />
       <div className="comment-composer-controls">
         <select
           className="input"
-          aria-label="Kind"
+          aria-label={t('Kind')}
           value={draft.intent}
           onChange={(e) => setDraft({ intent: e.target.value as ReviewCommentIntent })}
         >
@@ -80,7 +83,7 @@ export function CommentComposer({ runId, place, busy, onSubmit, onClose }: Props
         </select>
         <select
           className="input"
-          aria-label="Priority"
+          aria-label={t('Priority')}
           value={draft.priority}
           onChange={(e) => setDraft({ priority: e.target.value as ReviewCommentPriority })}
         >
@@ -91,7 +94,7 @@ export function CommentComposer({ runId, place, busy, onSubmit, onClose }: Props
           ))}
         </select>
         <button type="submit" className="btn btn-sm btn-primary" disabled={!written || busy}>
-          Add comment
+          {t('Add comment')}
         </button>
         <button
           type="button"
@@ -101,7 +104,7 @@ export function CommentComposer({ runId, place, busy, onSubmit, onClose }: Props
             onClose();
           }}
         >
-          {written ? 'Discard' : 'Cancel'}
+          {written ? t('Discard') : t('Cancel')}
         </button>
       </div>
     </form>

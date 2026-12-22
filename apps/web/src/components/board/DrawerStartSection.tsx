@@ -4,6 +4,7 @@ import { StartNotice, useStartCheck } from '../composer/StartNotice';
 import { modeHint, PermissionModePicker } from '../PermissionModePicker';
 import { PersonaPicker } from '../PersonaBadge';
 import { Disclosure } from '../ui/Disclosure';
+import { t } from '../../i18n';
 
 /** Starting the task: who works on it, and what it still waits for. */
 export function DrawerStartSection({
@@ -35,12 +36,12 @@ export function DrawerStartSection({
   const blocked = ticket.blockedBy.length > 0;
   const overlap = overlapWaitingFor(ticket);
   return (
-    <section className="drawer-section" aria-label="Start">
-      <Disclosure label="Options">
+    <section className="drawer-section" aria-label={t('Start')}>
+      <Disclosure label={t('Options')}>
         <div className="drawer-advanced">
-          <span className="drawer-label">Persona</span>
+          <span className="drawer-label">{t('Persona')}</span>
           <PersonaPicker value={persona} onChange={onPersona} />
-          <span className="drawer-label">Permission mode</span>
+          <span className="drawer-label">{t('Permission mode')}</span>
           <PermissionModePicker value={permissionMode} onChange={onPermissionMode} />
           <p className="muted small">{modeHint(permissionMode)}</p>
         </div>
@@ -49,7 +50,7 @@ export function DrawerStartSection({
       <div className="run-form-foot">
         {blocked ? (
           <span className="muted small" role={confirming ? 'alert' : undefined}>
-            {confirming ? 'Still waiting for ' : 'Waiting for '}
+            {confirming ? t('Still waiting for ') : t('Waiting for ')}
             {ticket.blockedBy.map((b) => b.key).join(', ')}.
           </span>
         ) : overlap ? (
@@ -64,7 +65,13 @@ export function DrawerStartSection({
           disabled={disabled}
           onClick={onStart}
         >
-          {busy ? 'Starting…' : confirming && blocked ? 'Start anyway' : again ? 'Start a new run' : 'Start'}
+          {busy
+            ? t('Starting…')
+            : confirming && blocked
+              ? t('Start anyway')
+              : again
+                ? t('Start a new run')
+                : t('Start')}
         </button>
       </div>
     </section>

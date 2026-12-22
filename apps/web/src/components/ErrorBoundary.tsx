@@ -1,6 +1,7 @@
 import { LoaderCircle, RefreshCw, RotateCw, TriangleAlert } from 'lucide-react';
 import { Component, type ErrorInfo, type ReactNode, useState } from 'react';
 import { errorMessage } from '../api';
+import { t } from '../i18n';
 
 const CHUNK_LOAD_PATTERNS = [
   /failed to fetch dynamically imported module/i,
@@ -65,7 +66,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     const chunkError = isChunkLoadError(error);
     const heading =
       this.props.title ??
-      (chunkError ? 'Could not load this view bundle' : 'This view ran into an unexpected error');
+      (chunkError ? t('Could not load this view bundle') : t('This view ran into an unexpected error'));
     const detail = errorMessage(error);
 
     return (
@@ -83,8 +84,12 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               <h2 className="error-boundary-title">{heading}</h2>
               <p className="muted small error-boundary-sub">
                 {chunkError
-                  ? 'A newer Emberline build may be live or the connection dropped while loading this module.'
-                  : 'The rest of Emberline is unaffected. You can retry rendering this view or reload the app.'}
+                  ? t(
+                      'A newer Emberline build may be live or the connection dropped while loading this module.',
+                    )
+                  : t(
+                      'The rest of Emberline is unaffected. You can retry rendering this view or reload the app.',
+                    )}
               </p>
             </div>
           </div>
@@ -95,14 +100,14 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               className={`btn btn-sm${chunkError ? '' : ' btn-primary'}`}
               onClick={this.handleReset}
             >
-              <RotateCw className="icon" aria-hidden /> Try again
+              <RotateCw className="icon" aria-hidden /> {t('Try again')}
             </button>
             <button
               type="button"
               className={`btn btn-sm${chunkError ? ' btn-primary' : ' btn-ghost'}`}
               onClick={this.handleReload}
             >
-              <RefreshCw className="icon" aria-hidden /> Reload page
+              <RefreshCw className="icon" aria-hidden /> {t('Reload page')}
             </button>
           </div>
         </div>
@@ -150,7 +155,7 @@ export function ViewErrorBanner({
       {onRetry && (
         <button type="button" className="btn btn-sm" disabled={retrying} onClick={() => void retry()}>
           <RefreshCw className={`icon${retrying ? ' icon-spin' : ''}`} aria-hidden />
-          {retrying ? 'Retrying…' : 'Retry'}
+          {retrying ? t('Retrying…') : t('Retry')}
         </button>
       )}
     </div>
@@ -159,7 +164,7 @@ export function ViewErrorBanner({
 
 /** Consistent loading surface for views awaiting their initial query payload. */
 export function ViewLoadingState({
-  label = 'Loading…',
+  label = t('Loading…'),
   compact = false,
 }: {
   label?: string;

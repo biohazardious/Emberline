@@ -1,37 +1,43 @@
 import type { ForgeOwner, RepositoryStatus } from '@emberline/protocol';
 import { ApiRequestError } from './api';
 import { PROVIDER_LABEL } from './forgeAccounts';
+import { t } from './i18n';
 
-const NOT_GIT = 'This project folder is not a git repository.';
-const commits = (n: number) => `${n} commit${n === 1 ? '' : 's'}`;
+const NOT_GIT = t('This project folder is not a git repository.');
+const commits = (n: number) => (n === 1 ? t('{n} commit', { n }) : t('{n} commits', { n }));
 
 export function mainStateText(s: RepositoryStatus): string {
   if (!s.isGitRepo) return NOT_GIT;
   switch (s.mainState) {
     case 'no_remote':
-      return 'No remote yet';
+      return t('No remote yet');
     case 'unpublished':
-      return 'Not published yet';
+      return t('Not published yet');
     case 'up_to_date':
-      return 'Up to date';
+      return t('Up to date');
     case 'ahead':
-      return `${commits(s.ahead ?? 0)} not pushed`;
+      return t('{commits} not pushed', { commits: commits(s.ahead ?? 0) });
     case 'behind':
     case 'diverged':
       return s.behind
-        ? `Remote has ${commits(s.behind)} main doesn't have`
-        : "Remote has commits main doesn't have";
+        ? t("Remote has {commits} main doesn't have", { commits: commits(s.behind) })
+        : t("Remote has commits main doesn't have");
     default:
-      if (s.remoteError) return `Couldn't read origin: ${s.remoteError}`;
-      return s.checkedAt ? "Couldn't read origin" : 'Not checked yet';
+      if (s.remoteError) return t("Couldn't read origin: {remoteError}", { remoteError: s.remoteError });
+      return s.checkedAt ? t("Couldn't read origin") : t('Not checked yet');
   }
 }
 
 export function accountText(s: RepositoryStatus): { text: string; addAccount: boolean } | null {
   if (!s.originUrl) return null;
   // A forge account's token is for https only; an ssh origin uses Emberline's SSH key (ProjectSshKey).
-  if (s.transport === 'ssh') return { text: 'None: an ssh origin uses the SSH key below', addAccount: false };
-  if (!s.account) return { text: `No forge account for ${s.originHost ?? 'this host'}`, addAccount: true };
+  if (s.transport === 'ssh')
+    return { text: t('None: an ssh origin uses the SSH key below'), addAccount: false };
+  if (!s.account)
+    return {
+      text: t('No forge account for {originHost}', { originHost: s.originHost ?? t('this host') }),
+      addAccount: true,
+    };
   return {
     text: `${PROVIDER_LABEL[s.account.provider]} account ${s.account.username ?? s.originHost ?? ''}`.trim(),
     addAccount: false,
@@ -40,12 +46,16 @@ export function accountText(s: RepositoryStatus): { text: string; addAccount: bo
 
 export function pushMainBlocked(s: RepositoryStatus): string | null {
   if (!s.isGitRepo) return NOT_GIT;
-  if (!s.branch) return 'The main workspace is not on a branch.';
-  if (s.branch !== s.defaultBranch) return `The main workspace is on ${s.branch}, not ${s.defaultBranch}.`;
-  if (!s.hasCommits) return 'Main has no commits yet.';
-  if (!s.originUrl) return 'Connect a repository first.';
-  if (!s.connected) return 'Connect origin under "Connect an existing repository" first.';
-  if (s.mainState === 'up_to_date') return 'Main is up to date.';
+  if (!s.branch) return t('The main workspace is not on a branch.');
+  if (s.branch !== s.defaultBranch)
+    return t('The main workspace is on {branch}, not {defaultBranch}.', {
+      branch: s.branch,
+      defaultBranch: s.defaultBranch,
+    });
+  if (!s.hasCommits) return t('Main has no commits yet.');
+  if (!s.originUrl) return t('Connect a repository first.');
+  if (!s.connected) return t('Connect origin under "Connect an existing repository" first.');
+  if (s.mainState === 'up_to_date') return t('Main is up to date.');
   return null;
 }
 
@@ -55,7 +65,12 @@ export function mainTipText(s: RepositoryStatus): string | null {
 }
 
 export function lastPushText(s: RepositoryStatus): string | null {
-  return s.lastMainPushError ? `Main isn't pushed to ${s.keepPushedBranch}: ${s.lastMainPushError}` : null;
+  return s.lastMainPushError
+    ? t("Main isn't pushed to {keepPushedBranch}: {lastMainPushError}", {
+        keepPushedBranch: s.keepPushedBranch,
+        lastMainPushError: s.lastMainPushError,
+      })
+    : null;
 }
 
 /** Whether the factory works on a branch other than the default branch. */
@@ -64,10 +79,18 @@ export const hasWorkingBranch = (s: RepositoryStatus): boolean => s.workingBranc
 /** Where Keep pushed sends the factory's merges, in one line. */
 export function keepPushedText(s: RepositoryStatus): string {
   if (hasWorkingBranch(s))
-    return `Pushes ${s.workingBranch} after each factory merge; ${s.defaultBranch} is pushed by Promote and Release on the Git page.`;
+    return t(
+      'Pushes {workingBranch} after each factory merge; {defaultBranch} is pushed by Promote and Release on the Git page.',
+      { workingBranch: s.workingBranch, defaultBranch: s.defaultBranch },
+    );
   return s.pushTarget === 'integration_branch'
-    ? `Keep pushed pushes main to ${s.keepPushedBranch} after each merge; you merge that branch into ${s.defaultBranch} on the forge. It is Emberline's branch: pushes only fast-forward it and are never forced.`
-    : `Keep pushed pushes main to ${s.keepPushedBranch} after each merge. It never forces a push.`;
+    ? t(
+        "Keep pushed pushes main to {keepPushedBranch} after each merge; you merge that branch into {defaultBranch} on the forge. It is Emberline's branch: pushes only fast-forward it and are never forced.",
+        { keepPushedBranch: s.keepPushedBranch, defaultBranch: s.defaultBranch },
+      )
+    : t('Keep pushed pushes main to {keepPushedBranch} after each merge. It never forces a push.', {
+        keepPushedBranch: s.keepPushedBranch,
+      });
 }
 
 /** The commit identity in `Name <email>` form. */
@@ -86,9 +109,13 @@ export function ownerAfterLoad(current: string, owners: readonly ForgeOwner[]): 
  */
 export function originCredentialsText(s: RepositoryStatus): string | null {
   if (s.originMasked)
-    return "The remote URL may hold a password (shown as ***), so Connect is left empty: type the repository's address there without it to use the forge account.";
+    return t(
+      "The remote URL may hold a password (shown as ***), so Connect is left empty: type the repository's address there without it to use the forge account.",
+    );
   return s.originHasCredentials
-    ? "The remote URL holds more than the repository's address, such as a user name or token, which is not shown. Connect the clean URL to use the forge account instead."
+    ? t(
+        "The remote URL holds more than the repository's address, such as a user name or token, which is not shown. Connect the clean URL to use the forge account instead.",
+      )
     : null;
 }
 

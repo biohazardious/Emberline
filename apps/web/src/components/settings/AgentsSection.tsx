@@ -14,6 +14,7 @@ import { SettingRow } from '../ui/SettingRow';
 import { SettingsGroup } from './fields';
 import { AgentsView } from './providers/AgentsView';
 import type { SettingsForm } from './useSettingsForm';
+import { t } from '../../i18n';
 
 /** Which agents work here: on or off, installed, signed in, and which one takes new tasks. */
 export function AgentsSection({ form }: { form: SettingsForm }) {
@@ -45,7 +46,13 @@ export function AgentsSection({ form }: { form: SettingsForm }) {
         return;
       }
       setNotice(
-        `${PROVIDER_REGISTRY[providerId].label} CLI ${action} completed${res.tool.version ? ` (${res.tool.version})` : ''}.`,
+        res.tool.version
+          ? t('{label} CLI {action} completed ({version}).', {
+              label: PROVIDER_REGISTRY[providerId].label,
+              action,
+              version: res.tool.version,
+            })
+          : t('{label} CLI {action} completed.', { label: PROVIDER_REGISTRY[providerId].label, action }),
       );
     } catch (err) {
       setError(errorMessage(err));
@@ -68,9 +75,14 @@ export function AgentsSection({ form }: { form: SettingsForm }) {
       toolchainQuery.setData(res.status);
       const errCount = Object.keys(res.errors).length;
       if (errCount > 0) {
-        setError(`Updated ${res.updated.length} CLI(s), ${errCount} failed.`);
+        setError(t('Updated {count} CLI(s), {errCount} failed.', { count: res.updated.length, errCount }));
       } else {
-        setNotice(`Updated ${res.updated.length} active/installed AI CLI(s) in ${res.status.toolsDir}.`);
+        setNotice(
+          t('Updated {count} active/installed AI CLI(s) in {toolsDir}.', {
+            count: res.updated.length,
+            toolsDir: res.status.toolsDir,
+          }),
+        );
       }
     } catch (err) {
       setError(errorMessage(err));
@@ -106,11 +118,11 @@ export function AgentsSection({ form }: { form: SettingsForm }) {
 
   return (
     <>
-      <SettingsGroup title="New tasks">
+      <SettingsGroup title={t('New tasks')}>
         <SettingRow
-          label="Agent for new tasks"
+          label={t('Agent for new tasks')}
           htmlFor="setting-default-agent"
-          summary="You can pick another one on each task."
+          summary={t('You can pick another one on each task.')}
           control={
             <select
               id="setting-default-agent"

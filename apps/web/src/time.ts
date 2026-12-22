@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
+import { t } from './i18n';
 
 /** Compact relative time, e.g. "12s ago", "3h ago". */
 export function timeAgo(iso: string, now = Date.now()): string {
   const seconds = Math.max(0, Math.round((now - Date.parse(iso)) / 1000));
-  if (seconds < 60) return `${seconds}s ago`;
-  if (seconds < 3600) return `${Math.round(seconds / 60)}m ago`;
-  if (seconds < 86_400) return `${Math.round(seconds / 3600)}h ago`;
-  return `${Math.round(seconds / 86_400)}d ago`;
+  if (seconds < 60) return t('{seconds}s ago', { seconds });
+  if (seconds < 3600) return t('{seconds}m ago', { seconds: Math.round(seconds / 60) });
+  if (seconds < 86_400) return t('{seconds}h ago', { seconds: Math.round(seconds / 3600) });
+  return t('{seconds}d ago', { seconds: Math.round(seconds / 86_400) });
 }
 
 /** Re-renders every `ms` so countdowns stay fresh. */
@@ -21,7 +22,9 @@ export function useNow(ms: number): number {
 
 /** When a usage window starts again. The numbers beside it can be older than that moment. */
 export const resetText = (target: string, now: number): string =>
-  Date.parse(target) > now ? `resets in ${formatCountdown(target, now)}` : 'has reset since';
+  Date.parse(target) > now
+    ? t('resets in {countdown}', { countdown: formatCountdown(target, now) })
+    : t('has reset since');
 
 export function formatCountdown(target: string, now: number): string {
   const seconds = Math.max(0, Math.round((Date.parse(target) - now) / 1000));

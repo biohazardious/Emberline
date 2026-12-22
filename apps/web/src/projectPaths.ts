@@ -1,3 +1,4 @@
+import { t } from './i18n';
 /** `/projects/<id>` plus the rest of the path, without query or hash. */
 const PROJECT_PATH = /^\/projects\/([^/?#]+)(\/[^?#]*)?/;
 
@@ -45,10 +46,10 @@ export function resolveActiveProject(
 
 /** The pages an open project has, in the sidebar's order. */
 export const PROJECT_PAGES = [
-  { id: 'tasks', label: 'Tasks' },
-  { id: 'code', label: 'Code' },
+  { id: 'tasks', label: t('Tasks') },
+  { id: 'code', label: t('Code') },
   { id: 'git', label: 'Git' },
-  { id: 'settings', label: 'Project settings' },
+  { id: 'settings', label: t('Project settings') },
 ] as const;
 export type ProjectPage = (typeof PROJECT_PAGES)[number]['id'];
 

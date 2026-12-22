@@ -7,6 +7,7 @@ import { blockingMessage, unmergeableText } from '../../reviewComments';
 import { type MergeOutcome, mergeRun } from '../../runMerge';
 import { toastInfo } from '../../toast';
 import { HoldRecovery, SyncResolutionBanner } from '../HoldRecovery';
+import { t } from '../../i18n';
 
 export interface RunMerge {
   busy: boolean;
@@ -29,7 +30,7 @@ export function useRunMerge(
   // It belongs to the state it was asked in: once the agent goes on, the answer is old.
   const [refused, setRefused] = useState<{ outcome: MergeOutcome; at: string }>();
   const outcome = refused?.at === run.stateChangedAt ? refused.outcome : undefined;
-  const name = ticket?.key ?? 'this run';
+  const name = ticket?.key ?? t('this run');
 
   const act = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -86,7 +87,10 @@ export function useRunMerge(
           <div className="banner banner-warn" role="alert">
             <p>
               {outcome.kind === 'blocked'
-                ? `${blockingMessage(outcome.count)} on ${name}. Nothing was merged.`
+                ? t('{blockingMessage} on {name}. Nothing was merged.', {
+                    blockingMessage: blockingMessage(outcome.count),
+                    name,
+                  })
                 : unmergeableText(outcome.why, name)}
             </p>
             <div className="actions">
@@ -96,10 +100,10 @@ export function useRunMerge(
                 disabled={busy}
                 onClick={() => void (outcome.kind === 'blocked' ? merge(true) : discard())}
               >
-                {outcome.kind === 'blocked' ? 'Merge anyway' : 'Close without merging'}
+                {outcome.kind === 'blocked' ? t('Merge anyway') : t('Close without merging')}
               </button>
               <button type="button" className="btn btn-sm btn-ghost" onClick={() => setRefused(undefined)}>
-                Cancel
+                {t('Cancel')}
               </button>
             </div>
           </div>

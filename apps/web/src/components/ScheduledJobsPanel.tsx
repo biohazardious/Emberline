@@ -14,6 +14,7 @@ import { HelpHint } from './ui/HelpHint';
 import { Switch } from './ui/Switch';
 import '../pages/dashboard-ux.css';
 import { runPath } from '../projectPaths';
+import { t } from '../i18n';
 
 interface Props {
   projects: Project[];
@@ -22,14 +23,14 @@ interface Props {
 
 const PRESETS = [
   {
-    label: 'Use nightly check',
+    label: t('Use nightly check'),
     name: 'Nightly test and lint maintenance',
     cronExpr: '0 2 * * *',
     prompt:
       'Run the test suite and linter. If any tests or lint checks fail, investigate the root cause and commit a minimal fix.',
   },
   {
-    label: 'Use weekly audit',
+    label: t('Use weekly audit'),
     name: 'Weekly security and dependency audit',
     cronExpr: '0 4 * * 1',
     prompt:
@@ -38,11 +39,11 @@ const PRESETS = [
 ];
 
 const MODE_LABELS: Record<ScheduledJob['permissionMode'], string> = {
-  auto: 'Autonomous',
-  bypassPermissions: 'Bypass permissions',
-  default: 'Ask',
-  acceptEdits: 'Accept edits',
-  plan: 'Plan only',
+  auto: t('Autonomous'),
+  bypassPermissions: t('Bypass permissions'),
+  default: t('Ask'),
+  acceptEdits: t('Accept edits'),
+  plan: t('Plan only'),
 };
 
 const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -134,7 +135,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
       setName('');
       setPrompt('');
       setFormOpen(false);
-      setNotice(`Scheduled "${created.name}" (${created.cronExpr}).`);
+      setNotice(t('Scheduled "{name}" ({cronExpr}).', { name: created.name, cronExpr: created.cronExpr }));
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -165,7 +166,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
     try {
       const res = await api<{ job: ScheduledJob; run: Run }>(`/api/cron/${job.id}/trigger`, 'POST', {});
       setJobs((prev) => prev.map((j) => (j.id === job.id ? res.job : j)));
-      setNotice(`Triggered "${job.name}" → run ${res.run.id.slice(0, 8)} started.`);
+      setNotice(t('Triggered "{name}" → run {id} started.', { name: job.name, id: res.run.id.slice(0, 8) }));
       onRunCreated?.(res.run);
     } catch (err) {
       setError(errorMessage(err));
@@ -193,14 +194,18 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
     <section className="panel" aria-labelledby="cron-title">
       <header className="panel-head">
         <div className="budget-heading-row">
-          <h2 id="cron-title">Scheduled jobs</h2>
-          <HelpHint topic="scheduled jobs">
-            Recurring maintenance, nightly test runs, and audits. Pauses automatically during usage limits.
+          <h2 id="cron-title">{t('Scheduled jobs')}</h2>
+          <HelpHint topic={t('scheduled jobs')}>
+            {t(
+              'Recurring maintenance, nightly test runs, and audits. Pauses automatically during usage limits.',
+            )}
           </HelpHint>
         </div>
         <div className="scheduled-jobs-head-meta">
           {visibleJobs.length > 0 && (
-            <span className="badge mono">{visibleJobs.filter((j) => j.enabled).length} active</span>
+            <span className="badge mono">
+              {t('{count} active', { count: visibleJobs.filter((j) => j.enabled).length })}
+            </span>
           )}
           <button
             type="button"
@@ -208,7 +213,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
             onClick={() => setFormOpen((v) => !v)}
             disabled={projects.length === 0}
           >
-            {formOpen ? 'Cancel' : 'Add job'}
+            {formOpen ? t('Cancel') : t('Add job')}
           </button>
         </div>
       </header>
@@ -216,7 +221,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
       {formOpen && (
         <form className="scheduled-job-form" onSubmit={(e) => void handleCreate(e)}>
           <div className="scheduled-job-presets">
-            <span className="muted">Templates:</span>
+            <span className="muted">{t('Templates:')}</span>
             {PRESETS.map((preset) => (
               <button
                 key={preset.label}
@@ -236,7 +241,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
           <div className="scheduled-job-fields">
             <select
               className="input"
-              aria-label="Project"
+              aria-label={t('Project')}
               value={projectId}
               onChange={(e) => setProjectId(e.target.value)}
               required
@@ -250,8 +255,8 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
             <input
               type="text"
               className="input"
-              aria-label="Job name"
-              placeholder="Job name (e.g. Nightly test and lint)"
+              aria-label={t('Job name')}
+              placeholder={t('Job name (e.g. Nightly test and lint)')}
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
@@ -259,8 +264,8 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
             <input
               type="text"
               className="input mono"
-              aria-label="Schedule"
-              placeholder="Cron (e.g. 0 2 * * * or @daily)"
+              aria-label={t('Schedule')}
+              placeholder={t('Cron (e.g. 0 2 * * * or @daily)')}
               value={cronExpr}
               onChange={(e) => setCronExpr(e.target.value)}
               required
@@ -268,44 +273,46 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
             <input
               type="text"
               className="input mono"
-              aria-label="Time zone"
-              placeholder="Time zone (e.g. UTC)"
+              aria-label={t('Time zone')}
+              placeholder={t('Time zone (e.g. UTC)')}
               value={timeZone}
               onChange={(e) => setTimeZone(e.target.value)}
             />
             <select
               className="input"
-              aria-label="Overlap policy"
+              aria-label={t('Overlap policy')}
               value={overlapPolicy}
               onChange={(e) => setOverlapPolicy(e.target.value as CronOverlapPolicy)}
             >
-              <option value="skip">Skip if still running</option>
-              <option value="queue">Queue another run</option>
+              <option value="skip">{t('Skip if still running')}</option>
+              <option value="queue">{t('Queue another run')}</option>
             </select>
             <select
               className="input"
-              aria-label="Permission mode"
+              aria-label={t('Permission mode')}
               value={permissionMode}
               onChange={(e) => setPermissionMode(e.target.value as CronPermissionMode)}
             >
-              <option value="auto">Autonomous</option>
-              <option value="bypassPermissions">Bypass permissions</option>
+              <option value="auto">{t('Autonomous')}</option>
+              <option value="bypassPermissions">{t('Bypass permissions')}</option>
             </select>
           </div>
 
           <p className="muted mono scheduled-job-preview" aria-live="polite">
             {preview.error
-              ? `Invalid schedule: ${preview.error}`
+              ? t('Invalid schedule: {error}', { error: preview.error })
               : preview.runs.length > 0
-                ? `Next runs: ${preview.runs.map((iso) => formatInZone(iso, timeZone)).join(', ')}`
+                ? t('Next runs: {runs}', {
+                    runs: preview.runs.map((iso) => formatInZone(iso, timeZone)).join(', '),
+                  })
                 : ' '}
           </p>
 
           <textarea
             className="input textarea"
             rows={2}
-            aria-label="Scheduled prompt"
-            placeholder="Prompt to execute on each scheduled run…"
+            aria-label={t('Scheduled prompt')}
+            placeholder={t('Prompt to execute on each scheduled run…')}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             required
@@ -313,7 +320,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
 
           <div className="actions">
             <button type="submit" className="btn btn-sm" disabled={creating}>
-              {creating ? 'Saving…' : 'Create job'}
+              {creating ? t('Saving…') : t('Create job')}
             </button>
           </div>
         </form>
@@ -328,7 +335,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
 
       {visibleJobs.length === 0 ? (
         <div className="empty">
-          <p>No scheduled jobs.</p>
+          <p>{t('No scheduled jobs.')}</p>
         </div>
       ) : (
         <ul className="list">
@@ -340,14 +347,22 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
                 <span className="badge badge-soft">{projectName(job.projectId)}</span>
                 <span className="badge mono">{job.cronExpr}</span>
                 <span className="badge badge-soft">{MODE_LABELS[job.permissionMode]}</span>
-                {job.overlapPolicy === 'queue' && <span className="badge badge-soft">queues overlaps</span>}
-                <span className="row-meta mono">Next: {formatInZone(job.nextRunAt, job.timeZone)}</span>
+                {job.overlapPolicy === 'queue' && (
+                  <span className="badge badge-soft">{t('queues overlaps')}</span>
+                )}
+                <span className="row-meta mono">
+                  {t('Next: {inZone}', { inZone: formatInZone(job.nextRunAt, job.timeZone) })}
+                </span>
                 {job.lastRunId && (
                   <Link href={runPath(job.lastRunId)} className="badge mono">
-                    last run
+                    {t('last run')}
                   </Link>
                 )}
-                {job.pausedReason && <span className="row-meta">Paused: {job.pausedReason}.</span>}
+                {job.pausedReason && (
+                  <span className="row-meta">
+                    {t('Paused: {pausedReason}.', { pausedReason: job.pausedReason })}
+                  </span>
+                )}
               </div>
               <div className="scheduled-job-actions">
                 <button
@@ -356,34 +371,34 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
                   disabled={busyId === job.id || Boolean(job.pausedReason)}
                   onClick={() => void handleTriggerNow(job)}
                 >
-                  Run now
+                  {t('Run now')}
                 </button>
                 {job.pausedReason ? (
                   <select
                     className="input scheduled-job-mode-select"
-                    aria-label={`Re-enable ${job.name} with a permission mode`}
+                    aria-label={t('Re-enable {name} with a permission mode', { name: job.name })}
                     value=""
                     disabled={busyId === job.id}
                     onChange={(e) => void handleToggleEnabled(job, e.target.value as CronPermissionMode)}
                   >
                     <option value="" disabled>
-                      Enable as…
+                      {t('Enable as…')}
                     </option>
-                    <option value="auto">Autonomous</option>
-                    <option value="bypassPermissions">Bypass permissions</option>
+                    <option value="auto">{t('Autonomous')}</option>
+                    <option value="bypassPermissions">{t('Bypass permissions')}</option>
                   </select>
                 ) : (
                   <Switch
                     checked={job.enabled}
                     busy={busyId === job.id}
-                    ariaLabel={`Enable ${job.name}`}
+                    ariaLabel={t('Enable {name}', { name: job.name })}
                     onChange={() => void handleToggleEnabled(job)}
                   />
                 )}
                 <button
                   type="button"
                   className="icon-btn"
-                  aria-label={`Delete ${job.name}`}
+                  aria-label={t('Delete {name}', { name: job.name })}
                   disabled={busyId === job.id}
                   onClick={() => void handleDelete(job)}
                 >

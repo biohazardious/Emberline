@@ -22,6 +22,7 @@ import { OAUTH_LOGIN_PROVIDERS, providerStatus, type ProviderStatusKind } from '
 import type { SettingsForm } from '../useSettingsForm';
 import { ProviderRowDetails } from './ProviderRowDetails';
 import './providers.css';
+import { t } from '../../../i18n';
 
 function statusIcon(kind: ProviderStatusKind) {
   switch (kind) {
@@ -139,7 +140,7 @@ export function ProviderRow({
 
   const requireAntigravityAck = () => {
     setOpen(true);
-    setMessage('Accept the Antigravity account risk before enabling it.');
+    setMessage(t('Accept the Antigravity account risk before enabling it.'));
     setFocusAckCount((c) => c + 1);
   };
 
@@ -149,7 +150,7 @@ export function ProviderRow({
       return;
     }
     if (isEnabled && enabledProviders.length <= 1) {
-      setMessage('At least one agent must stay on.');
+      setMessage(t('At least one agent must stay on.'));
       return;
     }
     setMessage(null);
@@ -191,7 +192,11 @@ export function ProviderRow({
             {statusIcon(status.kind)}
             <span>{status.label}</span>
           </span>
-          {isKeyStored && <span className="badge provider-marker-key">{ico(KeyRound)} Key stored</span>}
+          {isKeyStored && (
+            <span className="badge provider-marker-key">
+              {ico(KeyRound)} {t('Key stored')}
+            </span>
+          )}
           {warningFirstLine && (
             <span className="provider-row-warning">
               {ico(TriangleAlert)} {warningFirstLine}
@@ -208,7 +213,7 @@ export function ProviderRow({
               disabled={isToolBusy || updatingAllTools}
               onClick={() => onToolchainAction('install', false)}
             >
-              {ico(Download)} Install
+              {ico(Download)} {t('Install')}
             </button>
           )}
           {showSignInNextStep && (
@@ -219,16 +224,20 @@ export function ProviderRow({
               onClick={handleNextStepSignIn}
             >
               {launchingLoginProvider === providerId ? (
-                <>{ico(LoaderCircle, true)} Opening…</>
+                <>
+                  {ico(LoaderCircle, true)} {t('Opening…')}
+                </>
               ) : (
-                <>{ico(KeyRound)} Sign in</>
+                <>
+                  {ico(KeyRound)} {t('Sign in')}
+                </>
               )}
             </button>
           )}
           <Switch
             checked={isEnabled}
-            ariaLabel={`Use ${entry.label}`}
-            label={<span className="sr-only">Use {entry.label}</span>}
+            ariaLabel={t('Use {label}', { label: entry.label })}
+            label={<span className="sr-only">{t('Use {label}', { label: entry.label })}</span>}
             onChange={handleToggleSwitch}
           />
           <button
@@ -236,7 +245,11 @@ export function ProviderRow({
             className="icon-btn provider-row-toggle"
             aria-expanded={isOpen}
             aria-controls={isOpen ? detailsId : undefined}
-            aria-label={`${isOpen ? 'Hide' : 'Show'} ${entry.label} details`}
+            aria-label={
+              isOpen
+                ? t('Hide {label} details', { label: entry.label })
+                : t('Show {label} details', { label: entry.label })
+            }
             onClick={() => setOpen(!isOpen)}
           >
             <ChevronRight

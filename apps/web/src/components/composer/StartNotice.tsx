@@ -12,6 +12,7 @@ import { api, errorMessage } from '../../api';
 import { useApi } from '../../hooks/useApi';
 import { clockTime } from '../../runStatus';
 import './composer.css';
+import { t } from '../../i18n';
 
 export interface StartChoice {
   persona: AgentPersona;
@@ -38,26 +39,38 @@ export function startProblemText({ route, problem }: StartCheck, now = Date.now(
   const name = agentName(route.agent);
   switch (problem?.kind) {
     case 'not_installed':
-      if (problem.installing) return `Installing ${name}. This can take a few minutes.`;
+      if (problem.installing) return t('Installing {name}. This can take a few minutes.', { name });
       return problem.error
-        ? `${name} is not installed: the last try failed.`
-        : `${name} is not installed, so this task can't run yet.`;
+        ? t('{name} is not installed: the last try failed.', { name })
+        : t("{name} is not installed, so this task can't run yet.", { name });
     case 'signed_out':
-      return `${name} is not signed in, so this task can't run yet.`;
+      return t("{name} is not signed in, so this task can't run yet.", { name });
     case 'usage_limit':
       return problem.until
-        ? `This task will wait until ${clockTime(problem.until, now)}. ${name} has reached its usage limit.`
-        : `This task will wait. ${name} has reached its usage limit and has not said when it resets.`;
+        ? t('This task will wait until {clockTime}. {name} has reached its usage limit.', {
+            clockTime: clockTime(problem.until, now),
+            name,
+          })
+        : t('This task will wait. {name} has reached its usage limit and has not said when it resets.', {
+            name,
+          });
     case 'no_local_model':
       return problem.localOnly
-        ? "This project uses only local models, and none is ready, so this task can't run yet."
-        : `${name} works with a model on your own server, and none is ready yet.`;
+        ? t("This project uses only local models, and none is ready, so this task can't run yet.")
+        : t('{name} works with a model on your own server, and none is ready yet.', { name });
     case 'server_away':
-      return `This task will wait. ${problem.reason}`;
+      return t('This task will wait. {reason}', { reason: problem.reason });
     case 'server_busy':
-      return `This task will wait. ${problem.name} takes ${problem.max === 1 ? 'one task' : `${problem.max} tasks`} at a time.`;
+      return problem.max === 1
+        ? t('This task will wait. {name} takes one task at a time.', { name: problem.name })
+        : t('This task will wait. {name} takes {max} tasks at a time.', {
+            name: problem.name,
+            max: problem.max,
+          });
     case 'no_slot':
-      return `This task will wait for a free slot. ${problem.max === 1 ? 'The only one is' : `All ${problem.max} are`} in use.`;
+      return problem.max === 1
+        ? t('This task will wait for a free slot. The only one is in use.')
+        : t('This task will wait for a free slot. All {max} are in use.', { max: problem.max });
     default:
       return null;
   }
@@ -116,22 +129,22 @@ export function StartNotice({
               void fix(() => api(`/api/toolchain/${agent}/action`, 'POST', { action: 'install' }))
             }
           >
-            {busy ? 'Installing…' : `Install ${agentName(agent)}`}
+            {busy ? t('Installing…') : t('Install {agentName}', { agentName: agentName(agent) })}
           </button>
         )}
         {problem.kind === 'signed_out' && agent !== 'aider' && (
           <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void signIn()}>
-            Sign in to {agentName(agent)}
+            {t('Sign in to {agentName}', { agentName: agentName(agent) })}
           </button>
         )}
         {problem.kind === 'signed_out' && agent === 'aider' && (
           <button type="button" className="btn btn-sm" onClick={() => navigate('/settings?tab=providers')}>
-            Add an API key
+            {t('Add an API key')}
           </button>
         )}
         {(problem.kind === 'no_local_model' || problem.kind === 'server_away') && (
           <button type="button" className="btn btn-sm" onClick={() => navigate('/settings?tab=local-models')}>
-            Local models
+            {t('Local models')}
           </button>
         )}
         {problem.kind === 'no_slot' && problem.canRaise && (
@@ -143,12 +156,12 @@ export function StartNotice({
               void fix(() => api('/api/scheduler', 'PATCH', { maxConcurrentRuns: problem.max + 1 }))
             }
           >
-            Allow {problem.max + 1} at once
+            {t('Allow {max} at once', { max: problem.max + 1 })}
           </button>
         )}
         {instead && onUse && (
           <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onUse(instead)}>
-            Use {agentName(instead.agent)} instead
+            {t('Use {agentName} instead', { agentName: agentName(instead.agent) })}
           </button>
         )}
       </div>

@@ -17,6 +17,7 @@ import { NARROW, useMediaQuery } from '../hooks/mediaQuery';
 import { useQueryParam } from '../hooks/navigation';
 import { runsOn } from '../localModels';
 import { useNow } from '../time';
+import { t } from '../i18n';
 
 /** Ticket key and title by id, from the projects' ticket lists (stable reference: re-run only on new data). */
 const ticketNames = (lists: { data?: Ticket[] }[]): Map<string, TicketName> =>
@@ -103,17 +104,17 @@ export function HomePage({
   return (
     <div className="home">
       <PageHeader
-        title={running ? 'Running' : 'Home'}
+        title={running ? t('Running') : t('Home')}
         actions={
           <>
             {(projects?.length ?? 0) > 1 && (
               <select
                 className="input home-project"
-                aria-label="Show runs of"
+                aria-label={t('Show runs of')}
                 value={projectId ?? ''}
                 onChange={(e) => setProjectParam(e.target.value || null)}
               >
-                <option value="">All projects</option>
+                <option value="">{t('All projects')}</option>
                 {projects?.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -121,13 +122,13 @@ export function HomePage({
                 ))}
               </select>
             )}
-            <button type="button" className="icon-btn phone-only" aria-label="Search" onClick={onSearch}>
+            <button type="button" className="icon-btn phone-only" aria-label={t('Search')} onClick={onSearch}>
               <Search className="icon" aria-hidden />
             </button>
             {scoped.length > 0 && menu.menu}
             {(runs?.length ?? 0) > 0 && (
               <button type="button" className="btn btn-sm btn-primary phone-only" onClick={onNewTask}>
-                New task
+                {t('New task')}
               </button>
             )}
           </>
@@ -136,9 +137,9 @@ export function HomePage({
       {menu.confirmation}
 
       {Boolean(runsError && !runs) && (
-        <ViewErrorBanner label="Could not load your runs" error={runsError} onRetry={onRetryRuns} />
+        <ViewErrorBanner label={t('Could not load your runs')} error={runsError} onRetry={onRetryRuns} />
       )}
-      {runsLoading && !runs && !runsError && <ViewLoadingState label="Loading your runs…" />}
+      {runsLoading && !runs && !runsError && <ViewLoadingState label={t('Loading your runs…')} />}
 
       {!running && projects && runs?.length === 0 ? (
         <FirstSteps hasProject={projects.length > 0} onNewProject={onNewProject} onNewTask={onNewTask} />
@@ -146,13 +147,13 @@ export function HomePage({
         runs &&
         (running ? live : asking).length === 0 && (
           <p className="muted home-quiet">
-            {running ? 'No agent is running right now.' : 'Nothing needs you right now.'}
+            {running ? t('No agent is running right now.') : t('Nothing needs you right now.')}
           </p>
         )
       )}
 
       {running && live.length > 0 && (
-        <section className="home-group" aria-label="Running agents">
+        <section className="home-group" aria-label={t('Running agents')}>
           {narrow ? (
             <ul className="home-rows">{live.map((r) => row(r, r.id === openAsk?.id))}</ul>
           ) : (
@@ -182,7 +183,7 @@ export function HomePage({
               <ul className="home-rows">{shown.map((r) => row(r, r.id === openAsk?.id))}</ul>
               {shown.length < list.length && (
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => setAllDone(true)}>
-                  Show all {list.length}
+                  {t('Show all {count}', { count: list.length })}
                 </button>
               )}
             </section>

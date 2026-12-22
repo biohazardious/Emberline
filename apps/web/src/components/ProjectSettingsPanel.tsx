@@ -8,13 +8,14 @@ import { GateRadios, ProjectGatesSection } from './projectSettings/ProjectGatesS
 import { WorktreeConfigBanner, WorktreeConfigSection } from './projectSettings/WorktreeConfigSection';
 import { RepositoryPanel } from './RepositoryPanel';
 import { ScheduledJobsPanel } from './ScheduledJobsPanel';
+import { t } from '../i18n';
 
 export { GateRadios, WorktreeConfigBanner };
 
 /** Per-project settings: how its code is kept, checked and run, its scheduled jobs and its budget. */
 export function ProjectSettingsPanel({ project }: { project: Project }) {
   return (
-    <div className="project-settings-stack" aria-label="Project settings">
+    <div className="project-settings-stack" aria-label={t('Project settings')}>
       <RepositoryPanel project={project} />
       <ProjectGatesSection project={project} />
       <LocalOnlySection project={project} />

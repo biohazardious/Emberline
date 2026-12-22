@@ -5,6 +5,7 @@ import { useApi } from '../../hooks/useApi';
 import { type GateChoice, gateChoices, gateUpdate } from '../../projectSettings';
 import { HelpHint } from '../ui/HelpHint';
 import { SettingRow } from '../ui/SettingRow';
+import { t } from '../../i18n';
 
 /** Native radios styled as segments: one tab stop, arrow keys move and select. */
 export function GateRadios({
@@ -66,11 +67,12 @@ export function ProjectGatesSection({ project }: { project: Project }) {
       <div className="project-settings-section-head">
         <div className="project-settings-section-title">
           <h2 id="project-gates-title" className="project-settings-section-title">
-            Checks
+            {t('Checks')}
           </h2>
-          <HelpHint topic="project checks">
-            The default comes from Settings and follows later changes there. On and Off are for this project
-            alone.
+          <HelpHint topic={t('project checks')}>
+            {t(
+              'The default comes from Settings and follows later changes there. On and Off are for this project alone.',
+            )}
           </HelpHint>
         </div>
       </div>
@@ -81,7 +83,9 @@ export function ProjectGatesSection({ project }: { project: Project }) {
       )}
       {settings.error !== undefined && settings.data && (
         <p className="muted small" role="alert">
-          Couldn&apos;t refresh the checks ({errorMessage(settings.error)}); showing the last values.
+          {t("Couldn't refresh the checks ({error}); showing the last values.", {
+            error: errorMessage(settings.error),
+          })}
         </p>
       )}
       {settings.error !== undefined && !settings.data && (

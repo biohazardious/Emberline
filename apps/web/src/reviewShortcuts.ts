@@ -1,4 +1,5 @@
 import type { ReviewComment } from '@emberline/protocol';
+import { t } from './i18n';
 
 export interface ReviewShortcutSpec {
   keys: readonly string[];
@@ -8,27 +9,27 @@ export interface ReviewShortcutSpec {
 export const REVIEW_SHORTCUTS: readonly ReviewShortcutSpec[] = [
   {
     keys: ['j', 'k'],
-    label: 'Next / previous file',
+    label: t('Next / previous file'),
   },
   {
     keys: ['n', 'p'],
-    label: 'Next / previous comment',
+    label: t('Next / previous comment'),
   },
   {
     keys: ['c'],
-    label: 'Add comment',
+    label: t('Add comment'),
   },
   {
     keys: ['b'],
-    label: 'Make a comment blocking, or not',
+    label: t('Make a comment blocking, or not'),
   },
   {
     keys: ['?'],
-    label: 'Keyboard shortcuts',
+    label: t('Keyboard shortcuts'),
   },
   {
     keys: ['Esc'],
-    label: 'Close',
+    label: t('Close'),
   },
 ];
 

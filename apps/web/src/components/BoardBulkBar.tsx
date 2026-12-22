@@ -12,6 +12,7 @@ import { api, errorMessage } from '../api';
 import type { BoardSelection } from '../boardSelection';
 import { PRIORITY_LABELS } from '../boardFilter';
 import { PERSONA_LIST } from './PersonaBadge';
+import { t, tx } from '../i18n';
 
 interface Props {
   projectId: string;
@@ -64,15 +65,17 @@ export function BoardBulkBar({ projectId, columns, selection, onApplied, onExit 
   const ids = [...selection];
 
   return (
-    <section className="bulk-bar" aria-label="Bulk ticket actions">
+    <section className="bulk-bar" aria-label={t('Bulk ticket actions')}>
       <div className="bulk-bar-row">
         <span className="bulk-bar-count" aria-live="polite">
-          <strong>{count}</strong> selected
-          {count >= BULK_TICKET_LIMIT && <span className="bulk-bar-hint"> (limit {BULK_TICKET_LIMIT})</span>}
+          {tx('{count} selected', { count: <strong>{count}</strong> })}
+          {count >= BULK_TICKET_LIMIT && (
+            <span className="bulk-bar-hint"> {t('(limit {BULK_TICKET_LIMIT})', { BULK_TICKET_LIMIT })}</span>
+          )}
         </span>
 
         <label className="bulk-bar-field">
-          <span>Move to</span>
+          <span>{t('Move to')}</span>
           <select
             className="input"
             value=""
@@ -83,7 +86,7 @@ export function BoardBulkBar({ projectId, columns, selection, onApplied, onExit 
             }}
           >
             <option value="" disabled>
-              Column…
+              {t('Column…')}
             </option>
             {columns.map((c) => (
               <option key={c.status} value={c.status}>
@@ -94,7 +97,7 @@ export function BoardBulkBar({ projectId, columns, selection, onApplied, onExit 
         </label>
 
         <label className="bulk-bar-field">
-          <span>Priority</span>
+          <span>{t('Priority')}</span>
           <select
             className="input"
             value=""
@@ -105,7 +108,7 @@ export function BoardBulkBar({ projectId, columns, selection, onApplied, onExit 
             }}
           >
             <option value="" disabled>
-              Set…
+              {t('Set…')}
             </option>
             {PRIORITY_LABELS.map((p) => (
               <option key={p} value={p}>
@@ -116,7 +119,7 @@ export function BoardBulkBar({ projectId, columns, selection, onApplied, onExit 
         </label>
 
         <label className="bulk-bar-field">
-          <span>Persona</span>
+          <span>{t('Persona')}</span>
           <select
             className="input"
             value=""
@@ -127,7 +130,7 @@ export function BoardBulkBar({ projectId, columns, selection, onApplied, onExit 
             }}
           >
             <option value="" disabled>
-              Assign…
+              {t('Assign…')}
             </option>
             {PERSONA_LIST.map((p) => (
               <option key={p.id} value={p.id}>
@@ -138,9 +141,9 @@ export function BoardBulkBar({ projectId, columns, selection, onApplied, onExit 
         </label>
 
         {state.kind === 'confirm_delete' ? (
-          <span className="bulk-bar-confirm" role="group" aria-label="Confirm delete">
+          <span className="bulk-bar-confirm" role="group" aria-label={t('Confirm delete')}>
             <span>
-              Delete {count} ticket{count === 1 ? '' : 's'}?
+              {count === 1 ? t('Delete {count} ticket?', { count }) : t('Delete {count} tickets?', { count })}
             </span>
             <button
               type="button"
@@ -148,10 +151,10 @@ export function BoardBulkBar({ projectId, columns, selection, onApplied, onExit 
               autoFocus
               onClick={() => void apply({ action: 'delete', ids })}
             >
-              Delete
+              {t('Delete')}
             </button>
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => setState({ kind: 'idle' })}>
-              Cancel
+              {t('Cancel')}
             </button>
           </span>
         ) : (
@@ -161,13 +164,13 @@ export function BoardBulkBar({ projectId, columns, selection, onApplied, onExit 
             disabled={disabled}
             onClick={() => setState({ kind: 'confirm_delete' })}
           >
-            <Trash2 className="icon" aria-hidden /> Delete
+            <Trash2 className="icon" aria-hidden /> {t('Delete')}
           </button>
         )}
 
         {busy && (
           <span className="bulk-bar-hint" role="status">
-            Applying…
+            {t('Applying…')}
           </span>
         )}
 
@@ -175,20 +178,20 @@ export function BoardBulkBar({ projectId, columns, selection, onApplied, onExit 
           type="button"
           className="btn btn-sm btn-ghost bulk-bar-exit"
           onClick={onExit}
-          aria-label="Leave selection mode"
+          aria-label={t('Leave selection mode')}
         >
-          <X className="icon" aria-hidden /> Done
+          <X className="icon" aria-hidden /> {t('Done')}
         </button>
       </div>
 
       {state.kind === 'error' && (
         <p className="bulk-bar-error" role="alert">
-          Nothing changed: {state.message}
+          {t('Nothing changed: {message}', { message: state.message })}
         </p>
       )}
       {state.kind === 'skipped' && (
         <div className="bulk-bar-skipped" role="alert">
-          <p>{state.failed.length} skipped (still selected):</p>
+          <p>{t('{count} skipped (still selected):', { count: state.failed.length })}</p>
           <ul>
             {state.failed.map((f) => (
               <li key={f.id}>

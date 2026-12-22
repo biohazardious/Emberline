@@ -27,6 +27,7 @@ import {
 import { agentName, StartNotice, useStartCheck } from './StartNotice';
 import { type TaskChoices, TaskOptions } from './TaskOptions';
 import './composer.css';
+import { t, tx } from '../../i18n';
 
 /** The one place where work starts: what to do, with files, in which project, now or later. */
 export function NewTask({
@@ -147,7 +148,7 @@ export function NewTask({
   ].filter(Boolean);
 
   return (
-    <Modal id="new-task-box" title="New task" onClose={onClose}>
+    <Modal id="new-task-box" title={t('New task')} onClose={onClose}>
       <form
         className="composer"
         onSubmit={(e) => {
@@ -162,7 +163,7 @@ export function NewTask({
       >
         {projects.length > 1 && (
           <label className="modal-field">
-            Project
+            {t('Project')}
             <select
               id="task-project"
               className="input"
@@ -182,11 +183,11 @@ export function NewTask({
           ref={box}
           className="input"
           rows={4}
-          aria-label="What should be done?"
+          aria-label={t('What should be done?')}
           placeholder={
             choices.plan
-              ? 'Describe the idea. An agent splits it into tasks.'
-              : 'What should be done? The first line becomes the title.'
+              ? t('Describe the idea. An agent splits it into tasks.')
+              : t('What should be done? The first line becomes the title.')
           }
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -204,7 +205,7 @@ export function NewTask({
         />
         <div className="composer-row">
           <label className="btn btn-sm btn-ghost wizard-file">
-            <Paperclip className="icon" aria-hidden /> Attach files
+            <Paperclip className="icon" aria-hidden /> {t('Attach files')}
             <input
               type="file"
               className="wizard-file-input"
@@ -218,8 +219,8 @@ export function NewTask({
           </label>
           {(templates.data?.length ?? 0) > 0 && (
             <MoreMenu
-              label="Templates"
-              ariaLabel="Task templates"
+              label={t('Templates')}
+              ariaLabel={t('Task templates')}
               align="left"
               items={templates.data!.map((t) => ({
                 id: t.id,
@@ -244,9 +245,7 @@ export function NewTask({
         ))}
         <Disclosure
           label={
-            <>
-              Options <span className="muted">{summary.join(', ')}</span>
-            </>
+            <>{tx('Options {summary}', { summary: <span className="muted">{summary.join(', ')}</span> })}</>
           }
         >
           <TaskOptions value={choices} onChange={change} onOpenSession={openSession} busy={Boolean(busy)} />
@@ -271,7 +270,7 @@ export function NewTask({
             disabled={empty || Boolean(busy)}
             onClick={() => submit(false)}
           >
-            {busy === 'save' ? 'Saving…' : 'Save for later'}
+            {busy === 'save' ? t('Saving…') : t('Save for later')}
           </button>
           <button
             id="task-start"
@@ -280,7 +279,7 @@ export function NewTask({
             disabled={empty || Boolean(busy)}
             title="Ctrl+Enter"
           >
-            {busy === 'start' ? 'Starting…' : 'Start'}
+            {busy === 'start' ? t('Starting…') : t('Start')}
           </button>
         </div>
       </form>

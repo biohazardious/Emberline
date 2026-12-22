@@ -15,6 +15,7 @@ import { SectionState } from '../../SectionState';
 import { MoreMenu } from '../../ui/MoreMenu';
 import { EndpointForm } from './EndpointForm';
 import './local-models.css';
+import { t, tx } from '../../../i18n';
 
 /** Servers with your own models: add one, see whether agents can reach it, and what each model can do. */
 export function LocalModelsSection() {
@@ -30,10 +31,10 @@ export function LocalModelsSection() {
         loading={list.loading}
         error={list.error}
         onRetry={list.refresh}
-        loadingText="Loading your model servers…"
-        emptyText="No model server yet."
-        errorPrefix="Could not load your model servers"
-        ariaLabel="Local models"
+        loadingText={t('Loading your model servers…')}
+        emptyText={t('No model server yet.')}
+        errorPrefix={t('Could not load your model servers')}
+        ariaLabel={t('Local models')}
       />
     );
 
@@ -64,16 +65,17 @@ export function LocalModelsSection() {
       <header className="local-models-head">
         <div>
           <h2 id="local-models-title" className="settings-own-title">
-            Local models
+            {t('Local models')}
           </h2>
           <p className="muted">
-            Let agents work with a model on a computer of your own. Your subscriptions and cloud keys are
-            never sent there.
+            {t(
+              'Let agents work with a model on a computer of your own. Your subscriptions and cloud keys are never sent there.',
+            )}
           </p>
         </div>
         {!open && (
           <button type="button" className="btn btn-sm" onClick={() => setAdding(true)}>
-            Add a server
+            {t('Add a server')}
           </button>
         )}
       </header>
@@ -108,7 +110,9 @@ export function LocalModelsSection() {
       {usable && settings.data && settings.data.defaultAgent !== 'opencode' && (
         <div className="local-default">
           <p>
-            New tasks still go to your cloud agent. Pick a local model per task, or use one for all of them.
+            {t(
+              'New tasks still go to your cloud agent. Pick a local model per task, or use one for all of them.',
+            )}
           </p>
           <button
             type="button"
@@ -119,7 +123,7 @@ export function LocalModelsSection() {
                 .catch((e: unknown) => setError(errorMessage(e)))
             }
           >
-            Use local models for new tasks
+            {t('Use local models for new tasks')}
           </button>
         </div>
       )}
@@ -145,16 +149,17 @@ function Server({
   const check = server.lastCheck;
   const state =
     testing === server.id
-      ? 'Testing…'
+      ? t('Testing…')
       : !check
-        ? 'Not tested yet'
+        ? t('Not tested yet')
         : check.reachable
-          ? `Answered ${timeAgo(check.at)}`
-          : `Did not answer ${timeAgo(check.at)}`;
+          ? t('Answered {timeAgo}', { timeAgo: timeAgo(check.at) })
+          : t('Did not answer {timeAgo}', { timeAgo: timeAgo(check.at) });
 
   const remove = async () => {
     onError(undefined);
-    if (!window.confirm(`Remove ${server.name}? Agents can no longer use its models.`)) return;
+    if (!window.confirm(t('Remove {name}? Agents can no longer use its models.', { name: server.name })))
+      return;
     try {
       await api(`/api/model-endpoints/${server.id}`, 'DELETE');
       await onChanged();
@@ -169,11 +174,17 @@ function Server({
         <div>
           <h3>{server.name}</h3>
           <p className="muted">
-            {ENDPOINT_KINDS[server.kind].label} at <code>{server.baseUrl}</code>
+            {tx('{label} at {baseUrl}', {
+              label: ENDPOINT_KINDS[server.kind].label,
+              baseUrl: <code>{server.baseUrl}</code>,
+            })}
           </p>
           <p className="muted" role="status">
             {state}
-            {server.busy > 0 && `, working on ${server.busy === 1 ? 'one task' : `${server.busy} tasks`}`}
+            {server.busy > 0 &&
+              (server.busy === 1
+                ? t(', working on one task')
+                : t(', working on {busy} tasks', { busy: server.busy }))}
           </p>
         </div>
         <div className="local-server-actions">
@@ -183,14 +194,14 @@ function Server({
             disabled={testing !== null}
             onClick={() => void onTest(server.id)}
           >
-            Test connection
+            {t('Test connection')}
           </button>
           <MoreMenu
             compact
-            ariaLabel={`More for ${server.name}`}
+            ariaLabel={t('More for {name}', { name: server.name })}
             items={[
-              { label: 'Edit', onSelect: () => setEditing(true) },
-              { label: 'Remove', danger: true, onSelect: () => void remove() },
+              { label: t('Edit'), onSelect: () => setEditing(true) },
+              { label: t('Remove'), danger: true, onSelect: () => void remove() },
             ]}
           />
         </div>
@@ -239,22 +250,22 @@ function Model({
         <code className="local-model-name">{model.name}</code>
         <p className="muted">
           {busy
-            ? 'Asking it to use a tool. A large model can take minutes to load.'
+            ? t('Asking it to use a tool. A large model can take minutes to load.')
             : modelSummary(server, model)}
         </p>
         <p className={contextTooSmall(model) ? 'local-warn' : 'muted'}>
           {contextText(model)}
-          {contextTooSmall(model) && ', which is too little: an agent needs at least 64k'}
+          {contextTooSmall(model) && t(', which is too little: an agent needs at least 64k')}
         </p>
       </div>
       <button
         type="button"
         className="btn btn-sm btn-ghost"
         disabled={testing !== null}
-        aria-label={`Check ${model.name}`}
+        aria-label={t('Check {name}', { name: model.name })}
         onClick={() => void onTest(server.id, model.name)}
       >
-        {busy ? 'Checking…' : model.toolApis === null ? 'Check' : 'Check again'}
+        {busy ? t('Checking…') : model.toolApis === null ? t('Check') : t('Check again')}
       </button>
     </li>
   );

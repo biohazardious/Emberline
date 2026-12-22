@@ -1,4 +1,5 @@
 import type { Ticket, TicketOverlapWait } from '@emberline/protocol';
+import { t } from './i18n';
 
 type Blocker = Ticket['blockedBy'][number];
 
@@ -7,8 +8,8 @@ export function waitingLabel(blockedBy: readonly Blocker[]): string | undefined 
   if (blockedBy.length === 0) return undefined;
   const [only] = blockedBy;
   return blockedBy.length === 1 && only
-    ? `⏳ waiting for ${only.key}`
-    : `⏳ waiting for ${blockedBy.length} tickets`;
+    ? t('⏳ waiting for {key}', { key: only.key })
+    : t('⏳ waiting for {count} tickets', { count: blockedBy.length });
 }
 
 /** Hover text listing each blocker with its title and status. */
@@ -24,15 +25,15 @@ export function overlapWaitingFor(ticket: Pick<Ticket, 'status' | 'waitingOn'>):
 /** Compact single-line summary for a Ready card's file-overlap wait, e.g. "Waits for EMB-12 (Makefile)". */
 export function overlapWaitingLabel(waitingOn: TicketOverlapWait): string {
   const [first, ...rest] = waitingOn.paths;
-  if (!first) return `Waits for ${waitingOn.key}`;
+  if (!first) return t('Waits for {key}', { key: waitingOn.key });
   const extra = rest.length > 0 ? ` +${rest.length}` : '';
-  return `Waits for ${waitingOn.key} (${first}${extra})`;
+  return t('Waits for {key} ({first}{extra})', { key: waitingOn.key, first, extra });
 }
 
 /** Full tooltip text listing the busy ticket key and every overlapping path. */
 export function overlapWaitingTitle(waitingOn: TicketOverlapWait): string {
-  if (waitingOn.paths.length === 0) return `Waits for ${waitingOn.key}`;
-  return `Waits for ${waitingOn.key}:\n${waitingOn.paths.join('\n')}`;
+  if (waitingOn.paths.length === 0) return t('Waits for {key}', { key: waitingOn.key });
+  return t('Waits for {key}:\n{paths}', { key: waitingOn.key, paths: waitingOn.paths.join('\n') });
 }
 
 /**

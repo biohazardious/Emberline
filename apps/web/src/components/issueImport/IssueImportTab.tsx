@@ -17,6 +17,7 @@ import {
   visibleIssueKeys,
 } from '../../issueImport';
 import { timeAgo } from '../../time';
+import { t } from '../../i18n';
 
 export type StateFilter = 'open' | 'closed' | 'all';
 
@@ -88,35 +89,35 @@ export function IssueImportTab({
       <form className="issue-filters" onSubmit={applyFilters} role="search">
         <input
           className="input"
-          aria-label="Search issues"
-          placeholder="Search title and text…"
+          aria-label={t('Search issues')}
+          placeholder={t('Search title and text…')}
           maxLength={200}
           value={draftSearch}
           onChange={(e) => setDraftSearch(e.target.value)}
         />
         <input
           className="input"
-          aria-label="Filter by labels"
-          placeholder="Labels (comma separated)"
+          aria-label={t('Filter by labels')}
+          placeholder={t('Labels (comma separated)')}
           maxLength={500}
           value={draftLabels}
           onChange={(e) => setDraftLabels(e.target.value)}
         />
         <select
           className="input"
-          aria-label="Issue state"
+          aria-label={t('Issue state')}
           value={filters.state}
           onChange={(e) => {
             setPage(1);
             setFilters((f) => ({ ...f, state: e.target.value as StateFilter }));
           }}
         >
-          <option value="open">Open</option>
-          <option value="closed">Closed</option>
-          <option value="all">All</option>
+          <option value="open">{t('Open')}</option>
+          <option value="closed">{t('Closed')}</option>
+          <option value="all">{t('All')}</option>
         </select>
         <button type="submit" className="btn btn-sm">
-          Search
+          {t('Search')}
         </button>
       </form>
 
@@ -128,7 +129,7 @@ export function IssueImportTab({
 
       {list.isPending ? (
         <div className="empty" aria-busy="true">
-          Loading issues…
+          {t('Loading issues…')}
         </div>
       ) : (
         !list.error && (
@@ -141,15 +142,15 @@ export function IssueImportTab({
                   disabled={selectable.length === 0}
                   onChange={toggleAll}
                 />
-                <span>Select page</span>
+                <span>{t('Select page')}</span>
               </label>
               <span className="muted small">
-                {selected.length} selected (max {MAX_IMPORT})
+                {t('{count} selected (max {MAX_IMPORT})', { count: selected.length, MAX_IMPORT })}
               </span>
             </div>
             {items.length === 0 ? (
               <div className="empty">
-                <p>No issues match.</p>
+                <p>{t('No issues match.')}</p>
               </div>
             ) : (
               <ul className="issue-list" aria-busy={list.isFetching}>
@@ -167,7 +168,10 @@ export function IssueImportTab({
                           checked={checked}
                           disabled={!!item.linkedTicketKey || atLimit}
                           onChange={() => setSelected((cur) => toggleIssue(cur, item))}
-                          aria-label={`Select #${item.number} ${item.title}`}
+                          aria-label={t('Select #{number} {title}', {
+                            number: item.number,
+                            title: item.title,
+                          })}
                         />
                       </label>
                       <div className="issue-main">
@@ -186,14 +190,14 @@ export function IssueImportTab({
                           </span>
                         )}
                         <div className="issue-meta">
-                          {item.state === 'closed' && <span className="badge badge-soft">closed</span>}
+                          {item.state === 'closed' && <span className="badge badge-soft">{t('closed')}</span>}
                           {item.labels.map((l) => (
                             <span key={l} className="badge badge-soft issue-label">
                               {l}
                             </span>
                           ))}
                           <span className="muted small">
-                            {item.author ?? 'unknown'}, {timeAgo(item.updatedAt)}
+                            {item.author ?? t('unknown')}, {timeAgo(item.updatedAt)}
                           </span>
                         </div>
                       </div>
@@ -210,16 +214,16 @@ export function IssueImportTab({
                 disabled={page <= 1 || list.isFetching}
                 onClick={() => setPage((p) => p - 1)}
               >
-                Previous
+                {t('Previous')}
               </button>
-              <span className="muted small">Page {page}</span>
+              <span className="muted small">{t('Page {page}', { page })}</span>
               <button
                 type="button"
                 className="btn btn-sm btn-ghost"
                 disabled={list.data?.nextPage == null || list.isFetching}
                 onClick={() => setPage((p) => p + 1)}
               >
-                Next
+                {t('Next')}
               </button>
             </div>
           </>
@@ -233,7 +237,9 @@ export function IssueImportTab({
       )}
       {run.isPending && (
         <p className="muted small" role="status">
-          Importing {selected.length} {selected.length === 1 ? 'issue' : 'issues'}…
+          {selected.length === 1
+            ? t('Importing {count} issue…', { count: selected.length })
+            : t('Importing {count} issues…', { count: selected.length })}
         </p>
       )}
       {result && !run.isPending && (
@@ -255,7 +261,7 @@ export function IssueImportTab({
       )}
 
       <footer className="drawer-foot">
-        <div className="segmented" role="radiogroup" aria-label="Import as">
+        <div className="segmented" role="radiogroup" aria-label={t('Import as')}>
           {(['backlog', 'ready'] as const).map((s) => (
             <button
               key={s}
@@ -265,7 +271,7 @@ export function IssueImportTab({
               className={status === s ? 'active' : ''}
               onClick={() => setStatus(s)}
             >
-              {s === 'backlog' ? 'Backlog' : 'Ready'}
+              {s === 'backlog' ? t('Backlog') : t('Ready')}
             </button>
           ))}
         </div>
@@ -278,7 +284,11 @@ export function IssueImportTab({
             run.mutate();
           }}
         >
-          {run.isPending ? 'Importing…' : `Import${selected.length ? ` ${selected.length}` : ''}`}
+          {run.isPending
+            ? t('Importing…')
+            : selected.length
+              ? t('Import {count}', { count: selected.length })
+              : t('Import')}
         </button>
       </footer>
     </div>

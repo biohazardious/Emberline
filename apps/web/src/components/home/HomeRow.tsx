@@ -9,6 +9,7 @@ import { statusLine } from '../../runStatus';
 import { toastError } from '../../toast';
 import { StatusMark } from '../RunStatus';
 import { runPath } from '../../projectPaths';
+import { t } from '../../i18n';
 
 export interface RowName {
   key: string | null;
@@ -34,23 +35,23 @@ function RowAction({ run }: { run: Run }) {
   if (run.status.kind === 'ready')
     return run.worktreePath ? (
       <Link href={runPath(run.id, 'changes')} className="btn btn-sm">
-        Review
+        {t('Review')}
       </Link>
     ) : (
       <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void post('dismiss')}>
-        Mark done
+        {t('Mark done')}
       </button>
     );
   if (canResumeNow(run))
     return (
       <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void post('resume')}>
-        Resume now
+        {t('Resume now')}
       </button>
     );
   if (run.status.reason === 'first_message')
     return (
       <Link href={runPath(run.id)} className="btn btn-sm">
-        Write to it
+        {t('Write to it')}
       </Link>
     );
   return null;

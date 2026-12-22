@@ -33,6 +33,7 @@ import {
 import { useApi } from '../hooks/useApi';
 import { DEMO_IFRAME_SANDBOX } from '../sandbox';
 import './projectStatus/project-status.css';
+import { t } from '../i18n';
 
 type PreviewStatus = RunPreviewStatus | MainPreviewStatus;
 
@@ -73,13 +74,13 @@ export function ContainerPreviewHint({
       <button
         type="button"
         className="link-btn"
-        aria-label="Dismiss this hint"
+        aria-label={t('Dismiss this hint')}
         onClick={() => {
           writeHintDismissed(projectId);
           setDismissedFor(projectId);
         }}
       >
-        Dismiss
+        {t('Dismiss')}
       </button>
     </p>
   );
@@ -117,7 +118,7 @@ export function PreviewAndBuildView({
   if (primary === null && !poll.error) {
     return (
       <p className="muted small" role="status">
-        Checking for a container preview…
+        {t('Checking for a container preview…')}
       </p>
     );
   }
@@ -133,7 +134,7 @@ export function PreviewAndBuildView({
     <div className="preview-build">
       {hint}
       <div className="preview-build-switch">
-        <div className="segmented" role="tablist" aria-label="Preview view">
+        <div className="segmented" role="tablist" aria-label={t('Preview view')}>
           <button
             type="button"
             role="tab"
@@ -141,7 +142,7 @@ export function PreviewAndBuildView({
             className={showStatic ? '' : 'active'}
             onClick={() => setShowStatic(false)}
           >
-            <Box className="icon" aria-hidden /> Container preview
+            <Box className="icon" aria-hidden /> {t('Container preview')}
           </button>
           <button
             type="button"
@@ -150,7 +151,7 @@ export function PreviewAndBuildView({
             className={showStatic ? 'active' : ''}
             onClick={() => setShowStatic(true)}
           >
-            <Package className="icon" aria-hidden /> Static build
+            <Package className="icon" aria-hidden /> {t('Static build')}
           </button>
         </div>
         {/* The static view shows its own freshness line in its header. */}
@@ -234,7 +235,7 @@ function ContainerPreview({
     <div className="container-preview">
       <div className="container-preview-head">
         <div className="container-preview-title">
-          <strong>{status.kind === 'compose' ? 'Container preview' : 'Dev server preview'}</strong>
+          <strong>{status.kind === 'compose' ? t('Container preview') : t('Dev server preview')}</strong>
           {targetSelect}
           <span className={badge.className}>{badge.text}</span>
           {(status.command ?? status.detectedCommand) && (
@@ -246,7 +247,7 @@ function ContainerPreview({
         <div className="actions">
           {active ? (
             <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void act('stop')}>
-              <Square className="icon" aria-hidden /> {busy ? 'Stopping…' : 'Stop'}
+              <Square className="icon" aria-hidden /> {busy ? t('Stopping…') : t('Stop')}
             </button>
           ) : (
             <button
@@ -255,7 +256,7 @@ function ContainerPreview({
               disabled={busy}
               onClick={() => void act('start')}
             >
-              <Play className="icon" aria-hidden /> {busy ? 'Starting…' : 'Start'}
+              <Play className="icon" aria-hidden /> {busy ? t('Starting…') : t('Start')}
             </button>
           )}
           {status.status === 'running' && status.url && (
@@ -266,11 +267,11 @@ function ContainerPreview({
                 disabled={busy || reloading}
                 onClick={() => void reloadPreview()}
               >
-                <RotateCw className="icon" aria-hidden /> {reloading ? 'Reloading…' : 'Reload'}
+                <RotateCw className="icon" aria-hidden /> {reloading ? t('Reloading…') : t('Reload')}
               </button>
               {headerOpenShown(framing, frameMode) && (
                 <a href={status.url} target="_blank" rel="noreferrer" className="btn btn-sm">
-                  <ExternalLink className="icon" aria-hidden /> Open
+                  <ExternalLink className="icon" aria-hidden /> {t('Open')}
                 </a>
               )}
             </>
@@ -291,7 +292,7 @@ function ContainerPreview({
           {problem.hint && <div className="container-preview-hint">{problem.hint}</div>}
           {status.logs && (
             <details>
-              <summary>Container output (untrusted)</summary>
+              <summary>{t('Container output (untrusted)')}</summary>
               <pre className="mono container-preview-logs">{status.logs}</pre>
             </details>
           )}
@@ -310,7 +311,7 @@ function ContainerPreview({
         <p className="muted small container-preview-empty" role="status">
           {frameMode.note}{' '}
           <a href={status.url} target="_blank" rel="noreferrer">
-            Open the preview
+            {t('Open the preview')}
           </a>
         </p>
       ) : status.status === 'running' && status.url && framing === 'refused' ? (
@@ -335,7 +336,7 @@ function ContainerPreview({
             // Cookies ignore ports: without this the preview's server (the agent's code) would get
             // Emberline's session cookie. Chromium honours it; other browsers ignore the attribute.
             {...CREDENTIALLESS}
-            title={`Container preview - ${label}`}
+            title={t('Container preview - {label}', { label })}
           />
         </>
       ) : (

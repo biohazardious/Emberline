@@ -1,6 +1,7 @@
 /** A run for test fixtures; `status` is merged into a working one. */
 import type { Project, Run, RunStatus } from '@emberline/protocol';
 import { testStatus } from './testStatus';
+import { t } from './i18n';
 
 export function testRun(
   id: string,
@@ -10,11 +11,11 @@ export function testRun(
     id,
     projectId: 'p1',
     ticketId: null,
-    title: `Run ${id}`,
+    title: t('Run {id}', { id }),
     agent: 'claude',
     persona: 'coder',
     state: 'working',
-    prompt: 'Do it',
+    prompt: t('Do it'),
     permissionMode: 'default',
     branch: `emberline/${id}`,
     worktreePath: `/w/${id}`,

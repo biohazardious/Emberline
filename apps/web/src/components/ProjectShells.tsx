@@ -8,9 +8,14 @@ import { timeAgo } from '../time';
 import { ViewErrorBanner, ViewLoadingState } from './ErrorBoundary';
 import { HelpHint } from './ui/HelpHint';
 import { PageHeader } from './ui/PageHeader';
+import { t, tc } from '../i18n';
 
-const endedText = (t: TerminalInfo): string =>
-  t.status === 'exited' ? `Ended${t.exitCode !== null ? ` with code ${t.exitCode}` : ''}` : 'Open';
+const endedText = (shell: TerminalInfo): string =>
+  shell.status === 'exited'
+    ? shell.exitCode !== null
+      ? t('Ended with code {exitCode}', { exitCode: shell.exitCode })
+      : t('Ended')
+    : tc('state', 'Open');
 
 /** Your own shells in a project; an agent's terminal belongs to its run. */
 export function ProjectShells({ projectId }: { projectId: string }) {
@@ -38,20 +43,21 @@ export function ProjectShells({ projectId }: { projectId: string }) {
   return (
     <>
       <PageHeader
-        title="Shells"
+        title={t('Shells')}
         meta={
           <HelpHint topic="shells">
-            Shells run beside the agents and survive reloads and restarts. Open Claude to sign in with your
-            subscription.
+            {t(
+              'Shells run beside the agents and survive reloads and restarts. Open Claude to sign in with your subscription.',
+            )}
           </HelpHint>
         }
         actions={
           <>
             <button id="new-shell" type="button" className="btn btn-sm" onClick={() => void open('shell')}>
-              Open shell
+              {t('Open shell')}
             </button>
             <button id="new-claude" type="button" className="btn btn-sm" onClick={() => void open('claude')}>
-              Open Claude
+              {t('Open Claude')}
             </button>
           </>
         }
@@ -64,32 +70,35 @@ export function ProjectShells({ projectId }: { projectId: string }) {
       {!terminals.data ? (
         terminals.error ? (
           <ViewErrorBanner
-            label="Could not load shells"
+            label={t('Could not load shells')}
             error={terminals.error}
             onRetry={terminals.refresh}
           />
         ) : (
-          <ViewLoadingState label="Loading shells…" />
+          <ViewLoadingState label={t('Loading shells…')} />
         )
       ) : shells.length === 0 ? (
-        <p className="muted">No shells are open.</p>
+        <p className="muted">{t('No shells are open.')}</p>
       ) : (
         <ul className="list">
-          {shells.map((t) => (
-            <li key={t.id} className="row">
-              <Link href={`/terminals/${t.id}`} className="row-main">
-                <span className="row-title">{t.title}</span>
+          {shells.map((shell) => (
+            <li key={shell.id} className="row">
+              <Link href={`/terminals/${shell.id}`} className="row-main">
+                <span className="row-title">{shell.title}</span>
                 <span className="row-meta">
-                  {endedText(t)}, started {timeAgo(t.createdAt)}
+                  {t('{endedText}, started {timeAgo}', {
+                    endedText: endedText(shell),
+                    timeAgo: timeAgo(shell.createdAt),
+                  })}
                 </span>
               </Link>
               <button
                 type="button"
                 className="icon-btn"
-                aria-label={`Close ${t.title}`}
+                aria-label={t('Close {title}', { title: shell.title })}
                 onClick={() =>
                   void attempt(async () => {
-                    await api(`/api/terminals/${t.id}`, 'DELETE');
+                    await api(`/api/terminals/${shell.id}`, 'DELETE');
                     await terminals.refresh();
                   })
                 }

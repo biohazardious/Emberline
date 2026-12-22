@@ -16,6 +16,7 @@ import { type FormEvent, useRef, useState } from 'react';
 import { SearchInput } from '../ui/SearchInput';
 import { ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
 import { describeFileType, FileTypeIcon, formatBytes, getFileDownloadUrl } from './fileTypes';
+import { t } from '../../i18n';
 
 export function CodeExplorerTree({
   projectId,
@@ -116,27 +117,27 @@ export function CodeExplorerTree({
       />
 
       <div className="code-tree-header">
-        <span className="eyebrow code-tree-heading">Files ({fileCount})</span>
+        <span className="eyebrow code-tree-heading">{t('Files ({fileCount})', { fileCount })}</span>
         <div className="code-tree-header-actions">
           <button
             type="button"
             className="btn btn-sm btn-ghost code-tree-action-btn"
             onClick={() => setCreatingFile((v) => !v)}
           >
-            <FilePlus className="icon" aria-hidden /> Create file
+            <FilePlus className="icon" aria-hidden /> {t('Create file')}
           </button>
           <button
             type="button"
             className="btn btn-sm btn-ghost code-tree-action-btn"
             onClick={() => setShowUploadBox((v) => !v)}
           >
-            <Upload className="icon" aria-hidden /> Upload files
+            <Upload className="icon" aria-hidden /> {t('Upload files')}
           </button>
           <button
             type="button"
             className="btn btn-sm btn-ghost code-tree-action-btn"
             onClick={onRefresh}
-            aria-label="Refresh workspace files"
+            aria-label={t('Refresh workspace files')}
           >
             <RefreshCw className="icon" aria-hidden />
           </button>
@@ -146,12 +147,12 @@ export function CodeExplorerTree({
       {showUploadBox && (
         <div className="code-tree-upload-box">
           <label className="small muted code-tree-upload-label" htmlFor="code-upload-folder">
-            Target folder (optional)
+            {t('Target folder (optional)')}
           </label>
           <input
             id="code-upload-folder"
             className="input mono code-tree-upload-input"
-            placeholder="public/downloads (blank = root)"
+            placeholder={t('public/downloads (blank = root)')}
             value={uploadTargetDir}
             onChange={(e) => onUploadTargetDirChange(e.target.value)}
           />
@@ -163,10 +164,10 @@ export function CodeExplorerTree({
               onClick={() => fileInputRef.current?.click()}
             >
               {uploading ? (
-                'Uploading…'
+                t('Uploading…')
               ) : (
                 <>
-                  <Upload className="icon" aria-hidden /> Choose files
+                  <Upload className="icon" aria-hidden /> {t('Choose files')}
                 </>
               )}
             </button>
@@ -175,7 +176,7 @@ export function CodeExplorerTree({
               className="btn btn-sm btn-ghost code-tree-action-btn"
               onClick={() => setShowUploadBox(false)}
             >
-              Cancel
+              {t('Cancel')}
             </button>
           </div>
         </div>
@@ -185,32 +186,34 @@ export function CodeExplorerTree({
         <form onSubmit={(e) => void submitNewFile(e)} className="code-tree-create-form">
           <input
             className="input mono code-tree-create-input"
-            aria-label="New file path"
+            aria-label={t('New file path')}
             placeholder="src/newFile.ts"
             value={newFilePath}
             onChange={(e) => setNewFilePath(e.target.value)}
             autoFocus
           />
           <button type="submit" className="btn btn-sm code-tree-create-btn">
-            Add file
+            {t('Add file')}
           </button>
         </form>
       )}
 
       <SearchInput
         className="code-explorer-search"
-        ariaLabel="Filter workspace files"
-        placeholder="Filter files…"
+        ariaLabel={t('Filter workspace files')}
+        placeholder={t('Filter files…')}
         value={filterText}
         onChange={onFilterTextChange}
       />
 
       <div className="code-tree-list">
-        {loading && !hasData && !hasError && <ViewLoadingState compact label="Loading workspace files…" />}
+        {loading && !hasData && !hasError && (
+          <ViewLoadingState compact label={t('Loading workspace files…')} />
+        )}
         {loadError !== undefined && !hasData && (
           <ViewErrorBanner
             compact
-            label="Could not load workspace files"
+            label={t('Could not load workspace files')}
             error={loadError}
             onRetry={onRefresh}
           />
@@ -261,7 +264,7 @@ export function CodeExplorerTree({
                     href={getFileDownloadUrl(projectId, targetId, entry.path)}
                     download={entry.name}
                     className="btn btn-ghost btn-sm code-tree-row-icon-btn"
-                    aria-label={`Download ${entry.path}`}
+                    aria-label={t('Download {path}', { path: entry.path })}
                     onClick={(e) => e.stopPropagation()}
                   >
                     <Download className="icon" aria-hidden />
@@ -270,7 +273,7 @@ export function CodeExplorerTree({
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm code-tree-row-icon-btn"
-                      aria-label={`Delete ${entry.path}`}
+                      aria-label={t('Delete {path}', { path: entry.path })}
                       onClick={(e) => {
                         e.stopPropagation();
                         onDeleteFile(entry.path);
@@ -286,7 +289,7 @@ export function CodeExplorerTree({
         })}
         {visibleEntries.length === 0 && !loading && !hasError && loadError === undefined && (
           <p className="muted small code-tree-empty">
-            {filterText.trim() ? 'No files match the filter.' : 'No matching files in workspace.'}
+            {filterText.trim() ? t('No files match the filter.') : t('No matching files in workspace.')}
           </p>
         )}
       </div>

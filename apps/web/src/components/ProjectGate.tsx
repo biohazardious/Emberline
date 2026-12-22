@@ -1,6 +1,7 @@
 import type { Project } from '@emberline/protocol';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Link } from 'wouter';
+import { t } from '../i18n';
 
 interface Props {
   id: string;
@@ -25,8 +26,8 @@ export function ProjectGate({ id, projects, refresh, children }: Props) {
   if (!missing || checked !== id) return children;
   return (
     <div className="empty">
-      <p>This project does not exist any more.</p>
-      <Link href="/projects">Go to Projects</Link>
+      <p>{t('This project does not exist any more.')}</p>
+      <Link href="/projects">{t('Go to Projects')}</Link>
     </div>
   );
 }

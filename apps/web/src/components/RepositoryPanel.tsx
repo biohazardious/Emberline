@@ -30,6 +30,7 @@ import { CommitIdentityFields } from './RepositoryCommitIdentity';
 import { PushTargetFields } from './RepositoryPushTarget';
 import { SettingRow } from './ui/SettingRow';
 import { Switch } from './ui/Switch';
+import { t } from '../i18n';
 
 /** Project settings → Repository: remote, working branch, push target, commit identity and SSH key. */
 export function RepositoryPanel({ project }: { project: Project }) {
@@ -82,7 +83,7 @@ export function RepositoryPanel({ project }: { project: Project }) {
     error?.form === form ? <SshProblemHelp error={error} onTrusted={again} /> : null;
 
   const account = s ? accountText(s) : null;
-  const blocked = s ? pushMainBlocked(s) : 'Loading…';
+  const blocked = s ? pushMainBlocked(s) : t('Loading…');
   const lastPush = s ? lastPushText(s) : null;
   const credentials = s ? originCredentialsText(s) : null;
   const tip = s ? mainTipText(s) : null;
@@ -92,7 +93,7 @@ export function RepositoryPanel({ project }: { project: Project }) {
     <section className="project-settings-section repo-block" aria-labelledby="repository-title">
       <div className="project-settings-section-head">
         <h2 id="repository-title" className="project-settings-section-title">
-          Repository
+          {t('Repository')}
         </h2>
       </div>
       <ImportRecovery project={project} />
@@ -100,7 +101,7 @@ export function RepositoryPanel({ project }: { project: Project }) {
         <p className="banner banner-error" role="alert">
           {errorMessage(status.error)}{' '}
           <button type="button" className="btn btn-sm" onClick={() => void status.refresh()}>
-            Retry
+            {t('Retry')}
           </button>
         </p>
       )}
@@ -108,10 +109,10 @@ export function RepositoryPanel({ project }: { project: Project }) {
         <>
           <div className="project-settings-rows">
             <SettingRow
-              label="Remote"
+              label={t('Remote')}
               summary={
                 <>
-                  {s.isGitRepo && <span className="mono">{s.originUrl ?? 'No remote yet'}</span>}
+                  {s.isGitRepo && <span className="mono">{s.originUrl ?? t('No remote yet')}</span>}
                   {account && (
                     <>
                       {', '}
@@ -119,7 +120,7 @@ export function RepositoryPanel({ project }: { project: Project }) {
                       {account.addAccount && (
                         <>
                           {', '}
-                          <Link href={FORGE_ACCOUNTS_HREF}>Add account</Link>
+                          <Link href={FORGE_ACCOUNTS_HREF}>{t('Add account')}</Link>
                         </>
                       )}
                     </>
@@ -147,7 +148,7 @@ export function RepositoryPanel({ project }: { project: Project }) {
                         void act('push', () => api<RepositoryStatus>(`${base}/push-main`, 'POST'))
                       }
                     >
-                      {busy === 'push' ? 'Pushing…' : 'Push main'}
+                      {busy === 'push' ? t('Pushing…') : t('Push main')}
                     </button>
                   )}
                   {s.isGitRepo && (
@@ -159,7 +160,7 @@ export function RepositoryPanel({ project }: { project: Project }) {
                         void act('refresh', () => api<RepositoryStatus>(`${base}/refresh`, 'POST'))
                       }
                     >
-                      {busy === 'refresh' ? 'Refreshing…' : 'Refresh'}
+                      {busy === 'refresh' ? t('Refreshing…') : t('Refresh')}
                     </button>
                   )}
                   {s.isGitRepo && (
@@ -167,10 +168,10 @@ export function RepositoryPanel({ project }: { project: Project }) {
                       type="button"
                       className="btn btn-sm btn-ghost"
                       aria-expanded={editingRemote}
-                      aria-label="Edit remote"
+                      aria-label={t('Edit remote')}
                       onClick={() => setEditingRemote((v) => !v)}
                     >
-                      {editingRemote ? 'Close' : 'Edit'}
+                      {editingRemote ? t('Close') : t('Edit')}
                     </button>
                   )}
                 </>
@@ -197,7 +198,7 @@ export function RepositoryPanel({ project }: { project: Project }) {
             )}
             {s.isGitRepo && (
               <SettingRow
-                label="Working branch"
+                label={t('Working branch')}
                 summary={
                   <>
                     <span className="mono">{s.workingBranch}</span>
@@ -216,7 +217,7 @@ export function RepositoryPanel({ project }: { project: Project }) {
                       <Switch
                         checked={s.keepMainPushed}
                         disabled={busy !== null}
-                        label="Keep pushed"
+                        label={t('Keep pushed')}
                         onChange={(checked) =>
                           void act('keep', () =>
                             api<RepositoryStatus>(base, 'PATCH', { keepMainPushed: checked }),
@@ -227,9 +228,9 @@ export function RepositoryPanel({ project }: { project: Project }) {
                     <Link
                       href={`/projects/${project.id}/git`}
                       className="btn btn-sm btn-ghost"
-                      aria-label="Edit working branch"
+                      aria-label={t('Edit working branch')}
                     >
-                      Edit
+                      {t('Edit')}
                     </Link>
                   </>
                 }

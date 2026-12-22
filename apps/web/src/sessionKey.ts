@@ -4,6 +4,7 @@
  * (a subprotocol, never the URL); the session cookie alone only authorises plain reads.
  */
 import { SESSION_KEY_MISSING_MESSAGE, SESSION_KEY_PROTOCOL_PREFIX, WS_PROTOCOL } from '@emberline/protocol';
+import { t } from './i18n';
 
 const STORAGE_KEY = 'emberline.sessionKey';
 let memory: string | null = null; // storage blocked: this tab only, until a reload
@@ -63,8 +64,9 @@ export async function signOut(post: () => Promise<unknown>): Promise<void> {
 }
 
 /** The login notice when this browser keeps no site storage (shown capitalised, with ". Sign in again." after it). */
-export const SITE_STORAGE_BLOCKED_MESSAGE =
-  'signed out: this browser blocks site storage, so a sign-in lasts only until the page reloads. Allow site data for this address to stay signed in';
+export const SITE_STORAGE_BLOCKED_MESSAGE = t(
+  'signed out: this browser blocks site storage, so a sign-in lasts only until the page reloads. Allow site data for this address to stay signed in',
+);
 
 const PROBE_KEY = 'emberline.storageProbe';
 

@@ -1,6 +1,7 @@
 import { File as FileIcon, FileText, Image as ImageIcon } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { materialDetail, ThumbnailUrls, type WizardMaterial } from './materials';
+import { t } from '../../i18n';
 
 /** Object URLs for the thumbnails, revoked when a file leaves the list and on unmount. */
 export function useThumbnailUrls(materials: readonly WizardMaterial[]): ReadonlyMap<string, string> {
@@ -56,10 +57,10 @@ export function MaterialList({
               <button
                 type="button"
                 className="btn btn-sm btn-ghost"
-                aria-label={`Remove ${m.name}`}
+                aria-label={t('Remove {name}', { name: m.name })}
                 onClick={() => onRemove(m.id)}
               >
-                Remove
+                {t('Remove')}
               </button>
             )}
           </li>

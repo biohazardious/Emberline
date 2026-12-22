@@ -6,6 +6,7 @@ import { useThemeMode } from '../hooks/useThemeMode';
 import { loadMonaco, monacoTheme } from '../monaco';
 import { glyphHoverText } from '../reviewComments';
 import { LazyMonacoModelPool } from './review/monacoModelPool';
+import { t, tx } from '../i18n';
 
 const PREVIEW_LINE_CAP = 140;
 
@@ -161,7 +162,7 @@ export function MonacoDiff({
             set();
             return side.onDidChangeConfiguration(set);
           };
-          const subNames = [keepName(origEditor, 'Before'), keepName(modEditor, 'After')];
+          const subNames = [keepName(origEditor, t('Before')), keepName(modEditor, t('After'))];
 
           const onDown = (side: 'modified' | 'original') => (e: Monaco.editor.IEditorMouseEvent) => {
             const line = e.target.position?.lineNumber;
@@ -277,7 +278,7 @@ export function MonacoDiff({
   }, [ready, patch, modified, original]);
 
   if (loadError) {
-    return <div className="empty">Monaco failed to load ({loadError}).</div>;
+    return <div className="empty">{t('Monaco failed to load ({loadError}).', { loadError })}</div>;
   }
 
   return (
@@ -290,8 +291,10 @@ export function MonacoDiff({
       <p className="monaco-diff-hint">
         {hint ?? (
           <>
-            Click a line to comment. <kbd className="kbd">j</kbd> and <kbd className="kbd">k</kbd> move
-            between files, <kbd className="kbd">?</kbd> shows all keys.
+            {tx(
+              'Click a line to comment. <kbd>j</kbd> and <kbd>k</kbd> move between files, {kbd2} shows all keys.',
+              { kbd: <kbd className="kbd" />, kbd2: <kbd className="kbd">?</kbd> },
+            )}
           </>
         )}
       </p>
@@ -301,7 +304,7 @@ export function MonacoDiff({
           <div
             className="review-fast-diff-preview mono"
             role="region"
-            aria-label={`Diff preview for ${filePath}`}
+            aria-label={t('Diff preview for {filePath}', { filePath })}
           >
             {previewLines.map((line, idx) => {
               const lineNo = idx + 1;
@@ -331,7 +334,7 @@ export function MonacoDiff({
 
         {pending && (
           <div className="monaco-diff-pending" role="status">
-            Loading the file…
+            {t('Loading the file…')}
           </div>
         )}
       </div>

@@ -5,6 +5,7 @@ import { useModalFocus } from '../hooks/useModalFocus';
 import { IssueImportTab } from './issueImport/IssueImportTab';
 import { IssueSyncTab } from './issueImport/IssueSyncTab';
 import './board/board-ux.css';
+import { t } from '../i18n';
 
 type Tab = 'import' | 'sync';
 
@@ -40,25 +41,25 @@ export function IssueImportDialog({
         <header className="drawer-head">
           <div className="issue-dialog-head-main">
             <h2 id="issue-dialog-title" className="issue-dialog-title">
-              Import issues
+              {t('Import issues')}
             </h2>
             <span className="badge badge-soft">{projectName}</span>
           </div>
-          <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
+          <button type="button" className="icon-btn" aria-label={t('Close')} onClick={onClose}>
             <X className="icon" aria-hidden />
           </button>
         </header>
-        <div className="segmented" role="tablist" aria-label="Issue import">
-          {(['import', 'sync'] as const).map((t) => (
+        <div className="segmented" role="tablist" aria-label={t('Issue import')}>
+          {(['import', 'sync'] as const).map((id) => (
             <button
-              key={t}
+              key={id}
               type="button"
               role="tab"
-              aria-selected={tab === t}
-              className={tab === t ? 'active' : ''}
-              onClick={() => setTab(t)}
+              aria-selected={tab === id}
+              className={tab === id ? 'active' : ''}
+              onClick={() => setTab(id)}
             >
-              {t === 'import' ? 'Import' : 'Sync'}
+              {id === 'import' ? t('Import') : t('Sync')}
             </button>
           ))}
         </div>

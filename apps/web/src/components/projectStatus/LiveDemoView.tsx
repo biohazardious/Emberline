@@ -5,6 +5,7 @@ import { DEMO_IFRAME_SANDBOX } from '../../sandbox';
 import { PreviewAndBuildView } from '../PreviewAndBuildView';
 import { Disclosure } from '../ui/Disclosure';
 import { DemoFreshness, type DemoRuntimeError } from './projectStatusHelpers';
+import { t } from '../../i18n';
 
 export function LiveDemoView({
   project,
@@ -54,13 +55,13 @@ export function LiveDemoView({
       targetSelect={
         <select
           className="input preview-target-select"
-          aria-label="Preview target"
+          aria-label={t('Preview target')}
           value={activeTarget.id}
           onChange={(e) => onSelectTarget(e.target.value)}
         >
-          {targets.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.label}
+          {targets.map((target) => (
+            <option key={target.id} value={target.id}>
+              {target.label}
             </option>
           ))}
         </select>
@@ -71,20 +72,22 @@ export function LiveDemoView({
           <div className={fullscreen ? 'live-demo-shell-fullscreen' : 'live-demo-shell'}>
             <div className="live-demo-head">
               <div className="live-demo-title-group">
-                <span className="live-demo-live-label">Live preview</span>
+                <span className="live-demo-live-label">{t('Live preview')}</span>
                 <select
                   className="input live-demo-target-select"
-                  aria-label="Static preview target"
+                  aria-label={t('Static preview target')}
                   value={activeTarget.id}
                   onChange={(e) => {
                     onSelectTarget(e.target.value);
                     onBumpIframeNonce();
                   }}
                 >
-                  {targets.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.label}{' '}
-                      {t.demoEntryRelPath ? `(${t.demoEntryRelPath})` : `(${t.detectedStack ?? 'no bundle'})`}
+                  {targets.map((target) => (
+                    <option key={target.id} value={target.id}>
+                      {target.label}{' '}
+                      {target.demoEntryRelPath
+                        ? `(${target.demoEntryRelPath})`
+                        : `(${target.detectedStack ?? t('no bundle')})`}
                     </option>
                   ))}
                 </select>
@@ -101,24 +104,24 @@ export function LiveDemoView({
                     onBumpIframeNonce();
                   }}
                 >
-                  <RotateCw className="icon" aria-hidden /> Reload
+                  <RotateCw className="icon" aria-hidden /> {t('Reload')}
                 </button>
                 <button type="button" className="btn btn-sm" onClick={onAskForChange}>
-                  Ask for a change
+                  {t('Ask for a change')}
                 </button>
                 <button type="button" className="btn btn-sm" onClick={onToggleFullscreen}>
                   {fullscreen ? (
                     <>
-                      <Minimize2 className="icon" aria-hidden /> Exit fullscreen
+                      <Minimize2 className="icon" aria-hidden /> {t('Exit fullscreen')}
                     </>
                   ) : (
                     <>
-                      <Maximize2 className="icon" aria-hidden /> Fullscreen
+                      <Maximize2 className="icon" aria-hidden /> {t('Fullscreen')}
                     </>
                   )}
                 </button>
                 <a href={activeTarget.demoUrl} target="_blank" rel="noreferrer" className="btn btn-sm">
-                  <ExternalLink className="icon" aria-hidden /> Open tab
+                  <ExternalLink className="icon" aria-hidden /> {t('Open tab')}
                 </a>
               </div>
             </div>
@@ -127,7 +130,8 @@ export function LiveDemoView({
               <div className="banner banner-error live-demo-error-banner" role="alert">
                 <div className="live-demo-error-body">
                   <strong>
-                    <Bug className="icon" aria-hidden /> Runtime error ({demoErrors[0]!.timestamp}):
+                    <Bug className="icon" aria-hidden />{' '}
+                    {t('Runtime error ({timestamp}):', { timestamp: demoErrors[0]!.timestamp })}
                   </strong>
                   <div className="mono live-demo-error-msg">{demoErrors[0]!.message}</div>
                 </div>
@@ -137,10 +141,10 @@ export function LiveDemoView({
                     className="btn btn-sm btn-primary"
                     onClick={() => onFixDemoError(demoErrors[0]!)}
                   >
-                    <Wrench className="icon" aria-hidden /> Fix error
+                    <Wrench className="icon" aria-hidden /> {t('Fix error')}
                   </button>
                   <button type="button" className="btn btn-sm btn-ghost" onClick={onClearDemoErrors}>
-                    Dismiss
+                    {t('Dismiss')}
                   </button>
                 </div>
               </div>
@@ -151,7 +155,7 @@ export function LiveDemoView({
               key={`${activeTarget.id}-${iframeNonce}`}
               src={`${activeTarget.demoUrl}?v=${iframeNonce}`}
               sandbox={DEMO_IFRAME_SANDBOX}
-              title={`Live Preview - ${activeTarget.label}`}
+              title={t('Live Preview - {label}', { label: activeTarget.label })}
               className="live-demo-iframe"
             />
           </div>
@@ -160,17 +164,18 @@ export function LiveDemoView({
             <div className="build-console-head">
               <div className="live-demo-title-group">
                 <span className="build-console-title">
-                  <Wrench className="icon" aria-hidden /> Build and verify
+                  <Wrench className="icon" aria-hidden /> {t('Build and verify')}
                 </span>
                 <select
                   className="input live-demo-target-select"
-                  aria-label="Build target"
+                  aria-label={t('Build target')}
                   value={activeTarget.id}
                   onChange={(e) => onSelectTarget(e.target.value)}
                 >
-                  {targets.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.label} ({t.detectedStack ?? `${t.fileCount} files`})
+                  {targets.map((target) => (
+                    <option key={target.id} value={target.id}>
+                      {target.label} (
+                      {target.detectedStack ?? t('{fileCount} files', { fileCount: target.fileCount })})
                     </option>
                   ))}
                 </select>
@@ -186,10 +191,10 @@ export function LiveDemoView({
                     onClick={() => onBuildAndPlay(activeTarget)}
                   >
                     {buildingTargetId === activeTarget.id ? (
-                      'Building…'
+                      t('Building…')
                     ) : (
                       <>
-                        <Hammer className="icon" aria-hidden /> Run build
+                        <Hammer className="icon" aria-hidden /> {t('Run build')}
                       </>
                     )}
                   </button>
@@ -198,17 +203,17 @@ export function LiveDemoView({
             </div>
 
             <div className="build-console-stack-bar">
-              <span className="muted">Stack:</span>
-              <span className="badge mono">{activeTarget.detectedStack ?? 'Custom'}</span>
+              <span className="muted">{t('Stack:')}</span>
+              <span className="badge mono">{activeTarget.detectedStack ?? t('Custom')}</span>
               {activeTarget.buildCommand && (
                 <>
-                  <span className="muted">Command:</span>
+                  <span className="muted">{t('Command:')}</span>
                   <span className="badge badge-soft mono">{activeTarget.buildCommand}</span>
                 </>
               )}
               {activeTarget.detectedLayers && activeTarget.detectedLayers.length > 0 && (
                 <>
-                  <span className="muted">Layers:</span>
+                  <span className="muted">{t('Layers:')}</span>
                   {activeTarget.detectedLayers.map((layer) => (
                     <span key={layer} className="badge">
                       {layer}
@@ -219,24 +224,25 @@ export function LiveDemoView({
             </div>
 
             <p className="muted">
-              Run the build check to compile or verify this workspace target, or open Browser to inspect a
-              running web server.
+              {t(
+                'Run the build check to compile or verify this workspace target, or open Browser to inspect a running web server.',
+              )}
             </p>
 
-            <Disclosure label="Build logs">
+            <Disclosure label={t('Build logs')}>
               <div className="build-console-log-wrap">
                 {lastBuildOutput ? (
                   <>
                     <div className="build-console-log-head">
-                      <span className="mono muted">Last build output</span>
+                      <span className="mono muted">{t('Last build output')}</span>
                       <button type="button" className="btn btn-sm btn-ghost" onClick={onClearBuildOutput}>
-                        Clear log
+                        {t('Clear log')}
                       </button>
                     </div>
                     <pre className="mono build-console-pre">{lastBuildOutput}</pre>
                   </>
                 ) : (
-                  <p className="muted">No build output recorded in this session yet.</p>
+                  <p className="muted">{t('No build output recorded in this session yet.')}</p>
                 )}
               </div>
             </Disclosure>

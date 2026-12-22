@@ -2,6 +2,7 @@ import type { RunPreviewStatus } from '@emberline/protocol';
 import { type FormEvent, useState } from 'react';
 import { api, errorMessage } from '../../api';
 import { Modal } from '../ui/Modal';
+import { t } from '../../i18n';
 
 /** Starts a server for the run's own working copy, so its result can be opened before the merge. */
 export function PreviewDialog({
@@ -38,10 +39,10 @@ export function PreviewDialog({
   };
 
   return (
-    <Modal id="preview-dialog" title="Start a preview" onClose={onClose}>
+    <Modal id="preview-dialog" title={t('Start a preview')} onClose={onClose}>
       <form className="changes-form" onSubmit={(e) => void start(e)}>
         <label className="modal-field">
-          Command
+          {t('Command')}
           <input
             className="input mono"
             value={command}
@@ -50,7 +51,7 @@ export function PreviewDialog({
           />
         </label>
         <label className="modal-field">
-          Port (chosen for you when empty)
+          {t('Port (chosen for you when empty)')}
           <input
             className="input"
             type="number"
@@ -67,7 +68,7 @@ export function PreviewDialog({
         )}
         <div className="modal-actions">
           <button type="submit" className="btn btn-primary" disabled={busy}>
-            {busy ? 'Starting…' : 'Start preview'}
+            {busy ? t('Starting…') : t('Start preview')}
           </button>
         </div>
       </form>

@@ -22,6 +22,7 @@ import { useMediaQuery } from '../hooks/mediaQuery';
 import { useOverlayParam } from '../hooks/navigation';
 import { useScrollTurns } from '../hooks/scrollTurns';
 import { DockerPage } from './DockerPage';
+import { t } from '../i18n';
 
 /** Where the sections and an open one do not fit beside each other; settings-page.css uses the same width. */
 const SETTINGS_NARROW = '(max-width: 860px)';
@@ -100,14 +101,14 @@ export function SettingsPage({
           <button
             type="button"
             className="btn btn-sm btn-ghost turn-back"
-            aria-label="Back to Settings"
+            aria-label={t('Back to Settings')}
             onClick={() => closeSection(['view', 'setting'])}
           >
             <ArrowLeft className="icon" aria-hidden />
-            Settings
+            {t('Settings')}
           </button>
         )}
-        <PageHeader title={sectionPage ? label : 'Settings'} />
+        <PageHeader title={sectionPage ? label : t('Settings')} />
       </div>
       <div className="settings-layout">
         <SettingsNav active={active} unsaved={unsaved} />
@@ -132,9 +133,9 @@ export function SettingsPage({
               loading={query.loading}
               error={query.error}
               onRetry={query.refresh}
-              loadingText="Loading the settings…"
-              emptyText="There are no settings yet."
-              errorPrefix="Could not load the settings"
+              loadingText={t('Loading the settings…')}
+              emptyText={t('There are no settings yet.')}
+              errorPrefix={t('Could not load the settings')}
             />
           )}
         </div>

@@ -8,11 +8,14 @@ import { deployKeyHint, isSshAddress, OWN_KEY_LABEL, SHARED_KEY_LABEL, SSH_KEY_H
 import './project-settings-ux.css';
 import { SshKeyLine } from './SshKeyLine';
 import { HelpHint } from './ui/HelpHint';
+import { t, tx } from '../i18n';
 
-const NEW_KEY_QUESTION =
-  "Make a new key for this project? The current key stops working at once: replace it in the repository's Settings → Deploy keys.";
-const DELETE_QUESTION =
-  "Delete this project's key? Its ssh operations fail until you create a new one or choose the shared key. Also remove it from the repository's deploy keys on the forge.";
+const NEW_KEY_QUESTION = t(
+  "Make a new key for this project? The current key stops working at once: replace it in the repository's Settings → Deploy keys.",
+);
+const DELETE_QUESTION = t(
+  "Delete this project's key? Its ssh operations fail until you create a new one or choose the shared key. Also remove it from the repository's deploy keys on the forge.",
+);
 
 /**
  * Project settings → Repository → SSH key: the shared key or the project's own (a deploy key for
@@ -60,19 +63,21 @@ export function ProjectSshKey({ project, originUrl }: { project: Project; origin
   return (
     <fieldset className="ssh-key-choice" aria-busy={busy !== null || undefined}>
       <legend className="ssh-key-legend-row">
-        <span>SSH key</span>
+        <span>{t('SSH key')}</span>
         {!sshOrigin && (
-          <HelpHint topic="project SSH key">
-            Used for an SSH origin (such as <span className="mono">git@github.com:you/app.git</span>). An
-            HTTPS origin uses the forge account instead.
+          <HelpHint topic={t('project SSH key')}>
+            {tx(
+              'Used for an SSH origin (such as <span>git@github.com:you/app.git</span>). An HTTPS origin uses the forge account instead.',
+              { span: <span className="mono" /> },
+            )}
           </HelpHint>
         )}
       </legend>
       {query.error !== undefined && !s && (
         <p className="form-error" role="alert">
-          Could not load the SSH key: {errorMessage(query.error)}{' '}
+          {t('Could not load the SSH key: {error}', { error: errorMessage(query.error) })}{' '}
           <button type="button" className="btn btn-sm" onClick={() => void query.refresh()}>
-            Retry
+            {t('Retry')}
           </button>
         </p>
       )}
@@ -91,15 +96,16 @@ export function ProjectSshKey({ project, originUrl }: { project: Project; origin
               {s.shared ? (
                 <span className="muted mono">({s.shared.fingerprint})</span>
               ) : (
-                <span className="muted">(none yet)</span>
+                <span className="muted">{t('(none yet)')}</span>
               )}
             </span>
           </label>
           {s.choice === 'shared' && !s.shared && (
             <p className="muted small ssh-key-detail">
               <span>
-                Create it in <Link href={SSH_KEY_HREF}>Settings → Git accounts</Link>, or use this
-                project&apos;s own key.
+                {tx("Create it in <link>Settings → Git accounts</link>, or use this project's own key.", {
+                  link: <Link href={SSH_KEY_HREF} />,
+                })}
               </span>
             </p>
           )}
@@ -117,21 +123,24 @@ export function ProjectSshKey({ project, originUrl }: { project: Project; origin
             <div className="ssh-key-detail">
               {s.choice === 'shared' && (
                 <p className="muted small">
-                  This project&apos;s key is kept while the shared key is chosen: switching back needs no new
-                  deploy key.
+                  {t(
+                    "This project's key is kept while the shared key is chosen: switching back needs no new deploy key.",
+                  )}
                 </p>
               )}
               <p className="muted small">
-                Fingerprint <span className="mono">{s.key.fingerprint}</span>
+                {tx('Fingerprint {fingerprint}', {
+                  fingerprint: <span className="mono">{s.key.fingerprint}</span>,
+                })}
               </p>
-              <SshKeyLine publicKey={s.key.publicKey} copyLabel="Copy">
+              <SshKeyLine publicKey={s.key.publicKey} copyLabel={t('Copy')}>
                 <button
                   type="button"
                   className="btn btn-sm btn-ghost"
                   disabled={busy !== null}
                   onClick={() => generate(true)}
                 >
-                  {busy === 'generate' ? 'Working…' : 'New key'}
+                  {busy === 'generate' ? t('Working…') : t('New key')}
                 </button>
                 <button
                   type="button"
@@ -139,7 +148,7 @@ export function ProjectSshKey({ project, originUrl }: { project: Project; origin
                   disabled={busy !== null}
                   onClick={remove}
                 >
-                  {busy === 'delete' ? 'Deleting…' : 'Delete'}
+                  {busy === 'delete' ? t('Deleting…') : t('Delete')}
                 </button>
               </SshKeyLine>
               <p className="muted small">{deployKeyHint(originUrl)}</p>
@@ -148,7 +157,7 @@ export function ProjectSshKey({ project, originUrl }: { project: Project; origin
             s.choice === 'own' && (
               <div className="ssh-key-detail">
                 <p className="small">
-                  This project has no key: its ssh operations fail until you create one.
+                  {t('This project has no key: its ssh operations fail until you create one.')}
                 </p>
                 <div className="actions">
                   <button
@@ -157,7 +166,7 @@ export function ProjectSshKey({ project, originUrl }: { project: Project; origin
                     disabled={busy !== null}
                     onClick={() => generate(false)}
                   >
-                    {busy === 'generate' ? 'Creating…' : 'Create a key'}
+                    {busy === 'generate' ? t('Creating…') : t('Create a key')}
                   </button>
                 </div>
               </div>

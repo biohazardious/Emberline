@@ -4,6 +4,7 @@ import { Link } from 'wouter';
 import { api, errorMessage } from '../api';
 import { hostLabel, TRUSTED_HOSTS_HREF } from '../sshKeys';
 import './project-settings-ux.css';
+import { t, tx } from '../i18n';
 
 /**
  * "Trust this host key?" for a server Emberline does not know (`host_key_unknown`): the fingerprint
@@ -12,7 +13,7 @@ import './project-settings-ux.css';
 export function HostKeyTrust({
   hostKey,
   onTrusted,
-  trustLabel = 'Trust this host key',
+  trustLabel = t('Trust this host key'),
   disabled = false,
 }: {
   hostKey: HostKeyDetails;
@@ -46,13 +47,19 @@ export function HostKeyTrust({
     <div className="host-key-trust banner banner-warn">
       <p>
         <strong>
-          Trust this host key (<span className="mono">{hostKey.fingerprint}</span>)?
+          {tx('Trust this host key ({fingerprint})?', {
+            fingerprint: <span className="mono">{hostKey.fingerprint}</span>,
+          })}
         </strong>
       </p>
       <p className="small">
-        <span className="mono">{hostLabel(hostKey)}</span> offers a{' '}
-        <span className="mono">{hostKey.keyType}</span> key. Compare it with the fingerprint the server&apos;s
-        admin publishes and trust it only if they match.
+        {tx(
+          "{hostLabel} offers a {keyType} key. Compare it with the fingerprint the server's admin publishes and trust it only if they match.",
+          {
+            hostLabel: <span className="mono">{hostLabel(hostKey)}</span>,
+            keyType: <span className="mono">{hostKey.keyType}</span>,
+          },
+        )}
       </p>
       <div className="actions">
         <button
@@ -61,7 +68,7 @@ export function HostKeyTrust({
           disabled={busy || disabled}
           onClick={() => void trust()}
         >
-          {busy ? 'Trusting…' : trustLabel}
+          {busy ? t('Trusting…') : trustLabel}
         </button>
       </div>
       {error && (
@@ -85,36 +92,42 @@ export function HostKeyChangedNote({
   /** Open Settings in a new tab (from the wizard, which must stay open). */
   newTab?: boolean;
 }) {
-  const where = 'Settings → Git accounts → Trusted host keys';
+  const where = t('Settings → Git accounts → Trusted host keys');
+  const trustedHosts = newTab ? (
+    <a href={TRUSTED_HOSTS_HREF} target="_blank" rel="noreferrer">
+      {where}
+    </a>
+  ) : (
+    <Link href={TRUSTED_HOSTS_HREF}>{where}</Link>
+  );
   return (
     <div className="banner banner-error host-key-changed">
       <p>
         <strong>
-          The server&apos;s host key is not the one Emberline knows
           {hostKey ? (
             <>
-              {' '}
-              for <span className="mono">{hostLabel(hostKey)}</span>
+              {tx("The server's host key is not the one Emberline knows for {hostLabel}.", {
+                hostLabel: <span className="mono">{hostLabel(hostKey)}</span>,
+              })}
             </>
-          ) : null}
-          .
+          ) : (
+            <>{t("The server's host key is not the one Emberline knows.")}</>
+          )}
         </strong>
       </p>
       {hostKey && (
         <p className="small">
-          It now offers <span className="mono">{hostKey.fingerprint}</span> ({hostKey.keyType}).
+          {tx('It now offers {fingerprint} ({keyType}).', {
+            fingerprint: <span className="mono">{hostKey.fingerprint}</span>,
+            keyType: hostKey.keyType,
+          })}
         </p>
       )}
       <p className="small">
-        Verify with the server&apos;s admin. If the key was replaced, remove the old one in{' '}
-        {newTab ? (
-          <a href={TRUSTED_HOSTS_HREF} target="_blank" rel="noreferrer">
-            {where}
-          </a>
-        ) : (
-          <Link href={TRUSTED_HOSTS_HREF}>{where}</Link>
-        )}{' '}
-        and try again.
+        {tx(
+          "Verify with the server's admin. If the key was replaced, remove the old one in {trustedHosts} and try again.",
+          { trustedHosts },
+        )}
       </p>
     </div>
   );

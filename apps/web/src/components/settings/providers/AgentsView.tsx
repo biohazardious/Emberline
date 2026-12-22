@@ -8,6 +8,7 @@ import { ALL_PROVIDER_IDS } from '../settingsMeta';
 import type { SettingsForm } from '../useSettingsForm';
 import { ProviderRow } from './ProviderRow';
 import './providers.css';
+import { t, tx } from '../../../i18n';
 
 export interface AgentsViewProps {
   form: SettingsForm;
@@ -68,21 +69,26 @@ export function AgentsView({
     <section className="providers-view" aria-labelledby="providers-agents-heading">
       <header className="providers-view-head">
         <div className="providers-view-title-group">
-          <h2 id="providers-agents-heading">Agents</h2>
+          <h2 id="providers-agents-heading">{t('Agents')}</h2>
           <span className="muted providers-view-count">
-            {enabledProviders.length} of {ALL_PROVIDER_IDS.length} on
+            {t('{count} of {count2} on', { count: enabledProviders.length, count2: ALL_PROVIDER_IDS.length })}
           </span>
-          <HelpHint topic="the runner">
+          <HelpHint topic={t('the runner')}>
             <div className="providers-hint-body">
               {toolchain && (
                 <p>
-                  {toolchain.osInfo}, Node {toolchain.nodeVersion}, {toolchain.toolsDir}
+                  {t('{osInfo}, Node {nodeVersion}, {toolsDir}', {
+                    osInfo: toolchain.osInfo,
+                    nodeVersion: toolchain.nodeVersion,
+                    toolsDir: toolchain.toolsDir,
+                  })}
                 </p>
               )}
               <p>
-                All agent CLIs are installed and updated inside the persistent{' '}
-                <code>{toolchain?.toolsDir ?? '/opt/ai-tools'}</code> volume so container rebuilds keep your
-                tools.
+                {tx(
+                  'All agent CLIs are installed and updated inside the persistent {toolsDir} volume so container rebuilds keep your tools.',
+                  { toolsDir: <code>{toolchain?.toolsDir ?? '/opt/ai-tools'}</code> },
+                )}
               </p>
             </div>
           </HelpHint>
@@ -95,30 +101,38 @@ export function AgentsView({
             disabled={updatingAllTools || busyToolProvider !== null}
             onClick={() => void onUpdateAllTools()}
           >
-            {updatingAllTools ? <>{ico(LoaderCircle, true)} Updating…</> : <>{ico(RotateCw)} Update all</>}
+            {updatingAllTools ? (
+              <>
+                {ico(LoaderCircle, true)} {t('Updating…')}
+              </>
+            ) : (
+              <>
+                {ico(RotateCw)} {t('Update all')}
+              </>
+            )}
           </button>
           <button
             type="button"
             className="icon-btn"
-            aria-label="Refresh"
+            aria-label={t('Refresh')}
             onClick={() => void onRefreshToolchain()}
           >
             {ico(RefreshCw)}
-            <span className="sr-only">Refresh</span>
+            <span className="sr-only">{t('Refresh')}</span>
           </button>
         </div>
       </header>
 
       {toolchainError !== undefined && !toolchain && (
         <p className="form-error" role="alert">
-          Could not load CLI toolchain status: {errorMessage(toolchainError)}{' '}
+          {t('Could not load CLI toolchain status: {error}', { error: errorMessage(toolchainError) })}{' '}
           <button type="button" className="btn btn-sm" onClick={() => void onRefreshToolchain()}>
-            Retry
+            {t('Retry')}
           </button>
         </p>
       )}
 
-      <div className="provider-list" role="list" aria-label="Agent providers">
+      <div className="provider-list" role="list" aria-label={t('Agent providers')}>
         {ALL_PROVIDER_IDS.map((providerId) => (
           <div key={providerId} role="listitem">
             <ProviderRow

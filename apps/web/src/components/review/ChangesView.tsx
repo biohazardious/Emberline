@@ -31,6 +31,7 @@ import { useRunTools } from './useRunTools';
 import { Verdict } from './Verdict';
 import './changes.css';
 import './comments.css';
+import { t, tx } from '../../i18n';
 
 /** What a run changed: whether it can be merged, its checks, and its files to read and comment on. */
 export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
@@ -174,7 +175,7 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
   const askToFix = async (prompt: string) => {
     try {
       await api<Run>(`/api/runs/${run.id}/prompt`, 'POST', { text: prompt });
-      toastInfo(`Sent to ${formatAgentDisplayName(run.agent)}.`);
+      toastInfo(t('Sent to {agentDisplayName}.', { agentDisplayName: formatAgentDisplayName(run.agent) }));
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -196,7 +197,7 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
       )}
       {(ready || state === 'blocked' || toSend > 0) && (
         <button type="button" className={button(requestPrimary)} onClick={() => ctrl.setRequestOpen(true)}>
-          {toSend > 0 ? `Request changes (${toSend})` : 'Request changes'}
+          {toSend > 0 ? t('Request changes ({toSend})', { toSend }) : t('Request changes')}
         </button>
       )}
       {(ready || (conflict && run.status.kind === 'ready')) && (
@@ -206,7 +207,13 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
           disabled={merge.busy}
           onClick={() => void merge.merge()}
         >
-          {conflict ? (merge.busy ? 'Resolving…' : 'Resolve and merge') : merge.busy ? 'Merging…' : 'Merge'}
+          {conflict
+            ? merge.busy
+              ? t('Resolving…')
+              : t('Resolve and merge')
+            : merge.busy
+              ? t('Merging…')
+              : t('Merge')}
         </button>
       )}
       {state === 'empty' && run.status.kind === 'ready' && (
@@ -216,7 +223,7 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
           disabled={merge.busy}
           onClick={() => void merge.discard()}
         >
-          Mark done
+          {t('Mark done')}
         </button>
       )}
     </>
@@ -227,7 +234,7 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
       ? [
           {
             id: 'force',
-            label: 'Merge anyway',
+            label: t('Merge anyway'),
             danger: true,
             disabled: merge.busy,
             onSelect: () => void merge.merge(true),
@@ -240,12 +247,12 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
       : [
           {
             id: 'side',
-            label: sideBySide ? 'Show changes inline' : 'Show changes side by side',
+            label: sideBySide ? t('Show changes inline') : t('Show changes side by side'),
             onSelect: () => setSideBySide((s) => !s),
           },
-          { id: 'keys', label: 'Keyboard shortcuts', onSelect: () => setShortcutsOpen(true) },
+          { id: 'keys', label: t('Keyboard shortcuts'), onSelect: () => setShortcutsOpen(true) },
         ]),
-    { id: 'refresh', label: 'Refresh', onSelect: refresh },
+    { id: 'refresh', label: t('Refresh'), onSelect: refresh },
   ];
 
   const fileOpen = narrow && fileParam !== null;
@@ -280,11 +287,11 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
           />
           <div className="changes-bar">
             {reviewedAt && (
-              <div className="segmented" role="radiogroup" aria-label="Which changes to show">
+              <div className="segmented" role="radiogroup" aria-label={t('Which changes to show')}>
                 {(
                   [
-                    ['branch', 'All changes'],
-                    ['review', 'Since my last review'],
+                    ['branch', t('All changes')],
+                    ['review', t('Since my last review')],
                   ] as const
                 ).map(([id, label]) => (
                   <button
@@ -302,12 +309,12 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
             )}
             {files.length > 0 && (
               <span className="changes-stats">
-                {files.length === 1 ? '1 file' : `${files.length} files`}{' '}
+                {files.length === 1 ? t('1 file') : t('{count} files', { count: files.length })}{' '}
                 <span className="diff-added">+{added}</span> <span className="diff-deleted">−{deleted}</span>
               </span>
             )}
             {tools.status}
-            <MoreMenu items={more} ariaLabel="More for these changes" className="changes-more" />
+            <MoreMenu items={more} ariaLabel={t('More for these changes')} className="changes-more" />
           </div>
         </>
       )}
@@ -318,7 +325,7 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
       )}
       {!fileOpen && offDiff.length > 0 && (
         <section className="off-diff" aria-labelledby="off-diff-title">
-          <h3 id="off-diff-title">Comments on files that are no longer changed</h3>
+          <h3 id="off-diff-title">{t('Comments on files that are no longer changed')}</h3>
           {offDiff.map((c, i) => (
             <div key={c.id}>
               {offDiff[i - 1]?.filePath !== c.filePath && <code>{c.filePath}</code>}
@@ -329,16 +336,18 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
       )}
       {noRepository ? (
         <p className="changes-none">
-          This project is not a git repository, so its changes cannot be listed or merged. Run{' '}
-          <code>git init</code> in its folder to turn that on.
+          {tx(
+            'This project is not a git repository, so its changes cannot be listed or merged. Run <code>git init</code> in its folder to turn that on.',
+            { code: <code /> },
+          )}
         </p>
       ) : diff.summary && files.length === 0 ? (
         <p className="changes-none muted">
           {scope === 'review'
-            ? 'Nothing changed since your last review.'
+            ? t('Nothing changed since your last review.')
             : state === 'merged'
-              ? 'Everything this run changed is merged.'
-              : 'No files are changed.'}
+              ? t('Everything this run changed is merged.')
+              : t('No files are changed.')}
         </p>
       ) : (
         <div className="changes-files">

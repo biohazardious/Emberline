@@ -5,6 +5,7 @@ import { api, ApiRequestError, errorMessage } from '../../api';
 import { type PrunePending, prunePendingNote } from '../../gcSummary';
 import { liveKeys } from '../../hooks/liveData';
 import type { MoreMenuItem } from '../ui/MoreMenu';
+import { t } from '../../i18n';
 
 /**
  * Taking a finished run apart: its worktree, or the whole run. A worktree with work that is not
@@ -65,9 +66,9 @@ export function useRunCleanup(run: Run, onDeleted: () => void): { items: MoreMen
   const items: MoreMenuItem[] = run.endedAt
     ? [
         ...(run.worktreePath
-          ? [{ id: 'prune', label: 'Remove worktree', onSelect: () => void prune(false) }]
+          ? [{ id: 'prune', label: t('Remove worktree'), onSelect: () => void prune(false) }]
           : []),
-        { id: 'delete', label: 'Delete run', danger: true, onSelect: () => setAsking('delete') },
+        { id: 'delete', label: t('Delete run'), danger: true, onSelect: () => setAsking('delete') },
       ]
     : [];
 
@@ -76,11 +77,11 @@ export function useRunCleanup(run: Run, onDeleted: () => void): { items: MoreMen
     notice: (
       <>
         {asking && (
-          <div className="banner banner-warn" role="alertdialog" aria-label="Confirm">
+          <div className="banner banner-warn" role="alertdialog" aria-label={t('Confirm')}>
             <p>
               {asking === 'delete'
-                ? 'Delete this run and its history? Its branch stays.'
-                : `${unmerged} Remove the worktree anyway?`}
+                ? t('Delete this run and its history? Its branch stays.')
+                : t('{unmerged} Remove the worktree anyway?', { unmerged })}
             </p>
             <div className="actions">
               <button
@@ -88,10 +89,10 @@ export function useRunCleanup(run: Run, onDeleted: () => void): { items: MoreMen
                 className="btn btn-sm danger"
                 onClick={() => void (asking === 'delete' ? remove() : prune(true))}
               >
-                {asking === 'delete' ? 'Delete run' : 'Remove worktree'}
+                {asking === 'delete' ? t('Delete run') : t('Remove worktree')}
               </button>
               <button type="button" className="btn btn-sm btn-ghost" onClick={() => setAsking(undefined)}>
-                Cancel
+                {t('Cancel')}
               </button>
             </div>
           </div>

@@ -9,6 +9,7 @@ import {
   type RunPreviewStatus,
   type WorkspaceDemoTarget,
 } from '@emberline/protocol';
+import { t } from './i18n';
 
 /** The fields of a run's or main's preview status these helpers read (`unavailable`: main only). */
 export type PreviewLike = Pick<
@@ -52,15 +53,18 @@ export function choosePrimaryView(
 export function previewBadge(p: PreviewLike): { text: string; className: string } {
   switch (p.status) {
     case 'running':
-      return { text: p.port ? `Running on :${p.port}` : 'Running', className: 'badge badge-ok' };
+      return {
+        text: p.port ? t('Running on :{port}', { port: p.port }) : t('Running'),
+        className: 'badge badge-ok',
+      };
     case 'starting':
-      return { text: 'Starting…', className: 'badge badge-soft' };
+      return { text: t('Starting…'), className: 'badge badge-soft' };
     case 'failed':
-      return { text: 'Failed', className: 'badge badge-bad' };
+      return { text: t('Failed'), className: 'badge badge-bad' };
     case 'exited':
-      return { text: 'Exited', className: 'badge badge-warn' };
+      return { text: t('Exited'), className: 'badge badge-warn' };
     default:
-      return { text: 'Stopped', className: 'badge' };
+      return { text: t('Stopped'), className: 'badge' };
   }
 }
 
@@ -72,12 +76,12 @@ export function previewProblem(
   p: PreviewLike,
 ): { title: string; detail: string; hint: string | null } | null {
   if (p.status !== 'failed' && p.status !== 'exited') return null;
-  const error = p.error?.trim() || 'no reason was recorded';
+  const error = p.error?.trim() || t('no reason was recorded');
   const refreshFailed = error.startsWith(REFRESH_FAILED);
   return {
-    title: `The container preview ${p.status}`,
+    title: t('The container preview {status}', { status: p.status }),
     detail: refreshFailed ? error.slice(REFRESH_FAILED.length) : error,
-    hint: refreshFailed ? 'the refresh after the last merge failed — Start to retry' : null,
+    hint: refreshFailed ? t('the refresh after the last merge failed — Start to retry') : null,
   };
 }
 
@@ -85,22 +89,23 @@ export function previewProblem(
 export function previewEmptyText(p: PreviewLike, label: string): string {
   switch (p.status) {
     case 'starting':
-      return 'Building and starting the container; the first start can take a few minutes.';
+      return t('Building and starting the container; the first start can take a few minutes.');
     case 'running':
-      return 'The preview runs but has no address yet.';
+      return t('The preview runs but has no address yet.');
     case 'failed':
     case 'exited':
-      return 'Nothing is serving. Start to try again.';
+      return t('Nothing is serving. Start to try again.');
     default: {
-      const what = p.command ?? p.detectedCommand ?? 'the compose preview service';
-      return `Start runs ${what} from ${label} in the Docker engine.`;
+      const what = p.command ?? p.detectedCommand ?? t('the compose preview service');
+      return t('Start runs {what} from {label} in the Docker engine.', { what, label });
     }
   }
 }
 
 /** Shown above a preview on an IPv6 address: core's frame policy then allows any http(s) origin. */
-export const IPV6_FRAME_NOTE =
-  "Emberline is open on an IPv6 address, which a browser's frame policy cannot name, so previews can be framed from any address. Open Emberline by its host name to limit that to the preview ports.";
+export const IPV6_FRAME_NOTE = t(
+  "Emberline is open on an IPv6 address, which a browser's frame policy cannot name, so previews can be framed from any address. Open Emberline by its host name to limit that to the preview ports.",
+);
 
 /**
  * Whether the preview can show in a frame: an https page cannot frame a plain-http preview (mixed
@@ -111,19 +116,23 @@ export function previewFrameMode(pageProtocol: string, url: string): { frame: bo
   if (pageProtocol === 'https:' && url.startsWith('http:')) {
     return {
       frame: false,
-      note: 'The preview is plain HTTP and this page is HTTPS, so it opens in a new tab.',
+      note: t('The preview is plain HTTP and this page is HTTPS, so it opens in a new tab.'),
     };
   }
   if (/^https?:\/\/\[/.test(url)) return { frame: true, note: IPV6_FRAME_NOTE };
   return { frame: true, note: null };
 }
 
-export const FRAMING_UNKNOWN_NOTE = 'If the preview stays blank, open it in a new tab.';
-export const OPEN_IN_NEW_TAB = 'Open in new tab';
+export const FRAMING_UNKNOWN_NOTE = t('If the preview stays blank, open it in a new tab.');
+export const OPEN_IN_NEW_TAB = t('Open in new tab');
 
 /** The refused panel's text; `reason` is core's header description (none: no parentheses). */
 export function framingRefusedText(reason: string | null): string {
-  return `This app does not allow being shown inside another page${reason ? ` (${reason})` : ''}. Open it in a new tab.`;
+  return reason
+    ? t('This app does not allow being shown inside another page ({reason}). Open it in a new tab.', {
+        reason,
+      })
+    : t('This app does not allow being shown inside another page. Open it in a new tab.');
 }
 
 /**
@@ -225,7 +234,7 @@ export async function resolveRunnerBrowserUrl(
       const problem = previewProblem(status);
       if (problem) previewError = `${problem.title}: ${problem.detail}`;
     } catch (err) {
-      previewError = `The container preview could not start: ${describe(err)}`;
+      previewError = t('The container preview could not start: {describe}', { describe: describe(err) });
     }
   } else {
     await deps.buildStatic().catch(() => undefined);
@@ -234,8 +243,10 @@ export async function resolveRunnerBrowserUrl(
   const res = await deps.browserUrl();
   if (!res.url) {
     const message = previewError
-      ? `${previewError}. There is nothing else to open yet.`
-      : `Nothing to open yet: ${res.note ?? 'build the project or start its preview first'}.`;
+      ? t('{previewError}. There is nothing else to open yet.', { previewError })
+      : t('Nothing to open yet: {note}.', {
+          note: res.note ?? t('build the project or start its preview first'),
+        });
     return { url: null, message, problem: true };
   }
   if (previewError && res.kind !== 'compose') {
@@ -244,11 +255,12 @@ export async function resolveRunnerBrowserUrl(
   return { url: res.url, message: res.note ?? null, problem: false };
 }
 
-export const LIVE_BROWSER_FOLLOWING_NOTE =
-  "An agent of this project is using the browser, so this shows its tab. The project's own tab comes back when it stops.";
+export const LIVE_BROWSER_FOLLOWING_NOTE = t(
+  "An agent of this project is using the browser, so this shows its tab. The project's own tab comes back when it stops.",
+);
 
-export const LIVE_BROWSER_CAN_FOLLOW_NOTE = 'An agent is using the browser.';
-export const FOLLOW_AGENT = 'Follow it';
+export const LIVE_BROWSER_CAN_FOLLOW_NOTE = t('An agent is using the browser.');
+export const FOLLOW_AGENT = t('Follow it');
 
 type FollowFields = Pick<BrowserViewportSnapshot, 'following' | 'canFollow'>;
 
@@ -267,20 +279,26 @@ export function offersFollow(snap: FollowFields | null): boolean {
 }
 
 export { PLAYTEST_HELD_MESSAGE };
-export const PLAYTEST_ELSEWHERE_TEXT =
-  'Auto-Interact is running for another project. Start it here once that one stops.';
-export const PLAYTEST_STARTED_TEXT =
-  'Browser Auto-Interact started! Watch the viewport and Agent Activity stream in real time.';
+export const PLAYTEST_ELSEWHERE_TEXT = t(
+  'Auto-Interact is running for another project. Start it here once that one stops.',
+);
+export const PLAYTEST_STARTED_TEXT = t(
+  'Browser Auto-Interact started! Watch the viewport and Agent Activity stream in real time.',
+);
 
-export const PLAYTEST_SHARED_ONLY_TEXT =
-  "Auto-Interact runs only in the shared browser, not in an agent's own browser. Show this project's tab, then start it again.";
-export const PLAYTEST_NO_TAB_TEXT =
-  "Auto-Interact did not start: this project's browser tab was not open yet. Start it again once the tab shows.";
-export const PLAYTEST_TAB_NOT_SHOWN_TEXT =
-  "Auto-Interact did not start: the view was not on this project's tab. It is now, so start it again.";
+export const PLAYTEST_SHARED_ONLY_TEXT = t(
+  "Auto-Interact runs only in the shared browser, not in an agent's own browser. Show this project's tab, then start it again.",
+);
+export const PLAYTEST_NO_TAB_TEXT = t(
+  "Auto-Interact did not start: this project's browser tab was not open yet. Start it again once the tab shows.",
+);
+export const PLAYTEST_TAB_NOT_SHOWN_TEXT = t(
+  "Auto-Interact did not start: the view was not on this project's tab. It is now, so start it again.",
+);
 /** A daemon older than `playtestNotStarted` does not say why. */
-export const PLAYTEST_NOT_STARTED_TEXT =
-  "Auto-Interact did not start. Show this project's tab in the shared browser, then start it again.";
+export const PLAYTEST_NOT_STARTED_TEXT = t(
+  "Auto-Interact did not start. Show this project's tab in the shared browser, then start it again.",
+);
 
 const PLAYTEST_NOT_STARTED: Record<NonNullable<BrowserViewportSnapshot['playtestNotStarted']>, string> = {
   agent_browser: PLAYTEST_SHARED_ONLY_TEXT,

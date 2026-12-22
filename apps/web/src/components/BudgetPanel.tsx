@@ -3,6 +3,7 @@ import { useApi } from '../hooks/useApi';
 import { formatTokensCompact } from './QuotaPanel';
 import { HelpHint } from './ui/HelpHint';
 import '../pages/dashboard-ux.css';
+import { t } from '../i18n';
 
 const formatDuration = (sec: number) =>
   sec >= 3600 ? `${(sec / 3600).toFixed(1)}h` : sec >= 60 ? `${Math.round(sec / 60)}m` : `${sec}s`;
@@ -33,30 +34,43 @@ export function BudgetPanel({ project }: { project: Project }) {
       <header className="panel-head">
         <div>
           <div className="budget-heading-row">
-            <h2 id="budget-title">Usage and budget</h2>
-            <HelpHint topic="usage and budget">
-              Shows 7-day token and run totals for {project.name}, runs started in the last 24 hours against
-              the daily budget of automatic starts, and the maximum depth of agent-created tickets configured
-              in Settings.
+            <h2 id="budget-title">{t('Usage and budget')}</h2>
+            <HelpHint topic={t('usage and budget')}>
+              {t(
+                'Shows 7-day token and run totals for {name}, runs started in the last 24 hours against the daily budget of automatic starts, and the maximum depth of agent-created tickets configured in Settings.',
+                { name: project.name },
+              )}
             </HelpHint>
           </div>
           <p className="muted budget-summary">
-            7d: {totals.runs} runs, {formatTokensCompact(totals.tokens)} tokens,{' '}
-            {formatDuration(totals.duration)}
-            {totals.estimated > 0 ? ` (${totals.estimated} est.)` : ''}.
+            {totals.estimated > 0
+              ? t('7d: {runs} runs, {tokensCompact} tokens, {duration} ({estimated} est.).', {
+                  runs: totals.runs,
+                  tokensCompact: formatTokensCompact(totals.tokens),
+                  duration: formatDuration(totals.duration),
+                  estimated: totals.estimated,
+                })
+              : t('7d: {runs} runs, {tokensCompact} tokens, {duration}.', {
+                  runs: totals.runs,
+                  tokensCompact: formatTokensCompact(totals.tokens),
+                  duration: formatDuration(totals.duration),
+                })}
           </p>
         </div>
         <div className="actions">
           <span className={`badge mono${data.budgetExhausted ? ' badge-warn' : ''}`}>
             {data.runsLast24h}/{budget === 0 ? '∞' : budget} (24h)
           </span>
-          <span className="badge badge-soft mono">depth ≤{data.maxTicketDepth}</span>
+          <span className="badge badge-soft mono">
+            {t('depth ≤{maxTicketDepth}', { maxTicketDepth: data.maxTicketDepth })}
+          </span>
         </div>
       </header>
       {data.budgetExhausted && (
         <p className="banner banner-warn" role="status">
-          Daily run budget reached: automatic starts are paused for this project until older runs leave the
-          24-hour window. Manual starts still work; raise the budget in Settings if this is intended.
+          {t(
+            'Daily run budget reached: automatic starts are paused for this project until older runs leave the 24-hour window. Manual starts still work; raise the budget in Settings if this is intended.',
+          )}
         </p>
       )}
       <div className="usage-bars" role="list">

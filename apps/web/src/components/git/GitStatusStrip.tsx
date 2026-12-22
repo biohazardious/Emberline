@@ -24,6 +24,7 @@ import {
   problemOf,
   setAsideNoteText,
 } from './MatchOriginDialog';
+import { t, tx } from '../../i18n';
 
 export { BlockingRuns, type BlockingRun, GitProblemBanner, type Problem, problemOf, setAsideNoteText };
 
@@ -55,7 +56,7 @@ export function GitStatusStrip({
   });
 
   if (!status.isGitRepo) {
-    return <p className="muted">This project folder is not a git repository.</p>;
+    return <p className="muted">{t('This project folder is not a git repository.')}</p>;
   }
 
   const refresh = () => client.invalidateQueries({ queryKey: ['git', projectId] });
@@ -122,14 +123,14 @@ export function GitStatusStrip({
   const anyBusy = busy !== null;
 
   return (
-    <section className="panel git-strip" aria-label="Git status">
+    <section className="panel git-strip" aria-label={t('Git status')}>
       <div className="git-strip-row">
         <label className="git-strip-item">
           <BranchIcon className="icon" aria-hidden="true" />
-          <span className="sr-only">Working branch</span>
+          <span className="sr-only">{t('Working branch')}</span>
           <select
             className="input mono git-branch-select"
-            aria-label="Working branch"
+            aria-label={t('Working branch')}
             value={status.workingBranch}
             disabled={anyBusy}
             onChange={(e) =>
@@ -138,7 +139,7 @@ export function GitStatusStrip({
           >
             {names.map((n) => (
               <option key={n} value={n}>
-                {onOrigin.has(n) ? `${n} (on origin)` : n}
+                {onOrigin.has(n) ? t('{n} (on origin)', { n }) : n}
               </option>
             ))}
           </select>
@@ -148,8 +149,15 @@ export function GitStatusStrip({
           <span className="git-strip-item small">
             {status.workingBranch !== status.defaultBranch && status.mainBehindWorking > 0 && (
               <span>
-                <span className="mono">{status.defaultBranch}</span> {status.mainBehindWorking}{' '}
-                {status.mainBehindWorking === 1 ? 'commit' : 'commits'} behind
+                {status.mainBehindWorking === 1
+                  ? tx('{defaultBranch} {mainBehindWorking} commit behind', {
+                      defaultBranch: <span className="mono">{status.defaultBranch}</span>,
+                      mainBehindWorking: status.mainBehindWorking,
+                    })
+                  : tx('{defaultBranch} {mainBehindWorking} commits behind', {
+                      defaultBranch: <span className="mono">{status.defaultBranch}</span>,
+                      mainBehindWorking: status.mainBehindWorking,
+                    })}
               </span>
             )}
             {status.latestTag && <span className="badge mono">{status.latestTag}</span>}
@@ -159,7 +167,9 @@ export function GitStatusStrip({
           <span className="git-strip-item small">
             {remoteStateText(status.working, status.workingCounts?.ahead, status.workingCounts?.behind)}
             {(status.checkFailed || status.checkedAt) && (
-              <span className="muted">{status.checkFailed ? 'read failed' : timeAgo(status.checkedAt!)}</span>
+              <span className="muted">
+                {status.checkFailed ? t('read failed') : timeAgo(status.checkedAt!)}
+              </span>
             )}
           </span>
         )}
@@ -171,9 +181,13 @@ export function GitStatusStrip({
             onChange={(checked) => void run('autopull', () => api(base, 'PATCH', { autoPull: checked }))}
           />
           <HelpHint topic="auto-pull">
-            Fetches and fast-forwards from origin every 2 minutes. When origin is rewritten or diverges, Match
-            origin resets the branch to origin and saves the previous tip under Backups on the Branches tab.
-            {status.checkFailed && ' Origin is shown as of the last successful read; the latest read failed.'}
+            {status.checkFailed
+              ? t(
+                  'Fetches and fast-forwards from origin every 2 minutes. When origin is rewritten or diverges, Match origin resets the branch to origin and saves the previous tip under Backups on the Branches tab. Origin is shown as of the last successful read; the latest read failed.',
+                )
+              : t(
+                  'Fetches and fast-forwards from origin every 2 minutes. When origin is rewritten or diverges, Match origin resets the branch to origin and saves the previous tip under Backups on the Branches tab.',
+                )}
           </HelpHint>
         </span>
         <div className="git-strip-actions">
@@ -184,17 +198,17 @@ export function GitStatusStrip({
               disabled={anyBusy || !status.hasOrigin}
               onClick={() => void run('pull', () => api(`${base}/pull`, 'POST'))}
             >
-              Pull
+              {t('Pull')}
             </button>
           )}
           <MoreMenu
-            ariaLabel="More Git actions"
+            ariaLabel={t('More Git actions')}
             items={[
               ...(hasBannerAction
                 ? [
                     {
                       id: 'pull',
-                      label: 'Pull',
+                      label: t('Pull'),
                       disabled: anyBusy || !status.hasOrigin,
                       onSelect: () => void run('pull', () => api(`${base}/pull`, 'POST')),
                     },
@@ -202,7 +216,7 @@ export function GitStatusStrip({
                 : []),
               {
                 id: 'fetch',
-                label: 'Refresh',
+                label: t('Refresh'),
                 icon: (
                   <RefreshCw className={busy === 'fetch' ? 'icon icon-spin' : 'icon'} aria-hidden="true" />
                 ),
@@ -211,7 +225,7 @@ export function GitStatusStrip({
               },
               {
                 id: 'release',
-                label: 'Cut release',
+                label: t('Cut release'),
                 icon: <Rocket className="icon" aria-hidden="true" />,
                 onSelect: onOpenRelease,
               },
@@ -222,8 +236,9 @@ export function GitStatusStrip({
 
       {!status.hasOrigin && (
         <p className="muted small">
-          No origin yet. Connect one in{' '}
-          <Link href={`/projects/${projectId}/settings`}>Project settings → Repository</Link>.
+          {tx('No origin yet. Connect one in <link>Project settings → Repository</link>.', {
+            link: <Link href={`/projects/${projectId}/settings`} />,
+          })}
         </p>
       )}
 
@@ -231,22 +246,24 @@ export function GitStatusStrip({
       {tagsLikeBranchesNote && <p className="muted small">{tagsLikeBranchesNote}</p>}
       {status.originRefsUnread && (
         <p className="muted small">
-          Some of origin&apos;s branches or tags could not be read. Emberline tries them again in a while.
+          {t("Some of origin's branches or tags could not be read. Emberline tries them again in a while.")}
         </p>
       )}
 
       {detached && (
         <div className="banner banner-warn" role="status">
           <span>
-            The main workspace is not on a branch. Factory merges wait until a branch is checked out.
+            {t('The main workspace is not on a branch. Factory merges wait until a branch is checked out.')}
           </span>
         </div>
       )}
       {mismatch && (
         <div className="banner banner-warn" role="status">
           <span>
-            The main workspace is on {status.checkedOut}, not the working branch {status.workingBranch}.
-            Factory merges wait until it is switched back.
+            {t(
+              'The main workspace is on {checkedOut}, not the working branch {workingBranch}. Factory merges wait until it is switched back.',
+              { checkedOut: status.checkedOut, workingBranch: status.workingBranch },
+            )}
           </span>
           <div className="git-banner-actions">
             <button
@@ -259,7 +276,7 @@ export function GitStatusStrip({
                 )
               }
             >
-              Switch back
+              {t('Switch back')}
             </button>
           </div>
         </div>
@@ -280,7 +297,7 @@ export function GitStatusStrip({
                 aria-expanded={allFiles}
                 onClick={() => setAllFiles((v) => !v)}
               >
-                {allFiles ? 'Hide files' : `Show ${status.sync.files.length} files`}
+                {allFiles ? t('Hide files') : t('Show {count} files', { count: status.sync.files.length })}
               </button>
               {allFiles && (
                 <ul className="git-conflict-files mono small">
@@ -299,7 +316,7 @@ export function GitStatusStrip({
                 disabled={anyBusy}
                 onClick={() => setConfirmMatch(true)}
               >
-                Match origin…
+                {t('Match origin…')}
               </button>
             )}
             {status.sync.state === 'conflict' && ticketId === null && (
@@ -314,11 +331,11 @@ export function GitStatusStrip({
                   })
                 }
               >
-                Resolve with a ticket
+                {t('Resolve with a ticket')}
               </button>
             )}
             {status.sync.state === 'conflict' && ticketId !== null && (
-              <Link href={taskPath(projectId, ticketId)}>Open the ticket</Link>
+              <Link href={taskPath(projectId, ticketId)}>{t('Open the ticket')}</Link>
             )}
           </div>
         </div>

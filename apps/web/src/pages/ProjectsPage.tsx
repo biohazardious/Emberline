@@ -7,6 +7,7 @@ import { StatusMark } from '../components/RunStatus';
 import { PageHeader } from '../components/ui/PageHeader';
 import { projectPath } from '../projectPaths';
 import { projectRollup, rollupText } from '../projectRollup';
+import { t } from '../i18n';
 
 /** Every project with the status its runs give it. */
 export function ProjectsPage({
@@ -25,10 +26,10 @@ export function ProjectsPage({
   return (
     <div className="home">
       <PageHeader
-        title="Projects"
+        title={t('Projects')}
         actions={
           <button id="add-project" type="button" className="btn btn-sm btn-primary" onClick={onNewProject}>
-            Add project
+            {t('Add project')}
           </button>
         }
       />
@@ -37,12 +38,12 @@ export function ProjectsPage({
       ))}
       {!projects &&
         (error ? (
-          <ViewErrorBanner label="Could not load projects" error={error} onRetry={onRetry} />
+          <ViewErrorBanner label={t('Could not load projects')} error={error} onRetry={onRetry} />
         ) : (
-          <ViewLoadingState label="Loading projects…" />
+          <ViewLoadingState label={t('Loading projects…')} />
         ))}
       {projects?.length === 0 && (
-        <p className="muted home-quiet">No projects yet. Add one to give its tasks to an agent.</p>
+        <p className="muted home-quiet">{t('No projects yet. Add one to give its tasks to an agent.')}</p>
       )}
       {projects && projects.length > 0 && (
         <ul className="home-rows">

@@ -6,6 +6,7 @@ import { Link } from 'wouter';
 import { api } from '../../api';
 import { extractFailureDetails, failureFetchNeeded } from './runEvents';
 import './run-parts.css';
+import { t } from '../../i18n';
 
 export function RunFailureBanner({ run }: { run: Run }) {
   const [detail, setDetail] = useState<RunDetail>();
@@ -32,12 +33,17 @@ export function RunFailureBanner({ run }: { run: Run }) {
     <div className="run-failure-banner" role="alert">
       <div className="run-failure-head">
         <strong className="run-failure-title">
-          <TriangleAlert className="icon" aria-hidden /> {formatAgentDisplayName(run.agent)} run failed
-          {exitCode !== undefined ? ` (exit code ${exitCode})` : ''}
+          <TriangleAlert className="icon" aria-hidden />{' '}
+          {exitCode !== undefined
+            ? t('{agentDisplayName} run failed (exit code {exitCode})', {
+                agentDisplayName: formatAgentDisplayName(run.agent),
+                exitCode,
+              })
+            : t('{agentDisplayName} run failed', { agentDisplayName: formatAgentDisplayName(run.agent) })}
         </strong>
         {needsAuth && (
           <Link href="/settings" className="btn btn-sm run-failure-auth-link">
-            <KeyRound className="icon" aria-hidden /> Configure auth
+            <KeyRound className="icon" aria-hidden /> {t('Configure auth')}
           </Link>
         )}
       </div>

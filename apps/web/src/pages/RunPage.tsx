@@ -24,6 +24,7 @@ import { projectPath, RUN_VIEWS, runPath, type RunView, taskPath } from '../proj
 import { statusLine } from '../runStatus';
 import { useNow } from '../time';
 import '../components/run/run-page.css';
+import { t } from '../i18n';
 
 const TerminalView = lazy(() =>
   import('../components/TerminalView').then((m) => ({ default: m.TerminalView })),
@@ -33,9 +34,9 @@ const ChangesView = lazy(() =>
 );
 
 const VIEW_LABELS: Record<RunView, string> = {
-  activity: 'Activity',
-  changes: 'Changes',
-  terminal: 'Terminal',
+  activity: t('Activity'),
+  changes: t('Changes'),
+  terminal: t('Terminal'),
 };
 
 /** A run's one page: what it said and did, what it changed, and its terminal. */
@@ -56,16 +57,16 @@ export function RunPage({
   const run = listed ?? single.data;
   if (run) return <RunView key={run.id} run={run} projectName={projectName(run.projectId)} />;
   if (error !== undefined && !runs)
-    return <ViewErrorBanner label="Could not load the run" error={error} onRetry={refresh} />;
-  if (!runs || single.isPending) return <ViewLoadingState label="Loading the run…" />;
+    return <ViewErrorBanner label={t('Could not load the run')} error={error} onRetry={refresh} />;
+  if (!runs || single.isPending) return <ViewLoadingState label={t('Loading the run…')} />;
   return (
     <div className="empty">
       <p>
         {single.error instanceof ApiRequestError && single.error.status !== 404
           ? errorMessage(single.error)
-          : 'This run does not exist any more.'}
+          : t('This run does not exist any more.')}
       </p>
-      <Link href="/">Go to Home</Link>
+      <Link href="/">{t('Go to Home')}</Link>
     </div>
   );
 }
@@ -141,27 +142,27 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
       ? [
           {
             id: 'dismiss',
-            label: 'Close without merging',
+            label: t('Close without merging'),
             disabled: merge.busy,
             onSelect: () => void merge.discard(),
           },
         ]
       : []),
     ...(HANDOFF_STATES.has(run.state) && !run.handedOffTo && !run.cancelled && kind !== 'waiting'
-      ? [{ id: 'handoff', label: 'Hand off to another agent', onSelect: () => setHandoff(true) }]
+      ? [{ id: 'handoff', label: t('Hand off to another agent'), onSelect: () => setHandoff(true) }]
       : []),
     ...(ticket
       ? [
           {
             id: 'task',
-            label: `Edit task ${ticket.key}`,
+            label: t('Edit task {key}', { key: ticket.key }),
             onSelect: () => navigate(taskPath(run.projectId, ticket.id)),
           },
         ]
       : []),
     {
       id: 'browser',
-      label: 'See the app in the browser',
+      label: t('See the app in the browser'),
       icon: <Globe className="icon" aria-hidden />,
       onSelect: () => navigate(projectPath(run.projectId, 'code', { view: 'browser', target: run.id })),
     },
@@ -169,7 +170,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
       ? [
           {
             id: 'stop',
-            label: run.state === 'queued' ? 'Cancel run' : 'Stop run',
+            label: run.state === 'queued' ? t('Cancel run') : t('Stop run'),
             icon: <Square className="icon" aria-hidden />,
             danger: true,
             disabled: busy,
@@ -188,7 +189,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
       </button>
     ) : kind !== 'ready' ? null : changed > 0 ? (
       <Link href={runPath(run.id, 'changes')} className="btn btn-sm btn-primary">
-        Review
+        {t('Review')}
       </Link>
     ) : (
       !diff.isLoading && (
@@ -198,7 +199,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
           disabled={merge.busy}
           onClick={() => void merge.discard()}
         >
-          Mark done
+          {t('Mark done')}
         </button>
       )
     );
@@ -224,12 +225,12 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
         actions={
           <>
             {primary}
-            <MoreMenu items={more} ariaLabel="More actions for this run" />
+            <MoreMenu items={more} ariaLabel={t('More actions for this run')} />
           </>
         }
         views={RUN_VIEWS.map((v) => ({
           id: v,
-          label: v === 'changes' && changed > 0 ? `Changes (${changed})` : VIEW_LABELS[v],
+          label: v === 'changes' && changed > 0 ? t('Changes ({changed})', { changed }) : VIEW_LABELS[v],
           href: runPath(run.id, v),
         }))}
         activeView={view}
@@ -245,7 +246,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
         <ErrorBoundary resetKey={`${run.id}:${view}`} compact>
           {view === 'activity' && <RunActivity run={run} timeline={timeline} />}
           {view === 'changes' && (
-            <Suspense fallback={<ViewLoadingState label="Loading the changes…" />}>
+            <Suspense fallback={<ViewLoadingState label={t('Loading the changes…')} />}>
               <ChangesView run={run} merge={merge} />
             </Suspense>
           )}
@@ -257,10 +258,10 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
             ) : (
               <p className="muted run-activity">
                 {run.endedAt
-                  ? 'The terminal of this run is closed. Its last screen is in Activity.'
+                  ? t('The terminal of this run is closed. Its last screen is in Activity.')
                   : run.state === 'queued'
-                    ? 'The terminal opens when the run starts.'
-                    : 'This agent works without a terminal.'}
+                    ? t('The terminal opens when the run starts.')
+                    : t('This agent works without a terminal.')}
               </p>
             ))}
         </ErrorBoundary>

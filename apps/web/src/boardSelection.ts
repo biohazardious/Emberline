@@ -1,4 +1,5 @@
 import { BULK_TICKET_LIMIT, type BulkTicketResult, type Ticket } from '@emberline/protocol';
+import { t } from './i18n';
 
 /** Ids of the tickets picked on the board, in the order they were picked. */
 export type BoardSelection = readonly string[];
@@ -51,16 +52,18 @@ export function pruneSelection(selection: BoardSelection, tickets: readonly Tick
   return next.length === selection.length ? selection : next;
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-
 /** One line for the toast after a bulk action. */
 export function bulkResultSummary(result: BulkTicketResult): string {
   const done =
     result.action === 'delete'
-      ? `Deleted ${plural(result.removed.length, 'ticket')}`
-      : `Updated ${plural(result.updated.length, 'ticket')}`;
+      ? result.removed.length === 1
+        ? t('Deleted {count} ticket', { count: result.removed.length })
+        : t('Deleted {count} tickets', { count: result.removed.length })
+      : result.updated.length === 1
+        ? t('Updated {count} ticket', { count: result.updated.length })
+        : t('Updated {count} tickets', { count: result.updated.length });
   const parts = [done];
-  if (result.unchanged.length > 0) parts.push(`${result.unchanged.length} already set`);
+  if (result.unchanged.length > 0) parts.push(t('{count} already set', { count: result.unchanged.length }));
   if (result.failed.length > 0) parts.push(`${result.failed.length} skipped`);
   return parts.join(', ');
 }

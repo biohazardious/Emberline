@@ -44,6 +44,7 @@ import {
   stepsFor,
 } from './wizardLogic';
 import './wizard-ux.css';
+import { t } from '../../i18n';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -194,10 +195,10 @@ function WizardShell({ runnerDown, onClose, onCreated, onProjectsChanged }: Prop
     const body = buildCreateBody(state);
     setBusy(
       state.source !== 'import_url'
-        ? 'Registering the folder…'
+        ? t('Registering the folder…')
         : 'sshKeyChoice' in body
-          ? "Creating the project's key…"
-          : 'Starting the clone…',
+          ? t("Creating the project's key…")
+          : t('Starting the clone…'),
     );
     try {
       const res = await api<CreateProjectResponse>('/api/projects', 'POST', body);
@@ -219,7 +220,7 @@ function WizardShell({ runnerDown, onClose, onCreated, onProjectsChanged }: Prop
   };
 
   const create = async () => {
-    setBusy(imported ? 'Importing…' : 'Creating the project…');
+    setBusy(imported ? t('Importing…') : t('Creating the project…'));
     try {
       const res = imported
         ? await api<AdoptProjectResponse>(
@@ -296,12 +297,12 @@ function WizardShell({ runnerDown, onClose, onCreated, onProjectsChanged }: Prop
     busy ??
     problem ??
     (cloneBlocked
-      ? 'The runner is not connected.'
+      ? t('The runner is not connected.')
       : state.step === 'summary'
         ? preview.error
-          ? 'Fix the preview error first.'
+          ? t('Fix the preview error first.')
           : preview.loading
-            ? 'Building the preview…'
+            ? t('Building the preview…')
             : ''
         : '');
   const nextLabel =
@@ -309,11 +310,11 @@ function WizardShell({ runnerDown, onClose, onCreated, onProjectsChanged }: Prop
       ? repoNextLabel(state)
       : state.step === 'summary'
         ? imported
-          ? 'Finish import'
+          ? t('Finish import')
           : state.startFactory
-            ? 'Create and start'
-            : 'Create project'
-        : 'Next';
+            ? t('Create and start')
+            : t('Create project')
+        : t('Next');
   const back = previousStep(state);
 
   return (

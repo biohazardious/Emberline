@@ -1,5 +1,6 @@
 /** What Home shows: every run once, in the group of its status. */
 import { type Run, RUN_STATUS_KINDS, type RunStatusKind, runStatusAction } from '@emberline/protocol';
+import { t } from './i18n';
 
 /** Home lists this many finished runs until it is asked for all of them. */
 export const DONE_SHOWN = 8;
@@ -43,8 +44,8 @@ export const liveRuns = (runs: readonly Run[]): Run[] =>
   runs.filter((r) => !r.endedAt && (r.status.kind === 'working' || r.status.kind === 'needs_you'));
 
 /** The label of a row's button for a run that needs you. */
-export const askLabel = (run: Run): 'Answer' | 'Fix' =>
-  runStatusAction(run.status) === 'answer' ? 'Answer' : 'Fix';
+export const askLabel = (run: Run): string =>
+  runStatusAction(run.status) === 'answer' ? t('Answer') : t('Fix');
 
 /** Whether a waiting run can be told to go on now instead of at its time. */
 export const canResumeNow = (run: Run): boolean =>

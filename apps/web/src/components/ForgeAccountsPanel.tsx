@@ -25,6 +25,7 @@ import {
 import { useApi } from '../hooks/useApi';
 import './settings/settings-panels.css';
 import { HelpHint } from './ui/HelpHint';
+import { t } from '../i18n';
 
 const PROVIDERS: ForgeProvider[] = ['github', 'gitlab', 'gitea'];
 
@@ -110,7 +111,7 @@ export function ForgeAccountsPanel() {
       'add',
       'add',
       () => api<ForgeAccount>('/api/forge/accounts', 'POST', built.body),
-      'Account added.',
+      t('Account added.'),
     );
     if (ok) {
       setAllowHttp(false);
@@ -129,7 +130,7 @@ export function ForgeAccountsPanel() {
       a.id,
       `token-${a.id}`,
       () => api<ForgeAccount>(`/api/forge/accounts/${a.id}`, 'PATCH', built.body),
-      `${accountHost(a)}: the new token works.`,
+      t('{accountHost}: the new token works.', { accountHost: accountHost(a) }),
     );
     if (ok) setReplacing(null);
   };
@@ -150,14 +151,15 @@ export function ForgeAccountsPanel() {
         <div className="settings-panel-title-group">
           <div className="settings-panel-heading-row">
             <h2 id="forge-accounts-title" className="settings-own-title">
-              Git accounts
+              {t('Git accounts')}
             </h2>
-            <HelpHint topic="forge accounts">
-              Emberline keeps forge tokens in core and sends each token only to its own server. Agents clone
-              and push through one-time gateway URLs.
+            <HelpHint topic={t('forge accounts')}>
+              {t(
+                'Emberline keeps forge tokens in core and sends each token only to its own server. Agents clone and push through one-time gateway URLs.',
+              )}
             </HelpHint>
           </div>
-          <p className="muted">One account per server.</p>
+          <p className="muted">{t('One account per server.')}</p>
         </div>
         <div className="actions">
           <button
@@ -169,22 +171,22 @@ export function ForgeAccountsPanel() {
               setAdding((v) => !v);
             }}
           >
-            {adding ? 'Cancel' : 'Add account'}
+            {adding ? t('Cancel') : t('Add account')}
           </button>
         </div>
       </header>
       {list.error !== undefined && !list.data && (
         <p className="form-error" role="alert">
-          Could not load forge accounts: {errorMessage(list.error)}{' '}
+          {t('Could not load forge accounts: {error}', { error: errorMessage(list.error) })}{' '}
           <button type="button" className="btn btn-sm" onClick={() => void list.refresh()}>
-            Retry
+            {t('Retry')}
           </button>
         </p>
       )}
       {list.data?.legacyTokenUnmatched && (
         <div className="banner banner-warn">
           <p>
-            Your earlier forge token could not be matched to one server. Add it again as an account.{' '}
+            {t('Your earlier forge token could not be matched to one server. Add it again as an account.')}{' '}
             <button
               type="button"
               className="btn btn-sm btn-ghost"
@@ -194,17 +196,17 @@ export function ForgeAccountsPanel() {
                   'legacy',
                   'legacy',
                   () => api('/api/forge/legacy-token', 'DELETE'),
-                  'The earlier token was removed.',
+                  t('The earlier token was removed.'),
                 )
               }
             >
-              Forget it
+              {t('Forget it')}
             </button>
           </p>
         </div>
       )}
       {show('legacy')}
-      {list.data && list.data.accounts.length === 0 && <p className="muted">No forge accounts yet.</p>}
+      {list.data && list.data.accounts.length === 0 && <p className="muted">{t('No forge accounts yet.')}</p>}
       <ul className="forge-account-list">
         {list.data?.accounts.map((a) => {
           const fromEnv = a.source === 'environment';
@@ -217,7 +219,7 @@ export function ForgeAccountsPanel() {
                 {a.scopesHint && (
                   <HelpHint topic={`${accountHost(a)} scopes`}>
                     {a.scopesHint}
-                    {fromEnv ? ' Configured via EMBERLINE_FORGE_TOKEN.' : ''}
+                    {fromEnv ? t(' Configured via EMBERLINE_FORGE_TOKEN.') : ''}
                   </HelpHint>
                 )}
               </div>
@@ -231,11 +233,11 @@ export function ForgeAccountsPanel() {
                       a.id,
                       `check-${a.id}`,
                       () => api(`/api/forge/accounts/${a.id}/check`, 'POST'),
-                      `${accountHost(a)}: the token works.`,
+                      t('{accountHost}: the token works.', { accountHost: accountHost(a) }),
                     )
                   }
                 >
-                  {busy === `check-${a.id}` ? 'Checking…' : 'Check'}
+                  {busy === `check-${a.id}` ? t('Checking…') : t('Check')}
                 </button>
                 {!fromEnv && (
                   <>
@@ -250,23 +252,28 @@ export function ForgeAccountsPanel() {
                         setReplacing(replacing === a.id ? null : a.id);
                       }}
                     >
-                      Replace token
+                      {t('Replace token')}
                     </button>
                     <button
                       type="button"
                       className="btn btn-sm btn-ghost danger"
                       disabled={busy !== null}
                       onClick={() => {
-                        if (!window.confirm(`Remove the account for ${accountHost(a)}?`)) return;
+                        if (
+                          !window.confirm(
+                            t('Remove the account for {accountHost}?', { accountHost: accountHost(a) }),
+                          )
+                        )
+                          return;
                         void run(
                           a.id,
                           `remove-${a.id}`,
                           () => api(`/api/forge/accounts/${a.id}`, 'DELETE'),
-                          'Account removed.',
+                          t('Account removed.'),
                         );
                       }}
                     >
-                      Remove
+                      {t('Remove')}
                     </button>
                   </>
                 )}
@@ -283,13 +290,13 @@ export function ForgeAccountsPanel() {
                     type="password"
                     autoComplete="new-password"
                     className="input"
-                    aria-label={`New token for ${accountHost(a)}`}
-                    placeholder="New token"
+                    aria-label={t('New token for {accountHost}', { accountHost: accountHost(a) })}
+                    placeholder={t('New token')}
                     value={newToken}
                     onChange={(e) => setNewToken(e.target.value)}
                   />
                   <button type="submit" className="btn btn-sm btn-primary" disabled={busy !== null}>
-                    {busy === `token-${a.id}` ? 'Checking…' : 'Save'}
+                    {busy === `token-${a.id}` ? t('Checking…') : t('Save')}
                   </button>
                 </form>
               )}
@@ -300,7 +307,7 @@ export function ForgeAccountsPanel() {
       </ul>
       {adding && (
         <form className="form settings-subform" onSubmit={(e) => void add(e)}>
-          <div className="segmented segmented-radios" role="radiogroup" aria-label="Forge provider">
+          <div className="segmented segmented-radios" role="radiogroup" aria-label={t('Forge provider')}>
             {PROVIDERS.map((p) => (
               <label key={p} className={provider === p ? 'active' : ''}>
                 <input
@@ -316,7 +323,7 @@ export function ForgeAccountsPanel() {
           </div>
           <div className="form-row">
             <label className="field">
-              Server URL
+              {t('Server URL')}
               <input
                 type="text"
                 inputMode="url"
@@ -327,12 +334,12 @@ export function ForgeAccountsPanel() {
               />
             </label>
             <label className="field">
-              Token
+              {t('Token')}
               <input
                 type="password"
                 autoComplete="new-password"
                 className="input"
-                placeholder="Kept in core only"
+                placeholder={t('Kept in core only')}
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
               />
@@ -342,12 +349,12 @@ export function ForgeAccountsPanel() {
           {isPlainHttpServer(serverUrl) && (
             <label className="review-checkbox-label">
               <input type="checkbox" checked={allowHttp} onChange={(e) => setAllowHttp(e.target.checked)} />
-              Send the token to this server over plain http:// (unencrypted)
+              {t('Send the token to this server over plain http:// (unencrypted)')}
             </label>
           )}
           <div className="form-actions">
             <button type="submit" className="btn btn-sm btn-primary" disabled={busy !== null}>
-              {busy === 'add' ? 'Checking…' : 'Add account'}
+              {busy === 'add' ? t('Checking…') : t('Add account')}
             </button>
           </div>
         </form>

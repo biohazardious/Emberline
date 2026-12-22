@@ -19,6 +19,7 @@ import {
   type WizardAction,
   type WizardState,
 } from './wizardLogic';
+import { t } from '../../i18n';
 
 const OTHER = '__other';
 
@@ -55,7 +56,7 @@ function DimensionRow({
       <div className="wizard-dim-head">
         <label htmlFor={id} className="wizard-dim-label">
           {dimension.label}
-          {edited && <span className="wizard-dim-edited">changed</span>}
+          {edited && <span className="wizard-dim-edited">{t('changed')}</span>}
         </label>
       </div>
       <div className="wizard-dim-control">
@@ -71,7 +72,7 @@ function DimensionRow({
           }}
         >
           {options.length > 0 && (
-            <optgroup label={`For ${typeLabel}`}>
+            <optgroup label={t('For {typeLabel}', { typeLabel })}>
               {options.map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.label}
@@ -79,10 +80,12 @@ function DimensionRow({
               ))}
             </optgroup>
           )}
-          <optgroup label="Other choices">
-            <option value="none">None (this project has no {dimension.label.toLowerCase()})</option>
-            <option value="agent">Let the agent decide</option>
-            <option value={OTHER}>Other…</option>
+          <optgroup label={t('Other choices')}>
+            <option value="none">
+              {t('None (this project has no {label})', { label: dimension.label.toLowerCase() })}
+            </option>
+            <option value="agent">{t('Let the agent decide')}</option>
+            <option value={OTHER}>{t('Other…')}</option>
           </optgroup>
         </select>
         {hint && (
@@ -90,7 +93,7 @@ function DimensionRow({
             {hint}
           </p>
         )}
-        <Disclosure label="Details">
+        <Disclosure label={t('Details')}>
           <p>{dimension.affects}</p>
         </Disclosure>
         {other !== null && (
@@ -100,8 +103,8 @@ function DimensionRow({
               className="input"
               maxLength={200}
               autoComplete="off"
-              placeholder="Describe it in one line"
-              aria-label={`${dimension.label}: other`}
+              placeholder={t('Describe it in one line')}
+              aria-label={t('{label}: other', { label: dimension.label })}
               aria-invalid={problem ? true : undefined}
               aria-describedby={problem ? `${id}-other-error` : undefined}
               value={other}
@@ -144,7 +147,7 @@ export function StepStack({ state, dispatch }: { state: WizardState; dispatch: D
     <div className="wizard-step">
       {imported && (
         <div className="field">
-          <label htmlFor="wizard-import-type">Project type</label>
+          <label htmlFor="wizard-import-type">{t('Project type')}</label>
           <select
             id="wizard-import-type"
             className="input"
@@ -168,14 +171,14 @@ export function StepStack({ state, dispatch }: { state: WizardState; dispatch: D
         open={advancedOpen}
         onToggle={(e) => setAdvancedOpen(e.currentTarget.open)}
       >
-        <summary>Advanced</summary>
+        <summary>{t('Advanced')}</summary>
         <div className="wizard-dims">
           {advanced.map((d) => row(d, false))}
           {!imported && (
             <>
               <div className="wizard-dim">
                 <label htmlFor="wizard-branch" className="wizard-dim-label">
-                  Default branch
+                  {t('Default branch')}
                 </label>
                 <div className="wizard-dim-control">
                   <input
@@ -199,7 +202,7 @@ export function StepStack({ state, dispatch }: { state: WizardState; dispatch: D
               </div>
               <div className="wizard-dim">
                 <label htmlFor="wizard-version-policy" className="wizard-dim-label">
-                  Version policy
+                  {t('Version policy')}
                 </label>
                 <div className="wizard-dim-control">
                   <select

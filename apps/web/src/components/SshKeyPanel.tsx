@@ -10,11 +10,14 @@ import './settings/settings-panels.css';
 import { SshKeyLine } from './SshKeyLine';
 import { Disclosure } from './ui/Disclosure';
 import { HelpHint } from './ui/HelpHint';
+import { t, tx } from '../i18n';
 
-const NEW_KEY_QUESTION =
-  'Make a new shared key? The current key stops working at once: remove its public key from GitHub, GitLab or your server and add the new one.';
-const DELETE_QUESTION =
-  'Delete the shared key? Projects that use it cannot reach their ssh repositories until you create a key. Also remove its public key from GitHub, GitLab or your server.';
+const NEW_KEY_QUESTION = t(
+  'Make a new shared key? The current key stops working at once: remove its public key from GitHub, GitLab or your server and add the new one.',
+);
+const DELETE_QUESTION = t(
+  'Delete the shared key? Projects that use it cannot reach their ssh repositories until you create a key. Also remove its public key from GitHub, GitLab or your server.',
+);
 
 /** Settings → Git accounts: Emberline's shared key (the private half stays in core) and the host keys a person trusted. */
 export function SshKeyPanel() {
@@ -63,28 +66,31 @@ export function SshKeyPanel() {
       'key',
       () => api<SshKeyResponse>('/api/ssh-key', 'POST'),
       replacing
-        ? 'New key made. Remove the old public key from your forge or server and add this one.'
-        : 'Key made. Add its public key where your repositories are.',
+        ? t('New key made. Remove the old public key from your forge or server and add this one.')
+        : t('Key made. Add its public key where your repositories are.'),
       shared.refresh,
     );
   };
 
   const remove = () => {
     if (!window.confirm(DELETE_QUESTION)) return;
-    void run('key', () => api('/api/ssh-key', 'DELETE'), 'The shared key was deleted.', shared.refresh);
+    void run('key', () => api('/api/ssh-key', 'DELETE'), t('The shared key was deleted.'), shared.refresh);
   };
 
   const removeHost = (h: TrustedHostKey) => {
     if (
       !window.confirm(
-        `Remove the trusted host key of ${hostLabel(h)}? Emberline then shows its fingerprint again and asks before it connects.`,
+        t(
+          'Remove the trusted host key of {hostLabel}? Emberline then shows its fingerprint again and asks before it connects.',
+          { hostLabel: hostLabel(h) },
+        ),
       )
     )
       return;
     void run(
       'hosts',
       () => api('/api/ssh-host-keys', 'DELETE', { host: h.host, port: h.port, keyType: h.keyType }),
-      `${hostLabel(h)}: host key removed.`,
+      t('{hostLabel}: host key removed.', { hostLabel: hostLabel(h) }),
       hosts.refresh,
     );
   };
@@ -109,27 +115,28 @@ export function SshKeyPanel() {
       <header className="settings-panel-head">
         <div className="settings-panel-title-group">
           <div className="settings-panel-heading-row">
-            <h2 id="ssh-key-title">SSH key</h2>
-            <HelpHint topic="SSH key">
-              Emberline reaches SSH repositories (such as{' '}
-              <span className="mono">git@github.com:you/app.git</span>) with its own key. The private key
-              stays in Emberline&apos;s core: agents never see it.
+            <h2 id="ssh-key-title">{t('SSH key')}</h2>
+            <HelpHint topic={t('SSH key')}>
+              {tx(
+                "Emberline reaches SSH repositories (such as <span>git@github.com:you/app.git</span>) with its own key. The private key stays in Emberline's core: agents never see it.",
+                { span: <span className="mono" /> },
+              )}
             </HelpHint>
           </div>
-          <p className="muted">Shared key for SSH repositories.</p>
+          <p className="muted">{t('Shared key for SSH repositories.')}</p>
         </div>
       </header>
       {shared.error !== undefined && !shared.data && (
         <p className="form-error" role="alert">
-          Could not load the SSH key: {errorMessage(shared.error)}{' '}
+          {t('Could not load the SSH key: {error}', { error: errorMessage(shared.error) })}{' '}
           <button type="button" className="btn btn-sm" onClick={() => void shared.refresh()}>
-            Retry
+            {t('Retry')}
           </button>
         </p>
       )}
       {shared.data && !key && (
         <div className="ssh-key-empty">
-          <p>Emberline has no SSH key yet.</p>
+          <p>{t('Emberline has no SSH key yet.')}</p>
           <div className="actions">
             <button
               type="button"
@@ -137,7 +144,7 @@ export function SshKeyPanel() {
               disabled={busy !== null}
               onClick={() => generate(false)}
             >
-              {busy === 'key' ? 'Creating…' : 'Create a key'}
+              {busy === 'key' ? t('Creating…') : t('Create a key')}
             </button>
           </div>
         </div>
@@ -145,11 +152,16 @@ export function SshKeyPanel() {
       {key && (
         <div className="ssh-key-shown">
           <p className="ssh-key-meta">
-            <strong>Emberline SSH key</strong>
+            <strong>{t('Emberline SSH key')}</strong>
             <span className="muted small mono">
-              {key.algorithm}, created {createdText(key.createdAt)}
+              {t('{algorithm}, created {createdText}', {
+                algorithm: key.algorithm,
+                createdText: createdText(key.createdAt),
+              })}
             </span>
-            <span className="muted small mono">Fingerprint {key.fingerprint}</span>
+            <span className="muted small mono">
+              {t('Fingerprint {fingerprint}', { fingerprint: key.fingerprint })}
+            </span>
           </p>
           <SshKeyLine publicKey={key.publicKey}>
             <button
@@ -158,7 +170,7 @@ export function SshKeyPanel() {
               disabled={busy !== null}
               onClick={() => generate(true)}
             >
-              {busy === 'key' ? 'Working…' : 'Replace key'}
+              {busy === 'key' ? t('Working…') : t('Replace key')}
             </button>
             <button
               type="button"
@@ -166,10 +178,10 @@ export function SshKeyPanel() {
               disabled={busy !== null}
               onClick={remove}
             >
-              Delete
+              {t('Delete')}
             </button>
           </SshKeyLine>
-          <Disclosure label="Where to add this key">{SHARED_KEY_HINT}</Disclosure>
+          <Disclosure label={t('Where to add this key')}>{SHARED_KEY_HINT}</Disclosure>
         </div>
       )}
       {show('key')}
@@ -181,22 +193,22 @@ export function SshKeyPanel() {
         aria-labelledby="ssh-hosts-title"
       >
         <div className="settings-panel-heading-row">
-          <h3 id="ssh-hosts-title">Trusted host keys</h3>
-          <HelpHint topic="trusted host keys">
-            Servers whose host key you trusted after comparing its fingerprint. GitHub, GitLab and Bitbucket
-            are known to Emberline already. When a server&apos;s key changes, Emberline refuses to connect
-            until you remove the old key here.
+          <h3 id="ssh-hosts-title">{t('Trusted host keys')}</h3>
+          <HelpHint topic={t('trusted host keys')}>
+            {t(
+              "Servers whose host key you trusted after comparing its fingerprint. GitHub, GitLab and Bitbucket are known to Emberline already. When a server's key changes, Emberline refuses to connect until you remove the old key here.",
+            )}
           </HelpHint>
         </div>
         {hosts.error !== undefined && !hosts.data && (
           <p className="form-error" role="alert">
-            Could not load the trusted host keys: {errorMessage(hosts.error)}{' '}
+            {t('Could not load the trusted host keys: {error}', { error: errorMessage(hosts.error) })}{' '}
             <button type="button" className="btn btn-sm" onClick={() => void hosts.refresh()}>
-              Retry
+              {t('Retry')}
             </button>
           </p>
         )}
-        {hosts.data && hosts.data.hosts.length === 0 && <p className="muted">No trusted host keys.</p>}
+        {hosts.data && hosts.data.hosts.length === 0 && <p className="muted">{t('No trusted host keys.')}</p>}
         <ul className="forge-account-list">
           {hosts.data?.hosts.map((h) => (
             <li key={`${h.host}:${h.port}:${h.keyType}`} className="forge-account-row">
@@ -204,7 +216,10 @@ export function SshKeyPanel() {
                 <span className="mono">{hostLabel(h)}</span>
                 <span className="badge badge-soft">{h.keyType}</span>
                 <p className="muted small mono">
-                  {h.fingerprint}, trusted {createdText(h.trustedAt)}
+                  {t('{fingerprint}, trusted {createdText}', {
+                    fingerprint: h.fingerprint,
+                    createdText: createdText(h.trustedAt),
+                  })}
                 </p>
               </div>
               <div className="actions">
@@ -214,7 +229,7 @@ export function SshKeyPanel() {
                   disabled={busy !== null}
                   onClick={() => removeHost(h)}
                 >
-                  Remove
+                  {t('Remove')}
                 </button>
               </div>
             </li>

@@ -5,6 +5,7 @@ import {
   type ForgeProvider,
   type UpdateForgeAccountBody,
 } from '@emberline/protocol';
+import { t } from './i18n';
 
 export const PROVIDER_LABEL: Record<ForgeProvider, string> = {
   github: 'GitHub',
@@ -36,10 +37,10 @@ export interface AccountForm {
 export function createAccountBody(form: AccountForm): { body: CreateForgeAccountBody } | { error: string } {
   const serverUrl = form.serverUrl.trim();
   const token = form.token.trim();
-  if (!serverUrl) return { error: "Enter the server's web address." };
-  if (!token) return { error: 'Paste a token.' };
+  if (!serverUrl) return { error: t("Enter the server's web address.") };
+  if (!token) return { error: t('Paste a token.') };
   if (isPlainHttpServer(serverUrl) && !form.allowHttp)
-    return { error: 'Confirm sending the token over plain http://.' };
+    return { error: t('Confirm sending the token over plain http://.') };
   return { body: { provider: form.provider, serverUrl, token, allowHttp: form.allowHttp } };
 }
 
@@ -48,14 +49,14 @@ export function accountHost(a: Pick<ForgeAccount, 'serverUrl'>): string {
 }
 
 export function accountUserLine(a: Pick<ForgeAccount, 'username' | 'source'>): string {
-  const user = a.username ? `Signed in as ${a.username}` : 'Not checked yet';
-  return a.source === 'environment' ? `${user}, from environment` : user;
+  const user = a.username ? t('Signed in as {username}', { username: a.username }) : t('Not checked yet');
+  return a.source === 'environment' ? t('{user}, from environment', { user }) : user;
 }
 
 /** The PATCH body for a new token; a blank token is never sent (core would keep the old one silently). */
 export function replaceTokenBody(token: string): { body: UpdateForgeAccountBody } | { error: string } {
   const trimmed = token.trim();
-  return trimmed ? { body: { token: trimmed } } : { error: 'Paste the new token.' };
+  return trimmed ? { body: { token: trimmed } } : { error: t('Paste the new token.') };
 }
 
 /** A core message as a sentence: first letter capital, ends with a full stop. */

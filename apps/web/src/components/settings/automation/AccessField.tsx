@@ -1,9 +1,10 @@
 import type { AgentPersona } from '@emberline/protocol';
 import { PERSONA_LIST } from '../../PersonaBadge';
+import { t } from '../../../i18n';
 
 /** Who may use a tool or skill, said in one line. An empty list means everyone. */
 export function accessText(personas: readonly AgentPersona[]): string {
-  if (personas.length === 0) return 'Every persona';
+  if (personas.length === 0) return t('Every persona');
   const names = PERSONA_LIST.filter((p) => personas.includes(p.id)).map((p) => p.label);
   return names.length <= 2 ? names.join(' and ') : `${names.length} personas`;
 }
@@ -23,12 +24,12 @@ export function AccessField({
     onChange(personas.includes(id) ? personas.filter((p) => p !== id) : [...personas, id]);
   return (
     <details className="settings-access">
-      <summary>Access: {accessText(personas)}</summary>
+      <summary>{t('Access: {accessText}', { accessText: accessText(personas) })}</summary>
       <fieldset>
-        <legend className="sr-only">Who may use {name}</legend>
+        <legend className="sr-only">{t('Who may use {name}', { name })}</legend>
         <label>
           <input type="checkbox" checked={everyone} disabled={everyone} onChange={() => onChange([])} />
-          Every persona
+          {t('Every persona')}
         </label>
         {PERSONA_LIST.map((p) => (
           <label key={p.id}>

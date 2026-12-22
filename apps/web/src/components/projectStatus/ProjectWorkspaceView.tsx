@@ -22,6 +22,7 @@ import {
 import { SyncBanners } from './SyncBanners';
 import { WorktreesSectionView } from './WorktreesView';
 import './project-status.css';
+import { t } from '../../i18n';
 
 /**
  * Code → Preview and Code → Worktrees: what the project's workspace and each run's worktree build
@@ -103,14 +104,14 @@ export function ProjectWorkspaceView({ project, view }: { project: Project; view
   if (!statusPoll.data)
     return statusPoll.error ? (
       <ViewErrorBanner
-        label="Could not load the workspace"
+        label={t('Could not load the workspace')}
         error={statusPoll.error}
         onRetry={statusPoll.refresh}
       />
     ) : (
-      <ViewLoadingState label="Loading the workspace…" />
+      <ViewLoadingState label={t('Loading the workspace…')} />
     );
-  if (!activeTarget) return <p className="muted">This project has no workspace yet.</p>;
+  if (!activeTarget) return <p className="muted">{t('This project has no workspace yet.')}</p>;
 
   const syncToMain = async (runId: string, force = false) => {
     setSyncingRunId(runId);
@@ -135,7 +136,7 @@ export function ProjectWorkspaceView({ project, view }: { project: Project; view
     try {
       await api(`/api/tickets/${ticketId}`, 'PATCH', { status: 'done' });
       await statusPoll.refresh();
-      setBanner({ kind: 'ok', text: 'Moved to Done without merging.' });
+      setBanner({ kind: 'ok', text: t('Moved to Done without merging.') });
     } catch (e) {
       setBanner({ kind: 'err', text: errorMessage(e) });
     }
@@ -145,7 +146,7 @@ export function ProjectWorkspaceView({ project, view }: { project: Project; view
     navigate(projectPath(project.id, 'code', { view: 'preview', target: target.id }));
 
   return (
-    <section className="project-workspace" aria-label={view === 'preview' ? 'Preview' : 'Worktrees'}>
+    <section className="project-workspace" aria-label={view === 'preview' ? t('Preview') : t('Worktrees')}>
       <SyncBanners
         blockedSync={blockedSync}
         onConfirmBlockedSync={(runId) => void syncToMain(runId, true)}
@@ -183,7 +184,7 @@ export function ProjectWorkspaceView({ project, view }: { project: Project; view
       ) : (
         <>
           <PageHeader
-            title="Worktrees"
+            title={t('Worktrees')}
             actions={
               <button
                 id="clean-worktrees"
@@ -191,7 +192,7 @@ export function ProjectWorkspaceView({ project, view }: { project: Project; view
                 className="btn btn-sm"
                 onClick={() => void cleanupProjectWorktrees(project).then(statusPoll.refresh)}
               >
-                Clean up finished
+                {t('Clean up finished')}
               </button>
             }
           />

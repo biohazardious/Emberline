@@ -1,6 +1,7 @@
 /** How fresh a target's demo build is, for Preview & Build (build records from the status API). */
 import type { WorkspaceDemoTarget } from '@emberline/protocol';
 import { timeAgo } from './time';
+import { t } from './i18n';
 
 type Freshness = Pick<
   WorkspaceDemoTarget,
@@ -12,19 +13,21 @@ type Freshness = Pick<
  * disk but no build of it was recorded), or "Rebuilding…" while one runs.
  */
 export function builtLine(target: Freshness, now = Date.now()): string {
-  if (target.rebuilding) return 'Rebuilding…';
+  if (target.rebuilding) return t('Rebuilding…');
   const build = target.demoBuild;
-  if (!build) return target.demoStale ? 'Build not recorded' : 'Not built yet';
+  if (!build) return target.demoStale ? t('Build not recorded') : t('Not built yet');
   const from = build.commit ? ` from ${build.commit.slice(0, 7)}` : '';
-  return `${build.ok ? 'Built' : 'Build failed'} ${timeAgo(build.builtAt, now)}${from}`;
+  return build.ok
+    ? t('Built {timeAgo}{from}', { timeAgo: timeAgo(build.builtAt, now), from })
+    : t('Build failed {timeAgo}{from}', { timeAgo: timeAgo(build.builtAt, now), from });
 }
 
 /** The badge of a demo older than its workspace; null when fresh or while it is being rebuilt. */
 export function staleBadge(target: Freshness): string | null {
   if (!target.demoStale || target.rebuilding) return null;
   // Without a record nobody knows which commit the demo on disk came from.
-  if (!target.demoBuild) return 'may be out of date';
-  return target.kind === 'main' ? 'main changed since this build' : 'changed since this build';
+  if (!target.demoBuild) return t('may be out of date');
+  return target.kind === 'main' ? t('main changed since this build') : t('changed since this build');
 }
 
 /**

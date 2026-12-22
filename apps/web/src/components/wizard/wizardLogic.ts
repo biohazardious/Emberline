@@ -37,6 +37,7 @@ import {
   parseReferenceUrls,
   type WizardMaterial,
 } from './materials';
+import { t } from '../../i18n';
 
 export type WizardSource = 'preset' | 'blank' | 'import_url' | 'import_folder';
 export type StepId = 'start' | 'type' | 'repo' | 'import' | 'stack' | 'factory' | 'summary';
@@ -164,19 +165,19 @@ export function stepsFor(source: WizardSource | null): StepId[] {
 export function stepLabel(step: StepId, source: WizardSource | null): string {
   switch (step) {
     case 'start':
-      return 'Start';
+      return t('Start');
     case 'type':
-      return 'Type and preset';
+      return t('Type and preset');
     case 'repo':
-      return source === 'import_folder' ? 'Folder' : 'Repository';
+      return source === 'import_folder' ? t('Folder') : t('Repository');
     case 'import':
-      return source === 'import_folder' ? 'Inspect' : 'Clone';
+      return source === 'import_folder' ? t('Inspect') : t('Clone');
     case 'stack':
-      return 'Stack';
+      return t('Stack');
     case 'factory':
-      return 'Factory';
+      return t('Factory');
     case 'summary':
-      return 'Summary';
+      return t('Summary');
   }
 }
 
@@ -185,22 +186,22 @@ export function stepLabel(step: StepId, source: WizardSource | null): string {
 /** Why a project name is not accepted, or null. Mirrors the API (1-80 chars, a letter or digit for the slug). */
 export function nameProblem(name: string): string | null {
   const v = name.trim();
-  if (!v) return 'Enter a project name.';
-  if (v.length > 80) return 'Use at most 80 characters for the name.';
-  if (!/[\p{L}\p{N}]/u.test(v)) return 'The name needs at least one letter or digit.';
+  if (!v) return t('Enter a project name.');
+  if (v.length > 80) return t('Use at most 80 characters for the name.');
+  if (!/[\p{L}\p{N}]/u.test(v)) return t('The name needs at least one letter or digit.');
   return null;
 }
 
 export function urlProblem(url: string): string | null {
-  if (!url.trim()) return 'Enter the repository URL.';
+  if (!url.trim()) return t('Enter the repository URL.');
   const ok = CreateProjectBodySchema.safeParse({ name: 'x', source: 'import_url', repoUrl: url }).success;
-  return ok ? null : 'Use an https://, ssh:// or git@ repository URL.';
+  return ok ? null : t('Use an https://, ssh:// or git@ repository URL.');
 }
 
 export function branchProblem(branch: string): string | null {
   return GitBranchName.safeParse(branch).success
     ? null
-    : 'Enter a valid branch name (letters, digits, ".", "_", "/", "-").';
+    : t('Enter a valid branch name (letters, digits, ".", "_", "/", "-").');
 }
 
 /** An Other choice must be one line of 1-200 characters; option ids, none and agent always pass. */
@@ -208,7 +209,7 @@ export function choiceProblem(choice: StackChoice | undefined): string | null {
   if (choice === undefined || typeof choice === 'string') return null;
   return StackChoice.safeParse({ other: choice.other }).success
     ? null
-    : 'Describe it in one line (1-200 characters).';
+    : t('Describe it in one line (1-200 characters).');
 }
 
 /**
@@ -221,32 +222,35 @@ export function visionProblem(
   if (isImport(s.source) || !visionRequired(s.presetId, s.choices)) return null;
   return s.vision.trim().length >= VISION_MIN_LENGTH
     ? null
-    : `Describe the vision in at least ${VISION_MIN_LENGTH} characters: the agent picks the stack from it.`;
+    : t(
+        'Describe the vision in at least {VISION_MIN_LENGTH} characters: the agent picks the stack from it.',
+        { VISION_MIN_LENGTH },
+      );
 }
 
 /** The first thing keeping `step` from being valid, or null when it is. */
 export function stepProblem(s: WizardState, step: StepId): string | null {
   switch (step) {
     case 'start':
-      return s.source ? null : 'Choose how to start.';
+      return s.source ? null : t('Choose how to start.');
     case 'type': {
       const n = nameProblem(s.name);
       if (n) return n;
-      if (!s.appType) return 'Choose a project type.';
+      if (!s.appType) return t('Choose a project type.');
       const preset = s.presetId ? getPreset(s.presetId) : undefined;
-      if (!preset || preset.type !== s.appType) return 'Choose a preset for this type.';
+      if (!preset || preset.type !== s.appType) return t('Choose a preset for this type.');
       return visionProblem(s) ?? parseReferenceUrls(s.referenceUrlsText).problems[0] ?? null;
     }
     case 'repo':
       // In the order the step shows its fields.
-      if (s.source === 'import_folder') return s.folder ? nameProblem(s.name) : 'Pick a folder.';
+      if (s.source === 'import_folder') return s.folder ? nameProblem(s.name) : t('Pick a folder.');
       return (
         urlProblem(s.repoUrl) ??
         nameProblem(s.name) ??
         (s.defaultBranch.trim() ? branchProblem(s.defaultBranch) : null)
       );
     case 'import':
-      return s.detect ? null : 'Wait for the repository to be inspected.';
+      return s.detect ? null : t('Wait for the repository to be inspected.');
     case 'stack': {
       for (const id of STACK_DIMENSION_IDS) {
         const p = choiceProblem(s.choices[id]);
@@ -254,13 +258,16 @@ export function stepProblem(s: WizardState, step: StepId): string | null {
       }
       if (isImport(s.source)) return null;
       if (visionProblem(s)) {
-        return `With this many choices left to the agent, the vision needs at least ${VISION_MIN_LENGTH} characters: add it on the Type step.`;
+        return t(
+          'With this many choices left to the agent, the vision needs at least {VISION_MIN_LENGTH} characters: add it on the Type step.',
+          { VISION_MIN_LENGTH },
+        );
       }
       return branchProblem(s.defaultBranch);
     }
     case 'factory':
       return isImport(s.source) && s.startFactory && !s.vision.trim()
-        ? 'Describe the vision to start the factory, or choose "Create only".'
+        ? t('Describe the vision to start the factory, or choose "Create only".')
         : null;
     case 'summary':
       return null;
@@ -378,31 +385,32 @@ export function canApproveRepoWorktreeYml(detect: ProjectDetectResponse | null):
 export function worktreeYmlImportNote(
   state: Pick<WizardState, 'detect' | 'write' | 'approveWorktreeYml'>,
 ): string | null {
-  const scripts =
-    "Its setup commands run in every new run worktree, and an install there may run the repository's own install scripts (package lifecycle scripts, setup.py and the like).";
+  const scripts = t(
+    "Its setup commands run in every new run worktree, and an install there may run the repository's own install scripts (package lifecycle scripts, setup.py and the like).",
+  );
   if (state.write.includes('worktreeYml') && writableFiles(state.detect).includes('worktreeYml')) {
-    return `The generated .emberline/worktree.yml is approved when you import. ${scripts}`;
+    return t('The generated .emberline/worktree.yml is approved when you import. {scripts}', { scripts });
   }
   if (state.approveWorktreeYml && canApproveRepoWorktreeYml(state.detect)) {
-    return `The repository's .emberline/worktree.yml is approved when you import. ${scripts}`;
+    return t("The repository's .emberline/worktree.yml is approved when you import. {scripts}", { scripts });
   }
   return null;
 }
 
 /** The line under a Stack row's control: what the selected choice is best for. */
 export function choiceHint(dimension: StackDimensionId, choice: StackChoice | undefined): string {
-  if (choice === undefined || choice === 'agent') return 'The Bootstrap agent decides from your vision.';
-  if (choice === 'none') return "This project won't have one.";
-  if (typeof choice !== 'string') return 'Your own choice: the agent sets it up as you describe it.';
+  if (choice === undefined || choice === 'agent') return t('The Bootstrap agent decides from your vision.');
+  if (choice === 'none') return t("This project won't have one.");
+  if (typeof choice !== 'string') return t('Your own choice: the agent sets it up as you describe it.');
   return findOption(dimension, choice)?.bestFor ?? '';
 }
 
 /** The label of a choice for the summary. */
 export function choiceLabel(dimension: StackDimensionId, choice: StackChoice | undefined): string {
-  if (choice === undefined) return 'Not set';
-  if (typeof choice !== 'string') return `Other: ${choice.other.trim()}`;
-  if (choice === 'none') return 'None';
-  if (choice === 'agent') return 'Let the agent decide';
+  if (choice === undefined) return t('Not set');
+  if (typeof choice !== 'string') return t('Other: {other}', { other: choice.other.trim() });
+  if (choice === 'none') return t('None');
+  if (choice === 'agent') return t('Let the agent decide');
   return findOption(dimension, choice)?.label ?? choice;
 }
 
@@ -652,7 +660,9 @@ function cleanChoices(choices: ProjectChoices): ProjectChoices {
 /** The status line of a failed clone: core's reason when it has one, else the exit code (never "exit 0"). */
 export function cloneFailedText(exitCode: number | null, reason?: string): string {
   if (reason) return reason;
-  return `The clone failed${exitCode !== null && exitCode !== 0 ? ` (exit ${exitCode})` : ''}.`;
+  return exitCode !== null && exitCode !== 0
+    ? t('The clone failed (exit {exitCode}).', { exitCode })
+    : t('The clone failed.');
 }
 
 /** Whether the Repository step's address is reached over ssh (so a key is chosen for it). */
@@ -665,21 +675,21 @@ export const repoIsSsh = (s: WizardState) =>
  */
 export function sshKeyStepProblem(s: WizardState, shared: SshKeyResponse | undefined): string | null {
   if (s.step !== 'repo' || !repoIsSsh(s) || s.sshKeyChoice !== 'shared') return null;
-  if (shared === undefined) return 'Checking the SSH key…';
-  return shared.key ? null : 'Create a shared key, or use a key for this project only.';
+  if (shared === undefined) return t('Checking the SSH key…');
+  return shared.key ? null : t('Create a shared key, or use a key for this project only.');
 }
 
 /** The footer while an import with its own key waits for it (instead of the inspection it has not reached). */
 export function importWaitHint(s: WizardState, waitingForKey: boolean): string | null {
   return s.step === 'import' && waitingForKey
-    ? 'Add the key to the repository, then select Clone now.'
+    ? t('Add the key to the repository, then select Clone now.')
     : null;
 }
 
 /** The Repository step's Next button: a clone, the project's own key first, or the folder. */
 export function repoNextLabel(s: WizardState): string {
-  if (s.source !== 'import_url') return 'Use this folder';
-  return repoIsSsh(s) && s.sshKeyChoice === 'own' ? 'Create the key' : 'Clone';
+  if (s.source !== 'import_url') return t('Use this folder');
+  return repoIsSsh(s) && s.sshKeyChoice === 'own' ? t('Create the key') : t('Clone');
 }
 
 /** `POST /api/projects` (and its preview) for the current source. */
@@ -920,8 +930,11 @@ export function gateOptions(
 ): { value: GateChoice; label: string }[] {
   const g = global?.[key];
   return [
-    { value: 'inherit', label: g === undefined ? 'Inherit (global)' : `Inherit (${g ? 'On' : 'Off'})` },
-    { value: 'on', label: 'On' },
-    { value: 'off', label: 'Off' },
+    {
+      value: 'inherit',
+      label: g === undefined ? t('Inherit (global)') : g ? t('Inherit (On)') : t('Inherit (Off)'),
+    },
+    { value: 'on', label: t('On') },
+    { value: 'off', label: t('Off') },
   ];
 }

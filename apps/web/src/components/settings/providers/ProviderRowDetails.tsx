@@ -21,6 +21,7 @@ import { ico } from '../../SectionState';
 import { ProviderModels } from '../ProviderModels';
 import { OAUTH_LOGIN_PROVIDERS } from '../settingsMeta';
 import type { SettingsForm } from '../useSettingsForm';
+import { t, tx } from '../../../i18n';
 
 export const MAKE_LOGIN_CMD: Partial<Record<AgentId, string>> = {
   antigravity: 'make agy-login',
@@ -53,7 +54,7 @@ function ApiKeyField({
           type="password"
           autoComplete="new-password"
           className="input mono provider-key-input"
-          placeholder={configured ? 'Saved. Type to replace it.' : placeholder}
+          placeholder={configured ? t('Saved. Type to replace it.') : placeholder}
           value={key}
           onChange={(e) => setKey(e.target.value)}
           onKeyDown={(e) => {
@@ -62,7 +63,7 @@ function ApiKeyField({
         />
       </label>
       <button type="button" className="btn btn-sm" disabled={!key.trim()} onClick={() => void save()}>
-        Save key
+        {t('Save key')}
       </button>
     </div>
   );
@@ -119,7 +120,7 @@ export function ProviderRowDetails({
     setRemovingKey(true);
     try {
       form.setSettings(await api<FactorySettings>('/api/factory/settings', 'PATCH', { geminiApiKey: null }));
-      form.setNotice('Gemini API key removed.');
+      form.setNotice(t('Gemini API key removed.'));
     } catch (err) {
       form.setError(errorMessage(err));
     } finally {
@@ -140,11 +141,11 @@ export function ProviderRowDetails({
 
   return (
     <div id={id} className="provider-details">
-      <section className="provider-detail-group" aria-label={`About ${entry.label}`}>
-        <h4 className="provider-detail-heading">About</h4>
+      <section className="provider-detail-group" aria-label={t('About {label}', { label: entry.label })}>
+        <h4 className="provider-detail-heading">{t('About')}</h4>
         <p className="muted provider-detail-desc">{entry.description}</p>
         <div className="provider-terms-line">
-          <span className="muted">Terms:</span>
+          <span className="muted">{t('Terms:')}</span>
           <span
             className={`badge ${
               entry.terms.risk === 'low'
@@ -154,20 +155,23 @@ export function ProviderRowDetails({
                   : 'badge-bad'
             }`}
           >
-            {entry.terms.risk} risk
+            {t('{risk} risk', { risk: entry.terms.risk })}
           </span>
           <span className="muted">
-            {entry.terms.summary}, checked {entry.terms.checked}.
+            {t('{summary}, checked {checked}.', {
+              summary: entry.terms.summary,
+              checked: entry.terms.checked,
+            })}
           </span>
           <a href={entry.terms.url} target="_blank" rel="noreferrer">
-            terms
+            {t('terms')}
           </a>
         </div>
       </section>
 
       {supportsOAuthLogin && (
-        <section className="provider-detail-group" aria-label={`${entry.label} sign-in`}>
-          <h4 className="provider-detail-heading">Sign-in</h4>
+        <section className="provider-detail-group" aria-label={t('{label} sign-in', { label: entry.label })}>
+          <h4 className="provider-detail-heading">{t('Sign-in')}</h4>
           {providerId === 'antigravity' && (
             <label className="provider-terms-note small">
               <input
@@ -177,9 +181,9 @@ export function ProviderRowDetails({
                 onChange={(e) => onChangeAntigravityAck(e.target.checked)}
               />
               <span>
-                Google does not support using an Antigravity consumer login (Google AI Pro/Ultra) inside
-                third-party tools such as Emberline and has suspended accounts for it. I accept this risk for
-                my account.
+                {t(
+                  'Google does not support using an Antigravity consumer login (Google AI Pro/Ultra) inside third-party tools such as Emberline and has suspended accounts for it. I accept this risk for my account.',
+                )}
               </span>
             </label>
           )}
@@ -191,11 +195,17 @@ export function ProviderRowDetails({
               onClick={onStartLogin}
             >
               {launchingLoginProvider === providerId ? (
-                <>{ico(LoaderCircle, true)} Opening terminal…</>
+                <>
+                  {ico(LoaderCircle, true)} {t('Opening terminal…')}
+                </>
               ) : isAuthReady && authStatus?.method === 'oauth_cli' ? (
-                <>{ico(RefreshCw)} Sign in again</>
+                <>
+                  {ico(RefreshCw)} {t('Sign in again')}
+                </>
               ) : (
-                <>{ico(KeyRound)} Sign in</>
+                <>
+                  {ico(KeyRound)} {t('Sign in')}
+                </>
               )}
             </button>
             {makeLoginCmd && (
@@ -205,9 +215,9 @@ export function ProviderRowDetails({
                   type="button"
                   className="btn btn-sm btn-ghost"
                   onClick={handleCopyMakeCmd}
-                  aria-label={`Copy ${makeLoginCmd}`}
+                  aria-label={t('Copy {makeLoginCmd}', { makeLoginCmd })}
                 >
-                  {copiedCmd ? ico(Check) : ico(Copy)} {copiedCmd ? 'Copied' : 'Copy command'}
+                  {copiedCmd ? ico(Check) : ico(Copy)} {copiedCmd ? t('Copied') : t('Copy command')}
                 </button>
               </span>
             )}
@@ -216,11 +226,11 @@ export function ProviderRowDetails({
       )}
 
       {showApiKeySection && (
-        <section className="provider-detail-group" aria-label={`${entry.label} API key`}>
-          <h4 className="provider-detail-heading">API key</h4>
+        <section className="provider-detail-group" aria-label={t('{label} API key', { label: entry.label })}>
+          <h4 className="provider-detail-heading">{t('API key')}</h4>
           {providerId === 'claude' && (
             <ApiKeyField
-              label="Anthropic API key, if you do not want to use your sign-in"
+              label={t('Anthropic API key, if you do not want to use your sign-in')}
               configured={isKeyConfigured}
               placeholder="sk-ant-..."
               onSave={(anthropicApiKey) => form.save({ anthropicApiKey })}
@@ -228,7 +238,7 @@ export function ProviderRowDetails({
           )}
           {providerId === 'codex' && (
             <ApiKeyField
-              label="OpenAI API key, if you do not want to use your sign-in"
+              label={t('OpenAI API key, if you do not want to use your sign-in')}
               configured={isKeyConfigured}
               placeholder="sk-proj-..."
               onSave={(openaiApiKey) => form.save({ openaiApiKey })}
@@ -237,7 +247,7 @@ export function ProviderRowDetails({
           {providerId === 'aider' && (isEnabled || Boolean(settings.geminiKeyStored)) && (
             <>
               <ApiKeyField
-                label="Google Gemini API key, for Aider's Gemini models"
+                label={t("Google Gemini API key, for Aider's Gemini models")}
                 configured={Boolean(settings.geminiKeyConfigured)}
                 placeholder="AIzaSy..."
                 onSave={(geminiApiKey) => form.save({ geminiApiKey })}
@@ -250,7 +260,7 @@ export function ProviderRowDetails({
                     disabled={removingKey}
                     onClick={() => void removeGeminiKey()}
                   >
-                    {ico(Trash2)} Remove key
+                    {ico(Trash2)} {t('Remove key')}
                   </button>
                 </div>
               )}
@@ -259,8 +269,8 @@ export function ProviderRowDetails({
         </section>
       )}
 
-      <section className="provider-detail-group" aria-label={`${entry.label} CLI`}>
-        <h4 className="provider-detail-heading">CLI</h4>
+      <section className="provider-detail-group" aria-label={t('{label} CLI', { label: entry.label })}>
+        <h4 className="provider-detail-heading">{t('CLI')}</h4>
         <div className="provider-cli-actions">
           <button
             type="button"
@@ -269,11 +279,17 @@ export function ProviderRowDetails({
             onClick={() => onToolchainAction(toolStatus?.installed ? 'update' : 'install', false)}
           >
             {isToolBusy ? (
-              <>{ico(LoaderCircle, true)} Working…</>
+              <>
+                {ico(LoaderCircle, true)} {t('Working…')}
+              </>
             ) : toolStatus?.installed ? (
-              <>{ico(RotateCw)} Update</>
+              <>
+                {ico(RotateCw)} {t('Update')}
+              </>
             ) : (
-              <>{ico(Download)} Install</>
+              <>
+                {ico(Download)} {t('Install')}
+              </>
             )}
           </button>
           <button
@@ -282,7 +298,7 @@ export function ProviderRowDetails({
             disabled={isToolBusy || updatingAllTools}
             onClick={() => onToolchainAction(toolStatus?.installed ? 'update' : 'install', true)}
           >
-            {ico(Terminal)} Run in terminal
+            {ico(Terminal)} {t('Run in terminal')}
           </button>
           {toolStatus?.installed && (
             <button
@@ -291,7 +307,7 @@ export function ProviderRowDetails({
               disabled={isToolBusy || updatingAllTools}
               onClick={() => onToolchainAction('uninstall', false)}
             >
-              {ico(Trash2)} Uninstall
+              {ico(Trash2)} {t('Uninstall')}
             </button>
           )}
         </div>
@@ -303,21 +319,21 @@ export function ProviderRowDetails({
         {(toolStatus?.binaryPath || toolStatus?.installCommand) && (
           <div className="provider-cli-meta muted">
             {toolStatus?.binaryPath && (
-              <div>
-                Binary: <code>{toolStatus.binaryPath}</code>
-              </div>
+              <div>{tx('Binary: {binaryPath}', { binaryPath: <code>{toolStatus.binaryPath}</code> })}</div>
             )}
             {toolStatus?.installCommand && (
               <div>
-                Install command: <code>{toolStatus.installCommand}</code>
+                {tx('Install command: {installCommand}', {
+                  installCommand: <code>{toolStatus.installCommand}</code>,
+                })}
               </div>
             )}
           </div>
         )}
       </section>
 
-      <section className="provider-detail-group" aria-label={`${entry.label} models`}>
-        <h4 className="provider-detail-heading">Models</h4>
+      <section className="provider-detail-group" aria-label={t('{label} models', { label: entry.label })}>
+        <h4 className="provider-detail-heading">{t('Models')}</h4>
         <ProviderModels providerId={providerId} />
       </section>
     </div>

@@ -13,12 +13,13 @@ import {
 import { timeAgo } from '../../time';
 import { ico } from '../SectionState';
 import './providers/providers.css';
+import { t } from '../../i18n';
 
 const SOURCE_LABEL: Record<string, string> = {
-  builtin: 'Built-in',
+  builtin: t('Built-in'),
   cli: 'CLI',
-  picker: 'Model picker',
-  manual: 'Added by you',
+  picker: t('Model picker'),
+  manual: t('Added by you'),
 };
 
 /** What `POST /api/models/refresh` answers: the reads made, and why the others were skipped. */
@@ -29,13 +30,13 @@ type RefreshAnswer = {
 
 /** Why a provider's list was not read, as core names it. */
 const SKIPPED: Record<string, string> = {
-  no_reader: "Emberline does not read this CLI's model list; add its models by hand.",
-  runner_away: 'Not read: the runner is not connected.',
-  not_enabled: 'Not read: this provider is not enabled.',
-  not_installed: 'Not read: its CLI is not installed.',
-  installing: 'Not read yet: its CLI is being installed, and is read when that is done.',
-  not_signed_in: 'Not read: its CLI is not signed in.',
-  stopped: 'Not read: Emberline is shutting down.',
+  no_reader: t("Emberline does not read this CLI's model list; add its models by hand."),
+  runner_away: t('Not read: the runner is not connected.'),
+  not_enabled: t('Not read: this provider is not enabled.'),
+  not_installed: t('Not read: its CLI is not installed.'),
+  installing: t('Not read yet: its CLI is being installed, and is read when that is done.'),
+  not_signed_in: t('Not read: its CLI is not signed in.'),
+  stopped: t('Not read: Emberline is shutting down.'),
 };
 
 /** The line the card shows after Refresh models: read, failed, or why it was not read. */
@@ -43,10 +44,10 @@ function refreshOutcome(agent: AgentId, answer: RefreshAnswer): { text: string; 
   const read = answer.reads[agent];
   if (read)
     return read.ok
-      ? { text: 'Read just now.', bad: false }
-      : { text: `The read failed: ${read.error ?? 'unknown error'}`, bad: true };
+      ? { text: t('Read just now.'), bad: false }
+      : { text: t('The read failed: {error}', { error: read.error ?? t('unknown error') }), bad: true };
   const why = answer.skipped?.[agent];
-  return { text: (why && SKIPPED[why]) || 'Not read.', bad: false };
+  return { text: (why && SKIPPED[why]) || t('Not read.'), bad: false };
 }
 
 type MergedModelRow = {
@@ -159,18 +160,18 @@ export function ProviderModels({ providerId }: { providerId: AgentId }) {
   return (
     <div className="provider-models" data-provider-models={providerId}>
       <div className="small provider-models-read">
-        <span className="muted">Last read: </span>
+        <span className="muted">{t('Last read:')} </span>
         {read ? (
           <>
-            <span className={read.ok ? '' : 'badge badge-bad'}>{read.ok ? 'ok' : 'failed'}</span>{' '}
+            <span className={read.ok ? '' : 'badge badge-bad'}>{read.ok ? t('ok') : t('failed')}</span>{' '}
             <span className="muted">
               {timeAgo(read.at)}
-              {read.cliVersion ? `, CLI ${read.cliVersion}` : ''}
+              {read.cliVersion ? t(', CLI {cliVersion}', { cliVersion: read.cliVersion }) : ''}
             </span>
             {read.error && <div className="provider-models-error">{read.error}</div>}
           </>
         ) : (
-          <span className="muted">never</span>
+          <span className="muted">{t('never')}</span>
         )}
       </div>
 
@@ -180,14 +181,16 @@ export function ProviderModels({ providerId }: { providerId: AgentId }) {
             <li key={m.id} className="small provider-models-item">
               <span className="provider-models-item-main">
                 <strong>{m.label}</strong>
-                <span className="muted">Strength {m.rank} of 5</span>
+                <span className="muted">{t('Strength {rank} of 5', { rank: m.rank })}</span>
                 <code className="mono">{m.id}</code>
                 <span className="muted">
                   {SOURCE_LABEL[m.source] ?? m.source}
-                  {m.firstSeen ? `, first seen ${timeAgo(m.firstSeen)}` : ''}
+                  {m.firstSeen ? t(', first seen {timeAgo}', { timeAgo: timeAgo(m.firstSeen) }) : ''}
                 </span>
                 {m.missingSince && (
-                  <span className="provider-models-missing">missing since {timeAgo(m.missingSince)}</span>
+                  <span className="provider-models-missing">
+                    {t('missing since {timeAgo}', { timeAgo: timeAgo(m.missingSince) })}
+                  </span>
                 )}
               </span>
               {m.source === 'manual' && (
@@ -195,7 +198,7 @@ export function ProviderModels({ providerId }: { providerId: AgentId }) {
                   type="button"
                   className="btn btn-sm btn-ghost"
                   disabled={busy}
-                  aria-label={`Remove ${m.id}`}
+                  aria-label={t('Remove {id}', { id: m.id })}
                   onClick={() => void remove(m.id)}
                 >
                   {ico(Trash2)}
@@ -209,12 +212,12 @@ export function ProviderModels({ providerId }: { providerId: AgentId }) {
       <div className="provider-models-controls">
         <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => void refresh()}>
           {refreshing ? ico(LoaderCircle, true) : ico(RefreshCw)}{' '}
-          {refreshing ? 'Reading models…' : 'Refresh models'}
+          {refreshing ? t('Reading models…') : t('Refresh models')}
         </button>
         <input
           className="input mono provider-models-input"
-          aria-label="Model id"
-          placeholder="model id the CLI accepts"
+          aria-label={t('Model id')}
+          placeholder={t('model id the CLI accepts')}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
@@ -230,12 +233,12 @@ export function ProviderModels({ providerId }: { providerId: AgentId }) {
           disabled={busy || !draft.trim()}
           onClick={() => void add()}
         >
-          Add model
+          {t('Add model')}
         </button>
       </div>
       {refreshing && (
         <div className="small muted provider-models-status" role="status">
-          Asking the CLI for its models; this can take up to a minute.
+          {t('Asking the CLI for its models; this can take up to a minute.')}
         </div>
       )}
       {outcome && (

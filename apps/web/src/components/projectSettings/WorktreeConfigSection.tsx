@@ -16,6 +16,7 @@ import {
 } from '../../projectSettings';
 import { WorktreeEditor } from '../WorktreeEditor';
 import { Disclosure } from '../ui/Disclosure';
+import { t, tx } from '../../i18n';
 
 /** The unified diff, the schema errors and Approve for HEAD's .emberline/worktree.yml. */
 export function WorktreeReviewBody({
@@ -62,12 +63,12 @@ export function WorktreeReviewBody({
           {banner.diff}
         </pre>
       ) : banner.kind === 'unusable' ? null : (
-        <p className="muted">No textual changes to show.</p>
+        <p className="muted">{t('No textual changes to show.')}</p>
       )}
       {banner.truncated && banner.fullFile !== null && (
         <>
           <p className="muted small">
-            The diff is too long to show whole. Review HEAD&apos;s full file before you approve it.
+            {t("The diff is too long to show whole. Review HEAD's full file before you approve it.")}
           </p>
           <button
             type="button"
@@ -75,7 +76,7 @@ export function WorktreeReviewBody({
             aria-expanded={fullFileShown}
             onClick={() => setFullFileShown((v) => !v)}
           >
-            {fullFileShown ? 'Hide full file' : 'Show full file'}
+            {fullFileShown ? t('Hide full file') : t('Show full file')}
           </button>
           {fullFileShown && (
             <pre className="worktree-review-diff mono" tabIndex={0} aria-label="HEAD's worktree.yml">
@@ -96,13 +97,13 @@ export function WorktreeReviewBody({
           disabled={!canApproveNow}
           onClick={() => void approve()}
         >
-          {busy ? 'Approving…' : banner.kind === 'removed' ? 'Approve removal' : 'Approve'}
+          {busy ? t('Approving…') : banner.kind === 'removed' ? t('Approve removal') : t('Approve')}
         </button>
         {!banner.canApprove && banner.errors.length > 0 && (
-          <span className="muted">Fix the errors in the repository, then review again.</span>
+          <span className="muted">{t('Fix the errors in the repository, then review again.')}</span>
         )}
         {banner.canApprove && banner.truncated && !fullFileShown && (
-          <span className="muted">Open the full file to approve.</span>
+          <span className="muted">{t('Open the full file to approve.')}</span>
         )}
       </div>
     </div>
@@ -128,16 +129,16 @@ export function WorktreeConfigBanner({ project }: { project: Project }) {
     ) : null;
   if (banner.kind === 'unreadable') return <p className="muted worktree-note">{banner.title}.</p>;
   return (
-    <section className="banner banner-warn worktree-banner" aria-label="worktree.yml review">
+    <section className="banner banner-warn worktree-banner" aria-label={t('worktree.yml review')}>
       <div className="worktree-banner-head">
         <strong>{banner.title}</strong>
-        <Link href={`/projects/${project.id}/settings`}>Project settings</Link>
+        <Link href={`/projects/${project.id}/settings`}>{t('Project settings')}</Link>
         <button type="button" className="btn btn-sm" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-          {open ? 'Hide' : 'Review'}
+          {open ? t('Hide') : t('Review')}
         </button>
         {bannerOffersEdit(banner) && worktreeEditAvailable(status.data) && !editing && (
           <button type="button" className="btn btn-sm" onClick={() => setEditing(true)}>
-            Edit
+            {t('Edit')}
           </button>
         )}
       </div>
@@ -169,7 +170,7 @@ export function WorktreeConfigSection({ project }: { project: Project }) {
     <section className="project-settings-section" aria-labelledby="worktree-config-title">
       <div className="project-settings-section-head">
         <h2 id="worktree-config-title" className="project-settings-section-title">
-          Worktree config
+          {t('Worktree config')}
         </h2>
         {!editing && (
           <button
@@ -178,14 +179,15 @@ export function WorktreeConfigSection({ project }: { project: Project }) {
             disabled={!worktreeEditAvailable(status.data)}
             onClick={() => setEditing(true)}
           >
-            Edit
+            {t('Edit')}
           </button>
         )}
       </div>
       {status.error !== undefined && status.data && (
         <p className="muted small" role="alert">
-          Couldn&apos;t refresh the worktree.yml status ({errorMessage(status.error)}); showing the last
-          state.
+          {t("Couldn't refresh the worktree.yml status ({error}); showing the last state.", {
+            error: errorMessage(status.error),
+          })}
         </p>
       )}
       {savedNote && !editing && (
@@ -204,7 +206,7 @@ export function WorktreeConfigSection({ project }: { project: Project }) {
         />
       ) : (
         <>
-          {!banner && <p className="muted small">Approved .emberline/worktree.yml matches HEAD.</p>}
+          {!banner && <p className="muted small">{t('Approved .emberline/worktree.yml matches HEAD.')}</p>}
           {banner?.kind === 'unreadable' && <p className="muted small">{banner.title}.</p>}
           {banner && banner.kind !== 'unreadable' && (
             <>
@@ -212,11 +214,12 @@ export function WorktreeConfigSection({ project }: { project: Project }) {
               <WorktreeReviewBody project={project} banner={banner} onDone={status.refresh} />
             </>
           )}
-          <Disclosure label="Format reference">
+          <Disclosure label={t('Format reference')}>
             <p>
-              Define <span className="mono">version: 1</span> with <span className="mono">setup</span>,{' '}
-              <span className="mono">services</span> and <span className="mono">checks</span> in{' '}
-              <span className="mono">.emberline/worktree.yml</span>. {WORKTREE_EDIT_HINT}
+              {tx(
+                'Define <span>version: 1</span> with <span>setup</span>, <span>services</span> and <span>checks</span> in <span>.emberline/worktree.yml</span>. {WORKTREE_EDIT_HINT}',
+                { span: <span className="mono" />, WORKTREE_EDIT_HINT },
+              )}
             </p>
           </Disclosure>
         </>

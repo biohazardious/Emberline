@@ -12,6 +12,7 @@ import { modeHint, MODES } from '../PermissionModePicker';
 import { PERSONA_BY_ID, PERSONA_LIST } from '../PersonaBadge';
 import { Switch } from '../ui/Switch';
 import { agentName } from './StartNotice';
+import { t } from '../../i18n';
 
 export interface TaskChoices {
   /** Undefined follows the persona's own route from Settings. */
@@ -42,7 +43,7 @@ export function TaskOptions({
   return (
     <div className="task-options">
       <label>
-        Agent
+        {t('Agent')}
         <select
           className="input"
           value={value.agent ?? ''}
@@ -51,7 +52,7 @@ export function TaskOptions({
             onChange({ agent, model: agent ? modelAfterAgentChange(agent, value.model) : 'auto' });
           }}
         >
-          <option value="">Automatic</option>
+          <option value="">{t('Automatic')}</option>
           {agents.map((a) => (
             <option key={a} value={a}>
               {agentName(a)}
@@ -60,14 +61,14 @@ export function TaskOptions({
         </select>
       </label>
       <label>
-        Model
+        {t('Model')}
         <select
           className="input"
           value={value.model}
           disabled={!value.agent}
           onChange={(e) => onChange({ model: e.target.value as AgentModelId })}
         >
-          <option value="auto">Automatic</option>
+          <option value="auto">{t('Automatic')}</option>
           {value.agent &&
             getModelsForProvider(value.agent).map((m) => (
               <option key={m.id} value={m.id}>
@@ -78,7 +79,7 @@ export function TaskOptions({
       </label>
       {!value.plan && (
         <label title={PERSONA_BY_ID[value.persona].hint}>
-          Persona
+          {t('Persona')}
           <select
             className="input"
             value={value.persona}
@@ -93,7 +94,7 @@ export function TaskOptions({
         </label>
       )}
       <label>
-        Permissions
+        {t('Permissions')}
         <select
           className="input"
           value={value.permissionMode}
@@ -110,17 +111,17 @@ export function TaskOptions({
       <Switch
         checked={value.plan}
         onChange={(plan) => onChange({ plan })}
-        label="Plan this as several tasks first"
+        label={t('Plan this as several tasks first')}
       />
       {value.plan && (
         <Switch
           checked={value.autoStart}
           onChange={(autoStart) => onChange({ autoStart })}
-          label="Start the planned tasks automatically"
+          label={t('Start the planned tasks automatically')}
         />
       )}
       <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={onOpenSession}>
-        Open an empty session instead
+        {t('Open an empty session instead')}
       </button>
     </div>
   );

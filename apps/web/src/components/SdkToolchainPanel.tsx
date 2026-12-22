@@ -17,6 +17,7 @@ import { ico } from './SectionState';
 import './settings/providers/providers.css';
 import { Disclosure } from './ui/Disclosure';
 import { HelpHint } from './ui/HelpHint';
+import { t, tx } from '../i18n';
 
 const SDK_ICONS: Record<SdkId, typeof CircuitBoard> = {
   platformio: CircuitBoard,
@@ -60,22 +61,26 @@ export function SdkToolchainPanel({
       <header className="providers-view-head">
         <div className="providers-view-title-group">
           <h2 id="providers-sdks-heading" className="providers-view-title">
-            Project SDKs
+            {t('Project SDKs')}
           </h2>
-          <HelpHint topic="project SDKs">
+          <HelpHint topic={t('project SDKs')}>
             <div className="providers-hint-body">
               <p>
-                Installed into the persistent tools volume at pinned versions and already on the agents&apos;{' '}
-                <code>PATH</code> (<code>JAVA_HOME</code> and <code>ANDROID_HOME</code> included).
+                {tx(
+                  "Installed into the persistent tools volume at pinned versions and already on the agents' <code>PATH</code> (<code>JAVA_HOME</code> and <code>ANDROID_HOME</code> included).",
+                  { code: <code /> },
+                )}
               </p>
               <p>
-                Agents can also install them from a run with <code>emberline-sdk install &lt;id&gt;</code>.
+                {tx('Agents can also install them from a run with <code>emberline-sdk install <id></code>.', {
+                  code: <code />,
+                })}
               </p>
             </div>
           </HelpHint>
         </div>
         <p className="muted providers-view-summary">
-          Optional toolchains for desktop, mobile and embedded projects.
+          {t('Optional toolchains for desktop, mobile and embedded projects.')}
         </p>
       </header>
 
@@ -86,9 +91,9 @@ export function SdkToolchainPanel({
       )}
 
       {sdks.length === 0 ? (
-        <p className="muted small">No project SDKs registered.</p>
+        <p className="muted small">{t('No project SDKs registered.')}</p>
       ) : (
-        <div className="sdk-list" role="list" aria-label="Project SDKs">
+        <div className="sdk-list" role="list" aria-label={t('Project SDKs')}>
           {sdks.map((sdk) => {
             const Icon = SDK_ICONS[sdk.id];
             const disabled = busy !== null || anyInstalling;
@@ -111,7 +116,7 @@ export function SdkToolchainPanel({
                     <span className={`badge mono provider-status ${statusClass}`}>
                       {sdk.installing ? ico(LoaderCircle, true) : sdk.installed ? ico(Check) : ico(CircleOff)}
                       <span>
-                        {sdk.installing ? 'Working…' : sdk.installed ? 'Installed' : 'Not installed'}
+                        {sdk.installing ? t('Working…') : sdk.installed ? t('Installed') : t('Not installed')}
                       </span>
                     </span>
                   </div>
@@ -123,7 +128,7 @@ export function SdkToolchainPanel({
                         className="btn btn-sm btn-ghost"
                         onClick={() => setLocation(`/terminals/${sdk.terminalId}`)}
                       >
-                        <SquareTerminal className="icon" aria-hidden="true" /> Show progress
+                        <SquareTerminal className="icon" aria-hidden="true" /> {t('Show progress')}
                       </button>
                     ) : sdk.installed ? (
                       <button
@@ -132,7 +137,7 @@ export function SdkToolchainPanel({
                         disabled={disabled}
                         onClick={() => void run(sdk.id, 'update')}
                       >
-                        <RotateCw className="icon" aria-hidden="true" /> Reinstall
+                        <RotateCw className="icon" aria-hidden="true" /> {t('Reinstall')}
                       </button>
                     ) : (
                       <button
@@ -146,18 +151,19 @@ export function SdkToolchainPanel({
                         ) : (
                           <Download className="icon" aria-hidden="true" />
                         )}{' '}
-                        Install
+                        {t('Install')}
                       </button>
                     )}
                   </div>
                 </div>
 
-                <Disclosure label="Details">
+                <Disclosure label={t('Details')}>
                   <div className="sdk-details-body">
                     <p className="muted">{sdk.description}</p>
                     <p className="mono muted">
                       <code>{sdk.id}</code>, {sdk.sizeHint}
-                      {sdk.version ? `, v${sdk.version}` : ''}, <code>emberline-sdk install {sdk.id}</code>
+                      {sdk.version ? `, v${sdk.version}` : ''},{' '}
+                      <code>{t('emberline-sdk install {id}', { id: sdk.id })}</code>
                     </p>
                     {sdk.installed && !sdk.installing && (
                       <div>
@@ -167,7 +173,7 @@ export function SdkToolchainPanel({
                           disabled={disabled}
                           onClick={() => void run(sdk.id, 'uninstall')}
                         >
-                          <Trash2 className="icon" aria-hidden="true" /> Uninstall
+                          <Trash2 className="icon" aria-hidden="true" /> {t('Uninstall')}
                         </button>
                       </div>
                     )}
