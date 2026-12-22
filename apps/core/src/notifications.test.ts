@@ -22,7 +22,7 @@ describe('NotificationService.dispatch', () => {
     const { port } = server.address() as { port: number };
 
     try {
-      const service = new NotificationService({} as Db);
+      const service = new NotificationService(openDb(':memory:').db);
       const cfg: NotificationSettings = {
         enabled: true,
         provider: 'ntfy',
@@ -33,6 +33,7 @@ describe('NotificationService.dispatch', () => {
         onWaitingInput: true,
         onRunFinished: true,
         onGitEvents: true,
+        baseUrl: '',
       };
       const title = 'Claude quota limit reached — dispatch paused 🔥';
       const result = await service.dispatch(cfg, { event: 'rate_limited', title, body: 'body' });
@@ -58,6 +59,7 @@ const CFG: NotificationSettings = {
   onWaitingInput: true,
   onRunFinished: true,
   onGitEvents: true,
+  baseUrl: '',
 };
 
 type Attention = { reason: string; detail: string | null; since: string; occurrence: string };
@@ -491,7 +493,7 @@ describe('NotificationService quota lanes', () => {
     const scheduler = Object.assign(new EventEmitter(), {
       state: () => ({ ...base, window: null, windows: [] }),
     });
-    const service = new NotificationService({} as Db, undefined, scheduler as never);
+    const service = new NotificationService(openDb(':memory:').db, undefined, scheduler as never);
     const sent: { event: string; title: string; body: string }[] = [];
     service.getSettings = () =>
       ({
@@ -504,6 +506,7 @@ describe('NotificationService quota lanes', () => {
         onWaitingInput: true,
         onRunFinished: true,
         onGitEvents: true,
+        baseUrl: '',
       }) satisfies NotificationSettings;
     service.dispatch = async (_cfg, msg) => {
       sent.push({ event: msg.event, title: msg.title, body: msg.body });
@@ -555,7 +558,7 @@ describe('NotificationService quota lanes', () => {
     const scheduler = Object.assign(new EventEmitter(), {
       state: () => ({ ...base, window: null, windows: [] }),
     });
-    const service = new NotificationService({} as Db, undefined, scheduler as never);
+    const service = new NotificationService(openDb(':memory:').db, undefined, scheduler as never);
     const sent: string[] = [];
     service.getSettings = () =>
       ({
@@ -568,6 +571,7 @@ describe('NotificationService quota lanes', () => {
         onWaitingInput: true,
         onRunFinished: true,
         onGitEvents: true,
+        baseUrl: '',
       }) satisfies NotificationSettings;
     service.dispatch = async (_cfg, msg) => {
       sent.push(msg.title);

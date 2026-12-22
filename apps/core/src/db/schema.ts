@@ -85,6 +85,17 @@ export const notificationLog = sqliteTable('notification_log', {
 });
 
 /** Login sessions. `id` is the SHA-256 of the cookie token; the token itself is never stored. */
+/** Browsers that get notifications over Web Push. Address and secret together let anyone send to one. */
+export const pushDevices = sqliteTable('push_devices', {
+  /** SHA-256 of the endpoint, base64url. */
+  id: text('id').primaryKey(),
+  endpoint: secretText('endpoint').notNull(),
+  p256dh: text('p256dh').notNull(),
+  auth: secretText('auth').notNull(),
+  name: text('name').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
 export const sessions = sqliteTable('sessions', {
   id: text('id').primaryKey(),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),

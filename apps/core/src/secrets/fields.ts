@@ -37,6 +37,7 @@ const mcpEnv = (v: unknown, f: Fn): unknown => {
 export const SECRET_SETTINGS: Record<string, (v: unknown, f: Fn) => unknown> = {
   'factory.providerKeys': fields('anthropicApiKey', 'openaiApiKey', 'geminiApiKey'),
   'notifications.config': fields('token'),
+  'notifications.vapid': fields('privateKey'),
   'updates.config': fields('githubToken'),
   'forge.config': fields('token'),
   'demo.tokenSecret': (v, f) => (typeof v === 'string' && v ? f(v) : v),

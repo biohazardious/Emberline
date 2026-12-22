@@ -246,6 +246,13 @@
       "when": 1797901007322,
       "tag": "0034_model_endpoints",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "6",
+      "when": 1797904485290,
+      "tag": "0035_push_devices",
+      "breakpoints": true
     }
   ]
 }

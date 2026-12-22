@@ -17,6 +17,7 @@ import { providerAdapter } from '../runs/providers.js';
 import { minutesOf, type RunService, STALL_WATCHDOG_MS, WAITING_INPUT_TIMEOUT_MS } from '../runs/service.js';
 import type { Scheduler } from '../scheduler/service.js';
 import type { PresenceRegistry } from './presence.js';
+import { PushDevices } from './push-devices.js';
 
 const SETTINGS_KEY = 'notifications.config';
 
@@ -44,7 +45,12 @@ export interface NotificationMessage {
   body: string;
   priority?: 'default' | 'high';
   tags?: string[];
+  /** The page in Emberline this is about; a click on the notification opens it. */
+  path?: string;
 }
+
+/** How a message leaves: the ntfy or webhook address, and the browsers that asked for it. */
+type Channel = 'webhook' | 'push';
 
 /** A page quotes the start of the agent's text; Home shows all of it. */
 export const PAGE_BODY_MAX = 300;
@@ -91,6 +97,8 @@ const PRUNE_EVERY_MS = 24 * 60 * 60_000;
 export interface NotificationServiceOptions {
   /** Who is looking at which run; a page for a run someone is looking at is suppressed. */
   presence?: Pick<PresenceRegistry, 'isWatched'>;
+  /** Sends to a browser's push service; tests replace it. */
+  pushFetch?: typeof fetch;
   retryDelayMs?: number;
   now?: () => number;
   /** Where a failure inside a listener goes (core's logger); console by default. */
@@ -111,6 +119,11 @@ interface Page {
   attention?: boolean;
 }
 
+function httpUrl(text: string): URL | null {
+  const url = URL.canParse(text) ? new URL(text) : null;
+  return url && (url.protocol === 'http:' || url.protocol === 'https:') ? url : null;
+}
+
 export class NotificationService {
   /** Open quota windows as of the last scheduler state. */
   private lastWindows: QuotaWindow[] = [];
@@ -122,6 +135,7 @@ export class NotificationService {
   private readonly startedAt: number;
   private readonly retries = new Set<NodeJS.Timeout>();
   private pruneTimer: NodeJS.Timeout | null = null;
+  readonly push: PushDevices;
 
   constructor(
     private readonly db: Db,
@@ -134,6 +148,7 @@ export class NotificationService {
     this.now = options.now ?? Date.now;
     this.log = options.log ?? ((message, error) => console.error(message, error));
     this.startedAt = this.now();
+    this.push = new PushDevices(db, { fetch: options.pushFetch, now: this.now });
     if (scheduler) {
       this.lastWindows = scheduler.state().windows;
       scheduler.on('state', (state) => {
@@ -162,9 +177,14 @@ export class NotificationService {
     }
   }
 
+  /** Whether a message would reach anything at all. */
+  private anyone(cfg: NotificationSettings): boolean {
+    return cfg.enabled || this.push.any();
+  }
+
   private onFactoryPaused(run: Run, payload: unknown): void {
     const cfg = this.getSettings();
-    if (!cfg.enabled || !cfg.onWaitingInput) return;
+    if (!cfg.onWaitingInput || !this.anyone(cfg)) return;
     const label = run.title ?? run.branch ?? run.id.slice(0, 8);
     const message = (payload as { message?: unknown } | null)?.message;
     this.send(cfg, {
@@ -180,6 +200,7 @@ export class NotificationService {
             : 'The factory chain paused after failing ticket runs; fix the cause and turn on Start ready tasks automatically.',
         priority: 'high',
         tags: ['pause_button', 'emberline'],
+        path: `/runs/${run.id}`,
       },
     });
   }
@@ -191,8 +212,12 @@ export class NotificationService {
   notifyProject(projectId: string, occurrence: string, message: NotificationMessage): void {
     try {
       const cfg = this.getSettings();
-      if (!cfg.enabled || !cfg.onGitEvents) return;
-      this.send(cfg, { occurrence, wanted: (c) => c.onGitEvents, message });
+      if (!cfg.onGitEvents || !this.anyone(cfg)) return;
+      this.send(cfg, {
+        occurrence,
+        wanted: (c) => c.onGitEvents,
+        message: { path: `/projects/${encodeURIComponent(projectId)}/git`, ...message },
+      });
     } catch (error) {
       this.log(`notification: paging project ${projectId} failed`, error);
     }
@@ -256,7 +281,7 @@ export class NotificationService {
     const { status, attention } = run;
     if (status.kind !== 'needs_you' && status.kind !== 'ready') return;
     const cfg = this.getSettings();
-    if (!cfg.enabled) return;
+    if (!this.anyone(cfg)) return;
     const label = run.title ?? run.branch ?? run.id.slice(0, 8);
     const title = `${RUN_STATUS_LABELS[status.kind]}: ${label}`;
     if (status.kind === 'ready') {
@@ -272,6 +297,7 @@ export class NotificationService {
           body: `Run "${label}" finished its turn. Look at its changes, then merge or send them back.`,
           priority: 'default',
           tags: ['white_check_mark', 'emberline'],
+          path: `/runs/${run.id}`,
         },
       });
       return;
@@ -295,6 +321,7 @@ export class NotificationService {
             : waitingBody(label, run, attention),
         priority: 'high',
         tags: [failed ? 'x' : 'hourglass_flowing_sand', 'emberline'],
+        path: `/runs/${run.id}`,
       },
     });
   }
@@ -326,13 +353,13 @@ export class NotificationService {
       .onConflictDoNothing()
       .run();
     if (inserted.changes === 0 || hidden) return;
-    const result = await this.dispatch(cfg, page.message);
-    if (result.ok) return;
+    const failed = await this.deliver(cfg, page.message);
+    if (failed.length === 0) return;
     this.setOutcome(page.occurrence, 'failed');
     const timer = setTimeout(() => {
       this.retries.delete(timer);
       try {
-        this.retry(page);
+        this.retry(page, failed);
       } catch (error) {
         this.log('notification: retry failed', error);
       }
@@ -341,10 +368,40 @@ export class NotificationService {
     this.retries.add(timer);
   }
 
-  /** The one retry: sends only if the page is still wanted, still current and nobody is looking. */
-  private retry(page: Page): void {
+  /** Sends over every way that is set up and returns the ones that failed. */
+  private async deliver(
+    cfg: NotificationSettings,
+    message: NotificationMessage,
+    only: readonly Channel[] = ['webhook', 'push'],
+  ): Promise<Channel[]> {
+    const attempts: Promise<Channel | null>[] = [];
+    if (cfg.enabled && only.includes('webhook')) {
+      attempts.push(this.dispatch(cfg, message).then((r) => (r.ok ? null : 'webhook')));
+    }
+    if (only.includes('push') && this.push.any()) {
+      const path = message.path ?? '/';
+      attempts.push(
+        this.push
+          .sendAll({
+            title: message.title,
+            body: message.body,
+            path,
+            tag: path === '/' ? message.event : path,
+            urgent: message.priority === 'high',
+          })
+          .then((ok) => (ok ? null : 'push')),
+      );
+    }
+    return (await Promise.all(attempts)).filter((c) => c !== null);
+  }
+
+  /**
+   * The one retry, over the ways that failed: sends only if the page is still wanted, still current
+   * and nobody is looking.
+   */
+  private retry(page: Page, failed: readonly Channel[]): void {
     const current = this.getSettings();
-    if (!current.enabled || !page.wanted(current)) return;
+    if (!page.wanted(current) || !this.anyone(current)) return;
     if (page.attention && page.runId !== undefined) {
       let now: string | undefined;
       try {
@@ -358,9 +415,9 @@ export class NotificationService {
       this.setOutcome(page.occurrence, 'suppressed');
       return;
     }
-    void this.dispatch(current, page.message)
-      .then((retry) => {
-        if (retry.ok) this.setOutcome(page.occurrence, 'sent');
+    void this.deliver(current, page.message, failed)
+      .then((still) => {
+        if (still.length === 0) this.setOutcome(page.occurrence, 'sent');
       })
       .catch((error) => this.log('notification: retry failed', error));
   }
@@ -387,7 +444,7 @@ export class NotificationService {
     const isOpen = known(next);
 
     const cfg = this.getSettings();
-    if (!cfg.enabled) return;
+    if (!this.anyone(cfg)) return;
 
     for (const window of next) {
       if (wasOpen(window) || !cfg.onRateLimited) continue;
@@ -395,7 +452,8 @@ export class NotificationService {
       const resetNote = window.resetsAt
         ? `Resets at ${new Date(window.resetsAt).toLocaleTimeString()}.`
         : `Reset time unknown; probing again at ${resumeAt}.`;
-      await this.dispatch(cfg, {
+      await this.deliver(cfg, {
+        path: '/settings?tab=quota',
         event: 'rate_limited',
         title: `${laneLabel(window)} quota reached`,
         body: `${window.message ? `${window.message}\n` : ''}Its runs wait until ${resumeAt}; other providers keep running. ${resetNote}`,
@@ -405,7 +463,8 @@ export class NotificationService {
     }
     for (const window of prev) {
       if (isOpen(window) || !cfg.onQuotaResumed) continue;
-      await this.dispatch(cfg, {
+      await this.deliver(cfg, {
+        path: '/settings?tab=quota',
         event: 'quota_resumed',
         title: `${laneLabel(window)} quota is back`,
         body: `Its runs resume. Active slots: ${state.busy}/${state.maxConcurrentRuns}, queued: ${state.queued}.`,
@@ -431,6 +490,7 @@ export class NotificationService {
       onWaitingInput: true,
       onRunFinished: false,
       onGitEvents: true,
+      baseUrl: '',
     };
 
     if (typeof stored !== 'object' || stored === null) return defaults;
@@ -451,15 +511,13 @@ export class NotificationService {
     if (next.enabled && !next.url.trim()) {
       throw badRequest('notification URL is required when notifications are enabled');
     }
-    if (next.url.trim()) {
-      try {
-        const u = new URL(next.url);
-        if (u.protocol !== 'http:' && u.protocol !== 'https:') {
-          throw new Error('protocol must be http or https');
-        }
-      } catch {
-        throw badRequest('notification URL must be a valid http(s) URL');
-      }
+    if (next.url.trim() && !httpUrl(next.url)) {
+      throw badRequest('notification URL must be a valid http(s) URL');
+    }
+    if (parsed.data.baseUrl) {
+      const own = httpUrl(parsed.data.baseUrl);
+      if (!own) throw badRequest('the address of Emberline must be a valid http(s) URL');
+      next.baseUrl = own.origin;
     }
     setSetting(this.db, SETTINGS_KEY, next);
     return next;
@@ -479,11 +537,23 @@ export class NotificationService {
     });
   }
 
+  /** A test message to one browser, so the person sees that it arrives. */
+  testDevice(id: string): Promise<TestNotificationResponse> {
+    return this.push.sendTo(id, {
+      title: 'Emberline notifications work',
+      body: 'You get one here when an agent needs you.',
+      path: '/',
+      tag: 'test',
+      urgent: false,
+    });
+  }
+
   async dispatch(cfg: NotificationSettings, msg: NotificationMessage): Promise<TestNotificationResponse> {
     if (!cfg.url.trim()) {
       return { ok: false, status: null, error: 'empty URL' };
     }
     const headers: Record<string, string> = {};
+    const link = cfg.baseUrl && msg.path ? `${cfg.baseUrl}${msg.path}` : null;
     if (cfg.token) {
       headers.Authorization = `Bearer ${cfg.token}`;
     }
@@ -494,6 +564,7 @@ export class NotificationService {
         headers.Title = encodeHeaderValue(msg.title);
         headers.Priority = msg.priority ?? 'default';
         if (msg.tags?.length) headers.Tags = encodeHeaderValue(msg.tags.join(','));
+        if (link) headers.Click = encodeHeaderValue(link);
         body = msg.body;
       } else {
         headers['Content-Type'] = 'application/json';
@@ -502,8 +573,9 @@ export class NotificationService {
           title: msg.title,
           message: msg.body,
           // Discord & Slack webhook compatibility fields
-          content: `**${msg.title}**\n${msg.body}`,
-          text: `*${msg.title}*\n${msg.body}`,
+          content: `**${msg.title}**\n${msg.body}${link ? `\n${link}` : ''}`,
+          text: `*${msg.title}*\n${msg.body}${link ? `\n${link}` : ''}`,
+          ...(link ? { url: link } : {}),
           timestamp: new Date().toISOString(),
         });
       }

@@ -2653,6 +2653,7 @@ async function pagesOf() {
     onWaitingInput: true,
     onRunFinished: false,
     onGitEvents: true,
+    baseUrl: '',
   });
   const sent: string[] = [];
   service.dispatch = async (_cfg, msg) => {
