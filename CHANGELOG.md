@@ -13,6 +13,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 - A run that Emberline merged by itself is dated by the merge, not by the end of the agent's turn before it.
 
+### Fixed
+
+- **New task** (or N) right after a page opens no longer shows the project wizard when you already have projects. It opens the task box as soon as they are loaded.
+
 ## [0.12.0] - 2026-12-22
 
 ### Changed
