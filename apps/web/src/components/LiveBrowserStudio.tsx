@@ -1,17 +1,15 @@
 import type {
   BrowserActionBody,
-  BrowserAgentAction,
   BrowserConsoleEntry,
   BrowserUrlResponse,
   BrowserViewportSnapshot,
   BuildDemoResponse,
   Project,
-  Run,
   SystemStatus,
 } from '@emberline/protocol';
 import { X } from 'lucide-react';
 import { type FormEvent, type MouseEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'wouter';
+import { useLocation } from 'wouter';
 import { api, errorMessage } from '../api';
 import {
   type LiveBanner,
@@ -23,7 +21,6 @@ import {
   offersFollow,
   playtestRefusalBanner,
   playtestStartBanner,
-  qaCheckText,
   qaRequestPrompt,
   resolveRunnerBrowserUrl,
   screenshotPoint,
@@ -33,29 +30,10 @@ import { useNewTask } from '../newTask';
 import { LiveBrowserSidePanel } from './liveBrowser/LiveBrowserSidePanel';
 import { type BrowserDeviceSize, LiveBrowserToolbar } from './liveBrowser/LiveBrowserToolbar';
 import { LiveBrowserViewport } from './liveBrowser/LiveBrowserViewport';
+import { QaCheckNote, useQaCheck } from './liveBrowser/QaCheckNote';
 import { previewApiPath } from './PreviewAndBuildView';
 import './liveBrowser/live-browser.css';
 import { t } from '../i18n';
-
-const qaRunKey = (projectId: string) => `emberline:qa-check:${projectId}`;
-
-/** The QA check started here last; it is still shown after a reload or a look at another page. */
-function rememberedQaRun(projectId: string): string | null {
-  try {
-    return sessionStorage.getItem(qaRunKey(projectId));
-  } catch {
-    return null;
-  }
-}
-
-function rememberQaRun(projectId: string, runId: string | null): void {
-  try {
-    if (runId) sessionStorage.setItem(qaRunKey(projectId), runId);
-    else sessionStorage.removeItem(qaRunKey(projectId));
-  } catch {
-    // only the line after a reload is lost
-  }
-}
 
 export function LiveBrowserStudio({
   project,
@@ -83,7 +61,7 @@ export function LiveBrowserStudio({
   const systemPoll = useApi<SystemStatus>('/api/system', 5_000);
   const newTask = useNewTask();
 
-  const [qaRunId, setQaRunId] = useState(() => rememberedQaRun(project.id));
+  const qaCheck = useQaCheck(project.id);
 
   const inFlightRef = useRef(false);
   const prevErrorCountRef = useRef(0);
@@ -270,8 +248,7 @@ export function LiveBrowserStudio({
       text: qaRequestPrompt(),
       persona: 'qa',
       onStarted: (run) => {
-        rememberQaRun(project.id, run.id);
-        setQaRunId(run.id);
+        qaCheck.show(run.id);
         // Opening the app above may have kept the view on the project's tab; the check is what to watch.
         void sendAction({ action: 'follow_agent' });
       },
@@ -337,22 +314,16 @@ export function LiveBrowserStudio({
         }
       />
 
-      {qaRunId && (
-        <QaCheckNote
-          runId={qaRunId}
-          actions={agentActions}
-          onHide={() => {
-            rememberQaRun(project.id, null);
-            setQaRunId(null);
-          }}
+      {qaCheck.runId && <QaCheckNote runId={qaCheck.runId} onHide={qaCheck.hide} />}
+
+      {/* The check's own line says whose tab this is. */}
+      {!(qaCheck.runId && snap?.following) && (
+        <FollowingNote
+          snap={snap}
+          acting={acting}
+          onFollow={() => void sendAction({ action: 'follow_agent' })}
         />
       )}
-
-      <FollowingNote
-        snap={snap}
-        acting={acting}
-        onFollow={() => void sendAction({ action: 'follow_agent' })}
-      />
 
       {banner && (
         <div
@@ -397,40 +368,6 @@ export function LiveBrowserStudio({
             onFixConsoleError={handleFixConsoleError}
           />
         )}
-      </div>
-    </div>
-  );
-}
-
-/** What the QA check started here is doing now, with the way to its task. */
-function QaCheckNote({
-  runId,
-  actions,
-  onHide,
-}: {
-  runId: string;
-  actions: BrowserAgentAction[];
-  onHide: () => void;
-}) {
-  const run = useApi<Run>(`/api/runs/${runId}`, 3_000).data;
-  if (!run) return null;
-  return (
-    <div className="browser-following-row">
-      <p className="small browser-following-note" role="status">
-        {qaCheckText(run, actions)}
-      </p>
-      <div className="actions">
-        <Link href={`/runs/${runId}`} className="btn btn-sm">
-          {t('Open the task')}
-        </Link>
-        <button
-          type="button"
-          className="btn btn-sm btn-ghost"
-          onClick={onHide}
-          aria-label={t('Hide the QA check')}
-        >
-          <X className="icon" aria-hidden />
-        </button>
       </div>
     </div>
   );

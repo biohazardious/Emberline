@@ -15,6 +15,7 @@ import {
   ResumeRunBody,
   type Run,
   type RunArtifact,
+  type RunBrowser,
   type RunBuildOutputsResponse,
   type RunDetail,
   type RunDiffSummary,
@@ -59,6 +60,11 @@ export function registerRunRoutes(
   /** The run's Activity: turns, steps and answers. */
   app.get<{ Params: { id: string } }>('/api/runs/:id/timeline', async (request): Promise<RunTimeline> =>
     timelines.get(request.params.id),
+  );
+
+  /** Whether the run is in the browser now, and its steps there. */
+  app.get<{ Params: { id: string } }>('/api/runs/:id/browser', async (request): Promise<RunBrowser> =>
+    runs.browserOf(request.params.id),
   );
 
   /** Queues the run; it starts right away when a slot and quota are available. */
@@ -272,6 +278,18 @@ export function registerRunRoutes(
       const header = request.headers.authorization;
       const token = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
       runs.recordCompletion(request.params.id, token, request.body as TicketCompleteBody);
+      return { ok: true };
+    },
+  );
+
+  /** The agent's `check_result` MCP tool: how its check of the app in the browser ended. */
+  app.post<{ Params: { id: string } }>(
+    '/api/internal/runs/:id/check-result',
+    { bodyLimit: HOOK_BODY_LIMIT },
+    async (request) => {
+      const header = request.headers.authorization;
+      const token = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
+      runs.recordCheckResult(request.params.id, token, request.body);
       return { ok: true };
     },
   );

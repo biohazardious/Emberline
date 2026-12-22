@@ -1,5 +1,5 @@
 /** What a run's status says in words; the mark and label beside it are `components/RunStatus`. */
-import { RUN_STATUS_LABELS, type RunStatus } from '@emberline/protocol';
+import { BROWSER_CHECK_HOLDS, RUN_STATUS_LABELS, type RunStatus } from '@emberline/protocol';
 import { holdLabel } from './attention';
 import { timeAgo, timeSince } from './time';
 import { dateLocale, t, tServer } from './i18n';
@@ -38,7 +38,9 @@ export function statusLine(status: RunStatus, now = Date.now()): string {
     case 'stalled':
       return t('No sign of progress since {clockTime}', { clockTime: clockTime(status.since, now) });
     case 'held':
-      return t('Held before the merge {ago}', { ago });
+      return BROWSER_CHECK_HOLDS.has(status.detail ?? '')
+        ? t('Checked the app {ago}', { ago })
+        : t('Held before the merge {ago}', { ago });
     case 'blocked':
       return t('Reported a blocker {ago}', { ago });
     case 'failed':

@@ -156,10 +156,11 @@ export interface ClaudeMcpConfig {
 /**
  * Builds the `--mcp-config` payload wiring `@playwright/mcp` to the shared CDP Chromium
  * instance (`http://127.0.0.1:9222`) inside the runner so the user can watch and interact
- * with the agent's browser in real time from the Emberline Live Browser view.
+ * with the agent's browser in real time from the Emberline Live Browser view. What it saves goes to a
+ * folder that is never committed.
  */
 export function buildPlaywrightMcpConfig(
-  outputDir = './artifacts',
+  outputDir = './.emberline/browser',
   cdpEndpoint = 'http://127.0.0.1:9222',
 ): ClaudeMcpConfig {
   return {

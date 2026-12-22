@@ -4,7 +4,8 @@
  * simpler turns from hook events, with the same builder. Mirrored by `@emberline/protocol`'s schema.
  */
 
-export type TimelineStepKind = 'read' | 'edit' | 'command' | 'search' | 'web' | 'agent' | 'tool' | 'note';
+export type TimelineStepKind =
+  'read' | 'edit' | 'command' | 'search' | 'web' | 'browser' | 'agent' | 'tool' | 'note';
 /** `stopped`: the turn went on or ended without a result for the step. */
 export type TimelineStepState = 'running' | 'ok' | 'failed' | 'stopped';
 export type TimelineCheckKind = 'test' | 'build' | 'lint';
@@ -91,6 +92,14 @@ const CHECKS: readonly [TimelineCheckKind, RegExp][] = [
     /\b(?:eslint|ruff|flake8|golangci-lint|clippy|prettier|(?:npm|pnpm|yarn|make)\b[^|;&\n]*\blint)\b/,
   ],
 ];
+
+const BROWSER_TOOL = /^mcp__playwright__browser_/;
+export const isBrowserTool = (name: string): boolean => BROWSER_TOOL.test(name);
+
+/** A Playwright MCP call in short: "click Sign in", "navigate http://localhost:5173/". */
+export function browserStepText(name: string, detail: string): string {
+  return `${name.replace(BROWSER_TOOL, '').replaceAll('_', ' ')} ${detail}`.trim();
+}
 
 export function checkKindOf(command: string): TimelineCheckKind | null {
   return CHECKS.find(([, pattern]) => pattern.test(command))?.[0] ?? null;

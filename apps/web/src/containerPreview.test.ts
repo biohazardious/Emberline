@@ -1,4 +1,4 @@
-import { PLAYTEST_HELD_MESSAGE, type BrowserUrlResponse } from '@emberline/protocol';
+import { type BrowserUrlResponse, isBrowserCheck, PLAYTEST_HELD_MESSAGE } from '@emberline/protocol';
 import { describe, expect, it } from 'vitest';
 import {
   FRAMING_UNKNOWN_NOTE,
@@ -28,14 +28,12 @@ import {
   previewEmptyText,
   previewFrameMode,
   previewProblem,
-  qaCheckText,
   qaRequestPrompt,
   resolveRunnerBrowserUrl,
   browserStepText,
   screenshotPoint,
   shownPointer,
 } from './containerPreview';
-import { testRun } from './testRun';
 
 const main = { kind: 'main' as const, exists: true };
 const run = { kind: 'worktree' as const, exists: true };
@@ -224,11 +222,14 @@ describe('preview frame', () => {
 describe('QA request', () => {
   it('opens the run’s own preview through the preview tool, with the env fallback, and embeds no URL', () => {
     const text = qaRequestPrompt();
-    expect(text.startsWith('[Live Browser QA Verification]')).toBe(true);
+    expect(isBrowserCheck({ title: null, prompt: text })).toBe(true);
+    expect(text).toContain('`check_result` tool');
+    expect(text).toContain('not_tested');
+    // Every agent gets it, and each names its browser tools in its own way.
+    expect(text).not.toMatch(/mcp__|Playwright/);
     expect(text).toContain('`preview` tool');
     expect(text).toContain('$EMBERLINE_DEMO_URL');
-    expect(text).toMatch(/console errors/);
-    expect(text).toMatch(/primary/);
+    expect(text).toMatch(/console for errors/);
     expect(text).not.toMatch(/https?:\/\//);
     expect(text).not.toMatch(/localhost|7420/);
   });
@@ -484,23 +485,6 @@ describe('what the Live Browser shows of an agent or the playtest', () => {
     expect(
       screenshotPoint({ x: 50, y: 50 }, { width: 100, height: 100 }, { naturalWidth: 0, naturalHeight: 0 }),
     ).toEqual({ x: 640, y: 360 });
-  });
-
-  it('says where the QA check is', () => {
-    const run = testRun('r1', { state: 'working' });
-    const step = {
-      id: 1,
-      runId: 'r1',
-      runTitle: null,
-      persona: 'qa' as const,
-      toolName: 'browser_click',
-      summary: 'element: Save',
-      timestamp: '2026-12-22T20:00:00.000Z',
-    };
-    expect(qaCheckText(run, [{ ...step, runId: 'other' }])).toMatch(/getting the app ready/);
-    expect(qaCheckText(run, [step])).toBe('QA check: Clicked Save');
-    expect(qaCheckText({ ...run, state: 'done' }, [step])).toMatch(/is done/);
-    expect(qaCheckText({ ...run, state: 'failed' }, [step])).toMatch(/failed/);
   });
 });
 

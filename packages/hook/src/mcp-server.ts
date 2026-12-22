@@ -1,20 +1,25 @@
 /**
  * The `emberline` MCP server. `ticket_complete`: an agent tells Emberline its ticket is finished (or
- * blocked). `preview`: it starts its run's own preview and gets the URL to open in the browser. Both
- * post to core with the same per-run token the hooks use, for the run in the env (never one given in
+ * blocked). `preview`: it starts its run's own preview and gets the URL to open in the browser.
+ * `check_result`: it says how its check of the app in the browser ended. All of them post to core with the same per-run token the hooks use, for the run in the env (never one given in
  * the arguments). Failures come back as tool errors; nothing here may crash the CLI that launched it.
  */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import type { ToolReporter } from './report.js';
+import type { RunEnv } from './run-env.js';
 
 const TIMEOUT_MS = 15_000;
 /** Core waits up to 5 min for a container preview (AGENT_PREVIEW_WAIT_MS), then answers `starting`. */
 const PREVIEW_TIMEOUT_MS = 6 * 60_000;
 /** While the preview call waits: progress keeps a client that resets its timeout on progress waiting. */
 const PROGRESS_EVERY_MS = 10_000;
+/** Claude Code's name for the `preview` tool, by which core knows it. */
+const PREVIEW_TOOL = 'mcp__emberline__preview';
 /** The startup check-in must never hold anything up. */
 const CHECK_IN_TIMEOUT_MS = 5_000;
 const LIMITS = { summary: 4000, handoff: 8000, blockers: 10, blocker: 500 } as const;
+const CHECK_LIMITS = { summary: 2000, findings: 20, finding: 500 } as const;
 
 /** Inputs are cut to core's limits here so a long note is trimmed rather than refused. */
 const inputShape = {
@@ -115,48 +120,85 @@ export async function announceCompletionTool(
   return false;
 }
 
-export function createEmberlineMcpServer(env: Record<string, string | undefined> = process.env): McpServer {
+const clipList = (items: readonly string[] | undefined, count: number, length: number): string[] =>
+  (items ?? [])
+    .map((item) => item.trim().slice(0, length))
+    .filter((item) => item.length > 0)
+    .slice(0, count);
+
+/** Posts one signal to core for the run in `env`; the text of what went wrong, or null. */
+async function postSignal(env: RunEnv, route: string, body: object): Promise<string | null> {
+  const runId = env.EMBERLINE_RUN_ID;
+  const token = env.EMBERLINE_HOOK_TOKEN;
+  if (!runId || !token) return 'not running under Emberline';
+  const base = env.EMBERLINE_CORE_URL || 'http://127.0.0.1:7420';
+  try {
+    const res = await fetch(new URL(`/api/internal/runs/${encodeURIComponent(runId)}/${route}`, base), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    return res.ok ? null : (HTTP_MESSAGES[res.status] ?? `Emberline answered HTTP ${res.status}.`);
+  } catch (err) {
+    return `Could not reach Emberline: ${err instanceof Error ? err.message : String(err)}`;
+  }
+}
+
+/** `cli`: the server of a CLI that ends with its turn and has no hooks of its own (see mcp.ts). */
+export function createEmberlineMcpServer(
+  env: RunEnv = process.env,
+  cli?: { report: ToolReporter },
+): McpServer {
   const server = new McpServer({ name: 'emberline', version: '1.0.0' });
 
+  if (!cli)
+    server.registerTool(
+      'ticket_complete',
+      {
+        title: 'Signal ticket completion',
+        description:
+          'Tell Emberline this ticket is finished and its work is saved in the worktree. Give a short summary and a handoff note for whoever builds on it. If the ticket cannot be finished, pass blockers instead. Do not call it while waiting for an answer from a person.',
+        inputSchema: inputShape,
+      },
+      async (args) => {
+        const blockers = clipList(args.blockers, LIMITS.blockers, LIMITS.blocker);
+        const problem = await postSignal(env, 'complete', {
+          summary: args.summary.trim().slice(0, LIMITS.summary),
+          handoff: (args.handoff ?? '').slice(0, LIMITS.handoff),
+          blockers,
+        });
+        if (problem) return toolError(problem);
+        return toolText(
+          blockers.length > 0
+            ? 'Recorded the blockers; a person will look at this ticket. Stop now.'
+            : 'Recorded. Stop now; Emberline runs the checks and merges.',
+        );
+      },
+    );
+
   server.registerTool(
-    'ticket_complete',
+    'check_result',
     {
-      title: 'Signal ticket completion',
+      title: 'Report the result of a browser check',
       description:
-        'Tell Emberline this ticket is finished and its work is saved in the worktree. Give a short summary and a handoff note for whoever builds on it. If the ticket cannot be finished, pass blockers instead. Do not call it while waiting for an answer from a person.',
-      inputSchema: inputShape,
+        'Tell Emberline how a check of the app in the browser ended. Use it once, at the end, and only when the task asks you to check the app. `passed`: you used the app and it works. `problems`: list each one in findings. `not_tested`: you could not use the app in a browser; say why in the summary.',
+      inputSchema: {
+        outcome: z.enum(['passed', 'problems', 'not_tested']),
+        summary: z.string().describe('What you tried and what happened, in a few sentences.'),
+        findings: z
+          .array(z.string())
+          .optional()
+          .describe('The problems, one each: what you did, what happened, what should have happened.'),
+      },
     },
     async (args) => {
-      const runId = env.EMBERLINE_RUN_ID;
-      const token = env.EMBERLINE_HOOK_TOKEN;
-      if (!runId || !token) return toolError('not running under Emberline');
-      const base = env.EMBERLINE_CORE_URL || 'http://127.0.0.1:7420';
-      const blockers = (args.blockers ?? [])
-        .map((b) => b.trim().slice(0, LIMITS.blocker))
-        .filter((b) => b.length > 0)
-        .slice(0, LIMITS.blockers);
-      const body = {
-        summary: args.summary.trim().slice(0, LIMITS.summary),
-        handoff: (args.handoff ?? '').slice(0, LIMITS.handoff),
-        blockers,
-      };
-      let res: Response;
-      try {
-        res = await fetch(new URL(`/api/internal/runs/${encodeURIComponent(runId)}/complete`, base), {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-          body: JSON.stringify(body),
-          signal: AbortSignal.timeout(TIMEOUT_MS),
-        });
-      } catch (err) {
-        return toolError(`Could not reach Emberline: ${err instanceof Error ? err.message : String(err)}`);
-      }
-      if (!res.ok) return toolError(HTTP_MESSAGES[res.status] ?? `Emberline answered HTTP ${res.status}.`);
-      return toolText(
-        blockers.length > 0
-          ? 'Recorded the blockers; a person will look at this ticket. Stop now.'
-          : 'Recorded. Stop now; Emberline runs the checks and merges.',
-      );
+      const problem = await postSignal(env, 'check-result', {
+        outcome: args.outcome,
+        summary: args.summary.trim().slice(0, CHECK_LIMITS.summary),
+        findings: clipList(args.findings, CHECK_LIMITS.findings, CHECK_LIMITS.finding),
+      });
+      return problem ? toolError(problem) : toolText('Recorded. The check is finished; stop now.');
     },
   );
 
@@ -195,6 +237,7 @@ export function createEmberlineMcpServer(env: Record<string, string | undefined>
                 })
                 .catch(() => undefined);
             }, PROGRESS_EVERY_MS);
+      cli?.report('PreToolUse', { tool_name: PREVIEW_TOOL });
       let res: Response;
       try {
         res = await fetch(new URL(`/api/internal/runs/${encodeURIComponent(runId)}/preview`, base), {
@@ -208,6 +251,7 @@ export function createEmberlineMcpServer(env: Record<string, string | undefined>
         return toolError(`Could not reach Emberline: ${err instanceof Error ? err.message : String(err)}`);
       } finally {
         clearInterval(progress);
+        cli?.report('PostToolUse', { tool_name: PREVIEW_TOOL });
       }
       if (!res.ok)
         return toolError(PREVIEW_HTTP_MESSAGES[res.status] ?? `Emberline answered HTTP ${res.status}.`);

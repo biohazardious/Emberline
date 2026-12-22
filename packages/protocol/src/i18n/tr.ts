@@ -2461,6 +2461,27 @@ const tr: Catalog = {
     "Bu yedek daha yeni bir Emberline sürümünden. Önce Emberline'ı güncelleyin, sonra geri yükleyin.",
   'The secrets in this backup were encrypted with another secrets key, so nothing was changed. Restoring it needs the key it was made with.':
     'Bu yedekteki gizli bilgiler başka bir gizli anahtarla şifrelenmiş; hiçbir şey değiştirilmedi. Geri yüklemek için yedeğin alındığı anahtar gerekir.',
+  'Problems found': 'Sorunlar bulundu',
+  'The app was not tested': 'Uygulama test edilmedi',
+  'The check gave no result': 'Kontrol sonuç vermedi',
+  'the check found problems: {found}': 'kontrol sorunlar buldu: {found}',
+  'the check found problems': 'kontrol sorunlar buldu',
+  'Fix the problems': 'Sorunları düzelt',
+  'Ask the agent to fix them and check the app again.':
+    'Ajandan bunları düzeltmesini ve uygulamayı yeniden kontrol etmesini isteyin.',
+  'Check again': 'Yeniden kontrol et',
+  'Ask the agent to try once more.': 'Ajandan bir kez daha denemesini isteyin.',
+  'Ask the agent to open the app this time.': 'Ajandan bu kez uygulamayı açmasını isteyin.',
+  'Ask the agent to check the app and report the result.':
+    'Ajandan uygulamayı kontrol etmesini ve sonucu bildirmesini isteyin.',
+  'the agent reported that the check passed, but it never opened the browser':
+    'ajan kontrolün başarılı olduğunu bildirdi ama tarayıcıyı hiç açmadı',
+  'the agent could not test the app: {summary}': 'ajan uygulamayı test edemedi: {summary}',
+  'the agent could not test the app': 'ajan uygulamayı test edemedi',
+  'the agent has no browser tools, so it could not look at the app; hand the task to another agent, or turn Playwright on for its role in Settings':
+    "ajanın tarayıcı araçları yok, bu yüzden uygulamaya bakamadı; görevi başka bir ajana devredin ya da Ayarlar'da rolü için Playwright'ı açın",
+  'the agent ended without saying how the check went; its answer may tell more':
+    'ajan kontrolün nasıl geçtiğini söylemeden sonlandı; yanıtı daha fazlasını söyleyebilir',
 };
 
 export default tr;

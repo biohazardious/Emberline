@@ -1,3 +1,4 @@
+import type { RunBrowserMode } from '@emberline/protocol';
 import { browsableHref } from '../factory/browser-daemon.js';
 
 export const BROWSER_AGENT_WINDOW_MS = 60_000;
@@ -53,4 +54,34 @@ export function browserAgentActivity(
     out.set(c.projectId, entry);
   }
   return new Map([...out].map(([id, { lastUrl }]) => [id, { lastUrl }]));
+}
+
+/** The `preview` tool of `emberline-mcp`: the agent waits while the app starts. */
+const PREVIEW_TOOL = 'mcp__emberline__preview';
+/** So long after a step in the browser the agent still counts as in it, also with a look at a file in between. */
+const BETWEEN_STEPS_MS = 15_000;
+
+export interface RunToolEvent {
+  type: string;
+  toolName: string;
+  detail: string;
+  at: number;
+}
+
+/** Where a run is with the browser, from its tool events (newest first). */
+export function runBrowserMode(
+  run: { hasTools: boolean; ended: boolean; working: boolean; steps: number },
+  events: readonly RunToolEvent[],
+  now: number,
+): RunBrowserMode {
+  if (!run.hasTools && run.steps === 0) return 'no_tools';
+  if (run.ended) return run.steps > 0 ? 'finished' : 'never_used';
+  if (!run.working) return 'waiting';
+  const newest = events[0];
+  const open = newest?.type === 'PreToolUse';
+  if (open && newest.toolName === PREVIEW_TOOL) return 'preparing';
+  if (run.steps === 0) return 'not_opened';
+  const inBrowser = (e: RunToolEvent) => isBrowserToolCall(e.toolName, e.detail);
+  if (newest && inBrowser(newest)) return open || now - newest.at <= BETWEEN_STEPS_MS ? 'using' : 'thinking';
+  return events.some((e) => inBrowser(e) && now - e.at <= BETWEEN_STEPS_MS) ? 'using' : 'elsewhere';
 }

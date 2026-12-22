@@ -62,8 +62,11 @@ afterEach(async () => {
   await new Promise<void>((resolve) => core.close(() => resolve()));
 });
 
-async function connect(env: Record<string, string | undefined>): Promise<Client> {
-  const server = createEmberlineMcpServer(env);
+async function connect(
+  env: Record<string, string | undefined>,
+  cli?: Parameters<typeof createEmberlineMcpServer>[1],
+): Promise<Client> {
+  const server = createEmberlineMcpServer(env, cli);
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await server.connect(serverSide);
   const client = new Client({ name: 'test', version: '0' });
@@ -77,17 +80,39 @@ const text = (r: unknown): string =>
 describe('emberline MCP server', () => {
   const env = () => ({ EMBERLINE_RUN_ID: 'run 1', EMBERLINE_HOOK_TOKEN: 'tok', EMBERLINE_CORE_URL: coreUrl });
 
-  it('lists the ticket_complete and preview tools with their schemas', async () => {
+  it('lists its tools with their schemas', async () => {
     const client = await connect(env());
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name)).toEqual(['ticket_complete', 'preview']);
-    const preview = tools[1]?.inputSchema as { required?: string[]; properties: Record<string, unknown> };
+    expect(tools.map((t) => t.name)).toEqual(['ticket_complete', 'check_result', 'preview']);
+    const preview = tools[2]?.inputSchema as { required?: string[]; properties: Record<string, unknown> };
     // No run id or URL among the inputs: the tool only ever acts on its own run.
     expect(Object.keys(preview.properties)).toEqual(['restart']);
     expect(preview.required ?? []).toEqual([]);
     const schema = tools[0]?.inputSchema as { required?: string[]; properties: Record<string, unknown> };
     expect(Object.keys(schema.properties).sort()).toEqual(['blockers', 'handoff', 'summary']);
     expect(schema.required).toEqual(['summary']);
+  });
+
+  it('posts the result of a browser check, cut to what core takes', async () => {
+    const client = await connect(env());
+    const r = await client.callTool({
+      name: 'check_result',
+      arguments: { outcome: 'problems', summary: ' Save fails. ', findings: ['x'.repeat(900), ' '] },
+    });
+    expect(text(r)).toMatch(/^Recorded/);
+    expect(seen).toMatchObject({
+      url: '/api/internal/runs/run%201/check-result',
+      auth: 'Bearer tok',
+      body: { outcome: 'problems', summary: 'Save fails.', findings: ['x'.repeat(500)] },
+    });
+  });
+
+  it('serves a CLI that ends with its turn without ticket_complete, and reports its preview calls', async () => {
+    const reports: string[] = [];
+    const client = await connect(env(), { report: (event, p) => reports.push(`${event} ${p.tool_name}`) });
+    expect((await client.listTools()).tools.map((t) => t.name)).toEqual(['check_result', 'preview']);
+    await client.callTool({ name: 'preview', arguments: {} });
+    expect(reports).toEqual(['PreToolUse mcp__emberline__preview', 'PostToolUse mcp__emberline__preview']);
   });
 
   it('posts the signal to core with the bearer token', async () => {

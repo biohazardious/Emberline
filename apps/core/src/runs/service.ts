@@ -15,6 +15,9 @@ import {
   type AgentModelId,
   type AgentPersona,
   type BrowserAgentAction,
+  BrowserCheckResult,
+  isBrowserCheck,
+  type RunBrowser,
   type ComposePreviewEnvironment,
   type ComposePreviewEnvironmentsResponse,
   type CreateRunBody,
@@ -149,6 +152,8 @@ import {
   BROWSER_AGENT_WINDOW_MS,
   type BrowserAgentActivity,
   browserAgentActivity,
+  isBrowserToolCall,
+  runBrowserMode,
 } from './browser-agents.js';
 import {
   effectiveFactorySettings,
@@ -360,6 +365,7 @@ export const PRUNE_PROTECTED_EVENT_TYPES = [
   'last_screen',
   'queued',
   'ticket_complete',
+  'check_result',
   // The run's agent has the tool; the completion gate applies only then.
   'completion_tool_ready',
   // The turn boundary latestCompletion compares the signal with.
@@ -483,11 +489,46 @@ const LONG_PAYLOAD_KEYS = new Set(['last_assistant_message', 'prompt', 'message'
 const LONG_PAYLOAD_MAX = 20_000;
 const PAYLOAD_MAX = 2_000;
 const TOOL_INPUT_SUMMARY_MAX = 2_000;
+/** The latest tool events that say whether a run is in the browser now. */
+const BROWSER_MODE_EVENTS = 40;
+/** Browser steps counted, and how many of them are listed. */
+const BROWSER_STEPS_MAX = 500;
+const BROWSER_STEPS_RECENT = 8;
 /** Scrollback lines kept as a run's last screen when its terminal closes. */
 const LAST_SCREEN_LINES = 200;
 const LAST_SCREEN_MAX = 64 * 1024;
 
 export { AUTO_RETRY_DELAYS_MS, minutesOf, STALL_WATCHDOG_MS, WAITING_INPUT_TIMEOUT_MS } from './lifecycle.js';
+
+const PLAYWRIGHT_TOOL = 'mcp__playwright__';
+
+/** The tool of a tool event and the summary of its input. */
+function toolCallOf(payload: unknown): { toolName: string; detail: string } {
+  const p = (payload ?? {}) as Record<string, unknown>;
+  return {
+    toolName: typeof p.tool_name === 'string' ? p.tool_name : '',
+    detail: typeof p.tool_input_summary === 'string' ? p.tool_input_summary : '',
+  };
+}
+
+/** The wrapper of a CLI without hooks tells of changed files as edits: that is not the agent leaving the browser. */
+const isWorktreeNote = (payload: unknown): boolean =>
+  String((payload as { message?: unknown } | null)?.message).startsWith('Worktree updated: ');
+
+const browserAction = (run: RunRow, event: typeof runEvents.$inferSelect): BrowserAgentAction => {
+  const { toolName, detail } = toolCallOf(event.payload);
+  return {
+    id: event.id,
+    runId: run.id,
+    runTitle: run.title ?? null,
+    persona: (run.persona as AgentPersona) ?? 'coder',
+    toolName: toolName.startsWith(PLAYWRIGHT_TOOL)
+      ? toolName.slice(PLAYWRIGHT_TOOL.length)
+      : 'playwright_cli',
+    summary: detail,
+    timestamp: event.ts.toISOString(),
+  };
+};
 
 const clip = (value: string, max: number) => (value.length > max ? `${value.slice(0, max)}…` : value);
 
@@ -1994,19 +2035,13 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     if (row.agent === 'antigravity')
       extraEnv.EMBERLINE_USE_CREDITS = row.credential === 'credits' ? '1' : '0';
     // Tests substitute a fake `claude`; the Claude-specific extras need the real CLI.
-    const isRealClaude = (this.config.claudeCommand ?? 'claude') === 'claude';
-    const { playwrightEnabled, customMcpServers } = resolveMcpServersForPersona(this.db, persona);
+    const isRealClaude = this.isRealClaude();
+    const { customMcpServers } = resolveMcpServersForPersona(this.db, persona);
     const activeSkillPrompt = isRealClaude ? resolveSkillPluginPromptForPersona(this.db, persona) : '';
-    const enablePlaywrightMcp =
-      process.env.EMBERLINE_PLAYWRIGHT_MCP === '1' ||
-      process.env.EMBERLINE_PLAYWRIGHT_MCP === 'true' ||
-      (isRealClaude &&
-        playwrightEnabled &&
-        process.env.EMBERLINE_PLAYWRIGHT_MCP !== '0' &&
-        process.env.EMBERLINE_PLAYWRIGHT_MCP !== 'false');
+    const browserTools = this.browserToolsFor(row.agent, persona);
 
     const browserFiles = browserFilesFor(this.config);
-    if (enablePlaywrightMcp && isRealClaude) {
+    if (browserTools) {
       await ensureRunnerBrowserDaemon(this.ptyd, RUNNER_BROWSER_DIR, browserFiles).catch(() => null);
     }
 
@@ -2037,10 +2072,10 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       resumeSessionId: options.resumeSessionId,
       extraEnv,
       ...(local ? { endpoint: adapterEndpoint(local) } : {}),
+      browserTools,
       claude: {
         localConfigDir: `${this.config.transcriptsDir}/emberline-local`,
         command: this.config.claudeCommand,
-        playwrightMcp: enablePlaywrightMcp,
         // Only a fresh start carries the ticket prompt; a resumed session already has the instruction.
         ticketRun: options.type === 'spawned' && !!row.ticketId,
         customMcpServers:
@@ -2056,7 +2091,9 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     // The hook is the runner image's (root's): no agent can replace what its node processes preload.
     // The dev stack's is the checkout's (written by ensureRunnerBrowserDaemon above).
     const playwrightEnv: Record<string, string> =
-      enablePlaywrightMcp && isRealClaude ? { NODE_OPTIONS: `--require ${browserFiles.hook}` } : {};
+      browserTools && row.agent === 'claude' && isRealClaude
+        ? { NODE_OPTIONS: `--require ${browserFiles.hook}` }
+        : {};
     try {
       const session = await ptyd.spawn({
         file: spec.file,
@@ -2082,7 +2119,10 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       const run = this.record(row.id, {
         source: 'system',
         type: options.type,
-        payload: options.resumeSessionId ? { resumeSessionId: options.resumeSessionId } : undefined,
+        payload: {
+          ...(options.resumeSessionId ? { resumeSessionId: options.resumeSessionId } : {}),
+          browserTools,
+        },
         patch: { ptydSessionId: session.id },
       });
       const after = this.row(row.id);
@@ -2104,6 +2144,86 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     }
   }
 
+  private isRealClaude(): boolean {
+    return (this.config.claudeCommand ?? 'claude') === 'claude';
+  }
+
+  /** Whether a run of this agent and role gets the tools of the live browser. */
+  private browserToolsFor(agent: string, persona: AgentPersona): boolean {
+    if (!providerAdapter(agent).browserTools) return false;
+    const forced = process.env.EMBERLINE_PLAYWRIGHT_MCP;
+    if (forced === '1' || forced === 'true') return true;
+    if (forced === '0' || forced === 'false') return false;
+    return this.isRealClaude() && resolveMcpServersForPersona(this.db, persona).playwrightEnabled;
+  }
+
+  /** What the run does in the browser now, for its page and for Code > Browser. */
+  browserOf(id: string, now = Date.now()): RunBrowser {
+    const row = this.row(id);
+    const toolEvent = and(eq(runEvents.runId, id), inArray(runEvents.type, ['PreToolUse', 'PostToolUse']));
+    const newest = this.db
+      .select()
+      .from(runEvents)
+      .where(toolEvent)
+      .orderBy(desc(runEvents.id))
+      .limit(BROWSER_MODE_EVENTS)
+      .all()
+      .filter((e) => !isWorktreeNote(e.payload));
+    // Only browser calls and a few commands carry a summary, so this reads little of a long run.
+    const steps = this.db
+      .select()
+      .from(runEvents)
+      .where(
+        and(
+          eq(runEvents.runId, id),
+          eq(runEvents.type, 'PreToolUse'),
+          sql`(json_extract(${runEvents.payload}, '$.tool_input_summary') IS NOT NULL
+            OR json_extract(${runEvents.payload}, '$.tool_name') LIKE 'mcp__playwright__%')`,
+        ),
+      )
+      .orderBy(desc(runEvents.id))
+      .limit(BROWSER_STEPS_MAX)
+      .all()
+      .filter((e) => {
+        const { toolName, detail } = toolCallOf(e.payload);
+        return isBrowserToolCall(toolName, detail);
+      });
+    const started = this.db
+      .select({ payload: runEvents.payload })
+      .from(runEvents)
+      .where(and(eq(runEvents.runId, id), inArray(runEvents.type, ['spawned', 'resumed'])))
+      .orderBy(desc(runEvents.id))
+      .all()
+      .map((e) => (e.payload as { browserTools?: unknown } | null)?.browserTools)
+      .find((v) => typeof v === 'boolean');
+    const hasTools =
+      typeof started === 'boolean'
+        ? started
+        : this.browserToolsFor(row.agent, (row.persona as AgentPersona) ?? 'coder');
+    const ended = Boolean(row.endedAt) || row.state === 'done' || row.state === 'failed';
+    // Retention removed an old run's steps: nothing can be said about them.
+    const forgotten = steps.length === 0 && compactionOf(this.db, id) !== undefined;
+    return {
+      // Test commands that start a browser of their own are not a look at the app.
+      shown:
+        steps.some((e) => toolCallOf(e.payload).toolName.startsWith(PLAYWRIGHT_TOOL)) ||
+        (!forgotten && isBrowserCheck(row)),
+      mode: runBrowserMode(
+        {
+          hasTools,
+          ended,
+          working: row.state === 'working' || row.state === 'starting',
+          steps: steps.length,
+        },
+        newest.map((e) => ({ type: e.type, at: e.ts.getTime(), ...toolCallOf(e.payload) })),
+        now,
+      ),
+      steps: steps.length,
+      recent: steps.slice(0, BROWSER_STEPS_RECENT).map((e) => browserAction(row, e)),
+      result: this.latestCheckResult(id),
+    };
+  }
+
   /** Lists recent Playwright MCP and Bash Playwright browser actions across runs for a project. */
   listBrowserAgentActions(projectId: string): {
     actions: BrowserAgentAction[];
@@ -2118,7 +2238,6 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       .all();
     if (projectRuns.length === 0) return { actions: [], agentActive: false };
 
-    const runById = new Map(projectRuns.map((r) => [r.id, r]));
     const actions: BrowserAgentAction[] = [];
     const nowMs = Date.now();
     let agentActive = false;
@@ -2133,29 +2252,15 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         .all();
       for (const e of evs) {
         if (e.type !== 'PreToolUse' && e.type !== 'PostToolUse') continue;
-        const p = (e.payload ?? {}) as Record<string, unknown>;
-        const toolName = typeof p.tool_name === 'string' ? p.tool_name : '';
-        const detail = typeof p.tool_input_summary === 'string' ? p.tool_input_summary : '';
-        const isPlaywrightMcp = toolName.startsWith('mcp__playwright__');
-        const isPlaywrightBash = toolName === 'Bash' && Boolean(detail);
-        if (!isPlaywrightMcp && !isPlaywrightBash) continue;
+        const { toolName, detail } = toolCallOf(e.payload);
+        if (!toolName.startsWith(PLAYWRIGHT_TOOL) && !(toolName === 'Bash' && detail)) continue;
 
-        const shortTool = isPlaywrightMcp ? toolName.replace(/^mcp__playwright__/, '') : 'playwright_cli';
         const ageMs = nowMs - e.ts.getTime();
         if (r.state === 'working' && ageMs < 60_000) {
           agentActive = true;
         }
         if (e.type === 'PreToolUse') {
-          const runRow = runById.get(r.id);
-          actions.push({
-            id: e.id,
-            runId: r.id,
-            runTitle: runRow?.title ?? null,
-            persona: (runRow?.persona as AgentPersona) ?? 'coder',
-            toolName: shortTool,
-            summary: detail,
-            timestamp: e.ts.toISOString(),
-          });
+          actions.push(browserAction(r, e));
         }
       }
     }
@@ -2391,6 +2496,14 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     });
   }
 
+  /** The agent's `check_result` call: how its check of the app ended. The completion pipeline acts on it. */
+  recordCheckResult(runId: string, token: string | undefined, rawBody: unknown): void {
+    this.liveRunForAgent(runId, token);
+    const parsed = BrowserCheckResult.safeParse(rawBody);
+    if (!parsed.success) throw badRequest(parsed.error.issues.map((i) => i.message).join('; '));
+    this.note(runId, 'check_result', parsed.data);
+  }
+
   /**
    * The `emberline-mcp` server's check-in when the agent's CLI starts it: this run's agent has the
    * `ticket_complete` tool, so the completion gate may wait for it. Noted once per run (protected
@@ -2464,20 +2577,34 @@ export class RunService extends EventEmitter<RunServiceEvents> {
    * starts a new turn, which must signal again).
    */
   latestCompletion(runId: string): { summary: string; handoff: string; blockers: string[] } | null {
-    const newest = (type: string) =>
+    const p = this.signalOfThisTurn(runId, 'ticket_complete') as {
+      summary?: string;
+      handoff?: string;
+      blockers?: string[];
+    } | null;
+    return p && { summary: p.summary ?? '', handoff: p.handoff ?? '', blockers: p.blockers ?? [] };
+  }
+
+  /** How the agent said its browser check ended, in the current turn only; null when it did not. */
+  latestCheckResult(runId: string): BrowserCheckResult | null {
+    const payload = this.signalOfThisTurn(runId, 'check_result');
+    return payload ? (BrowserCheckResult.safeParse(payload).data ?? null) : null;
+  }
+
+  /** The payload of the newest note of `type`, unless a prompt started a new turn since. */
+  private signalOfThisTurn(runId: string, type: string): object | null {
+    const newest = (of: string) =>
       this.db
         .select()
         .from(runEvents)
-        .where(and(eq(runEvents.runId, runId), eq(runEvents.type, type)))
+        .where(and(eq(runEvents.runId, runId), eq(runEvents.type, of)))
         .orderBy(desc(runEvents.id))
         .limit(1)
         .get();
-    const signal = newest('ticket_complete');
+    const signal = newest(type);
     if (!signal) return null;
     const prompt = newest('UserPromptSubmit');
-    if (prompt && prompt.id > signal.id) return null;
-    const p = (signal.payload ?? {}) as { summary?: string; handoff?: string; blockers?: string[] };
-    return { summary: p.summary ?? '', handoff: p.handoff ?? '', blockers: p.blockers ?? [] };
+    return prompt && prompt.id > signal.id ? null : (signal.payload ?? {});
   }
 
   /** Appends an informational system event (no state change) to a run's timeline. */

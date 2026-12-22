@@ -335,10 +335,11 @@ COPY --from=build --chown=root:root --chmod=0644 \
 # ssh never asks about an unknown key (apps/core/src/git-exec.ts), so these hosts work without
 # trusting one on first use.
 COPY --from=build --chmod=0644 /out/ssh_known_hosts /etc/ssh/ssh_known_hosts
-RUN chmod +x /opt/emberline/hook/dist/main.js /opt/emberline/hook/dist/mcp.js \
+RUN chmod +x /opt/emberline/hook/dist/main.js /opt/emberline/hook/dist/mcp.js /opt/emberline/hook/dist/browser-mcp.js \
   && chmod 0755 /opt/emberline/browser \
   && ln -sf /opt/emberline/hook/dist/main.js /usr/local/bin/emberline-hook \
   && ln -sf /opt/emberline/hook/dist/mcp.js /usr/local/bin/emberline-mcp \
+  && ln -sf /opt/emberline/hook/dist/browser-mcp.js /usr/local/bin/emberline-browser-mcp \
   && mkdir -p /opt/emberline/wrappers \
   && cp /opt/emberline/hook/wrappers/* /opt/emberline/opencode/* /opt/emberline/wrappers/ \
   && chmod +x /opt/emberline/wrappers/* \

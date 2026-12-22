@@ -34,6 +34,25 @@ describe('buildCodexLaunchSpec', () => {
     expect(JSON.stringify(spec)).not.toContain('ticket_complete');
   });
 
+  it('gets the servers of the live browser only when the run may use it', () => {
+    const spec = (browserTools: boolean) =>
+      buildCodexLaunchSpec({
+        runId: 'r1',
+        hookToken: 't',
+        coreUrl: 'http://core',
+        prompt: 'x',
+        browserTools,
+      });
+    const script = spec(true).args.join(' ');
+    expect(script).toContain(`-c 'mcp_servers.emberline_browser.command="emberline-browser-mcp"'`);
+    expect(script).toContain(`-c 'mcp_servers.emberline.args=["--cli"]'`);
+    // Codex passes a server only what it is told to; the token stays off the command line.
+    expect(script).toContain('EMBERLINE_HOOK_TOKEN');
+    expect(spec(true).env.EMBERLINE_BROWSER_TOOLS).toBe('1');
+    expect(spec(false).args.join(' ')).not.toContain('mcp_servers');
+    expect(spec(false).env.EMBERLINE_BROWSER_TOOLS).toBe('0');
+  });
+
   it('is registered as a wrapped CLI that signals completion by exit code', () => {
     expect(codexAdapter).toMatchObject({
       id: 'codex',

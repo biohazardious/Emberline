@@ -1207,7 +1207,6 @@ const tr: Catalog = {
   'Hide panel': 'Paneli gizle',
   'No steps yet. Open More and choose Start playtest or Run QA check to watch one here.':
     'Henüz adım yok. Burada izlemek için Diğer menüsünden "Oyun testini başlat" ya da "QA kontrolü çalıştır"ı seçin.',
-  'Open the task': 'Görevi aç',
   'Hide the QA check': 'QA kontrolünü gizle',
   'Live browser': 'Canlı tarayıcı',
   'Opened {url}': '{url} açıldı',
@@ -1235,13 +1234,6 @@ const tr: Catalog = {
   'Ran a browser script: {summary}': 'Bir tarayıcı betiği çalıştırıldı: {summary}',
   'Typing: {label}': 'Yazılıyor: {label}',
   'Click: {label}': 'Tıklama: {label}',
-  'The QA check is done. Its result is in the task.': 'QA kontrolü bitti. Sonucu görevde.',
-  'The QA check failed. The reason is in the task.': 'QA kontrolü başarısız oldu. Nedeni görevde.',
-  'The QA check needs your answer. Open the task.': 'QA kontrolü yanıtınızı bekliyor. Görevi açın.',
-  'The QA check is waiting to continue.': 'QA kontrolü devam etmeyi bekliyor.',
-  'The QA check is getting the app ready. You can watch it here once it opens the app.':
-    'QA kontrolü uygulamayı hazırlıyor. Uygulamayı açtığında buradan izleyebilirsiniz.',
-  'QA check: {step}': 'QA kontrolü: {step}',
   'Open terminal': 'Terminali aç',
   'No console output captured yet from the active tab.': 'Etkin sekmeden henüz konsol çıktısı alınmadı.',
   'Fix error': 'Hatayı düzelt',
@@ -2930,6 +2922,7 @@ const tr: Catalog = {
   'Asked a question {ago}': '{ago} bir soru sordu',
   'Asked for permission {ago}': '{ago} izin istedi',
   'No sign of progress since {clockTime}': '{clockTime} saatinden beri ilerleme belirtisi yok',
+  'Checked the app {ago}': 'Uygulamayı kontrol etti, {ago}',
   'Held before the merge {ago}': 'Birleştirmeden önce bekletildi, {ago}',
   'Reported a blocker {ago}': '{ago} bir engel bildirdi',
   'Failed {ago}': '{ago} başarısız oldu',
@@ -3139,6 +3132,55 @@ const tr: Catalog = {
     'Bir görev başlatın ve ajanının çalışmasını buradan izleyin.',
   Today: 'Bugün',
   Yesterday: 'Dün',
+  'Open the run': 'Çalıştırmayı aç',
+  'result of the browser check': 'tarayıcı kontrolünün sonucu',
+  'held: browser check': 'bekletildi: tarayıcı kontrolü',
+  "The agent's page: {title}": 'Ajanın sayfası: {title}',
+  'Last seen {ago}': 'Son görülme: {ago}',
+  'Loading the picture…': 'Görüntü yükleniyor…',
+  "The browser shows the project's own tab.": 'Tarayıcı projenin kendi sekmesini gösteriyor.',
+  'Follow the agent': 'Ajanı izle',
+  "Another agent uses the shared browser too, so this run's page can't be told apart now.":
+    'Ortak tarayıcıyı başka bir ajan da kullanıyor, bu yüzden bu çalıştırmanın sayfası şu an ayırt edilemiyor.',
+  'Result of the check': 'Kontrolün sonucu',
+  'Open the browser': 'Tarayıcıyı aç',
+  'Latest browser steps': 'Son tarayıcı adımları',
+  'Latest steps': 'Son adımlar',
+  'No new step for {duration}. The agent is thinking, or its model is slow to answer.':
+    '{duration} süredir yeni adım yok. Ajan düşünüyor ya da modeli geç yanıt veriyor.',
+  'The check passed': 'Kontrol başarılı',
+  'Problems found': 'Sorunlar bulundu',
+  'The app was not tested': 'Uygulama test edilmedi',
+  'QA check: {state}': 'QA kontrolü: {state}',
+  'Thinking about the next step': 'Sonraki adımı düşünüyor',
+  'Last in the browser: {step}, {ago}. No step is running now.':
+    'Tarayıcıdaki son adım: {step}, {ago}. Şu anda çalışan bir adım yok.',
+  'No step is running now.': 'Şu anda çalışan bir adım yok.',
+  'Using the browser': 'Tarayıcıyı kullanıyor',
+  'The agent is on the page now.': 'Ajan şu anda sayfada.',
+  'Working outside the browser': 'Tarayıcı dışında çalışıyor',
+  'It last used the browser {ago}.': 'Tarayıcıyı en son {ago} kullandı.',
+  'It used the browser earlier.': 'Tarayıcıyı daha önce kullandı.',
+  'Starting the app': 'Uygulama başlatılıyor',
+  'The browser opens when the app answers. Building a container can take a few minutes.':
+    'Uygulama yanıt verince tarayıcı açılır. Konteyner derlemek birkaç dakika sürebilir.',
+  'Not in the browser yet': 'Henüz tarayıcıda değil',
+  'The agent is still getting ready. The page shows here once it opens the app.':
+    'Ajan hâlâ hazırlanıyor. Uygulamayı açınca sayfa burada görünür.',
+  'Waiting for you': 'Sizi bekliyor',
+  'Finished in the browser': 'Tarayıcıda işini bitirdi',
+  'The agent took 1 step in the browser.': 'Ajan tarayıcıda 1 adım attı.',
+  'The agent took {n} steps in the browser.': 'Ajan tarayıcıda {n} adım attı.',
+  'Never opened the browser': 'Tarayıcıyı hiç açmadı',
+  'The agent finished without looking at the app, so its result rests on code and commands.':
+    'Ajan uygulamaya bakmadan bitirdi, bu yüzden sonucu yalnızca koda ve komutlara dayanıyor.',
+  'This run has no browser': 'Bu çalıştırmanın tarayıcısı yok',
+  'The run started without browser tools. Check that Playwright is on for its role in Settings.':
+    "Çalıştırma tarayıcı araçları olmadan başladı. Ayarlar'da rolü için Playwright'ın açık olduğunu kontrol edin.",
+  "{agent} can't use the live browser, so it works with code and commands. Run the check with another agent to watch it here.":
+    '{agent} canlı tarayıcıyı kullanamaz, bu yüzden kod ve komutlarla çalışır. Kontrolü buradan izlemek için başka bir ajanla çalıştırın.',
+  'took {n} browser step': '{n} tarayıcı adımı attı',
+  'took {n} browser steps': '{n} tarayıcı adımı attı',
 };
 
 export default tr;

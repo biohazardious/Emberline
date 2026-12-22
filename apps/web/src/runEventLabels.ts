@@ -41,6 +41,8 @@ export const EVENT_LABEL: Record<string, string> = {
   merge_undo_ticket: t('task made to undo the merge'),
   main_push_failed: t('main push failed'),
   no_changes: t('held: no changes'),
+  check_result: t('result of the browser check'),
+  browser_check: t('held: browser check'),
   pipeline_interrupted: t('held: checks cut off by an update'),
   headless_needs_auto: t('failed: needs Autonomous mode'),
   stall_detected: 'stalled',

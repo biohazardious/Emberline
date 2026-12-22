@@ -13,13 +13,32 @@
   flex: none;
 }
 
+.changes-summary,
+.changes > .changes-files,
+.changes > .changes-none,
+.off-diff {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.off-diff {
+  padding: 16px 20px;
+}
+
+.changes-summary {
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px;
+}
+
 .verdict {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px 24px;
-  padding: 12px 0;
 }
 
 .verdict-text {
@@ -44,11 +63,11 @@
   color: var(--muted);
 }
 
-.verdict[data-state='ready'] .icon {
+.verdict[data-state='ready'] .verdict-line .icon {
   color: var(--ok);
 }
 
-.verdict[data-state='blocked'] .icon {
+.verdict[data-state='blocked'] .verdict-line .icon {
   color: var(--bad);
 }
 
@@ -150,8 +169,8 @@
   font-size: var(--text-xs);
 }
 
-.changes-more {
-  margin-left: auto;
+.changes-bar:empty {
+  display: none;
 }
 
 .changes-stats,
@@ -169,14 +188,14 @@
 
 .changes-none {
   margin: 0;
-  padding: 16px 0;
+  padding: 16px 20px;
 }
 
 .changes > .changes-files {
   flex: 1 0 440px;
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
-  border-top: 1px solid var(--border);
+  overflow: hidden;
 }
 
 .files {
@@ -192,7 +211,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 12px 8px 0;
+  padding: 8px 12px;
   font-size: var(--text-xs);
   color: var(--muted);
 }
@@ -209,6 +228,7 @@
 
 .files-list {
   flex: 1;
+  padding: 0 8px 8px;
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
@@ -293,7 +313,7 @@ p.diff-pane {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 0 4px 16px;
+  padding: 4px 8px 4px 16px;
 }
 
 .diff-head code {
@@ -368,6 +388,10 @@ p.diff-pane {
     flex-direction: column;
   }
 
+  .changes:not([data-file-open]) > .changes-files {
+    flex-grow: 0;
+  }
+
   .files {
     border-right: 0;
   }
@@ -380,16 +404,12 @@ p.diff-pane {
     flex: 1;
   }
 
-  .diff-head {
-    padding-left: 0;
-  }
-
   .verdict-actions {
     flex: 1 1 100%;
   }
 
   .verdict-actions .btn {
-    flex: 1;
+    flex: 1 1 auto;
     justify-content: center;
   }
 

@@ -113,6 +113,15 @@ function discard(ticketKey: string | null, detail?: string, label = 'Discard thi
   });
 }
 
+/** The person's Merge now: with nothing to merge it moves the ticket to Done. */
+const markDone = (ticketKey: string | null): RecoverySuggestion =>
+  suggestion({
+    id: 'merge_now',
+    kind: 'merge',
+    label: 'Mark done anyway',
+    detail: `Move ${ticketKey ?? 'the ticket'} to Done as finished. There is nothing to merge.`,
+  });
+
 const openReview = (): RecoverySuggestion =>
   suggestion({
     id: 'open_review',
@@ -411,6 +420,58 @@ function reviewBlocked(input: RecoveryInput): { why: string; suggestions: Recove
   };
 }
 
+const CHECK_AGAIN = 'Open the app in the browser again, check it, and finish with the `check_result` tool.';
+
+function browserCheck(input: RecoveryInput): { why: string; suggestions: RecoverySuggestion[] } {
+  const payload = input.hold.payload;
+  const summary = text(payload, 'summary');
+  const again = (detail: string) =>
+    suggestion({
+      id: 'check_again',
+      kind: 'prompt',
+      label: 'Check again',
+      detail,
+      prompt: `${CHECK_AGAIN} If you can't use the app in a browser, call it with \`not_tested\` and say why.`,
+    });
+  if (payload?.outcome === 'problems') {
+    const findings = strings(payload, 'findings');
+    const list = findings.length > 0 ? findings.map((f) => `- ${f}`).join('\n') : (summary ?? '');
+    const found = findings.length > 0 ? findings.map((f) => f.replace(/\.$/, '')).join('; ') : summary;
+    return {
+      why: found ? `the check found problems: ${found}` : 'the check found problems',
+      suggestions: [
+        suggestion({
+          id: 'fix_findings',
+          kind: 'prompt',
+          label: 'Fix the problems',
+          detail: 'Ask the agent to fix them and check the app again.',
+          prompt: `Your check of the app found these problems:\n\n${list}\n\nFix every one of them and commit. ${CHECK_AGAIN}`,
+        }),
+        markDone(input.ticketKey),
+      ],
+    };
+  }
+  if (payload?.unseen === true)
+    return {
+      why: 'the agent reported that the check passed, but it never opened the browser',
+      suggestions: [again('Ask the agent to open the app this time.'), markDone(input.ticketKey)],
+    };
+  if (payload?.outcome === 'not_tested')
+    return {
+      why: summary ? `the agent could not test the app: ${summary}` : 'the agent could not test the app',
+      suggestions: [again('Ask the agent to try once more.'), markDone(input.ticketKey)],
+    };
+  if (payload?.browser === false)
+    return {
+      why: 'the agent has no browser tools, so it could not look at the app; hand the task to another agent, or turn Playwright on for its role in Settings',
+      suggestions: [markDone(input.ticketKey)],
+    };
+  return {
+    why: 'the agent ended without saying how the check went; its answer may tell more',
+    suggestions: [again('Ask the agent to check the app and report the result.'), markDone(input.ticketKey)],
+  };
+}
+
 /** Why a run is held and at most three ways out, best first. Pure. */
 export function buildRecovery(input: RecoveryInput): Recovery {
   const { type, payload } = input.hold;
@@ -495,13 +556,7 @@ export function buildRecovery(input: RecoveryInput): Recovery {
                 ? 'If the ticket really needs no change, explain why nothing is needed and finish.'
                 : 'If the ticket really needs no change, explain why in your reply; a person will mark the ticket done.'),
           ),
-          // The person's Merge now: with nothing to merge it moves the ticket to Done.
-          suggestion({
-            id: 'merge_now',
-            kind: 'merge',
-            label: 'Mark done anyway',
-            detail: `Move ${input.ticketKey ?? 'the ticket'} to Done as finished. There is nothing to merge.`,
-          }),
+          markDone(input.ticketKey),
           discard(
             input.ticketKey,
             `Move ${input.ticketKey ?? 'the ticket'} to Done as not needed. Nothing is merged, and the branch is kept until the next cleanup.`,
@@ -510,6 +565,8 @@ export function buildRecovery(input: RecoveryInput): Recovery {
         ],
       });
     }
+    case 'browser_check':
+      return done(browserCheck(input));
     case 'pipeline_interrupted':
       return done({
         why: "Emberline was updated while this ticket's checks ran, so they did not finish",

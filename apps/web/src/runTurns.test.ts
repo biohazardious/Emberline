@@ -1,6 +1,6 @@
 import type { TimelineStep, TimelineTurn } from '@emberline/protocol';
 import { describe, expect, it } from 'vitest';
-import { duration, turnChecks, turnLine, unreadableText } from './runTurns';
+import { duration, liveSteps, turnChecks, turnLine, unreadableText } from './runTurns';
 
 const turn = (patch: Partial<TimelineTurn> = {}): TimelineTurn => ({
   id: '1',
@@ -17,6 +17,28 @@ const turn = (patch: Partial<TimelineTurn> = {}): TimelineTurn => ({
 });
 const check = (id: string, state: TimelineStep['state'], kind: TimelineStep['check'] = 'test') =>
   ({ id, kind: 'command', text: 'pnpm test', state, check: kind, output: null, at: null }) as TimelineStep;
+
+describe('liveSteps', () => {
+  const at = '2026-12-01T10:00:00.000Z';
+  const now = Date.parse(at) + 40_000;
+
+  it('shows the last four things the agent did, not its words', () => {
+    const steps = ['1', '2', '3', '4', '5'].map((id) => check(id, 'ok'));
+    const note = { ...check('n', 'ok'), kind: 'note' as const };
+    expect(liveSteps(turn({ steps: [...steps, note] }), now).steps.map((s) => s.id)).toEqual([
+      '2',
+      '3',
+      '4',
+      '5',
+    ]);
+  });
+
+  it('tells how long nothing new began, unless a step is still running', () => {
+    expect(liveSteps(turn({ steps: [{ ...check('1', 'ok'), at }] }), now).quietFor).toBe(40_000);
+    expect(liveSteps(turn({ steps: [{ ...check('1', 'ok'), at }] }), now - 20_000).quietFor).toBeNull();
+    expect(liveSteps(turn({ steps: [{ ...check('1', 'running'), at }] }), now).quietFor).toBeNull();
+  });
+});
 
 describe('turnLine', () => {
   const now = Date.parse('2026-12-01T10:03:00.000Z');

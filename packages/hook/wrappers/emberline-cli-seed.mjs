@@ -61,6 +61,21 @@ function seed(file, apply) {
 }
 
 if (agent === 'antigravity') {
+  // agy has no flag for MCP servers, only this file for all its sessions. The two servers find the run
+  // they are started in and serve no browser tools outside one. These two names are Emberline's.
+  if (process.env.EMBERLINE_BROWSER_TOOLS === '1')
+    seed(path.join(home, '.gemini', 'config', 'mcp_config.json'), (data) => {
+      const servers = data.mcpServers ?? {};
+      if (typeof servers !== 'object' || Array.isArray(servers)) return false;
+      const wanted = {
+        emberline_browser: { command: 'emberline-browser-mcp', args: [] },
+        emberline: { command: 'emberline-mcp', args: ['--cli'] },
+      };
+      if (Object.entries(wanted).every(([k, v]) => JSON.stringify(servers[k]) === JSON.stringify(v)))
+        return false;
+      data.mcpServers = { ...servers, ...wanted };
+      return true;
+    });
   // agy asks "Do you trust the contents of this project?" for every new folder (an exact-path list;
   // /workspaces does not cover its subfolders) before an interactive session. Trust this run's
   // worktree, and drop entries of run worktrees that are gone so the list does not grow forever.
