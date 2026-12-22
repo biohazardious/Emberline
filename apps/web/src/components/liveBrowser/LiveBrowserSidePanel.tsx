@@ -1,5 +1,6 @@
 import type { BrowserAgentAction, BrowserConsoleEntry } from '@emberline/protocol';
 import { Bot, Monitor, Wrench, X } from 'lucide-react';
+import { browserStepText } from '../../containerPreview';
 import { PersonaBadge } from '../PersonaBadge';
 import { dateLocale, t } from '../../i18n';
 
@@ -66,9 +67,7 @@ export function LiveBrowserSidePanel({
         {sideTab === 'activity' ? (
           agentActions.length === 0 ? (
             <div className="muted small">
-              {t(
-                'No browser tool calls recorded yet. Open More and choose Run QA check to watch an agent verify the app.',
-              )}
+              {t('No steps yet. Open More and choose Start playtest or Run QA check to watch one here.')}
             </div>
           ) : (
             agentActions.map((act) => (
@@ -76,7 +75,7 @@ export function LiveBrowserSidePanel({
                 <div className="live-browser-log-head">
                   <div className="live-browser-log-title">
                     <PersonaBadge persona={act.persona} />
-                    <span className="mono live-browser-tool-name">{act.toolName}</span>
+                    <span className="live-browser-step">{browserStepText(act)}</span>
                   </div>
                   {act.runId !== 'live-browser' && act.runId !== 'playwright-script' && (
                     <button
@@ -88,10 +87,9 @@ export function LiveBrowserSidePanel({
                     </button>
                   )}
                 </div>
-                <div className="mono muted live-browser-log-text">{act.summary}</div>
                 <div className="mono muted live-browser-log-meta">
                   {new Date(act.timestamp).toLocaleTimeString(dateLocale)},{' '}
-                  {act.runTitle ?? act.runId.slice(0, 8)}
+                  {act.runId === 'live-browser' ? t('Live browser') : (act.runTitle ?? act.runId.slice(0, 8))}
                 </div>
               </div>
             ))

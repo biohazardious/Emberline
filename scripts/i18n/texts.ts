@@ -80,12 +80,22 @@ function shapes(node: ts.Expression): string[] {
   return ['{}'];
 }
 
+/** A script that core holds as text (the browser daemon's), whose messages people read too. */
+const scriptIn = (node: ts.TemplateExpression) =>
+  ts.createSourceFile(
+    'script.mjs',
+    node.head.text + node.templateSpans.map((span) => `null${span.literal.text}`).join(''),
+    ts.ScriptTarget.Latest,
+    true,
+  );
+
 /** The shape of every text written in core, the adapters and the protocol package. */
 export function messageShapes(): Set<string> {
   const found = new Set<string>();
   const visit = (node: ts.Node): void => {
     if (ts.isStringLiteralLike(node) || ts.isTemplateExpression(node) || isPlus(node))
       for (const text of shapes(node)) found.add(text);
+    if (ts.isTemplateExpression(node) && node.head.text.startsWith('#!')) visit(scriptIn(node));
     ts.forEachChild(node, visit);
   };
   for (const file of MESSAGE_SOURCES.flatMap(sourceFiles)) visit(parse(file));

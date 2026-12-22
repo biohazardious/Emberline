@@ -246,6 +246,43 @@
   pointer-events: none;
 }
 
+.live-browser-pointer {
+  position: absolute;
+  pointer-events: none;
+  transition:
+    left 200ms ease-out,
+    top 200ms ease-out;
+}
+
+.live-browser-pointer .live-browser-click-marker {
+  left: 0;
+  top: 0;
+}
+
+.live-browser-pointer-label {
+  position: absolute;
+  top: 16px;
+  left: 0;
+  transform: translateX(-50%);
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--ember-2);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-browser-pointer {
+    transition: none;
+  }
+}
+
 .live-browser-empty {
   padding: 24px;
   text-align: center;
@@ -392,13 +429,14 @@
 
 .live-browser-log-title {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
+  min-width: 0;
   gap: 6px;
 }
 
-.live-browser-tool-name {
+.live-browser-step {
   font-weight: 600;
-  color: var(--ember-2);
+  overflow-wrap: anywhere;
 }
 
 .live-browser-log-text {

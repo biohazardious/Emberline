@@ -28,9 +28,14 @@ import {
   previewEmptyText,
   previewFrameMode,
   previewProblem,
+  qaCheckText,
   qaRequestPrompt,
   resolveRunnerBrowserUrl,
+  browserStepText,
+  screenshotPoint,
+  shownPointer,
 } from './containerPreview';
+import { testRun } from './testRun';
 
 const main = { kind: 'main' as const, exists: true };
 const run = { kind: 'worktree' as const, exists: true };
@@ -438,6 +443,67 @@ describe('liveBrowserNote', () => {
   });
 });
 
+describe('what the Live Browser shows of an agent or the playtest', () => {
+  it('says a browser tool call in words, with the values of its summary', () => {
+    const say = (toolName: string, summary: string) => browserStepText({ toolName, summary });
+    expect(say('browser_navigate', 'url: http://docker:4348/giris')).toBe('Opened http://docker:4348/giris');
+    expect(say('browser_click', 'element: Sign in button · ref: e12')).toBe('Clicked Sign in button');
+    expect(say('browser_click', '{"target":"e12"}')).toBe('Clicked on the page');
+    expect(say('browser_type', 'element: E-mail · text: a@b.c')).toBe('Typed into E-mail');
+    expect(say('browser_press_key', 'key: Enter')).toBe('Pressed Enter');
+    expect(say('playtest_click', 'Clicked "Save"')).toBe('Clicked "Save"');
+    expect(say('browser_new_tool', '')).toBe('browser new tool');
+  });
+
+  it('marks the last input for a few seconds only', () => {
+    const pointer = {
+      kind: 'click' as const,
+      label: 'Save',
+      x: 0.5,
+      y: 0.25,
+      at: '2026-12-22T20:00:00.000Z',
+    };
+    expect(shownPointer({ pointer, capturedAt: '2026-12-22T20:00:01.000Z' })).toEqual({
+      left: '50%',
+      top: '25%',
+      text: 'Click: Save',
+    });
+    expect(shownPointer({ pointer, capturedAt: '2026-12-22T20:00:09.000Z' })).toBeNull();
+    expect(shownPointer({ pointer: null, capturedAt: '2026-12-22T20:00:01.000Z' })).toBeNull();
+  });
+
+  it("maps a click to the screenshot's own pixels, whatever its height", () => {
+    // A 1280x631 page: taken as 720 high, this click on one field landed in the next one.
+    expect(
+      screenshotPoint(
+        { x: 431, y: 252 },
+        { width: 971, height: 478.7 },
+        { naturalWidth: 1280, naturalHeight: 631 },
+      ),
+    ).toEqual({ x: 568, y: 332 });
+    expect(
+      screenshotPoint({ x: 50, y: 50 }, { width: 100, height: 100 }, { naturalWidth: 0, naturalHeight: 0 }),
+    ).toEqual({ x: 640, y: 360 });
+  });
+
+  it('says where the QA check is', () => {
+    const run = testRun('r1', { state: 'working' });
+    const step = {
+      id: 1,
+      runId: 'r1',
+      runTitle: null,
+      persona: 'qa' as const,
+      toolName: 'browser_click',
+      summary: 'element: Save',
+      timestamp: '2026-12-22T20:00:00.000Z',
+    };
+    expect(qaCheckText(run, [{ ...step, runId: 'other' }])).toMatch(/getting the app ready/);
+    expect(qaCheckText(run, [step])).toBe('QA check: Clicked Save');
+    expect(qaCheckText({ ...run, state: 'done' }, [step])).toMatch(/is done/);
+    expect(qaCheckText({ ...run, state: 'failed' }, [step])).toMatch(/failed/);
+  });
+});
+
 describe('Auto-Interact start banner (B-12)', () => {
   it('says when Auto-Interact runs for another project instead of claiming it started', () => {
     expect(PLAYTEST_ELSEWHERE_TEXT).toBe(
@@ -453,7 +519,7 @@ describe('Auto-Interact start banner (B-12)', () => {
       text: PLAYTEST_STARTED_TEXT,
     });
     expect(PLAYTEST_STARTED_TEXT).toBe(
-      'Browser Auto-Interact started! Watch the viewport and Agent Activity stream in real time.',
+      'Playtest started. For 45 seconds it fills in fields and clicks through the app, or plays it if it is a game.',
     );
     expect(playtestStartBanner(null)).toBeUndefined();
   });

@@ -101,7 +101,7 @@ export function LiveBrowserToolbar({
     {
       id: 'playtest',
       label: snap?.playtestActive ? t('Stop playtest') : t('Start playtest'),
-      description: t('Autonomously interact with the active page'),
+      description: t('Fill in fields and click through the app for 45 seconds'),
       icon: snap?.playtestActive ? (
         <Square className="icon" aria-hidden />
       ) : (
@@ -113,7 +113,7 @@ export function LiveBrowserToolbar({
     {
       id: 'qa-check',
       label: t('Run QA check'),
-      description: t('Prepare a task for a QA agent'),
+      description: t('Start an agent that tests the app, and watch it here'),
       icon: <Bot className="icon" aria-hidden />,
       onSelect: onRunQaCheck,
     },

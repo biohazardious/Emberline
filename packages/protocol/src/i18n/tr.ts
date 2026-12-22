@@ -1567,6 +1567,25 @@ const tr: Catalog = {
   'Playwright Live Browser Verification Skill': 'Playwright canlı tarayıcı doğrulama becerisi',
   'Guides QA and UI engineers to verify rendered DOM states, console errors, and interactive flows in the live browser.':
     'QA ve UI mühendislerine DOM durumlarını, konsol hatalarını ve etkileşimli akışları canlı tarayıcıda doğrulamada yol gösterir.',
+  'Playtest started, for 45 seconds': 'Oyun testi başladı, 45 saniye sürecek',
+  'Playtest stopped': 'Oyun testi durduruldu',
+  'Playtest finished: {steps} steps, {errors} console errors':
+    'Oyun testi bitti: {steps} adım, {errors} konsol hatası',
+  'Stopped by user': 'Kullanıcı durdurdu',
+  'Tab closed': 'Sekme kapandı',
+  'Project removed': 'Proje kaldırıldı',
+  'Went back to the app': 'Uygulamaya geri dönüldü',
+  'Clicked "{label}"': '"{label}" tıklandı',
+  'Typed "{text}" into "{label}"': '"{label}" alanına "{text}" yazıldı',
+  'Filled in "{label}"': '"{label}" dolduruldu',
+  'Chose "{value}" in "{label}"': '"{label}" alanında "{value}" seçildi',
+  'Scrolled down': 'Aşağı kaydırıldı',
+  'Used everything on this page, starting over': 'Bu sayfadaki her şey denendi, baştan başlanıyor',
+  'Played with Space, the arrow keys and clicks. Score: {score}':
+    'Boşluk, ok tuşları ve tıklamalarla oynandı. Skor: {score}',
+  'Played with Space, the arrow keys and clicks': 'Boşluk, ok tuşları ve tıklamalarla oynandı',
+  'Closed the message "{text}"': '"{text}" iletisi kapatıldı',
+  'Navigated to {url}': '{url} açıldı',
   'Auto-Interact is running for another project.': 'Otomatik etkileşim başka bir proje için çalışıyor.',
   'Classic token: repo. Fine-grained token: Contents, Pull requests and Issues read/write, and Administration write to create repositories.':
     'Klasik token: repo. Ayrıntılı token: Contents, Pull requests ve Issues okuma/yazma; depo oluşturmak için Administration yazma.',

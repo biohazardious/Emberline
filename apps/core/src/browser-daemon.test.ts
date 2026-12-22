@@ -146,7 +146,7 @@ describe('browser daemon tabs per project', () => {
     );
   });
   it('the daemon version moved with the script', () => {
-    expect(BROWSER_DAEMON_VERSION).toBe('1.6.0');
+    expect(BROWSER_DAEMON_VERSION).toBe('1.7.0');
   });
 });
 
@@ -287,6 +287,8 @@ function loadSharedPages(env: {
     'saveTabProjects',
     'consoleByTab',
     'actionsByTab',
+    'pointerByTab',
+    'ownInputUntil',
     'ephemeralTabIds',
     'ephemeralSeenAt',
     'Date',
@@ -298,6 +300,8 @@ function loadSharedPages(env: {
     () => undefined,
     () => undefined,
     env.consoleByTab ?? new Map(),
+    new Map(),
+    new Map(),
     new Map(),
     env.ephemeralTabIds ?? new Set(),
     env.ephemeralSeenAt ?? 0,
@@ -389,6 +393,22 @@ describe('browser daemon Auto-Interact per project', () => {
         branch.search(/stopPlaytestLoop\(|startPlaytestLoop\(/),
       );
     }
+  });
+});
+
+describe('the playtest keeps to the app', () => {
+  const staysOn = new Function(`${daemonSource('playtestStaysOn')}; return playtestStaysOn;`)() as (
+    tabUrl: string,
+    targetUrl: string,
+  ) => boolean;
+
+  it("runs on the app's own address or the runner's localhost, and leaves any other page for the app", () => {
+    const app = 'http://docker:4348/';
+    expect(staysOn('http://docker:4348/giris', app)).toBe(true);
+    expect(staysOn('http://localhost:5173/', app)).toBe(true);
+    expect(staysOn('http://core:7420/api/demo/token/', app)).toBe(false);
+    expect(staysOn('https://example.com/login', app)).toBe(false);
+    expect(staysOn('about:blank', app)).toBe(false);
   });
 });
 

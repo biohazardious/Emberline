@@ -101,6 +101,63 @@ class FakeDaemon implements RunnerBrowserDaemon {
   }
 }
 
+describe('a tab on the static demo goes to the running preview', () => {
+  const demo = (token: string) => `http://core:7420/api/demo/${token}/`;
+  const setup = () => {
+    const d = new FakeDaemon();
+    let preview: string | null = null;
+    let asked = 0;
+    const at = (token: string) => ({
+      ...opts(demo(token)),
+      previewUrl: async () => {
+        asked++;
+        return preview;
+      },
+    });
+    return {
+      d,
+      tabs: new ProjectBrowserTabs(async () => d),
+      at,
+      run: (u: string) => (preview = u),
+      asked: () => asked,
+    };
+  };
+
+  it('opens the preview at once when it runs already', async () => {
+    const { tabs, at, run } = setup();
+    run('http://docker:4348/');
+    expect((await tabs.state('A', at('one')))?.targetUrl).toBe('http://docker:4348/');
+  });
+
+  it('moves once the preview runs, whatever the token of the demo address, and asks only now and then', async () => {
+    vi.useFakeTimers();
+    try {
+      const { d, tabs, at, run, asked } = setup();
+      expect((await tabs.state('A', at('one')))?.targetUrl).toBe(demo('one'));
+      const before = asked();
+      await tabs.state('A', at('two'));
+      await tabs.state('A', at('two'));
+      expect(asked()).toBe(before);
+      run('http://docker:4348/');
+      vi.advanceTimersByTime(5_000);
+      expect((await tabs.state('A', at('three')))?.targetUrl).toBe('http://docker:4348/');
+      expect(d.opened).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaves a page the person opened alone', async () => {
+    const { tabs, at, run, asked } = setup();
+    await tabs.state('A', at('one'));
+    await tabs.action('A', { action: 'navigate', url: 'http://localhost:5173/' }, at('one'));
+    const before = asked();
+    run('http://docker:4348/');
+    expect((await tabs.state('A', at('one')))?.targetUrl).toBe('http://localhost:5173/');
+    expect(asked()).toBe(before);
+  });
+});
+
 const opts = (defaultUrl: string | null, follow = false, agentHere = follow, agentUrl?: string | null) => ({
   defaultUrl,
   follow,

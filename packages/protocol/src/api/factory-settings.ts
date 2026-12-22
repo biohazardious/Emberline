@@ -434,6 +434,20 @@ export const BrowserViewportSnapshot = z.object({
    * person chose it; the `follow_agent` action shows the agent's tab again.
    */
   canFollow: z.boolean().optional(),
+  /**
+   * Where the shown page was last clicked or typed into by an agent or the playtest: x and y are
+   * fractions of the viewport. Absent from a daemon older than this field.
+   */
+  pointer: z
+    .object({
+      kind: z.enum(['click', 'type']),
+      label: z.string(),
+      x: z.number(),
+      y: z.number(),
+      at: z.string(),
+    })
+    .nullable()
+    .optional(),
   imageDataUrl: z.string().nullable(),
   capturedAt: z.string(),
   message: z.string().nullable(),
@@ -458,6 +472,7 @@ export const BrowserActionBody = z.object({
   ]),
   url: z.string().optional(),
   tabId: z.string().optional(),
+  /** A click's place, in pixels of the screenshot. */
   x: z.number().optional(),
   y: z.number().optional(),
   button: z.enum(['left', 'right']).optional(),

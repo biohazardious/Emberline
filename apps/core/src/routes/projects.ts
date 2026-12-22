@@ -184,7 +184,7 @@ import { mergeUndone } from '../git-page/merge-line.js';
 import type { GitPageService } from '../git-page/service.js';
 import { agentDemoUrl as sharedAgentDemoUrl, demoWorkspacePath } from '../factory/demo-target.js';
 import { runCommit } from '../factory/commit-identity.js';
-import { resolveBrowserUrl } from '../runs/browser-url.js';
+import { resolveBrowserUrl, runningPreviewUrl } from '../runs/browser-url.js';
 import type { ToolchainService } from '../toolchain/service.js';
 
 /** `sshKeyChoice: 'own'` with an http(s) address. */
@@ -294,10 +294,16 @@ export function registerProjectRoutes(
    * The Live Browser follows an agent's tab only while this project is the only one whose agent uses
    * a browser; it shows the tab at the agent's last navigation when there is one.
    */
-  const browserTabOptions = (projectId: string, defaultUrl: string): BrowserTabOptions => {
+  const browserTabOptions = (projectId: string, targetId: string, defaultUrl: string): BrowserTabOptions => {
     const act = runs.browserAgentActivity();
     return {
       defaultUrl,
+      previewUrl: () =>
+        runningPreviewUrl(
+          { config, runPreviewStatus: (id) => runs.previewStatus(id), mainPreviews: runs.mainPreviews },
+          projectId,
+          targetId,
+        ),
       follow: act.size === 1 && act.has(projectId),
       agentHere: act.has(projectId),
       agentUrl: act.get(projectId)?.lastUrl ?? null,
@@ -1501,7 +1507,10 @@ export function registerProjectRoutes(
       const { project } = resolveProjectTargetPath(request.params.id, targetId);
       const demoUrl = agentDemoUrl(project.id, targetId);
       const { actions: agentActions, agentActive } = runs.listBrowserAgentActions(project.id);
-      const runnerSnap = await browserTabs.state(project.id, browserTabOptions(project.id, demoUrl));
+      const runnerSnap = await browserTabs.state(
+        project.id,
+        browserTabOptions(project.id, targetId, demoUrl),
+      );
       if (runnerSnap) return withRunActivity(runnerSnap, agentActions, agentActive);
       const fallback = await captureBrowserViewportSnapshot({ targetUrl: demoUrl });
       return {
@@ -1523,7 +1532,11 @@ export function registerProjectRoutes(
       const { project } = resolveProjectTargetPath(request.params.id, targetId);
       const demoUrl = agentDemoUrl(project.id, targetId);
       const { actions: agentActions, agentActive } = runs.listBrowserAgentActions(project.id);
-      const runnerSnap = await browserTabs.action(project.id, body, browserTabOptions(project.id, demoUrl));
+      const runnerSnap = await browserTabs.action(
+        project.id,
+        body,
+        browserTabOptions(project.id, targetId, demoUrl),
+      );
       if (runnerSnap) return withRunActivity(runnerSnap, agentActions, agentActive);
       const fallback = await captureBrowserViewportSnapshot({
         targetUrl: body.url ?? demoUrl,
