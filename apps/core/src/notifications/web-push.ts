@@ -85,7 +85,11 @@ export function encryptPush(
 
   const cipher = createCipheriv('aes-128-gcm', key, nonce);
   // 2 marks the last (here: only) record.
-  const body = Buffer.concat([cipher.update(Buffer.from(text)), cipher.update(Buffer.from([2])), cipher.final()]);
+  const body = Buffer.concat([
+    cipher.update(Buffer.from(text)),
+    cipher.update(Buffer.from([2])),
+    cipher.final(),
+  ]);
 
   const recordSize = Buffer.alloc(4);
   recordSize.writeUInt32BE(4096);

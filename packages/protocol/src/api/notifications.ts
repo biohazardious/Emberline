@@ -70,9 +70,7 @@ export type PushDevicesResponse = z.infer<typeof PushDevicesResponse>;
 const Base64Url = z.string().regex(/^[A-Za-z0-9_-]+$/);
 
 export const SubscribePushBody = z.object({
-  endpoint: z
-    .url({ protocol: /^https$/ })
-    .max(1000),
+  endpoint: z.url({ protocol: /^https$/ }).max(1000),
   p256dh: Base64Url.max(200),
   auth: Base64Url.max(100),
   name: z.string().trim().min(1).max(80),

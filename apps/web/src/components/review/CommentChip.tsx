@@ -76,12 +76,7 @@ export function CommentChip({
             </button>
           )}
           {actions.includes('verify') && (
-            <button
-              type="button"
-              className="btn btn-sm"
-              disabled={busy}
-              onClick={() => onVerify(comment.id)}
-            >
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onVerify(comment.id)}>
               Mark resolved
             </button>
           )}

@@ -488,7 +488,9 @@ export class ReviewService {
     this.markAll(comments, { status: 'sent', sentAt });
     await this.runs
       .markReviewed(runId)
-      .catch((error: unknown) => this.log(`review: keeping the reviewed state of run ${runId} failed`, error));
+      .catch((error: unknown) =>
+        this.log(`review: keeping the reviewed state of run ${runId} failed`, error),
+      );
     return { run: prompted, sent: comments.length };
   }
 
