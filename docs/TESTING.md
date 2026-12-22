@@ -80,3 +80,5 @@ root and checks the mounts. Every check reports, so one run lists every broken g
 ## Adding tests
 
 Bug fixes come with a test that fails without the fix. No `.skip`, `xit` or `test.todo`; assert real behavior.
+
+Tests run in English, so they look for the English texts. `scripts/i18n/catalogs.test.ts` checks every translation: it fails when a text of the interface has none, and when a text it translates is gone from the code. See [TRANSLATING.md](TRANSLATING.md).

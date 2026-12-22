@@ -1,0 +1,78 @@
+// @vitest-environment happy-dom
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/** The module as a page in `stored` language loads it; the language is fixed while a page is open. */
+async function pageIn(stored: string | null) {
+  vi.resetModules();
+  localStorage.clear();
+  if (stored) localStorage.setItem('emberline.language', stored);
+  return await import('./i18n');
+}
+
+const reload = vi.fn();
+beforeEach(() => {
+  vi.spyOn(window.location, 'reload').mockImplementation(reload);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  reload.mockClear();
+  localStorage.clear();
+});
+
+describe('the language of the interface', () => {
+  it('is English without a choice, and with one it does not know', async () => {
+    for (const stored of [null, 'xx']) {
+      const { language, t, tServer } = await pageIn(stored);
+      expect(language).toBe('en');
+      expect(t('Saved {key} to the Backlog.', { key: 'T-1' })).toBe('Saved T-1 to the Backlog.');
+      expect(tServer('no such run')).toBe('no such run');
+      expect(document.documentElement.lang).toBe('en');
+    }
+  });
+
+  it('translates texts, words with a context, elements and messages of core', async () => {
+    const { language, t, tx, tServer, fold } = await pageIn('tr');
+    expect(language).toBe('tr');
+    expect(document.documentElement.lang).toBe('tr');
+    expect(t('Settings')).toBe('Ayarlar');
+    expect(t('A text nobody translated')).toBe('A text nobody translated');
+    expect(tServer('no such run')).toBe('böyle bir çalıştırma yok');
+    const link = tx('Global persona routing, <link>Change them in Settings</link>', {
+      link: createElement('a', { href: '/settings' }),
+    });
+    expect(renderToStaticMarkup(link as never)).toBe(
+      'Genel rol yönlendirmesi, <a href="/settings">Ayarlar&#x27;dan değiştirin</a>',
+    );
+    expect(fold('Çalıştırma')).toBe(fold('calistirma'));
+  });
+
+  it('is remembered and the page opens again when one is picked', async () => {
+    const { switchLanguage } = await pageIn(null);
+    switchLanguage('tr', true);
+    expect(localStorage.getItem('emberline.language')).toBe('tr');
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('picked before signing in is saved on the server afterwards', async () => {
+    (await pageIn(null)).switchLanguage('tr', false);
+    vi.resetModules();
+    const { syncLanguage } = await import('./i18n');
+    const save = vi.fn(async () => undefined);
+    syncLanguage('en', save);
+    expect(save).toHaveBeenCalledWith('tr');
+    await vi.waitFor(() => expect(localStorage.getItem('emberline.language.unsaved')).toBeNull());
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('follows the server in a browser that never picked one, and only there', async () => {
+    (await pageIn(null)).syncLanguage('tr', vi.fn());
+    expect(localStorage.getItem('emberline.language')).toBe('tr');
+    expect(reload).toHaveBeenCalledTimes(1);
+    reload.mockClear();
+    (await pageIn('en')).syncLanguage('tr', vi.fn());
+    expect(localStorage.getItem('emberline.language')).toBe('en');
+    expect(reload).not.toHaveBeenCalled();
+  });
+});

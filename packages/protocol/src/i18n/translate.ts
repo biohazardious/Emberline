@@ -104,18 +104,20 @@ export function messageTranslator(catalog: Catalog, language: Language): (messag
     return null;
   };
 
-  const pieces = (message: string, separator: RegExp, join: string): string | null => {
+  type Known = (message: string) => string | null;
+  const pieces = (message: string, separator: RegExp, join: string, known: Known): string | null => {
     const parts = message.split(separator);
     if (parts.length < 2) return null;
-    const done = parts.map((part) => (part.trim() === '' ? part : one(part)));
+    const done = parts.map((part) => (part.trim() === '' ? part : known(part)));
     return done.includes(null) ? null : done.join(join);
   };
+  const line: Known = (message) => one(message) ?? pieces(message, SENTENCE_END, ' ', one);
 
   function translate(message: string): string {
     if (!/[A-Za-z]{2}/.test(message)) return message;
     let result = known.get(message);
     if (result === undefined) {
-      result = one(message) ?? pieces(message, SENTENCE_END, ' ') ?? pieces(message, /\n/, '\n');
+      result = line(message) ?? pieces(message, /\n/, '\n', line);
       if (known.size >= REMEMBERED) known.clear();
       known.set(message, result);
     }
