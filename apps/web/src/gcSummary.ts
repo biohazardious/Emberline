@@ -22,7 +22,7 @@ export function keptWorktreesSummary(res: Pick<GarbageCollectRunsResponse, 'kept
     ] as const
   )
     .filter(([n]) => n)
-    .map(([n, why]) => `${n} with ${why}`);
+    .map(([n, why]) => t('{n} with {why}', { n, why }));
   const sentences = [
     kept.length > 0
       ? kept.length === 1

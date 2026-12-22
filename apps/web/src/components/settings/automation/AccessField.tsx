@@ -6,7 +6,9 @@ import { t } from '../../../i18n';
 export function accessText(personas: readonly AgentPersona[]): string {
   if (personas.length === 0) return t('Every persona');
   const names = PERSONA_LIST.filter((p) => personas.includes(p.id)).map((p) => p.label);
-  return names.length <= 2 ? names.join(' and ') : `${names.length} personas`;
+  const [first, second] = names;
+  if (names.length === 2 && first && second) return t('{first} and {second}', { first, second });
+  return names.length < 2 ? names.join('') : t('{count} personas', { count: names.length });
 }
 
 /** One field for who may use a tool or skill: it says the answer and opens to change it. */

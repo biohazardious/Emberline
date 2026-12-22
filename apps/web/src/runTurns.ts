@@ -15,15 +15,20 @@ const DID: [kind: TimelineStep['kind'], say: (n: number) => string][] = [
 
 export function duration(ms: number): string {
   const seconds = Math.max(0, Math.round(ms / 1000));
-  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 60) return t('{n}s', { n: seconds });
   const minutes = Math.floor(seconds / 60);
-  return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  return minutes < 60
+    ? t('{n}m', { n: minutes })
+    : t('{h}h {m}m', { h: Math.floor(minutes / 60), m: minutes % 60 });
 }
 
 /** "Working for 3m, read 12 files, ran 4 commands". */
 export function turnLine(turn: TimelineTurn, active: boolean, now: number): string {
   const end = turn.endedAt ? Date.parse(turn.endedAt) : active ? now : null;
-  const took = turn.startedAt && end !== null ? ` for ${duration(end - Date.parse(turn.startedAt))}` : '';
+  const took =
+    turn.startedAt && end !== null
+      ? t(' for {duration}', { duration: duration(end - Date.parse(turn.startedAt)) })
+      : '';
   const did = DID.flatMap(([kind, say]) => (turn.counts[kind] ? [say(turn.counts[kind])] : []));
   return [active ? t('Working{took}', { took }) : t('Worked{took}', { took }), ...did].join(', ');
 }
@@ -31,7 +36,7 @@ export function turnLine(turn: TimelineTurn, active: boolean, now: number): stri
 const STEP_WORDS: Record<TimelineStep['kind'], string> = {
   read: t('Read'),
   edit: t('Edit'),
-  command: 'Run',
+  command: t('Run'),
   search: t('Search'),
   web: t('Look up'),
   agent: t('Agent'),

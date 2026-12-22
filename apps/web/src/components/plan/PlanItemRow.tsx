@@ -32,7 +32,7 @@ export function PlanItemRow({
   const details = [
     PERSONA_BY_ID[item.persona].label,
     agentChoiceText(item.preferredAgent, item.preferredModel),
-    ...(item.priority === 1 ? [] : [`${PRIORITY_LABELS[item.priority]} priority`]),
+    ...(item.priority === 1 ? [] : [t('{priority} priority', { priority: PRIORITY_LABELS[item.priority] })]),
   ].join(', ');
 
   const more: MoreMenuItem[] = [

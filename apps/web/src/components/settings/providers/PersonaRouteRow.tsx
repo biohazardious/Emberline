@@ -15,7 +15,7 @@ import { onOwnServer } from '../../../localModels';
 import { CREDENTIAL_LABEL, RouteChainEditor } from '../../RouteChainEditor';
 import { ico } from '../../SectionState';
 import './providers.css';
-import { t } from '../../../i18n';
+import { language, t } from '../../../i18n';
 
 const CAPABILITY_TAG_META: Record<ModelCapabilityTag, { label: string; icon: LucideIcon }> = {
   reasoning: { label: t('Reasoning'), icon: Brain },
@@ -59,7 +59,7 @@ export function PersonaRouteRow({
   const activeRank = modelInfo?.rank ?? targetSpec.recommendedRank;
   const fallbackCount = Math.max(0, chain.length - 1);
 
-  const firstRouteSummary = `${providerEntry.shortLabel}, ${modelInfo?.shortLabel ?? selectedModel}, ${onOwnServer({ agent: selectedAgent, model: selectedModel }) ? t('on your server') : CREDENTIAL_LABEL[selectedCredential].toLowerCase()}`;
+  const firstRouteSummary = `${providerEntry.shortLabel}, ${modelInfo?.shortLabel ?? selectedModel}, ${onOwnServer({ agent: selectedAgent, model: selectedModel }) ? t('on your server') : CREDENTIAL_LABEL[selectedCredential].toLocaleLowerCase(language)}`;
 
   return (
     <div className="persona-route-row" data-persona-row={personaKey}>

@@ -1,5 +1,5 @@
 import type { ProjectBuildOutput } from '@emberline/protocol';
-import { t } from './i18n';
+import { fold, t } from './i18n';
 
 const KIND_BY_EXTENSION: Record<string, string> = {
   '.apk': t('Android app'),
@@ -46,7 +46,7 @@ function formatQuota(bytes: number): string {
 }
 
 export function usageText(usedBytes: number, quotaBytes: number): string {
-  return `${formatBytes(usedBytes)} of ${formatQuota(quotaBytes)}`;
+  return t('{used} of {quota}', { used: formatBytes(usedBytes), quota: formatQuota(quotaBytes) });
 }
 
 /** Share of the quota in use for the bar, 0..1. */
@@ -62,11 +62,11 @@ export interface OutputFilter {
 }
 
 export function filterOutputs(outputs: ProjectBuildOutput[], filter: OutputFilter): ProjectBuildOutput[] {
-  const q = filter.query.trim().toLowerCase();
+  const q = fold(filter.query.trim());
   return outputs.filter((o) => {
     if (filter.runIds && !filter.runIds.includes(o.runId)) return false;
     if (!q) return true;
-    return [o.name, outputKind(o.name), o.ticketKey, o.ticketTitle].some((v) => v?.toLowerCase().includes(q));
+    return [o.name, outputKind(o.name), o.ticketKey, o.ticketTitle].some((v) => v && fold(v).includes(q));
   });
 }
 

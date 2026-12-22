@@ -177,10 +177,10 @@ export function GitStatusStrip({
           <Switch
             checked={status.autoPull}
             disabled={anyBusy}
-            label="Auto-pull"
+            label={t('Auto-pull')}
             onChange={(checked) => void run('autopull', () => api(base, 'PATCH', { autoPull: checked }))}
           />
-          <HelpHint topic="auto-pull">
+          <HelpHint topic={t('auto-pull')}>
             {status.checkFailed
               ? t(
                   'Fetches and fast-forwards from origin every 2 minutes. When origin is rewritten or diverges, Match origin resets the branch to origin and saves the previous tip under Backups on the Branches tab. Origin is shown as of the last successful read; the latest read failed.',

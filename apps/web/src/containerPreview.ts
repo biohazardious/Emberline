@@ -250,7 +250,11 @@ export async function resolveRunnerBrowserUrl(
     return { url: null, message, problem: true };
   }
   if (previewError && res.kind !== 'compose') {
-    return { url: res.url, message: `${previewError}. Opening the static build instead.`, problem: true };
+    return {
+      url: res.url,
+      message: t('{previewError}. Opening the static build instead.', { previewError }),
+      problem: true,
+    };
   }
   return { url: res.url, message: res.note ? tServer(res.note) : null, problem: false };
 }

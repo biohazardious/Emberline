@@ -144,7 +144,7 @@ export function conflictEventInfo(type: string, payload: unknown): ConflictEvent
         ? t(' for {count} conflicted file', { count: files.length })
         : t(' for {count} conflicted files', { count: files.length })
       : '';
-  const headLabel = mainHead ? ` against ${mainHead.slice(0, 7)}` : '';
+  const headLabel = mainHead ? t(' against {commit}', { commit: mainHead.slice(0, 7) }) : '';
   return {
     type,
     summary: message ?? t('Started resolver run{countLabel}{headLabel}', { countLabel, headLabel }),

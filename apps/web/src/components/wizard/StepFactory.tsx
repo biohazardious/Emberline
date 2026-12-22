@@ -53,7 +53,7 @@ export function StepFactory({
     },
     {
       value: false,
-      label: `${verb} only`,
+      label: imported ? t('Import only') : t('Create only'),
       hint: imported
         ? t('Adopts the project without starting a run.')
         : t('Creates tickets without starting.'),

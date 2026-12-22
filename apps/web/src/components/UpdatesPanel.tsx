@@ -129,7 +129,7 @@ export function UpdatesPanel() {
         <div className="settings-panel-title-group">
           <div className="settings-panel-heading-row">
             <h2 id="updates-title">{t('Updates')}</h2>
-            <HelpHint topic="updates">
+            <HelpHint topic={t('updates')}>
               {t(
                 'Checks GitHub for Emberline releases, and npm or PyPI for the agent CLIs and the MCP servers run through npx. Core restarts on upgrade; the runner restarts only when its image changes, which stops running agents.',
               )}

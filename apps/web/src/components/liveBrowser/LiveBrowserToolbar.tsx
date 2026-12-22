@@ -161,14 +161,14 @@ export function LiveBrowserToolbar({
     {
       id: 'device-tablet',
       label: deviceSize === 'tablet' ? t('Resize tablet (active)') : t('Resize tablet'),
-      description: '768 px width',
+      description: t('{width} px width', { width: 768 }),
       icon: <Tablet className="icon" aria-hidden />,
       onSelect: () => onChangeDeviceSize('tablet'),
     },
     {
       id: 'device-mobile',
       label: deviceSize === 'mobile' ? t('Resize phone (active)') : t('Resize phone'),
-      description: '390 px width',
+      description: t('{width} px width', { width: 390 }),
       icon: <Smartphone className="icon" aria-hidden />,
       onSelect: () => onChangeDeviceSize('mobile'),
     },
