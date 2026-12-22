@@ -54,7 +54,16 @@ function call(method, path, body, timeout) {
 const quiet = (promise) => promise.then((r) => (r.status === 200 ? r.json : null), () => null);
 const count = (n) => (Number.isInteger(n) && n > 0 ? n : null);
 
-async function contexts() {
+// llama.cpp as a router: how it starts a model that is not loaded. More than one place shares the context.
+function startsWith(m) {
+  const args = m.status && Array.isArray(m.status.args) ? m.status.args : [];
+  const after = (...names) => { const i = args.findIndex((a) => names.includes(a)); return i < 0 ? null : count(Number(args[i + 1])); };
+  const places = args.includes('--kv-unified') ? 1 : after('--parallel', '-np') || 1;
+  const size = after('--ctx-size', '-c');
+  return size && Math.floor(size / places);
+}
+
+async function contexts(data) {
   const found = new Map();
   const set = (name, tokens, loaded) => { if (name && count(tokens)) found.set(name, { contextTokens: tokens, contextLoaded: loaded }); };
   if (job.kind === 'ollama') {
@@ -76,7 +85,7 @@ async function contexts() {
   } else if (job.kind === 'llamacpp') {
     const props = await quiet(call('GET', '/props', null, 5000));
     const now = props && props.default_generation_settings && props.default_generation_settings.n_ctx;
-    for (const name of job.names) set(name, now, true);
+    for (const m of data) set(m.id, count(m.meta && m.meta.n_ctx) || now || startsWith(m), true);
   }
   return found;
 }
@@ -127,8 +136,11 @@ async function toolTest(model, apis) {
         job.names = data.map((m) => m.id).filter((id) => typeof id === 'string');
         for (const api of Object.keys(paths)) if (await offers(api)) out.apis.push(api);
         if (job.model) out.tools = await toolTest(job.model, out.apis);
-        const found = await contexts();
-        out.models = data.filter((m) => typeof m.id === 'string').map((m) => ({
+        // The tool test may have loaded a model, and a server knows more about a loaded one.
+        const again = job.model ? await quiet(call('GET', '/v1/models', null, 8000)) : null;
+        const models = again && Array.isArray(again.data) ? again.data : data;
+        const found = await contexts(models);
+        out.models = models.filter((m) => typeof m.id === 'string').map((m) => ({
           name: m.id,
           ...(found.get(m.id) || {
             contextTokens: count(m.max_model_len) || count(m.meta && m.meta.n_ctx_train),

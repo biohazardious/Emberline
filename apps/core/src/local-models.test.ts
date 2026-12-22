@@ -1,5 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type {
@@ -164,6 +166,59 @@ describe('a model server', () => {
     expect(offered('opencode')).toEqual([`local/desk/${MODEL}`]);
     expect(offered('aider')).toEqual([`local/desk/${MODEL}`, `local/desk/${WEAK_MODEL}`]);
     expect(offered('antigravity')).toEqual([]);
+  });
+
+  it('reads the context a llama.cpp router runs each model with, not the most the model was trained for', async () => {
+    let loaded = false;
+    const trained = { n_ctx_train: 1_048_576 };
+    const router = http.createServer((req, res) => {
+      let raw = '';
+      req.on('data', (chunk) => (raw += chunk));
+      req.on('end', () => {
+        const model = raw ? (JSON.parse(raw) as { model?: string }).model : undefined;
+        if (model) loaded = true;
+        const starts = (value: string, ...args: string[]) => ({
+          status: { value, args: ['llama-server', ...args] },
+        });
+        const answer =
+          req.url === '/props'
+            ? { role: 'router', default_generation_settings: { params: null, n_ctx: 0 } }
+            : req.url === '/v1/models'
+              ? {
+                  data: [
+                    loaded
+                      ? { id: 'coder', ...starts('loaded'), meta: { n_ctx: 65_536, ...trained } }
+                      : { id: 'coder', ...starts('unloaded') },
+                    {
+                      id: 'large',
+                      ...starts('sleeping', '--ctx-size', '262144', '--parallel', '1'),
+                      meta: trained,
+                    },
+                    { id: 'shared', ...starts('unloaded', '-c', '131072', '-np', '2') },
+                    { id: 'unknown', ...starts('unloaded') },
+                  ],
+                }
+              : { choices: [{ message: { tool_calls: [{ id: '1' }] } }] };
+        res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(answer));
+      });
+    });
+    await new Promise<void>((done) => router.listen(0, '127.0.0.1', done));
+    try {
+      const baseUrl = `http://127.0.0.1:${(router.address() as AddressInfo).port}`;
+      await api('POST', '/api/model-endpoints', { name: 'Router', kind: 'llamacpp', baseUrl });
+      const sizes = (e: ModelEndpoint) => e.models.map((m) => [m.name, m.contextTokens]);
+      const found = await api('POST', '/api/model-endpoints/router/test');
+      expect(sizes(found.json())).toEqual([
+        ['coder', null],
+        ['large', 262_144],
+        ['shared', 65_536],
+        ['unknown', null],
+      ]);
+      const checked = await api('POST', '/api/model-endpoints/router/test', { model: 'coder' });
+      expect(sizes(checked.json())[0]).toEqual(['coder', 65_536]);
+    } finally {
+      router.close();
+    }
   });
 
   it('says what is wrong in words a person can act on', async () => {
