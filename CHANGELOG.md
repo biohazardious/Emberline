@@ -4,6 +4,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-22
+
 ### Added
 
 - Emberline speaks Turkish. Choose the language under **Settings → General** or on the sign-in page; English stays the default. The interface, the errors and statuses, and the notifications are translated. Prompts, logs and what agents write stay as they are. [docs/TRANSLATING.md](docs/TRANSLATING.md) says how to add another language.
@@ -929,7 +931,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/biohazardious/emberline/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/biohazardious/emberline/compare/v0.11.2...v0.12.0
 [0.11.2]: https://github.com/biohazardious/emberline/compare/v0.11.1...v0.11.2
 [0.11.1]: https://github.com/biohazardious/emberline/compare/v0.11.0...v0.11.1
