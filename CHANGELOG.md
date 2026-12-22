@@ -4,6 +4,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-22
+
 ### Changed
 
 - The bar at the bottom of a phone's screen is one low row, with each icon beside its name.
@@ -914,7 +916,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.11.2...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/biohazardious/emberline/compare/v0.11.2...v0.12.0
 [0.11.2]: https://github.com/biohazardious/emberline/compare/v0.11.1...v0.11.2
 [0.11.1]: https://github.com/biohazardious/emberline/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/biohazardious/emberline/compare/v0.10.0...v0.11.0
