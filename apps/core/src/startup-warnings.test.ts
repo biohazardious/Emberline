@@ -19,11 +19,12 @@ describe('startupWarnings', () => {
   });
 
   it('names a time zone that is not one, and goes on with the offset of the clock', () => {
+    const now = new Date();
     const { timeZone } = loadConfig({ TZ: 'UTC+3' });
     expect(timeZone).toMatch(/^[+-]\d\d:\d\d$/);
-    expect(new Intl.DateTimeFormat('en-CA', { timeZone, hour: '2-digit', hourCycle: 'h23' }).format(0)).toBe(
-      String(new Date(0).getHours()).padStart(2, '0'),
-    );
+    expect(
+      new Intl.DateTimeFormat('en-CA', { timeZone, hour: '2-digit', hourCycle: 'h23' }).format(now),
+    ).toBe(String(now.getHours()).padStart(2, '0'));
     expect(warningsFor({ TZ: 'UTC+3' })).toEqual([
       { data: { ignored: 'UTC+3', using: timeZone }, message: expect.stringContaining('Europe/Berlin') },
     ]);
