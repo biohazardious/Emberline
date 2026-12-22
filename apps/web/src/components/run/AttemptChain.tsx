@@ -4,6 +4,7 @@ import { useRuns } from '../../hooks/liveData';
 import { runsOn } from '../../localModels';
 import { runPath } from '../../projectPaths';
 import { StatusLabel } from '../RunStatus';
+import { t } from '../../i18n';
 
 /** One run as a link: who worked and how it stands. */
 export function RunLink({ run }: { run: Run }) {
@@ -28,7 +29,7 @@ export function AttemptChain({ run }: { run: Run }) {
   if (chain.length === 0) return null;
   return (
     <div className="attempt-chain muted">
-      <span>Earlier on this attempt</span>
+      <span>{t('Earlier on this attempt')}</span>
       <ol>
         {chain.map(({ id, run: earlier }) => (
           <li key={id}>

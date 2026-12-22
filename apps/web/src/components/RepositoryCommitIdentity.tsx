@@ -2,6 +2,7 @@ import type { RepositoryStatus, UpdateRepositoryBody } from '@emberline/protocol
 import { type FormEvent, useEffect, useState } from 'react';
 import { identityText } from '../repository';
 import { SettingRow } from './ui/SettingRow';
+import { t, tx } from '../i18n';
 
 type Save = (key: string, patch: UpdateRepositoryBody) => void;
 
@@ -30,10 +31,11 @@ export function CommitIdentityFields({
   return (
     <>
       <SettingRow
-        label="Commit identity"
+        label={t('Commit identity')}
         summary={
           <>
-            <span className="mono">{identityText(shown)}</span> ({s.commitIdentity ? 'project' : 'factory'})
+            <span className="mono">{identityText(shown)}</span> (
+            {s.commitIdentity ? t('project') : t('factory')})
           </>
         }
         control={
@@ -41,22 +43,27 @@ export function CommitIdentityFields({
             type="button"
             className="btn btn-sm btn-ghost"
             aria-expanded={editing}
-            aria-label="Edit commit identity"
+            aria-label={t('Edit commit identity')}
             onClick={() => setEditing((v) => !v)}
           >
-            {editing ? 'Close' : 'Edit'}
+            {editing ? t('Close') : t('Edit')}
           </button>
         }
       />
       {editing && (
         <div className="repo-inline-editor">
           <p className="muted small">
-            Merges and agent commits use <span className="mono">{identityText(shown)}</span>
-            {s.commitIdentity ? '.' : ' (factory default from Settings).'}
+            {s.commitIdentity
+              ? tx('Merges and agent commits use {identityText}.', {
+                  identityText: <span className="mono">{identityText(shown)}</span>,
+                })
+              : tx('Merges and agent commits use {identityText} (factory default from Settings).', {
+                  identityText: <span className="mono">{identityText(shown)}</span>,
+                })}
           </p>
           <form className="repo-form-constrained" onSubmit={save}>
             <label className="field">
-              Name
+              {t('Name')}
               <input
                 className="input"
                 value={name}
@@ -67,7 +74,7 @@ export function CommitIdentityFields({
               />
             </label>
             <label className="field">
-              Email
+              {t('Email')}
               <input
                 className="input mono"
                 type="email"
@@ -80,7 +87,7 @@ export function CommitIdentityFields({
             </label>
             <div className="repo-actions">
               <button type="submit" className="btn btn-sm" disabled={busy || !name.trim() || !email.trim()}>
-                Use for this project
+                {t('Use for this project')}
               </button>
               {s.commitIdentity && (
                 <button
@@ -89,7 +96,7 @@ export function CommitIdentityFields({
                   disabled={busy}
                   onClick={() => onSave('identity', { commitIdentity: null })}
                 >
-                  Use the factory&apos;s
+                  {t("Use the factory's")}
                 </button>
               )}
             </div>

@@ -1,4 +1,5 @@
 import type { ContainerPreviewOptionsResponse, ContainerPreviewService } from '@emberline/protocol';
+import { t } from './i18n';
 
 export interface FlagStorage {
   getItem(key: string): string | null;
@@ -6,8 +7,8 @@ export interface FlagStorage {
   removeItem(key: string): void;
 }
 
-export const CONTAINER_PREVIEW_TITLE = 'Container preview';
-export const USE_CONTAINER_PREVIEW_LABEL = 'Use container preview';
+export const CONTAINER_PREVIEW_TITLE = t('Container preview');
+export const USE_CONTAINER_PREVIEW_LABEL = t('Use container preview');
 /** `#container-preview` on the Settings page scrolls to the box. */
 export const CONTAINER_PREVIEW_ANCHOR = 'container-preview';
 export const CONTAINER_PREVIEW_DIFF_DELAY_MS = 300;
@@ -51,7 +52,7 @@ export function parsePort(text: string): number | null {
   return port >= 1 && port <= 65535 ? port : null;
 }
 
-export const PORT_PROBLEM = 'Enter a port from 1 to 65535.';
+export const PORT_PROBLEM = t('Enter a port from 1 to 65535.');
 
 /** Why the typed port cannot be used, or null when it can. */
 export function portProblem(text: string): string | null {
@@ -67,12 +68,18 @@ export function containerPreviewSaveEnabled(v: {
 }
 
 export function containerPreviewIntro(file: string): string {
-  return `Preview this project with a service of ${file} in the Docker engine instead of a command. Emberline publishes the container port itself.`;
+  return t(
+    'Preview this project with a service of {file} in the Docker engine instead of a command. Emberline publishes the container port itself.',
+    { file },
+  );
 }
 
 export function declaredPortsLine(service: string, ports: readonly number[]): string {
-  if (ports.length === 0) return `${service} declares no port. Enter the one its app listens on.`;
-  return `${service} declares ${ports.length === 1 ? 'port' : 'ports'} ${ports.join(', ')}.`;
+  if (ports.length === 0)
+    return t('{service} declares no port. Enter the one its app listens on.', { service });
+  return ports.length === 1
+    ? t('{service} declares port {ports}.', { service, ports: ports.join(', ') })
+    : t('{service} declares ports {ports}.', { service, ports: ports.join(', ') });
 }
 
 export function containerPreviewSettingsHref(projectId: string): string {
@@ -128,7 +135,7 @@ export function containerPreviewHintShown(
 }
 
 export function containerPreviewHint(file: string): { text: string; link: string } {
-  return { text: `This project has ${file}.`, link: 'Preview it in a container instead' };
+  return { text: t('This project has {file}.', { file }), link: t('Preview it in a container instead') };
 }
 
 /** Scroll to a hash anchor once, after the page's first loads settle (content above it still grows until then). */

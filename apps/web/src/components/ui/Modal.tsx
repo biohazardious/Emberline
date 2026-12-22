@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { type ReactNode, useEffect, useRef } from 'react';
 import './modal.css';
+import { t } from '../../i18n';
 
 /** A dialog over the page with a title and a close button. Escape closes it; the browser keeps the focus in. */
 export function Modal({
@@ -25,7 +26,7 @@ export function Modal({
     <dialog ref={ref} id={id} className="modal" aria-labelledby={`${id}-title`} onClose={onClose}>
       <header className="modal-head">
         <h2 id={`${id}-title`}>{title}</h2>
-        <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
+        <button type="button" className="icon-btn" aria-label={t('Close')} onClick={onClose}>
           <X className="icon" aria-hidden />
         </button>
       </header>

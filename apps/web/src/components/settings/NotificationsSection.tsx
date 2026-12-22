@@ -7,6 +7,7 @@ import { Disclosure } from '../ui/Disclosure';
 import { SettingsGroup, SwitchRow } from './fields';
 import { MessageAddress } from './notifications/MessageAddress';
 import { PushDevicesGroup } from './notifications/PushDevicesGroup';
+import { t } from '../../i18n';
 
 /** Where Emberline reaches you while it is closed, and about what. */
 export function NotificationsSection() {
@@ -28,12 +29,12 @@ export function NotificationsSection() {
   if (!settings) {
     return query.error ? (
       <ViewErrorBanner
-        label="Could not load the notification settings"
+        label={t('Could not load the notification settings')}
         error={query.error}
         onRetry={query.refresh}
       />
     ) : (
-      <ViewLoadingState label="Loading notifications…" />
+      <ViewLoadingState label={t('Loading notifications…')} />
     );
   }
 
@@ -48,31 +49,31 @@ export function NotificationsSection() {
     <>
       <PushDevicesGroup />
       <MessageAddress settings={settings} save={save} />
-      <SettingsGroup title="Tell me when" help="Nothing is sent about a run you are looking at.">
+      <SettingsGroup title={t('Tell me when')} help={t('Nothing is sent about a run you are looking at.')}>
         <SwitchRow
-          label="An agent needs you"
-          summary="It asks a question, wants a permission, failed or stopped moving."
+          label={t('An agent needs you')}
+          summary={t('It asks a question, wants a permission, failed or stopped moving.')}
           {...event('onWaitingInput')}
         />
         <SwitchRow
-          label="Work is ready to review"
-          summary="An agent finished and its changes wait for you."
+          label={t('Work is ready to review')}
+          summary={t('An agent finished and its changes wait for you.')}
           {...event('onRunFinished')}
         />
-        <Disclosure label="More events">
+        <Disclosure label={t('More events')}>
           <SwitchRow
-            label="An agent reaches its usage limit"
-            summary="Its tasks wait or move to another agent."
+            label={t('An agent reaches its usage limit')}
+            summary={t('Its tasks wait or move to another agent.')}
             {...event('onRateLimited')}
           />
           <SwitchRow
-            label="A usage limit is over"
-            summary="Waiting tasks start again."
+            label={t('A usage limit is over')}
+            summary={t('Waiting tasks start again.')}
             {...event('onQuotaResumed')}
           />
           <SwitchRow
-            label="A pull stops or a release finishes"
-            summary="From the Git page of a project."
+            label={t('A pull stops or a release finishes')}
+            summary={t('From the Git page of a project.')}
             {...event('onGitEvents')}
           />
         </Disclosure>

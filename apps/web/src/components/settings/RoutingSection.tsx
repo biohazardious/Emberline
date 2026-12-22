@@ -9,6 +9,7 @@ import './providers/providers.css';
 import { samePersonaRoutes } from './settingsDraft';
 import { buildPresetRoutes, type CapabilityPreset } from './settingsMeta';
 import type { SettingsForm } from './useSettingsForm';
+import { t } from '../../i18n';
 
 /** Which agent and model each persona works with, and what takes over. Edited as a whole, then saved. */
 export function RoutingSection({
@@ -66,17 +67,19 @@ export function RoutingSection({
       <header className="providers-view-head">
         <div className="providers-view-title-group">
           <h2 id="providers-routing-heading" className="settings-own-title">
-            Agent per persona
+            {t('Agent per persona')}
           </h2>
-          <HelpHint topic="how ranks work">
+          <HelpHint topic={t('how ranks work')}>
             <div className="providers-hint-body">
               <p>
-                The first agent does the work. The ones below it take over when it has reached its limit, if
-                you chose that under Usage limits.
+                {t(
+                  'The first agent does the work. The ones below it take over when it has reached its limit, if you chose that under Usage limits.',
+                )}
               </p>
               <p>
-                Each persona has a recommended model strength from 1 to 5: the highest for Architect and
-                Product Owner, a middle one for QA.
+                {t(
+                  'Each persona has a recommended model strength from 1 to 5: the highest for Architect and Product Owner, a middle one for QA.',
+                )}
               </p>
             </div>
           </HelpHint>
@@ -87,7 +90,7 @@ export function RoutingSection({
         </div>
       </header>
 
-      <div className="persona-route-list" role="list" aria-label="Persona routes">
+      <div className="persona-route-list" role="list" aria-label={t('Persona routes')}>
         {PERSONA_LIST.map((meta) => (
           <div key={meta.id} role="listitem">
             <PersonaRouteRow

@@ -1,5 +1,6 @@
 import type { PushDevicesResponse } from '@emberline/protocol';
 import { api } from './api';
+import { t } from './i18n';
 
 export type PushSupport =
   | 'ready'
@@ -38,7 +39,7 @@ export function deviceName(userAgent: string = navigator.userAgent): string {
     [/Mac OS X/, 'Mac'],
     [/Linux|CrOS/, 'Linux'],
   ]);
-  return `${browser ?? 'Browser'}${system ? ` on ${system}` : ''}`;
+  return `${browser ?? t('Browser')}${system ? ` on ${system}` : ''}`;
 }
 
 const base64Url = (data: ArrayBuffer) =>
@@ -66,7 +67,7 @@ export async function thisDeviceId(): Promise<string | null> {
 /** Asks the person, subscribes this browser and tells the server. */
 export async function turnOnPush(publicKey: string): Promise<PushDevicesResponse> {
   if ((await Notification.requestPermission()) !== 'granted') {
-    throw new Error('Notifications are blocked for this site. Allow them in the browser’s site settings.');
+    throw new Error(t('Notifications are blocked for this site. Allow them in the browser’s site settings.'));
   }
   await navigator.serviceWorker.register('/sw.js');
   const { pushManager } = await navigator.serviceWorker.ready;

@@ -1,5 +1,6 @@
 import { SettingsGroup, SwitchRow, useCommitted } from './fields';
 import type { SettingsForm } from './useSettingsForm';
+import { t } from '../../i18n';
 
 export function FinishedWorkSection({ form: { settings, save } }: { form: SettingsForm }) {
   const { commitIdentity } = settings;
@@ -11,33 +12,39 @@ export function FinishedWorkSection({ form: { settings, save } }: { form: Settin
   );
   return (
     <>
-      <SettingsGroup title="When an agent finishes">
+      <SettingsGroup title={t('When an agent finishes')}>
         <SwitchRow
-          label="Merge when checks pass"
-          summary="Work that passes every check is merged into main and its task is done, without waiting for you."
-          details="Off: finished work waits in Ready to review until you merge it. On: work with conflicts, blocking comments or a failed check still waits for you. A project can choose for itself in its settings."
+          label={t('Merge when checks pass')}
+          summary={t(
+            'Work that passes every check is merged into main and its task is done, without waiting for you.',
+          )}
+          details={t(
+            'Off: finished work waits in Ready to review until you merge it. On: work with conflicts, blocking comments or a failed check still waits for you. A project can choose for itself in its settings.',
+          )}
           checked={settings.mergeWhenChecksPass}
           onChange={(mergeWhenChecksPass) => void save({ mergeWhenChecksPass })}
         />
         <SwitchRow
-          label="Review by a second agent"
-          summary="Another agent reads the finished work before you do."
-          details="It needs a second agent that is on and signed in. What it finds goes back to the first agent once, then waits for you."
+          label={t('Review by a second agent')}
+          summary={t('Another agent reads the finished work before you do.')}
+          details={t(
+            'It needs a second agent that is on and signed in. What it finds goes back to the first agent once, then waits for you.',
+          )}
           checked={settings.crossProviderCritic}
           onChange={(crossProviderCritic) => void save({ crossProviderCritic })}
         />
       </SettingsGroup>
       <SettingsGroup
-        title="Commit identity"
-        help="Commits by agents and by Emberline carry this name, unless a project has its own."
+        title={t('Commit identity')}
+        help={t('Commits by agents and by Emberline carry this name, unless a project has its own.')}
       >
         <div className="settings-commit-grid">
           <label className="field">
-            Name
+            {t('Name')}
             <input className="input" maxLength={100} autoComplete="off" {...name} />
           </label>
           <label className="field">
-            Email
+            {t('Email')}
             <input className="input" type="email" maxLength={254} autoComplete="off" {...email} />
           </label>
         </div>

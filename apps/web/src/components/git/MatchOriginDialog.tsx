@@ -5,6 +5,7 @@ import { Link } from 'wouter';
 import { ApiRequestError, errorMessage } from '../../api';
 import { useModalFocus } from '../../hooks/useModalFocus';
 import { taskPath } from '../../projectPaths';
+import { t, tx } from '../../i18n';
 
 /** A blocking run as the page shows it; `status` is null from a core from before the field. */
 export type BlockingRun = Omit<GitBlockingRun, 'status'> & { status: GitBlockingRun['status'] | null };
@@ -63,7 +64,7 @@ export function BlockingRuns({ projectId, runs }: { projectId: string; runs: Blo
               title
             )}
             {r.status && (
-              <span className="muted"> ({r.status === 'live' ? 'running' : 'waiting to merge'})</span>
+              <span className="muted"> ({r.status === 'live' ? t('running') : t('waiting to merge')})</span>
             )}
           </li>
         );
@@ -87,14 +88,17 @@ export function setAsideNoteText(blocked: Problem): string {
   const pull = blocked.runs.find((r) => r.ticketId !== null && r.ticketId === blocked.pullTicketId);
   const others = blocked.runs.some((r) => r.ticketId === null || r.ticketId !== blocked.pullTicketId);
   const back = blocked.backlogPickup
-    ? "go back to Backlog, where Backlog auto-pickup may start them again, on origin's history"
-    : 'go back to Backlog';
+    ? t("go back to Backlog, where Backlog auto-pickup may start them again, on origin's history")
+    : t('go back to Backlog');
   const closed = pull
-    ? `${pull.ticketKey ?? "The pull's ticket"} is closed: once the branch takes origin's history, nothing is left to merge.`
+    ? t("{ticketKey} is closed: once the branch takes origin's history, nothing is left to merge.", {
+        ticketKey: pull.ticketKey ?? t("The pull's ticket"),
+      })
     : null;
-  if (closed && !others) return `Its branch stays as it is. ${closed}`;
-  if (closed) return `Their branches stay as they are. ${closed} The other tickets ${back}.`;
-  return `Their branches stay as they are; their tickets ${back}.`;
+  if (closed && !others) return t('Its branch stays as it is. {closed}', { closed });
+  if (closed)
+    return t('Their branches stay as they are. {closed} The other tickets {back}.', { closed, back });
+  return t('Their branches stay as they are; their tickets {back}.', { back });
 }
 
 /**
@@ -136,23 +140,32 @@ export function MatchOriginDialog({
       >
         <header className="drawer-head">
           <h2 id="git-match-title" className="issue-dialog-title">
-            Match {branch} with origin?
+            {t('Match {branch} with origin?', { branch })}
           </h2>
-          <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
+          <button type="button" className="icon-btn" aria-label={t('Close')} onClick={onClose}>
             <X className="icon" aria-hidden="true" />
           </button>
         </header>
         <p className="small">
-          <span className="mono">{branch}</span> takes origin&apos;s history: it is reset to origin&apos;s{' '}
-          <span className="mono">{branch}</span>. Its current tip is kept first as{' '}
-          <span className="mono">refs/emberline/backup/{branch}-&lt;date&gt;-&lt;time&gt;</span> and listed
-          under Backups on the Branches tab, so no commit is lost.
+          {tx(
+            "{branch} takes origin's history: it is reset to origin's {branch}. Its current tip is kept first as <span>refs/emberline/backup/{branch2}-<date>-<time></span> and listed under Backups on the Branches tab, so no commit is lost.",
+            {
+              branch: <span className="mono">{branch}</span>,
+              span: <span className="mono" />,
+              branch2: branch,
+            },
+          )}
         </p>
         {notOnOrigin !== null && notOnOrigin > 0 && (
           <p className="small">
             {notOnOrigin === 1
-              ? `1 commit of ${branch} is not on origin; Match origin keeps it only in the backup.`
-              : `${notOnOrigin} commits of ${branch} are not on origin; Match origin keeps them only in the backup.`}
+              ? t('1 commit of {branch} is not on origin; Match origin keeps it only in the backup.', {
+                  branch,
+                })
+              : t(
+                  '{notOnOrigin} commits of {branch} are not on origin; Match origin keeps them only in the backup.',
+                  { notOnOrigin, branch },
+                )}
           </p>
         )}
         {blocked && (
@@ -170,15 +183,15 @@ export function MatchOriginDialog({
               disabled={busy}
               onClick={() => onConfirm(blocked.runs.map((r) => r.id))}
             >
-              Set aside
+              {t('Set aside')}
             </button>
           ) : (
             <button type="button" className="btn btn-primary" disabled={busy} onClick={() => onConfirm(null)}>
-              Match origin
+              {t('Match origin')}
             </button>
           )}
           <button ref={cancelRef} type="button" className="btn btn-ghost" onClick={onClose}>
-            Cancel
+            {t('Cancel')}
           </button>
         </div>
       </aside>

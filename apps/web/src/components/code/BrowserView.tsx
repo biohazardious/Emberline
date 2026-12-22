@@ -7,6 +7,7 @@ import { PageHeader } from '../ui/PageHeader';
 import { useQueryParam } from '../../hooks/navigation';
 import { useApi } from '../../hooks/useApi';
 import '../liveBrowser/live-browser.css';
+import { t } from '../../i18n';
 
 export function BrowserView({ projectId }: { projectId: string }) {
   const projectsPoll = useApi<Project[]>('/api/projects', 10_000);
@@ -22,7 +23,7 @@ export function BrowserView({ projectId }: { projectId: string }) {
     return (
       <div className="page-fill live-browser-page">
         <ViewErrorBanner
-          label="Could not load project"
+          label={t('Could not load project')}
           error={projectsPoll.error}
           onRetry={projectsPoll.refresh}
         />
@@ -33,7 +34,7 @@ export function BrowserView({ projectId }: { projectId: string }) {
   if (projectsPoll.loading && !project) {
     return (
       <div className="page-fill live-browser-page">
-        <ViewLoadingState label="Loading the browser…" />
+        <ViewLoadingState label={t('Loading the browser…')} />
       </div>
     );
   }
@@ -42,9 +43,9 @@ export function BrowserView({ projectId }: { projectId: string }) {
     return (
       <div className="page-fill live-browser-page">
         <div className="empty">
-          <p>Project not found.</p>
+          <p>{t('Project not found.')}</p>
           <Link href="/projects" className="btn btn-sm">
-            See all projects
+            {t('See all projects')}
           </Link>
         </div>
       </div>
@@ -54,22 +55,22 @@ export function BrowserView({ projectId }: { projectId: string }) {
   return (
     <div className="page-fill live-browser-page">
       <PageHeader
-        title="Browser"
+        title={t('Browser')}
         meta={
           <>
-            <HelpHint topic="live browser">
-              Shared runner Chromium over CDP (1280×720 at http://127.0.0.1:9222) and Playwright MCP. Click
-              the viewport to send mouse clicks, or open More for playtest, QA checks, device sizes, and
-              console logs.
+            <HelpHint topic={t('live browser')}>
+              {t(
+                'Shared runner Chromium over CDP (1280×720 at http://127.0.0.1:9222) and Playwright MCP. Click the viewport to send mouse clicks, or open More for playtest, QA checks, device sizes, and console logs.',
+              )}
             </HelpHint>
           </>
         }
-        subtitle="A Chromium in the runner that agents and you share"
+        subtitle={t('A Chromium in the runner that agents and you share')}
         actions={
           targets.length > 1 ? (
             <select
               className="input live-browser-target-select"
-              aria-label="Show the app of"
+              aria-label={t('Show the app of')}
               value={targetId}
               onChange={(e) => setTarget(e.target.value)}
             >
@@ -86,7 +87,7 @@ export function BrowserView({ projectId }: { projectId: string }) {
       {Boolean(statusPoll.error && !statusPoll.data) && (
         <ViewErrorBanner
           compact
-          label="Could not load browser targets"
+          label={t('Could not load browser targets')}
           error={statusPoll.error}
           onRetry={statusPoll.refresh}
         />

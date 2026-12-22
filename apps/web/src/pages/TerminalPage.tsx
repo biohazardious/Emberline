@@ -6,6 +6,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { useApi } from '../hooks/useApi';
 import { runPath } from '../projectPaths';
 import '../components/run/run-parts.css';
+import { t } from '../i18n';
 
 /** A terminal that is no run's: a shell, an update, a provider's sign-in. A run's is on the run's page. */
 export function TerminalPage({ id }: { id: string }) {
@@ -16,11 +17,11 @@ export function TerminalPage({ id }: { id: string }) {
   const known = terminals.data !== undefined || terminals.error !== undefined;
   return (
     <div className="terminal-page">
-      <PageHeader title={info?.title ?? 'Terminal'} />
+      <PageHeader title={info?.title ?? t('Terminal')} />
       {Boolean(terminals.error && !terminals.data) && (
         <ViewErrorBanner
           compact
-          label="Could not load the list of terminals"
+          label={t('Could not load the list of terminals')}
           error={terminals.error}
           onRetry={terminals.refresh}
         />

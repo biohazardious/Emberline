@@ -6,6 +6,7 @@ import { PasswordField, StrengthMeter, useAuth } from '../auth';
 import { changingKey, setSessionKey, signOut } from '../sessionKey';
 import './settings/settings-panels.css';
 import { HelpHint } from './ui/HelpHint';
+import { t, tx } from '../i18n';
 
 /** Change the admin password; every other session (browser, device) is signed out. */
 export function AccountPanel() {
@@ -21,7 +22,7 @@ export function AccountPanel() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (next !== confirm) return setError('The new passwords do not match.');
+    if (next !== confirm) return setError(t('The new passwords do not match.'));
     setBusy(true);
     setError(undefined);
     setDone(false);
@@ -41,7 +42,7 @@ export function AccountPanel() {
     } catch (e) {
       setError(
         e instanceof ApiRequestError && e.status === 403
-          ? 'The current password is not correct.'
+          ? t('The current password is not correct.')
           : errorMessage(e),
       );
     } finally {
@@ -65,13 +66,15 @@ export function AccountPanel() {
       <header className="settings-panel-head">
         <div className="settings-panel-title-group">
           <div className="settings-panel-heading-row">
-            <h2 id="account-title">Account</h2>
-            <HelpHint topic="password rules">
-              Minimum {MIN_PASSWORD_LENGTH} characters. Changing it signs out every other browser and device.
-              Forgot it? Run <code>make reset-password</code> on the server.
+            <h2 id="account-title">{t('Account')}</h2>
+            <HelpHint topic={t('password rules')}>
+              {tx(
+                'Minimum {MIN_PASSWORD_LENGTH} characters. Changing it signs out every other browser and device. Forgot it? Run <code>make reset-password</code> on the server.',
+                { MIN_PASSWORD_LENGTH, code: <code /> },
+              )}
             </HelpHint>
           </div>
-          <p className="muted">Password and session.</p>
+          <p className="muted">{t('Password and session.')}</p>
         </div>
         <div className="actions">
           <button
@@ -81,7 +84,7 @@ export function AccountPanel() {
             onClick={() => void handleSignOut()}
           >
             <LogOut className="icon" aria-hidden="true" />
-            {signingOut ? 'Signing out…' : 'Sign out'}
+            {signingOut ? t('Signing out…') : t('Sign out')}
           </button>
         </div>
       </header>
@@ -90,14 +93,14 @@ export function AccountPanel() {
         <input type="text" name="username" autoComplete="username" value="admin" readOnly hidden />
         <PasswordField
           id="account-current"
-          label="Current password"
+          label={t('Current password')}
           value={current}
           onChange={setCurrent}
           autoComplete="current-password"
         />
         <PasswordField
           id="account-new"
-          label="New password"
+          label={t('New password')}
           value={next}
           onChange={setNext}
           autoComplete="new-password"
@@ -107,12 +110,12 @@ export function AccountPanel() {
         <StrengthMeter password={next} id="account-strength" />
         <PasswordField
           id="account-confirm"
-          label="Confirm password"
+          label={t('Confirm password')}
           value={confirm}
           onChange={setConfirm}
           autoComplete="new-password"
         />
-        {mismatch && <small className="field-warn">The new passwords do not match yet.</small>}
+        {mismatch && <small className="field-warn">{t('The new passwords do not match yet.')}</small>}
         {error && (
           <p className="form-error" role="alert">
             {error}
@@ -120,8 +123,8 @@ export function AccountPanel() {
         )}
         {done && (
           <p className="banner banner-ok" role="status">
-            <ShieldCheck className="icon" aria-hidden="true" /> Password changed. Other sessions were signed
-            out.
+            <ShieldCheck className="icon" aria-hidden="true" />{' '}
+            {t('Password changed. Other sessions were signed out.')}
           </p>
         )}
         <div>
@@ -132,10 +135,10 @@ export function AccountPanel() {
           >
             {busy ? (
               <>
-                <LoaderCircle className="icon icon-spin" aria-hidden="true" /> Saving…
+                <LoaderCircle className="icon icon-spin" aria-hidden="true" /> {t('Saving…')}
               </>
             ) : (
-              'Change password'
+              t('Change password')
             )}
           </button>
         </div>

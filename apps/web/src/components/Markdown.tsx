@@ -1,6 +1,7 @@
 import { createElement, Fragment, memo, type ReactNode, useMemo } from 'react';
 import { type Block, type Inline, parseMarkdown } from '../markdown';
 import './markdown.css';
+import { t } from '../i18n';
 
 const inlineNodes = (nodes: Inline[]): ReactNode =>
   nodes.map((n, i) => <Fragment key={i}>{inlineNode(n)}</Fragment>);
@@ -54,7 +55,7 @@ function blockNode(b: Block): ReactNode {
     }
     case 'table':
       return (
-        <div className="markdown-table" tabIndex={0} role="region" aria-label="Table">
+        <div className="markdown-table" tabIndex={0} role="region" aria-label={t('Table')}>
           <table>
             <thead>
               <tr>

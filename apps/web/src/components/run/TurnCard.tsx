@@ -5,6 +5,7 @@ import { stepWord, turnChecks, turnLine } from '../../runTurns';
 import { Markdown } from '../Markdown';
 import { ExpandableText } from '../RunOutcome';
 import { StatusMark } from '../RunStatus';
+import { t } from '../../i18n';
 
 /** Names shown beside "changed files"; the Changes view has them all. */
 const FILES_NAMED = 4;
@@ -14,8 +15,8 @@ function Step({ step }: { step: TimelineStep }) {
   const line = (
     <>
       <span className="turn-step-word">{stepWord(step)}</span> <code>{step.text}</code>
-      {step.state === 'failed' && <span className="turn-failed"> failed</span>}
-      {step.state === 'stopped' && <span className="muted"> stopped</span>}
+      {step.state === 'failed' && <span className="turn-failed"> {t('failed')}</span>}
+      {step.state === 'stopped' && <span className="muted"> {t('stopped')}</span>}
     </>
   );
   return (
@@ -52,7 +53,7 @@ export function TurnCard({
     <article className="turn">
       {turn.prompt && (
         <div className="turn-prompt">
-          <span className="sr-only">You: </span>
+          <span className="sr-only">{t('You:')} </span>
           <ExpandableText text={turn.prompt} className="turn-prompt-text" />
         </div>
       )}
@@ -64,7 +65,9 @@ export function TurnCard({
           </summary>
           <ol>
             {turn.stepsOmitted > 0 && (
-              <li className="muted">{turn.stepsOmitted} earlier steps are not shown.</li>
+              <li className="muted">
+                {t('{stepsOmitted} earlier steps are not shown.', { stepsOmitted: turn.stepsOmitted })}
+              </li>
             )}
             {turn.steps.map((step) => (
               <Step key={step.id} step={step} />
@@ -104,13 +107,15 @@ export function TurnCard({
             ))}
           {turn.files.length > 0 && (
             <Link href={runPath(runId, 'changes')}>
-              {turn.files.length === 1 ? '1 changed file' : `${turn.files.length} changed files`}
+              {turn.files.length === 1
+                ? t('1 changed file')
+                : t('{count} changed files', { count: turn.files.length })}
             </Link>
           )}
           {turn.files.length > 0 && (
             <span className="muted turn-files">
               {turn.files.slice(0, FILES_NAMED).join(', ')}
-              {more > 0 && ` and ${more} more`}
+              {more > 0 && t(' and {more} more', { more })}
             </span>
           )}
         </p>

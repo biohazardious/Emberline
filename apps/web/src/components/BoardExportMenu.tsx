@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { errorMessage } from '../api';
 import { downloadBoardExport } from '../boardExport';
 import { toastInfo } from '../toast';
+import { t } from '../i18n';
 
 export interface ExportColumn {
   status: TicketStatus;
@@ -104,7 +105,11 @@ export function BoardExportMenu({
       const fileName = await downloadBoardExport({ projectId, format, statuses: [...picked] });
       setState({ kind: 'idle' });
       closePanel();
-      toastInfo(`Exported ${selectedCount} ticket${selectedCount === 1 ? '' : 's'} to ${fileName}`);
+      toastInfo(
+        selectedCount === 1
+          ? t('Exported {selectedCount} ticket to {fileName}', { selectedCount, fileName })
+          : t('Exported {selectedCount} tickets to {fileName}', { selectedCount, fileName }),
+      );
     } catch (error) {
       setState({ kind: 'error', message: errorMessage(error) });
     }
@@ -123,19 +128,19 @@ export function BoardExportMenu({
           aria-controls={open ? panelId : undefined}
           onClick={() => setInternalOpen((v) => !v)}
         >
-          <Download className="icon" aria-hidden /> Export
+          <Download className="icon" aria-hidden /> {t('Export')}
         </button>
       )}
       {open && (
-        <div id={panelId} className="board-export-dialog" role="dialog" aria-label="Export tickets">
+        <div id={panelId} className="board-export-dialog" role="dialog" aria-label={t('Export tickets')}>
           <div className="board-export-head">
-            <h3 className="board-export-title">Export tickets</h3>
-            <button type="button" className="icon-btn" aria-label="Close export" onClick={closePanel}>
+            <h3 className="board-export-title">{t('Export tickets')}</h3>
+            <button type="button" className="icon-btn" aria-label={t('Close export')} onClick={closePanel}>
               <X className="icon" aria-hidden />
             </button>
           </div>
           <fieldset className="board-export-group">
-            <legend>Format</legend>
+            <legend>{t('Format')}</legend>
             {(['csv', 'json'] as const).map((f) => (
               <label key={f} className="board-export-option">
                 <input
@@ -145,12 +150,12 @@ export function BoardExportMenu({
                   checked={format === f}
                   onChange={() => setFormat(f)}
                 />
-                {f === 'csv' ? 'CSV' : 'JSON'}
+                {f === 'csv' ? t('CSV') : t('JSON')}
               </label>
             ))}
           </fieldset>
           <fieldset className="board-export-group">
-            <legend>Columns</legend>
+            <legend>{t('Columns')}</legend>
             {columns.map((c) => (
               <label key={c.status} className="board-export-option">
                 <input type="checkbox" checked={picked.has(c.status)} onChange={() => toggle(c.status)} />
@@ -166,7 +171,9 @@ export function BoardExportMenu({
           )}
           <div className="board-export-foot">
             <span className="board-export-total">
-              {picked.size === 0 ? 'Pick at least one column' : `${selectedCount} tickets`}
+              {picked.size === 0
+                ? t('Pick at least one column')
+                : t('{selectedCount} tickets', { selectedCount })}
             </span>
             <button
               type="button"
@@ -174,7 +181,7 @@ export function BoardExportMenu({
               disabled={picked.size === 0 || state.kind === 'busy'}
               onClick={() => void run()}
             >
-              {state.kind === 'busy' ? 'Exporting…' : 'Download'}
+              {state.kind === 'busy' ? t('Exporting…') : t('Download')}
             </button>
           </div>
         </div>

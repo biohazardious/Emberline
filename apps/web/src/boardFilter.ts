@@ -1,7 +1,8 @@
 import { RUN_STATUS_LABELS, type Run, type Ticket } from '@emberline/protocol';
 import { PERSONA_BY_ID } from './components/PersonaBadge';
+import { t } from './i18n';
 
-export const PRIORITY_LABELS = ['Low', 'Normal', 'High', 'Urgent'] as const;
+export const PRIORITY_LABELS = [t('Low'), t('Normal'), t('High'), t('Urgent')] as const;
 
 export function isTicketBlocked(ticket: Ticket): boolean {
   return ticket.blockedBy.length > 0 || (ticket.completion?.blockers.length ?? 0) > 0;
@@ -20,7 +21,7 @@ function searchable(ticket: Ticket, run: Run | undefined): string {
     persona.label,
     persona.shortLabel,
     PRIORITY_LABELS[ticket.priority],
-    isTicketBlocked(ticket) ? 'blocked waiting' : '',
+    isTicketBlocked(ticket) ? t('blocked waiting') : '',
     ticket.external ? `#${ticket.external.number} ${ticket.external.labels.join(' ')}` : '',
     run ? `${run.branch ?? ''} ${run.agent} ${RUN_STATUS_LABELS[run.status.kind]}` : '',
   ]

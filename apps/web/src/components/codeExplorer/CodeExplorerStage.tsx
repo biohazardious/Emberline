@@ -15,6 +15,7 @@ import {
   getFileDownloadUrl,
   type OpenTab,
 } from './fileTypes';
+import { t, tx } from '../../i18n';
 
 export function CodeExplorerStage({
   projectId,
@@ -63,10 +64,21 @@ export function CodeExplorerStage({
   const activeDirty = Boolean(activeTab && !activeTab.binary && activeTab.content !== activeTab.savedContent);
   const activeStateLine = activeTab
     ? activeTab.binary
-      ? `${activeFileDescriptor?.label ?? 'Binary file'}, ${formatBytes(activeTab.sizeBytes)}`
-      : `${detectLanguage(activeTab.path)}, ${formatBytes(activeTab.sizeBytes)}${
-          isWorktreeYmlPath(activeTab.path) ? ', Read-only' : activeDirty ? ', Unsaved changes' : ', Saved'
-        }`
+      ? `${activeFileDescriptor?.label ?? t('Binary file')}, ${formatBytes(activeTab.sizeBytes)}`
+      : isWorktreeYmlPath(activeTab.path)
+        ? t('{detectLanguage}, {bytes}, Read-only', {
+            detectLanguage: detectLanguage(activeTab.path),
+            bytes: formatBytes(activeTab.sizeBytes),
+          })
+        : activeDirty
+          ? t('{detectLanguage}, {bytes}, Unsaved changes', {
+              detectLanguage: detectLanguage(activeTab.path),
+              bytes: formatBytes(activeTab.sizeBytes),
+            })
+          : t('{detectLanguage}, {bytes}, Saved', {
+              detectLanguage: detectLanguage(activeTab.path),
+              bytes: formatBytes(activeTab.sizeBytes),
+            })
     : '';
 
   return (
@@ -74,7 +86,7 @@ export function CodeExplorerStage({
       {onBack && (
         <button type="button" className="btn btn-sm btn-ghost turn-back" onClick={onBack}>
           <ArrowLeft className="icon" aria-hidden />
-          Files
+          {t('Files')}
         </button>
       )}
       {tabs.length > 0 && (
@@ -94,7 +106,7 @@ export function CodeExplorerStage({
                 </span>
                 <span className="mono">{tab.path}</span>
                 {isDirty && (
-                  <span className="code-stage-tab-dirty" aria-label="Unsaved changes">
+                  <span className="code-stage-tab-dirty" aria-label={t('Unsaved changes')}>
                     ●
                   </span>
                 )}
@@ -102,7 +114,7 @@ export function CodeExplorerStage({
                   type="button"
                   className="code-stage-tab-close"
                   onClick={(e) => onCloseTab(tab.path, e)}
-                  aria-label={`Close ${tab.path}`}
+                  aria-label={t('Close {path}', { path: tab.path })}
                 >
                   <X className="icon" aria-hidden />
                 </button>
@@ -127,7 +139,7 @@ export function CodeExplorerStage({
                 disabled={saving}
                 onClick={onRevertActiveFile}
               >
-                <Undo2 className="icon" aria-hidden /> Discard
+                <Undo2 className="icon" aria-hidden /> {t('Discard')}
               </button>
             )}
             <a
@@ -135,7 +147,7 @@ export function CodeExplorerStage({
               download={activeTab.path.split('/').pop() ?? activeTab.path}
               className="btn btn-sm btn-ghost code-stage-download-link"
             >
-              <Download className="icon" aria-hidden /> Download
+              <Download className="icon" aria-hidden /> {t('Download')}
             </a>
             {!activeTab.binary && !isWorktreeYmlPath(activeTab.path) && (
               <button
@@ -145,10 +157,10 @@ export function CodeExplorerStage({
                 onClick={onSaveActiveFile}
               >
                 {saving ? (
-                  'Saving…'
+                  t('Saving…')
                 ) : (
                   <>
-                    <Save className="icon" aria-hidden /> Save
+                    <Save className="icon" aria-hidden /> {t('Save')}
                   </>
                 )}
               </button>
@@ -160,11 +172,11 @@ export function CodeExplorerStage({
       <div className="code-stage-body">
         {activeTab ? (
           activeTab.loading ? (
-            <ViewLoadingState label={`Loading ${activeTab.path}…`} />
+            <ViewLoadingState label={t('Loading {path}…', { path: activeTab.path })} />
           ) : activeTab.error ? (
             <div className="code-stage-error-wrap">
               <ViewErrorBanner
-                label={`Could not load ${activeTab.path}`}
+                label={t('Could not load {path}', { path: activeTab.path })}
                 error={activeTab.error}
                 onRetry={onRetryActiveFile ? () => onRetryActiveFile(activeTab.path) : undefined}
               />
@@ -184,7 +196,7 @@ export function CodeExplorerStage({
 
                 <div className="code-stage-binary-badges">
                   <span className="badge badge-soft">
-                    {activeFileDescriptor?.label ?? 'Binary / Non-Text File'}
+                    {activeFileDescriptor?.label ?? t('Binary / Non-Text File')}
                   </span>
                   <span className="badge mono">{formatBytes(activeTab.sizeBytes)}</span>
                 </div>
@@ -216,7 +228,7 @@ export function CodeExplorerStage({
                 )}
 
                 <p className="muted small code-stage-binary-note">
-                  Binary and media files cannot be edited as plain text.
+                  {t('Binary and media files cannot be edited as plain text.')}
                 </p>
 
                 <div className="code-stage-binary-actions">
@@ -225,7 +237,7 @@ export function CodeExplorerStage({
                     download={activeTab.path.split('/').pop() ?? activeTab.path}
                     className="btn btn-primary code-stage-download-link"
                   >
-                    <Download className="icon" aria-hidden /> Download file
+                    <Download className="icon" aria-hidden /> {t('Download file')}
                   </a>
                   {!isWorktreeYmlPath(activeTab.path) && (
                     <button
@@ -233,7 +245,7 @@ export function CodeExplorerStage({
                       className="btn btn-ghost"
                       onClick={() => onDeleteFile(activeTab.path)}
                     >
-                      <Trash2 className="icon" aria-hidden /> Delete file
+                      <Trash2 className="icon" aria-hidden /> {t('Delete file')}
                     </button>
                   )}
                 </div>
@@ -265,10 +277,12 @@ export function CodeExplorerStage({
           )
         ) : (
           <div className="code-stage-empty">
-            <p className="code-stage-empty-line">Select a file from the tree to view or edit.</p>
-            <HelpHint topic="code editor">
-              Open any file in <span className="mono">/workspaces/{projectSlug ?? projectId}</span> to edit
-              and save with Ctrl+S / ⌘S, preview media, or drop files onto the tree to upload.
+            <p className="code-stage-empty-line">{t('Select a file from the tree to view or edit.')}</p>
+            <HelpHint topic={t('code editor')}>
+              {tx(
+                'Open any file in <span>/workspaces/{projectSlug}</span> to edit and save with Ctrl+S / ⌘S, preview media, or drop files onto the tree to upload.',
+                { span: <span className="mono" />, projectSlug: projectSlug ?? projectId },
+              )}
             </HelpHint>
           </div>
         )}
@@ -277,7 +291,7 @@ export function CodeExplorerStage({
       {activeTab && (
         <div className="code-stage-footer">
           <button type="button" className="btn btn-sm" onClick={onAskAgent}>
-            Ask an agent about this file
+            {t('Ask an agent about this file')}
           </button>
         </div>
       )}

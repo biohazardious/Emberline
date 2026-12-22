@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { ProjectDeleteConfirm } from '../ProjectDeleteConfirm';
+import { t } from '../../i18n';
 
 export function ProjectDangerSection({ project }: { project: Project }) {
   const queryClient = useQueryClient();
@@ -16,11 +17,11 @@ export function ProjectDangerSection({ project }: { project: Project }) {
     >
       <div className="project-settings-section-head">
         <h2 id="project-danger-title" className="project-settings-section-title">
-          Danger zone
+          {t('Danger zone')}
         </h2>
         {!confirming && (
           <button type="button" className="btn btn-sm danger" onClick={() => setConfirming(true)}>
-            Remove project
+            {t('Remove project')}
           </button>
         )}
       </div>

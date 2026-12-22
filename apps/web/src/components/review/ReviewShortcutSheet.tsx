@@ -1,9 +1,10 @@
 import { REVIEW_SHORTCUTS } from '../../reviewShortcuts';
 import { Modal } from '../ui/Modal';
+import { t } from '../../i18n';
 
 export function ReviewShortcutSheet({ onClose }: { onClose: () => void }) {
   return (
-    <Modal id="review-shortcuts" title="Keyboard shortcuts" onClose={onClose}>
+    <Modal id="review-shortcuts" title={t('Keyboard shortcuts')} onClose={onClose}>
       <dl className="shortcut-list">
         {REVIEW_SHORTCUTS.map((item) => (
           <div key={item.label}>

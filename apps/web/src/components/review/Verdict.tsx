@@ -4,13 +4,14 @@ import type { ReactNode } from 'react';
 import { Link } from 'wouter';
 import { runPath } from '../../projectPaths';
 import { commentLocation } from '../../reviewComments';
+import { t } from '../../i18n';
 
 const HEADLINE: Record<RunMergeCheck['state'], (target: string) => string> = {
-  ready: (target) => `Ready to merge into ${target}`,
-  active: () => 'Not ready to merge yet',
-  blocked: () => 'Not ready to merge',
-  empty: () => 'Nothing to merge',
-  merged: (target) => `Merged into ${target}`,
+  ready: (target) => t('Ready to merge into {target}', { target }),
+  active: () => t('Not ready to merge yet'),
+  blocked: () => t('Not ready to merge'),
+  empty: () => t('Nothing to merge'),
+  merged: (target) => t('Merged into {target}', { target }),
 };
 
 interface Props {
@@ -29,7 +30,7 @@ export function Verdict({ run, check, blocking, busy, onOpenComment, onVerifyCar
   if (!check)
     return (
       <div className="verdict" aria-busy="true">
-        <p className="verdict-line muted">Checking whether this can be merged…</p>
+        <p className="verdict-line muted">{t('Checking whether this can be merged…')}</p>
       </div>
     );
   const Icon =
@@ -42,13 +43,13 @@ export function Verdict({ run, check, blocking, busy, onOpenComment, onVerifyCar
   // One plain reason fits on the line; anything with files or comments behind it gets a list.
   const single = first && rest.length === 0 && plain(first);
   return (
-    <section className="verdict" data-state={check.state} aria-label="Merge status">
+    <section className="verdict" data-state={check.state} aria-label={t('Merge status')}>
       <div className="verdict-text" role="status">
         <p className="verdict-line">
           <Icon className="icon" aria-hidden />
           <strong>{HEADLINE[check.state](check.target)}</strong>
           {single && <span>{first.text}</span>}
-          {check.state === 'empty' && <span>This run changed no files.</span>}
+          {check.state === 'empty' && <span>{t('This run changed no files.')}</span>}
         </p>
         {!single && check.reasons.length > 0 && (
           <ul className="verdict-reasons">
@@ -70,17 +71,19 @@ export function Verdict({ run, check, blocking, busy, onOpenComment, onVerifyCar
                       </button>
                     ))}
                     {blocking.length === 0 && run.predecessorRunId && (
-                      <Link href={runPath(run.predecessorRunId, 'changes')}>See them on the earlier run</Link>
+                      <Link href={runPath(run.predecessorRunId, 'changes')}>
+                        {t('See them on the earlier run')}
+                      </Link>
                     )}
                   </span>
                 )}
                 {reason.code === 'carried_comments' && (
                   <span className="verdict-links">
                     {reason.runId && (
-                      <Link href={runPath(reason.runId, 'changes')}>See the previous attempt</Link>
+                      <Link href={runPath(reason.runId, 'changes')}>{t('See the previous attempt')}</Link>
                     )}
                     <button type="button" className="link-btn" disabled={busy} onClick={onVerifyCarried}>
-                      They were addressed
+                      {t('They were addressed')}
                     </button>
                   </span>
                 )}

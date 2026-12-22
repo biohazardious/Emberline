@@ -10,6 +10,7 @@ import { ConflictEventDetail, conflictEventInfo, ExpandableText } from '../RunOu
 import { Disclosure } from '../ui/Disclosure';
 import { droppedDependencyText, handoffTarget, payloadSummary } from './runEvents';
 import './run-parts.css';
+import { t } from '../../i18n';
 
 function hasEventPayload(payload: unknown): boolean {
   return Boolean(payload && typeof payload === 'object' && Object.keys(payload as object).length > 0);
@@ -39,15 +40,15 @@ export function RunEventTimeline({ run }: { run: Run }) {
   const events: RunEvent[] = (detail?.events ?? []).filter((e) => e.type !== 'last_screen');
 
   if (loading && events.length === 0) {
-    return <p className="muted small">Loading the events…</p>;
+    return <p className="muted small">{t('Loading the events…')}</p>;
   }
 
   if (events.length === 0) {
-    return <p className="muted small">No events recorded yet.</p>;
+    return <p className="muted small">{t('No events recorded yet.')}</p>;
   }
 
   return (
-    <ol className="event-timeline" aria-label="Agent event timeline">
+    <ol className="event-timeline" aria-label={t('Agent event timeline')}>
       {[...events].reverse().map((ev) => {
         const summary = payloadSummary(ev.payload);
         const tool = summary.tool;
@@ -58,13 +59,13 @@ export function RunEventTimeline({ run }: { run: Run }) {
           <li key={ev.id} className={`event-item event-src-${ev.source}`}>
             <div className="event-head">
               <span className="event-type mono">{EVENT_LABEL[ev.type] ?? ev.type}</span>
-              {handoffTarget(ev) && <Link href={runPath(handoffTarget(ev)!)}>Open that run</Link>}
+              {handoffTarget(ev) && <Link href={runPath(handoffTarget(ev)!)}>{t('Open that run')}</Link>}
               {tool && <span className="badge badge-soft mono">{tool}</span>}
               <span className="event-time mono">{timeAgo(ev.ts)}</span>
             </div>
             {conflict ? <ConflictEventDetail info={conflict} /> : text && <ExpandableText text={text} />}
             {hasEventPayload(ev.payload) && (
-              <Disclosure label="Payload">
+              <Disclosure label={t('Payload')}>
                 <pre className="event-payload mono">{JSON.stringify(ev.payload, null, 2)}</pre>
               </Disclosure>
             )}

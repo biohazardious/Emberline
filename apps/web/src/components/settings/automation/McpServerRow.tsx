@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { SettingRow } from '../../ui/SettingRow';
 import { Switch } from '../../ui/Switch';
 import { AccessField } from './AccessField';
+import { t } from '../../../i18n';
 
 export function formatEnvLines(env: Record<string, string>): string {
   return Object.entries(env)
@@ -61,46 +62,46 @@ export function McpServerRow({
             <button
               type="button"
               className="btn btn-sm btn-ghost danger"
-              aria-label={`Remove ${server.name}`}
+              aria-label={t('Remove {name}', { name: server.name })}
               onClick={() => onRemove(server.id)}
             >
-              Remove
+              {t('Remove')}
             </button>
           )}
           <Switch
             checked={server.enabled}
             onChange={() => onToggleEnabled(server.id)}
-            ariaLabel={`Enable ${server.name}`}
+            ariaLabel={t('Enable {name}', { name: server.name })}
           />
         </>
       }
       details={
         <div className="settings-detail-stack">
           <div className="settings-detail-meta">
-            <span className="badge mono">mcp__{server.id}__*</span>
+            <span className="badge mono">{t('mcp__{id}__*', { id: server.id })}</span>
             <span className="badge mono">{server.transport.toUpperCase()}</span>
-            <span className="badge mono">{server.builtIn ? 'Built-in' : 'Custom'}</span>
+            <span className="badge mono">{server.builtIn ? t('Built-in') : t('Custom')}</span>
             {cmdPreview && <code className="mono settings-code-pill">{cmdPreview}</code>}
           </div>
 
           {server.transport === 'stdio' ? (
             <div className="settings-stdio-grid">
               <label className="field">
-                <span>Command</span>
+                <span>{t('Command')}</span>
                 <input
                   type="text"
                   className="input mono"
-                  aria-label={`Command for ${server.name}`}
+                  aria-label={t('Command for {name}', { name: server.name })}
                   value={server.command}
                   onChange={(e) => onUpdate(server.id, { command: e.target.value })}
                 />
               </label>
               <label className="field">
-                <span>Arguments</span>
+                <span>{t('Arguments')}</span>
                 <input
                   type="text"
                   className="input mono"
-                  aria-label={`Arguments for ${server.name}`}
+                  aria-label={t('Arguments for {name}', { name: server.name })}
                   value={argsInput}
                   onChange={(e) => {
                     const nextRaw = e.target.value;
@@ -114,11 +115,11 @@ export function McpServerRow({
             </div>
           ) : (
             <label className="field">
-              <span>Endpoint URL</span>
+              <span>{t('Endpoint URL')}</span>
               <input
                 type="url"
                 className="input mono"
-                aria-label={`Endpoint URL for ${server.name}`}
+                aria-label={t('Endpoint URL for {name}', { name: server.name })}
                 value={server.url ?? ''}
                 onChange={(e) => onUpdate(server.id, { url: e.target.value.trim() || null })}
               />
@@ -126,12 +127,12 @@ export function McpServerRow({
           )}
 
           <label className="field">
-            <span>Environment variables</span>
+            <span>{t('Environment variables')}</span>
             <textarea
               className="input mono"
               rows={2}
               placeholder="KEY=value"
-              aria-label={`Environment variables for ${server.name}`}
+              aria-label={t('Environment variables for {name}', { name: server.name })}
               value={envInput}
               onChange={(e) => {
                 const nextRaw = e.target.value;

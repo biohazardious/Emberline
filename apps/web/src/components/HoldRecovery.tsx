@@ -18,6 +18,7 @@ import { runPath } from '../projectPaths';
 import type { SyncResolvingNotice } from '../syncResolution';
 import { Disclosure } from './ui/Disclosure';
 import './run/run-parts.css';
+import { t } from '../i18n';
 
 interface Props {
   run: Run;
@@ -46,7 +47,7 @@ export function SyncResolutionBanner({
       </Link>
       {onDismiss && (
         <button type="button" className="btn btn-sm btn-ghost" onClick={onDismiss}>
-          Dismiss
+          {t('Dismiss')}
         </button>
       )}
     </div>
@@ -109,7 +110,7 @@ function HoldRecoveryBlock({
     if (await copyText(value)) {
       setCopied(key);
     } else {
-      setError('Could not copy to the clipboard.');
+      setError(t('Could not copy to the clipboard.'));
     }
   };
 
@@ -118,7 +119,7 @@ function HoldRecoveryBlock({
     if (!canDeliver) {
       return (
         <button type="button" className="btn btn-sm" onClick={() => void copy(s.id, prompt)}>
-          {copied === s.id ? 'Copied' : 'Copy'}: {s.label}
+          {copied === s.id ? t('Copied') : t('Copy')}: {s.label}
         </button>
       );
     }
@@ -135,7 +136,7 @@ function HoldRecoveryBlock({
   };
 
   return (
-    <section className="hold-recovery" aria-label="Held run">
+    <section className="hold-recovery" aria-label={t('Held run')}>
       <div className="hold-recovery-head">
         <strong>{rec.label}</strong>
         <span className="muted small">{sentenceCase(rec.why)}</span>
@@ -167,7 +168,7 @@ function HoldRecoveryBlock({
                           className="btn btn-xs btn-ghost"
                           onClick={() => void copy(c, c)}
                         >
-                          {copied === c ? 'Copied' : 'Copy'}
+                          {copied === c ? t('Copied') : t('Copy')}
                         </button>
                       </div>
                     ))}
@@ -198,7 +199,7 @@ function HoldRecoveryBlock({
                       className="btn btn-sm btn-ghost"
                       onClick={() => setConfirming(false)}
                     >
-                      Cancel
+                      {t('Cancel')}
                     </button>
                   </span>
                 ) : (

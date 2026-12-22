@@ -7,6 +7,7 @@ import { SettingRow } from '../ui/SettingRow';
 import { SettingsGroup } from './fields';
 import './settings-panels.css';
 import type { SettingsForm } from './useSettingsForm';
+import { t, tx } from '../../i18n';
 
 const choiceOf = ({ newRuns, inFlight }: QuotaPolicy) => (newRuns === inFlight ? newRuns : 'mixed');
 
@@ -15,11 +16,11 @@ function LimitPolicy({ form: { settings, save } }: { form: SettingsForm }) {
   const extra = useClaudeUsage(30_000).data?.extraUsage;
   const choice = choiceOf(settings.quotaPolicy);
   return (
-    <SettingsGroup title="When an agent reaches its limit">
+    <SettingsGroup title={t('When an agent reaches its limit')}>
       <SettingRow
-        label="Its tasks"
+        label={t('Its tasks')}
         htmlFor="setting-limit-policy"
-        summary="Which agent takes over is under Agent per persona."
+        summary={t('Which agent takes over is under Agent per persona.')}
         control={
           <select
             id="setting-limit-policy"
@@ -30,13 +31,13 @@ function LimitPolicy({ form: { settings, save } }: { form: SettingsForm }) {
               void save({ quotaPolicy: { newRuns: next, inFlight: next } });
             }}
           >
-            <option value="wait">Wait until it resets</option>
-            <option value="fallback">Continue on another agent</option>
+            <option value="wait">{t('Wait until it resets')}</option>
+            <option value="fallback">{t('Continue on another agent')}</option>
             {choice === 'mixed' && (
               <option value="mixed" disabled>
                 {settings.quotaPolicy.newRuns === 'fallback'
-                  ? 'New tasks switch, running ones wait'
-                  : 'New tasks wait, running ones switch'}
+                  ? t('New tasks switch, running ones wait')
+                  : t('New tasks wait, running ones switch')}
               </option>
             )}
           </select>
@@ -44,13 +45,18 @@ function LimitPolicy({ form: { settings, save } }: { form: SettingsForm }) {
       />
       {extra && (
         <p className="muted settings-group-help">
-          Claude extra usage is{' '}
           {extra.enabled
-            ? `on: $${extra.usedUsd.toFixed(2)} of $${extra.limitUsd.toFixed(2)} used this month. Claude goes on past its limit until that is used too.`
-            : 'off.'}{' '}
-          <a href="https://claude.ai/settings/usage" target="_blank" rel="noreferrer">
-            Change it on claude.ai
-          </a>
+            ? tx(
+                'Claude extra usage is on: ${usedUsd} of ${limitUsd} used this month. Claude goes on past its limit until that is used too. <a>Change it on claude.ai</a>',
+                {
+                  usedUsd: extra.usedUsd.toFixed(2),
+                  limitUsd: extra.limitUsd.toFixed(2),
+                  a: <a href="https://claude.ai/settings/usage" target="_blank" rel="noreferrer" />,
+                },
+              )
+            : tx('Claude extra usage is off. <a>Change it on claude.ai</a>', {
+                a: <a href="https://claude.ai/settings/usage" target="_blank" rel="noreferrer" />,
+              })}
         </p>
       )}
     </SettingsGroup>
@@ -65,10 +71,10 @@ export function QuotaSection({ form }: { form: SettingsForm }) {
         loading={loading}
         error={error}
         onRetry={refresh}
-        loadingText="Loading the usage limits…"
-        emptyText="Usage is not known yet."
-        errorPrefix="Could not load the usage limits"
-        ariaLabel="Usage limits"
+        loadingText={t('Loading the usage limits…')}
+        emptyText={t('Usage is not known yet.')}
+        errorPrefix={t('Could not load the usage limits')}
+        ariaLabel={t('Usage limits')}
       />
     );
   }

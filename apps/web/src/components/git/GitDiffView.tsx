@@ -4,6 +4,7 @@ import { errorMessage } from '../../api';
 import { isEditableShortcutTarget } from '../../reviewShortcuts';
 import { MonacoDiff } from '../MonacoDiff';
 import { detectLanguage } from '../../diffLanguage';
+import { t, tx } from '../../i18n';
 
 const noop = () => {};
 
@@ -56,12 +57,12 @@ export function GitDiffView({
     };
   }, [current, loadFile]);
 
-  if (files.length === 0) return <p className="muted">No files changed.</p>;
+  if (files.length === 0) return <p className="muted">{t('No files changed.')}</p>;
   const shown = loaded?.source === loadFile && loaded.diff.path === current ? loaded.diff : null;
 
   return (
     <div className="git-diff">
-      <ul className="git-files" aria-label="Changed files">
+      <ul className="git-files" aria-label={t('Changed files')}>
         {files.map((f) => (
           <li key={f.path}>
             <button
@@ -72,7 +73,7 @@ export function GitDiffView({
             >
               <span className="git-file-path">{f.path}</span>
               {f.binary ? (
-                <span className="muted small">binary</span>
+                <span className="muted small">{t('binary')}</span>
               ) : (
                 <>
                   <span className="git-add">+{f.additions}</span>
@@ -85,13 +86,13 @@ export function GitDiffView({
       </ul>
       <div className="git-diff-pane">
         {error !== null ? (
-          <p className="muted">Could not load this file: {error}</p>
+          <p className="muted">{t('Could not load this file: {error}', { error })}</p>
         ) : shown === null ? (
-          <p className="muted">Loading…</p>
+          <p className="muted">{t('Loading…')}</p>
         ) : shown.binary ? (
-          <p className="muted">Binary file</p>
+          <p className="muted">{t('Binary file')}</p>
         ) : shown.truncated ? (
-          <p className="muted">Too large to show (over 1 MiB)</p>
+          <p className="muted">{t('Too large to show (over 1 MiB)')}</p>
         ) : (
           <MonacoDiff
             filePath={shown.path}
@@ -102,11 +103,7 @@ export function GitDiffView({
             comments={[]}
             onLineClick={noop}
             onFocusComment={noop}
-            hint={
-              <>
-                <kbd className="kbd">j</kbd>/<kbd className="kbd">k</kbd> files
-              </>
-            }
+            hint={<>{tx('<kbd>j</kbd>/<kbd>k</kbd> files', { kbd: <kbd className="kbd" /> })}</>}
           />
         )}
       </div>

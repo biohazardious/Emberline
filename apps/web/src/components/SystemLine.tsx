@@ -14,6 +14,7 @@ import {
   SshKeyMissingBanner,
   usePlainHttpWarning,
 } from './SecurityBanner';
+import { t, tx } from '../i18n';
 
 /** The notices still open, newest first. */
 export const openNotices = (list: Notice[] | undefined): Notice[] =>
@@ -46,16 +47,18 @@ export function systemMessages(
         'runner',
         system.ptyd !== 'connected',
         <div className="banner banner-warn" role="status">
-          The runner is not connected. Agents that were running go on; nothing new starts until it is back.
+          {t(
+            'The runner is not connected. Agents that were running go on; nothing new starts until it is back.',
+          )}
         </div>,
       );
     add(
       'reload',
       system.apiVersion !== API_VERSION,
       <div className="banner banner-warn" role="status">
-        <span>Emberline was updated. Reload this page to use the new version.</span>
+        <span>{t('Emberline was updated. Reload this page to use the new version.')}</span>
         <button type="button" className="btn btn-sm" onClick={() => window.location.reload()}>
-          Reload
+          {t('Reload')}
         </button>
       </div>,
     );
@@ -64,7 +67,7 @@ export function systemMessages(
       dockerDown(system.docker),
       <div className="banner banner-warn" role="status">
         <span>
-          {dockerEngineLine(system.docker)} <Link href="/settings?tab=docker">Open Docker</Link>
+          {dockerEngineLine(system.docker)} <Link href="/settings?tab=docker">{t('Open Docker')}</Link>
         </span>
       </div>,
     );
@@ -78,8 +81,10 @@ export function systemMessages(
       system.runnerUpdateAvailable && !system.runnerOutdated,
       <div className="banner banner-info" role="status">
         <span>
-          Runner update available: stopping a run during setup waits for its current command.{' '}
-          <code>make up</code> when convenient (restarts agents).
+          {tx(
+            'Runner update available: stopping a run during setup waits for its current command. <code>make up</code> when convenient (restarts agents).',
+            { code: <code /> },
+          )}
         </span>
       </div>,
     );
@@ -94,10 +99,10 @@ function NoticeBanner({ notice, onDismiss }: { notice: Notice; onDismiss: () => 
     <div className="banner banner-info" role="status" data-kind={notice.kind}>
       <span>
         <strong>{notice.title}</strong> {notice.text}{' '}
-        {notice.link && <Link href={notice.link}>Open settings</Link>}
+        {notice.link && <Link href={notice.link}>{t('Open settings')}</Link>}
       </span>
       <button type="button" className="btn btn-sm btn-ghost" onClick={onDismiss}>
-        Dismiss
+        {t('Dismiss')}
       </button>
     </div>
   );
@@ -125,7 +130,7 @@ export function SystemLine({ system }: { system: SystemStatus | undefined }) {
   const rest = messages.length - 1;
 
   return (
-    <section className="system-line" aria-label="Messages about Emberline">
+    <section className="system-line" aria-label={t('Messages about Emberline')}>
       {(open ? messages : messages.slice(0, 1)).map((m) => (
         <div key={m.id}>{m.node}</div>
       ))}
@@ -136,7 +141,11 @@ export function SystemLine({ system }: { system: SystemStatus | undefined }) {
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
-          {open ? 'Show only the first' : `${rest} more message${rest === 1 ? '' : 's'}`}
+          {open
+            ? t('Show only the first')
+            : rest === 1
+              ? t('{rest} more message', { rest })
+              : t('{rest} more messages', { rest })}
         </button>
       )}
     </section>

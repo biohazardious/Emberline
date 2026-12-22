@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Disclosure } from './ui/Disclosure';
 import './run/run-parts.css';
+import { t } from '../i18n';
 
 /** Text longer than this (or with more lines) starts collapsed. */
 const COLLAPSE_CHARS = 420;
@@ -21,7 +22,7 @@ export function ExpandableText({
       <p className={`${className}${long && !open ? ' expandable-clamped' : ''}`}>{text}</p>
       {long && (
         <button type="button" className="link-btn" onClick={() => setOpen((v) => !v)}>
-          {open ? 'Show less' : 'Show more'}
+          {open ? t('Show less') : t('Show more')}
         </button>
       )}
     </div>
@@ -31,8 +32,8 @@ export function ExpandableText({
 /** The terminal's last screen, kept behind a disclosure after its session closed. */
 export function LastScreen({ text }: { text: string }) {
   return (
-    <section className="run-outcome" aria-label="Last terminal screen">
-      <Disclosure label="Last terminal screen">
+    <section className="run-outcome" aria-label={t('Last terminal screen')}>
+      <Disclosure label={t('Last terminal screen')}>
         <pre className="run-outcome-screen mono">{text}</pre>
       </Disclosure>
     </section>
@@ -97,11 +98,17 @@ export function conflictEventInfo(type: string, payload: unknown): ConflictEvent
   const message = readNonEmptyString(rec.message);
 
   if (type === 'conflict_auto_resolved') {
-    const countLabel = files.length > 0 ? ` in ${files.length} ${files.length === 1 ? 'file' : 'files'}` : '';
+    const countLabel =
+      files.length > 0
+        ? files.length === 1
+          ? t(' in {count} file', { count: files.length })
+          : t(' in {count} files', { count: files.length })
+        : '';
     const shaLabel = commitSha ? ` (${commitSha.slice(0, 7)})` : '';
     return {
       type,
-      summary: message ?? `Auto-resolved additive conflicts${countLabel}${shaLabel}`,
+      summary:
+        message ?? t('Auto-resolved additive conflicts{countLabel}{shaLabel}', { countLabel, shaLabel }),
       files,
       unresolved,
       commitSha,
@@ -114,8 +121,10 @@ export function conflictEventInfo(type: string, payload: unknown): ConflictEvent
   if (type === 'conflict_heal_failed') {
     const fallback =
       files.length > 0
-        ? `Could not auto-resolve ${files.length} ${files.length === 1 ? 'file' : 'files'}`
-        : 'Could not auto-resolve merge conflicts';
+        ? files.length === 1
+          ? t('Could not auto-resolve {count} file', { count: files.length })
+          : t('Could not auto-resolve {count} files', { count: files.length })
+        : t('Could not auto-resolve merge conflicts');
     return {
       type,
       summary: message ?? fallback,
@@ -130,12 +139,14 @@ export function conflictEventInfo(type: string, payload: unknown): ConflictEvent
 
   const countLabel =
     files.length > 0
-      ? ` for ${files.length} ${files.length === 1 ? 'conflicted file' : 'conflicted files'}`
+      ? files.length === 1
+        ? t(' for {count} conflicted file', { count: files.length })
+        : t(' for {count} conflicted files', { count: files.length })
       : '';
   const headLabel = mainHead ? ` against ${mainHead.slice(0, 7)}` : '';
   return {
     type,
-    summary: message ?? `Started resolver run${countLabel}${headLabel}`,
+    summary: message ?? t('Started resolver run{countLabel}{headLabel}', { countLabel, headLabel }),
     files,
     unresolved,
     commitSha,
@@ -153,12 +164,12 @@ export function ConflictEventDetail({ info }: { info: ConflictEventInfo }) {
     <div className="conflict-event-detail">
       <p className="event-detail mono">{info.summary}</p>
       {info.files.length > 0 && (
-        <ul className="conflict-event-files mono small" aria-label="Conflicted files">
+        <ul className="conflict-event-files mono small" aria-label={t('Conflicted files')}>
           {info.files.map((file) => (
             <li key={file} className="conflict-event-file">
               <code>{file}</code>
               {showPartialUnresolved && unresolvedSet.has(file) && (
-                <span className="muted"> (unresolved)</span>
+                <span className="muted"> {t('(unresolved)')}</span>
               )}
             </li>
           ))}

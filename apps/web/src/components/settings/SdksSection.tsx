@@ -1,6 +1,7 @@
 import { useToolchainStatus } from '../../hooks/useSettingsQueries';
 import { SectionState } from '../SectionState';
 import { SdkToolchainPanel } from '../SdkToolchainPanel';
+import { t } from '../../i18n';
 
 /** Languages and platform kits that projects build with. */
 export function SdksSection() {
@@ -11,9 +12,9 @@ export function SdksSection() {
       loading={loading}
       error={error}
       onRetry={refresh}
-      loadingText="Loading project SDKs…"
-      emptyText="No project SDKs are known."
-      errorPrefix="Could not load project SDKs"
+      loadingText={t('Loading project SDKs…')}
+      emptyText={t('No project SDKs are known.')}
+      errorPrefix={t('Could not load project SDKs')}
     />
   );
 }

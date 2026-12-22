@@ -4,6 +4,7 @@ import { Link } from 'wouter';
 import { usePageProjectId } from '../hooks/pageProject';
 import { pageInside, PROJECT_PAGES, projectPath } from '../projectPaths';
 import { NeedsYouCount, RunningCount } from './AppSidebar';
+import { t } from '../i18n';
 
 /** The sidebar's four destinations as a bar at the bottom of a phone screen. */
 export function PhoneTabBar({
@@ -17,17 +18,17 @@ export function PhoneTabBar({
 }) {
   const current = (on: boolean) => (on ? 'page' : undefined);
   return (
-    <nav className="phone-tabs" aria-label="Main">
+    <nav className="phone-tabs" aria-label={t('Main')}>
       <Link href="/" aria-current={current(location === '/')}>
         <House className="icon" aria-hidden />
         <span>
-          Home <NeedsYouCount count={needsYou} />
+          {t('Home')} <NeedsYouCount count={needsYou} />
         </span>
       </Link>
       <Link href="/running" aria-current={current(location === '/running')}>
         <Activity className="icon" aria-hidden />
         <span>
-          Running <RunningCount count={running} />
+          {t('Running')} <RunningCount count={running} />
         </span>
       </Link>
       <Link
@@ -35,11 +36,11 @@ export function PhoneTabBar({
         aria-current={current(location.startsWith('/projects') || location.startsWith('/runs/'))}
       >
         <FolderGit2 className="icon" aria-hidden />
-        Projects
+        {t('Projects')}
       </Link>
       <Link href="/settings" aria-current={current(location === '/settings')}>
         <Settings className="icon" aria-hidden />
-        Settings
+        {t('Settings')}
       </Link>
     </nav>
   );
@@ -61,7 +62,7 @@ export function PhoneProjectNav({ location, projects }: { location: string; proj
             href={href}
             aria-current={location === href ? 'page' : page.id === inside ? 'true' : undefined}
           >
-            {page.id === 'settings' ? 'Settings' : page.label}
+            {page.id === 'settings' ? t('Settings') : page.label}
           </Link>
         );
       })}

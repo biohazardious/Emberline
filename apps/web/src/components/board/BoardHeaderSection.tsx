@@ -12,6 +12,7 @@ import { PageHeader } from '../ui/PageHeader';
 import { SearchInput } from '../ui/SearchInput';
 import { Switch } from '../ui/Switch';
 import type { BoardCtx } from './boardMeta';
+import { t, tx } from '../../i18n';
 
 export function BoardHeaderSection({ ctx }: { ctx: BoardCtx }) {
   const { projectId, project, tickets, canSeed, bulkSelection, patchTicket, setError } = ctx;
@@ -37,8 +38,8 @@ export function BoardHeaderSection({ ctx }: { ctx: BoardCtx }) {
   if (total > 0) {
     items.push({
       id: 'board-select-mode',
-      label: bulkSelection.active ? 'Stop selecting' : 'Select tasks',
-      description: 'Move, prioritise or delete several at once',
+      label: bulkSelection.active ? t('Stop selecting') : t('Select tasks'),
+      description: t('Move, prioritise or delete several at once'),
       icon: <ListChecks className="icon" aria-hidden />,
       onSelect: () => bulkSelection.setActive(!bulkSelection.active),
     });
@@ -47,13 +48,13 @@ export function BoardHeaderSection({ ctx }: { ctx: BoardCtx }) {
     items.push(
       {
         id: 'import-issues',
-        label: 'Import issues',
+        label: t('Import issues'),
         icon: <FolderGit2 className="icon" aria-hidden />,
         onSelect: ctx.openImport,
       },
       ...(['csv', 'json'] as const).map((format) => ({
         id: `export-${format}`,
-        label: `Export ${format.toUpperCase()}`,
+        label: t('Export {format}', { format: format.toUpperCase() }),
         icon: <Download className="icon" aria-hidden />,
         onSelect: () => setExportFormat(format),
       })),
@@ -62,7 +63,7 @@ export function BoardHeaderSection({ ctx }: { ctx: BoardCtx }) {
   if (canSeed) {
     items.push({
       id: 'seed-backlog',
-      label: seeding ? 'Adding…' : 'Add starter tasks',
+      label: seeding ? t('Adding…') : t('Add starter tasks'),
       icon: <Sparkles className="icon" aria-hidden />,
       disabled: seeding,
       onSelect: () => void seedTickets(),
@@ -72,7 +73,7 @@ export function BoardHeaderSection({ ctx }: { ctx: BoardCtx }) {
   return (
     <PageHeader
       className="board-header"
-      title="Board"
+      title={t('Board')}
       actions={
         <>
           <button
@@ -80,9 +81,9 @@ export function BoardHeaderSection({ ctx }: { ctx: BoardCtx }) {
             className="btn btn-sm btn-primary phone-only"
             onClick={() => newTask({ projectId })}
           >
-            New task
+            {t('New task')}
           </button>
-          {items.length > 0 && <MoreMenu items={items} ariaLabel="Board actions" />}
+          {items.length > 0 && <MoreMenu items={items} ariaLabel={t('Board actions')} />}
         </>
       }
     >
@@ -91,8 +92,8 @@ export function BoardHeaderSection({ ctx }: { ctx: BoardCtx }) {
           <SearchInput
             id="board-search"
             className="board-search"
-            ariaLabel="Filter tasks"
-            placeholder="Filter by text, status, persona or priority"
+            ariaLabel={t('Filter tasks')}
+            placeholder={t('Filter by text, status, persona or priority')}
             value={ctx.filter}
             onChange={ctx.updateFilter}
           />
@@ -100,8 +101,10 @@ export function BoardHeaderSection({ ctx }: { ctx: BoardCtx }) {
         {tickets && (
           <span className="muted board-total" role="status">
             {ctx.filterActive
-              ? `${ctx.filteredCount} of ${total} tasks`
-              : `${total} ${total === 1 ? 'task' : 'tasks'}`}
+              ? t('{filteredCount} of {total} tasks', { filteredCount: ctx.filteredCount, total })
+              : total === 1
+                ? t('{total} task', { total })
+                : t('{total} tasks', { total })}
           </span>
         )}
         <AutoStartSwitch projectId={projectId} onError={setError} />
@@ -133,7 +136,9 @@ function AutoStartSwitch({
   if (!state.available) {
     return (
       <p className="board-auto-start muted">
-        Automatic starts are off in <Link href="/settings?tab=checks">Settings</Link>.
+        {tx('Automatic starts are off in <link>Settings</link>.', {
+          link: <Link href="/settings?tab=checks" />,
+        })}
       </p>
     );
   }
@@ -155,7 +160,7 @@ function AutoStartSwitch({
         checked={state.enabled}
         disabled={busy}
         onChange={(enabled) => void change(enabled)}
-        label="Start ready tasks automatically"
+        label={t('Start ready tasks automatically')}
       />
     </div>
   );

@@ -1,5 +1,6 @@
 import { NEEDS_PERSON_INPUT, type Run, type RunRecovery, type RecoverySuggestion } from '@emberline/protocol';
 import { runPath } from './projectPaths';
+import { t } from './i18n';
 
 /** Pure helpers of the held-run recovery block (components/HoldRecovery.tsx). */
 
@@ -16,22 +17,22 @@ export const initialAnswerText = (s: RecoverySuggestion): string =>
 
 /** Where a recovery prompt went, as a short note. */
 export const deliveryNote = (delivery: 'session' | 'successor'): string =>
-  delivery === 'session' ? 'Sent to the agent' : 'Continuing in a new run on the same branch';
+  delivery === 'session' ? t('Sent to the agent') : t('Continuing in a new run on the same branch');
 
-const NO_PROMPT = "This run can't take a prompt any more. Start a new run or discard the ticket.";
-const STOPPED = "This run was stopped, so it can't take a prompt. Start a new run or discard the ticket.";
+const NO_PROMPT = t("This run can't take a prompt any more. Start a new run or discard the ticket.");
+const STOPPED = t("This run was stopped, so it can't take a prompt. Start a new run or discard the ticket.");
 /** Core's `agent_removed` refusal: an old run on Gemini CLI, which Emberline no longer runs. */
-export const AGENT_REMOVED_TEXT = 'Gemini CLI is no longer supported. Hand this run off to another agent.';
+export const AGENT_REMOVED_TEXT = t('Gemini CLI is no longer supported. Hand this run off to another agent.');
 
 /** Plain text for a `/recover` refusal; other codes (route checks) keep the server's message. */
 export function recoverErrorText(code: string, message: string): string {
   switch (code) {
     case 'not_held':
-      return 'This ticket is no longer held.';
+      return t('This ticket is no longer held.');
     case 'run_busy':
-      return 'The agent is working; try again when it stops.';
+      return t('The agent is working; try again when it stops.');
     case 'worktree_missing':
-      return "This run's worktree was removed; start a new run.";
+      return t("This run's worktree was removed; start a new run.");
     case 'run_stopped_by_you':
       return STOPPED;
     case 'no_session':
@@ -80,7 +81,9 @@ function shellWord(value: string): string {
 }
 
 export function shortFileList(files: readonly string[]): string {
-  return files.length > 3 ? `${files.slice(0, 3).join(', ')} and ${files.length - 3} more` : files.join(', ');
+  return files.length > 3
+    ? t('{files} and {count} more', { files: files.slice(0, 3).join(', '), count: files.length - 3 })
+    : files.join(', ');
 }
 
 /** Link target for core's in-flight `wait_for_agent` / `wait_for_resolver` recovery items, or null. */
@@ -118,15 +121,18 @@ export function buildManualConflictRecovery(
 
   return {
     hold: 'merge_failed',
-    label: 'Merge failed',
-    why: `the merge into ${mainBranch} conflicted: ${shortFileList(files)}`,
+    label: t('Merge failed'),
+    why: t('the merge into {mainBranch} conflicted: {shortFileList}', {
+      mainBranch,
+      shortFileList: shortFileList(files),
+    }),
     delivery: canDeliver ? 'session' : 'none',
     suggestions: [
       {
         id: 'resolve_conflicts',
         kind: 'prompt',
-        label: 'Resolve and merge',
-        detail: `Ask the agent to merge ${mainBranch} and resolve ${plural}.`,
+        label: t('Resolve and merge'),
+        detail: t('Ask the agent to merge {mainBranch} and resolve {plural}.', { mainBranch, plural }),
         prompt: `Merge ${mainBranch} into your branch (git merge ${mainBranch}), resolve the conflicts in: ${files.join(', ')} keeping the intent of both changes, run the project's checks, commit, and finish.`,
         files,
         commands: [],
@@ -134,8 +140,10 @@ export function buildManualConflictRecovery(
       {
         id: 'discard',
         kind: 'discard',
-        label: 'Discard this work',
-        detail: `Move ${fallback.ticketKey ?? 'the ticket'} to Done without merging; the branch is kept until the next cleanup.`,
+        label: t('Discard this work'),
+        detail: t('Move {ticketKey} to Done without merging; the branch is kept until the next cleanup.', {
+          ticketKey: fallback.ticketKey ?? t('the ticket'),
+        }),
         prompt: null,
         files: [],
         commands: [],
@@ -143,8 +151,11 @@ export function buildManualConflictRecovery(
       {
         id: 'resolve_by_hand',
         kind: 'manual',
-        label: 'Resolve by hand',
-        detail: `Merge ${mainBranch} into the run's branch in its worktree, fix the conflicts, then commit.`,
+        label: t('Resolve by hand'),
+        detail: t(
+          "Merge {mainBranch} into the run's branch in its worktree, fix the conflicts, then commit.",
+          { mainBranch },
+        ),
         prompt: null,
         files,
         commands,

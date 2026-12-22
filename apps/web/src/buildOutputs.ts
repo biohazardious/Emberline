@@ -1,28 +1,29 @@
 import type { ProjectBuildOutput } from '@emberline/protocol';
+import { t } from './i18n';
 
 const KIND_BY_EXTENSION: Record<string, string> = {
-  '.apk': 'Android app',
-  '.aab': 'Android app',
-  '.ipa': 'Installer',
-  '.appimage': 'Installer',
-  '.deb': 'Installer',
-  '.rpm': 'Installer',
-  '.snap': 'Installer',
-  '.flatpak': 'Installer',
-  '.exe': 'Installer',
-  '.msi': 'Installer',
-  '.dmg': 'Installer',
-  '.pkg': 'Installer',
-  '.elf': 'Firmware',
-  '.hex': 'Firmware',
-  '.uf2': 'Firmware',
-  '.bin': 'Firmware',
+  '.apk': t('Android app'),
+  '.aab': t('Android app'),
+  '.ipa': t('Installer'),
+  '.appimage': t('Installer'),
+  '.deb': t('Installer'),
+  '.rpm': t('Installer'),
+  '.snap': t('Installer'),
+  '.flatpak': t('Installer'),
+  '.exe': t('Installer'),
+  '.msi': t('Installer'),
+  '.dmg': t('Installer'),
+  '.pkg': t('Installer'),
+  '.elf': t('Firmware'),
+  '.hex': t('Firmware'),
+  '.uf2': t('Firmware'),
+  '.bin': t('Firmware'),
 };
 
 /** What a file is, from its extension. */
 export function outputKind(name: string): string {
   const dot = name.lastIndexOf('.');
-  return (dot < 0 ? undefined : KIND_BY_EXTENSION[name.slice(dot).toLowerCase()]) ?? 'Other';
+  return (dot < 0 ? undefined : KIND_BY_EXTENSION[name.slice(dot).toLowerCase()]) ?? t('Other');
 }
 
 export function formatBytes(bytes: number): string {

@@ -8,29 +8,30 @@ import {
   type WizardSource,
   type WizardState,
 } from './wizardLogic';
+import { t } from '../../i18n';
 
 export function stepGuidance(step: StepId, source: WizardSource | null): string {
   switch (step) {
     case 'start':
-      return 'Choose whether to create a new project or import an existing repository.';
+      return t('Choose whether to create a new project or import an existing repository.');
     case 'type':
-      return 'Name the project, pick a preset and describe the product vision.';
+      return t('Name the project, pick a preset and describe the product vision.');
     case 'repo':
       return source === 'import_folder'
-        ? 'Pick a git repository in the workspaces directory.'
-        : 'Enter the repository URL and branch to clone.';
+        ? t('Pick a git repository in the workspaces directory.')
+        : t('Enter the repository URL and branch to clone.');
     case 'import':
       return source === 'import_folder'
-        ? 'Inspecting repository files.'
-        : 'Clone the repository and inspect its stack.';
+        ? t('Inspecting repository files.')
+        : t('Clone the repository and inspect its stack.');
     case 'stack':
       return source === 'import_url' || source === 'import_folder'
-        ? 'Review detected stack choices.'
-        : 'Adjust stack choices for the project.';
+        ? t('Review detected stack choices.')
+        : t('Adjust stack choices for the project.');
     case 'factory':
-      return 'Configure quality gates and startup mode.';
+      return t('Configure quality gates and startup mode.');
     case 'summary':
-      return 'Review what will be created before finishing.';
+      return t('Review what will be created before finishing.');
   }
 }
 
@@ -52,14 +53,18 @@ export function WizardTopBar({
   return (
     <header className="wizard-top">
       <div className="wizard-top-title">
-        <h2 id="wizard-title">New project</h2>
+        <h2 id="wizard-title">{t('New project')}</h2>
         {!done && (
           <span className="wizard-top-step muted small">
-            Step {index + 1} of {total}: {stepLabel(step, source)}
+            {t('Step {index} of {total}: {stepLabel}', {
+              index: index + 1,
+              total,
+              stepLabel: stepLabel(step, source),
+            })}
           </span>
         )}
       </div>
-      <button id="wizard-close" type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
+      <button id="wizard-close" type="button" className="icon-btn" aria-label={t('Close')} onClick={onClose}>
         <X className="icon" aria-hidden />
       </button>
     </header>
@@ -78,7 +83,7 @@ export function WizardRail({
   onSelectStep: (step: StepId) => void;
 }) {
   return (
-    <nav className="wizard-rail" aria-label="Wizard steps">
+    <nav className="wizard-rail" aria-label={t('Wizard steps')}>
       <ol>
         {steps.map((step, i) => {
           const current = step === state.step;
@@ -96,7 +101,7 @@ export function WizardRail({
                   {complete ? <Check className="icon" /> : i + 1}
                 </span>
                 <span>{stepLabel(step, state.source)}</span>
-                {complete && <span className="sr-only"> (done)</span>}
+                {complete && <span className="sr-only"> {t('(done)')}</span>}
               </button>
             </li>
           );
@@ -120,14 +125,14 @@ export function WizardDoneView({
   return (
     <div className="wizard-step">
       <h3 className="wizard-step-title" tabIndex={-1} ref={headingRef}>
-        {name} was created
+        {t('{name} was created', { name })}
       </h3>
       <p className="banner banner-warn" role="alert">
         {warning}
       </p>
       <div className="actions">
         <button type="button" className="btn btn-primary" data-autofocus="" onClick={onClose}>
-          Close
+          {t('Close')}
         </button>
       </div>
     </div>
@@ -167,15 +172,15 @@ export function WizardFooter({
         <div className="wizard-confirm" role="alert">
           <span className="small">
             {importProjectId !== null
-              ? 'Close the wizard? The imported project stays in your list, without Emberline files.'
-              : 'Discard this project setup? You can restore it the next time you open the wizard.'}
+              ? t('Close the wizard? The imported project stays in your list, without Emberline files.')
+              : t('Discard this project setup? You can restore it the next time you open the wizard.')}
           </span>
           <div className="actions">
             <button type="button" className="btn btn-sm" onClick={onConfirmClose}>
-              {importProjectId !== null ? 'Close' : 'Discard'}
+              {importProjectId !== null ? t('Close') : t('Discard')}
             </button>
             <button type="button" className="btn btn-sm btn-primary" autoFocus onClick={onKeepEditing}>
-              Keep editing
+              {t('Keep editing')}
             </button>
           </div>
         </div>
@@ -191,7 +196,7 @@ export function WizardFooter({
           </p>
           <div className="wizard-foot-actions">
             <button type="button" className="btn" disabled={busy !== null || back === null} onClick={onBack}>
-              Back
+              {t('Back')}
             </button>
             <button
               type="button"

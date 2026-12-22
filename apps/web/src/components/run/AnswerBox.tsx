@@ -9,6 +9,7 @@ import { statusDetail } from '../../runStatus';
 import { droppedFiles } from '../wizard/materials';
 import { MaterialList } from '../wizard/MaterialList';
 import { useAnswer } from './useAnswer';
+import { t } from '../../i18n';
 
 /** What the agent asks with its own options, and a box for another answer with files. */
 export function AnswerBox({
@@ -26,7 +27,7 @@ export function AnswerBox({
   const state = useAnswer({ run, onSent: () => refreshAfterAnswer(client, run.id) });
   const { question, onFill } = state;
   const permission = (question?.kind ?? run.status.reason) === 'permission';
-  const text = question?.text || statusDetail(run.status) || 'The agent did not say what it needs.';
+  const text = question?.text || statusDetail(run.status) || t('The agent did not say what it needs.');
 
   const fill = useRef(onFill);
   fill.current = onFill;
@@ -43,7 +44,7 @@ export function AnswerBox({
     <div className="ask">
       {!hasOwnText && <p className={`ask-text${question?.source === 'screen' ? ' mono' : ''}`}>{text}</p>}
       {question && question.options.length > 0 && (
-        <div className="ask-row" role="group" aria-label="Options the agent offered">
+        <div className="ask-row" role="group" aria-label={t('Options the agent offered')}>
           {question.options.map((option, i) => (
             <button
               key={`${i}-${option.label}`}
@@ -64,10 +65,10 @@ export function AnswerBox({
           <p className="ask-row">
             {run.terminalId ? (
               <Link href={runPath(run.id, 'terminal')} className="btn btn-sm">
-                Answer in the terminal
+                {t('Answer in the terminal')}
               </Link>
             ) : (
-              <span className="muted">This prompt is answered in the agent&apos;s terminal.</span>
+              <span className="muted">{t("This prompt is answered in the agent's terminal.")}</span>
             )}
           </p>
         )
@@ -86,9 +87,9 @@ export function AnswerBox({
               className="input"
               rows={1}
               maxLength={20_000}
-              aria-label="Your answer"
+              aria-label={t('Your answer')}
               title={(question && pickerNote(question)) ?? undefined}
-              placeholder={question?.options.length ? 'Write another answer' : 'Write your answer'}
+              placeholder={question?.options.length ? t('Write another answer') : t('Write your answer')}
               value={state.text}
               onChange={(e) => state.onText(e.target.value)}
               onKeyDown={(e) => {
@@ -103,10 +104,10 @@ export function AnswerBox({
               className="btn btn-sm btn-primary"
               disabled={!canSend(state.text, state.files, state.busy)}
             >
-              {state.busy ? 'Sending…' : 'Send'}
+              {state.busy ? t('Sending…') : t('Send')}
             </button>
             <label className="btn btn-sm btn-ghost wizard-file">
-              <Paperclip className="icon" aria-hidden /> Attach files
+              <Paperclip className="icon" aria-hidden /> {t('Attach files')}
               <input
                 type="file"
                 className="wizard-file-input"
@@ -126,7 +127,7 @@ export function AnswerBox({
                 disabled={state.suggesting || state.busy}
                 onClick={state.onSuggest}
               >
-                {state.suggesting ? 'Suggesting…' : 'Suggest an answer'}
+                {state.suggesting ? t('Suggesting…') : t('Suggest an answer')}
               </button>
             )}
           </div>
@@ -135,12 +136,12 @@ export function AnswerBox({
       )}
       {state.confirmReplace && (
         <div className="ask-row" role="alert">
-          <span>Replace what you wrote?</span>
+          <span>{t('Replace what you wrote?')}</span>
           <button type="button" className="btn btn-sm" onClick={state.onReplace}>
-            Replace
+            {t('Replace')}
           </button>
           <button type="button" className="btn btn-sm" onClick={state.onKeepAnswer}>
-            Keep mine
+            {t('Keep mine')}
           </button>
         </div>
       )}

@@ -6,6 +6,7 @@ import { api } from '../api';
 import { unfinishedImport, unfinishedImportUrl } from '../sshKeys';
 import './project-settings-ux.css';
 import { ImportProgress } from './wizard/ImportProgress';
+import { t, tx } from '../i18n';
 
 /**
  * Whether `project` is an import left unfinished (it waits for its own key, or its ssh clone
@@ -53,17 +54,17 @@ export function ImportRecovery({ project }: { project: Project }) {
   if (done)
     return (
       <p className="banner banner-ok" role="status">
-        The repository is cloned.
+        {t('The repository is cloned.')}
       </p>
     );
   if (!shown) return null;
   return (
     <section className="import-recovery" aria-labelledby="import-recovery-title">
-      <h4 id="import-recovery-title">The import is not finished</h4>
+      <h4 id="import-recovery-title">{t('The import is not finished')}</h4>
       <p className="muted small">
         {shownAs === 'awaiting_key'
-          ? 'Waiting for this project’s SSH key on the repository.'
-          : 'Clone failed. Retry or remove the project.'}
+          ? t('Waiting for this project’s SSH key on the repository.')
+          : t('Clone failed. Retry or remove the project.')}
       </p>
       <ImportProgress
         source="import_url"
@@ -75,9 +76,14 @@ export function ImportRecovery({ project }: { project: Project }) {
           ...(keys.data?.choice === 'own' ? { sshKeyChoice: 'own' as const } : {}),
         }}
         keepProject
-        confirmCancel={`Remove ${project.name}? Its folder goes too${
-          keys.data?.key ? ", with its own SSH key (remove it from the repository's deploy keys too)" : ''
-        }.`}
+        confirmCancel={
+          keys.data?.key
+            ? t(
+                "Remove {name}? Its folder goes too, with its own SSH key (remove it from the repository's deploy keys too).",
+                { name: project.name },
+              )
+            : t('Remove {name}? Its folder goes too.', { name: project.name })
+        }
         onDetected={() => {
           setDone(true);
           refreshProject();
@@ -101,11 +107,15 @@ export function UnfinishedImportNote({ project }: { project: Project }) {
   if (!state) return null;
   return (
     <div className="banner banner-warn" role="status">
-      The import of {project.name} is not finished:{' '}
       {state === 'awaiting_key'
-        ? 'its clone waits for its SSH key to be added to the repository.'
-        : 'its clone failed.'}{' '}
-      <Link href={`/projects/${project.id}/settings`}>Finish it in Project settings → Repository</Link>.
+        ? tx(
+            'The import of {name} is not finished: its clone waits for its SSH key to be added to the repository. <link>Finish it in Project settings → Repository</link>.',
+            { name: project.name, link: <Link href={`/projects/${project.id}/settings`} /> },
+          )
+        : tx(
+            'The import of {name} is not finished: its clone failed. <link>Finish it in Project settings → Repository</link>.',
+            { name: project.name, link: <Link href={`/projects/${project.id}/settings`} /> },
+          )}
     </div>
   );
 }

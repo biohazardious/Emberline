@@ -1,18 +1,19 @@
 import type { ReviewComment, ReviewCommentPriority, Run } from '@emberline/protocol';
 import { ApiRequestError } from './api';
+import { t } from './i18n';
 
 export const PRIORITY_ORDER: readonly ReviewCommentPriority[] = ['blocking', 'important', 'suggestion'];
 
 const PRIORITY_LABEL: Record<ReviewCommentPriority, string> = {
-  blocking: 'Blocking',
-  important: 'Important',
-  suggestion: 'Suggestion',
+  blocking: t('Blocking'),
+  important: t('Important'),
+  suggestion: t('Suggestion'),
 };
 const INTENT_LABEL: Record<ReviewComment['intent'], string> = {
-  fix: 'Fix',
-  change: 'Change',
-  question: 'Question',
-  approve: 'Approve',
+  fix: t('Fix'),
+  change: t('Change'),
+  question: t('Question'),
+  approve: t('Approve'),
 };
 
 export const INTENT_OPTIONS = (['fix', 'change', 'question', 'approve'] as const).map((value) => ({
@@ -27,8 +28,8 @@ export function commentBadges(c: ReviewComment): { intent: string; priority: str
 
 /** Where the comment sits now: the re-anchored line, the whole file, or the old line when outdated. */
 export function commentLocation(c: ReviewComment): string {
-  if (c.line === null) return 'Whole file';
-  if (c.outdated || c.currentLine === null) return `Outdated (was L${c.line})`;
+  if (c.line === null) return t('Whole file');
+  if (c.outdated || c.currentLine === null) return t('Outdated (was L{line})', { line: c.line });
   return `L${c.currentLine}`;
 }
 
@@ -73,7 +74,7 @@ export function requestSummary(comments: readonly ReviewComment[]): string {
     const n = comments.filter((c) => c.priority === priority).length;
     return n > 0 ? [`${n} ${priority === 'suggestion' && n !== 1 ? 'suggestions' : priority}`] : [];
   });
-  return parts.length > 0 ? parts.join(', ') : 'No comments to send';
+  return parts.length > 0 ? parts.join(', ') : t('No comments to send');
 }
 
 export type ViewedState = 'unviewed' | 'viewed' | 'changed';
@@ -96,7 +97,9 @@ export function reviewBlockedCount(error: unknown): number | null {
 }
 
 export function blockingMessage(count: number): string {
-  return `${count} blocking comment${count === 1 ? ' is' : 's are'} open`;
+  return count === 1
+    ? t('{count} blocking comment is open', { count })
+    : t('{count} blocking comments are open', { count });
 }
 
 /** The run's ticket when `error` is sync-worktree's 409 for a run whose worktree is gone, else null. */
@@ -122,8 +125,13 @@ export type Unmergeable = 'worktree_missing' | 'set_aside';
 /** The sentence for a merge that cannot happen at all (the Board's drop, the drawer's recovery block). */
 export function unmergeableText(why: Unmergeable, ticketKey: string): string {
   return why === 'set_aside'
-    ? `${ticketKey}'s run was set aside by Match origin: its work is based on the old history, so nothing was merged.`
-    : `The worktree of ${ticketKey}'s run is gone and its work isn't in main. Nothing was merged.`;
+    ? t(
+        "{ticketKey}'s run was set aside by Match origin: its work is based on the old history, so nothing was merged.",
+        { ticketKey },
+      )
+    : t("The worktree of {ticketKey}'s run is gone and its work isn't in main. Nothing was merged.", {
+        ticketKey,
+      });
 }
 
 /** Why `error` says the run's work cannot be merged at all, else null. */

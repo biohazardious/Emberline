@@ -38,6 +38,7 @@ import {
   signOut,
   storageProbe,
 } from './sessionKey';
+import { t } from './i18n';
 
 interface AuthContextValue {
   logout: () => Promise<void>;
@@ -83,12 +84,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   if (error) {
     return (
-      <AuthLayout title="Can't reach Emberline" subtitle="The core service did not answer.">
+      <AuthLayout title={t("Can't reach Emberline")} subtitle={t('The core service did not answer.')}>
         <p className="auth-error" role="alert">
           <TriangleAlert className="icon" aria-hidden /> {error}
         </p>
         <button id="retry-auth" className="btn btn-primary auth-submit" onClick={() => void refresh()}>
-          <RefreshCw className="icon" aria-hidden /> Try again
+          <RefreshCw className="icon" aria-hidden /> {t('Try again')}
         </button>
       </AuthLayout>
     );
@@ -103,23 +104,23 @@ export function AuthGate({ children }: { children: ReactNode }) {
 const FEATURES = [
   {
     icon: Bot,
-    title: 'Official CLI agents',
-    text: 'Claude Code, Antigravity, Codex, Copilot and Aider in a PTY.',
+    title: t('Official CLI agents'),
+    text: t('Claude Code, Antigravity, Codex, Copilot and Aider in a PTY.'),
   },
   {
     icon: GitMerge,
-    title: 'Isolated git worktrees',
-    text: 'Each run works on its own branch and merges after review.',
+    title: t('Isolated git worktrees'),
+    text: t('Each run works on its own branch and merges after review.'),
   },
   {
     icon: ShieldCheck,
-    title: 'Sandboxed runner',
-    text: 'Workspace code runs in the runner, never in core.',
+    title: t('Sandboxed runner'),
+    text: t('Workspace code runs in the runner, never in core.'),
   },
   {
     icon: Gauge,
-    title: 'Automatic limit waits',
-    text: 'Pauses on usage limits and resumes after the reset.',
+    title: t('Automatic limit waits'),
+    text: t('Pauses on usage limits and resumes after the reset.'),
   },
 ];
 
@@ -136,13 +137,13 @@ function AuthLayout({
     <>
       <SecurityBanner floating />
       <main className="auth-page">
-        <aside className="auth-brand" aria-label="About Emberline">
+        <aside className="auth-brand" aria-label={t('About Emberline')}>
           <div className="auth-brand-inner">
             <div className="auth-logo">
               <BrandLogo size={40} />
-              <span>Emberline</span>
+              <span>{t('Emberline')}</span>
             </div>
-            <p className="auth-tagline">Self-hosted AI coding factory.</p>
+            <p className="auth-tagline">{t('Self-hosted AI coding factory.')}</p>
             <ul className="auth-features">
               {FEATURES.map(({ icon: Icon, title: featureTitle, text }) => (
                 <li key={featureTitle}>
@@ -156,14 +157,14 @@ function AuthLayout({
                 </li>
               ))}
             </ul>
-            <p className="auth-footnote">Runs on your server with your own CLI subscriptions.</p>
+            <p className="auth-footnote">{t('Runs on your server with your own CLI subscriptions.')}</p>
           </div>
         </aside>
         <section className="auth-panel">
           <div className="auth-card">
             <div className="auth-card-logo">
               <BrandLogo size={30} />
-              <span>Emberline</span>
+              <span>{t('Emberline')}</span>
             </div>
             <header>
               <h1>{title}</h1>
@@ -227,7 +228,7 @@ export function PasswordField({
           type="button"
           className="password-toggle"
           onClick={() => setVisible((v) => !v)}
-          aria-label={visible ? 'Hide password' : 'Show password'}
+          aria-label={visible ? t('Hide password') : t('Show password')}
           aria-pressed={visible}
         >
           {visible ? <EyeOff className="icon" aria-hidden /> : <Eye className="icon" aria-hidden />}
@@ -235,7 +236,7 @@ export function PasswordField({
       </span>
       {capsLock && (
         <small className="field-warn" role="status">
-          <TriangleAlert className="icon" aria-hidden /> Caps Lock is on
+          <TriangleAlert className="icon" aria-hidden /> {t('Caps Lock is on')}
         </small>
       )}
       {hint && (
@@ -259,7 +260,7 @@ export function passwordScore(password: string): number {
   return Math.min(4, score);
 }
 
-const STRENGTH = ['Too short', 'Weak', 'Fair', 'Good', 'Strong'];
+const STRENGTH = [t('Too short'), t('Weak'), t('Fair'), t('Good'), t('Strong')];
 
 export function StrengthMeter({ password, id }: { password: string; id?: string }) {
   const score = passwordScore(password);
@@ -271,7 +272,7 @@ export function StrengthMeter({ password, id }: { password: string; id?: string 
         ))}
       </div>
       <span className="strength-label">
-        {password ? STRENGTH[score] : `At least ${MIN_PASSWORD_LENGTH} characters`}
+        {password ? STRENGTH[score] : t('At least {MIN_PASSWORD_LENGTH} characters', { MIN_PASSWORD_LENGTH })}
       </span>
     </div>
   );
@@ -321,7 +322,7 @@ function SetupForm({ onDone }: { onDone: () => Promise<void> }) {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (password !== confirm) return setError('The two passwords do not match.');
+    if (password !== confirm) return setError(t('The two passwords do not match.'));
     setBusy(true);
     setError(undefined);
     try {
@@ -334,7 +335,7 @@ function SetupForm({ onDone }: { onDone: () => Promise<void> }) {
     } catch (e) {
       setError(
         e instanceof ApiRequestError && e.status === 403
-          ? 'That setup token is not valid. Copy it again from the core log.'
+          ? t('That setup token is not valid. Copy it again from the core log.')
           : errorMessage(e),
       );
       setBusy(false);
@@ -342,7 +343,7 @@ function SetupForm({ onDone }: { onDone: () => Promise<void> }) {
   };
 
   return (
-    <AuthLayout title="Set up Emberline" subtitle="Claim this server and set the admin password.">
+    <AuthLayout title={t('Set up Emberline')} subtitle={t('Claim this server and set the admin password.')}>
       <form className="form auth-form" onSubmit={(e) => void submit(e)}>
         {/* Single-user app: a fixed username lets password managers file the credential. */}
         <input type="text" name="username" autoComplete="username" value="admin" readOnly hidden />
@@ -350,7 +351,7 @@ function SetupForm({ onDone }: { onDone: () => Promise<void> }) {
           <span className="auth-step-n">1</span>
           <div>
             <label className="field" htmlFor="setup-token">
-              <span>Setup token</span>
+              <span>{t('Setup token')}</span>
               <input
                 id="setup-token"
                 className="input mono"
@@ -360,13 +361,13 @@ function SetupForm({ onDone }: { onDone: () => Promise<void> }) {
                 autoFocus
                 value={setupToken}
                 onChange={(e) => setSetupToken(e.target.value)}
-                placeholder="Paste the token from the core log"
+                placeholder={t('Paste the token from the core log')}
               />
             </label>
-            <p className="auth-help">Read the one-time token from the core log:</p>
+            <p className="auth-help">{t('Read the one-time token from the core log:')}</p>
             <div className="auth-command">
-              <code>make logs | grep "setup token"</code>
-              <CopyButton text={'make logs | grep "setup token"'} label="Copy command" />
+              <code>{t('make logs | grep "setup token"')}</code>
+              <CopyButton text={t('make logs | grep "setup token"')} label={t('Copy command')} />
             </div>
           </div>
         </section>
@@ -376,7 +377,7 @@ function SetupForm({ onDone }: { onDone: () => Promise<void> }) {
           <div className="auth-step-body">
             <PasswordField
               id="setup-password"
-              label="Admin password"
+              label={t('Admin password')}
               value={password}
               onChange={(v) => {
                 setPassword(v);
@@ -389,27 +390,27 @@ function SetupForm({ onDone }: { onDone: () => Promise<void> }) {
             <StrengthMeter password={password} id="setup-strength" />
             <PasswordField
               id="setup-confirm"
-              label="Confirm password"
+              label={t('Confirm password')}
               value={confirm}
               onChange={setConfirm}
               autoComplete="new-password"
             />
             {mismatch && (
               <small className="field-warn" role="status">
-                The passwords do not match.
+                {t('The passwords do not match.')}
               </small>
             )}
             <button type="button" className="btn btn-ghost btn-sm auth-generate" onClick={generate}>
-              <WandSparkles className="icon" aria-hidden /> Generate password
+              <WandSparkles className="icon" aria-hidden /> {t('Generate password')}
             </button>
             {generated && (
               <div className="auth-generated" role="status">
                 <span>
-                  <KeyRound className="icon" aria-hidden /> Save this password now:
+                  <KeyRound className="icon" aria-hidden /> {t('Save this password now:')}
                 </span>
                 <div className="auth-command">
                   <code>{generated}</code>
-                  <CopyButton text={generated} label="Copy password" />
+                  <CopyButton text={generated} label={t('Copy password')} />
                 </div>
               </div>
             )}
@@ -428,10 +429,10 @@ function SetupForm({ onDone }: { onDone: () => Promise<void> }) {
         >
           {busy ? (
             <>
-              <LoaderCircle className="icon icon-spin" aria-hidden /> Saving…
+              <LoaderCircle className="icon icon-spin" aria-hidden /> {t('Saving…')}
             </>
           ) : (
-            'Save and continue'
+            t('Save and continue')
           )}
         </button>
       </form>
@@ -455,9 +456,11 @@ function LoginForm({ onDone, notice }: { onDone: () => Promise<void>; notice?: s
     } catch (e) {
       setError(
         e instanceof ApiRequestError && e.status === 401
-          ? 'That password is not correct.'
+          ? t('That password is not correct.')
           : e instanceof ApiRequestError && e.status === 429
-            ? `Too many attempts: ${e.message.replace(/^too many failed attempts, /, '')}.`
+            ? t('Too many attempts: {replace}.', {
+                replace: e.message.replace(/^too many failed attempts, /, ''),
+              })
             : errorMessage(e),
       );
       setBusy(false);
@@ -465,13 +468,13 @@ function LoginForm({ onDone, notice }: { onDone: () => Promise<void>; notice?: s
   };
 
   return (
-    <AuthLayout title="Sign in" subtitle="Enter the admin password.">
+    <AuthLayout title={t('Sign in')} subtitle={t('Enter the admin password.')}>
       <form className="form auth-form" onSubmit={(e) => void submit(e)}>
         {/* Single-user app: a fixed username lets password managers file the credential. */}
         <input type="text" name="username" autoComplete="username" value="admin" readOnly hidden />
         <PasswordField
           id="login-password"
-          label="Password"
+          label={t('Password')}
           value={password}
           onChange={setPassword}
           autoComplete="current-password"
@@ -480,7 +483,7 @@ function LoginForm({ onDone, notice }: { onDone: () => Promise<void>; notice?: s
         {notice && !error && (
           <p className="auth-notice" role="status">
             {/* "signed out: …" from core; shown as a sentence. */}
-            {notice.charAt(0).toUpperCase() + notice.slice(1)}. Sign in again.
+            {t('{charAt}. Sign in again.', { charAt: notice.charAt(0).toUpperCase() + notice.slice(1) })}
           </p>
         )}
         {error && (
@@ -491,10 +494,10 @@ function LoginForm({ onDone, notice }: { onDone: () => Promise<void>; notice?: s
         <button id="login-submit" className="btn btn-primary auth-submit" disabled={busy || !password}>
           {busy ? (
             <>
-              <LoaderCircle className="icon icon-spin" aria-hidden /> Signing in…
+              <LoaderCircle className="icon icon-spin" aria-hidden /> {t('Signing in…')}
             </>
           ) : (
-            'Sign in'
+            t('Sign in')
           )}
         </button>
         <button
@@ -503,16 +506,16 @@ function LoginForm({ onDone, notice }: { onDone: () => Promise<void>; notice?: s
           onClick={() => setShowReset((v) => !v)}
           aria-expanded={showReset}
         >
-          Reset password
+          {t('Reset password')}
         </button>
         {showReset && (
           <div className="auth-help-box">
-            <p>Run on the server, then reload this page:</p>
+            <p>{t('Run on the server, then reload this page:')}</p>
             <div className="auth-command">
-              <code>make reset-password</code>
-              <CopyButton text="make reset-password" label="Copy command" />
+              <code>{t('make reset-password')}</code>
+              <CopyButton text={t('make reset-password')} label={t('Copy command')} />
             </div>
-            <p>Clears the password and prints a new setup token; projects and runs are kept.</p>
+            <p>{t('Clears the password and prints a new setup token; projects and runs are kept.')}</p>
           </div>
         )}
       </form>

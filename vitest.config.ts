@@ -8,6 +8,7 @@ export default defineConfig({
     // Resolve workspace packages to source so tests never depend on a prior build.
     alias: [
       { find: /^@emberline\/protocol$/, replacement: r('./packages/protocol/src/index.ts') },
+      { find: /^@emberline\/protocol\/i18n\/tr$/, replacement: r('./packages/protocol/src/i18n/tr.ts') },
       { find: /^@emberline\/adapter-sdk$/, replacement: r('./packages/adapter-sdk/src/index.ts') },
       { find: /^@emberline\/adapter-claude$/, replacement: r('./packages/adapter-claude/src/index.ts') },
       {

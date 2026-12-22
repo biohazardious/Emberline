@@ -1,18 +1,19 @@
 import type { MergeCheckResult } from '@emberline/protocol';
 import { useState } from 'react';
+import { t } from '../../i18n';
 
 const NAMES: Record<MergeCheckResult['id'], string> = {
-  build: 'Build, lint and tests',
-  secrets: 'Secrets',
-  hygiene: 'Code hygiene',
-  critic: 'Review by another agent',
-  conflicts: 'Conflicts',
+  build: t('Build, lint and tests'),
+  secrets: t('Secrets'),
+  hygiene: t('Code hygiene'),
+  critic: t('Review by another agent'),
+  conflicts: t('Conflicts'),
 };
 const WORDS: Record<MergeCheckResult['state'], string> = {
-  passed: 'Passed',
-  failed: 'Failed',
-  off: 'Not checked',
-  pending: 'Not run',
+  passed: t('Passed'),
+  failed: t('Failed'),
+  off: t('Not checked'),
+  pending: t('Not run'),
 };
 
 /** One line for all checks: what failed, else how many passed. */
@@ -20,10 +21,14 @@ export function checksLine(checks: readonly MergeCheckResult[]): string {
   const failed = checks.filter((c) => c.state === 'failed');
   if (failed.length > 0)
     return failed.length === 1
-      ? `${NAMES[failed[0]!.id]} failed`
-      : `${failed.length} of ${checks.length} checks failed`;
+      ? t('{NAMES} failed', { NAMES: NAMES[failed[0]!.id] })
+      : t('{count} of {count2} checks failed', { count: failed.length, count2: checks.length });
   const passed = checks.filter((c) => c.state === 'passed').length;
-  return passed === 0 ? 'No checks ran' : `${passed} ${passed === 1 ? 'check' : 'checks'} passed`;
+  return passed === 0
+    ? t('No checks ran')
+    : passed === 1
+      ? t('{passed} check passed', { passed })
+      : t('{passed} checks passed', { passed });
 }
 
 interface Props {
@@ -55,7 +60,7 @@ export function CheckSummary({ checks, onFix }: Props) {
                   void onFix(check.fixPrompt!).finally(() => setAsking(false));
                 }}
               >
-                Ask the agent to fix it
+                {t('Ask the agent to fix it')}
               </button>
             )}
             {check.output &&

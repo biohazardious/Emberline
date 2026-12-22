@@ -9,6 +9,7 @@ import { PERSONA_BY_ID } from '../PersonaBadge';
 import { StatusLabel } from '../RunStatus';
 import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
 import { AgentChoice, agentChoiceText } from './AgentChoice';
+import { t } from '../../i18n';
 
 /** One planned task: what it is, who does it, and its run once it has one. */
 export function PlanItemRow({
@@ -40,7 +41,7 @@ export function PlanItemRow({
       : [
           {
             id: `plan-board-${item.id}`,
-            label: 'Add to the board',
+            label: t('Add to the board'),
             disabled: busy,
             onSelect: () => void plan.sendItems(item.id, [item.id], false),
           },
@@ -50,19 +51,19 @@ export function PlanItemRow({
       : [
           {
             id: `plan-agent-${item.id}`,
-            label: 'Choose agent and model',
+            label: t('Choose agent and model'),
             onSelect: () => setChoosing(true),
           },
         ]),
     {
       id: `plan-done-${item.id}`,
-      label: done ? 'Reopen' : 'Mark done',
+      label: done ? t('Reopen') : t('Mark done'),
       disabled: busy,
       onSelect: () => void plan.setDone(item, !done),
     },
     {
       id: `plan-remove-${item.id}`,
-      label: 'Remove from the plan',
+      label: t('Remove from the plan'),
       danger: true,
       disabled: busy,
       onSelect: () => void plan.removeItem(item.id),
@@ -89,13 +90,13 @@ export function PlanItemRow({
             type="button"
             className="btn btn-sm"
             disabled={busy}
-            aria-label={`Start ${item.title}`}
+            aria-label={t('Start {title}', { title: item.title })}
             onClick={() => void plan.sendItems(item.id, [item.id], true)}
           >
-            {plan.busy === item.id ? 'Starting…' : 'Start'}
+            {plan.busy === item.id ? t('Starting…') : t('Start')}
           </button>
         )}
-        <MoreMenu compact items={more} ariaLabel={`More for ${item.title}`} />
+        <MoreMenu compact items={more} ariaLabel={t('More for {title}', { title: item.title })} />
       </div>
       {choosing && (
         <AgentChoice

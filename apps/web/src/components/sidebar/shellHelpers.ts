@@ -5,6 +5,7 @@ import { isTyping } from '../../newTask';
 import { api, errorMessage } from '../../api';
 import { keptWorktreesSummary } from '../../gcSummary';
 import { toastError, toastInfo } from '../../toast';
+import { t } from '../../i18n';
 
 const THEME_STORAGE_KEY = 'emberline.theme';
 
@@ -43,7 +44,9 @@ export function useShellTheme(
       writeStorage(THEME_STORAGE_KEY, next);
       api<FactorySettings>('/api/factory/settings', 'PATCH', { theme: next })
         .then((saved) => queryClient.setQueryData(['api', '/api/factory/settings'], saved))
-        .catch((e: unknown) => toastError(`Could not save the theme: ${errorMessage(e)}`));
+        .catch((e: unknown) =>
+          toastError(t('Could not save the theme: {error}', { error: errorMessage(e) })),
+        );
     },
     [queryClient],
   );
@@ -71,9 +74,12 @@ export async function cleanupProjectWorktrees(project: Project): Promise<void> {
     );
     const kept = keptWorktreesSummary(res);
     if (kept && res.prunedWorktrees === 0) toastInfo(kept);
-    else toastInfo(kept ? `Finished worktrees cleaned up. ${kept}` : 'Finished worktrees cleaned up.');
+    else
+      toastInfo(
+        kept ? t('Finished worktrees cleaned up. {kept}', { kept }) : t('Finished worktrees cleaned up.'),
+      );
   } catch (e) {
-    toastError(`Cleanup failed: ${errorMessage(e)}`);
+    toastError(t('Cleanup failed: {error}', { error: errorMessage(e) }));
   }
 }
 

@@ -24,6 +24,7 @@ import {
 import { MonacoEditor } from './MonacoEditor';
 import './project-settings-ux.css';
 import { Disclosure } from './ui/Disclosure';
+import { t, tx } from '../i18n';
 
 /** Edits .emberline/worktree.yml: validated as you type, saved as one commit on main and approved. */
 export function WorktreeEditor({
@@ -132,7 +133,7 @@ export function WorktreeEditor({
       )}
       {checkError !== null && (
         <p className="banner banner-error" role="alert">
-          Could not check the file: {checkError}
+          {t('Could not check the file: {checkError}', { checkError })}
         </p>
       )}
       {failure && (
@@ -150,16 +151,17 @@ export function WorktreeEditor({
           </p>
           {failure.reload && (
             <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void reload()}>
-              {reloadWarned ? WORKTREE_RELOAD_DISCARD_LABEL : 'Reload'}
+              {reloadWarned ? WORKTREE_RELOAD_DISCARD_LABEL : t('Reload')}
             </button>
           )}
         </div>
       )}
-      <Disclosure label="Format reference">
+      <Disclosure label={t('Format reference')}>
         <p>
-          {WORKTREE_EDIT_HINT} Keys: <span className="mono">version: 1</span>,{' '}
-          <span className="mono">setup</span>, <span className="mono">services</span>,{' '}
-          <span className="mono">checks</span>.
+          {tx(
+            '{WORKTREE_EDIT_HINT} Keys: <span>version: 1</span>, <span>setup</span>, <span>services</span>, <span>checks</span>.',
+            { WORKTREE_EDIT_HINT, span: <span className="mono" /> },
+          )}
         </p>
       </Disclosure>
       <div className="actions">
@@ -171,10 +173,10 @@ export function WorktreeEditor({
           }
           onClick={() => void save()}
         >
-          {busy ? 'Saving…' : WORKTREE_SAVE_LABEL}
+          {busy ? t('Saving…') : WORKTREE_SAVE_LABEL}
         </button>
         <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onClose()}>
-          Cancel
+          {t('Cancel')}
         </button>
       </div>
     </div>

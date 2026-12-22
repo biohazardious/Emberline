@@ -3,6 +3,7 @@ import { Fragment, useState } from 'react';
 import { Link } from 'wouter';
 import { isPlainHttpOnNetwork } from '../plainHttp';
 import { bannerProjects, SSH_KEY_HREF } from '../sshKeys';
+import { t, tx } from '../i18n';
 
 const DISMISSED_KEY = 'emberline.plainHttpBannerDismissed';
 const SECURITY_URL = 'https://github.com/biohazardious/Emberline#security';
@@ -51,14 +52,13 @@ export function PlainHttpBanner({
       role="status"
     >
       <span>
-        You are using Emberline over plain HTTP on the network. Passwords and session cookies travel
-        unencrypted; use a VPN or a TLS reverse proxy.{' '}
-        <a href={SECURITY_URL} target="_blank" rel="noreferrer">
-          Security notes
-        </a>
+        {tx(
+          'You are using Emberline over plain HTTP on the network. Passwords and session cookies travel unencrypted; use a VPN or a TLS reverse proxy. <a>Security notes</a>',
+          { a: <a href={SECURITY_URL} target="_blank" rel="noreferrer" /> },
+        )}
       </span>
       <button className="btn btn-ghost btn-sm" onClick={onDismiss}>
-        Dismiss
+        {t('Dismiss')}
       </button>
     </div>
   );
@@ -73,11 +73,10 @@ export function RunnerNotSecuredBanner({ notSecured }: { notSecured: boolean | u
   return (
     <div className="banner banner-error security-banner" role="alert">
       <span>
-        <strong>Runner not secured.</strong> The runner&apos;s service does not run apart from the coding
-        agents, so an agent could reach it, and Emberline starts no agent and runs no command in the runner.
-        Restart the runner (<code>make up</code>, or <code>docker compose up -d</code>) and see why in its log
-        (<code>docker compose logs runner</code>). Agents that were already running keep running: you can
-        watch and stop them.
+        {tx(
+          "<strong>Runner not secured.</strong> The runner's service does not run apart from the coding agents, so an agent could reach it, and Emberline starts no agent and runs no command in the runner. Restart the runner (<code>make up</code>, or <code>docker compose up -d</code>) and see why in its log (<code>docker compose logs runner</code>). Agents that were already running keep running: you can watch and stop them.",
+          { strong: <strong />, code: <code /> },
+        )}
       </span>
     </div>
   );
@@ -92,15 +91,14 @@ export function OpsMissingBanner({ missing }: { missing: boolean | undefined }) 
   return (
     <div className="banner banner-error security-banner" role="alert">
       <span>
-        <strong>
-          Update the compose file: the <code>ops</code> service is missing.
-        </strong>{' '}
-        Emberline runs its own commands (git, merges, the Docker CLI) in it, and until it answers Emberline
-        starts no agent and runs no command. Agents that were already running keep running: you can watch and
-        stop them.{' '}
-        <a href={UPGRADE_NOTES_URL} target="_blank" rel="noreferrer">
-          Upgrade notes
-        </a>
+        {tx(
+          '<strong>Update the compose file: the <code>ops</code> service is missing.</strong> Emberline runs its own commands (git, merges, the Docker CLI) in it, and until it answers Emberline starts no agent and runs no command. Agents that were already running keep running: you can watch and stop them. <a>Upgrade notes</a>',
+          {
+            strong: <strong />,
+            code: <code />,
+            a: <a href={UPGRADE_NOTES_URL} target="_blank" rel="noreferrer" />,
+          },
+        )}
       </span>
     </div>
   );
@@ -111,9 +109,10 @@ export function RunnerNotAnsweringBanner({ problem }: { problem: string | null |
   if (problem !== 'not_answering') return null;
   return (
     <div className="banner banner-warn" role="status">
-      The runner has not answered for a while. See why with <code>docker compose logs runner</code>. A runner
-      started as another user (<code>user:</code> in the compose file) stops at once, and its log says so:
-      remove <code>user:</code> and start it again.
+      {tx(
+        'The runner has not answered for a while. See why with <code>docker compose logs runner</code>. A runner started as another user (<code>user:</code> in the compose file) stops at once, and its log says so: remove <code>user:</code> and start it again.',
+        { code: <code /> },
+      )}
     </div>
   );
 }
@@ -127,11 +126,10 @@ export function RunnerSecurityUpdateBanner({ outdated }: { outdated: boolean | u
   return (
     <div className="banner banner-error security-banner" role="alert">
       <span>
-        <strong>Security update required: update the runner image.</strong> Until it is updated, Emberline
-        starts no agent and runs no command in the runner (git, checks, merges, previews). From source, run{' '}
-        <code>make up</code>; with the published images,{' '}
-        <code>docker compose pull &amp;&amp; docker compose up -d</code>. Agents that were already running
-        keep running: you can watch and stop them.
+        {tx(
+          '<strong>Security update required: update the runner image.</strong> Until it is updated, Emberline starts no agent and runs no command in the runner (git, checks, merges, previews). From source, run <code>make up</code>; with the published images, <code>docker compose pull && docker compose up -d</code>. Agents that were already running keep running: you can watch and stop them.',
+          { strong: <strong />, code: <code /> },
+        )}
       </span>
     </div>
   );
@@ -146,22 +144,29 @@ export function SshKeyMissingBanner({ projects }: { projects: SshKeyMissingProje
   if (!projects || projects.length === 0) return null;
   const { shown, more } = bannerProjects(projects);
   const one = projects.length === 1;
+  const names = (
+    <>
+      {shown.map((p, i) => (
+        <Fragment key={p.projectId}>
+          {i > 0 && (i === shown.length - 1 && more === 0 ? t(' and ') : ', ')}
+          <Link href={`/projects/${p.projectId}/settings`}>{p.name}</Link>
+        </Fragment>
+      ))}
+      {more > 0 && t(' and {more} more', { more })}
+    </>
+  );
   return (
     <div className="banner banner-warn" role="status">
       <span>
-        <strong>SSH key missing.</strong>{' '}
-        {shown.map((p, i) => (
-          <Fragment key={p.projectId}>
-            {i > 0 && (i === shown.length - 1 && more === 0 ? ' and ' : ', ')}
-            <Link href={`/projects/${p.projectId}/settings`}>{p.name}</Link>
-          </Fragment>
-        ))}
-        {more > 0 && ` and ${more} more`}{' '}
         {one
-          ? 'reaches its repository over ssh, but the key it uses does not exist, so Refresh and pushes fail.'
-          : 'reach their repositories over ssh, but the keys they use do not exist, so Refresh and pushes fail.'}{' '}
-        Create a key in <Link href={SSH_KEY_HREF}>Settings → Git accounts</Link>, or in{' '}
-        {one ? "the project's" : "each project's"} settings.
+          ? tx(
+              "<strong>SSH key missing.</strong> {names} reaches its repository over ssh, but the key it uses does not exist, so Refresh and pushes fail. Create a key in <link>Settings → Git accounts</link>, or in the project's settings.",
+              { strong: <strong />, names, link: <Link href={SSH_KEY_HREF} /> },
+            )
+          : tx(
+              "<strong>SSH key missing.</strong> {names} reach their repositories over ssh, but the keys they use do not exist, so Refresh and pushes fail. Create a key in <link>Settings → Git accounts</link>, or in each project's settings.",
+              { strong: <strong />, names, link: <Link href={SSH_KEY_HREF} /> },
+            )}
       </span>
     </div>
   );

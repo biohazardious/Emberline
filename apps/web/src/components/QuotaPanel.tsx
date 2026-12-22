@@ -25,6 +25,7 @@ import {
 } from './quota/QuotaUsageDetails';
 import './settings/settings-panels.css';
 import { HelpHint } from './ui/HelpHint';
+import { t } from '../i18n';
 
 export { formatClaudePlanLabel, formatTokensCompact };
 
@@ -67,7 +68,9 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
           auth?.authenticated ?? (providerId === 'claude' ? Boolean(usage?.authenticated) : true),
         authLabel:
           auth?.label ??
-          (providerId === 'claude' ? formatClaudePlanLabel(usage) : `${entry.shortLabel} Ready`),
+          (providerId === 'claude'
+            ? formatClaudePlanLabel(usage)
+            : t('{shortLabel} Ready', { shortLabel: entry.shortLabel })),
       };
     });
   }, [settingsPoll.data, runs, usage]);
@@ -116,18 +119,21 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
   if (compact) {
     if (!window) return null;
     return (
-      <section id="quota-panel" className="quota quota-paused quota-compact" aria-label="Usage limits">
+      <section id="quota-panel" className="quota quota-paused quota-compact" aria-label={t('Usage limits')}>
         <div className="quota-main">
           <span className="quota-orb" aria-hidden="true" />
           <div className="quota-text">
-            <strong>Usage limit reached</strong>
+            <strong>{t('Usage limit reached')}</strong>
             <QuotaLanes windows={windows} compact />
           </div>
         </div>
 
         <div className="quota-side">
           <span className="quota-stat">
-            {scheduler.rateLimited} at a limit, {scheduler.queued} waiting
+            {t('{rateLimited} at a limit, {queued} waiting', {
+              rateLimited: scheduler.rateLimited,
+              queued: scheduler.queued,
+            })}
           </span>
         </div>
         {error && <p className="form-error quota-error">{error}</p>}
@@ -147,10 +153,10 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
         : p.providerId !== 'antigravity' && p.authenticated);
     const stateKind: 'paused' | 'ok' | 'unknown' = matching ? 'paused' : isKnownAvailable ? 'ok' : 'unknown';
     const stateText = matching
-      ? `Paused until ${clockShort(matching.resetsAt ?? matching.resumeAt)}`
+      ? t('Paused until {clockShort}', { clockShort: clockShort(matching.resetsAt ?? matching.resumeAt) })
       : stateKind === 'ok'
-        ? 'Available'
-        : 'Unknown';
+        ? t('Available')
+        : t('Unknown');
     return {
       provider: p,
       window: matching ?? null,
@@ -165,30 +171,54 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
     <section
       id="quota-panel"
       className={`quota quota-panel settings-panel ${window ? 'quota-paused' : 'quota-ok'}`}
-      aria-label="Usage limits"
+      aria-label={t('Usage limits')}
     >
       <header className="settings-panel-head">
         <div className="settings-panel-title-group">
           <div className="settings-panel-heading-row">
             <span className="quota-orb" aria-hidden="true" />
             <h2 id="quota-title" className="settings-own-title">
-              Usage limits
+              {t('Usage limits')}
             </h2>
-            <HelpHint topic="usage limits">
-              An agent that reaches the limit of its subscription waits until it resets and then goes on by
-              itself. Tasks at the same time counts all projects; tasks on your own model servers come on top.
+            <HelpHint topic={t('usage limits')}>
+              {t(
+                'An agent that reaches the limit of its subscription waits until it resets and then goes on by itself. Tasks at the same time counts all projects; tasks on your own model servers come on top.',
+              )}
             </HelpHint>
           </div>
           <p className="muted">
-            {scheduler.busy} of {scheduler.maxConcurrentRuns} places taken
-            {scheduler.queued > 0 ? `, ${scheduler.queued} waiting` : ''}
-            {scheduler.rateLimited > 0 ? `, ${scheduler.rateLimited} at a limit` : ''}.
+            {scheduler.queued > 0
+              ? scheduler.rateLimited > 0
+                ? t(
+                    '{busy} of {maxConcurrentRuns} places taken, {queued} waiting, {rateLimited} at a limit.',
+                    {
+                      busy: scheduler.busy,
+                      maxConcurrentRuns: scheduler.maxConcurrentRuns,
+                      queued: scheduler.queued,
+                      rateLimited: scheduler.rateLimited,
+                    },
+                  )
+                : t('{busy} of {maxConcurrentRuns} places taken, {queued} waiting.', {
+                    busy: scheduler.busy,
+                    maxConcurrentRuns: scheduler.maxConcurrentRuns,
+                    queued: scheduler.queued,
+                  })
+              : scheduler.rateLimited > 0
+                ? t('{busy} of {maxConcurrentRuns} places taken, {rateLimited} at a limit.', {
+                    busy: scheduler.busy,
+                    maxConcurrentRuns: scheduler.maxConcurrentRuns,
+                    rateLimited: scheduler.rateLimited,
+                  })
+                : t('{busy} of {maxConcurrentRuns} places taken.', {
+                    busy: scheduler.busy,
+                    maxConcurrentRuns: scheduler.maxConcurrentRuns,
+                  })}
           </p>
         </div>
 
         <div className="quota-side">
           <label className="quota-slots">
-            Tasks at the same time
+            {t('Tasks at the same time')}
             <select
               className="input"
               value={scheduler.maxConcurrentRuns}
@@ -215,12 +245,12 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
             onClick={() => void handleRefreshUsage()}
           >
             <RotateCw className="icon" aria-hidden="true" />
-            {refreshingUsage ? 'Refreshing…' : 'Refresh usage'}
+            {refreshingUsage ? t('Refreshing…') : t('Refresh usage')}
           </button>
         </div>
       </header>
 
-      <ul className="quota-lane-list" aria-label="Agents">
+      <ul className="quota-lane-list" aria-label={t('Agents')}>
         {lanes.map(({ provider: p, window: laneWindow, hasMeter, stateKind, stateText }) => (
           <li key={p.providerId} className="quota-lane-row">
             <div className="quota-lane-identity">
@@ -235,18 +265,32 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
                 <span className="quota-lane-meter">
                   <QuotaMeterBar percent={fivePct} />
                   <span>
-                    5 hours {usage.fiveHour ? `${fivePct}%` : '—'}
-                    {usage.fiveHour?.resetsAt ? `, ${resetText(usage.fiveHour.resetsAt, now)}` : ''}
+                    {usage.fiveHour
+                      ? usage.fiveHour.resetsAt
+                        ? t('5 hours {fivePct}%, {resetText}', {
+                            fivePct,
+                            resetText: resetText(usage.fiveHour.resetsAt, now),
+                          })
+                        : t('5 hours {fivePct}%', { fivePct })
+                      : t('5 hours —')}
                   </span>
                   <span className="muted">
-                    7 days {usage.sevenDay ? `${sevenPct}%` : '—'}
-                    {usage.sevenDay?.resetsAt ? `, ${resetText(usage.sevenDay.resetsAt, now)}` : ''}
+                    {usage.sevenDay
+                      ? usage.sevenDay.resetsAt
+                        ? t('7 days {sevenPct}%, {resetText}', {
+                            sevenPct,
+                            resetText: resetText(usage.sevenDay.resetsAt, now),
+                          })
+                        : t('7 days {sevenPct}%', { sevenPct })
+                      : t('7 days —')}
                   </span>
                 </span>
               )}
 
               {!hasMeter && laneWindow && (
-                <span className="muted">Resets in {formatCountdown(laneWindow.resumeAt, now)}</span>
+                <span className="muted">
+                  {t('Resets in {countdown}', { countdown: formatCountdown(laneWindow.resumeAt, now) })}
+                </span>
               )}
 
               {laneWindow?.message && (
@@ -259,11 +303,11 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
                 <button
                   type="button"
                   className="btn btn-sm btn-ghost"
-                  aria-label={`Resume ${laneLabel(laneWindow)} now`}
+                  aria-label={t('Resume {laneLabel} now', { laneLabel: laneLabel(laneWindow) })}
                   disabled={busy}
                   onClick={() => void resumeWindow(laneWindow)}
                 >
-                  Resume now
+                  {t('Resume now')}
                 </button>
               </div>
             )}

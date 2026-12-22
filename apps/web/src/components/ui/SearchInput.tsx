@@ -1,4 +1,5 @@
 import { Search, X } from 'lucide-react';
+import { t } from '../../i18n';
 
 export function SearchInput({
   id,
@@ -38,7 +39,7 @@ export function SearchInput({
         <button
           type="button"
           className="icon-btn search-field-clear"
-          aria-label={`Clear ${ariaLabel.toLowerCase()}`}
+          aria-label={t('Clear {ariaLabel}', { ariaLabel: ariaLabel.toLowerCase() })}
           onClick={() => onChange('')}
         >
           <X className="icon" aria-hidden />

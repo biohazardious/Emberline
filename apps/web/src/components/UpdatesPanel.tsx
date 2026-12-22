@@ -14,22 +14,23 @@ import './settings/settings-panels.css';
 import { Disclosure } from './ui/Disclosure';
 import { HelpHint } from './ui/HelpHint';
 import { Switch } from './ui/Switch';
+import { t } from '../i18n';
 
 const STATE_LABELS: Record<UpdateItemState, string> = {
-  up_to_date: 'Up to date',
-  update_available: 'Update available',
-  not_installed: 'Not installed',
-  pinned: 'Pinned',
-  bundled: 'Bundled',
-  unknown: 'Unknown',
-  error: 'Check failed',
+  up_to_date: t('Up to date'),
+  update_available: t('Update available'),
+  not_installed: t('Not installed'),
+  pinned: t('Pinned'),
+  bundled: t('Bundled'),
+  unknown: t('Unknown'),
+  error: t('Check failed'),
 };
 
 const KIND_TITLES: Record<UpdateItem['kind'], string> = {
   emberline: 'Emberline',
-  cli: 'Agent CLIs',
-  mcp: 'MCP servers',
-  bundled: 'Bundled',
+  cli: t('Agent CLIs'),
+  mcp: t('MCP servers'),
+  bundled: t('Bundled'),
 };
 
 /**
@@ -77,14 +78,14 @@ export function UpdatesPanel() {
     void act('token', async () => {
       apply(await api<UpdatesResponse>('/api/updates/config', 'PATCH', { githubToken: token.trim() }));
       setToken('');
-      setNotice('GitHub token saved.');
+      setNotice(t('GitHub token saved.'));
     });
   };
 
   const clearToken = () =>
     act('token', async () => {
       apply(await api<UpdatesResponse>('/api/updates/config', 'PATCH', { githubToken: null }));
-      setNotice('GitHub token removed.');
+      setNotice(t('GitHub token removed.'));
     });
 
   const updateCli = (item: UpdateItem) =>
@@ -99,14 +100,22 @@ export function UpdatesPanel() {
         return;
       }
       apply(await api<UpdatesResponse>('/api/updates/check', 'POST'));
-      setNotice(`${item.name} updated${res.tool.version ? ` (${res.tool.version})` : ''}.`);
+      setNotice(
+        res.tool.version
+          ? t('{name} updated ({version}).', { name: item.name, version: res.tool.version })
+          : t('{name} updated.', { name: item.name }),
+      );
     });
 
   const refreshMcp = (item: UpdateItem) =>
     act(item.id, async () => {
       if (!item.mcpId) return;
       apply(await api<UpdatesResponse>(`/api/updates/mcp/${encodeURIComponent(item.mcpId)}/refresh`, 'POST'));
-      setNotice(`${item.name}: the cached copy was removed; its next start downloads the latest version.`);
+      setNotice(
+        t('{name}: the cached copy was removed; its next start downloads the latest version.', {
+          name: item.name,
+        }),
+      );
     });
 
   const status = data?.status;
@@ -119,22 +128,29 @@ export function UpdatesPanel() {
       <header className="settings-panel-head">
         <div className="settings-panel-title-group">
           <div className="settings-panel-heading-row">
-            <h2 id="updates-title">Updates</h2>
+            <h2 id="updates-title">{t('Updates')}</h2>
             <HelpHint topic="updates">
-              Checks GitHub for Emberline releases, and npm or PyPI for the agent CLIs and the MCP servers run
-              through npx. Core restarts on upgrade; the runner restarts only when its image changes, which
-              stops running agents.
+              {t(
+                'Checks GitHub for Emberline releases, and npm or PyPI for the agent CLIs and the MCP servers run through npx. Core restarts on upgrade; the runner restarts only when its image changes, which stops running agents.',
+              )}
             </HelpHint>
           </div>
           <p className="muted">
-            Running v{status?.currentVersion ?? '—'},{' '}
-            {status?.checkedAt ? `checked ${new Date(status.checkedAt).toLocaleString()}` : 'not checked yet'}
-            .
+            {status?.checkedAt
+              ? t('Running v{currentVersion}, checked {value}.', {
+                  currentVersion: status?.currentVersion ?? '—',
+                  value: new Date(status.checkedAt).toLocaleString(),
+                })
+              : t('Running v{currentVersion}, not checked yet.', {
+                  currentVersion: status?.currentVersion ?? '—',
+                })}
           </p>
         </div>
         <div className="actions">
           {status && status.available > 0 && (
-            <span className="badge badge-warn">{status.available} available</span>
+            <span className="badge badge-warn">
+              {t('{available} available', { available: status.available })}
+            </span>
           )}
           <button
             type="button"
@@ -147,7 +163,7 @@ export function UpdatesPanel() {
             ) : (
               <RefreshCw className="icon" aria-hidden="true" />
             )}{' '}
-            Check now
+            {t('Check now')}
           </button>
         </div>
       </header>
@@ -167,17 +183,21 @@ export function UpdatesPanel() {
         <div className="panel update-release">
           <div className="update-release-head">
             <strong>
-              Emberline {status.release.version} is available (running {status.currentVersion})
+              {t('Emberline {version} is available (running {currentVersion})', {
+                version: status.release.version,
+                currentVersion: status.currentVersion,
+              })}
             </strong>
             <a className="btn btn-sm btn-ghost" href={status.release.url} target="_blank" rel="noreferrer">
-              <ExternalLink className="icon" aria-hidden="true" /> Open release
+              <ExternalLink className="icon" aria-hidden="true" /> {t('Open release')}
             </a>
           </div>
-          <Disclosure label="Upgrade commands and changelog">
+          <Disclosure label={t('Upgrade commands and changelog')}>
             <div className="quota-details-stack">
               <p className="muted small">
-                Upgrade on the Docker host. Core restarts; the runner restarts too when its image or settings
-                change, which stops running agents, so upgrade when they are idle.
+                {t(
+                  'Upgrade on the Docker host. Core restarts; the runner restarts too when its image or settings change, which stops running agents, so upgrade when they are idle.',
+                )}
               </p>
               <pre className="update-commands mono">
                 {`# published images: download this release's deploy/compose.yaml first (then redo your own edits to it)\ncp compose.yaml compose.yaml.bak\ncurl -fsSLO https://raw.githubusercontent.com/biohazardious/Emberline/v${status.release.version}/deploy/compose.yaml\ndocker compose pull && docker compose up -d\n\n# from a git checkout\ngit pull && make up`}
@@ -220,7 +240,7 @@ export function UpdatesPanel() {
                         ) : (
                           <RotateCw className="icon" aria-hidden="true" />
                         )}{' '}
-                        Update
+                        {t('Update')}
                       </button>
                     )}
                   {item.kind === 'mcp' && item.state === 'update_available' && (
@@ -235,7 +255,7 @@ export function UpdatesPanel() {
                       ) : (
                         <RotateCw className="icon" aria-hidden="true" />
                       )}{' '}
-                      Update
+                      {t('Update')}
                     </button>
                   )}
                 </div>
@@ -250,26 +270,26 @@ export function UpdatesPanel() {
           checked={data?.config.autoCheck ?? true}
           disabled={!data || busy !== null}
           onChange={(next) => void setAutoCheck(next)}
-          label="Check every 12 hours"
+          label={t('Check every 12 hours')}
         />
-        <Disclosure label={data?.config.tokenConfigured ? 'GitHub token (set)' : 'GitHub token'}>
+        <Disclosure label={data?.config.tokenConfigured ? t('GitHub token (set)') : t('GitHub token')}>
           <div className="quota-details-stack">
             <form className="form-row" onSubmit={saveToken}>
               <input
                 type="password"
                 autoComplete="new-password"
                 className="input settings-token-input"
-                aria-label="GitHub token"
+                aria-label={t('GitHub token')}
                 placeholder={
                   data?.config.tokenConfigured
-                    ? 'GitHub token set (leave blank to keep)'
-                    : 'Optional GitHub token (private repository)'
+                    ? t('GitHub token set (leave blank to keep)')
+                    : t('Optional GitHub token (private repository)')
                 }
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
               />
               <button type="submit" className="btn btn-sm" disabled={busy !== null || !token.trim()}>
-                Save token
+                {t('Save token')}
               </button>
               {data?.config.tokenConfigured && (
                 <button
@@ -278,13 +298,14 @@ export function UpdatesPanel() {
                   disabled={busy !== null}
                   onClick={() => void clearToken()}
                 >
-                  Remove token
+                  {t('Remove token')}
                 </button>
               )}
             </form>
             <p className="muted small quota-details-note">
-              Sent only to api.github.com. A fine-grained token with read access to repository contents is
-              enough.
+              {t(
+                'Sent only to api.github.com. A fine-grained token with read access to repository contents is enough.',
+              )}
             </p>
           </div>
         </Disclosure>

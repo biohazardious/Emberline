@@ -5,6 +5,7 @@ import { CATEGORY_LABELS } from '../../planFilter';
 import { PERSONA_BY_ID } from '../PersonaBadge';
 import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
 import { AgentChoice, agentChoiceText } from './AgentChoice';
+import { t } from '../../i18n';
 
 /** What could come next: suggested by Emberline or an agent, kept or dismissed by the person. */
 export function Ideas({ plan, enabled }: { plan: Plan; enabled: readonly AgentId[] }) {
@@ -19,8 +20,8 @@ export function Ideas({ plan, enabled }: { plan: Plan; enabled: readonly AgentId
   const more: MoreMenuItem[] = [
     {
       id: 'ideas-agent',
-      label: plan.planning ? 'An agent is working on it' : 'Ask an agent for ideas',
-      description: 'Reads the code first; takes a few minutes',
+      label: plan.planning ? t('An agent is working on it') : t('Ask an agent for ideas'),
+      description: t('Reads the code first; takes a few minutes'),
       disabled: busy || plan.planning,
       onSelect: () => void plan.suggest('agent', focus),
     },
@@ -28,7 +29,7 @@ export function Ideas({ plan, enabled }: { plan: Plan; enabled: readonly AgentId
       ? [
           {
             id: 'ideas-start-all',
-            label: 'Start all ideas',
+            label: t('Start all ideas'),
             disabled: busy,
             onSelect: () =>
               void plan.startIdeas(
@@ -38,7 +39,7 @@ export function Ideas({ plan, enabled }: { plan: Plan; enabled: readonly AgentId
           },
           {
             id: 'ideas-clear',
-            label: 'Dismiss all ideas',
+            label: t('Dismiss all ideas'),
             danger: true,
             disabled: busy,
             onSelect: () => void plan.clearIdeas(),
@@ -49,22 +50,22 @@ export function Ideas({ plan, enabled }: { plan: Plan; enabled: readonly AgentId
 
   return (
     <section className="plan-ideas" aria-labelledby="plan-ideas-title">
-      <h2 id="plan-ideas-title">Ideas</h2>
+      <h2 id="plan-ideas-title">{t('Ideas')}</h2>
       <form className="plan-ideas-form" onSubmit={suggest}>
         <input
           className="input"
-          aria-label="What the ideas should be about"
-          placeholder="About anything, or a topic you name"
+          aria-label={t('What the ideas should be about')}
+          placeholder={t('About anything, or a topic you name')}
           value={focus}
           onChange={(e) => setFocus(e.target.value)}
         />
         <button type="submit" className="btn btn-sm" disabled={busy}>
-          {plan.busy === 'suggest-instant' ? 'Thinking…' : 'Suggest ideas'}
+          {plan.busy === 'suggest-instant' ? t('Thinking…') : t('Suggest ideas')}
         </button>
-        <MoreMenu compact items={more} ariaLabel="More for ideas" />
+        <MoreMenu compact items={more} ariaLabel={t('More for ideas')} />
       </form>
       {ideas.length === 0 ? (
-        <p className="muted">No ideas yet. The ones you like become tasks in a milestone.</p>
+        <p className="muted">{t('No ideas yet. The ones you like become tasks in a milestone.')}</p>
       ) : (
         <ul className="plan-items">
           {ideas.map((idea) => (
@@ -105,29 +106,29 @@ function Idea({
           type="button"
           className="btn btn-sm"
           disabled={busy}
-          aria-label={`Add ${idea.title} to the plan`}
+          aria-label={t('Add {title} to the plan', { title: idea.title })}
           onClick={() => void plan.addIdea(idea)}
         >
-          Add to plan
+          {t('Add to plan')}
         </button>
         <MoreMenu
           compact
-          ariaLabel={`More for ${idea.title}`}
+          ariaLabel={t('More for {title}', { title: idea.title })}
           items={[
             {
               id: `idea-start-${idea.id}`,
-              label: 'Start now',
+              label: t('Start now'),
               disabled: busy,
               onSelect: () => void plan.startIdeas(idea.id, [idea.id]),
             },
             {
               id: `idea-agent-${idea.id}`,
-              label: 'Choose agent and model',
+              label: t('Choose agent and model'),
               onSelect: () => setChoosing(true),
             },
             {
               id: `idea-dismiss-${idea.id}`,
-              label: 'Dismiss',
+              label: t('Dismiss'),
               danger: true,
               disabled: busy,
               onSelect: () => void plan.removeItem(idea.id),

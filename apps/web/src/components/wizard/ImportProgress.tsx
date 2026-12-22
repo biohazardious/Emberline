@@ -20,6 +20,7 @@ import {
 } from './ImportSshHelp';
 import { cloneFailedText, isNameConflict } from './wizardLogic';
 import './wizard-ux.css';
+import { t } from '../../i18n';
 
 const POLL_MS = 1_000;
 
@@ -122,7 +123,7 @@ export function ImportProgress({
         setPhase((p) => ({
           kind: 'cloning',
           tail: p.kind === 'cloning' ? p.tail : '',
-          note: `Couldn't read the clone status (${errorMessage(err)}); trying again.`,
+          note: t("Couldn't read the clone status ({error}); trying again.", { error: errorMessage(err) }),
         }));
         timer = setTimeout(() => void poll(), POLL_MS * 3);
       }
@@ -168,7 +169,7 @@ export function ImportProgress({
 
   const recreate = async (before: ImportPhase) => {
     setActionError(null);
-    setPhase({ kind: 'busy', label: 'Removing the failed clone…' });
+    setPhase({ kind: 'busy', label: t('Removing the failed clone…') });
     try {
       await remove();
     } catch (err) {
@@ -177,7 +178,7 @@ export function ImportProgress({
       setPhase(before);
       return;
     }
-    setPhase({ kind: 'busy', label: 'Cloning again…' });
+    setPhase({ kind: 'busy', label: t('Cloning again…') });
     try {
       const res = await api<CreateProjectResponse>('/api/projects', 'POST', createBody);
       if (alive.current) onRecreated(res.project.id);
@@ -186,7 +187,10 @@ export function ImportProgress({
       const leftover = err instanceof ApiRequestError && err.code === PROJECT_CONFLICT.directoryExists;
       onCancelled({
         message: leftover
-          ? `The failed clone's folder could not be removed (${err.message}). Pick another name, or remove the folder and try again.`
+          ? t(
+              "The failed clone's folder could not be removed ({message}). Pick another name, or remove the folder and try again.",
+              { message: err.message },
+            )
           : errorMessage(err),
         onName: isNameConflict(err),
       });
@@ -196,7 +200,7 @@ export function ImportProgress({
   const cloneAgain = async () => {
     setActionError(null);
     const before = phase;
-    setPhase({ kind: 'busy', label: 'Starting the clone…' });
+    setPhase({ kind: 'busy', label: t('Starting the clone…') });
     try {
       const res = await api<ImportCloneResponse>(`/api/projects/${projectId}/import-clone`, 'POST');
       if (!alive.current) return;
@@ -215,10 +219,29 @@ export function ImportProgress({
         !leftover
           ? errorMessage(err)
           : keepProject
-            ? `The failed clone left files in the project's folder (${err.message}); Emberline never clones into them or removes them. Remove what is in the folder (from a terminal, say), then try again. Cancel removes the project with its folder${hasOwnKey ? ' and its own key' : ''}.`
+            ? hasOwnKey
+              ? t(
+                  "The failed clone left files in the project's folder ({message}); Emberline never clones into them or removes them. Remove what is in the folder (from a terminal, say), then try again. Cancel removes the project with its folder and its own key.",
+                  { message: err.message },
+                )
+              : t(
+                  "The failed clone left files in the project's folder ({message}); Emberline never clones into them or removes them. Remove what is in the folder (from a terminal, say), then try again. Cancel removes the project with its folder.",
+                  { message: err.message },
+                )
             : ownKey
-              ? `The failed clone left files in the project's folder (${err.message}). Cancel removes the project${hasOwnKey ? ' and its own key' : ''}; then import it again.`
-              : `The failed clone left files in the project's folder (${err.message}). Try again in a moment, or Cancel removes the project; then import it again.`,
+              ? hasOwnKey
+                ? t(
+                    "The failed clone left files in the project's folder ({message}). Cancel removes the project and its own key; then import it again.",
+                    { message: err.message },
+                  )
+                : t(
+                    "The failed clone left files in the project's folder ({message}). Cancel removes the project; then import it again.",
+                    { message: err.message },
+                  )
+              : t(
+                  "The failed clone left files in the project's folder ({message}). Try again in a moment, or Cancel removes the project; then import it again.",
+                  { message: err.message },
+                ),
       );
       setPhase(before);
     }
@@ -241,7 +264,7 @@ export function ImportProgress({
     if (confirmCancel !== undefined && !window.confirm(confirmCancel)) return;
     setActionError(null);
     const before = phase;
-    setPhase({ kind: 'busy', label: 'Removing the project…' });
+    setPhase({ kind: 'busy', label: t('Removing the project…') });
     try {
       await remove();
       if (alive.current) onCancelled();
@@ -306,17 +329,17 @@ export function ImportProgress({
   const tail = phase.kind === 'cloning' || phase.kind === 'cloneFailed' ? phase.tail : '';
   const status =
     phase.kind === 'cloning'
-      ? 'Cloning the repository…'
+      ? t('Cloning the repository…')
       : phase.kind === 'awaitingKey'
         ? phase.sshKey
-          ? "Add this project's key to the repository, then clone."
-          : "This project's key was deleted. Make a new one, add it to the repository, then clone."
+          ? t("Add this project's key to the repository, then clone.")
+          : t("This project's key was deleted. Make a new one, add it to the repository, then clone.")
         : phase.kind === 'detecting'
-          ? 'Inspecting the repository (files only; no project code runs)…'
+          ? t('Inspecting the repository (files only; no project code runs)…')
           : phase.kind === 'cloneFailed'
             ? cloneFailedText(phase.exitCode, phase.reason)
             : phase.kind === 'detectFailed'
-              ? `Couldn't inspect the repository: ${phase.message}`
+              ? t("Couldn't inspect the repository: {message}", { message: phase.message })
               : phase.label;
 
   const problem = phase.kind === 'cloneFailed' ? sshProblemFor(repoUrl, phase.code) : null;
@@ -375,7 +398,7 @@ export function ImportProgress({
               disabled={keyBusy}
               onClick={() => void retry()}
             >
-              Try again
+              {t('Try again')}
             </button>
           )}
           {phase.kind === 'awaitingKey' && (
@@ -387,22 +410,23 @@ export function ImportProgress({
               disabled={keyBusy || !phase.sshKey}
               onClick={() => void cloneAgain()}
             >
-              Clone now
+              {t('Clone now')}
             </button>
           )}
           <button ref={cancelRef} type="button" className="btn btn-sm" onClick={() => void cancel()}>
             {source === 'import_folder'
-              ? 'Cancel (keeps the folder)'
+              ? t('Cancel (keeps the folder)')
               : waiting
-                ? 'Cancel and remove the project'
-                : 'Cancel and remove the clone'}
+                ? t('Cancel and remove the project')
+                : t('Cancel and remove the clone')}
           </button>
         </div>
       )}
       {source === 'import_url' && hasOwnKey && (failed || waiting || phase.kind === 'cloning') && (
         <p className="muted small">
-          Cancel removes the project and its own key. If you already added the key to the repository, remove
-          the deploy key there too.
+          {t(
+            'Cancel removes the project and its own key. If you already added the key to the repository, remove the deploy key there too.',
+          )}
         </p>
       )}
     </div>

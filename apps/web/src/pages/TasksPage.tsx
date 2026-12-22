@@ -5,6 +5,7 @@ import { useProject } from '../hooks/useProjects';
 import { projectPath } from '../projectPaths';
 import { BoardPage } from './BoardPage';
 import { PlanPage } from './PlanPage';
+import { t } from '../i18n';
 
 /** A project's tasks: the board, and the plan they come from. */
 export function TasksPage({ projectId }: { projectId: string }) {
@@ -13,12 +14,12 @@ export function TasksPage({ projectId }: { projectId: string }) {
   const plan = view === 'plan';
   return (
     <PageFrame
-      title="Tasks"
+      title={t('Tasks')}
       context={project?.name}
       activeView={plan ? 'plan' : 'board'}
       views={[
-        { id: 'board', label: 'Board', href: projectPath(projectId) },
-        { id: 'plan', label: 'Plan', href: projectPath(projectId, 'tasks', { view: 'plan' }) },
+        { id: 'board', label: t('Board'), href: projectPath(projectId) },
+        { id: 'plan', label: t('Plan'), href: projectPath(projectId, 'tasks', { view: 'plan' }) },
       ]}
     >
       {project && <UnfinishedImportNote project={project} />}

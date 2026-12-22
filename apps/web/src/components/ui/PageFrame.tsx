@@ -2,6 +2,7 @@ import { createContext, type ReactNode, useContext, useRef, useState } from 'rea
 import { Link } from 'wouter';
 import { useSelectedInView } from '../../hooks/useSelectedInView';
 import './page-frame.css';
+import { t } from '../../i18n';
 
 /** Where a view's own `PageHeader` puts its actions while a frame shows the page's title. */
 const FrameSlot = createContext<HTMLElement | null | undefined>(undefined);
@@ -50,7 +51,7 @@ export function PageFrame({
           {actions}
         </div>
       </header>
-      <nav ref={strip} className="page-views" aria-label={`${title} views`}>
+      <nav ref={strip} className="page-views" aria-label={t('{title} views', { title })}>
         {views.map((v) => (
           <Link key={v.id} href={v.href} aria-current={v.id === activeView ? 'page' : undefined}>
             {v.label}

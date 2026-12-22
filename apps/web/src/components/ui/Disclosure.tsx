@@ -1,5 +1,6 @@
 import { ChevronRight } from 'lucide-react';
 import { type ReactNode, useId, useState } from 'react';
+import { t } from '../../i18n';
 
 export interface DisclosureProps {
   label?: ReactNode;
@@ -11,7 +12,7 @@ export interface DisclosureProps {
 }
 
 export function Disclosure({
-  label = 'Details',
+  label = t('Details'),
   defaultOpen = false,
   open,
   onOpenChange,

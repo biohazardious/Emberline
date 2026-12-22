@@ -7,6 +7,7 @@ import type {
   SshKeyPublic,
   SshRemoteProblem,
 } from '@emberline/protocol';
+import { t } from './i18n';
 
 /** Settings → Git accounts (the tab, scrolled to the shared key). */
 export const SSH_KEY_HREF = '/settings?tab=git#ssh-key';
@@ -14,14 +15,15 @@ export const SSH_KEY_HREF = '/settings?tab=git#ssh-key';
 export const TRUSTED_HOSTS_HREF = '/settings?tab=git#trusted-host-keys';
 
 /** Core's `ssh_key_missing` message, word for word (spec). */
-export const MISSING_KEY_TEXT = "Create a key in Settings → Git accounts, or in this project's settings.";
-export const SHARED_KEY_LABEL = "Emberline's shared key";
-export const OWN_KEY_LABEL = "This project's own key";
-export const OWN_KEY_BUTTON = 'Use a key for this project only';
+export const MISSING_KEY_TEXT = t("Create a key in Settings → Git accounts, or in this project's settings.");
+export const SHARED_KEY_LABEL = t("Emberline's shared key");
+export const OWN_KEY_LABEL = t("This project's own key");
+export const OWN_KEY_BUTTON = t('Use a key for this project only');
 
 /** Where the shared key goes: the person's forge account or their own server. */
-export const SHARED_KEY_HINT =
-  'Add it to GitHub → Settings → SSH and GPG keys, GitLab → Preferences → SSH Keys, or your server. Every project that uses the shared key reaches its ssh repository with it.';
+export const SHARED_KEY_HINT = t(
+  'Add it to GitHub → Settings → SSH and GPG keys, GitLab → Preferences → SSH Keys, or your server. Every project that uses the shared key reaches its ssh repository with it.',
+);
 
 /**
  * Whether git reaches `raw` over ssh (`ssh://…` or scp-like `host:path`), as core decides it
@@ -58,8 +60,11 @@ export function repoPathOf(raw: string): string | null {
 
 /** Where a project's own key goes: the repository's deploy keys, with write access (pushes need it). */
 export function deployKeyHint(repoUrl: string | null | undefined): string {
-  const repo = (repoUrl && repoPathOf(repoUrl)) ?? 'the repository';
-  return `Add it to ${repo} → Settings → Deploy keys, tick "Allow write access" (GitLab: Settings → Repository → Deploy keys, "Grant write permissions to this key"). Only this project uses it.`;
+  const repo = (repoUrl && repoPathOf(repoUrl)) ?? t('the repository');
+  return t(
+    'Add it to {repo} → Settings → Deploy keys, tick "Allow write access" (GitLab: Settings → Repository → Deploy keys, "Grant write permissions to this key"). Only this project uses it.',
+    { repo },
+  );
 }
 
 /** A host key's server as people write it: the host, with the port when it is not 22. */

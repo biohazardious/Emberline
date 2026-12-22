@@ -9,33 +9,34 @@ import {
   type WorktreeConfigStatusResponse,
 } from '@emberline/protocol';
 import { ApiRequestError, errorMessage } from './api';
+import { t } from './i18n';
 
 export type GateChoice = 'inherit' | 'on' | 'off';
 
 export const GATE_LABELS: Record<ProjectGateKey, { label: string; hint: string }> = {
   selfHealingBuildGate: {
-    label: 'Build and test before a merge',
-    hint: 'A failure goes back to the agent',
+    label: t('Build and test before a merge'),
+    hint: t('A failure goes back to the agent'),
   },
   antiSlopGate: {
-    label: 'Look for unfinished code',
-    hint: 'Stop placeholder code and leftover debug output',
+    label: t('Look for unfinished code'),
+    hint: t('Stop placeholder code and leftover debug output'),
   },
   secretGuardGate: {
-    label: 'Look for secrets',
-    hint: 'Stop a merge or commit that contains keys or passwords',
+    label: t('Look for secrets'),
+    hint: t('Stop a merge or commit that contains keys or passwords'),
   },
   crossProviderCritic: {
-    label: 'Review by a second agent',
-    hint: 'Another agent reads each finished run before you do',
+    label: t('Review by a second agent'),
+    hint: t('Another agent reads each finished run before you do'),
   },
   mergeWhenChecksPass: {
-    label: 'Merge when checks pass',
-    hint: 'Merge finished work into main and close its task, without waiting for you',
+    label: t('Merge when checks pass'),
+    hint: t('Merge finished work into main and close its task, without waiting for you'),
   },
   requireCompletionSignal: {
-    label: 'Agent must say it is finished',
-    hint: 'A run that only stops does not count as done',
+    label: t('Agent must say it is finished'),
+    hint: t('A run that only stops does not count as done'),
   },
 };
 
@@ -59,9 +60,9 @@ export function gateChoices(settings: ProjectSettingsResponse): GateRow[] {
     ...GATE_LABELS[key],
     choice: gateChoice(settings.gates, key),
     options: [
-      { value: 'inherit', label: `Default (${settings.global[key] ? 'on' : 'off'})` },
-      { value: 'on', label: 'On' },
-      { value: 'off', label: 'Off' },
+      { value: 'inherit', label: settings.global[key] ? t('Default (on)') : t('Default (off)') },
+      { value: 'on', label: t('On') },
+      { value: 'off', label: t('Off') },
     ],
   }));
 }
@@ -84,7 +85,7 @@ export interface WorktreeBanner {
 }
 
 /** The core's marker at the end of a diff cut at its size cap (worktree-config/diff.ts). */
-const DIFF_TRUNCATED = '… diff truncated\n';
+const DIFF_TRUNCATED = t('… diff truncated\n');
 
 const quiet = { truncated: false, fullFile: null } as const;
 
@@ -94,7 +95,7 @@ export function worktreeBanner(s: WorktreeConfigStatusResponse | undefined): Wor
   if (s.headError) {
     return {
       kind: 'unreadable',
-      title: "couldn't read worktree.yml from the repository",
+      title: t("couldn't read worktree.yml from the repository"),
       canApprove: false,
       approveBody: null,
       errors: [],
@@ -105,7 +106,7 @@ export function worktreeBanner(s: WorktreeConfigStatusResponse | undefined): Wor
   if (s.removed) {
     return {
       kind: 'removed',
-      title: 'worktree.yml was removed — approve removal',
+      title: t('worktree.yml was removed — approve removal'),
       canApprove: true,
       approveBody: { removal: true },
       errors: [],
@@ -117,7 +118,7 @@ export function worktreeBanner(s: WorktreeConfigStatusResponse | undefined): Wor
   if (s.unusable) {
     return {
       kind: 'unusable',
-      title: "worktree.yml in the repository can't be used — runs keep the approved version",
+      title: t("worktree.yml in the repository can't be used — runs keep the approved version"),
       canApprove: false,
       approveBody: null,
       errors: s.errors,
@@ -129,7 +130,7 @@ export function worktreeBanner(s: WorktreeConfigStatusResponse | undefined): Wor
   const truncated = s.diff.endsWith(DIFF_TRUNCATED);
   return {
     kind: 'changed',
-    title: 'worktree.yml changed — review',
+    title: t('worktree.yml changed — review'),
     canApprove,
     approveBody: canApprove && s.head ? { sha256: s.head.sha256 } : null,
     errors: s.errors,
@@ -148,9 +149,10 @@ export function approveEnabled(
 }
 
 export const WORKTREE_TEMPLATE = 'version: 1\n';
-export const WORKTREE_SAVE_LABEL = 'Save and approve';
-export const WORKTREE_EDIT_HINT =
-  'Saving commits the file to main and approves it. Runs use it from their next start.';
+export const WORKTREE_SAVE_LABEL = t('Save and approve');
+export const WORKTREE_EDIT_HINT = t(
+  'Saving commits the file to main and approves it. Runs use it from their next start.',
+);
 export const WORKTREE_VALIDATE_DELAY_MS = 400;
 /** `/projects/:id/settings?edit=worktree` opens the editor. */
 export const WORKTREE_EDIT_PARAM = 'edit=worktree';
@@ -210,9 +212,10 @@ export async function refreshWorktreeConfigViews(
   ]);
 }
 
-export const WORKTREE_RELOAD_WARNING =
-  'Reload replaces your edits with the file on main. Copy anything you want to keep, then press Reload again.';
-export const WORKTREE_RELOAD_DISCARD_LABEL = 'Discard my edits and reload';
+export const WORKTREE_RELOAD_WARNING = t(
+  'Reload replaces your edits with the file on main. Copy anything you want to keep, then press Reload again.',
+);
+export const WORKTREE_RELOAD_DISCARD_LABEL = t('Discard my edits and reload');
 
 /** The editor's Reload: edits are replaced only after one warning (a second press), never while busy. */
 export function worktreeReloadStep(v: {
@@ -227,9 +230,11 @@ export function worktreeReloadStep(v: {
 /** The Code Explorer's note on worktree.yml: main's file is edited in Project settings, a run's copy is read-only. */
 export function worktreeYmlExplorerNote(targetId: string): { text: string; link: string } {
   return targetId === 'main'
-    ? { text: WORKTREE_YML_EDIT_IN_SETTINGS, link: 'Open Project settings' }
+    ? { text: WORKTREE_YML_EDIT_IN_SETTINGS, link: t('Open Project settings') }
     : {
-        text: "This is the run's copy. Runs use the approved file from main, which you edit in Project settings.",
-        link: "Edit main's worktree.yml",
+        text: t(
+          "This is the run's copy. Runs use the approved file from main, which you edit in Project settings.",
+        ),
+        link: t("Edit main's worktree.yml"),
       };
 }

@@ -5,6 +5,7 @@ import { PersonaBadge } from '../PersonaBadge';
 import { Switch } from '../ui/Switch';
 import { DemoFreshness } from './projectStatusHelpers';
 import { runPath } from '../../projectPaths';
+import { t, tx } from '../../i18n';
 
 export function WorktreesSectionView({
   targets,
@@ -35,13 +36,16 @@ export function WorktreesSectionView({
     <div className="worktrees-view">
       <div className="worktrees-toolbar">
         <span className="muted">
-          Showing {visibleTargets.length} of {targets.length} workspaces.
+          {t('Showing {count} of {count2} workspaces.', {
+            count: visibleTargets.length,
+            count2: targets.length,
+          })}
         </span>
         {completedWorktreesCount > 0 && (
           <Switch
             checked={hideCompletedWorktrees}
             onChange={onToggleHideCompleted}
-            label={`Hide completed (${completedWorktreesCount})`}
+            label={t('Hide completed ({completedWorktreesCount})', { completedWorktreesCount })}
           />
         )}
       </div>
@@ -57,11 +61,13 @@ export function WorktreesSectionView({
                 <div className="worktree-card-top">
                   <div className="worktree-card-badges">
                     <span className="badge badge-soft mono">
-                      {target.kind === 'main' ? 'MAIN' : (target.ticketKey ?? 'WORKTREE')}
+                      {target.kind === 'main' ? t('MAIN') : (target.ticketKey ?? t('WORKTREE'))}
                     </span>
                     {target.persona && <PersonaBadge persona={target.persona} />}
                   </div>
-                  <span className="mono muted">{target.fileCount} files</span>
+                  <span className="mono muted">
+                    {t('{fileCount} files', { fileCount: target.fileCount })}
+                  </span>
                 </div>
 
                 <div className="worktree-card-title">{target.label}</div>
@@ -80,11 +86,15 @@ export function WorktreesSectionView({
 
                 {target.demoEntryRelPath ? (
                   <div className="worktree-card-state-ok">
-                    Bundle ready: <span className="mono">{target.demoEntryRelPath}</span>
+                    {tx('Bundle ready: {demoEntryRelPath}', {
+                      demoEntryRelPath: <span className="mono">{target.demoEntryRelPath}</span>,
+                    })}
                   </div>
                 ) : target.hasBuildScript ? (
                   <div className="worktree-card-state-warn">
-                    Build ready (<span className="mono">{target.buildCommand ?? 'build'}</span>)
+                    {tx('Build ready ({buildCommand})', {
+                      buildCommand: <span className="mono">{target.buildCommand ?? t('build')}</span>,
+                    })}
                   </div>
                 ) : null}
 
@@ -95,7 +105,9 @@ export function WorktreesSectionView({
                 {target.topFiles.length > 0 && (
                   <div className="mono muted worktree-card-files">
                     {target.topFiles.slice(0, 8).join(', ')}
-                    {target.topFiles.length > 8 ? ` +${target.topFiles.length - 8} more` : ''}
+                    {target.topFiles.length > 8
+                      ? t(' +{count} more', { count: target.topFiles.length - 8 })
+                      : ''}
                   </div>
                 )}
               </div>
@@ -109,14 +121,14 @@ export function WorktreesSectionView({
                     onClick={() => onOpenDemo(target)}
                   >
                     {isBuilding ? (
-                      'Building…'
+                      t('Building…')
                     ) : target.demoUrl ? (
                       <>
-                        <Play className="icon" aria-hidden /> Open preview
+                        <Play className="icon" aria-hidden /> {t('Open preview')}
                       </>
                     ) : (
                       <>
-                        <Hammer className="icon" aria-hidden /> Build preview
+                        <Hammer className="icon" aria-hidden /> {t('Build preview')}
                       </>
                     )}
                   </button>
@@ -129,10 +141,10 @@ export function WorktreesSectionView({
                     onClick={() => onBuildAndPlay(target)}
                   >
                     {isBuilding ? (
-                      'Building…'
+                      t('Building…')
                     ) : (
                       <>
-                        <Hammer className="icon" aria-hidden /> Rebuild
+                        <Hammer className="icon" aria-hidden /> {t('Rebuild')}
                       </>
                     )}
                   </button>
@@ -145,10 +157,10 @@ export function WorktreesSectionView({
                     onClick={() => onSyncToMain(target.id)}
                   >
                     {isSyncing ? (
-                      'Syncing…'
+                      t('Syncing…')
                     ) : (
                       <>
-                        <ArrowLeftRight className="icon" aria-hidden /> Sync to main
+                        <ArrowLeftRight className="icon" aria-hidden /> {t('Sync to main')}
                       </>
                     )}
                   </button>
@@ -159,7 +171,7 @@ export function WorktreesSectionView({
                     className="btn btn-sm btn-ghost"
                     onClick={() => navigate(runPath(target.id, 'changes'))}
                   >
-                    Open review
+                    {t('Open review')}
                   </button>
                 )}
               </div>

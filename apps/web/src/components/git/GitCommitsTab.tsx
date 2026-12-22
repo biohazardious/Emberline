@@ -12,6 +12,7 @@ import { timeAgo } from '../../time';
 import { SectionState } from '../SectionState';
 import { GitDiffView } from './GitDiffView';
 import { RollbackDialog } from './RollbackDialog';
+import { t } from '../../i18n';
 
 /** A history the tab can show: `ref` is what core reads (null: the working branch, its default). */
 export interface HistoryChoice {
@@ -57,11 +58,16 @@ export function originHint(
   switch (status.working) {
     case 'rewritten':
       return behind > 0
-        ? `origin/${working} has a different history, with ${commits} ${working} here does not have.`
-        : `origin/${working} has a different history.`;
+        ? t('origin/{working} has a different history, with {commits} {working} here does not have.', {
+            working,
+            commits,
+          })
+        : t('origin/{working} has a different history.', { working });
     case 'behind':
     case 'diverged':
-      return behind > 0 ? `origin/${working} has ${commits} ${working} here does not have yet.` : null;
+      return behind > 0
+        ? t('origin/{working} has {commits} {working} here does not have yet.', { working, commits })
+        : null;
     default:
       return null;
   }
@@ -114,7 +120,7 @@ export function GitCommitsTab({ projectId, status }: { projectId: string; status
       <div className="git-history-bar">
         {choices.length > 1 && (
           <label className="git-strip-item small">
-            <span className="muted">History of</span>
+            <span className="muted">{t('History of')}</span>
             <select
               className="input mono git-branch-select"
               value={ref ?? ''}
@@ -132,7 +138,7 @@ export function GitCommitsTab({ projectId, status }: { projectId: string; status
           <span className="small">
             {hint}{' '}
             <button type="button" className="link-btn" onClick={() => show(originRef)}>
-              Show origin/{status.workingBranch}
+              {t('Show origin/{workingBranch}', { workingBranch: status.workingBranch })}
             </button>
           </span>
         )}
@@ -159,8 +165,8 @@ export function GitCommitsTab({ projectId, status }: { projectId: string; status
           loading={list.isPending}
           error={list.error ?? undefined}
           onRetry={() => void list.refetch()}
-          loadingText="Reading the history…"
-          errorPrefix="Could not load the commits"
+          loadingText={t('Reading the history…')}
+          errorPrefix={t('Could not load the commits')}
         />
       </>
     );
@@ -168,7 +174,7 @@ export function GitCommitsTab({ projectId, status }: { projectId: string; status
     return (
       <>
         {picker}
-        <p className="muted">No commits yet.</p>
+        <p className="muted">{t('No commits yet.')}</p>
       </>
     );
 
@@ -203,8 +209,8 @@ export function GitCommitsTab({ projectId, status }: { projectId: string; status
                       {c.ticketKey}
                     </Link>
                   )}
-                  {c.byFactory && <span className="chip">factory</span>}
-                  {c.fromOrigin && <span className="chip">from origin</span>}
+                  {c.byFactory && <span className="chip">{t('factory')}</span>}
+                  {c.fromOrigin && <span className="chip">{t('from origin')}</span>}
                   {c.labels.map((l) => (
                     <span key={`${l.kind}:${l.name}`} className={`chip chip-${l.kind}`}>
                       {l.name}
@@ -221,7 +227,7 @@ export function GitCommitsTab({ projectId, status }: { projectId: string; status
               disabled={list.isFetchingNextPage}
               onClick={() => void list.fetchNextPage()}
             >
-              Load more
+              {t('Load more')}
             </button>
           )}
         </div>
@@ -229,7 +235,7 @@ export function GitCommitsTab({ projectId, status }: { projectId: string; status
           {commitOpen && (
             <button type="button" className="btn btn-sm btn-ghost turn-back" onClick={() => closeCommit()}>
               <ArrowLeft className="icon" aria-hidden />
-              Commits
+              {t('Commits')}
             </button>
           )}
           {detail.data === undefined ? (
@@ -237,8 +243,8 @@ export function GitCommitsTab({ projectId, status }: { projectId: string; status
               loading={detail.isPending}
               error={detail.error ?? undefined}
               onRetry={() => void detail.refetch()}
-              loadingText="Reading the commit…"
-              errorPrefix="Could not load the commit"
+              loadingText={t('Reading the commit…')}
+              errorPrefix={t('Could not load the commit')}
             />
           ) : (
             <>
@@ -250,7 +256,7 @@ export function GitCommitsTab({ projectId, status }: { projectId: string; status
                     className="btn btn-sm"
                     onClick={() => setRollingBack(true)}
                   >
-                    Roll back to this commit
+                    {t('Roll back to this commit')}
                   </button>
                 </p>
               )}

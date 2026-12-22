@@ -1,14 +1,19 @@
 import type { PermissionMode } from '@emberline/protocol';
+import { t } from '../i18n';
 
 export const MODES: { value: PermissionMode; label: string; hint: string }[] = [
-  { value: 'default', label: 'Ask', hint: 'Claude asks before edits and commands' },
-  { value: 'acceptEdits', label: 'Accept edits', hint: 'File edits auto-approved; commands still ask' },
-  { value: 'auto', label: 'Autonomous', hint: 'Runs unattended; Bash, edits and writes are pre-approved' },
-  { value: 'plan', label: 'Plan only', hint: 'Read-only planning, no changes' },
+  { value: 'default', label: t('Ask'), hint: t('Claude asks before edits and commands') },
+  { value: 'acceptEdits', label: t('Accept edits'), hint: t('File edits auto-approved; commands still ask') },
+  {
+    value: 'auto',
+    label: t('Autonomous'),
+    hint: t('Runs unattended; Bash, edits and writes are pre-approved'),
+  },
+  { value: 'plan', label: t('Plan only'), hint: t('Read-only planning, no changes') },
   {
     value: 'bypassPermissions',
-    label: 'Unattended',
-    hint: 'No prompts at all, only inside the isolated runner',
+    label: t('Unattended'),
+    hint: t('No prompts at all, only inside the isolated runner'),
   },
 ];
 
@@ -23,7 +28,7 @@ export function PermissionModePicker({
   onChange: (mode: PermissionMode) => void;
 }) {
   return (
-    <div className="segmented" role="radiogroup" aria-label="Permission mode">
+    <div className="segmented" role="radiogroup" aria-label={t('Permission mode')}>
       {MODES.map((m) => (
         <button
           key={m.value}

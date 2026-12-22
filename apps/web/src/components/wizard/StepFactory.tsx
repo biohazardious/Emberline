@@ -12,12 +12,13 @@ import { GATE_LABELS, gateChoice } from '../../projectSettings';
 import { GateRadios } from '../ProjectSettingsPanel';
 import { Disclosure } from '../ui/Disclosure';
 import { choiceLabel, gateOptions, isImport, type WizardAction, type WizardState } from './wizardLogic';
+import { t, tx } from '../../i18n';
 
 /** The personas the created tickets start with. */
 const CHAIN_PERSONAS: { id: AgentPersona; label: string; runs: string }[] = [
-  { id: 'architect', label: 'Architect', runs: 'Bootstrap and Deploy tickets' },
-  { id: 'product_owner', label: 'Product owner', runs: '[Factory] ticket' },
-  { id: 'coder', label: 'Coder', runs: 'the tickets the product owner writes' },
+  { id: 'architect', label: t('Architect'), runs: t('Bootstrap and Deploy tickets') },
+  { id: 'product_owner', label: t('Product owner'), runs: '[Factory] ticket' },
+  { id: 'coder', label: t('Coder'), runs: t('the tickets the product owner writes') },
 ];
 
 const routeLabel = (r: Route) =>
@@ -41,17 +42,21 @@ export function StepFactory({
   onSettings: (e: MouseEvent) => void;
 }) {
   const imported = isImport(state.source);
-  const verb = imported ? 'Import' : 'Create';
+  const verb = imported ? t('Import') : t('Create');
   const startOptions = [
     {
       value: true,
-      label: `${verb} and start factory`,
-      hint: imported ? 'Starts a [Factory] ticket from the vision.' : 'Starts the Bootstrap ticket now.',
+      label: t('{verb} and start factory', { verb }),
+      hint: imported
+        ? t('Starts a [Factory] ticket from the vision.')
+        : t('Starts the Bootstrap ticket now.'),
     },
     {
       value: false,
       label: `${verb} only`,
-      hint: imported ? 'Adopts the project without starting a run.' : 'Creates tickets without starting.',
+      hint: imported
+        ? t('Adopts the project without starting a run.')
+        : t('Creates tickets without starting.'),
     },
   ];
 
@@ -59,11 +64,11 @@ export function StepFactory({
     <div className="wizard-step">
       <section className="wizard-section" aria-labelledby="wizard-gates-title">
         <h4 id="wizard-gates-title" className="wizard-legend">
-          Gates
+          {t('Gates')}
         </h4>
         {factoryError && (
           <p className="muted small" role="alert">
-            Couldn&apos;t load the global gate values ({factoryError}).
+            {t("Couldn't load the global gate values ({factoryError}).", { factoryError })}
           </p>
         )}
         <ul className="gate-list">
@@ -86,17 +91,18 @@ export function StepFactory({
             </li>
           ))}
         </ul>
-        <Disclosure label="Details">
+        <Disclosure label={t('Details')}>
           <p>
-            Inherit follows the global setting in Settings, including later changes to it. Gates are stored in
-            Emberline, never in the repository.
+            {t(
+              'Inherit follows the global setting in Settings, including later changes to it. Gates are stored in Emberline, never in the repository.',
+            )}
           </p>
         </Disclosure>
       </section>
 
       <section className="wizard-section" aria-labelledby="wizard-deploy-title">
         <h4 id="wizard-deploy-title" className="wizard-legend">
-          Deploy target
+          {t('Deploy target')}
         </h4>
         <div className="wizard-readonly">
           <span>{choiceLabel('deploy', state.choices.deploy)}</span>
@@ -104,24 +110,26 @@ export function StepFactory({
             type="button"
             className="btn btn-sm btn-ghost"
             onClick={onEditDeploy}
-            aria-label="Edit the deploy target"
+            aria-label={t('Edit the deploy target')}
           >
-            Edit
+            {t('Edit')}
           </button>
         </div>
-        <Disclosure label="Details">
+        <Disclosure label={t('Details')}>
           <p>
             {state.choices.deploy === 'none'
-              ? 'No deploy ticket.'
+              ? t('No deploy ticket.')
               : imported
-                ? 'Recorded in the project files; the agent prepares it when you ask.'
-                : 'A Deploy ticket after Bootstrap prepares config and docs for it, with no credentials in the repository.'}
+                ? t('Recorded in the project files; the agent prepares it when you ask.')
+                : t(
+                    'A Deploy ticket after Bootstrap prepares config and docs for it, with no credentials in the repository.',
+                  )}
           </p>
         </Disclosure>
       </section>
 
       <fieldset className="wizard-fieldset">
-        <legend className="wizard-legend">Start mode</legend>
+        <legend className="wizard-legend">{t('Start mode')}</legend>
         <div className="wizard-cards wizard-cards-2">
           {startOptions.map((o) => (
             <label key={String(o.value)} className="wizard-card">
@@ -140,7 +148,9 @@ export function StepFactory({
 
       {imported ? (
         <div className="field">
-          <label htmlFor="wizard-import-vision">Vision{state.startFactory ? '' : ' (optional)'}</label>
+          <label htmlFor="wizard-import-vision">
+            {state.startFactory ? t('Vision') : t('Vision (optional)')}
+          </label>
           <textarea
             id="wizard-import-vision"
             className="input wizard-textarea"
@@ -151,30 +161,30 @@ export function StepFactory({
             onChange={(e) => dispatch({ type: 'field', field: 'vision', value: e.target.value })}
           />
           <p id="wizard-import-vision-hint" className="muted small">
-            What to build next in this repository (required to start the factory).
+            {t('What to build next in this repository (required to start the factory).')}
           </p>
         </div>
       ) : (
         state.startFactory &&
         !state.vision.trim() && (
           <p className="muted small">
-            Without a vision only the Bootstrap ticket runs; add one on the Type step to get a [Factory]
-            ticket.
+            {t(
+              'Without a vision only the Bootstrap ticket runs; add one on the Type step to get a [Factory] ticket.',
+            )}
           </p>
         )
       )}
 
       <section className="wizard-section" aria-labelledby="wizard-routes-title">
         <h4 id="wizard-routes-title" className="wizard-legend">
-          Routes
+          {t('Routes')}
         </h4>
         <p className="muted small">
-          Global persona routing,{' '}
-          <Link href="/settings" onClick={onSettings}>
-            Change them in Settings
-          </Link>
+          {tx('Global persona routing, <link>Change them in Settings</link>', {
+            link: <Link href="/settings" onClick={onSettings} />,
+          })}
         </p>
-        <Disclosure label="Details">
+        <Disclosure label={t('Details')}>
           {factory ? (
             <dl className="wizard-routes">
               {CHAIN_PERSONAS.filter((p) => !imported || p.id !== 'architect').map((p) => (
@@ -183,13 +193,13 @@ export function StepFactory({
                     {p.label} <span className="muted">{p.runs}</span>
                   </dt>
                   <dd className="mono">
-                    {(factory.personaRoutes[p.id] ?? []).map(routeLabel).join(' → ') || 'Not set'}
+                    {(factory.personaRoutes[p.id] ?? []).map(routeLabel).join(' → ') || t('Not set')}
                   </dd>
                 </div>
               ))}
             </dl>
           ) : (
-            !factoryError && <p className="muted small">Loading the routes…</p>
+            !factoryError && <p className="muted small">{t('Loading the routes…')}</p>
           )}
         </Disclosure>
       </section>

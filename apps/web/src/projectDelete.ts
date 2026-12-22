@@ -1,5 +1,6 @@
 /** The two ways to remove a project, and what each does to its folder. */
 import type { Project } from '@emberline/protocol';
+import { t } from './i18n';
 
 export interface ProjectDeleteChoice {
   label: string;
@@ -15,17 +16,23 @@ export function projectDeleteChoices(project: Pick<Project, 'id' | 'path' | 'imp
   const base = `/api/projects/${encodeURIComponent(project.id)}`;
   return {
     keep: {
-      label: 'Remove from Emberline',
+      label: t('Remove from Emberline'),
       url: `${base}?deleteFiles=0`,
-      description: `Stops its runs and removes its tickets, run worktrees and archived build outputs (pinned ones included). The folder ${project.path} stays as it is.`,
+      description: t(
+        'Stops its runs and removes its tickets, run worktrees and archived build outputs (pinned ones included). The folder {path} stays as it is.',
+        { path: project.path },
+      ),
     },
     purge: {
-      label: 'Remove and delete files',
+      label: t('Remove and delete files'),
       url: `${base}?deleteFiles=1`,
       description:
         project.importSource === 'folder'
-          ? `The same, and this deletes your repository folder ${project.path}, with anything in it that is not pushed.`
-          : `The same, and this deletes the workspace folder ${project.path}.`,
+          ? t(
+              'The same, and this deletes your repository folder {path}, with anything in it that is not pushed.',
+              { path: project.path },
+            )
+          : t('The same, and this deletes the workspace folder {path}.', { path: project.path }),
     },
   };
 }

@@ -11,13 +11,14 @@ import {
   type SettingsTab,
 } from './sections';
 import './settings-page.css';
+import { t } from '../../i18n';
 
 /** So that Back returns from a section to the list of them. */
 const OPENED = overlayState('tab');
 
 const LEVELS = [
-  { id: 'basic', label: 'Basic' },
-  { id: 'advanced', label: 'Advanced' },
+  { id: 'basic', label: t('Basic') },
+  { id: 'advanced', label: t('Advanced') },
 ] as const;
 
 function SectionLinks({
@@ -41,7 +42,7 @@ function SectionLinks({
                 <span className="muted settings-nav-hint">{settings.map((s) => s.label).join(', ')}</span>
               )}
             </span>
-            {unsaved.includes(id) && <span className="settings-nav-unsaved">Not saved</span>}
+            {unsaved.includes(id) && <span className="settings-nav-unsaved">{t('Not saved')}</span>}
             <ChevronRight className="icon settings-nav-go" aria-hidden />
           </Link>
         </li>
@@ -56,8 +57,10 @@ function SearchHits({ query, onPick }: { query: string; onPick: () => void }) {
     <div className="settings-hits">
       <p className="muted" role="status">
         {hits.length === 0
-          ? 'No setting has these words.'
-          : `${hits.length} ${hits.length === 1 ? 'setting' : 'settings'}`}
+          ? t('No setting has these words.')
+          : hits.length === 1
+            ? t('{count} setting', { count: hits.length })
+            : t('{count} settings', { count: hits.length })}
       </p>
       <ul>
         {hits.map(({ section, label }) => (
@@ -86,12 +89,12 @@ export function SettingsNav({ active, unsaved }: { active: SettingsTab; unsaved:
     }
   };
   return (
-    <nav className="settings-nav" aria-label="Settings sections">
+    <nav className="settings-nav" aria-label={t('Settings sections')}>
       <input
         type="search"
         className="input"
-        placeholder="Search settings"
-        aria-label="Search settings"
+        placeholder={t('Search settings')}
+        aria-label={t('Search settings')}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={onKeyDown}

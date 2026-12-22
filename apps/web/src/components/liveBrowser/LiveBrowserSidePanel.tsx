@@ -1,6 +1,7 @@
 import type { BrowserAgentAction, BrowserConsoleEntry } from '@emberline/protocol';
 import { Bot, Monitor, Wrench, X } from 'lucide-react';
 import { PersonaBadge } from '../PersonaBadge';
+import { t } from '../../i18n';
 
 export interface LiveBrowserSidePanelProps {
   sideTab: 'activity' | 'console';
@@ -26,7 +27,7 @@ export function LiveBrowserSidePanel({
   return (
     <div className="live-browser-side-panel">
       <div className="live-browser-side-header">
-        <div className="live-browser-side-tabs" role="tablist" aria-label="Browser inspector">
+        <div className="live-browser-side-tabs" role="tablist" aria-label={t('Browser inspector')}>
           <button
             type="button"
             role="tab"
@@ -34,7 +35,7 @@ export function LiveBrowserSidePanel({
             className="live-browser-side-tab"
             onClick={() => onChangeSideTab('activity')}
           >
-            <Bot className="icon" aria-hidden /> Activity ({agentActions.length})
+            <Bot className="icon" aria-hidden /> {t('Activity ({count})', { count: agentActions.length })}
           </button>
           <button
             type="button"
@@ -43,11 +44,20 @@ export function LiveBrowserSidePanel({
             className="live-browser-side-tab"
             onClick={() => onChangeSideTab('console')}
           >
-            <Monitor className="icon" aria-hidden /> Console ({consoleLogs.length})
-            {errorCount > 0 && <span className="badge live-browser-side-err-badge">{errorCount} err</span>}
+            <Monitor className="icon" aria-hidden /> {t('Console ({count})', { count: consoleLogs.length })}
+            {errorCount > 0 && (
+              <span className="badge live-browser-side-err-badge">
+                {t('{errorCount} err', { errorCount })}
+              </span>
+            )}
           </button>
         </div>
-        <button type="button" className="btn btn-sm btn-ghost" onClick={onClosePanel} aria-label="Hide panel">
+        <button
+          type="button"
+          className="btn btn-sm btn-ghost"
+          onClick={onClosePanel}
+          aria-label={t('Hide panel')}
+        >
           <X className="icon" aria-hidden />
         </button>
       </div>
@@ -56,8 +66,9 @@ export function LiveBrowserSidePanel({
         {sideTab === 'activity' ? (
           agentActions.length === 0 ? (
             <div className="muted small">
-              No browser tool calls recorded yet. Open More and choose Run QA check to watch an agent verify
-              the app.
+              {t(
+                'No browser tool calls recorded yet. Open More and choose Run QA check to watch an agent verify the app.',
+              )}
             </div>
           ) : (
             agentActions.map((act) => (
@@ -73,7 +84,7 @@ export function LiveBrowserSidePanel({
                       className="btn btn-sm btn-ghost"
                       onClick={() => onOpenTerminal(act.runId)}
                     >
-                      Open terminal
+                      {t('Open terminal')}
                     </button>
                   )}
                 </div>
@@ -85,7 +96,7 @@ export function LiveBrowserSidePanel({
             ))
           )
         ) : consoleLogs.length === 0 ? (
-          <div className="muted small">No console output captured yet from the active tab.</div>
+          <div className="muted small">{t('No console output captured yet from the active tab.')}</div>
         ) : (
           consoleLogs.map((entry, idx) => {
             const isErr = entry.level === 'error';
@@ -109,7 +120,7 @@ export function LiveBrowserSidePanel({
                   </span>
                   {isErr && (
                     <button type="button" className="btn btn-sm" onClick={() => onFixConsoleError(entry)}>
-                      <Wrench className="icon" aria-hidden /> Fix error
+                      <Wrench className="icon" aria-hidden /> {t('Fix error')}
                     </button>
                   )}
                 </div>

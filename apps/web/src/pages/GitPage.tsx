@@ -11,8 +11,13 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { useProject } from '../hooks/useProjects';
 import { GIT_TABS, type GitTab, gitRefetchMs, tabFromHash } from '../gitPage';
 import '../git-page.css';
+import { t } from '../i18n';
 
-const TAB_LABEL: Record<GitTab, string> = { commits: 'Commits', branches: 'Branches', release: 'Release' };
+const TAB_LABEL: Record<GitTab, string> = {
+  commits: t('Commits'),
+  branches: t('Branches'),
+  release: t('Release'),
+};
 
 /** The tab named by the URL hash; changing it rewrites the hash without adding history entries. */
 function useHashTab(): [GitTab, (tab: GitTab) => void] {
@@ -62,14 +67,14 @@ export function GitPage({ projectId }: { projectId: string }) {
 
   return (
     <div className="page-fill git-page">
-      <PageHeader title="Git" meta={project && <span className="muted">{project.name}</span>} />
+      <PageHeader title={t('Git')} meta={project && <span className="muted">{project.name}</span>} />
       {data === undefined ? (
         <SectionState
           loading={status.isPending}
           error={status.error ?? undefined}
           onRetry={() => void status.refetch()}
-          loadingText="Reading the repository…"
-          errorPrefix="Could not load the Git status"
+          loadingText={t('Reading the repository…')}
+          errorPrefix={t('Could not load the Git status')}
         />
       ) : (
         <>
@@ -80,7 +85,7 @@ export function GitPage({ projectId }: { projectId: string }) {
                 ref={tabListRef}
                 className="wizard-tablist"
                 role="tablist"
-                aria-label="Git sections"
+                aria-label={t('Git sections')}
                 onKeyDown={handleTabKeyDown}
               >
                 {GIT_TABS.map((t) => (

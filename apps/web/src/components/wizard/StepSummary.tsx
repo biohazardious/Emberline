@@ -24,6 +24,7 @@ import {
   type WizardAction,
   type WizardState,
 } from './wizardLogic';
+import { t } from '../../i18n';
 
 export type { PreviewState, SummaryPreview };
 
@@ -106,35 +107,43 @@ export function StepSummary({
 
   const primaryStack = STACK_DIMENSIONS.filter((d) => !d.advanced)
     .map((d) => choiceLabel(d.id, state.choices[d.id]))
-    .filter((v) => v !== 'None' && v !== 'Let the agent decide' && v !== 'Not set')
+    .filter((v) => ![t('None'), t('Let the agent decide'), t('Not set')].includes(v))
     .slice(0, 4);
-  const stackSummary = primaryStack.length > 0 ? primaryStack.join(', ') : 'Agent decides stack';
+  const stackSummary = primaryStack.length > 0 ? primaryStack.join(', ') : t('Agent decides stack');
 
   const overrideCount = PROJECT_GATE_KEYS.filter((k) => state.gates[k] !== undefined).length;
   const gateSummary =
     overrideCount === 0
-      ? 'Default gates'
-      : `${overrideCount} gate ${overrideCount === 1 ? 'override' : 'overrides'}`;
-  const startModeLabel = `${imported ? 'Import' : 'Create'}${state.startFactory ? ' and start factory' : ' only'}`;
+      ? t('Default gates')
+      : overrideCount === 1
+        ? t('{overrideCount} gate override', { overrideCount })
+        : t('{overrideCount} gate overrides', { overrideCount });
+  const startModeLabel = imported
+    ? state.startFactory
+      ? t('Import and start factory')
+      : t('Import only')
+    : state.startFactory
+      ? t('Create and start factory')
+      : t('Create only');
 
   return (
     <div className="wizard-step">
       <div className="wizard-summary-rows">
         {imported ? (
           <SettingRow
-            label="Repository"
+            label={t('Repository')}
             summary={
               <>
                 <span className="mono">
                   {state.source === 'import_folder' ? state.folder : state.repoUrl.trim()}
                 </span>{' '}
-                , {state.name.trim()}, {type ?? 'Custom'}
+                , {state.name.trim()}, {type ?? t('Custom')}
               </>
             }
           />
         ) : (
           <SettingRow
-            label="Project"
+            label={t('Project')}
             summary={
               <>
                 <strong>{state.name.trim()}</strong>
@@ -147,10 +156,10 @@ export function StepSummary({
               <button
                 type="button"
                 className="btn btn-sm btn-ghost"
-                aria-label="Edit project"
+                aria-label={t('Edit project')}
                 onClick={() => onEdit('type')}
               >
-                Edit
+                {t('Edit')}
               </button>
             }
           />
@@ -159,13 +168,19 @@ export function StepSummary({
         {!imported &&
           (state.materials.length > 0 || links.length > 0 || state.referenceDocs.trim() !== '') && (
             <SettingRow
-              label="Reference material"
+              label={t('Reference material')}
               summary={
                 <>
-                  {state.materials.length > 0 ? `${state.materials.length} files` : ''}
-                  {links.length > 0 ? `${state.materials.length > 0 ? ', ' : ''}${links.length} links` : ''}
+                  {state.materials.length > 0 ? t('{count} files', { count: state.materials.length }) : ''}
+                  {links.length > 0
+                    ? state.materials.length > 0
+                      ? t(', {count} links', { count: links.length })
+                      : t('{count} links', { count: links.length })
+                    : ''}
                   {state.referenceDocs.trim()
-                    ? `${state.materials.length > 0 || links.length > 0 ? ', ' : ''}${state.referenceDocs.trim().length.toLocaleString()} chars`
+                    ? state.materials.length > 0 || links.length > 0
+                      ? t(', {count} chars', { count: state.referenceDocs.trim().length.toLocaleString() })
+                      : t('{count} chars', { count: state.referenceDocs.trim().length.toLocaleString() })
                     : ''}
                 </>
               }
@@ -173,10 +188,10 @@ export function StepSummary({
                 <button
                   type="button"
                   className="btn btn-sm btn-ghost"
-                  aria-label="Edit reference material"
+                  aria-label={t('Edit reference material')}
                   onClick={() => onEdit('type')}
                 >
-                  Edit
+                  {t('Edit')}
                 </button>
               }
               details={
@@ -210,7 +225,7 @@ export function StepSummary({
           )}
 
         <SettingRow
-          label="Stack"
+          label={t('Stack')}
           summary={
             <>
               {stackSummary}
@@ -226,10 +241,10 @@ export function StepSummary({
             <button
               type="button"
               className="btn btn-sm btn-ghost"
-              aria-label="Edit stack"
+              aria-label={t('Edit stack')}
               onClick={() => onEdit('stack')}
             >
-              Edit
+              {t('Edit')}
             </button>
           }
           details={
@@ -241,10 +256,10 @@ export function StepSummary({
               ))}
               {!imported && (
                 <>
-                  <Item label="Default branch">
+                  <Item label={t('Default branch')}>
                     <span className="mono">{state.defaultBranch.trim()}</span>
                   </Item>
-                  <Item label="Version policy">
+                  <Item label={t('Version policy')}>
                     {VERSION_POLICIES.find((p) => p.id === state.versionPolicy)?.label}
                   </Item>
                 </>
@@ -254,32 +269,32 @@ export function StepSummary({
         />
 
         <SettingRow
-          label="Factory"
+          label={t('Factory')}
           summary={`${startModeLabel}, ${gateSummary}`}
           control={
             <button
               type="button"
               className="btn btn-sm btn-ghost"
-              aria-label="Edit factory"
+              aria-label={t('Edit factory')}
               onClick={() => onEdit('factory')}
             >
-              Edit
+              {t('Edit')}
             </button>
           }
           details={
             <dl className="wizard-sum-list">
               {PROJECT_GATE_KEYS.map((key) => (
                 <Item key={key} label={GATE_LABELS[key].label}>
-                  {state.gates[key] === undefined ? 'Inherit' : state.gates[key] ? 'On' : 'Off'}
+                  {state.gates[key] === undefined ? t('Inherit') : state.gates[key] ? t('On') : t('Off')}
                 </Item>
               ))}
-              <Item label="Start mode">{startModeLabel}</Item>
+              <Item label={t('Start mode')}>{startModeLabel}</Item>
               {imported && (
-                <Item label="Vision">
+                <Item label={t('Vision')}>
                   {state.vision.trim() ? (
                     truncate(state.vision.trim(), 240)
                   ) : (
-                    <span className="muted">None</span>
+                    <span className="muted">{t('None')}</span>
                   )}
                 </Item>
               )}
@@ -288,16 +303,16 @@ export function StepSummary({
         />
 
         <SettingRow
-          label="Tickets"
+          label={t('Tickets')}
           summary={
             imported
               ? state.startFactory
-                ? `[Factory] from vision (${PERSONA_BY_ID.product_owner.label})`
-                : 'No initial tickets'
+                ? t('[Factory] from vision ({label})', { label: PERSONA_BY_ID.product_owner.label })
+                : t('No initial tickets')
               : data?.kind === 'new'
                 ? data.data.tickets.map((t) => t.title).join(', ')
                 : preview.loading
-                  ? 'Loading…'
+                  ? t('Loading…')
                   : '—'
           }
         />

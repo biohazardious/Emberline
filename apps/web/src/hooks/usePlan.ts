@@ -15,10 +15,9 @@ import { useEffect, useState } from 'react';
 import { api, errorMessage } from '../api';
 import { useRuns } from './liveData';
 import { useApi } from './useApi';
+import { t } from '../i18n';
 
 const PLANNING_TITLES = ['[Brainstorm]', '[Roadmap]', 'Brainstorm & Roadmap'];
-
-const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 /** A project's plan: its milestones and ideas, and everything that can be done with them. */
 export function usePlan(projectId: string) {
@@ -70,11 +69,11 @@ export function usePlan(projectId: string) {
   const dispatch = async (body: DispatchRoadmapItemsBody) => {
     const res = await api<DispatchRoadmapItemsResponse>(`${root}/dispatch`, 'POST', body);
     setData(res.roadmap);
-    const added = count(res.createdTickets.length, 'task');
-    if (!body.autoStart) return `${added} added to the board.`;
+    const added = `${res.createdTickets.length} ${res.createdTickets.length === 1 ? 'task' : 'tasks'}`;
+    if (!body.autoStart) return t('{added} added to the board.', { added });
     return res.startedRun
-      ? 'Started. The rest follow in order as each one finishes.'
-      : `${added} ready on the board. Nothing could start yet.`;
+      ? t('Started. The rest follow in order as each one finishes.')
+      : t('{added} ready on the board. Nothing could start yet.', { added });
   };
 
   return {
@@ -93,7 +92,7 @@ export function usePlan(projectId: string) {
         const res = await api<AutoGenerateRoadmapResponse>(`${root}/auto-generate`, 'POST', { mode });
         setData(res.roadmap);
         if (res.agentRun) setAgentRunId(res.agentRun.id);
-        return mode === 'instant' ? 'The plan is updated from PROJECT.md.' : undefined;
+        return mode === 'instant' ? t('The plan is updated from PROJECT.md.') : undefined;
       }),
     suggest: (mode: 'instant' | 'agent', focus: string) =>
       act(`suggest-${mode}`, async () => {
@@ -137,7 +136,7 @@ export function usePlan(projectId: string) {
           status: 'planned',
         });
         await change(`items/${idea.id}`, 'DELETE');
-        return target ? `Added to ${target.title}.` : undefined;
+        return target ? t('Added to {title}.', { title: target.title }) : undefined;
       }),
   };
 }

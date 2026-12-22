@@ -2,6 +2,7 @@ import type { SkillPluginEntry } from '@emberline/protocol';
 import { SettingRow } from '../../ui/SettingRow';
 import { Switch } from '../../ui/Switch';
 import { AccessField } from './AccessField';
+import { t } from '../../../i18n';
 
 export function SkillPluginRow({
   skill,
@@ -24,16 +25,16 @@ export function SkillPluginRow({
             <button
               type="button"
               className="btn btn-sm btn-ghost danger"
-              aria-label={`Remove ${skill.name}`}
+              aria-label={t('Remove {name}', { name: skill.name })}
               onClick={() => onRemove(skill.id)}
             >
-              Remove
+              {t('Remove')}
             </button>
           )}
           <Switch
             checked={skill.enabled}
             onChange={() => onToggleEnabled(skill.id)}
-            ariaLabel={`Enable ${skill.name}`}
+            ariaLabel={t('Enable {name}', { name: skill.name })}
           />
         </>
       }
@@ -41,15 +42,15 @@ export function SkillPluginRow({
         <div className="settings-detail-stack">
           <div className="settings-detail-meta">
             <span className="badge mono">{skill.category.toUpperCase()}</span>
-            <span className="badge mono">{skill.builtIn ? 'Built-in' : 'Custom'}</span>
+            <span className="badge mono">{skill.builtIn ? t('Built-in') : t('Custom')}</span>
           </div>
 
           <label className="field">
-            <span>Rule text</span>
+            <span>{t('Rule text')}</span>
             <textarea
               className="input mono"
               rows={3}
-              aria-label={`Rule text for ${skill.name}`}
+              aria-label={t('Rule text for {name}', { name: skill.name })}
               value={skill.instructions}
               onChange={(e) => onUpdate(skill.id, { instructions: e.target.value })}
             />

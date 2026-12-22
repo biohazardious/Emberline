@@ -1,5 +1,6 @@
 import type { Run, RunEvent } from '@emberline/protocol';
 import { formatAgentDisplayName } from '../../agentLabel';
+import { t } from '../../i18n';
 
 export interface StageTemplate {
   id: string;
@@ -12,28 +13,28 @@ export interface StageTemplate {
 export const STAGE_TEMPLATES: StageTemplate[] = [
   {
     id: 'plan',
-    label: 'Plan scope',
-    hint: 'Ask the agent to inspect the codebase and propose a plan first',
+    label: t('Plan scope'),
+    hint: t('Ask the agent to inspect the codebase and propose a plan first'),
     prompt:
       'Analyze the task and relevant files first. Propose a concise step-by-step implementation plan and list the files to touch before making code changes.',
   },
   {
     id: 'implement',
-    label: 'Implement',
-    hint: 'Execute the planned changes cleanly',
+    label: t('Implement'),
+    hint: t('Execute the planned changes cleanly'),
     prompt:
       'Proceed with the implementation. Follow existing codebase conventions, keep edits minimal and focused, and verify compilation.',
   },
   {
     id: 'verify',
-    label: 'Verify tests',
-    hint: 'Run tests, typecheck, and fix any failures',
+    label: t('Verify tests'),
+    hint: t('Run tests, typecheck, and fix any failures'),
     prompt: 'Run the relevant tests, typecheck, and linter. Fix any failures or regressions you uncover.',
   },
   {
     id: 'review',
-    label: 'Review diff',
-    hint: 'Critic pass over git diff before accepting',
+    label: t('Review diff'),
+    hint: t('Critic pass over git diff before accepting'),
     prompt:
       'Review your git diff critically for edge cases, security issues, or unintended changes. Fix anything questionable and summarize what was done.',
   },
@@ -45,7 +46,9 @@ export function payloadSummary(payload: unknown): { tool?: string; detail?: stri
   const rec = payload as Record<string, unknown>;
   const tool = typeof rec.tool_name === 'string' ? rec.tool_name : undefined;
   const exitPrefix =
-    typeof rec.exitCode === 'number' && rec.exitCode !== 0 ? `Exit code ${rec.exitCode}` : undefined;
+    typeof rec.exitCode === 'number' && rec.exitCode !== 0
+      ? t('Exit code {exitCode}', { exitCode: rec.exitCode })
+      : undefined;
   const msg =
     (typeof rec.tool_input_summary === 'string' && rec.tool_input_summary) ||
     (typeof rec.message === 'string' && rec.message) ||
@@ -99,13 +102,19 @@ export function extractFailureDetails(
     lower.includes('oauth') ||
     lower.includes('credentials');
 
-  if (!reason || reason === `${agent ?? 'Agent'} exited with non-zero code`) {
+  if (!reason || reason === `${agent ?? t('Agent')} exited with non-zero code`) {
     if (exitCode === 41) {
-      reason = `${formatAgentDisplayName(agent)} exited with code 41 (Authentication / API Key required). Open Settings → Agents to sign in or save your API key.`;
+      reason = t(
+        '{agentDisplayName} exited with code 41 (Authentication / API Key required). Open Settings → Agents to sign in or save your API key.',
+        { agentDisplayName: formatAgentDisplayName(agent) },
+      );
     } else if (exitCode !== undefined) {
-      reason = `${formatAgentDisplayName(agent)} process exited unexpectedly with exit code ${exitCode}.`;
+      reason = t('{agentDisplayName} process exited unexpectedly with exit code {exitCode}.', {
+        agentDisplayName: formatAgentDisplayName(agent),
+        exitCode,
+      });
     } else {
-      reason = `${formatAgentDisplayName(agent)} execution failed.`;
+      reason = t('{agentDisplayName} execution failed.', { agentDisplayName: formatAgentDisplayName(agent) });
     }
   }
   return { reason, exitCode, needsAuth };

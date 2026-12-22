@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react';
 import { menuPlace } from './menuPlace';
+import { t } from '../../i18n';
 
 export interface MoreMenuItem {
   id?: string;
@@ -35,7 +36,7 @@ export interface MoreMenuProps {
 
 export function MoreMenu({
   items,
-  label = 'More',
+  label = t('More'),
   ariaLabel,
   align = 'right',
   className,
@@ -197,7 +198,7 @@ export function MoreMenu({
           id={menuId}
           ref={menuRef}
           role="menu"
-          aria-label={ariaLabel ?? (typeof label === 'string' ? label : 'More actions')}
+          aria-label={ariaLabel ?? (typeof label === 'string' ? label : t('More actions'))}
           className="ui-more-menu"
           onKeyDown={handleMenuKeyDown}
         >

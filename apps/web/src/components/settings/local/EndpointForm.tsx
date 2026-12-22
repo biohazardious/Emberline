@@ -7,6 +7,7 @@ import {
 } from '@emberline/protocol';
 import { type FormEvent, useState } from 'react';
 import { api, errorMessage } from '../../../api';
+import { t } from '../../../i18n';
 
 const KINDS = Object.entries(ENDPOINT_KINDS) as [EndpointKind, (typeof ENDPOINT_KINDS)[EndpointKind]][];
 
@@ -63,7 +64,7 @@ export function EndpointForm({
     <form className="form local-form" onSubmit={(e) => void submit(e)}>
       {!endpoint && (
         <label className="field">
-          Server software
+          {t('Server software')}
           <select className="input" value={kind} onChange={(e) => setKind(e.target.value as EndpointKind)}>
             {KINDS.map(([id, { label }]) => (
               <option key={id} value={id}>
@@ -74,7 +75,7 @@ export function EndpointForm({
         </label>
       )}
       <label className="field">
-        Address
+        {t('Address')}
         <input
           className="input mono"
           required
@@ -87,12 +88,13 @@ export function EndpointForm({
           onChange={(e) => setBaseUrl(e.target.value)}
         />
         <span className="muted">
-          Use the computer&apos;s address on your network. Agents run in a container, where localhost is the
-          container itself.
+          {t(
+            "Use the computer's address on your network. Agents run in a container, where localhost is the container itself.",
+          )}
         </span>
       </label>
       <label className="field">
-        Name
+        {t('Name')}
         <input
           className="input"
           maxLength={40}
@@ -102,13 +104,13 @@ export function EndpointForm({
         />
       </label>
       <label className="field">
-        Key, if the server asks for one
+        {t('Key, if the server asks for one')}
         <input
           className="input"
           type="password"
           autoComplete="off"
           disabled={removeKey}
-          placeholder={endpoint?.keyConfigured ? 'Saved. Type to replace it.' : ''}
+          placeholder={endpoint?.keyConfigured ? t('Saved. Type to replace it.') : ''}
           value={apiKey}
           onChange={(e) => setApiKey(e.target.value)}
         />
@@ -116,11 +118,11 @@ export function EndpointForm({
       {endpoint?.keyConfigured && (
         <label className="local-check">
           <input type="checkbox" checked={removeKey} onChange={(e) => setRemoveKey(e.target.checked)} />
-          Remove the saved key
+          {t('Remove the saved key')}
         </label>
       )}
       <label className="field">
-        Tasks at the same time
+        {t('Tasks at the same time')}
         <input
           className="input local-number"
           type="number"
@@ -130,7 +132,7 @@ export function EndpointForm({
           onChange={(e) => setMaxParallel(Number(e.target.value))}
         />
         <span className="muted">
-          Most home computers manage one. These tasks take none of the places for cloud agents.
+          {t('Most home computers manage one. These tasks take none of the places for cloud agents.')}
         </span>
       </label>
       {error && (
@@ -140,11 +142,11 @@ export function EndpointForm({
       )}
       <div className="form-actions">
         <button type="submit" className="btn btn-sm btn-primary" disabled={busy || !baseUrl.trim()}>
-          {endpoint ? 'Save server' : busy ? 'Adding…' : 'Add and test'}
+          {endpoint ? t('Save server') : busy ? t('Adding…') : t('Add and test')}
         </button>
         {onCancel && (
           <button type="button" className="btn btn-sm btn-ghost" onClick={onCancel}>
-            Cancel
+            {t('Cancel')}
           </button>
         )}
       </div>

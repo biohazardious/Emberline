@@ -6,6 +6,7 @@ import { ticketEventRecomputesAttention } from '../attention';
 import { invalidateModelCatalog } from '../modelCatalog';
 import { toastError } from '../toast';
 import { upsert, useEvents } from './useEvents';
+import { t } from '../i18n';
 
 /** Query keys of the data `/api/events` keeps live. */
 export const liveKeys = {
@@ -63,7 +64,11 @@ export function LiveEvents(): null {
           break;
         case 'project_notice':
           toastError(
-            `An agent's ${event.notice.file} was ignored (${event.notice.issue}). It is kept as ${event.notice.rejectedAs}.`,
+            t("An agent's {file} was ignored ({issue}). It is kept as {rejectedAs}.", {
+              file: event.notice.file,
+              issue: event.notice.issue,
+              rejectedAs: event.notice.rejectedAs,
+            }),
           );
           break;
       }

@@ -31,6 +31,7 @@ import { type BrowserDeviceSize, LiveBrowserToolbar } from './liveBrowser/LiveBr
 import { LiveBrowserViewport } from './liveBrowser/LiveBrowserViewport';
 import { previewApiPath } from './PreviewAndBuildView';
 import './liveBrowser/live-browser.css';
+import { t } from '../i18n';
 
 export function LiveBrowserStudio({
   project,
@@ -147,7 +148,7 @@ export function LiveBrowserStudio({
     if (container && first?.status !== 'running') {
       setBanner({
         kind: 'info',
-        text: 'Starting the container preview; the browser opens it once it answers…',
+        text: t('Starting the container preview; the browser opens it once it answers…'),
       });
     }
     const res = await resolveRunnerBrowserUrl({
@@ -242,7 +243,7 @@ export function LiveBrowserStudio({
   const handleFixConsoleError = (entry: BrowserConsoleEntry) =>
     newTask({
       projectId: project.id,
-      text: `Fix a browser console error\n\nThe live browser reported this on ${snap?.targetUrl ?? 'the active page'}:\n\n\`\`\`\n${entry.text}\n\`\`\`\n\nFind and fix the cause, then run the project's build.`,
+      text: `Fix a browser console error\n\nThe live browser reported this on ${snap?.targetUrl ?? t('the active page')}:\n\n\`\`\`\n${entry.text}\n\`\`\`\n\nFind and fix the cause, then run the project's build.`,
     });
 
   const consoleLogs = snap?.consoleLogs ?? [];
@@ -314,7 +315,7 @@ export function LiveBrowserStudio({
             type="button"
             className="btn btn-sm btn-ghost"
             onClick={() => setBanner(undefined)}
-            aria-label="Close"
+            aria-label={t('Close')}
           >
             <X className="icon" aria-hidden />
           </button>

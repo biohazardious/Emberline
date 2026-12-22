@@ -5,6 +5,7 @@ import { PageFrame } from '../components/ui/PageFrame';
 import { useQueryParam } from '../hooks/navigation';
 import { useProject } from '../hooks/useProjects';
 import { projectPath } from '../projectPaths';
+import { t } from '../i18n';
 
 const CodeExplorerPage = lazy(() =>
   import('./CodeExplorerPage').then((m) => ({ default: m.CodeExplorerPage })),
@@ -17,12 +18,12 @@ const BrowserView = lazy(() =>
 );
 
 const CODE_VIEWS = [
-  { id: 'files', label: 'Files' },
-  { id: 'preview', label: 'Preview' },
-  { id: 'builds', label: 'Builds' },
-  { id: 'browser', label: 'Browser' },
-  { id: 'worktrees', label: 'Worktrees' },
-  { id: 'shells', label: 'Shells' },
+  { id: 'files', label: t('Files') },
+  { id: 'preview', label: t('Preview') },
+  { id: 'builds', label: t('Builds') },
+  { id: 'browser', label: t('Browser') },
+  { id: 'worktrees', label: t('Worktrees') },
+  { id: 'shells', label: t('Shells') },
 ] as const;
 type CodeView = (typeof CODE_VIEWS)[number]['id'];
 
@@ -33,7 +34,7 @@ export function CodePage({ projectId }: { projectId: string }) {
   const view: CodeView = CODE_VIEWS.find((v) => v.id === param)?.id ?? 'files';
   return (
     <PageFrame
-      title="Code"
+      title={t('Code')}
       context={project?.name}
       activeView={view}
       views={CODE_VIEWS.map((v) => ({

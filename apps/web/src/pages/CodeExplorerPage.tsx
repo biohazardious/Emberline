@@ -19,6 +19,7 @@ import { useProject } from '../hooks/useProjects';
 import { useThemeMode } from '../hooks/useThemeMode';
 import { useWorkspaceFileLoader, useWorkspaceFiles } from '../hooks/useWorkspaceFiles';
 import '../components/codeExplorer/code-explorer.css';
+import { t } from '../i18n';
 
 export function CodeExplorerPage({ projectId }: { projectId: string }) {
   const {
@@ -146,7 +147,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
           t.path === activeTab.path ? { ...t, savedContent: res.content, sizeBytes: res.sizeBytes } : t,
         ),
       );
-      setStatusMessage(`Saved ${activeTab.path}`);
+      setStatusMessage(t('Saved {path}', { path: activeTab.path }));
       await fileList.refresh();
     } catch (err) {
       setError(errorMessage(err));
@@ -193,7 +194,12 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
           'POST',
           { targetId, files: payloadFiles },
         );
-        setStatusMessage(`Uploaded ${res.uploadedPaths.length} file(s): ${res.uploadedPaths.join(', ')}`);
+        setStatusMessage(
+          t('Uploaded {count} file(s): {uploadedPaths}', {
+            count: res.uploadedPaths.length,
+            uploadedPaths: res.uploadedPaths.join(', '),
+          }),
+        );
         await fileList.refresh();
         const firstUploaded = res.uploadedPaths[0];
         if (firstUploaded) {
@@ -228,7 +234,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
 
   const handleDeleteFile = async (relPath: string) => {
     if (isWorktreeYmlPath(relPath) || isEmberlineDirPath(relPath)) return;
-    if (!window.confirm(`Delete "${relPath}" from workspace?`)) return;
+    if (!window.confirm(t('Delete "{relPath}" from workspace?', { relPath }))) return;
     setError(null);
     try {
       await api(`/api/projects/${projectId}/files`, 'DELETE', { targetId, path: relPath });
@@ -353,7 +359,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
           onDeleteFile={(p) => void handleDeleteFile(p)}
           themeMode={themeMode}
           onAskAgent={() => {
-            if (activeTab) newTask({ projectId, text: `Change \`${activeTab.path}\`: ` });
+            if (activeTab) newTask({ projectId, text: t('Change `{path}`: ', { path: activeTab.path }) });
           }}
         />
       </div>

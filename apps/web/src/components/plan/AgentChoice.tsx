@@ -7,12 +7,13 @@ import {
   getModelsForProvider,
 } from '@emberline/protocol';
 import { agentName } from '../composer/StartNotice';
+import { t } from '../../i18n';
 
 /** "Claude Opus": who a planned task goes to. */
 export function agentChoiceText(agent: AgentId, model: AgentModelId): string {
   const known = coerceModelForProvider(agent, model);
   const info = known === 'auto' ? undefined : getModelInfoForProvider(agent, known);
-  if (!info) return `${agentName(agent)}, automatic model`;
+  if (!info) return t('{agentName}, automatic model', { agentName: agentName(agent) });
   // Most names of a model already start with the agent's: "Claude Opus".
   return info.label.startsWith(agentName(agent)) ? info.label : `${agentName(agent)}, ${info.label}`;
 }
@@ -39,7 +40,7 @@ export function AgentChoice({
   return (
     <div className="plan-agent">
       <label>
-        Agent
+        {t('Agent')}
         <select
           className="input"
           value={agent}
@@ -57,14 +58,14 @@ export function AgentChoice({
         </select>
       </label>
       <label>
-        Model
+        {t('Model')}
         <select
           className="input"
           value={coerceModelForProvider(agent, model, persona)}
           disabled={disabled}
           onChange={(e) => onChange(agent, e.target.value as AgentModelId)}
         >
-          <option value="auto">Automatic</option>
+          <option value="auto">{t('Automatic')}</option>
           {getModelsForProvider(agent)
             .filter((m) => m.id !== 'auto')
             .map((m) => (
@@ -75,7 +76,7 @@ export function AgentChoice({
         </select>
       </label>
       <button type="button" className="btn btn-sm" onClick={onClose}>
-        Done
+        {t('Done')}
       </button>
     </div>
   );

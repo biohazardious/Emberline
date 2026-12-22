@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import { ViewErrorBanner, ViewLoadingState } from './ErrorBoundary';
+import { t } from '../i18n';
 
 /** Renders a Lucide icon with the standard `.icon` class and `aria-hidden`. */
 export function ico(Icon: LucideIcon, spin?: boolean) {
@@ -11,9 +12,9 @@ export function SectionState({
   loading,
   error,
   onRetry,
-  loadingText = 'Loading…',
-  emptyText = 'Nothing to show yet.',
-  errorPrefix = 'Could not load section',
+  loadingText = t('Loading…'),
+  emptyText = t('Nothing to show yet.'),
+  errorPrefix = t('Could not load section'),
   ariaLabel,
 }: {
   loading?: boolean;

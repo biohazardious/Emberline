@@ -17,11 +17,16 @@ import { projectPath, runPath, taskPath } from '../projectPaths';
 import { toastError } from '../toast';
 import './command-palette.css';
 import { searchSettings, settingsPath } from './settings/sections';
+import { t } from '../i18n';
 
 /** Long enough to skip the letters of a word being typed, short enough to feel direct. */
 const SEARCH_DELAY_MS = 150;
 
-const HIT_GROUP: Record<SearchHit['kind'], string> = { task: 'Tasks', run: 'Runs', answer: 'Said in runs' };
+const HIT_GROUP: Record<SearchHit['kind'], string> = {
+  task: t('Tasks'),
+  run: t('Runs'),
+  answer: t('Said in runs'),
+};
 
 /** What the server finds for `text` in tasks, runs and what was said in them; the last answer stays while typing. */
 function useSearchHits(text: string, open: boolean) {
@@ -142,39 +147,39 @@ export function CommandPalette({
       label: inboxHeading(r, new Map()).title,
       meta: projectName.get(r.projectId),
       badge: RUN_STATUS_LABELS[r.status.kind],
-      keywords: `run agent ${r.branch ?? ''}`,
+      keywords: t('run agent {branch}', { branch: r.branch ?? '' }),
       run: () => onOpenRun(r),
     });
     const waiting = needsYouRuns(runs);
     const go = (id: string, label: string, to: string, keywords: string): CommandItem => ({
       id: `nav-${id}`,
-      group: 'Go to',
+      group: t('Go to'),
       label,
       keywords,
       run: () => navigate(to),
     });
 
     return [
-      ...waiting.map((r) => run(r, 'Needs you')),
+      ...waiting.map((r) => run(r, t('Needs you'))),
       {
         id: 'act-new-task',
-        group: 'Do',
-        label: 'New task',
-        keywords: 'start agent run request',
+        group: t('Do'),
+        label: t('New task'),
+        keywords: t('start agent run request'),
         run: onNewTask,
       },
       {
         id: 'act-new-project',
-        group: 'Do',
-        label: 'Add project',
-        keywords: 'new import clone repository',
+        group: t('Do'),
+        label: t('Add project'),
+        keywords: t('new import clone repository'),
         run: onNewProject,
       },
-      go('home', 'Home', '/', 'overview inbox runs dashboard'),
-      go('running', 'Running', '/running', 'fleet watch several agents terminals live'),
-      go('projects', 'Projects', '/projects', 'list repositories'),
-      go('settings', 'Settings', '/settings', 'theme providers updates'),
-      go('docker', 'Docker', '/settings?tab=docker', 'settings engine compose containers'),
+      go('home', t('Home'), '/', t('overview inbox runs dashboard')),
+      go('running', t('Running'), '/running', t('fleet watch several agents terminals live')),
+      go('projects', t('Projects'), '/projects', t('list repositories')),
+      go('settings', t('Settings'), '/settings', t('theme providers updates')),
+      go('docker', 'Docker', '/settings?tab=docker', t('settings engine compose containers')),
       ...projects.flatMap((p) => {
         const page = (id: string, label: string, to: string, keywords: string): CommandItem => ({
           id: `${id}-${p.id}`,
@@ -184,30 +189,40 @@ export function CommandPalette({
           run: () => navigate(to),
         });
         return [
-          page('tasks', 'Tasks', projectPath(p.id), 'board kanban tickets'),
-          page('plan', 'Plan', projectPath(p.id, 'tasks', { view: 'plan' }), 'roadmap ideas brainstorm'),
-          page('code', 'Code', projectPath(p.id, 'code'), 'files editor'),
-          page('preview', 'Preview', projectPath(p.id, 'code', { view: 'preview' }), 'demo live'),
-          page('builds', 'Builds', projectPath(p.id, 'code', { view: 'builds' }), 'outputs artifacts'),
-          page('browser', 'Browser', projectPath(p.id, 'code', { view: 'browser' }), 'live web server'),
-          page('worktrees', 'Worktrees', projectPath(p.id, 'code', { view: 'worktrees' }), 'clean up'),
-          page('shells', 'Shells', projectPath(p.id, 'code', { view: 'shells' }), 'terminal bash claude'),
-          page('git', 'Git', projectPath(p.id, 'git'), 'commits branches roll back'),
-          page('settings', 'Project settings', projectPath(p.id, 'settings'), 'repository jobs budget'),
+          page('tasks', t('Tasks'), projectPath(p.id), t('board kanban tickets')),
+          page(
+            'plan',
+            t('Plan'),
+            projectPath(p.id, 'tasks', { view: 'plan' }),
+            t('roadmap ideas brainstorm'),
+          ),
+          page('code', t('Code'), projectPath(p.id, 'code'), t('files editor')),
+          page('preview', t('Preview'), projectPath(p.id, 'code', { view: 'preview' }), t('demo live')),
+          page('builds', t('Builds'), projectPath(p.id, 'code', { view: 'builds' }), t('outputs artifacts')),
+          page('browser', t('Browser'), projectPath(p.id, 'code', { view: 'browser' }), t('live web server')),
+          page('worktrees', t('Worktrees'), projectPath(p.id, 'code', { view: 'worktrees' }), t('clean up')),
+          page(
+            'shells',
+            t('Shells'),
+            projectPath(p.id, 'code', { view: 'shells' }),
+            t('terminal bash claude'),
+          ),
+          page('git', 'Git', projectPath(p.id, 'git'), t('commits branches roll back')),
+          page('settings', t('Project settings'), projectPath(p.id, 'settings'), t('repository jobs budget')),
         ];
       }),
       ...runs
         .filter((r) => r.status.kind !== 'needs_you')
         .slice(0, 12)
-        .map((r) => run(r, 'Runs')),
+        .map((r) => run(r, t('Runs'))),
       ...(scheduler?.window
         ? [
             {
               id: 'act-quota-resume',
-              group: 'Do',
-              label: 'Resume paused agents now',
-              meta: 'Does not wait for the usage limit to reset',
-              keywords: 'quota rate limit window',
+              group: t('Do'),
+              label: t('Resume paused agents now'),
+              meta: t('Does not wait for the usage limit to reset'),
+              keywords: t('quota rate limit window'),
               run: async () => {
                 await api('/api/scheduler/resume', 'POST');
               },
@@ -216,19 +231,19 @@ export function CommandPalette({
         : []),
       ...[1, 2, 3, 4].map((n) => ({
         id: `act-concurrency-${n}`,
-        group: 'Do',
-        label: `Run ${n} agent${n === 1 ? '' : 's'} at once`,
-        meta: scheduler?.maxConcurrentRuns === n ? 'Current setting' : undefined,
-        keywords: 'max parallel runs concurrency',
+        group: t('Do'),
+        label: n === 1 ? t('Run {n} agent at once', { n }) : t('Run {n} agents at once', { n }),
+        meta: scheduler?.maxConcurrentRuns === n ? t('Current setting') : undefined,
+        keywords: t('max parallel runs concurrency'),
         run: async () => {
           await api('/api/scheduler', 'PATCH', { maxConcurrentRuns: n });
         },
       })),
       {
         id: 'act-logout',
-        group: 'Do',
-        label: 'Sign out',
-        keywords: 'logout account',
+        group: t('Do'),
+        label: t('Sign out'),
+        keywords: t('logout account'),
         run: onLogout,
       },
     ];
@@ -258,7 +273,7 @@ export function CommandPalette({
       }));
     const settings = searchSettings(query).map(({ section, label }): CommandItem => ({
       id: `setting-${section.id}-${label}`,
-      group: 'Settings',
+      group: t('Settings'),
       label,
       meta: section.label,
       run: () => navigate(settingsPath(section.id, label)),
@@ -288,15 +303,21 @@ export function CommandPalette({
   };
 
   return (
-    <dialog ref={dialogRef} id="command-palette" className="cmd-dialog" closedby="any" aria-label="Search">
+    <dialog
+      ref={dialogRef}
+      id="command-palette"
+      className="cmd-dialog"
+      closedby="any"
+      aria-label={t('Search')}
+    >
       <div className="cmd-box">
         <header className="cmd-head">
           <input
             ref={inputRef}
             id="cmd-input"
             className="cmd-input"
-            aria-label="Search tasks, runs, answers and settings"
-            placeholder="Search tasks, runs, answers and settings"
+            aria-label={t('Search tasks, runs, answers and settings')}
+            placeholder={t('Search tasks, runs, answers and settings')}
             role="combobox"
             aria-expanded
             aria-controls="cmd-list"
@@ -317,19 +338,19 @@ export function CommandPalette({
               }
             }}
           />
-          <kbd className="kbd">Esc</kbd>
+          <kbd className="kbd">{t('Esc')}</kbd>
         </header>
         {found.failed && (
           <p className="cmd-empty form-error" role="alert">
-            Tasks and answers could not be searched. Try again in a moment.
+            {t('Tasks and answers could not be searched. Try again in a moment.')}
           </p>
         )}
         {filtered.length === 0 && !found.failed && (
           <p className="cmd-empty muted" role="status">
-            {found.searching ? 'Searching…' : 'Nothing matches.'}
+            {found.searching ? t('Searching…') : t('Nothing matches.')}
           </p>
         )}
-        <ul id="cmd-list" className="cmd-list" role="listbox" aria-label="Results">
+        <ul id="cmd-list" className="cmd-list" role="listbox" aria-label={t('Results')}>
           {filtered.map((item, idx) => (
             <li
               key={item.id}

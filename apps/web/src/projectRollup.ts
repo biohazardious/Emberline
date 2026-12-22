@@ -1,4 +1,5 @@
 import { RUN_STATUS_LABELS, rollupStatus, type Run, type RunStatusKind } from '@emberline/protocol';
+import { t } from './i18n';
 
 export interface ProjectRollup {
   /** The most urgent status among the project's runs; null when nothing is open. */
@@ -26,5 +27,5 @@ export function projectRollup(runs: readonly Run[], projectId: string): ProjectR
 /** The roll-up in words: "Needs you: 1, Working: 2", or that nothing is open. */
 export const rollupText = (rollup: ProjectRollup): string =>
   rollup.kind === null
-    ? 'Nothing open'
+    ? t('Nothing open')
     : rollup.counts.map((c) => `${RUN_STATUS_LABELS[c.kind]}: ${c.count}`).join(', ');

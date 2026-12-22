@@ -4,6 +4,7 @@ import { type FormEvent, useState } from 'react';
 import { api, errorMessage } from '../../api';
 import { branchDiffQuery } from '../run/branchDiff';
 import { Modal } from '../ui/Modal';
+import { t } from '../../i18n';
 
 /** Commits the run's uncommitted work: all of it, or the files a person picks. */
 export function CommitDialog({
@@ -38,7 +39,7 @@ export function CommitDialog({
         message: message.trim(),
         stageAll: all,
       });
-      onDone(`Committed ${res.sha} on ${res.branch ?? 'the branch'}.`);
+      onDone(t('Committed {sha} on {branch}.', { sha: res.sha, branch: res.branch ?? t('the branch') }));
     } catch (err) {
       setError(errorMessage(err));
       setBusy(false);
@@ -46,13 +47,17 @@ export function CommitDialog({
   };
 
   return (
-    <Modal id="commit-dialog" title={`Commit on ${run.branch ?? 'the branch'}`} onClose={onClose}>
+    <Modal
+      id="commit-dialog"
+      title={t('Commit on {branch}', { branch: run.branch ?? t('the branch') })}
+      onClose={onClose}
+    >
       {diff.data && files.length === 0 ? (
-        <p>Everything on this branch is committed.</p>
+        <p>{t('Everything on this branch is committed.')}</p>
       ) : (
         <form className="changes-form" onSubmit={(e) => void commit(e)}>
           <label className="modal-field">
-            Message
+            {t('Message')}
             <input
               className="input"
               value={message}
@@ -63,7 +68,7 @@ export function CommitDialog({
           </label>
           <fieldset className="changes-pick">
             <legend>
-              Files ({picked.length} of {files.length})
+              {t('Files ({count} of {count2})', { count: picked.length, count2: files.length })}
             </legend>
             {files.map((f) => (
               <label key={f.path}>
@@ -92,7 +97,7 @@ export function CommitDialog({
               className="btn btn-primary"
               disabled={busy || !message.trim() || picked.length === 0}
             >
-              {busy ? 'Committing…' : 'Commit'}
+              {busy ? t('Committing…') : t('Commit')}
             </button>
           </div>
         </form>

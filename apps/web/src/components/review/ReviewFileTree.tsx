@@ -14,6 +14,7 @@ import {
   type ReviewTreeNode,
 } from '../../reviewTree';
 import { viewedState } from '../../reviewComments';
+import { t } from '../../i18n';
 
 const ROW_HEIGHT_PX = 30;
 const VIRTUALISE_THRESHOLD = 60;
@@ -197,14 +198,12 @@ export function ReviewFileTree({
 
   const viewed = files.filter((f) => viewedState(viewedByPath.get(f.path), f.hash) === 'viewed').length;
   return (
-    <aside className="files" aria-label="Changed files">
+    <aside className="files" aria-label={t('Changed files')}>
       <div className="files-head">
-        <span>
-          {viewed} of {files.length} viewed
-        </span>
+        <span>{t('{viewed} of {count} viewed', { viewed, count: files.length })}</span>
         {allDirs.length > 3 && (
           <button type="button" className="link-btn" onClick={toggleCollapseAll}>
-            {allCollapsed ? 'Expand all' : 'Collapse all'}
+            {allCollapsed ? t('Expand all') : t('Collapse all')}
           </button>
         )}
       </div>
@@ -213,20 +212,20 @@ export function ReviewFileTree({
           <input
             type="search"
             className="input"
-            aria-label="Filter changed files"
-            placeholder="Filter files"
+            aria-label={t('Filter changed files')}
+            placeholder={t('Filter files')}
             value={filterQuery}
             onChange={(e) => onFilterQueryChange(e.target.value)}
           />
           <select
             className="input"
-            aria-label="Which files to list"
+            aria-label={t('Which files to list')}
             value={filterMode}
             onChange={(e) => onFilterModeChange(e.target.value as ReviewTreeFilterMode)}
           >
-            <option value="all">All</option>
-            <option value="commented">With comments</option>
-            <option value="unviewed">Not viewed</option>
+            <option value="all">{t('All')}</option>
+            <option value="commented">{t('With comments')}</option>
+            <option value="unviewed">{t('Not viewed')}</option>
           </select>
         </div>
       )}
@@ -234,12 +233,12 @@ export function ReviewFileTree({
         ref={viewportRef}
         className="files-list"
         role="tree"
-        aria-label="Changed files"
+        aria-label={t('Changed files')}
         onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
       >
         {rows.length === 0 ? (
           <p className="changes-none muted">
-            {loading ? 'Loading the files…' : 'No file matches the filter.'}
+            {loading ? t('Loading the files…') : t('No file matches the filter.')}
           </p>
         ) : (
           <>
@@ -308,10 +307,10 @@ export function ReviewFileTree({
                       type="checkbox"
                       aria-label={
                         row.viewed === 'changed'
-                          ? `${row.label} viewed, but changed since`
-                          : `${row.label} viewed`
+                          ? t('{label} viewed, but changed since', { label: row.label })
+                          : t('{label} viewed', { label: row.label })
                       }
-                      title={row.viewed === 'changed' ? 'Changed since you viewed it' : 'Viewed'}
+                      title={row.viewed === 'changed' ? t('Changed since you viewed it') : t('Viewed')}
                       checked={row.viewed === 'viewed'}
                       onChange={(e) => onToggleViewed(f, e.target.checked)}
                     />
@@ -354,7 +353,15 @@ function CommentCount({ open, blocking, path }: { open: number; blocking: number
       className="files-comments"
       data-blocking={blocking > 0 || undefined}
       data-testid={path && `file-comments-${path}`}
-      title={`${open} open ${open === 1 ? 'comment' : 'comments'}${blocking > 0 ? `, ${blocking} blocking` : ''}`}
+      title={
+        open === 1
+          ? blocking > 0
+            ? t('{open} open comment, {blocking} blocking', { open, blocking })
+            : t('{open} open comment', { open })
+          : blocking > 0
+            ? t('{open} open comments, {blocking} blocking', { open, blocking })
+            : t('{open} open comments', { open })
+      }
     >
       <MessageSquare className="icon" aria-hidden /> {open}
     </span>

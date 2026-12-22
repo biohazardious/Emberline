@@ -21,6 +21,7 @@ import {
 } from '../../gitPage';
 import { Disclosure } from '../ui';
 import { GitProblemBanner, type Problem, problemOf } from './GitStatusStrip';
+import { t } from '../../i18n';
 
 const STEP_ICON = {
   pending: CircleDashed,
@@ -33,7 +34,7 @@ const STEP_ICON = {
 /** A job's steps with their statuses and details, in the order they run. */
 function JobSteps({ job, status }: { job: ReleaseJob; status: GitPageStatus }) {
   return (
-    <ol className="git-release-steps" aria-label="Release progress">
+    <ol className="git-release-steps" aria-label={t('Release progress')}>
       {job.steps.map((step) => {
         const Icon = STEP_ICON[step.status];
         return (
@@ -173,7 +174,10 @@ export function GitReleaseTab({ projectId, status }: { projectId: string; status
     } catch (e) {
       const p = problemOf(e);
       if (e instanceof ApiRequestError && e.code === 'head_moved')
-        p.text = `${status.workingBranch} has new commits since this page loaded. Review the summary again before you release.`;
+        p.text = t(
+          '{workingBranch} has new commits since this page loaded. Review the summary again before you release.',
+          { workingBranch: status.workingBranch },
+        );
       setProblem(p);
       if (e instanceof ApiRequestError && e.code === 'restart_needed') setRestart(true);
     } finally {
@@ -189,7 +193,7 @@ export function GitReleaseTab({ projectId, status }: { projectId: string; status
   const versionText = version.trim();
   const versionOk = RELEASE_VERSION.test(versionText);
   const blocked =
-    releaseBlockedText(status) ?? (summary.head === null ? 'The working branch has no commits.' : null);
+    releaseBlockedText(status) ?? (summary.head === null ? t('The working branch has no commits.') : null);
   const drafting = draft?.status === 'drafting';
   const stale = draft?.status === 'ready' && draft.head !== summary.head;
   const start = (mode: StartReleaseBody['mode']) => {
@@ -206,17 +210,17 @@ export function GitReleaseTab({ projectId, status }: { projectId: string; status
 
   const jobOpen = job !== null && !restart && (job.state === 'running' || job.state === 'failed');
   const jobPanel = job && (
-    <section className="panel git-release-job" aria-label="Release job">
+    <section className="panel git-release-job" aria-label={t('Release job')}>
       <h3>
-        {job.mode === 'publish' ? `Release ${job.version ?? ''}` : 'Promote'}{' '}
+        {job.mode === 'publish' ? t('Release {version}', { version: job.version ?? '' }) : t('Promote')}{' '}
         <span className="muted small">
           {job.state === 'running'
-            ? 'running'
+            ? t('running')
             : job.state === 'failed'
-              ? 'failed'
+              ? t('failed')
               : job.state === 'done'
-                ? 'done'
-                : 'undone'}
+                ? t('done')
+                : t('undone')}
         </span>
       </h3>
       <JobSteps job={job} status={status} />
@@ -231,7 +235,7 @@ export function GitReleaseTab({ projectId, status }: { projectId: string; status
       {job.state === 'done' && job.releaseUrl && (
         <p>
           <a href={job.releaseUrl} target="_blank" rel="noreferrer">
-            Release {job.version ?? ''} on the forge
+            {t('Release {version} on the forge', { version: job.version ?? '' })}
           </a>
         </p>
       )}
@@ -243,7 +247,7 @@ export function GitReleaseTab({ projectId, status }: { projectId: string; status
             disabled={busy}
             onClick={() => void act(() => api(`${base}/release/retry`, 'POST'))}
           >
-            Retry
+            {t('Retry')}
           </button>
           {canUndoPromote(job) && (
             <button
@@ -252,7 +256,7 @@ export function GitReleaseTab({ projectId, status }: { projectId: string; status
               disabled={busy}
               onClick={() => void act(() => api(`${base}/release/undo-promote`, 'POST'))}
             >
-              Undo promote
+              {t('Undo promote')}
             </button>
           )}
         </div>
@@ -266,7 +270,7 @@ export function GitReleaseTab({ projectId, status }: { projectId: string; status
       {jobPanel}
       {!jobOpen && (
         <>
-          <section aria-label="Summary">
+          <section aria-label={t('Summary')}>
             <p>
               <strong>{releaseSummaryText(status)}</strong>
             </p>
@@ -277,26 +281,26 @@ export function GitReleaseTab({ projectId, status }: { projectId: string; status
           {separateMode === 'publish' && (
             <>
               <label className="git-release-field">
-                <span>Version</span>
+                <span>{t('Version')}</span>
                 <input
                   className="input mono"
-                  aria-label="Version"
+                  aria-label={t('Version')}
                   value={version}
                   onChange={(e) => setForm({ ...form, version: e.target.value })}
                 />
               </label>
               {!versionOk && (
                 <p className="muted small" role="alert">
-                  A version looks like v1.2.3 (or 1.2.3, with an optional pre-release such as -rc.1).
+                  {t('A version looks like v1.2.3 (or 1.2.3, with an optional pre-release such as -rc.1).')}
                 </p>
               )}
 
               <label className="git-release-field">
-                <span>Release notes</span>
+                <span>{t('Release notes')}</span>
                 <textarea
                   className="input wizard-textarea"
                   rows={10}
-                  aria-label="Release notes"
+                  aria-label={t('Release notes')}
                   value={notes}
                   onChange={(e) => setForm({ ...form, notes: e.target.value })}
                 />
@@ -308,38 +312,42 @@ export function GitReleaseTab({ projectId, status }: { projectId: string; status
                   disabled={busy || drafting || summary.head === null}
                   onClick={() => void act(() => api(`${base}/release/draft`, 'POST'))}
                 >
-                  Draft notes
+                  {t('Draft notes')}
                 </button>
                 {drafting && (
                   <span className="muted small">
-                    <LoaderCircle className="icon icon-spin" aria-hidden /> Drafting…
+                    <LoaderCircle className="icon icon-spin" aria-hidden /> {t('Drafting…')}
                   </span>
                 )}
               </div>
               {draft?.status === 'failed' && (
                 <p className="muted small" role="alert">
-                  The draft failed: {draft.error ?? 'no reason was given.'}
+                  {t('The draft failed: {error}', { error: draft.error ?? t('no reason was given.') })}
                 </p>
               )}
               {newDraft && (
                 <p className="small">
-                  A new draft is ready.{' '}
+                  {t('A new draft is ready.')}{' '}
                   <button
                     type="button"
                     className="btn btn-sm"
                     onClick={() => setForm(seedFrom(newDraft, suggestion))}
                   >
-                    Use new draft
+                    {t('Use new draft')}
                   </button>
                 </p>
               )}
-              {stale && <p className="muted small">The draft was written for an older tip of {working}.</p>}
+              {stale && (
+                <p className="muted small">
+                  {t('The draft was written for an older tip of {working}.', { working })}
+                </p>
+              )}
             </>
           )}
 
           {separate && (
             <fieldset className="git-release-mode">
-              <legend className="sr-only">What to do</legend>
+              <legend className="sr-only">{t('What to do')}</legend>
               <label>
                 <input
                   type="radio"
@@ -347,7 +355,7 @@ export function GitReleaseTab({ projectId, status }: { projectId: string; status
                   checked={mode === 'publish'}
                   onChange={() => setMode('publish')}
                 />{' '}
-                Approve and publish
+                {t('Approve and publish')}
               </label>
               <label>
                 <input
@@ -356,13 +364,13 @@ export function GitReleaseTab({ projectId, status }: { projectId: string; status
                   checked={mode === 'promote_only'}
                   onChange={() => setMode('promote_only')}
                 />{' '}
-                Promote only
+                {t('Promote only')}
               </label>
             </fieldset>
           )}
 
-          <Disclosure label="What happens">
-            <ol className="git-release-plan" aria-label="What happens">
+          <Disclosure label={t('What happens')}>
+            <ol className="git-release-plan" aria-label={t('What happens')}>
               {releasePlan(status, separateMode, versionOk ? versionText : null).map((l) => (
                 <li key={l.name}>{l.text}</li>
               ))}
@@ -378,7 +386,7 @@ export function GitReleaseTab({ projectId, status }: { projectId: string; status
               disabled={busy || blocked !== null || (separateMode === 'publish' && !versionOk)}
               onClick={() => start(separateMode)}
             >
-              {separateMode === 'publish' ? 'Approve and publish' : 'Promote only'}
+              {separateMode === 'publish' ? t('Approve and publish') : t('Promote only')}
             </button>
           </div>
         </>

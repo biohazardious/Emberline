@@ -12,6 +12,7 @@ import {
   Type,
   Volume2,
 } from 'lucide-react';
+import { t } from '../../i18n';
 
 export interface OpenTab {
   path: string;
@@ -56,7 +57,7 @@ export function describeFileType(filePath: string): {
     case '.ipa':
       return {
         icon: Package,
-        label: `Mobile Application Package (${ext})`,
+        label: t('Mobile Application Package ({ext})', { ext }),
         previewKind: 'none',
       };
     case '.zip':
@@ -71,7 +72,7 @@ export function describeFileType(filePath: string): {
     case '.war':
       return {
         icon: FileArchive,
-        label: `Compressed Archive / Package (${ext})`,
+        label: t('Compressed Archive / Package ({ext})', { ext }),
         previewKind: 'none',
       };
     case '.bin':
@@ -89,7 +90,7 @@ export function describeFileType(filePath: string): {
     case '.dex':
       return {
         icon: Settings,
-        label: `Compiled Binary / Firmware Artifact (${ext})`,
+        label: t('Compiled Binary / Firmware Artifact ({ext})', { ext }),
         previewKind: 'none',
       };
     case '.png':
@@ -103,7 +104,7 @@ export function describeFileType(filePath: string): {
     case '.avif':
       return {
         icon: ImageIcon,
-        label: `Image Asset (${ext})`,
+        label: t('Image Asset ({ext})', { ext }),
         previewKind: 'image',
       };
     case '.mp3':
@@ -114,7 +115,7 @@ export function describeFileType(filePath: string): {
     case '.aac':
       return {
         icon: Volume2,
-        label: `Audio Asset (${ext})`,
+        label: t('Audio Asset ({ext})', { ext }),
         previewKind: 'audio',
       };
     case '.mp4':
@@ -122,13 +123,13 @@ export function describeFileType(filePath: string): {
     case '.mov':
       return {
         icon: Clapperboard,
-        label: `Video Asset (${ext})`,
+        label: t('Video Asset ({ext})', { ext }),
         previewKind: 'video',
       };
     case '.pdf':
       return {
         icon: Book,
-        label: 'PDF Document (.pdf)',
+        label: t('PDF Document (.pdf)'),
         previewKind: 'none',
       };
     case '.sqlite':
@@ -136,7 +137,7 @@ export function describeFileType(filePath: string): {
     case '.db':
       return {
         icon: Database,
-        label: `Database File (${ext})`,
+        label: t('Database File ({ext})', { ext }),
         previewKind: 'none',
       };
     case '.woff':
@@ -146,7 +147,7 @@ export function describeFileType(filePath: string): {
     case '.eot':
       return {
         icon: Type,
-        label: `Font Asset (${ext})`,
+        label: t('Font Asset ({ext})', { ext }),
         previewKind: 'none',
       };
     case '.keystore':
@@ -155,13 +156,13 @@ export function describeFileType(filePath: string): {
     case '.pfx':
       return {
         icon: KeyRound,
-        label: `Cryptographic Keystore (${ext})`,
+        label: t('Cryptographic Keystore ({ext})', { ext }),
         previewKind: 'none',
       };
     default:
       return {
         icon: FileText,
-        label: ext ? `Workspace File (${ext})` : 'Workspace File',
+        label: ext ? t('Workspace File ({ext})', { ext }) : t('Workspace File'),
         previewKind: 'none',
       };
   }
@@ -189,7 +190,7 @@ export function readFileAsBase64(file: File): Promise<string> {
       const base64 = result.includes(',') ? (result.split(',')[1] ?? '') : result;
       resolve(base64);
     };
-    reader.onerror = () => reject(new Error(`Failed to read file ${file.name}`));
+    reader.onerror = () => reject(new Error(t('Failed to read file {name}', { name: file.name })));
     reader.readAsDataURL(file);
   });
 }
