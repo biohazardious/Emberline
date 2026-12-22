@@ -1,7 +1,7 @@
 import type { BrowserAgentAction, BrowserConsoleEntry } from '@emberline/protocol';
 import { Bot, Monitor, Wrench, X } from 'lucide-react';
 import { PersonaBadge } from '../PersonaBadge';
-import { t } from '../../i18n';
+import { dateLocale, t } from '../../i18n';
 
 export interface LiveBrowserSidePanelProps {
   sideTab: 'activity' | 'console';
@@ -90,7 +90,8 @@ export function LiveBrowserSidePanel({
                 </div>
                 <div className="mono muted live-browser-log-text">{act.summary}</div>
                 <div className="mono muted live-browser-log-meta">
-                  {new Date(act.timestamp).toLocaleTimeString()}, {act.runTitle ?? act.runId.slice(0, 8)}
+                  {new Date(act.timestamp).toLocaleTimeString(dateLocale)},{' '}
+                  {act.runTitle ?? act.runId.slice(0, 8)}
                 </div>
               </div>
             ))
@@ -116,7 +117,7 @@ export function LiveBrowserSidePanel({
               <div key={`${entry.timestamp}-${idx}`} className={cardClass}>
                 <div className="live-browser-log-head">
                   <span className={`mono ${levelClass}`}>
-                    [{entry.level.toUpperCase()}] {new Date(entry.timestamp).toLocaleTimeString()}
+                    [{entry.level.toUpperCase()}] {new Date(entry.timestamp).toLocaleTimeString(dateLocale)}
                   </span>
                   {isErr && (
                     <button type="button" className="btn btn-sm" onClick={() => onFixConsoleError(entry)}>

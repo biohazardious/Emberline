@@ -471,6 +471,7 @@ export function getFactorySettings(db: Db): FactorySettings {
 
   return FactorySettings.parse({
     theme: raw.theme ?? 'dark',
+    language: raw.language,
     defaultAgent,
     enabledProviders,
     antigravityTermsAcknowledged: raw.antigravityTermsAcknowledged ?? false,
@@ -621,6 +622,7 @@ export function updateFactorySettings(db: Db, input: UpdateFactorySettingsBody):
 
   const nextValue = {
     theme: body.theme ?? current.theme,
+    language: body.language ?? current.language,
     defaultAgent: nextDefaultAgent,
     enabledProviders,
     antigravityTermsAcknowledged,

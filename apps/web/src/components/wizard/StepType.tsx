@@ -19,7 +19,7 @@ import { errorMessage } from '../../api';
 import { Disclosure } from '../ui/Disclosure';
 import { ReferenceMaterial } from './ReferenceMaterial';
 import { nameProblem, type WizardAction, type WizardState } from './wizardLogic';
-import { t } from '../../i18n';
+import { dateLocale, t } from '../../i18n';
 
 const ICONS: Record<string, LucideIcon> = {
   Bot,
@@ -104,7 +104,7 @@ export function StepType({ state, dispatch }: { state: WizardState; dispatch: Di
       if (joined.length > REFERENCE_DOCS_MAX)
         setFileError(
           t('Reference docs are limited to {REFERENCE_DOCS_MAX} characters; the end was cut.', {
-            REFERENCE_DOCS_MAX: REFERENCE_DOCS_MAX.toLocaleString(),
+            REFERENCE_DOCS_MAX: REFERENCE_DOCS_MAX.toLocaleString(dateLocale),
           }),
         );
       dispatch({ type: 'field', field: 'referenceDocs', value: joined.slice(0, REFERENCE_DOCS_MAX) });
@@ -120,22 +120,22 @@ export function StepType({ state, dispatch }: { state: WizardState; dispatch: Di
       <fieldset className="wizard-fieldset">
         <legend className="wizard-legend">{t('Project type')}</legend>
         <div className="wizard-cards wizard-cards-3">
-          {PROJECT_TYPES.map((t, i) => {
-            const Icon = ICONS[t.icon] ?? Layers;
-            const checked = state.appType === t.id;
+          {PROJECT_TYPES.map((type, i) => {
+            const Icon = ICONS[type.icon] ?? Layers;
+            const checked = state.appType === type.id;
             return (
-              <label key={t.id} className="wizard-card">
+              <label key={type.id} className="wizard-card">
                 <input
                   type="radio"
                   name="wizard-type"
-                  value={t.id}
+                  value={type.id}
                   checked={checked}
                   data-autofocus={state.name && (checked || (!state.appType && i === 0)) ? '' : undefined}
-                  onChange={() => dispatch({ type: 'appType', appType: t.id })}
+                  onChange={() => dispatch({ type: 'appType', appType: type.id })}
                 />
                 <span className="wizard-card-title">
                   <Icon className="icon" aria-hidden />
-                  {t.label}
+                  {t(type.label)}
                 </span>
               </label>
             );
@@ -143,10 +143,10 @@ export function StepType({ state, dispatch }: { state: WizardState; dispatch: Di
         </div>
         <Disclosure label={t('Details')}>
           <dl className="wizard-preset-details">
-            {PROJECT_TYPES.map((t) => (
-              <div key={t.id}>
-                <dt>{t.label}</dt>
-                <dd>{t.description}</dd>
+            {PROJECT_TYPES.map((type) => (
+              <div key={type.id}>
+                <dt>{t(type.label)}</dt>
+                <dd>{t(type.description)}</dd>
               </div>
             ))}
           </dl>
@@ -166,8 +166,8 @@ export function StepType({ state, dispatch }: { state: WizardState; dispatch: Di
                   checked={state.presetId === p.id}
                   onChange={() => dispatch({ type: 'preset', presetId: p.id })}
                 />
-                <span className="wizard-card-title">{p.label}</span>
-                <span className="wizard-card-hint">{p.description}</span>
+                <span className="wizard-card-title">{t(p.label)}</span>
+                <span className="wizard-card-hint">{t(p.description)}</span>
               </label>
             ))}
           </div>
@@ -175,9 +175,12 @@ export function StepType({ state, dispatch }: { state: WizardState; dispatch: Di
             <dl className="wizard-preset-details">
               {presets.map((p) => (
                 <div key={p.id}>
-                  <dt>{p.label}</dt>
+                  <dt>{t(p.label)}</dt>
                   <dd>
-                    {t('{bestFor}. Trade-off: {tradeoff}', { bestFor: p.bestFor, tradeoff: p.tradeoff })}
+                    {t('{bestFor}. Trade-off: {tradeoff}', {
+                      bestFor: t(p.bestFor),
+                      tradeoff: t(p.tradeoff),
+                    })}
                   </dd>
                 </div>
               ))}
@@ -249,7 +252,8 @@ export function StepType({ state, dispatch }: { state: WizardState; dispatch: Di
               />
             </label>
             <span className="muted small wizard-char-count">
-              {state.referenceDocs.length.toLocaleString()} / {REFERENCE_DOCS_MAX.toLocaleString()}
+              {state.referenceDocs.length.toLocaleString(dateLocale)} /{' '}
+              {REFERENCE_DOCS_MAX.toLocaleString(dateLocale)}
             </span>
           </div>
           {fileError && (

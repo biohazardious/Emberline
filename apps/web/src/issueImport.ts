@@ -4,7 +4,7 @@ import type {
   ImportIssuesResponse,
   IssueSyncStatus,
 } from '@emberline/protocol';
-import { t } from './i18n';
+import { dateLocale, t, tServer } from './i18n';
 
 /** Core refuses more than this many issues in one import. */
 export const MAX_IMPORT = 50;
@@ -93,10 +93,10 @@ export function issueHref(url: string): string | null {
 /** What "Sync now" reports: the pass's error when it failed, else when it synced. */
 export function describeSyncNow(
   status: IssueSyncStatus,
-  formatTime: (iso: string) => string = (iso) => new Date(iso).toLocaleTimeString(),
+  formatTime: (iso: string) => string = (iso) => new Date(iso).toLocaleTimeString(dateLocale),
 ): { error: boolean; text: string } {
   if (status.lastError)
-    return { error: true, text: t('Sync failed: {lastError}', { lastError: status.lastError }) };
+    return { error: true, text: t('Sync failed: {lastError}', { lastError: tServer(status.lastError) }) };
   return {
     error: false,
     text: status.lastSyncAt

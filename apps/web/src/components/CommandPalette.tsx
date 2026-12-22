@@ -17,7 +17,7 @@ import { projectPath, runPath, taskPath } from '../projectPaths';
 import { toastError } from '../toast';
 import './command-palette.css';
 import { searchSettings, settingsPath } from './settings/sections';
-import { t } from '../i18n';
+import { fold, t } from '../i18n';
 
 /** Long enough to skip the letters of a word being typed, short enough to feel direct. */
 const SEARCH_DELAY_MS = 150;
@@ -46,9 +46,9 @@ function useSearchHits(text: string, open: boolean) {
   const hits = enabled ? (query.data?.hits ?? []) : [];
   // Until the answer for these words is here, only what is known to match them stays in the list.
   const current = asked === text.trim() && !query.isPlaceholderData;
-  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = fold(text).split(/\s+/).filter(Boolean);
   const matches = (hit: SearchResponse['hits'][number]) => {
-    const shown = `${hit.title} ${hit.excerpt ?? ''}`.toLowerCase();
+    const shown = fold(`${hit.title} ${hit.excerpt ?? ''}`);
     return words.every((word) => shown.includes(word));
   };
   return {
@@ -146,7 +146,7 @@ export function CommandPalette({
       group,
       label: inboxHeading(r, new Map()).title,
       meta: projectName.get(r.projectId),
-      badge: RUN_STATUS_LABELS[r.status.kind],
+      badge: t(RUN_STATUS_LABELS[r.status.kind]),
       keywords: t('run agent {branch}', { branch: r.branch ?? '' }),
       run: () => onOpenRun(r),
     });
@@ -250,12 +250,12 @@ export function CommandPalette({
   }, [projects, runs, scheduler, navigate, onNewTask, onNewProject, onOpenRun, onLogout]);
 
   const filtered = useMemo(() => {
-    const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const terms = fold(query.trim()).split(/\s+/).filter(Boolean);
     if (terms.length === 0) return items;
     const local = items.filter((item) => {
-      const haystack = [item.label, item.group, item.meta ?? '', item.badge ?? '', item.keywords ?? '']
-        .join(' ')
-        .toLowerCase();
+      const haystack = fold(
+        [item.label, item.group, item.meta ?? '', item.badge ?? '', item.keywords ?? ''].join(' '),
+      );
       return terms.every((term) => haystack.includes(term));
     });
     const projectName = new Map(projects.map((p) => [p.id, p.name]));

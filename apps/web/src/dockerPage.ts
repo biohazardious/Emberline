@@ -11,7 +11,7 @@ import type {
 import { withHint } from '@emberline/protocol';
 import { ApiRequestError, errorMessage } from './api';
 import { projectPath, runPath } from './projectPaths';
-import { t } from './i18n';
+import { t, tServer } from './i18n';
 
 /** The Docker page's groups, in display order. */
 export const DOCKER_GROUPS: { kind: DockerOwnerKind; label: string; hint: string }[] = [
@@ -219,7 +219,7 @@ export function dockerErrorDetails(error: unknown): { message: string; output: s
   if (error instanceof ApiRequestError) {
     const hint = typeof error.data.hint === 'string' ? error.data.hint : null;
     const output = typeof error.data.output === 'string' && error.data.output ? error.data.output : null;
-    return { message: hint ? withHint(error.message, hint) : error.message, output };
+    return { message: hint ? withHint(error.message, tServer(hint)) : error.message, output };
   }
   return { message: errorMessage(error), output: null };
 }

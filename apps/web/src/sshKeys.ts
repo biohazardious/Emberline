@@ -7,7 +7,7 @@ import type {
   SshKeyPublic,
   SshRemoteProblem,
 } from '@emberline/protocol';
-import { t } from './i18n';
+import { dateLocale, t } from './i18n';
 
 /** Settings → Git accounts (the tab, scrolled to the shared key). */
 export const SSH_KEY_HREF = '/settings?tab=git#ssh-key';
@@ -112,7 +112,7 @@ export const keyInUse = (s: ProjectSshKeyResponse): SshKeyPublic | null =>
 export function createdText(createdAt: Date | string): string {
   const d = new Date(createdAt);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return d.toLocaleDateString(dateLocale ?? 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 /** The ssh-key-missing banner's projects: the first `max` by name, and how many more there are. */

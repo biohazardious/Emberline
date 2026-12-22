@@ -212,7 +212,7 @@ export function AppSidebar({
                 icon={<StatusMark kind={kind ?? 'done'} />}
                 current={false}
               >
-                <span className="sr-only">{kind ? RUN_STATUS_LABELS[kind] : t('Nothing open')}</span>
+                <span className="sr-only">{kind ? t(RUN_STATUS_LABELS[kind]) : t('Nothing open')}</span>
               </NavLink>
               {open &&
                 PROJECT_PAGES.map((page) => {

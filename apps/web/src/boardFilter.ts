@@ -1,6 +1,6 @@
 import { RUN_STATUS_LABELS, type Run, type Ticket } from '@emberline/protocol';
 import { PERSONA_BY_ID } from './components/PersonaBadge';
-import { t } from './i18n';
+import { fold, t } from './i18n';
 
 export const PRIORITY_LABELS = [t('Low'), t('Normal'), t('High'), t('Urgent')] as const;
 
@@ -14,7 +14,7 @@ export function isTicketBlocked(ticket: Ticket): boolean {
  */
 function searchable(ticket: Ticket, run: Run | undefined): string {
   const persona = PERSONA_BY_ID[ticket.persona];
-  return [
+  const words = [
     ticket.key,
     ticket.title,
     ticket.body,
@@ -23,10 +23,9 @@ function searchable(ticket: Ticket, run: Run | undefined): string {
     PRIORITY_LABELS[ticket.priority],
     isTicketBlocked(ticket) ? t('blocked waiting') : '',
     ticket.external ? `#${ticket.external.number} ${ticket.external.labels.join(' ')}` : '',
-    run ? `${run.branch ?? ''} ${run.agent} ${RUN_STATUS_LABELS[run.status.kind]}` : '',
-  ]
-    .join(' ')
-    .toLowerCase();
+    run ? `${run.branch ?? ''} ${run.agent} ${t(RUN_STATUS_LABELS[run.status.kind])}` : '',
+  ];
+  return fold(words.join(' '));
 }
 
 /** The tasks that hold every word of `query`. */
@@ -35,7 +34,7 @@ export function filterTickets(
   latestRunByTicket: ReadonlyMap<string, Run>,
   query: string,
 ): Ticket[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = fold(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) return [...tickets];
   return tickets.filter((ticket) => {
     const text = searchable(ticket, latestRunByTicket.get(ticket.id));

@@ -18,7 +18,7 @@ import { withHandoff } from '../runHandoff';
 import { formatCountdown, useNow } from '../time';
 import { clockShort } from './quota/QuotaUsageDetails';
 import { CREDENTIAL_LABEL } from './RouteChainEditor';
-import { t } from '../i18n';
+import { t, tServer } from '../i18n';
 
 const providerLabel = (agent: string) => PROVIDER_REGISTRY[agent as AgentId]?.shortLabel ?? agent;
 
@@ -45,7 +45,9 @@ export function QuotaLanes({ windows, compact = false }: { windows: QuotaWindow[
                 countdown: formatCountdown(w.resumeAt, now),
               })}
             </span>
-            {w.message && !compact && <span className="quota-lane-message muted small">{w.message}</span>}
+            {w.message && !compact && (
+              <span className="quota-lane-message muted small">{tServer(w.message)}</span>
+            )}
             <button
               type="button"
               className="btn btn-ghost btn-sm"

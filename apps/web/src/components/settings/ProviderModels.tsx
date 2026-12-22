@@ -13,7 +13,7 @@ import {
 import { timeAgo } from '../../time';
 import { ico } from '../SectionState';
 import './providers/providers.css';
-import { t } from '../../i18n';
+import { t, tServer } from '../../i18n';
 
 const SOURCE_LABEL: Record<string, string> = {
   builtin: t('Built-in'),
@@ -45,7 +45,12 @@ function refreshOutcome(agent: AgentId, answer: RefreshAnswer): { text: string; 
   if (read)
     return read.ok
       ? { text: t('Read just now.'), bad: false }
-      : { text: t('The read failed: {error}', { error: read.error ?? t('unknown error') }), bad: true };
+      : {
+          text: t('The read failed: {error}', {
+            error: read.error ? tServer(read.error) : t('unknown error'),
+          }),
+          bad: true,
+        };
   const why = answer.skipped?.[agent];
   return { text: (why && SKIPPED[why]) || t('Not read.'), bad: false };
 }
@@ -168,7 +173,7 @@ export function ProviderModels({ providerId }: { providerId: AgentId }) {
               {timeAgo(read.at)}
               {read.cliVersion ? t(', CLI {cliVersion}', { cliVersion: read.cliVersion }) : ''}
             </span>
-            {read.error && <div className="provider-models-error">{read.error}</div>}
+            {read.error && <div className="provider-models-error">{tServer(read.error)}</div>}
           </>
         ) : (
           <span className="muted">{t('never')}</span>

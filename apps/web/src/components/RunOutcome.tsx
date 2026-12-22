@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Disclosure } from './ui/Disclosure';
 import './run/run-parts.css';
-import { t } from '../i18n';
+import { t, tServer } from '../i18n';
 
 /** Text longer than this (or with more lines) starts collapsed. */
 const COLLAPSE_CHARS = 420;
@@ -95,7 +95,8 @@ export function conflictEventInfo(type: string, payload: unknown): ConflictEvent
   const mainHead = readNonEmptyString(rec.mainHead);
   const resolverRunId = readNonEmptyString(rec.runId);
   const gateFailure = readNonEmptyString(rec.gateFailure);
-  const message = readNonEmptyString(rec.message);
+  const said = readNonEmptyString(rec.message);
+  const message = said && tServer(said);
 
   if (type === 'conflict_auto_resolved') {
     const countLabel =

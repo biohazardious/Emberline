@@ -17,7 +17,7 @@ import {
   visibleIssueKeys,
 } from '../../issueImport';
 import { timeAgo } from '../../time';
-import { t } from '../../i18n';
+import { t, tServer } from '../../i18n';
 
 export type StateFilter = 'open' | 'closed' | 'all';
 
@@ -252,7 +252,7 @@ export function IssueImportTab({
             <ul className="small">
               {result.skipped.map((s) => (
                 <li key={s.externalId}>
-                  {s.externalId}: {s.reason}
+                  {s.externalId}: {tServer(s.reason)}
                 </li>
               ))}
             </ul>

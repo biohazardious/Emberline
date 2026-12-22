@@ -55,7 +55,7 @@ export function McpServerRow({
   return (
     <SettingRow
       label={server.name}
-      summary={server.description}
+      summary={t(server.description)}
       control={
         <>
           {!server.builtIn && (

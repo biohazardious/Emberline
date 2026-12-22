@@ -1,6 +1,6 @@
 import type { MergeCheckResult } from '@emberline/protocol';
 import { useState } from 'react';
-import { t } from '../../i18n';
+import { t, tServer } from '../../i18n';
 
 const NAMES: Record<MergeCheckResult['id'], string> = {
   build: t('Build, lint and tests'),
@@ -49,7 +49,9 @@ export function CheckSummary({ checks, onFix }: Props) {
           <li key={check.id} data-state={check.state}>
             <span className="checks-name">{NAMES[check.id]}</span>
             <span className="checks-state">{WORDS[check.state]}</span>
-            {check.summary !== WORDS[check.state] && <span className="muted">{check.summary}</span>}
+            {tServer(check.summary) !== WORDS[check.state] && (
+              <span className="muted">{tServer(check.summary)}</span>
+            )}
             {check.state === 'failed' && check.fixPrompt && onFix && (
               <button
                 type="button"
@@ -65,7 +67,7 @@ export function CheckSummary({ checks, onFix }: Props) {
             )}
             {check.output &&
               (check.state === 'failed' || check.id === 'hygiene' || check.id === 'critic') && (
-                <pre tabIndex={0} aria-label={`${NAMES[check.id]}: details`}>
+                <pre tabIndex={0} aria-label={t('{check}: details', { check: NAMES[check.id] })}>
                   {check.output}
                 </pre>
               )}

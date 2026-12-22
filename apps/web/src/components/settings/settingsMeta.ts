@@ -10,7 +10,7 @@ import {
   selectProviderModelByRank,
 } from '@emberline/protocol';
 import { PERSONA_BY_ID, PERSONA_LIST } from '../PersonaBadge';
-import { t } from '../../i18n';
+import { t, tServer } from '../../i18n';
 
 export const ALL_PROVIDER_IDS: AgentId[] = ['claude', 'codex', 'antigravity', 'copilot', 'aider', 'opencode'];
 export const OAUTH_LOGIN_PROVIDERS: AgentId[] = ['claude', 'antigravity', 'codex', 'copilot'];
@@ -68,7 +68,7 @@ export function providerStatus(input: ProviderStatusInput): ProviderStatusResult
 
   const customLabel =
     input.authLabel ?? (input.authStatus?.authenticated !== false ? input.authStatus?.label : undefined);
-  const label = customLabel?.trim() || t('Ready');
+  const label = tServer(customLabel?.trim() || '') || t('Ready');
   return { kind: 'ready', state: 'ready', label };
 }
 
@@ -80,19 +80,19 @@ export const TIER_COLORS: Record<
     bg: 'color-mix(in srgb, var(--violet) 14%, transparent)',
     border: 'color-mix(in srgb, var(--violet) 45%, transparent)',
     text: 'var(--violet)',
-    label: 'HIGH (★4–5)',
+    label: t('HIGH (★4–5)'),
   },
   medium: {
     bg: 'color-mix(in srgb, var(--info) 14%, transparent)',
     border: 'color-mix(in srgb, var(--info) 45%, transparent)',
     text: 'var(--info)',
-    label: 'MEDIUM (★3)',
+    label: t('MEDIUM (★3)'),
   },
   low: {
     bg: 'color-mix(in srgb, var(--ok) 14%, transparent)',
     border: 'color-mix(in srgb, var(--ok) 45%, transparent)',
     text: 'var(--ok)',
-    label: 'LOW (★1–2)',
+    label: t('LOW (★1–2)'),
   },
 };
 

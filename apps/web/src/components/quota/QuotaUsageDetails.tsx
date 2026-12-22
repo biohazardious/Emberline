@@ -9,7 +9,7 @@ import type { ReactNode } from 'react';
 import { formatCountdown } from '../../time';
 import { ProviderMark } from '../ProviderMark';
 import { Disclosure } from '../ui/Disclosure';
-import { t, tx } from '../../i18n';
+import { dateLocale, t, tx } from '../../i18n';
 
 export interface ProviderTelemetryItem {
   providerId: AgentId;
@@ -49,10 +49,15 @@ export function quotaTone(pct: number): 'ok' | 'warn' | 'bad' {
 }
 
 export const clockShort = (iso: string) =>
-  new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  new Date(iso).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' });
 
 export const dateTimeShort = (iso: string) =>
-  new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  new Date(iso).toLocaleString(dateLocale, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 
 export function QuotaMeterBar({ percent, className }: { percent: number; className?: string }) {
   const pct = Math.min(100, Math.max(0, Math.round(percent)));

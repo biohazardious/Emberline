@@ -14,7 +14,7 @@ import {
   SshKeyMissingBanner,
   usePlainHttpWarning,
 } from './SecurityBanner';
-import { t, tx } from '../i18n';
+import { t, tServer, tx } from '../i18n';
 
 /** The notices still open, newest first. */
 export const openNotices = (list: Notice[] | undefined): Notice[] =>
@@ -98,7 +98,7 @@ function NoticeBanner({ notice, onDismiss }: { notice: Notice; onDismiss: () => 
   return (
     <div className="banner banner-info" role="status" data-kind={notice.kind}>
       <span>
-        <strong>{notice.title}</strong> {notice.text}{' '}
+        <strong>{tServer(notice.title)}</strong> {tServer(notice.text)}{' '}
         {notice.link && <Link href={notice.link}>{t('Open settings')}</Link>}
       </span>
       <button type="button" className="btn btn-sm btn-ghost" onClick={onDismiss}>

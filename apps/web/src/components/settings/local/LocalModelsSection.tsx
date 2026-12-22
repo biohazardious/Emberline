@@ -15,7 +15,7 @@ import { SectionState } from '../../SectionState';
 import { MoreMenu } from '../../ui/MoreMenu';
 import { EndpointForm } from './EndpointForm';
 import './local-models.css';
-import { t, tx } from '../../../i18n';
+import { t, tServer, tx } from '../../../i18n';
 
 /** Servers with your own models: add one, see whether agents can reach it, and what each model can do. */
 export function LocalModelsSection() {
@@ -208,7 +208,7 @@ function Server({
       </div>
       {check?.problem && testing !== server.id && (
         <p className="local-problem" role="alert">
-          {check.problem}
+          {tServer(check.problem)}
         </p>
       )}
       {editing && (

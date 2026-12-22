@@ -4,7 +4,7 @@ import { builtLine, staleBadge } from '../../demoFreshness';
 import { reviewBlockedCount, worktreeMissing } from '../../reviewComments';
 import { syncWorktreeOutcome } from '../../syncResolution';
 import { toastInfo } from '../../toast';
-import { t } from '../../i18n';
+import { t, tServer } from '../../i18n';
 
 export interface DemoRuntimeError {
   message: string;
@@ -62,7 +62,7 @@ export async function executeSyncWorktree({
     } else if (outcome.kind === 'resolving') {
       onBanner({ kind: 'info', text: outcome.text, href: outcome.href, linkLabel: outcome.linkLabel });
     } else {
-      onBanner({ kind: 'err', text: res.summary });
+      onBanner({ kind: 'err', text: tServer(res.summary) });
     }
   } catch (e) {
     const blocking = reviewBlockedCount(e);

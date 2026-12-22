@@ -14,7 +14,7 @@ import './settings/settings-panels.css';
 import { Disclosure } from './ui/Disclosure';
 import { HelpHint } from './ui/HelpHint';
 import { Switch } from './ui/Switch';
-import { t } from '../i18n';
+import { dateLocale, t, tServer } from '../i18n';
 
 const STATE_LABELS: Record<UpdateItemState, string> = {
   up_to_date: t('Up to date'),
@@ -139,7 +139,7 @@ export function UpdatesPanel() {
             {status?.checkedAt
               ? t('Running v{currentVersion}, checked {value}.', {
                   currentVersion: status?.currentVersion ?? '—',
-                  value: new Date(status.checkedAt).toLocaleString(),
+                  value: new Date(status.checkedAt).toLocaleString(dateLocale),
                 })
               : t('Running v{currentVersion}, not checked yet.', {
                   currentVersion: status?.currentVersion ?? '—',
@@ -218,7 +218,7 @@ export function UpdatesPanel() {
               <div key={item.id} className="update-row">
                 <div className="update-name">
                   <strong>{item.name}</strong>
-                  {item.note && <span className="muted small">{item.note}</span>}
+                  {item.note && <span className="muted small">{tServer(item.note)}</span>}
                 </div>
                 <span className="update-versions">
                   {item.installed ?? '—'}

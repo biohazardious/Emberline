@@ -1,8 +1,35 @@
+import type { Language } from '@emberline/protocol';
+import { useState } from 'react';
+import { api, errorMessage } from '../../api';
+import { toastError } from '../../toast';
 import { AccountPanel } from '../AccountPanel';
+import { LanguageChoice } from '../LanguageChoice';
 import { SettingRow } from '../ui/SettingRow';
 import { SettingsGroup } from './fields';
 import { UpdatesSection } from './UpdatesSection';
-import { t } from '../../i18n';
+import { switchLanguage, t } from '../../i18n';
+
+/** The language of this browser's pages and of Emberline's notifications. */
+function LanguageRow() {
+  const [saving, setSaving] = useState(false);
+  const choose = async (next: Language) => {
+    setSaving(true);
+    try {
+      await api('/api/factory/settings', 'PATCH', { language: next });
+      switchLanguage(next, true);
+    } catch (e) {
+      toastError(t('Could not save the language: {error}', { error: errorMessage(e) }));
+    }
+    setSaving(false);
+  };
+  return (
+    <SettingRow
+      label={t('Language')}
+      summary={t('Also the language of notifications. What agents write stays as they wrote it.')}
+      control={<LanguageChoice disabled={saving} onChoose={(next) => void choose(next)} />}
+    />
+  );
+}
 
 export function GeneralSection({
   theme,
@@ -33,6 +60,7 @@ export function GeneralSection({
             </div>
           }
         />
+        <LanguageRow />
       </SettingsGroup>
       <AccountPanel />
       <UpdatesSection />

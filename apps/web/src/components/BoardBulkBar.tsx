@@ -12,7 +12,7 @@ import { api, errorMessage } from '../api';
 import type { BoardSelection } from '../boardSelection';
 import { PRIORITY_LABELS } from '../boardFilter';
 import { PERSONA_LIST } from './PersonaBadge';
-import { t, tx } from '../i18n';
+import { t, tServer, tx } from '../i18n';
 
 interface Props {
   projectId: string;
@@ -195,7 +195,7 @@ export function BoardBulkBar({ projectId, columns, selection, onApplied, onExit 
           <ul>
             {state.failed.map((f) => (
               <li key={f.id}>
-                <span className="mono">{f.key ?? f.id}</span> {f.message}
+                <span className="mono">{f.key ?? f.id}</span> {tServer(f.message)}
               </li>
             ))}
           </ul>

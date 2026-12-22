@@ -9,7 +9,7 @@ import {
   type RunPreviewStatus,
   type WorkspaceDemoTarget,
 } from '@emberline/protocol';
-import { t } from './i18n';
+import { t, tServer } from './i18n';
 
 /** The fields of a run's or main's preview status these helpers read (`unavailable`: main only). */
 export type PreviewLike = Pick<
@@ -80,7 +80,7 @@ export function previewProblem(
   const refreshFailed = error.startsWith(REFRESH_FAILED);
   return {
     title: t('The container preview {status}', { status: p.status }),
-    detail: refreshFailed ? error.slice(REFRESH_FAILED.length) : error,
+    detail: tServer(refreshFailed ? error.slice(REFRESH_FAILED.length) : error),
     hint: refreshFailed ? t('the refresh after the last merge failed — Start to retry') : null,
   };
 }
@@ -245,14 +245,14 @@ export async function resolveRunnerBrowserUrl(
     const message = previewError
       ? t('{previewError}. There is nothing else to open yet.', { previewError })
       : t('Nothing to open yet: {note}.', {
-          note: res.note ?? t('build the project or start its preview first'),
+          note: (res.note && tServer(res.note)) ?? t('build the project or start its preview first'),
         });
     return { url: null, message, problem: true };
   }
   if (previewError && res.kind !== 'compose') {
     return { url: res.url, message: `${previewError}. Opening the static build instead.`, problem: true };
   }
-  return { url: res.url, message: res.note ?? null, problem: false };
+  return { url: res.url, message: res.note ? tServer(res.note) : null, problem: false };
 }
 
 export const LIVE_BROWSER_FOLLOWING_NOTE = t(
@@ -325,7 +325,7 @@ export function playtestRefusalBanner(
   res: Pick<BrowserViewportSnapshot, 'playtestHeldByOther' | 'message'>,
 ): LiveBanner | undefined {
   return res.playtestHeldByOther
-    ? { kind: 'info', text: res.message ?? PLAYTEST_HELD_MESSAGE, playtestRefusal: true }
+    ? { kind: 'info', text: tServer(res.message ?? PLAYTEST_HELD_MESSAGE), playtestRefusal: true }
     : undefined;
 }
 

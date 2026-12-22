@@ -402,7 +402,7 @@ export function choiceHint(dimension: StackDimensionId, choice: StackChoice | un
   if (choice === undefined || choice === 'agent') return t('The Bootstrap agent decides from your vision.');
   if (choice === 'none') return t("This project won't have one.");
   if (typeof choice !== 'string') return t('Your own choice: the agent sets it up as you describe it.');
-  return findOption(dimension, choice)?.bestFor ?? '';
+  return t(findOption(dimension, choice)?.bestFor ?? '');
 }
 
 /** The label of a choice for the summary. */
@@ -411,7 +411,7 @@ export function choiceLabel(dimension: StackDimensionId, choice: StackChoice | u
   if (typeof choice !== 'string') return t('Other: {other}', { other: choice.other.trim() });
   if (choice === 'none') return t('None');
   if (choice === 'agent') return t('Let the agent decide');
-  return findOption(dimension, choice)?.label ?? choice;
+  return t(findOption(dimension, choice)?.label ?? choice);
 }
 
 // --- names ------------------------------------------------------------------

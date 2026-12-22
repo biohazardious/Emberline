@@ -21,7 +21,7 @@ import {
 } from '../../gitPage';
 import { Disclosure } from '../ui';
 import { GitProblemBanner, type Problem, problemOf } from './GitStatusStrip';
-import { t } from '../../i18n';
+import { t, tServer } from '../../i18n';
 
 const STEP_ICON = {
   pending: CircleDashed,
@@ -43,7 +43,7 @@ function JobSteps({ job, status }: { job: ReleaseJob; status: GitPageStatus }) {
             <span>
               {releaseStepText(step.name, status, job.version, job.working)}
               <span className="sr-only"> ({step.status})</span>
-              {step.detail && <span className="muted small"> {step.detail}</span>}
+              {step.detail && <span className="muted small"> {tServer(step.detail)}</span>}
             </span>
           </li>
         );
@@ -229,7 +229,7 @@ export function GitReleaseTab({ projectId, status }: { projectId: string; status
       )}
       {job.error && (
         <div className="banner banner-error" role="alert">
-          {job.error}
+          {tServer(job.error)}
         </div>
       )}
       {job.state === 'done' && job.releaseUrl && (
