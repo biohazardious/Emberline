@@ -187,6 +187,77 @@ describe('search', () => {
   });
 });
 
+describe('search over tasks, runs and answers', () => {
+  const at = () => `${window.location.pathname}${window.location.search}`;
+  const box = () => document.querySelector<HTMLInputElement>('#cmd-input')!;
+  const press = (key: string) =>
+    act(async () => void box().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })));
+  const rows = () =>
+    [...document.querySelectorAll('.cmd-item')].map((li) => ({
+      group: li.querySelector('.cmd-group')!.textContent,
+      label: li.querySelector('.cmd-label')!.firstChild!.textContent,
+      active: li.getAttribute('aria-selected') === 'true',
+    }));
+  const answer = {
+    hits: [
+      { kind: 'task', id: 't1', projectId: 'p1', title: 'ALPHA-1 Cache the tax lookup', excerpt: null },
+      {
+        kind: 'answer',
+        id: 'r9',
+        projectId: 'p1',
+        title: 'Slow checkout',
+        excerpt: 'The tax lookup runs twice.',
+      },
+    ],
+  };
+  const open = async (reply: () => unknown = () => answer) => {
+    vi.mocked(api).mockImplementation(apiRoutes({ 'GET /api/search?q=tax': reply }));
+    return renderDom(
+      createElement(CommandPalette, {
+        open: true,
+        onClose: noop,
+        projects: [alpha],
+        runs: [],
+        scheduler: undefined,
+        onNewTask: noop,
+        onNewProject: noop,
+        onOpenRun: noop,
+        onLogout: noop,
+      }),
+    );
+  };
+
+  it('finds a task and what was said in a run, and opens it with the keyboard', async () => {
+    await open();
+    await typeInto(box(), 'tax');
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    expect(rows()).toEqual([
+      { group: 'Tasks', label: 'ALPHA-1 Cache the tax lookup', active: true },
+      { group: 'Said in runs', label: 'Slow checkout', active: false },
+    ]);
+    expect(document.querySelector('.cmd-excerpt')!.textContent).toBe('The tax lookup runs twice.');
+    await press('ArrowDown');
+    expect(box().getAttribute('aria-activedescendant')).toBe('cmd-answer-r9');
+    await press('Enter');
+    expect(at()).toBe('/runs/r9');
+  });
+
+  it('says so when the search itself failed, instead of "Nothing matches"', async () => {
+    await open(() => Promise.reject(new Error('core restarting')));
+    await typeInto(box(), 'tax');
+    await waitFor(() => expect(document.body.textContent).toContain('could not be searched'));
+    expect(document.body.textContent).not.toContain('Nothing matches');
+  });
+
+  it('leads to one setting', async () => {
+    await open();
+    await typeInto(box(), 'known hosts');
+    expect(rows().map((r) => [r.group, r.label])).toEqual([['Settings', 'Trusted host keys']]);
+    await press('Enter');
+    expect(at()).toBe('/settings?tab=git&setting=Trusted%20host%20keys');
+  });
+});
+
 describe('the app', () => {
   const at = () => `${window.location.pathname}${window.location.search}`;
 
@@ -254,6 +325,7 @@ describe('the files of the shell and Home', () => {
   it.each([
     'components/sidebar/sidebar.css',
     'components/composer/composer.css',
+    'components/command-palette.css',
     'components/home/home.css',
     'components/run/ask.css',
     'components/run/run-page.css',

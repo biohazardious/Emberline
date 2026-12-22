@@ -1,21 +1,64 @@
-import { type Project, RUN_STATUS_LABELS, type Run, type SchedulerState } from '@emberline/protocol';
+import {
+  type Project,
+  RUN_STATUS_LABELS,
+  type Run,
+  type SchedulerState,
+  SEARCH_MIN_LENGTH,
+  type SearchHit,
+  type SearchResponse,
+} from '@emberline/protocol';
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { api, errorMessage } from '../api';
 import { inboxHeading } from '../attention';
 import { needsYouRuns } from '../homeGroups';
-import { projectPath } from '../projectPaths';
+import { projectPath, runPath, taskPath } from '../projectPaths';
 import { toastError } from '../toast';
+import './command-palette.css';
+import { searchSettings, settingsPath } from './settings/sections';
+
+/** Long enough to skip the letters of a word being typed, short enough to feel direct. */
+const SEARCH_DELAY_MS = 150;
+
+const HIT_GROUP: Record<SearchHit['kind'], string> = { task: 'Tasks', run: 'Runs', answer: 'Said in runs' };
+
+/** What the server finds for `text` in tasks, runs and what was said in them; the last answer stays while typing. */
+function useSearchHits(text: string, open: boolean) {
+  const [asked, setAsked] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setAsked(text.trim()), SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [text]);
+  const enabled = open && asked.length >= SEARCH_MIN_LENGTH;
+  const query = useQuery({
+    queryKey: ['search', asked],
+    queryFn: () => api<SearchResponse>(`/api/search?q=${encodeURIComponent(asked)}`),
+    enabled,
+    placeholderData: (previous) => previous,
+    staleTime: 10_000,
+  });
+  return {
+    hits: enabled ? (query.data?.hits ?? []) : [],
+    searching: text.trim().length >= SEARCH_MIN_LENGTH && (asked !== text.trim() || query.isFetching),
+    failed: enabled && query.isError,
+  };
+}
 
 interface CommandItem {
   id: string;
   group: string;
   label: string;
   meta?: string;
+  /** The words around a match, below the label. */
+  excerpt?: string;
   badge?: string;
   keywords?: string;
   run: () => void | Promise<void>;
 }
+
+/** The chosen row, scrolled into the list when the arrow keys move past its edge. */
+const keepInView = (row: HTMLElement | null) => row?.scrollIntoView?.({ block: 'nearest' });
 
 export function CommandPalette({
   open,
@@ -42,7 +85,9 @@ export function CommandPalette({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
-  const [activeIndex, setActiveIndex] = useState(0);
+  // The row the person moved to, by id: results that arrive later must not change it. Null: the first.
+  const [chosen, setChosen] = useState<string | null>(null);
+  const found = useSearchHits(query, open);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -50,7 +95,7 @@ export function CommandPalette({
     if (open) {
       if (!dialog.open) dialog.showModal();
       setQuery('');
-      setActiveIndex(0);
+      setChosen(null);
       requestAnimationFrame(() => inputRef.current?.focus());
     } else if (dialog.open) {
       dialog.close();
@@ -184,17 +229,47 @@ export function CommandPalette({
   const filtered = useMemo(() => {
     const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (terms.length === 0) return items;
-    return items.filter((item) => {
+    const local = items.filter((item) => {
       const haystack = [item.label, item.group, item.meta ?? '', item.badge ?? '', item.keywords ?? '']
         .join(' ')
         .toLowerCase();
       return terms.every((term) => haystack.includes(term));
     });
-  }, [items, query]);
+    const projectName = new Map(projects.map((p) => [p.id, p.name]));
+    const known = new Set(local.map((item) => item.id));
+    const hits = found.hits
+      // A run that is listed by its title already needs no second line.
+      .filter((hit) => !known.has(`run-${hit.id}`))
+      .map((hit): CommandItem => ({
+        id: `${hit.kind}-${hit.id}`,
+        group: HIT_GROUP[hit.kind],
+        label: hit.title,
+        excerpt: hit.excerpt ?? undefined,
+        meta: projectName.get(hit.projectId),
+        run: () => navigate(hit.kind === 'task' ? taskPath(hit.projectId, hit.id) : runPath(hit.id)),
+      }));
+    const settings = searchSettings(query).map(({ section, label }): CommandItem => ({
+      id: `setting-${section.id}-${label}`,
+      group: 'Settings',
+      label,
+      meta: section.label,
+      run: () => navigate(settingsPath(section.id, label)),
+    }));
+    // What was typed most likely names work; pages and actions come after it.
+    const isRun = (item: CommandItem) => item.id.startsWith('run-');
+    return [...local.filter(isRun), ...hits, ...local.filter((item) => !isRun(item)), ...settings];
+  }, [items, query, found.hits, projects, navigate]);
 
-  useEffect(() => {
-    setActiveIndex(0);
-  }, [query]);
+  useEffect(() => setChosen(null), [query]);
+
+  const activeIndex = Math.max(
+    0,
+    filtered.findIndex((item) => item.id === chosen),
+  );
+  const move = (by: number) => {
+    if (filtered.length === 0) return;
+    setChosen(filtered[(activeIndex + by + filtered.length) % filtered.length]!.id);
+  };
 
   const execute = (item: CommandItem | undefined) => {
     if (!item) return;
@@ -212,17 +287,22 @@ export function CommandPalette({
             ref={inputRef}
             id="cmd-input"
             className="cmd-input"
-            aria-label="Search pages, runs and actions"
-            placeholder="Search pages, runs and actions"
+            aria-label="Search tasks, runs, answers and settings"
+            placeholder="Search tasks, runs, answers and settings"
+            role="combobox"
+            aria-expanded
+            aria-controls="cmd-list"
+            aria-activedescendant={filtered[activeIndex] ? `cmd-${filtered[activeIndex].id}` : undefined}
+            autoComplete="off"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'ArrowDown') {
                 e.preventDefault();
-                setActiveIndex((i) => (filtered.length ? (i + 1) % filtered.length : 0));
+                move(1);
               } else if (e.key === 'ArrowUp') {
                 e.preventDefault();
-                setActiveIndex((i) => (filtered.length ? (i - 1 + filtered.length) % filtered.length : 0));
+                move(-1);
               } else if (e.key === 'Enter') {
                 e.preventDefault();
                 execute(filtered[activeIndex]);
@@ -231,19 +311,33 @@ export function CommandPalette({
           />
           <kbd className="kbd">Esc</kbd>
         </header>
-        <ul className="cmd-list" role="listbox">
-          {filtered.length === 0 && <li className="cmd-empty muted">Nothing matches.</li>}
+        {found.failed && (
+          <p className="cmd-empty form-error" role="alert">
+            Tasks and answers could not be searched. Try again in a moment.
+          </p>
+        )}
+        {filtered.length === 0 && !found.failed && (
+          <p className="cmd-empty muted" role="status">
+            {found.searching ? 'Searching…' : 'Nothing matches.'}
+          </p>
+        )}
+        <ul id="cmd-list" className="cmd-list" role="listbox" aria-label="Results">
           {filtered.map((item, idx) => (
             <li
               key={item.id}
+              id={`cmd-${item.id}`}
+              ref={idx === activeIndex ? keepInView : undefined}
               role="option"
               aria-selected={idx === activeIndex}
               className={`cmd-item${idx === activeIndex ? ' active' : ''}`}
-              onMouseEnter={() => setActiveIndex(idx)}
+              onMouseEnter={() => setChosen(item.id)}
               onClick={() => execute(item)}
             >
               <span className="cmd-group">{item.group}</span>
-              <span className="cmd-label">{item.label}</span>
+              <span className="cmd-label">
+                {item.label}
+                {item.excerpt && <span className="cmd-excerpt">{item.excerpt}</span>}
+              </span>
               {item.meta && <span className="cmd-meta">{item.meta}</span>}
               {item.badge && <span className="badge">{item.badge}</span>}
             </li>

@@ -12,6 +12,7 @@ const M6_CSS_FILES = [
   'components/board/board-ux.css',
   'components/codeExplorer/code-explorer.css',
   'components/docker/docker-ux.css',
+  'components/command-palette.css',
   'components/home/home.css',
   'components/liveBrowser/live-browser.css',
   'components/project-settings-ux.css',

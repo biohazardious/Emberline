@@ -1,0 +1,132 @@
+/* Search: tasks, runs, answers, settings, pages and actions in one list. */
+
+dialog.cmd-dialog {
+  width: min(600px, 92vw);
+  max-height: 76dvh;
+  margin: 10dvh auto auto;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-elevated);
+  color: var(--text);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.75);
+  overscroll-behavior: contain;
+}
+
+dialog.cmd-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.cmd-dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.cmd-box {
+  display: flex;
+  flex-direction: column;
+  max-height: 76dvh;
+}
+
+.cmd-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cmd-input {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  outline: none;
+}
+
+.cmd-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.cmd-empty {
+  margin: 0;
+  padding: 16px;
+  text-align: center;
+  font-size: 0.82rem;
+}
+
+.cmd-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 0.82rem;
+}
+
+.cmd-item.active {
+  background: var(--surface-2);
+}
+
+.cmd-group {
+  font-size: 0.8rem;
+  color: var(--muted);
+  width: 110px;
+  flex: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmd-label {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmd-excerpt {
+  display: block;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+
+.cmd-meta {
+  margin-left: auto;
+  font-size: 0.8rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 180px;
+}
+
+@media (max-width: 640px) {
+  .cmd-item {
+    min-height: 44px;
+  }
+
+  .cmd-group {
+    width: 72px;
+  }
+
+  .cmd-meta {
+    display: none;
+  }
+}

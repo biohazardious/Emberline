@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { CommitIdentity, DEFAULT_COMMIT_IDENTITY } from './commit-identity.js';
 import { AgentPersona } from './projects.js';
 import { TerminalInfo } from './terminals.js';
-import { AgentId, AgentModelId } from './runs.js';
+import { AgentId } from './runs.js';
 import { PersonaRouteMap, QuotaPolicy } from './routing.js';
 
 export const ThemeMode = z.enum(['dark', 'light']);

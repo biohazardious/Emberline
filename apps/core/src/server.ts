@@ -35,6 +35,7 @@ import { registerDockerRoutes } from './routes/docker.js';
 import { registerEventRoutes } from './routes/events.js';
 import { registerForgeRoutes } from './routes/forge.js';
 import { registerForgeAccountRoutes } from './routes/forge-accounts.js';
+import { registerSearchRoutes } from './routes/search.js';
 import { registerSshKeyRoutes } from './routes/ssh-keys.js';
 import { sshKeyMissingProjects } from './ssh-keys/remote.js';
 import { registerIssueRoutes } from './routes/issues.js';
@@ -392,6 +393,7 @@ export async function buildServer(
   registerCronRoutes(app, cron);
   registerUpdateRoutes(app, updates);
   registerNoticeRoutes(app, notices);
+  registerSearchRoutes(app, deps.db);
   registerModelRoutes(app, deps.db, discovery);
   registerModelEndpointRoutes(app, deps.db, {
     hookUrl: deps.config.hookUrl,

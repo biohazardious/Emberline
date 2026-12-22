@@ -11,6 +11,7 @@ export * from './api/answers.js';
 export * from './api/model-endpoints.js';
 export * from './api/routing.js';
 export * from './api/scheduler.js';
+export * from './api/search.js';
 export * from './api/tickets.js';
 export * from './api/ticket-export.js';
 export * from './api/ticket-bulk.js';
