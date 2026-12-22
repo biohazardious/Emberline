@@ -179,17 +179,15 @@ export function ProviderModels({ providerId }: { providerId: AgentId }) {
           {rows.map((m) => (
             <li key={m.id} className="small provider-models-item">
               <span className="provider-models-item-main">
-                <span className={`mono provider-model-rank provider-model-rank-${m.tier}`}>
-                  ★{m.rank} {m.shortLabel}
-                </span>
                 <strong>{m.label}</strong>
+                <span className="muted">Strength {m.rank} of 5</span>
                 <code className="mono">{m.id}</code>
                 <span className="muted">
-                  , {SOURCE_LABEL[m.source] ?? m.source}
+                  {SOURCE_LABEL[m.source] ?? m.source}
                   {m.firstSeen ? `, first seen ${timeAgo(m.firstSeen)}` : ''}
                 </span>
                 {m.missingSince && (
-                  <span className="provider-models-missing">, missing since {timeAgo(m.missingSince)}</span>
+                  <span className="provider-models-missing">missing since {timeAgo(m.missingSince)}</span>
                 )}
               </span>
               {m.source === 'manual' && (

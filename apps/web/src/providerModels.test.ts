@@ -110,10 +110,10 @@ function Harness() {
 }
 
 describe('a provider row lists its models', () => {
-  it('merges built-in ★rank chips with discovered models, missing status and the last read error', async () => {
+  it('merges built-in models with discovered models, missing status and the last read error', async () => {
     const { container } = await renderDom(createElement(Harness));
     await waitFor(() => expect(container.textContent).toContain('GPT 9 Preview'));
-    expect(container.textContent).toContain('★4 opus');
+    expect(container.textContent).toContain('Strength 4 of 5');
     expect(container.textContent).toContain('gpt-9-preview');
     expect(container.textContent).toContain('missing since');
     expect(container.textContent).toContain('1.2.3');

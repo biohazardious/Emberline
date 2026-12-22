@@ -130,19 +130,19 @@ function TokenBucketCard({
     <div className="quota-bucket-card">
       <div className="quota-bucket-head">
         <span className="quota-bucket-title">{label}</span>
-        <span className="muted mono quota-bucket-sub">
+        <span className="muted quota-bucket-sub">
           {sublabel}, {bucket.turnCount} turns
         </span>
       </div>
       <div className="quota-bucket-total">
-        <strong className="mono">{formatTokensCompact(bucket.totalTokens)}</strong>
+        <strong>{formatTokensCompact(bucket.totalTokens)}</strong>
         <span className="muted">total tokens</span>
       </div>
-      <div className="mono muted quota-bucket-grid">
+      <div className="muted quota-bucket-grid">
         <span>In: {formatTokensCompact(bucket.inputTokens)}</span>
         <span>Out: {formatTokensCompact(bucket.outputTokens)}</span>
-        <span>Cache R: {formatTokensCompact(bucket.cacheReadTokens)}</span>
-        <span>Cache W: {formatTokensCompact(bucket.cacheCreationTokens)}</span>
+        <span>Cache read: {formatTokensCompact(bucket.cacheReadTokens)}</span>
+        <span>Cache written: {formatTokensCompact(bucket.cacheCreationTokens)}</span>
       </div>
     </div>
   );
@@ -168,7 +168,7 @@ export function QuotaUsageDetails({
       <div className="quota-details-stack">
         {usage && (
           <>
-            <p className="muted quota-details-note mono">
+            <p className="muted quota-details-note">
               {formatClaudePlanLabel(usage)}, OAuth {usage.authenticated ? 'active' : 'inactive'}
               {usage.tokenExpiresAt ? ` (valid ${formatCountdown(usage.tokenExpiresAt, now)})` : ''}
               {usage.limitsUpdatedAt
@@ -223,7 +223,7 @@ export function QuotaUsageDetails({
                     <Zap className="icon" aria-hidden="true" /> Hourly token usage
                   </>
                 }
-                sublabel="Last 1h"
+                sublabel="Last hour"
                 bucket={usage.hourlyTokens}
               />
               <TokenBucketCard
@@ -232,7 +232,7 @@ export function QuotaUsageDetails({
                     <Clock className="icon" aria-hidden="true" /> Daily token usage
                   </>
                 }
-                sublabel="Last 24h"
+                sublabel="Last 24 hours"
                 bucket={usage.dailyTokens}
               />
               <TokenBucketCard
@@ -241,15 +241,15 @@ export function QuotaUsageDetails({
                     <ChartColumn className="icon" aria-hidden="true" /> Weekly token usage
                   </>
                 }
-                sublabel="Last 7d"
+                sublabel="Last 7 days"
                 bucket={usage.weeklyTokens}
               />
             </div>
 
             {providerTelemetry.some((p) => p.providerId === 'antigravity') && (
               <p className="muted quota-details-note">
-                Antigravity does not expose a live quota endpoint; when a run hits a limit, its reset time
-                appears in the lane row above.
+                Antigravity does not expose a live usage figure; when a run hits a limit, its reset time
+                appears above.
               </p>
             )}
           </>
@@ -264,12 +264,12 @@ export function QuotaUsageDetails({
                     <ProviderMark id={p.entry.id} />
                     {p.entry.shortLabel}
                   </span>
-                  <span className={`badge mono ${p.authenticated ? 'quota-state-ok' : 'quota-state-paused'}`}>
+                  <span className={`badge ${p.authenticated ? 'quota-state-ok' : 'quota-state-paused'}`}>
                     {p.authenticated ? 'Ready' : 'Unconfigured'}
                   </span>
                 </div>
-                <span className="muted mono quota-bucket-sub">{p.authLabel}</span>
-                <div className="mono muted quota-provider-counts">
+                <span className="muted quota-bucket-sub">{p.authLabel}</span>
+                <div className="muted quota-provider-counts">
                   <span>
                     Active: <strong>{p.activeCount}</strong>
                   </span>
