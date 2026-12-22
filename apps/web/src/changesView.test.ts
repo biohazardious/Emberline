@@ -5,14 +5,16 @@ import type {
   RunDetail,
   RunDiffSummary,
   RunFileDiff,
+  RunMergeCheck,
   RunReviewState,
 } from '@emberline/protocol';
 import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiRequestError } from './api';
 import type * as ApiModule from './api';
-import { cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
-import { RunChanges } from './components/run/RunChanges';
+import { cleanup, click, getButton, queryButton, renderDom, typeInto, waitFor } from './domRender';
+import { ChangesView } from './components/review/ChangesView';
+import type { RunMerge } from './components/run/useRunMerge';
 import { testStatus } from './testStatus';
 
 vi.mock('./api', async (importOriginal) => ({
@@ -73,7 +75,22 @@ function pressKey(key: string, init: KeyboardEventInit = {}) {
   });
 }
 
-describe('RunChanges: 300-file virtualised tree, inline merge gate, and keyboard shortcuts', () => {
+describe('ChangesView', () => {
+  let check: Partial<RunMergeCheck>;
+  let posts: { path: string; body: unknown }[];
+  const merge = {
+    busy: false,
+    merge: vi.fn(() => Promise.resolve()),
+    discard: vi.fn(() => Promise.resolve()),
+    notice: null,
+  } satisfies RunMerge;
+  const text = () => document.body.textContent ?? '';
+  const primary = () => [...document.querySelectorAll('.verdict .btn-primary')].map((b) => b.textContent);
+  const open = async (path = '/runs/r-300?view=changes') => {
+    const view = await renderDom(createElement(ChangesView, { run: runDetail, merge }), { path });
+    await waitFor(() => expect(document.querySelector('.verdict[data-state]')).not.toBeNull());
+    return view;
+  };
   let files: DiffFile[];
   let comments: ReviewComment[];
   let fileDiffRequests: string[];
@@ -92,6 +109,9 @@ describe('RunChanges: 300-file virtualised tree, inline merge gate, and keyboard
   beforeEach(() => {
     files = build300FileFixture();
     fileDiffRequests = [];
+    check = {};
+    posts = [];
+    merge.merge.mockClear();
     comments = [
       {
         id: 'c-first',
@@ -173,6 +193,23 @@ describe('RunChanges: 300-file virtualised tree, inline merge gate, and keyboard
         return diff;
       }
       if (key === 'GET /api/runs/r-300/review') return reviewState();
+      if (key === 'GET /api/runs/r-300/merge-check') {
+        const open = reviewState().blockingOpen;
+        return {
+          runId: 'r-300',
+          state: open > 0 ? 'blocked' : 'ready',
+          target: 'main',
+          reasons: open > 0 ? [{ code: 'comments', text: `${open} blocking` }] : [],
+          canForce: open > 0,
+          checks: [],
+          reviewedAt: null,
+          ...check,
+        } satisfies RunMergeCheck;
+      }
+      if (method === 'POST' && !url.pathname.endsWith('/review/comments')) {
+        posts.push({ path: url.pathname, body });
+        return {};
+      }
       if (key === 'GET /api/runs/r-300/artifacts') return [];
       if (key === 'POST /api/runs/r-300/review/comments') {
         const payload = body as { filePath: string; body: string; priority: ReviewComment['priority'] };
@@ -216,38 +253,28 @@ describe('RunChanges: 300-file virtualised tree, inline merge gate, and keyboard
     vi.mocked(api).mockReset();
   });
 
-  it('virtualises a 300-file tree, shows per-file counts & inline merge gate links, and handles shortcuts', async () => {
-    await renderDom(createElement(RunChanges, { run: runDetail }), {
-      path: '/runs/r-300?view=changes',
-    });
-
+  it('virtualises a 300-file tree, links what blocks the merge, and handles shortcuts', async () => {
+    await open();
     await waitFor(() => {
       const activePath = document.querySelector('[data-testid="active-diff-path"]');
       expect(activePath?.textContent).toBe(files[0]!.path);
     });
-
     expect(fileDiffRequests).toEqual([files[0]!.path]);
 
-    expect(document.body.textContent).toContain('Changed Files (300)');
+    expect(text()).toContain('0 of 300 viewed');
     const renderedTreeItems = document.querySelectorAll('[role="treeitem"]');
     expect(renderedTreeItems.length).toBeGreaterThan(5);
     expect(renderedTreeItems.length).toBeLessThan(60);
+    const count = (path: string) =>
+      document.querySelector<HTMLElement>(`[data-testid="file-comments-${path}"]`)!;
+    expect(count(files[0]!.path).dataset.blocking).toBeUndefined();
+    expect(count(files[2]!.path).dataset.blocking).toBe('true');
 
-    const file0Comments = document.querySelector(`[data-testid="file-comments-${files[0]!.path}"]`);
-    expect(file0Comments?.textContent).toBe('1');
-    expect(file0Comments?.className).toContain('review-tabular');
-
-    const file2Blocking = document.querySelector(`[data-testid="file-blocking-${files[2]!.path}"]`);
-    expect(file2Blocking?.textContent).toBe('1!');
-
-    const gateAlert = document.querySelector('[aria-label="Merge gate blocking reasons"]');
-    expect(gateAlert).not.toBeNull();
-    expect(gateAlert?.textContent).toContain('Merge gate blocked (1)');
-    const gateLink = gateAlert?.querySelector<HTMLAnchorElement>('a[href="#review-comment-c-block-2"]');
-    expect(gateLink).not.toBeNull();
-    expect(gateLink?.textContent).toContain(files[2]!.path);
-
-    await click(gateLink!);
+    expect(text()).toContain('Not ready to merge');
+    const link = [...document.querySelectorAll('.verdict-links button')].find((b) =>
+      b.textContent?.includes(files[2]!.path),
+    );
+    await click(link!);
     await waitFor(() => {
       expect(document.querySelector('[data-testid="active-diff-path"]')?.textContent).toBe(files[2]!.path);
       const chip = document.getElementById('review-comment-c-block-2');
@@ -259,7 +286,6 @@ describe('RunChanges: 300-file virtualised tree, inline merge gate, and keyboard
       expect(document.querySelector('[data-testid="active-diff-path"]')?.textContent).toBe(files[1]!.path);
       const row = document.querySelector(`[data-file-path="${files[1]!.path}"]`);
       expect(row?.getAttribute('data-focused')).toBe('true');
-      expect(row?.className).toContain('review-tree-row-focused');
     });
 
     await pressKey('p');
@@ -269,27 +295,96 @@ describe('RunChanges: 300-file virtualised tree, inline merge gate, and keyboard
     });
 
     await pressKey('b');
-    await waitFor(() => {
-      expect(document.body.textContent).toContain('Merge gate blocked (2)');
-    });
+    await waitFor(() => expect(text()).toContain('2 blocking'));
 
     await pressKey('c');
-    let textarea: HTMLTextAreaElement | null = null;
-    await waitFor(() => {
-      textarea = document.querySelector<HTMLTextAreaElement>('textarea.comment-composer-body');
-      expect(textarea).not.toBeNull();
-    });
-    await typeInto(textarea!, 'j k n p b ? check');
+    await waitFor(() => expect(document.querySelector('#comment-body')).not.toBeNull());
+    await typeInto(document.querySelector<HTMLTextAreaElement>('#comment-body')!, 'j k n p b ? check');
     expect(document.querySelector('[data-testid="active-diff-path"]')?.textContent).toBe(files[0]!.path);
-    await click(getButton('Cancel'));
+    await click(getButton('Discard'));
 
     await pressKey('?', { shiftKey: true });
-    await waitFor(() => {
-      expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Review Keyboard Shortcuts');
-    });
-    await pressKey('Escape');
-    await waitFor(() => {
-      expect(document.querySelector('[role="dialog"]')).toBeNull();
-    });
+    await waitFor(() => expect(document.querySelector('dialog')?.textContent).toContain('Keyboard shortcuts'));
+  });
+
+  it('comments make Request changes the first action, and Merge the second', async () => {
+    comments = [{ ...comments[0]! }];
+    await open();
+    await waitFor(() => expect(primary()).toEqual(['Request changes (1)']));
+    await click(getButton('Merge'));
+    expect(merge.merge).toHaveBeenCalledTimes(1);
+  });
+
+  it('without comments Merge is the first action', async () => {
+    comments = [];
+    await open();
+    expect(text()).toContain('Ready to merge into main');
+    expect(primary()).toEqual(['Merge']);
+  });
+
+  it('offers no merge while the run is working', async () => {
+    comments = [];
+    check = { state: 'active', reasons: [{ code: 'running', text: 'The agent is still working.' }] };
+    await open();
+    expect(text()).toContain('Not ready to merge yet');
+    expect(text()).toContain('The agent is still working.');
+    expect(queryButton('Merge')).toBeNull();
+  });
+
+  it('opens a failed check with its output and asks the agent to fix it', async () => {
+    comments = [];
+    check = {
+      checks: [
+        { id: 'build', state: 'failed', summary: 'Failed', output: '1 test failed', fixPrompt: 'Fix the test' },
+        { id: 'secrets', state: 'passed', summary: 'None found', output: null, fixPrompt: null },
+      ],
+    };
+    await open();
+    const checks = document.querySelector<HTMLDetailsElement>('.checks')!;
+    expect(checks.open).toBe(true);
+    expect(checks.querySelector('summary')?.textContent).toBe('Build, lint and tests failed');
+    expect(checks.querySelector('pre')?.textContent).toBe('1 test failed');
+    await click(getButton('Ask the agent to fix it'));
+    expect(posts).toEqual([{ path: '/api/runs/r-300/prompt', body: { text: 'Fix the test' } }]);
+  });
+
+  it('keeps a comment being written across a reload', async () => {
+    comments = [];
+    const first = await open();
+    await waitFor(() => expect(document.querySelector('[data-testid="active-diff-path"]')).not.toBeNull());
+    await click(getButton('Comment on file'));
+    await typeInto(document.querySelector<HTMLTextAreaElement>('#comment-body')!, 'Rename this');
+    await first.unmount();
+    await open();
+    expect(document.querySelector<HTMLTextAreaElement>('#comment-body')?.value).toBe('Rename this');
+    await click(getButton('Add comment'));
+    await waitFor(() => expect(comments.map((c) => c.body)).toEqual(['Rename this']));
+    await waitFor(() => expect(document.querySelector('#comment-body')).toBeNull());
+  });
+
+  it('on a phone shows the list, then one file, and Back returns to the list', async () => {
+    const wide = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('820px'),
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      await open();
+      await waitFor(() => expect(document.querySelector('[data-file-path]')).not.toBeNull());
+      expect(document.querySelector('.diff-pane')).toBeNull();
+      await click(document.querySelector(`[data-file-path="${files[1]!.path}"]`)!);
+      await waitFor(() =>
+        expect(document.querySelector('[data-testid="active-diff-path"]')?.textContent).toBe(files[1]!.path),
+      );
+      expect(new URLSearchParams(window.location.search).get('file')).toBe(files[1]!.path);
+      expect(document.querySelector('.verdict')).toBeNull();
+      expect(document.querySelector('.files')).toBeNull();
+      await click(document.querySelector('[aria-label="Back to the files"]')!);
+      expect(document.querySelector('.files')).not.toBeNull();
+      expect(document.querySelector('.verdict')).not.toBeNull();
+    } finally {
+      window.matchMedia = wide;
+    }
   });
 });

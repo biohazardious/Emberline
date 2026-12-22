@@ -8,18 +8,20 @@ import { type MergeOutcome, mergeRun } from '../../runMerge';
 import { toastInfo } from '../../toast';
 import { HoldRecovery, SyncResolutionBanner } from '../HoldRecovery';
 
-/** Merging a run's work and closing its task, or closing it without; `notice` says what stood in the way. */
-export function useRunMerge(
-  run: Run,
-  /** Puts a prepared message for the agent where the person can send it. */
-  onAnswer: (text: string) => void,
-): {
+export interface RunMerge {
   busy: boolean;
   merge: (force?: boolean) => Promise<void>;
   /** Closes the run, and its task, without merging. */
   discard: () => Promise<void>;
   notice: ReactNode;
-} {
+}
+
+/** Merging a run's work and closing its task, or closing it without; `notice` says what stood in the way. */
+export function useRunMerge(
+  run: Run,
+  /** Puts a prepared message for the agent where the person can send it. */
+  onAnswer: (text: string) => void,
+): RunMerge {
   const client = useQueryClient();
   const ticket = useProjectTicket(run);
   const [busy, setBusy] = useState(false);

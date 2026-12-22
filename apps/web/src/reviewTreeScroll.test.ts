@@ -24,8 +24,6 @@ const tree = (selectedFile: string | null) =>
   createElement(ReviewFileTree, {
     files,
     loading: false,
-    hasSummary: true,
-    scope: 'branch',
     selectedFile,
     keyboardFocusedFile: null,
     commentIndex: indexCommentCounts([]),
@@ -36,10 +34,9 @@ const tree = (selectedFile: string | null) =>
     onFilterModeChange: () => undefined,
     onSelectFile: () => undefined,
     onToggleViewed: () => undefined,
-    onStageToggle: () => undefined,
   });
 
-const viewport = () => document.querySelector<HTMLElement>('.review-tree-viewport')!;
+const viewport = () => document.querySelector<HTMLElement>('.files-list')!;
 const userScroll = async (top: number) => {
   await act(async () => {
     viewport().scrollTop = top;
@@ -56,7 +53,7 @@ beforeAll(() => {
   Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
     configurable: true,
     get(this: HTMLElement) {
-      return this.classList.contains('review-tree-viewport') ? VIEWPORT_PX : 0;
+      return this.classList.contains('files-list') ? VIEWPORT_PX : 0;
     },
   });
 });

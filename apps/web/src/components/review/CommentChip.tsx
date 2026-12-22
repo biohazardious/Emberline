@@ -32,7 +32,6 @@ export function CommentChip({
 }: Props) {
   const badges = commentBadges(comment);
   const actions = commentActions(comment);
-  const shortCarried = comment.carriedTo ? comment.carriedTo.slice(0, 8) : null;
   const canToggleBlocking = Boolean(onToggleBlocking && comment.status !== 'resolved');
   const isBlocking = comment.priority === 'blocking';
 
@@ -43,32 +42,25 @@ export function CommentChip({
       data-focused={focused ? 'true' : undefined}
       onFocus={() => onFocus?.(comment.id)}
       onClick={() => onFocus?.(comment.id)}
-      className={`comment-chip comment-chip-${comment.priority}${focused ? ' comment-chip-focused' : ''}${comment.status === 'sent' ? ' diff-annotation-sent' : ''}`}
+      className="comment-chip"
     >
       <div className="comment-chip-head">
-        <span className="mono comment-chip-loc review-tabular">{commentLocation(comment)}</span>
-        <span className="badge badge-soft">{badges.intent}</span>
-        <span className={`badge comment-badge-${comment.priority}`}>{badges.priority}</span>
-        {comment.status === 'sent' && (
-          <span className="badge badge-soft" title="Sent to the agent; mark it resolved once handled">
-            sent
-          </span>
-        )}
-        {comment.status === 'addressed' && <span className="badge badge-soft">addressed</span>}
-        {comment.outdated && <span className="badge badge-soft">outdated</span>}
+        <span>{commentLocation(comment)}</span>
+        <span className={isBlocking ? 'comment-chip-blocking' : undefined}>{badges.priority}</span>
+        <span>{badges.intent}</span>
+        {comment.status === 'sent' && <span>Sent to the agent</span>}
+        {comment.status === 'addressed' && <span>The agent says it is done</span>}
+        {comment.outdated && <span>The line has changed since</span>}
       </div>
       <p className="comment-chip-body">{comment.body}</p>
       {comment.outdated && comment.anchorText && (
-        <p className="muted small comment-chip-anchor">
+        <p className="muted">
           Was at line {comment.line}: <code>{comment.anchorText}</code>
         </p>
       )}
-      {shortCarried && (
+      {comment.carriedTo && (
         <p className="muted small">
-          Carried to run{' '}
-          <Link href={runPath(comment.carriedTo ?? '', 'changes')} className="mono">
-            {shortCarried}
-          </Link>
+          <Link href={runPath(comment.carriedTo ?? '', 'changes')}>Moved to a later run</Link>
         </p>
       )}
       {(actions.length > 0 || canToggleBlocking) && (
@@ -76,13 +68,11 @@ export function CommentChip({
           {canToggleBlocking && (
             <button
               type="button"
-              className={`btn btn-sm${isBlocking ? ' comment-btn-blocking-active' : ' btn-ghost'}`}
-              aria-pressed={isBlocking}
+              className="btn btn-sm btn-ghost"
               disabled={busy}
-              title="Toggle blocking priority (b)"
               onClick={() => onToggleBlocking?.(comment.id, isBlocking ? 'important' : 'blocking')}
             >
-              {isBlocking ? 'Unblock (b)' : 'Make blocking (b)'}
+              {isBlocking ? 'Not blocking' : 'Make blocking'}
             </button>
           )}
           {actions.includes('verify') && (

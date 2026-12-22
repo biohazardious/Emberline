@@ -1,0 +1,400 @@
+import type { DiffScope, ReviewComment, Run, RunMergeCheck } from '@emberline/protocol';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation } from 'wouter';
+import { formatAgentDisplayName } from '../../agentLabel';
+import { api, errorMessage } from '../../api';
+import { askLabel } from '../../homeGroups';
+import { NARROW, useMediaQuery } from '../../hooks/mediaQuery';
+import { useQueryParam } from '../../hooks/navigation';
+import { runPath } from '../../projectPaths';
+import { commentsOffDiff, requestTargets } from '../../reviewComments';
+import { draftPlaceIn, lastDraftPlace } from '../../reviewDrafts';
+import {
+  buildReviewTree,
+  filterDiffFiles,
+  orderedTreeFiles,
+  type ReviewTreeFilterMode,
+} from '../../reviewTree';
+import { toastInfo } from '../../toast';
+import type { RunMerge } from '../run/useRunMerge';
+import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
+import { CheckSummary } from './CheckSummary';
+import { CommentChip } from './CommentChip';
+import { RequestChangesDialog } from './RequestChangesDialog';
+import { ReviewDiffPane } from './ReviewDiffPane';
+import { ReviewFileTree } from './ReviewFileTree';
+import { ReviewShortcutSheet } from './ReviewShortcutSheet';
+import { useReviewCommentsController } from './useReviewCommentsController';
+import { useReviewDiffLoader } from './useReviewDiffLoader';
+import { useRunTools } from './useRunTools';
+import { Verdict } from './Verdict';
+import './changes.css';
+import './comments.css';
+
+/** What a run changed: whether it can be merged, its checks, and its files to read and comment on. */
+export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
+  const client = useQueryClient();
+  const [, navigate] = useLocation();
+  const narrow = useMediaQuery(NARROW);
+  // On a phone the list and a file take turns, so the open file is in the address and Back works.
+  const [fileParam, setFileParam] = useQueryParam('file');
+  const [scope, setScope] = useState<DiffScope>('branch');
+  const [selectedFile, setSelectedFile] = useState<string | null>(
+    () => fileParam ?? lastDraftPlace(run.id)?.filePath ?? null,
+  );
+  const [keyboardFocusedFile, setKeyboardFocusedFile] = useState<string | null>(null);
+  const [sideBySide, setSideBySide] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [filterQuery, setFilterQuery] = useState('');
+  const [filterMode, setFilterMode] = useState<ReviewTreeFilterMode>('all');
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
+  const check = useQuery({
+    queryKey: ['merge-check', run.id, run.stateChangedAt, run.status.reason],
+    queryFn: () => api<RunMergeCheck>(`/api/runs/${run.id}/merge-check`),
+    placeholderData: keepPreviousData,
+  });
+
+  const diff = useReviewDiffLoader({ runId: run.id, scope, selectedFile, setSelectedFile, setError });
+  const { loadSummary } = diff;
+  const refresh = useCallback(() => {
+    void loadSummary(scope, true);
+    void client.invalidateQueries({ queryKey: ['merge-check', run.id] });
+  }, [loadSummary, scope, client, run.id]);
+
+  // The agent went on, or a merge was tried: what is on screen may be old.
+  const version = `${run.stateChangedAt}:${merge.busy}`;
+  const seenVersion = useRef(version);
+  useEffect(() => {
+    if (seenVersion.current === version) return;
+    seenVersion.current = version;
+    if (!merge.busy) refresh();
+  }, [version, merge.busy, refresh]);
+
+  const resetFocusRef = useRef<(path: string) => void>(() => undefined);
+  const openFile = useCallback(
+    (path: string) => {
+      setSelectedFile(path);
+      if (!narrow) return;
+      navigate(`${runPath(run.id, 'changes')}&file=${encodeURIComponent(path)}`, {
+        replace: new URLSearchParams(window.location.search).has('file'),
+      });
+    },
+    [narrow, navigate, run.id],
+  );
+  const selectFile = useCallback(
+    (path: string, viaKeyboard = false) => {
+      openFile(path);
+      setKeyboardFocusedFile(viaKeyboard ? path : null);
+      resetFocusRef.current(path);
+    },
+    [openFile],
+  );
+  useEffect(() => {
+    if (fileParam) setSelectedFile(fileParam);
+  }, [fileParam]);
+
+  const visiblePathsRef = useRef<string[]>([]);
+  const ctrl = useReviewCommentsController({
+    run,
+    scope,
+    setScope,
+    summary: diff.summary,
+    fileDiffPath: diff.fileDiff?.path,
+    selectedFile,
+    openFile,
+    setKeyboardFocusedFile,
+    selectFile,
+    visibleOrderedPathsRef: visiblePathsRef,
+    setFilterQuery,
+    setFilterMode,
+    shortcutSheetOpen: shortcutsOpen,
+    setShortcutSheetOpen: setShortcutsOpen,
+    setError,
+  });
+  const { setDraft } = ctrl;
+  resetFocusRef.current = (path) => {
+    ctrl.resetFileFocus();
+    setDraft(draftPlaceIn(run.id, path)?.target ?? null);
+  };
+  // A comment begun before a reload is there again.
+  useEffect(() => {
+    if (selectedFile) setDraft(draftPlaceIn(run.id, selectedFile)?.target ?? null);
+    // Only for the file the view opens with; later ones go through selectFile.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const tools = useRunTools(run, { changed: refresh, say: toastInfo, fail: setError });
+
+  const files = useMemo(() => (diff.summary?.isGitRepo ? diff.summary.files : []), [diff.summary]);
+  const order = useCallback(
+    (query: string, mode: ReviewTreeFilterMode) =>
+      orderedTreeFiles(
+        buildReviewTree(
+          filterDiffFiles(files, ctrl.commentIndex.byFile, ctrl.viewedByPath, query, mode),
+          ctrl.commentIndex.byFile,
+          ctrl.viewedByPath,
+        ),
+      ).map((f) => f.path),
+    [files, ctrl.commentIndex.byFile, ctrl.viewedByPath],
+  );
+  visiblePathsRef.current = useMemo(() => order(filterQuery, filterMode), [order, filterQuery, filterMode]);
+
+  const blocking = useMemo(() => {
+    const rank = new Map(order('', 'all').map((path, i) => [path, i]));
+    const at = (c: ReviewComment) => rank.get(c.filePath) ?? Number.MAX_SAFE_INTEGER;
+    return ctrl.comments
+      .filter((c) => c.priority === 'blocking' && c.status !== 'resolved')
+      .sort((a, b) => at(a) - at(b) || (a.currentLine ?? a.line ?? 0) - (b.currentLine ?? b.line ?? 0));
+  }, [order, ctrl.comments]);
+
+  const chip = (c: ReviewComment) => (
+    <CommentChip
+      key={c.id}
+      comment={c}
+      focused={c.id === ctrl.focusedId}
+      busy={ctrl.commentBusy}
+      onFocus={ctrl.setFocusedId}
+      onToggleBlocking={(id, nextPriority) => ctrl.patchComment(id, { priority: nextPriority })}
+      onDelete={ctrl.handleDeleteComment}
+      onResolve={(id) => ctrl.patchComment(id, { status: 'resolved' })}
+      onVerify={(id) => ctrl.patchComment(id, { status: 'resolved' })}
+      onNotDone={(id) => ctrl.patchComment(id, { status: 'open' })}
+    />
+  );
+  const offDiff = useMemo(
+    () =>
+      diff.summary && scope === 'branch'
+        ? commentsOffDiff(
+            ctrl.comments,
+            files.map((f) => f.path),
+          )
+        : [],
+    [ctrl.comments, diff.summary, files, scope],
+  );
+  const inFile = ctrl.comments.filter((c) => c.filePath === selectedFile);
+
+  const askToFix = async (prompt: string) => {
+    try {
+      await api<Run>(`/api/runs/${run.id}/prompt`, 'POST', { text: prompt });
+      toastInfo(`Sent to ${formatAgentDisplayName(run.agent)}.`);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+
+  const state = check.data?.state;
+  const ready = state === 'ready';
+  const waitsForYou = run.status.kind === 'needs_you';
+  const toSend = ctrl.requestable.length;
+  const conflict = check.data?.reasons.some((r) => r.code === 'conflict') === true;
+  const requestPrimary = toSend > 0 && !waitsForYou;
+  const button = (primary: boolean) => `btn${primary ? ' btn-primary' : ''}`;
+  const actions = (
+    <>
+      {waitsForYou && (
+        <Link href={runPath(run.id, 'activity')} className={button(true)}>
+          {askLabel(run)}
+        </Link>
+      )}
+      {(ready || state === 'blocked' || toSend > 0) && (
+        <button type="button" className={button(requestPrimary)} onClick={() => ctrl.setRequestOpen(true)}>
+          {toSend > 0 ? `Request changes (${toSend})` : 'Request changes'}
+        </button>
+      )}
+      {(ready || (conflict && run.status.kind === 'ready')) && (
+        <button
+          type="button"
+          className={button(!requestPrimary)}
+          disabled={merge.busy}
+          onClick={() => void merge.merge()}
+        >
+          {conflict ? (merge.busy ? 'Resolving…' : 'Resolve conflicts') : merge.busy ? 'Merging…' : 'Merge'}
+        </button>
+      )}
+      {state === 'empty' && run.status.kind === 'ready' && (
+        <button
+          type="button"
+          className={button(true)}
+          disabled={merge.busy}
+          onClick={() => void merge.discard()}
+        >
+          Mark done
+        </button>
+      )}
+    </>
+  );
+
+  const more: MoreMenuItem[] = [
+    ...(state === 'blocked' && check.data?.canForce && !conflict
+      ? [
+          {
+            id: 'force',
+            label: 'Merge anyway',
+            danger: true,
+            disabled: merge.busy,
+            onSelect: () => void merge.merge(true),
+          },
+        ]
+      : []),
+    ...tools.items,
+    ...(narrow
+      ? []
+      : [
+          {
+            id: 'side',
+            label: sideBySide ? 'Show changes inline' : 'Show changes side by side',
+            onSelect: () => setSideBySide((s) => !s),
+          },
+          { id: 'keys', label: 'Keyboard shortcuts', onSelect: () => setShortcutsOpen(true) },
+        ]),
+    { id: 'refresh', label: 'Refresh', onSelect: refresh },
+  ];
+
+  const fileOpen = narrow && fileParam !== null;
+  const added = files.reduce((n, f) => n + f.additions, 0);
+  const deleted = files.reduce((n, f) => n + f.deletions, 0);
+  const reviewedAt = check.data?.reviewedAt;
+  const noRepository = diff.summary !== null && !diff.summary.isGitRepo;
+
+  return (
+    <div className="changes" data-file-open={fileOpen || undefined}>
+      {!fileOpen && (
+        <>
+          {check.error && !check.data ? (
+            <p className="form-error" role="alert">
+              {errorMessage(check.error)}
+            </p>
+          ) : (
+            <Verdict
+              run={run}
+              check={check.data}
+              blocking={blocking}
+              busy={ctrl.commentBusy}
+              onOpenComment={ctrl.jumpToComment}
+              onVerifyCarried={ctrl.handleVerifyCarried}
+              actions={actions}
+            />
+          )}
+          <CheckSummary
+            key={check.data?.checks.some((c) => c.state === 'failed') ? 'failed' : 'fine'}
+            checks={check.data?.checks ?? []}
+            onFix={run.status.kind === 'done' ? null : askToFix}
+          />
+          <div className="changes-bar">
+            {reviewedAt && (
+              <div className="segmented" role="radiogroup" aria-label="Which changes to show">
+                {(
+                  [
+                    ['branch', 'All changes'],
+                    ['review', 'Since my last review'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={scope === id}
+                    className={scope === id ? 'active' : undefined}
+                    onClick={() => setScope(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {files.length > 0 && (
+              <span className="changes-stats">
+                {files.length === 1 ? '1 file' : `${files.length} files`}{' '}
+                <span className="diff-added">+{added}</span> <span className="diff-deleted">−{deleted}</span>
+              </span>
+            )}
+            {tools.status}
+            <MoreMenu items={more} ariaLabel="More for these changes" className="changes-more" />
+          </div>
+        </>
+      )}
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      {!fileOpen && offDiff.length > 0 && (
+        <section className="off-diff" aria-labelledby="off-diff-title">
+          <h3 id="off-diff-title">Comments on files that are no longer changed</h3>
+          {offDiff.map((c, i) => (
+            <div key={c.id}>
+              {offDiff[i - 1]?.filePath !== c.filePath && <code>{c.filePath}</code>}
+              {chip(c)}
+            </div>
+          ))}
+        </section>
+      )}
+      {noRepository ? (
+        <p className="changes-none">
+          This project is not a git repository, so its changes cannot be listed or merged. Run{' '}
+          <code>git init</code> in its folder to turn that on.
+        </p>
+      ) : diff.summary && files.length === 0 ? (
+        <p className="changes-none muted">
+          {scope === 'review'
+            ? 'Nothing changed since your last review.'
+            : state === 'merged'
+              ? 'Everything this run changed is merged.'
+              : 'No files are changed.'}
+        </p>
+      ) : (
+        <div className="changes-files">
+          {!fileOpen && (
+            <ReviewFileTree
+              files={files}
+              loading={diff.loadingDiff}
+              selectedFile={narrow ? null : selectedFile}
+              keyboardFocusedFile={keyboardFocusedFile}
+              commentIndex={ctrl.commentIndex}
+              viewedByPath={ctrl.viewedByPath}
+              filterQuery={filterQuery}
+              onFilterQueryChange={setFilterQuery}
+              filterMode={filterMode}
+              onFilterModeChange={setFilterMode}
+              onSelectFile={selectFile}
+              onToggleViewed={ctrl.handleToggleViewed}
+            />
+          )}
+          {(!narrow || fileOpen) && (
+            <ReviewDiffPane
+              runId={run.id}
+              selectedFile={selectedFile}
+              activeFileDiff={diff.fileDiff}
+              loadingFile={diff.loadingFile}
+              renderSideBySide={sideBySide && !narrow}
+              onBack={fileOpen ? () => setFileParam(null) : null}
+              draft={ctrl.draft}
+              onDraftChange={ctrl.setDraft}
+              commentBusy={ctrl.commentBusy}
+              onAddComment={ctrl.handleAddComment}
+              fileComments={inFile.filter((c) => c.status !== 'resolved')}
+              fileChips={inFile.filter((c) => c.status !== 'resolved' || c.carriedTo)}
+              renderChip={chip}
+              onFocusComment={ctrl.setFocusedId}
+              onActiveLineChange={ctrl.setActiveLine}
+              revealTarget={ctrl.revealTarget}
+            />
+          )}
+        </div>
+      )}
+      {ctrl.requestOpen && (
+        <RequestChangesDialog
+          runId={run.id}
+          comments={ctrl.requestable}
+          targets={requestTargets(run)}
+          onSend={ctrl.handleRequestChanges}
+          onClose={() => ctrl.setRequestOpen(false)}
+        />
+      )}
+      {shortcutsOpen && <ReviewShortcutSheet onClose={() => setShortcutsOpen(false)} />}
+      {tools.dialog}
+    </div>
+  );
+}

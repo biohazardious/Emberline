@@ -18,7 +18,7 @@ import {
   effectiveFactorySettings,
   getSavedCrossCriticResult,
 } from '../factory/service.js';
-import { BUILD_CHECKED_EVENT } from '../runs/gates.js';
+import { BUILD_CHECKED_EVENT, buildGateRequest, fixCheckOf } from '../runs/gates.js';
 import { latestDoneEventId } from '../runs/hold-outcome.js';
 import type { RunService } from '../runs/service.js';
 import { openBlockingCount, openCarriedBlocking } from './blocking.js';
@@ -158,11 +158,15 @@ function buildCheck(on: boolean, last: BuildOutcome | null): MergeCheckResult {
     state: MergeCheckResult['state'],
     summary: string,
     output: string | null = null,
-  ): MergeCheckResult => ({ id: 'build', state, summary, output });
+    fixPrompt: string | null = null,
+  ): MergeCheckResult => ({ id: 'build', state, summary, output, fixPrompt });
   if (!last) return on ? make('pending', 'Not run on this work') : make('off', 'Switched off');
   const payload = (last.payload ?? {}) as { ran?: unknown; output?: unknown; message?: unknown };
   const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value : null);
-  if (last.type === 'build_gate_failed') return make('failed', 'Failed', text(payload.output));
+  if (last.type === 'build_gate_failed') {
+    const output = text(payload.output);
+    return make('failed', 'Failed', output, output && buildGateRequest(fixCheckOf(last.payload), output));
+  }
   if (last.type === 'build_gate_error') return make('failed', 'Could not run', text(payload.message));
   return payload.ran === false
     ? make('off', 'This project has no build, lint or test command')
@@ -173,44 +177,42 @@ function auditChecks(
   audit: SlopAuditReport | null,
   on: { secretGuardGate: boolean; antiSlopGate: boolean },
 ): MergeCheckResult[] {
-  const off = (id: 'secrets' | 'hygiene', summary: string): MergeCheckResult => ({
+  const make = (
+    id: 'secrets' | 'hygiene',
+    state: MergeCheckResult['state'],
+    summary: string,
+    issues: SlopAuditReport['issues'] = [],
+  ): MergeCheckResult => ({
     id,
-    state: 'off',
+    state,
     summary,
-    output: null,
+    output: issues.map((i) => `${i.file}:${i.line}: ${i.message}`).join('\n') || null,
+    fixPrompt: state === 'failed' ? (audit?.autoFixPrompt ?? null) : null,
   });
+  const secrets = audit?.issues.filter((i) => i.category === 'secret_leak') ?? [];
   const other = audit?.issues.filter((i) => i.category !== 'secret_leak') ?? [];
-  const lines = (issues: SlopAuditReport['issues']) =>
-    issues.map((i) => `${i.file}:${i.line}: ${i.message}`).join('\n') || null;
-  return [
-    !on.secretGuardGate
-      ? off('secrets', 'Switched off')
-      : !audit
-        ? { id: 'secrets', state: 'pending', summary: 'Could not be checked', output: null }
-        : audit.secretGuardPassed
-          ? { id: 'secrets', state: 'passed', summary: 'None found', output: null }
-          : {
-              id: 'secrets',
-              state: 'failed',
-              summary: `${plural(audit.secretLeakCount, 'secret')} found`,
-              output: lines(audit.issues.filter((i) => i.category === 'secret_leak')),
-            },
-    !on.antiSlopGate
-      ? off('hygiene', 'Switched off')
-      : !audit
-        ? { id: 'hygiene', state: 'pending', summary: 'Could not be checked', output: null }
-        : {
-            id: 'hygiene',
-            state: audit.passed || other.length === 0 ? 'passed' : 'failed',
-            summary: other.length === 0 ? 'Nothing found' : plural(other.length, 'finding'),
-            output: lines(other),
-          },
-  ];
+  const secretCheck = () => {
+    if (!on.secretGuardGate) return make('secrets', 'off', 'Switched off');
+    if (!audit) return make('secrets', 'pending', 'Could not be checked');
+    if (audit.secretGuardPassed) return make('secrets', 'passed', 'None found');
+    return make('secrets', 'failed', `${plural(audit.secretLeakCount, 'secret')} found`, secrets);
+  };
+  const hygieneCheck = () => {
+    if (!on.antiSlopGate) return make('hygiene', 'off', 'Switched off');
+    if (!audit) return make('hygiene', 'pending', 'Could not be checked');
+    if (other.length === 0) return make('hygiene', 'passed', 'Nothing found');
+    // The audit's own bar, without what the secret guard already says.
+    const failed = !audit.passed && (audit.secretGuardPassed || other.some((i) => i.severity === 'error'));
+    return make('hygiene', failed ? 'failed' : 'passed', plural(other.length, 'finding'), other);
+  };
+  return [secretCheck(), hygieneCheck()];
 }
 
 function criticCheck(on: boolean, saved: CrossCriticResult | null): MergeCheckResult | null {
   if (!saved)
-    return on ? { id: 'critic', state: 'pending', summary: 'Not run on this work', output: null } : null;
+    return on
+      ? { id: 'critic', state: 'pending', summary: 'Not run on this work', output: null, fixPrompt: null }
+      : null;
   return {
     id: 'critic',
     state: saved.verdict === 'PASS' ? 'passed' : 'failed',
@@ -220,6 +222,7 @@ function criticCheck(on: boolean, saved: CrossCriticResult | null): MergeCheckRe
         saved.summary,
         ...saved.issues.map((i) => `${i.file ? `${i.file}: ` : ''}${i.description} ${i.fixRecommendation}`),
       ].join('\n') || null,
+    fixPrompt: saved.verdict === 'PASS' ? null : saved.followUpPrompt,
   };
 }
 
@@ -228,6 +231,8 @@ export class MergeCheckService {
   constructor(
     private readonly db: Db,
     private readonly runs: RunService,
+    /** What closes a prompt that asks the run for more work (see ReviewServiceOptions). */
+    private readonly completionHint: (run: Run) => string = () => '',
   ) {}
 
   async get(runId: string): Promise<RunMergeCheck> {
@@ -284,13 +289,16 @@ export class MergeCheckService {
           state: conflicts.length > 0 ? 'failed' : 'passed',
           summary: conflicts.length > 0 ? plural(conflicts.length, 'file') : 'None',
           output: conflicts.length > 0 ? conflicts.join('\n') : null,
+          fixPrompt: null,
         });
     }
     return {
       runId,
       target,
       ...verdict,
-      checks,
+      checks: checks.map((c) =>
+        c.fixPrompt ? { ...c, fixPrompt: `${c.fixPrompt}${this.completionHint(run)}` } : c,
+      ),
       reviewedAt: this.runs.reviewed(runId)?.at.toISOString() ?? null,
     };
   }

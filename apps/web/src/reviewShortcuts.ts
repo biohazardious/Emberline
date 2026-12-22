@@ -3,46 +3,32 @@ import type { ReviewComment } from '@emberline/protocol';
 export interface ReviewShortcutSpec {
   keys: readonly string[];
   label: string;
-  description: string;
-  group: 'Navigation' | 'Review' | 'General';
 }
 
 export const REVIEW_SHORTCUTS: readonly ReviewShortcutSpec[] = [
   {
     keys: ['j', 'k'],
     label: 'Next / previous file',
-    description: 'Move down or up through changed files in the file tree',
-    group: 'Navigation',
   },
   {
     keys: ['n', 'p'],
     label: 'Next / previous comment',
-    description: 'Jump between unresolved review comments across files',
-    group: 'Navigation',
   },
   {
     keys: ['c'],
     label: 'Add comment',
-    description: 'Open comment composer on the active diff line or current file',
-    group: 'Review',
   },
   {
     keys: ['b'],
-    label: 'Toggle blocking',
-    description: 'Toggle blocking priority on the focused review comment',
-    group: 'Review',
+    label: 'Make a comment blocking, or not',
   },
   {
     keys: ['?'],
     label: 'Keyboard shortcuts',
-    description: 'Open or close this keyboard shortcut reference sheet',
-    group: 'General',
   },
   {
     keys: ['Esc'],
-    label: 'Dismiss / close',
-    description: 'Close shortcut sheet or cancel an empty comment draft',
-    group: 'General',
+    label: 'Close',
   },
 ];
 
@@ -65,7 +51,6 @@ export interface ReviewShortcutContext {
   draftOpen: boolean;
   shortcutSheetOpen: boolean;
   modalOpen: boolean;
-  subTab: 'diff' | 'artifacts';
 }
 
 export type ReviewShortcutAction =
@@ -158,7 +143,7 @@ export function orderNavigableComments(
   });
 }
 
-/** Pure shortcut resolver for ReviewPage / ReviewView. */
+/** Pure shortcut resolver for the Changes view. */
 export function resolveReviewShortcut(
   event: ShortcutKeyInput,
   ctx: ReviewShortcutContext,
@@ -182,7 +167,6 @@ export function resolveReviewShortcut(
   }
 
   if (event.shiftKey) return null;
-  if (ctx.subTab !== 'diff') return null;
 
   switch (event.key) {
     case 'j': {

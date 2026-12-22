@@ -1,0 +1,76 @@
+import type { RunPreviewStatus } from '@emberline/protocol';
+import { type FormEvent, useState } from 'react';
+import { api, errorMessage } from '../../api';
+import { Modal } from '../ui/Modal';
+
+/** Starts a server for the run's own working copy, so its result can be opened before the merge. */
+export function PreviewDialog({
+  runId,
+  status,
+  onDone,
+  onClose,
+}: {
+  runId: string;
+  status: RunPreviewStatus | null;
+  onDone: (status: RunPreviewStatus) => void;
+  onClose: () => void;
+}) {
+  const [command, setCommand] = useState(status?.command || status?.detectedCommand || 'npm run dev');
+  const [port, setPort] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  const start = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(undefined);
+    try {
+      onDone(
+        await api<RunPreviewStatus>(`/api/runs/${runId}/preview/start`, 'POST', {
+          command: command.trim() || undefined,
+          port: port ? Number(port) : undefined,
+        }),
+      );
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal id="preview-dialog" title="Start a preview" onClose={onClose}>
+      <form className="changes-form" onSubmit={(e) => void start(e)}>
+        <label className="modal-field">
+          Command
+          <input
+            className="input mono"
+            value={command}
+            autoFocus
+            onChange={(e) => setCommand(e.target.value)}
+          />
+        </label>
+        <label className="modal-field">
+          Port (chosen for you when empty)
+          <input
+            className="input"
+            type="number"
+            min={1}
+            max={65535}
+            value={port}
+            onChange={(e) => setPort(e.target.value)}
+          />
+        </label>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="modal-actions">
+          <button type="submit" className="btn btn-primary" disabled={busy}>
+            {busy ? 'Starting…' : 'Start preview'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

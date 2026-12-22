@@ -15,23 +15,23 @@ import { resolveReviewShortcut } from '../../reviewShortcuts';
 import { indexCommentCounts, type ReviewTreeFilterMode } from '../../reviewTree';
 import { formatAgentDisplayName } from '../../agentLabel';
 import { commentChipId } from './CommentChip';
-import type { CommentDraft } from './CommentComposer';
 import { runPath } from '../../projectPaths';
+import { type CommentDraft, saveCommentDraft, saveNoteDraft } from '../../reviewDrafts';
+import { toastInfo } from '../../toast';
 
 interface Params {
   run: Run;
   scope: DiffScope;
   setScope: (scope: DiffScope) => void;
-  subTab: 'diff' | 'artifacts';
-  setSubTab: (tab: 'diff' | 'artifacts') => void;
   summary: RunDiffSummary | null;
   fileDiffPath: string | undefined;
   selectedFile: string | null;
-  setSelectedFile: (file: string | null) => void;
+  /** Shows a file, wherever the layout puts it. */
+  openFile: (path: string) => void;
   setKeyboardFocusedFile: (file: string | null) => void;
   selectFile: (path: string, viaKeyboard?: boolean) => void;
   /**
-   * The files the tree shows, in order. A ref, read when a key is pressed: ReviewView fills it
+   * The files the tree shows, in order. A ref, read when a key is pressed: ChangesView fills it
    * from comment state this hook returns, so a value passed in would be one render old.
    */
   visibleOrderedPathsRef: { readonly current: string[] };
@@ -40,19 +40,16 @@ interface Params {
   shortcutSheetOpen: boolean;
   setShortcutSheetOpen: (open: boolean) => void;
   setError: (msg: string | null) => void;
-  setGitNotice: (msg: string | null) => void;
 }
 
 export function useReviewCommentsController({
   run,
   scope,
   setScope,
-  subTab,
-  setSubTab,
   summary,
   fileDiffPath,
   selectedFile,
-  setSelectedFile,
+  openFile,
   setKeyboardFocusedFile,
   selectFile,
   visibleOrderedPathsRef,
@@ -61,7 +58,6 @@ export function useReviewCommentsController({
   shortcutSheetOpen,
   setShortcutSheetOpen,
   setError,
-  setGitNotice,
 }: Params) {
   const queryClient = useQueryClient();
   const reviewKey = useMemo(() => ['review', run.id] as const, [run.id]);
@@ -69,10 +65,11 @@ export function useReviewCommentsController({
     queryKey: reviewKey,
     queryFn: () => api<RunReviewState>(`/api/runs/${run.id}/review`),
   });
-  const refreshReview = useCallback(
-    () => queryClient.invalidateQueries({ queryKey: reviewKey }),
-    [queryClient, reviewKey],
-  );
+  const refreshReview = useCallback(() => {
+    // A comment can open or close the way to a merge.
+    void queryClient.invalidateQueries({ queryKey: ['merge-check', run.id] });
+    return queryClient.invalidateQueries({ queryKey: reviewKey });
+  }, [queryClient, reviewKey, run.id]);
 
   const comments = useMemo(() => reviewQuery.data?.comments ?? [], [reviewQuery.data]);
   const requestable = useMemo(() => requestableComments(comments), [comments]);
@@ -116,10 +113,18 @@ export function useReviewCommentsController({
   const handleAddComment = useCallback(
     (input: CommentDraft) => {
       if (!selectedFile || !draft) return;
+      const place = { filePath: selectedFile, target: draft };
       const where = draft === 'file' ? {} : { line: draft.line, side: draft.side };
-      setDraft(null);
       void reviewCall(
-        api(`/api/runs/${run.id}/review/comments`, 'POST', { filePath: selectedFile, ...where, ...input }),
+        // Until it is saved, the text stays in the composer.
+        api(`/api/runs/${run.id}/review/comments`, 'POST', {
+          filePath: selectedFile,
+          ...where,
+          ...input,
+        }).then(() => {
+          saveCommentDraft(run.id, place, null);
+          setDraft((now) => (now === draft ? null : now));
+        }),
       );
     },
     [selectedFile, draft, reviewCall, run.id],
@@ -161,22 +166,24 @@ export function useReviewCommentsController({
           ...(permissionMode ? { permissionMode } : {}),
         },
       );
+      saveNoteDraft(run.id, '');
       setRequestOpen(false);
       await refreshReview();
       if (target === 'new') {
         navigate(runPath(res.run.id));
         return;
       }
-      setGitNotice(`Sent ${res.sent} review comment(s) to ${formatAgentDisplayName(run.agent)}.`);
+      toastInfo(
+        `Sent ${res.sent === 0 ? 'your note' : res.sent === 1 ? '1 comment' : `${res.sent} comments`} to ${formatAgentDisplayName(run.agent)}.`,
+      );
     },
-    [run.id, run.agent, refreshReview, navigate, setGitNotice],
+    [run.id, run.agent, refreshReview, navigate],
   );
 
   const jumpToComment = useCallback(
     (commentId: string) => {
       const target = comments.find((c) => c.id === commentId);
       if (!target) return;
-      setSubTab('diff');
       setDraft(null);
       const inSummary = summary?.files.some((f) => f.path === target.filePath) ?? false;
       if (inSummary) {
@@ -184,7 +191,7 @@ export function useReviewCommentsController({
           setFilterQuery('');
           setFilterMode('all');
         }
-        setSelectedFile(target.filePath);
+        openFile(target.filePath);
         setKeyboardFocusedFile(target.filePath);
       } else if (scope !== 'branch') {
         setScope('branch');
@@ -197,12 +204,11 @@ export function useReviewCommentsController({
     },
     [
       comments,
-      setSubTab,
       summary,
       visibleOrderedPathsRef,
       setFilterQuery,
       setFilterMode,
-      setSelectedFile,
+      openFile,
       setKeyboardFocusedFile,
       scope,
       setScope,
@@ -214,7 +220,7 @@ export function useReviewCommentsController({
     const el = document.getElementById(commentChipId(focusedId));
     el?.scrollIntoView({ block: 'nearest' });
     el?.focus({ preventScroll: true });
-  }, [focusedId, selectedFile, fileDiffPath, subTab]);
+  }, [focusedId, selectedFile, fileDiffPath]);
 
   const shortcutStateRef = useRef({
     selectedFile,
@@ -224,7 +230,6 @@ export function useReviewCommentsController({
     draftOpen: draft !== null,
     shortcutSheetOpen,
     requestOpen,
-    subTab,
   });
   shortcutStateRef.current = {
     selectedFile,
@@ -234,7 +239,6 @@ export function useReviewCommentsController({
     draftOpen: draft !== null,
     shortcutSheetOpen,
     requestOpen,
-    subTab,
   };
 
   useEffect(() => {
@@ -250,7 +254,6 @@ export function useReviewCommentsController({
         draftOpen: st.draftOpen,
         shortcutSheetOpen: st.shortcutSheetOpen,
         modalOpen: st.requestOpen || openDialog,
-        subTab: st.subTab,
       });
       if (!action) return;
       e.preventDefault();

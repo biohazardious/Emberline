@@ -8,7 +8,7 @@ import { api, ApiRequestError, errorMessage } from '../api';
 import { inboxHeading } from '../attention';
 import { ErrorBoundary, ViewErrorBanner, ViewLoadingState } from '../components/ErrorBoundary';
 import { LogNotice, RunActivity, useRunTimeline } from '../components/run/RunActivity';
-import { branchDiffQuery } from '../components/run/RunChanges';
+import { branchDiffQuery } from '../components/run/branchDiff';
 import { RunDock } from '../components/run/RunDock';
 import { useRunMerge } from '../components/run/useRunMerge';
 import { useRunCleanup } from '../components/run/useRunCleanup';
@@ -28,8 +28,8 @@ import '../components/run/run-page.css';
 const TerminalView = lazy(() =>
   import('../components/TerminalView').then((m) => ({ default: m.TerminalView })),
 );
-const RunChanges = lazy(() =>
-  import('../components/run/RunChanges').then((m) => ({ default: m.RunChanges })),
+const ChangesView = lazy(() =>
+  import('../components/review/ChangesView').then((m) => ({ default: m.ChangesView })),
 );
 
 const VIEW_LABELS: Record<RunView, string> = {
@@ -129,14 +129,10 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
   };
 
   const focusPin = () => {
-    if (view === 'changes') navigate(runPath(run.id, 'activity'));
-    // After the dock is there again.
-    setTimeout(() => {
-      const pin = pinRef.current;
-      const first = pin?.querySelector<HTMLElement>('button:not(:disabled), textarea, a[href]');
-      (first ?? pin)?.focus();
-      pin?.scrollIntoView({ block: 'nearest' });
-    });
+    const pin = pinRef.current;
+    const first = pin?.querySelector<HTMLElement>('button:not(:disabled), textarea, a[href]');
+    (first ?? pin)?.focus();
+    pin?.scrollIntoView({ block: 'nearest' });
   };
 
   const { kind } = run.status;
@@ -186,26 +182,16 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
     ...cleanup.items,
   ];
 
+  // The changes have their own answer to what comes next.
   const primary =
-    kind === 'needs_you' ? (
+    view === 'changes' ? null : kind === 'needs_you' ? (
       <button type="button" className="btn btn-sm btn-primary" onClick={focusPin}>
         {askLabel(run)}
       </button>
     ) : kind !== 'ready' ? null : changed > 0 ? (
-      view === 'changes' ? (
-        <button
-          type="button"
-          className="btn btn-sm btn-primary"
-          disabled={merge.busy}
-          onClick={() => void merge.merge()}
-        >
-          {merge.busy ? 'Merging…' : 'Merge'}
-        </button>
-      ) : (
-        <Link href={runPath(run.id, 'changes')} className="btn btn-sm btn-primary">
-          Review
-        </Link>
-      )
+      <Link href={runPath(run.id, 'changes')} className="btn btn-sm btn-primary">
+        Review
+      </Link>
     ) : (
       !diff.isLoading && (
         <button
@@ -265,7 +251,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
           {view === 'activity' && <RunActivity run={run} timeline={timeline} />}
           {view === 'changes' && (
             <Suspense fallback={<ViewLoadingState label="Loading the changes…" />}>
-              <RunChanges run={run} />
+              <ChangesView run={run} merge={merge} />
             </Suspense>
           )}
           {view === 'terminal' &&

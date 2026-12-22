@@ -371,7 +371,11 @@ export async function buildServer(
   deps.runs.gitGateway.register(app);
   registerBuildOutputRoutes(app, deps.db, deps.runs.outputs);
   registerDockerRoutes(app, deps.runs);
-  registerReviewRoutes(app, review, new MergeCheckService(deps.db, deps.runs));
+  registerReviewRoutes(
+    app,
+    review,
+    new MergeCheckService(deps.db, deps.runs, (run) => deps.tickets.completionReminder(run, '\n\n')),
+  );
   registerTicketRoutes(app, deps.tickets);
   registerSchedulerRoutes(app, deps.scheduler);
   registerNotificationRoutes(app, notifications);

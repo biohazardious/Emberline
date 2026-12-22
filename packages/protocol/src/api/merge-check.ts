@@ -55,6 +55,8 @@ export const MergeCheckResult = z.object({
   summary: z.string(),
   /** The end of a failed check's output. */
   output: z.string().nullable(),
+  /** What to ask the agent so it fixes a failed check; null when there is nothing to ask. */
+  fixPrompt: z.string().nullable(),
 });
 export type MergeCheckResult = z.infer<typeof MergeCheckResult>;
 

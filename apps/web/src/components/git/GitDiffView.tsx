@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { errorMessage } from '../../api';
 import { isEditableShortcutTarget } from '../../reviewShortcuts';
 import { MonacoDiff } from '../MonacoDiff';
-import { detectLanguage } from '../review/useReviewExtras';
+import { detectLanguage } from '../../diffLanguage';
 
 const noop = () => {};
 
@@ -102,7 +102,6 @@ export function GitDiffView({
             comments={[]}
             onLineClick={noop}
             onFocusComment={noop}
-            draftLine={null}
             hint={
               <>
                 <kbd className="kbd">j</kbd>/<kbd className="kbd">k</kbd> files

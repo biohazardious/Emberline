@@ -1,6 +1,7 @@
 import type { ReviewComment } from '@emberline/protocol';
 import type * as Monaco from 'monaco-editor';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import './monaco-diff.css';
 import { useThemeMode } from '../hooks/useThemeMode';
 import { loadMonaco, monacoTheme } from '../monaco';
 import { glyphHoverText } from '../reviewComments';
@@ -25,8 +26,6 @@ interface Props {
   onActiveLineChange?: (pos: { line: number; side: 'modified' | 'original' } | null) => void;
   /** Scrolls the diff editor to a specific line when jumping to a comment. */
   revealTarget?: { line: number; side: 'modified' | 'original'; nonce: number } | null;
-  /** The line a comment is being written for, shown in the hint bar. */
-  draftLine: { line: number; side: 'modified' | 'original' } | null;
   /** The next file's diff is loading: this one stays on screen, covered, until it arrives. */
   pending?: boolean;
   /** Hidden but kept alive (the selected file is binary or failed to load), so it is not rebuilt. */
@@ -50,7 +49,6 @@ export function MonacoDiff({
   onFocusComment,
   onActiveLineChange,
   revealTarget,
-  draftLine,
   pending = false,
   hidden = false,
   hint,
@@ -131,6 +129,7 @@ export function MonacoDiff({
             renderSideBySide: initialSideBySideRef.current,
             automaticLayout: true,
             minimap: { enabled: false },
+            renderOverviewRuler: false,
             scrollBeyondLastLine: false,
             maxComputationTime: 1000,
             diffWordWrap: 'off',
@@ -267,7 +266,7 @@ export function MonacoDiff({
   }, [ready, patch, modified, original]);
 
   if (loadError) {
-    return <div className="empty review-empty">Monaco failed to load ({loadError}).</div>;
+    return <div className="empty">Monaco failed to load ({loadError}).</div>;
   }
 
   return (
@@ -277,22 +276,14 @@ export function MonacoDiff({
       data-monaco-ready={ready ? 'true' : 'false'}
       hidden={hidden}
     >
-      <div className="monaco-diff-hint-bar">
-        <span className="muted small">
-          {hint ?? (
-            <>
-              Click any line or press <kbd className="kbd">c</kbd> to comment · <kbd className="kbd">j</kbd>/
-              <kbd className="kbd">k</kbd> files · <kbd className="kbd">n</kbd>/<kbd className="kbd">p</kbd>{' '}
-              comments · <kbd className="kbd">?</kbd> shortcuts
-            </>
-          )}
-        </span>
-        {draftLine && (
-          <span className="badge badge-soft mono review-tabular">
-            Commenting on {filePath}:{draftLine.line} ({draftLine.side})
-          </span>
+      <p className="monaco-diff-hint">
+        {hint ?? (
+          <>
+            Click a line to comment. <kbd className="kbd">j</kbd> and <kbd className="kbd">k</kbd> move
+            between files, <kbd className="kbd">?</kbd> shows all keys.
+          </>
         )}
-      </div>
+      </p>
 
       <div className="monaco-diff-stage">
         {!ready && (
@@ -317,7 +308,7 @@ export function MonacoDiff({
                   className={`review-fast-diff-line review-fast-diff-${kind}`}
                   onClick={() => onLineClick(lineNo, 'modified')}
                 >
-                  <span className="review-fast-diff-ln review-tabular">{lineNo}</span>
+                  <span className="review-fast-diff-ln">{lineNo}</span>
                   <span className="review-fast-diff-code">{line || ' '}</span>
                 </div>
               );
@@ -329,7 +320,7 @@ export function MonacoDiff({
 
         {pending && (
           <div className="monaco-diff-pending" role="status">
-            Loading file diff…
+            Loading the file…
           </div>
         )}
       </div>

@@ -13,7 +13,7 @@ export interface CommentCountIndex {
   commentedFileCount: number;
 }
 
-export type ReviewTreeFilterMode = 'all' | 'commented' | 'blocking' | 'unviewed';
+export type ReviewTreeFilterMode = 'all' | 'commented' | 'unviewed';
 
 export interface ReviewTreeDirNode {
   kind: 'dir';
@@ -122,7 +122,6 @@ export function filterDiffFiles(
     if (mode === 'all') return true;
     const counts = countsByFile.get(file.path) ?? ZERO_COUNTS;
     if (mode === 'commented') return counts.open > 0;
-    if (mode === 'blocking') return counts.blocking > 0;
     return viewedState(viewedByPath.get(file.path), file.hash) !== 'viewed';
   });
 }

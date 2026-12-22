@@ -4,7 +4,8 @@ import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
-import { ReviewView } from './components/ReviewView';
+import { ChangesView } from './components/review/ChangesView';
+import type { RunMerge } from './components/run/useRunMerge';
 import { apiRoutes, cleanup, deferred, renderDom, settle, typeInto, waitFor } from './domRender';
 
 vi.mock('./api', async (importOriginal) => ({
@@ -91,7 +92,9 @@ const run = {
   endedAt: '2026-11-12T11:00:00.000Z',
   stateChangedAt: '2026-11-12T11:00:00.000Z',
   attention: null,
+  status: { kind: 'ready', reason: 'finished' },
 } as unknown as Run;
+const merge = { busy: false } as RunMerge;
 
 const PATHS = ['a.ts', 'b.ts', 'c.ts'];
 const file = (path: string): DiffFile => ({
@@ -161,13 +164,13 @@ const shownPath = () => document.querySelector('[data-testid="active-diff-path"]
 const pending = () => document.querySelector('.monaco-diff-pending') !== null;
 
 async function openReview() {
-  await renderDom(createElement(ReviewView, { run }), { path: '/runs/r1/review' });
+  await renderDom(createElement(ChangesView, { run, merge }), { path: '/runs/r1?view=changes' });
   await waitFor(() => expect(document.querySelector('[data-monaco-ready="true"]')).not.toBeNull());
   expect(shownPath()).toBe('a.ts');
   expect(fake.shownText()).toBe('new a.ts');
 }
 
-describe('ReviewView: switching files keeps one Monaco diff editor', () => {
+describe('ChangesView: switching files keeps one Monaco diff editor', () => {
   it('j/k swap pooled models in the same editor instead of rebuilding it', async () => {
     await openReview();
     await press('j');
@@ -206,7 +209,7 @@ describe('ReviewView: switching files keeps one Monaco diff editor', () => {
   });
 });
 
-describe('ReviewView: a late diff for a file already left', () => {
+describe('ChangesView: a late diff for a file already left', () => {
   it('A → B (slow) → back to A: B arriving afterwards does not replace A', async () => {
     await openReview();
     held.set('b.ts', deferred<RunFileDiff>());
@@ -229,8 +232,10 @@ describe('ReviewView: a late diff for a file already left', () => {
   });
 });
 
-describe('ReviewView: j/k after typing a filter', () => {
+describe('ChangesView: j/k after typing a filter', () => {
   it('moves through the files the filter shows, not the list before it', async () => {
+    // The filter appears once there are enough files to need one.
+    summary.files = [...PATHS, 'd1.ts', 'd2.ts', 'd3.ts', 'd4.ts', 'd5.ts'].map(file);
     await openReview();
     const filter = document.querySelector<HTMLInputElement>('input[aria-label="Filter changed files"]')!;
     await typeInto(filter, 'c');

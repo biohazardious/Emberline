@@ -1,5 +1,5 @@
-import type { DiffFile, DiffScope } from '@emberline/protocol';
-import { ChevronDown, ChevronRight, Folder, FolderOpen, Search, X } from 'lucide-react';
+import type { DiffFile } from '@emberline/protocol';
+import { ChevronDown, ChevronRight, MessageSquare } from 'lucide-react';
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
   allTreeDirPaths,
@@ -13,15 +13,16 @@ import {
   type ReviewTreeFilterMode,
   type ReviewTreeNode,
 } from '../../reviewTree';
+import { viewedState } from '../../reviewComments';
 
 const ROW_HEIGHT_PX = 30;
 const VIRTUALISE_THRESHOLD = 60;
+/** From here on a list is worth filtering. */
+const FILTER_FROM = 8;
 
 interface Props {
   files: readonly DiffFile[];
   loading: boolean;
-  hasSummary: boolean;
-  scope: DiffScope;
   selectedFile: string | null;
   keyboardFocusedFile: string | null;
   commentIndex: CommentCountIndex;
@@ -32,14 +33,11 @@ interface Props {
   onFilterModeChange: (next: ReviewTreeFilterMode) => void;
   onSelectFile: (path: string, viaKeyboard?: boolean) => void;
   onToggleViewed: (file: DiffFile, viewed: boolean) => void;
-  onStageToggle: (file: DiffFile, unstage: boolean) => void;
 }
 
 export function ReviewFileTree({
   files,
   loading,
-  hasSummary,
-  scope,
   selectedFile,
   keyboardFocusedFile,
   commentIndex,
@@ -50,7 +48,6 @@ export function ReviewFileTree({
   onFilterModeChange,
   onSelectFile,
   onToggleViewed,
-  onStageToggle,
 }: Props) {
   const [collapsedDirs, setCollapsedDirs] = useState<Set<string>>(() => new Set());
   const [scrollTop, setScrollTop] = useState(0);
@@ -198,110 +195,52 @@ export function ReviewFileTree({
     node?.focus({ preventScroll: true });
   }, [focusedRowKey, visibleRows]);
 
+  const viewed = files.filter((f) => viewedState(viewedByPath.get(f.path), f.hash) === 'viewed').length;
   return (
-    <aside className="review-file-list" aria-label="Changed files sidebar">
-      <div className="review-file-list-header review-tree-head">
-        <div className="review-tree-head-top">
-          <span className="eyebrow review-tabular">
-            Changed Files ({filteredFiles.length}
-            {filteredFiles.length !== files.length ? `/${files.length}` : ''})
-          </span>
-          <div className="review-tree-head-badges">
-            {commentIndex.totalOpen > 0 && (
-              <span
-                className="badge badge-soft mono review-tabular"
-                title={`${commentIndex.totalOpen} unresolved comment(s)`}
-              >
-                {commentIndex.totalOpen} open
-              </span>
-            )}
-            {commentIndex.totalBlocking > 0 && (
-              <span
-                className="badge comment-badge-blocking mono review-tabular"
-                title={`${commentIndex.totalBlocking} blocking comment(s)`}
-              >
-                {commentIndex.totalBlocking}!
-              </span>
-            )}
-            {allDirs.length > 0 && (
-              <button
-                type="button"
-                className="btn btn-sm btn-ghost review-tree-fold-btn"
-                onClick={toggleCollapseAll}
-                title={allCollapsed ? 'Expand all folders' : 'Collapse all folders'}
-              >
-                {allCollapsed ? 'Expand' : 'Fold'}
-              </button>
-            )}
-          </div>
-        </div>
-
-        {files.length > 0 && (
-          <div className="review-tree-controls">
-            <div className="review-tree-search-wrap">
-              <Search className="icon review-tree-search-icon" aria-hidden />
-              <input
-                type="search"
-                className="input mono review-tree-search"
-                aria-label="Filter changed files"
-                placeholder="Filter files…"
-                value={filterQuery}
-                onChange={(e) => onFilterQueryChange(e.target.value)}
-              />
-              {filterQuery && (
-                <button
-                  type="button"
-                  className="icon-btn review-tree-clear-btn"
-                  aria-label="Clear file filter"
-                  onClick={() => onFilterQueryChange('')}
-                >
-                  <X className="icon" aria-hidden />
-                </button>
-              )}
-            </div>
-
-            <div
-              className="segmented review-tree-modes"
-              role="radiogroup"
-              aria-label="Filter files by review state"
-            >
-              {(
-                [
-                  ['all', 'All'],
-                  ['commented', `Comments (${commentIndex.commentedFileCount})`],
-                  ['blocking', `Blocking (${commentIndex.totalBlocking})`],
-                  ['unviewed', 'Unviewed'],
-                ] as const
-              ).map(([mode, label]) => (
-                <button
-                  key={mode}
-                  type="button"
-                  role="radio"
-                  aria-checked={filterMode === mode}
-                  className={filterMode === mode ? 'active review-tabular' : 'review-tabular'}
-                  onClick={() => onFilterModeChange(mode)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
+    <aside className="files" aria-label="Changed files">
+      <div className="files-head">
+        <span>
+          {viewed} of {files.length} viewed
+        </span>
+        {allDirs.length > 3 && (
+          <button type="button" className="link-btn" onClick={toggleCollapseAll}>
+            {allCollapsed ? 'Expand all' : 'Collapse all'}
+          </button>
         )}
       </div>
-
+      {(files.length >= FILTER_FROM || filterQuery || filterMode !== 'all') && (
+        <div className="files-filter">
+          <input
+            type="search"
+            className="input"
+            aria-label="Filter changed files"
+            placeholder="Filter files"
+            value={filterQuery}
+            onChange={(e) => onFilterQueryChange(e.target.value)}
+          />
+          <select
+            className="input"
+            aria-label="Which files to list"
+            value={filterMode}
+            onChange={(e) => onFilterModeChange(e.target.value as ReviewTreeFilterMode)}
+          >
+            <option value="all">All</option>
+            <option value="commented">With comments</option>
+            <option value="unviewed">Not viewed</option>
+          </select>
+        </div>
+      )}
       <div
         ref={viewportRef}
-        className="review-tree-viewport"
+        className="files-list"
         role="tree"
         aria-label="Changed files"
         onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
       >
-        {loading && !hasSummary ? (
-          <div className="muted small review-tree-empty">Inspecting git worktree…</div>
-        ) : !hasSummary || files.length === 0 ? (
-          <div className="muted small review-tree-empty">No changes in `{scope}` scope.</div>
-        ) : rows.length === 0 ? (
-          <div className="muted small review-tree-empty">No changed files match the active filter.</div>
+        {rows.length === 0 ? (
+          <p className="changes-none muted">
+            {loading ? 'Loading the files…' : 'No file matches the filter.'}
+          </p>
         ) : (
           <>
             {windowSlice.topSpacerPx > 0 && (
@@ -324,37 +263,22 @@ export function ReviewFileTree({
                     aria-level={row.ariaLevel}
                     aria-posinset={row.posInSet}
                     aria-setsize={row.setSize}
-                    className="review-tree-dir-row"
+                    className="files-dir"
                     style={{ paddingLeft: `${indentPx}px`, height: `${ROW_HEIGHT_PX}px` }}
                     onClick={() => toggleDir(row.path)}
                     onKeyDown={(e) => handleRowKeyDown(e, row, absoluteIdx)}
                   >
-                    <span className="review-tree-dir-chevron" aria-hidden>
-                      {row.collapsed ? <ChevronRight className="icon" /> : <ChevronDown className="icon" />}
-                    </span>
-                    <span className="review-tree-dir-icon" aria-hidden>
-                      {row.collapsed ? <Folder className="icon" /> : <FolderOpen className="icon" />}
-                    </span>
-                    <span className="review-tree-dir-label mono" title={row.path}>
+                    {row.collapsed ? (
+                      <ChevronRight className="icon" aria-hidden />
+                    ) : (
+                      <ChevronDown className="icon" aria-hidden />
+                    )}
+                    <span className="files-name" title={row.path}>
                       {row.label}
                     </span>
-                    {row.openComments > 0 && (
-                      <span
-                        className="badge badge-soft mono review-tabular"
-                        title={`${row.openComments} unresolved comment(s) in ${row.path}`}
-                      >
-                        {row.openComments}
-                      </span>
+                    {row.collapsed && (
+                      <CommentCount open={row.openComments} blocking={row.blockingComments} />
                     )}
-                    {row.blockingComments > 0 && (
-                      <span
-                        className="badge comment-badge-blocking mono review-tabular"
-                        title={`${row.blockingComments} blocking in ${row.path}`}
-                      >
-                        {row.blockingComments}!
-                      </span>
-                    )}
-                    <span className="muted mono review-tree-dir-count review-tabular">{row.fileCount}</span>
                   </div>
                 );
               }
@@ -374,64 +298,32 @@ export function ReviewFileTree({
                   aria-level={row.ariaLevel}
                   aria-posinset={row.posInSet}
                   aria-setsize={row.setSize}
-                  className={`review-file-item review-tree-file-row${active ? ' active' : ''}${kbdFocused ? ' review-tree-row-focused' : ''}`}
+                  className="files-file"
                   style={{ paddingLeft: `${indentPx}px`, height: `${ROW_HEIGHT_PX}px` }}
                   onClick={() => onSelectFile(row.path, false)}
                   onKeyDown={(e) => handleRowKeyDown(e, row, absoluteIdx)}
                 >
-                  <span className={`diff-status-badge status-${f.status}`}>
-                    {f.status[0]?.toUpperCase() ?? 'M'}
-                  </span>
-                  <span className="review-file-path mono" title={row.path}>
+                  <input
+                    type="checkbox"
+                    aria-label={
+                      row.viewed === 'changed'
+                        ? `${row.label} viewed, but changed since`
+                        : `${row.label} viewed`
+                    }
+                    title={row.viewed === 'changed' ? 'Changed since you viewed it' : 'Viewed'}
+                    checked={row.viewed === 'viewed'}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => onToggleViewed(f, e.target.checked)}
+                  />
+                  <span className="files-name" data-status={f.status} title={row.path}>
                     {row.label}
                   </span>
-                  {row.openComments > 0 && (
-                    <span
-                      className="badge badge-soft mono review-tabular"
-                      data-testid={`file-comments-${row.path}`}
-                      title={`${row.openComments} unresolved comment(s)`}
-                    >
-                      {row.openComments}
-                    </span>
-                  )}
-                  {row.blockingComments > 0 && (
-                    <span
-                      className="badge comment-badge-blocking mono review-tabular"
-                      data-testid={`file-blocking-${row.path}`}
-                      title={`${row.blockingComments} blocking`}
-                    >
-                      {row.blockingComments}!
-                    </span>
-                  )}
-                  <label
-                    className={`review-viewed${row.viewed === 'changed' ? ' review-viewed-stale' : ''}`}
-                    title={row.viewed === 'changed' ? 'Changed since you marked it viewed' : 'Mark as viewed'}
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={row.viewed === 'viewed'}
-                      onChange={(e) => onToggleViewed(f, e.target.checked)}
-                    />
-                    <span className="review-viewed-text">{row.viewed === 'changed' ? 'chg' : 'ok'}</span>
-                  </label>
-                  <span className="review-file-stats mono review-tabular">
-                    <span style={{ color: 'var(--ok)' }}>+{f.additions}</span>{' '}
-                    <span style={{ color: 'var(--danger)' }}>-{f.deletions}</span>
+                  {f.status !== 'modified' && <span className="files-status">{STATUS_WORDS[f.status]}</span>}
+                  <CommentCount open={row.openComments} blocking={row.blockingComments} path={row.path} />
+                  <span className="files-stats">
+                    <span className="diff-added">+{f.additions}</span>{' '}
+                    <span className="diff-deleted">−{f.deletions}</span>
                   </span>
-                  {scope !== 'branch' && (
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-ghost review-stage-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onStageToggle(f, scope === 'staged');
-                      }}
-                      title={scope === 'staged' ? 'Unstage file' : 'Stage file'}
-                    >
-                      {scope === 'staged' ? '−' : '+'}
-                    </button>
-                  )}
                 </div>
               );
             })}
@@ -443,5 +335,27 @@ export function ReviewFileTree({
         )}
       </div>
     </aside>
+  );
+}
+
+const STATUS_WORDS: Record<DiffFile['status'], string> = {
+  added: 'new',
+  untracked: 'new',
+  deleted: 'deleted',
+  renamed: 'renamed',
+  modified: '',
+};
+
+function CommentCount({ open, blocking, path }: { open: number; blocking: number; path?: string }) {
+  if (open === 0) return null;
+  return (
+    <span
+      className="files-comments"
+      data-blocking={blocking > 0 || undefined}
+      data-testid={path && `file-comments-${path}`}
+      title={`${open} open ${open === 1 ? 'comment' : 'comments'}${blocking > 0 ? `, ${blocking} blocking` : ''}`}
+    >
+      <MessageSquare className="icon" aria-hidden /> {open}
+    </span>
   );
 }

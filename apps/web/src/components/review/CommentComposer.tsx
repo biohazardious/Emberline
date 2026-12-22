@@ -1,134 +1,108 @@
 import type { ReviewCommentIntent, ReviewCommentPriority } from '@emberline/protocol';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
-import { escapeDraft, INTENT_OPTIONS, PRIORITY_OPTIONS } from '../../reviewComments';
-
-export interface CommentDraft {
-  body: string;
-  intent: ReviewCommentIntent;
-  priority: ReviewCommentPriority;
-}
+import { INTENT_OPTIONS, PRIORITY_OPTIONS } from '../../reviewComments';
+import { type CommentDraft, type DraftPlace, loadCommentDraft, saveCommentDraft } from '../../reviewDrafts';
 
 interface Props {
-  /** Where the comment attaches, e.g. `src/a.ts:12 (modified)` or `src/a.ts (whole file)`. */
-  target: string;
+  runId: string;
+  place: DraftPlace;
   busy?: boolean;
   onSubmit: (draft: CommentDraft) => void;
-  onCancel: () => void;
+  /** Closes it; what is written stays a draft unless it was discarded. */
+  onClose: () => void;
 }
 
-function Segmented<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: readonly { value: T; label: string }[];
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div className="comment-composer-field">
-      <span className="muted small" id={`seg-${label}`}>
-        {label}
-      </span>
-      <div className="segmented segmented-wrap" role="radiogroup" aria-labelledby={`seg-${label}`}>
-        {options.map((o) => (
-          <button
-            key={o.value}
-            type="button"
-            role="radio"
-            aria-checked={o.value === value}
-            className={o.value === value ? 'active' : undefined}
-            onClick={() => onChange(o.value)}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
+const EMPTY: CommentDraft = { body: '', intent: 'fix', priority: 'important' };
 
-export function CommentComposer({ target, busy, onSubmit, onCancel }: Props) {
-  const [body, setBody] = useState('');
-  const [intent, setIntent] = useState<ReviewCommentIntent>('fix');
-  const [priority, setPriority] = useState<ReviewCommentPriority>('important');
-  // Escape on a written draft asks first instead of dropping it.
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
+/** Writes a comment on a line or a file. What is typed is kept as a draft until it is added. */
+export function CommentComposer({ runId, place, busy, onSubmit, onClose }: Props) {
+  const [draft, setDraftState] = useState<CommentDraft>(() => loadCommentDraft(runId, place) ?? EMPTY);
   const areaRef = useRef<HTMLTextAreaElement>(null);
-  const canSubmit = body.trim().length > 0 && !busy;
-
   useEffect(() => areaRef.current?.focus(), []);
 
-  const submit = () => {
-    if (canSubmit) onSubmit({ body: body.trim(), intent, priority });
+  const setDraft = (patch: Partial<CommentDraft>) => {
+    const next = { ...draft, ...patch };
+    setDraftState(next);
+    saveCommentDraft(runId, place, next);
   };
-  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+  const written = draft.body.trim().length > 0;
+  const submit = () => {
+    if (written && !busy) onSubmit({ ...draft, body: draft.body.trim() });
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLFormElement>) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       submit();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
     }
   };
-  const keepDraft = () => {
-    setConfirmDiscard(false);
-    areaRef.current?.focus();
-  };
-  // Anywhere in the composer: an empty one closes; a written draft asks, and Escape again keeps it.
-  const onFormKeyDown = (e: KeyboardEvent<HTMLFormElement>) => {
-    if (e.key !== 'Escape') return;
-    e.preventDefault();
-    e.stopPropagation();
-    const action = escapeDraft(body, confirmDiscard);
-    if (action === 'keep') keepDraft();
-    else if (action === 'close') onCancel();
-    else setConfirmDiscard(true);
-  };
+  const where =
+    place.target === 'file'
+      ? 'the whole file'
+      : `line ${place.target.line}${place.target.side === 'original' ? ' of the old version' : ''}`;
 
   return (
     <form
       className="comment-composer"
-      aria-label={`Comment on ${target}`}
-      onKeyDown={onFormKeyDown}
+      aria-label={`Comment on ${where}`}
+      onKeyDown={onKeyDown}
       onSubmit={(e) => {
         e.preventDefault();
         submit();
       }}
     >
-      <span className="mono comment-composer-target">{target}</span>
+      <label htmlFor="comment-body">Comment on {where}</label>
       <textarea
+        id="comment-body"
         ref={areaRef}
-        className="input comment-composer-body"
+        className="input"
         rows={3}
-        value={body}
+        value={draft.body}
         maxLength={10_000}
-        aria-label="Comment"
-        placeholder="Write review feedback for the agent… (Ctrl/Cmd+Enter to add)"
-        onChange={(e) => setBody(e.target.value)}
-        onKeyDown={onKeyDown}
+        placeholder="What should the agent change?"
+        onChange={(e) => setDraft({ body: e.target.value })}
       />
-      {confirmDiscard && (
-        <div className="comment-composer-discard" role="alert">
-          <span className="small">Discard draft?</span>
-          <button type="button" className="btn btn-sm" onClick={onCancel}>
-            Discard
-          </button>
-          <button type="button" className="btn btn-sm btn-primary" autoFocus onClick={keepDraft}>
-            Keep
-          </button>
-        </div>
-      )}
       <div className="comment-composer-controls">
-        <Segmented label="Intent" value={intent} options={INTENT_OPTIONS} onChange={setIntent} />
-        <Segmented label="Priority" value={priority} options={PRIORITY_OPTIONS} onChange={setPriority} />
-        <div className="comment-composer-actions">
-          <button type="submit" className="btn btn-sm btn-primary" disabled={!canSubmit}>
-            Add comment
-          </button>
-          <button type="button" className="btn btn-sm btn-ghost" onClick={onCancel}>
-            Cancel
-          </button>
-        </div>
+        <select
+          className="input"
+          aria-label="Kind"
+          value={draft.intent}
+          onChange={(e) => setDraft({ intent: e.target.value as ReviewCommentIntent })}
+        >
+          {INTENT_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <select
+          className="input"
+          aria-label="Priority"
+          value={draft.priority}
+          onChange={(e) => setDraft({ priority: e.target.value as ReviewCommentPriority })}
+        >
+          {PRIORITY_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <button type="submit" className="btn btn-sm btn-primary" disabled={!written || busy}>
+          Add comment
+        </button>
+        <button
+          type="button"
+          className="btn btn-sm btn-ghost"
+          onClick={() => {
+            saveCommentDraft(runId, place, null);
+            onClose();
+          }}
+        >
+          {written ? 'Discard' : 'Cancel'}
+        </button>
       </div>
     </form>
   );

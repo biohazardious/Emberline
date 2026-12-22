@@ -41,7 +41,6 @@ function baseContext(overrides: Partial<ReviewShortcutContext> = {}): ReviewShor
     draftOpen: false,
     shortcutSheetOpen: false,
     modalOpen: false,
-    subTab: 'diff',
     ...overrides,
   };
 }

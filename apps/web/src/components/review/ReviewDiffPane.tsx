@@ -1,34 +1,42 @@
 import type { ReviewComment, RunFileDiff } from '@emberline/protocol';
+import { ArrowLeft, MessageSquarePlus } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import { detectLanguage } from '../../diffLanguage';
+import type { CommentDraft } from '../../reviewDrafts';
 import { MonacoDiff } from '../MonacoDiff';
-import { CommentComposer, type CommentDraft } from './CommentComposer';
-import { detectLanguage } from './useReviewExtras';
+import { CommentComposer } from './CommentComposer';
 
 const NO_COMMENTS: ReviewComment[] = [];
 const noop = () => undefined;
+type Line = { line: number; side: 'modified' | 'original' };
 
 interface Props {
+  runId: string;
   selectedFile: string | null;
   activeFileDiff: RunFileDiff | null;
   loadingFile: boolean;
   renderSideBySide: boolean;
-  draft: { line: number; side: 'modified' | 'original' } | 'file' | null;
-  onDraftChange: (next: { line: number; side: 'modified' | 'original' } | 'file' | null) => void;
+  /** Back to the list, where the file took its place (a phone). */
+  onBack: (() => void) | null;
+  draft: Line | 'file' | null;
+  onDraftChange: (next: Line | 'file' | null) => void;
   commentBusy: boolean;
   onAddComment: (input: CommentDraft) => void;
   fileComments: ReviewComment[];
   fileChips: ReviewComment[];
   renderChip: (c: ReviewComment) => ReactNode;
   onFocusComment: (id: string) => void;
-  onActiveLineChange: (target: { line: number; side: 'modified' | 'original' } | null) => void;
-  revealTarget: { line: number; side: 'modified' | 'original'; nonce: number } | null;
+  onActiveLineChange: (target: Line | null) => void;
+  revealTarget: (Line & { nonce: number }) | null;
 }
 
 export function ReviewDiffPane({
+  runId,
   selectedFile,
   activeFileDiff,
   loadingFile,
   renderSideBySide,
+  onBack,
   draft,
   onDraftChange,
   commentBusy,
@@ -49,77 +57,66 @@ export function ReviewDiffPane({
   else if (!selectedFile && editorDiff) setEditorDiff(null);
   const showsSelected = editorDiff !== null && editorDiff === textDiff;
 
+  if (!selectedFile) return <p className="diff-pane changes-none muted">Pick a file to see its changes.</p>;
   return (
-    <div className="review-diff-pane">
-      {!selectedFile ? (
-        <div className="empty review-empty">
-          Select a changed file to inspect its diff and attach inline review comments.
-        </div>
+    <div className="diff-pane">
+      <div className="diff-head">
+        {onBack && (
+          <button type="button" className="icon-btn" aria-label="Back to the files" onClick={onBack}>
+            <ArrowLeft className="icon" aria-hidden />
+          </button>
+        )}
+        <code data-testid="active-diff-path">{selectedFile}</code>
+        <button
+          type="button"
+          className="btn btn-sm btn-ghost"
+          onClick={() => onDraftChange('file')}
+          disabled={draft === 'file'}
+        >
+          <MessageSquarePlus className="icon" aria-hidden /> Comment on file
+        </button>
+      </div>
+      {draft && (
+        <CommentComposer
+          key={`${selectedFile}:${JSON.stringify(draft)}`}
+          runId={runId}
+          place={{ filePath: selectedFile, target: draft }}
+          busy={commentBusy}
+          onSubmit={onAddComment}
+          onClose={() => onDraftChange(null)}
+        />
+      )}
+      {fileChips.length > 0 && <div className="diff-comments">{fileChips.map(renderChip)}</div>}
+      {editorDiff && (
+        <MonacoDiff
+          filePath={editorDiff.path}
+          language={detectLanguage(editorDiff.path)}
+          original={editorDiff.original}
+          modified={editorDiff.modified}
+          patch={editorDiff.patch}
+          renderSideBySide={renderSideBySide}
+          comments={showsSelected ? fileComments : NO_COMMENTS}
+          onLineClick={
+            showsSelected
+              ? (line, side) => {
+                  onActiveLineChange({ line, side });
+                  onDraftChange({ line, side });
+                }
+              : noop
+          }
+          onFocusComment={showsSelected ? onFocusComment : noop}
+          onActiveLineChange={showsSelected ? onActiveLineChange : undefined}
+          revealTarget={showsSelected ? revealTarget : null}
+          pending={!showsSelected && loadingFile}
+          hidden={!showsSelected && !loadingFile}
+        />
+      )}
+      {activeFileDiff?.binary ? (
+        <p className="changes-none muted">This is not a text file, so there are no lines to compare.</p>
+      ) : activeFileDiff ? null : loadingFile ? (
+        !editorDiff && <p className="changes-none muted">Loading the file…</p>
       ) : (
-        <>
-          <div className="review-file-head">
-            <span className="mono review-file-head-path" data-testid="active-diff-path" title={selectedFile}>
-              {selectedFile}
-            </span>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => onDraftChange('file')}
-              disabled={draft === 'file'}
-              title="Add file comment (c)"
-            >
-              Add file comment <kbd className="kbd">c</kbd>
-            </button>
-          </div>
-          {draft && (
-            <CommentComposer
-              target={
-                draft === 'file'
-                  ? `${selectedFile} (whole file)`
-                  : `${selectedFile}:${draft.line} (${draft.side})`
-              }
-              busy={commentBusy}
-              onSubmit={onAddComment}
-              onCancel={() => onDraftChange(null)}
-            />
-          )}
-          {fileChips.length > 0 && <div className="diff-file-annotations">{fileChips.map(renderChip)}</div>}
-          {editorDiff && (
-            <MonacoDiff
-              filePath={editorDiff.path}
-              language={detectLanguage(editorDiff.path)}
-              original={editorDiff.original}
-              modified={editorDiff.modified}
-              patch={editorDiff.patch}
-              renderSideBySide={renderSideBySide}
-              comments={showsSelected ? fileComments : NO_COMMENTS}
-              draftLine={showsSelected && draft && draft !== 'file' ? draft : null}
-              onLineClick={
-                showsSelected
-                  ? (line, side) => {
-                      onActiveLineChange({ line, side });
-                      onDraftChange({ line, side });
-                    }
-                  : noop
-              }
-              onFocusComment={showsSelected ? onFocusComment : noop}
-              onActiveLineChange={showsSelected ? onActiveLineChange : undefined}
-              revealTarget={showsSelected ? revealTarget : null}
-              pending={!showsSelected && loadingFile}
-              hidden={!showsSelected && !loadingFile}
-            />
-          )}
-          {activeFileDiff?.binary ? (
-            <div className="empty review-empty">
-              Binary file (`{activeFileDiff.path}`) — comment on the file above, or switch to the Artifacts
-              tab to preview or download it.
-            </div>
-          ) : activeFileDiff ? null : loadingFile ? (
-            !editorDiff && <div className="empty review-empty">Loading file diff…</div>
-          ) : (
-            <div className="empty review-empty">This file&apos;s diff could not be loaded.</div>
-          )}
-        </>
+        <p className="changes-none">This file&apos;s changes could not be loaded.</p>
       )}
     </div>
   );

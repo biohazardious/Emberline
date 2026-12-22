@@ -17,8 +17,9 @@ vi.mock('./components/TerminalView', () => ({
   TerminalView: ({ watch }: { watch?: boolean }) =>
     createElement('div', { className: 'test-terminal', 'data-watch': String(watch === true) }),
 }));
-vi.mock('./components/ReviewView', () => ({
-  ReviewView: () => createElement('div', { className: 'test-review' }),
+vi.mock('./components/review/ChangesView', () => ({
+  ChangesView: ({ merge }: { merge: { merge: () => void } }) =>
+    createElement('button', { type: 'button', onClick: () => merge.merge() }, 'Merge'),
 }));
 
 let run: Run;
@@ -160,8 +161,9 @@ describe('the run page: one action per status', () => {
     await click(document.querySelector('[aria-label="More actions for this run"]')!);
     expect(queryButton('Stop run')).toBeNull();
     await click(document.querySelector('.page-frame-head a.btn-primary')!);
-    await waitFor(() => expect(primary()).toEqual(['Merge']));
-    await waitFor(() => expect(document.querySelector('.test-review')).not.toBeNull());
+    // The changes say themselves what comes next.
+    await waitFor(() => expect(queryButton('Merge')).not.toBeNull());
+    expect(primary()).toEqual([]);
     await click(getButton('Merge'));
     await waitFor(() => expect(posts).toHaveLength(2));
     expect(posts).toEqual([
@@ -181,7 +183,7 @@ describe('the run page: one action per status', () => {
       resolution: 'manual',
     });
     await open({ status: ready, ticketId: 't1' }, '/runs/a?view=changes');
-    await waitFor(() => expect(primary()).toEqual(['Merge']));
+    await waitFor(() => expect(queryButton('Merge')).not.toBeNull());
     await click(getButton('Merge'));
     await waitFor(() => expect(text()).toContain('conflicted: src/login.ts'));
     expect(posts.map((p) => p.path)).toEqual(['/api/projects/p1/sync-worktree']);

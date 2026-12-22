@@ -79,11 +79,11 @@ describe('reviewTree: hierarchy, counts, filtering, and virtualisation', () => {
     const files = [
       makeFile('README.md', 4, 1),
       makeFile('apps/web/src/pages/ReviewPage.tsx', 40, 10),
-      makeFile('apps/web/src/components/ReviewView.tsx', 60, 20),
+      makeFile('apps/web/src/components/RunCard.tsx', 60, 20),
     ];
     const counts = indexCommentCounts([
       makeComment({ id: 'c1', filePath: 'apps/web/src/pages/ReviewPage.tsx', priority: 'blocking' }),
-      makeComment({ id: 'c2', filePath: 'apps/web/src/components/ReviewView.tsx', priority: 'important' }),
+      makeComment({ id: 'c2', filePath: 'apps/web/src/components/RunCard.tsx', priority: 'important' }),
     ]);
 
     const tree = buildReviewTree(files, counts.byFile, new Map());
@@ -105,7 +105,7 @@ describe('reviewTree: hierarchy, counts, filtering, and virtualisation', () => {
 
     const ordered = orderedTreeFiles(tree);
     expect(ordered.map((f) => f.path)).toEqual([
-      'apps/web/src/components/ReviewView.tsx',
+      'apps/web/src/components/RunCard.tsx',
       'apps/web/src/pages/ReviewPage.tsx',
       'README.md',
     ]);
@@ -118,7 +118,7 @@ describe('reviewTree: hierarchy, counts, filtering, and virtualisation', () => {
     ]);
   });
 
-  it('filters files by query and mode (commented, blocking, unviewed)', () => {
+  it('filters files by query and mode (commented, unviewed)', () => {
     const files = [makeFile('src/alpha.ts'), makeFile('src/beta.ts'), makeFile('src/gamma.ts')];
     const counts = indexCommentCounts([
       makeComment({ id: '1', filePath: 'src/alpha.ts', priority: 'blocking' }),
@@ -129,9 +129,6 @@ describe('reviewTree: hierarchy, counts, filtering, and virtualisation', () => {
     expect(filterDiffFiles(files, counts.byFile, viewed, '', 'commented').map((f) => f.path)).toEqual([
       'src/alpha.ts',
       'src/beta.ts',
-    ]);
-    expect(filterDiffFiles(files, counts.byFile, viewed, '', 'blocking').map((f) => f.path)).toEqual([
-      'src/alpha.ts',
     ]);
     expect(filterDiffFiles(files, counts.byFile, viewed, '', 'unviewed').map((f) => f.path)).toEqual([
       'src/alpha.ts',
