@@ -2400,9 +2400,14 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
         ([k, v]) => v === undefined || k === 'position' || (k === 'status' && v === current.status),
       );
     if (byPerson && current.externalTriage && !reorderOnly) set.externalTriage = false;
-    // Moved to another column without an explicit slot: append at the bottom.
+    // Moved to another column without an explicit slot: at the bottom, and in Done on top.
     if (patch.status && patch.status !== current.status && patch.position === undefined) {
-      set.position = edgePosition(this.db, current.projectId, patch.status, 'bottom');
+      set.position = edgePosition(
+        this.db,
+        current.projectId,
+        patch.status,
+        patch.status === 'done' ? 'top' : 'bottom',
+      );
     }
     const ticket = this.publish(this.db.update(tickets).set(set).where(eq(tickets.id, id)).returning().get());
     if ((patch.status && patch.status !== current.status) || (patch.title && patch.title !== current.title)) {

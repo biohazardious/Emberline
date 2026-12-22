@@ -845,6 +845,27 @@ await scenario('addresses: every page from before 0.11 leads to where it is now'
   }
 });
 
+await scenario("phone: a table in an agent's answer keeps its words whole", async (page) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${origin(page)}/`);
+  await page.locator('h1').first().waitFor();
+  /* global document */
+  const { lines, page: extra } = await page.evaluate(() => {
+    const words = ['6', 'Paginated, searchable leave lists', 'performance', 'architecture', 'M4'];
+    const why = 'The team and own list queries have no limit, so the queue grows without bound.';
+    const box = document.createElement('div');
+    box.className = 'markdown';
+    box.innerHTML = `<div class="markdown-table"><table><tbody><tr>${[...words, why].map((w) => `<td>${w}</td>`).join('')}</tr></tbody></table></div>`;
+    const main = document.querySelector('main.content');
+    main.append(box);
+    const range = document.createRange();
+    range.selectNodeContents(box.querySelectorAll('td')[2]);
+    return { lines: range.getClientRects().length, page: main.scrollWidth - main.clientWidth };
+  });
+  assert.equal(lines, 1, `"performance" is split over ${lines} lines`);
+  assert.ok(extra <= 0, `the table makes the page scroll ${extra}px sideways`);
+});
+
 await scenario('responsive: 390px viewport has no horizontal overflow', async (page) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const own = `/projects/${project.id}`;

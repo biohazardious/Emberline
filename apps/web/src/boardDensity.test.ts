@@ -226,14 +226,15 @@ describe('AC-6.5 word density budgets for BoardHeaderSection and TicketDrawer', 
 });
 
 describe('Board header MoreMenu, export dialog, and drawer disclosures', () => {
-  it('shows the newest finished tasks first, and the rest when asked', async () => {
+  it('shows the ten finished tasks at the top of Done, and the rest when asked', async () => {
+    // A finished task is put on top of the column: the newest has the lowest position.
     const finished = Array.from({ length: 12 }, (_, i) => ({
       ...tReady,
       id: `d${i + 1}`,
       key: `EMB-${100 + i + 1}`,
       title: `Finished ${i + 1}`,
       status: 'done' as const,
-      position: i + 1,
+      position: -1024 * i,
     }));
     vi.mocked(api).mockImplementation(
       apiRoutes({

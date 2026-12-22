@@ -173,12 +173,8 @@ export function BoardColumnsSection({
             {columns.map((col) => {
               const whole = visibleColumns.get(col.status) ?? [];
               // Finished work only grows: the newest is on top, and the rest waits behind a button.
-              const done = col.status === 'done';
-              const list = !done
-                ? whole
-                : allDone || filterActive
-                  ? [...whole].reverse()
-                  : whole.slice(-DONE_SHOWN).reverse();
+              const list =
+                col.status !== 'done' || allDone || filterActive ? whole : whole.slice(0, DONE_SHOWN);
               // The list on a phone names only the columns that hold something.
               if (narrow && whole.length === 0) return null;
               const totalInCol = (allColumns.get(col.status) ?? []).length;
@@ -196,7 +192,9 @@ export function BoardColumnsSection({
                       e.target === e.currentTarget ||
                       (e.target as HTMLElement).classList.contains('board-cards')
                     ) {
-                      setDrop({ status: col.status, beforeId: null });
+                      // A long Done is cut short, so a task let go below its cards goes on top.
+                      const beforeId = list.length < whole.length ? whole[0]!.id : null;
+                      setDrop({ status: col.status, beforeId });
                     }
                   }}
                   onDrop={onDrop}
@@ -221,7 +219,6 @@ export function BoardColumnsSection({
                     </span>
                   </header>
                   <ol className="board-cards">
-                    {done && isTarget && <li className="drop-marker" aria-hidden="true" />}
                     {list.map((ticket) => (
                       <TicketCard
                         key={ticket.id}
@@ -247,17 +244,14 @@ export function BoardColumnsSection({
                           if (!dragId) return;
                           e.preventDefault();
                           e.stopPropagation();
-                          if (done) return setDrop({ status: 'done', beforeId: null });
                           const rect = e.currentTarget.getBoundingClientRect();
                           const after = e.clientY > rect.top + rect.height / 2;
-                          const beforeId = after ? (list[list.indexOf(ticket) + 1]?.id ?? null) : ticket.id;
+                          const beforeId = after ? (whole[whole.indexOf(ticket) + 1]?.id ?? null) : ticket.id;
                           setDrop({ status: col.status, beforeId });
                         }}
                       />
                     ))}
-                    {!done && isTarget && drop?.beforeId === null && (
-                      <li className="drop-marker" aria-hidden="true" />
-                    )}
+                    {isTarget && drop?.beforeId === null && <li className="drop-marker" aria-hidden="true" />}
                   </ol>
                   {list.length < whole.length && (
                     <button type="button" className="btn btn-sm btn-ghost" onClick={() => setAllDone(true)}>

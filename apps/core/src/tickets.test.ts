@@ -115,6 +115,16 @@ describe('tickets', () => {
 
     const moved: Ticket = (await api('PATCH', `/api/tickets/${b.id}`, { status: 'ready' })).json();
     expect(moved.status).toBe('ready');
+    // Moved to Done by hand, a task is on top, as one that a run finished is.
+    await api('PATCH', `/api/tickets/${a.id}`, { status: 'done' });
+    const done: Ticket = (await api('PATCH', `/api/tickets/${b.id}`, { status: 'done' })).json();
+    expect(done.position).toBeLessThan(
+      ((await api('GET', `/api/projects/${project.id}/tickets`)).json() as Ticket[]).find(
+        (t) => t.id === a.id,
+      )!.position,
+    );
+    await api('PATCH', `/api/tickets/${a.id}`, { status: 'backlog' });
+    await api('PATCH', `/api/tickets/${b.id}`, { status: 'ready' });
     const reordered: Ticket = (
       await api('PATCH', `/api/tickets/${a.id}`, { position: -5, title: 'Renamed' })
     ).json();

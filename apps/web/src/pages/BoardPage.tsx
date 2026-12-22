@@ -131,6 +131,9 @@ export function BoardPage({ projectId }: { projectId: string }) {
     bulk.replace(selectionAfter(result));
   };
 
+  /** Finished work goes on top, where a task that a run finished goes too. */
+  const topOfDone = () => allColumns.get('done')?.[0]?.id ?? null;
+
   const move = async (ticket: Ticket, target: DropTarget, { force = false, skipMerge = false } = {}) => {
     const column = (allColumns.get(target.status) ?? []).filter((t) => t.id !== ticket.id);
     const position = slotPosition(column, target.beforeId);
@@ -255,11 +258,11 @@ export function BoardPage({ projectId }: { projectId: string }) {
             if (status === open.status) return;
             // What a merge answers shows on the board, behind this.
             if (status === 'done') closeTicket();
-            void move(open, { status, beforeId: null });
+            void move(open, { status, beforeId: status === 'done' ? topOfDone() : null });
           }}
           onDiscard={async () => {
             closeTicket();
-            await move(open, { status: 'done', beforeId: null }, { skipMerge: true });
+            await move(open, { status: 'done', beforeId: topOfDone() }, { skipMerge: true });
           }}
         />
       )}

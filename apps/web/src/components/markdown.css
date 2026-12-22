@@ -85,4 +85,6 @@
   border-bottom: 1px solid var(--border);
   text-align: left;
   vertical-align: top;
+  /* A column is never narrower than its longest word; a wide table scrolls. */
+  overflow-wrap: break-word;
 }

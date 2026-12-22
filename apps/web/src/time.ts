@@ -19,6 +19,10 @@ export function useNow(ms: number): number {
   return now;
 }
 
+/** When a usage window starts again. The numbers beside it can be older than that moment. */
+export const resetText = (target: string, now: number): string =>
+  Date.parse(target) > now ? `resets in ${formatCountdown(target, now)}` : 'has reset since';
+
 export function formatCountdown(target: string, now: number): string {
   const seconds = Math.max(0, Math.round((Date.parse(target) - now) / 1000));
   const d = Math.floor(seconds / 86400);

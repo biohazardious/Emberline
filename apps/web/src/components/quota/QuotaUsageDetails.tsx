@@ -106,7 +106,7 @@ function LimitGauge({
         <span>{remaining}</span>
         {resetsAt ? (
           <span>
-            Resets in {formatCountdown(resetsAt, now)}
+            {Date.parse(resetsAt) > now ? `Resets in ${formatCountdown(resetsAt, now)}` : 'Has reset since'}
             {resetLabel ? ` (${resetLabel(resetsAt)})` : ''}
           </span>
         ) : (

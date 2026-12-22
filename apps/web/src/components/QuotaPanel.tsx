@@ -12,7 +12,7 @@ import { useMemo, useState } from 'react';
 import { api, errorMessage } from '../api';
 import { useRuns, useScheduler } from '../hooks/liveData';
 import { useApi } from '../hooks/useApi';
-import { formatCountdown, useNow } from '../time';
+import { formatCountdown, resetText, useNow } from '../time';
 import { ProviderMark } from './ProviderMark';
 import { laneLabel, QuotaLanes } from './QuotaLanes';
 import {
@@ -236,15 +236,11 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
                   <QuotaMeterBar percent={fivePct} />
                   <span>
                     5 hours {usage.fiveHour ? `${fivePct}%` : '—'}
-                    {usage.fiveHour?.resetsAt
-                      ? `, resets in ${formatCountdown(usage.fiveHour.resetsAt, now)}`
-                      : ''}
+                    {usage.fiveHour?.resetsAt ? `, ${resetText(usage.fiveHour.resetsAt, now)}` : ''}
                   </span>
                   <span className="muted">
                     7 days {usage.sevenDay ? `${sevenPct}%` : '—'}
-                    {usage.sevenDay?.resetsAt
-                      ? `, resets in ${formatCountdown(usage.sevenDay.resetsAt, now)}`
-                      : ''}
+                    {usage.sevenDay?.resetsAt ? `, ${resetText(usage.sevenDay.resetsAt, now)}` : ''}
                   </span>
                 </span>
               )}

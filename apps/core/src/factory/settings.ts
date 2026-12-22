@@ -269,7 +269,7 @@ function detectRunnerProviderAuth(params: {
       ? {
           authenticated: true,
           method: 'oauth_cli' as const,
-          label: '✓ Claude OAuth Active',
+          label: 'Claude OAuth Active',
           cliInstalled: true,
           loginCommandHint: 'claude login',
         }
@@ -277,7 +277,7 @@ function detectRunnerProviderAuth(params: {
         ? {
             authenticated: true,
             method: 'api_key' as const,
-            label: '✓ Anthropic API Key',
+            label: 'Anthropic API Key',
             cliInstalled: true,
             loginCommandHint: 'claude login',
           }
@@ -292,7 +292,7 @@ function detectRunnerProviderAuth(params: {
       ? {
           authenticated: true,
           method: 'oauth_cli' as const,
-          label: '✓ Google Account OAuth',
+          label: 'Google Account OAuth',
           cliInstalled: true,
           loginCommandHint: 'agy',
         }
@@ -307,7 +307,7 @@ function detectRunnerProviderAuth(params: {
       ? {
           authenticated: true,
           method: 'oauth_cli' as const,
-          label: '✓ ChatGPT / Codex OAuth',
+          label: 'ChatGPT / Codex OAuth',
           cliInstalled: true,
           loginCommandHint: 'codex login --device-auth',
         }
@@ -315,7 +315,7 @@ function detectRunnerProviderAuth(params: {
         ? {
             authenticated: true,
             method: 'api_key' as const,
-            label: '✓ OpenAI API Key',
+            label: 'OpenAI API Key',
             cliInstalled: true,
             loginCommandHint: 'codex login --device-auth',
           }
@@ -330,7 +330,7 @@ function detectRunnerProviderAuth(params: {
       ? {
           authenticated: true,
           method: 'oauth_cli' as const,
-          label: '✓ GitHub OAuth Active',
+          label: 'GitHub OAuth Active',
           cliInstalled: true,
           loginCommandHint: 'copilot login --device-code',
         }
@@ -346,7 +346,7 @@ function detectRunnerProviderAuth(params: {
         ? {
             authenticated: true,
             method: 'api_key' as const,
-            label: '✓ Uses Provider API Keys',
+            label: 'Uses Provider API Keys',
             cliInstalled: true,
             loginCommandHint: 'aider',
           }
