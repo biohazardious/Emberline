@@ -15,7 +15,14 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - What an agent asks stays above the message box, permission prompts with the CLI's own choices. A message you were writing survives a reload.
 - **New task** from anywhere, in any project, also with the `N` key: text, files, **Start** or **Save for later**, with the agent, model, persona and permissions under **Options**. It can plan a larger idea as several tasks first. If a task can't start now, it says why and offers the fix: install the CLI, sign in, use another agent or allow one more at once.
 - A task keeps the permissions you chose for it, also when Auto-start starts it.
+- **Changes** says first whether the work can be merged and, if not, why: failed checks, conflicts, open comments. Each check shows its result and output, and comments can be sent back as one request.
 - **Roll back** in **Git → Commits**: open an earlier commit of the working branch and choose **Roll back to this commit**. It names the commits that go, waits for a running merge, refuses while there are uncommitted edits, and keeps the old state as a backup.
+- **Local models.** Add a server with your own models in **Settings → Local models**: Ollama, LM Studio, llama.cpp, vLLM or another one with the same APIs. **Test connection** runs from where the agents run and says in plain words what is wrong, which models are there, how much context they have and whether each can edit files.
+  - **OpenCode** is a new agent and the recommended one for local models. Codex and Aider can use them too, and Claude Code as an experiment that Anthropic does not support.
+  - Each server has its own number of places. Its tasks need no slot of the cloud agents, and a usage limit does not hold them up. If the server is off, they wait and continue when it is back.
+  - A local model can stand in an agent's fallback chain. The run then says that it switched, and shows tokens and speed.
+  - **Use only local models** in a project's settings: no agent, review, suggested answer or plan there uses a model in the cloud. This is not a network block.
+  - Your logins and cloud keys are never sent to such a server.
 - A bar at the bottom of the screen on phones, with Home, Projects and Settings.
 
 ### Changed
@@ -26,6 +33,9 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
   - Build outputs, Live browser, the live demo, worktrees and shells are views of **Code**.
   - Docker is a tab in **Settings**. Scheduled jobs and the budget are in **Project settings**.
 - Finished work is **Ready to review** until it is merged, dismissed or sent back; opening it no longer hides it. Work that Emberline merged by itself goes to Done and stays on top of it until you have seen it.
+- **Merge when checks pass** is one switch, in Settings and per project. It replaces the separate settings for merging and for moving a task to Done.
+- The board has one filter field for text, agents, personas and labels, and **Start ready tasks automatically** is a switch on the board.
+- Project settings show one row per check: the default, on or off.
 - You get a notification when a run fails, as you do for a question.
 - Messages about Emberline itself are one line on top of the page, the most urgent first.
 - A ticket without files to merge is closed with **Mark done**.

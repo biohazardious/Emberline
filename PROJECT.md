@@ -142,6 +142,7 @@ packages/protocol        zod schemas + types (ptyd RPC, hooks, REST/WS API, work
 packages/adapter-sdk     ProviderAdapter contract, shared limit/reset helpers, CLI wrapper → nothing
 packages/adapter-claude  Claude Code (+ Antigravity, Copilot, Aider wrappers), personas   → protocol, adapter-sdk
 packages/adapter-codex   Codex CLI launch, limits from hook, rollout transcript, screen   → adapter-sdk
+packages/adapter-opencode OpenCode on models of your own servers (Apache-2.0)            → protocol, adapter-sdk
 packages/hook            emberline-hook + CLI wrappers + MCP server                       → protocol
 apps/ptyd                PTY host daemon                                                  → protocol
 apps/web                 React UI (browser: no Node built-ins)                            → protocol
@@ -154,7 +155,7 @@ Core reaches every CLI through one typed registry, `Record<AgentId, ProviderAdap
 parses no CLI's wording. Each adapter's `ratelimit.test.ts` runs fixtures of real CLI output (`src/fixtures/`), checked
 in signal order: hooks first, transcripts second, the screen last (DESIGN §5).
 Tests and `test-*.ts` helpers are exempt, for example core's agent harness starts a real `ptyd/server`.
-`protocol` and `adapter-sdk` are Apache-2.0 so third-party adapters can use any license. Everything else is AGPL-3.0-or-later.
+`protocol`, `adapter-sdk` and `adapter-opencode` are Apache-2.0 so third-party adapters can use any license. Everything else is AGPL-3.0-or-later.
 
 ### 3.3 Domain contracts
 
@@ -332,7 +333,7 @@ and its old address redirects.
       | AC-1.2 | `pnpm format:check && pnpm lint && pnpm typecheck && pnpm build && pnpm test` exits 0; any one failing step makes `make check` exit non-zero.                                                                                | `make check`, `.emberline/worktree.yml` checks                            |
       | AC-1.3 | An import of `@emberline/core`, `web`, `hook` or `ptyd/server` from a lower layer (and of anything but `protocol`/`adapter-sdk` from `adapter-claude`, anything but `protocol` from `hook`/`ptyd`/`web`) fails `pnpm lint` with "Crosses a package layer boundary". Sub-path imports (`@emberline/x/y`) are caught too. | `eslint.config.js` `LAYERS`; `apps/core/src/workspace-layers.test.ts` |
       | AC-1.4 | A `node:*` import in `apps/web/src` fails `pnpm lint`. `*.test.ts`, `test-*.ts` and `test-setup.ts` are exempt from AC-1.3/1.4.                                                                                              | `eslint.config.js`; `apps/core/src/workspace-layers.test.ts` |
-      | AC-1.5 | `packages/protocol` depends on `zod` only and `packages/adapter-sdk` on nothing; both are `Apache-2.0`, every other package `AGPL-3.0-or-later`.                                                                           | package manifests; `apps/core/src/workspace-manifests.test.ts` |
+      | AC-1.5 | `packages/protocol` depends on `zod` only and `packages/adapter-sdk` on nothing; both are `Apache-2.0`, as is `adapter-opencode`; every other package is `AGPL-3.0-or-later`.                                                                           | package manifests; `apps/core/src/workspace-manifests.test.ts` |
       | AC-1.6 | Strict TypeScript everywhere (`strict`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, `NodeNext`); no `any`, `@ts-ignore` or `@ts-expect-error` in `src`.                                                          | `tsconfig.base.json`, `pnpm typecheck`, type-aware ESLint                 |
       | AC-1.7 | Every boundary schema rejects malformed input with a zod issue, not a throw or a cast: ptyd request/response/event frames, hook envelopes, REST bodies, `/api/events` messages, `.emberline/worktree.yml` and the agent files. | `packages/protocol/src/**/*.test.ts`, `apps/ptyd/src/server.test.ts`; `packages/protocol/src/{ptyd,hooks}.test.ts` |
       | AC-1.8 | A ptyd that reports a protocol below `PTYD_MIN_PROTOCOL_VERSION` gets no spawn or exec from core (fail closed); the status page says which version core needs.                                                             | `apps/core/src/ops.test.ts`                                               |
@@ -464,3 +465,7 @@ and its old address redirects.
       | AC-7.8 | A question or permission prompt is pinned above the message box with the CLI's own options. | `runPage.test.ts`, `e2e/ui/run.mjs` |
       | AC-7.9 | New task starts, saves or plans a task from any page, and its text survives a reload. | `newTask.test.ts`, `create-task.test.ts`, `e2e/ui/run.mjs` |
       | AC-7.10 | A task that can't start names the reason and offers its fix in place. | `newTask.test.ts`, `create-task.test.ts` |
+      | AC-7.11 | Changes says above the diff whether the work can be merged, and if not why, with each check's result; Merge merges what was shown. | `changesView.test.ts`, `e2e/ui/run.mjs` |
+      | AC-7.12 | A run on a model server does its work there and through its checks; no subscription login or cloud key is in any request it sends. | `local-models.test.ts`, `adapter-*/src/local.test.ts`, `e2e/ui/run.mjs` |
+      | AC-7.13 | With Use only local models, no agent, review, suggested answer or plan starts on a cloud model, also when the setting can't be read. | `local-models.test.ts` |
+      | AC-7.14 | A model server that is busy or away makes its runs wait with that reason; cloud slots and usage limits don't touch them. | `local-models.test.ts` |

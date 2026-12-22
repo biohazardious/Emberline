@@ -24,7 +24,9 @@ In short: an issue tracker, an editor and a git client, with AI coding agents do
 
 ### 2.1 Real CLIs, your own logins
 
-Agents run as the **official CLIs inside a PTY**: Claude Code, Codex, Antigravity, GitHub Copilot CLI and Aider. Emberline does not reimplement an agent and does not call model APIs on the user's behalf. The user logs in to each CLI once inside the runner; credentials live in the runner's home volume and never leave it.
+Agents run as the **official CLIs inside a PTY**: Claude Code, Codex, Antigravity, GitHub Copilot CLI, Aider and OpenCode. Emberline does not reimplement an agent and does not call model APIs on the user's behalf. The user logs in to each CLI once inside the runner; credentials live in the runner's home volume and never leave it.
+
+A model on your own hardware does not change this. A local model is an **endpoint that a CLI is pointed at**, for one run: Ollama, LM Studio, llama.cpp, vLLM or another server with the same APIs. Emberline asks that server what models it has and whether one can call a tool (from the runner, where the agents are), and otherwise only the CLI talks to it. A login or cloud key never goes there.
 
 ### 2.2 One installation, one user
 
@@ -86,17 +88,28 @@ Every provider builds a launch spec (command, arguments, environment, files) for
 - Resume: a live PTY gets a continue prompt typed in; an ended session is restarted with the CLI's resume flag in the same worktree.
 - Provider API keys are scoped to the agent that uses them: Claude gets the Anthropic key, Codex the OpenAI key, Aider the Gemini key. Antigravity uses its own Google sign-in, not a key.
 
-Every CLI has one `ProviderAdapter` (`packages/adapter-sdk`): Claude Code and the wrapped CLIs with a Claude fallback in `adapter-claude`, Codex in `adapter-codex`. Core registers them by `AgentId` and never reads a CLI's wording itself. The adapter contract lives in `packages/adapter-sdk`, the wire schemas in `packages/protocol`. Both are Apache-2.0 so third-party adapters can use any license.
+Every CLI has one `ProviderAdapter` (`packages/adapter-sdk`): Claude Code and the wrapped CLIs in `adapter-claude`, Codex in `adapter-codex`, OpenCode in `adapter-opencode`. Core registers them by `AgentId` and never reads a CLI's wording itself. The adapter contract lives in `packages/adapter-sdk`, the wire schemas in `packages/protocol`. Both are Apache-2.0 so third-party adapters can use any license.
+
+**Local models.** An endpoint (`model_endpoints`) has an address, an optional sealed key, the APIs it speaks, its models with their context size, and how many runs it takes at once. A model is stored as `local/<endpoint>/<model>`, so a route, a task and a run each say where their model runs, and no other id can mean a local one. The connection test finds out which of the APIs a model can call a tool on, and only agents that speak one of those are offered it:
+
+| CLI         | API              | How it is pointed there                                                                                    |
+| ----------- | ---------------- | ---------------------------------------------------------------------------------------------------------- |
+| OpenCode    | Chat Completions | Inline configuration with one provider and a policy that denies all others (recommended)                   |
+| Codex       | Responses        | Provider flags and a `CODEX_HOME` of its own                                                               |
+| Aider       | Chat Completions | `OPENAI_API_BASE` and its own key; it edits through text, so it needs no tool calls                        |
+| Claude Code | Messages         | `ANTHROPIC_BASE_URL` and its own `CLAUDE_CONFIG_DIR`; experimental, Anthropic supports only its own models |
+
+Every model name a CLI uses for background work is mapped to the same local model. **Use only local models** in a project's settings applies to its agents, reviews, suggested answers, plans and release notes. It is checked again as each one starts, and an unreadable setting counts as on.
 
 ### 3.4 Tickets and runs
 
 Ticket columns are `backlog`, `ready`, `in_progress`, `review` and `done`. A ticket can have many runs.
 
-People see one status for a run, everywhere and in every notification: **Needs you**, **Ready to review**, **Working**, **Waiting** (always with what for and until when) or **Done**. Core derives it from the run, its ticket, holds, checks and usage windows (`apps/core/src/runs/status.ts`); the internal run state is never shown. A project takes the most urgent status of its runs. Work stays Ready to review until it is merged, dismissed or sent back; opening it only marks it as seen. Both facts are kept on the server.
+People see one status for a run, everywhere and in every notification: **Needs you**, **Ready to review**, **Working**, **Waiting** (always with what for, and until when where that is known) or **Done**. Core derives it from the run, its ticket, holds, checks and usage windows (`apps/core/src/runs/status.ts`); the internal run state is never shown. A project takes the most urgent status of its runs. Work stays Ready to review until it is merged, dismissed or sent back; opening it only marks it as seen. Both facts are kept on the server.
 
 A run has one page (`/runs/:id`) with three views: Activity, Changes and Terminal. Activity is a timeline of turns that core builds in one of two ways. An adapter that can read its CLI's session log offers a transcript reader (Claude Code does); core reads the log in steps, only inside the CLI's own folder, takes out secrets and skips entries it does not know. For the other CLIs the timeline comes from hooks and exit statuses, and shows no more than those say. If a log can't be read, the page says so and opens Terminal. The text of a log is untrusted: Markdown is sanitised before it is shown. Watching a terminal never resizes the agent's session.
 
-`POST /api/projects/:id/tasks` is the only way the UI creates a task: start it now, save it, or have a product owner plan it as several. `GET /api/start-check` says which agent would take it and what stands in the way (CLI not installed, signed out, usage limit, no free slot).
+`POST /api/projects/:id/tasks` is the only way the UI creates a task: start it now, save it, or have a product owner plan it as several. `GET /api/start-check` says which agent would take it and what stands in the way (CLI not installed, signed out, usage limit, no free slot, no local model, or a model server that is busy or does not answer).
 
 - Starting a ticket creates a `queued` run on its own git worktree (`/workspaces/.worktrees/<project>/<id>`) and branch (`emberline/<key>-<slug>`). Plain directories run in place.
 - The ticket stays `in_progress` while its run is queued, working or rate limited. A `Stop` hook moves it to `review`; a follow-up prompt moves it back.
@@ -110,6 +123,9 @@ A run has one page (`/runs/:id`) with three views: Activity, Changes and Termina
 - The reset time is parsed from the hook message or the screen, time-zone aware. If none can be read, Emberline retries every 15 minutes.
 - At reset plus 30 to 120 seconds of jitter, rate-limited runs resume first, then the queue continues, ordered by ticket priority and age. A limit within 5 minutes of a resume reopens the same window.
 - Quota windows and scheduled jobs live in SQLite, so a core restart keeps every timer.
+
+- Each model server is a lane of its own with its own number of places (default 1). Its runs take none of the global slots, and a provider's usage limit does not hold them up. A server that does not answer closes its lane: its runs wait with that reason, and Emberline asks again after 30 seconds, then less and less often, at most every 15 minutes.
+- A local model in a fallback chain is used only where the chain names one. A run that is not on its first choice says so.
 
 ### 3.6 Review and integration
 
@@ -134,6 +150,7 @@ A run has one page (`/runs/:id`) with three views: Activity, Changes and Termina
 | `ticket_dependencies`                  | `dependsOn` edges between tickets, removed with either end                    |
 | `issue_tombstones`                     | Imported issues whose ticket was deleted, so label sync skips them            |
 | `runs`                                 | Runs: agent, state, worktree, branch, ptyd session, agent session, routes     |
+| `model_endpoints`                      | Your own model servers: address, sealed key, APIs, models, places             |
 | `run_events`                           | Hook, screen, transcript, user and system events per run                      |
 | `run_event_compactions`                | What event retention removed from an old `done` run: tool calls, token totals |
 | `quota_windows`                        | Usage-limit windows: exhausted, reset and resume times, source                |
@@ -164,6 +181,7 @@ packages/
   adapter-sdk/     agent adapter interface, shared limit parsing, the generic CLI wrapper
   adapter-claude/  Claude Code (hooks, settings, personas) and the Antigravity, Copilot and Aider wrappers
   adapter-codex/   Codex CLI
+  adapter-opencode/ OpenCode, for models on your own servers
   hook/            emberline-hook and the CLI wrappers
 e2e/               end-to-end smoke test against an isolated stack
 ```

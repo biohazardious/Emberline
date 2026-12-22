@@ -270,16 +270,17 @@ Last checked 2026-10-16. Vendors change these terms without notice; Settings sho
                              ops (the runner image: core's own git and Docker CLI, through its own socket)
 ```
 
-| Path                      | What                                                                                        |
-| ------------------------- | ------------------------------------------------------------------------------------------- |
-| `apps/core`               | API, board, scheduler, review/git layer and the factory services (Fastify, Drizzle, SQLite) |
-| `apps/web`                | Web UI (React, Vite, xterm.js, Monaco)                                                      |
-| `apps/ptyd`               | PTY daemon in the runner; keeps agent sessions alive across core restarts                   |
-| `packages/protocol`       | zod schemas for every wire contract                                                         |
-| `packages/adapter-sdk`    | Agent adapter interface                                                                     |
-| `packages/adapter-claude` | Claude Code adapter (hooks, settings, personas)                                             |
-| `packages/adapter-codex`  | Codex CLI adapter (launch, usage limits from output, rollout transcript and screen)         |
-| `packages/hook`           | `emberline-hook` and CLI wrappers; forward agent events from the runner to core             |
+| Path                        | What                                                                                        |
+| --------------------------- | ------------------------------------------------------------------------------------------- |
+| `apps/core`                 | API, board, scheduler, review/git layer and the factory services (Fastify, Drizzle, SQLite) |
+| `apps/web`                  | Web UI (React, Vite, xterm.js, Monaco)                                                      |
+| `apps/ptyd`                 | PTY daemon in the runner; keeps agent sessions alive across core restarts                   |
+| `packages/protocol`         | zod schemas for every wire contract                                                         |
+| `packages/adapter-sdk`      | Agent adapter interface                                                                     |
+| `packages/adapter-claude`   | Claude Code adapter (hooks, settings, personas)                                             |
+| `packages/adapter-codex`    | Codex CLI adapter (launch, usage limits from output, rollout transcript and screen)         |
+| `packages/adapter-opencode` | OpenCode adapter, for models on your own servers                                            |
+| `packages/hook`             | `emberline-hook` and CLI wrappers; forward agent events from the runner to core             |
 
 Design decisions and the reasons behind them are in [docs/DESIGN.md](docs/DESIGN.md).
 
@@ -311,6 +312,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
 Emberline is licensed under the **GNU Affero General Public License v3.0 or later** ([LICENSE](LICENSE)). If you run a modified Emberline as a network service, you must offer its source code to the users of that service.
 
-The contract packages [`packages/protocol`](packages/protocol/LICENSE) and [`packages/adapter-sdk`](packages/adapter-sdk/LICENSE) are licensed under **Apache-2.0**, so third-party adapters can use any license.
+The contract packages [`packages/protocol`](packages/protocol/LICENSE) and [`packages/adapter-sdk`](packages/adapter-sdk/LICENSE), and [`packages/adapter-opencode`](packages/adapter-opencode/LICENSE), are licensed under **Apache-2.0**, so third-party adapters can use any license.
 
 The agent CLIs are third-party software under their vendors' own terms and are not part of Emberline. They are not included in the images; you install them from **Settings → Multi-Agent & Model Matrix**. The runner image includes the open-source Chromium browser.
