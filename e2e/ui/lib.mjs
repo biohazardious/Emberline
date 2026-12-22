@@ -117,14 +117,6 @@ export async function mainFile(projectId, file) {
   return res.status === 200 ? res.json.content : null;
 }
 
-/** Waits until the element's class attribute matches `pattern`. */
-export async function hasClass(locator, pattern) {
-  await until(
-    async () => pattern.test((await locator.getAttribute('class').catch(() => null)) ?? ''),
-    `no element with class ${pattern}`,
-  );
-}
-
 export async function signInPage(page) {
   await page.goto(BASE);
   await page.locator('#login-password').fill(PASSWORD);

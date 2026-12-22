@@ -11,7 +11,6 @@ import {
   api,
   ensureForgeAccount,
   FORGE,
-  hasClass,
   mainFile,
   scenario,
   seedForgeRepo,
@@ -126,7 +125,7 @@ await scenario('ticket: the card follows the agent from Backlog to Done', async 
   const card = await addTicket(page, title);
   await page.locator('#col-backlog').getByText(title).waitFor();
   await startTicket(page, card);
-  await hasClass(card, /card-live/);
+  await card.getByText('Working', { exact: true }).waitFor();
   await page.locator('#col-in_progress').getByText(title).waitFor();
   await seeInColumn(page, title, 'review');
   await openChanges(page, title);
@@ -337,7 +336,10 @@ await scenario('quota: a usage limit pauses the run and it resumes by itself', a
     const r = await latestRun(ticket.id);
     return r?.state === 'rate_limited' ? r : null;
   }, 'the run never hit the usage limit');
-  await hasClass(page.getByRole('listitem', { name: /Hit the limit/ }), /card-rate_limited/);
+  await page
+    .getByRole('listitem', { name: /Hit the limit/ })
+    .getByText('Waiting', { exact: true })
+    .waitFor();
   const quota = (await api('GET', '/api/scheduler')).json;
   assert.ok(quota.window?.resetsAt, 'a quota window with a reset time is open');
   assert.equal(quota.window.resumedAt, null);
