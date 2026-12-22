@@ -47,7 +47,9 @@ export function Verdict({ run, check, blocking, busy, onOpenComment, onVerifyCar
       <div className="verdict-text" role="status">
         <p className="verdict-line">
           <Icon className="icon" aria-hidden />
-          <strong>{HEADLINE[check.state](check.target)}</strong>
+          <strong>
+            {first?.code === 'undone' ? t('Merge undone') : HEADLINE[check.state](check.target)}
+          </strong>
           {single && <span>{tServer(first.text)}</span>}
           {check.state === 'empty' && <span>{t('This run changed no files.')}</span>}
         </p>

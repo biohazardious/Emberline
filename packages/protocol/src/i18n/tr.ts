@@ -698,6 +698,25 @@ const tr: Catalog = {
   '{branch} is at this commit already.': "{branch} zaten bu commit'te.",
   'A pull is checking a merge right now; roll back once it has finished.':
     'Şu anda bir pull bir birleştirmeyi kontrol ediyor; bitince geri dönün.',
+  'The merge of {label} was undone. Bring the merge back first, or start the task again.':
+    '{label} birleştirmesi geri alınmıştı. Önce birleştirmeyi geri getirin ya da görevi yeniden başlatın.',
+  'Its merge into {target} was undone, so its work is not there any more.':
+    '{target} dalına birleştirmesi geri alındı, bu yüzden işi artık orada değil.',
+  'The main workspace has no branch checked out.': 'Ana çalışma alanında açık bir dal yok.',
+  '{branch} does not have a merge of this run.': '{branch} dalında bu çalıştırmanın birleştirmesi yok.',
+  'Nothing of this work is left in {branch}, so there is nothing to undo.':
+    '{branch} dalında bu işten bir şey kalmamış, geri alınacak bir şey yok.',
+  '{branch} has this work again already, so there is nothing to bring back.':
+    '{branch} dalında bu iş zaten yeniden var, geri getirilecek bir şey yok.',
+  'A pull is checking a merge right now; try again once it has finished.':
+    'Şu anda bir pull bir birleştirmeyi kontrol ediyor; bitince yeniden deneyin.',
+  '{branch} has new commits since you looked. Check what would change, then try again.':
+    "{branch} dalında siz baktıktan sonra yeni commit'ler oldu. Nelerin değişeceğini kontrol edip yeniden deneyin.",
+  'The main workspace has uncommitted changes. Commit or discard them, then try again.':
+    'Ana çalışma alanında commit edilmemiş değişiklikler var. Onları commit edin ya da silin, sonra yeniden deneyin.',
+  'Later work changed the same lines, so nothing was changed.':
+    'Sonraki işler aynı satırları değiştirdi, bu yüzden hiçbir şey değiştirilmedi.',
+  'There is no conflict to resolve.': 'Çözülecek bir çakışma yok.',
   '{branch} has new commits since you looked. Check what would go, then try again.':
     "{branch} dalında siz baktıktan sonra yeni commit'ler oldu. Nelerin gideceğini kontrol edip yeniden deneyin.",
   'The main workspace has uncommitted changes. Commit or discard them, then roll back.':

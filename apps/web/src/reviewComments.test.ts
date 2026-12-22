@@ -163,6 +163,7 @@ describe('a person merge of a run Match origin set aside', () => {
     expect(runSetAside(new ApiRequestError(409, 'worktree_missing', 'x'))).toBeNull();
     expect(runSetAside(new Error('boom'))).toBeNull();
     expect(unmergeable(refused)).toBe('set_aside');
+    expect(unmergeable(new ApiRequestError(409, 'run_undone', 'x'))).toBe('undone');
     expect(unmergeableText('set_aside', 'EL-3')).toBe(
       "EL-3's run was set aside by Match origin: its work is based on the old history, so nothing was merged.",
     );

@@ -476,3 +476,4 @@ and its old address redirects.
       | AC-7.17 | `Ctrl K` finds a task by its text and a run by what its agent said, from any page. | `search.test.ts`, `shell.test.ts`, `e2e/ui/run.mjs` |
       | AC-7.18 | Over HTTPS a browser is notified while Emberline is closed and a click opens the run; over HTTP the page offers ntfy. | `web-push.test.ts`, `notificationsSection.test.ts`, `e2e/ui/run.mjs` |
       | AC-7.19 | After 30 minutes without a person, Home counts what merged, failed, needs them or is ready since; dismissing it holds on every device. | `away/away.test.ts`, `protocol/src/away.test.ts`, `homePage.test.ts` |
+      | AC-7.20 | Undoing one run's merge keeps every later merge, names conflicts without touching the main workspace, and can be brought back. | `git-page/merge-undo.test.ts`, `mergeUndoDialog.test.ts` |

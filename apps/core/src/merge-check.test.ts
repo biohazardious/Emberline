@@ -20,6 +20,7 @@ const facts = (over: Partial<MergeFacts> = {}, run: Partial<MergeFacts['run']> =
   repository: true,
   worktree: true,
   setAside: false,
+  undone: false,
   changed: true,
   merged: false,
   conflicts: [],

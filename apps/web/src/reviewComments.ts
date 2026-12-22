@@ -120,10 +120,15 @@ export function runSetAside(error: unknown): { ticketId: string | null } | null 
 }
 
 /** Why a run's work cannot be merged at all, so the ticket may only move on without a merge. */
-export type Unmergeable = 'worktree_missing' | 'set_aside';
+export type Unmergeable = 'worktree_missing' | 'set_aside' | 'undone';
 
 /** The sentence for a merge that cannot happen at all (the Board's drop, the drawer's recovery block). */
 export function unmergeableText(why: Unmergeable, ticketKey: string): string {
+  if (why === 'undone')
+    return t(
+      "{ticketKey}'s merge was undone, so nothing was merged. Bring the merge back on its run, or start the task again.",
+      { ticketKey },
+    );
   return why === 'set_aside'
     ? t(
         "{ticketKey}'s run was set aside by Match origin: its work is based on the old history, so nothing was merged.",
@@ -138,6 +143,8 @@ export function unmergeableText(why: Unmergeable, ticketKey: string): string {
 export function unmergeable(error: unknown): Unmergeable | null {
   if (worktreeMissing(error)) return 'worktree_missing';
   if (runSetAside(error)) return 'set_aside';
+  if (error instanceof ApiRequestError && error.status === 409 && error.code === 'run_undone')
+    return 'undone';
   return null;
 }
 

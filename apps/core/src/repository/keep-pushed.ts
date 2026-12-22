@@ -13,7 +13,7 @@ import { eq } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { readRepositorySettings, writeRepositorySettings } from '../db/project-settings.js';
 import { projects } from '../db/schema.js';
-import { MERGE_NOTES } from '../factory/post-merge.js';
+import { MERGE_NOTES, MERGE_UNDO_NOTES } from '../factory/post-merge.js';
 import type { RunService } from '../runs/service.js';
 import {
   MERGE_UNVERIFIED_MESSAGE,
@@ -102,7 +102,7 @@ export class KeepMainPushed {
   }
 
   private readonly onNote = (run: Run, type: string, payload?: unknown): void => {
-    if (!MERGE_NOTES.includes(type)) return;
+    if (!MERGE_NOTES.includes(type) && !MERGE_UNDO_NOTES.includes(type)) return;
     // Only the full id: a short sha (older notes) is never resolved, so it is never pushed automatically.
     const fields = (payload ?? {}) as { commitOid?: unknown; commitUnverified?: unknown };
     this.enqueue(

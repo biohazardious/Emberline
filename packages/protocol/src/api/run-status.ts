@@ -35,6 +35,7 @@ export const RunStatusReason = z.enum([
   'merged',
   'merged_automatically',
   'dismissed',
+  'undone',
   'stopped',
   'handed_off',
   'superseded',

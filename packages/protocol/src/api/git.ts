@@ -55,6 +55,8 @@ export const GitCommitSummary = z.object({
   ticketId: z.string().nullable(),
   labels: z.array(GitRefLabel),
   fromOrigin: z.boolean(),
+  /** The run whose work this commit merged, so its merge can be undone from here. */
+  mergedRunId: z.string().nullable().default(null),
 });
 export type GitCommitSummary = z.infer<typeof GitCommitSummary>;
 
@@ -292,6 +294,46 @@ export type GitRollbackPreview = z.infer<typeof GitRollbackPreview>;
 /** `backup`: the name the old newest commit is kept under, as the Git page lists it. */
 export const GitRollbackResult = z.object({ branch: z.string(), sha: z.string(), backup: z.string() });
 export type GitRollbackResult = z.infer<typeof GitRollbackResult>;
+
+/** What can be done with a run's merge now: take its work out of the branch, or put it back in. */
+export const MergeUndoAction = z.enum(['undo', 'restore']);
+export type MergeUndoAction = z.infer<typeof MergeUndoAction>;
+
+/** What undoing a run's merge (or bringing it back) would change. Later merges always stay. */
+export const RunMergeUndo = z.object({
+  action: MergeUndoAction,
+  branch: z.string(),
+  /** The branch's newest commit now: sent back with the request, which is refused once it moved. */
+  head: z.string(),
+  /** The commits whose changes are reversed, newest first. */
+  commits: z.array(z.object({ shortSha: z.string(), subject: z.string() })),
+  /** How many commits after them stay as they are. */
+  later: z.number().int(),
+  /** The files that would change (the first ones by name); `fileCount` counts all of them. */
+  files: z.array(z.string()),
+  fileCount: z.number().int(),
+  /** Files that later work changed in the same places: nothing can be done without resolving them. */
+  conflicts: z.array(z.string()),
+  /** The main workspace has uncommitted changes, so it is refused. */
+  dirty: z.boolean(),
+  /** The run's ticket, when it moves to another column with this; null when no ticket moves. */
+  ticket: z.object({ key: z.string(), to: z.enum(['backlog', 'done']) }).nullable(),
+  /** The open ticket made earlier to resolve these conflicts. */
+  conflictTicketId: z.string().nullable(),
+});
+export type RunMergeUndo = z.infer<typeof RunMergeUndo>;
+
+/** `head` and `action`: what the person saw. */
+export const RunMergeUndoBody = z.object({ action: MergeUndoAction, head: z.string().min(1).max(64) });
+export type RunMergeUndoBody = z.infer<typeof RunMergeUndoBody>;
+
+export const RunMergeUndoResult = z.object({
+  action: MergeUndoAction,
+  branch: z.string(),
+  /** The new commit on the branch. */
+  sha: z.string(),
+});
+export type RunMergeUndoResult = z.infer<typeof RunMergeUndoResult>;
 
 /** A release version as a person types it: an optional "v", three numbers, an optional pre-release. */
 export const RELEASE_VERSION = /^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;

@@ -202,6 +202,7 @@ describe('ChangesView', () => {
           reasons: open > 0 ? [{ code: 'comments', text: `${open} blocking` }] : [],
           canForce: open > 0,
           checks: [],
+          undo: null,
           reviewedAt: null,
           ...check,
         } satisfies RunMergeCheck;
@@ -331,6 +332,24 @@ describe('ChangesView', () => {
     expect(text()).toContain('Not ready to merge yet');
     expect(text()).toContain('The agent is still working.');
     expect(queryButton('Merge')).toBeNull();
+  });
+
+  it('offers to undo a merge, and to bring an undone one back instead of merging', async () => {
+    comments = [];
+    check = { state: 'merged', undo: 'undo' };
+    await open();
+    expect(queryButton('Undo merge')).not.toBeNull();
+    await cleanup();
+    check = {
+      state: 'blocked',
+      undo: 'restore',
+      reasons: [{ code: 'undone', text: 'Its merge into main was undone.' }],
+    };
+    await open();
+    expect(text()).toContain('Merge undone');
+    expect(queryButton('Bring merge back')).not.toBeNull();
+    expect(queryButton('Merge')).toBeNull();
+    expect(queryButton('Request changes')).toBeNull();
   });
 
   it('opens a failed check with its output and asks the agent to fix it', async () => {

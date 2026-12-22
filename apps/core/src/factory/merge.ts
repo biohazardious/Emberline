@@ -311,17 +311,18 @@ export async function resetScratchFilesToHead(cwd: string): Promise<void> {
 /** One merge into a main workspace at a time (parallel runs finish independently). */
 const mainWorkspaceLock = new KeyedMutex();
 
-/** Newest last: the merge commits Emberline made in each main workspace since core started. */
+/** Newest last: the merge commits (and undone merges' commits) Emberline made in each main workspace since core started. */
 const mergeCommits = new Map<string, string[]>();
 const MERGE_COMMITS_KEPT = 200;
 
-function recordMergeCommit(mainWorkspacePath: string, oid: string): void {
+/** Under the workspace's lock: `oid` is Emberline's own commit on its branch, so a push behind it knows it. */
+export function recordMergeCommit(mainWorkspacePath: string, oid: string): void {
   const key = path.resolve(mainWorkspacePath);
   const list = [...(mergeCommits.get(key) ?? []), oid].slice(-MERGE_COMMITS_KEPT);
   mergeCommits.set(key, list);
 }
 
-/** Whether `oid` (a full id) is a merge commit Emberline made in this main workspace (recorded under its lock). */
+/** Whether `oid` (a full id) is a commit Emberline recorded in this main workspace (recorded under its lock). */
 export function isEmberlineMergeCommit(mainWorkspacePath: string, oid: string): boolean {
   return mergeCommits.get(path.resolve(mainWorkspacePath))?.includes(oid) ?? false;
 }
@@ -525,6 +526,14 @@ export const runSetAside = (label: string) =>
     `${label} was set aside by Match origin: its work is based on the old history, so it is not merged. Move the ticket on without merging, or start it again.`,
   );
 
+/** The refusal to merge a run whose merge was undone: git would take its old work for merged and drop it. */
+export const runUndone = (label: string) =>
+  new HttpError(
+    409,
+    'run_undone',
+    `The merge of ${label} was undone. Bring the merge back first, or start the task again.`,
+  );
+
 /**
  * Integrates a run's worktree into the project's main workspace with git: the run's output is
  * committed on its own branch and merged (`--no-ff`) into the main checkout. Untracked and ignored
@@ -585,6 +594,11 @@ async function mergeRunIntoMainWorkspace(params: {
    * branch no longer has: no path merges it (run_set_aside).
    */
   setAside: () => boolean;
+  /**
+   * Whether this run's merge was undone (mergeUndone), asked under the lock. Its old commits are still
+   * in the branch's history, so git would merge only what came after them: refused (run_undone).
+   */
+  undone?: () => Promise<boolean>;
 }): Promise<SyncWorktreeResult> {
   const { worktreePath, mainWorkspacePath, ticketKey, runId, branch, beforeMerge } = params;
   const label = ticketKey ?? runId.slice(0, 8);
@@ -636,6 +650,7 @@ async function mergeRunIntoMainWorkspace(params: {
 
   return mainWorkspaceLock.run(path.resolve(mainWorkspacePath), async () => {
     if (params.setAside()) throw runSetAside(label);
+    if (await params.undone?.()) throw runUndone(label);
     const inWorktree = { cwd: worktreePath };
     const inMain = { cwd: mainWorkspacePath };
 

@@ -1,4 +1,4 @@
-import type { Run } from '@emberline/protocol';
+import type { MergeUndoAction, Run, RunStatusReason } from '@emberline/protocol';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Globe, Square } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
@@ -6,6 +6,7 @@ import { Link, useLocation } from 'wouter';
 import { api, ApiRequestError, errorMessage } from '../api';
 import { inboxHeading } from '../attention';
 import { ErrorBoundary, ViewErrorBanner, ViewLoadingState } from '../components/ErrorBoundary';
+import { MergeUndoDialog, mergeUndoLabel } from '../components/git/MergeUndoDialog';
 import { LogNotice, RunActivity, useRunTimeline } from '../components/run/RunActivity';
 import { branchDiffQuery } from '../components/run/branchDiff';
 import { RunDock } from '../components/run/RunDock';
@@ -71,6 +72,13 @@ export function RunPage({
   );
 }
 
+/** What a run's own menu offers for its merge; the dialog asks core what is possible now. */
+const UNDO_FOR: Partial<Record<RunStatusReason, MergeUndoAction>> = {
+  merged: 'undo',
+  merged_automatically: 'undo',
+  undone: 'restore',
+};
+
 function RunView({ run, projectName }: { run: Run; projectName: string | undefined }) {
   const client = useQueryClient();
   const [, navigate] = useLocation();
@@ -87,6 +95,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [handoff, setHandoff] = useState(false);
+  const [undoOpen, setUndoOpen] = useState(false);
   const [prepared, setPrepared] = useState<{ text: string }>();
   const merge = useRunMerge(run, (text) => {
     setPrepared({ text });
@@ -137,6 +146,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
   const { kind } = run.status;
   // A turn that finished has nothing to stop; its session may still be up for a follow-up.
   const stoppable = !run.endedAt && kind !== 'ready' && kind !== 'done';
+  const undo = UNDO_FOR[run.status.reason];
   const more: MoreMenuItem[] = [
     ...(kind === 'ready' && changed > 0
       ? [
@@ -148,6 +158,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
           },
         ]
       : []),
+    ...(undo ? [{ id: 'undo-merge', label: mergeUndoLabel(undo), onSelect: () => setUndoOpen(true) }] : []),
     ...(HANDOFF_STATES.has(run.state) && !run.handedOffTo && !run.cancelled && kind !== 'waiting'
       ? [{ id: 'handoff', label: t('Hand off to another agent'), onSelect: () => setHandoff(true) }]
       : []),
@@ -239,6 +250,9 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
           <p className="form-error" role="alert">
             {error}
           </p>
+        )}
+        {undoOpen && (
+          <MergeUndoDialog runId={run.id} projectId={run.projectId} onClose={() => setUndoOpen(false)} />
         )}
         {cleanup.notice}
         {merge.notice}

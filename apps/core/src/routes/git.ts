@@ -52,5 +52,9 @@ export function registerGitRoutes(app: FastifyInstance, git: GitPageService): vo
     git.previewRollback(r.params.id, { sha: r.query.sha }),
   );
   app.post<P>('/api/projects/:id/git/rollback', async (r) => git.rollback(r.params.id, r.body));
+  // One run's merge: what undoing it (or bringing it back) changes, doing it, and a ticket for conflicts.
+  app.get<P>('/api/runs/:id/merge-undo', async (r) => git.previewMergeUndo(r.params.id));
+  app.post<P>('/api/runs/:id/merge-undo', async (r) => git.undoMerge(r.params.id, r.body));
+  app.post<P>('/api/runs/:id/merge-undo/ticket', async (r) => git.mergeUndoTicket(r.params.id));
   app.post<P>('/api/projects/:id/git/match-origin', async (r) => git.matchOrigin(r.params.id, r.body));
 }
