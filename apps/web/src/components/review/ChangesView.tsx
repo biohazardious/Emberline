@@ -19,6 +19,7 @@ import {
 import { toastInfo } from '../../toast';
 import type { RunMerge } from '../run/useRunMerge';
 import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
+import { MergeUndoDialog, mergeUndoLabel } from '../git/MergeUndoDialog';
 import { CheckSummary } from './CheckSummary';
 import { CommentChip } from './CommentChip';
 import { RequestChangesDialog } from './RequestChangesDialog';
@@ -48,6 +49,7 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
   const [error, setError] = useState<string | null>(null);
   const [filterQuery, setFilterQuery] = useState('');
   const [filterMode, setFilterMode] = useState<ReviewTreeFilterMode>('all');
+  const [undoOpen, setUndoOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   const check = useQuery({
@@ -183,6 +185,7 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
 
   const state = check.data?.state;
   const ready = state === 'ready';
+  const undo = check.data?.undo ?? null;
   const waitsForYou = run.status.kind === 'needs_you';
   const toSend = ctrl.requestable.length;
   const conflict = check.data?.reasons.some((r) => r.code === 'conflict') === true;
@@ -195,7 +198,12 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
           {askLabel(run)}
         </Link>
       )}
-      {(ready || state === 'blocked' || toSend > 0) && (
+      {undo !== null && (undo === 'restore' || state === 'merged') && (
+        <button type="button" className={button(false)} onClick={() => setUndoOpen(true)}>
+          {mergeUndoLabel(undo)}
+        </button>
+      )}
+      {(ready || (state === 'blocked' && undo !== 'restore') || toSend > 0) && (
         <button type="button" className={button(requestPrimary)} onClick={() => ctrl.setRequestOpen(true)}>
           {toSend > 0 ? t('Request changes ({toSend})', { toSend }) : t('Request changes')}
         </button>
@@ -240,6 +248,9 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
             onSelect: () => void merge.merge(true),
           },
         ]
+      : []),
+    ...(undo === 'undo' && state !== 'merged'
+      ? [{ id: 'undo-merge', label: mergeUndoLabel(undo), onSelect: () => setUndoOpen(true) }]
       : []),
     ...tools.items,
     ...(narrow
@@ -400,6 +411,9 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
       )}
       {shortcutsOpen && <ReviewShortcutSheet onClose={() => setShortcutsOpen(false)} />}
       {tools.dialog}
+      {undoOpen && (
+        <MergeUndoDialog runId={run.id} projectId={run.projectId} onClose={() => setUndoOpen(false)} />
+      )}
     </div>
   );
 }

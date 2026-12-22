@@ -11,6 +11,8 @@ import {
   type GitPageStatus,
   type GitRollbackPreview,
   type GitRollbackResult,
+  type RunMergeUndo,
+  type RunMergeUndoResult,
   type GitSync,
   type ReleaseDraft,
   type ReleaseJob,
@@ -57,6 +59,7 @@ import {
   listCommits,
   ticketKeyOf,
 } from './history.js';
+import { type MergeUndoDeps, mergeUndoTicket, previewMergeUndo, undoMerge } from './merge-undo.js';
 import { previewRollback, rollback } from './rollback.js';
 import { currentReleaseDraft, DraftJobs, draftReleaseNotes } from './release-notes.js';
 import { hasChangelog, latestVersionTag, ReleaseJobs } from './release.js';
@@ -513,6 +516,24 @@ export class GitPageService {
 
   rollback(projectId: string, raw: unknown): Promise<GitRollbackResult> {
     return rollback(this.syncDeps(), projectId, raw);
+  }
+
+  private undoDeps(): MergeUndoDeps {
+    return { ...this.syncDeps(), runs: this.deps.runs, tickets: this.deps.tickets };
+  }
+
+  /** What undoing a run's merge, or bringing it back, would change. */
+  previewMergeUndo(runId: string): Promise<RunMergeUndo> {
+    return previewMergeUndo(this.undoDeps(), runId);
+  }
+
+  undoMerge(runId: string, raw: unknown): Promise<RunMergeUndoResult> {
+    return undoMerge(this.undoDeps(), runId, raw);
+  }
+
+  /** A ticket whose run undoes the merge (or brings it back) where later work conflicts with that. */
+  mergeUndoTicket(runId: string): Promise<{ ticketId: string }> {
+    return mergeUndoTicket(this.undoDeps(), runId);
   }
 
   matchOrigin(projectId: string, raw: unknown): Promise<GitSync> {

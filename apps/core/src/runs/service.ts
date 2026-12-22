@@ -370,6 +370,10 @@ export const PRUNE_PROTECTED_EVENT_TYPES = [
   'tickets_imported',
   ...HOLD_EVENTS,
   ...HOLD_ENDING_EVENTS,
+  // What is left of the run's merges in main is told from these (git-page/merge-line.ts).
+  'merge_undone',
+  'merge_restored',
+  'merge_undo_ticket',
   // The person's merge past open blocking comments; kept like the merge note.
   'review_blocking_overridden',
   // Blocking feedback a fresh run carried: the merge gate counts it until a person verifies.

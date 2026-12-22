@@ -7,6 +7,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 ### Added
 
 - Emberline speaks Turkish. Choose the language under **Settings → General** or on the sign-in page; English stays the default. The interface, the errors and statuses, and the notifications are translated. Prompts, logs and what agents write stay as they are. [docs/TRANSLATING.md](docs/TRANSLATING.md) says how to add another language.
+- **Undo merge** takes one run's work out of the working branch again and keeps everything merged after it. It is in the run's menu, on its **Changes**, and in **Git → Commits** on the commit of the merge. It names the files that change first, makes a new commit instead of rewriting the history, and sends the task back to Backlog, where nothing starts it by itself. **Bring merge back** reverses it. Where later work changed the same places nothing is touched, and a task can do it instead. **Roll back to this commit** still moves the whole branch back.
 
 ## [0.12.0] - 2026-12-22
 

@@ -11,6 +11,7 @@ import { taskPath } from '../../projectPaths';
 import { timeAgo } from '../../time';
 import { SectionState } from '../SectionState';
 import { GitDiffView } from './GitDiffView';
+import { MergeUndoDialog, mergeUndoLabel } from './MergeUndoDialog';
 import { RollbackDialog } from './RollbackDialog';
 import { t } from '../../i18n';
 
@@ -111,6 +112,15 @@ export function GitCommitsTab({ projectId, status }: { projectId: string; status
   const sha = (commitOpen ? commitParam : picked) ?? commits[0]?.sha ?? null;
   // Only the working branch goes back, and only to an earlier commit of its own.
   const canRollBack = ref === null && sha !== null && commits.length > 0 && sha !== commits[0]!.sha;
+  // The newest commit of a run's merge says whether it is in the branch or was undone.
+  const mergedRunId = (ref === null && commits.find((c) => c.sha === sha)?.mergedRunId) || null;
+  const undo =
+    mergedRunId === null
+      ? null
+      : commits.find((c) => c.mergedRunId === mergedRunId)!.subject.startsWith('Revert "')
+        ? 'restore'
+        : 'undo';
+  const [undoing, setUndoing] = useState(false);
   const [rollingBack, setRollingBack] = useState(false);
   const show = (next: string | null) =>
     setShown(next === null ? null : { branch: status.workingBranch, ref: next });
@@ -248,16 +258,23 @@ export function GitCommitsTab({ projectId, status }: { projectId: string; status
             />
           ) : (
             <>
-              {canRollBack && (
-                <p>
-                  <button
-                    id="git-roll-back"
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => setRollingBack(true)}
-                  >
-                    {t('Roll back to this commit')}
-                  </button>
+              {(canRollBack || undo !== null) && (
+                <p className="actions">
+                  {undo !== null && (
+                    <button type="button" className="btn btn-sm" onClick={() => setUndoing(true)}>
+                      {mergeUndoLabel(undo)}
+                    </button>
+                  )}
+                  {canRollBack && (
+                    <button
+                      id="git-roll-back"
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => setRollingBack(true)}
+                    >
+                      {t('Roll back to this commit')}
+                    </button>
+                  )}
                 </p>
               )}
               <pre className="git-commit-message">{detail.data.message}</pre>
@@ -266,6 +283,9 @@ export function GitCommitsTab({ projectId, status }: { projectId: string; status
           )}
         </div>
       </div>
+      {undoing && mergedRunId !== null && (
+        <MergeUndoDialog runId={mergedRunId} projectId={projectId} onClose={() => setUndoing(false)} />
+      )}
       {rollingBack && canRollBack && (
         <RollbackDialog projectId={projectId} sha={sha} onClose={() => setRollingBack(false)} />
       )}

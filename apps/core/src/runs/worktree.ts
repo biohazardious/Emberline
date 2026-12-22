@@ -211,8 +211,10 @@ export async function mergeRunBranch(params: {
   workingBranch?: () => string | null;
   /** See syncWorktreeToMainWorkspace: a run Match origin set aside is never merged. */
   setAside: () => boolean;
+  /** See syncWorktreeToMainWorkspace: nor is one whose merge was undone. */
+  undone?: () => Promise<boolean>;
 }): Promise<RunMerge | null> {
-  const { run, stale, heal, mainWorkspacePath, ticketKey, commit, workingBranch, setAside } = params;
+  const { run, stale, heal, mainWorkspacePath, ticketKey, commit, workingBranch, setAside, undone } = params;
   const mergeOnce = () =>
     syncWorktreeToMainWorkspace({
       worktreePath: run.worktreePath,
@@ -223,6 +225,7 @@ export async function mergeRunBranch(params: {
       ...commit,
       ...(workingBranch ? { workingBranch } : {}),
       setAside,
+      ...(undone ? { undone } : {}),
       beforeMerge: () => {
         if (stale()) throw new TurnMoved();
       },

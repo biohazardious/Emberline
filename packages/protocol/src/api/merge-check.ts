@@ -3,6 +3,7 @@
  * the run page, the Tasks board and the merge itself never disagree.
  */
 import { z } from 'zod';
+import { MergeUndoAction } from './git.js';
 
 export const MergeCheckState = z.enum([
   /** Nothing stands in the way. */
@@ -26,6 +27,7 @@ export const MergeReasonCode = z.enum([
   'no_repository',
   'worktree_missing',
   'set_aside',
+  'undone',
   'conflict',
   'comments',
   'carried_comments',
@@ -70,6 +72,8 @@ export const RunMergeCheck = z.object({
   /** A person may merge past every reason ("Merge anyway"). */
   canForce: z.boolean(),
   checks: z.array(MergeCheckResult),
+  /** Its work is in the target and can be taken out again, or was taken out and can be put back. */
+  undo: MergeUndoAction.nullable().default(null),
   /** When the person last asked for changes on this branch; null before the first time. */
   reviewedAt: z.string().nullable(),
 });

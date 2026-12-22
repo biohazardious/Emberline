@@ -1085,6 +1085,40 @@ const tr: Catalog = {
   'Rolling back…': 'Geri alınıyor…',
   'Roll back {count} commit': "{count} commit'i geri al",
   'Roll back {count} commits': "{count} commit'i geri al",
+  'Undo merge': 'Birleştirmeyi geri al',
+  'Bring merge back': 'Birleştirmeyi geri getir',
+  'Merge undone': 'Birleştirme geri alındı',
+  'Merge undone {ago}': 'Birleştirme {ago} geri alındı',
+  'merge undone': 'birleştirme geri alındı',
+  'merge brought back': 'birleştirme geri getirildi',
+  'task made to undo the merge': 'birleştirmeyi geri almak için görev oluşturuldu',
+  "A new commit takes this run's work out of {branch}. {count} file changes:":
+    'Yeni bir commit bu çalıştırmanın işini {branch} dalından çıkarır. {count} dosya değişir:',
+  "A new commit takes this run's work out of {branch}. {count} files change:":
+    'Yeni bir commit bu çalıştırmanın işini {branch} dalından çıkarır. {count} dosya değişir:',
+  "A new commit puts this run's work back into {branch}. {count} file changes:":
+    'Yeni bir commit bu çalıştırmanın işini {branch} dalına geri koyar. {count} dosya değişir:',
+  "A new commit puts this run's work back into {branch}. {count} files change:":
+    'Yeni bir commit bu çalıştırmanın işini {branch} dalına geri koyar. {count} dosya değişir:',
+  'The {count} commit made after it stays.': 'Ondan sonra yapılan {count} commit kalır.',
+  'The {count} commits made after it stay.': 'Ondan sonra yapılan {count} commit kalır.',
+  'Task {key} goes back to Backlog. Nothing starts it by itself.':
+    "{key} görevi Backlog'a döner. Kendiliğinden başlatılmaz.",
+  'Task {key} goes back to Done.': '{key} görevi yeniden Bitti sütununa döner.',
+  "This run's work is out of {branch}. You can bring it back any time.":
+    'Bu çalıştırmanın işi {branch} dalından çıkarıldı. İstediğiniz zaman geri getirebilirsiniz.',
+  "This run's work is back in {branch}.": 'Bu çalıştırmanın işi yeniden {branch} dalında.',
+  'Checking what would change…': 'Nelerin değişeceği kontrol ediliyor…',
+  'Could not check this merge': 'Bu birleştirme kontrol edilemedi',
+  'Later work changed the same places, so Emberline cannot do this by itself. An agent can do it as a task and keep the later work.':
+    'Sonraki işler aynı yerleri değiştirdi, bu yüzden Emberline bunu kendi başına yapamaz. Bir ajan bunu görev olarak yapıp sonraki işleri koruyabilir.',
+  'Conflicting files': 'Çakışan dosyalar',
+  'Files that change': 'Değişecek dosyalar',
+  'and {count} more': 've {count} tane daha',
+  'Open its task': 'Görevini aç',
+  'Create a task for it': 'Bunun için görev oluştur',
+  "{ticketKey}'s merge was undone, so nothing was merged. Bring the merge back on its run, or start the task again.":
+    '{ticketKey} birleştirmesi geri alınmıştı, bu yüzden hiçbir şey birleştirilmedi. Çalıştırmasında birleştirmeyi geri getirin ya da görevi yeniden başlatın.',
   'Connect an agent': 'Bir ajan bağlayın',
   'Sign in with your subscription or a key, or use a model on a computer of your own.':
     'Aboneliğinizle ya da bir anahtarla oturum açın veya kendi bilgisayarınızdaki bir modeli kullanın.',

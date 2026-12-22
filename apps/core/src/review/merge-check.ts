@@ -20,6 +20,7 @@ import {
 } from '../factory/service.js';
 import { BUILD_CHECKED_EVENT, buildGateRequest, fixCheckOf } from '../runs/gates.js';
 import { latestDoneEventId } from '../runs/hold-outcome.js';
+import { mergeLine } from '../git-page/merge-line.js';
 import type { RunService } from '../runs/service.js';
 import { openBlockingCount, openCarriedBlocking } from './blocking.js';
 
@@ -30,6 +31,8 @@ export interface MergeFacts {
   repository: boolean;
   worktree: boolean;
   setAside: boolean;
+  /** Its merge was undone in the target. */
+  undone: boolean;
   /** Files that differ from the target; null when it could not be told. */
   changed: boolean | null;
   merged: boolean;
@@ -76,6 +79,10 @@ export function decideMerge(facts: MergeFacts): Pick<RunMergeCheck, 'state' | 'r
 
   const active = activeReason(run);
   if (active) return no('active', [active]);
+  if (facts.undone)
+    return no('blocked', [
+      { code: 'undone', text: `Its merge into ${target} was undone, so its work is not there any more.` },
+    ]);
   if (facts.merged) return no('merged', []);
   if (!facts.repository)
     return no('blocked', [
@@ -261,6 +268,8 @@ export class MergeCheckService {
           ])
         : [null, null, null];
 
+    const line =
+      project && repository ? await mergeLine(this.db, project.path, runId).catch(() => null) : null;
     const mergedBefore = this.runs.get(runId).mergedIntoMain;
     const verdict = decideMerge({
       run,
@@ -268,6 +277,7 @@ export class MergeCheckService {
       repository,
       worktree,
       setAside: this.runs.wasSetAside(runId),
+      undone: line?.action === 'restore',
       changed,
       // Merged once, and the branch holds nothing the target lacks (a later turn's work is not merged).
       merged: mergedBefore === true && changed !== true,
@@ -296,6 +306,7 @@ export class MergeCheckService {
       runId,
       target,
       ...verdict,
+      undo: active ? null : (line?.action ?? null),
       checks: checks.map((c) =>
         c.fixPrompt ? { ...c, fixPrompt: `${c.fixPrompt}${this.completionHint(run)}` } : c,
       ),

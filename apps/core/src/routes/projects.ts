@@ -180,8 +180,8 @@ import {
   passwordGitWouldShow,
   validateRepositoryUrl,
 } from '../repository/git.js';
+import { mergeUndone } from '../git-page/merge-line.js';
 import type { GitPageService } from '../git-page/service.js';
-import type { KeepMainPushed } from '../repository/keep-pushed.js';
 import { agentDemoUrl as sharedAgentDemoUrl, demoWorkspacePath } from '../factory/demo-target.js';
 import { runCommit } from '../factory/commit-identity.js';
 import { resolveBrowserUrl } from '../runs/browser-url.js';
@@ -258,12 +258,10 @@ export function registerProjectRoutes(
     runs,
     scheduler,
     postMerge,
-    mainPush,
     gitPage,
     toolchain,
   }: CoreDeps & {
     postMerge: PostMergeJobs;
-    mainPush: KeepMainPushed;
     gitPage?: GitPageService;
     toolchain: ToolchainService;
   },
@@ -979,6 +977,7 @@ export function registerProjectRoutes(
           ...commit,
           workingBranch: () => factoryWorkingBranch(db, project.id, row.defaultBranch),
           setAside: () => runs.wasSetAside(run.id),
+          undone: () => mergeUndone(db, project.path, run.id),
           // A person's request is answered now, not after a release on main has finished.
           refuseWhileHeld: true,
           // Only work that is not in main yet is held back: a no-op merge needs no override.
@@ -1004,7 +1003,7 @@ export function registerProjectRoutes(
           // The person may still move the ticket on without a merge: say which ticket.
           if (
             error instanceof HttpError &&
-            (error.code === 'worktree_missing' || error.code === 'run_set_aside')
+            ['worktree_missing', 'run_set_aside', 'run_undone'].includes(error.code)
           ) {
             throw new HttpError(409, error.code, error.message, { ticketId: ticket?.id ?? null });
           }
@@ -1027,17 +1026,12 @@ export function registerProjectRoutes(
       // was already in main is no new merge (its sha would be main's HEAD, not this merge).
       if (result.ok && !result.alreadyMerged && blocking > 0)
         runs.note(run.id, 'review_blocking_overridden', { count: blocking });
-      if (result.ok && !result.alreadyMerged && ticket) {
+      if (result.ok && !result.alreadyMerged) {
         runs.note(run.id, 'merged_by_person', {
           ...(result.commitSha ? { commitSha: result.commitSha } : {}),
           ...(result.commitOid ? { commitOid: result.commitOid } : {}),
           ...(result.commitUnverified ? { commitUnverified: true } : {}),
         });
-      }
-      // Without a ticket there is no merge note: main's rebuild, preview refresh and push are asked for here.
-      else if (result.ok && !result.alreadyMerged) {
-        postMerge.enqueue(project.id);
-        mainPush.enqueue(project.id, run.id, result.commitOid, result.commitUnverified);
       }
       if (result.ok) runs.resolve(run.id, 'merged');
       const {
