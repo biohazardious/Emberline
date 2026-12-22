@@ -14,7 +14,13 @@ import type { AgentId } from '@emberline/protocol';
 import type { PtydClient } from '@emberline/ptyd/client';
 import type { Db } from '../db/index.js';
 import { getFactorySettings } from '../factory/service.js';
-import { getProviderEnvFromSettings, hasCodexLogin } from '../factory/settings.js';
+import {
+  getProviderEnvFromSettings,
+  hasClaudeTokens,
+  hasCodexLogin,
+  hasCopilotLogin,
+  hasNonEmptyAntigravitySecrets,
+} from '../factory/settings.js';
 import type { NoticeService } from '../notices/service.js';
 import type { ToolchainService } from '../toolchain/service.js';
 import {
@@ -107,7 +113,7 @@ export interface JobContext {
   onSession(id: string): void;
 }
 
-/** A provider's read: the models found, or null when there is nothing to read (Codex without a login). */
+/** A provider's read: the models found, or null when there is nothing to read (nobody is signed in). */
 export type DiscoveryJob = (
   ctx: JobContext,
 ) => Promise<{ models: DiscoveryResult['models']; source: DiscoveryResult['source'] } | null>;
@@ -208,14 +214,37 @@ export function pickerJob(script: PickerScript, parse: (screens: string[]) => Pi
   };
 }
 
+/** A job that finds nothing to read while nobody is signed in. */
+function whenSignedIn(signedIn: (ctx: JobContext) => boolean, job: DiscoveryJob): DiscoveryJob {
+  return (ctx) => (signedIn(ctx) ? job(ctx) : Promise.resolve(null));
+}
+
 /**
  * Signed out, or with a key it cannot use, `codex debug models` still exits 0 and prints the catalog
  * bundled with the binary, which looks just like an account's. So Codex is read only with a login,
  * and without one there is nothing to read (no read is recorded, nothing is marked missing).
  */
-const readCodexListing = listingJob((stdout) => parseCodexModels(stdout));
-const codexJob: DiscoveryJob = (ctx) =>
-  hasCodexLogin(ctx.cwd) ? readCodexListing(ctx) : Promise.resolve(null);
+const codexJob = whenSignedIn(
+  (ctx) => hasCodexLogin(ctx.cwd),
+  listingJob((stdout) => parseCodexModels(stdout)),
+);
+
+/**
+ * The others ask for a sign-in instead of listing anything, which is no failed read either: every new
+ * installation would open with a notice about it. They are read with a login, or a key they can use.
+ */
+const claudeJob = whenSignedIn(
+  (ctx) => hasClaudeTokens(ctx.cwd) || Boolean(ctx.env.ANTHROPIC_API_KEY),
+  pickerJob(CLAUDE_PICKER, parseClaudePicker),
+);
+const antigravityJob = whenSignedIn(
+  (ctx) => commandOverridden('antigravity') || hasNonEmptyAntigravitySecrets(ctx.cwd),
+  listingJob((stdout) => parseAgyModels(stdout)),
+);
+const copilotJob = whenSignedIn(
+  (ctx) => hasCopilotLogin(ctx.cwd),
+  listingJob((stdout) => parseCopilotModels(stdout)),
+);
 
 /**
  * The providers discovery can read. Aider's listing is litellm's offline table of every model it
@@ -223,10 +252,10 @@ const codexJob: DiscoveryJob = (ctx) =>
  * aliases (`sonnet`, `opus`, …) launch as they are.
  */
 export const DISCOVERY_JOBS: Partial<Record<AgentId, DiscoveryJob>> = {
-  claude: pickerJob(CLAUDE_PICKER, parseClaudePicker),
-  antigravity: listingJob((stdout) => parseAgyModels(stdout)),
+  claude: claudeJob,
+  antigravity: antigravityJob,
   codex: codexJob,
-  copilot: listingJob((stdout) => parseCopilotModels(stdout)),
+  copilot: copilotJob,
 };
 
 interface StatusEvents {
@@ -464,7 +493,7 @@ export class ModelDiscovery {
 
     const outcome = await this.runWithTimeout(agent, job);
     if (outcome === 'shutdown') return { skipped: 'stopped' };
-    // A job finds nothing to read only without a login to read with (Codex).
+    // A job finds nothing to read only without a login to read with.
     if (outcome.ok && outcome.value === null) return { skipped: 'not_signed_in' };
     const now = this.now();
     if (outcome.ok) {

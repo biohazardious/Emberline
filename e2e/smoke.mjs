@@ -649,7 +649,13 @@ await step('models: discovery adds new models and the Inbox says so', async () =
       antigravityTermsAcknowledged: true,
     });
     assert.equal(on.status, 200, on.text);
-    const refreshed = await api('POST', '/api/models/refresh', { agent: 'antigravity' });
+    // Turning it on installs its CLI, and no list is read meanwhile.
+    let refreshed;
+    for (let left = 180; left > 0; left--) {
+      refreshed = await api('POST', '/api/models/refresh', { agent: 'antigravity' });
+      if (refreshed.json.skipped?.antigravity !== 'installing') break;
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+    }
     assert.equal(refreshed.status, 200, refreshed.text);
     assert.equal(refreshed.json.reads.antigravity?.ok, true, refreshed.text);
     const ids = (await api('GET', '/api/models')).json.catalog.antigravity.models.map((m) => m.id);

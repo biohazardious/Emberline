@@ -588,6 +588,8 @@ describe('jobs in a runner', () => {
   });
 
   it("reads Copilot's models through the listing script; Copilot's own auto alone is an empty read", async () => {
+    mkdirSync(path.join(home, '.copilot'), { recursive: true });
+    writeFileSync(path.join(home, '.copilot', 'config.json'), '{"loggedInUsers":[{"login":"me"}]}');
     enable(['copilot']);
     const seedLog = path.join(dir, 'seed.log');
     const seed = path.join(tools, 'bin', 'emberline-cli-seed.mjs');
@@ -683,6 +685,20 @@ describe('jobs in a runner', () => {
     const reads = await inRunner({ antigravity: listingJob((out) => parseAgyModels(out)) }).refresh();
     expect(reads.antigravity?.error).toBe(`\`${agy}\` exited with 3: Please sign in first`);
   });
+
+  it.each(['claude', 'antigravity', 'copilot'] as const)(
+    'does not start %s while nobody is signed in to it: a first start would open with a failed read',
+    async (agent) => {
+      enable([agent]);
+      const spawn = vi.spyOn(client, 'spawn');
+      const exec = vi.spyOn(client, 'exec');
+      const d = inRunner({ [agent]: DISCOVERY_JOBS[agent] }, { toolchain: fakeToolchain([agent]) });
+      expect((await d.refreshDetailed(agent)).skipped).toEqual({ [agent]: 'not_signed_in' });
+      expect(spawn).not.toHaveBeenCalled();
+      expect(exec).not.toHaveBeenCalled();
+      expect(notices.list()).toEqual([]);
+    },
+  );
 
   it('reads a picker in a probe terminal in the scratch folder, then removes it', async () => {
     const spawn = vi.spyOn(client, 'spawn');

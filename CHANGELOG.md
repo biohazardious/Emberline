@@ -11,6 +11,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **Pasting into a terminal on a phone**, for example the code of a CLI's sign-in: the keys under the terminal have **Paste**, which opens a field where the phone's own Paste works (also over plain HTTP), and **Enter**.
 - A terminal opened before its font had loaded grew taller than its place at the next resize and covered what was under it.
 - On a first start the agents' CLIs could show **Install failed: the runner is not reachable**: core tried before its runner answered, and not again. It now waits for the runner.
+- An agent nobody has signed in to is no longer asked for its model list, which left a notice that the list could not be read.
 - The address of a deleted project says that the project is gone and leads to **Projects**, instead of an empty board with a **Retry** that could not work.
 - An old run whose session log is gone said that its terminal has everything, though that terminal is closed. It now says what is left.
 - `.env.example` says which preview ports to use on TrueNAS, whose own monitoring holds 4317 and stops the start.

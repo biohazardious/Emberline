@@ -172,7 +172,7 @@ function legacyChain(
  * the agy wrapper (packages/hook/wrappers/agy, `[ -s … ]`) checks before it runs agy. Anything
  * more lenient would show a signed-in card for runs that exit 41 "not signed in".
  */
-function hasNonEmptyAntigravitySecrets(home: string): boolean {
+export function hasNonEmptyAntigravitySecrets(home: string): boolean {
   const nonEmpty = (file: string) => {
     try {
       return statSync(file).size > 0;
@@ -192,7 +192,7 @@ function hasNonEmptyAntigravitySecrets(home: string): boolean {
  * ~/.claude.json's `oauthAccount` both stay behind after a logout or a failed refresh, with the
  * tokens emptied, so neither counts on its own.
  */
-function hasClaudeTokens(home: string): boolean {
+export function hasClaudeTokens(home: string): boolean {
   const filled = (v: unknown) => typeof v === 'string' && v.trim().length > 0;
   const readJson = (file: string): Record<string, unknown> | null => {
     try {
@@ -210,7 +210,7 @@ function hasClaudeTokens(home: string): boolean {
 
 /** Copilot CLI creates ~/.copilot on its first start, signed in or not. A login is a user recorded in
  * its config (the token itself sits in the credential store or that config), or a gh CLI token. */
-function hasCopilotLogin(home: string): boolean {
+export function hasCopilotLogin(home: string): boolean {
   try {
     const raw = readFileSync(path.join(home, '.copilot', 'config.json'), 'utf8');
     // The file starts with `//` comment lines.
