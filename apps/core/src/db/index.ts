@@ -35,7 +35,7 @@ export function openDb(file: string): OpenedDb {
 const KEPT_MIGRATION_BACKUPS = 3;
 
 /** Newest applied migration timestamp, or null for a database that has never been migrated. */
-function lastAppliedMigration(sqlite: Database.Database): number | null {
+export function lastAppliedMigration(sqlite: Database.Database): number | null {
   const table = sqlite
     .prepare(`select name from sqlite_master where type = 'table' and name = '__drizzle_migrations'`)
     .get();
@@ -46,6 +46,14 @@ function lastAppliedMigration(sqlite: Database.Database): number | null {
   return row.last;
 }
 
+const migrationJournal = () =>
+  JSON.parse(readFileSync(path.join(MIGRATIONS_DIR, 'meta', '_journal.json'), 'utf8')) as {
+    entries: { when: number; tag: string }[];
+  };
+
+/** Timestamp of the newest migration this version has. */
+export const newestMigration = (): number => Math.max(...migrationJournal().entries.map((e) => e.when));
+
 /**
  * Snapshots an existing database (`VACUUM INTO`, consistent under WAL) before pending migrations
  * run, so a failed or destructive migration can be rolled back by hand. Keeps the newest few.
@@ -53,10 +61,7 @@ function lastAppliedMigration(sqlite: Database.Database): number | null {
 function backupBeforeMigrations(sqlite: Database.Database, file: string): void {
   const last = lastAppliedMigration(sqlite);
   if (last === null) return; // fresh database: nothing to protect
-  const journal = JSON.parse(readFileSync(path.join(MIGRATIONS_DIR, 'meta', '_journal.json'), 'utf8')) as {
-    entries: { when: number; tag: string }[];
-  };
-  const pending = journal.entries.filter((entry) => entry.when > last);
+  const pending = migrationJournal().entries.filter((entry) => entry.when > last);
   if (pending.length === 0) return;
 
   const dir = path.dirname(file);

@@ -123,3 +123,34 @@
     min-height: 44px;
   }
 }
+
+.backup-schedule {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.backup-schedule .input {
+  width: auto;
+}
+
+.backup-row .ui-setting-main {
+  flex-wrap: nowrap;
+}
+
+.backup-last-restore {
+  margin: 10px 0 0;
+}
+
+@media (max-width: 640px) {
+  .backup-schedule-row .ui-setting-copy {
+    flex-basis: 100%;
+  }
+}
+
+.restore-notes {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+}

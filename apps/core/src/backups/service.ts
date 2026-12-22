@@ -1,0 +1,295 @@
+/** Settings → Backups: makes, schedules, lists, deletes and restores backups of core's database. */
+import { randomBytes } from 'node:crypto';
+import { chmodSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import path from 'node:path';
+import {
+  type Backup,
+  BackupSchedule,
+  type BackupsResponse,
+  type RestoreBackupResponse,
+  UpdateBackupScheduleBody,
+} from '@emberline/protocol';
+import Database from 'better-sqlite3';
+import { and, isNotNull, isNull, notInArray, or } from 'drizzle-orm';
+import { computeNextCronDate } from '../cron/schedule.js';
+import { type Db, getSetting, setSetting } from '../db/index.js';
+import { runs } from '../db/schema.js';
+import { badRequest, conflict, HttpError, notFound } from '../errors.js';
+import type { PtydBridge } from '../ptyd-bridge.js';
+import { PENDING_PIPELINES_KEY } from '../runs/attention.js';
+import { installedSecretsKey } from '../secrets/box.js';
+import {
+  type BackupFile,
+  backupsDir,
+  DEFAULT_MANUAL_KEEP,
+  listBackups,
+  newBackupFile,
+  pruneBackups,
+} from './files.js';
+import { LAST_RESTORE_KEY, prepareRestore } from './restore.js';
+
+const SCHEDULE_KEY = 'backups.schedule';
+const STATE_KEY = 'backups.state';
+const DEFAULT_SCHEDULE: BackupSchedule = { every: 'off', weekday: 0, time: '03:00', keep: 7 };
+/** Backups a restore takes of the state before it. */
+const KEPT_BEFORE_RESTORE = 3;
+const TICK_MS = 60_000;
+const DOWNLOAD_LINK_MS = 5 * 60_000;
+
+interface ScheduleState {
+  /** The next backup is the first one due after this: the last attempt, or when the schedule was set. */
+  since: string;
+  lastError: BackupsResponse['lastError'];
+}
+
+export interface BackupServiceOptions {
+  dataDir: string;
+  timeZone: string;
+  manualKeep?: number;
+  /** Stops core, so that its container starts it again on the restored database. */
+  restart: () => void;
+  log?: (message: string, err?: unknown) => void;
+}
+
+const publicBackup = ({ file: _file, ...backup }: BackupFile): Backup => backup;
+
+export class BackupService {
+  private timer?: NodeJS.Timeout;
+  private busy = false;
+  private readonly links = new Map<string, { name: string; until: number }>();
+  private readonly manualKeep: number;
+
+  constructor(
+    private readonly db: Db,
+    private readonly ptyd: PtydBridge,
+    private readonly options: BackupServiceOptions,
+  ) {
+    this.manualKeep = options.manualKeep ?? DEFAULT_MANUAL_KEEP;
+  }
+
+  start(): void {
+    this.timer = setInterval(() => void this.tick(), TICK_MS);
+    this.timer.unref();
+  }
+
+  stop(): void {
+    clearInterval(this.timer);
+  }
+
+  get(): BackupsResponse {
+    const schedule = this.schedule();
+    return {
+      backups: listBackups(this.options.dataDir).map(publicBackup),
+      schedule,
+      timeZone: this.options.timeZone,
+      nextAt: this.nextAt()?.toISOString() ?? null,
+      lastError: schedule.every === 'off' ? null : (this.state()?.lastError ?? null),
+      lastRestore: getSetting<BackupsResponse['lastRestore']>(this.db, LAST_RESTORE_KEY) ?? null,
+      manualKeep: this.manualKeep,
+      activeRuns: this.activeRuns(),
+    };
+  }
+
+  updateSchedule(rawBody: unknown, now = new Date()): BackupsResponse {
+    const parsed = UpdateBackupScheduleBody.safeParse(rawBody);
+    if (!parsed.success) throw badRequest(parsed.error.issues.map((i) => i.message).join('; '));
+    const before = this.schedule();
+    const next = { ...before, ...parsed.data };
+    setSetting(this.db, SCHEDULE_KEY, next);
+    // A new time counts from now, never from the last backup: that could be due at once.
+    if (next.every !== before.every || next.weekday !== before.weekday || next.time !== before.time) {
+      this.saveState({ since: now.toISOString(), lastError: null });
+    }
+    return this.get();
+  }
+
+  async create(): Promise<BackupsResponse> {
+    await this.exclusive(() => this.write('manual', this.manualKeep));
+    return this.get();
+  }
+
+  async remove(name: string): Promise<BackupsResponse> {
+    await this.exclusive(async () => rmSync(this.find(name).file, { force: true }));
+    return this.get();
+  }
+
+  /**
+   * A link that works for a few minutes. The file holds the password's hash and the sealed secrets,
+   * which no other answer gives out, so a plain GET with the session cookie alone does not get it.
+   */
+  downloadLink(name: string, now = Date.now()): string {
+    this.find(name);
+    for (const [token, link] of this.links) if (link.until <= now) this.links.delete(token);
+    const token = randomBytes(24).toString('base64url');
+    this.links.set(token, { name, until: now + DOWNLOAD_LINK_MS });
+    return `/api/backups/download/${token}`;
+  }
+
+  linkedBackup(token: string, now = Date.now()): BackupFile {
+    const link = this.links.get(token);
+    if (!link || link.until <= now) throw notFound('this download link has expired');
+    return this.find(link.name);
+  }
+
+  /** Prepares the backup for the next start and restarts core. Until then nothing has changed. */
+  async restore(name: string, now = new Date()): Promise<RestoreBackupResponse> {
+    this.assertFree();
+    const source = this.find(name);
+    this.assertIdle();
+    this.busy = true;
+    try {
+      await this.write('before_restore', KEPT_BEFORE_RESTORE, source.file);
+      await prepareRestore({
+        dataDir: this.options.dataDir,
+        source,
+        live: this.db,
+        key: installedSecretsKey(),
+        now,
+        timeZone: this.options.timeZone,
+        assertIdle: () => this.assertIdle(),
+      });
+    } catch (error) {
+      this.busy = false;
+      throw error;
+    }
+    // From here on core only restarts, so `busy` stays set.
+    await this.closeIdleSessions();
+    this.options.restart();
+    return { at: now.toISOString() };
+  }
+
+  /** Makes the scheduled backup once it is due, also one that was missed while core was stopped. */
+  async tick(now = new Date()): Promise<void> {
+    const next = this.nextAt();
+    if (!next || next > now || this.busy) return;
+    let lastError: ScheduleState['lastError'] = null;
+    try {
+      await this.exclusive(() => this.write('scheduled', this.schedule().keep));
+    } catch (error) {
+      lastError = { at: now.toISOString(), message: (error as Error).message };
+      this.options.log?.('the scheduled backup failed', error);
+    }
+    this.saveState({ since: now.toISOString(), lastError });
+  }
+
+  private schedule(): BackupSchedule {
+    const stored = BackupSchedule.safeParse(getSetting(this.db, SCHEDULE_KEY));
+    return stored.success ? stored.data : DEFAULT_SCHEDULE;
+  }
+
+  private state(): ScheduleState | undefined {
+    return getSetting<ScheduleState>(this.db, STATE_KEY);
+  }
+
+  private saveState(state: ScheduleState): void {
+    setSetting(this.db, STATE_KEY, state);
+  }
+
+  private nextAt(): Date | null {
+    const { every, time, weekday } = this.schedule();
+    const since = this.state()?.since;
+    if (every === 'off' || !since) return null;
+    const [hour, minute] = time.split(':').map(Number);
+    const cron = `${minute} ${hour} * * ${every === 'week' ? weekday : '*'}`;
+    return computeNextCronDate(cron, new Date(since), this.options.timeZone);
+  }
+
+  private find(name: string): BackupFile {
+    const found = listBackups(this.options.dataDir).find((b) => b.name === name);
+    if (!found) throw notFound('no such backup');
+    return found;
+  }
+
+  private assertFree(): void {
+    if (this.busy) {
+      throw conflict('A backup is being made or restored. Try again in a moment.', 'backup_busy');
+    }
+  }
+
+  private async exclusive<T>(work: () => Promise<T>): Promise<T> {
+    this.assertFree();
+    this.busy = true;
+    try {
+      return await work();
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /**
+   * Copies the live database page by page, so that core goes on answering meanwhile. The copy gets
+   * its name once it is complete. `spare`: a file that pruning leaves alone.
+   */
+  private async write(kind: 'manual' | 'scheduled' | 'before_restore', keep: number, spare?: string) {
+    const { dataDir } = this.options;
+    const dir = backupsDir(dataDir);
+    const partial = path.join(dir, 'backup.partial');
+    try {
+      mkdirSync(dir, { recursive: true });
+      rmSync(partial, { force: true });
+      await this.db.$client.backup(partial);
+      chmodSync(partial, 0o600);
+      const copy = new Database(partial);
+      try {
+        // The copy is marked as a WAL database like its source; a backup is one plain file.
+        copy.pragma('journal_mode = DELETE');
+      } finally {
+        copy.close();
+      }
+      renameSync(partial, newBackupFile(dir, kind, new Date()));
+    } catch (error) {
+      try {
+        rmSync(partial, { force: true });
+      } catch {
+        // The first failure says more.
+      }
+      throw new HttpError(500, 'backup_failed', `Could not make the backup: ${(error as Error).message}`);
+    }
+    pruneBackups(dataDir, kind, keep, spare);
+  }
+
+  /** Runs with an agent at work or waiting for an answer, and those whose checks or merge go on. */
+  private activeRuns(): number {
+    const ids = this.db
+      .select({ id: runs.id })
+      .from(runs)
+      .where(
+        and(
+          isNull(runs.endedAt),
+          notInArray(runs.state, ['queued', 'done', 'failed']),
+          or(notInArray(runs.state, ['rate_limited']), isNotNull(runs.ptydSessionId)),
+        ),
+      )
+      .all()
+      .map((r) => r.id);
+    const checking = Object.keys(getSetting<Record<string, unknown>>(this.db, PENDING_PIPELINES_KEY) ?? {});
+    return new Set([...ids, ...checking]).size;
+  }
+
+  private assertIdle(): void {
+    const count = this.activeRuns();
+    if (count === 0) return;
+    throw conflict(
+      count === 1
+        ? `${count} task is still running. Wait for it or stop it, then restore the backup.`
+        : `${count} tasks are still running. Wait for them or stop them, then restore the backup.`,
+      'runs_active',
+    );
+  }
+
+  /** Agents that finished and sit at their prompt: the restored database may not know their runs. */
+  private async closeIdleSessions(): Promise<void> {
+    if (this.ptyd.status !== 'connected') return;
+    const idle = this.db
+      .select({ session: runs.ptydSessionId })
+      .from(runs)
+      .where(isNotNull(runs.ptydSessionId))
+      .all();
+    for (const { session } of idle) {
+      await this.ptyd
+        .get()
+        .remove(session!)
+        .catch(() => undefined);
+    }
+  }
+}

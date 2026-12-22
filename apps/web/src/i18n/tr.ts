@@ -3041,6 +3041,63 @@ const tr: Catalog = {
   'run {id}': 'çalıştırma {id}',
   '{first} and {second}': '{first} ve {second}',
   '{count} personas': '{count} rol',
+  'Made by you': 'Sizin aldığınız',
+  Scheduled: 'Zamanlanmış',
+  'Before a restore': 'Geri yüklemeden önce',
+  'Before an update': 'Güncellemeden önce',
+  'Time of the backup': 'Yedekleme saati',
+  'Back up automatically': 'Otomatik yedekle',
+  'Next: {time} ({timeZone}).': 'Sıradaki: {time} ({timeZone}).',
+  'Emberline makes no backups by itself.': 'Emberline kendiliğinden yedek almaz.',
+  'Every day': 'Her gün',
+  'Every week': 'Her hafta',
+  'Day of the backup': 'Yedekleme günü',
+  'Scheduled backups to keep': 'Saklanacak zamanlanmış yedek sayısı',
+  'Older ones are deleted. Backups you make yourself do not count.':
+    'Daha eskileri silinir. Kendi aldığınız yedekler sayılmaz.',
+  'The scheduled backup of {time} failed: {error}':
+    '{time} tarihli zamanlanmış yedekleme başarısız oldu: {error}',
+  'Could not load the backups': 'Yedekler yüklenemedi',
+  'Loading the backups…': 'Yedekler yükleniyor…',
+  'Backup made.': 'Yedek alındı.',
+  'Delete the backup of {time}? It cannot be brought back.':
+    '{time} tarihli yedek silinsin mi? Geri getirilemez.',
+  'Backup deleted.': 'Yedek silindi.',
+  'A backup holds your projects, tasks, runs, reviews and settings. Code and git history are not in it. Backups are stored beside the live data, so download one now and then.':
+    'Yedekte projeleriniz, görevleriniz, çalıştırmalarınız, incelemeleriniz ve ayarlarınız bulunur. Kod ve git geçmişi yedeğe girmez. Yedekler canlı verilerin yanında durur; bu yüzden arada bir tanesini indirin.',
+  'Back up now': 'Şimdi yedekle',
+  'The newest {count} backups you make are kept.': 'Aldığınız en yeni {count} yedek saklanır.',
+  'Saved tokens and keys are encrypted in a backup. Restoring them needs the same secrets key, which is not in the backup: keep a copy of /data/secrets.key somewhere else.':
+    "Kayıtlı token'lar ve anahtarlar yedekte şifrelidir. Geri yüklemek için aynı gizli anahtar gerekir ve bu anahtar yedekte yoktur: /data/secrets.key dosyasının bir kopyasını başka bir yerde saklayın.",
+  'Secrets key': 'Gizli anahtar',
+  'One moment…': 'Bir dakika…',
+  'Last restored on {time}, from the backup of {backupTime}.':
+    'Son geri yükleme: {time}, {backupTime} tarihli yedekten.',
+  'There are no backups yet.': 'Henüz yedek yok.',
+  'Restore the backup of {time}': '{time} tarihli yedeği geri yükle',
+  'Restore…': 'Geri yükle…',
+  'More for the backup of {time}': '{time} tarihli yedek için diğer işlemler',
+  'Emberline restarts with the backup. This page loads again by itself.':
+    'Emberline yedekle yeniden başlıyor. Bu sayfa kendiliğinden yeniden yüklenir.',
+  'Emberline has not come back yet. If it stays away, start its core container again. The restore finishes when it starts.':
+    'Emberline henüz geri gelmedi. Gelmezse core konteynerini yeniden başlatın. Geri yükleme, başladığında tamamlanır.',
+  'Projects, tasks, runs, reviews and settings go back to how they were then. What came after is gone from Emberline, but a backup of the present state is made first.':
+    "Projeler, görevler, çalıştırmalar, incelemeler ve ayarlar o zamanki haline döner. Sonradan eklenenler Emberline'dan silinir, ama önce şimdiki durumun yedeği alınır.",
+  'Code, branches and commits stay as they are now.': "Kod, dallar ve commit'ler şimdiki gibi kalır.",
+  'Tasks that were running or queued then are stopped, and no project starts ready tasks automatically until you turn that on again.':
+    'O sırada çalışan ya da sırada bekleyen görevler durdurulur ve siz yeniden açana kadar hiçbir proje hazır görevleri otomatik başlatmaz.',
+  'Your password and the backup schedule stay, and you stay signed in.':
+    'Parolanız ve yedekleme zamanlaması değişmez, oturumunuz açık kalır.',
+  'Emberline is away for a moment while it restarts.':
+    'Emberline yeniden başlarken kısa bir süre erişilemez.',
+  '{count} task is still running. Wait for it or stop it first.':
+    '{count} görev hâlâ çalışıyor. Önce bitmesini bekleyin ya da durdurun.',
+  '{count} tasks are still running. Wait for them or stop them first.':
+    '{count} görev hâlâ çalışıyor. Önce bitmelerini bekleyin ya da durdurun.',
+  'Restoring…': 'Geri yükleniyor…',
+  'Restore this backup': 'Bu yedeği geri yükle',
+  'schedule daily weekly snapshot': 'zamanla günlük haftalık anlık görüntü',
+  'restore download database export': 'geri yükle indir veritabanı dışa aktar',
 };
 
 export default tr;

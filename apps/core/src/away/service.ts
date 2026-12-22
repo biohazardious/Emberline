@@ -7,7 +7,7 @@ export const AWAY_AFTER_MS = 30 * 60_000;
 /** The last sign of a person is stored at most this often. */
 const STORE_EVERY_MS = 60_000;
 
-const AWAY_KEY = 'away.state';
+export const AWAY_KEY = 'away.state';
 
 interface Stored {
   /** The last sign of a person, on any device (ms). */

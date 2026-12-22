@@ -884,7 +884,9 @@ await scenario('responsive: 390px viewport has no horizontal overflow', async (p
     `${own}/code?view=browser`,
     `${own}/git`,
     `${own}/settings`,
-    ...['general', 'providers', 'local-models', 'quota', 'autopilot', 'git', 'notifications'].map(settings),
+    ...['general', 'providers', 'local-models', 'quota', 'autopilot', 'git', 'notifications', 'backups'].map(
+      settings,
+    ),
     ...['checks', 'routing', 'mcp_plugins', 'sdks', 'docker'].map(settings),
   ];
   for (const p of paths) {

@@ -1,0 +1,357 @@
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import type { BackupsResponse } from '@emberline/protocol';
+import Database from 'better-sqlite3';
+import { eq } from 'drizzle-orm';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AWAY_KEY } from './away/service.js';
+import { applyPendingRestore, PENDING_FILE } from './backups/restore.js';
+import { BackupService } from './backups/service.js';
+import { getSetting, openDb, type OpenedDb, setSetting } from './db/index.js';
+import { projects, runEvents, runs, scheduledJobs, sessions } from './db/schema.js';
+import { PtydBridge } from './ptyd-bridge.js';
+import { PENDING_PIPELINES_KEY } from './runs/attention.js';
+import { installedSecretsKey, installSecretsKey } from './secrets/box.js';
+import { rmTemp } from './test-rm.js';
+import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
+import { ACTIVE_CHAINS_KEY, AUTO_START_KEY } from './tickets/service.js';
+
+let dir: string;
+let live: OpenedDb;
+let restart: ReturnType<typeof vi.fn<() => void>>;
+let service: BackupService;
+
+const serve = () =>
+  new BackupService(live.db, new PtydBridge(path.join(dir, 'none.sock')), {
+    dataDir: dir,
+    timeZone: 'Europe/Istanbul',
+    manualKeep: 2,
+    restart,
+  });
+
+beforeEach(() => {
+  dir = mkdtempSync(path.join(tmpdir(), 'backups-'));
+  live = openDb(path.join(dir, 'emberline.db'));
+  restart = vi.fn<() => void>();
+  service = serve();
+});
+afterEach(() => {
+  vi.useRealTimers();
+  live.close();
+  rmTemp(dir);
+});
+
+const addProject = (id: string) =>
+  live.db
+    .insert(projects)
+    .values({ id, slug: id, name: id, path: `/workspaces/${id}`, createdAt: new Date() } as never)
+    .run();
+const addRun = (id: string, state: string, more: Partial<typeof runs.$inferInsert> = {}) =>
+  live.db
+    .insert(runs)
+    .values({
+      id,
+      projectId: 'p',
+      agent: 'claude',
+      state,
+      worktreePath: '/w',
+      hookTokenHash: 'x',
+      stateChangedAt: new Date(),
+      createdAt: new Date(),
+      ...more,
+    })
+    .run();
+const projectIds = () =>
+  live.db
+    .select()
+    .from(projects)
+    .all()
+    .map((p) => p.id);
+/** What a restart does: close, swap in what was prepared, open again. */
+const reopen = () => {
+  live.close();
+  const applied = applyPendingRestore(dir);
+  live = openDb(path.join(dir, 'emberline.db'));
+  service = serve();
+  return applied;
+};
+
+describe('making backups', () => {
+  it('copies the live database into one plain file and keeps the newest made by hand', async () => {
+    addProject('p');
+    for (let i = 0; i < 3; i++) await service.create();
+    const { backups } = service.get();
+    expect(backups.map((b) => b.kind)).toEqual(['manual', 'manual']);
+    expect(new Set(readdirSync(path.join(dir, 'backups')))).toEqual(new Set(backups.map((b) => b.name)));
+    const file = path.join(dir, 'backups', backups[0]!.name);
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    const copy = new Database(file, { readonly: true });
+    expect(copy.pragma('journal_mode', { simple: true })).toBe('delete');
+    expect(copy.prepare('select id from projects').all()).toEqual([{ id: 'p' }]);
+    copy.close();
+  });
+
+  it('lists the snapshots from before an update, and no other file', () => {
+    writeFileSync(path.join(dir, 'emberline.db.pre-migration-1766400000000.bak'), 'x');
+    mkdirSync(path.join(dir, 'backups'));
+    for (const name of ['notes.txt', 'emberline-20261340T100000Z.db', 'backup.partial']) {
+      writeFileSync(path.join(dir, 'backups', name), 'x');
+    }
+    expect(service.get().backups).toEqual([
+      {
+        name: 'emberline.db.pre-migration-1766400000000.bak',
+        kind: 'before_update',
+        createdAt: new Date(1766400000000).toISOString(),
+        sizeBytes: 1,
+      },
+    ]);
+  });
+
+  it('deletes only a backup, never another file of the data folder', async () => {
+    await service.create();
+    await expect(service.remove('../emberline.db')).rejects.toMatchObject({ statusCode: 404 });
+    await expect(service.remove('emberline.db')).rejects.toMatchObject({ statusCode: 404 });
+    expect((await service.remove(service.get().backups[0]!.name)).backups).toEqual([]);
+  });
+});
+
+describe('the schedule', () => {
+  const at = (iso: string) => new Date(iso);
+
+  it("is off at first, then due at the chosen time in the server's zone", () => {
+    expect(service.get()).toMatchObject({ schedule: { every: 'off' }, nextAt: null });
+    const day = service.updateSchedule({ every: 'day', time: '03:00' }, at('2026-12-22T10:00:00Z'));
+    expect(day.nextAt).toBe('2026-12-23T00:00:00.000Z');
+    const week = service.updateSchedule({ every: 'week', weekday: 0 }, at('2026-12-22T10:00:00Z'));
+    expect(week.nextAt).toBe('2026-12-27T00:00:00.000Z');
+    expect(() => service.updateSchedule({ time: '25:00' })).toThrow();
+  });
+
+  it('makes a missed one once, and deletes only scheduled backups beyond the number kept', async () => {
+    await service.create();
+    service.updateSchedule({ every: 'day', time: '03:00', keep: 1 }, at('2026-12-20T10:00:00Z'));
+    await service.tick(at('2026-12-20T12:00:00Z'));
+    expect(service.get().backups).toHaveLength(1);
+    await service.tick(at('2026-12-22T12:00:00Z'));
+    await service.tick(at('2026-12-22T12:01:00Z'));
+    expect(service.get().nextAt).toBe('2026-12-23T00:00:00.000Z');
+    await service.tick(at('2026-12-23T00:00:30Z'));
+    expect(
+      service
+        .get()
+        .backups.map((b) => b.kind)
+        .sort(),
+    ).toEqual(['manual', 'scheduled']);
+  });
+
+  it('says why the last one failed until one succeeds', async () => {
+    service.updateSchedule({ every: 'day' }, at('2026-12-20T10:00:00Z'));
+    const inTheWay = path.join(dir, 'backups', 'backup.partial');
+    mkdirSync(path.join(inTheWay, 'x'), { recursive: true });
+    await service.tick(at('2026-12-22T12:00:00Z'));
+    expect(service.get().lastError?.message).toMatch(/^Could not make the backup: /);
+    rmTemp(inTheWay);
+    await service.tick(at('2026-12-23T12:00:00Z'));
+    expect(service.get().lastError).toBeNull();
+  });
+});
+
+describe('restoring', () => {
+  it('brings the backup back at the next start, after a backup of the state before it', async () => {
+    addProject('old');
+    await service.create();
+    const [backup] = service.get().backups;
+    addProject('new');
+    const { at } = await service.restore(backup!.name);
+    expect(restart).toHaveBeenCalledOnce();
+    // Nothing changes until core starts again.
+    expect(projectIds()).toEqual(['old', 'new']);
+    await expect(service.create()).rejects.toMatchObject({ code: 'backup_busy' });
+
+    expect(reopen()).toBe(true);
+    expect(projectIds()).toEqual(['old']);
+    const after = service.get();
+    expect(after.lastRestore).toEqual({ at, backupCreatedAt: backup!.createdAt });
+    const before = after.backups.find((b) => b.kind === 'before_restore')!;
+    await service.restore(before.name);
+    reopen();
+    expect(projectIds()).toEqual(['old', 'new']);
+    expect(applyPendingRestore(dir)).toBe(false);
+  });
+
+  it('keeps the password, the sign-ins and the schedule of today', async () => {
+    const signIn = (id: string) =>
+      live.db
+        .insert(sessions)
+        .values({ id, createdAt: new Date(), expiresAt: new Date(Date.now() + 60_000) } as never)
+        .run();
+    setSetting(live.db, 'auth.passwordHash', 'old password');
+    signIn('revoked since');
+    setSetting(live.db, AWAY_KEY, { activeAt: 1, away: null });
+    await service.create();
+    setSetting(live.db, 'auth.passwordHash', 'new password');
+    live.db.delete(sessions).run();
+    signIn('today');
+    setSetting(live.db, AWAY_KEY, { activeAt: 2, away: null });
+    service.updateSchedule({ every: 'day' });
+    await service.restore(service.get().backups[0]!.name);
+    reopen();
+    expect(getSetting(live.db, 'auth.passwordHash')).toBe('new password');
+    expect(live.db.select().from(sessions).all()).toMatchObject([{ id: 'today' }]);
+    expect(service.get().schedule.every).toBe('day');
+    expect(getSetting(live.db, AWAY_KEY)).toEqual({ activeAt: 2, away: null });
+  });
+
+  it('starts nothing that was under way when the backup was made', async () => {
+    addProject('p');
+    addRun('queued', 'queued');
+    addRun('working', 'working', { ptydSessionId: 's' });
+    addRun('limited', 'rate_limited', { endedAt: new Date() });
+    addRun('finished', 'done', { endedAt: new Date() });
+    setSetting(live.db, ACTIVE_CHAINS_KEY, ['p']);
+    setSetting(live.db, AUTO_START_KEY, ['p']);
+    setSetting(live.db, PENDING_PIPELINES_KEY, { finished: { finalizing: true } });
+    live.db
+      .insert(scheduledJobs)
+      .values({
+        id: 'j',
+        projectId: 'p',
+        name: 'nightly',
+        cronExpr: '0 2 * * *',
+        prompt: 'x',
+        nextRunAt: new Date('2026-01-01T00:00:00Z'),
+        createdAt: new Date(),
+      } as never)
+      .run();
+    await service.create();
+    live.db.update(runs).set({ state: 'done', endedAt: new Date(), ptydSessionId: null }).run();
+    setSetting(live.db, PENDING_PIPELINES_KEY, {});
+    await service.restore(service.get().backups[0]!.name);
+    reopen();
+    const states = live.db.select().from(runs).all();
+    expect(Object.fromEntries(states.map((r) => [r.id, r.state]))).toEqual({
+      queued: 'failed',
+      working: 'failed',
+      limited: 'failed',
+      finished: 'done',
+    });
+    for (const run of states.filter((r) => r.state === 'failed')) {
+      expect(run).toMatchObject({
+        cancelledAt: expect.any(Date),
+        endedAt: expect.any(Date),
+        ptydSessionId: null,
+      });
+    }
+    expect(live.db.select().from(runEvents).where(eq(runEvents.runId, 'queued')).all().at(-1)).toMatchObject({
+      type: 'cancelled',
+      payload: { reason: 'backup_restored' },
+    });
+    expect(getSetting(live.db, ACTIVE_CHAINS_KEY)).toEqual([]);
+    expect(getSetting(live.db, AUTO_START_KEY)).toEqual([]);
+    expect(getSetting(live.db, PENDING_PIPELINES_KEY)).toEqual({});
+    expect(live.db.select().from(scheduledJobs).get()!.nextRunAt.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it('waits until no task is worked on', async () => {
+    addProject('p');
+    await service.create();
+    const [backup] = service.get().backups;
+    addRun('r', 'working', { ptydSessionId: 's' });
+    expect(service.get().activeRuns).toBe(1);
+    await expect(service.restore(backup!.name)).rejects.toMatchObject({ code: 'runs_active' });
+    live.db.update(runs).set({ state: 'done', endedAt: new Date() }).run();
+    // Its merge still goes on.
+    setSetting(live.db, PENDING_PIPELINES_KEY, { r: { finalizing: true } });
+    await expect(service.restore(backup!.name)).rejects.toMatchObject({ code: 'runs_active' });
+    expect(restart).not.toHaveBeenCalled();
+  });
+
+  it('refuses what it cannot restore, leaves no trace and works again afterwards', async () => {
+    await service.create();
+    const [good] = service.get().backups;
+    const folder = path.join(dir, 'backups');
+    writeFileSync(path.join(folder, 'emberline-20200101T000000Z.db'), 'not a database'.repeat(100));
+    const newer = path.join(folder, 'emberline-20200102T000000Z.db');
+    copyFileSync(path.join(folder, good!.name), newer);
+    const sqlite = new Database(newer);
+    sqlite.prepare('insert into __drizzle_migrations (hash, created_at) values (?, ?)').run('x', 9e12);
+    sqlite.close();
+    new Database(path.join(folder, 'emberline-20200103T000000Z.db')).exec('create table t (a)').close();
+
+    for (const [name, code] of [
+      ['emberline-20200101T000000Z.db', 'backup_damaged'],
+      ['emberline-20200102T000000Z.db', 'backup_newer'],
+      ['emberline-20200103T000000Z.db', 'backup_damaged'],
+    ]) {
+      await expect(service.restore(name!), name).rejects.toMatchObject({ code });
+    }
+    expect(existsSync(path.join(dir, PENDING_FILE))).toBe(false);
+    expect(readdirSync(dir)).not.toContain('restore-staging');
+    expect(restart).not.toHaveBeenCalled();
+    await service.restore(good!.name);
+    expect(restart).toHaveBeenCalledOnce();
+  });
+
+  it('refuses a backup whose secrets another key sealed', async () => {
+    setSetting(live.db, 'updates.config', { githubToken: 'ghp_x' });
+    await service.create();
+    const key = installedSecretsKey();
+    try {
+      installSecretsKey(randomBytes(32));
+      await expect(service.restore(service.get().backups[0]!.name)).rejects.toMatchObject({
+        code: 'backup_other_key',
+      });
+    } finally {
+      installSecretsKey(key);
+    }
+  });
+
+  it('drops the write-ahead log of the replaced database', () => {
+    writeFileSync(path.join(dir, PENDING_FILE), 'restored');
+    writeFileSync(path.join(dir, 'emberline.db-wal'), 'old');
+    expect(applyPendingRestore(dir)).toBe(true);
+    expect(existsSync(path.join(dir, 'emberline.db-wal'))).toBe(false);
+    live.close();
+    rmTemp(path.join(dir, 'emberline.db'));
+    live = openDb(path.join(dir, 'emberline.db'));
+  });
+});
+
+describe('the backup routes', () => {
+  let t: TestApp;
+  afterEach(async () => {
+    await t.close();
+  });
+
+  it('make a backup and hand it out through a link that needs the session key to get', async () => {
+    t = await createTestApp();
+    const cookie = await setupAndLogin(t.app);
+    const headers = authHeaders(cookie);
+    const made = await t.app.inject({ method: 'POST', url: '/api/backups', headers });
+    const [backup] = made.json<BackupsResponse>().backups;
+    const link = await t.app.inject({
+      method: 'POST',
+      url: `/api/backups/${backup!.name}/download-link`,
+      headers,
+    });
+    const { url } = link.json<{ url: string }>();
+    const file = await t.app.inject({ url, headers: { cookie } });
+    expect(file.headers['content-disposition']).toBe(`attachment; filename="${backup!.name}"`);
+    expect(file.rawPayload.subarray(0, 15).toString()).toBe('SQLite format 3');
+    expect(file.rawPayload).toHaveLength(backup!.sizeBytes);
+    expect((await t.app.inject({ url })).statusCode).toBe(401);
+    expect((await t.app.inject({ url: '/api/backups/download/other', headers: { cookie } })).statusCode).toBe(
+      404,
+    );
+  });
+});

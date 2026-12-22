@@ -14,6 +14,8 @@ import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyServerO
 import { z } from 'zod';
 import { registerAuth } from './auth/plugin.js';
 import type { CoreConfig } from './config.js';
+import { manualKeep } from './backups/files.js';
+import { BackupService } from './backups/service.js';
 import { CronService } from './cron/service.js';
 import type { Db } from './db/index.js';
 import { installErrorHandler, RUNNER_NOT_ANSWERING } from './errors.js';
@@ -30,6 +32,7 @@ import { registerOpsRoutes } from './ops.js';
 import { opsBridgeOf, type PtydBridge, type RunnerStartProblem } from './ptyd-bridge.js';
 import { KeepMainPushed } from './repository/keep-pushed.js';
 import { RepositoryService } from './repository/service.js';
+import { registerBackupRoutes } from './routes/backups.js';
 import { registerContainerPreviewRoutes } from './routes/container-preview.js';
 import { registerCronRoutes } from './routes/cron.js';
 import { registerDockerRoutes } from './routes/docker.js';
@@ -79,6 +82,8 @@ export const VERSION = z
   .object({ version: z.string() })
   .parse(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))).version;
 
+const RESTART_DELAY_MS = 300;
+
 export interface CoreDeps {
   config: CoreConfig;
   db: Db;
@@ -117,6 +122,8 @@ export interface CoreDeps {
   mainPush?: KeepMainPushed;
   /** Asks a model server from the runner; the tests replace it. */
   probeEndpoint?: typeof probeEndpoint;
+  /** Stops core so that its container starts it again, after a restore; nothing when omitted. */
+  restart?: () => void;
 }
 
 /** Fastify's request serializer, with a git gateway capability in the URL redacted (see `requestUrlForLog`). */
@@ -209,6 +216,14 @@ export async function buildServer(
   const forge = deps.forge ?? new ForgeService(deps.db, deps.runs);
   void forge.accounts.start((message) => app.log.warn(message));
   const cron = new CronService(deps.db, deps.runs, deps.scheduler, deps.config.timeZone);
+  const backups = new BackupService(deps.db, deps.ptyd, {
+    dataDir: deps.config.dataDir,
+    timeZone: deps.config.timeZone,
+    manualKeep: manualKeep(),
+    // Once the answer to the request that asked for it is out.
+    restart: () => void setTimeout(() => deps.restart?.(), RESTART_DELAY_MS),
+    log: (message, err) => app.log.error({ err }, message),
+  });
   const updates = new UpdateService(deps.db, { version: VERSION });
   const issueSync =
     deps.issueSync ??
@@ -277,6 +292,7 @@ export async function buildServer(
   notifications.start();
   review.start();
   updates.start();
+  backups.start();
   issueSync.start();
   // After a merge into main, a running main container preview is rebuilt on its port.
   postMerge.registerPostMergeStep('refresh main preview', ({ projectId }) =>
@@ -333,6 +349,7 @@ export async function buildServer(
     notifications.stop();
     review.stop();
     updates.stop();
+    backups.stop();
     await issueSync.stop();
     await postMerge.stop();
     await mainPush.stop();
@@ -402,6 +419,7 @@ export async function buildServer(
   registerIssueRoutes(app, new IssueImportService(deps.db, deps.tickets, forge, issueSync), issueSync);
   registerCronRoutes(app, cron);
   registerUpdateRoutes(app, updates);
+  registerBackupRoutes(app, backups);
   registerNoticeRoutes(app, notices);
   registerAwayRoutes(app, away);
   registerSearchRoutes(app, deps.db);
