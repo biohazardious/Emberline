@@ -560,7 +560,12 @@ await scenario(
   async (page) => {
     const cdp = await page.context().newCDPSession(page);
     assert.deepEqual((await cdp.send('Page.getAppManifest')).errors, []);
-    assert.deepEqual((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors, []);
+    // A test's browser context counts as a private window; nothing else may keep it from installing.
+    const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors');
+    assert.deepEqual(
+      installabilityErrors.filter((e) => e.errorId !== 'in-incognito'),
+      [],
+    );
 
     await page.goto(`${origin(page)}/settings?tab=notifications`);
     await page.getByRole('switch', { name: 'Notify this browser' }).waitFor();
