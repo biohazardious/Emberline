@@ -4,6 +4,7 @@ import { api, errorMessage } from '../../api';
 import { useFactorySettings } from '../../hooks/useFactorySettings';
 import type { SettingsTab } from './sections';
 import { isMcpDraftDirty, type McpDraft, samePersonaRoutes } from './settingsDraft';
+import { t } from '../../i18n';
 
 /** What is edited as a whole and saved with a button; null while nothing is changed. */
 export interface SettingsDrafts {
@@ -49,7 +50,7 @@ export function useSettingsForm() {
         const saved = await api<FactorySettings>('/api/factory/settings', 'PATCH', patch);
         // Pressed again meanwhile: the answer to the later one decides.
         if (mine === lastSave.current) setData(saved);
-        setNotice('Saved.');
+        setNotice(t('Saved.'));
         return true;
       } catch (e) {
         put(flipped.map(([key, value]) => [key, !value]));

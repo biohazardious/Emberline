@@ -25,20 +25,21 @@ import { useApi } from '../../hooks/useApi';
 import { taskPath, runPath } from '../../projectPaths';
 import { timeAgo } from '../../time';
 import './builds.css';
+import { t } from '../../i18n';
 
 /** Shows a build output's origin: the ticket (opens the board drawer), else the run, else "run removed". */
 function Origin({ output, projectId }: { output: ProjectBuildOutput; projectId: string }) {
   if (output.ticketId) {
     return (
       <Link href={taskPath(projectId, output.ticketId)} className="mono builds-origin">
-        {output.ticketKey ?? output.ticketTitle ?? 'ticket'}
+        {output.ticketKey ?? output.ticketTitle ?? t('ticket')}
       </Link>
     );
   }
-  if (!output.runExists) return <span className="muted small">run removed</span>;
+  if (!output.runExists) return <span className="muted small">{t('run removed')}</span>;
   return (
     <Link href={runPath(output.runId, 'changes')} className="mono builds-origin">
-      run {output.runId.slice(0, 8)}
+      {t('run {runId}', { runId: output.runId.slice(0, 8) })}
     </Link>
   );
 }
@@ -58,23 +59,23 @@ function RowActions({
   onPin: () => void;
   onDelete: () => void;
 }) {
-  const where = outputPath(output).where === 'host' ? 'on host' : 'in container';
+  const where = outputPath(output).where === 'host' ? t('on host') : t('in container');
   return (
     <div className="builds-actions">
       <a
         className="btn btn-sm"
-        aria-label={`Download ${output.name}`}
+        aria-label={t('Download {name}', { name: output.name })}
         href={`/api/build-outputs/${output.id}/download`}
         download={output.name}
       >
-        <Download className="icon" aria-hidden="true" /> Download
+        <Download className="icon" aria-hidden="true" /> {t('Download')}
       </a>
       <MoreMenu
-        ariaLabel={`More actions for ${output.name}`}
+        ariaLabel={t('More actions for {name}', { name: output.name })}
         items={[
           {
             id: 'pin',
-            label: output.pinned ? 'Unpin' : 'Pin',
+            label: output.pinned ? t('Unpin') : t('Pin'),
             icon: output.pinned ? (
               <PinOff className="icon" aria-hidden="true" />
             ) : (
@@ -85,7 +86,7 @@ function RowActions({
           },
           {
             id: 'copy',
-            label: copied ? 'Copied path' : `Copy path (${where})`,
+            label: copied ? t('Copied path') : t('Copy path ({where})', { where }),
             icon: copied ? (
               <Check className="icon" aria-hidden="true" />
             ) : (
@@ -95,7 +96,7 @@ function RowActions({
           },
           {
             id: 'delete',
-            label: 'Delete',
+            label: t('Delete'),
             icon: <Trash2 className="icon" aria-hidden="true" />,
             danger: true,
             disabled: busy,
@@ -188,7 +189,7 @@ export function BuildsView({ projectId }: { projectId: string }) {
   return (
     <div className="page-fill builds-page">
       <PageHeader
-        title="Builds"
+        title={t('Builds')}
         actions={
           <button
             type="button"
@@ -197,37 +198,41 @@ export function BuildsView({ projectId }: { projectId: string }) {
             onClick={() => void collect()}
           >
             <RefreshCw className={`icon${collecting ? ' icon-spin' : ''}`} aria-hidden="true" />{' '}
-            {collecting ? 'Collecting…' : 'Collect now'}
+            {collecting ? t('Collecting…') : t('Collect now')}
           </button>
         }
       />
 
       {data && (
-        <section className="panel builds-usage" aria-label="Archive usage">
+        <section className="panel builds-usage" aria-label={t('Archive usage')}>
           <div className="builds-meter-line">
             <strong className="mono">{usageText(data.usedBytes, data.quotaBytes)}</strong>
             <progress
               className={`builds-meter${fraction >= 0.9 ? ' warn' : ''}`}
               max={100}
               value={Math.round(fraction * 100)}
-              aria-label="Archive usage"
+              aria-label={t('Archive usage')}
             />
-            {quotaFull && <span className="badge badge-bad">quota full</span>}
-            <HelpHint topic="output retention">
+            {quotaFull && <span className="badge badge-bad">{t('quota full')}</span>}
+            <HelpHint topic={t('output retention')}>
               <div className="builds-help-copy">
                 <p>
-                  Archived build outputs survive worktree cleanup. When the archive reaches its quota, the
-                  oldest unpinned files are evicted first; pinned files are kept until you unpin or delete
-                  them.
+                  {t(
+                    'Archived build outputs survive worktree cleanup. When the archive reaches its quota, the oldest unpinned files are evicted first; pinned files are kept until you unpin or delete them.',
+                  )}
                 </p>
                 <p>
-                  {data.hostArchiveDir ? 'Host archive: ' : 'Container archive: '}
+                  {data.hostArchiveDir ? t('Host archive: ') : t('Container archive: ')}
                   <code className="mono">{data.hostArchiveDir ?? data.archiveDir}</code>
                 </p>
                 {last && !collecting && (
                   <p>
-                    Last collect {timeAgo(last.finishedAt)}: {last.archived} archived, {last.skipped}{' '}
-                    unchanged, {last.failed} failed.
+                    {t('Last collect {timeAgo}: {archived} archived, {skipped} unchanged, {failed} failed.', {
+                      timeAgo: timeAgo(last.finishedAt),
+                      archived: last.archived,
+                      skipped: last.skipped,
+                      failed: last.failed,
+                    })}
                   </p>
                 )}
               </div>
@@ -235,14 +240,14 @@ export function BuildsView({ projectId }: { projectId: string }) {
           </div>
           {quotaFull && (
             <p className="muted small">
-              Pinned outputs fill the quota. Unpin or delete files, or raise the quota in Settings.
+              {t('Pinned outputs fill the quota. Unpin or delete files, or raise the quota in Settings.')}
             </p>
           )}
         </section>
       )}
 
       {Boolean(loadError) && (
-        <ViewErrorBanner label="Could not load the builds" error={loadError} onRetry={refresh} />
+        <ViewErrorBanner label={t('Could not load the builds')} error={loadError} onRetry={refresh} />
       )}
       {error && (
         <div className="banner banner-error" role="alert">
@@ -256,38 +261,39 @@ export function BuildsView({ projectId }: { projectId: string }) {
         <div className="builds-filters">
           {runFilter && (
             <button type="button" className="chip-btn chip-on" onClick={() => setRunFilter(null)}>
-              Only one run <X className="icon" aria-hidden="true" />
-              <span className="sr-only">Clear the run filter</span>
+              {t('Only one run')} <X className="icon" aria-hidden="true" />
+              <span className="sr-only">{t('Clear the run filter')}</span>
             </button>
           )}
           <SearchInput
             className="builds-search"
-            ariaLabel="Filter builds"
-            placeholder="Filter by name, kind or task"
+            ariaLabel={t('Filter builds')}
+            placeholder={t('Filter by name, kind or task')}
             value={query}
             onChange={setQuery}
           />
         </div>
       )}
 
-      {loading && !data && !loadError && <ViewLoadingState label="Loading the builds…" />}
+      {loading && !data && !loadError && <ViewLoadingState label={t('Loading the builds…')} />}
 
       {data && total === 0 && (
         <div className="builds-empty">
           <Package className="icon" aria-hidden="true" />
           <p>
-            <strong>No builds yet.</strong>
+            <strong>{t('No builds yet.')}</strong>
           </p>
           <p className="muted small">
-            APKs, installers and firmware that a run builds are kept here when it finishes. Collect now looks
-            in the worktrees of runs that still work.
+            {t(
+              'APKs, installers and firmware that a run builds are kept here when it finishes. Collect now looks in the worktrees of runs that still work.',
+            )}
           </p>
         </div>
       )}
 
       {total > 0 && outputs.length === 0 && (
         <div className="empty">
-          <p>No build matches the filter.</p>
+          <p>{t('No build matches the filter.')}</p>
           <button
             type="button"
             className="btn btn-sm"
@@ -296,7 +302,7 @@ export function BuildsView({ projectId }: { projectId: string }) {
               setRunFilter(null);
             }}
           >
-            Clear filter
+            {t('Clear filter')}
           </button>
         </div>
       )}
@@ -305,13 +311,13 @@ export function BuildsView({ projectId }: { projectId: string }) {
         <table className="builds-table">
           <thead>
             <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Kind</th>
-              <th scope="col">Size</th>
-              <th scope="col">Date</th>
-              <th scope="col">Pinned</th>
+              <th scope="col">{t('Name')}</th>
+              <th scope="col">{t('Kind')}</th>
+              <th scope="col">{t('Size')}</th>
+              <th scope="col">{t('Date')}</th>
+              <th scope="col">{t('Pinned')}</th>
               <th scope="col">
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{t('Actions')}</span>
               </th>
             </tr>
           </thead>
@@ -329,7 +335,7 @@ export function BuildsView({ projectId }: { projectId: string }) {
                 <td className="muted small mono">{timeAgo(o.archivedAt)}</td>
                 <td>
                   {o.pinned ? (
-                    <span className="badge badge-ok">pinned</span>
+                    <span className="badge badge-ok">{t('pinned')}</span>
                   ) : (
                     <span className="muted">—</span>
                   )}

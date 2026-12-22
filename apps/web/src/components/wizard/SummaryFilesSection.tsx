@@ -4,7 +4,7 @@ import {
   IGNORED_FILE_NOTE,
   type ProjectPreviewResponse,
 } from '@emberline/protocol';
-import { type Dispatch, type KeyboardEvent, useRef, useState } from 'react';
+import { Fragment, type Dispatch, type KeyboardEvent, useRef, useState } from 'react';
 import { Disclosure } from '../ui/Disclosure';
 import { SettingRow } from '../ui/SettingRow';
 import {
@@ -17,6 +17,7 @@ import {
   worktreeYmlImportNote,
   writableFiles,
 } from './wizardLogic';
+import { t, tx } from '../../i18n';
 
 export type SummaryPreview =
   { kind: 'new'; data: ProjectPreviewResponse } | { kind: 'adopt'; data: AdoptPreviewResponse };
@@ -58,7 +59,7 @@ export function PreviewTabs({ tabs }: { tabs: { id: string; label: string; conte
   const tab = tabs[index]!;
   return (
     <div className="wizard-tabs">
-      <div role="tablist" aria-label="File previews" className="wizard-tablist">
+      <div role="tablist" aria-label={t('File previews')} className="wizard-tablist">
         {tabs.map((t, i) => (
           <button
             key={t.id}
@@ -106,6 +107,16 @@ export function SummaryFilesSection({
   const own = detect?.detected.worktreeYml ?? null;
   const writable = writableFiles(detect);
   const data = preview.preview;
+  const files = data?.kind === 'new' && (
+    <>
+      {['PROJECT.md', 'CLAUDE.md', '.emberline/worktree.yml', ...data.data.starterFiles].map((f, i) => (
+        <Fragment key={f}>
+          {i > 0 && ', '}
+          <span className="mono">{f}</span>
+        </Fragment>
+      ))}
+    </>
+  );
 
   const tabs =
     data?.kind === 'new'
@@ -122,7 +133,7 @@ export function SummaryFilesSection({
               content,
             })),
             ...(own?.content && !state.write.includes('worktreeYml')
-              ? [{ id: 'repo-worktree-yml', label: 'worktree.yml (repository)', content: own.content }]
+              ? [{ id: 'repo-worktree-yml', label: t('worktree.yml (repository)'), content: own.content }]
               : []),
           ]
         : [];
@@ -131,7 +142,7 @@ export function SummaryFilesSection({
     <>
       {imported && detect && (
         <section className="wizard-sum-group" aria-labelledby="wizard-sum-files">
-          <h4 id="wizard-sum-files">Project files</h4>
+          <h4 id="wizard-sum-files">{t('Project files')}</h4>
           <ul className="wizard-files">
             {ADOPT_FILES.map((f) => {
               const path = ADOPT_FILE_PATHS[f];
@@ -139,7 +150,7 @@ export function SummaryFilesSection({
                 return (
                   <li key={f}>
                     <span className="mono">{path}</span>{' '}
-                    <span className="muted small">in the repository, kept as is</span>
+                    <span className="muted small">{t('in the repository, kept as is')}</span>
                   </li>
                 );
               }
@@ -147,7 +158,7 @@ export function SummaryFilesSection({
                 return (
                   <li key={f}>
                     <span className="mono">{path}</span>{' '}
-                    <span className="muted small">missing; nothing to suggest</span>
+                    <span className="muted small">{t('missing; nothing to suggest')}</span>
                   </li>
                 );
               }
@@ -161,7 +172,7 @@ export function SummaryFilesSection({
                       onChange={(e) => dispatch({ type: 'write', file: f, on: e.target.checked })}
                     />
                     <span>
-                      Write this file: <span className="mono">{path}</span>
+                      {tx('Write this file: {path}', { path: <span className="mono">{path}</span> })}
                     </span>
                   </label>
                   {ignoredFile(detect, f) && (
@@ -174,14 +185,15 @@ export function SummaryFilesSection({
             })}
           </ul>
           {detect.detected.files.agentsMd && (
-            <p className="muted small">AGENTS.md is in the repository and stays as is.</p>
+            <p className="muted small">{t('AGENTS.md is in the repository and stays as is.')}</p>
           )}
 
           {own && (
             <div className="wizard-own-yml">
               <p className="small">
-                Repository <span className="mono">.emberline/worktree.yml</span> runs in every worktree once
-                approved.
+                {tx('Repository <span>.emberline/worktree.yml</span> runs in every worktree once approved.', {
+                  span: <span className="mono" />,
+                })}
               </p>
               {own.errors.length > 0 && (
                 <ul className="worktree-review-errors" role="alert">
@@ -192,12 +204,12 @@ export function SummaryFilesSection({
               )}
               {own.notCommitted && (
                 <p className="muted small">
-                  It is not committed in HEAD, so it cannot be approved: commit it and import again.
+                  {t('It is not committed in HEAD, so it cannot be approved: commit it and import again.')}
                 </p>
               )}
               {own.workingTreeDiffers && (
                 <p className="muted small">
-                  The working tree differs from HEAD; this is HEAD&apos;s version.
+                  {t("The working tree differs from HEAD; this is HEAD's version.")}
                 </p>
               )}
               {own.content !== null && (
@@ -216,7 +228,7 @@ export function SummaryFilesSection({
                   disabled={!canApproveRepoWorktreeYml(detect)}
                   onChange={(e) => dispatch({ type: 'approveWorktreeYml', on: e.target.checked })}
                 />
-                <span>Approve these commands</span>
+                <span>{t('Approve these commands')}</span>
               </label>
             </div>
           )}
@@ -224,17 +236,24 @@ export function SummaryFilesSection({
           <p className="muted small">
             {data?.kind === 'adopt'
               ? data.data.commitMessage
-                ? `Commits ticked files locally as “${data.data.commitMessage}”.`
-                : 'Nothing is written or committed.'
-              : 'Checking what would be committed…'}
+                ? t('Commits ticked files locally as “{commitMessage}”.', {
+                    commitMessage: data.data.commitMessage,
+                  })
+                : t('Nothing is written or committed.')
+              : t('Checking what would be committed…')}
           </p>
           {(worktreeYmlImportNote(state) || (data?.kind === 'adopt' && data.data.ignored.length > 0)) && (
-            <Disclosure label="Details">
+            <Disclosure label={t('Details')}>
               {worktreeYmlImportNote(state) && <p>{worktreeYmlImportNote(state)}</p>}
               {data?.kind === 'adopt' && data.data.ignored.length > 0 && (
                 <p>
-                  {data.data.ignored.join(', ')} {data.data.ignored.length === 1 ? 'is' : 'are'} ignored by
-                  .gitignore and committed anyway.
+                  {data.data.ignored.length === 1
+                    ? t('{ignored} is ignored by .gitignore and committed anyway.', {
+                        ignored: data.data.ignored.join(', '),
+                      })
+                    : t('{ignored} are ignored by .gitignore and committed anyway.', {
+                        ignored: data.data.ignored.join(', '),
+                      })}
                 </p>
               )}
             </Disclosure>
@@ -245,17 +264,13 @@ export function SummaryFilesSection({
       {!imported && data?.kind === 'new' && (
         <div className="wizard-summary-rows">
           <SettingRow
-            label="Files"
+            label={t('Files')}
             summary={
               <>
-                <span className="mono">PROJECT.md</span>, <span className="mono">CLAUDE.md</span>,{' '}
-                <span className="mono">.emberline/worktree.yml</span>
-                {data.data.starterFiles.map((f) => (
-                  <span key={f}>
-                    , <span className="mono">{f}</span>
-                  </span>
-                ))}{' '}
-                on <span className="mono">{state.defaultBranch.trim()}</span>
+                {tx('{files} on {defaultBranch}', {
+                  files,
+                  defaultBranch: <span className="mono">{state.defaultBranch.trim()}</span>,
+                })}
               </>
             }
             details={
@@ -275,16 +290,16 @@ export function SummaryFilesSection({
 
       {preview.error && (
         <p className="banner banner-error" role="alert">
-          Couldn&apos;t build the preview: {preview.error}
+          {t("Couldn't build the preview: {error}", { error: preview.error })}
         </p>
       )}
       {preview.loading && !data && (
         <p className="muted small" role="status">
-          Building the preview…
+          {t('Building the preview…')}
         </p>
       )}
       {!preview.error && tabs.length > 0 && (
-        <Disclosure label="Preview files">
+        <Disclosure label={t('Preview files')}>
           <PreviewTabs tabs={tabs} />
         </Disclosure>
       )}

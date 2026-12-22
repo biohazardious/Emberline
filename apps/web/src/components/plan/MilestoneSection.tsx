@@ -4,6 +4,7 @@ import { type FormEvent, useState } from 'react';
 import type { Plan } from '../../hooks/usePlan';
 import { MoreMenu } from '../ui/MoreMenu';
 import { PlanItemRow } from './PlanItemRow';
+import { t } from '../../i18n';
 
 export function MilestoneSection({
   projectId,
@@ -51,13 +52,15 @@ export function MilestoneSection({
             {milestone.title}
           </button>
         </h2>
-        <span className="muted plan-milestone-count">{total > 0 ? `${done} of ${total} done` : 'Empty'}</span>
+        <span className="muted plan-milestone-count">
+          {total > 0 ? t('{done} of {total} done', { done, total }) : t('Empty')}
+        </span>
         {left.length > 0 && (
           <button
             type="button"
             className="btn btn-sm"
             disabled={busy}
-            aria-label={`Start ${milestone.title}`}
+            aria-label={t('Start {title}', { title: milestone.title })}
             onClick={() =>
               void plan.sendItems(
                 milestone.id,
@@ -66,18 +69,18 @@ export function MilestoneSection({
               )
             }
           >
-            {plan.busy === milestone.id ? 'Starting…' : 'Start milestone'}
+            {plan.busy === milestone.id ? t('Starting…') : t('Start milestone')}
           </button>
         )}
         {removable && (
           <MoreMenu
             compact
-            ariaLabel={`More for ${milestone.title}`}
+            ariaLabel={t('More for {title}', { title: milestone.title })}
             items={[
               {
                 id: `plan-remove-${milestone.id}`,
-                label: 'Remove milestone',
-                description: 'Its tasks move to another one',
+                label: t('Remove milestone'),
+                description: t('Its tasks move to another one'),
                 danger: true,
                 disabled: busy,
                 onSelect: () => void plan.removeMilestone(milestone.id),
@@ -106,14 +109,14 @@ export function MilestoneSection({
           <form className="plan-add" onSubmit={(e) => void add(e)}>
             <input
               className="input"
-              aria-label={`New task in ${milestone.title}`}
-              placeholder="Add a task"
+              aria-label={t('New task in {title}', { title: milestone.title })}
+              placeholder={t('Add a task')}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
             />
             {title.trim() && (
               <button type="submit" className="btn btn-sm" disabled={busy}>
-                Add
+                {t('Add')}
               </button>
             )}
           </form>

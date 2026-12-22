@@ -5,6 +5,7 @@ import { SectionState } from '../SectionState';
 import { HelpHint } from '../ui/HelpHint';
 import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
 import { PageHeader } from '../ui/PageHeader';
+import { t, tx } from '../../i18n';
 
 export function CodeExplorerToolbar({
   projectId,
@@ -43,8 +44,8 @@ export function CodeExplorerToolbar({
         loading={projectLoading}
         error={projectError}
         onRetry={onRetryProject}
-        loadingText="Loading workspace metadata…"
-        errorPrefix="Could not load project workspace"
+        loadingText={t('Loading workspace metadata…')}
+        errorPrefix={t('Could not load project workspace')}
       />
     );
   }
@@ -52,8 +53,8 @@ export function CodeExplorerToolbar({
   const menuItems: MoreMenuItem[] = [
     {
       id: 'download-archive',
-      label: 'Download archive',
-      description: 'Export workspace as .tar.gz',
+      label: t('Download archive'),
+      description: t('Export workspace as .tar.gz'),
       icon: <Package className="icon" aria-hidden />,
       href: `/api/projects/${projectId}/export.tar.gz`,
     },
@@ -62,13 +63,18 @@ export function CodeExplorerToolbar({
   return (
     <>
       <PageHeader
-        title="Code"
+        title={t('Code')}
         icon={<FileCode2 className="icon" aria-hidden />}
         meta={
           <>
             <HelpHint topic="workspace">
-              Workspace path:{' '}
-              <span className="mono">{workspacePath ?? project?.path ?? 'No workspace path available'}</span>
+              {tx('Workspace path: {workspacePath}', {
+                workspacePath: (
+                  <span className="mono">
+                    {workspacePath ?? project?.path ?? t('No workspace path available')}
+                  </span>
+                ),
+              })}
             </HelpHint>
           </>
         }
@@ -77,25 +83,25 @@ export function CodeExplorerToolbar({
             <select
               id="code-target-select"
               className="input code-target-select"
-              aria-label="Workspace target"
+              aria-label={t('Workspace target')}
               value={targetId}
               onChange={(e) => onChangeTargetId(e.target.value)}
             >
-              <option value="main">{project?.defaultBranch ?? 'main'}</option>
+              <option value="main">{project?.defaultBranch ?? t('main')}</option>
               {projectRuns.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.title ?? r.branch} ({r.state})
                 </option>
               ))}
             </select>
-            <MoreMenu items={menuItems} ariaLabel="Workspace actions" />
+            <MoreMenu items={menuItems} ariaLabel={t('Workspace actions')} />
           </>
         }
       />
 
       {Boolean(fileListError && !hasFileListData) && (
         <ViewErrorBanner
-          label="Could not load workspace files"
+          label={t('Could not load workspace files')}
           error={fileListError}
           onRetry={onRetryFileList}
         />

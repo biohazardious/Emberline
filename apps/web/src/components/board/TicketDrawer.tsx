@@ -16,6 +16,7 @@ import type { DrawerCtx } from './boardMeta';
 import { DrawerDetailsSection } from './DrawerDetailsSection';
 import { DrawerStartSection } from './DrawerStartSection';
 import './board-ux.css';
+import { t } from '../../i18n';
 
 /** A task's own details, and starting it. What an agent did for it is on the run's page. */
 export function TicketDrawer({
@@ -111,7 +112,7 @@ export function TicketDrawer({
 
   const remove = () =>
     act('delete', async () => {
-      if (!confirm(`Delete ${ticket.key}? Its runs, branch and worktree are kept.`)) return;
+      if (!confirm(t('Delete {key}? Its runs, branch and worktree are kept.', { key: ticket.key }))) return;
       await api(`/api/tickets/${ticket.id}`, 'DELETE');
       onClose();
     });
@@ -131,7 +132,7 @@ export function TicketDrawer({
       ? [
           {
             id: 'close-without-merge',
-            label: 'Move to Done without merging',
+            label: t('Move to Done without merging'),
             disabled: Boolean(busy),
             onSelect: () => void act('done', onDiscard),
           },
@@ -139,10 +140,10 @@ export function TicketDrawer({
       : []),
     {
       id: 'delete-ticket',
-      label: 'Delete task',
+      label: t('Delete task'),
       danger: true,
       disabled: Boolean(busy) || stopFirst,
-      description: stopFirst ? 'Stop the run first' : undefined,
+      description: stopFirst ? t('Stop the run first') : undefined,
       onSelect: () => void remove(),
     },
   ];
@@ -182,11 +183,17 @@ export function TicketDrawer({
           <div className="drawer-head-actions">
             {run && (
               <Link id="drawer-run" href={runPath(run.id)} className="btn btn-sm btn-primary">
-                Open run
+                {t('Open run')}
               </Link>
             )}
-            <MoreMenu items={more} ariaLabel="Task actions" />
-            <button id="drawer-close" type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
+            <MoreMenu items={more} ariaLabel={t('Task actions')} />
+            <button
+              id="drawer-close"
+              type="button"
+              className="icon-btn"
+              aria-label={t('Close')}
+              onClick={onClose}
+            >
               {ico(X)}
             </button>
           </div>
@@ -210,8 +217,8 @@ export function TicketDrawer({
         )}
 
         {earlier.length > 0 && (
-          <section className="drawer-section" aria-label="Earlier runs">
-            <Disclosure label={`Earlier runs (${earlier.length})`}>
+          <section className="drawer-section" aria-label={t('Earlier runs')}>
+            <Disclosure label={t('Earlier runs ({count})', { count: earlier.length })}>
               <ul className="drawer-runs">
                 {earlier.map((r) => (
                   <li key={r.id}>

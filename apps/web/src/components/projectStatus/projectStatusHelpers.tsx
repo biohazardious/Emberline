@@ -4,6 +4,7 @@ import { builtLine, staleBadge } from '../../demoFreshness';
 import { reviewBlockedCount, worktreeMissing } from '../../reviewComments';
 import { syncWorktreeOutcome } from '../../syncResolution';
 import { toastInfo } from '../../toast';
+import { t } from '../../i18n';
 
 export interface DemoRuntimeError {
   message: string;
@@ -97,12 +98,15 @@ export async function executeBuildDemo({
       onDemoBuilt();
       onBanner({
         kind: 'ok',
-        text: `Built interactive bundle (${res.demoEntryRelPath}) for ${target.label}.`,
+        text: t('Built interactive bundle ({demoEntryRelPath}) for {label}.', {
+          demoEntryRelPath: res.demoEntryRelPath,
+          label: target.label,
+        }),
       });
     } else if (res.ok) {
-      onBanner({ kind: 'ok', text: `Build succeeded for ${target.label}.` });
+      onBanner({ kind: 'ok', text: t('Build succeeded for {label}.', { label: target.label }) });
     } else {
-      onBanner({ kind: 'err', text: `Build failed: ${res.output.slice(-240)}` });
+      onBanner({ kind: 'err', text: t('Build failed: {output}', { output: res.output.slice(-240) }) });
     }
   } catch (e) {
     onBanner({ kind: 'err', text: errorMessage(e) });

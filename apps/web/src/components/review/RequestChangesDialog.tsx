@@ -4,6 +4,7 @@ import { ApiRequestError, errorMessage } from '../../api';
 import { requestSummary } from '../../reviewComments';
 import { loadNoteDraft, saveNoteDraft } from '../../reviewDrafts';
 import { Modal } from '../ui/Modal';
+import { t } from '../../i18n';
 
 type Target = 'same' | 'new';
 
@@ -45,7 +46,7 @@ export function RequestChangesDialog({ runId, comments, targets, onSend, onClose
   };
 
   return (
-    <Modal id="request-dialog" title="Request changes" onClose={onClose}>
+    <Modal id="request-dialog" title={t('Request changes')} onClose={onClose}>
       <form
         className="changes-form"
         onSubmit={(e) => {
@@ -55,7 +56,7 @@ export function RequestChangesDialog({ runId, comments, targets, onSend, onClose
       >
         {comments.length > 0 && <p data-testid="request-summary">{requestSummary(comments)}</p>}
         <label className="modal-field">
-          {comments.length > 0 ? 'Note for the agent (optional)' : 'What should change?'}
+          {comments.length > 0 ? t('Note for the agent (optional)') : t('What should change?')}
           <textarea
             className="input"
             rows={4}
@@ -70,7 +71,7 @@ export function RequestChangesDialog({ runId, comments, targets, onSend, onClose
         </label>
         {targets.includes('new') && (
           <fieldset className="changes-targets">
-            <legend>Who does it</legend>
+            <legend>{t('Who does it')}</legend>
             <label>
               <input
                 type="radio"
@@ -78,7 +79,7 @@ export function RequestChangesDialog({ runId, comments, targets, onSend, onClose
                 checked={target === 'same'}
                 onChange={() => setTarget('same')}
               />
-              This run goes on
+              {t('This run goes on')}
             </label>
             <label>
               <input
@@ -87,10 +88,10 @@ export function RequestChangesDialog({ runId, comments, targets, onSend, onClose
                 checked={target === 'new'}
                 onChange={() => setTarget('new')}
               />
-              A new run starts over from main
+              {t('A new run starts over from main')}
             </label>
             {target === 'new' && (
-              <p className="muted">The new run gets your comments, but not this run&apos;s changes.</p>
+              <p className="muted">{t("The new run gets your comments, but not this run's changes.")}</p>
             )}
           </fieldset>
         )}
@@ -104,12 +105,12 @@ export function RequestChangesDialog({ runId, comments, targets, onSend, onClose
                 disabled={busy}
                 onClick={() => void send('new', 'auto')}
               >
-                Start a new run in Autonomous mode
+                {t('Start a new run in Autonomous mode')}
               </button>
             ) : (
               canStartNew && (
                 <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void send('new')}>
-                  Start a new run instead
+                  {t('Start a new run instead')}
                 </button>
               )
             )}
@@ -121,7 +122,7 @@ export function RequestChangesDialog({ runId, comments, targets, onSend, onClose
             className="btn btn-primary"
             disabled={busy || (comments.length === 0 && !note.trim())}
           >
-            {busy ? 'Sending…' : 'Send to the agent'}
+            {busy ? t('Sending…') : t('Send to the agent')}
           </button>
         </div>
       </form>

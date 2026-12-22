@@ -1,4 +1,5 @@
 import type { RunEvent } from '@emberline/protocol';
+import { t } from './i18n';
 
 function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string' && v !== '') : [];
@@ -11,7 +12,8 @@ export function completionEventText(type: string, payload: unknown): string | un
   const parts: string[] = [];
   if (type === 'ticket_complete' && typeof rec.summary === 'string' && rec.summary) parts.push(rec.summary);
   const blockers = strings(rec.blockers);
-  if (blockers.length > 0) parts.push(`Blockers:\n${blockers.map((b) => `- ${b}`).join('\n')}`);
+  if (blockers.length > 0)
+    parts.push(t('Blockers:\n{blockers}', { blockers: blockers.map((b) => `- ${b}`).join('\n') }));
   return parts.length > 0 ? parts.join('\n') : undefined;
 }
 

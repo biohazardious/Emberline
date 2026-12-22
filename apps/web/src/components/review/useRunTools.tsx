@@ -14,6 +14,7 @@ import type { MoreMenuItem } from '../ui/MoreMenu';
 import { CommitDialog } from './CommitDialog';
 import { PreviewDialog } from './PreviewDialog';
 import { PullRequestDialog, pullRequestWord } from './PullRequestDialog';
+import { t } from '../../i18n';
 
 /** What a run's changes offer besides reviewing: commit, push, a pull request, another agent's review, a preview. */
 export function useRunTools(
@@ -54,25 +55,33 @@ export function useRunTools(
     }
   };
   const push = () =>
-    act('Pushing…', async () => {
+    act(t('Pushing…'), async () => {
       const res = await api<GitPushResponse>(`/api/runs/${run.id}/git/push`, 'POST', {});
-      on.say(`Pushed ${res.branch} to ${res.remote}.`);
+      on.say(t('Pushed {branch} to {remote}.', { branch: res.branch, remote: res.remote }));
       await client.invalidateQueries({ queryKey: forgeKey });
     });
   const critic = () =>
-    act('Another agent is reviewing the changes…', async () => {
+    act(t('Another agent is reviewing the changes…'), async () => {
       const res = await api<CrossCriticResult>(`/api/runs/${run.id}/cross-critic`, 'POST', {
         autoDispatchFix: false,
       });
       on.say(
         res.reviewSource === 'rival'
-          ? `${formatAgentDisplayName(res.reviewerAgent)} ${res.verdict === 'PASS' ? 'asks for no changes' : 'asks for changes'}. Its review is with the checks.`
-          : `No other agent could review this, so only Emberline's own audit ran. ${res.summary}`,
+          ? res.verdict === 'PASS'
+            ? t('{agentDisplayName} asks for no changes. Its review is with the checks.', {
+                agentDisplayName: formatAgentDisplayName(res.reviewerAgent),
+              })
+            : t('{agentDisplayName} asks for changes. Its review is with the checks.', {
+                agentDisplayName: formatAgentDisplayName(res.reviewerAgent),
+              })
+          : t("No other agent could review this, so only Emberline's own audit ran. {summary}", {
+              summary: res.summary,
+            }),
       );
       on.changed();
     });
   const stopPreview = () =>
-    act('Stopping the preview…', async () => {
+    act(t('Stopping the preview…'), async () => {
       client.setQueryData(
         previewKey,
         await api<RunPreviewStatus>(`/api/runs/${run.id}/preview/stop`, 'POST', {}),
@@ -86,37 +95,37 @@ export function useRunTools(
   const disabled = busy !== null;
   const word = pullRequestWord(forge ?? null);
   const items: MoreMenuItem[] = [
-    { id: 'commit', label: 'Commit', disabled, onSelect: () => setOpen('commit') },
-    ...(run.branch ? [{ id: 'push', label: 'Push branch', disabled, onSelect: () => void push() }] : []),
+    { id: 'commit', label: t('Commit'), disabled, onSelect: () => setOpen('commit') },
+    ...(run.branch ? [{ id: 'push', label: t('Push branch'), disabled, onSelect: () => void push() }] : []),
     ...(run.branch && !forge?.pullRequest
-      ? [{ id: 'pr', label: `Create ${word}`, disabled, onSelect: () => setOpen('pr') }]
+      ? [{ id: 'pr', label: t('Create {word}', { word }), disabled, onSelect: () => setOpen('pr') }]
       : []),
     ...(forge?.compareUrl && !forge.pullRequest
       ? [
           {
             id: 'compare',
-            label: `Compare on ${forge.provider === 'gitlab' ? 'GitLab' : 'the remote'}`,
+            label: forge.provider === 'gitlab' ? t('Compare on GitLab') : t('Compare on the remote'),
             href: forge.compareUrl,
             target: '_blank',
             rel: 'noreferrer',
           },
         ]
       : []),
-    { id: 'critic', label: 'Have another agent review it', disabled, onSelect: () => void critic() },
+    { id: 'critic', label: t('Have another agent review it'), disabled, onSelect: () => void critic() },
     ...(previewUp
       ? [
           ...(preview?.terminalId
             ? [
                 {
                   id: 'preview-log',
-                  label: 'Preview log',
+                  label: t('Preview log'),
                   onSelect: () => navigate(`/terminals/${preview.terminalId}`),
                 },
               ]
             : []),
-          { id: 'preview-stop', label: 'Stop preview', disabled, onSelect: () => void stopPreview() },
+          { id: 'preview-stop', label: t('Stop preview'), disabled, onSelect: () => void stopPreview() },
         ]
-      : [{ id: 'preview', label: 'Start a preview', disabled, onSelect: () => setOpen('preview') }]),
+      : [{ id: 'preview', label: t('Start a preview'), disabled, onSelect: () => setOpen('preview') }]),
   ];
 
   const pr = forge?.pullRequest;
@@ -124,18 +133,18 @@ export function useRunTools(
     <>
       {pr && (
         <a href={pr.url} target="_blank" rel="noreferrer" title={pr.title}>
-          {word === 'merge request' ? 'Merge request' : 'Pull request'} {pr.number}, {pr.state}
-          {pr.ciStatus !== 'unknown' ? `, CI ${pr.ciStatus}` : ''}
+          {word === 'merge request' ? t('Merge request') : t('Pull request')} {pr.number}, {pr.state}
+          {pr.ciStatus !== 'unknown' ? t(', CI {ciStatus}', { ciStatus: pr.ciStatus }) : ''}
         </a>
       )}
       {preview?.status === 'running' && preview.url && (
         <a href={preview.url} target="_blank" rel="noreferrer">
-          Open preview
+          {t('Open preview')}
         </a>
       )}
-      {preview?.status === 'starting' && <span className="muted">Preview is starting…</span>}
+      {preview?.status === 'starting' && <span className="muted">{t('Preview is starting…')}</span>}
       {preview?.status === 'failed' && preview.error && (
-        <span className="form-error">Preview failed: {preview.error}</span>
+        <span className="form-error">{t('Preview failed: {error}', { error: preview.error })}</span>
       )}
       {busy && (
         <span className="muted" role="status">

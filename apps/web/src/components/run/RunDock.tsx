@@ -14,6 +14,7 @@ import { useRunRecovery } from '../HoldRecovery';
 import { HandoffMenu } from '../QuotaLanes';
 import { AskPanel } from './AskPanel';
 import { MessageBox, takesMessage } from './MessageBox';
+import { t } from '../../i18n';
 
 /** What a waiting run waits for, with the way to not wait. */
 function WaitRow({ run }: { run: Run }) {
@@ -38,7 +39,7 @@ function WaitRow({ run }: { run: Run }) {
       <p>{statusLine(run.status, now)}</p>
       {canResumeNow(run) && (
         <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void resume()}>
-          Resume now
+          {t('Resume now')}
         </button>
       )}
       <HandoffMenu run={run} />
@@ -83,7 +84,13 @@ export function RunDock({
   return (
     <div className="run-dock">
       {needsYou && (
-        <div ref={pinRef} className="run-pin" tabIndex={-1} role="group" aria-label="What the agent needs">
+        <div
+          ref={pinRef}
+          className="run-pin"
+          tabIndex={-1}
+          role="group"
+          aria-label={t('What the agent needs')}
+        >
           <AskPanel key={run.attention?.occurrence ?? run.id} run={run} onRunPage />
         </div>
       )}
@@ -91,9 +98,9 @@ export function RunDock({
       {handoff && !waits && <HandoffMenu run={run} />}
       {next && (
         <p className="run-wait">
-          <span>Another run goes on with this task.</span>
+          <span>{t('Another run goes on with this task.')}</span>
           <Link href={runPath(next)} className="btn btn-sm">
-            Open it
+            {t('Open it')}
           </Link>
         </p>
       )}

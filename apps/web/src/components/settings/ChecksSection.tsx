@@ -1,49 +1,58 @@
 import { NumberRow, SettingsGroup, SwitchRow } from './fields';
 import type { SettingsForm } from './useSettingsForm';
+import { t, tx } from '../../i18n';
 
 export function ChecksSection({ form: { settings, save } }: { form: SettingsForm }) {
   return (
     <>
-      <SettingsGroup title="Checks" help="A project can turn each of these on or off for itself.">
+      <SettingsGroup title={t('Checks')} help={t('A project can turn each of these on or off for itself.')}>
         <SwitchRow
-          label="Build, lint and test"
-          summary="Runs the project's own build, lint and tests after each run and sends a failure back to the agent."
+          label={t('Build, lint and test')}
+          summary={t(
+            "Runs the project's own build, lint and tests after each run and sends a failure back to the agent.",
+          )}
           details={
             <>
-              Runs the <code>build</code> or <code>typecheck</code>, <code>lint</code> and <code>test</code>{' '}
-              scripts with <code>CI=true</code>. It also asks the agent once to fix an invalid{' '}
-              <code>.emberline/worktree.yml</code>. When this is off, such runs wait for you.
+              {tx(
+                'Runs the <code>build</code> or <code>typecheck</code>, <code>lint</code> and <code>test</code> scripts with <code>CI=true</code>. It also asks the agent once to fix an invalid <code>.emberline/worktree.yml</code>. When this is off, such runs wait for you.',
+                { code: <code /> },
+              )}
             </>
           }
           checked={settings.selfHealingBuildGate}
           onChange={(selfHealingBuildGate) => void save({ selfHealingBuildGate })}
         />
         <SwitchRow
-          label="Look for unfinished code"
-          summary="Finds placeholders, skipped tests and debug output in the changes and asks the agent once to clean up."
+          label={t('Look for unfinished code')}
+          summary={t(
+            'Finds placeholders, skipped tests and debug output in the changes and asks the agent once to clean up.',
+          )}
           details={
             <>
-              Looks for <code>any</code> and <code>@ts-ignore</code>, <code>TODO</code> and <code>FIXME</code>
-              , skipped tests, and leftover <code>console.log</code> or <code>debugger</code>. Text inside
-              strings is not looked at.
+              {tx(
+                'Looks for <code>any</code> and <code>@ts-ignore</code>, <code>TODO</code> and <code>FIXME</code>, skipped tests, and leftover <code>console.log</code> or <code>debugger</code>. Text inside strings is not looked at.',
+                { code: <code /> },
+              )}
             </>
           }
           checked={settings.antiSlopGate}
           onChange={(antiSlopGate) => void save({ antiSlopGate })}
         />
         <SwitchRow
-          label="Look for secrets"
-          summary="Stops a commit or merge that contains keys, private key files or an .env file."
+          label={t('Look for secrets')}
+          summary={t('Stops a commit or merge that contains keys, private key files or an .env file.')}
           checked={settings.secretGuardGate}
           onChange={(secretGuardGate) => void save({ secretGuardGate })}
         />
         <SwitchRow
-          label="Agent must say it is finished"
-          summary="A run that only stops does not count as done."
+          label={t('Agent must say it is finished')}
+          summary={t('A run that only stops does not count as done.')}
           details={
             <>
-              An agent that ends without calling <code>ticket_complete</code> is asked once. After that the
-              task waits for you.
+              {tx(
+                'An agent that ends without calling <code>ticket_complete</code> is asked once. After that the task waits for you.',
+                { code: <code /> },
+              )}
             </>
           }
           checked={settings.requireCompletionSignal}
@@ -51,53 +60,55 @@ export function ChecksSection({ form: { settings, save } }: { form: SettingsForm
         />
       </SettingsGroup>
 
-      <SettingsGroup title="Tasks that touch the same files">
+      <SettingsGroup title={t('Tasks that touch the same files')}>
         <SwitchRow
-          label="Combine lines added at the same place"
-          summary="Keeps both sides when main and the task only added lines, and builds the result before it is merged."
+          label={t('Combine lines added at the same place')}
+          summary={t(
+            'Keeps both sides when main and the task only added lines, and builds the result before it is merged.',
+          )}
           checked={settings.autoResolveAdditiveConflicts}
           onChange={(autoResolveAdditiveConflicts) => void save({ autoResolveAdditiveConflicts })}
         />
         <SwitchRow
-          label="One after the other on the same files"
-          summary="A ready task waits while a running one changes the files it is about."
+          label={t('One after the other on the same files')}
+          summary={t('A ready task waits while a running one changes the files it is about.')}
           checked={settings.serializeOverlappingTickets}
           onChange={(serializeOverlappingTickets) => void save({ serializeOverlappingTickets })}
         />
       </SettingsGroup>
 
-      <SettingsGroup title="Automatic starts">
+      <SettingsGroup title={t('Automatic starts')}>
         <SwitchRow
-          label="Start ready tasks automatically"
-          summary="Lets a project start its ready tasks when the switch on its board is on."
+          label={t('Start ready tasks automatically')}
+          summary={t('Lets a project start its ready tasks when the switch on its board is on.')}
           checked={settings.autoPickupReady}
           onChange={(autoPickupReady) => void save({ autoPickupReady })}
         />
         <SwitchRow
-          label="Take from the backlog"
-          summary="When no task is ready, the most urgent one in the backlog is started."
+          label={t('Take from the backlog')}
+          summary={t('When no task is ready, the most urgent one in the backlog is started.')}
           checked={settings.autoPickupBacklog}
           onChange={(autoPickupBacklog) => void save({ autoPickupBacklog })}
         />
         <NumberRow
-          label="Tasks per project at the same time"
-          summary="Tasks that wait for another one never start early."
+          label={t('Tasks per project at the same time')}
+          summary={t('Tasks that wait for another one never start early.')}
           value={settings.maxParallelTicketsPerProject}
           min={1}
           max={4}
           onSave={(maxParallelTicketsPerProject) => save({ maxParallelTicketsPerProject })}
         />
         <NumberRow
-          label="Automatic starts per project and day"
-          summary="0 means no limit, and tasks you start yourself do not count."
+          label={t('Automatic starts per project and day')}
+          summary={t('0 means no limit, and tasks you start yourself do not count.')}
           value={settings.maxAutoRunsPerProjectPerDay}
           min={0}
           max={1000}
           onSave={(maxAutoRunsPerProjectPerDay) => save({ maxAutoRunsPerProjectPerDay })}
         />
         <NumberRow
-          label="Tasks that agents add"
-          summary="How many times a task added by an agent may lead to further ones."
+          label={t('Tasks that agents add')}
+          summary={t('How many times a task added by an agent may lead to further ones.')}
           value={settings.maxTicketDepth}
           min={1}
           max={10}
@@ -105,10 +116,10 @@ export function ChecksSection({ form: { settings, save } }: { form: SettingsForm
         />
       </SettingsGroup>
 
-      <SettingsGroup title="Storage">
+      <SettingsGroup title={t('Storage')}>
         <NumberRow
-          label="Space for build outputs"
-          summary="Gigabytes per project; the oldest builds you have not pinned are deleted beyond it."
+          label={t('Space for build outputs')}
+          summary={t('Gigabytes per project; the oldest builds you have not pinned are deleted beyond it.')}
           value={settings.buildOutputsQuotaGb}
           min={0.5}
           max={1000}

@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { t } from '../../i18n';
 
 export interface HelpHintProps {
   topic: string;
@@ -18,7 +19,7 @@ export function HelpHint({ topic, children, className }: HelpHintProps) {
   const rootRef = useRef<HTMLSpanElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverId = useId();
-  const ariaLabel = `About ${topic}`;
+  const ariaLabel = t('About {topic}', { topic });
 
   useEffect(() => {
     if (!open) return;

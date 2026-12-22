@@ -1,5 +1,6 @@
 import type { SyncWorktreeResponse } from '@emberline/protocol';
 import { runPath } from './projectPaths';
+import { t } from './i18n';
 
 export interface SyncResolvingNotice {
   ticketId: string;
@@ -34,8 +35,10 @@ export function syncWorktreeOutcome(sync: SyncWorktreeResponse): SyncWorktreeOut
     if (sync.resolution === 'auto_resolved') {
       const toast =
         sync.autoResolved.length > 0
-          ? `Merged; auto-resolved additive conflicts in ${sync.autoResolved.join(', ')}`
-          : 'Merged; auto-resolved additive conflicts';
+          ? t('Merged; auto-resolved additive conflicts in {autoResolved}', {
+              autoResolved: sync.autoResolved.join(', '),
+            })
+          : t('Merged; auto-resolved additive conflicts');
       return { kind: 'merged', toast };
     }
     return { kind: 'merged', toast: sync.summary };
@@ -46,10 +49,12 @@ export function syncWorktreeOutcome(sync: SyncWorktreeResponse): SyncWorktreeOut
     return {
       kind: 'resolving',
       resolution: 'agent_resolving',
-      text: `The agent is merging main and resolving ${conflicts}; the ticket merges when it finishes`,
+      text: t('The agent is merging main and resolving {conflicts}; the ticket merges when it finishes', {
+        conflicts,
+      }),
       runId: sync.runId,
       href: runPath(sync.runId),
-      linkLabel: 'Open run',
+      linkLabel: t('Open run'),
     };
   }
 
@@ -62,10 +67,12 @@ export function syncWorktreeOutcome(sync: SyncWorktreeResponse): SyncWorktreeOut
     return {
       kind: 'resolving',
       resolution: 'resolver_started',
-      text: `The agent is merging main and resolving ${conflicts}; the ticket merges when it finishes`,
+      text: t('The agent is merging main and resolving {conflicts}; the ticket merges when it finishes', {
+        conflicts,
+      }),
       runId,
       href: runPath(runId),
-      linkLabel: resolver ? 'Open that run' : 'Open run',
+      linkLabel: resolver ? t('Open that run') : t('Open run'),
     };
   }
 

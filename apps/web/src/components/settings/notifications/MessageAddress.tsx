@@ -10,8 +10,9 @@ import { SettingRow } from '../../ui/SettingRow';
 import { Switch } from '../../ui/Switch';
 import { SettingsGroup } from '../fields';
 import { useAct } from './useAct';
+import { t } from '../../../i18n';
 
-const NAMES: Record<NotificationProvider, string> = { ntfy: 'ntfy', webhook: 'Webhook' };
+const NAMES: Record<NotificationProvider, string> = { ntfy: 'ntfy', webhook: t('Webhook') };
 
 /** One ntfy topic or webhook that gets every message; it works on plain HTTP too. */
 export function MessageAddress({
@@ -28,21 +29,22 @@ export function MessageAddress({
   const test = () =>
     act(async () => {
       const sent = await api<TestNotificationResponse>('/api/notifications/test', 'POST', {});
-      if (!sent.ok) throw new Error(`The test did not arrive: ${sent.error ?? 'unknown error'}`);
-      return 'Test delivered.';
+      if (!sent.ok)
+        throw new Error(t('The test did not arrive: {error}', { error: sent.error ?? t('unknown error') }));
+      return t('Test delivered.');
     });
 
   const remove = () => {
-    if (!window.confirm('Remove this address? Its token is deleted too.')) return;
+    if (!window.confirm(t('Remove this address? Its token is deleted too.'))) return;
     void act(async () =>
-      (await save({ enabled: false, url: '', token: null })) ? 'Address removed.' : null,
+      (await save({ enabled: false, url: '', token: null })) ? t('Address removed.') : null,
     );
   };
 
   return (
     <SettingsGroup
-      title="ntfy or webhook"
-      help="ntfy is a free phone app that also works when Emberline runs on plain HTTP."
+      title={t('ntfy or webhook')}
+      help={t('ntfy is a free phone app that also works when Emberline runs on plain HTTP.')}
     >
       {configured && !editing && (
         <SettingRow
@@ -51,18 +53,18 @@ export function MessageAddress({
           control={
             <>
               <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void test()}>
-                Send a test
+                {t('Send a test')}
               </button>
               <button type="button" className="btn btn-sm" onClick={() => setEditing(true)}>
-                Change
+                {t('Change')}
               </button>
               <button type="button" className="btn btn-sm btn-ghost danger" disabled={busy} onClick={remove}>
-                Remove
+                {t('Remove')}
               </button>
               <Switch
                 checked={settings.enabled}
                 onChange={(enabled) => void save({ enabled })}
-                ariaLabel={`Send to ${NAMES[settings.provider]}`}
+                ariaLabel={t('Send to {NAMES}', { NAMES: NAMES[settings.provider] })}
               />
             </>
           }
@@ -70,7 +72,7 @@ export function MessageAddress({
       )}
       {!configured && !editing && (
         <button type="button" className="btn btn-sm notify-add" onClick={() => setEditing(true)}>
-          Add an address
+          {t('Add an address')}
         </button>
       )}
       {editing && (
@@ -82,7 +84,7 @@ export function MessageAddress({
             void act(async () => {
               if (!(await save(patch))) return null;
               setEditing(false);
-              return 'Address saved.';
+              return t('Address saved.');
             })
           }
         />
@@ -124,17 +126,17 @@ function AddressForm({
 
   return (
     <form className="form notify-form" onSubmit={submit}>
-      <label htmlFor={`${id}-kind`}>Service</label>
+      <label htmlFor={`${id}-kind`}>{t('Service')}</label>
       <select
         id={`${id}-kind`}
         className="input"
         value={provider}
         onChange={(e) => setProvider(e.target.value as NotificationProvider)}
       >
-        <option value="ntfy">ntfy</option>
-        <option value="webhook">Webhook (Discord, Slack or your own)</option>
+        <option value="ntfy">{t('ntfy')}</option>
+        <option value="webhook">{t('Webhook (Discord, Slack or your own)')}</option>
       </select>
-      <label htmlFor={`${id}-url`}>{provider === 'ntfy' ? 'Topic address' : 'Webhook address'}</label>
+      <label htmlFor={`${id}-url`}>{provider === 'ntfy' ? t('Topic address') : t('Webhook address')}</label>
       <input
         id={`${id}-url`}
         type="url"
@@ -148,23 +150,23 @@ function AddressForm({
         value={url}
         onChange={(e) => setUrl(e.target.value)}
       />
-      <label htmlFor={`${id}-token`}>Token, if it asks for one</label>
+      <label htmlFor={`${id}-token`}>{t('Token, if it asks for one')}</label>
       <input
         id={`${id}-token`}
         type="password"
         autoComplete="new-password"
         className="input"
-        placeholder={settings.tokenConfigured ? 'Saved. Leave empty to keep it.' : undefined}
+        placeholder={settings.tokenConfigured ? t('Saved. Leave empty to keep it.') : undefined}
         value={token}
         onChange={(e) => setToken(e.target.value)}
       />
       {settings.tokenConfigured && (
         <label className="review-checkbox-label">
           <input type="checkbox" checked={forget} onChange={(e) => setForget(e.target.checked)} />
-          Delete the saved token
+          {t('Delete the saved token')}
         </label>
       )}
-      <label htmlFor={`${id}-base`}>Address of this Emberline</label>
+      <label htmlFor={`${id}-base`}>{t('Address of this Emberline')}</label>
       <input
         id={`${id}-base`}
         type="url"
@@ -174,14 +176,14 @@ function AddressForm({
         onChange={(e) => setBaseUrl(e.target.value)}
       />
       <p id={`${id}-base-help`} className="muted small">
-        Messages link to the run here, so use an address your phone can open.
+        {t('Messages link to the run here, so use an address your phone can open.')}
       </p>
       <div className="form-actions">
         <button type="submit" className="btn btn-sm btn-primary" disabled={busy || !url.trim()}>
-          Save
+          {t('Save')}
         </button>
         <button type="button" className="btn btn-sm" onClick={onCancel}>
-          Cancel
+          {t('Cancel')}
         </button>
       </div>
     </form>

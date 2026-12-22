@@ -10,8 +10,13 @@ import {
 } from '@emberline/protocol';
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import { onOwnServer } from '../localModels';
+import { t } from '../i18n';
 
-export const CREDENTIAL_LABEL = { login: 'Sign-in', api_key: 'API key', credits: 'AI credits' } as const;
+export const CREDENTIAL_LABEL = {
+  login: t('Sign-in'),
+  api_key: t('API key'),
+  credits: t('AI credits'),
+} as const;
 
 /** One persona's fallback chain: the first route is used, the next ones when quota runs out. */
 export function RouteChainEditor({
@@ -56,12 +61,14 @@ export function RouteChainEditor({
         return (
           // Index keys keep focus in the select being edited; every field is controlled by `value`.
           <li key={index} className="route-step">
-            <span className="route-step-index mono">{index === 0 ? 'First' : `Fallback ${index}`}</span>
+            <span className="route-step-index mono">
+              {index === 0 ? t('First') : t('Fallback {index}', { index })}
+            </span>
             <select
               className="input"
               value={route.agent}
               onChange={(e) => set(index, { agent: e.target.value as AgentId })}
-              aria-label="Agent"
+              aria-label={t('Agent')}
             >
               {providers.map((agent) => (
                 <option key={agent} value={agent}>
@@ -73,28 +80,30 @@ export function RouteChainEditor({
               className="input"
               value={route.model}
               onChange={(e) => set(index, { model: e.target.value as Route['model'] })}
-              aria-label="Model"
+              aria-label={t('Model')}
             >
               {models.map((m) => (
                 <option key={m.id} value={m.id}>
-                  {m.label}, strength {m.rank} of 5
+                  {t('{label}, strength {rank} of 5', { label: m.label, rank: m.rank })}
                 </option>
               ))}
               <option value="auto">
-                Automatic, strength {PERSONA_CAPABILITY_TARGETS[persona].recommendedRank} of 5
+                {t('Automatic, strength {recommendedRank} of 5', {
+                  recommendedRank: PERSONA_CAPABILITY_TARGETS[persona].recommendedRank,
+                })}
               </option>
               {route.model !== 'auto' && !models.some((m) => m.id === route.model) && (
                 <option value={route.model}>{route.model}</option>
               )}
             </select>
             {onOwnServer(route) ? (
-              <span className="muted">On your server</span>
+              <span className="muted">{t('On your server')}</span>
             ) : (
               <select
                 className="input"
                 value={route.credential}
                 onChange={(e) => set(index, { credential: e.target.value as Route['credential'] })}
-                aria-label="Sign-in method"
+                aria-label={t('Sign-in method')}
                 disabled={PROVIDER_RUNTIME[route.agent].credentials.length === 1}
               >
                 {PROVIDER_RUNTIME[route.agent].credentials.map((c) => (
@@ -104,15 +113,15 @@ export function RouteChainEditor({
                     disabled={c === 'api_key' && !keyConfigured[route.agent] && route.credential !== c}
                   >
                     {CREDENTIAL_LABEL[c]}
-                    {c === 'api_key' && !keyConfigured[route.agent] ? ' (no key saved)' : ''}
+                    {c === 'api_key' && !keyConfigured[route.agent] ? t(' (no key saved)') : ''}
                   </option>
                 ))}
               </select>
             )}
-            {route.credential === 'api_key' && <span className="badge badge-warn">paid</span>}
-            {route.credential === 'credits' && <span className="badge badge-warn">paid</span>}
+            {route.credential === 'api_key' && <span className="badge badge-warn">{t('paid')}</span>}
+            {route.credential === 'credits' && <span className="badge badge-warn">{t('paid')}</span>}
             {route.agent === 'antigravity' && route.credential !== 'api_key' && (
-              <span className="badge badge-warn">account risk</span>
+              <span className="badge badge-warn">{t('account risk')}</span>
             )}
             <span className="route-step-actions">
               <button
@@ -120,7 +129,7 @@ export function RouteChainEditor({
                 className="icon-btn"
                 onClick={() => move(index, -1)}
                 disabled={index === 0}
-                aria-label="Move up"
+                aria-label={t('Move up')}
               >
                 <ArrowUp size={14} aria-hidden="true" />
               </button>
@@ -129,7 +138,7 @@ export function RouteChainEditor({
                 className="icon-btn"
                 onClick={() => move(index, 1)}
                 disabled={index === value.length - 1}
-                aria-label="Move down"
+                aria-label={t('Move down')}
               >
                 <ArrowDown size={14} aria-hidden="true" />
               </button>
@@ -138,7 +147,7 @@ export function RouteChainEditor({
                 className="icon-btn"
                 onClick={() => onChange(value.filter((_, i) => i !== index))}
                 disabled={value.length === 1}
-                aria-label="Remove"
+                aria-label={t('Remove')}
               >
                 <X size={14} aria-hidden="true" />
               </button>
@@ -163,7 +172,7 @@ export function RouteChainEditor({
               ]);
             }}
           >
-            <Plus size={14} aria-hidden="true" /> Add fallback
+            <Plus size={14} aria-hidden="true" /> {t('Add fallback')}
           </button>
         </li>
       )}

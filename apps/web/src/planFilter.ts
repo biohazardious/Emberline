@@ -1,20 +1,21 @@
 import type { RoadmapCategory, RoadmapItem, RoadmapItemStatus, RoadmapMilestone } from '@emberline/protocol';
 import { PRIORITY_LABELS } from './boardFilter';
 import { PERSONA_BY_ID } from './components/PersonaBadge';
+import { t } from './i18n';
 
 export const PLAN_STATUS_LABELS: Record<RoadmapItemStatus, string> = {
-  idea: 'Idea',
-  planned: 'To do',
-  in_progress: 'In progress',
-  done: 'Done',
+  idea: t('Idea'),
+  planned: t('To do'),
+  in_progress: t('In progress'),
+  done: t('Done'),
 };
 
 export const CATEGORY_LABELS: Record<RoadmapCategory, string> = {
-  feature: 'Feature',
-  ui_ux: 'UI and UX',
-  architecture: 'Architecture',
-  performance: 'Performance',
-  qa_security: 'QA and security',
+  feature: t('Feature'),
+  ui_ux: t('UI and UX'),
+  architecture: t('Architecture'),
+  performance: t('Performance'),
+  qa_security: t('QA and security'),
 };
 
 function searchable(item: RoadmapItem, milestone: RoadmapMilestone): string {

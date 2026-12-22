@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { afterSocketClose, signalSignedOut } from '../liveAuth';
 import { sessionProtocols } from '../sessionKey';
 import { TerminalKeys } from './TerminalKeys';
+import { t } from '../i18n';
 
 type ConnectionState = 'connecting' | 'live' | 'reconnecting' | 'exited';
 
@@ -153,14 +154,18 @@ export function TerminalView({ terminalId, compact = false, autoFocus = true, wa
           case 'exit':
             exited = true;
             term.write(
-              `\r\n\x1b[2m[process exited${message.exitCode !== null ? ` with code ${message.exitCode}` : ''}]\x1b[0m\r\n`,
+              message.exitCode !== null
+                ? t('\r\n\u001b[2m[process exited with code {exitCode}]\u001b[0m\r\n', {
+                    exitCode: message.exitCode,
+                  })
+                : t('\r\n\u001b[2m[process exited]\u001b[0m\r\n'),
             );
             setState('exited');
             break;
           case 'error':
             exited = true;
             if (/no such session/i.test(message.message)) {
-              term.write('\r\n\x1b[2m[this terminal is closed]\x1b[0m\r\n');
+              term.write(t('\r\n\u001b[2m[this terminal is closed]\u001b[0m\r\n'));
             } else {
               term.write(`\r\n\x1b[31m${message.message}\x1b[0m\r\n`);
             }
@@ -238,17 +243,15 @@ export function TerminalView({ terminalId, compact = false, autoFocus = true, wa
     >
       {state === 'reconnecting' && (
         <p className="term-lost" role="status">
-          Connection lost. Trying again…
+          {t('Connection lost. Trying again…')}
         </p>
       )}
       <div className="term-container" ref={containerRef} />
       {watch && !compact && state === 'live' && size && (
         <div className="term-size">
-          <span>
-            {size.cols} columns, {size.rows} lines
-          </span>
+          <span>{t('{cols} columns, {rows} lines', { cols: size.cols, rows: size.rows })}</span>
           <button type="button" className="btn btn-sm" onClick={() => fitWindowRef.current()}>
-            Fit to this window
+            {t('Fit to this window')}
           </button>
         </div>
       )}

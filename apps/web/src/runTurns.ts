@@ -1,17 +1,16 @@
 /** What Activity says about a turn: the live line, its checks and its files. */
 import type { TimelineStep, TimelineTurn } from '@emberline/protocol';
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+import { t } from './i18n';
 
 /** In the order they are said. A note is the agent's own words, not something it did. */
 const DID: [kind: TimelineStep['kind'], say: (n: number) => string][] = [
-  ['read', (n) => `read ${plural(n, 'file')}`],
-  ['search', (n) => `searched ${n === 1 ? 'once' : `${n} times`}`],
-  ['web', (n) => `looked up ${plural(n, 'page')}`],
-  ['edit', (n) => `made ${plural(n, 'edit')}`],
-  ['command', (n) => `ran ${plural(n, 'command')}`],
-  ['agent', (n) => `started ${plural(n, 'agent')}`],
-  ['tool', (n) => `used ${plural(n, 'other tool')}`],
+  ['read', (n) => (n === 1 ? t('read {n} file', { n }) : t('read {n} files', { n }))],
+  ['search', (n) => (n === 1 ? t('searched once') : t('searched {n} times', { n }))],
+  ['web', (n) => (n === 1 ? t('looked up {n} page', { n }) : t('looked up {n} pages', { n }))],
+  ['edit', (n) => (n === 1 ? t('made {n} edit', { n }) : t('made {n} edits', { n }))],
+  ['command', (n) => (n === 1 ? t('ran {n} command', { n }) : t('ran {n} commands', { n }))],
+  ['agent', (n) => (n === 1 ? t('started {n} agent', { n }) : t('started {n} agents', { n }))],
+  ['tool', (n) => (n === 1 ? t('used {n} other tool', { n }) : t('used {n} other tools', { n }))],
 ];
 
 export function duration(ms: number): string {
@@ -26,22 +25,22 @@ export function turnLine(turn: TimelineTurn, active: boolean, now: number): stri
   const end = turn.endedAt ? Date.parse(turn.endedAt) : active ? now : null;
   const took = turn.startedAt && end !== null ? ` for ${duration(end - Date.parse(turn.startedAt))}` : '';
   const did = DID.flatMap(([kind, say]) => (turn.counts[kind] ? [say(turn.counts[kind])] : []));
-  return [`${active ? 'Working' : 'Worked'}${took}`, ...did].join(', ');
+  return [active ? t('Working{took}', { took }) : t('Worked{took}', { took }), ...did].join(', ');
 }
 
 const STEP_WORDS: Record<TimelineStep['kind'], string> = {
-  read: 'Read',
-  edit: 'Edit',
+  read: t('Read'),
+  edit: t('Edit'),
   command: 'Run',
-  search: 'Search',
-  web: 'Look up',
-  agent: 'Agent',
-  tool: 'Use',
+  search: t('Search'),
+  web: t('Look up'),
+  agent: t('Agent'),
+  tool: t('Use'),
   note: '',
 };
 export const stepWord = (step: TimelineStep): string => STEP_WORDS[step.kind];
 
-const CHECK_NAMES = { test: 'Tests', build: 'Build', lint: 'Lint' } as const;
+const CHECK_NAMES = { test: t('Tests'), build: t('Build'), lint: t('Lint') } as const;
 
 export interface TurnCheck {
   step: TimelineStep;
@@ -61,14 +60,22 @@ export function turnChecks(turn: TimelineTurn): TurnCheck[] {
 }
 
 const PROBLEMS = {
-  missing: 'its session log is not there',
-  too_large: 'its session log is too large',
-  failed: 'its session log is not in a form Emberline knows',
+  missing: t('its session log is not there'),
+  too_large: t('its session log is too large'),
+  failed: t('its session log is not in a form Emberline knows'),
 } as const;
 
-export const unreadableText = (agent: string, problem: keyof typeof PROBLEMS, hasTerminal: boolean): string =>
-  `The full activity of ${agent} can't be shown: ${PROBLEMS[problem]}. ${
-    hasTerminal
-      ? 'The terminal has everything.'
-      : 'Its last answer and its last terminal screen are what is left.'
-  }`;
+export const unreadableText = (
+  agent: string,
+  problem: keyof typeof PROBLEMS,
+  hasTerminal: boolean,
+): string =>
+  hasTerminal
+    ? t("The full activity of {agent} can't be shown: {PROBLEMS}. The terminal has everything.", {
+        agent,
+        PROBLEMS: PROBLEMS[problem],
+      })
+    : t(
+        "The full activity of {agent} can't be shown: {PROBLEMS}. Its last answer and its last terminal screen are what is left.",
+        { agent, PROBLEMS: PROBLEMS[problem] },
+      );

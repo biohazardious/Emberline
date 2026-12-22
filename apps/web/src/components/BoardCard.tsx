@@ -13,22 +13,23 @@ import { PRIORITY_LABELS } from '../boardFilter';
 import { PERSONA_BY_ID } from './PersonaBadge';
 import { StatusLabel } from './RunStatus';
 import './board/board.css';
+import { t } from '../i18n';
 
 export const BOARD_COLUMNS: { status: TicketStatus; label: string; hint: string }[] = [
-  { status: 'backlog', label: 'Backlog', hint: 'Work that is not ready yet' },
-  { status: 'ready', label: 'Ready', hint: 'Ready for an agent to start' },
+  { status: 'backlog', label: t('Backlog'), hint: t('Work that is not ready yet') },
+  { status: 'ready', label: t('Ready'), hint: t('Ready for an agent to start') },
   {
     status: 'in_progress',
-    label: 'In progress',
-    hint: 'Drop a task here to start an agent on it',
+    label: t('In progress'),
+    hint: t('Drop a task here to start an agent on it'),
   },
-  { status: 'review', label: 'Review', hint: 'Finished runs wait here for your review' },
-  { status: 'done', label: 'Done', hint: 'Merged or closed tasks' },
+  { status: 'review', label: t('Review'), hint: t('Finished runs wait here for your review') },
+  { status: 'done', label: t('Done'), hint: t('Merged or closed tasks') },
 ];
 
 function conflictCardLabel(lastEvent: string | null | undefined): string | null {
   if (lastEvent === 'conflict_auto_resolved') return 'auto-resolved';
-  if (lastEvent === 'conflict_resolver_started') return 'resolving conflicts';
+  if (lastEvent === 'conflict_resolver_started') return t('resolving conflicts');
   if (lastEvent === 'conflict_heal_failed') return 'conflict';
   return null;
 }
@@ -53,8 +54,8 @@ export function IssueChips({ external }: { external: Ticket['external'] }) {
       ) : (
         <span className="badge badge-soft mono">#{external.number}</span>
       )}
-      {external.triage && <span className="badge badge-warn">needs triage</span>}
-      {external.state === 'closed' && <span className="badge badge-soft">closed</span>}
+      {external.triage && <span className="badge badge-warn">{t('needs triage')}</span>}
+      {external.state === 'closed' && <span className="badge badge-soft">{t('closed')}</span>}
       {external.labels.map((l) => (
         <span key={l} className="badge badge-soft card-issue-label">
           {l}

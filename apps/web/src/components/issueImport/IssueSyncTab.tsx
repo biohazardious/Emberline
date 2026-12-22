@@ -5,6 +5,7 @@ import { api, errorMessage } from '../../api';
 import { describeSyncNow, parseTrustedAuthors, syncSettingsProblem } from '../../issueImport';
 import { timeAgo } from '../../time';
 import { HelpHint } from '../ui/HelpHint';
+import { t } from '../../i18n';
 
 export function IssueSyncTab({ projectId }: { projectId: string }) {
   const client = useQueryClient();
@@ -50,7 +51,7 @@ export function IssueSyncTab({ projectId }: { projectId: string }) {
       }),
     onSuccess: (res) => {
       client.setQueryData(['issue-sync', projectId], res);
-      setNotice('Saved.');
+      setNotice(t('Saved.'));
     },
   });
   const syncNow = useMutation({
@@ -75,7 +76,7 @@ export function IssueSyncTab({ projectId }: { projectId: string }) {
   if (!form || !query.data) {
     return (
       <div className="empty" aria-busy="true">
-        Loading sync settings…
+        {t('Loading sync settings…')}
       </div>
     );
   }
@@ -95,18 +96,19 @@ export function IssueSyncTab({ projectId }: { projectId: string }) {
       }}
     >
       <div className="issue-sync-help-row">
-        <p className="muted issue-sync-help-text">Syncs labelled issues every 10 minutes.</p>
-        <HelpHint topic="issue sync">
-          Checks up to 200 recently updated labelled issues (or 100 on Gitea). Use the Import tab for older
-          issues.
+        <p className="muted issue-sync-help-text">{t('Syncs labelled issues every 10 minutes.')}</p>
+        <HelpHint topic={t('issue sync')}>
+          {t(
+            'Checks up to 200 recently updated labelled issues (or 100 on Gitea). Use the Import tab for older issues.',
+          )}
         </HelpHint>
       </div>
       <label className="issue-check">
         <input type="checkbox" checked={form.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
-        <span>Sync labelled issues automatically</span>
+        <span>{t('Sync labelled issues automatically')}</span>
       </label>
       <label className="field">
-        <span className="drawer-label">Label</span>
+        <span className="drawer-label">{t('Label')}</span>
         <input
           className="input"
           value={form.label}
@@ -115,23 +117,23 @@ export function IssueSyncTab({ projectId }: { projectId: string }) {
         />
       </label>
       <label className="field">
-        <span className="drawer-label">Target column</span>
+        <span className="drawer-label">{t('Target column')}</span>
         <select
           className="input"
           value={form.status}
           onChange={(e) => set({ status: e.target.value as 'backlog' | 'ready' })}
         >
-          <option value="backlog">Backlog</option>
-          <option value="ready">Ready</option>
+          <option value="backlog">{t('Backlog')}</option>
+          <option value="ready">{t('Ready')}</option>
         </select>
-        <span className="muted small">Untrusted authors always land in Backlog.</span>
+        <span className="muted small">{t('Untrusted authors always land in Backlog.')}</span>
       </label>
       <label className="field">
-        <span className="drawer-label">Trusted authors</span>
+        <span className="drawer-label">{t('Trusted authors')}</span>
         <textarea
           className="input"
           rows={3}
-          placeholder="One username per line or comma-separated"
+          placeholder={t('One username per line or comma-separated')}
           value={form.trusted}
           onChange={(e) => set({ trusted: e.target.value })}
         />
@@ -142,7 +144,7 @@ export function IssueSyncTab({ projectId }: { projectId: string }) {
           checked={form.closeOnDone}
           onChange={(e) => set({ closeOnDone: e.target.checked })}
         />
-        <span>Close issue when ticket is Done</span>
+        <span>{t('Close issue when ticket is Done')}</span>
       </label>
       <label className="issue-check">
         <input
@@ -150,22 +152,26 @@ export function IssueSyncTab({ projectId }: { projectId: string }) {
           checked={form.commentOnProgress}
           onChange={(e) => set({ commentOnProgress: e.target.checked })}
         />
-        <span>Comment on issue when work merges</span>
+        <span>{t('Comment on issue when work merges')}</span>
       </label>
 
       <dl className="issue-status">
-        <dt>Last sync</dt>
-        <dd>{st.lastSyncAt ? timeAgo(st.lastSyncAt) : 'not since restart'}</dd>
+        <dt>{t('Last sync')}</dt>
+        <dd>{st.lastSyncAt ? timeAgo(st.lastSyncAt) : t('not since restart')}</dd>
         {st.pausedUntil && (
           <>
-            <dt>Paused until</dt>
-            <dd>{new Date(st.pausedUntil).toLocaleTimeString()} (rate limit)</dd>
+            <dt>{t('Paused until')}</dt>
+            <dd>
+              {t('{toLocaleTimeString} (rate limit)', {
+                toLocaleTimeString: new Date(st.pausedUntil).toLocaleTimeString(),
+              })}
+            </dd>
           </>
         )}
       </dl>
       {st.lastError && (
         <div className="banner banner-error" role="alert">
-          Last sync failed: {st.lastError}
+          {t('Last sync failed: {lastError}', { lastError: st.lastError })}
         </div>
       )}
       {problem && (
@@ -198,10 +204,10 @@ export function IssueSyncTab({ projectId }: { projectId: string }) {
             syncNow.mutate();
           }}
         >
-          {syncNow.isPending ? 'Syncing…' : 'Sync now'}
+          {syncNow.isPending ? t('Syncing…') : t('Sync now')}
         </button>
         <button type="submit" className="btn btn-sm btn-primary" disabled={save.isPending || !!problem}>
-          {save.isPending ? 'Saving…' : 'Save'}
+          {save.isPending ? t('Saving…') : t('Save')}
         </button>
       </footer>
     </form>

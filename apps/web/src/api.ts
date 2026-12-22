@@ -1,5 +1,6 @@
 import { CSRF_HEADER } from '@emberline/protocol';
 import { getSessionKey } from './sessionKey';
+import { t } from './i18n';
 
 export class ApiRequestError extends Error {
   constructor(
@@ -40,7 +41,7 @@ export async function api<T>(path: string, method: Method = 'GET', body?: unknow
     json = text ? (JSON.parse(text) as unknown) : undefined;
   } catch {
     // Not JSON: a reverse proxy's error page. A failure still needs its status.
-    if (res.ok) throw new Error('The server sent a reply Emberline could not read.');
+    if (res.ok) throw new Error(t('The server sent a reply Emberline could not read.'));
     if (res.status === 401) window.dispatchEvent(new Event('emberline:unauthorized'));
     throw new ApiRequestError(res.status, 'http_error', res.statusText);
   }
@@ -60,7 +61,7 @@ export const errorMessage = (error: unknown) => (error instanceof Error ? error.
 /** `promise`, or a rejection once `ms` passed without an answer (the request itself is not cancelled). */
 export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`no answer within ${ms} ms`)), ms);
+    const timer = setTimeout(() => reject(new Error(t('no answer within {ms} ms', { ms }))), ms);
     promise.then(
       (value) => {
         clearTimeout(timer);

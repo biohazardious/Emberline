@@ -7,6 +7,7 @@ import { cleanupLines, cleanupResultText, DOCKER_CLEANUP_HINT, dockerErrorDetail
 import { timeAgo } from '../../time';
 import { Disclosure, HelpHint } from '../ui';
 import { DockerAlert, type ErrorDetails } from './DockerAlert';
+import { t } from '../../i18n';
 
 export function DockerEngineBar({
   data,
@@ -39,13 +40,13 @@ export function DockerEngineBar({
   }
 
   return (
-    <section className="panel docker-ux-engine" aria-label="Docker engine">
+    <section className="panel docker-ux-engine" aria-label={t('Docker engine')}>
       <div className="docker-ux-engine-bar">
         <div className="docker-ux-engine-status">
           <p className="docker-ux-engine-line">
             {dockerEngineLine(data.error ? { ...data.engine, error: undefined } : data.engine)}
           </p>
-          <HelpHint topic="Docker cleanup">
+          <HelpHint topic={t('Docker cleanup')}>
             <div className="docker-ux-help-copy">
               <p>{DOCKER_CLEANUP_HINT}</p>
               <p>
@@ -62,11 +63,11 @@ export function DockerEngineBar({
             onClick={() => void cleanUp()}
           >
             <RefreshCw className={`icon${sweeping ? ' icon-spin' : ''}`} aria-hidden="true" />{' '}
-            {sweeping ? 'Cleaning up…' : 'Clean up now'}
+            {sweeping ? t('Cleaning up…') : t('Clean up now')}
           </button>
         </div>
       </div>
-      {!data.engine.available && <p className="muted small">Clean up now needs a running engine.</p>}
+      {!data.engine.available && <p className="muted small">{t('Clean up now needs a running engine.')}</p>}
       {result &&
         (result.ok ? (
           <p className="small" role="status">
@@ -77,16 +78,18 @@ export function DockerEngineBar({
         ))}
       {error && <DockerAlert error={error} />}
       {data.error && <DockerAlert error={data.error} />}
-      {data.disk.error && <DockerAlert error={`Disk use could not be read: ${data.disk.error}`} />}
+      {data.disk.error && (
+        <DockerAlert error={t('Disk use could not be read: {error}', { error: data.disk.error })} />
+      )}
       {data.disk.rows.length > 0 && (
-        <Disclosure label="Disk usage">
+        <Disclosure label={t('Disk usage')}>
           <table className="docker-ux-disk">
-            <caption className="sr-only">Disk use in the engine</caption>
+            <caption className="sr-only">{t('Disk use in the engine')}</caption>
             <thead>
               <tr>
-                <th scope="col">Type</th>
-                <th scope="col">Size</th>
-                <th scope="col">Reclaimable</th>
+                <th scope="col">{t('Type')}</th>
+                <th scope="col">{t('Size')}</th>
+                <th scope="col">{t('Reclaimable')}</th>
               </tr>
             </thead>
             <tbody>

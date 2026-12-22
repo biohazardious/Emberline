@@ -2,6 +2,7 @@ import type { Run, RunForgeStatus } from '@emberline/protocol';
 import { type FormEvent, useState } from 'react';
 import { api, errorMessage } from '../../api';
 import { Modal } from '../ui/Modal';
+import { t, tx } from '../../i18n';
 
 /** Pushes the run's branch and opens a pull request (a merge request on GitLab) for it. */
 export function PullRequestDialog({
@@ -16,7 +17,9 @@ export function PullRequestDialog({
   onClose: () => void;
 }) {
   const what = pullRequestWord(forge);
-  const [title, setTitle] = useState(run.title ?? `Changes on ${run.branch ?? 'branch'}`);
+  const [title, setTitle] = useState(
+    run.title ?? t('Changes on {branch}', { branch: run.branch ?? 'branch' }),
+  );
   const [body, setBody] = useState('');
   const [draft, setDraft] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -42,22 +45,22 @@ export function PullRequestDialog({
   };
 
   return (
-    <Modal id="pr-dialog" title={`Create a ${what}`} onClose={onClose}>
+    <Modal id="pr-dialog" title={t('Create a {what}', { what })} onClose={onClose}>
       <form className="changes-form" onSubmit={(e) => void create(e)}>
         <p className="muted">
-          This pushes <code>{run.branch}</code> to the project&apos;s remote first.
+          {tx("This pushes {branch} to the project's remote first.", { branch: <code>{run.branch}</code> })}
         </p>
         <label className="modal-field">
-          Title
+          {t('Title')}
           <input className="input" value={title} autoFocus onChange={(e) => setTitle(e.target.value)} />
         </label>
         <label className="modal-field">
-          Description
+          {t('Description')}
           <textarea className="input" rows={5} value={body} onChange={(e) => setBody(e.target.value)} />
         </label>
         <label className="changes-check">
           <input type="checkbox" checked={draft} onChange={(e) => setDraft(e.target.checked)} />
-          Open it as a draft
+          {t('Open it as a draft')}
         </label>
         {error && (
           <p className="form-error" role="alert">
@@ -66,7 +69,7 @@ export function PullRequestDialog({
         )}
         <div className="modal-actions">
           <button type="submit" className="btn btn-primary" disabled={busy || !title.trim()}>
-            {busy ? 'Creating…' : `Create ${what}`}
+            {busy ? t('Creating…') : t('Create {what}', { what })}
           </button>
         </div>
       </form>
@@ -75,4 +78,4 @@ export function PullRequestDialog({
 }
 
 export const pullRequestWord = (forge: Pick<RunForgeStatus, 'provider'> | null): string =>
-  forge?.provider === 'gitlab' ? 'merge request' : 'pull request';
+  forge?.provider === 'gitlab' ? t('merge request') : t('pull request');

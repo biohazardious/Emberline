@@ -4,6 +4,7 @@ import type {
   ImportIssuesResponse,
   IssueSyncStatus,
 } from '@emberline/protocol';
+import { t } from './i18n';
 
 /** Core refuses more than this many issues in one import. */
 export const MAX_IMPORT = 50;
@@ -55,19 +56,28 @@ export function parseTrustedAuthors(text: string): string[] {
 }
 
 export function syncSettingsProblem(s: { enabled: boolean; label: string }): string | null {
-  return s.enabled && !s.label.trim() ? 'A label is required when issue sync is enabled.' : null;
+  return s.enabled && !s.label.trim() ? t('A label is required when issue sync is enabled.') : null;
 }
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export function describeImportResult(r: ImportIssuesResponse): string {
   const created = r.created.length;
   const parts: string[] = [];
   if (r.existing.length)
-    parts.push(`${r.existing.length} ${r.existing.length === 1 ? 'was' : 'were'} already imported`);
+    parts.push(
+      r.existing.length === 1
+        ? t('{count} was already imported', { count: r.existing.length })
+        : t('{count} were already imported', { count: r.existing.length }),
+    );
   if (r.skipped.length) parts.push(`${r.skipped.length} skipped`);
-  if (created === 0 && r.skipped.length === 0) return `Nothing new: ${parts.join(', ')}.`;
-  return [`Imported ${plural(created, 'issue', 'issues')}`, ...parts].join(', ') + '.';
+  if (created === 0 && r.skipped.length === 0) return t('Nothing new: {parts}.', { parts: parts.join(', ') });
+  return (
+    [
+      created === 1
+        ? t('Imported {created} issue', { created })
+        : t('Imported {created} issues', { created }),
+      ...parts,
+    ].join(', ') + '.'
+  );
 }
 
 /** An issue URL to link to: http(s) only, so a forge cannot hand the page a `javascript:` link. Null otherwise. */
@@ -85,9 +95,12 @@ export function describeSyncNow(
   status: IssueSyncStatus,
   formatTime: (iso: string) => string = (iso) => new Date(iso).toLocaleTimeString(),
 ): { error: boolean; text: string } {
-  if (status.lastError) return { error: true, text: `Sync failed: ${status.lastError}` };
+  if (status.lastError)
+    return { error: true, text: t('Sync failed: {lastError}', { lastError: status.lastError }) };
   return {
     error: false,
-    text: status.lastSyncAt ? `Synced at ${formatTime(status.lastSyncAt)}.` : 'Sync finished.',
+    text: status.lastSyncAt
+      ? t('Synced at {time}.', { time: formatTime(status.lastSyncAt) })
+      : t('Sync finished.'),
   };
 }

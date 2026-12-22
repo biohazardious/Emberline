@@ -4,6 +4,7 @@ import { api, errorMessage, withTimeout } from '../api';
 import { readStorage, writeStorage } from '../components/sidebar/shellHelpers';
 import { projectIdFromPath, resolveActiveProject, SERVER_CHOICE_WAIT_MS } from '../projectPaths';
 import { toastError, toastInfo } from '../toast';
+import { t } from '../i18n';
 
 const ACTIVE_PROJECT_STORAGE_KEY = 'emberline.activeProjectId';
 
@@ -30,7 +31,8 @@ export function useActiveProject(
     setServerId(id);
     writeStorage(ACTIVE_PROJECT_STORAGE_KEY, id);
     void api<ActiveProjectPreference>('/api/projects/active', 'PUT', { activeProjectId: id }).catch(
-      (e: unknown) => toastError(`Could not remember the active project: ${errorMessage(e)}`),
+      (e: unknown) =>
+        toastError(t('Could not remember the active project: {error}', { error: errorMessage(e) })),
     );
   }, []);
 
@@ -61,7 +63,9 @@ export function useActiveProject(
               if (picked.current) return;
               const saved = projectList.current?.find((p) => p.id === pref.activeProjectId);
               if (saved && saved.id !== fallbackPick.current)
-                toastInfo(`Switched to ${saved.name}, the active project saved on the server.`);
+                toastInfo(
+                  t('Switched to {name}, the active project saved on the server.', { name: saved.name }),
+                );
               setStoredId(null);
               setServerId(pref.activeProjectId ?? null);
               setServerFailed(false);

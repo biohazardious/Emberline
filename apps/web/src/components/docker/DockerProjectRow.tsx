@@ -23,6 +23,7 @@ import {
   projectStatusTone,
 } from '../../dockerPage';
 import { DockerAlert, type ErrorDetails } from './DockerAlert';
+import { t } from '../../i18n';
 
 const projectPath = (name: string) => `/api/docker/projects/${encodeURIComponent(name)}`;
 
@@ -51,7 +52,7 @@ function ContainerRow({ container }: { container: DockerContainer }) {
       ))}
       <span className="mono muted docker-ux-image">{container.image}</span>
       <span className="muted small">
-        {container.status}, created {container.runningFor}
+        {t('{status}, created {runningFor}', { status: container.status, runningFor: container.runningFor })}
       </span>
     </li>
   );
@@ -92,7 +93,7 @@ function LogsPanel({ project }: { project: DockerProject }) {
       <div className="docker-ux-logs-head">
         {services.length > 1 && (
           <label className="docker-ux-logs-service">
-            <span className="muted">Service</span>
+            <span className="muted">{t('Service')}</span>
             <select
               className="input"
               value={service}
@@ -101,7 +102,7 @@ function LogsPanel({ project }: { project: DockerProject }) {
                 setService(e.target.value);
               }}
             >
-              <option value="">All services</option>
+              <option value="">{t('All services')}</option>
               {services.map((s) => (
                 <option key={s} value={s}>
                   {s}
@@ -110,14 +111,14 @@ function LogsPanel({ project }: { project: DockerProject }) {
             </select>
           </label>
         )}
-        <span className="muted small">Last 200 lines (max 2000 chars)</span>
+        <span className="muted small">{t('Last 200 lines (max 2000 chars)')}</span>
         <button
           type="button"
           className="btn btn-sm btn-ghost"
           disabled={loading}
           onClick={() => setReload((n) => n + 1)}
         >
-          <RefreshCw className={`icon${loading ? ' icon-spin' : ''}`} aria-hidden="true" /> Refresh
+          <RefreshCw className={`icon${loading ? ' icon-spin' : ''}`} aria-hidden="true" /> {t('Refresh')}
         </button>
       </div>
       {error && <DockerAlert error={error} />}
@@ -163,7 +164,10 @@ export function DockerProjectRow({
       await api<DockerProjectActionResponse>(`${projectPath(project.name)}/${action}`, 'POST');
       await onDone({
         project: project.name,
-        text: `${action === 'stop' ? 'Stopped' : 'Removed'} ${project.name}.`,
+        text:
+          action === 'stop'
+            ? t('Stopped {name}.', { name: project.name })
+            : t('Removed {name}.', { name: project.name }),
       });
     } catch (e) {
       setError(dockerErrorDetails(e));
@@ -207,7 +211,7 @@ export function DockerProjectRow({
             aria-expanded={logsOpen}
             onClick={() => setLogsOpen((open) => !open)}
           >
-            <FileText className="icon" aria-hidden="true" /> {logsOpen ? 'Hide logs' : 'Logs'}
+            <FileText className="icon" aria-hidden="true" /> {logsOpen ? t('Hide logs') : t('Logs')}
           </button>
           {actions.includes('stop') && (
             <button
@@ -217,7 +221,7 @@ export function DockerProjectRow({
               aria-pressed={confirm === 'stop'}
               onClick={() => setConfirm(confirm === 'stop' ? null : 'stop')}
             >
-              <Square className="icon" aria-hidden="true" /> {busy === 'stop' ? 'Stopping…' : 'Stop'}
+              <Square className="icon" aria-hidden="true" /> {busy === 'stop' ? t('Stopping…') : t('Stop')}
             </button>
           )}
           <button
@@ -227,13 +231,17 @@ export function DockerProjectRow({
             aria-pressed={confirm === 'remove'}
             onClick={() => setConfirm(confirm === 'remove' ? null : 'remove')}
           >
-            <Trash2 className="icon" aria-hidden="true" /> {busy === 'remove' ? 'Removing…' : 'Remove'}
+            <Trash2 className="icon" aria-hidden="true" /> {busy === 'remove' ? t('Removing…') : t('Remove')}
           </button>
         </div>
       </div>
 
       {confirm && prompt && (
-        <div className="docker-ux-confirm" role="group" aria-label={`Confirm ${confirm} ${project.name}`}>
+        <div
+          className="docker-ux-confirm"
+          role="group"
+          aria-label={t('Confirm {confirm} {name}', { confirm, name: project.name })}
+        >
           <p>{prompt.question}</p>
           {prompt.warning && <p className="docker-ux-confirm-warning">{prompt.warning}</p>}
           <div className="docker-ux-actions">
@@ -243,10 +251,10 @@ export function DockerProjectRow({
               className={`btn btn-sm${confirm === 'remove' ? ' danger' : ''}`}
               onClick={() => void run(confirm)}
             >
-              {confirm === 'stop' ? 'Stop it' : 'Remove it'}
+              {confirm === 'stop' ? t('Stop it') : t('Remove it')}
             </button>
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => setConfirm(null)}>
-              Cancel
+              {t('Cancel')}
             </button>
           </div>
         </div>
@@ -269,13 +277,16 @@ export function DockerProjectRow({
             {owner.detail && <span className="muted">, {owner.detail}</span>}
           </p>
           {project.containers.length > 0 ? (
-            <ul className="docker-ux-containers" aria-label={`Containers of ${project.name}`}>
+            <ul
+              className="docker-ux-containers"
+              aria-label={t('Containers of {name}', { name: project.name })}
+            >
               {project.containers.map((c) => (
                 <ContainerRow key={c.name} container={c} />
               ))}
             </ul>
           ) : (
-            <p className="muted small">No containers.</p>
+            <p className="muted small">{t('No containers.')}</p>
           )}
           <LogsPanel project={project} />
         </div>

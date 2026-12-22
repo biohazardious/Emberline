@@ -1,4 +1,5 @@
 import { HOLD_LABELS, type Run, type Ticket } from '@emberline/protocol';
+import { t } from './i18n';
 
 /**
  * Whether a pushed ticket must refresh the runs: a hold is attention only while its ticket is in
@@ -23,7 +24,7 @@ export function inboxHeading(
   const ticket = run.ticketId ? ticketsById.get(run.ticketId) : undefined;
   return ticket
     ? { key: ticket.key, title: ticket.title }
-    : { key: null, title: run.title ?? 'Untitled run' };
+    : { key: null, title: run.title ?? t('Untitled run') };
 }
 
 /** A hold's detail is normally already a label; raw keys map through HOLD_LABELS, anything else (agent text) stays as is. */

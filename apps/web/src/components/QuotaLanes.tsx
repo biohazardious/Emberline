@@ -18,11 +18,12 @@ import { withHandoff } from '../runHandoff';
 import { formatCountdown, useNow } from '../time';
 import { clockShort } from './quota/QuotaUsageDetails';
 import { CREDENTIAL_LABEL } from './RouteChainEditor';
+import { t } from '../i18n';
 
 const providerLabel = (agent: string) => PROVIDER_REGISTRY[agent as AgentId]?.shortLabel ?? agent;
 
 export const laneLabel = (w: QuotaWindow) => {
-  const pool = w.pool === '*' ? 'all models' : w.pool;
+  const pool = w.pool === '*' ? t('all models') : w.pool;
   return `${providerLabel(w.agent)}, ${pool}${w.credential === 'login' ? '' : `, ${CREDENTIAL_LABEL[w.credential as Credential] ?? w.credential}`}`;
 };
 
@@ -39,13 +40,16 @@ export function QuotaLanes({ windows, compact = false }: { windows: QuotaWindow[
           <li key={w.id}>
             <span className="quota-lane-name">{laneLabel(w)}</span>
             <span className="quota-lane-eta mono">
-              Paused until {clockShort(w.resetsAt ?? w.resumeAt)} ({formatCountdown(w.resumeAt, now)})
+              {t('Paused until {clockShort} ({countdown})', {
+                clockShort: clockShort(w.resetsAt ?? w.resumeAt),
+                countdown: formatCountdown(w.resumeAt, now),
+              })}
             </span>
             {w.message && !compact && <span className="quota-lane-message muted small">{w.message}</span>}
             <button
               type="button"
               className="btn btn-ghost btn-sm"
-              aria-label={`Resume ${laneLabel(w)} now`}
+              aria-label={t('Resume {laneLabel} now', { laneLabel: laneLabel(w) })}
               onClick={async () => {
                 try {
                   setError(undefined);
@@ -61,7 +65,7 @@ export function QuotaLanes({ windows, compact = false }: { windows: QuotaWindow[
                 }
               }}
             >
-              Resume now
+              {t('Resume now')}
             </button>
           </li>
         ))}
@@ -76,15 +80,21 @@ export function QuotaLanes({ windows, compact = false }: { windows: QuotaWindow[
 }
 
 const SOURCE_LABEL = {
-  run: "This run's chain",
-  persona: 'Persona chain',
-  provider: 'Other providers',
+  run: t("This run's chain"),
+  persona: t('Persona chain'),
+  provider: t('Other providers'),
 } as const;
 
 const routeKey = (r: Route) => `${r.agent}|${r.model}|${r.credential}`;
 
 const routeLabel = (r: Route) =>
-  `${providerLabel(r.agent)}, ${r.model}${r.credential === 'login' ? '' : ` (${CREDENTIAL_LABEL[r.credential]}, paid)`}`;
+  r.credential === 'login'
+    ? `${providerLabel(r.agent)}, ${r.model}`
+    : t('{providerLabel}, {model} ({CREDENTIAL_LABEL}, paid)', {
+        providerLabel: providerLabel(r.agent),
+        model: r.model,
+        CREDENTIAL_LABEL: CREDENTIAL_LABEL[r.credential],
+      });
 
 /**
  * "Continue with…" for a waiting run: its own chain, its persona's chain, then each enabled
@@ -112,8 +122,8 @@ export function HandoffMenu({ run }: { run: Run }) {
     .filter(([, list]) => list.length > 0);
   const id = `handoff-${run.id}`;
   return (
-    <div className="handoff-menu" role="group" aria-label="Continue with">
-      <label htmlFor={id}>Continue with</label>
+    <div className="handoff-menu" role="group" aria-label={t('Continue with')}>
+      <label htmlFor={id}>{t('Continue with')}</label>
       <select
         id={id}
         className="input"
@@ -130,7 +140,7 @@ export function HandoffMenu({ run }: { run: Run }) {
             {list.map((c) => (
               <option key={routeKey(c.route)} value={routeKey(c.route)} disabled={c.exhausted}>
                 {routeLabel(c.route)}
-                {c.exhausted ? ' — out of quota' : ''}
+                {c.exhausted ? t(' — out of quota') : ''}
               </option>
             ))}
           </optgroup>
@@ -140,7 +150,7 @@ export function HandoffMenu({ run }: { run: Run }) {
         type="button"
         className="btn btn-ghost btn-sm"
         disabled={busy || selected.exhausted}
-        aria-label={`Hand off to ${routeLabel(selected.route)}`}
+        aria-label={t('Hand off to {routeLabel}', { routeLabel: routeLabel(selected.route) })}
         onClick={async () => {
           // A waiting_input run has a live session; handing off ends it, so ask once first.
           if (run.state === 'waiting_input' && !confirming) {
@@ -165,11 +175,11 @@ export function HandoffMenu({ run }: { run: Run }) {
           }
         }}
       >
-        Hand off
+        {t('Hand off')}
       </button>
       {confirming && (
         <span className="muted small" role="status">
-          Hand off ends this live session — click again to confirm
+          {t('Hand off ends this live session — click again to confirm')}
         </span>
       )}
       {error && (

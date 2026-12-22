@@ -2,6 +2,7 @@ import type { Run, SyncWorktreeResponse } from '@emberline/protocol';
 import { api, errorMessage } from './api';
 import { reviewBlockedCount, type Unmergeable, unmergeable } from './reviewComments';
 import { type SyncWorktreeOutcome, syncWorktreeOutcome } from './syncResolution';
+import { t } from './i18n';
 
 /** What came of asking to merge a run's branch into main. */
 export type MergeOutcome =
@@ -24,6 +25,8 @@ export async function mergeRun(run: Pick<Run, 'id' | 'projectId'>, force = false
     const count = reviewBlockedCount(e);
     if (count !== null) return { kind: 'blocked', count };
     const why = unmergeable(e);
-    return why ? { kind: 'unmergeable', why } : { kind: 'error', text: `Not merged: ${errorMessage(e)}` };
+    return why
+      ? { kind: 'unmergeable', why }
+      : { kind: 'error', text: t('Not merged: {error}', { error: errorMessage(e) }) };
   }
 }

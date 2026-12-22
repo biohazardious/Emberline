@@ -14,6 +14,7 @@ import {
   type ReferenceUrl,
   referenceUrlProblem,
 } from '@emberline/protocol';
+import { t } from '../../i18n';
 
 const MB = 1024 * 1024;
 
@@ -81,22 +82,37 @@ export function addMaterials(
   let count = current.length;
   let total = current.reduce((sum, m) => sum + m.sizeBytes, 0);
   for (const c of candidates) {
-    if (c.isFolder) problems.push(`${c.name} is a folder. Add the files inside it instead.`);
+    if (c.isFolder)
+      problems.push(t('{name} is a folder. Add the files inside it instead.', { name: c.name }));
     else if (c.name.length > 255)
-      problems.push(`${c.name.slice(0, 40)}… has a name longer than 255 characters.`);
+      problems.push(t('{name}… has a name longer than 255 characters.', { name: c.name.slice(0, 40) }));
     else if (CONTROL_CHARS.test(c.name))
       problems.push(
-        `${JSON.stringify(c.name).slice(1, -1)} has line breaks or control characters in its name.`,
+        t('{stringify} has line breaks or control characters in its name.', {
+          stringify: JSON.stringify(c.name).slice(1, -1),
+        }),
       );
     else if (!c.name.trim())
-      problems.push('A file whose name is only spaces cannot be added. Rename it, then add it again.');
-    else if (c.file.size === 0) problems.push(`${c.name} is empty.`);
+      problems.push(t('A file whose name is only spaces cannot be added. Rename it, then add it again.'));
+    else if (c.file.size === 0) problems.push(t('{name} is empty.', { name: c.name }));
     else if (count >= limits.maxFiles)
-      problems.push(`${c.name} was not added: at most ${limits.maxFiles} files.`);
+      problems.push(
+        t('{name} was not added: at most {maxFiles} files.', { name: c.name, maxFiles: limits.maxFiles }),
+      );
     else if (c.file.size > limits.maxFileBytes)
-      problems.push(`${c.name} is larger than ${limits.maxFileBytes / MB} MB.`);
+      problems.push(
+        t('{name} is larger than {maxFileBytes} MB.', {
+          name: c.name,
+          maxFileBytes: limits.maxFileBytes / MB,
+        }),
+      );
     else if (total + c.file.size > limits.maxTotalBytes)
-      problems.push(`${c.name} would take the files over ${limits.maxTotalBytes / MB} MB.`);
+      problems.push(
+        t('{name} would take the files over {maxTotalBytes} MB.', {
+          name: c.name,
+          maxTotalBytes: limits.maxTotalBytes / MB,
+        }),
+      );
     else {
       const mimeType = materialMimeType(c.name, c.file.type);
       added.push({
@@ -120,11 +136,21 @@ export function capLine(
   limits: MaterialLimits = MATERIAL_LIMITS,
 ): string {
   const total = materials.reduce((sum, m) => sum + m.sizeBytes, 0);
-  return `${materials.length} of ${limits.maxFiles} files, ${(total / MB).toFixed(1)} of ${limits.maxTotalBytes / MB} MB`;
+  return t('{count} of {maxFiles} files, {total} of {maxTotalBytes} MB', {
+    count: materials.length,
+    maxFiles: limits.maxFiles,
+    total: (total / MB).toFixed(1),
+    maxTotalBytes: limits.maxTotalBytes / MB,
+  });
 }
 
 export function materialDetail(m: WizardMaterial): string {
-  return `${materialTypeLabel(m.mimeType)}, ${formatMaterialSize(m.sizeBytes)}${m.kind === 'svg' ? ', not previewed' : ''}`;
+  return m.kind === 'svg'
+    ? t('{materialTypeLabel}, {materialSize}, not previewed', {
+        materialTypeLabel: materialTypeLabel(m.mimeType),
+        materialSize: formatMaterialSize(m.sizeBytes),
+      })
+    : `${materialTypeLabel(m.mimeType)}, ${formatMaterialSize(m.sizeBytes)}`;
 }
 
 /** One link per line, a note after the first space; problems name their line. */
@@ -139,11 +165,16 @@ export function parseReferenceUrls(text: string): { urls: ReferenceUrl[]; proble
     const [url = '', ...rest] = line.split(/\s+/);
     const note = rest.join(' ') || undefined;
     const problem = referenceUrlProblem(url, note);
-    if (problem) problems.push(`Line ${i + 1}: ${problem}`);
+    if (problem) problems.push(t('Line {i}: {problem}', { i: i + 1, problem }));
     else urls.push(note ? { url, note } : { url });
   });
   if (count > REFERENCE_URLS_MAX)
-    return { urls, problems: [`Use at most ${REFERENCE_URLS_MAX} links; there are ${count}.`] };
+    return {
+      urls,
+      problems: [
+        t('Use at most {REFERENCE_URLS_MAX} links; there are {count}.', { REFERENCE_URLS_MAX, count }),
+      ],
+    };
   return { urls, problems };
 }
 
@@ -201,15 +232,16 @@ export async function encodeMaterials(materials: readonly WizardMaterial[]): Pro
     try {
       bytes = new Uint8Array(await m.file.arrayBuffer());
     } catch {
-      throw new MaterialReadError(`Couldn't read ${m.name}. Remove it and add it again.`);
+      throw new MaterialReadError(t("Couldn't read {name}. Remove it and add it again.", { name: m.name }));
     }
     out.push({ name: m.name, mimeType: m.mimeType, dataBase64: bytesToBase64(bytes) });
   }
   return out;
 }
 
-export const MATERIALS_TOO_LARGE_TEXT =
-  'The files are larger than the server accepts. If Emberline runs behind a proxy, raise its upload limit (nginx: client_max_body_size).';
+export const MATERIALS_TOO_LARGE_TEXT = t(
+  'The files are larger than the server accepts. If Emberline runs behind a proxy, raise its upload limit (nginx: client_max_body_size).',
+);
 
 /** A create failure that belongs next to the Reference material area, or null. */
 export function materialsErrorMessage(err: unknown, filesSent: boolean): string | null {
@@ -236,13 +268,14 @@ export const filesToAddAgain = (notKept: readonly string[], materials: readonly 
   notKept.filter((name) => !materials.some((m) => m.name === name));
 
 export const notKeptText = (names: readonly string[]): string =>
-  `Files are not kept in the draft. Add them again: ${names.join(', ')}.`;
+  t('Files are not kept in the draft. Add them again: {names}.', { names: names.join(', ') });
 
 /** What the summary says about where the files and links go. */
 export function summaryMaterialsNote(fileCount: number, linkCount: number): string {
-  const files = 'The files are committed to docs/reference/ with the first commit.';
-  const links =
-    'The links are listed in PROJECT.md, which is committed too. Emberline never opens the links.';
+  const files = t('The files are committed to docs/reference/ with the first commit.');
+  const links = t(
+    'The links are listed in PROJECT.md, which is committed too. Emberline never opens the links.',
+  );
   return [fileCount > 0 ? files : '', linkCount > 0 ? links : ''].filter(Boolean).join(' ');
 }
 

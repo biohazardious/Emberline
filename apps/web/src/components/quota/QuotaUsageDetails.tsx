@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import { formatCountdown } from '../../time';
 import { ProviderMark } from '../ProviderMark';
 import { Disclosure } from '../ui/Disclosure';
+import { t, tx } from '../../i18n';
 
 export interface ProviderTelemetryItem {
   providerId: AgentId;
@@ -37,7 +38,7 @@ export function formatClaudePlanLabel(usage?: ClaudeUsageTelemetry | null): stri
   }
   if (sub === 'pro') return 'Claude Pro';
   if (sub === 'team') return 'Claude Team';
-  if (sub) return `Claude ${sub.toUpperCase()}`;
+  if (sub) return t('Claude {sub}', { sub: sub.toUpperCase() });
   return 'Claude OAuth';
 }
 
@@ -106,7 +107,9 @@ function LimitGauge({
         <span>{remaining}</span>
         {resetsAt ? (
           <span>
-            {Date.parse(resetsAt) > now ? `Resets in ${formatCountdown(resetsAt, now)}` : 'Has reset since'}
+            {Date.parse(resetsAt) > now
+              ? t('Resets in {countdown}', { countdown: formatCountdown(resetsAt, now) })
+              : t('Has reset since')}
             {resetLabel ? ` (${resetLabel(resetsAt)})` : ''}
           </span>
         ) : (
@@ -131,18 +134,24 @@ function TokenBucketCard({
       <div className="quota-bucket-head">
         <span className="quota-bucket-title">{label}</span>
         <span className="muted quota-bucket-sub">
-          {sublabel}, {bucket.turnCount} turns
+          {t('{sublabel}, {turnCount} turns', { sublabel, turnCount: bucket.turnCount })}
         </span>
       </div>
       <div className="quota-bucket-total">
         <strong>{formatTokensCompact(bucket.totalTokens)}</strong>
-        <span className="muted">total tokens</span>
+        <span className="muted">{t('total tokens')}</span>
       </div>
       <div className="muted quota-bucket-grid">
-        <span>In: {formatTokensCompact(bucket.inputTokens)}</span>
-        <span>Out: {formatTokensCompact(bucket.outputTokens)}</span>
-        <span>Cache read: {formatTokensCompact(bucket.cacheReadTokens)}</span>
-        <span>Cache written: {formatTokensCompact(bucket.cacheCreationTokens)}</span>
+        <span>{t('In: {tokensCompact}', { tokensCompact: formatTokensCompact(bucket.inputTokens) })}</span>
+        <span>{t('Out: {tokensCompact}', { tokensCompact: formatTokensCompact(bucket.outputTokens) })}</span>
+        <span>
+          {t('Cache read: {tokensCompact}', { tokensCompact: formatTokensCompact(bucket.cacheReadTokens) })}
+        </span>
+        <span>
+          {t('Cache written: {tokensCompact}', {
+            tokensCompact: formatTokensCompact(bucket.cacheCreationTokens),
+          })}
+        </span>
       </div>
     </div>
   );
@@ -164,32 +173,72 @@ export function QuotaUsageDetails({
   if (!usage && providerTelemetry.length === 0) return null;
 
   return (
-    <Disclosure label="Usage details">
+    <Disclosure label={t('Usage details')}>
       <div className="quota-details-stack">
         {usage && (
           <>
             <p className="muted quota-details-note">
-              {formatClaudePlanLabel(usage)}, OAuth {usage.authenticated ? 'active' : 'inactive'}
-              {usage.tokenExpiresAt ? ` (valid ${formatCountdown(usage.tokenExpiresAt, now)})` : ''}
-              {usage.limitsUpdatedAt
-                ? `, reported ${dateTimeShort(usage.limitsUpdatedAt)}.`
-                : ', limits appear after the next Claude run.'}
+              {usage.authenticated
+                ? usage.tokenExpiresAt
+                  ? usage.limitsUpdatedAt
+                    ? t('{claudePlanLabel}, OAuth active (valid {countdown}), reported {dateTimeShort}.', {
+                        claudePlanLabel: formatClaudePlanLabel(usage),
+                        countdown: formatCountdown(usage.tokenExpiresAt, now),
+                        dateTimeShort: dateTimeShort(usage.limitsUpdatedAt),
+                      })
+                    : t(
+                        '{claudePlanLabel}, OAuth active (valid {countdown}), limits appear after the next Claude run.',
+                        {
+                          claudePlanLabel: formatClaudePlanLabel(usage),
+                          countdown: formatCountdown(usage.tokenExpiresAt, now),
+                        },
+                      )
+                  : usage.limitsUpdatedAt
+                    ? t('{claudePlanLabel}, OAuth active, reported {dateTimeShort}.', {
+                        claudePlanLabel: formatClaudePlanLabel(usage),
+                        dateTimeShort: dateTimeShort(usage.limitsUpdatedAt),
+                      })
+                    : t('{claudePlanLabel}, OAuth active, limits appear after the next Claude run.', {
+                        claudePlanLabel: formatClaudePlanLabel(usage),
+                      })
+                : usage.tokenExpiresAt
+                  ? usage.limitsUpdatedAt
+                    ? t('{claudePlanLabel}, OAuth inactive (valid {countdown}), reported {dateTimeShort}.', {
+                        claudePlanLabel: formatClaudePlanLabel(usage),
+                        countdown: formatCountdown(usage.tokenExpiresAt, now),
+                        dateTimeShort: dateTimeShort(usage.limitsUpdatedAt),
+                      })
+                    : t(
+                        '{claudePlanLabel}, OAuth inactive (valid {countdown}), limits appear after the next Claude run.',
+                        {
+                          claudePlanLabel: formatClaudePlanLabel(usage),
+                          countdown: formatCountdown(usage.tokenExpiresAt, now),
+                        },
+                      )
+                  : usage.limitsUpdatedAt
+                    ? t('{claudePlanLabel}, OAuth inactive, reported {dateTimeShort}.', {
+                        claudePlanLabel: formatClaudePlanLabel(usage),
+                        dateTimeShort: dateTimeShort(usage.limitsUpdatedAt),
+                      })
+                    : t('{claudePlanLabel}, OAuth inactive, limits appear after the next Claude run.', {
+                        claudePlanLabel: formatClaudePlanLabel(usage),
+                      })}
             </p>
             <div className="quota-gauges">
               <LimitGauge
                 icon={<Timer className="icon" aria-hidden="true" />}
-                title="5-hour session limit"
+                title={t('5-hour session limit')}
                 percent={usage.fiveHour ? fivePct : null}
-                remaining={`${100 - fivePct}% remaining in 5h window`}
+                remaining={t('{value}% remaining in 5h window', { value: 100 - fivePct })}
                 resetsAt={usage.fiveHour?.resetsAt ?? null}
                 resetLabel={clockShort}
                 now={now}
               />
               <LimitGauge
                 icon={<Calendar className="icon" aria-hidden="true" />}
-                title="7-day weekly limit"
+                title={t('7-day weekly limit')}
                 percent={usage.sevenDay ? sevenPct : null}
-                remaining={`${100 - sevenPct}% remaining this week`}
+                remaining={t('{value}% remaining this week', { value: 100 - sevenPct })}
                 resetsAt={usage.sevenDay?.resetsAt ?? null}
                 resetLabel={dateTimeShort}
                 now={now}
@@ -200,16 +249,20 @@ export function QuotaUsageDetails({
                   usage.extraUsage.usedUsd > 0) && (
                   <LimitGauge
                     icon={<CreditCard className="icon" aria-hidden="true" />}
-                    title="Extra usage credits"
+                    title={t('Extra usage credits')}
                     percent={Math.round(usage.extraUsage.utilizationPercent ?? 0)}
                     value={`$${usage.extraUsage.usedUsd.toFixed(2)}${usage.extraUsage.limitUsd > 0 ? ` / $${usage.extraUsage.limitUsd.toFixed(2)}` : ''}`}
-                    remaining={`Monthly overflow (${Math.round(usage.extraUsage.utilizationPercent ?? 0)}%)`}
+                    remaining={t('Monthly overflow ({utilizationPercent}%)', {
+                      utilizationPercent: Math.round(usage.extraUsage.utilizationPercent ?? 0),
+                    })}
                     status={
                       usage.extraUsage.enabled
-                        ? 'Active'
+                        ? t('Active')
                         : usage.extraUsage.disabledReason
-                          ? `Paused (${usage.extraUsage.disabledReason})`
-                          : 'Disabled'
+                          ? t('Paused ({disabledReason})', {
+                              disabledReason: usage.extraUsage.disabledReason,
+                            })
+                          : t('Disabled')
                     }
                     now={now}
                   />
@@ -220,36 +273,37 @@ export function QuotaUsageDetails({
               <TokenBucketCard
                 label={
                   <>
-                    <Zap className="icon" aria-hidden="true" /> Hourly token usage
+                    <Zap className="icon" aria-hidden="true" /> {t('Hourly token usage')}
                   </>
                 }
-                sublabel="Last hour"
+                sublabel={t('Last hour')}
                 bucket={usage.hourlyTokens}
               />
               <TokenBucketCard
                 label={
                   <>
-                    <Clock className="icon" aria-hidden="true" /> Daily token usage
+                    <Clock className="icon" aria-hidden="true" /> {t('Daily token usage')}
                   </>
                 }
-                sublabel="Last 24 hours"
+                sublabel={t('Last 24 hours')}
                 bucket={usage.dailyTokens}
               />
               <TokenBucketCard
                 label={
                   <>
-                    <ChartColumn className="icon" aria-hidden="true" /> Weekly token usage
+                    <ChartColumn className="icon" aria-hidden="true" /> {t('Weekly token usage')}
                   </>
                 }
-                sublabel="Last 7 days"
+                sublabel={t('Last 7 days')}
                 bucket={usage.weeklyTokens}
               />
             </div>
 
             {providerTelemetry.some((p) => p.providerId === 'antigravity') && (
               <p className="muted quota-details-note">
-                Antigravity does not expose a live usage figure; when a run hits a limit, its reset time
-                appears above.
+                {t(
+                  'Antigravity does not expose a live usage figure; when a run hits a limit, its reset time appears above.',
+                )}
               </p>
             )}
           </>
@@ -265,19 +319,17 @@ export function QuotaUsageDetails({
                     {p.entry.shortLabel}
                   </span>
                   <span className={`badge ${p.authenticated ? 'quota-state-ok' : 'quota-state-paused'}`}>
-                    {p.authenticated ? 'Ready' : 'Unconfigured'}
+                    {p.authenticated ? t('Ready') : t('Unconfigured')}
                   </span>
                 </div>
                 <span className="muted quota-bucket-sub">{p.authLabel}</span>
                 <div className="muted quota-provider-counts">
                   <span>
-                    Active: <strong>{p.activeCount}</strong>
+                    {tx('Active: {activeCount}', { activeCount: <strong>{p.activeCount}</strong> })}
                   </span>
+                  <span>{tx('Done: {doneCount}', { doneCount: <strong>{p.doneCount}</strong> })}</span>
                   <span>
-                    Done: <strong>{p.doneCount}</strong>
-                  </span>
-                  <span>
-                    Failed: <strong>{p.failedCount}</strong>
+                    {tx('Failed: {failedCount}', { failedCount: <strong>{p.failedCount}</strong> })}
                   </span>
                 </div>
               </div>

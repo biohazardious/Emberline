@@ -5,6 +5,7 @@ import { detectLanguage } from '../../diffLanguage';
 import type { CommentDraft } from '../../reviewDrafts';
 import { MonacoDiff } from '../MonacoDiff';
 import { CommentComposer } from './CommentComposer';
+import { t } from '../../i18n';
 
 const NO_COMMENTS: ReviewComment[] = [];
 const noop = () => undefined;
@@ -57,12 +58,13 @@ export function ReviewDiffPane({
   else if (!selectedFile && editorDiff) setEditorDiff(null);
   const showsSelected = editorDiff !== null && editorDiff === textDiff;
 
-  if (!selectedFile) return <p className="diff-pane changes-none muted">Pick a file to see its changes.</p>;
+  if (!selectedFile)
+    return <p className="diff-pane changes-none muted">{t('Pick a file to see its changes.')}</p>;
   return (
     <div className="diff-pane">
       <div className="diff-head">
         {onBack && (
-          <button type="button" className="icon-btn" aria-label="Back to the files" onClick={onBack}>
+          <button type="button" className="icon-btn" aria-label={t('Back to the files')} onClick={onBack}>
             <ArrowLeft className="icon" aria-hidden />
           </button>
         )}
@@ -73,7 +75,7 @@ export function ReviewDiffPane({
           onClick={() => onDraftChange('file')}
           disabled={draft === 'file'}
         >
-          <MessageSquarePlus className="icon" aria-hidden /> Comment on file
+          <MessageSquarePlus className="icon" aria-hidden /> {t('Comment on file')}
         </button>
       </div>
       {draft && (
@@ -112,11 +114,13 @@ export function ReviewDiffPane({
         />
       )}
       {activeFileDiff?.binary ? (
-        <p className="changes-none muted">This is not a text file, so there are no lines to compare.</p>
+        <p className="changes-none muted">
+          {t('This is not a text file, so there are no lines to compare.')}
+        </p>
       ) : activeFileDiff ? null : loadingFile ? (
-        !editorDiff && <p className="changes-none muted">Loading the file…</p>
+        !editorDiff && <p className="changes-none muted">{t('Loading the file…')}</p>
       ) : (
-        <p className="changes-none">This file&apos;s changes could not be loaded.</p>
+        <p className="changes-none">{t("This file's changes could not be loaded.")}</p>
       )}
     </div>
   );

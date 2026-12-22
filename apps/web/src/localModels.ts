@@ -12,6 +12,7 @@ import {
   type Run,
 } from '@emberline/protocol';
 import { formatAgentDisplayName } from './agentLabel';
+import { language, t } from './i18n';
 
 /** Whether a step runs on a server of the user's own, so there is no sign-in to choose. */
 export const onOwnServer = (route: { agent: string; model: string }): boolean =>
@@ -22,7 +23,7 @@ export function agentsFor(endpoint: Pick<ModelEndpoint, 'apis'>, model: Endpoint
   return (Object.keys(LOCAL_AGENT_API) as AgentId[])
     .filter((agent) => agentCanUse(agent, endpoint.apis, model))
     .map((agent) =>
-      agent === 'claude' ? 'Claude Code (experimental)' : PROVIDER_REGISTRY[agent].shortLabel,
+      agent === 'claude' ? t('Claude Code (experimental)') : PROVIDER_REGISTRY[agent].shortLabel,
     );
 }
 
@@ -31,22 +32,23 @@ const list = (words: string[]): string =>
 
 /** What Emberline found out about a model, in one sentence. */
 export function modelSummary(endpoint: Pick<ModelEndpoint, 'apis'>, model: EndpointModel): string {
-  if (model.toolApis === null) return 'Not checked yet. Check whether it can edit files before you use it.';
+  if (model.toolApis === null)
+    return t('Not checked yet. Check whether it can edit files before you use it.');
   const agents = agentsFor(endpoint, model);
   if (model.toolApis.length === 0)
     return agents.length > 0
-      ? `Cannot edit files with tools, so only ${list(agents)} can use it.`
-      : 'Cannot edit files, so no agent can use it.';
-  return `Works with ${list(agents)}.`;
+      ? t('Cannot edit files with tools, so only {list} can use it.', { list: list(agents) })
+      : t('Cannot edit files, so no agent can use it.');
+  return t('Works with {list}.', { list: list(agents) });
 }
 
 const kilo = (tokens: number): string => `${Math.round(tokens / 1000)}k`;
 
 export function contextText(model: EndpointModel): string {
-  if (model.contextTokens === null) return 'Context size not reported';
+  if (model.contextTokens === null) return t('Context size not reported');
   return model.contextLoaded
-    ? `${kilo(model.contextTokens)} context`
-    : `Up to ${kilo(model.contextTokens)} context`;
+    ? t('{kilo} context', { kilo: kilo(model.contextTokens) })
+    : t('Up to {kilo} context', { kilo: kilo(model.contextTokens) });
 }
 
 /** Too little room for an agent to remember its task. */
@@ -58,7 +60,7 @@ export function runsOn(run: { agent: string; model: string | null }): string {
   const agent = formatAgentDisplayName(run.agent);
   if (!run.model || run.model === 'auto') return agent;
   return isLocalModel(run.model)
-    ? `${agent}, ${localModelName(run.model)} on your server`
+    ? t('{agent}, {localModelName} on your server', { agent, localModelName: localModelName(run.model) })
     : `${agent}, ${run.model}`;
 }
 
@@ -66,14 +68,23 @@ export function runsOn(run: { agent: string; model: string | null }): string {
 export function switchedFrom(run: Pick<Run, 'agent' | 'model' | 'routes' | 'routeIndex'>): string | null {
   const first = run.routes[0] as Route | undefined;
   if (!first || run.routeIndex === 0) return null;
-  return `Runs on ${runsOn(run)}, because ${runsOn(first)} was not available.`;
+  return t('Runs on {runsOn}, because {runsOn2} was not available.', {
+    runsOn: runsOn(run),
+    runsOn2: runsOn(first),
+  });
 }
 
 /** What a local run used: tokens and speed, never a share of a subscription. */
 export function localUsage(run: Pick<Run, 'model' | 'telemetry'>): string | null {
-  const t = run.telemetry;
-  if (!t || !isLocalModel(run.model) || t.totalTokens === 0) return null;
-  const n = (value: number) => value.toLocaleString('en');
-  const speed = t.tokensPerSecond ? `, ${n(Math.round(t.tokensPerSecond * 10) / 10)} tokens per second` : '';
-  return `Read ${n(t.inputTokens + t.cachedTokens)} tokens and wrote ${n(t.outputTokens)}${speed}.`;
+  const used = run.telemetry;
+  if (!used || !isLocalModel(run.model) || used.totalTokens === 0) return null;
+  const n = (value: number) => value.toLocaleString(language);
+  const speed = used.tokensPerSecond
+    ? t(', {n} tokens per second', { n: n(Math.round(used.tokensPerSecond * 10) / 10) })
+    : '';
+  return t('Read {n} tokens and wrote {n2}{speed}.', {
+    n: n(used.inputTokens + used.cachedTokens),
+    n2: n(used.outputTokens),
+    speed,
+  });
 }

@@ -9,6 +9,7 @@ import { SectionState } from '../SectionState';
 import { HelpHint } from '../ui';
 import { GitDiffView } from './GitDiffView';
 import { GitProblemBanner, type Problem, problemOf } from './GitStatusStrip';
+import { t, tx } from '../../i18n';
 
 const KIND_LABEL: Record<GitBranch['kind'], string> = {
   working: 'working',
@@ -16,7 +17,7 @@ const KIND_LABEL: Record<GitBranch['kind'], string> = {
   person: 'yours',
   run: 'run',
   backup: 'backup',
-  origin: 'on origin',
+  origin: t('on origin'),
 };
 
 /**
@@ -81,28 +82,32 @@ function DeleteDialog({
       >
         <header className="drawer-head">
           <h2 id="git-delete-title" className="issue-dialog-title">
-            Delete {branch.name}?
+            {t('Delete {name}?', { name: branch.name })}
           </h2>
-          <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
+          <button type="button" className="icon-btn" aria-label={t('Close')} onClick={onClose}>
             <X className="icon" aria-hidden />
           </button>
         </header>
         <p className="small">
           {onlyOnOrigin ? (
             <>
-              <span className="mono">{branch.name}</span> is only on origin, and fully merged, so its commits
-              stay in the history. Deleting it removes it from origin; nothing here changes.
+              {tx(
+                '{name} is only on origin, and fully merged, so its commits stay in the history. Deleting it removes it from origin; nothing here changes.',
+                { name: <span className="mono">{branch.name}</span> },
+              )}
             </>
           ) : (
             <>
-              <span className="mono">{branch.name}</span> is fully merged, so its commits stay in the history.
+              {tx('{name} is fully merged, so its commits stay in the history.', {
+                name: <span className="mono">{branch.name}</span>,
+              })}
             </>
           )}
         </p>
         {hasOrigin && (
           <label className="review-checkbox-label small">
             <input type="checkbox" checked={remote} onChange={(e) => setRemote(e.target.checked)} />
-            {onlyOnOrigin ? 'Delete it on origin' : 'Also delete on origin'}
+            {onlyOnOrigin ? t('Delete it on origin') : t('Also delete on origin')}
           </label>
         )}
         {problem && <GitProblemBanner projectId={projectId} problem={problem} />}
@@ -113,10 +118,10 @@ function DeleteDialog({
             disabled={busy || (onlyOnOrigin && !remote)}
             onClick={() => void confirm()}
           >
-            {busy ? 'Deleting…' : 'Delete'}
+            {busy ? t('Deleting…') : t('Delete')}
           </button>
           <button ref={cancelRef} type="button" className="btn btn-ghost" onClick={onClose}>
-            Cancel
+            {t('Cancel')}
           </button>
         </div>
       </aside>
@@ -137,19 +142,31 @@ function ComparePanel({ projectId, pair, onClose }: { projectId: string; pair: P
     [base, query],
   );
   return (
-    <section className="panel git-compare" aria-label="Comparison">
+    <section className="panel git-compare" aria-label={t('Comparison')}>
       <div className="git-compare-head">
         <strong>
-          <span className="mono">{pair.head}</span> compared with <span className="mono">{pair.base}</span>
+          {tx('{head} compared with {base}', {
+            head: <span className="mono">{pair.head}</span>,
+            base: <span className="mono">{pair.base}</span>,
+          })}
         </strong>
         {compare.data && (
           <span className="muted small">
-            {compare.data.ahead} ahead, {compare.data.behind} behind, {compare.data.files.length}{' '}
-            {compare.data.files.length === 1 ? 'file' : 'files'} changed
+            {compare.data.files.length === 1
+              ? t('{ahead} ahead, {behind} behind, {count} file changed', {
+                  ahead: compare.data.ahead,
+                  behind: compare.data.behind,
+                  count: compare.data.files.length,
+                })
+              : t('{ahead} ahead, {behind} behind, {count} files changed', {
+                  ahead: compare.data.ahead,
+                  behind: compare.data.behind,
+                  count: compare.data.files.length,
+                })}
           </span>
         )}
         <button type="button" className="btn btn-sm btn-ghost" onClick={onClose}>
-          Close comparison
+          {t('Close comparison')}
         </button>
       </div>
       {compare.data === undefined ? (
@@ -157,8 +174,8 @@ function ComparePanel({ projectId, pair, onClose }: { projectId: string; pair: P
           loading={compare.isPending}
           error={compare.error ?? undefined}
           onRetry={() => void compare.refetch()}
-          loadingText="Comparing…"
-          errorPrefix="Could not compare these"
+          loadingText={t('Comparing…')}
+          errorPrefix={t('Could not compare these')}
         />
       ) : (
         <GitDiffView files={compare.data.files} loadFile={loadFile} />
@@ -180,11 +197,11 @@ function CompareSelect({
   return (
     <select
       className="input mono git-compare-select"
-      aria-label={`Compare ${name} with…`}
+      aria-label={t('Compare {name} with…', { name })}
       value=""
       onChange={(e) => e.target.value && onPick(e.target.value)}
     >
-      <option value="">Compare with…</option>
+      <option value="">{t('Compare with…')}</option>
       {options
         .filter((o) => o !== name)
         .map((o) => (
@@ -232,15 +249,16 @@ export function GitBranchesTab({ projectId, status }: { projectId: string; statu
         loading={branches.isPending}
         error={branches.error ?? undefined}
         onRetry={() => void branches.refetch()}
-        loadingText="Reading the branches…"
-        errorPrefix="Could not load the branches"
+        loadingText={t('Reading the branches…')}
+        errorPrefix={t('Could not load the branches')}
       />
     );
 
   const { shown, runBranches } = splitBranches(branches.data);
   const rows = shown.filter((b) => b.kind !== 'backup');
   const compareOptions = rows.map((b) => b.name);
-  const vs = (b: GitBranch) => (b.vsMain ? `${b.vsMain.ahead} ahead, ${b.vsMain.behind} behind` : null);
+  const vs = (b: GitBranch) =>
+    b.vsMain ? t('{ahead} ahead, {behind} behind', { ahead: b.vsMain.ahead, behind: b.vsMain.behind }) : null;
 
   const row = (b: GitBranch) => {
     const isWorking = b.kind === 'working' || b.name === status.workingBranch;
@@ -248,7 +266,7 @@ export function GitBranchesTab({ projectId, status }: { projectId: string; statu
       <tr key={b.name}>
         <td className="mono">
           {b.name}
-          {b.liveRuns.length > 0 && <span className="muted small"> (a run is using it)</span>}
+          {b.liveRuns.length > 0 && <span className="muted small"> {t('(a run is using it)')}</span>}
         </td>
         <td>
           <span className={`chip chip-${b.kind}`}>{KIND_LABEL[b.kind]}</span>
@@ -256,12 +274,12 @@ export function GitBranchesTab({ projectId, status }: { projectId: string; statu
         <td className="small">{vs(b)}</td>
         <td className="small">
           {b.kind === 'origin'
-            ? 'Only on origin'
+            ? t('Only on origin')
             : b.vsOrigin
               ? remoteStateText(b.vsOrigin.state, b.vsOrigin.ahead, b.vsOrigin.behind)
               : status.hasOrigin
                 ? '—'
-                : 'No origin'}
+                : t('No origin')}
         </td>
         <td className="git-branch-actions">
           <CompareSelect
@@ -278,7 +296,7 @@ export function GitBranchesTab({ projectId, status }: { projectId: string; statu
                 void act(() => api(`${base}/branches`, 'POST', { name: b.name, from: 'origin' }))
               }
             >
-              Check out
+              {t('Check out')}
             </button>
           )}
           {!isWorking && !isRunBranch(b) && (
@@ -288,12 +306,12 @@ export function GitBranchesTab({ projectId, status }: { projectId: string; statu
               disabled={busy}
               onClick={() => void act(() => api(`${base}/working-branch`, 'POST', { branch: b.name }))}
             >
-              Set working branch
+              {t('Set working branch')}
             </button>
           )}
           {canDelete(b, status.workingBranch, status.hasOrigin) && (
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => setDeleting(b)}>
-              Delete
+              {t('Delete')}
             </button>
           )}
         </td>
@@ -318,21 +336,21 @@ export function GitBranchesTab({ projectId, status }: { projectId: string; statu
       >
         <input
           className="input mono"
-          aria-label="New branch name"
-          placeholder="New branch name"
+          aria-label={t('New branch name')}
+          placeholder={t('New branch name')}
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
         <label>
-          <input type="radio" name="from" checked={from === 'main'} onChange={() => setFrom('main')} /> From
-          main
+          <input type="radio" name="from" checked={from === 'main'} onChange={() => setFrom('main')} />{' '}
+          {t('From main')}
         </label>
         <label>
           <input type="radio" name="from" checked={from === 'working'} onChange={() => setFrom('working')} />{' '}
-          From the working branch
+          {t('From the working branch')}
         </label>
         <button type="submit" className="btn btn-sm" disabled={busy || !name.trim()}>
-          Create branch
+          {t('Create branch')}
         </button>
       </form>
 
@@ -341,12 +359,12 @@ export function GitBranchesTab({ projectId, status }: { projectId: string; statu
       <table className="git-branch-table">
         <thead>
           <tr>
-            <th>Branch</th>
-            <th>Kind</th>
-            <th>Against {status.defaultBranch}</th>
-            <th>Origin</th>
+            <th>{t('Branch')}</th>
+            <th>{t('Kind')}</th>
+            <th>{t('Against {defaultBranch}', { defaultBranch: status.defaultBranch })}</th>
+            <th>{t('Origin')}</th>
             <th>
-              <span className="sr-only">Actions</span>
+              <span className="sr-only">{t('Actions')}</span>
             </th>
           </tr>
         </thead>
@@ -366,7 +384,9 @@ export function GitBranchesTab({ projectId, status }: { projectId: string; statu
                   ) : (
                     <ChevronRight className="icon" aria-hidden />
                   )}
-                  {runBranches.length} run {runBranches.length === 1 ? 'branch' : 'branches'}
+                  {runBranches.length === 1
+                    ? t('{count} run branch', { count: runBranches.length })
+                    : t('{count} run branches', { count: runBranches.length })}
                 </button>
               </td>
             </tr>
@@ -376,11 +396,11 @@ export function GitBranchesTab({ projectId, status }: { projectId: string; statu
       </table>
 
       {status.backups.length > 0 && (
-        <section aria-label="Backups">
+        <section aria-label={t('Backups')}>
           <div className="git-backups-head">
-            <h3>Backups</h3>
+            <h3>{t('Backups')}</h3>
             <HelpHint topic="backups">
-              Saved branch tips kept before Match origin resets a branch to origin.
+              {t('Saved branch tips kept before Match origin resets a branch to origin.')}
             </HelpHint>
           </div>
           <ul className="git-backups">
@@ -392,7 +412,7 @@ export function GitBranchesTab({ projectId, status }: { projectId: string; statu
                   className="btn btn-sm"
                   onClick={() => setPair({ base: status.workingBranch, head: b })}
                 >
-                  Compare
+                  {t('Compare')}
                 </button>
               </li>
             ))}

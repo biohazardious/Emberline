@@ -27,6 +27,7 @@ import { projectRollup } from '../projectRollup';
 import { BrandLogo } from './BrandLogo';
 import { StatusMark } from './RunStatus';
 import './sidebar/sidebar.css';
+import { t } from '../i18n';
 
 const PAGE_ICONS: Record<ProjectPage, LucideIcon> = {
   tasks: SquareKanban,
@@ -41,7 +42,7 @@ export function NeedsYouCount({ count }: { count: number }) {
   return (
     <span className="nav-count">
       {count}
-      <span className="sr-only"> {count === 1 ? 'needs' : 'need'} you</span>
+      <span className="sr-only"> {count === 1 ? t('needs you') : t('need you')}</span>
     </span>
   );
 }
@@ -108,15 +109,18 @@ export function AppSidebar({
   onOpenCommandPalette: () => void;
 }) {
   const inProject = projectIdFromPath(location);
-  const collapseLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
-  const updatesLabel = `${updatesAvailable} update${updatesAvailable === 1 ? '' : 's'} available`;
+  const collapseLabel = collapsed ? t('Expand sidebar') : t('Collapse sidebar');
+  const updatesLabel =
+    updatesAvailable === 1
+      ? t('{updatesAvailable} update available', { updatesAvailable })
+      : t('{updatesAvailable} updates available', { updatesAvailable });
 
   return (
-    <nav id="workspace-sidebar" className="sidebar" aria-label="Main">
+    <nav id="workspace-sidebar" className="sidebar" aria-label={t('Main')}>
       <div className="sidebar-top">
         <span className="brand">
           <BrandLogo size={24} />
-          <span className="brand-name">Emberline</span>
+          <span className="brand-name">{t('Emberline')}</span>
           {system?.version && <span className="brand-version">v{system.version}</span>}
         </span>
         {updatesAvailable > 0 && (
@@ -147,32 +151,32 @@ export function AppSidebar({
           id="new-task"
           type="button"
           className="btn btn-primary"
-          title="New task (N)"
-          aria-label="New task"
+          title={t('New task (N)')}
+          aria-label={t('New task')}
           onClick={onNewTask}
         >
           <Plus className="icon" aria-hidden />
-          <span className="nav-label">New task</span>
+          <span className="nav-label">{t('New task')}</span>
         </button>
         <button
           id="cmd-trigger"
           type="button"
           className="btn sidebar-search"
-          title="Search"
-          aria-label="Search"
+          title={t('Search')}
+          aria-label={t('Search')}
           aria-keyshortcuts="Control+K"
           onClick={onOpenCommandPalette}
         >
           <Search className="icon" aria-hidden />
-          <span className="nav-label">Search</span>
-          <kbd aria-hidden="true">Ctrl K</kbd>
+          <span className="nav-label">{t('Search')}</span>
+          <kbd aria-hidden="true">{t('Ctrl K')}</kbd>
         </button>
       </div>
 
       <div className="sidebar-group">
         <NavLink
           href="/"
-          label="Home"
+          label={t('Home')}
           icon={<House className="icon" aria-hidden />}
           current={location === '/'}
         >
@@ -180,7 +184,7 @@ export function AppSidebar({
         </NavLink>
         <NavLink
           href="/running"
-          label="Running"
+          label={t('Running')}
           icon={<Activity className="icon" aria-hidden />}
           current={location === '/running'}
         >
@@ -194,7 +198,7 @@ export function AppSidebar({
           className="nav-item nav-heading"
           aria-current={location === '/projects' ? 'page' : undefined}
         >
-          Projects
+          {t('Projects')}
         </Link>
         {projects.map((p) => {
           const { kind } = projectRollup(runs, p.id);
@@ -208,7 +212,7 @@ export function AppSidebar({
                 icon={<StatusMark kind={kind ?? 'done'} />}
                 current={false}
               >
-                <span className="sr-only">{kind ? RUN_STATUS_LABELS[kind] : 'Nothing open'}</span>
+                <span className="sr-only">{kind ? RUN_STATUS_LABELS[kind] : t('Nothing open')}</span>
               </NavLink>
               {open &&
                 PROJECT_PAGES.map((page) => {
@@ -232,7 +236,7 @@ export function AppSidebar({
       <div className="sidebar-group sidebar-end">
         <NavLink
           href="/settings"
-          label="Settings"
+          label={t('Settings')}
           icon={<Settings className="icon" aria-hidden />}
           current={location === '/settings'}
         />

@@ -14,6 +14,7 @@ import { useApi } from '../../hooks/useApi';
 import { connectPrefill, createRepoEnabled, ownerAfterLoad } from '../../repository';
 import { SSH_KEY_HREF } from '../../sshKeys';
 import { HostKeyChangedNote, HostKeyTrust } from '../HostKeyTrust';
+import { t, tx } from '../../i18n';
 
 export type RepoForm = 'connect' | 'create' | 'actions';
 
@@ -27,13 +28,17 @@ export interface RepoError {
 /** Help for an ssh problem a remote operation hit: trust an unknown host key (then run it again), a changed one, no key. */
 export function SshProblemHelp({ error, onTrusted }: { error: RepoError; onTrusted: () => void }) {
   if (error.code === 'host_key_unknown' && error.hostKey)
-    return <HostKeyTrust hostKey={error.hostKey} trustLabel="Trust and try again" onTrusted={onTrusted} />;
+    return (
+      <HostKeyTrust hostKey={error.hostKey} trustLabel={t('Trust and try again')} onTrusted={onTrusted} />
+    );
   if (error.code === 'host_key_changed') return <HostKeyChangedNote hostKey={error.hostKey} />;
   if (error.code === 'ssh_key_missing')
     return (
       <p className="muted small">
-        Choose or create this project&apos;s key under SSH key above, or create the shared key in{' '}
-        <Link href={SSH_KEY_HREF}>Settings → Git accounts</Link>.
+        {tx(
+          "Choose or create this project's key under SSH key above, or create the shared key in <link>Settings → Git accounts</link>.",
+          { link: <Link href={SSH_KEY_HREF} /> },
+        )}
       </p>
     );
   return null;
@@ -121,10 +126,10 @@ export function RepositoryRemoteForms({
     <div className="repo-inline-editor">
       <form className="repo-form-constrained" onSubmit={submitConnect}>
         <label className="field">
-          Connect repository URL
+          {t('Connect repository URL')}
           <input
             className="input mono"
-            aria-label="Repository URL"
+            aria-label={t('Repository URL')}
             aria-invalid={error?.form === 'connect' || undefined}
             aria-describedby={error?.form === 'connect' ? 'repo-connect-error' : undefined}
             placeholder="https://github.com/you/app.git"
@@ -134,7 +139,7 @@ export function RepositoryRemoteForms({
         </label>
         <div className="repo-actions">
           <button type="submit" className="btn btn-sm" disabled={busy !== null || !url.trim()}>
-            {busy === 'connect' ? 'Connecting…' : 'Connect'}
+            {busy === 'connect' ? t('Connecting…') : t('Connect')}
           </button>
         </div>
         {error?.form === 'connect' && (
@@ -146,28 +151,30 @@ export function RepositoryRemoteForms({
       </form>
 
       <details className="repo-form" onToggle={(e) => setCreateOpen(e.currentTarget.open)}>
-        <summary>Create a repository</summary>
+        <summary>{t('Create a repository')}</summary>
         {accounts.data && accounts.data.accounts.length === 0 ? (
           <p className="muted small">
-            Add a forge account in <Link href={FORGE_ACCOUNTS_HREF}>Settings → Git accounts</Link> first.
+            {tx('Add a forge account in <link>Settings → Git accounts</link> first.', {
+              link: <Link href={FORGE_ACCOUNTS_HREF} />,
+            })}
           </p>
         ) : (
           <form className="repo-form-constrained" onSubmit={submitCreate}>
             {accounts.error !== undefined && !accounts.data && (
               <p className="form-error" role="alert">
-                Could not load the forge accounts: {errorMessage(accounts.error)}{' '}
+                {t('Could not load the forge accounts: {error}', { error: errorMessage(accounts.error) })}{' '}
                 <button type="button" className="btn btn-sm" onClick={() => void accounts.refresh()}>
-                  Retry
+                  {t('Retry')}
                 </button>
               </p>
             )}
             {ownersError !== null && (
               <p className="form-error" role="alert">
-                Could not load the owners: {ownersError}
+                {t('Could not load the owners: {ownersError}', { ownersError })}
               </p>
             )}
             <label>
-              Account
+              {t('Account')}
               <select
                 className="input"
                 value={accountId}
@@ -183,24 +190,24 @@ export function RepositoryRemoteForms({
               </select>
             </label>
             <label>
-              Owner
+              {t('Owner')}
               <select className="input" value={owner} onChange={(e) => setOwner(e.target.value)}>
                 {owners.map((o) => (
                   <option key={o.id} value={o.id}>
                     {o.name}
-                    {o.kind === 'organization' ? ' (organisation)' : ''}
+                    {o.kind === 'organization' ? t(' (organisation)') : ''}
                   </option>
                 ))}
               </select>
             </label>
             <label>
-              Name
+              {t('Name')}
               <input className="input mono" value={name} onChange={(e) => setName(e.target.value)} />
             </label>
-            <div className="segmented segmented-radios" role="radiogroup" aria-label="Visibility">
+            <div className="segmented segmented-radios" role="radiogroup" aria-label={t('Visibility')}>
               {[
-                { value: true, label: 'Private' },
-                { value: false, label: 'Public' },
+                { value: true, label: t('Private') },
+                { value: false, label: t('Public') },
               ].map((o) => (
                 <label key={o.label} className={isPrivate === o.value ? 'active' : ''}>
                   <input
@@ -214,7 +221,7 @@ export function RepositoryRemoteForms({
               ))}
             </div>
             <label>
-              Description (optional)
+              {t('Description (optional)')}
               <input className="input" value={description} onChange={(e) => setDescription(e.target.value)} />
             </label>
             <div className="repo-actions">
@@ -231,7 +238,7 @@ export function RepositoryRemoteForms({
                   })
                 }
               >
-                {busy === 'create' ? 'Creating…' : 'Create and connect'}
+                {busy === 'create' ? t('Creating…') : t('Create and connect')}
               </button>
             </div>
             {error?.form === 'create' && (

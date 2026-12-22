@@ -28,6 +28,7 @@ import {
   materialsErrorMessage,
   type WizardMaterial,
 } from '../wizard/materials';
+import { t } from '../../i18n';
 
 const errorText = (e: unknown, filesSent = false): string =>
   materialsErrorMessage(e, filesSent) ??
@@ -96,7 +97,7 @@ export function useAnswer({ run, onSent }: { run: Run; onSent?: () => void }) {
       const res = await api<AnswerResponse>(`/api/runs/${run.id}/answer`, 'POST', request);
       closed.current = true;
       clearDraft(run.id);
-      toastInfo(res.delivery === 'picker' ? 'Answer sent.' : `${deliveryNote(res.delivery)}.`);
+      toastInfo(res.delivery === 'picker' ? t('Answer sent.') : `${deliveryNote(res.delivery)}.`);
       onSent?.();
     } catch (e) {
       setError(errorText(e, filesSent));

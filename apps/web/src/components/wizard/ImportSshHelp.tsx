@@ -7,6 +7,7 @@ import type {
 import { deployKeyHint, keyInUse, OWN_KEY_BUTTON, SHARED_KEY_HINT } from '../../sshKeys';
 import { HostKeyChangedNote, HostKeyTrust } from '../HostKeyTrust';
 import { SshKeyLine } from '../SshKeyLine';
+import { t, tx } from '../../i18n';
 
 export type ImportPhase =
   | { kind: 'cloning'; tail: string; note: string | null }
@@ -35,12 +36,12 @@ export function ImportProgressSteps({
   if (source === 'import_folder') {
     const failed = phase.kind === 'detectFailed';
     return (
-      <ol className="wizard-progress-steps" aria-label="Import steps">
+      <ol className="wizard-progress-steps" aria-label={t('Import steps')}>
         <li
           className={`wizard-progress-item ${failed ? 'wizard-progress-item-failed' : 'wizard-progress-item-active'}`}
         >
-          <span>Inspect files</span>
-          <span className="wizard-progress-state">{failed ? 'Failed' : 'Running'}</span>
+          <span>{t('Inspect files')}</span>
+          <span className="wizard-progress-state">{failed ? t('Failed') : t('Running')}</span>
         </li>
       </ol>
     );
@@ -54,15 +55,15 @@ export function ImportProgressSteps({
   const inspectFailed = phase.kind === 'detectFailed';
 
   return (
-    <ol className="wizard-progress-steps" aria-label="Import steps">
+    <ol className="wizard-progress-steps" aria-label={t('Import steps')}>
       {usesOwnKey && (
         <li
           className={`wizard-progress-item ${
             phase.kind === 'awaitingKey' ? 'wizard-progress-item-active' : 'wizard-progress-item-done'
           }`}
         >
-          <span>1. Deploy key</span>
-          <span className="wizard-progress-state">{keyDone ? 'Ready' : 'Waiting'}</span>
+          <span>{t('1. Deploy key')}</span>
+          <span className="wizard-progress-state">{keyDone ? t('Ready') : t('Waiting')}</span>
         </li>
       )}
       <li
@@ -76,9 +77,9 @@ export function ImportProgressSteps({
                 : ''
         }`}
       >
-        <span>{usesOwnKey ? '2. Clone' : '1. Clone'}</span>
+        <span>{usesOwnKey ? t('2. Clone') : t('1. Clone')}</span>
         <span className="wizard-progress-state">
-          : {cloneFailed ? 'Failed' : cloneDone ? 'Done' : cloneActive ? 'Running' : 'Pending'}
+          : {cloneFailed ? t('Failed') : cloneDone ? t('Done') : cloneActive ? t('Running') : t('Pending')}
         </span>
       </li>
       <li
@@ -86,9 +87,9 @@ export function ImportProgressSteps({
           inspectFailed ? 'wizard-progress-item-failed' : inspectActive ? 'wizard-progress-item-active' : ''
         }`}
       >
-        <span>{usesOwnKey ? '3. Inspect' : '2. Inspect'}</span>
+        <span>{usesOwnKey ? t('3. Inspect') : t('2. Inspect')}</span>
         <span className="wizard-progress-state">
-          : {inspectFailed ? 'Failed' : inspectActive ? 'Running' : 'Pending'}
+          : {inspectFailed ? t('Failed') : inspectActive ? t('Running') : t('Pending')}
         </span>
       </li>
     </ol>
@@ -111,15 +112,17 @@ export function ImportAwaitingKeyBox({
       {sshKey ? (
         <>
           <p className="muted small">
-            Fingerprint <span className="mono">{sshKey.fingerprint}</span>
+            {tx('Fingerprint {fingerprint}', {
+              fingerprint: <span className="mono">{sshKey.fingerprint}</span>,
+            })}
           </p>
-          <SshKeyLine publicKey={sshKey.publicKey} copyLabel="Copy" />
+          <SshKeyLine publicKey={sshKey.publicKey} copyLabel={t('Copy')} />
           <p className="muted small">{deployKeyHint(repoUrl)}</p>
         </>
       ) : (
         <div className="actions">
           <button type="button" className="btn btn-sm" disabled={keyBusy} onClick={onMakeOwnKey}>
-            {keyBusy ? 'Creating…' : "Create this project's key"}
+            {keyBusy ? t('Creating…') : t("Create this project's key")}
           </button>
         </div>
       )}
@@ -152,7 +155,7 @@ export function ImportSshFailureBox({
   return (
     <>
       {trustOffered && hostKey && (
-        <HostKeyTrust hostKey={hostKey} trustLabel="Trust and try again" onTrusted={onCloneAgain} />
+        <HostKeyTrust hostKey={hostKey} trustLabel={t('Trust and try again')} onTrusted={onCloneAgain} />
       )}
       {problem === 'host_key_changed' && <HostKeyChangedNote hostKey={hostKey} newTab />}
       {(problem === 'auth_refused' || problem === 'ssh_key_missing') && keys && (
@@ -160,10 +163,17 @@ export function ImportSshFailureBox({
           {inUse ? (
             <>
               <p className="small">
-                The clone uses {ownChosen ? "this project's own key" : "Emberline's shared key"}{' '}
-                <span className="muted mono">({inUse.fingerprint})</span>. Add its public key, then try again.
+                {ownChosen
+                  ? tx(
+                      "The clone uses this project's own key {fingerprint}. Add its public key, then try again.",
+                      { fingerprint: <span className="muted mono">({inUse.fingerprint})</span> },
+                    )
+                  : tx(
+                      "The clone uses Emberline's shared key {fingerprint}. Add its public key, then try again.",
+                      { fingerprint: <span className="muted mono">({inUse.fingerprint})</span> },
+                    )}
               </p>
-              <SshKeyLine publicKey={inUse.publicKey} copyLabel="Copy" />
+              <SshKeyLine publicKey={inUse.publicKey} copyLabel={t('Copy')} />
               <p className="muted small">{ownChosen ? deployKeyHint(repoUrl) : SHARED_KEY_HINT}</p>
             </>
           ) : (
@@ -175,7 +185,7 @@ export function ImportSshFailureBox({
                   disabled={keyBusy}
                   onClick={() => onMakeKey('own')}
                 >
-                  Create this project&apos;s key
+                  {t("Create this project's key")}
                 </button>
               ) : (
                 <>
@@ -185,7 +195,7 @@ export function ImportSshFailureBox({
                     disabled={keyBusy}
                     onClick={() => onMakeKey('shared')}
                   >
-                    Create a shared key
+                    {t('Create a shared key')}
                   </button>
                   <button
                     type="button"

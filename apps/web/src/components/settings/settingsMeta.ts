@@ -10,6 +10,7 @@ import {
   selectProviderModelByRank,
 } from '@emberline/protocol';
 import { PERSONA_BY_ID, PERSONA_LIST } from '../PersonaBadge';
+import { t } from '../../i18n';
 
 export const ALL_PROVIDER_IDS: AgentId[] = ['claude', 'codex', 'antigravity', 'copilot', 'aider', 'opencode'];
 export const OAUTH_LOGIN_PROVIDERS: AgentId[] = ['claude', 'antigravity', 'codex', 'copilot'];
@@ -41,33 +42,33 @@ export interface ProviderStatusInput {
 export function providerStatus(input: ProviderStatusInput): ProviderStatusResult {
   const isInstalling = Boolean(input.installing || input.toolStatus?.installing);
   if (isInstalling) {
-    return { kind: 'installing', state: 'installing', label: 'Installing…' };
+    return { kind: 'installing', state: 'installing', label: t('Installing…') };
   }
 
   const lastError = input.lastError !== undefined ? input.lastError : input.toolStatus?.lastError;
   if (lastError && lastError.trim().length > 0) {
-    return { kind: 'error', state: 'error', label: 'Install failed' };
+    return { kind: 'error', state: 'error', label: t('Install failed') };
   }
 
   if (!input.enabled) {
-    return { kind: 'off', state: 'off', label: 'Off' };
+    return { kind: 'off', state: 'off', label: t('Off') };
   }
 
   const isInstalled =
     input.installed ?? input.toolStatus?.installed ?? input.authStatus?.cliInstalled ?? false;
   if (!isInstalled) {
-    return { kind: 'not_installed', state: 'not_installed', label: 'CLI not installed' };
+    return { kind: 'not_installed', state: 'not_installed', label: t('CLI not installed') };
   }
 
   const isSignedIn =
     input.signedIn ?? (Boolean(input.authStatus?.authenticated) || Boolean(input.keyConfigured));
   if (!isSignedIn) {
-    return { kind: 'not_signed_in', state: 'not_signed_in', label: 'Not signed in' };
+    return { kind: 'not_signed_in', state: 'not_signed_in', label: t('Not signed in') };
   }
 
   const customLabel =
     input.authLabel ?? (input.authStatus?.authenticated !== false ? input.authStatus?.label : undefined);
-  const label = customLabel?.trim() || 'Ready';
+  const label = customLabel?.trim() || t('Ready');
   return { kind: 'ready', state: 'ready', label };
 }
 
@@ -130,8 +131,16 @@ export function buildPresetRoutes(
       .map((p) => PERSONA_BY_ID[p].label);
     const fallbacks =
       kept.length === 0
-        ? 'Fallbacks were reset.'
-        : `Fallbacks were reset, except ${kept.join(' and ')}, which kept ${kept.length === 1 ? 'its route' : 'their routes'}: Antigravity is not enabled with its terms acknowledged.`;
+        ? t('Fallbacks were reset.')
+        : kept.length === 1
+          ? t(
+              'Fallbacks were reset, except {kept}, which kept its route: Antigravity is not enabled with its terms acknowledged.',
+              { kept: kept.join(' and ') },
+            )
+          : t(
+              'Fallbacks were reset, except {kept}, which kept their routes: Antigravity is not enabled with its terms acknowledged.',
+              { kept: kept.join(' and ') },
+            );
     return {
       routes: {
         product_owner: [
@@ -148,7 +157,7 @@ export function buildPresetRoutes(
           defaultRoute(core, selectProviderModelByRank(core, 4), personaRoutes.security[0]?.credential),
         ],
       },
-      notice: `The work is split over your agents. ${fallbacks} Save to keep it.`,
+      notice: t('The work is split over your agents. {fallbacks} Save to keep it.', { fallbacks }),
     };
   }
 
@@ -161,6 +170,6 @@ export function buildPresetRoutes(
   }
   return {
     routes: next,
-    notice: 'Each persona has the model of its rank. Fallbacks were reset. Save to keep it.',
+    notice: t('Each persona has the model of its rank. Fallbacks were reset. Save to keep it.'),
   };
 }

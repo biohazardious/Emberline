@@ -14,6 +14,7 @@ import {
   type WizardMaterial,
 } from './components/wizard/materials';
 import { recoverErrorText } from './holdRecovery';
+import { t } from './i18n';
 
 const DRAFT_PREFIX = 'emberline.answerDraft.';
 export const ANSWER_DRAFT_KEY = (runId: string) => `${DRAFT_PREFIX}${runId}`;
@@ -125,9 +126,9 @@ export function answerErrorText(code: string, message: string): string {
   if (RECOVERY_CODES.has(code)) return recoverErrorText(code, message);
   switch (code) {
     case 'no_question':
-      return 'This run is not waiting for an answer any more. Your draft is kept.';
+      return t('This run is not waiting for an answer any more. Your draft is kept.');
     case 'run_busy':
-      return 'The agent is working right now. Send your answer once it waits.';
+      return t('The agent is working right now. Send your answer once it waits.');
     default:
       return message;
   }
@@ -135,20 +136,23 @@ export function answerErrorText(code: string, message: string): string {
 
 /** The small print under the question: where its text came from. */
 export const QUESTION_SOURCE_LINES: Record<RunQuestion['source'], string> = {
-  last_message: "From the agent's last message",
-  blockers: "The agent's blockers",
-  ask_user_question: "Claude's question picker",
-  hold: 'Why it is held',
-  notification: "The agent's notification",
-  screen: "From the agent's terminal",
+  last_message: t("From the agent's last message"),
+  blockers: t("The agent's blockers"),
+  ask_user_question: t("Claude's question picker"),
+  hold: t('Why it is held'),
+  notification: t("The agent's notification"),
+  screen: t("From the agent's terminal"),
 };
 
 /** What the options and the typed answer do while Claude's picker is open; null without one. */
 export function pickerNote(question: Pick<RunQuestion, 'picker' | 'pickerChips'>): string | null {
   if (!question.picker) return null;
-  const typed = "Typing an answer cancels Claude's question picker and sends your text instead.";
+  const typed = t("Typing an answer cancels Claude's question picker and sends your text instead.");
   return question.pickerChips
-    ? `${typed} With nothing typed or attached, an option answers it directly; otherwise the option is added to your answer.`
+    ? t(
+        '{typed} With nothing typed or attached, an option answers it directly; otherwise the option is added to your answer.',
+        { typed },
+      )
     : typed;
 }
 

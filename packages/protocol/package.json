@@ -10,6 +10,11 @@
       "@emberline/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./i18n/tr": {
+      "@emberline/source": "./src/i18n/tr.ts",
+      "types": "./dist/i18n/tr.d.ts",
+      "default": "./dist/i18n/tr.js"
     }
   },
   "files": [

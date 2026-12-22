@@ -2,6 +2,7 @@ import type { ReviewComment } from '@emberline/protocol';
 import { Link } from 'wouter';
 import { commentActions, commentBadges, commentLocation } from '../../reviewComments';
 import { runPath } from '../../projectPaths';
+import { t, tx } from '../../i18n';
 
 interface Props {
   comment: ReviewComment;
@@ -48,19 +49,22 @@ export function CommentChip({
         <span>{commentLocation(comment)}</span>
         <span className={isBlocking ? 'comment-chip-blocking' : undefined}>{badges.priority}</span>
         <span>{badges.intent}</span>
-        {comment.status === 'sent' && <span>Sent to the agent</span>}
-        {comment.status === 'addressed' && <span>The agent says it is done</span>}
-        {comment.outdated && <span>The line has changed since</span>}
+        {comment.status === 'sent' && <span>{t('Sent to the agent')}</span>}
+        {comment.status === 'addressed' && <span>{t('The agent says it is done')}</span>}
+        {comment.outdated && <span>{t('The line has changed since')}</span>}
       </div>
       <p className="comment-chip-body">{comment.body}</p>
       {comment.outdated && comment.anchorText && (
         <p className="muted">
-          Was at line {comment.line}: <code>{comment.anchorText}</code>
+          {tx('Was at line {line}: {anchorText}', {
+            line: comment.line,
+            anchorText: <code>{comment.anchorText}</code>,
+          })}
         </p>
       )}
       {comment.carriedTo && (
         <p className="muted small">
-          <Link href={runPath(comment.carriedTo ?? '', 'changes')}>Moved to a later run</Link>
+          <Link href={runPath(comment.carriedTo ?? '', 'changes')}>{t('Moved to a later run')}</Link>
         </p>
       )}
       {(actions.length > 0 || canToggleBlocking) && (
@@ -72,12 +76,12 @@ export function CommentChip({
               disabled={busy}
               onClick={() => onToggleBlocking?.(comment.id, isBlocking ? 'important' : 'blocking')}
             >
-              {isBlocking ? 'Not blocking' : 'Make blocking'}
+              {isBlocking ? t('Not blocking') : t('Make blocking')}
             </button>
           )}
           {actions.includes('verify') && (
             <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onVerify(comment.id)}>
-              Mark resolved
+              {t('Mark resolved')}
             </button>
           )}
           {actions.includes('notDone') && (
@@ -87,7 +91,7 @@ export function CommentChip({
               disabled={busy}
               onClick={() => onNotDone(comment.id)}
             >
-              Not done
+              {t('Not done')}
             </button>
           )}
           {actions.includes('resolve') && (
@@ -97,7 +101,7 @@ export function CommentChip({
               disabled={busy}
               onClick={() => onResolve(comment.id)}
             >
-              Mark resolved
+              {t('Mark resolved')}
             </button>
           )}
           {actions.includes('delete') && (
@@ -107,7 +111,7 @@ export function CommentChip({
               disabled={busy}
               onClick={() => onDelete(comment.id)}
             >
-              Delete
+              {t('Delete')}
             </button>
           )}
         </div>

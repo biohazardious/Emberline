@@ -18,6 +18,7 @@ import { commentChipId } from './CommentChip';
 import { runPath } from '../../projectPaths';
 import { type CommentDraft, saveCommentDraft, saveNoteDraft } from '../../reviewDrafts';
 import { toastInfo } from '../../toast';
+import { t } from '../../i18n';
 
 interface Params {
   run: Run;
@@ -174,7 +175,18 @@ export function useReviewCommentsController({
         return;
       }
       toastInfo(
-        `Sent ${res.sent === 0 ? 'your note' : res.sent === 1 ? '1 comment' : `${res.sent} comments`} to ${formatAgentDisplayName(run.agent)}.`,
+        res.sent === 0
+          ? t('Sent your note to {agentDisplayName}.', {
+              agentDisplayName: formatAgentDisplayName(run.agent),
+            })
+          : res.sent === 1
+            ? t('Sent 1 comment to {agentDisplayName}.', {
+                agentDisplayName: formatAgentDisplayName(run.agent),
+              })
+            : t('Sent {sent} comments to {agentDisplayName}.', {
+                sent: res.sent,
+                agentDisplayName: formatAgentDisplayName(run.agent),
+              }),
       );
     },
     [run.id, run.agent, refreshReview, navigate],

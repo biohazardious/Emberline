@@ -15,12 +15,13 @@ import { onOwnServer } from '../../../localModels';
 import { CREDENTIAL_LABEL, RouteChainEditor } from '../../RouteChainEditor';
 import { ico } from '../../SectionState';
 import './providers.css';
+import { t } from '../../../i18n';
 
 const CAPABILITY_TAG_META: Record<ModelCapabilityTag, { label: string; icon: LucideIcon }> = {
-  reasoning: { label: 'Reasoning', icon: Brain },
-  code: { label: 'Code', icon: Laptop },
+  reasoning: { label: t('Reasoning'), icon: Brain },
+  code: { label: t('Code'), icon: Laptop },
   ui_ux: { label: 'UI/UX', icon: Palette },
-  fast: { label: 'Fast', icon: Zap },
+  fast: { label: t('Fast'), icon: Zap },
 };
 
 export interface PersonaRouteRowProps {
@@ -58,7 +59,7 @@ export function PersonaRouteRow({
   const activeRank = modelInfo?.rank ?? targetSpec.recommendedRank;
   const fallbackCount = Math.max(0, chain.length - 1);
 
-  const firstRouteSummary = `${providerEntry.shortLabel}, ${modelInfo?.shortLabel ?? selectedModel}, ${onOwnServer({ agent: selectedAgent, model: selectedModel }) ? 'on your server' : CREDENTIAL_LABEL[selectedCredential].toLowerCase()}`;
+  const firstRouteSummary = `${providerEntry.shortLabel}, ${modelInfo?.shortLabel ?? selectedModel}, ${onOwnServer({ agent: selectedAgent, model: selectedModel }) ? t('on your server') : CREDENTIAL_LABEL[selectedCredential].toLowerCase()}`;
 
   return (
     <div className="persona-route-row" data-persona-row={personaKey}>
@@ -71,19 +72,23 @@ export function PersonaRouteRow({
           <span className="persona-route-first">{firstRouteSummary}</span>
           {fallbackCount > 0 && (
             <span className="persona-route-fallbacks">
-              +{fallbackCount} {fallbackCount === 1 ? 'fallback' : 'fallbacks'}
+              +{fallbackCount} {fallbackCount === 1 ? t('fallback') : t('fallbacks')}
             </span>
           )}
         </div>
 
         <div className="persona-route-controls">
-          {activeRank !== undefined && <span className="muted small">Strength {activeRank} of 5</span>}
+          {activeRank !== undefined && (
+            <span className="muted small">{t('Strength {activeRank} of 5', { activeRank })}</span>
+          )}
           <button
             type="button"
             className="icon-btn"
             aria-expanded={expanded}
             aria-controls={expanded ? detailsId : undefined}
-            aria-label={`${expanded ? 'Hide' : 'Show'} ${label} routing`}
+            aria-label={
+              expanded ? t('Hide {label} routing', { label }) : t('Show {label} routing', { label })
+            }
             onClick={onToggleExpand}
           >
             <ChevronRight
@@ -114,12 +119,13 @@ export function PersonaRouteRow({
 
           <div className="persona-tier-bar">
             <span className="muted persona-tier-target">
-              Aims for strength {targetSpec.recommendedRank} of 5
+              {t('Aims for strength {recommendedRank} of 5', { recommendedRank: targetSpec.recommendedRank })}
             </span>
-            <div className="segmented" role="radiogroup" aria-label={`${label} tier`}>
+            <div className="segmented" role="radiogroup" aria-label={t('{label} tier', { label })}>
               {(['low', 'medium', 'high'] as const).map((tierKey) => {
                 const isCurrentTier = activeTier === tierKey && selectedModel !== 'auto';
-                const tierLabel = tierKey === 'low' ? 'Low' : tierKey === 'medium' ? 'Medium' : 'High';
+                const tierLabel =
+                  tierKey === 'low' ? t('Low') : tierKey === 'medium' ? t('Medium') : t('High');
                 return (
                   <button
                     key={tierKey}

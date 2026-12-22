@@ -2,6 +2,7 @@ import { useUpdatesStatus } from '../../hooks/useSettingsQueries';
 import { SectionState } from '../SectionState';
 import { UpdatesPanel } from '../UpdatesPanel';
 import './settings-panels.css';
+import { t } from '../../i18n';
 
 export function UpdatesSection() {
   const query = useUpdatesStatus();
@@ -11,10 +12,10 @@ export function UpdatesSection() {
         loading={query.loading}
         error={query.error}
         onRetry={query.refresh}
-        loadingText="Loading update status…"
-        emptyText="No update information available yet."
-        errorPrefix="Could not load update status"
-        ariaLabel="Updates"
+        loadingText={t('Loading update status…')}
+        emptyText={t('No update information available yet.')}
+        errorPrefix={t('Could not load update status')}
+        ariaLabel={t('Updates')}
       />
     );
   }

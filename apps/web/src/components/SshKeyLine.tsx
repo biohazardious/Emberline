@@ -2,6 +2,7 @@ import { type ReactNode, useState } from 'react';
 import { copyText } from '../clipboard';
 import { CopyFallback } from './CopyFallback';
 import './settings/settings-panels.css';
+import { t } from '../i18n';
 
 /**
  * A public key's OpenSSH line, with Copy and any other actions beside it (Replace key, Delete). A copy
@@ -9,7 +10,7 @@ import './settings/settings-panels.css';
  */
 export function SshKeyLine({
   publicKey,
-  copyLabel = 'Copy public key',
+  copyLabel = t('Copy public key'),
   children,
 }: {
   publicKey: string;
@@ -36,10 +37,10 @@ export function SshKeyLine({
         {children}
       </div>
       <p className="muted small" role="status">
-        {copied === publicKey ? 'Copied.' : ''}
+        {copied === publicKey ? t('Copied.') : ''}
       </p>
       {manual === publicKey && (
-        <CopyFallback text={publicKey} what="public key" onClose={() => setManual(null)} />
+        <CopyFallback text={publicKey} what={t('public key')} onClose={() => setManual(null)} />
       )}
     </div>
   );

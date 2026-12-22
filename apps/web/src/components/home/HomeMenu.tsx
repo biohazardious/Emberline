@@ -4,6 +4,7 @@ import { api, errorMessage } from '../../api';
 import { keptWorktreesSummary } from '../../gcSummary';
 import { toastError, toastInfo } from '../../toast';
 import { MoreMenu } from '../ui/MoreMenu';
+import { t } from '../../i18n';
 
 type Ask = 'clean' | 'stop';
 
@@ -12,7 +13,7 @@ export function useHomeMenu(runs: readonly Run[], projectId: string | null, proj
   const [ask, setAsk] = useState<Ask>();
   const [busy, setBusy] = useState(false);
   const live = runs.filter((r) => !r.endedAt);
-  const where = projectName ? `in ${projectName}` : 'in every project';
+  const where = projectName ? t('in {projectName}', { projectName }) : t('in every project');
 
   const clean = async () => {
     const res = await api<GarbageCollectRunsResponse>('/api/runs/gc', 'POST', {
@@ -21,15 +22,24 @@ export function useHomeMenu(runs: readonly Run[], projectId: string | null, proj
       includeFailed: true,
       pruneWorktrees: true,
     });
-    const removed = `Removed ${res.removedRuns} finished run${res.removedRuns === 1 ? '' : 's'}.`;
+    const removed =
+      res.removedRuns === 1
+        ? t('Removed {removedRuns} finished run.', { removedRuns: res.removedRuns })
+        : t('Removed {removedRuns} finished runs.', { removedRuns: res.removedRuns });
     toastInfo([removed, keptWorktreesSummary(res)].filter(Boolean).join(' '));
   };
   const stop = async () => {
     const results = await Promise.allSettled(live.map((r) => api(`/api/runs/${r.id}/stop`, 'POST')));
     const failed = results.filter((r) => r.status === 'rejected');
     if (failed.length > 0)
-      throw new Error(`${failed.length} of ${results.length} runs could not be stopped.`);
-    toastInfo(`Stopped ${results.length} run${results.length === 1 ? '' : 's'}.`);
+      throw new Error(
+        t('{count} of {count2} runs could not be stopped.', { count: failed.length, count2: results.length }),
+      );
+    toastInfo(
+      results.length === 1
+        ? t('Stopped {count} run.', { count: results.length })
+        : t('Stopped {count} runs.', { count: results.length }),
+    );
   };
   const confirm = async () => {
     setBusy(true);
@@ -46,12 +56,12 @@ export function useHomeMenu(runs: readonly Run[], projectId: string | null, proj
   return {
     menu: (
       <MoreMenu
-        ariaLabel="More actions on Home"
+        ariaLabel={t('More actions on Home')}
         items={[
-          { id: 'home-clean', label: 'Clean up finished runs', onSelect: () => setAsk('clean') },
+          { id: 'home-clean', label: t('Clean up finished runs'), onSelect: () => setAsk('clean') },
           {
             id: 'home-stop',
-            label: 'Stop all runs',
+            label: t('Stop all runs'),
             danger: true,
             disabled: live.length === 0,
             onSelect: () => setAsk('stop'),
@@ -60,15 +70,26 @@ export function useHomeMenu(runs: readonly Run[], projectId: string | null, proj
       />
     ),
     confirmation: ask && (
-      <div className="banner banner-warn home-confirm" role="alertdialog" aria-label="Confirm">
+      <div className="banner banner-warn home-confirm" role="alertdialog" aria-label={t('Confirm')}>
         <p>
           {ask === 'clean'
-            ? `Remove all finished and failed runs ${where}, with their worktrees? Worktrees with work that is not merged are kept.`
-            : `Stop ${live.length} run${live.length === 1 ? '' : 's'} ${where}? What the agents have written so far stays in their worktrees.`}
+            ? t(
+                'Remove all finished and failed runs {where}, with their worktrees? Worktrees with work that is not merged are kept.',
+                { where },
+              )
+            : live.length === 1
+              ? t('Stop {count} run {where}? What the agents have written so far stays in their worktrees.', {
+                  count: live.length,
+                  where,
+                })
+              : t(
+                  'Stop {count} runs {where}? What the agents have written so far stays in their worktrees.',
+                  { count: live.length, where },
+                )}
         </p>
         <div className="actions">
           <button type="button" className="btn btn-sm danger" disabled={busy} onClick={() => void confirm()}>
-            {ask === 'clean' ? 'Clean up' : 'Stop all'}
+            {ask === 'clean' ? t('Clean up') : t('Stop all')}
           </button>
           <button
             type="button"
@@ -77,7 +98,7 @@ export function useHomeMenu(runs: readonly Run[], projectId: string | null, proj
             disabled={busy}
             onClick={() => setAsk(undefined)}
           >
-            Cancel
+            {t('Cancel')}
           </button>
         </div>
       </div>

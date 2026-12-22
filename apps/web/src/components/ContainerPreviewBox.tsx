@@ -31,6 +31,7 @@ import { useApi } from '../hooks/useApi';
 import { refreshWorktreeConfigViews, WORKTREE_EDIT_HINT, worktreeSaveFailure } from '../projectSettings';
 import './project-settings-ux.css';
 import { Disclosure } from './ui/Disclosure';
+import { t } from '../i18n';
 
 /** Spec §2: pick a compose service and port, see the worktree.yml diff, then commit + approve it. */
 export function ContainerPreviewBox({ project }: { project: Project }) {
@@ -186,7 +187,7 @@ export function ContainerPreviewBox({ project }: { project: Project }) {
           <div className="container-preview-row">
             <div className="container-preview-controls">
               <label className="container-preview-field">
-                Service
+                {t('Service')}
                 <select
                   className="input"
                   value={service ?? ''}
@@ -205,7 +206,7 @@ export function ContainerPreviewBox({ project }: { project: Project }) {
                 </select>
               </label>
               <label className="container-preview-field">
-                Container port
+                {t('Container port')}
                 <input
                   className="input container-preview-port-input mono"
                   inputMode="numeric"
@@ -232,7 +233,7 @@ export function ContainerPreviewBox({ project }: { project: Project }) {
               disabled={!containerPreviewSaveEnabled({ draft, diffReady: diff !== null, busy })}
               onClick={() => void save()}
             >
-              {busy ? 'Saving…' : USE_CONTAINER_PREVIEW_LABEL}
+              {busy ? t('Saving…') : USE_CONTAINER_PREVIEW_LABEL}
             </button>
           </div>
           {problem && (
@@ -252,7 +253,7 @@ export function ContainerPreviewBox({ project }: { project: Project }) {
               )}
               {diffError.reload && (
                 <button type="button" className="btn btn-sm" onClick={() => void reload()}>
-                  Reload
+                  {t('Reload')}
                 </button>
               )}
             </div>
@@ -269,12 +270,12 @@ export function ContainerPreviewBox({ project }: { project: Project }) {
               )}
               {failure.reload && (
                 <button type="button" className="btn btn-sm" onClick={() => void reload()}>
-                  Reload
+                  {t('Reload')}
                 </button>
               )}
             </div>
           )}
-          <Disclosure label="Setup details">
+          <Disclosure label={t('Setup details')}>
             <div className="container-preview-details">
               <p className="muted small">{containerPreviewIntro(data.file)}</p>
               {service && (
@@ -283,7 +284,7 @@ export function ContainerPreviewBox({ project }: { project: Project }) {
                 </p>
               )}
               {diff && (
-                <div role="region" aria-label="Changes to worktree.yml">
+                <div role="region" aria-label={t('Changes to worktree.yml')}>
                   <pre className="worktree-review-diff mono" tabIndex={0}>
                     {diff.diff}
                   </pre>

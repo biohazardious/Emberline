@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { hasWorkingBranch, keepPushedText } from '../repository';
 import { SettingRow } from './ui/SettingRow';
 import { Switch } from './ui/Switch';
+import { t, tx } from '../i18n';
 
 type Save = (key: string, patch: UpdateRepositoryBody) => void;
 
@@ -20,11 +21,11 @@ export function PushTargetFields({ s, busy, onSave }: { s: RepositoryStatus; bus
   return (
     <>
       <SettingRow
-        label="Push target"
+        label={t('Push target')}
         summary={
           <>
             <span className="mono">{s.keepPushedBranch}</span> (
-            {s.pushTarget === 'integration_branch' ? 'integration branch' : 'default branch'})
+            {s.pushTarget === 'integration_branch' ? t('integration branch') : t('default branch')})
           </>
         }
         control={
@@ -32,24 +33,24 @@ export function PushTargetFields({ s, busy, onSave }: { s: RepositoryStatus; bus
             <Switch
               checked={s.keepMainPushed}
               disabled={busy}
-              label="Keep pushed"
+              label={t('Keep pushed')}
               onChange={(checked) => onSave('keep', { keepMainPushed: checked })}
             />
             <button
               type="button"
               className="btn btn-sm btn-ghost"
               aria-expanded={editing}
-              aria-label="Edit push target"
+              aria-label={t('Edit push target')}
               onClick={() => setEditing((v) => !v)}
             >
-              {editing ? 'Close' : 'Edit'}
+              {editing ? t('Close') : t('Edit')}
             </button>
           </>
         }
       />
       {editing && (
         <fieldset className="repo-inline-editor repo-fieldset">
-          <legend className="muted small">Keep pushed pushes to</legend>
+          <legend className="muted small">{t('Keep pushed pushes to')}</legend>
           <label className="review-checkbox-label">
             <input
               type="radio"
@@ -58,12 +59,12 @@ export function PushTargetFields({ s, busy, onSave }: { s: RepositoryStatus; bus
               disabled={busy}
               onChange={() => onSave('push-target', { pushTarget: 'integration_branch' })}
             />
-            An integration branch
+            {t('An integration branch')}
           </label>
           <form className="repo-branch-form" onSubmit={saveBranch}>
             <input
               className="input mono"
-              aria-label="Integration branch"
+              aria-label={t('Integration branch')}
               value={branch}
               maxLength={200}
               disabled={busy}
@@ -71,7 +72,7 @@ export function PushTargetFields({ s, busy, onSave }: { s: RepositoryStatus; bus
             />
             {branch.trim() !== s.integrationBranch && (
               <button type="submit" className="btn btn-sm" disabled={busy || !branch.trim()}>
-                Save branch
+                {t('Save branch')}
               </button>
             )}
           </form>
@@ -84,7 +85,9 @@ export function PushTargetFields({ s, busy, onSave }: { s: RepositoryStatus; bus
               onChange={() => onSave('push-target', { pushTarget: 'default_branch' })}
             />
             <span>
-              The default branch (<span className="mono">{s.defaultBranch}</span>)
+              {tx('The default branch ({defaultBranch})', {
+                defaultBranch: <span className="mono">{s.defaultBranch}</span>,
+              })}
             </span>
           </label>
           <p className="muted small">{keepPushedText(s)}</p>

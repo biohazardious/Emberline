@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 export interface SaveBarProps {
   dirty: boolean;
   saving?: boolean;
@@ -12,9 +13,9 @@ export function SaveBar({
   dirty,
   saving = false,
   onDiscard,
-  saveLabel = 'Save',
-  discardLabel = 'Discard',
-  message = 'Unsaved changes',
+  saveLabel = t('Save'),
+  discardLabel = t('Discard'),
+  message = t('Unsaved changes'),
   className,
 }: SaveBarProps) {
   if (!dirty && !saving) return null;
@@ -27,7 +28,7 @@ export function SaveBar({
           {discardLabel}
         </button>
         <button type="submit" className="btn btn-sm btn-primary" disabled={saving}>
-          {saving ? 'Saving…' : saveLabel}
+          {saving ? t('Saving…') : saveLabel}
         </button>
       </div>
     </div>

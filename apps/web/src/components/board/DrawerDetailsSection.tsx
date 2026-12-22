@@ -10,6 +10,7 @@ import { timeAgo } from '../../time';
 import { BOARD_COLUMNS, IssueChips } from '../BoardCard';
 import { ico } from '../SectionState';
 import type { DrawerCtx } from './boardMeta';
+import { t } from '../../i18n';
 
 export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
   const {
@@ -45,9 +46,9 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
   };
 
   return (
-    <section className="drawer-section" aria-label="Details">
+    <section className="drawer-section" aria-label={t('Details')}>
       <div className="drawer-section-head">
-        <h2>Details</h2>
+        <h2>{t('Details')}</h2>
         <button
           id="drawer-save"
           type="button"
@@ -55,14 +56,14 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
           disabled={!dirty || !!busyAction || !title.trim()}
           onClick={() => void save()}
         >
-          {busyAction === 'save' ? 'Saving…' : 'Save'}
+          {busyAction === 'save' ? t('Saving…') : t('Save')}
         </button>
       </div>
 
       <input
         id="drawer-title"
         className="input drawer-title"
-        aria-label="Title"
+        aria-label={t('Title')}
         value={title}
         maxLength={200}
         onChange={(e) => setTitle(e.target.value)}
@@ -71,19 +72,19 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
       <textarea
         id="drawer-body"
         className="input drawer-body"
-        aria-label="Description"
+        aria-label={t('Description')}
         rows={5}
-        placeholder="Details, acceptance criteria, files to inspect…"
+        placeholder={t('Details, acceptance criteria, files to inspect…')}
         value={body}
         onChange={(e) => setBody(e.target.value)}
       />
 
       {ticket.completion && (
-        <section className="drawer-completion" aria-label="Completion">
+        <section className="drawer-completion" aria-label={t('Completion')}>
           <div className="drawer-completion-head">
-            <span className="drawer-label">Completion</span>
+            <span className="drawer-label">{t('Completion')}</span>
             {ticket.completion.blockers.length > 0 && (
-              <span className="badge mono drawer-completion-blocked">blocked</span>
+              <span className="badge mono drawer-completion-blocked">{t('blocked')}</span>
             )}
           </div>
           <p className="drawer-completion-summary">{ticket.completion.summary}</p>
@@ -96,12 +97,12 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
           )}
           {ticket.completion.handoff && (
             <>
-              <div className="muted small">Handoff</div>
+              <div className="muted small">{t('Handoff')}</div>
               <p className="drawer-completion-handoff">{ticket.completion.handoff}</p>
             </>
           )}
           <div className="muted small">
-            <Link href={runPath(ticket.completion.runId)}>The run that finished it</Link>,{' '}
+            <Link href={runPath(ticket.completion.runId)}>{t('The run that finished it')}</Link>,{' '}
             {timeAgo(ticket.completion.at)}
           </div>
         </section>
@@ -109,7 +110,7 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
 
       <div className="drawer-grid-row">
         <label className="drawer-field" htmlFor="drawer-status">
-          <span>Column</span>
+          <span>{t('Column')}</span>
           <select
             id="drawer-status"
             className="input"
@@ -125,7 +126,7 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
         </label>
 
         <label className="drawer-field" htmlFor="drawer-priority">
-          <span>Priority</span>
+          <span>{t('Priority')}</span>
           <select
             id="drawer-priority"
             className="input"
@@ -143,7 +144,7 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
 
       <div className="dep-editor">
         <label className="drawer-label" htmlFor="drawer-dep-add">
-          Depends on
+          {t('Depends on')}
         </label>
         {ticket.dependsOn.length > 0 && (
           <ul className="dep-list">
@@ -165,7 +166,7 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
                   <button
                     type="button"
                     className="icon-btn"
-                    aria-label={`Remove dependency ${dep?.key ?? id}`}
+                    aria-label={t('Remove dependency {key}', { key: dep?.key ?? id })}
                     disabled={!!busyAction}
                     onClick={() => void setDependsOn(ticket.dependsOn.filter((d) => d !== id))}
                   >
@@ -183,7 +184,7 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
           disabled={!!busyAction || candidates.length === 0}
           onChange={(e) => e.target.value && void setDependsOn([...ticket.dependsOn, e.target.value])}
         >
-          <option value="">{candidates.length === 0 ? 'None available' : 'Add dependency…'}</option>
+          <option value="">{candidates.length === 0 ? t('None available') : t('Add dependency…')}</option>
           {candidates.map((c) => (
             <option key={c.id} value={c.id}>
               {c.key} {c.title}

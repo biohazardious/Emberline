@@ -13,6 +13,7 @@ import {
   parseReferenceUrls,
 } from './materials';
 import type { WizardAction, WizardState } from './wizardLogic';
+import { t } from '../../i18n';
 
 export function ReferenceMaterial({
   state,
@@ -60,7 +61,7 @@ export function ReferenceMaterial({
         aria-describedby={`wizard-materials-hint wizard-materials-cap${errors.length > 0 ? ' wizard-materials-errors' : ''}`}
       >
         <span id="wizard-materials-label" className="wizard-materials-label">
-          Files
+          {t('Files')}
         </span>
         <div
           className={`wizard-drop${dragging ? ' dragging' : ''}`}
@@ -73,15 +74,15 @@ export function ReferenceMaterial({
           }}
           onDrop={onDrop}
         >
-          <span className="muted small">Drop files here or</span>
+          <span className="muted small">{t('Drop files here or')}</span>
           <label className="btn btn-sm wizard-file">
             <Upload className="icon" aria-hidden />
-            Add files
+            {t('Add files')}
             <input type="file" className="wizard-file-input" multiple onChange={onPick} />
           </label>
         </div>
         <p id="wizard-materials-hint" className="muted small">
-          Images, PDFs and design exports up to 10 MB each (committed to docs/reference/).
+          {t('Images, PDFs and design exports up to 10 MB each (committed to docs/reference/).')}
         </p>
         <p id="wizard-materials-cap" className="muted small wizard-char-count" aria-live="polite">
           {capLine(state.materials)}
@@ -94,7 +95,7 @@ export function ReferenceMaterial({
               className="btn btn-sm btn-ghost"
               onClick={() => dispatch({ type: 'materialsNotKeptDismissed' })}
             >
-              Dismiss
+              {t('Dismiss')}
             </button>
           </div>
         )}
@@ -114,7 +115,7 @@ export function ReferenceMaterial({
         )}
       </div>
       <div className="field">
-        <label htmlFor="wizard-links">Links (optional)</label>
+        <label htmlFor="wizard-links">{t('Links (optional)')}</label>
         <textarea
           id="wizard-links"
           className="input wizard-textarea"
@@ -127,10 +128,10 @@ export function ReferenceMaterial({
           onChange={(e) => dispatch({ type: 'field', field: 'referenceUrlsText', value: e.target.value })}
         />
         <p id="wizard-links-hint" className="muted small">
-          One http(s):// link per line, with an optional note after a space.
+          {t('One http(s):// link per line, with an optional note after a space.')}
         </p>
-        <Disclosure label="Details">
-          <p>Example: https://example.com like this one. Emberline never opens these links.</p>
+        <Disclosure label={t('Details')}>
+          <p>{t('Example: https://example.com like this one. Emberline never opens these links.')}</p>
         </Disclosure>
         {showLinkErrors && (
           <ul id="wizard-links-errors" className="form-error" role="alert">

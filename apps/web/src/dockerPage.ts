@@ -11,20 +11,21 @@ import type {
 import { withHint } from '@emberline/protocol';
 import { ApiRequestError, errorMessage } from './api';
 import { projectPath, runPath } from './projectPaths';
+import { t } from './i18n';
 
 /** The Docker page's groups, in display order. */
 export const DOCKER_GROUPS: { kind: DockerOwnerKind; label: string; hint: string }[] = [
-  { kind: 'agent', label: 'Agents', hint: "Compose projects agents started for their run's worktree." },
+  { kind: 'agent', label: t('Agents'), hint: t("Compose projects agents started for their run's worktree.") },
   {
     kind: 'preview',
-    label: 'Previews',
-    hint: 'Compose previews of a run (from its Review page) or of a project’s main workspace.',
+    label: t('Previews'),
+    hint: t('Compose previews of a run (from its Review page) or of a project’s main workspace.'),
   },
-  { kind: 'main', label: 'Build & Verify', hint: "Run Build & Verify on a project's main workspace." },
+  { kind: 'main', label: t('Build & Verify'), hint: t("Run Build & Verify on a project's main workspace.") },
   {
     kind: 'orphan',
-    label: 'Leftovers — removed by the automatic cleanup',
-    hint: 'No run or project uses these any more. The cleanup takes up to 10 per pass.',
+    label: t('Leftovers — removed by the automatic cleanup'),
+    hint: t('No run or project uses these any more. The cleanup takes up to 10 per pass.'),
   },
 ];
 
@@ -42,7 +43,7 @@ function groupOf(owner: DockerProjectOwner): DockerOwnerKind {
 
 /** The project a card names under "All projects": the project's name, "No project" for none (or a name not loaded yet). */
 export function dockerProjectLabel(projectId: string | null, names: ReadonlyMap<string, string>): string {
-  return (projectId && names.get(projectId)) || 'No project';
+  return (projectId && names.get(projectId)) || t('No project');
 }
 
 /** The projects by owner kind, in `DOCKER_GROUPS` order; empty groups are left out. */
@@ -57,11 +58,12 @@ export function groupDockerProjects(projects: DockerProject[]): DockerGroup[] {
 export function dockerEmptyText(data: DockerOverview): string | null {
   if (data.error) return null;
   if (data.projectsError || data.containersError) return null;
-  return 'Emberline runs no compose projects in the engine right now.';
+  return t('Emberline runs no compose projects in the engine right now.');
 }
 
-export const DOCKER_CLEANUP_HINT =
-  'Clean up now works on the whole engine: it removes the leftovers of every project, and untagged images and build cache older than 72 hours.';
+export const DOCKER_CLEANUP_HINT = t(
+  'Clean up now works on the whole engine: it removes the leftovers of every project, and untagged images and build cache older than 72 hours.',
+);
 
 type RunOwner = Extract<DockerProjectOwner, { kind: 'agent' | 'preview' }>;
 
@@ -87,7 +89,7 @@ export function ownerSummary(owner: DockerProjectOwner): OwnerSummary {
         .filter(Boolean)
         .join(', ');
       return {
-        prefix: owner.kind === 'agent' ? 'Agent of' : 'Preview of',
+        prefix: owner.kind === 'agent' ? t('Agent of') : t('Preview of'),
         text: runOwnerName(owner),
         detail: detail || null,
         href: runPath(owner.runId),
@@ -95,13 +97,13 @@ export function ownerSummary(owner: DockerProjectOwner): OwnerSummary {
     }
     case 'main':
       return {
-        prefix: owner.preview ? 'Preview of main in' : 'Build & Verify of',
+        prefix: owner.preview ? t('Preview of main in') : t('Build & Verify of'),
         text: owner.projectName,
         detail: null,
         href: projectPath(owner.projectId),
       };
     case 'orphan':
-      return { prefix: 'No run or project uses it', text: null, detail: null, href: null };
+      return { prefix: t('No run or project uses it'), text: null, detail: null, href: null };
   }
 }
 
@@ -109,8 +111,8 @@ export type Tone = 'ok' | 'warn' | 'bad' | 'soft';
 
 export function ownerBadges(owner: DockerProjectOwner): { text: string; tone: Tone }[] {
   if (owner.kind !== 'agent' && owner.kind !== 'preview') return [];
-  if (owner.live) return [{ text: 'agent running', tone: 'warn' }];
-  if (owner.inReview) return [{ text: 'in review', tone: 'soft' }];
+  if (owner.live) return [{ text: t('agent running'), tone: 'warn' }];
+  if (owner.inReview) return [{ text: t('in review'), tone: 'soft' }];
   return [];
 }
 
@@ -143,26 +145,41 @@ export function confirmText(
   const { owner } = project;
   let question =
     action === 'stop'
-      ? `Stop ${project.name}? Its containers are taken down; volumes and images stay.`
-      : `Remove ${project.name}? Its containers, volumes and the images it built are deleted.`;
-  if (owner.kind === 'preview') question += " The run's compose preview stops if it is running.";
-  if (owner.kind === 'main' && owner.preview) question += " Main's container preview stops if it is running.";
+      ? t('Stop {name}? Its containers are taken down; volumes and images stay.', { name: project.name })
+      : t('Remove {name}? Its containers, volumes and the images it built are deleted.', {
+          name: project.name,
+        });
+  if (owner.kind === 'preview') question += t(" The run's compose preview stops if it is running.");
+  if (owner.kind === 'main' && owner.preview)
+    question += t(" Main's container preview stops if it is running.");
   const warning =
     owner.kind === 'agent' && owner.live
-      ? `The agent of ${runOwnerName(owner)} is running and may be using it.`
+      ? t('The agent of {runOwnerName} is running and may be using it.', {
+          runOwnerName: runOwnerName(owner),
+        })
       : null;
   return { question, warning };
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-
 /** The inline result of Clean up now; `ok` false when the engine could not be listed. */
 export function cleanupResultText(res: DockerCleanupResponse): { text: string; ok: boolean } {
-  const pruned = res.pruned ? 'images were pruned.' : 'images were not pruned.';
+  const pruned = res.pruned ? t('images were pruned.') : t('images were not pruned.');
   if (!res.listed)
-    return { text: `Couldn't list projects: ${res.error ?? 'unknown error'}; ${pruned}`, ok: false };
+    return {
+      text: t("Couldn't list projects: {error}; {pruned}", {
+        error: res.error ?? t('unknown error'),
+        pruned,
+      }),
+      ok: false,
+    };
   const names = res.removed.length ? ` (${res.removed.join(', ')})` : '';
-  return { text: `Removed ${plural(res.removed.length, 'project')}${names}; ${pruned}`, ok: true };
+  return {
+    text:
+      res.removed.length === 1
+        ? t('Removed {count} project{names}; {pruned}', { count: res.removed.length, names, pruned })
+        : t('Removed {count} projects{names}; {pruned}', { count: res.removed.length, names, pruned }),
+    ok: true,
+  };
 }
 
 /** The engine card's cleanup lines; `ago` formats an ISO time ("5m ago"). */
@@ -172,19 +189,27 @@ export function cleanupLines(
 ): { sweep: string; prune: string } {
   return {
     sweep: cleanup.lastSweepAt
-      ? `Last cleanup ${ago(cleanup.lastSweepAt)}: removed ${plural(cleanup.lastSweepRemoved.length, 'project')}.`
-      : 'No cleanup has run since Emberline started.',
+      ? cleanup.lastSweepRemoved.length === 1
+        ? t('Last cleanup {ago}: removed {count} project.', {
+            ago: ago(cleanup.lastSweepAt),
+            count: cleanup.lastSweepRemoved.length,
+          })
+        : t('Last cleanup {ago}: removed {count} projects.', {
+            ago: ago(cleanup.lastSweepAt),
+            count: cleanup.lastSweepRemoved.length,
+          })
+      : t('No cleanup has run since Emberline started.'),
     prune: pruneLine(cleanup, ago),
   };
 }
 
 function pruneLine(cleanup: DockerCleanupState, ago: (iso: string) => string): string {
   const ok = cleanup.lastPruneOkAt
-    ? `Images last pruned ${ago(cleanup.lastPruneOkAt)}.`
-    : 'Images not pruned yet.';
+    ? t('Images last pruned {ago}.', { ago: ago(cleanup.lastPruneOkAt) })
+    : t('Images not pruned yet.');
   // The latest attempt failed when it is not also the latest success.
   if (cleanup.lastPruneAt && cleanup.lastPruneAt !== cleanup.lastPruneOkAt) {
-    return `Image prune last ran ${ago(cleanup.lastPruneAt)} (failed). ${ok}`;
+    return t('Image prune last ran {ago} (failed). {ok}', { ago: ago(cleanup.lastPruneAt), ok });
   }
   return ok;
 }

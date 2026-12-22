@@ -13,6 +13,7 @@ import { type Plan, usePlan } from '../hooks/usePlan';
 import { filterPlan } from '../planFilter';
 import { runPath } from '../projectPaths';
 import '../components/plan/plan.css';
+import { t } from '../i18n';
 
 const NEW_MILESTONE = 'new';
 
@@ -35,8 +36,8 @@ export function PlanPage({ projectId }: { projectId: string }) {
         loading={!plan.loadError}
         error={plan.loadError}
         onRetry={plan.retry}
-        loadingText="Loading the plan…"
-        errorPrefix="Could not load the plan"
+        loadingText={t('Loading the plan…')}
+        errorPrefix={t('Could not load the plan')}
       />
     );
   }
@@ -46,23 +47,23 @@ export function PlanPage({ projectId }: { projectId: string }) {
   return (
     <div className="plan-page">
       <PageHeader
-        title="Plan"
+        title={t('Plan')}
         actions={
           <MoreMenu
-            label="Write the plan"
-            ariaLabel="Write the plan"
+            label={t('Write the plan')}
+            ariaLabel={t('Write the plan')}
             items={[
               {
                 id: 'plan-from-project',
-                label: 'From PROJECT.md',
-                description: 'At once',
+                label: t('From PROJECT.md'),
+                description: t('At once'),
                 disabled: plan.busy !== undefined,
                 onSelect: () => void plan.generate('instant'),
               },
               {
                 id: 'plan-from-agent',
-                label: plan.planning ? 'An agent is working on it' : 'With an agent',
-                description: 'Reads the code first; takes a few minutes',
+                label: plan.planning ? t('An agent is working on it') : t('With an agent'),
+                description: t('Reads the code first; takes a few minutes'),
                 disabled: plan.busy !== undefined || plan.planning,
                 onSelect: () => void plan.generate('agent'),
               },
@@ -74,14 +75,14 @@ export function PlanPage({ projectId }: { projectId: string }) {
           {totalItems > 0 && (
             <SearchInput
               className="board-search"
-              ariaLabel="Filter the plan"
-              placeholder="Filter by text, status, persona or priority"
+              ariaLabel={t('Filter the plan')}
+              placeholder={t('Filter by text, status, persona or priority')}
               value={filter}
               onChange={setFilter}
             />
           )}
           <span className="muted board-total">
-            {completedItems} of {totalItems} done
+            {t('{completedItems} of {totalItems} done', { completedItems, totalItems })}
           </span>
         </div>
       </PageHeader>
@@ -89,9 +90,9 @@ export function PlanPage({ projectId }: { projectId: string }) {
       {plan.planningRun && (
         <p className="plan-notice" role="status">
           {plan.planningRun.title?.includes('[Brainstorm]')
-            ? 'An agent is looking for ideas. '
-            : 'An agent is writing the plan. '}
-          <Link href={runPath(plan.planningRun.id)}>Open its run</Link>
+            ? t('An agent is looking for ideas. ')
+            : t('An agent is writing the plan. ')}
+          <Link href={runPath(plan.planningRun.id)}>{t('Open its run')}</Link>
         </p>
       )}
       {plan.notice && (
@@ -107,7 +108,7 @@ export function PlanPage({ projectId }: { projectId: string }) {
 
       <AddToPlan plan={plan} />
 
-      {filter.trim() && shown.length === 0 && <p className="muted">Nothing in the plan matches.</p>}
+      {filter.trim() && shown.length === 0 && <p className="muted">{t('Nothing in the plan matches.')}</p>}
       {shown.map(({ milestone, items }) => (
         <MilestoneSection
           key={milestone.id}
@@ -145,25 +146,25 @@ function AddToPlan({ plan }: { plan: Plan }) {
     <form className="plan-add-any" onSubmit={(e) => void submit(e)}>
       <select
         className="input"
-        aria-label="What to add"
+        aria-label={t('What to add')}
         value={what}
         onChange={(e) => setWhat(e.target.value)}
       >
-        <option value="auto">Task</option>
-        <option value={NEW_MILESTONE}>Milestone</option>
+        <option value="auto">{t('Task')}</option>
+        <option value={NEW_MILESTONE}>{t('Milestone')}</option>
       </select>
       <input
         id="plan-add"
         className="input"
-        aria-label={what === NEW_MILESTONE ? 'New milestone' : 'New task'}
+        aria-label={what === NEW_MILESTONE ? t('New milestone') : t('New task')}
         placeholder={
-          what === NEW_MILESTONE ? 'Name the milestone' : 'Add a task; it goes to the milestone it fits'
+          what === NEW_MILESTONE ? t('Name the milestone') : t('Add a task; it goes to the milestone it fits')
         }
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
       <button type="submit" className="btn btn-sm" disabled={plan.busy !== undefined || !text.trim()}>
-        Add
+        {t('Add')}
       </button>
     </form>
   );

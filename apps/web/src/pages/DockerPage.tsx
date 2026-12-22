@@ -18,22 +18,26 @@ import {
   ownerSummary,
 } from '../dockerPage';
 import { useApi } from '../hooks/useApi';
+import { t } from '../i18n';
 
 const GROUP_HEADING: Record<DockerOwnerKind, string> = {
-  agent: 'Agents',
-  preview: 'Previews',
-  main: 'Main checks',
-  orphan: 'Leftovers',
+  agent: t('Agents'),
+  preview: t('Previews'),
+  main: t('Main checks'),
+  orphan: t('Leftovers'),
 };
 
 const GROUP_DETAILS: Record<DockerOwnerKind, string> = {
-  agent:
+  agent: t(
     'Isolated compose stacks started inside a run worktree. Stopping keeps volumes; removing deletes containers, volumes and images.',
-  preview:
+  ),
+  preview: t(
     'Compose preview environments started from Review or the main workspace. Ports inside the preview range are linked on the row.',
-  main: 'Compose services started while running checks on a project main workspace.',
-  orphan:
+  ),
+  main: t('Compose services started while running checks on a project main workspace.'),
+  orphan: t(
     'Stacks whose run or worktree was already pruned. Automatic cleanup removes up to 10 leftover stacks per pass.',
+  ),
 };
 
 /** Settings → Docker: every compose stack the engine runs, by who started it. */
@@ -88,9 +92,9 @@ export function DockerPage({ projects }: { projects?: Project[] }) {
   return (
     <div className="docker-ux-page">
       {loadError !== undefined && (
-        <ViewErrorBanner label="Could not load Docker status" error={loadError} onRetry={refresh} />
+        <ViewErrorBanner label={t('Could not load Docker status')} error={loadError} onRetry={refresh} />
       )}
-      {loading && !data && !loadError && <ViewLoadingState label="Loading Docker engine status…" />}
+      {loading && !data && !loadError && <ViewLoadingState label={t('Loading Docker engine status…')} />}
 
       {data && !enabled && (
         <div className="docker-ux-empty">
@@ -112,29 +116,37 @@ export function DockerPage({ projects }: { projects?: Project[] }) {
             </p>
           )}
           {data.projectsError && (
-            <DockerAlert error={`Projects could not be listed: ${data.projectsError}`} />
+            <DockerAlert
+              error={t('Projects could not be listed: {projectsError}', {
+                projectsError: data.projectsError,
+              })}
+            />
           )}
           {data.containersError && (
-            <DockerAlert error={`Containers could not be listed: ${data.containersError}`} />
+            <DockerAlert
+              error={t('Containers could not be listed: {containersError}', {
+                containersError: data.containersError,
+              })}
+            />
           )}
 
           {(shown.length > 1 || query.trim() !== '') && (
-            <div className="board-filter" role="search" aria-label="Filter Docker compose projects">
+            <div className="board-filter" role="search" aria-label={t('Filter Docker compose projects')}>
               <SearchInput
                 id="docker-search"
                 className="board-search"
-                ariaLabel="Filter compose projects"
-                placeholder="Filter by stack, service, image, or ticket…"
+                ariaLabel={t('Filter compose projects')}
+                placeholder={t('Filter by stack, service, image, or ticket…')}
                 value={query}
                 onChange={setQuery}
               />
               {query.trim() !== '' && (
                 <div className="board-filter-status">
                   <span className="muted small mono">
-                    {filteredProjects.length} of {shown.length}
+                    {t('{count} of {count2}', { count: filteredProjects.length, count2: shown.length })}
                   </span>
                   <button type="button" className="btn btn-xs btn-ghost" onClick={() => setQuery('')}>
-                    Clear
+                    {t('Clear')}
                   </button>
                 </div>
               )}
@@ -143,9 +155,9 @@ export function DockerPage({ projects }: { projects?: Project[] }) {
 
           {groups.length === 0 && query.trim() !== '' && shown.length > 0 && (
             <div className="empty">
-              <p>No compose projects match your filter.</p>
+              <p>{t('No compose projects match your filter.')}</p>
               <button type="button" className="btn btn-sm" onClick={() => setQuery('')}>
-                Clear filter
+                {t('Clear filter')}
               </button>
             </div>
           )}

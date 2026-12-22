@@ -13,6 +13,7 @@ import { AnswerBox } from './AnswerBox';
 import { RunFailureBanner } from './RunFailureBanner';
 import { useRunMerge } from './useRunMerge';
 import './ask.css';
+import { t } from '../../i18n';
 
 /** What a run needs and the ways to give it: an answer, a way out of a hold, or a new try. */
 export function AskPanel({
@@ -70,17 +71,17 @@ export function AskPanel({
       <p className="ask-row">
         {run.resumable && (
           <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void act('resume')}>
-            Try again
+            {t('Try again')}
           </button>
         )}
         {!failed && run.terminalId && (
           <Link href={runPath(run.id, 'terminal')} className="btn btn-sm">
-            Open terminal
+            {t('Open terminal')}
           </Link>
         )}
         {!onRunPage && (
           <Link href={runPath(run.id)} className="btn btn-sm">
-            {failed ? 'See what went wrong' : 'Open run'}
+            {failed ? t('See what went wrong') : t('Open run')}
           </Link>
         )}
         {failed && (
@@ -90,7 +91,7 @@ export function AskPanel({
             disabled={busy}
             onClick={() => void act('dismiss')}
           >
-            Dismiss
+            {t('Dismiss')}
           </button>
         )}
       </p>

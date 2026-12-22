@@ -8,6 +8,7 @@ import { copyText } from '../../clipboard';
 import { CopyFallback } from '../CopyFallback';
 import { Disclosure } from '../ui/Disclosure';
 import './run-files.css';
+import { t } from '../../i18n';
 
 /** What a run left behind besides code: what it built, and its screenshots, reports and traces. */
 export function RunFiles({ runId, refreshKey }: { runId: string; refreshKey: string | null }) {
@@ -37,33 +38,33 @@ export function RunFiles({ runId, refreshKey }: { runId: string; refreshKey: str
   };
 
   return (
-    <section className="run-files" aria-label="Files this run made">
+    <section className="run-files" aria-label={t('Files this run made')}>
       {built.length > 0 && (
         <>
-          <h2>Builds</h2>
+          <h2>{t('Builds')}</h2>
           <ul>
             {built.map((o) => (
               <li key={o.path}>
                 <span className="run-file-name mono">{o.path}</span>
                 <span className="muted">
                   {formatBytes(o.sizeBytes)}
-                  {!o.tracked && ', not in git'}
+                  {!o.tracked && t(', not in git')}
                 </span>
                 <button
                   type="button"
                   className="icon-btn"
-                  aria-label={`Copy the path of ${o.name}`}
+                  aria-label={t('Copy the path of {name}', { name: o.name })}
                   onClick={() => void copy(o.path)}
                 >
                   <Copy className="icon" aria-hidden />
                 </button>
                 <a
                   className="btn btn-sm"
-                  aria-label={`Download ${o.name}`}
+                  aria-label={t('Download {name}', { name: o.name })}
                   href={`/api/runs/${runId}/build-outputs/download?path=${encodeURIComponent(o.path)}`}
                   download={o.name}
                 >
-                  <Download className="icon" aria-hidden /> Download
+                  <Download className="icon" aria-hidden /> {t('Download')}
                 </a>
               </li>
             ))}
@@ -73,7 +74,7 @@ export function RunFiles({ runId, refreshKey }: { runId: string; refreshKey: str
       )}
       {images.length > 0 && (
         <>
-          <h2>Pictures</h2>
+          <h2>{t('Pictures')}</h2>
           <div className="run-pictures">
             {images.map((a) => (
               <a key={a.path} href={raw(a.path)} target="_blank" rel="noreferrer" title={a.path}>
@@ -84,7 +85,13 @@ export function RunFiles({ runId, refreshKey }: { runId: string; refreshKey: str
         </>
       )}
       {files.length > 0 && (
-        <Disclosure label={files.length === 1 ? '1 report or trace' : `${files.length} reports and traces`}>
+        <Disclosure
+          label={
+            files.length === 1
+              ? t('1 report or trace')
+              : t('{count} reports and traces', { count: files.length })
+          }
+        >
           <ul>
             {files.map((a) => (
               <li key={a.path}>

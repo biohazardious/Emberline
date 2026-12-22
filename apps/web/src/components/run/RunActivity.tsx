@@ -15,6 +15,7 @@ import { AttemptChain } from './AttemptChain';
 import { RunEventTimeline } from './RunEventTimeline';
 import { RunFiles } from './RunFiles';
 import { TurnCard } from './TurnCard';
+import { t, tx } from '../../i18n';
 
 /** How often Activity reads on while the agent works. */
 const LIVE_MS = 2_500;
@@ -72,7 +73,7 @@ export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryRes
       ref={scroller}
       className="run-activity"
       role="region"
-      aria-label="Activity"
+      aria-label={t('Activity')}
       tabIndex={0}
       onScroll={(e) => {
         const el = e.currentTarget;
@@ -83,23 +84,25 @@ export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryRes
         {timeline.error && !data && (
           <ViewErrorBanner
             compact
-            label="Could not load the activity"
+            label={t('Could not load the activity')}
             error={timeline.error}
             onRetry={async () => void (await timeline.refetch())}
           />
         )}
         <AttemptChain run={run} />
         {switched && <p className="muted">{switched}</p>}
-        {timeline.isPending && <ViewLoadingState label="Loading the activity…" />}
+        {timeline.isPending && <ViewLoadingState label={t('Loading the activity…')} />}
         {data && (
           <>
             {data.turnsOmitted > 0 && (
               <p className="muted">
-                {data.turnsOmitted} earlier messages are not shown.
+                {t('{turnsOmitted} earlier messages are not shown.', { turnsOmitted: data.turnsOmitted })}
                 {run.terminalId && (
                   <>
                     {' '}
-                    <Link href={runPath(run.id, 'terminal')}>Open the terminal</Link> for all of it.
+                    {tx('<link>Open the terminal</link> for all of it.', {
+                      link: <Link href={runPath(run.id, 'terminal')} />,
+                    })}
                   </>
                 )}
               </p>
@@ -116,10 +119,10 @@ export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryRes
             {data.turns.length === 0 && (
               <p className="muted">
                 {run.status.reason === 'first_message'
-                  ? 'The agent waits for your first message.'
+                  ? t('The agent waits for your first message.')
                   : run.endedAt
-                    ? 'The agent did nothing in this run.'
-                    : 'Nothing yet.'}
+                    ? t('The agent did nothing in this run.')
+                    : t('Nothing yet.')}
               </p>
             )}
           </>
@@ -128,7 +131,7 @@ export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryRes
         <RunFiles runId={run.id} refreshKey={run.stateChangedAt} />
         {closed && detail.data?.lastScreen && <LastScreen text={detail.data.lastScreen} />}
         {!timeline.isPending && (
-          <Disclosure label="Event log">
+          <Disclosure label={t('Event log')}>
             <RunEventTimeline run={run} />
           </Disclosure>
         )}

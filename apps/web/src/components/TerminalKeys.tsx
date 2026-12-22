@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { t } from '../i18n';
 
 /** Keys that are hard to type on a phone keyboard. */
 const MOBILE_KEYS: { label: string; seq: string }[] = [
@@ -42,8 +43,8 @@ export function TerminalKeys({ onKey, onPaste }: Props) {
             className="input"
             rows={2}
             maxLength={60_000}
-            aria-label="Text to paste"
-            placeholder="Press long here and choose Paste"
+            aria-label={t('Text to paste')}
+            placeholder={t('Press long here and choose Paste')}
             autoCapitalize="off"
             autoComplete="off"
             autoCorrect="off"
@@ -53,21 +54,21 @@ export function TerminalKeys({ onKey, onPaste }: Props) {
             onChange={(e) => setText(e.target.value)}
           />
           <button type="submit" className="btn btn-primary" disabled={!text.trim()}>
-            Insert
+            {t('Insert')}
           </button>
           <button type="button" className="btn btn-ghost" onClick={() => setText(null)}>
-            Cancel
+            {t('Cancel')}
           </button>
         </form>
       )}
-      <div className="keybar" role="toolbar" aria-label="Terminal keys">
+      <div className="keybar" role="toolbar" aria-label={t('Terminal keys')}>
         <button
           type="button"
           className="key"
           aria-expanded={text !== null}
           onClick={() => setText((open) => (open === null ? '' : null))}
         >
-          Paste
+          {t('Paste')}
         </button>
         {MOBILE_KEYS.map((key) => (
           <button

@@ -27,6 +27,7 @@ import './error-filter.css';
 import './responsive.css';
 import './board-bulk.css';
 import './git-page.css';
+import { t } from './i18n';
 
 // Apply the saved theme before the first paint, so sign-in and setup match the app.
 try {
@@ -47,7 +48,7 @@ if (!root) throw new Error('#root element missing');
 
 createRoot(root).render(
   <StrictMode>
-    <ErrorBoundary title="Emberline encountered an unexpected error">
+    <ErrorBoundary title={t('Emberline encountered an unexpected error')}>
       <QueryClientProvider client={queryClient}>
         <App />
       </QueryClientProvider>

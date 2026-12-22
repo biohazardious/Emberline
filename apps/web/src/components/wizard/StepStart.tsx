@@ -11,31 +11,32 @@ import {
   type WizardSource,
   type WizardState,
 } from './wizardLogic';
+import { t } from '../../i18n';
 
 const SOURCES: { id: WizardSource; label: string; hint: string; details: string }[] = [
   {
     id: 'preset',
-    label: 'New from a preset',
-    hint: 'Pick a project type and stack.',
-    details: 'Generates PROJECT.md, CLAUDE.md, .emberline/worktree.yml and starter tickets.',
+    label: t('New from a preset'),
+    hint: t('Pick a project type and stack.'),
+    details: t('Generates PROJECT.md, CLAUDE.md, .emberline/worktree.yml and starter tickets.'),
   },
   {
     id: 'import_url',
-    label: 'Import a Git URL',
-    hint: 'Clone an existing repository.',
-    details: 'Clones over HTTPS (forge account) or SSH, inspects the stack and suggests project files.',
+    label: t('Import a Git URL'),
+    hint: t('Clone an existing repository.'),
+    details: t('Clones over HTTPS (forge account) or SSH, inspects the stack and suggests project files.'),
   },
   {
     id: 'import_folder',
-    label: 'Use a folder in workspaces',
-    hint: 'Register an existing workspace folder.',
-    details: 'Uses the git repository in place without copying or moving files.',
+    label: t('Use a folder in workspaces'),
+    hint: t('Register an existing workspace folder.'),
+    details: t('Uses the git repository in place without copying or moving files.'),
   },
   {
     id: 'blank',
-    label: 'Blank',
-    hint: 'Start from a vision only.',
-    details: 'Creates project docs and lets the agent propose the technology stack.',
+    label: t('Blank'),
+    hint: t('Start from a vision only.'),
+    details: t('Creates project docs and lets the agent propose the technology stack.'),
   },
 ];
 
@@ -61,21 +62,22 @@ export function StepStart({
       {savedDraft && (
         <div className="wizard-draft" role="status">
           <span>
-            You closed a wizard{savedDraft.name.trim() ? ` for “${savedDraft.name.trim()}”` : ''} before
-            finishing it.
+            {savedDraft.name.trim()
+              ? t('You closed a wizard for “{name}” before finishing it.', { name: savedDraft.name.trim() })
+              : t('You closed a wizard before finishing it.')}
           </span>
           <div className="actions">
             <button type="button" className="btn btn-sm btn-primary" onClick={onRestore}>
-              Restore draft
+              {t('Restore draft')}
             </button>
             <button type="button" className="btn btn-sm btn-ghost" onClick={onDismissDraft}>
-              Discard it
+              {t('Discard it')}
             </button>
           </div>
         </div>
       )}
       <fieldset className="wizard-fieldset">
-        <legend className="wizard-legend">How do you want to start?</legend>
+        <legend className="wizard-legend">{t('How do you want to start?')}</legend>
         <div className="wizard-cards wizard-cards-2">
           {sources.map((s, i) => (
             <label key={s.id} className="wizard-card">
@@ -93,7 +95,7 @@ export function StepStart({
             </label>
           ))}
         </div>
-        <Disclosure label="Details">
+        <Disclosure label={t('Details')}>
           <dl className="wizard-preset-details">
             {sources.map((s) => (
               <div key={s.id}>
@@ -124,8 +126,8 @@ export function StepRepo({
     return (
       <div className="wizard-step">
         <fieldset className="wizard-fieldset">
-          <legend className="wizard-legend">Folder in the workspaces directory</legend>
-          <p className="muted small">Registered in place: nothing is copied or moved.</p>
+          <legend className="wizard-legend">{t('Folder in the workspaces directory')}</legend>
+          <p className="muted small">{t('Registered in place: nothing is copied or moved.')}</p>
           <div className="wizard-cards wizard-cards-2">
             {folders.map((f, i) => (
               <label key={f.name} className={`wizard-card${f.isGitRepo ? '' : ' wizard-card-disabled'}`}>
@@ -142,9 +144,9 @@ export function StepRepo({
                 <span className="wizard-card-hint">
                   {f.isGitRepo
                     ? f.hasRemote
-                      ? 'Git repository with a remote'
-                      : 'Local git repository'
-                    : 'Not a git repository: run git init and make a first commit to import it'}
+                      ? t('Git repository with a remote')
+                      : t('Local git repository')
+                    : t('Not a git repository: run git init and make a first commit to import it')}
                 </span>
               </label>
             ))}
@@ -160,7 +162,7 @@ export function StepRepo({
   return (
     <div className="wizard-step">
       <div className="field">
-        <label htmlFor="wizard-repo-url">Git URL</label>
+        <label htmlFor="wizard-repo-url">{t('Git URL')}</label>
         <input
           id="wizard-repo-url"
           className="input mono"
@@ -175,31 +177,31 @@ export function StepRepo({
           onChange={(e) => dispatch({ type: 'field', field: 'repoUrl', value: e.target.value })}
         />
         <p id="wizard-repo-url-hint" className={url ? 'form-error' : 'muted small'}>
-          {url ?? 'HTTPS uses your forge account; SSH uses an Emberline key.'}
+          {url ?? t('HTTPS uses your forge account; SSH uses an Emberline key.')}
         </p>
       </div>
       <RepoSshKey state={state} dispatch={dispatch} />
       <NameField state={state} dispatch={dispatch} />
       <div className="field">
-        <label htmlFor="wizard-repo-branch">Default branch</label>
+        <label htmlFor="wizard-repo-branch">{t('Default branch')}</label>
         <input
           id="wizard-repo-branch"
           className="input mono"
           autoComplete="off"
           spellCheck={false}
           value={state.defaultBranch}
-          placeholder="The repository’s default branch"
+          placeholder={t('The repository’s default branch')}
           aria-invalid={branch ? true : undefined}
           aria-describedby="wizard-repo-branch-hint"
           onChange={(e) => dispatch({ type: 'field', field: 'defaultBranch', value: e.target.value })}
         />
         <p id="wizard-repo-branch-hint" className={branch ? 'form-error' : 'muted small'}>
-          {branch ?? 'Leave empty to use the remote default branch.'}
+          {branch ?? t('Leave empty to use the remote default branch.')}
         </p>
       </div>
       {runnerDown && (
         <p className="banner banner-warn" role="status">
-          The runner is not connected. Cloning runs in the runner, so it has to be up first.
+          {t('The runner is not connected. Cloning runs in the runner, so it has to be up first.')}
         </p>
       )}
     </div>

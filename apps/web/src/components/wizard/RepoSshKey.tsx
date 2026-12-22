@@ -7,6 +7,7 @@ import { OWN_KEY_BUTTON, OWN_KEY_LABEL, SHARED_KEY_HINT, SHARED_KEY_LABEL } from
 import { SshKeyLine } from '../SshKeyLine';
 import { Disclosure } from '../ui/Disclosure';
 import { repoIsSsh, type WizardAction, type WizardState } from './wizardLogic';
+import { t, tx } from '../../i18n';
 
 const SSH_KEY_URL = '/api/ssh-key';
 
@@ -43,7 +44,7 @@ function SshKeyChoiceBox({ state, dispatch }: { state: WizardState; dispatch: Di
   return (
     <section className="wizard-ssh-key" aria-labelledby="wizard-ssh-key-title">
       <h4 id="wizard-ssh-key-title" className="wizard-legend">
-        SSH key
+        {t('SSH key')}
       </h4>
       {state.sshKeyChoice === 'own' ? (
         <>
@@ -51,42 +52,44 @@ function SshKeyChoiceBox({ state, dispatch }: { state: WizardState; dispatch: Di
             <strong>{OWN_KEY_LABEL}</strong>
           </p>
           <p className="muted small">
-            Creates a deploy key for this repository; the clone starts after you add it.
+            {t('Creates a deploy key for this repository; the clone starts after you add it.')}
           </p>
           <div className="actions">
             <button type="button" className="btn btn-sm" onClick={() => choose('shared')}>
-              Use Emberline&apos;s shared key
+              {t("Use Emberline's shared key")}
             </button>
           </div>
         </>
       ) : shared.error !== undefined && !shared.data ? (
         <p className="form-error" role="alert">
-          Could not read Emberline&apos;s SSH key: {errorMessage(shared.error)}{' '}
+          {t("Could not read Emberline's SSH key: {error}", { error: errorMessage(shared.error) })}{' '}
           <button type="button" className="btn btn-sm" onClick={() => void shared.refresh()}>
-            Retry
+            {t('Retry')}
           </button>
         </p>
       ) : !shared.data ? (
-        <p className="muted small">Checking the SSH key…</p>
+        <p className="muted small">{t('Checking the SSH key…')}</p>
       ) : key ? (
         <>
           <p>
-            The clone uses <strong>{SHARED_KEY_LABEL}</strong>{' '}
-            <span className="muted mono">({key.fingerprint})</span>.
+            {tx('The clone uses {SHARED_KEY_LABEL} {fingerprint}.', {
+              SHARED_KEY_LABEL: <strong>{SHARED_KEY_LABEL}</strong>,
+              fingerprint: <span className="muted mono">({key.fingerprint})</span>,
+            })}
           </p>
-          <SshKeyLine publicKey={key.publicKey} copyLabel="Copy">
+          <SshKeyLine publicKey={key.publicKey} copyLabel={t('Copy')}>
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => choose('own')}>
               {OWN_KEY_BUTTON}
             </button>
           </SshKeyLine>
-          <Disclosure label="Details">
+          <Disclosure label={t('Details')}>
             <p>{SHARED_KEY_HINT}</p>
           </Disclosure>
         </>
       ) : (
         <>
-          <p>Emberline has no SSH key yet.</p>
-          <p className="muted small">Create the shared key or a deploy key for this project only.</p>
+          <p>{t('Emberline has no SSH key yet.')}</p>
+          <p className="muted small">{t('Create the shared key or a deploy key for this project only.')}</p>
           <div className="actions">
             <button
               type="button"
@@ -94,7 +97,7 @@ function SshKeyChoiceBox({ state, dispatch }: { state: WizardState; dispatch: Di
               disabled={busy}
               onClick={() => void createShared()}
             >
-              {busy ? 'Creating…' : 'Create a shared key'}
+              {busy ? t('Creating…') : t('Create a shared key')}
             </button>
             <button type="button" className="btn btn-sm" disabled={busy} onClick={() => choose('own')}>
               {OWN_KEY_BUTTON}

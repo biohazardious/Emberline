@@ -5,6 +5,7 @@ import { clearPresenceRun, setPresenceRun } from '../../hooks/eventHub';
 import { useInView } from '../../hooks/useInView';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { StatusLabel } from '../RunStatus';
+import { t } from '../../i18n';
 
 const TerminalView = lazy(() => import('../TerminalView').then((m) => ({ default: m.TerminalView })));
 
@@ -54,7 +55,7 @@ export function WatchPane({ run, title, onOpen }: { run: Run; title: string; onO
           disabled={busy}
           onClick={() => void post('stop')}
         >
-          Stop
+          {t('Stop')}
         </button>
       </header>
       <div className="watch-pane-body">
@@ -71,18 +72,20 @@ export function WatchPane({ run, title, onOpen }: { run: Run; title: string; onO
             </Suspense>
           </ErrorBoundary>
         )}
-        {!run.terminalId && <p className="muted">This agent has no terminal. Open the run to follow it.</p>}
+        {!run.terminalId && (
+          <p className="muted">{t('This agent has no terminal. Open the run to follow it.')}</p>
+        )}
       </div>
       <form className="watch-pane-foot" onSubmit={submit}>
         <input
           className="input"
-          aria-label={`Message to ${title}`}
-          placeholder="Send a message"
+          aria-label={t('Message to {title}', { title })}
+          placeholder={t('Send a message')}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
         />
         <button type="submit" className="btn btn-sm" disabled={!prompt.trim() || busy}>
-          Send
+          {t('Send')}
         </button>
       </form>
       {error && (

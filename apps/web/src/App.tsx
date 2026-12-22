@@ -28,6 +28,7 @@ import { ProjectsPage } from './pages/ProjectsPage';
 import { RunPage } from './pages/RunPage';
 import { movedPath, projectPath, runPath, taskPath } from './projectPaths';
 import { Toasts } from './toast';
+import { t } from './i18n';
 
 const TerminalPage = lazy(() => import('./pages/TerminalPage').then((m) => ({ default: m.TerminalPage })));
 const TasksPage = lazy(() => import('./pages/TasksPage').then((m) => ({ default: m.TasksPage })));
@@ -189,8 +190,8 @@ function Shell() {
                   </Route>
                   <Route>
                     <div className="empty">
-                      <p>Page not found.</p>
-                      <Link href="/">Go to Home</Link>
+                      <p>{t('Page not found.')}</p>
+                      <Link href="/">{t('Go to Home')}</Link>
                     </div>
                   </Route>
                 </Switch>
@@ -224,8 +225,8 @@ function Shell() {
             }}
             onSaved={(ticket, problem) => {
               setNewTask(undefined);
-              if (!problem) return toastInfo(`Saved ${ticket.key} to the Backlog.`);
-              toastError(`Saved ${ticket.key}, but it could not start: ${problem}`);
+              if (!problem) return toastInfo(t('Saved {key} to the Backlog.', { key: ticket.key }));
+              toastError(t('Saved {key}, but it could not start: {problem}', { key: ticket.key, problem }));
               navigate(taskPath(ticket.projectId, ticket.id));
             }}
           />

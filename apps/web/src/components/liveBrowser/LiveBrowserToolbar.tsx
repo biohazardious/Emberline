@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
+import { t } from '../../i18n';
 
 export type BrowserDeviceSize = 'desktop' | 'tablet' | 'mobile';
 
@@ -91,16 +92,16 @@ export function LiveBrowserToolbar({
   const menuItems: MoreMenuItem[] = [
     {
       id: 'open-demo',
-      label: 'Open project demo',
-      description: 'Start preview or build static demo',
+      label: t('Open project demo'),
+      description: t('Start preview or build static demo'),
       icon: <Target className="icon" aria-hidden />,
       disabled: acting,
       onSelect: onOpenProjectDemo,
     },
     {
       id: 'playtest',
-      label: snap?.playtestActive ? 'Stop playtest' : 'Start playtest',
-      description: 'Autonomously interact with the active page',
+      label: snap?.playtestActive ? t('Stop playtest') : t('Start playtest'),
+      description: t('Autonomously interact with the active page'),
       icon: snap?.playtestActive ? (
         <Square className="icon" aria-hidden />
       ) : (
@@ -111,69 +112,75 @@ export function LiveBrowserToolbar({
     },
     {
       id: 'qa-check',
-      label: 'Run QA check',
-      description: 'Prepare a task for a QA agent',
+      label: t('Run QA check'),
+      description: t('Prepare a task for a QA agent'),
       icon: <Bot className="icon" aria-hidden />,
       onSelect: onRunQaCheck,
     },
     {
       id: 'snapshot',
-      label: 'Take screenshot',
-      description: 'Refresh viewport frame now',
+      label: t('Take screenshot'),
+      description: t('Refresh viewport frame now'),
       icon: <Camera className="icon" aria-hidden />,
       disabled: loading || acting,
       onSelect: onRefreshSnapshot,
     },
     {
       id: 'download-screenshot',
-      label: 'Download screenshot',
+      label: t('Download screenshot'),
       icon: <Download className="icon" aria-hidden />,
       href: snap?.imageDataUrl ?? undefined,
       disabled: !snap?.imageDataUrl,
     },
     {
       id: 'console',
-      label: panelOpen && sideTab === 'console' ? 'Hide console' : `Show console (${consoleCount})`,
-      description: errorCount > 0 ? `${errorCount} error(s) recorded` : undefined,
+      label:
+        panelOpen && sideTab === 'console'
+          ? t('Hide console')
+          : t('Show console ({consoleCount})', { consoleCount }),
+      description: errorCount > 0 ? t('{errorCount} error(s) recorded', { errorCount }) : undefined,
       icon: <Monitor className="icon" aria-hidden />,
       onSelect: () => onToggleSidePanel('console'),
     },
     {
       id: 'activity',
-      label: panelOpen && sideTab === 'activity' ? 'Hide activity' : `Show activity (${activityCount})`,
+      label:
+        panelOpen && sideTab === 'activity'
+          ? t('Hide activity')
+          : t('Show activity ({activityCount})', { activityCount }),
       icon: <Bot className="icon" aria-hidden />,
       onSelect: () => onToggleSidePanel('activity'),
     },
     {
       id: 'device-desktop',
-      label: deviceSize === 'desktop' ? 'Resize desktop (active)' : 'Resize desktop',
+      label: deviceSize === 'desktop' ? t('Resize desktop (active)') : t('Resize desktop'),
       description: '1280×720 viewport',
       icon: <Monitor className="icon" aria-hidden />,
       onSelect: () => onChangeDeviceSize('desktop'),
     },
     {
       id: 'device-tablet',
-      label: deviceSize === 'tablet' ? 'Resize tablet (active)' : 'Resize tablet',
+      label: deviceSize === 'tablet' ? t('Resize tablet (active)') : t('Resize tablet'),
       description: '768 px width',
       icon: <Tablet className="icon" aria-hidden />,
       onSelect: () => onChangeDeviceSize('tablet'),
     },
     {
       id: 'device-mobile',
-      label: deviceSize === 'mobile' ? 'Resize phone (active)' : 'Resize phone',
+      label: deviceSize === 'mobile' ? t('Resize phone (active)') : t('Resize phone'),
       description: '390 px width',
       icon: <Smartphone className="icon" aria-hidden />,
       onSelect: () => onChangeDeviceSize('mobile'),
     },
     {
       id: 'live-follow',
-      label: liveFollow ? 'Pause live stream' : 'Resume live stream',
+      label: liveFollow ? t('Pause live stream') : t('Resume live stream'),
       icon: liveFollow ? <Pause className="icon" aria-hidden /> : <Play className="icon" aria-hidden />,
       onSelect: onToggleLiveFollow,
     },
     {
       id: 'fullscreen',
-      label: fullscreen ? 'Exit fullscreen' : 'Enter fullscreen',
+      label: fullscreen ? t('Exit fullscreen') : t('Enter fullscreen'),
       icon: fullscreen ? (
         <Minimize2 className="icon" aria-hidden />
       ) : (
@@ -195,7 +202,7 @@ export function LiveBrowserToolbar({
                 className={`live-browser-tab${isActive ? ' live-browser-tab-active' : ''}`}
                 onClick={() => onSelectTab(tab.id)}
               >
-                <span className="live-browser-tab-title">{tab.title || tab.url || 'New tab'}</span>
+                <span className="live-browser-tab-title">{tab.title || tab.url || t('New tab')}</span>
                 {tabs.length > 1 && (
                   <button
                     type="button"
@@ -204,7 +211,7 @@ export function LiveBrowserToolbar({
                       e.stopPropagation();
                       onCloseTab(tab.id);
                     }}
-                    aria-label="Close tab"
+                    aria-label={t('Close tab')}
                   >
                     <X className="icon" aria-hidden />
                   </button>
@@ -216,9 +223,9 @@ export function LiveBrowserToolbar({
             type="button"
             className="btn btn-sm btn-ghost live-browser-new-tab"
             onClick={onNewTab}
-            aria-label="Open tab"
+            aria-label={t('Open tab')}
           >
-            Open tab
+            {t('Open tab')}
           </button>
         </div>
       )}
@@ -232,16 +239,22 @@ export function LiveBrowserToolbar({
           <span className="dot" />
           {snap?.agentActive ? (
             <>
-              <Zap className="icon" aria-hidden /> Agent active
+              <Zap className="icon" aria-hidden /> {t('Agent active')}
             </>
           ) : snap?.available ? (
-            'Ready'
+            t('Ready')
           ) : (
-            'Starting…'
+            t('Starting…')
           )}
         </span>
 
-        <button type="button" className="btn btn-sm" disabled={acting} onClick={onBack} aria-label="Back">
+        <button
+          type="button"
+          className="btn btn-sm"
+          disabled={acting}
+          onClick={onBack}
+          aria-label={t('Back')}
+        >
           <ArrowLeft className="icon" aria-hidden />
         </button>
         <button
@@ -249,7 +262,7 @@ export function LiveBrowserToolbar({
           className="btn btn-sm"
           disabled={acting}
           onClick={onForward}
-          aria-label="Forward"
+          aria-label={t('Forward')}
         >
           <ArrowRight className="icon" aria-hidden />
         </button>
@@ -258,7 +271,7 @@ export function LiveBrowserToolbar({
           className="btn btn-sm"
           disabled={acting}
           onClick={onReload}
-          aria-label="Reload current tab"
+          aria-label={t('Reload current tab')}
         >
           <RotateCw className="icon" aria-hidden />
         </button>
@@ -270,12 +283,12 @@ export function LiveBrowserToolbar({
           onFocus={() => onEditingUrlChange(true)}
           onBlur={() => onEditingUrlChange(false)}
           onChange={(e) => onUrlInputChange(e.target.value)}
-          aria-label="Address as the runner's browser sees it"
+          aria-label={t("Address as the runner's browser sees it")}
           placeholder="http://localhost:5173"
         />
 
         <button type="submit" className="btn btn-sm btn-primary" disabled={acting}>
-          Go
+          {t('Go')}
         </button>
 
         {snap?.playtestActive && (
@@ -285,18 +298,18 @@ export function LiveBrowserToolbar({
             disabled={acting}
             onClick={onTogglePlaytest}
           >
-            <Square className="icon" aria-hidden /> Stop playtest
+            <Square className="icon" aria-hidden /> {t('Stop playtest')}
           </button>
         )}
 
-        <MoreMenu items={menuItems} ariaLabel="Browser tools" />
+        <MoreMenu items={menuItems} ariaLabel={t('Browser tools')} />
 
         {onClose && (
           <button
             type="button"
             className="btn btn-sm btn-ghost"
             onClick={onClose}
-            aria-label="Close live browser"
+            aria-label={t('Close live browser')}
           >
             <X className="icon" aria-hidden />
           </button>
