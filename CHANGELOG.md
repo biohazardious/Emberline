@@ -7,6 +7,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 ### Added
 
 - Emberline speaks Turkish. Choose the language under **Settings → General** or on the sign-in page; English stays the default. The interface, the errors and statuses, and the notifications are translated. Prompts, logs and what agents write stay as they are. [docs/TRANSLATING.md](docs/TRANSLATING.md) says how to add another language.
+- **Settings → Backups** makes a backup of Emberline's database, daily or weekly by itself if you like, and lists, downloads, deletes and restores them. A restore first makes a backup of the present state, checks the chosen one on a copy, and restarts Emberline. Your password, sign-ins and backup schedule stay; tasks that were under way in the backup are stopped instead of started again. Code and git history are not part of a backup. The schedule is off until you turn it on.
 
 ## [0.12.0] - 2026-12-22
 

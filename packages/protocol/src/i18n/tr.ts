@@ -2409,6 +2409,21 @@ const tr: Catalog = {
   'Merge failed': 'Birleştirme başarısız',
   Frontend: 'Frontend',
   Backend: 'Backend',
+  'this download link has expired': 'bu indirme bağlantısının süresi doldu',
+  'no such backup': 'böyle bir yedek yok',
+  'A backup is being made or restored. Try again in a moment.':
+    'Şu anda bir yedek alınıyor ya da geri yükleniyor. Birazdan yeniden deneyin.',
+  'Could not make the backup: {error}': 'Yedek alınamadı: {error}',
+  '{count} task is still running. Wait for it or stop it, then restore the backup.':
+    '{count} görev hâlâ çalışıyor. Bitmesini bekleyin ya da durdurun, sonra yedeği geri yükleyin.',
+  '{count} tasks are still running. Wait for them or stop them, then restore the backup.':
+    '{count} görev hâlâ çalışıyor. Bitmelerini bekleyin ya da durdurun, sonra yedeği geri yükleyin.',
+  'This backup is damaged or is not an Emberline database, so nothing was changed.':
+    'Bu yedek bozuk ya da bir Emberline veritabanı değil; hiçbir şey değiştirilmedi.',
+  'This backup comes from a newer Emberline. Update Emberline first, then restore it.':
+    "Bu yedek daha yeni bir Emberline sürümünden. Önce Emberline'ı güncelleyin, sonra geri yükleyin.",
+  'The secrets in this backup were encrypted with another secrets key, so nothing was changed. Restoring it needs the key it was made with.':
+    'Bu yedekteki gizli bilgiler başka bir gizli anahtarla şifrelenmiş; hiçbir şey değiştirilmedi. Geri yüklemek için yedeğin alındığı anahtar gerekir.',
 };
 
 export default tr;

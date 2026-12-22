@@ -8,6 +8,7 @@ import {
   setCommandCanceller,
   setCommandExecutor,
 } from './command-exec.js';
+import { applyPendingRestore } from './backups/restore.js';
 import { loadConfig } from './config.js';
 import { DockerEngine } from './docker/engine.js';
 import { openDb } from './db/index.js';
@@ -25,6 +26,7 @@ import { TicketService } from './tickets/service.js';
 import { ToolchainService } from './toolchain/service.js';
 
 const config = loadConfig();
+const restored = applyPendingRestore(config.dataDir);
 const { db, close: closeDb } = openDb(path.join(config.dataDir, 'emberline.db'));
 // Before any service reads a secret: a wrong or missing key stops here and nothing is written.
 let secrets: ReturnType<typeof startSecrets>;
@@ -96,9 +98,11 @@ const app = await buildServer(
     notices,
     toolchain,
     discovery,
+    restart: () => shutdown(),
   },
   { logger: { level: config.logLevel } },
 );
+if (restored) app.log.info('restored the database from a backup');
 if (secrets.source === 'created') {
   app.log.info(`secrets: created ${secrets.file}; back it up separately from the database`);
 }
@@ -186,22 +190,21 @@ runs.startReconciler();
 scheduler.start();
 
 let stopping = false;
-for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-  process.on(signal, () => {
-    if (stopping) return;
-    stopping = true;
-    void app.close().finally(() => {
-      tickets.dispose();
-      runs.dispose();
-      scheduler.dispose();
-      docker.stop();
-      ptyd.stop();
-      ops?.stop();
-      closeDb();
-      process.exit(0);
-    });
+function shutdown(): void {
+  if (stopping) return;
+  stopping = true;
+  void app.close().finally(() => {
+    tickets.dispose();
+    runs.dispose();
+    scheduler.dispose();
+    docker.stop();
+    ptyd.stop();
+    ops?.stop();
+    closeDb();
+    process.exit(0);
   });
 }
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, shutdown);
 
 try {
   await app.listen({ host: config.host, port: config.port });

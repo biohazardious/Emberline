@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
+  Archive,
   Bell,
   Bot,
   Container,
@@ -23,6 +24,7 @@ export type SettingsTab =
   | 'autopilot'
   | 'git'
   | 'notifications'
+  | 'backups'
   | 'checks'
   | 'routing'
   | 'mcp_plugins'
@@ -120,6 +122,16 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
       { label: t('Notify this browser'), also: t('web push desktop phone alert device') },
       { label: t('ntfy or webhook'), also: t('phone push alert discord slack notify webhooks') },
       { label: t('Tell me when'), also: t('events needs you ready to review usage limit git') },
+    ],
+  },
+  {
+    id: 'backups',
+    label: t('Backups'),
+    icon: Archive,
+    level: 'basic',
+    settings: [
+      { label: t('Back up automatically'), also: t('schedule daily weekly snapshot') },
+      { label: t('Back up now'), also: t('restore download database export') },
     ],
   },
   {

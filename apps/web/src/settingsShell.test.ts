@@ -137,6 +137,7 @@ describe('the settings page', () => {
         'Finished work',
         'Git accounts',
         'Notifications',
+        'Backups',
       ],
       ['Advanced', 'Checks and limits', 'Agent per persona', 'Tools and skills', 'Project SDKs', 'Docker'],
     ]);
@@ -174,6 +175,7 @@ describe('the settings page', () => {
     ['updates', 'General'],
     ['account', 'General'],
     ['notifications', 'Notifications'],
+    ['backups', 'Backups'],
     ['docker', 'Docker'],
     ['no_such_tab', 'General'],
   ])('opens ?tab=%s at %s, so old links keep working', async (tab, section) => {

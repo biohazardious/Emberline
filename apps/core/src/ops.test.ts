@@ -203,7 +203,7 @@ describe('backupDatabase', () => {
       const file = path.join(dir, 'emberline.db');
       openDb(file).close();
       const backups = path.join(dir, 'backups');
-      for (let i = 0; i < 4; i++) backupDatabase(file, backups, 2, new Date(Date.UTC(2026, 9, 15, 10, 0, i)));
+      for (let i = 0; i < 4; i++) backupDatabase(dir, 2, new Date(Date.UTC(2026, 9, 15, 10, 0, i)));
       expect(readdirSync(backups).sort()).toEqual([
         'emberline-20261015T100002Z.db',
         'emberline-20261015T100003Z.db',

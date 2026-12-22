@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import { useSearchParams } from 'wouter';
 import { SectionState } from '../components/SectionState';
 import { AgentsSection } from '../components/settings/AgentsSection';
+import { BackupsSection } from '../components/settings/BackupsSection';
 import { ChecksSection } from '../components/settings/ChecksSection';
 import { FinishedWorkSection } from '../components/settings/FinishedWorkSection';
 import { GeneralSection } from '../components/settings/GeneralSection';
@@ -125,6 +126,7 @@ export function SettingsPage({
           {active === 'local-models' && <LocalModelsSection />}
           {active === 'git' && <GitSection />}
           {active === 'notifications' && <NotificationsSection />}
+          {active === 'backups' && <BackupsSection />}
           {active === 'sdks' && <SdksSection />}
           {active === 'docker' && <DockerPage projects={projects} />}
           {formSection && form && formSection(form)}

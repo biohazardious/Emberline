@@ -138,9 +138,9 @@ type Blocker = Ticket['blockedBy'][number];
 const INGESTED_TICKET_FILES_MAX = 50;
 
 /** Settings key of the projects whose factory chain is on (JSON array of project ids). */
-const ACTIVE_CHAINS_KEY = 'factory.activeChains';
+export const ACTIVE_CHAINS_KEY = 'factory.activeChains';
 /** Projects whose "Start ready tasks automatically" switch a person turned on. */
-const AUTO_START_KEY = 'factory.autoStartProjects';
+export const AUTO_START_KEY = 'factory.autoStartProjects';
 
 /**
  * Settings key of the upgrade from a version that kept no pipeline marks (0.6.0 or earlier): the
