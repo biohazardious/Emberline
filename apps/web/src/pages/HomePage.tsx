@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { inboxHeading, type TicketName } from '../attention';
 import { ViewErrorBanner, ViewLoadingState } from '../components/ErrorBoundary';
 import '../components/home/home.css';
+import { AwaySummary, useAwayNews } from '../components/home/AwaySummary';
 import { FirstSteps } from '../components/home/FirstSteps';
 import { useHomeMenu } from '../components/home/HomeMenu';
 import { HomeRow } from '../components/home/HomeRow';
@@ -61,7 +62,17 @@ export function HomePage({
     () => (runs ?? []).filter((r) => !projectId || r.projectId === projectId),
     [runs, projectId],
   );
-  const groups = useMemo(() => homeGroups(scoped), [scoped]);
+  // The report covers every project, so it shows only where all of them do.
+  const awayNews = useAwayNews(runs);
+  const report = running || projectId ? undefined : awayNews;
+  const [onlyParam, setOnlyParam] = useQueryParam('away');
+  const only = onlyParam !== null && report !== undefined;
+  const allGroups = useMemo(() => homeGroups(scoped), [scoped]);
+  const groups = only
+    ? allGroups
+        .map((g) => ({ ...g, runs: g.runs.filter((r) => report.news.has(r.id)) }))
+        .filter((g) => g.runs.length > 0)
+    : allGroups;
   const asking = groups.find((g) => g.kind === 'needs_you')?.runs ?? [];
   const openAsk = asking.find((r) => r.id === expanded) ?? asking[0];
   const menu = useHomeMenu(scoped, projectId, project?.name);
@@ -145,11 +156,16 @@ export function HomePage({
         <FirstSteps hasProject={projects.length > 0} onNewProject={onNewProject} onNewTask={onNewTask} />
       ) : (
         runs &&
+        !only &&
         (running ? live : asking).length === 0 && (
           <p className="muted home-quiet">
             {running ? t('No agent is running right now.') : t('Nothing needs you right now.')}
           </p>
         )
+      )}
+
+      {report && (
+        <AwaySummary {...report} now={now} only={only} onOnly={(on) => setOnlyParam(on ? '1' : null)} />
       )}
 
       {running && live.length > 0 && (
@@ -174,7 +190,7 @@ export function HomePage({
       {groups
         .filter((g) => !running || g.kind === 'waiting')
         .map(({ kind, runs: list }) => {
-          const shown = kind === 'done' && !allDone ? list.slice(0, DONE_SHOWN) : list;
+          const shown = kind === 'done' && !allDone && !only ? list.slice(0, DONE_SHOWN) : list;
           return (
             <section key={kind} className="home-group" aria-labelledby={`home-${kind}`}>
               <h2 id={`home-${kind}`}>

@@ -1,4 +1,4 @@
-import type { Run, RunDetail, SchedulerState, Ticket } from '@emberline/protocol';
+import type { AwayState, Run, RunDetail, SchedulerState, Ticket } from '@emberline/protocol';
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { api } from '../api';
@@ -58,6 +58,12 @@ export function LiveEvents(): null {
         case 'notices':
           client.setQueryData(['api', '/api/notices'], event.notices);
           break;
+        case 'away':
+          // A read still on its way may be from before this change.
+          void client
+            .cancelQueries({ queryKey: ['api', '/api/away'] })
+            .then(() => client.setQueryData<AwayState>(['api', '/api/away'], { away: event.away }));
+          break;
         case 'models':
           // A read in the background found other models: every picker and the provider cards list them.
           void invalidateModelCatalog(client);
@@ -79,6 +85,7 @@ export function LiveEvents(): null {
       void client.invalidateQueries({ queryKey: ['run-recovery'] });
       void client.invalidateQueries({ queryKey: liveKeys.scheduler });
       void client.invalidateQueries({ queryKey: ['api', '/api/notices'] });
+      void client.invalidateQueries({ queryKey: ['api', '/api/away'] });
       void invalidateModelCatalog(client);
     },
   );

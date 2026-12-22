@@ -7,8 +7,8 @@ export interface StatusFacts {
   ticket?: { status: string; latest: boolean };
   /** Its completion checks are due or running, or the agent was asked to fix what they found. */
   checking: boolean;
-  /** The pipeline merged it by itself since it finished. */
-  mergedAutomatically: boolean;
+  /** When the pipeline merged it by itself since it finished; null when it did not. */
+  mergedAutomatically: Date | null;
   /** Its ticket was deleted after it finished. */
   ticketRemoved: boolean;
   /** Why it failed, as text for a person; null when nothing but the failure itself is known. */
@@ -24,7 +24,7 @@ export interface StatusFacts {
 
 export const NO_STATUS_FACTS: StatusFacts = {
   checking: false,
-  mergedAutomatically: false,
+  mergedAutomatically: null,
   ticketRemoved: false,
   failure: null,
   window: null,
@@ -135,7 +135,8 @@ export function computeStatus(run: StatusRun, facts: StatusFacts = NO_STATUS_FAC
     case 'failed':
       return make('done', 'failed_earlier');
     case 'done': {
-      if (facts.mergedAutomatically) return make('done', 'merged_automatically');
+      if (facts.mergedAutomatically)
+        return make('done', 'merged_automatically', { since: facts.mergedAutomatically.toISOString() });
       if (facts.ticketRemoved) return make('done', 'closed');
       if (run.ticketId) {
         // The ticket decides whether its run is still open: Done, sent back or worked on by a newer run.
