@@ -78,7 +78,11 @@ describe('computeStatus', () => {
     expect(status({}, { seenAt: later })).toMatchObject({ kind: 'ready', seen: true });
     expect(brief({}, { resolvedAt: later, resolution: 'merged' })).toBe('done/merged');
     expect(brief({}, { resolvedAt: later, resolution: 'dismissed' })).toBe('done/dismissed');
-    expect(brief({}, { mergedAutomatically: true })).toBe('done/merged_automatically');
+    expect(status({}, { mergedAutomatically: later })).toMatchObject({
+      kind: 'done',
+      reason: 'merged_automatically',
+      since: later.toISOString(),
+    });
     // A later turn opens it again, and is new again.
     expect(status({}, { seenAt: earlier, resolvedAt: earlier, resolution: 'dismissed' })).toMatchObject({
       kind: 'ready',

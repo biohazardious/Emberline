@@ -339,7 +339,7 @@ list of what was removed, and a stop for approval.
 ## 8. Further gaps, ranked (not planned)
 
 1. **Undo one merge** from the run. Today Roll back moves the whole of main back to an earlier commit.
-2. **"While you were away"**: what merged, failed and waits since the last visit.
+2. **"While you were away"**: what merged, failed and waits since the last visit. Built after v0.12.0.
 3. **Fix a failed check with one click**, sending its output back to the agent.
 4. **Edit a queued message** before the agent reads it.
 5. **Compare two attempts** at the same task by different agents.

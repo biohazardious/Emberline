@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { Run, RunQuestion } from '@emberline/protocol';
+import type { AwayState, Run, RunQuestion } from '@emberline/protocol';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
@@ -36,6 +36,7 @@ const asks = (id: string, patch: Parameters<typeof testRun>[1] = {}) =>
 
 let providerAuth = true;
 let question: RunQuestion;
+let away: AwayState;
 let posts: { path: string; body: unknown }[];
 const record = (path: string, answer: unknown = { ok: true }) => ({
   [`POST ${path}`]: (body: unknown) => {
@@ -48,6 +49,7 @@ beforeEach(() => {
   installDialog();
   localStorage.clear();
   posts = [];
+  away = { away: null };
   question = {
     kind: 'question',
     text: 'Which database?',
@@ -63,6 +65,8 @@ beforeEach(() => {
   vi.mocked(api).mockImplementation(
     apiRoutes({
       'GET /api/model-endpoints': () => [],
+      'GET /api/away': () => away,
+      ...record('/api/away/dismiss', { away: null }),
       'GET /api/factory/settings': () => ({
         enabledProviders: ['claude'],
         providerAuth: { claude: { authenticated: providerAuth } },
@@ -160,6 +164,65 @@ describe('Home: what needs you', () => {
     await waitFor(() =>
       expect(posts.map((p) => p.path)).toEqual(['/api/runs/a/resume', '/api/runs/a/dismiss']),
     );
+  });
+});
+
+describe('Home: while you were away', () => {
+  const during = '2026-12-01T12:00:00.000Z';
+  const before = '2026-12-01T08:00:00.000Z';
+  const merged = testRun('m', { status: { kind: 'done', reason: 'merged_automatically', since: during } });
+  const failed = testRun('f', { status: { kind: 'done', reason: 'failed_earlier', since: during } });
+  const old = testRun('o', { status: { kind: 'ready', reason: 'finished', since: before } });
+  const all = [asks('a', { status: { since: during } }), merged, failed, old];
+  const summary = () => document.querySelector('.home-away');
+  const rows = () => [...document.querySelectorAll('.home-row-title')].map((r) => r.textContent);
+  beforeEach(() => {
+    away = { away: { from: '2026-12-01T10:00:00.000Z', to: '2026-12-01T18:00:00.000Z' } };
+  });
+
+  it('counts what merged, failed and needs you, and lists each run once', async () => {
+    await renderDom(page(all));
+    await waitFor(() => expect(summary()).not.toBeNull());
+    const counts = [...summary()!.querySelectorAll('li')].map((li) => li.textContent);
+    expect(counts.slice(0, -1)).toEqual(['1 merged', '1 failed', '1 needs you']);
+    expect(counts.at(-1)).toMatch(/^Since Dec 1, /);
+    expect(rows()).toHaveLength(4);
+  });
+
+  it('leaves only those runs on the page and brings the others back', async () => {
+    await renderDom(page(all));
+    await waitFor(() => expect(summary()).not.toBeNull());
+    await click(getButton('Show these'));
+    expect(rows()).toEqual(['Run a', 'Run m', 'Run f']);
+    expect(window.location.search).toBe('?away=1');
+    await click(getButton('Show all runs'));
+    expect(rows()).toHaveLength(4);
+  });
+
+  it('does not say that nothing needs you while it leaves out what does', async () => {
+    await renderDom(page([merged, asks('a', { status: { since: before } })]), { path: '/?away=1' });
+    await waitFor(() => expect(rows()).toEqual(['Run m']));
+    expect(textOf()).not.toContain('Nothing needs you');
+  });
+
+  it('is gone after Got it, with every run back', async () => {
+    await renderDom(page(all), { path: '/?away=1' });
+    await waitFor(() => expect(summary()).not.toBeNull());
+    await click(getButton('Got it'));
+    await waitFor(() => expect(summary()).toBeNull());
+    expect(posts.map((p) => p.path)).toEqual(['/api/away/dismiss']);
+    expect(rows()).toHaveLength(4);
+  });
+
+  it('is not there without news, in one project or on Running', async () => {
+    const view = await renderDom(page([old, testRun('b')]));
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    expect(summary()).toBeNull();
+    await view.rerender(page(all, { running: true }));
+    expect(summary()).toBeNull();
+    await view.unmount();
+    await renderDom(page(all), { path: '/?project=p1' });
+    expect(summary()).toBeNull();
   });
 });
 
