@@ -185,7 +185,7 @@ describe('resolveCliModel', () => {
     } as never);
     expect(resolveCliModel('antigravity', 'argon')).toBe('gemini-4-argon-medium');
   });
-  it('uses an entry the CLI stopped listing only when no listed entry matches', () => {
+  it('never uses an entry Antigravity stopped listing: agy refuses the run', () => {
     const gone = (id: string, rank: ProviderModelInfo['rank']) => ({
       ...entry(id, rank),
       missingSince: '2026-11-15T10:00:00.000Z',
@@ -194,8 +194,13 @@ describe('resolveCliModel', () => {
       antigravity: [gone('gemini-4-argon-high', 4), entry('gemini-4-argon-medium', 3)],
     } as never);
     expect(resolveCliModel('antigravity', 'argon')).toBe('gemini-4-argon-medium');
-    setModelCatalog({ antigravity: [gone('gemini-4-argon-high', 4)] } as never);
-    expect(resolveCliModel('antigravity', 'argon')).toBe('gemini-4-argon-high');
+    setModelCatalog({ antigravity: [gone('gemini-3.8-flash-high', 4)] } as never);
+    expect(resolveCliModel('antigravity', 'gemini-flash')).toBeNull();
+    // Named by its own id it is gone all the same.
+    expect(resolveCliModel('antigravity', 'gemini-3.8-flash-high')).toBeNull();
+    // Codex runs models it does not list, so an id somebody chose stays.
+    setModelCatalog({ codex: [gone('gpt-5.5', 3)] } as never);
+    expect(resolveCliModel('codex', 'gpt-5.5')).toBe('gpt-5.5');
   });
   it("passes aider's own aliases through as they are", () => {
     setModelCatalog({ aider: [entry('anthropic/claude-3-sonnet-20240229', 3)] } as never);

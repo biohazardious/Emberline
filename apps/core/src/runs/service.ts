@@ -124,7 +124,7 @@ import {
 import { composeEngineOffMessage, composePreviewLabel, MainPreviews } from './main-preview.js';
 import { previewUrl } from './preview-url.js';
 import { type AttentionFacts, attachAttention, loadAttentionFacts } from './attention.js';
-import { computeStatus } from './status.js';
+import { closingLines, computeStatus } from './status.js';
 import type { Db } from '../db/index.js';
 import { projects, runEvents, type RunResolution, runs, tickets } from '../db/schema.js';
 import {
@@ -4792,16 +4792,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       if (exit.explain) {
         try {
           const snap = await this.ptyd.get().snapshot(sessionId, 40);
-          const cleaned = stripVTControlCharacters(snap.data ?? '')
-            .replace(/\r/g, '\n')
-            .split('\n')
-            .map((l) => l.trim())
-            .filter(Boolean)
-            .slice(-6)
-            .join(' · ');
-          if (cleaned) {
-            exitMessage = cleaned.slice(0, 480);
-          }
+          const cleaned = closingLines(stripVTControlCharacters(snap.data ?? '')).join(' · ');
+          if (cleaned) exitMessage = cleaned.slice(0, 480);
         } catch {
           // ignore snapshot errors
         }

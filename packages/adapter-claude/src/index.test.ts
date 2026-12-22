@@ -373,6 +373,38 @@ describe('secondary CLIs start without first-run questions', () => {
     expect(status).toBe(1);
   });
 
+  it('starts the reported end of the output at its last error line', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'cli-launch-'));
+    execFileSync('git', ['init', '-q', dir]);
+    const fake = path.join(dir, 'fake-agy');
+    writeFileSync(
+      fake,
+      '#!/bin/sh\necho "  Claude Opus 5.5 (High)"\necho "Turn ERROR"\necho "error: invalid model selection 100%"\nexit 1\n',
+      { mode: 0o755 },
+    );
+    const hook = path.join(dir, 'fake-hook');
+    writeFileSync(hook, `#!/bin/sh\nprintf '%s %s\\n' "$1" "$(cat)" >> "${dir}/hooks.txt"\n`, {
+      mode: 0o755,
+    });
+    process.env.EMBERLINE_ANTIGRAVITY_COMMAND = fake;
+    try {
+      const spec = buildSecondaryCliLaunchSpec({ ...base, agent: 'antigravity', hookCommand: hook });
+      spawnSync(spec.file, spec.args, {
+        cwd: dir,
+        env: { PATH: process.env.PATH ?? '', HOME: dir, ...spec.env },
+        timeout: 15_000,
+      });
+    } finally {
+      delete process.env.EMBERLINE_ANTIGRAVITY_COMMAND;
+    }
+    const failure = readFileSync(path.join(dir, 'hooks.txt'), 'utf8')
+      .split('\n')
+      .find((line) => line.startsWith('StopFailure '));
+    expect(JSON.parse(failure?.slice('StopFailure '.length) ?? '{}').message.trim()).toBe(
+      'error: invalid model selection 100%',
+    );
+  }, 20_000);
+
   it('reports the end of the output on a failed exit, so a quota error after long output is kept', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'cli-launch-'));
     execFileSync('git', ['init', '-q', dir]);

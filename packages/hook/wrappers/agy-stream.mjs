@@ -34,12 +34,16 @@ const t = setInterval(() => {
 }, 8000);
 t.unref();
 
+// The last error agy printed outside its events, until the agent works on.
+let failure = '';
+
 const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
 rl.on('line', (line) => {
   last = Date.now();
   const s = line.trim();
   if (!s) return;
   if (!s.startsWith('{')) {
+    if (/^error:/i.test(s)) failure = s;
     console.log(line);
     return;
   }
@@ -49,6 +53,7 @@ rl.on('line', (line) => {
       stepAt = Date.now();
       console.log(`\x1b[0;36m✓ Session ${(o.conversation_id || '').slice(0, 8)} connected\x1b[0m`);
     } else if (o.event === 'step_update' && o.step_update) {
+      failure = '';
       const su = o.step_update;
       if (su.step_type === 'tool') {
         const tn = su.tool_name || su.tool_info?.name || 'tool';
@@ -82,6 +87,8 @@ rl.on('line', (line) => {
       }
     } else if (o.event === 'result' && o.result) {
       console.log(`\n\x1b[1;32m✨ Turn ${o.result.status || 'DONE'}\x1b[0m`);
+      // A run reports the end of its output, and agy lists all its models after the reason.
+      if (failure && o.result.status === 'ERROR') console.log(failure);
     }
   } catch {
     console.log(line);

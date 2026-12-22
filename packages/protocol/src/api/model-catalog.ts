@@ -173,14 +173,16 @@ function compareVersionsNewestFirst(a: number[], b: number[]): number {
  *
  * Only discovered entries take part in the family match: a model a person typed in is chosen by
  * naming it, and adding one must not move routes that name a built-in. An entry the CLI stopped
- * listing is used only when no listed one matches.
+ * listing is used only when no listed one matches, and Antigravity's never: `agy` refuses to start
+ * with a model that is not in its list.
  */
 export function resolveCliModel(agent: AgentId, id: string): string | null {
+  const offered = (catalog[agent] ?? []).filter((m) => agent !== 'antigravity' || !m.missingSince);
   const direct = getModelsForProvider(agent).find((m) => m.id === id);
-  const fromCatalog = (catalog[agent] ?? []).some((m) => m.id === id);
+  const fromCatalog = offered.some((m) => m.id === id);
   if (direct && (direct.cliId || fromCatalog)) return direct.cliId ?? direct.id;
   const builtin = (BUILTIN_MODELS[agent] ?? []).some((m) => m.id === id);
-  if (!builtin) return direct ? direct.id : null;
+  if (!builtin) return direct && !(agent === 'antigravity' && direct.missingSince) ? direct.id : null;
   if (agent === 'claude' || agent === 'aider') return id;
   const family = id.split('-');
   type Match = {
@@ -190,7 +192,7 @@ export function resolveCliModel(agent: AgentId, id: string): string | null {
     version: number[];
     date: number | null;
   };
-  const matches = (catalog[agent] ?? [])
+  const matches = offered
     .filter((m) => m.source !== 'manual' && m.source !== 'local')
     .map((m): Match | null => {
       const tokens = m.id.split('-');

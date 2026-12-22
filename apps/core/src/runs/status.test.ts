@@ -6,7 +6,7 @@ import { setSetting } from '../db/index.js';
 import { projects, quotaWindows, runs, tickets } from '../db/schema.js';
 import { createTestApp, type TestApp } from '../test-utils.js';
 import { PENDING_PIPELINES_KEY } from './attention.js';
-import { computeStatus, failureText, NO_STATUS_FACTS, type StatusFacts } from './status.js';
+import { closingLines, computeStatus, failureText, NO_STATUS_FACTS, type StatusFacts } from './status.js';
 
 const T0 = '2026-12-01T10:00:00.000Z';
 const later = new Date(Date.parse(T0) + 60_000);
@@ -213,5 +213,23 @@ describe('the status of stored runs', () => {
     expect(t.runs.getRun('loose').status).toMatchObject({ kind: 'done', reason: 'dismissed', seen: true });
     expect(t.runs.getRun('ticketed').status).toMatchObject({ kind: 'ready', seen: true });
     expect(t.runs.getRun('busy').status).toMatchObject({ kind: 'working', seen: false });
+  });
+});
+
+describe('the last lines of a session that exited', () => {
+  it('starts at the error, without the wrapper repeating it', () => {
+    const screen = [
+      '  Claude Opus 5.5 (High)',
+      '✨ Turn ERROR',
+      'error: invalid model selection',
+      '',
+      '=== ❌ antigravity exited with code 1 ===',
+      'error: invalid model selection',
+    ].join('\r\n');
+    expect(closingLines(screen)).toEqual(['error: invalid model selection']);
+  });
+
+  it('keeps the last six lines when none is an error', () => {
+    expect(closingLines('1\n2\n3\n4\n5\n6\n7')).toEqual(['2', '3', '4', '5', '6', '7']);
   });
 });

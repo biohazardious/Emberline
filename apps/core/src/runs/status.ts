@@ -37,6 +37,26 @@ export const NO_STATUS_FACTS: StatusFacts = {
 /** A CLI that `sh` could not find ends with this exit code. */
 const COMMAND_NOT_FOUND = 127;
 
+/**
+ * The last lines of a session that exited, for its message. What the CLI said ends where the wrapper's
+ * own closing line begins (it repeats that end), and an `error:` line among the last ones comes first.
+ */
+export function closingLines(output: string): string[] {
+  const lines = output
+    .replace(/\r/g, '\n')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const closing = lines.findLastIndex((l) => /^=== ❌ .* exited with code \d+ ===$/.test(l));
+  const last = (closing > 0 ? lines.slice(0, closing) : lines).slice(-6);
+  return last.slice(
+    Math.max(
+      0,
+      last.findLastIndex((l) => /^error:/i.test(l)),
+    ),
+  );
+}
+
 /** What ended a failed run, in words: from its final event (attention's `failure` fact). */
 export function failureText(
   agentName: string,

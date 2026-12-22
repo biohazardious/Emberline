@@ -8,6 +8,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 - **Container previews** all failed with **docker compose up failed (exit 1)**: Emberline wrote their memory limit in a form that its version of Docker Compose refuses.
 - A **More** menu could open past the edge of a phone's screen or behind the bar at its bottom, for example in **Code → Browser**. Menus now stay inside the screen, open upwards where there is more room, and scroll when they are too tall.
+- **Antigravity** runs on **Flash** or **Argon** failed after Google withdrew those models: Emberline went on asking for the last one it had seen. Such a run now uses Antigravity's default model and says so on the run.
+- When an agent's CLI refuses to start and prints a long list after the reason, the run shows the reason instead of the end of the list.
 - What a build or a merge says no longer touches the view under it in **Code → Preview**.
 
 ## [0.11.1] - 2026-12-22

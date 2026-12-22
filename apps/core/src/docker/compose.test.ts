@@ -164,7 +164,7 @@ describe('composeOverrideYaml', () => {
     '      resources:',
     '        limits: !override',
     '          cpus: "1.5"',
-    '          memory: 536870912',
+    '          memory: "536870912"',
   ];
   it('publishes only <hostPort>:<port> for the preview service, none for the others, and caps every one', () => {
     const yaml = composeOverrideYaml({
