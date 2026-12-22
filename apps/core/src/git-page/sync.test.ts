@@ -1487,7 +1487,10 @@ describe('a pull that cannot merge, and Match origin', () => {
 });
 
 describe('the note on a ticket whose runs Match origin set aside', () => {
-  const day = new Date().toISOString().slice(0, 10);
+  const day = '2026-12-01';
+  // A run of the tests that passes midnight keeps its day.
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${day}T12:00:00Z`) }));
+  afterEach(() => void vi.useRealTimers());
   it("goes after the person's text, and replaces an earlier one instead of adding another", () => {
     const once = setAsideNote('Do the thing.', 'main', ['emberline/a']);
     expect(once).toBe(
