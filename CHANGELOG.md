@@ -4,6 +4,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-23
+
 ### Changed
 
 - A new look for every page, in both themes. Lists, settings and forms lie on cards in the middle of the page instead of thin lines at its left edge; buttons, fields and lists to choose from share one height and style; switches that are on are green, and each status has a clearer mark.
@@ -946,7 +948,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/biohazardious/emberline/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/biohazardious/emberline/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/biohazardious/emberline/compare/v0.11.2...v0.12.0
 [0.11.2]: https://github.com/biohazardious/emberline/compare/v0.11.1...v0.11.2
