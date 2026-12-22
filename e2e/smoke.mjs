@@ -56,6 +56,17 @@ async function until(fn, message, ms = 30_000) {
   throw new Error(message);
 }
 
+/** Stops a run and waits until its agent is gone: Stop only asks it to end, and a merge refuses until then. */
+async function stopRun(id) {
+  const stopped = await api('POST', `/api/runs/${id}/stop`);
+  assert.equal(stopped.status, 200, stopped.text);
+  const unfinished = ['queued', 'starting', 'working', 'waiting_input', 'rate_limited'];
+  await until(async () => {
+    const { status, json } = await api('GET', `/api/runs/${id}`);
+    return status === 200 && !unfinished.includes(json.state);
+  }, `run ${id} did not end after Stop`);
+}
+
 async function waitForHealth() {
   for (let i = 0; i < 60; i++) {
     try {
@@ -177,7 +188,7 @@ await step('answer dialog: a run that needs nothing has no question', async () =
   assert.ok(q.status === 404 && q.json.error === 'no_question', `question: ${q.status} ${q.text}`);
   const a = await api('POST', `/api/runs/${run.json.id}/answer`, { text: 'x' });
   assert.equal(a.status, 404, `answer: ${a.status} ${a.text}`);
-  await api('POST', `/api/runs/${run.json.id}/stop`);
+  await stopRun(run.json.id);
 });
 
 await step(
@@ -283,7 +294,7 @@ await step(
     assert.equal(opted.json.keepPushedBranch, 'main', opted.text);
     const run = await api('POST', '/api/runs', { projectId: project.id, prompt: 'e2e keep main pushed' });
     assert.equal(run.status, 201, run.text);
-    await api('POST', `/api/runs/${run.json.id}/stop`);
+    await stopRun(run.json.id);
     const mergeFile = async (name) => {
       const w = await api('PUT', `/api/projects/${project.id}/files/content`, {
         targetId: run.json.id,
@@ -327,7 +338,7 @@ await step(
     assert.equal(opted.json.keepPushedBranch, 'emberline/integration', opted.text);
     const run = await api('POST', '/api/runs', { projectId: project.id, prompt: 'e2e integration branch' });
     assert.equal(run.status, 201, run.text);
-    await api('POST', `/api/runs/${run.json.id}/stop`);
+    await stopRun(run.json.id);
     const w = await api('PUT', `/api/projects/${project.id}/files/content`, {
       targetId: run.json.id,
       path: 'integrated.txt',
