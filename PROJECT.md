@@ -273,7 +273,7 @@ and its old address redirects.
 - **Status.** A run has one status, derived on the server (`packages/protocol/src/api/run-status.ts`) and shown the same way
   everywhere, notifications included: **Needs you**, **Ready to review**, **Working**, **Waiting** (for what, and until
   when), **Done**. It rolls up from run to task to project. `RunState` is internal and is never shown. The number of
-  runs that need you appears once, beside Home. Colour is never the only signal.
+  runs that need you appears once, beside Home; **While you were away** counts only what is new since the last visit and never lists a run a second time. Colour is never the only signal.
 - **One page per run.** Every link to a run leads to `/runs/:id`: Activity, Changes and Terminal under one head with at
   most one primary action, and one message box. Looking at a run never restarts, resizes or types into its agent. What
   an agent wrote is untrusted. What a CLI doesn't report is not made up.
@@ -475,4 +475,5 @@ and its old address redirects.
       | AC-7.16 | A new installation gets from sign-in to its first task by the three steps on Home alone. | `homePage.test.ts`, `e2e/ui/run.mjs` |
       | AC-7.17 | `Ctrl K` finds a task by its text and a run by what its agent said, from any page. | `search.test.ts`, `shell.test.ts`, `e2e/ui/run.mjs` |
       | AC-7.18 | Over HTTPS a browser is notified while Emberline is closed and a click opens the run; over HTTP the page offers ntfy. | `web-push.test.ts`, `notificationsSection.test.ts`, `e2e/ui/run.mjs` |
-      | AC-7.19 | Undoing one run's merge keeps every later merge, names conflicts without touching the main workspace, and can be brought back. | `git-page/merge-undo.test.ts`, `mergeUndoDialog.test.ts` |
+      | AC-7.19 | After 30 minutes without a person, Home counts what merged, failed, needs them or is ready since; dismissing it holds on every device. | `away/away.test.ts`, `protocol/src/away.test.ts`, `homePage.test.ts` |
+      | AC-7.20 | Undoing one run's merge keeps every later merge, names conflicts without touching the main workspace, and can be brought back. | `git-page/merge-undo.test.ts`, `mergeUndoDialog.test.ts` |

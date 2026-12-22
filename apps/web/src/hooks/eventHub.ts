@@ -20,17 +20,33 @@ const HEARTBEAT_MS = 60_000;
 /** Which run each part of the UI has open; the first non-null by priority is what we report. */
 const presenceRuns = new Map<PresenceSource, string>();
 let heartbeat: ReturnType<typeof setInterval> | undefined;
+/** Whether a person opened this page or did something on it since core last heard so. */
+let acted = true;
+let actedSentAt = 0;
 
 function presenceMessage(): ClientPresenceMessage {
   return {
     type: 'presence',
     visible: document.visibilityState === 'visible',
     runId: presentRunId(presenceRuns),
+    active: acted,
   };
 }
 
 function sendPresence(): void {
-  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(presenceMessage()));
+  if (socket?.readyState !== WebSocket.OPEN) return;
+  const message = presenceMessage();
+  socket.send(JSON.stringify(message));
+  if (!message.visible || !message.active) return;
+  acted = false;
+  actedSentAt = Date.now();
+}
+
+/** A page left open says nothing about its reader, so only what they do counts. */
+function onAct(): void {
+  acted = true;
+  // After a pause core hears it at once, as it may end an absence; while someone works, the heartbeat tells.
+  if (Date.now() - actedSentAt > HEARTBEAT_MS) sendPresence();
 }
 
 /** Tells core which run this tab is showing (null clears it). Each UI part owns one source slot. */
@@ -45,7 +61,14 @@ export function clearPresenceRun(runId: string, source: PresenceSource): void {
   if (clearSlotIfOwner(presenceRuns, runId, source)) sendPresence();
 }
 
-if (typeof document !== 'undefined') document.addEventListener('visibilitychange', sendPresence);
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') acted = true;
+    sendPresence();
+  });
+  for (const type of ['pointerdown', 'keydown', 'wheel'])
+    document.addEventListener(type, onAct, { capture: true, passive: true });
+}
 
 function connect(): void {
   timer = undefined;

@@ -417,7 +417,10 @@ export function attachAttention(
         checking:
           (outcome === 'held' && currentHold(f?.pipeline ?? []) === null) ||
           (outcome === null && Boolean(due && Object.hasOwn(due, run.id))),
-        mergedAutomatically: outcome === 'merged',
+        mergedAutomatically:
+          outcome === 'merged'
+            ? (f?.pipeline.findLast((e) => e.type === 'merged_to_main')?.ts ?? null)
+            : null,
         ticketRemoved: types.includes('ticket_removed'),
         failure: failureText(providerAdapter(run.agent).displayName, f?.failure),
         window: windowOf(run),

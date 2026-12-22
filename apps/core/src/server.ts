@@ -22,6 +22,7 @@ import { IssueSyncService } from './forge/issue-sync.js';
 import { requestUrlForLog } from './git-gateway/gateway.js';
 import { ForgeService } from './forge/service.js';
 import { ModelDiscovery } from './models/discovery.js';
+import { AwayService } from './away/service.js';
 import { NoticeService } from './notices/service.js';
 import { PresenceRegistry } from './notifications/presence.js';
 import { NotificationService } from './notifications/service.js';
@@ -41,6 +42,7 @@ import { sshKeyMissingProjects } from './ssh-keys/remote.js';
 import { registerIssueRoutes } from './routes/issues.js';
 import { registerModelRoutes } from './routes/models.js';
 import { registerModelEndpointRoutes } from './routes/model-endpoints.js';
+import { registerAwayRoutes } from './routes/away.js';
 import { registerNoticeRoutes } from './routes/notices.js';
 import { registerNotificationRoutes } from './routes/notifications.js';
 import { registerProjectImportRoutes } from './routes/project-import.js';
@@ -192,6 +194,14 @@ export async function buildServer(
     }
   };
   presence.onWatched = markSeen;
+  const away = new AwayService(deps.db, () => deps.runs.list());
+  presence.onActive = () => {
+    try {
+      away.active();
+    } catch (err) {
+      app.log.error({ err }, 'noting that a person is here failed');
+    }
+  };
   deps.runs.on('run', (run) => {
     // After this event reached its other listeners, so that none hears the newer state first.
     if (presence.isWatched(run.id)) queueMicrotask(() => markSeen(run.id));
@@ -393,6 +403,7 @@ export async function buildServer(
   registerCronRoutes(app, cron);
   registerUpdateRoutes(app, updates);
   registerNoticeRoutes(app, notices);
+  registerAwayRoutes(app, away);
   registerSearchRoutes(app, deps.db);
   registerModelRoutes(app, deps.db, discovery);
   registerModelEndpointRoutes(app, deps.db, {
@@ -400,7 +411,7 @@ export async function buildServer(
     onChange: () => deps.scheduler.wake(),
     ...(deps.probeEndpoint ? { probe: deps.probeEndpoint } : {}),
   });
-  registerEventRoutes(app, deps.runs, deps.tickets, deps.scheduler, presence, notices);
+  registerEventRoutes(app, deps.runs, deps.tickets, deps.scheduler, presence, notices, away);
 
   const { webDir } = deps.config;
   if (webDir && existsSync(webDir)) {
