@@ -44,4 +44,4 @@ export const askLabel = (run: Run): 'Answer' | 'Fix' =>
 
 /** Whether a waiting run can be told to go on now instead of at its time. */
 export const canResumeNow = (run: Run): boolean =>
-  run.status.kind === 'waiting' && (run.status.reason === 'usage_limit' || run.status.reason === 'retry');
+  run.status.kind === 'waiting' && ['usage_limit', 'server_away', 'retry'].includes(run.status.reason);

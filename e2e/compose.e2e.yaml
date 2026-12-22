@@ -14,6 +14,8 @@ services:
       EMBERLINE_CLAUDE_COMMAND: /e2e/fake-claude.mjs
       # Model discovery reads this stand-in's list (core builds the command it sends to the runner).
       EMBERLINE_ANTIGRAVITY_COMMAND: /e2e/fake-agy.mjs
+      # Local runs use this stand-in, which talks to the model server below as the real CLI does.
+      EMBERLINE_OPENCODE_COMMAND: /e2e/fake-opencode.mjs
   runner:
     image: emberline/runner:${EMBERLINE_E2E_TAG:-e2e}
     # Preview ports stay unpublished: a running Emberline already holds them.
@@ -28,6 +30,26 @@ services:
     deploy:
       replicas: 0
     ports: !reset []
+  # A model server that records every request and its headers (e2e/fake-models.mjs), on this network only.
+  models:
+    image: emberline/runner:${EMBERLINE_E2E_TAG:-e2e}
+    entrypoint: ['node', '/e2e/fake-models.mjs']
+    user: node
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:11434/_e2e/requests').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    environment:
+      FAKE_MODELS_KEY: e2e-models-key
+    volumes:
+      - ./e2e:/e2e:ro
   # A fake Gitea for the repository step (REST + git over HTTP), on the e2e network only. Core's git (in
   # the ops service) reaches it through core's git gateway (core adds the token).
   forge:

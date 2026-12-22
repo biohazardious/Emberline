@@ -12,6 +12,8 @@ import {
   ensureForgeAccount,
   FORGE,
   mainFile,
+  MODELS,
+  MODELS_KEY,
   scenario,
   seedForgeRepo,
   signInApi,
@@ -64,9 +66,9 @@ async function openChanges(page, title) {
   await page.waitForURL(/\/runs\//);
   await page.getByRole('link', { name: /^Changes/ }).click();
 }
-async function mergeRun(page, title) {
+async function mergeRun(page, title, button = 'Merge') {
   await openChanges(page, title);
-  await page.getByRole('button', { name: 'Merge', exact: true }).click();
+  await page.getByRole('button', { name: button, exact: true }).click();
 }
 
 await signInApi();
@@ -365,7 +367,8 @@ await scenario(
     await startTicket(page, cards[1]);
     for (const title of titles) await seeInColumn(page, title, 'review');
     for (const title of titles) {
-      await mergeRun(page, title);
+      // The page says that the second one conflicts, and offers to put both together.
+      await mergeRun(page, title, title === titles[0] ? 'Merge' : 'Resolve and merge');
       await until(
         async () => (await ticketByTitle(title))?.status === 'done',
         `${title} never reached Done (the second merge conflicts and must self-heal)`,
@@ -404,6 +407,63 @@ await scenario('git page: commits, then release', async (page) => {
   assert.equal(published?.body, notes, `the forge release: ${JSON.stringify(releases)}`);
   const head = await (await fetch(`${FORGE}/_e2e/head/e2e/${REPO}`)).json();
   assert.equal(head.tags['v0.1.0'], head.main, 'the tag is on the pushed main');
+});
+
+await scenario('local models: a task goes through its checks without the cloud', async (page) => {
+  // A cloud key Emberline holds: the model server must never see it.
+  const cloudKey = 'sk-ant-e2e-never-leaves-the-cloud-lane';
+  await api('PATCH', '/api/factory/settings', { anthropicApiKey: cloudKey });
+
+  await page.goto(`${origin(page)}/settings?tab=local-models`);
+  await page.getByLabel('Address').fill(MODELS);
+  await page.getByLabel('Name', { exact: true }).fill('Desk');
+  await page.getByLabel('Key, if the server asks for one').fill(MODELS_KEY);
+  await page.getByRole('button', { name: 'Add and test' }).click();
+  await page.getByRole('button', { name: 'Check tiny:1b' }).click();
+  await page.getByText(/tiny:1b did not call a tool/).waitFor();
+  await page.getByRole('button', { name: 'Check qwen3-coder:30b' }).click();
+  await page.getByText(/^Works with OpenCode, Codex, Aider and Claude Code/).waitFor();
+
+  await page.goto(`${origin(page)}/projects/${project.id}/settings`);
+  await page.getByRole('switch', { name: 'Use only local models' }).click();
+  await page.getByText(/not a network block/).waitFor();
+  await api('PATCH', `/api/projects/${project.id}/settings`, { gates: { crossProviderCritic: true } });
+
+  const title = 'Stay at home [e2e:work]';
+  await startTicket(page, await addTicket(page, title));
+  await seeInColumn(page, title, 'review');
+  await openChanges(page, title);
+  await page.getByText('OpenCode, qwen3-coder:30b on your server').waitFor();
+  await page.getByRole('link', { name: 'Activity', exact: true }).click();
+  await page.getByText('Done on your own server.').waitFor();
+  await page.getByText(/^Read [\d,]+ tokens and wrote/).waitFor();
+  const run = await latestRun((await ticketByTitle(title)).id);
+  await until(
+    async () =>
+      JSON.stringify((await api('GET', `/api/runs/${run.id}`)).json).includes('Reviewed on your own'),
+    'the review did not come from the model server',
+  );
+  await mergeRun(page, title);
+  await seeInColumn(page, title, 'done');
+  assert.equal(await mainFile(project.id, 'local.txt'), 'made on your own server\n');
+
+  const requests = await (await fetch(`${MODELS}/_e2e/requests`)).json();
+  assert.ok(
+    requests.filter((r) => r.url === '/v1/chat/completions').length >= 4,
+    'the work and its review were done by the model server',
+  );
+  for (const { headers } of requests) {
+    const sent = JSON.stringify(headers);
+    assert.ok(
+      !sent.includes(cloudKey) && !/sk-ant|oauth/i.test(sent),
+      'a cloud login reached the model server',
+    );
+  }
+  await api('PATCH', `/api/projects/${project.id}/settings`, {
+    localOnly: false,
+    gates: { crossProviderCritic: null },
+  });
+  await api('PATCH', '/api/factory/settings', { anthropicApiKey: null });
 });
 
 await scenario('settings: providers agents & routing, save bar, discard, save and reload', async (page) => {
@@ -467,6 +527,7 @@ await scenario('settings: every ?tab= deep link shows its section', async (page)
   const tabs = [
     'autopilot',
     'providers',
+    'local-models',
     'mcp_plugins',
     'quota',
     'notifications',
@@ -545,6 +606,7 @@ await scenario('responsive: 390px viewport has no horizontal overflow', async (p
     `${own}/settings`,
     '/settings?tab=autopilot',
     '/settings?tab=providers',
+    '/settings?tab=local-models',
     '/settings?tab=mcp_plugins',
     '/settings?tab=quota',
     '/settings?tab=notifications',

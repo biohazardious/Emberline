@@ -606,6 +606,21 @@ export function updateFactorySettings(db: Db, input: UpdateFactorySettingsBody):
         : (enabledProviders[0] ?? 'claude');
 
   const nextRoutes = { ...current.personaRoutes };
+  // Picking another default agent moves the personas that followed the old one, not those set to a third.
+  if (body.defaultAgent === nextDefaultAgent && nextDefaultAgent !== current.defaultAgent) {
+    const keys = readProviderKeys(db);
+    for (const p of ALL_PERSONA_KEYS) {
+      if (nextRoutes[p][0]?.agent !== current.defaultAgent) continue;
+      nextRoutes[p] = [
+        {
+          agent: nextDefaultAgent,
+          model: coerceModelForProvider(nextDefaultAgent, DEFAULT_PERSONA_MODELS[p], p),
+          credential: defaultCredential(nextDefaultAgent, keys),
+        },
+        ...nextRoutes[p].slice(1).filter((route) => route.agent !== nextDefaultAgent),
+      ];
+    }
+  }
   for (const p of ALL_PERSONA_KEYS) {
     const chain = body.personaRoutes?.[p] ?? nextRoutes[p];
     const legacyAgent = body.personaAgents?.[p];

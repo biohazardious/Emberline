@@ -3,7 +3,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Globe, Square } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { formatAgentDisplayName } from '../agentLabel';
 import { api, ApiRequestError, errorMessage } from '../api';
 import { inboxHeading } from '../attention';
 import { ErrorBoundary, ViewErrorBanner, ViewLoadingState } from '../components/ErrorBoundary';
@@ -20,6 +19,7 @@ import { askLabel } from '../homeGroups';
 import { clearPresenceRun, setPresenceRun } from '../hooks/eventHub';
 import { liveKeys, useProjectTicket, useRuns } from '../hooks/liveData';
 import { useQueryParam } from '../hooks/navigation';
+import { runsOn } from '../localModels';
 import { projectPath, RUN_VIEWS, runPath, type RunView, taskPath } from '../projectPaths';
 import { statusLine } from '../runStatus';
 import { useNow } from '../time';
@@ -218,10 +218,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
               <StatusLabel status={run.status} />
             )}
             <span>{statusLine(run.status, now)}</span>
-            <span>
-              {formatAgentDisplayName(run.agent)}
-              {run.model && run.model !== 'auto' ? `, ${run.model}` : ''}
-            </span>
+            <span>{runsOn(run)}</span>
             {ticket && <Link href={taskPath(run.projectId, ticket.id)}>{ticket.key}</Link>}
             {projectName && <Link href={projectPath(run.projectId)}>{projectName}</Link>}
           </span>

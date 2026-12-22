@@ -210,7 +210,7 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
           disabled={merge.busy}
           onClick={() => void merge.merge()}
         >
-          {conflict ? (merge.busy ? 'Resolving…' : 'Resolve conflicts') : merge.busy ? 'Merging…' : 'Merge'}
+          {conflict ? (merge.busy ? 'Resolving…' : 'Resolve and merge') : merge.busy ? 'Merging…' : 'Merge'}
         </button>
       )}
       {state === 'empty' && run.status.kind === 'ready' && (

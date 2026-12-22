@@ -1,7 +1,7 @@
 import type { Run } from '@emberline/protocol';
 import { Link } from 'wouter';
-import { formatAgentDisplayName } from '../../agentLabel';
 import { useRuns } from '../../hooks/liveData';
+import { runsOn } from '../../localModels';
 import { runPath } from '../../projectPaths';
 import { StatusLabel } from '../RunStatus';
 
@@ -9,11 +9,7 @@ import { StatusLabel } from '../RunStatus';
 export function RunLink({ run }: { run: Run }) {
   return (
     <>
-      <Link href={runPath(run.id)}>
-        {formatAgentDisplayName(run.agent)}
-        {run.model && run.model !== 'auto' ? `, ${run.model}` : ''}
-      </Link>{' '}
-      <StatusLabel status={run.status} />
+      <Link href={runPath(run.id)}>{runsOn(run)}</Link> <StatusLabel status={run.status} />
     </>
   );
 }

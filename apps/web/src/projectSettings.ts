@@ -14,19 +14,28 @@ export type GateChoice = 'inherit' | 'on' | 'off';
 
 export const GATE_LABELS: Record<ProjectGateKey, { label: string; hint: string }> = {
   selfHealingBuildGate: {
-    label: 'Self-healing build',
-    hint: 'Build, lint and test before a run is merged; failures go back to the agent',
+    label: 'Build and test before a merge',
+    hint: 'A failure goes back to the agent',
   },
-  antiSlopGate: { label: 'Anti-slop audit', hint: 'Block placeholder code and leftover debug output' },
-  secretGuardGate: { label: 'Secret guard', hint: 'Block a merge or commit that contains credentials' },
-  crossProviderCritic: { label: 'Cross-provider critic', hint: 'A second agent reviews each finished run' },
+  antiSlopGate: {
+    label: 'Look for unfinished code',
+    hint: 'Stop placeholder code and leftover debug output',
+  },
+  secretGuardGate: {
+    label: 'Look for secrets',
+    hint: 'Stop a merge or commit that contains keys or passwords',
+  },
+  crossProviderCritic: {
+    label: 'Review by a second agent',
+    hint: 'Another agent reads each finished run before you do',
+  },
   mergeWhenChecksPass: {
     label: 'Merge when checks pass',
     hint: 'Merge finished work into main and close its task, without waiting for you',
   },
   requireCompletionSignal: {
-    label: 'Require completion signal',
-    hint: 'A stop is not "done" unless the agent called ticket_complete',
+    label: 'Agent must say it is finished',
+    hint: 'A run that only stops does not count as done',
   },
 };
 
@@ -43,14 +52,14 @@ export interface GateRow {
   options: { value: GateChoice; label: string }[];
 }
 
-/** One row per gate: the current choice and the three options, Inherit showing the global value. */
+/** One row per gate: the current choice and the three options, the first showing what the default is now. */
 export function gateChoices(settings: ProjectSettingsResponse): GateRow[] {
   return PROJECT_GATE_KEYS.map((key) => ({
     key,
     ...GATE_LABELS[key],
     choice: gateChoice(settings.gates, key),
     options: [
-      { value: 'inherit', label: `Inherit (${settings.global[key] ? 'On' : 'Off'})` },
+      { value: 'inherit', label: `Default (${settings.global[key] ? 'on' : 'off'})` },
       { value: 'on', label: 'On' },
       { value: 'off', label: 'Off' },
     ],

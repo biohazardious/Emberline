@@ -187,7 +187,7 @@ describe('the run page: one action per status', () => {
     await click(getButton('Merge'));
     await waitFor(() => expect(text()).toContain('conflicted: src/login.ts'));
     expect(posts.map((p) => p.path)).toEqual(['/api/projects/p1/sync-worktree']);
-    await click(getButton('Resolve conflicts'));
+    await click(getButton('Resolve and merge'));
     await waitFor(() =>
       expect(document.querySelector<HTMLTextAreaElement>('#run-message')?.value).toContain(
         'Merge main into your branch',

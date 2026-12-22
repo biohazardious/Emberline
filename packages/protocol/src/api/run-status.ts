@@ -26,6 +26,8 @@ export const RunStatusReason = z.enum([
   // waiting: what for
   'slot',
   'usage_limit',
+  'server_away',
+  'server_busy',
   'retry',
   'dependency',
   'first_message',

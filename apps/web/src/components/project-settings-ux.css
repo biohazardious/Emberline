@@ -153,24 +153,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.gate-inheritance-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.gate-inheritance-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  font-size: 0.82rem;
-}
-
 .segmented-radios label {
   font-size: 0.8rem;
 }

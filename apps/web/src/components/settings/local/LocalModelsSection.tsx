@@ -1,0 +1,259 @@
+import {
+  agentCanUse,
+  ENDPOINT_KINDS,
+  type EndpointModel,
+  type FactorySettings,
+  type ModelEndpoint,
+} from '@emberline/protocol';
+import { useState } from 'react';
+import { api, errorMessage } from '../../../api';
+import { useApi } from '../../../hooks/useApi';
+import { useModelEndpoints } from '../../../hooks/useSettingsQueries';
+import { contextText, contextTooSmall, modelSummary } from '../../../localModels';
+import { timeAgo } from '../../../time';
+import { SectionState } from '../../SectionState';
+import { MoreMenu } from '../../ui/MoreMenu';
+import { EndpointForm } from './EndpointForm';
+import './local-models.css';
+
+/** Servers with your own models: add one, see whether agents can reach it, and what each model can do. */
+export function LocalModelsSection() {
+  const list = useModelEndpoints();
+  const settings = useApi<FactorySettings>('/api/factory/settings', 15_000);
+  const [adding, setAdding] = useState(false);
+  const [testing, setTesting] = useState<string | null>(null);
+  const [error, setError] = useState<string>();
+
+  if (!list.data)
+    return (
+      <SectionState
+        loading={list.loading}
+        error={list.error}
+        onRetry={list.refresh}
+        loadingText="Loading your model servers…"
+        emptyText="No model server yet."
+        errorPrefix="Could not load your model servers"
+        ariaLabel="Local models"
+      />
+    );
+
+  const test = async (id: string, model?: string) => {
+    setTesting(model ? `${id}/${model}` : id);
+    setError(undefined);
+    try {
+      const tested = await api<ModelEndpoint>(
+        `/api/model-endpoints/${id}/test`,
+        'POST',
+        model ? { model } : {},
+      );
+      await list.refresh();
+      // One model is the one to use: find out at once what it can do.
+      const only = tested.models.length === 1 ? tested.models[0] : undefined;
+      if (!model && only?.toolApis === null) return await test(id, only.name);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+    setTesting(null);
+  };
+
+  const servers = list.data;
+  const usable = servers.some((s) => s.models.some((m) => agentCanUse('opencode', s.apis, m)));
+  const open = adding || servers.length === 0;
+  return (
+    <section className="local-models" aria-labelledby="local-models-title">
+      <header className="local-models-head">
+        <div>
+          <h2 id="local-models-title">Local models</h2>
+          <p className="muted">
+            Let agents work with a model on a computer of your own. Your subscriptions and cloud keys are
+            never sent there.
+          </p>
+        </div>
+        {!open && (
+          <button type="button" className="btn btn-sm" onClick={() => setAdding(true)}>
+            Add a server
+          </button>
+        )}
+      </header>
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      {open && (
+        <EndpointForm
+          onDone={(added) => {
+            setAdding(false);
+            void list.refresh().then(() => test(added.id));
+          }}
+          onCancel={servers.length > 0 ? () => setAdding(false) : undefined}
+        />
+      )}
+      {servers.length > 0 && (
+        <ul className="local-servers">
+          {servers.map((server) => (
+            <Server
+              key={server.id}
+              server={server}
+              testing={testing}
+              onTest={test}
+              onChanged={list.refresh}
+              onError={setError}
+            />
+          ))}
+        </ul>
+      )}
+      {usable && settings.data && settings.data.defaultAgent !== 'opencode' && (
+        <div className="local-default">
+          <p>
+            New tasks still go to your cloud agent. Pick a local model per task, or use one for all of them.
+          </p>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() =>
+              void api('/api/factory/settings', 'PATCH', { defaultAgent: 'opencode' })
+                .then(settings.refresh)
+                .catch((e: unknown) => setError(errorMessage(e)))
+            }
+          >
+            Use local models for new tasks
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Server({
+  server,
+  testing,
+  onTest,
+  onChanged,
+  onError,
+}: {
+  server: ModelEndpoint;
+  /** `<server>` or `<server>/<model>` while a test runs. */
+  testing: string | null;
+  onTest: (id: string, model?: string) => Promise<void>;
+  onChanged: () => Promise<unknown>;
+  onError: (message: string | undefined) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const check = server.lastCheck;
+  const state =
+    testing === server.id
+      ? 'Testing…'
+      : !check
+        ? 'Not tested yet'
+        : check.reachable
+          ? `Answered ${timeAgo(check.at)}`
+          : `Did not answer ${timeAgo(check.at)}`;
+
+  const remove = async () => {
+    onError(undefined);
+    if (!window.confirm(`Remove ${server.name}? Agents can no longer use its models.`)) return;
+    try {
+      await api(`/api/model-endpoints/${server.id}`, 'DELETE');
+      await onChanged();
+    } catch (e) {
+      onError(errorMessage(e));
+    }
+  };
+
+  return (
+    <li className="local-server">
+      <div className="local-server-head">
+        <div>
+          <h3>{server.name}</h3>
+          <p className="muted">
+            {ENDPOINT_KINDS[server.kind].label} at <code>{server.baseUrl}</code>
+          </p>
+          <p className="muted" role="status">
+            {state}
+            {server.busy > 0 && `, working on ${server.busy === 1 ? 'one task' : `${server.busy} tasks`}`}
+          </p>
+        </div>
+        <div className="local-server-actions">
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={testing !== null}
+            onClick={() => void onTest(server.id)}
+          >
+            Test connection
+          </button>
+          <MoreMenu
+            compact
+            ariaLabel={`More for ${server.name}`}
+            items={[
+              { label: 'Edit', onSelect: () => setEditing(true) },
+              { label: 'Remove', danger: true, onSelect: () => void remove() },
+            ]}
+          />
+        </div>
+      </div>
+      {check?.problem && testing !== server.id && (
+        <p className="local-problem" role="alert">
+          {check.problem}
+        </p>
+      )}
+      {editing && (
+        <EndpointForm
+          endpoint={server}
+          onCancel={() => setEditing(false)}
+          onDone={(saved) => {
+            setEditing(false);
+            void onChanged().then(() => onTest(saved.id));
+          }}
+        />
+      )}
+      {server.models.length > 0 && (
+        <ul className="local-model-list">
+          {server.models.map((model) => (
+            <Model key={model.name} server={server} model={model} testing={testing} onTest={onTest} />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+function Model({
+  server,
+  model,
+  testing,
+  onTest,
+}: {
+  server: ModelEndpoint;
+  model: EndpointModel;
+  testing: string | null;
+  onTest: (id: string, model?: string) => Promise<void>;
+}) {
+  const busy = testing === `${server.id}/${model.name}`;
+  return (
+    <li>
+      <div>
+        <code className="local-model-name">{model.name}</code>
+        <p className="muted">
+          {busy
+            ? 'Asking it to use a tool. A large model can take minutes to load.'
+            : modelSummary(server, model)}
+        </p>
+        <p className={contextTooSmall(model) ? 'local-warn' : 'muted'}>
+          {contextText(model)}
+          {contextTooSmall(model) && ', which is too little: an agent needs at least 64k'}
+        </p>
+      </div>
+      <button
+        type="button"
+        className="btn btn-sm btn-ghost"
+        disabled={testing !== null}
+        aria-label={`Check ${model.name}`}
+        onClick={() => void onTest(server.id, model.name)}
+      >
+        {busy ? 'Checking…' : model.toolApis === null ? 'Check' : 'Check again'}
+      </button>
+    </li>
+  );
+}

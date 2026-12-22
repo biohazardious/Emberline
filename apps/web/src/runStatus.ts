@@ -55,6 +55,12 @@ export function statusLine(status: RunStatus, now = Date.now()): string {
       return status.until
         ? `Usage limit, continues at ${clockTime(status.until, now)}`
         : 'Usage limit, continues when it resets';
+    case 'server_away':
+      return status.until
+        ? `Model server does not answer, tries again at ${clockTime(status.until, now)}`
+        : 'Model server does not answer, tries again soon';
+    case 'server_busy':
+      return `Waits for a place on ${status.detail ?? 'its model server'}`;
     case 'retry':
       return status.until
         ? `Provider error, tries again at ${clockTime(status.until, now)}`

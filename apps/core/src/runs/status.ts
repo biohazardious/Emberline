@@ -1,4 +1,4 @@
-import type { Run, RunStatus } from '@emberline/protocol';
+import { isLocalModel, type Run, type RunStatus } from '@emberline/protocol';
 import type { RunResolution } from '../db/schema.js';
 
 /** What the run's status needs beyond the run itself; loaded in batches by attachAttention. */
@@ -13,8 +13,10 @@ export interface StatusFacts {
   ticketRemoved: boolean;
   /** Why it failed, as text for a person; null when nothing but the failure itself is known. */
   failure: string | null;
-  /** The open usage window that blocks the run's lane. */
-  window: { resumeAt: Date; resetsAt: Date | null } | null;
+  /** The open window that blocks the run's lane: a usage limit, or its model server not answering. */
+  window: { resumeAt: Date; resetsAt: Date | null; message?: string | null } | null;
+  /** The model server the run is for, when every place on it is taken; null for a run in the cloud. */
+  serverBusy: string | null;
   seenAt: Date | null;
   resolvedAt: Date | null;
   resolution: RunResolution | null;
@@ -26,6 +28,7 @@ export const NO_STATUS_FACTS: StatusFacts = {
   ticketRemoved: false,
   failure: null,
   window: null,
+  serverBusy: null,
   seenAt: null,
   resolvedAt: null,
   resolution: null,
@@ -59,7 +62,7 @@ export function failureText(
 type StatusRun = Pick<
   Run,
   'state' | 'stateChangedAt' | 'attention' | 'autoRetry' | 'cancelled' | 'handedOffTo' | 'ticketId'
->;
+> & { model?: Run['model'] };
 
 /**
  * The one status people see (docs/DESIGN.md §3.4). Pure. `attention` is computed first and stays the
@@ -89,11 +92,17 @@ export function computeStatus(run: StatusRun, facts: StatusFacts = NO_STATUS_FAC
       since: attention.since,
     });
 
+  const until = facts.window ? facts.window.resumeAt.toISOString() : null;
   const limited = () =>
-    make('waiting', 'usage_limit', { until: facts.window ? facts.window.resumeAt.toISOString() : null });
+    isLocalModel(run.model)
+      ? make('waiting', 'server_away', { detail: facts.window?.message ?? null, until })
+      : make('waiting', 'usage_limit', { until });
   switch (run.state) {
     case 'queued':
-      return facts.window ? limited() : make('waiting', 'slot');
+      if (facts.window) return limited();
+      return facts.serverBusy
+        ? make('waiting', 'server_busy', { detail: facts.serverBusy })
+        : make('waiting', 'slot');
     case 'rate_limited':
       return run.autoRetry ? make('waiting', 'retry', { until: run.autoRetry.at }) : limited();
     case 'starting':

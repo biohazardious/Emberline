@@ -256,7 +256,7 @@ describe('AC-6.6 rendered UX copy & chrome guards', () => {
     assertPageChrome(view.container, 'SettingsPage');
 
     const tabs = Array.from(view.container.querySelectorAll('[role="tab"]'));
-    expect(tabs.length).toBe(9);
+    expect(tabs.length).toBe(10);
     for (const tab of tabs) {
       assertLabelRules(tab.textContent ?? '', 'SettingsPage tab');
     }

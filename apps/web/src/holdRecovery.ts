@@ -125,7 +125,7 @@ export function buildManualConflictRecovery(
       {
         id: 'resolve_conflicts',
         kind: 'prompt',
-        label: 'Resolve conflicts',
+        label: 'Resolve and merge',
         detail: `Ask the agent to merge ${mainBranch} and resolve ${plural}.`,
         prompt: `Merge ${mainBranch} into your branch (git merge ${mainBranch}), resolve the conflicts in: ${files.join(', ')} keeping the intent of both changes, run the project's checks, commit, and finish.`,
         files,

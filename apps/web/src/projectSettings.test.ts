@@ -132,11 +132,11 @@ describe('gate controls', () => {
     expect(gateChoice(settings.gates, 'mergeWhenChecksPass')).toBe('inherit');
   });
 
-  it('labels Inherit with the global value', () => {
+  it('says what the default is', () => {
     const rows = gateChoices(settings);
     const secret = rows.find((r) => r.key === 'secretGuardGate')!;
-    expect(secret.options.map((o) => o.label)).toEqual(['Inherit (On)', 'On', 'Off']);
-    expect(rows.find((r) => r.key === 'antiSlopGate')!.options[0]!.label).toBe('Inherit (Off)');
+    expect(secret.options.map((o) => o.label)).toEqual(['Default (on)', 'On', 'Off']);
+    expect(rows.find((r) => r.key === 'antiSlopGate')!.options[0]!.label).toBe('Default (off)');
     expect(rows).toHaveLength(6);
   });
 

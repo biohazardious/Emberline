@@ -1,6 +1,7 @@
 import type {
   ClaudeUsageTelemetry,
   ForgeAccountsResponse,
+  ModelEndpoint,
   SshKeyResponse,
   ToolchainStatusResponse,
   TrustedHostKeysResponse,
@@ -35,6 +36,11 @@ export function useSshKeys(intervalMs = 60_000) {
   const shared = useApi<SshKeyResponse>('/api/ssh-key', intervalMs);
   const hosts = useApi<TrustedHostKeysResponse>('/api/ssh-host-keys', intervalMs);
   return { shared, hosts };
+}
+
+/** The servers with your own models. */
+export function useModelEndpoints(intervalMs = 15_000) {
+  return useApi<ModelEndpoint[]>('/api/model-endpoints', intervalMs);
 }
 
 /** Release & CLI/MCP update status. */

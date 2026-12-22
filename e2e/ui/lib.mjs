@@ -12,6 +12,8 @@ import path from 'node:path';
 export const BASE = process.argv[2] ?? 'http://127.0.0.1:7498';
 export const FORGE = 'http://forge:3000';
 export const PASSWORD = 'e2e password long enough';
+export const MODELS = 'http://models:11434';
+export const MODELS_KEY = 'e2e-models-key';
 const FORGE_TOKEN = 'e2e-forge-token';
 const OUT = process.env.E2E_OUT ?? '/out';
 

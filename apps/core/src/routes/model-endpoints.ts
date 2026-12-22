@@ -14,6 +14,7 @@ import {
   testEndpoint,
   updateEndpoint,
 } from '../endpoints/store.js';
+import { getFactorySettings, updateFactorySettings } from '../factory/settings.js';
 import { publishCatalog } from '../models/catalog.js';
 
 /** The servers with your own models. Only the signed-in user reaches these routes; the key never leaves. */
@@ -34,8 +35,14 @@ export function registerModelEndpointRoutes(
 
   app.post('/api/model-endpoints', async (request, reply): Promise<ModelEndpoint> => {
     const body = CreateModelEndpointBody.parse(request.body);
+    const first = listEndpoints(db).length === 0;
+    const created = createEndpoint(db, body, options.hookUrl);
+    // OpenCode only works with these servers, so the first one switches it on; later it is yours to turn off.
+    const { enabledProviders } = getFactorySettings(db);
+    if (first && !enabledProviders.includes('opencode'))
+      updateFactorySettings(db, { enabledProviders: [...enabledProviders, 'opencode'] });
     reply.code(201);
-    return changed(createEndpoint(db, body, options.hookUrl));
+    return changed(created);
   });
 
   app.patch<{ Params: { id: string } }>(

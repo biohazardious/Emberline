@@ -19,6 +19,7 @@ import {
   KeySquare,
   type LucideIcon,
   Plug,
+  Server,
   Timer,
   Zap,
 } from 'lucide-react';
@@ -28,6 +29,7 @@ import { ico } from '../components/SectionState';
 import { AccountSection } from '../components/settings/AccountSection';
 import { AutopilotSection } from '../components/settings/AutopilotSection';
 import { ForgeAccountsSection } from '../components/settings/ForgeAccountsSection';
+import { LocalModelsSection } from '../components/settings/local/LocalModelsSection';
 import { McpPluginsSection } from '../components/settings/McpPluginsSection';
 import { ProvidersSection } from '../components/settings/ProvidersSection';
 import { QuotaSection } from '../components/settings/QuotaSection';
@@ -52,6 +54,7 @@ import { DockerPage } from './DockerPage';
 export const SETTINGS_TABS = [
   'autopilot',
   'providers',
+  'local-models',
   'mcp_plugins',
   'quota',
   'docker',
@@ -65,6 +68,7 @@ export type SettingsTab = (typeof SETTINGS_TABS)[number];
 const SETTINGS_TAB_ITEMS: ReadonlyArray<{ id: SettingsTab; label: string; icon: LucideIcon }> = [
   { id: 'autopilot', label: 'Automation', icon: Zap },
   { id: 'providers', label: 'Providers', icon: Bot },
+  { id: 'local-models', label: 'Local models', icon: Server },
   { id: 'mcp_plugins', label: 'MCP and skills', icon: Plug },
   { id: 'quota', label: 'Usage limits', icon: Timer },
   { id: 'docker', label: 'Docker', icon: Container },
@@ -366,6 +370,8 @@ export function SettingsPage({
             onRetry={settingsQuery.refresh}
           />
         )}
+
+        {activeTab === 'local-models' && <LocalModelsSection />}
 
         {activeTab === 'mcp_plugins' && (
           <McpPluginsSection

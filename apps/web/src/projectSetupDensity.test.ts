@@ -235,7 +235,7 @@ describe('AC-6.5 Project settings and Wizard summary density budget (at most 75%
     const view = await renderDom(createElement(ProjectSettingsPage, { projectId: 'p1' }), {
       path: '/projects/p1/settings',
     });
-    await waitFor(() => expect(view.container.textContent).toContain('Self-healing build'));
+    await waitFor(() => expect(view.container.textContent).toContain('Build and test before a merge'));
     await waitFor(() => expect(view.container.textContent).toContain('https://github.com/alice/shop.git'));
     await waitFor(() => expect(view.container.textContent).toContain('SHA256:shared'));
 
@@ -271,7 +271,7 @@ describe('AC-6.5 Project settings and Wizard summary density budget (at most 75%
 });
 
 describe('Project settings and Wizard interactive flows and disclosures', () => {
-  it('renders PageHeader and all 5 sections, toggles gates, opens repository editors and Danger zone', async () => {
+  it('renders PageHeader and all sections, toggles gates, opens repository editors and Danger zone', async () => {
     const gatePatches: unknown[] = [];
     const repoPatches: unknown[] = [];
     installRoutes({
@@ -288,7 +288,7 @@ describe('Project settings and Wizard interactive flows and disclosures', () => 
     const view = await renderDom(createElement(ProjectSettingsPage, { projectId: 'p1' }), {
       path: '/projects/p1/settings',
     });
-    await waitFor(() => expect(view.container.textContent).toContain('Self-healing build'));
+    await waitFor(() => expect(view.container.textContent).toContain('Build and test before a merge'));
     await waitFor(() => expect(view.container.textContent).toContain('https://github.com/alice/shop.git'));
 
     // PageHeader has single h1 and project name meta without an eyebrow
@@ -296,15 +296,22 @@ describe('Project settings and Wizard interactive flows and disclosures', () => 
     expect(view.container.querySelector('h1')?.textContent).toBe('Project settings');
     expect(view.container.querySelector('.eyebrow')).toBeNull();
 
-    // All 5 sections exist
+    // All sections exist
     const headings = [...view.container.querySelectorAll('h3')].map((h) => h.textContent?.trim());
-    expect(headings).toEqual(['Repository', 'Gates', 'Worktree config', 'Container preview', 'Danger zone']);
+    expect(headings).toEqual([
+      'Repository',
+      'Checks',
+      'Models',
+      'Worktree config',
+      'Container preview',
+      'Danger zone',
+    ]);
 
-    // Toggle a gate switch
-    const selfHealSwitch = view.container.querySelector<HTMLButtonElement>(
-      'button[role="switch"][aria-label="Self-healing build"]',
-    )!;
-    await click(selfHealSwitch);
+    // One row per check: the default, or a choice for this project
+    const off = view.container.querySelectorAll<HTMLInputElement>(
+      'input[name="gate-selfHealingBuildGate"]',
+    )[2]!;
+    await click(off);
     await waitFor(() => expect(gatePatches).toEqual([{ gates: { selfHealingBuildGate: false } }]));
 
     // Edit commit identity row

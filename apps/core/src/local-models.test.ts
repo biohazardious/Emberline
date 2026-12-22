@@ -2,7 +2,14 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import type { ModelEndpoint, Run, RunDetail, RunTelemetry, StartCheck } from '@emberline/protocol';
+import type {
+  FactorySettings,
+  ModelEndpoint,
+  Run,
+  RunDetail,
+  RunTelemetry,
+  StartCheck,
+} from '@emberline/protocol';
 import { PtydServer } from '@emberline/ptyd/server';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -181,6 +188,31 @@ describe('a model server', () => {
     expect((await t.app.inject({ method: 'GET', url: '/api/model-endpoints' })).statusCode).toBe(401);
   });
 
+  it('switches OpenCode on with the first server only, and can take all new tasks', async () => {
+    const enabled = async () =>
+      (await api('GET', '/api/factory/settings')).json<FactorySettings>().enabledProviders;
+    await connect();
+    expect(await enabled()).toContain('opencode');
+    await api('PATCH', '/api/factory/settings', { enabledProviders: ['claude', 'codex'] });
+    await connect({ name: 'Attic' });
+    expect(await enabled()).not.toContain('opencode');
+
+    await api('PATCH', '/api/factory/settings', { enabledProviders: ['claude', 'codex', 'opencode'] });
+    const own = [{ agent: 'codex', model: 'auto', credential: 'login' }];
+    await api('PATCH', '/api/factory/settings', { personaRoutes: { qa: own } });
+    const saved = (
+      await api('PATCH', '/api/factory/settings', { defaultAgent: 'opencode' })
+    ).json<FactorySettings>();
+    // The personas that followed the default agent follow the new one; one set to another agent stays.
+    expect(saved.personaRoutes.coder[0]).toMatchObject({ agent: 'opencode', model: 'auto' });
+    expect(saved.personaRoutes.qa).toEqual(own);
+    const { route, problem } = (
+      await api('GET', `/api/start-check?persona=coder&projectId=${projectId}`)
+    ).json();
+    expect(route).toMatchObject(onDesk);
+    expect(problem?.kind).not.toBe('no_local_model');
+  });
+
   it('keeps its key sealed at rest', async () => {
     await connect();
     const raw = t.db.$client.prepare('select api_key from model_endpoints').get() as { api_key: string };
@@ -214,7 +246,10 @@ describe('a run on a model server', () => {
     const first = (await start(onDesk)).json<Run>();
     const second = (await start(onDesk)).json<Run>();
     await expect.poll(async () => (await run(first.id)).state, { timeout: 5_000 }).toBe('working');
-    expect((await run(second.id)).state).toBe('queued');
+    expect(await run(second.id)).toMatchObject({
+      state: 'queued',
+      status: { kind: 'waiting', reason: 'server_busy', detail: 'Desk' },
+    });
     expect((await api('GET', '/api/scheduler')).json().busy).toBe(0);
     await expect.poll(async () => (await run(second.id)).state, { timeout: 20_000 }).toBe('done');
   }, 40_000);
@@ -228,7 +263,10 @@ describe('a run on a model server', () => {
         timeout: 10_000,
       })
       .toContain('Desk cannot be used');
-    expect(await run(id)).toMatchObject({ state: 'queued', status: { kind: 'waiting' } });
+    const waiting = await run(id);
+    expect(waiting).toMatchObject({ state: 'queued', status: { kind: 'waiting', reason: 'server_away' } });
+    expect(waiting.status.detail).toContain('Desk cannot be used');
+    expect(waiting.status.until).not.toBeNull();
     models.mode.down = false;
     await t.scheduler.resumeNow();
     await expect.poll(async () => (await run(id)).state, { timeout: 15_000 }).toBe('done');

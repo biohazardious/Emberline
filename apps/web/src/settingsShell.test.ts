@@ -99,6 +99,7 @@ describe('SettingsPage shell', () => {
     expect(tabs.map((t) => t.textContent?.trim())).toEqual([
       'Automation',
       'Providers',
+      'Local models',
       'MCP and skills',
       'Usage limits',
       'Docker',

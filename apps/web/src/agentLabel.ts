@@ -12,6 +12,8 @@ export function formatAgentDisplayName(agent?: string | null): string {
       return 'GitHub Copilot';
     case 'aider':
       return 'Aider';
+    case 'opencode':
+      return 'OpenCode';
     default:
       return 'Claude';
   }

@@ -2,15 +2,18 @@ import { isPermissionNotification } from '@emberline/adapter-sdk';
 import {
   HOLD_LABELS,
   holdLabelOf,
+  isLocalModel,
   type Lane,
   laneCovers,
   laneOf,
+  parseLocalModel,
   type Run,
   type RunAttention,
 } from '@emberline/protocol';
 import { inArray, isNull, sql } from 'drizzle-orm';
 import { type Db, getSetting } from '../db/index.js';
 import { quotaWindows, runs, tickets } from '../db/schema.js';
+import { listEndpoints } from '../endpoints/store.js';
 import { openBlockingCounts } from '../review/blocking.js';
 import { clipText } from '../text/control-chars.js';
 import { currentHold, decidePipelineOutcome, PIPELINE_OUTCOME_EVENTS } from './hold-outcome.js';
@@ -383,6 +386,12 @@ export function attachAttention(
         .sort((a, b) => b.resumeAt.getTime() - a.resumeAt.getTime())[0] ?? null
     );
   };
+  const servers = list.some((r) => r.state === 'queued' && isLocalModel(r.model)) ? listEndpoints(db) : [];
+  const serverBusy = (run: Run) => {
+    const id = run.state === 'queued' ? parseLocalModel(run.model)?.endpointId : undefined;
+    const server = servers.find((s) => s.id === id);
+    return server && server.busy >= server.maxParallel ? server.name : null;
+  };
   const due = list.some((r) => r.state === 'done')
     ? getSetting<Record<string, unknown>>(db, PENDING_PIPELINES_KEY)
     : null;
@@ -412,6 +421,7 @@ export function attachAttention(
         ticketRemoved: types.includes('ticket_removed'),
         failure: failureText(providerAdapter(run.agent).displayName, f?.failure),
         window: windowOf(run),
+        serverBusy: serverBusy(run),
         seenAt: mark?.seenAt ?? null,
         resolvedAt: mark?.resolvedAt ?? null,
         resolution: mark?.resolution ?? null,

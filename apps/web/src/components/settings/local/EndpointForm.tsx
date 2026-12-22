@@ -1,0 +1,153 @@
+import {
+  type CreateModelEndpointBody,
+  ENDPOINT_KINDS,
+  type EndpointKind,
+  type ModelEndpoint,
+  type UpdateModelEndpointBody,
+} from '@emberline/protocol';
+import { type FormEvent, useState } from 'react';
+import { api, errorMessage } from '../../../api';
+
+const KINDS = Object.entries(ENDPOINT_KINDS) as [EndpointKind, (typeof ENDPOINT_KINDS)[EndpointKind]][];
+
+/** Adds a server, or changes one. Its saved key is never shown: an empty field keeps it. */
+export function EndpointForm({
+  endpoint,
+  onDone,
+  onCancel,
+}: {
+  endpoint?: ModelEndpoint;
+  onDone: (saved: ModelEndpoint) => void;
+  onCancel?: () => void;
+}) {
+  const [kind, setKind] = useState<EndpointKind>(endpoint?.kind ?? 'ollama');
+  const [name, setName] = useState(endpoint?.name ?? '');
+  const [baseUrl, setBaseUrl] = useState(endpoint?.baseUrl ?? '');
+  const [apiKey, setApiKey] = useState('');
+  const [removeKey, setRemoveKey] = useState(false);
+  const [maxParallel, setMaxParallel] = useState(endpoint?.maxParallel ?? 1);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError(undefined);
+    const label = name.trim() || ENDPOINT_KINDS[kind].label;
+    try {
+      if (endpoint) {
+        const body: UpdateModelEndpointBody = {
+          name: label,
+          baseUrl,
+          maxParallel,
+          ...(removeKey ? { apiKey: '' } : apiKey ? { apiKey } : {}),
+        };
+        onDone(await api<ModelEndpoint>(`/api/model-endpoints/${endpoint.id}`, 'PATCH', body));
+      } else {
+        const body: CreateModelEndpointBody = {
+          name: label,
+          kind,
+          baseUrl,
+          maxParallel,
+          ...(apiKey ? { apiKey } : {}),
+        };
+        onDone(await api<ModelEndpoint>('/api/model-endpoints', 'POST', body));
+      }
+    } catch (e) {
+      setError(errorMessage(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="form local-form" onSubmit={(e) => void submit(e)}>
+      {!endpoint && (
+        <label className="field">
+          Server software
+          <select className="input" value={kind} onChange={(e) => setKind(e.target.value as EndpointKind)}>
+            {KINDS.map(([id, { label }]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <label className="field">
+        Address
+        <input
+          className="input mono"
+          required
+          inputMode="url"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          placeholder={ENDPOINT_KINDS[kind].exampleUrl}
+          value={baseUrl}
+          onChange={(e) => setBaseUrl(e.target.value)}
+        />
+        <span className="muted">
+          Use the computer&apos;s address on your network. Agents run in a container, where localhost is the
+          container itself.
+        </span>
+      </label>
+      <label className="field">
+        Name
+        <input
+          className="input"
+          maxLength={40}
+          placeholder={ENDPOINT_KINDS[kind].label}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </label>
+      <label className="field">
+        Key, if the server asks for one
+        <input
+          className="input"
+          type="password"
+          autoComplete="off"
+          disabled={removeKey}
+          placeholder={endpoint?.keyConfigured ? 'Saved. Type to replace it.' : ''}
+          value={apiKey}
+          onChange={(e) => setApiKey(e.target.value)}
+        />
+      </label>
+      {endpoint?.keyConfigured && (
+        <label className="local-check">
+          <input type="checkbox" checked={removeKey} onChange={(e) => setRemoveKey(e.target.checked)} />
+          Remove the saved key
+        </label>
+      )}
+      <label className="field">
+        Tasks at the same time
+        <input
+          className="input local-number"
+          type="number"
+          min={1}
+          max={8}
+          value={maxParallel}
+          onChange={(e) => setMaxParallel(Number(e.target.value))}
+        />
+        <span className="muted">
+          Most home computers manage one. These tasks take none of the places for cloud agents.
+        </span>
+      </label>
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="form-actions">
+        <button type="submit" className="btn btn-sm btn-primary" disabled={busy || !baseUrl.trim()}>
+          {endpoint ? 'Save server' : busy ? 'Adding…' : 'Add and test'}
+        </button>
+        {onCancel && (
+          <button type="button" className="btn btn-sm btn-ghost" onClick={onCancel}>
+            Cancel
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}

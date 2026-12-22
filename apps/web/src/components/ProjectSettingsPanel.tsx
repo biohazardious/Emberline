@@ -2,6 +2,7 @@ import type { Project } from '@emberline/protocol';
 import { BudgetPanel } from './BudgetPanel';
 import { ContainerPreviewBox } from './ContainerPreviewBox';
 import './project-settings-ux.css';
+import { LocalOnlySection } from './projectSettings/LocalOnlySection';
 import { ProjectDangerSection } from './projectSettings/ProjectDangerSection';
 import { GateRadios, ProjectGatesSection } from './projectSettings/ProjectGatesSection';
 import { WorktreeConfigBanner, WorktreeConfigSection } from './projectSettings/WorktreeConfigSection';
@@ -16,6 +17,7 @@ export function ProjectSettingsPanel({ project }: { project: Project }) {
     <div className="project-settings-stack" aria-label="Project settings">
       <RepositoryPanel project={project} />
       <ProjectGatesSection project={project} />
+      <LocalOnlySection project={project} />
       <WorktreeConfigSection project={project} />
       <ContainerPreviewBox project={project} />
       <ScheduledJobsPanel projects={[project]} />

@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { Link } from 'wouter';
 import { formatAgentDisplayName } from '../../agentLabel';
 import { api } from '../../api';
+import { localUsage, switchedFrom } from '../../localModels';
 import { runPath } from '../../projectPaths';
 import { unreadableText } from '../../runTurns';
 import { useNow } from '../../time';
@@ -49,6 +50,8 @@ export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryRes
   const following = useRef(true);
   const { data } = timeline;
   const working = run.status.kind === 'working';
+  const switched = switchedFrom(run);
+  const usage = localUsage(run);
 
   // Reading along: new steps push the end down only while the reader is at the end.
   useLayoutEffect(() => {
@@ -84,6 +87,7 @@ export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryRes
           />
         )}
         <AttemptChain run={run} />
+        {switched && <p className="muted">{switched}</p>}
         {timeline.isPending && <ViewLoadingState label="Loading the activity…" />}
         {data && (
           <>
@@ -118,6 +122,7 @@ export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryRes
             )}
           </>
         )}
+        {usage && <p className="muted">{usage}</p>}
         <RunFiles runId={run.id} refreshKey={run.stateChangedAt} />
         {detail.data?.lastScreen && <LastScreen text={detail.data.lastScreen} />}
         {!timeline.isPending && (
