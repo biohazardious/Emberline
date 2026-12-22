@@ -66,5 +66,9 @@ const PROBLEMS = {
   failed: 'its session log is not in a form Emberline knows',
 } as const;
 
-export const unreadableText = (agent: string, problem: keyof typeof PROBLEMS): string =>
-  `The full activity of ${agent} can't be shown: ${PROBLEMS[problem]}. The terminal has everything.`;
+export const unreadableText = (agent: string, problem: keyof typeof PROBLEMS, hasTerminal: boolean): string =>
+  `The full activity of ${agent} can't be shown: ${PROBLEMS[problem]}. ${
+    hasTerminal
+      ? 'The terminal has everything.'
+      : 'Its last answer and its last terminal screen are what is left.'
+  }`;

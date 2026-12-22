@@ -562,6 +562,8 @@ export class ToolchainService {
    */
   async startupTools(): Promise<void> {
     await this.removeRetiredTools();
+    // Core is often up before its runner answers, and an install then would fail and not be tried again.
+    await this.ptyd.waitUntilConnected(60_000).catch(() => undefined);
     this.ensureEnabledProvidersInstalled();
   }
 

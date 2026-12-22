@@ -240,7 +240,7 @@ export function GitBranchesTab({ projectId, status }: { projectId: string; statu
   const { shown, runBranches } = splitBranches(branches.data);
   const rows = shown.filter((b) => b.kind !== 'backup');
   const compareOptions = rows.map((b) => b.name);
-  const vs = (b: GitBranch) => (b.vsMain ? `${b.vsMain.ahead} ahead, ${b.vsMain.behind} behind` : '—');
+  const vs = (b: GitBranch) => (b.vsMain ? `${b.vsMain.ahead} ahead, ${b.vsMain.behind} behind` : null);
 
   const row = (b: GitBranch) => {
     const isWorking = b.kind === 'working' || b.name === status.workingBranch;

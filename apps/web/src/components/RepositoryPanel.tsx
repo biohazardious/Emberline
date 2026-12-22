@@ -111,7 +111,7 @@ export function RepositoryPanel({ project }: { project: Project }) {
               label="Remote"
               summary={
                 <>
-                  <span className="mono">{s.originUrl ?? 'No remote yet'}</span>
+                  {s.isGitRepo && <span className="mono">{s.originUrl ?? 'No remote yet'}</span>}
                   {account && (
                     <>
                       {', '}
@@ -130,7 +130,7 @@ export function RepositoryPanel({ project }: { project: Project }) {
                       <span className="mono">{s.defaultBranch}</span> ({mainStateText(s)})
                     </>
                   ) : (
-                    <>, {mainStateText(s)}</>
+                    mainStateText(s)
                   )}
                   {s.isGitRepo && !separate && blocked !== null ? <>, {blocked}</> : null}
                 </>

@@ -140,6 +140,29 @@ describe('ToolchainService', () => {
     expect(install).toHaveBeenCalledOnce();
   });
 
+  it('at a start, installs missing CLIs only once the runner is connected', async () => {
+    const toolchain = new ToolchainService(t.db, t.ptyd, t.config.workspacesDir);
+    let connected!: () => void;
+    vi.spyOn(toolchain, 'removeRetiredTools').mockResolvedValue(undefined);
+    const wait = vi
+      .spyOn(t.ptyd, 'waitUntilConnected')
+      .mockReturnValueOnce(new Promise<void>((r) => (connected = r)));
+    const install = vi
+      .spyOn(toolchain, 'ensureEnabledProvidersInstalled')
+      .mockImplementation(() => undefined);
+    const started = toolchain.startupTools();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(install).not.toHaveBeenCalled();
+    connected();
+    await started;
+    expect(install).toHaveBeenCalledOnce();
+
+    // A runner that never came: tried all the same, so the page says why there is no CLI.
+    wait.mockRejectedValueOnce(new Error('timed out'));
+    await toolchain.startupTools();
+    expect(install).toHaveBeenCalledTimes(2);
+  });
+
   it('runs CLI installs as runner sessions and reports their output', async () => {
     const toolchain = new ToolchainService(t.db, t.ptyd, t.config.workspacesDir);
     const res = await toolchain.executeAction('codex', {

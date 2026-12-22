@@ -6,6 +6,7 @@ import { AuthGate, useAuth } from './auth';
 import { AppSidebar } from './components/AppSidebar';
 import { CommandPalette } from './components/CommandPalette';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { ProjectGate } from './components/ProjectGate';
 import { NewTaskContext, type TaskPreset } from './newTask';
 import { toastError, toastInfo } from './toast';
 import { NewTask } from './components/composer/NewTask';
@@ -150,7 +151,11 @@ function Shell() {
                   </Route>
                   {PROJECT_ROUTES.map(({ name, page }) => (
                     <Route key={name} path={`/projects/:id/${name}`}>
-                      {(p: { id: string }) => <PageSuspense>{page(p.id)}</PageSuspense>}
+                      {(p: { id: string }) => (
+                        <ProjectGate id={p.id} projects={projects.data} refresh={projects.refresh}>
+                          <PageSuspense>{page(p.id)}</PageSuspense>
+                        </ProjectGate>
+                      )}
                     </Route>
                   ))}
                   <Route path="/settings">

@@ -51,7 +51,11 @@ describe('turnChecks', () => {
 });
 
 it('names the agent and where the rest is when a log cannot be read', () => {
-  expect(unreadableText('Claude Code', 'too_large')).toBe(
+  expect(unreadableText('Claude Code', 'too_large', true)).toBe(
     "The full activity of Claude Code can't be shown: its session log is too large. The terminal has everything.",
+  );
+  // The terminal of an old run is closed, and its page sends people to Activity.
+  expect(unreadableText('Claude Code', 'missing', false)).toBe(
+    "The full activity of Claude Code can't be shown: its session log is not there. Its last answer and its last terminal screen are what is left.",
   );
 });

@@ -38,7 +38,7 @@ export function LogNotice({ run, timeline }: { run: Run; timeline: RunTimeline |
   if (!timeline?.logUnreadable) return null;
   return (
     <p className="run-notice" role="status">
-      {unreadableText(formatAgentDisplayName(run.agent), timeline.logUnreadable)}
+      {unreadableText(formatAgentDisplayName(run.agent), timeline.logUnreadable, Boolean(run.terminalId))}
     </p>
   );
 }
