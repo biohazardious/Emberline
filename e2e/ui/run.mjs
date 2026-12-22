@@ -290,7 +290,8 @@ await scenario('review: a blocking comment closes the merge gate until it is res
     0,
     'a run that cannot be merged offers no Merge',
   );
-  assert.equal((await api('POST', `/api/tickets/${ticket.id}/merge`, {})).status, 409, 'nor does the server');
+  const refused = await api('POST', `/api/projects/${project.id}/sync-worktree`, { runId: run.id });
+  assert.equal(refused.status, 409, 'nor does the server');
   assert.equal(await mainFile(project.id, 'e2e-review.txt'), null, 'a refused merge changes nothing');
   await page.getByRole('button', { name: 'More for these changes' }).click();
   await page.getByRole('menuitem', { name: 'Merge anyway' }).waitFor();

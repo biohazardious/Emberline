@@ -254,12 +254,12 @@ export function BuildsView({ projectId }: { projectId: string }) {
 
       {total > 0 && (
         <div className="builds-filters">
-            {runFilter && (
-              <button type="button" className="chip-btn chip-on" onClick={() => setRunFilter(null)}>
-                Only one run <X className="icon" aria-hidden="true" />
-                <span className="sr-only">Clear the run filter</span>
-              </button>
-            )}
+          {runFilter && (
+            <button type="button" className="chip-btn chip-on" onClick={() => setRunFilter(null)}>
+              Only one run <X className="icon" aria-hidden="true" />
+              <span className="sr-only">Clear the run filter</span>
+            </button>
+          )}
           <SearchInput
             className="builds-search"
             ariaLabel="Filter builds"
@@ -279,8 +279,8 @@ export function BuildsView({ projectId }: { projectId: string }) {
             <strong>No builds yet.</strong>
           </p>
           <p className="muted small">
-            APKs, installers and firmware that a run builds are kept here when it finishes. Collect now
-            looks in the worktrees of runs that still work.
+            APKs, installers and firmware that a run builds are kept here when it finishes. Collect now looks
+            in the worktrees of runs that still work.
           </p>
         </div>
       )}

@@ -558,7 +558,7 @@ export async function serveWorkspaceDemoAsset(params: {
     return {
       status: 404,
       contentType: 'text/html; charset=utf-8',
-      body: `<!doctype html><html><body style="background:#0d0f14;color:#e2e8f0;font-family:sans-serif;padding:2rem;"><h3>No playable demo bundle found in ${workspacePath}</h3><p>Click <b>Build Demo</b> in the Emberline Project Status panel to compile the project.</p></body></html>`,
+      body: `<!doctype html><html><body style="background:#0d0f14;color:#e2e8f0;font-family:sans-serif;padding:2rem;"><h3>No playable demo bundle found in ${workspacePath}</h3><p>Build it in Emberline under Code, Preview.</p></body></html>`,
     };
   }
 

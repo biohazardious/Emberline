@@ -8,11 +8,13 @@ import {
 } from '@emberline/protocol';
 import { agentName } from '../composer/StartNotice';
 
-/** "Claude, Opus": who a planned task goes to. */
+/** "Claude Opus": who a planned task goes to. */
 export function agentChoiceText(agent: AgentId, model: AgentModelId): string {
   const known = coerceModelForProvider(agent, model);
   const info = known === 'auto' ? undefined : getModelInfoForProvider(agent, known);
-  return `${agentName(agent)}, ${info?.label ?? 'automatic model'}`;
+  if (!info) return `${agentName(agent)}, automatic model`;
+  // Most names of a model already start with the agent's: "Claude Opus".
+  return info.label.startsWith(agentName(agent)) ? info.label : `${agentName(agent)}, ${info.label}`;
 }
 
 /** Picks the agent and model a planned task starts with. */

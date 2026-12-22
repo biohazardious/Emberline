@@ -14,7 +14,7 @@
 }
 
 .live-browser-shell {
-  border: 1px solid color-mix(in srgb, var(--ember-1) 40%, var(--border));
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
   display: flex;
@@ -27,7 +27,7 @@
   inset: 14px;
   z-index: 1100;
   background: var(--bg);
-  border: 1px solid var(--ember-1);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   display: flex;
   flex-direction: column;
@@ -67,7 +67,7 @@
 
 .live-browser-tab-active {
   background: var(--surface-2);
-  border-color: var(--ember-1);
+  border-color: var(--border-strong);
   color: var(--text);
 }
 
@@ -338,7 +338,7 @@
 }
 
 .live-browser-side-tab[aria-selected='true'] {
-  border-bottom-color: var(--ember-1);
+  border-bottom-color: var(--text);
   color: var(--text);
 }
 
