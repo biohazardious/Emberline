@@ -436,7 +436,7 @@ function browserCheck(input: RecoveryInput): { why: string; suggestions: Recover
   if (payload?.outcome === 'problems') {
     const findings = strings(payload, 'findings');
     const list = findings.length > 0 ? findings.map((f) => `- ${f}`).join('\n') : (summary ?? '');
-    const found = findings.length > 0 ? findings.join('; ') : summary;
+    const found = findings.length > 0 ? findings.map((f) => f.replace(/\.$/, '')).join('; ') : summary;
     return {
       why: found ? `the check found problems: ${found}` : 'the check found problems',
       suggestions: [

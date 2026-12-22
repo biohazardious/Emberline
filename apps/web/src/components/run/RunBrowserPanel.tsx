@@ -30,6 +30,7 @@ export function BrowserState({ state }: { state: BrowserStateText }) {
 function Picture({ run, browser }: { run: Run; browser: RunBrowser }) {
   const client = useQueryClient();
   const using = browser.mode === 'using';
+  const onPage = using || browser.mode === 'thinking';
   const key = ['run-browser-picture', run.id];
   const { data: snap } = useQuery({
     queryKey: key,
@@ -37,8 +38,8 @@ function Picture({ run, browser }: { run: Run; browser: RunBrowser }) {
       api<BrowserViewportSnapshot>(
         `/api/projects/${run.projectId}/browser-viewport?targetId=${encodeURIComponent(run.id)}`,
       ),
-    enabled: using,
-    refetchInterval: using ? PICTURE_MS : false,
+    enabled: onPage,
+    refetchInterval: onPage ? PICTURE_MS : false,
   });
   const [last, setLast] = useState<BrowserViewportSnapshot>();
   const other = snap ? notThisRunsPage(run.id, snap) : null;
@@ -54,7 +55,7 @@ function Picture({ run, browser }: { run: Run; browser: RunBrowser }) {
     if (next) client.setQueryData(key, next);
   };
 
-  const live = using && !other;
+  const live = onPage && !other;
   const pointer = live ? shownPointer(last ?? null) : null;
   return (
     <>

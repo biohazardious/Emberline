@@ -207,3 +207,20 @@ describe('claude-statusline', () => {
     });
   });
 });
+
+describe('the live browser for Antigravity', () => {
+  it("adds Emberline's servers beside the user's own, only for a run that may use the browser", () => {
+    const home = mkdtempSync(path.join(tmpdir(), 'seed-'));
+    const file = path.join(home, '.gemini', 'config', 'mcp_config.json');
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify({ mcpServers: { mine: { command: 'mine' } } }));
+
+    run('emberline-cli-seed.mjs', home, {}, ['antigravity']);
+    expect(json(file)).toEqual({ mcpServers: { mine: { command: 'mine' } } });
+
+    run('emberline-cli-seed.mjs', home, { EMBERLINE_BROWSER_TOOLS: '1' }, ['antigravity']);
+    expect(json(file)).toMatchObject({
+      mcpServers: { mine: { command: 'mine' }, emberline_browser: { command: 'emberline-browser-mcp' } },
+    });
+  });
+});

@@ -131,6 +131,12 @@ const BROWSER_CHECK_LABELS: Readonly<Record<string, string>> = {
   not_tested: 'The app was not tested',
 };
 
+/** The labels of every hold by a browser check: there is no merge to speak of. */
+export const BROWSER_CHECK_HOLDS: ReadonlySet<string> = new Set([
+  ...Object.values(BROWSER_CHECK_LABELS),
+  HOLD_LABELS.browser_check!,
+]);
+
 /**
  * A hold's label: the worktree config checks (both are `build_gate_failed` notes) and the outcomes of a
  * browser check have their own; every other hold uses HOLD_LABELS.

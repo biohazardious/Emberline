@@ -316,11 +316,14 @@ export function LiveBrowserStudio({
 
       {qaCheck.runId && <QaCheckNote runId={qaCheck.runId} onHide={qaCheck.hide} />}
 
-      <FollowingNote
-        snap={snap}
-        acting={acting}
-        onFollow={() => void sendAction({ action: 'follow_agent' })}
-      />
+      {/* The check's own line says whose tab this is. */}
+      {!(qaCheck.runId && snap?.following) && (
+        <FollowingNote
+          snap={snap}
+          acting={acting}
+          onFollow={() => void sendAction({ action: 'follow_agent' })}
+        />
+      )}
 
       {banner && (
         <div

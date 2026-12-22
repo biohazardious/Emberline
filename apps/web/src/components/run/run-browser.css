@@ -222,6 +222,26 @@
     overflow-y: auto;
   }
 
+  .run-page .run-layout[data-browser='true'] .run-main {
+    flex: none;
+    width: 100%;
+    overflow: visible;
+  }
+
+  /* One scroll for both, with the box to write in at hand. */
+  .run-page .run-layout[data-browser='true'] .run-activity {
+    flex: none;
+    overflow: visible;
+  }
+
+  .run-page .run-layout[data-browser='true'] .run-dock {
+    position: sticky;
+    bottom: 0;
+    max-height: 50vh;
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+    background: var(--surface);
+  }
+
   .run-browser {
     order: 0;
     flex: none;
@@ -240,6 +260,19 @@
   /* Activity lists the same steps right below. */
   .run-browser-steps {
     display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .run-browser-head {
+    padding-block: 0;
+  }
+
+  .run-browser-head h2,
+  .run-browser-head a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
 }
 

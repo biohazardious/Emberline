@@ -50,6 +50,17 @@ export function browserStateText(
           ? `${browserStepText(latest)}, ${timeAgo(latest.timestamp, now)}`
           : t('The agent is on the page now.'),
       };
+    case 'thinking':
+      return {
+        tone: 'still',
+        label: t('Thinking about the next step'),
+        detail: latest
+          ? t('Last in the browser: {step}, {ago}. No step is running now.', {
+              step: browserStepText(latest),
+              ago: timeAgo(latest.timestamp, now),
+            })
+          : t('No step is running now.'),
+      };
     case 'elsewhere':
       return {
         tone: 'busy',

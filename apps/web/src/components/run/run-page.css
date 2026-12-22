@@ -314,6 +314,13 @@
   background: var(--ember-wash);
 }
 
+/* The wash is its ground already. */
+.run-pin .hold-recovery {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
 .run-wait {
   display: flex;
   flex-wrap: wrap;

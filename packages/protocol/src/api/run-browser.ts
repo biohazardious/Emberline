@@ -20,6 +20,7 @@ export const isBrowserCheck = (run: { title: string | null; prompt: string }): b
  * - `preparing`: the agent asked for the app's preview, which is starting.
  * - `not_opened`: at work, and has not used the browser yet.
  * - `using`: in the browser now.
+ * - `thinking`: its last step was in the browser, and the next one is a while coming.
  * - `elsewhere`: used the browser before and does something else now.
  * - `finished` / `never_used`: ended, with or without a look in the browser.
  */
@@ -29,6 +30,7 @@ export const RunBrowserMode = z.enum([
   'preparing',
   'not_opened',
   'using',
+  'thinking',
   'elsewhere',
   'finished',
   'never_used',

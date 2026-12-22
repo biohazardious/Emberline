@@ -67,6 +67,7 @@ export function QaCheckNote({ runId, onHide }: { runId: string; onHide: () => vo
   const now = useNow(1_000);
   if (!run || !browser) return null;
   const state = browserStateText(run, browser, now);
+  const label = (text: string) => t('QA check: {state}', { state: text });
   const { result } = browser;
   return (
     <div className="browser-following-row">
@@ -75,10 +76,10 @@ export function QaCheckNote({ runId, onHide }: { runId: string; onHide: () => vo
           result
             ? {
                 tone: result.outcome === 'passed' ? 'done' : 'off',
-                label: CHECK_OUTCOMES[result.outcome],
+                label: label(CHECK_OUTCOMES[result.outcome]),
                 detail: result.summary,
               }
-            : state
+            : { ...state, label: label(state.label) }
         }
       />
       <div className="actions">

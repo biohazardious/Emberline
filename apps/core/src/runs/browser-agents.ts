@@ -58,7 +58,7 @@ export function browserAgentActivity(
 
 /** The `preview` tool of `emberline-mcp`: the agent waits while the app starts. */
 const PREVIEW_TOOL = 'mcp__emberline__preview';
-/** A look at a file between two clicks does not count as leaving the browser. */
+/** So long after a step in the browser the agent still counts as in it, also with a look at a file in between. */
 const BETWEEN_STEPS_MS = 15_000;
 
 export interface RunToolEvent {
@@ -82,6 +82,6 @@ export function runBrowserMode(
   if (open && newest.toolName === PREVIEW_TOOL) return 'preparing';
   if (run.steps === 0) return 'not_opened';
   const inBrowser = (e: RunToolEvent) => isBrowserToolCall(e.toolName, e.detail);
-  if (newest && inBrowser(newest) && (open || now - newest.at <= BROWSER_AGENT_WINDOW_MS)) return 'using';
+  if (newest && inBrowser(newest)) return open || now - newest.at <= BETWEEN_STEPS_MS ? 'using' : 'thinking';
   return events.some((e) => inBrowser(e) && now - e.at <= BETWEEN_STEPS_MS) ? 'using' : 'elsewhere';
 }

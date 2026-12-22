@@ -109,6 +109,18 @@ function run(events: object[], { hangs = false, question = false } = {}) {
   return { dir, result, hooks, env: read('env'), args: read('args').split('\n') };
 }
 
+describe('the live browser for OpenCode', () => {
+  const endpoint = { baseUrl: 'http://server', key: 'k', model: 'm' } as Parameters<typeof openCodeConfig>[0];
+
+  it('is there for a run that may use it, never for one that only reads', () => {
+    expect(openCodeConfig(endpoint, 'edit', true)).toMatchObject({
+      mcp: { servers: { emberline_browser: { command: ['emberline-browser-mcp'], codemode: false } } },
+    });
+    expect(openCodeConfig(endpoint, 'edit')).not.toHaveProperty('mcp');
+    expect(openCodeConfig(endpoint, 'read', true)).not.toHaveProperty('mcp');
+  });
+});
+
 describe('an OpenCode run', () => {
   it('works on the server alone, with settings of its own', () => {
     const { env, args, result } = run(EVENTS);
