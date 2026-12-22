@@ -36,6 +36,10 @@
 .term-container {
   flex: 1;
   min-height: 0;
+}
+
+/* On the terminal itself, where the fit takes it off the room there is. */
+.term-container .xterm {
   padding: 8px 0 0 8px;
 }
 
@@ -66,8 +70,28 @@
   font-size: var(--text-xs);
 }
 
-.keybar {
+/* Only where a finger is the pointer: a keyboard pastes by itself. */
+.term-keys {
   display: none;
+}
+
+.term-paste {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-elevated);
+}
+
+.term-paste .input {
+  flex: 1 1 100%;
+}
+
+.keybar {
+  display: flex;
   gap: 6px;
   padding: 6px;
   overflow-x: auto;
@@ -77,7 +101,8 @@
 
 .key {
   flex: none;
-  min-width: 40px;
+  min-width: 44px;
+  min-height: 40px;
   padding: 6px 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -93,8 +118,8 @@
 }
 
 @media (pointer: coarse) {
-  .keybar {
-    display: flex;
+  .term-keys {
+    display: block;
   }
 }
 

@@ -6,6 +6,7 @@ import '@xterm/xterm/css/xterm.css';
 import { useEffect, useRef, useState } from 'react';
 import { afterSocketClose, signalSignedOut } from '../liveAuth';
 import { sessionProtocols } from '../sessionKey';
+import { TerminalKeys } from './TerminalKeys';
 
 type ConnectionState = 'connecting' | 'live' | 'reconnecting' | 'exited';
 
@@ -33,18 +34,6 @@ const THEME = {
   brightWhite: '#f8fafc',
 };
 
-/** Keys that are hard to type on a phone keyboard. */
-const MOBILE_KEYS: { label: string; seq: string }[] = [
-  { label: 'Esc', seq: '\x1b' },
-  { label: 'Tab', seq: '\t' },
-  { label: '^C', seq: '\x03' },
-  { label: '^D', seq: '\x04' },
-  { label: '↑', seq: '\x1b[A' },
-  { label: '↓', seq: '\x1b[B' },
-  { label: '←', seq: '\x1b[D' },
-  { label: '→', seq: '\x1b[C' },
-];
-
 interface Props {
   terminalId: string;
   compact?: boolean;
@@ -56,6 +45,7 @@ interface Props {
   watch?: boolean;
 }
 
+const FONT_FAMILY = '"JetBrains Mono", ui-monospace, monospace';
 const FONT_SIZE = 13;
 const MIN_FONT_SIZE = 9;
 
@@ -70,6 +60,7 @@ export const watchFontSize = (current: number, fitting: number, cols: number): n
 export function TerminalView({ terminalId, compact = false, autoFocus = true, watch = false }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const sendInputRef = useRef<(data: string) => void>(() => {});
+  const pasteRef = useRef<(text: string) => void>(() => {});
   const fitWindowRef = useRef<() => void>(() => {});
   const [state, setState] = useState<ConnectionState>('connecting');
   const [size, setSize] = useState<{ cols: number; rows: number }>();
@@ -79,7 +70,7 @@ export function TerminalView({ terminalId, compact = false, autoFocus = true, wa
     if (!container) return;
 
     const term = new Terminal({
-      fontFamily: '"JetBrains Mono", ui-monospace, monospace',
+      fontFamily: FONT_FAMILY,
       fontSize: FONT_SIZE,
       cursorBlink: true,
       scrollback: 5000,
@@ -201,12 +192,27 @@ export function TerminalView({ terminalId, compact = false, autoFocus = true, wa
       term.focus();
     };
 
+    // As a paste, so a program that tells the two apart does not take a line break in it for Enter.
+    pasteRef.current = (text) => {
+      term.paste(text);
+      term.focus();
+    };
+
     // Only when a person asks for it.
     fitWindowRef.current = () => {
       term.options.fontSize = FONT_SIZE;
       fit.fit();
       setSize({ cols: term.cols, rows: term.rows });
     };
+
+    // xterm measures its letters when it opens, which can be before the font is there, and keeps that size:
+    // the next fit then gives it more lines than there is room for. A changed option measures again.
+    void document.fonts?.load(`${FONT_SIZE}px ${FONT_FAMILY}`).then(() => {
+      if (disposed) return;
+      term.options.fontFamily = 'monospace';
+      term.options.fontFamily = FONT_FAMILY;
+      safeFit();
+    });
 
     safeFit();
     connect();
@@ -246,19 +252,7 @@ export function TerminalView({ terminalId, compact = false, autoFocus = true, wa
           </button>
         </div>
       )}
-      <div className="keybar" role="toolbar" aria-label="Terminal keys">
-        {MOBILE_KEYS.map((key) => (
-          <button
-            key={key.label}
-            type="button"
-            className="key"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => sendInputRef.current(key.seq)}
-          >
-            {key.label}
-          </button>
-        ))}
-      </div>
+      <TerminalKeys onKey={(seq) => sendInputRef.current(seq)} onPaste={(text) => pasteRef.current(text)} />
     </div>
   );
 }

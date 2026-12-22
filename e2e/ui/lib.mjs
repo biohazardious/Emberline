@@ -132,14 +132,18 @@ const results = [];
  * Runs one scenario in a fresh browser context signed in through the UI. A trace is kept when it
  * fails (E2E_OUT/traces/<name>.zip with a screenshot); a page error or console error fails it too.
  */
-export async function scenario(name, fn, { args = [], permissions = [] } = {}) {
+export async function scenario(name, fn, { args = [], permissions = [], context: device = {} } = {}) {
   const started = Date.now();
   const slug = name.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
   const browser = await chromium.launch({
     executablePath: '/usr/bin/chromium',
     args: ['--no-sandbox', '--disable-gpu', ...args],
   });
-  const context = await browser.newContext({ viewport: { width: 1360, height: 900 }, permissions });
+  const context = await browser.newContext({
+    viewport: { width: 1360, height: 900 },
+    permissions,
+    ...device,
+  });
   await context.tracing.start({ screenshots: true, snapshots: true, sources: false });
   const page = await context.newPage();
   page.setDefaultTimeout(30_000);

@@ -247,6 +247,36 @@ await scenario('phone: answer, review and merge at 390 px', async (page) => {
   assert.match((await mainFile(project.id, 'e2e-ask-sofa-answered.txt')) ?? '', /Use SQLite here too/);
 });
 
+await scenario(
+  'phone terminal: a copied code is pasted into it and sent with Enter',
+  async (page) => {
+    const { json: terminal } = await api('POST', '/api/terminals', { kind: 'shell', projectId: project.id });
+    await page.goto(`${origin(page)}/terminals/${terminal.id}`);
+    const screen = page.locator('.xterm-rows');
+    const field = page.getByRole('textbox', { name: 'Text to paste' });
+    const insert = async (text) => {
+      await page.getByRole('button', { name: 'Paste', exact: true }).tap();
+      // A finger has to reach it: the terminal above must have made room.
+      await field.tap({ timeout: 5_000 });
+      await field.fill(text);
+      await fitsWidth(page, 'the terminal with its paste field');
+      await page.getByRole('button', { name: 'Insert', exact: true }).tap();
+      await field.waitFor({ state: 'hidden' });
+    };
+    const enter = () => page.getByRole('button', { name: 'Enter', exact: true }).tap();
+    await page.locator('.term-shell[data-state="live"]').waitFor();
+    // Asks for a code as a CLI's sign-in does.
+    await insert('read -rp "code? " code; echo "got <$code>"');
+    await enter();
+    await screen.getByText(/^code\?/).waitFor();
+    await insert('abc-123#state\n');
+    await enter();
+    await screen.getByText('got <abc-123#state>').waitFor();
+    await api('DELETE', `/api/terminals/${terminal.id}`);
+  },
+  { context: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+);
+
 await scenario('new task: N opens it, a draft survives, Start leads to the run', async (page) => {
   const title = 'Straight to work [e2e:work:now]';
   await page.goto(`${origin(page)}/`);

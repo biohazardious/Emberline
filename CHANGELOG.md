@@ -4,6 +4,11 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- **Pasting into a terminal on a phone**, for example the code of a CLI's sign-in: the keys under the terminal have **Paste**, which opens a field where the phone's own Paste works (also over plain HTTP), and **Enter**.
+- A terminal opened before its font had loaded grew taller than its place at the next resize and covered what was under it.
+
 ## [0.11.0] - 2026-12-22
 
 ### Added
