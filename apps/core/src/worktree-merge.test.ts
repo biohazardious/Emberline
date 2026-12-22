@@ -8,6 +8,7 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,7 +16,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type ExecRequest, localCommandExecutor, setCommandExecutor, RUNNER_BIN } from './command-exec.js';
 import { unavailable } from './errors.js';
-import { runProducedChanges, withMainWorkspaceLock } from './factory/merge.js';
+import { runProducedChanges, snapshotRunOutput, withMainWorkspaceLock } from './factory/merge.js';
 import { syncWorktreeToMainWorkspace } from './factory/service.js';
 import { commitWorktree } from './runs/git.js';
 import { rmTemp } from './test-rm.js';
@@ -272,7 +273,7 @@ describe('a merge refused before it starts', () => {
     expect(onScratch).toEqual([
       `${RUNNER_BIN.rm} -f --`,
       expect.stringMatching(
-        /^\/usr\/bin\/sh -c [\s\S]*cp -P --remove-destination -- "\$1" "\$2"[\s\S]* sh \S+\/index$/,
+        /^\/usr\/bin\/sh -c [\s\S]*cp -P --preserve=timestamps --remove-destination -- "\$1" "\$2"[\s\S]* sh \S+\/index$/,
       ),
       `${RUNNER_BIN.rm} -f --`,
     ]);
@@ -654,6 +655,42 @@ describe('a merge refused before it starts', () => {
     expect(git(main, 'rev-parse', 'HEAD')).toBe(mainBefore);
     // Nothing committed shows as deleted from the index.
     expect(git(a, 'diff', '--cached', '--diff-filter=D', '--name-only', 'HEAD')).toBe('');
+  });
+
+  /**
+   * An edit git can only find by reading the file: same length, and the same times as the index has for
+   * it. git reads such a file because its index is no newer than the entry, so a copy of the index
+   * must keep the index's own time.
+   */
+  function editUnseenByStat(worktree: string) {
+    const file = path.join(worktree, 'app.js');
+    const checkedOut = new Date('2026-01-01T00:00:00Z');
+    // The change time cannot be set, so git is told not to look at it.
+    git(main, 'config', 'core.trustctime', 'false');
+    utimesSync(file, checkedOut, checkedOut);
+    git(worktree, 'update-index', '--refresh');
+    utimesSync(
+      git(worktree, 'rev-parse', '--path-format=absolute', '--git-path', 'index'),
+      checkedOut,
+      checkedOut,
+    );
+    writeFileSync(file, 'line1\nLINE2\nline3\n');
+    utimesSync(file, checkedOut, checkedOut);
+  }
+
+  it('merges an edit that kept the length and was made as the worktree was checked out', async () => {
+    const a = addWorktree('a');
+    editUnseenByStat(a);
+    writeFileSync(path.join(a, 'feature-a.js'), 'a\n');
+    expect((await sync(a, 'T-1')).ok).toBe(true);
+    expect(git(main, 'show', 'HEAD:app.js')).toBe('line1\nLINE2\nline3');
+    expect(readFileSync(path.join(main, 'app.js'), 'utf8')).toBe('line1\nLINE2\nline3\n');
+  });
+
+  it('a snapshot for review has such an edit too', async () => {
+    const a = addWorktree('a');
+    editUnseenByStat(a);
+    expect(git(a, 'show', `${await snapshotRunOutput(a)}:app.js`)).toBe('line1\nLINE2\nline3');
   });
 
   it('a copy of the index that fails fails the merge, instead of leaving out what the agent staged', async () => {
