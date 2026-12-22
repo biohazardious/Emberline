@@ -103,12 +103,14 @@ export async function readGitDirFile(worktreePath: string, name: string): Promis
  * `y`, or prints nothing when there is no index. An index that is no regular file is refused; cp -P
  * opens it without following a link, and --remove-destination creates the copy afresh (a link planted
  * where it goes is replaced, never written through). The copy must be a regular file afterwards.
+ * It keeps the index's time: git reads a file again when the index is no newer than the file's entry,
+ * and with a newer copy an edit of the same length, made in the second of the checkout, is missed.
  */
 const COPY_INDEX = [
   `if [ -L "$1" ]; then set -- "$1" index; ${NOT_REGULAR}; fi`,
   '[ -e "$1" ] || exit 0',
   `[ -f "$1" ] || { set -- "$1" index; ${NOT_REGULAR}; }`,
-  `${RUNNER_BIN.cp} -P --remove-destination -- "$1" "$2" || exit 1`,
+  `${RUNNER_BIN.cp} -P --preserve=timestamps --remove-destination -- "$1" "$2" || exit 1`,
   `if [ -L "$2" ] || [ ! -f "$2" ]; then set -- "$2" "the index copy"; ${NOT_REGULAR}; fi`,
   'printf y',
 ].join('\n');
