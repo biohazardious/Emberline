@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type Db, openDb } from './db/index.js';
 import { notificationLog, runEvents } from './db/schema.js';
+import { updateFactorySettings } from './factory/settings.js';
 import { PresenceRegistry } from './notifications/presence.js';
 import { NotificationService, type NotificationServiceOptions } from './notifications/service.js';
 import { computeStatus, NO_STATUS_FACTS, type StatusFacts } from './runs/status.js';
@@ -158,6 +159,24 @@ describe('NotificationService run events', () => {
     h.runs.emit('run', run('failed', 'process_exited', att('failed', 9)), true);
     await h.flush();
     expect(h.sent.map((m) => m.event)).toEqual(['waiting_input', 'run_finished']);
+  });
+
+  it('writes in the language chosen in Settings and leaves the words of the agent alone', async () => {
+    const h = await harness();
+    updateFactorySettings(h.db, { language: 'tr' });
+    h.runs.emit('run', run('waiting_input', 'Notification', att('held', 5, 'Which store?')), true);
+    h.runs.emit('run', run('waiting_input', 'Notification', att('stalled', 6)), true);
+    await h.flush();
+    expect(h.sent.map(({ title, body }) => ({ title, body }))).toEqual([
+      {
+        title: 'Sizi bekliyor: T',
+        body: '"T" çalıştırması sizin için bekletiliyor: Which store?. Siz yanıtlayana kadar görev İnceleme\'de kalır.',
+      },
+      {
+        title: 'Sizi bekliyor: T',
+        body: expect.stringContaining('dakikadır etkinlik göstermedi') as string,
+      },
+    ]);
   });
 
   it('does not announce a handed-off run as completed', async () => {

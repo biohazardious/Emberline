@@ -33,6 +33,7 @@ Think of it as an issue tracker, an editor and a git client in one browser tab, 
 - **Local models.** Give tasks to models on a server of your own (Ollama, LM Studio, llama.cpp, vLLM), through OpenCode, Codex, Aider or, as an experiment, Claude Code. Each server has its own number of places, and a project can be set to use only local models. See [Local models](#local-models).
 - **Personas.** Route roles (architect, coder, DBA, QA, security) to the agent and model you prefer.
 - **Notifications.** In your browser or on your phone, also while Emberline is closed (over HTTPS), or through ntfy or a webhook (generic, Discord, Slack). You are told when an agent needs you and, if you like, when work is ready or a usage limit begins or ends. Nothing is sent about a run you are looking at. See [Phone and notifications](#phone-and-notifications).
+- **English and Turkish.** Choose the language under **Settings → General** or on the sign-in page. [docs/TRANSLATING.md](docs/TRANSLATING.md) says how to add another.
 - **Search.** `Ctrl K` finds pages, projects, tasks, runs, what an agent said, and settings.
 - **Operations.** Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 
