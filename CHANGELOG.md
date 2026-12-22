@@ -7,6 +7,11 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 ### Added
 
 - Emberline speaks Turkish. Choose the language under **Settings → General** or on the sign-in page; English stays the default. The interface, the errors and statuses, and the notifications are translated. Prompts, logs and what agents write stay as they are. [docs/TRANSLATING.md](docs/TRANSLATING.md) says how to add another language.
+- **While you were away** on Home: after half an hour or more without you, one line says how many runs merged by themselves, failed, came to need you or became ready to review. **Show these** leaves only those runs on the page, and **Got it** closes the line on every device.
+
+### Fixed
+
+- A run that Emberline merged by itself is dated by the merge, not by the end of the agent's turn before it.
 
 ## [0.12.0] - 2026-12-22
 

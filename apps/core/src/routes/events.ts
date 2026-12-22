@@ -1,4 +1,5 @@
 import {
+  type AwayState,
   ClientPresenceMessage,
   type Notice,
   type ProjectNotice,
@@ -8,6 +9,7 @@ import {
   type Ticket,
 } from '@emberline/protocol';
 import type { FastifyInstance } from 'fastify';
+import type { AwayService } from '../away/service.js';
 import { catalogEvents } from '../models/catalog.js';
 import type { NoticeService } from '../notices/service.js';
 import type { PresenceRegistry } from '../notifications/presence.js';
@@ -24,6 +26,7 @@ export function registerEventRoutes(
   scheduler: Scheduler,
   presence?: PresenceRegistry,
   notices?: NoticeService,
+  away?: AwayService,
 ): void {
   app.get('/api/events', { websocket: true }, (socket) => {
     const id = Symbol('events-socket');
@@ -46,10 +49,12 @@ export function registerEventRoutes(
     const onNotice = (notice: ProjectNotice) => send({ type: 'project_notice', notice });
 
     const onNotices = (list: Notice[]) => send({ type: 'notices', notices: list });
+    const onAway = (state: AwayState) => send({ type: 'away', away: state.away });
     const onModels = () => send({ type: 'models' });
 
     runs.on('run', onRun);
     notices?.on('change', onNotices);
+    away?.on('change', onAway);
     catalogEvents.on('change', onModels);
     runs.on('removed', onRunRemoved);
     tickets.on('ticket', onTicket);
@@ -72,6 +77,7 @@ export function registerEventRoutes(
       presence?.remove(id);
       runs.off('run', onRun);
       notices?.off('change', onNotices);
+      away?.off('change', onAway);
       catalogEvents.off('change', onModels);
       runs.off('removed', onRunRemoved);
       tickets.off('ticket', onTicket);

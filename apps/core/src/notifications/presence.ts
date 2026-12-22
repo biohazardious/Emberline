@@ -19,9 +19,13 @@ export class PresenceRegistry {
   /** Called with each run a visible client says it has open. */
   onWatched: ((runId: string) => void) | null = null;
 
+  /** Called when a person opened a page or did something on it. */
+  onActive: (() => void) | null = null;
+
   /** Records (or refreshes) one socket's presence. */
-  set(socket: symbol, state: { visible: boolean; runId: string | null }): void {
-    this.sockets.set(socket, { ...state, at: this.now() });
+  set(socket: symbol, state: { visible: boolean; runId: string | null; active?: boolean | undefined }): void {
+    this.sockets.set(socket, { visible: state.visible, runId: state.runId, at: this.now() });
+    if (state.visible && state.active) this.onActive?.();
     if (state.visible && state.runId) this.onWatched?.(state.runId);
   }
 
