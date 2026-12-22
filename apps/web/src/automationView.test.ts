@@ -239,7 +239,7 @@ describe('MCP and skills view (Settings → MCP and skills)', () => {
     await waitFor(() => expect(view.container.textContent).toContain('MCP servers'));
     expect(view.container.textContent).toContain('1 of 6 on');
     expect(view.container.textContent).toContain('Skills');
-    expect(view.container.textContent).toContain('3 of 3 on');
+    expect(view.container.textContent).toContain('4 of 4 on');
 
     // Toggle Context7 MCP server on
     const context7Switch = view.container.querySelector<HTMLButtonElement>(
