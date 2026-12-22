@@ -216,7 +216,7 @@ export function SummaryFilesSection({
                 <pre
                   className="worktree-review-diff mono"
                   tabIndex={0}
-                  aria-label="The repository's worktree.yml"
+                  aria-label={t("The repository's worktree.yml")}
                 >
                   {own.content}
                 </pre>

@@ -135,11 +135,11 @@ export function buildPresetRoutes(
         : kept.length === 1
           ? t(
               'Fallbacks were reset, except {kept}, which kept its route: Antigravity is not enabled with its terms acknowledged.',
-              { kept: kept.join(' and ') },
+              { kept: kept[0] ?? '' },
             )
           : t(
               'Fallbacks were reset, except {kept}, which kept their routes: Antigravity is not enabled with its terms acknowledged.',
-              { kept: kept.join(' and ') },
+              { kept: t('{first} and {second}', { first: kept[0] ?? '', second: kept[1] ?? '' }) },
             );
     return {
       routes: {

@@ -64,7 +64,7 @@ export function bulkResultSummary(result: BulkTicketResult): string {
         : t('Updated {count} tickets', { count: result.updated.length });
   const parts = [done];
   if (result.unchanged.length > 0) parts.push(t('{count} already set', { count: result.unchanged.length }));
-  if (result.failed.length > 0) parts.push(`${result.failed.length} skipped`);
+  if (result.failed.length > 0) parts.push(t('{count} skipped', { count: result.failed.length }));
   return parts.join(', ');
 }
 

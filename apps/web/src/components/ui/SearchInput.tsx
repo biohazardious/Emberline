@@ -1,5 +1,5 @@
 import { Search, X } from 'lucide-react';
-import { t } from '../../i18n';
+import { language, t } from '../../i18n';
 
 export function SearchInput({
   id,
@@ -39,7 +39,7 @@ export function SearchInput({
         <button
           type="button"
           className="icon-btn search-field-clear"
-          aria-label={t('Clear {ariaLabel}', { ariaLabel: ariaLabel.toLowerCase() })}
+          aria-label={t('Clear {ariaLabel}', { ariaLabel: ariaLabel.toLocaleLowerCase(language) })}
           onClick={() => onChange('')}
         >
           <X className="icon" aria-hidden />

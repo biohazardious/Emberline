@@ -881,11 +881,11 @@ const tr: Catalog = {
   'invalid name': 'geçersiz ad',
   'timed out waiting for ptyd': 'ptyd beklenirken zaman aşımı',
   "Main's latest commit is not this merge, so Keep main pushed did not push it. Check main, then push it from Project settings → Repository.":
-    "main'in son commit'i bu birleştirme değil, bu yüzden \"main'i push'lu tut\" onu push etmedi. main'i kontrol edin, sonra Proje ayarları → Depo'dan push edin.",
+    "main'in son commit'i bu birleştirme değil, bu yüzden Sürekli push onu push etmedi. main'i kontrol edin, sonra Proje ayarları → Depo'dan push edin.",
   'Main changed during the merge; Emberline did not record it for pushing.':
     'main birleştirme sırasında değişti; Emberline bunu push için kaydetmedi.',
   "This project's repository changed after the merge, so Keep main pushed did not push it. Push main from Project settings → Repository.":
-    "Birleştirmeden sonra bu projenin deposu değişti, bu yüzden \"main'i push'lu tut\" onu push etmedi. main'i Proje ayarları → Depo'dan push edin.",
+    "Birleştirmeden sonra bu projenin deposu değişti, bu yüzden Sürekli push onu push etmedi. main'i Proje ayarları → Depo'dan push edin.",
   'Waiting for the runner; main is pushed when it answers.':
     'Runner bekleniyor; yanıt verince main push edilir.',
   "The remote's main has commits this project doesn't have. Pull them in from a terminal, then push again.":
@@ -893,7 +893,7 @@ const tr: Catalog = {
   "The remote's {branch} has commits this project's main doesn't have (someone pushed to it). Emberline never forces it: merge {branch2} into main on the forge or delete it there, then push again.":
     "Uzak depodaki {branch} dalında bu projenin main dalında olmayan commit'ler var (biri push etmiş). Emberline onu asla zorlamaz: {branch2} dalını git sunucusunda main ile birleştirin ya da orada silin, sonra yeniden push edin.",
   "{branch}'s latest commit is not this merge, so Keep pushed did not push it. Check {branch2}, then push it from a terminal.":
-    '{branch} dalının son commit\'i bu birleştirme değil, bu yüzden "Push\'lu tut" onu push etmedi. {branch2} dalını kontrol edin, sonra bir terminalden push edin.',
+    "{branch} dalının son commit'i bu birleştirme değil, bu yüzden Sürekli push onu push etmedi. {branch2} dalını kontrol edin, sonra bir terminalden push edin.",
   "The remote's {branch} has commits this project's {branch2} doesn't have. Emberline never forces it: pull them in, then the next merge pushes it again.":
     "Uzak depodaki {branch} dalında bu projedeki {branch2} dalında olmayan commit'ler var. Emberline onu asla zorlamaz: onları alın, sonraki birleştirme yeniden push eder.",
   'Remove the user name and token from the URL; Emberline uses the forge account.':
@@ -918,11 +918,11 @@ const tr: Catalog = {
   'The main workspace is not on a branch (detached HEAD).':
     'Ana çalışma alanı bir dalda değil (detached HEAD).',
   'The integration branch must not be {defaultBranch}, the default branch; choose "the default branch" to push it.':
-    'Birleştirme dalı, varsayılan dal olan {defaultBranch} olamaz; onu push etmek için "varsayılan dal" seçeneğini seçin.',
+    'Entegrasyon dalı, varsayılan dal olan {defaultBranch} olamaz; onu push etmek için "varsayılan dal" seçeneğini seçin.',
   'The merge went into {branch}, which is checked out in the main workspace; Keep main pushed pushes only {defaultBranch}.':
-    'Birleştirme, ana çalışma alanında açık olan {branch} dalına yapıldı; "main\'i push\'lu tut" yalnızca {defaultBranch} dalını push eder.',
+    'Birleştirme, ana çalışma alanında açık olan {branch} dalına yapıldı; Sürekli push yalnızca {defaultBranch} dalını push eder.',
   'The merge went into {branch}, which is checked out in the main workspace; Keep pushed pushes only {working}, the working branch.':
-    'Birleştirme, ana çalışma alanında açık olan {branch} dalına yapıldı; "Push\'lu tut" yalnızca çalışma dalı olan {working} dalını push eder.',
+    'Birleştirme, ana çalışma alanında açık olan {branch} dalına yapıldı; Sürekli push yalnızca çalışma dalı olan {working} dalını push eder.',
   'origin has a separate push URL. Emberline pushes only where it reads from; remove remote.origin.pushurl.':
     "origin'in ayrı bir push adresi var. Emberline yalnızca okuduğu yere push eder; remote.origin.pushurl ayarını kaldırın.",
   'origin ({display}) is not the repository connected for this project. Connect it under "Connect an existing repository" first.':

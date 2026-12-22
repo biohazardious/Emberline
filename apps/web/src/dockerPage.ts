@@ -69,7 +69,7 @@ type RunOwner = Extract<DockerProjectOwner, { kind: 'agent' | 'preview' }>;
 
 /** A run's short name: its ticket key, else its title, else "run <id8>". */
 export function runOwnerName(owner: RunOwner): string {
-  return owner.ticketKey ?? owner.runTitle ?? `run ${owner.runId.slice(0, 8)}`;
+  return owner.ticketKey ?? owner.runTitle ?? t('run {id}', { id: owner.runId.slice(0, 8) });
 }
 
 export interface OwnerSummary {

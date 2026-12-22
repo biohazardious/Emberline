@@ -4,7 +4,7 @@ import {
   dockerEngineOffText,
   withHint,
 } from '@emberline/protocol';
-import { t } from './i18n';
+import { t, tServer } from './i18n';
 
 /** The Dashboard's quiet line about the Docker engine sidecar; null when core does not report it. */
 export function dockerEngineLine(docker: DockerEngineStatus | undefined): string | null {
@@ -18,13 +18,13 @@ export function dockerEngineLine(docker: DockerEngineStatus | undefined): string
     docker.error
       ? t('Docker engine: unreachable — {error}', { error: docker.error })
       : t('Docker engine: unreachable'),
-    DOCKER_ENGINE_UNREACHABLE_HINT,
+    tServer(DOCKER_ENGINE_UNREACHABLE_HINT),
   );
 }
 
 /** The Dashboard line's tooltip: why an engine that is not on is off, else what it is. */
 export function dockerEngineTitle(docker: DockerEngineStatus): string {
-  if (!docker.enabled) return dockerEngineOffText(docker);
+  if (!docker.enabled) return tServer(dockerEngineOffText(docker));
   return t(
     'Isolated Docker engine for agents and previews (on by default; EMBERLINE_DOCKER_ENGINE=0 turns it off)',
   );
@@ -35,6 +35,6 @@ export function dockerEngineOffState(docker: DockerEngineStatus): { title: strin
   return {
     title:
       docker.reason === 'switched_off' ? t('The Docker engine is off.') : t('The Docker engine is missing.'),
-    text: dockerEngineOffText(docker),
+    text: tServer(dockerEngineOffText(docker)),
   };
 }

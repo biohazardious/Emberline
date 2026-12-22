@@ -1,7 +1,7 @@
 /** What a run's status says in words; the mark and label beside it are `components/RunStatus`. */
 import { RUN_STATUS_LABELS, type RunStatus } from '@emberline/protocol';
 import { holdLabel } from './attention';
-import { timeAgo } from './time';
+import { timeAgo, timeSince } from './time';
 import { dateLocale, t, tServer } from './i18n';
 
 const DAY_MS = 86_400_000;
@@ -48,7 +48,7 @@ export function statusLine(status: RunStatus, now = Date.now()): string {
     case 'starting':
       return t('Starting');
     case 'running':
-      return t('Working for {replace}', { replace: ago.replace(' ago', '') });
+      return t('Working for {duration}', { duration: timeSince(status.since, now) });
     case 'checks':
       return t('Running its checks');
     case 'slot':

@@ -37,7 +37,7 @@ import {
   parseReferenceUrls,
   type WizardMaterial,
 } from './materials';
-import { t } from '../../i18n';
+import { t, tc } from '../../i18n';
 
 export type WizardSource = 'preset' | 'blank' | 'import_url' | 'import_folder';
 export type StepId = 'start' | 'type' | 'repo' | 'import' | 'stack' | 'factory' | 'summary';
@@ -165,7 +165,7 @@ export function stepsFor(source: WizardSource | null): StepId[] {
 export function stepLabel(step: StepId, source: WizardSource | null): string {
   switch (step) {
     case 'start':
-      return t('Start');
+      return tc('step', 'Start');
     case 'type':
       return t('Type and preset');
     case 'repo':

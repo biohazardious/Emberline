@@ -39,7 +39,7 @@ export function deviceName(userAgent: string = navigator.userAgent): string {
     [/Mac OS X/, 'Mac'],
     [/Linux|CrOS/, 'Linux'],
   ]);
-  return `${browser ?? t('Browser')}${system ? ` on ${system}` : ''}`;
+  return `${browser ?? t('Browser')}${system ? t(' on {system}', { system }) : ''}`;
 }
 
 const base64Url = (data: ArrayBuffer) =>

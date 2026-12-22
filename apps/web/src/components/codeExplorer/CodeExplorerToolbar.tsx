@@ -67,7 +67,7 @@ export function CodeExplorerToolbar({
         icon={<FileCode2 className="icon" aria-hidden />}
         meta={
           <>
-            <HelpHint topic="workspace">
+            <HelpHint topic={t('workspace')}>
               {tx('Workspace path: {workspacePath}', {
                 workspacePath: (
                   <span className="mono">

@@ -41,7 +41,7 @@ export function historyChoices(status: StatusFields): HistoryChoice[] {
   if (status.hasOrigin && main && main !== working && readOnOrigin(status.main))
     choices.push({ ref: `refs/remotes/origin/${main}`, label: `origin/${main}` });
   for (const b of status.backups ?? [])
-    choices.push({ ref: `refs/emberline/backup/${b}`, label: `backup ${b}` });
+    choices.push({ ref: `refs/emberline/backup/${b}`, label: t('backup {name}', { name: b }) });
   return choices;
 }
 

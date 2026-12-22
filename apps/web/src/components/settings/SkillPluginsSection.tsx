@@ -69,7 +69,7 @@ export function SkillPluginsSection({
           <span className="badge mono">
             {t('{activeSkillCount} of {count} on', { activeSkillCount, count: skills.length })}
           </span>
-          <HelpHint topic="skills">
+          <HelpHint topic={t('skills')}>
             {t(
               'Enabled domain skills and coding rules are injected into matching specialist personas on launch.',
             )}

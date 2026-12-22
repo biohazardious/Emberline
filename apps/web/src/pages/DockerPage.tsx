@@ -18,7 +18,7 @@ import {
   ownerSummary,
 } from '../dockerPage';
 import { useApi } from '../hooks/useApi';
-import { t } from '../i18n';
+import { fold, t } from '../i18n';
 
 const GROUP_HEADING: Record<DockerOwnerKind, string> = {
   agent: t('Agents'),
@@ -68,21 +68,21 @@ export function DockerPage({ projects }: { projects?: Project[] }) {
 
   const shown = useMemo(() => data?.projects ?? [], [data]);
   const filteredProjects = useMemo(() => {
-    const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const terms = fold(query.trim()).split(/\s+/).filter(Boolean);
     if (terms.length === 0) return shown;
     return shown.filter((p) => {
       const owner = ownerSummary(p.owner);
-      const haystack = [
-        p.name,
-        p.status,
-        owner.prefix,
-        owner.text ?? '',
-        owner.detail ?? '',
-        dockerProjectLabel(p.projectId, names) ?? '',
-        ...p.containers.map((c) => `${c.name} ${c.service} ${c.image} ${c.state}`),
-      ]
-        .join(' ')
-        .toLowerCase();
+      const haystack = fold(
+        [
+          p.name,
+          p.status,
+          owner.prefix,
+          owner.text ?? '',
+          owner.detail ?? '',
+          dockerProjectLabel(p.projectId, names) ?? '',
+          ...p.containers.map((c) => `${c.name} ${c.service} ${c.image} ${c.state}`),
+        ].join(' '),
+      );
       return terms.every((term) => haystack.includes(term));
     });
   }, [shown, query, names]);

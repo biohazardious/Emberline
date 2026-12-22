@@ -16,7 +16,7 @@ export function builtLine(target: Freshness, now = Date.now()): string {
   if (target.rebuilding) return t('Rebuilding…');
   const build = target.demoBuild;
   if (!build) return target.demoStale ? t('Build not recorded') : t('Not built yet');
-  const from = build.commit ? ` from ${build.commit.slice(0, 7)}` : '';
+  const from = build.commit ? t(' from {commit}', { commit: build.commit.slice(0, 7) }) : '';
   return build.ok
     ? t('Built {timeAgo}{from}', { timeAgo: timeAgo(build.builtAt, now), from })
     : t('Build failed {timeAgo}{from}', { timeAgo: timeAgo(build.builtAt, now), from });

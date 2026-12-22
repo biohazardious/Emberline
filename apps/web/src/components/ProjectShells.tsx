@@ -45,7 +45,7 @@ export function ProjectShells({ projectId }: { projectId: string }) {
       <PageHeader
         title={t('Shells')}
         meta={
-          <HelpHint topic="shells">
+          <HelpHint topic={t('shells')}>
             {t(
               'Shells run beside the agents and survive reloads and restarts. Open Claude to sign in with your subscription.',
             )}

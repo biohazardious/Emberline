@@ -14,7 +14,7 @@ import {
   type ReviewTreeNode,
 } from '../../reviewTree';
 import { viewedState } from '../../reviewComments';
-import { t } from '../../i18n';
+import { t, tc } from '../../i18n';
 
 const ROW_HEIGHT_PX = 30;
 const VIRTUALISE_THRESHOLD = 60;
@@ -339,10 +339,10 @@ export function ReviewFileTree({
 }
 
 const STATUS_WORDS: Record<DiffFile['status'], string> = {
-  added: 'new',
-  untracked: 'new',
-  deleted: 'deleted',
-  renamed: 'renamed',
+  added: tc('file', 'new'),
+  untracked: tc('file', 'new'),
+  deleted: t('deleted'),
+  renamed: t('renamed'),
   modified: '',
 };
 

@@ -17,7 +17,7 @@ import { ico } from './SectionState';
 import './settings/providers/providers.css';
 import { Disclosure } from './ui/Disclosure';
 import { HelpHint } from './ui/HelpHint';
-import { t, tx } from '../i18n';
+import { t, tServer, tx } from '../i18n';
 
 const SDK_ICONS: Record<SdkId, typeof CircuitBoard> = {
   platformio: CircuitBoard,
@@ -112,7 +112,7 @@ export function SdkToolchainPanel({
                     {sdk.installed && sdk.version && (
                       <span className="mono muted sdk-row-meta">{sdk.version}</span>
                     )}
-                    <span className="mono muted sdk-row-meta">{sdk.sizeHint}</span>
+                    <span className="mono muted sdk-row-meta">{tServer(sdk.sizeHint)}</span>
                     <span className={`badge mono provider-status ${statusClass}`}>
                       {sdk.installing ? ico(LoaderCircle, true) : sdk.installed ? ico(Check) : ico(CircleOff)}
                       <span>
@@ -161,7 +161,7 @@ export function SdkToolchainPanel({
                   <div className="sdk-details-body">
                     <p className="muted">{t(sdk.description)}</p>
                     <p className="mono muted">
-                      <code>{sdk.id}</code>, {sdk.sizeHint}
+                      <code>{sdk.id}</code>, {tServer(sdk.sizeHint)}
                       {sdk.version ? `, v${sdk.version}` : ''},{' '}
                       <code>{t('emberline-sdk install {id}', { id: sdk.id })}</code>
                     </p>

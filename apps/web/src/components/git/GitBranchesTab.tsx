@@ -9,14 +9,14 @@ import { SectionState } from '../SectionState';
 import { HelpHint } from '../ui';
 import { GitDiffView } from './GitDiffView';
 import { GitProblemBanner, type Problem, problemOf } from './GitStatusStrip';
-import { t, tx } from '../../i18n';
+import { t, tc, tx } from '../../i18n';
 
 const KIND_LABEL: Record<GitBranch['kind'], string> = {
-  working: 'working',
+  working: tc('branch', 'working'),
   main: 'main',
-  person: 'yours',
-  run: 'run',
-  backup: 'backup',
+  person: tc('branch', 'yours'),
+  run: tc('branch', 'run'),
+  backup: tc('branch', 'backup'),
   origin: t('on origin'),
 };
 
@@ -399,7 +399,7 @@ export function GitBranchesTab({ projectId, status }: { projectId: string; statu
         <section aria-label={t('Backups')}>
           <div className="git-backups-head">
             <h3>{t('Backups')}</h3>
-            <HelpHint topic="backups">
+            <HelpHint topic={t('backups')}>
               {t('Saved branch tips kept before Match origin resets a branch to origin.')}
             </HelpHint>
           </div>
