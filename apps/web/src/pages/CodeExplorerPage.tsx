@@ -260,6 +260,13 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
     }
   };
 
+  // Whoever wrote the text chose the address, so a file that is not there leaves the open one in place.
+  const openLinkedFile = (path: string) => {
+    const entries = fileList.data?.entries ?? [];
+    if (entries.some((f: WorkspaceFileEntry) => f.kind === 'file' && f.path === path)) showFile(path);
+    else setError(t('There is no file {path} here.', { path }));
+  };
+
   const toggleDir = (dirPath: string) => {
     setCollapsedDirs((prev) => {
       const next = new Set(prev);
@@ -343,6 +350,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
             if (fileOpen) openFileParam(path);
           }}
           onCloseTab={closeTab}
+          onOpenLinkedFile={openLinkedFile}
           onChangeActiveContent={(nextVal) => {
             if (!activeTab) return;
             setTabs((prev) => prev.map((t) => (t.path === activeTab.path ? { ...t, content: nextVal } : t)));

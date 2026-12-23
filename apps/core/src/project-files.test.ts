@@ -38,6 +38,33 @@ describe('project file download', () => {
   });
 });
 
+describe('inline files', () => {
+  it('leaves only a PDF outside the sandbox, for the browser to read it', async () => {
+    const dir = path.join(t.dir, 'p1');
+    mkdirSync(dir, { recursive: true });
+    t.db
+      .insert(projects)
+      .values({ id: 'p1', name: 'p1', slug: 'p1', path: dir, createdAt: new Date() })
+      .run();
+    const get = async (name: string, inline: boolean) => {
+      writeFileSync(path.join(dir, name), '<script>1</script>');
+      const res = await t.app.inject({
+        method: 'GET',
+        url: `/api/projects/p1/files/download?path=${name}${inline ? '&inline=1' : ''}`,
+        headers: { cookie },
+      });
+      expect(res.headers['x-content-type-options']).toBe('nosniff');
+      return res.headers;
+    };
+    const pdf = await get('a.pdf', true);
+    expect(pdf['content-type']).toBe('application/pdf');
+    expect(pdf['content-security-policy']).toBe("frame-ancestors 'self'");
+    expect((await get('a.pdf', false))['content-security-policy']).toMatch(/^sandbox /);
+    for (const name of ['a.html', 'a.svg', 'a.pdf.html', 'a.bin'])
+      expect((await get(name, true))['content-security-policy'], name).toMatch(/^sandbox /);
+  });
+});
+
 describe('the explorer never writes .emberline/worktree.yml', () => {
   const REFUSED = {
     error: 'worktree_config_edit_in_settings',

@@ -330,8 +330,43 @@
 .code-stage-preview {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  overflow: auto;
   padding: 20px 24px;
+}
+
+.code-stage-preview-note {
+  margin: 0;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.code-stage-preview-frame {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+}
+
+/* Pages and drawings are made for white paper, whatever the theme around them. */
+.code-stage-preview-paper {
+  background: white;
+  color-scheme: light;
+}
+
+.code-stage-table {
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.code-stage-table :is(th, td) {
+  min-width: 48px;
+  max-width: 420px;
+  padding: 6px 12px 6px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
 }
 
 /* A document, unlike an agent's message, needs its levels told apart (h3 is its "# Title"). */
@@ -478,8 +513,8 @@
 
   /* The switch has a row of its own, so that Discard, Download and Save share the next one. */
   .code-stage-actions {
+    flex: 1 1 100%;
     flex-wrap: wrap;
-    flex-shrink: 1;
   }
 
   .code-stage-actions .segmented {

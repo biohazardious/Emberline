@@ -9,6 +9,8 @@ export type Inline =
   | { type: 'code'; text: string }
   | { type: 'strong' | 'em' | 'del'; children: Inline[] }
   | { type: 'link'; href: string; children: Inline[] }
+  /** An address without a scheme: a file beside the text, or a heading in it. Never put it in an `href`. */
+  | { type: 'local'; address: string; children: Inline[] }
   | { type: 'break' };
 
 export type Block =
@@ -38,6 +40,12 @@ const WORD = /[\p{L}\p{N}]/u;
 export function safeHref(raw: string): string | null {
   const url = raw.trim();
   return /^(https?:\/\/|mailto:)[^\s<>"'`]+$/i.test(url) ? url : null;
+}
+
+/** The address when it can only mean a place in the project the text belongs to, else null. */
+function localAddress(raw: string): string | null {
+  const address = raw.trim();
+  return /^(?![a-z][\w+.-]*:|\/\/)[^\s<>"'`\\]+$/i.test(address) ? address : null;
 }
 
 const indentOf = (line: string) => line.length - line.trimStart().length;
@@ -256,8 +264,12 @@ export function inline(source: string, depth = 0): Inline[] {
       const link = depth < MAX_DEPTH ? linkAt(source, ch === '!' ? i + 1 : i) : null;
       if (link) {
         const children: Inline[] =
-          ch === '!' ? [{ type: 'text', text: link.label || link.href }] : inline(link.label, depth + 1);
-        add({ type: 'link', href: link.href, children });
+          ch === '!' ? [{ type: 'text', text: link.label || link.to }] : inline(link.label, depth + 1);
+        add(
+          link.local
+            ? { type: 'local', address: link.to, children }
+            : { type: 'link', href: link.to, children },
+        );
         i = link.end;
         continue;
       }
@@ -293,15 +305,20 @@ function closingTicks(text: string, count: number): number {
   return -1;
 }
 
-function linkAt(source: string, open: number): { label: string; href: string; end: number } | null {
+function linkAt(
+  source: string,
+  open: number,
+): { label: string; to: string; local: boolean; end: number } | null {
   const ahead = source.slice(open + 1, open + REACH);
   const middle = ahead.indexOf('](');
   if (middle < 0) return null;
   const close = ahead.indexOf(')', middle);
   if (close < 0) return null;
-  const href = safeHref(ahead.slice(middle + 2, close).replace(/(?<!\s)\s+"[^"]*"$/, ''));
+  const address = ahead.slice(middle + 2, close).replace(/(?<!\s)\s+"[^"]*"$/, '');
+  const href = safeHref(address);
+  const to = href ?? localAddress(address);
   const label = ahead.slice(0, middle);
-  return href && !label.includes('[') ? { label, href, end: open + close + 2 } : null;
+  return to && !label.includes('[') ? { label, to, local: !href, end: open + close + 2 } : null;
 }
 
 function markAt(

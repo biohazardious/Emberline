@@ -32,10 +32,19 @@
   margin: 4px 0;
 }
 
-.markdown a {
+.markdown :is(a, .markdown-local-link) {
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.markdown-local-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
 }
 
 .markdown code {

@@ -1,7 +1,25 @@
-import { createElement, Fragment, memo, type ReactNode, useMemo } from 'react';
+import { createContext, createElement, Fragment, memo, type ReactNode, useContext, useMemo } from 'react';
 import { type Block, type Inline, parseMarkdown } from '../markdown';
 import './markdown.css';
 import { t } from '../i18n';
+
+/** Opens a file or heading that the Markdown names by a relative address; without it, that stays text. */
+export const OpenLocalAddress = createContext<((address: string) => void) | null>(null);
+
+function LocalLink({ address, children }: { address: string; children: ReactNode }) {
+  const open = useContext(OpenLocalAddress);
+  if (!open)
+    return (
+      <>
+        [{children}]({address})
+      </>
+    );
+  return (
+    <button type="button" className="markdown-local-link" title={address} onClick={() => open(address)}>
+      {children}
+    </button>
+  );
+}
 
 const inlineNodes = (nodes: Inline[]): ReactNode =>
   nodes.map((n, i) => <Fragment key={i}>{inlineNode(n)}</Fragment>);
@@ -14,6 +32,8 @@ function inlineNode(n: Inline): ReactNode {
       return <code>{n.text}</code>;
     case 'break':
       return <br />;
+    case 'local':
+      return <LocalLink address={n.address}>{inlineNodes(n.children)}</LocalLink>;
     case 'link':
       return (
         <a href={n.href} title={n.href} target="_blank" rel="noopener noreferrer nofollow">

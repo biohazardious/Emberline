@@ -201,6 +201,15 @@ const tr: Catalog = {
   Preview: 'Önizleme',
   'How to show the file': 'Dosyanın gösterimi',
   'This file is empty.': 'Bu dosya boş.',
+  'Preview of {path}': '{path} önizlemesi',
+  'Scripts and anything from the internet are left out. <link>Preview</link> runs the whole app.':
+    "Script'ler ve internetten gelen her şey dışarıda bırakılır. Uygulamanın tamamını <link>Önizleme</link> çalıştırır.",
+  'This file is not a drawing the browser can show.':
+    'Bu dosya, tarayıcının gösterebileceği bir çizim değil.',
+  'This file is too large for a preview.': 'Bu dosya önizleme için çok büyük.',
+  'There is no file {path} here.': 'Burada {path} diye bir dosya yok.',
+  'The first {shown} of {total} columns.': '{total} sütunun ilk {shown} sütunu.',
+  'The first {shown} of {total} rows.': '{total} satırın ilk {shown} satırı.',
   'demo live': 'demo canlı',
   Builds: 'Derlemeler',
   'outputs artifacts': 'çıktılar dosyalar',

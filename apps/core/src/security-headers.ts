@@ -140,6 +140,13 @@ export function appCsp(hostHeader: string | undefined, ports: CoreConfig['previe
 export const UNTRUSTED_CONTENT_CSP =
   'sandbox allow-scripts allow-forms allow-modals allow-popups allow-downloads allow-pointer-lock';
 
+/**
+ * For a PDF shown inline: Chrome refuses to open its PDF reader in a sandboxed document. The reader
+ * keeps the file away from Emberline's origin itself, and with `nosniff` the bytes are never read as
+ * anything but a PDF. Only for a response whose content type is `application/pdf`.
+ */
+export const INLINE_PDF_CSP = "frame-ancestors 'self'";
+
 export function installSecurityHeaders(app: FastifyInstance, ports: CoreConfig['previewPorts']): void {
   // With EMBERLINE_PREVIEW_HOST every page gets the same policy, and core's start says so already.
   let toldTooLong = false;

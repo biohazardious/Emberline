@@ -2,6 +2,7 @@ import { isWorktreeYmlPath } from '@emberline/protocol';
 import { ArrowLeft, Download, Package, Save, Trash2, Undo2, X } from 'lucide-react';
 import { type MouseEvent, useMemo, useState } from 'react';
 import { Link } from 'wouter';
+import { isPdf, textPreviewKind } from '../../filePreview';
 import { monacoTheme } from '../../monaco';
 import { WORKTREE_EDIT_PARAM, worktreeYmlExplorerNote } from '../../projectSettings';
 import { ErrorBoundary, ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
@@ -15,7 +16,7 @@ import {
   getFileDownloadUrl,
   type OpenTab,
 } from './fileTypes';
-import { MarkdownPreview } from './MarkdownPreview';
+import { FilePreview, PdfPreview } from './FilePreview';
 import { t, tx } from '../../i18n';
 
 export function CodeExplorerStage({
@@ -28,6 +29,7 @@ export function CodeExplorerStage({
   onBack,
   onSelectTab,
   onCloseTab,
+  onOpenLinkedFile,
   onChangeActiveContent,
   onRevertActiveFile,
   saving,
@@ -47,6 +49,8 @@ export function CodeExplorerStage({
   onBack?: () => void;
   onSelectTab: (path: string) => void;
   onCloseTab: (path: string, e: MouseEvent) => void;
+  /** A preview links to this file of the workspace. */
+  onOpenLinkedFile: (path: string) => void;
   onChangeActiveContent: (nextVal: string) => void;
   onRevertActiveFile?: () => void;
   saving: boolean;
@@ -60,12 +64,11 @@ export function CodeExplorerStage({
     () => (activeTab ? describeFileType(activeTab.path) : null),
     [activeTab],
   );
-  // One choice for every Markdown file, so that reading on from tab to tab stays in the preview.
-  const [markdownView, setMarkdownView] = useState<'code' | 'preview'>('code');
-  const isMarkdown = Boolean(
-    activeTab && !activeTab.binary && !activeTab.error && detectLanguage(activeTab.path) === 'markdown',
-  );
-  const previewing = isMarkdown && markdownView === 'preview';
+  // One choice for every file with a preview, so that reading on from tab to tab stays in it.
+  const [view, setView] = useState<'code' | 'preview'>('code');
+  const previewKind =
+    activeTab && !activeTab.binary && !activeTab.error ? textPreviewKind(activeTab.path) : null;
+  const previewing = previewKind !== null && view === 'preview';
   const worktreeNote =
     activeTab && isWorktreeYmlPath(activeTab.path) ? worktreeYmlExplorerNote(targetId) : null;
   const activeDirty = Boolean(activeTab && !activeTab.binary && activeTab.content !== activeTab.savedContent);
@@ -139,7 +142,7 @@ export function CodeExplorerStage({
           </div>
 
           <div className="code-stage-actions">
-            {isMarkdown && (
+            {previewKind && (
               <div className="segmented" role="radiogroup" aria-label={t('How to show the file')}>
                 {(
                   [
@@ -151,9 +154,9 @@ export function CodeExplorerStage({
                     key={id}
                     type="button"
                     role="radio"
-                    aria-checked={markdownView === id}
-                    className={markdownView === id ? 'active' : undefined}
-                    onClick={() => setMarkdownView(id)}
+                    aria-checked={view === id}
+                    className={view === id ? 'active' : undefined}
+                    onClick={() => setView(id)}
                   >
                     {label}
                   </button>
@@ -209,6 +212,13 @@ export function CodeExplorerStage({
                 onRetry={onRetryActiveFile ? () => onRetryActiveFile(activeTab.path) : undefined}
               />
             </div>
+          ) : activeTab.binary && isPdf(activeTab.path) && navigator.pdfViewerEnabled ? (
+            <PdfPreview
+              key={`${targetId}:${activeTab.path}`}
+              projectId={projectId}
+              targetId={targetId}
+              path={activeTab.path}
+            />
           ) : activeTab.binary ? (
             <div className="code-stage-binary-wrap">
               <div className="panel code-stage-binary-card">
@@ -229,7 +239,8 @@ export function CodeExplorerStage({
                   <span className="badge mono">{formatBytes(activeTab.sizeBytes)}</span>
                 </div>
 
-                {activeFileDescriptor?.previewKind === 'image' && (
+                {/* An SVG too large for its preview is not drawn here either: it could freeze the page. */}
+                {activeFileDescriptor?.previewKind === 'image' && !textPreviewKind(activeTab.path) && (
                   <div className="code-stage-media-box">
                     <img
                       src={getFileDownloadUrl(projectId, targetId, activeTab.path, true)}
@@ -289,7 +300,17 @@ export function CodeExplorerStage({
                   </Link>
                 </p>
               )}
-              {previewing && <MarkdownPreview key={activeTab.path} content={activeTab.content} />}
+              {previewing && (
+                <FilePreview
+                  key={`${targetId}:${activeTab.path}`}
+                  kind={previewKind}
+                  projectId={projectId}
+                  targetId={targetId}
+                  path={activeTab.path}
+                  content={activeTab.content}
+                  onOpenFile={onOpenLinkedFile}
+                />
+              )}
               {/* Only hidden behind a preview: the editor keeps its undo history, cursor and scroll. */}
               <div className="code-stage-editor-wrap" hidden={previewing}>
                 <ErrorBoundary resetKey={`${targetId}:${activeTab.path}`} compact>
