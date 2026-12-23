@@ -23,6 +23,7 @@ const SETTINGS: NotificationSettingsView = {
   onRunFinished: false,
   onGitEvents: true,
   baseUrl: '',
+  quietHours: { enabled: false, from: '22:00', to: '08:00', timeZone: 'UTC' },
 };
 
 /** A browser that can subscribe, with the parts of its service worker the page uses. */
@@ -168,6 +169,36 @@ describe('notifications settings', () => {
     expect(control(root, 'A usage limit is over')).toBeNull();
     await click(getButton('More events', root));
     expect(control(root, 'A usage limit is over')).toBeTruthy();
+  });
+});
+
+describe('quiet hours', () => {
+  const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const quietHours = { enabled: true, from: '22:00', to: '08:00', timeZone: here };
+  const time = (root: Element, n: number) =>
+    root.querySelectorAll<HTMLInputElement>('input[type="time"]')[n]!;
+
+  it("start in this browser's time zone and save a time when the field is left", async () => {
+    settings.quietHours = { ...quietHours, enabled: false, timeZone: 'Asia/Tokyo' };
+    const root = await open();
+    expect(time(root, 0)).toBeUndefined();
+    await click(control(root, 'Quiet hours')!);
+    await waitFor(() => expect(time(root, 0)?.value).toBe('22:00'));
+    expect(root.textContent).toContain(`Time zone: ${here}`);
+    await typeInto(time(root, 1), '07:30');
+    expect(sent).toHaveLength(1);
+    time(root, 1).dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent.map((s) => s.body)).toEqual([{ quietHours }, { quietHours: { ...quietHours, to: '07:30' } }]);
+  });
+
+  it('offer the time zone of this browser when it is another one', async () => {
+    settings.quietHours = { ...quietHours, timeZone: 'Asia/Tokyo' };
+    const root = await open();
+    expect(root.textContent).toContain('Time zone: Asia/Tokyo');
+    await click(getButton(`Use ${here}`, root));
+    await waitFor(() => expect(queryButton(`Use ${here}`, root)).toBeNull());
+    expect(sent[0]!.body).toEqual({ quietHours });
   });
 });
 

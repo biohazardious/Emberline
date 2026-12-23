@@ -1814,6 +1814,12 @@ const tr: Catalog = {
   'An agent needs you': 'Bir ajanın size ihtiyacı var',
   'It asks a question, wants a permission, failed or stopped moving.':
     'Soru soruyor, izin istiyor, başarısız oldu ya da ilerlemeyi bıraktı.',
+  'Quiet hours': 'Sessiz saatler',
+  'Holds messages back, then sends one.': 'Mesajları bekletir, sonra tek mesaj gönderir.',
+  'Time zone: {timeZone}': 'Saat dilimi: {timeZone}',
+  From: 'Başlangıç',
+  Until: 'Bitiş',
+  'Use {timeZone}': '{timeZone} kullan',
   'Work is ready to review': 'İş incelemeye hazır',
   'An agent finished and its changes wait for you.': 'Bir ajan bitirdi ve değişiklikleri sizi bekliyor.',
   'More events': 'Diğer olaylar',
@@ -2055,6 +2061,7 @@ const tr: Catalog = {
   Notifications: 'Bildirimler',
   'web push desktop phone alert device': 'web push masaüstü telefon uyarı cihaz',
   'phone push alert discord slack notify webhooks': 'telefon push uyarı discord slack bildir webhook',
+  'night silence mute do not disturb sleep time zone': 'gece sessizlik sustur rahatsız etme uyku saat dilimi',
   'events needs you ready to review usage limit git':
     'olaylar sizi bekliyor incelemeye hazır kullanım limiti git',
   'Checks and limits': 'Kontroller ve sınırlar',

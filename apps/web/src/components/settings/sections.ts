@@ -122,6 +122,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
       { label: t('Notify this browser'), also: t('web push desktop phone alert device') },
       { label: t('ntfy or webhook'), also: t('phone push alert discord slack notify webhooks') },
       { label: t('Tell me when'), also: t('events needs you ready to review usage limit git') },
+      { label: t('Quiet hours'), also: t('night silence mute do not disturb sleep time zone') },
     ],
   },
   {

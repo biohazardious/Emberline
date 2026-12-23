@@ -917,6 +917,11 @@ const tr: Catalog = {
   '{name} API key ({pool})': '{name} API anahtarı ({pool})',
   '{name} AI credits (all models)': '{name} AI kredileri (tüm modeller)',
   '{name} AI credits ({pool})': '{name} AI kredileri ({pool})',
+  '{n} notifications from your quiet hours': 'Sessiz saatlerinizden {n} bildirim',
+  'a time must look like 22:00': 'saat 22:00 biçiminde olmalı',
+  'unknown time zone': 'bilinmeyen saat dilimi',
+  'quiet hours must end at another time than they start':
+    'sessiz saatlerin bitişi başlangıcından farklı bir saat olmalı',
   'invalid notification settings': 'bildirim ayarları geçersiz',
   'notification URL is required when notifications are enabled':
     'bildirimler açıkken bildirim adresi gerekir',

@@ -149,6 +149,7 @@ const notificationsFixture: NotificationSettingsView = {
   onRunFinished: false,
   onGitEvents: true,
   baseUrl: '',
+  quietHours: { enabled: false, from: '22:00', to: '08:00', timeZone: 'UTC' },
 };
 
 const sshKeyFixture: SshKeyPublic = {

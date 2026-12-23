@@ -293,7 +293,28 @@
   max-width: 480px;
 }
 
+.quiet-hours {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.quiet-hours-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.quiet-hours-field .input {
+  width: 128px;
+}
+
 @media (max-width: 640px) {
+  .quiet-hours-field span {
+    min-width: 72px;
+  }
+
   .settings-content
     :is(
       .settings-group,

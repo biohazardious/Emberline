@@ -231,6 +231,7 @@ Emberline works at phone width and can be installed as an app from the browser's
 
 - **Over HTTPS:** turn on **Settings → Notifications → Notify this browser** on each device. On an iPhone, add Emberline to the Home Screen first and do it in the installed app. Messages are encrypted for that browser and pass through its maker's push service (Google, Mozilla or Apple).
 - **Over plain HTTP:** use [ntfy](https://ntfy.sh) on the same page. Enter Emberline's own address there too, so that tapping a message opens the run.
+- **At night:** set **Quiet hours** on the same page. What still matters when they end comes in one message.
 
 ## Desktop, mobile and embedded projects
 

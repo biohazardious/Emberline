@@ -7,6 +7,7 @@ import { Disclosure } from '../ui/Disclosure';
 import { SettingsGroup, SwitchRow } from './fields';
 import { MessageAddress } from './notifications/MessageAddress';
 import { PushDevicesGroup } from './notifications/PushDevicesGroup';
+import { QuietHoursRows } from './notifications/QuietHoursRows';
 import { t } from '../../i18n';
 
 /** Where Emberline reaches you while it is closed, and about what. */
@@ -77,6 +78,7 @@ export function NotificationsSection() {
             {...event('onGitEvents')}
           />
         </Disclosure>
+        <QuietHoursRows settings={settings} save={save} />
       </SettingsGroup>
       {error && (
         <p className="form-error" role="alert">

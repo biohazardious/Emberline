@@ -6,6 +6,7 @@ import { type Db, openDb } from './db/index.js';
 import { notificationLog, runEvents } from './db/schema.js';
 import { updateFactorySettings } from './factory/settings.js';
 import { PresenceRegistry } from './notifications/presence.js';
+import { isQuiet } from './notifications/quiet-hours.js';
 import { NotificationService, type NotificationServiceOptions } from './notifications/service.js';
 import { computeStatus, NO_STATUS_FACTS, type StatusFacts } from './runs/status.js';
 
@@ -35,6 +36,7 @@ describe('NotificationService.dispatch', () => {
         onRunFinished: true,
         onGitEvents: true,
         baseUrl: '',
+        quietHours: { enabled: false, from: '22:00', to: '08:00', timeZone: 'UTC' },
       };
       const title = 'Claude quota limit reached — dispatch paused 🔥';
       const result = await service.dispatch(cfg, { event: 'rate_limited', title, body: 'body' });
@@ -61,6 +63,7 @@ const CFG: NotificationSettings = {
   onRunFinished: true,
   onGitEvents: true,
   baseUrl: '',
+  quietHours: { enabled: false, from: '22:00', to: '08:00', timeZone: 'UTC' },
 };
 
 type Attention = { reason: string; detail: string | null; since: string; occurrence: string };
@@ -463,6 +466,200 @@ describe('NotificationService run events', () => {
   });
 });
 
+describe('quiet hours', () => {
+  const quietHours = { enabled: true, from: '22:00', to: '08:00', timeZone: 'Europe/Istanbul' };
+  /** 23:30 in Istanbul. */
+  const NIGHT = Date.parse('2026-10-18T20:30:00Z');
+  /** 08:00 in Istanbul. */
+  const MORNING = Date.parse('2026-10-19T05:00:00Z');
+  const question = (id: string, n: number) =>
+    run(
+      'waiting_input',
+      'Notification',
+      { ...att('question', n, null, id), since: '2026-10-18T20:30:00Z' },
+      { id, title: id },
+    );
+
+  async function night(options: NotificationServiceOptions = {}, db?: Db) {
+    let now = NIGHT;
+    const h = await harness({ quietHours }, { now: () => now, ...options }, db);
+    // The real getRun answers with the status; the fake one only with what was emitted.
+    const runs = h.runs as unknown as { getRun: (id: string) => unknown; attentionOf: (r: never) => unknown };
+    const raw = runs.getRun;
+    runs.getRun = (id) => runs.attentionOf(raw(id) as never);
+    return { ...h, at: (time: number) => (now = time) };
+  }
+
+  it.each([
+    ['22:00', '08:00', '18:59', false],
+    ['22:00', '08:00', '19:00', true],
+    ['22:00', '08:00', '04:59', true],
+    ['22:00', '08:00', '05:00', false],
+    ['12:00', '13:30', '09:00', true],
+    ['12:00', '13:30', '10:30', false],
+  ])('%s to %s in Istanbul covers %s UTC: %s', (from, to, utc, quiet) => {
+    expect(isQuiet({ ...quietHours, from, to }, Date.parse(`2026-10-18T${utc}:00Z`))).toBe(quiet);
+    expect(isQuiet({ ...quietHours, from, to, enabled: false }, Date.parse(`2026-10-18T${utc}:00Z`))).toBe(
+      false,
+    );
+  });
+
+  it('keeps a page back and sends it as it is when they end, once', async () => {
+    const h = await night();
+    h.runs.emit('run', question('r1', 5), true);
+    h.runs.emit('run', question('r1', 5), true);
+    await h.flush();
+    h.service.releaseHeld();
+    await h.flush();
+    expect(h.sent).toEqual([]);
+    expect(h.db.select().from(notificationLog).get()?.outcome).toBe('held');
+    h.at(MORNING);
+    h.service.releaseHeld();
+    h.service.releaseHeld();
+    await h.flush();
+    expect(h.sent.map((m) => [m.event, m.title])).toEqual([['waiting_input', 'Needs you: r1']]);
+    expect(h.db.select().from(notificationLog).get()?.outcome).toBe('sent');
+  });
+
+  it('sums up several, what needs a person first, after a restart too and in the chosen language', async () => {
+    const before = await night();
+    before.service.notifyProject('p1', 'p1:release:1', {
+      event: 'release_finished',
+      title: 'Release v1 finished',
+      body: 'x',
+    });
+    for (let i = 1; i <= 6; i++) before.runs.emit('run', question(`r${i}`, i), true);
+    await before.flush();
+    const h = await night({}, before.db);
+    for (let i = 1; i <= 6; i++) h.current.set(`r${i}`, question(`r${i}`, i));
+    updateFactorySettings(h.db, { language: 'tr' });
+    h.at(MORNING);
+    h.service.releaseHeld();
+    await h.flush();
+    expect(h.sent).toEqual([
+      {
+        event: 'quiet_hours_over',
+        title: 'Sessiz saatlerinizden 7 bildirim',
+        body: [1, 2, 3, 4, 5].map((i) => `Sizi bekliyor: r${i}`).join('\n') + '\nve 2 tane daha',
+        priority: 'high',
+      },
+    ]);
+  });
+
+  it('leaves out what no longer holds: answered, seen, switched off, open on a screen', async () => {
+    const presence = new PresenceRegistry();
+    const h = await night({ presence });
+    h.runs.emit('run', question('answered', 1), true);
+    h.runs.emit('run', question('open', 2), true);
+    h.runs.emit(
+      'run',
+      run('done', 'Stop', null, { id: 'seen', stateChangedAt: '2026-10-18T20:30:00Z' }),
+      true,
+    );
+    h.service.notifyProject('p1', 'p1:pull', { event: 'git_pull_stopped', title: 'Pull', body: 'x' });
+    await h.flush();
+    h.runs.emit('run', run('working', 'PreToolUse', null, { id: 'answered' }), true);
+    h.facts({ seenAt: new Date('2026-10-18T21:00:00Z') });
+    h.set({ onGitEvents: false });
+    presence.set(Symbol('tab'), { visible: true, runId: 'open' });
+    h.at(MORNING);
+    h.service.releaseHeld();
+    await h.flush();
+    expect(h.sent).toEqual([]);
+    expect(
+      new Set(
+        h.db
+          .select()
+          .from(notificationLog)
+          .all()
+          .map((r) => r.outcome),
+      ),
+    ).toEqual(new Set(['suppressed']));
+  });
+
+  it('sends what it kept back when they are turned off', async () => {
+    const h = await night();
+    h.runs.emit('run', question('r1', 5), true);
+    await h.flush();
+    h.set({ quietHours: { ...quietHours, enabled: false } });
+    h.service.releaseHeld();
+    await h.flush();
+    expect(h.sent).toHaveLength(1);
+  });
+
+  it('does not retry a failed page into them', async () => {
+    vi.useFakeTimers();
+    const h = await night();
+    h.at(NIGHT - 90 * 60_000 - 1_000);
+    h.failSends(false);
+    h.runs.emit('run', question('r1', 5), true);
+    await vi.advanceTimersByTimeAsync(0);
+    h.at(NIGHT);
+    h.failSends(true);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(h.sent).toHaveLength(1);
+    h.at(MORNING);
+    h.service.releaseHeld();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.sent).toHaveLength(2);
+  });
+
+  it('says a usage limit only when it still stands', async () => {
+    const { EventEmitter } = await import('node:events');
+    const base = { maxConcurrentRuns: 2, busy: 0, queued: 0, rateLimited: 0 };
+    const lane = (id: string, agent: string) => ({
+      id,
+      agent,
+      credential: 'login',
+      pool: '*',
+      exhaustedAt: '2026-10-18T20:30:00.000Z',
+      resetsAt: null,
+      resumeAt: '2026-10-19T06:00:00.000Z',
+      resetSource: 'hook' as const,
+      message: null,
+      resumedAt: null,
+    });
+    const before = lane('w0', 'claude');
+    const scheduler = Object.assign(new EventEmitter(), { state: () => ({ ...base, windows: [before] }) });
+    let now = NIGHT;
+    const service = new NotificationService(openDb(':memory:').db, undefined, scheduler as never, {
+      now: () => now,
+    });
+    service.getSettings = () => ({ ...CFG, onRateLimited: true, onQuotaResumed: true, quietHours });
+    const sent: string[] = [];
+    service.dispatch = async (_cfg, msg) => {
+      sent.push(`${msg.title}: ${msg.body}`);
+      return { ok: true, status: 200, error: null };
+    };
+    // Claude's older limit ends; Antigravity's comes and goes; Codex's stays.
+    scheduler.emit('state', { ...base, windows: [before, lane('w1', 'antigravity'), lane('w2', 'codex')] });
+    scheduler.emit('state', { ...base, windows: [lane('w2', 'codex')] });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(sent).toEqual([]);
+    now = MORNING;
+    service.releaseHeld();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(sent).toEqual([
+      '2 notifications from your quiet hours: Claude (all models) quota is back\nCodex (all models) quota reached',
+    ]);
+  });
+
+  it('are off by default, are checked, and do not stop a test message', async () => {
+    const service = new NotificationService(openDb(':memory:').db, undefined, undefined, {
+      now: () => NIGHT,
+    });
+    expect(service.getSettings().quietHours.enabled).toBe(false);
+    for (const wrong of [{ timeZone: 'Nowhere/City' }, { from: '24:00' }, { to: '22:00' }])
+      expect(() => service.updateSettings({ quietHours: { ...quietHours, ...wrong } })).toThrow();
+    service.updateSettings({ quietHours, url: 'https://ntfy.sh/abc', enabled: true });
+    expect(service.getSettings().quietHours).toEqual(quietHours);
+    const sent = vi.fn(async () => ({ ok: true, status: 200, error: null }));
+    service.dispatch = sent;
+    await service.sendTest();
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('NotificationService factory pause', () => {
   it('pages when a factory chain pauses, once per pause, under the "waiting on you" switch', async () => {
     const h = await harness({ onRunFinished: false });
@@ -526,6 +723,7 @@ describe('NotificationService quota lanes', () => {
         onRunFinished: true,
         onGitEvents: true,
         baseUrl: '',
+        quietHours: { enabled: false, from: '22:00', to: '08:00', timeZone: 'UTC' },
       }) satisfies NotificationSettings;
     service.dispatch = async (_cfg, msg) => {
       sent.push({ event: msg.event, title: msg.title, body: msg.body });
@@ -591,6 +789,7 @@ describe('NotificationService quota lanes', () => {
         onRunFinished: true,
         onGitEvents: true,
         baseUrl: '',
+        quietHours: { enabled: false, from: '22:00', to: '08:00', timeZone: 'UTC' },
       }) satisfies NotificationSettings;
     service.dispatch = async (_cfg, msg) => {
       sent.push(msg.title);
@@ -643,7 +842,9 @@ describe('NotificationService on a real RunService', () => {
         .insert(runEvents)
         .values({ runId: 'run-int', ts: now, source: 'hook', type: 'Stop', state: 'done', payload: null })
         .run();
-      const service = new NotificationService(t.db, t.runs);
+      const service = new NotificationService(t.db, t.runs, undefined, {
+        now: () => new Date().setUTCHours(0, 1, 0, 0),
+      });
       service.getSettings = () => ({ ...CFG, onRunFinished: false });
       const sent: { body: string }[] = [];
       service.dispatch = async (_cfg, msg) => {
@@ -657,6 +858,20 @@ describe('NotificationService on a real RunService', () => {
       t.runs.note('run-int', 'completion_nudged', {});
       await new Promise((resolve) => setImmediate(resolve));
       expect(sent).toHaveLength(1);
+      // The next one falls into quiet hours: it goes when they are over, as the run still waits.
+      const quiet = (enabled: boolean) => () => ({
+        ...CFG,
+        quietHours: { enabled, from: '00:00', to: '23:59', timeZone: 'UTC' },
+      });
+      service.getSettings = quiet(true);
+      t.runs.note('run-int', 'completion_blocked', { blockers: ['Which store?'] });
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(sent).toHaveLength(1);
+      service.getSettings = quiet(false);
+      service.releaseHeld();
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(sent).toHaveLength(2);
+      expect(sent[1]!.body).toContain('Which store?');
       service.stop();
     } finally {
       await t.close();

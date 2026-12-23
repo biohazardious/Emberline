@@ -25,6 +25,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **Code → Browser → Send keys** has a small keyboard with Del, Home, End, the arrows, Shift, Ctrl and Alt. Shift, Ctrl and Alt stay down for the next key, so Ctrl and then A selects everything.
 - `EMBERLINE_INSTANCE_NAME` gives an install a short name, such as `Test`, shown beside the logo, on the sign-in page, on a phone's bottom bar and in the browser tab. Two installs on one address no longer sign each other out when one of them has a name.
 - **Code → Files** shows Markdown, HTML, SVG and CSV or TSV files as code or as a **Preview**. Unsaved edits show in the preview and stay when you switch back, and a link in a Markdown file opens the project file it names. A PDF has **Open in new tab**, for the browser's own reader. The files can come from anyone, so nothing in them runs: an HTML page shows without its scripts and without anything from the internet, but with its stylesheets and pictures from the project. The **Preview** tab still runs the whole app.
+- **Settings → Notifications → Quiet hours** sends nothing between two times of the day, in the time zone of the browser that turned them on. When they end you get one message with what still matters: a question answered meanwhile, or a run you have seen, is left out.
 
 ### Changed
 

@@ -1,4 +1,5 @@
 import {
+  DEFAULT_QUIET_HOURS,
   type NotificationSettings,
   NotificationSettings as NotificationSettingsSchema,
   type QuotaWindow,
@@ -19,6 +20,7 @@ import { minutesOf, type RunService, STALL_WATCHDOG_MS, WAITING_INPUT_TIMEOUT_MS
 import type { Scheduler } from '../scheduler/service.js';
 import type { PresenceRegistry } from './presence.js';
 import { PushDevices } from './push-devices.js';
+import { HeldPages, isQuiet, type NotificationSwitch, quietSummary } from './quiet-hours.js';
 
 const SETTINGS_KEY = 'notifications.config';
 
@@ -41,6 +43,7 @@ export interface NotificationMessage {
     | 'factory_paused'
     | 'git_pull_stopped'
     | 'release_finished'
+    | 'quiet_hours_over'
     | 'test';
   title: string;
   body: string;
@@ -100,6 +103,8 @@ export const PAGE_RETRY_MS = 60_000;
 /** `notification_log` rows older than this are pruned. */
 export const LOG_RETENTION_MS = 30 * 24 * 60 * 60_000;
 const PRUNE_EVERY_MS = 24 * 60 * 60_000;
+/** How often to look whether quiet hours are over. */
+const HELD_CHECK_MS = 30_000;
 
 export interface NotificationServiceOptions {
   /** Who is looking at which run; a page for a run someone is looking at is suppressed. */
@@ -112,19 +117,26 @@ export interface NotificationServiceOptions {
   log?: (message: string, error: unknown) => void;
 }
 
-/** The part of a page that depends on what happened; the rest (log, presence, retry) is shared. */
-interface Page {
+/**
+ * The part of a page that depends on what happened; the rest (log, presence, retry) is shared. Plain
+ * data: quiet hours store it.
+ */
+export interface Page {
   occurrence: string;
   /** The run the page is about; absent for a project's page (a pull, a release), which presence never hides. */
   runId?: string;
   message: NotificationMessage;
   /** ISO time the attention began; a page older than this service's start is not sent. */
   since?: string;
-  /** Whether the settings still want this page (checked again before a retry). */
-  wanted: (cfg: NotificationSettings) => boolean;
+  /** The switch this page is under (checked again before it is sent late); none for a summary. */
+  on?: NotificationSwitch;
   /** Set when `occurrence` is the run's `attention.occurrence`: a retry then needs it to be current. */
   attention?: boolean;
+  /** The usage limit the page is about. */
+  quota?: { window: string; lane: string };
 }
+
+const wanted = (cfg: NotificationSettings, page: Page) => page.on === undefined || cfg[page.on];
 
 function httpUrl(text: string): URL | null {
   const url = URL.canParse(text) ? new URL(text) : null;
@@ -142,6 +154,8 @@ export class NotificationService {
   private readonly startedAt: number;
   private readonly retries = new Set<NodeJS.Timeout>();
   private pruneTimer: NodeJS.Timeout | null = null;
+  private heldTimer: NodeJS.Timeout | null = null;
+  private readonly held: HeldPages;
   readonly push: PushDevices;
 
   constructor(
@@ -155,6 +169,7 @@ export class NotificationService {
     this.now = options.now ?? Date.now;
     this.log = options.log ?? ((message, error) => console.error(message, error));
     this.startedAt = this.now();
+    this.held = new HeldPages(db, this.now);
     this.push = new PushDevices(db, { fetch: options.pushFetch, now: this.now });
     if (scheduler) {
       this.lastWindows = scheduler.state().windows;
@@ -199,7 +214,7 @@ export class NotificationService {
     this.send(cfg, {
       occurrence: `${run.projectId}:factory_paused:${this.latestEventId(run.id)}`,
       runId: run.id,
-      wanted: (c) => c.onWaitingInput,
+      on: 'onWaitingInput',
       message: {
         event: 'factory_paused',
         title: `Factory paused: ${label}`,
@@ -224,7 +239,7 @@ export class NotificationService {
       if (!cfg.onGitEvents || !this.anyone(cfg)) return;
       this.send(cfg, {
         occurrence,
-        wanted: (c) => c.onGitEvents,
+        on: 'onGitEvents',
         message: { path: `/projects/${encodeURIComponent(projectId)}/git`, ...message },
       });
     } catch (error) {
@@ -232,16 +247,26 @@ export class NotificationService {
     }
   }
 
-  /** Starts the daily pruning of the page log. */
+  /** Starts the daily pruning of the page log, and the look for the end of quiet hours. */
   start(): void {
     this.prune();
     this.pruneTimer = setInterval(() => this.prune(), PRUNE_EVERY_MS);
     this.pruneTimer.unref();
+    this.heldTimer = setInterval(() => {
+      try {
+        this.releaseHeld();
+      } catch (error) {
+        this.log('notification: sending what quiet hours held back failed', error);
+      }
+    }, HELD_CHECK_MS);
+    this.heldTimer.unref();
   }
 
   stop(): void {
     if (this.pruneTimer) clearInterval(this.pruneTimer);
     this.pruneTimer = null;
+    if (this.heldTimer) clearInterval(this.heldTimer);
+    this.heldTimer = null;
     for (const timer of this.retries) clearTimeout(timer);
     this.retries.clear();
   }
@@ -299,7 +324,7 @@ export class NotificationService {
         occurrence: `${run.id}:finished:${this.stateEventId(run.id, 'done', run.stateChangedAt)}`,
         runId: run.id,
         since: status.since,
-        wanted: (c) => c.onRunFinished,
+        on: 'onRunFinished',
         message: {
           event: 'run_finished',
           title,
@@ -319,7 +344,7 @@ export class NotificationService {
       runId: run.id,
       since: attention.since,
       attention: true,
-      wanted: (c) => c.onWaitingInput,
+      on: 'onWaitingInput',
       message: {
         event: failed ? 'run_finished' : 'waiting_input',
         title,
@@ -346,22 +371,73 @@ export class NotificationService {
    * started (an upgrade or restart does not re-announce old waits; hooks and holds only arise while
    * core runs, so nothing real is lost). The row is written BEFORE the send: at-most-once, a crash can
    * lose a page but never double it. A failed send is retried once after {@link PAGE_RETRY_MS}, if it
-   * is still wanted by then.
+   * is still wanted by then. In quiet hours the page is kept back; see {@link releaseHeld}.
    */
   private async page(cfg: NotificationSettings, page: Page): Promise<void> {
     const old = page.since !== undefined && Date.parse(page.since) < this.startedAt;
     const hidden = old || (page.runId !== undefined && (this.presence?.isWatched(page.runId) ?? false));
+    const quiet = !hidden && isQuiet(cfg.quietHours, this.now());
     const inserted = this.db
       .insert(notificationLog)
       .values({
         occurrence: page.occurrence,
         event: page.message.event,
         sentAt: new Date(this.now()),
-        outcome: hidden ? 'suppressed' : 'sent',
+        outcome: hidden ? 'suppressed' : quiet ? 'held' : 'sent',
       })
       .onConflictDoNothing()
       .run();
     if (inserted.changes === 0 || hidden) return;
+    if (quiet) this.held.add(page);
+    else await this.deliverPage(cfg, page);
+  }
+
+  /**
+   * Once quiet hours are over (or turned off), sends what they kept back and still holds: a question
+   * answered meanwhile or a run someone has seen is left out. One page goes as it is, more become one
+   * summary.
+   */
+  releaseHeld(): void {
+    if (!this.held.any()) return;
+    const cfg = this.getSettings();
+    if (isQuiet(cfg.quietHours, this.now())) return;
+    const anyone = this.anyone(cfg);
+    const due: Page[] = [];
+    for (const page of this.held.take()) {
+      const send = anyone && wanted(cfg, page) && this.stillTrue(page);
+      if (send) due.push(page);
+      this.setOutcome(page.occurrence, send ? 'sent' : 'suppressed');
+    }
+    if (due.length === 0) return;
+    const page =
+      due.length === 1
+        ? due[0]!
+        : { occurrence: `quiet:${this.now()}`, message: quietSummary(due, speakerOf(this.db).say) };
+    this.deliverPage(cfg, page).catch((error) => this.log('notification: paging failed', error));
+  }
+
+  /** Whether what a page kept back says still holds, and nobody is looking at its run. */
+  private stillTrue(page: Page): boolean {
+    if (page.quota) {
+      const { window, lane } = page.quota;
+      const limited = this.lastWindows.some((w) => w.id === window || laneKey(w) === lane);
+      return limited === (page.message.event === 'rate_limited');
+    }
+    if (page.runId === undefined) return true;
+    if (this.presence?.isWatched(page.runId)) return false;
+    let run: Run | undefined;
+    try {
+      run = this.runs?.getRun(page.runId);
+    } catch {
+      return false; // the run is gone
+    }
+    if (page.attention) return run?.attention?.occurrence === page.occurrence;
+    if (page.on === 'onRunFinished') return run?.status.kind === 'ready' && !run.status.seen;
+    return true;
+  }
+
+  /** Sends a page now, and once more after {@link PAGE_RETRY_MS} over the ways that failed. */
+  private async deliverPage(cfg: NotificationSettings, page: Page): Promise<void> {
     const failed = await this.deliver(cfg, page.message);
     if (failed.length === 0) return;
     this.setOutcome(page.occurrence, 'failed');
@@ -417,7 +493,12 @@ export class NotificationService {
    */
   private retry(page: Page, failed: readonly Channel[]): void {
     const current = this.getSettings();
-    if (!page.wanted(current) || !this.anyone(current)) return;
+    if (!wanted(current, page) || !this.anyone(current)) return;
+    if (isQuiet(current.quietHours, this.now())) {
+      this.setOutcome(page.occurrence, 'held');
+      this.held.add(page);
+      return;
+    }
     if (page.attention && page.runId !== undefined) {
       let now: string | undefined;
       try {
@@ -438,7 +519,7 @@ export class NotificationService {
       .catch((error) => this.log('notification: retry failed', error));
   }
 
-  private setOutcome(occurrence: string, outcome: 'sent' | 'suppressed' | 'failed'): void {
+  private setOutcome(occurrence: string, outcome: 'sent' | 'suppressed' | 'failed' | 'held'): void {
     this.db.update(notificationLog).set({ outcome }).where(eq(notificationLog.occurrence, occurrence)).run();
   }
 
@@ -469,7 +550,7 @@ export class NotificationService {
       const resetNote = window.resetsAt
         ? `Resets at ${new Date(window.resetsAt).toLocaleTimeString(locale)}.`
         : `Reset time unknown; probing again at ${resumeAt}.`;
-      await this.deliver(cfg, {
+      await this.quotaPage(cfg, 'onRateLimited', window, {
         path: '/settings?tab=quota',
         event: 'rate_limited',
         title: `${laneLabel(window)} quota reached`,
@@ -481,7 +562,7 @@ export class NotificationService {
     }
     for (const window of prev) {
       if (isOpen(window) || !cfg.onQuotaResumed) continue;
-      await this.deliver(cfg, {
+      await this.quotaPage(cfg, 'onQuotaResumed', window, {
         path: '/settings?tab=quota',
         event: 'quota_resumed',
         title: `${laneLabel(window)} quota is back`,
@@ -490,6 +571,25 @@ export class NotificationService {
         tags: ['rocket', 'emberline'],
       });
     }
+  }
+
+  /** Sends a usage limit's page, or keeps it back in quiet hours. A limit that came and went in them is no news. */
+  private async quotaPage(
+    cfg: NotificationSettings,
+    on: NotificationSwitch,
+    window: QuotaWindow,
+    message: NotificationMessage,
+  ): Promise<void> {
+    if (!isQuiet(cfg.quietHours, this.now())) {
+      await this.deliver(cfg, message);
+      return;
+    }
+    const quota = { window: window.id, lane: laneKey(window) };
+    const opposite = this.held.remove(
+      (page) =>
+        page.quota !== undefined && (page.quota.window === quota.window || page.quota.lane === quota.lane),
+    );
+    if (!opposite) this.held.add({ occurrence: `quota:${on}:${window.id}`, on, message, quota });
   }
 
   getSettings(): NotificationSettings {
@@ -509,6 +609,7 @@ export class NotificationService {
       onRunFinished: false,
       onGitEvents: true,
       baseUrl: '',
+      quietHours: DEFAULT_QUIET_HOURS,
     };
 
     if (typeof stored !== 'object' || stored === null) return defaults;

@@ -82,7 +82,7 @@ export const notificationLog = sqliteTable('notification_log', {
   occurrence: text('occurrence').primaryKey(),
   event: text('event').notNull(),
   sentAt: integer('sent_at', { mode: 'timestamp_ms' }).notNull(),
-  outcome: text('outcome', { enum: ['sent', 'suppressed', 'failed'] }).notNull(),
+  outcome: text('outcome', { enum: ['sent', 'suppressed', 'failed', 'held'] }).notNull(),
 });
 
 /** Login sessions. `id` is the SHA-256 of the cookie token; the token itself is never stored. */

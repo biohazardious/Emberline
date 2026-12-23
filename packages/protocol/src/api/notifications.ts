@@ -4,6 +4,36 @@ import { z } from 'zod';
 export const NotificationProvider = z.enum(['ntfy', 'webhook']);
 export type NotificationProvider = z.infer<typeof NotificationProvider>;
 
+const ClockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'a time must look like 22:00');
+
+function isTimeZone(name: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: name });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A daily time in which nothing is sent. `to` before `from` ends it the next day. */
+export const QuietHours = z
+  .object({
+    enabled: z.boolean(),
+    from: ClockTime,
+    to: ClockTime,
+    /** IANA name; the browser that turns quiet hours on sends its own. */
+    timeZone: z.string().max(100).refine(isTimeZone, 'unknown time zone'),
+  })
+  .refine((q) => q.from !== q.to, 'quiet hours must end at another time than they start');
+export type QuietHours = z.infer<typeof QuietHours>;
+
+export const DEFAULT_QUIET_HOURS: QuietHours = {
+  enabled: false,
+  from: '22:00',
+  to: '08:00',
+  timeZone: 'UTC',
+};
+
 export const NotificationSettings = z.object({
   enabled: z.boolean(),
   provider: NotificationProvider,
@@ -19,6 +49,8 @@ export const NotificationSettings = z.object({
   onGitEvents: z.boolean().default(true),
   /** Where this Emberline is reached, for the link in a message. Empty: messages carry no link. */
   baseUrl: z.string().default(''),
+  /** Absent in settings stored before it. */
+  quietHours: QuietHours.default(DEFAULT_QUIET_HOURS),
 });
 export type NotificationSettings = z.infer<typeof NotificationSettings>;
 
@@ -40,6 +72,7 @@ export const UpdateNotificationSettingsBody = z
     onRunFinished: z.boolean(),
     onGitEvents: z.boolean(),
     baseUrl: z.string().trim().max(300),
+    quietHours: QuietHours,
   })
   .partial();
 export type UpdateNotificationSettingsBody = z.input<typeof UpdateNotificationSettingsBody>;
