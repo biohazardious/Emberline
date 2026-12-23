@@ -31,6 +31,12 @@ export function publishToProtocol(catalog: StoredCatalog | undefined): void {
         entry.models.map(({ firstSeen: _f, lastSeen: _l, ...m }) => m),
       ]),
     ) as ModelCatalog,
+    // Read once counts, as in core: a later read may have failed.
+    (Object.keys(catalog) as AgentId[]).filter(
+      (agent) =>
+        catalog[agent].read?.ok === true ||
+        catalog[agent].models.some((m) => m.source === 'cli' || m.source === 'picker'),
+    ),
   );
 }
 

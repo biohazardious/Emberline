@@ -4,7 +4,7 @@ import {
   type AgentPersona,
   coerceModelForProvider,
   getModelInfoForProvider,
-  getModelsForProvider,
+  offeredModels,
 } from '@emberline/protocol';
 import { agentName } from '../composer/StartNotice';
 import { t } from '../../i18n';
@@ -66,7 +66,7 @@ export function AgentChoice({
           onChange={(e) => onChange(agent, e.target.value as AgentModelId)}
         >
           <option value="auto">{t('Automatic')}</option>
-          {getModelsForProvider(agent)
+          {offeredModels(agent, model)
             .filter((m) => m.id !== 'auto')
             .map((m) => (
               <option key={m.id} value={m.id}>

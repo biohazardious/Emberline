@@ -84,6 +84,7 @@ export function publishCatalog(db: Db): void {
     Object.fromEntries(
       AGENTS.map((a) => [a, stored[a].models.map(({ firstSeen: _f, lastSeen: _l, ...m }) => m)]),
     ) as ModelCatalog,
+    AGENTS.filter((a) => providerListRead(db, a)),
   );
   catalogEvents.emit('change');
 }

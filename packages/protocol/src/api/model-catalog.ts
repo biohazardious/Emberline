@@ -74,10 +74,15 @@ const emptyCatalog = (): ModelCatalog =>
   Object.fromEntries(AGENT_IDS.map((a) => [a, []])) as unknown as ModelCatalog;
 
 let catalog: ModelCatalog = emptyCatalog();
+let readAgents: ReadonlySet<AgentId> = new Set();
 
-/** Replaces the runtime catalog; null drops it, leaving the built-ins alone. */
-export function setModelCatalog(c: ModelCatalog | null): void {
+/**
+ * Replaces the runtime catalog; null drops it, leaving the built-ins alone. `read` names the agents
+ * whose own list was read, also when it named no models (a free Copilot account has only `auto`).
+ */
+export function setModelCatalog(c: ModelCatalog | null, read: Iterable<AgentId> = []): void {
   catalog = { ...emptyCatalog(), ...(c ?? {}) };
+  readAgents = new Set(read);
 }
 
 export function getModelCatalog(): ModelCatalog {
@@ -96,6 +101,22 @@ export function getModelsForProvider(agent: AgentId): ProviderModelInfo[] {
   });
   const builtinIds = new Set(builtins.map((b) => b.id));
   return [...merged, ...fromCatalog.filter((m) => !builtinIds.has(m.id))];
+}
+
+/**
+ * The models to offer for `agent`. Once its CLI's list was read, a built-in the list has no match for
+ * and a model the CLI stopped listing are left out: a run on one would not get it. `keep` is a
+ * choice already made, which a picker still has to show.
+ */
+export function offeredModels(agent: AgentId, keep?: AgentModelId): ProviderModelInfo[] {
+  const models = getModelsForProvider(agent);
+  if (!readAgents.has(agent)) return models;
+  const byId = new Map((catalog[agent] ?? []).map((m) => [m.id, m]));
+  return models.filter((m) => {
+    if (m.id === keep) return true;
+    const found = byId.get(m.id);
+    return found ? !found.missingSince : resolveCliModel(agent, m.id) !== null;
+  });
 }
 
 /**
@@ -243,7 +264,7 @@ export function getModelInfoForProvider(agent: AgentId, model: AgentModelId): Pr
 
 /** A model on your own server is chosen by naming it: no rank ever moves a route onto one, or off it. */
 const rankedModels = (agent: AgentId): ProviderModelInfo[] =>
-  getModelsForProvider(agent).filter((m) => m.source !== 'local');
+  offeredModels(agent).filter((m) => m.source !== 'local');
 
 /** Selects the best model from `agent` whose rank is closest to `targetRank` (1..5). */
 export function selectProviderModelByRank(agent: AgentId, targetRank: number): string {

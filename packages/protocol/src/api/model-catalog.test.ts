@@ -9,8 +9,10 @@ import {
   getModelsForProvider,
   isModelValidForProvider,
   modelLabel,
+  offeredModels,
   rankFromName,
   resolveCliModel,
+  selectProviderModelByRank,
   setModelCatalog,
   type ProviderModelInfo,
 } from './runs.js';
@@ -63,6 +65,29 @@ describe('runtime catalog', () => {
     expect(opus[0]!.label).toBe('Opus 5');
     expect(opus[0]!.cliId).toBe('claude-opus-5');
     expect(modelLabel('claude', 'opus')).toBe('Opus 5');
+  });
+  it("offers the built-ins until the CLI's list was read, then only what that list has", () => {
+    const codex = {
+      codex: [entry('gpt-6-astra', 3), { ...entry('gpt-5.5', 3), missingSince: 'x' }],
+    } as never;
+    setModelCatalog(codex);
+    expect(offeredModels('codex').map((m) => m.id)).toContain('o3');
+    setModelCatalog(codex, ['codex']);
+    expect(offeredModels('codex').map((m) => m.id)).toEqual(['gpt-6-astra']);
+    expect(selectProviderModelByRank('codex', 5)).toBe('gpt-6-astra');
+    // A choice made earlier stays in its picker, and stays valid.
+    expect(offeredModels('codex', 'o3').map((m) => m.id)).toEqual(['o3', 'gpt-6-astra']);
+    expect(isModelValidForProvider('codex', 'o3')).toBe(true);
+  });
+  it('offers nothing but Automatic when the CLI named no models', () => {
+    setModelCatalog({} as never, ['copilot']);
+    expect(offeredModels('copilot')).toEqual([]);
+    expect(selectProviderModelByRank('copilot', 4)).toBe('auto');
+  });
+  it("keeps Claude's aliases and a family the CLI lists", () => {
+    setModelCatalog({ antigravity: [entry('gemini-4-argon-high', 4)] } as never, ['claude', 'antigravity']);
+    expect(offeredModels('claude')).toEqual(BUILTIN_MODELS.claude);
+    expect(offeredModels('antigravity').map((m) => m.id)).toEqual(['argon', 'gemini-4-argon-high']);
   });
   it('restores built-ins only on null', () => {
     setModelCatalog({ antigravity: [entry('x-model', 3)] } as never);

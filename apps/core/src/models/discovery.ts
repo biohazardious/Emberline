@@ -6,7 +6,8 @@
  * Jobs run in the runner, one at a time, each with a hard timeout, in a fixed scratch folder under
  * the runner home. Discovery never sends a prompt, never takes a scheduler slot, and no run waits
  * for it. It runs once after the runner first connects, every 24 hours, right after Emberline
- * installs or updates a CLI, and on request; only for providers that are installed and enabled.
+ * installs or updates a CLI, soon after a provider becomes readable (someone signed in, or turned it
+ * on), and on request; only for providers that are installed and enabled.
  */
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
@@ -46,6 +47,8 @@ export const PROBE_DIR_NAME = '.emberline-model-probe';
 
 const HARD_TIMEOUT_MS = 60_000;
 const DAY_MS = 24 * 60 * 60_000;
+/** How often to look for a provider that became readable: a sign-in happens in a terminal, unannounced. */
+const WATCH_MS = 5_000;
 /** readPicker ends its own steps this long before the hard timeout, so its error names the step. */
 const READER_MARGIN_MS = 5_000;
 /** After a timeout, how long a job that was told to stop may take to wind down before the next one. */
@@ -214,37 +217,24 @@ export function pickerJob(script: PickerScript, parse: (screens: string[]) => Pi
   };
 }
 
-/** A job that finds nothing to read while nobody is signed in. */
-function whenSignedIn(signedIn: (ctx: JobContext) => boolean, job: DiscoveryJob): DiscoveryJob {
-  return (ctx) => (signedIn(ctx) ? job(ctx) : Promise.resolve(null));
+/** Whether a provider has a login (or a key it can use) to read its models with. */
+const SIGNED_IN = {
+  claude: ({ cwd, env }) => hasClaudeTokens(cwd) || Boolean(env.ANTHROPIC_API_KEY),
+  antigravity: ({ cwd }) => commandOverridden('antigravity') || hasNonEmptyAntigravitySecrets(cwd),
+  codex: ({ cwd }) => hasCodexLogin(cwd),
+  copilot: ({ cwd }) => hasCopilotLogin(cwd),
+} satisfies Partial<Record<AgentId, (ctx: Pick<JobContext, 'cwd' | 'env'>) => boolean>>;
+type WatchedAgent = keyof typeof SIGNED_IN;
+
+/**
+ * A job that finds nothing to read while nobody is signed in: no read is recorded and nothing is
+ * marked missing. Signed out, or with a key it cannot use, `codex debug models` still exits 0 and
+ * prints the catalog bundled with the binary, which looks just like an account's. The others ask for
+ * a sign-in instead of listing anything, and every new installation would open with a notice about it.
+ */
+function whenSignedIn(agent: WatchedAgent, job: DiscoveryJob): DiscoveryJob {
+  return (ctx) => (SIGNED_IN[agent](ctx) ? job(ctx) : Promise.resolve(null));
 }
-
-/**
- * Signed out, or with a key it cannot use, `codex debug models` still exits 0 and prints the catalog
- * bundled with the binary, which looks just like an account's. So Codex is read only with a login,
- * and without one there is nothing to read (no read is recorded, nothing is marked missing).
- */
-const codexJob = whenSignedIn(
-  (ctx) => hasCodexLogin(ctx.cwd),
-  listingJob((stdout) => parseCodexModels(stdout)),
-);
-
-/**
- * The others ask for a sign-in instead of listing anything, which is no failed read either: every new
- * installation would open with a notice about it. They are read with a login, or a key they can use.
- */
-const claudeJob = whenSignedIn(
-  (ctx) => hasClaudeTokens(ctx.cwd) || Boolean(ctx.env.ANTHROPIC_API_KEY),
-  pickerJob(CLAUDE_PICKER, parseClaudePicker),
-);
-const antigravityJob = whenSignedIn(
-  (ctx) => commandOverridden('antigravity') || hasNonEmptyAntigravitySecrets(ctx.cwd),
-  listingJob((stdout) => parseAgyModels(stdout)),
-);
-const copilotJob = whenSignedIn(
-  (ctx) => hasCopilotLogin(ctx.cwd),
-  listingJob((stdout) => parseCopilotModels(stdout)),
-);
 
 /**
  * The providers discovery can read. Aider's listing is litellm's offline table of every model it
@@ -252,10 +242,19 @@ const copilotJob = whenSignedIn(
  * aliases (`sonnet`, `opus`, …) launch as they are.
  */
 export const DISCOVERY_JOBS: Partial<Record<AgentId, DiscoveryJob>> = {
-  claude: claudeJob,
-  antigravity: antigravityJob,
-  codex: codexJob,
-  copilot: copilotJob,
+  claude: whenSignedIn('claude', pickerJob(CLAUDE_PICKER, parseClaudePicker)),
+  antigravity: whenSignedIn(
+    'antigravity',
+    listingJob((stdout) => parseAgyModels(stdout)),
+  ),
+  codex: whenSignedIn(
+    'codex',
+    listingJob((stdout) => parseCodexModels(stdout)),
+  ),
+  copilot: whenSignedIn(
+    'copilot',
+    listingJob((stdout) => parseCopilotModels(stdout)),
+  ),
 };
 
 interface StatusEvents {
@@ -281,6 +280,8 @@ export interface ModelDiscoveryDeps {
   log: (message: string, err?: unknown) => void;
   now?: () => Date;
   intervalMs?: number;
+  /** How often to look for a provider that became readable. */
+  watchMs?: number;
   /** The hard timeout of one job. */
   timeoutMs?: number;
   /** The runner's home as the runner sees it (core mounts it at the same path). */
@@ -355,6 +356,10 @@ export class ModelDiscovery {
   /** The running job: when it started (ISO, as ptyd stamps sessions) and the terminal it opened. */
   private current: { startedAt: string; session: string | null } | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
+  private watchTimer: ReturnType<typeof setInterval> | null = null;
+  private watching = false;
+  /** Providers read (or being read) since they last became readable. */
+  private readonly attempted = new Set<AgentId>();
   private stopped = false;
   private ranOnConnect = false;
   private readonly unsubscribeInstalls: () => void;
@@ -380,6 +385,12 @@ export class ModelDiscovery {
     publishCatalog(this.deps.db);
     this.timer = setInterval(() => this.refreshInBackground(), this.intervalMs);
     this.timer.unref?.();
+    this.watchTimer = setInterval(() => {
+      void this.readNewlyReadable().catch((err: unknown) =>
+        this.deps.log('looking for new sign-ins failed', err),
+      );
+    }, this.deps.watchMs ?? WATCH_MS);
+    this.watchTimer.unref?.();
     this.deps.ptyd.on('status', this.onStatus);
     this.deps.ops?.on('status', this.onStatus);
     this.onStatus();
@@ -416,6 +427,8 @@ export class ModelDiscovery {
     this.deps.ops?.off('status', this.onStatus);
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    if (this.watchTimer) clearInterval(this.watchTimer);
+    this.watchTimer = null;
     this.stopCurrent?.();
     await this.chain;
   }
@@ -459,6 +472,35 @@ export class ModelDiscovery {
     });
   };
 
+  /**
+   * Reads each provider that became readable: signed in, turned on, or installed from a terminal.
+   * Without this its pickers would offer the models Emberline ships, which the account may not have,
+   * until the next daily read.
+   */
+  private async readNewlyReadable(): Promise<void> {
+    if (this.watching || !this.ranOnConnect || !this.runnerReady()) return;
+    this.watching = true;
+    try {
+      const { enabledProviders } = getFactorySettings(this.deps.db);
+      for (const agent of Object.keys(SIGNED_IN) as WatchedAgent[]) {
+        const signedIn =
+          enabledProviders.includes(agent) &&
+          SIGNED_IN[agent]({ cwd: this.runnerHome, env: this.envFor(agent) });
+        const tool = signedIn ? await this.deps.toolchain.getToolStatus(agent) : null;
+        // An install in progress triggers its own read when it is done.
+        if (tool?.installing) continue;
+        if (!tool || (!tool.installed && !commandOverridden(agent))) this.attempted.delete(agent);
+        else if (!this.attempted.has(agent)) {
+          void this.refresh(agent).catch((err: unknown) =>
+            this.deps.log(`model discovery for ${agent} failed`, err),
+          );
+        }
+      }
+    } finally {
+      this.watching = false;
+    }
+  }
+
   private refreshInBackground(): void {
     void this.refresh().catch((err: unknown) => this.deps.log('model discovery failed', err));
   }
@@ -491,10 +533,14 @@ export class ModelDiscovery {
 
     if (this.stopped) return { skipped: 'stopped' };
 
+    this.attempted.add(agent);
     const outcome = await this.runWithTimeout(agent, job);
     if (outcome === 'shutdown') return { skipped: 'stopped' };
     // A job finds nothing to read only without a login to read with.
-    if (outcome.ok && outcome.value === null) return { skipped: 'not_signed_in' };
+    if (outcome.ok && outcome.value === null) {
+      this.attempted.delete(agent);
+      return { skipped: 'not_signed_in' };
+    }
     const now = this.now();
     if (outcome.ok) {
       const { added } = mergeDiscovery(this.deps.db, agent, { ...outcome.value!, cliVersion }, now);

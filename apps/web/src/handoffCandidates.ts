@@ -3,6 +3,7 @@ import {
   type AgentPersona,
   type FactorySettings,
   getModelsForProvider,
+  offeredModels,
   isKnownAgent,
   type Lane,
   laneCovers,
@@ -63,7 +64,7 @@ export function defaultRouteFor(
   const allowed = PROVIDER_RUNTIME[agent]?.credentials ?? ['login'];
   const model = persona
     ? selectProviderModelByRank(agent, PERSONA_CAPABILITY_TARGETS[persona].recommendedRank)
-    : getModelsForProvider(agent)[0]?.id;
+    : (offeredModels(agent)[0]?.id ?? 'auto');
   if (!model) return undefined;
   const keyed = allowed.includes('api_key') && keySavedFor(settings, agent);
   const credential = keyed ? 'api_key' : allowed.find((c) => c !== 'api_key' && c !== 'credits');

@@ -3,7 +3,7 @@ import {
   type AgentModelId,
   type AgentPersona,
   type FactorySettings,
-  getModelsForProvider,
+  offeredModels,
   type PermissionMode,
 } from '@emberline/protocol';
 import { useApi } from '../../hooks/useApi';
@@ -70,7 +70,7 @@ export function TaskOptions({
         >
           <option value="auto">{t('Automatic')}</option>
           {value.agent &&
-            getModelsForProvider(value.agent).map((m) => (
+            offeredModels(value.agent, value.model).map((m) => (
               <option key={m.id} value={m.id}>
                 {m.label}
               </option>

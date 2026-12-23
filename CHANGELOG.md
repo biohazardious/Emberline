@@ -24,6 +24,9 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - Two visitors finishing the first setup at the same moment could both set the password; now only the first one does.
 - A QA check that found nothing to change was held as "Finished without changes".
 - Antigravity showed as not signed in, and its runs refused to start, after signing in with a newer `agy` (seen with 1.6.2), which keeps its sign-in in a file with another name.
+- After signing in to an agent, its model list stayed the one Emberline ships until the next day or a manual refresh, so Codex offered models such as `o3` that a ChatGPT account can't use, and its runs failed at once. Emberline now reads the list within seconds of a sign-in, or of turning an agent on.
+- The model pickers leave out models the agent's own list doesn't have. A Copilot account that only has automatic model choice is offered just that.
+- A failed Codex run shows the error itself instead of the lines before it.
 - The sign-in command shown under **Settings → Agents** works on every install: it is the CLI's own, for an Emberline terminal, instead of a `make` command that only a source checkout has.
 
 ## [0.14.0] - 2026-12-23

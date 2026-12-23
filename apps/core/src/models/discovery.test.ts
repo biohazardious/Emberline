@@ -3,7 +3,13 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { type AgentId, type CliToolStatus, resolveCliModel, setModelCatalog } from '@emberline/protocol';
+import {
+  type AgentId,
+  type CliToolStatus,
+  offeredModels,
+  resolveCliModel,
+  setModelCatalog,
+} from '@emberline/protocol';
 import { PtydClient } from '@emberline/ptyd/client';
 import { PtydServer } from '@emberline/ptyd/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -329,7 +335,7 @@ describe('triggers', () => {
     const ptyd = new FakePtyd();
     ptyd.status = 'connecting';
     const job = vi.fn(listed('a-1'));
-    const d = discovery({ ptyd, jobs: { antigravity: job } });
+    const d = discovery({ ptyd, watchMs: 24 * 60 * 60_000, jobs: { antigravity: job } });
     d.start();
     await vi.advanceTimersByTimeAsync(1_000);
     expect(job).toHaveBeenCalledTimes(0);
@@ -452,6 +458,60 @@ describe('triggers', () => {
     ).rejects.toThrow();
     expect(refresh).toHaveBeenCalledTimes(1);
     await d.stop();
+  });
+
+  it('reads a provider soon after someone signs in to it, once per sign-in', async () => {
+    vi.useFakeTimers();
+    const home = mkdtempSync(path.join(tmpdir(), 'emberline-signin-'));
+    const auth = path.join(home, '.codex', 'auth.json');
+    mkdirSync(path.dirname(auth));
+    enable(['claude', 'codex']);
+    const codex = vi.fn<DiscoveryJob>(async () =>
+      existsSync(auth) ? { models: [{ id: 'gpt-9', label: 'GPT 9' }], source: 'cli' } : null,
+    );
+    const d = discovery({ runnerHome: home, toolchain: fakeToolchain(['claude', 'codex']), jobs: { codex } });
+    try {
+      d.start();
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(codex).toHaveBeenCalledTimes(1);
+      expect(readCatalog(opened.db).codex.read).toBeNull();
+
+      writeFileSync(auth, '{}');
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(codex).toHaveBeenCalledTimes(2);
+      expect(readCatalog(opened.db).codex.read).toMatchObject({ ok: true });
+      expect(offeredModels('codex').map((m) => m.id)).toEqual(['gpt-9']);
+
+      // Signed out and in again, perhaps with another account.
+      rmSync(auth);
+      await vi.advanceTimersByTimeAsync(10_000);
+      writeFileSync(auth, '{}');
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(codex).toHaveBeenCalledTimes(3);
+    } finally {
+      await d.stop();
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it('reads a signed-in provider soon after it is turned on', async () => {
+    vi.useFakeTimers();
+    const home = mkdtempSync(path.join(tmpdir(), 'emberline-signin-'));
+    mkdirSync(path.join(home, '.codex'));
+    writeFileSync(path.join(home, '.codex', 'auth.json'), '{}');
+    const codex = vi.fn(listed('gpt-9'));
+    const d = discovery({ runnerHome: home, toolchain: fakeToolchain(['codex']), jobs: { codex } });
+    try {
+      d.start();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(codex).not.toHaveBeenCalled();
+      enable(['claude', 'codex']);
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(codex).toHaveBeenCalledTimes(1);
+    } finally {
+      await d.stop();
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 
   it('a toolchain install announcement starts a read of that provider only', async () => {

@@ -1,7 +1,7 @@
 import {
   type AgentId,
   type AgentPersona,
-  getModelsForProvider,
+  offeredModels,
   MAX_ROUTES,
   PERSONA_CAPABILITY_TARGETS,
   PROVIDER_REGISTRY,
@@ -38,7 +38,7 @@ export function RouteChainEditor({
       if (i !== index) return r;
       const merged = { ...r, ...patch };
       if (patch.agent) {
-        merged.model = getModelsForProvider(patch.agent)[0]?.id ?? 'auto';
+        merged.model = offeredModels(patch.agent)[0]?.id ?? 'auto';
         merged.credential = PROVIDER_RUNTIME[patch.agent].credentials[0]!;
       }
       return merged;
@@ -57,7 +57,7 @@ export function RouteChainEditor({
         const providers = enabledProviders.includes(route.agent)
           ? enabledProviders
           : [route.agent, ...enabledProviders];
-        const models = getModelsForProvider(route.agent);
+        const models = offeredModels(route.agent, route.model);
         return (
           // Index keys keep focus in the select being edited; every field is controlled by `value`.
           <li key={index} className="route-step">
@@ -166,7 +166,7 @@ export function RouteChainEditor({
                 ...value,
                 {
                   agent,
-                  model: getModelsForProvider(agent)[0]?.id ?? 'auto',
+                  model: offeredModels(agent)[0]?.id ?? 'auto',
                   credential: PROVIDER_RUNTIME[agent].credentials[0]!,
                 },
               ]);
