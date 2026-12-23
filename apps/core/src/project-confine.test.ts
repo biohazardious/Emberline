@@ -1,7 +1,8 @@
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { PtydServer } from '@emberline/ptyd/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { pnpmStoreEnv } from './pnpm-store.js';
 import { confineForProjects } from './project-confine.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
 
@@ -23,12 +24,13 @@ async function createProject(name: string): Promise<{ id: string; path: string; 
   return project;
 }
 const worktreesOf = (slug: string) => path.join(root(), '.worktrees', slug);
+const store = () => path.join(root(), '.pnpm-store');
 
 describe('what a process may open', () => {
-  it("is its project's folder and worktrees, wherever in them it starts", async () => {
+  it("is its project's folder and worktrees and pnpm's store, wherever in them it starts", async () => {
     const shop = await createProject('Shop');
     await createProject('Shop two');
-    const own = { root: root(), write: [shop.path, worktreesOf(shop.slug)], read: [] };
+    const own = { root: root(), write: [shop.path, worktreesOf(shop.slug), store()], read: [] };
     expect(confine(shop.path)).toEqual(own);
     expect(confine(path.join(shop.path, 'packages/web'))).toEqual(own);
     expect(confine(path.join(worktreesOf(shop.slug), 'abcd1234'))).toEqual(own);
@@ -73,6 +75,28 @@ describe('what a process may open', () => {
   });
 });
 
+describe("pnpm's store", () => {
+  it('stays where it was before sessions were confined, for every version of pnpm', async () => {
+    const shop = await createProject('Shop');
+    mkdirSync(shop.path, { recursive: true });
+    const env = () => pnpmStoreEnv(confine(shop.path)!, shop.path);
+    expect(env()).toEqual({ pnpm_config_store_dir: store() });
+    // pnpm up to 10 only knows npm's name for it, and npm warns of that one in every command.
+    writeFileSync(path.join(shop.path, 'pnpm-lock.yaml'), '');
+    expect(env()).toEqual({ pnpm_config_store_dir: store(), npm_config_store_dir: store() });
+  });
+
+  it('is found by the lockfile of a worktree too, and is not named to what may not open it', async () => {
+    const shop = await createProject('Shop');
+    const worktree = path.join(worktreesOf(shop.slug), 'abcd1234');
+    mkdirSync(worktree, { recursive: true });
+    writeFileSync(path.join(worktree, 'pnpm-lock.yaml'), '');
+    expect(pnpmStoreEnv(confine(worktree)!, worktree)).toHaveProperty('npm_config_store_dir', store());
+    const unknown = path.join(root(), 'unknown');
+    expect(pnpmStoreEnv(confine(unknown)!, unknown)).toEqual({});
+  });
+});
+
 describe('the runner bridge', () => {
   let server: PtydServer;
   afterEach(() => server.close());
@@ -93,11 +117,28 @@ describe('the runner bridge', () => {
     const shop = await createProject('Shop');
     mkdirSync(shop.path, { recursive: true });
     seen.length = 0;
-    const own = { root: root(), write: [shop.path, worktreesOf(shop.slug)], read: [] };
+    const own = { root: root(), write: [shop.path, worktreesOf(shop.slug), store()], read: [] };
     await t.ptyd.get().exec({ file: '/bin/true', cwd: shop.path });
     const { id } = await t.ptyd.get().spawn({ file: '/bin/true', cwd: shop.path });
     await t.ptyd.get().remove(id);
     await t.ptyd.get().exec({ file: '/bin/true', cwd: '/' });
     expect(seen).toEqual([own, own, undefined]);
+  });
+
+  it("names pnpm's store only where the runner confines, and lets the caller's own setting win", async () => {
+    const print = { file: '/bin/sh', args: ['-c', 'printf %s "$pnpm_config_store_dir"'] };
+    const shown = async (env?: Record<string, string>) =>
+      (await t.ptyd.get().exec({ ...print, cwd: shop.path, env })).stdout;
+    server = new PtydServer({ socketPath: t.config.ptydSocket });
+    await server.listen();
+    t.ptyd.start();
+    await t.ptyd.waitUntilConnected();
+    const shop = await createProject('Shop');
+    mkdirSync(shop.path, { recursive: true });
+    // This ptyd runs as the user of the tests, so it confines nothing.
+    expect(await shown()).toBe('');
+    Object.assign(t.ptyd, { _confines: true });
+    expect(await shown()).toBe(store());
+    expect(await shown({ pnpm_config_store_dir: '/own' })).toBe('/own');
   });
 });

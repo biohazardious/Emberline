@@ -84,6 +84,7 @@ Every agent, project terminal, setup, build, check and preview command runs in a
 
 - change its own project's folder, `.git` included, and that project's worktrees;
 - read, but not change, the folders of the projects in its group that its agents are told about. A project that allows only local models is not among them for a project that also uses the cloud. The group's settings count at the moment the session starts: a change reaches the sessions started after it;
+- change pnpm's store (`/workspaces/.pnpm-store`), which holds the packages of all projects;
 - open nothing else: not another project's files, worktrees or git data, and not the list of projects.
 
 A session also can't read the environment or memory of processes outside its sandbox, such as another agent's provider key.
@@ -91,7 +92,7 @@ A session also can't read the environment or memory of processes outside its san
 What it does not stop:
 
 - **The Docker engine.** Every agent may use it, and the workspaces folder is mounted in it, so a container can mount another project's folder. `EMBERLINE_DOCKER_ENGINE=0` turns the engine off for all projects.
-- **Programs left for others.** Agents share the runner's home and the AI tools folder, because logins, settings and caches are there. An agent can change a shell start-up file, a CLI's settings or a CLI itself, and another project's session then runs that with its own access. We tried this, and it works.
+- **Programs left for others.** Agents share the runner's home, the AI tools folder and pnpm's store, because logins, settings and caches are there. An agent can change a shell start-up file, a CLI's settings, a CLI itself or a stored package, and another project's session then runs that with its own access. We tried this, and it works.
 - **Small things.** The mode and dates of another project's files can be changed and their size read, by an agent that knows their path. Agents can also read each other's command lines and stop each other's processes.
 - **Terminals outside a project.** A terminal opened for all workspaces, the sign-in terminals and tool installs are not confined. An agent you start by hand in such a terminal is not either.
 

@@ -59,11 +59,6 @@ function opsCheck(deps: CoreDeps): CheckResult {
 export const PTRACE_SCOPE_HINT =
   'set kernel.yama.ptrace_scope=1 on the Docker host (sysctl -w kernel.yama.ptrace_scope=1, and in /etc/sysctl.d/ to keep it)';
 
-/**
- * Whether the runner host lets a process trace another of its user ({@link isPtraceUnrestricted}).
- * Information only: ptyd and core's own commands share neither the agents' user nor their pid
- * namespace, so with 0 agents can trace each other, and nothing of Emberline's.
- */
 /** Whether agents are kept inside their project: information, since nothing is refused without it. */
 function confineCheck(connected: boolean, confines: boolean | undefined): CheckResult {
   if (!connected) return { ok: true, detail: 'not connected' };
@@ -78,6 +73,11 @@ function confineCheck(connected: boolean, confines: boolean | undefined): CheckR
   };
 }
 
+/**
+ * Whether the runner host lets a process trace another of its user ({@link isPtraceUnrestricted}).
+ * Information only: ptyd and core's own commands share neither the agents' user nor their pid
+ * namespace, so with 0 agents can trace each other, and nothing of Emberline's.
+ */
 function ptraceCheck(connected: boolean, scope: number | null | undefined): CheckResult {
   if (!connected) return { ok: true, detail: 'not connected' };
   if (scope === undefined)

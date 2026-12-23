@@ -220,6 +220,7 @@ await test('SR-23 a session opens its own project and those of its group it may 
     ownWrite: 'allowed',
     ownCommit: 'allowed',
     ownWorktrees: 'allowed',
+    pnpmStore: 'allowed',
     home: 'allowed',
     groupRead: 'allowed',
     groupWrite: 'refused',

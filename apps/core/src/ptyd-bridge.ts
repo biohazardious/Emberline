@@ -9,6 +9,7 @@ import {
   runnerOutdated,
   unavailable,
 } from './errors.js';
+import { pnpmStoreEnv } from './pnpm-store.js';
 
 /** How long core may go without reaching a ptyd before it says so (longer than a restart takes). */
 export const NOT_ANSWERING_AFTER_MS = 10_000;
@@ -51,10 +52,15 @@ export type ConfineFor = (cwd: string) => Confine | undefined;
  * The client with every `spawn` and `exec` confined by the folder it starts in, so no caller has to
  * think of it. A service user's process is core's own and is left alone.
  */
-function confining(client: PtydClient, confineFor: ConfineFor): PtydClient {
-  const confined = <P extends { cwd: string; runAs?: string }>(params: P): P => {
+function confining(client: PtydClient, confineFor: ConfineFor, takesEffect: () => boolean): PtydClient {
+  const confined = <P extends { cwd: string; runAs?: string; env?: Record<string, string> }>(
+    params: P,
+  ): P => {
     const confine = params.runAs === undefined ? confineFor(params.cwd) : undefined;
-    return confine ? { ...params, confine } : params;
+    if (!confine) return params;
+    // Without the sandbox pnpm finds its store by itself.
+    const env = takesEffect() ? { ...pnpmStoreEnv(confine, params.cwd), ...params.env } : params.env;
+    return { ...params, confine, ...(env ? { env } : {}) };
   };
   const spawn = client.spawn.bind(client);
   const exec = client.exec.bind(client);
@@ -337,7 +343,9 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
         this._ptraceScope = hello?.ptraceScope;
         this._reportsSecured = hello?.secured;
         this._confines = hello?.confines;
-        this.client = this.confineFor ? confining(client, this.confineFor) : client;
+        this.client = this.confineFor
+          ? confining(client, this.confineFor, () => this._confines === true)
+          : client;
         this.setStatus('connected');
         await new Promise<void>((resolve) => client.once('close', resolve));
       } catch {

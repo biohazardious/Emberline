@@ -101,9 +101,9 @@ export const forge = (route, method = 'GET') =>
 
 /**
  * A shell terminal started through core's API, attached over its WebSocket. `output` collects what
- * it prints; `exited` settles when the session ends.
+ * it prints; `exited` settles when the session ends. `projectId`: a terminal of that project, kept
+ * inside it as its agents are.
  */
-/** `projectId`: a terminal of that project, kept inside it as its agents are. */
 export async function openTerminal(projectId) {
   const terminal = await api('POST', '/api/terminals', { kind: 'shell', ...(projectId && { projectId }) });
   assert.equal(terminal.status, 201, terminal.text);
