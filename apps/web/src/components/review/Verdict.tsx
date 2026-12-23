@@ -3,6 +3,7 @@ import { CircleCheck, CircleDashed, CircleX } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'wouter';
 import { runPath } from '../../projectPaths';
+import { holdLabel } from '../../attention';
 import { commentLocation } from '../../reviewComments';
 import { t, tServer } from '../../i18n';
 
@@ -12,6 +13,12 @@ const HEADLINE: Record<RunMergeCheck['state'], (target: string) => string> = {
   blocked: () => t('Not ready to merge'),
   empty: () => t('Nothing to merge'),
   merged: (target) => t('Merged into {target}', { target }),
+};
+
+/** A hold's reason is its label with a full stop; only the label has a translation. */
+const reasonText = ({ code, text }: MergeReason): string => {
+  const label = text.replace(/\.$/, '');
+  return code === 'held' && holdLabel(label) !== label ? `${holdLabel(label)}.` : tServer(text);
 };
 
 interface Props {
@@ -50,14 +57,14 @@ export function Verdict({ run, check, blocking, busy, onOpenComment, onVerifyCar
           <strong>
             {first?.code === 'undone' ? t('Merge undone') : HEADLINE[check.state](check.target)}
           </strong>
-          {single && <span>{tServer(first.text)}</span>}
+          {single && <span>{reasonText(first)}</span>}
           {check.state === 'empty' && <span>{t('This run changed no files.')}</span>}
         </p>
         {!single && check.reasons.length > 0 && (
           <ul className="verdict-reasons">
             {check.reasons.map((reason) => (
               <li key={reason.code}>
-                {tServer(reason.text)}{' '}
+                {reasonText(reason)}{' '}
                 {reason.code === 'comments' && (
                   <span className="verdict-links">
                     {blocking.map((c) => (

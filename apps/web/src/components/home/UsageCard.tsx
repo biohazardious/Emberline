@@ -194,7 +194,7 @@ export function UsageCard({ now }: { now: number }) {
         </HelpHint>
         <Link to={settingsPath('quota')}>{t('Details')}</Link>
       </div>
-      <div className="home-card ui-card">
+      <div className="home-card ui-card home-usage-card">
         <div className="home-usage-top">
           <dl className="home-usage-figures">
             <Figure

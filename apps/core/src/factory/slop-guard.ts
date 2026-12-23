@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
@@ -268,6 +268,28 @@ async function linesAddedOver(workspacePath: string, upstream: string): Promise<
   }
 }
 
+/**
+ * Whether everything a run's worktree has committed is on main already: on `main` or `master`, or on
+ * the branch the main workspace has checked out.
+ */
+async function nothingCommitted(worktreePath: string): Promise<boolean> {
+  const inWorktree = { cwd: worktreePath };
+  const list = await execGitFile(['worktree', 'list', '--porcelain'], inWorktree).catch(() => ({
+    stdout: '',
+  }));
+  // The main workspace comes first.
+  const workspaceHead = /^HEAD ([0-9a-f]+)$/m.exec(list.stdout.split('\n\n')[0]!)?.[1];
+  for (const main of ['main', 'master', workspaceHead]) {
+    if (!main) continue;
+    const onMain = await execGitFile(['merge-base', '--is-ancestor', 'HEAD', main], inWorktree).then(
+      () => true,
+      () => false,
+    );
+    if (onMain) return true;
+  }
+  return false;
+}
+
 async function collectDiffAddedLines(
   workspacePath: string,
   upstream?: string,
@@ -280,6 +302,9 @@ async function collectDiffAddedLines(
   }
 
   const hasGit = existsSync(path.join(workspacePath, '.git'));
+  // A linked worktree is a run's: whatever it did not change is not its to answer for.
+  const runWorktree = hasGit && statSync(path.join(workspacePath, '.git')).isFile();
+  let ownDiffRead = false;
   let rawDiff = '';
   if (hasGit) {
     try {
@@ -291,7 +316,7 @@ async function collectDiffAddedLines(
         maxBuffer: 8 * 1024 * 1024,
       });
       rawDiff = wtDiff;
-      if (!rawDiff.trim()) {
+      if (!rawDiff.trim() && !(runWorktree && (await nothingCommitted(workspacePath)))) {
         const { stdout: headDiff } = await execGitFile(
           ['show', '--format=', '--unified=0', '--no-color', 'HEAD'],
           { cwd: workspacePath, maxBuffer: 8 * 1024 * 1024 },
@@ -303,6 +328,7 @@ async function collectDiffAddedLines(
         );
         rawDiff = headDiff;
       }
+      ownDiffRead = runWorktree;
     } catch {
       rawDiff = '';
     }
@@ -388,7 +414,7 @@ async function collectDiffAddedLines(
   }
 
   // Fallback for non-git workspaces or fresh directories (not a diff that was all upstream's)
-  if (filesSet.size === 0 && !upstreamApplied) {
+  if (filesSet.size === 0 && !upstreamApplied && !ownDiffRead) {
     const walkedFiles = await walkWorkspaceAuditableFiles(workspacePath);
     for (const relFile of walkedFiles.slice(0, 25)) {
       const absFile = path.join(workspacePath, relFile);

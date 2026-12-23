@@ -309,6 +309,35 @@ describe('LiveBrowserStudio interactions and progressive disclosure', () => {
     );
   });
 
+  it('takes an address error away once another address is opened', async () => {
+    vi.mocked(api).mockImplementation(
+      apiRoutes({
+        'GET /api/projects': () => [project],
+        'GET /api/projects/p1/status': () => statusSummary,
+        'GET /api/system': () => ({ apiVersion: '1', ptyd: 'connected', docker: { available: true } }),
+        'GET /api/projects/p1/browser-viewport?targetId=main': () => idleSnapshot,
+        'POST /api/projects/p1/browser-action': (body) => {
+          const { url } = body as BrowserActionBody;
+          if (url?.startsWith('file:')) throw new Error('only http(s) addresses');
+          return { ...idleSnapshot, targetUrl: url };
+        },
+      }),
+    );
+    const { container } = await renderDom(createElement(BrowserView, { projectId: 'p1' }), {
+      path: '/projects/p1/browser',
+    });
+    const address = 'input[aria-label="Address as the runner\'s browser sees it"]';
+    await waitFor(() => expect(container.querySelector(address)).toBeTruthy());
+    const open = async (url: string) => {
+      await typeInto(container.querySelector<HTMLInputElement>(address)!, url);
+      await click(getButton('Go', container));
+    };
+    await open('file:///etc/hosts');
+    await waitFor(() => expect(container.textContent).toContain('only http(s) addresses'));
+    await open('http://localhost:5173/settings');
+    await waitFor(() => expect(container.textContent).not.toContain('only http(s) addresses'));
+  });
+
   it('sends keys tapped while the browser is still busy together, in their order', async () => {
     sessionStorage.clear();
     const sent: BrowserActionBody[] = [];

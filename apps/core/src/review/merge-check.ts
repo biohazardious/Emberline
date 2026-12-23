@@ -210,7 +210,8 @@ function auditChecks(
     if (other.length === 0) return make('hygiene', 'passed', 'Nothing found');
     // The audit's own bar, without what the secret guard already says.
     const failed = !audit.passed && (audit.secretGuardPassed || other.some((i) => i.severity === 'error'));
-    return make('hygiene', failed ? 'failed' : 'passed', plural(other.length, 'finding'), other);
+    const n = other.length;
+    return make('hygiene', failed ? 'failed' : 'passed', n === 1 ? `${n} finding` : `${n} findings`, other);
   };
   return [secretCheck(), hygieneCheck()];
 }

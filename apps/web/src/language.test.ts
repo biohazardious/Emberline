@@ -48,6 +48,38 @@ describe('the language of the interface', () => {
     expect(fold('Çalıştırma')).toBe(fold('calistirma'));
   });
 
+  it('translates why a run is held and what its checks found, as core words them', async () => {
+    const { tServer } = await pageIn('tr');
+    expect(tServer('1 finding')).toBe('1 bulgu');
+    expect(tServer('11 findings')).toBe('11 bulgu');
+    const { Verdict } = await import('./components/review/Verdict');
+    const { HOLD_LABELS, BROWSER_CHECK_HOLDS } = await import('@emberline/protocol');
+    for (const label of [...Object.values(HOLD_LABELS), ...BROWSER_CHECK_HOLDS]) {
+      const html = renderToStaticMarkup(
+        createElement(Verdict, {
+          run: { id: 'r1', predecessorRunId: null },
+          check: {
+            runId: 'r1',
+            state: 'blocked',
+            target: 'main',
+            reasons: [{ code: 'held', text: `${label}.` }],
+            canForce: true,
+            checks: [],
+            undo: null,
+            reviewedAt: null,
+          },
+          blocking: [],
+          busy: false,
+          onOpenComment: () => {},
+          onVerifyCarried: () => {},
+          actions: null,
+        }),
+      );
+      expect(html).not.toContain(label);
+      expect(html).toContain(`${tServer(label)}.`);
+    }
+  });
+
   it('is remembered and the page opens again when one is picked', async () => {
     const { switchLanguage } = await pageIn(null);
     switchLanguage('tr', true);

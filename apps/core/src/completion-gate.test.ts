@@ -644,6 +644,23 @@ describe('gate re-prompts and the completion tool', () => {
     await expect.poll(() => followups(run).join('\n'), { timeout: 10_000 }).toContain(AGAIN);
   });
 
+  it("is not asked to clean up main's last commit when its own files are not committed yet", async () => {
+    const project = await createProject();
+    writeFileSync(path.join(project.path, 'old.ts'), 'export const x: any = 1;\nconsole.log(x);\n');
+    wgit(project.path, 'add', '-A');
+    wgit(project.path, 'commit', '-q', '-m', 'old');
+    const ticket = await createTicket(project.id, { title: 'Note', status: 'ready' });
+    await t.tickets.dispatchNextReadyTicket(project.id);
+    const run = runsFor(ticket.id)[0] as Run;
+    writeFileSync(path.join(run.worktreePath, 'note.txt'), 'a note\n');
+    const passes = trackPipelines();
+    await begin(run);
+    await stop(run, { summary: 'wrote a note' });
+    await settled(passes, 1);
+    expect(await eventTypes(run)).not.toContain('slop_guard_blocked');
+    expect(followups(run)).toEqual([]);
+  });
+
   it('a codex run (no such tool) gets the clean-up request without the tool', async () => {
     const { run } = await sloppyTicket();
     const passes = trackPipelines();

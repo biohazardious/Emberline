@@ -137,6 +137,7 @@ export function LiveBrowserStudio({
     const trimmed = urlInput.trim();
     if (!trimmed) return;
     setEditingUrl(false);
+    setBanner(undefined);
     await sendAction({ action: 'navigate', url: trimmed });
   };
 

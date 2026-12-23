@@ -17,6 +17,11 @@
   font-size: var(--text-sm);
 }
 
+/* The sidebar takes its share of the window, so the card's own width decides what fits beside the figures. */
+.home-usage-card {
+  container-type: inline-size;
+}
+
 .home-usage-top {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
@@ -193,11 +198,13 @@
   font-size: var(--text-xs);
 }
 
-@media (max-width: 800px) {
+@container (max-width: 900px) {
   .home-usage-top {
     grid-template-columns: minmax(0, 1fr);
   }
+}
 
+@media (max-width: 800px) {
   .home-usage-agents li {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 10px 20px;

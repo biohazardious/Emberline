@@ -983,6 +983,8 @@ const tr: Catalog = {
   'Could not be checked': 'Kontrol edilemedi',
   'None found': 'Bulunmadı',
   'Nothing found': 'Bir şey bulunmadı',
+  '{n} finding': '{n} bulgu',
+  '{n} findings': '{n} bulgu',
   'No changes asked for': 'Değişiklik istenmedi',
   'Asks for changes': 'Değişiklik istiyor',
   'this run carries no blocking feedback to verify':
