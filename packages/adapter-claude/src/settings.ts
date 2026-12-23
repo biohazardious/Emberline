@@ -26,8 +26,11 @@ export const COMPLETION_TOOL = 'mcp__emberline__ticket_complete';
 /** The tool with which a Claude run starts its own preview and gets the URL to open (served by `emberline-mcp`). */
 export const PREVIEW_TOOL = 'mcp__emberline__preview';
 
-/** The `emberline` server's tools (the Claude fallback of a secondary CLI has neither). */
-export const EMBERLINE_TOOLS = [COMPLETION_TOOL, PREVIEW_TOOL];
+/** The tool with which a Claude run gets the test account its task may sign in with (served by `emberline-mcp`). */
+export const TEST_ACCOUNT_TOOL = 'mcp__emberline__test_account';
+
+/** The `emberline` server's tools (the Claude fallback of a secondary CLI has none). */
+export const EMBERLINE_TOOLS = [COMPLETION_TOOL, PREVIEW_TOOL, TEST_ACCOUNT_TOOL];
 
 /** Appended to the prompt of a run that works on a ticket. */
 export const COMPLETION_INSTRUCTION =

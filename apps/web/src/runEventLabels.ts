@@ -42,6 +42,7 @@ export const EVENT_LABEL: Record<string, string> = {
   main_push_failed: t('main push failed'),
   no_changes: t('held: no changes'),
   check_result: t('result of the browser check'),
+  test_account_asked: t('asked for a test account'),
   browser_check: t('held: browser check'),
   check_fix_requested: t('fix of the found problems requested'),
   check_files_accepted: t('files of the check accepted'),

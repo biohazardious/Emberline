@@ -1,6 +1,7 @@
 import { NEEDS_PERSON_INPUT, type Run, type RunRecovery, type RecoverySuggestion } from '@emberline/protocol';
 import { runPath } from './projectPaths';
 import { language, t, tServer } from './i18n';
+import { testAccountsPath } from './testAccounts';
 
 /** Pure helpers of the held-run recovery block (components/HoldRecovery.tsx). */
 
@@ -81,13 +82,14 @@ export function shortFileList(files: readonly string[]): string {
     : files.join(', ');
 }
 
-/** Link target for core's in-flight `wait_for_agent` / `wait_for_resolver` recovery items, or null. */
+/** Where a suggestion leads: core's in-flight `wait_for_agent` / `wait_for_resolver`, or the test accounts; else null. */
 export function waitSuggestionHref(
   s: Pick<RecoverySuggestion, 'id'>,
-  run: Pick<Run, 'id' | 'handedOffTo'>,
+  run: Pick<Run, 'id' | 'handedOffTo' | 'projectId'>,
   resolverRunId?: string | null,
 ): string | null {
   if (s.id === 'wait_for_agent') return runPath(run.id);
+  if (s.id === 'add_test_account') return testAccountsPath(run.projectId);
   if (s.id === 'wait_for_resolver') {
     const target = resolverRunId?.trim() || run.handedOffTo?.trim() || null;
     return target ? runPath(target) : null;

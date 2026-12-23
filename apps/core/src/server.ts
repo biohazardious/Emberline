@@ -49,6 +49,7 @@ import { registerSshKeyRoutes } from './routes/ssh-keys.js';
 import { sshKeyMissingProjects } from './ssh-keys/remote.js';
 import { registerIssueRoutes } from './routes/issues.js';
 import { registerModelRoutes } from './routes/models.js';
+import { registerTestAccountRoutes } from './routes/test-accounts.js';
 import { registerPersonaRoutes } from './routes/personas.js';
 import { registerProjectGroupRoutes } from './routes/project-groups.js';
 import { registerModelEndpointRoutes } from './routes/model-endpoints.js';
@@ -475,6 +476,7 @@ export async function buildServer(
     ...(deps.probeEndpoint ? { probe: deps.probeEndpoint } : {}),
   });
   registerProjectGroupRoutes(app, deps);
+  registerTestAccountRoutes(app, deps.db);
   registerPersonaRoutes(app, {
     db: deps.db,
     tickets: deps.tickets,

@@ -151,6 +151,30 @@
   min-width: 0;
 }
 
+.test-account-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.test-account-form > label {
+  display: grid;
+  gap: 4px;
+  font-size: var(--text-xs);
+}
+
+.test-account-form > :not(label) {
+  grid-column: 1 / -1;
+}
+
+.test-account-actions {
+  display: flex;
+  gap: 8px;
+}
+
 .worktree-review-diff {
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
@@ -163,6 +187,14 @@
 @media (max-width: 640px) {
   .project-settings-section {
     padding: 12px;
+  }
+
+  .test-account-row .ui-setting-main {
+    flex-wrap: wrap;
+  }
+
+  .test-account-row .ui-setting-copy {
+    flex-basis: 100%;
   }
 
   /* Addresses and names need the width; what can be done with them goes below. */

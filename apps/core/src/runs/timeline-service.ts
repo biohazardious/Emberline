@@ -6,6 +6,7 @@ import { endpointSecrets } from '../endpoints/store.js';
 import { notFound } from '../errors.js';
 import { providerKeySecrets } from '../factory/settings.js';
 import { maskSecrets } from '../secrets/patterns.js';
+import { passwordMask, projectPasswords } from '../test-accounts/store.js';
 import { providerAdapter } from './providers.js';
 import { presentTurns, secretsKeyOf, SessionLogs, stoppedAt, timelineFromHooks } from './timeline.js';
 
@@ -37,8 +38,11 @@ export class TimelineService {
   async get(id: string): Promise<RunTimeline> {
     const run = this.db.select().from(runs).where(eq(runs.id, id)).get();
     if (!run) throw notFound('no such run');
-    const secrets = this.knownSecrets();
-    const clean = (text: string) => maskSecrets(text, secrets);
+    const passwords = projectPasswords(this.db, run.projectId);
+    const maskPasswords = passwordMask(passwords);
+    const known = this.knownSecrets();
+    const clean = (text: string) => maskSecrets(maskPasswords(text), known);
+    const secrets = [...known, ...passwords];
     const shown = {
       worktree: run.worktreePath,
       stoppedAt: stoppedAt(run),

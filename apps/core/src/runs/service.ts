@@ -19,6 +19,7 @@ import {
   findPersona,
   resolvePersona,
   type BrowserAgentAction,
+  type AgentTestAccounts,
   BrowserCheckResult,
   isBrowserCheck,
   type RunBrowser,
@@ -194,6 +195,7 @@ import {
   stopTransition,
   WAITING_INPUT_TIMEOUT_MS,
 } from './lifecycle.js';
+import { accountsForRun, projectPasswordMask } from '../test-accounts/store.js';
 import {
   assertNothingToLose,
   KeptWorktrees,
@@ -540,6 +542,8 @@ const LAST_SCREEN_MAX = 64 * 1024;
 export { AUTO_RETRY_DELAYS_MS, minutesOf, STALL_WATCHDOG_MS, WAITING_INPUT_TIMEOUT_MS } from './lifecycle.js';
 
 const PLAYWRIGHT_TOOL = 'mcp__playwright__';
+/** The agent asked for the test account of its task; the note names what it got. */
+const TEST_ACCOUNT_ASKED = 'test_account_asked';
 
 /** The tool of a tool event and the summary of its input. */
 function toolCallOf(payload: unknown): { toolName: string; detail: string } {
@@ -635,12 +639,25 @@ export function refuseRemovedAgent(row: Pick<RunRow, 'agent'>): void {
   if (!isKnownAgent(row.agent)) throw conflict(AGENT_REMOVED, 'agent_removed');
 }
 
-function summarizePayload(payload: Record<string, unknown>): Record<string, unknown> {
+/** `value` with every string in it masked. */
+function maskDeep<T>(value: T, mask: (text: string) => string): T {
+  if (typeof value === 'string') return mask(value) as T;
+  if (Array.isArray(value)) return value.map((v) => maskDeep(v, mask)) as T;
+  if (value && typeof value === 'object')
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, maskDeep(v, mask)])) as T;
+  return value;
+}
+
+function summarizePayload(
+  payload: Record<string, unknown>,
+  /** Hides passwords; it runs before a text is cut, which could leave half of one. */
+  mask: (text: string) => string,
+): Record<string, unknown> {
   const summary: Record<string, unknown> = {};
   for (const key of PAYLOAD_KEYS) {
     const value = payload[key];
     if (typeof value === 'string')
-      summary[key] = clip(value, LONG_PAYLOAD_KEYS.has(key) ? LONG_PAYLOAD_MAX : PAYLOAD_MAX);
+      summary[key] = clip(mask(value), LONG_PAYLOAD_KEYS.has(key) ? LONG_PAYLOAD_MAX : PAYLOAD_MAX);
     else if (typeof value === 'number' || typeof value === 'boolean') summary[key] = value;
   }
   if (
@@ -657,17 +674,17 @@ function summarizePayload(payload: Record<string, unknown>): Record<string, unkn
       }
     }
     const text = parts.length > 0 ? parts.join(' · ') : JSON.stringify(input);
-    summary.tool_input_summary = clip(text, TOOL_INPUT_SUMMARY_MAX);
+    summary.tool_input_summary = clip(mask(text), TOOL_INPUT_SUMMARY_MAX);
   } else if (payload.tool_name === 'Bash' && payload.tool_input && typeof payload.tool_input === 'object') {
     const input = payload.tool_input as Record<string, unknown>;
     const cmd = typeof input.command === 'string' ? input.command : '';
     if (/(?:playwright|chromium|chrome|e2e|bot\.tmp)/i.test(cmd)) {
-      summary.tool_input_summary = clip(cmd, TOOL_INPUT_SUMMARY_MAX);
+      summary.tool_input_summary = clip(mask(cmd), TOOL_INPUT_SUMMARY_MAX);
     }
   }
   if (payload.tool_name === 'AskUserQuestion') {
     const ask = askUserQuestionOf(payload.tool_input);
-    if (ask) summary.ask_user_question = ask;
+    if (ask) summary.ask_user_question = maskDeep(ask, mask);
   }
   return summary;
 }
@@ -1056,7 +1073,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const fromTranscript = row.transcriptPath
       ? readLastAssistantText(row.transcriptPath, this.config.transcriptsDir)
       : null;
-    return fromTranscript ?? fromHook;
+    // The hook's text was masked when it came in; the transcript is the CLI's own.
+    return fromTranscript !== null ? projectPasswordMask(this.db, row.projectId)(fromTranscript) : fromHook;
   }
 
   private lastScreen(runId: string): string | null {
@@ -1083,7 +1101,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         .split('\n')
         .map((l) => l.trimEnd());
       while (lines.length > 0 && !lines[lines.length - 1]) lines.pop();
-      const screen = lines.join('\n').slice(-LAST_SCREEN_MAX);
+      const mask = projectPasswordMask(this.db, this.row(runId).projectId);
+      const screen = mask(lines.join('\n')).slice(-LAST_SCREEN_MAX);
       if (screen.trim()) this.record(runId, { source: 'system', type: 'last_screen', payload: { screen } });
     } catch {
       // Snapshot unavailable (session already gone): nothing to keep.
@@ -2496,7 +2515,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     };
     const step = hookTransition(row, envelope, provider, limits, live);
     Object.assign(patch, step.patch);
-    const summary = summarizePayload(payload);
+    const summary = summarizePayload(payload, projectPasswordMask(this.db, row.projectId));
     // Claude's open question picker raises a permission prompt: the Notification carries the picker's
     // questions, so attention shows it as the agent's question rather than a permission.
     if (envelope.event === 'Notification' && isPermissionNotification(payload)) {
@@ -2647,7 +2666,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
    */
   recordCompletion(runId: string, token: string | undefined, input: TicketCompleteBody): void {
     const row = this.liveRunForAgent(runId, token);
-    const body = TicketCompleteBody.parse(input);
+    const body = maskDeep(TicketCompleteBody.parse(input), projectPasswordMask(this.db, row.projectId));
     // Of two agents on one task, only the kept result hands anything over (tickets/contenders.ts).
     if (row.ticketId && !row.contender) {
       const now = new Date();
@@ -2664,10 +2683,24 @@ export class RunService extends EventEmitter<RunServiceEvents> {
 
   /** The agent's `check_result` call: how its check of the app ended. The completion pipeline acts on it. */
   recordCheckResult(runId: string, token: string | undefined, rawBody: unknown): void {
-    this.liveRunForAgent(runId, token);
+    const row = this.liveRunForAgent(runId, token);
     const parsed = BrowserCheckResult.safeParse(rawBody);
     if (!parsed.success) throw badRequest(parsed.error.issues.map((i) => i.message).join('; '));
-    this.note(runId, 'check_result', parsed.data);
+    const result = maskDeep(parsed.data, projectPasswordMask(this.db, row.projectId));
+    // An agent that asked for an account in vain stopped at the sign-in, also when it does not say so.
+    const asked = this.signalOfThisTurn(runId, TEST_ACCOUNT_ASKED) as { accounts?: unknown[] } | null;
+    const inVain = asked?.accounts?.length === 0;
+    this.note(runId, 'check_result', {
+      ...result,
+      signInNeeded: result.outcome !== 'passed' && (result.signInNeeded || inVain),
+    });
+  }
+
+  /** The agent's `test_account` call: the logins its task may use. Only their names are noted. */
+  agentTestAccounts(runId: string, token: string | undefined): AgentTestAccounts {
+    const answer = accountsForRun(this.db, this.liveRunForAgent(runId, token));
+    this.note(runId, TEST_ACCOUNT_ASKED, { accounts: answer.accounts.map((a) => a.name) });
+    return answer;
   }
 
   /**

@@ -56,6 +56,7 @@ const tReview: Ticket = {
   status: 'review',
   priority: 2,
   permissionMode: null,
+  testAccount: null,
   position: 1024,
   depth: 0,
   dependsOn: [],

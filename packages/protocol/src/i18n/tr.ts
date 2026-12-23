@@ -2621,6 +2621,14 @@ const tr: Catalog = {
   'the agent reported that the check passed, but it never opened the browser':
     'ajan kontrolün başarılı olduğunu bildirdi ama tarayıcıyı hiç açmadı',
   'the agent could not test the app: {summary}': 'ajan uygulamayı test edemedi: {summary}',
+  'the agent could not sign in to the app: {summary}': 'ajan uygulamada oturum açamadı: {summary}',
+  'the agent could not sign in to the app': 'ajan uygulamada oturum açamadı',
+  'Test accounts': 'Test hesapları',
+  'Save a login the agent can use, then let it check again.':
+    'Ajanın kullanabileceği bir oturum bilgisi kaydedin, sonra yeniden kontrol ettirin.',
+  'This project has a test account with that name already.': 'Bu projede bu adda bir test hesabı zaten var.',
+  'A project can have up to {n} test accounts.': 'Bir projede en fazla {n} test hesabı olabilir.',
+  'This project has no such test account.': 'Bu projede böyle bir test hesabı yok.',
   'the agent could not test the app': 'ajan uygulamayı test edemedi',
   'the agent has no browser tools, so it could not look at the app; hand the task to another agent, or turn Playwright on for its role in Settings':
     "ajanın tarayıcı araçları yok, bu yüzden uygulamaya bakamadı; görevi başka bir ajana devredin ya da Ayarlar'da rolü için Playwright'ı açın",

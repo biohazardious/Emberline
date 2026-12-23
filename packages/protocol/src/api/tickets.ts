@@ -5,6 +5,7 @@ import { ForgeProvider } from './forge.js';
 import { AgentPersona } from './personas.js';
 import { ProjectMaterialInput } from './project-materials.js';
 import { PermissionMode } from './projects.js';
+import { TestAccountChoice } from './test-accounts.js';
 
 /**
  * Board columns. A ticket with an active run sits in `in_progress` and shows the run's live
@@ -69,6 +70,8 @@ export const Ticket = z.object({
   priority: TicketPriority,
   /** What its agent may do without asking, when a person chose that; null follows the default. */
   permissionMode: PermissionMode.nullable().default(null),
+  /** The test account its agent signs in to the app with. */
+  testAccount: TestAccountChoice.default(null),
   /** Sort order inside a column (ascending). */
   position: z.number(),
   /** 0 for tickets people create; agent-created tickets are one deeper than the ticket that spawned them. */
@@ -108,6 +111,7 @@ export const CreateTicketBody = z.object({
   persona: AgentPersona.default('coder'),
   priority: TicketPriority.default(1),
   permissionMode: PermissionMode.optional(),
+  testAccount: TestAccountChoice.default(null),
   status: TicketStatus.default('backlog'),
 });
 export type CreateTicketBody = z.input<typeof CreateTicketBody>;
@@ -120,6 +124,7 @@ export const UpdateTicketBody = z
     priority: TicketPriority,
     status: TicketStatus,
     position: z.number().finite(),
+    testAccount: TestAccountChoice,
     /** Ticket ids or keys. */
     dependsOn: z.array(z.string().trim().min(1).max(60)).max(20),
   })

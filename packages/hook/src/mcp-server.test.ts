@@ -83,8 +83,8 @@ describe('emberline MCP server', () => {
   it('lists its tools with their schemas', async () => {
     const client = await connect(env());
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name)).toEqual(['ticket_complete', 'check_result', 'preview']);
-    const preview = tools[2]?.inputSchema as { required?: string[]; properties: Record<string, unknown> };
+    expect(tools.map((t) => t.name)).toEqual(['ticket_complete', 'check_result', 'test_account', 'preview']);
+    const preview = tools[3]?.inputSchema as { required?: string[]; properties: Record<string, unknown> };
     // No run id or URL among the inputs: the tool only ever acts on its own run.
     expect(Object.keys(preview.properties)).toEqual(['restart']);
     expect(preview.required ?? []).toEqual([]);
@@ -107,10 +107,39 @@ describe('emberline MCP server', () => {
     });
   });
 
+  it('hands the test accounts of the task to the agent, without telling the CLI report', async () => {
+    const accounts = [{ name: 'Admin', username: 'admin', password: 'pw-1', note: '' }];
+    reply = { status: 200, body: { accounts, reason: null } };
+    const reports: unknown[] = [];
+    const client = await connect(env(), { report: (event, p) => reports.push([event, p]) });
+    const r = await client.callTool({ name: 'test_account', arguments: {} });
+    expect(seen).toMatchObject({ url: '/api/internal/runs/run%201/test-account', auth: 'Bearer tok' });
+    expect(text(r)).toMatch(/^Sign in to the app with this test account\./);
+    expect(text(r)).toContain('"password": "pw-1"');
+    expect(JSON.stringify(reports)).not.toContain('pw-1');
+    reply.body = { accounts: [...accounts, { ...accounts[0], name: 'Employee' }], reason: null };
+    expect(text(await client.callTool({ name: 'test_account', arguments: {} }))).toContain('in turn');
+  });
+
+  it('says what to do without a test account', async () => {
+    const client = await connect(env());
+    const ask = () => client.callTool({ name: 'test_account', arguments: {} });
+    reply = { status: 200, body: { accounts: [], reason: 'none_saved' } };
+    expect(text(await ask())).toMatch(/^No test account is saved.*signInNeeded/);
+    reply.body = { accounts: [], reason: 'not_for_this_task' };
+    expect(text(await ask())).toMatch(/^This task is to work without/);
+    reply = { status: 404, body: {} };
+    expect((await ask()).isError).toBe(true);
+  });
+
   it('serves a CLI that ends with its turn without ticket_complete, and reports its preview calls', async () => {
     const reports: string[] = [];
     const client = await connect(env(), { report: (event, p) => reports.push(`${event} ${p.tool_name}`) });
-    expect((await client.listTools()).tools.map((t) => t.name)).toEqual(['check_result', 'preview']);
+    expect((await client.listTools()).tools.map((t) => t.name)).toEqual([
+      'check_result',
+      'test_account',
+      'preview',
+    ]);
     await client.callTool({ name: 'preview', arguments: {} });
     expect(reports).toEqual(['PreToolUse mcp__emberline__preview', 'PostToolUse mcp__emberline__preview']);
   });

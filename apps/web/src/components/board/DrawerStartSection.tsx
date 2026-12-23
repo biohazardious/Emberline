@@ -2,11 +2,13 @@ import {
   type AgentPersona,
   isBrowserCheck,
   type PermissionMode,
+  type TestAccountChoice,
   type Ticket,
   type TwoAgentsChoice,
 } from '@emberline/protocol';
 import { blockerName, overlapWaitingFor, overlapWaitingLabel } from '../../ticketDeps';
 import { StartNotice, useStartCheck } from '../composer/StartNotice';
+import { TestAccountField } from '../composer/TestAccountField';
 import { modeHint, PermissionModePicker } from '../PermissionModePicker';
 import { PersonaPicker } from '../PersonaBadge';
 import { Disclosure } from '../ui/Disclosure';
@@ -27,6 +29,7 @@ export function DrawerStartSection({
   onStart,
   busyTwo,
   onStartTwo,
+  onTestAccount,
 }: {
   ticket: Ticket;
   /** The task has a run already. */
@@ -42,15 +45,15 @@ export function DrawerStartSection({
   onStart: () => void;
   busyTwo: boolean;
   onStartTwo: (agents: [TwoAgentsChoice, TwoAgentsChoice]) => void;
+  /** Saves which test account a check of the app signs in with. */
+  onTestAccount: (choice: TestAccountChoice) => void;
 }) {
   const check = useStartCheck({ persona, ticketId: ticket.id, projectId: ticket.projectId });
   const blocked = ticket.blockedBy.length > 0;
   const overlap = overlapWaitingFor(ticket);
   // A plan's result is a list of tasks and a check's is a report: there are no two versions to choose from.
-  const suitsTwo =
-    persona !== 'product_owner' &&
-    !ticket.title.startsWith('[Factory]') &&
-    !isBrowserCheck({ title: ticket.title, prompt: ticket.body });
+  const checksApp = isBrowserCheck({ title: ticket.title, prompt: ticket.body });
+  const suitsTwo = persona !== 'product_owner' && !ticket.title.startsWith('[Factory]') && !checksApp;
   return (
     <section className="drawer-section" aria-label={t('Start')}>
       <Disclosure label={t('Options')}>
@@ -62,6 +65,14 @@ export function DrawerStartSection({
           <p className="muted small">{modeHint(permissionMode)}</p>
         </div>
       </Disclosure>
+      {checksApp && (
+        <TestAccountField
+          projectId={ticket.projectId}
+          value={ticket.testAccount}
+          onChange={onTestAccount}
+          disabled={disabled}
+        />
+      )}
       {suitsTwo && !blocked && (
         <TwoAgentsStart
           ticket={ticket}

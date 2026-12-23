@@ -440,7 +440,10 @@ function reviewBlocked(input: RecoveryInput): { why: string; suggestions: Recove
 
 /** What the suggested prompt for a check's findings asks; the note about it (recovery-service.ts) looks for it. */
 export const FIX_FINDINGS = 'Fix every one of them and commit.';
-const CHECK_AGAIN = 'Open the app in the browser again, check it, and finish with the `check_result` tool.';
+const CHECK_AGAIN =
+  'Open the app in the browser again, check it, and finish with the `check_result` tool. If it asks you to sign in, get the test account with the `test_account` tool.';
+/** Opens the project's test accounts; the web app makes the link from it. */
+const ADD_TEST_ACCOUNT = 'add_test_account';
 
 function browserCheck(input: RecoveryInput): { why: string; suggestions: RecoverySuggestion[] } {
   const payload = input.hold.payload;
@@ -495,6 +498,22 @@ function browserCheck(input: RecoveryInput): { why: string; suggestions: Recover
     return {
       why: 'the agent reported that the check passed, but it never opened the browser',
       suggestions: [again('Ask the agent to open the app this time.'), ...close],
+    };
+  if (payload?.outcome === 'not_tested' && payload.signInNeeded === true)
+    return {
+      why: summary
+        ? `the agent could not sign in to the app: ${summary}`
+        : 'the agent could not sign in to the app',
+      suggestions: [
+        suggestion({
+          id: ADD_TEST_ACCOUNT,
+          kind: 'manual',
+          label: 'Test accounts',
+          detail: 'Save a login the agent can use, then let it check again.',
+        }),
+        again('Ask the agent to try once more.'),
+        close[0]!,
+      ],
     };
   if (payload?.outcome === 'not_tested')
     return {

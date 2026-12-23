@@ -7,6 +7,7 @@ import { PrFeedbackSection } from './projectSettings/PrFeedbackSection';
 import { ProjectDangerSection } from './projectSettings/ProjectDangerSection';
 import { GateRadios, ProjectGatesSection } from './projectSettings/ProjectGatesSection';
 import { ProjectSummarySection } from './projectSettings/ProjectSummarySection';
+import { TestAccountsSection } from './projectSettings/TestAccountsSection';
 import { TokenLimitSection } from './projectSettings/TokenLimitSection';
 import { WorktreeConfigBanner, WorktreeConfigSection } from './projectSettings/WorktreeConfigSection';
 import { RepositoryPanel } from './RepositoryPanel';
@@ -27,6 +28,7 @@ export function ProjectSettingsPanel({ project }: { project: Project }) {
       <LocalOnlySection project={project} />
       <WorktreeConfigSection project={project} />
       <ContainerPreviewBox project={project} />
+      <TestAccountsSection key={`accounts-${project.id}`} project={project} />
       <ScheduledJobsPanel projects={[project]} />
       <BudgetPanel project={project} />
       <ProjectDangerSection project={project} />

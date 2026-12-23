@@ -157,6 +157,27 @@ export const sshKeys = sqliteTable(
 );
 
 /**
+ * Test logins of a project's own app, for checks in the browser. The password is sealed at rest and
+ * goes only to the agent of a run that may use it (test-accounts/store.ts).
+ */
+export const testAccounts = sqliteTable(
+  'test_accounts',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    username: text('username').notNull(),
+    password: secretText('password').notNull(),
+    note: text('note').notNull().default(''),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [index('test_accounts_project_idx').on(t.projectId)],
+);
+
+/**
  * Host keys a person trusted for an ssh remote (the pinned GitHub, GitLab and Bitbucket keys are
  * not stored: @emberline/protocol's PINNED_SSH_HOST_KEYS). `host` is lower case; `key` the base64 blob.
  */
@@ -229,6 +250,8 @@ export const tickets = sqliteTable(
     persona: text('persona').notNull().default('coder'),
     /** The permission mode a person chose for the task (null: the default). */
     permissionMode: text('permission_mode').$type<PermissionMode>(),
+    /** Which test account its agent signs in with (`TestAccountChoice`); null when nobody chose. */
+    testAccount: text('test_account'),
     status: text('status').notNull(),
     priority: integer('priority').notNull().default(1),
     position: real('position').notNull(),

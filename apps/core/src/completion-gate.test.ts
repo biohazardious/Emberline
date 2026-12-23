@@ -1513,6 +1513,13 @@ describe('a run that changed nothing', () => {
       expect((await recovery(run)).why).toBe('the agent could not test the app: No browser.');
     });
 
+    it('that could not sign in leads to the test accounts', async () => {
+      const { run } = await check({ outcome: 'not_tested', summary: 'A login page.', signInNeeded: true });
+      const { why, suggestions } = await recovery(run);
+      expect(why).toBe('the agent could not sign in to the app: A login page.');
+      expect(suggestions.map((s) => s.id).slice(0, 2)).toEqual(['add_test_account', 'check_again']);
+    });
+
     it('that passed without a look at the app is not believed', async () => {
       const { ticket, run } = await check({ outcome: 'passed' }, { steps: 0 });
       expect(await statusOf(ticket.id)).toBe('review');

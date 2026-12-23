@@ -20,6 +20,22 @@
   gap: 8px;
 }
 
+.test-account-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.test-account-field > .input {
+  flex: 0 1 240px;
+  min-width: 0;
+}
+
+.test-account-none {
+  margin: 0;
+}
+
 .composer-actions {
   justify-content: flex-end;
 }

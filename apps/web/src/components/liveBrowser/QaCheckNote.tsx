@@ -7,6 +7,7 @@ import { useRuns } from '../../hooks/liveData';
 import { t, tServer } from '../../i18n';
 import { runPath } from '../../projectPaths';
 import { browserStateText, CHECK_OUTCOMES, useRunBrowser } from '../../runBrowser';
+import { testAccountsPath } from '../../testAccounts';
 import { useNow } from '../../time';
 import { BrowserState } from '../run/RunBrowserPanel';
 
@@ -83,6 +84,11 @@ export function QaCheckNote({ runId, onHide }: { runId: string; onHide: () => vo
         }
       />
       <div className="actions">
+        {result?.signInNeeded && (
+          <Link href={testAccountsPath(run.projectId)} className="btn btn-sm">
+            {t('Test accounts')}
+          </Link>
+        )}
         <Link href={runPath(runId)} className="btn btn-sm">
           {t('Open the run')}
         </Link>

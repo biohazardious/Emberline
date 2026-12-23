@@ -81,6 +81,7 @@ import {
   runProducedChanges,
   type TicketsFileHooks,
 } from '../factory/service.js';
+import { assertTestAccountChoice } from '../test-accounts/store.js';
 import { applyBulkTicketAction, liveRun } from './bulk.js';
 import { ConflictLadder } from './conflict-ladder.js';
 import { TaskContenders } from './contenders.js';
@@ -249,6 +250,7 @@ export const toTicket = (
   priority: row.priority,
   persona: (row.persona as AgentPersona) ?? 'coder',
   permissionMode: row.permissionMode ?? null,
+  testAccount: row.testAccount ?? null,
   position: row.position,
   depth: row.depth,
   dependsOn: deps.dependsOn,
@@ -1137,6 +1139,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const projectRow = this.project(projectId);
     const body = CreateTaskBodySchema.parse(input);
     if (body.agent) this.runs.refuseUnknownModel({ agent: body.agent, model: body.model });
+    assertTestAccountChoice(this.db, projectId, body.testAccount);
     const persona = body.persona ?? (body.plan ? 'product_owner' : 'coder');
     const names = body.attachments.map((a) => a.name);
     const { title, text } = splitTaskPrompt(body.prompt, names);
@@ -1172,6 +1175,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       body: ticketBody(files),
       persona,
       permissionMode: body.permissionMode,
+      testAccount: body.testAccount,
       ...(body.plan ? { priority: 3 } : {}),
     });
     if (!body.start) return { ticket, run: null, startError: null };
@@ -2370,6 +2374,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   create(projectId: string, input: CreateTicketBody, depth = 0, external?: IssueLink): Ticket {
     const project = this.project(projectId);
     const body = CreateTicketBodySchema.parse(input);
+    assertTestAccountChoice(this.db, projectId, body.testAccount);
     const now = new Date();
     const row = this.db.transaction((tx) => {
       const seqKey = ticketSeqKey(projectId);
@@ -2402,6 +2407,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
           priority: body.priority,
           persona: resolvePersona(body.persona),
           permissionMode: body.permissionMode,
+          testAccount: body.testAccount,
           position: edgePosition(this.db, projectId, body.status, 'bottom'),
           depth,
           ...(external
@@ -2569,6 +2575,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const blockedBefore = dependsOn ? this.dependenciesOf([id]) : undefined;
     if (dependsOn) replaceDependencies(this.db, current, dependsOn);
     if (patch.persona) patch.persona = resolvePersona(patch.persona);
+    assertTestAccountChoice(this.db, current.projectId, patch.testAccount);
     const set: Partial<TicketRow> = { ...patch, updatedAt: new Date() };
     const reorderOnly =
       dependsOn === undefined &&

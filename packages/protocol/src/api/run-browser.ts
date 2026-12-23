@@ -45,6 +45,8 @@ export const BrowserCheckResult = z.object({
   summary: z.string().trim().max(2000).default(''),
   /** The problems, one each. */
   findings: z.array(z.string().trim().min(1).max(500)).max(20).default([]),
+  /** The check stopped at a sign-in page: it had no test account, or the one it had did not work. */
+  signInNeeded: z.boolean().default(false),
 });
 export type BrowserCheckResult = z.infer<typeof BrowserCheckResult>;
 

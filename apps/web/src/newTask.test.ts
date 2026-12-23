@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { StartCheck } from '@emberline/protocol';
+import { BROWSER_CHECK_TITLE, type StartCheck, type TestAccount } from '@emberline/protocol';
 import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiRequestError } from './api';
@@ -23,6 +23,7 @@ let check: StartCheck;
 let sent: { to: string; body: Record<string, unknown> }[];
 let checks: string[];
 let answer: () => unknown;
+let accounts: TestAccount[];
 const onStarted = vi.fn();
 const onSaved = vi.fn();
 
@@ -32,6 +33,7 @@ beforeEach(() => {
   check = free;
   sent = [];
   checks = [];
+  accounts = [];
   answer = () => ({ ticket, run, startError: null });
   onStarted.mockReset();
   onSaved.mockReset();
@@ -45,6 +47,8 @@ beforeEach(() => {
     'POST /api/runs': record('runs', () => run),
     'PATCH /api/scheduler': record('scheduler', () => ({})),
     'POST /api/toolchain/codex/action': record('install', () => ({})),
+    'GET /api/projects/p1/test-accounts': () => accounts,
+    'GET /api/projects/p2/test-accounts': () => [],
     'GET /api/factory/settings': () => ({ enabledProviders: ['claude', 'codex'] }),
     'GET /api/factory/templates': () => [
       {
@@ -201,6 +205,45 @@ describe('New task', () => {
     await waitFor(() => expect(onStarted).toHaveBeenCalled());
     expect(sent[0]?.body).toMatchObject({ persona: 'qa' });
     expect(localStorage.getItem('emberline:new-task')).toBe('My own idea');
+  });
+});
+
+describe('a check of the app in the browser', () => {
+  const account = (id: string, name: string): TestAccount => ({
+    id,
+    name,
+    username: id,
+    note: '',
+    hasPassword: true,
+  });
+  const text = `${BROWSER_CHECK_TITLE}\nCheck the app`;
+  const options = () =>
+    [...document.querySelectorAll('.test-account-field option')].map((o) => o.textContent);
+
+  it('says which test account it signs in as, and takes another', async () => {
+    accounts = [account('a1', 'Admin'), account('a2', 'Employee')];
+    await open({ text });
+    await waitFor(() =>
+      expect(options()).toEqual(['Admin', 'Employee', 'Each account in turn', 'No account']),
+    );
+    expect(document.querySelector<HTMLSelectElement>('.test-account-field select')?.value).toBe('a1');
+    await pick('Signs in as', 'a2');
+    await click(getButton('Start'));
+    expect(sent[0]?.body).toMatchObject({ testAccount: 'a2' });
+  });
+
+  it('leads to the settings when none is saved', async () => {
+    await open({ text });
+    await waitFor(() => expect(document.querySelector('.test-account-none a')).not.toBeNull());
+    expect(document.querySelector('.test-account-none a')?.getAttribute('href')).toContain('test-accounts');
+  });
+
+  it('is the only task that asks', async () => {
+    accounts = [account('a1', 'Admin')];
+    await open({ text: 'Add a dark theme' });
+    expect(document.querySelector('.test-account-field')).toBeNull();
+    await click(getButton('Start'));
+    expect(sent[0]?.body).not.toHaveProperty('testAccount');
   });
 });
 

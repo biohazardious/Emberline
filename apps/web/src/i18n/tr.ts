@@ -3602,6 +3602,27 @@ const tr: Catalog = {
     '{n} başarısız kontrol dışarıda bırakıldı: onları bir push başlatmadı, bu yüzden günlüklerinde herhangi birinin yorumu olabilir.',
   'Checks that a comment or a review can start are left out. A check of another service is sent by name only.':
     'Bir yorumun ya da incelemenin başlatabildiği kontroller dışarıda bırakılır. Başka bir hizmetin kontrolü yalnızca adıyla gönderilir.',
+  'Signs in as': 'Oturum açacağı hesap',
+  'Each account in turn': 'Sırayla her hesap',
+  'No account': 'Hesap yok',
+  'No test account is saved, so the check stops where the app asks to sign in. <link>Add one</link>':
+    'Kayıtlı test hesabı yok, bu yüzden kontrol uygulamanın oturum istediği yerde durur. <link>Hesap ekle</link>',
+  Admin: 'Yönetici',
+  'Username or email': 'Kullanıcı adı veya e-posta',
+  'Leave empty to keep it': 'Aynı kalması için boş bırakın',
+  'Can approve leave requests': 'İzin isteklerini onaylayabilir',
+  'Add test account': 'Test hesabı ekle',
+  'Agents sign in with these when they check the app.':
+    'Ajanlar uygulamayı kontrol ederken bu hesaplarla oturum açar.',
+  'The agent gets this password. Save only a login made for testing, never a real one.':
+    'Bu parola ajana verilir. Yalnızca test için açılmış bir hesap kaydedin, gerçek bir hesabı asla.',
+  'Its password was lost with the secrets key. Edit it and enter the password again.':
+    'Parolası gizli anahtarla birlikte kayboldu. Hesabı düzenleyip parolayı yeniden girin.',
+  'Yes, delete {name}': 'Evet, {name} silinsin',
+  'Edit the test account {name}': '{name} test hesabını düzenle',
+  'Delete the test account {name}': '{name} test hesabını sil',
+  'The check could not get past the sign-in.': 'Kontrol oturum açma adımını geçemedi.',
+  'asked for a test account': 'test hesabı istedi',
 };
 
 export default tr;

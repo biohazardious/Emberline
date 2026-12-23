@@ -133,6 +133,7 @@ import {
 import { hasNonEmptyAntigravitySecrets } from '../factory/settings.js';
 import { AntigravityQuotaReader } from '../usage/antigravity-quota.js';
 import { claudeUsageTelemetry, RUNNER_HOME } from '../usage/claude-usage.js';
+import { projectPasswordMask } from '../test-accounts/store.js';
 import { readTokenLimit, writeTokenLimit } from '../usage/token-limit.js';
 import { type BrowserTabOptions, ProjectBrowserTabs } from '../factory/project-browser-tabs.js';
 import {
@@ -1610,6 +1611,15 @@ export function registerProjectRoutes(
       .send(archive);
   });
 
+  /** Steps noted before a test account was saved, and those of scripts, may still show its password. */
+  const withoutPasswords = (projectId: string, snap: BrowserViewportSnapshot): BrowserViewportSnapshot => {
+    const mask = projectPasswordMask(db, projectId);
+    return {
+      ...snap,
+      agentActions: snap.agentActions?.map((a) => ({ ...a, summary: mask(a.summary) })),
+    };
+  };
+
   app.get<{ Params: { id: string }; Querystring: { targetId?: string } }>(
     '/api/projects/:id/browser-viewport',
     async (request): Promise<BrowserViewportSnapshot> => {
@@ -1621,13 +1631,10 @@ export function registerProjectRoutes(
         project.id,
         browserTabOptions(project.id, targetId, demoUrl),
       );
-      if (runnerSnap) return withRunActivity(runnerSnap, agentActions, agentActive);
+      if (runnerSnap)
+        return withoutPasswords(project.id, withRunActivity(runnerSnap, agentActions, agentActive));
       const fallback = await captureBrowserViewportSnapshot({ targetUrl: demoUrl });
-      return {
-        ...fallback,
-        agentActions,
-        agentActive,
-      };
+      return withoutPasswords(project.id, { ...fallback, agentActions, agentActive });
     },
   );
 
@@ -1647,15 +1654,12 @@ export function registerProjectRoutes(
         body,
         browserTabOptions(project.id, targetId, demoUrl),
       );
-      if (runnerSnap) return withRunActivity(runnerSnap, agentActions, agentActive);
+      if (runnerSnap)
+        return withoutPasswords(project.id, withRunActivity(runnerSnap, agentActions, agentActive));
       const fallback = await captureBrowserViewportSnapshot({
         targetUrl: body.url ?? demoUrl,
       });
-      return {
-        ...fallback,
-        agentActions,
-        agentActive,
-      };
+      return withoutPasswords(project.id, { ...fallback, agentActions, agentActive });
     },
   );
 

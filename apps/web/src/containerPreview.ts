@@ -253,7 +253,7 @@ export function qaRequestPrompt(): string {
 Use the app the way a person would and report what works and what doesn't. This is a check: don't change any files.
 
 1. Call the \`preview\` tool. It starts this run's own app if needed and returns the address to open. Without that tool, build the project and open $EMBERLINE_DEMO_URL.
-2. Open that address with your browser tools (their names start with \`browser_\`) and try the main controls and flows: click, type, and look at the page after each step.
+2. Open that address with your browser tools (their names start with \`browser_\`) and try the main controls and flows: click, type, and look at the page after each step. If the app asks you to sign in, call the \`test_account\` tool for the login; never make one up.
 3. Read the browser console for errors, and leave the app open.
 4. Finish with the \`check_result\` tool: \`passed\`, \`problems\` with each problem as a finding, or \`not_tested\` with the reason.
 

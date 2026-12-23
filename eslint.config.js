@@ -41,7 +41,7 @@ const LAYERS = [
 ];
 const layerRules = LAYERS.map(({ files, forbidden, browser }) => ({
   files,
-  ignores: ['**/*.test.{ts,tsx}', '**/test-*.ts', '**/test-setup.ts'],
+  ignores: ['**/*.test.{ts,tsx}', '**/test-*.ts', '!**/test-accounts.ts'],
   rules: {
     'no-restricted-imports': [
       'error',

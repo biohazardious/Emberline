@@ -239,6 +239,11 @@ export function TicketDrawer({
             onStart={start}
             busyTwo={busy === 'start-two'}
             onStartTwo={startTwo}
+            onTestAccount={(testAccount) =>
+              void act('account', async () =>
+                onChanged(await api<Ticket>(`/api/tickets/${ticket.id}`, 'PATCH', { testAccount })),
+              )
+            }
           />
         )}
 

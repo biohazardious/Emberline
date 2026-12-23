@@ -8,10 +8,12 @@ import ts from 'typescript';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 
-/** The source files under `dir`, without tests. */
+/** The source files under `dir`, without tests and their helpers (`test-utils.ts`). */
 export function sourceFiles(dir: string): string[] {
   return readdirSync(path.join(ROOT, dir), { recursive: true, encoding: 'utf8' })
-    .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$|(^|\/)test-|(^|\/)i18n\//.test(file))
+    .filter(
+      (file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$|(^|\/)test-(?!accounts)|(^|\/)i18n\//.test(file),
+    )
     .map((file) => path.join(ROOT, dir, file))
     .sort();
 }

@@ -1,9 +1,11 @@
 import {
   type CreateTaskResponse,
+  isBrowserCheck,
   modelLabel,
   type Project,
   type Run,
   type TaskTemplate,
+  type TestAccountChoice,
   type Ticket,
 } from '@emberline/protocol';
 import { Paperclip } from 'lucide-react';
@@ -26,6 +28,7 @@ import {
 } from '../wizard/materials';
 import { agentName, StartNotice, useStartCheck } from './StartNotice';
 import { type TaskChoices, TaskOptions } from './TaskOptions';
+import { TestAccountField } from './TestAccountField';
 import './composer.css';
 import { t, tx } from '../../i18n';
 
@@ -61,6 +64,8 @@ export function NewTask({
     plan: false,
     autoStart: true,
   });
+  /** The person's pick of a test account, and the project it belongs to. */
+  const [account, setAccount] = useState<{ projectId: string; choice: TestAccountChoice }>();
   const [busy, setBusy] = useState<'start' | 'save'>();
   const sending = useRef(false);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -107,6 +112,8 @@ export function NewTask({
       sending.current = false;
     }
   };
+  const checksApp = !choices.plan && isBrowserCheck({ title: null, prompt: text });
+  const testAccount = account?.projectId === project.id ? account.choice : null;
   const empty = !text.trim() && files.length === 0;
   const submit = (start: boolean) => {
     if (empty) return;
@@ -118,6 +125,7 @@ export function NewTask({
         persona,
         ...(agent ? { agent, model } : {}),
         permissionMode,
+        ...(checksApp && testAccount ? { testAccount } : {}),
         plan,
         autoStart,
         start,
@@ -243,6 +251,15 @@ export function NewTask({
             {p.text}
           </p>
         ))}
+        {checksApp && (
+          <TestAccountField
+            projectId={project.id}
+            value={testAccount}
+            onChange={(choice) => setAccount({ projectId: project.id, choice })}
+            disabled={Boolean(busy)}
+            onLeave={onClose}
+          />
+        )}
         <Disclosure
           label={
             <>{tx('Options {summary}', { summary: <span className="muted">{summary.join(', ')}</span> })}</>

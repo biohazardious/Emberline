@@ -8,6 +8,7 @@ import { browserStepText, shownPointer } from '../../containerPreview';
 import { t, tServer } from '../../i18n';
 import { projectPath } from '../../projectPaths';
 import { type BrowserStateText, browserStateText, CHECK_OUTCOMES, notThisRunsPage } from '../../runBrowser';
+import { testAccountsPath } from '../../testAccounts';
 import { timeAgo, useNow } from '../../time';
 import './run-browser.css';
 
@@ -97,7 +98,7 @@ function Picture({ run, browser }: { run: Run; browser: RunBrowser }) {
 const pageName = (snap: BrowserViewportSnapshot) => snap.pageTitle || snap.targetUrl || t('New tab');
 
 /** What the agent reported at the end of its check. */
-function CheckResult({ result }: { result: BrowserCheckResult }) {
+function CheckResult({ result, projectId }: { result: BrowserCheckResult; projectId: string }) {
   return (
     <section className="check-result" data-outcome={result.outcome} aria-label={t('Result of the check')}>
       <h3>{CHECK_OUTCOMES[result.outcome]}</h3>
@@ -108,6 +109,12 @@ function CheckResult({ result }: { result: BrowserCheckResult }) {
             <li key={i}>{finding}</li>
           ))}
         </ul>
+      )}
+      {result.signInNeeded && (
+        <p>
+          {t('The check could not get past the sign-in.')}{' '}
+          <Link href={testAccountsPath(projectId)}>{t('Test accounts')}</Link>
+        </p>
       )}
     </section>
   );
@@ -128,7 +135,7 @@ export function RunBrowserPanel({ run, browser }: { run: Run; browser: RunBrowse
           </Link>
         )}
       </header>
-      {browser.result && <CheckResult result={browser.result} />}
+      {browser.result && <CheckResult result={browser.result} projectId={run.projectId} />}
       <BrowserState state={browserStateText(run, browser, now)} />
       <Picture run={run} browser={browser} />
       {browser.recent.length > 0 && (

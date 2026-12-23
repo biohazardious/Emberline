@@ -44,6 +44,15 @@ function sshKeyRows(
     .all() as { id: string; scope: string; private_key_enc: string; slug: string | null }[];
 }
 
+/** Passwords of the projects' test accounts (test-accounts/store.ts), each sealed when it is stored. */
+function testAccountRows(sqlite: Sqlite): { id: string; password: string; name: string; slug: string }[] {
+  return sqlite
+    .prepare(
+      'select a.id, a.password, a.name, p.slug from test_accounts a join projects p on p.id = a.project_id',
+    )
+    .all() as { id: string; password: string; name: string; slug: string }[];
+}
+
 /** Maps a settings row's secret strings; null when its stored JSON cannot be read (left alone). */
 function mapSettingRow(row: { key: string; value: string }, f: Fn): unknown {
   let value: unknown;
@@ -69,7 +78,8 @@ export function hasSealedSecrets(sqlite: Sqlite): boolean {
   return (
     found ||
     forgeTokenRows(sqlite).some((r) => isSealed(r.token)) ||
-    sshKeyRows(sqlite).some((r) => isSealed(r.private_key_enc))
+    sshKeyRows(sqlite).some((r) => isSealed(r.private_key_enc)) ||
+    testAccountRows(sqlite).some((r) => isSealed(r.password))
   );
 }
 
@@ -88,6 +98,7 @@ export function assertSecretsReadable(sqlite: Sqlite, key: Buffer): void {
   for (const row of secretSettingRows(sqlite)) mapSettingRow(row, open(`settings ${row.key}`));
   for (const row of forgeTokenRows(sqlite)) open('forge_accounts')(row.token);
   for (const row of sshKeyRows(sqlite)) open('ssh_keys')(row.private_key_enc);
+  for (const row of testAccountRows(sqlite)) open('test_accounts')(row.password);
 }
 
 /** Set to `1` for one start: stored secrets the current key cannot open are cleared instead of refusing to start. */
@@ -106,6 +117,8 @@ const SETTING_LABELS: Record<string, string> = {
 };
 const settingPlace = (key: string) => SETTING_LABELS[key] ?? `settings ${key}`;
 const accountPlace = (serverUrl: string) => `forge account ${serverUrl} token`;
+const testAccountPlace = (row: { name: string; slug: string }) =>
+  `password of test account ${row.name} (project ${row.slug})`;
 const SHARED_SSH_KEY_PLACE = 'shared SSH key';
 const PROJECT_SSH_KEY_PLACE = 'SSH key of project ';
 const sshKeyPlace = (row: { scope: string; slug: string | null }) =>
@@ -139,13 +152,17 @@ export function unreadableSecrets(sqlite: Sqlite, key: Buffer): string[] {
   for (const row of sshKeyRows(sqlite)) {
     unreadableMapper(key, places, sshKeyPlace(row), false)(row.private_key_enc);
   }
+  for (const row of testAccountRows(sqlite)) {
+    unreadableMapper(key, places, testAccountPlace(row), false)(row.password);
+  }
   return [...places];
 }
 
 /**
  * Clears every stored secret `key` cannot open, in one transaction: such a setting field becomes
  * empty (unset: the feature reads as not configured, the demo secret is made again), such a forge
- * account keeps no token, such an SSH key is deleted (a key without its private half is no key).
+ * account keeps no token and a test account no password, such an SSH key is deleted (a key without its
+ * private half is no key).
  * Readable values, also in the same setting, stay. Returns the places.
  */
 export function forgetUnreadableSecrets(sqlite: Sqlite, key: Buffer): string[] {
@@ -169,6 +186,12 @@ export function forgetUnreadableSecrets(sqlite: Sqlite, key: Buffer): string[] {
       const place = sshKeyPlace(row);
       unreadableMapper(key, cleared, place, true)(row.private_key_enc);
       if (cleared.has(place)) deleteSshKey.run(row.id);
+    }
+    const setPassword = sqlite.prepare('update test_accounts set password = ? where id = ?');
+    for (const row of testAccountRows(sqlite)) {
+      const place = testAccountPlace(row);
+      unreadableMapper(key, cleared, place, true)(row.password);
+      if (cleared.has(place)) setPassword.run(sealWith(key, ''), row.id);
     }
   })();
   return [...cleared];

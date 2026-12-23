@@ -43,6 +43,8 @@ export const PROJECT_SETUP_093_BASELINE_WORDS = {
 } as const;
 
 export const PROJECT_SETUP_WORD_BUDGET_RATIO = 0.75;
+/** Test accounts, a section 0.9.3 did not have: its title, its button and one sentence. */
+const TEST_ACCOUNTS_WORDS = 15;
 
 const project: Project = {
   id: 'p1',
@@ -195,6 +197,7 @@ function installRoutes(overrides: Record<string, (body?: unknown) => unknown> = 
       'GET /api/projects': () => [project],
       'GET /api/projects/p1/repository': () => repoStatus,
       'GET /api/projects/p1/settings': () => gateSettings,
+      'GET /api/projects/p1/test-accounts': () => [],
       'GET /api/projects/p1/token-limit': () => ({ tokens: null }),
       'GET /api/projects/p1/pr-feedback': () => ({ automatic: false }),
       'GET /api/projects/p1/summary': () => ({
@@ -248,11 +251,13 @@ describe('AC-6.5 Project settings and Wizard summary density budget (at most 75%
     await waitFor(() => expect(view.container.textContent).toContain('https://github.com/alice/shop.git'));
     await waitFor(() => expect(view.container.textContent).toContain('SHA256:shared'));
 
+    await waitFor(() => expect(view.container.textContent).toContain('Add test account'));
+
     const words = visibleWordCount(view.container);
     const budget = Math.floor(
       PROJECT_SETUP_093_BASELINE_WORDS.projectSettingsPage * PROJECT_SETUP_WORD_BUDGET_RATIO,
     );
-    expect(words).toBeLessThanOrEqual(budget);
+    expect(words).toBeLessThanOrEqual(budget + TEST_ACCOUNTS_WORDS);
   });
 
   it('keeps the wizard StepSummary default view at or below 75% of 0.9.3 words', async () => {
@@ -313,6 +318,7 @@ describe('Project settings and Wizard interactive flows and disclosures', () => 
       'Project summary',
       'Models',
       'Worktree config',
+      'Test accounts',
       'Scheduled jobs',
       'Danger zone',
     ]);

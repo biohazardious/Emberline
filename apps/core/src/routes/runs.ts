@@ -1,5 +1,6 @@
 import {
   type AgentPreviewResponse,
+  type AgentTestAccounts,
   AnswerRequest,
   type AnswerResponse,
   DiffScope,
@@ -308,6 +309,17 @@ export function registerRunRoutes(
       const token = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
       runs.recordCheckResult(request.params.id, token, request.body);
       return { ok: true };
+    },
+  );
+
+  /** The agent's `test_account` tool: the logins its task may use, passwords included. */
+  app.post<{ Params: { id: string } }>(
+    '/api/internal/runs/:id/test-account',
+    { bodyLimit: PREVIEW_TOOL_BODY_LIMIT },
+    async (request): Promise<AgentTestAccounts> => {
+      const header = request.headers.authorization;
+      const token = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
+      return runs.agentTestAccounts(request.params.id, token);
     },
   );
 

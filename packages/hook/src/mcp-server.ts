@@ -1,7 +1,8 @@
 /**
  * The `emberline` MCP server. `ticket_complete`: an agent tells Emberline its ticket is finished (or
  * blocked). `preview`: it starts its run's own preview and gets the URL to open in the browser.
- * `check_result`: it says how its check of the app in the browser ended. All of them post to core with the same per-run token the hooks use, for the run in the env (never one given in
+ * `check_result`: it says how its check of the app in the browser ended. `test_account`: it gets the
+ * login its task may use in the app. All of them post to core with the same per-run token the hooks use, for the run in the env (never one given in
  * the arguments). Failures come back as tool errors; nothing here may crash the CLI that launched it.
  */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -16,6 +17,8 @@ const PREVIEW_TIMEOUT_MS = 6 * 60_000;
 const PROGRESS_EVERY_MS = 10_000;
 /** Claude Code's name for the `preview` tool, by which core knows it. */
 const PREVIEW_TOOL = 'mcp__emberline__preview';
+/** Claude Code's name for the `test_account` tool. */
+const TEST_ACCOUNT_TOOL = 'mcp__emberline__test_account';
 /** The startup check-in must never hold anything up. */
 const CHECK_IN_TIMEOUT_MS = 5_000;
 const LIMITS = { summary: 4000, handoff: 8000, blockers: 10, blocker: 500 } as const;
@@ -52,6 +55,12 @@ const PREVIEW_HTTP_MESSAGES: Record<number, string> = {
   409: 'This run has already ended; no preview was started.',
 };
 
+const TEST_ACCOUNT_HTTP_MESSAGES: Record<number, string> = {
+  401: 'Emberline rejected the token for this run.',
+  404: 'Emberline does not know this run, or has no test accounts yet.',
+  409: 'This run has already ended.',
+};
+
 /** What the agent reads: the next step in a sentence or two, then the whole answer as JSON. */
 export function describePreview(answer: PreviewAnswer): string {
   const fallback = answer.url
@@ -78,6 +87,30 @@ export function describePreview(answer: PreviewAnswer): string {
   const notes = answer.note ? `\nNote: ${answer.note}` : '';
   const logs = answer.logs ? `\nLogs (end):\n${answer.logs}` : '';
   return `${lead}${notes}${logs}\n\n${JSON.stringify(answer)}`;
+}
+
+/** Core's answer (`AgentTestAccounts` in @emberline/protocol, kept local like the preview's). */
+const TestAccountAnswer = z.object({
+  accounts: z.array(
+    z.object({ name: z.string(), username: z.string(), password: z.string(), note: z.string() }),
+  ),
+  reason: z.enum(['none_saved', 'not_for_this_task']).nullable(),
+});
+type TestAccountAnswer = z.infer<typeof TestAccountAnswer>;
+
+/** What the agent reads: how to use the accounts, then each as JSON. */
+export function describeTestAccounts({ accounts, reason }: TestAccountAnswer): string {
+  if (accounts.length === 0)
+    return `${
+      reason === 'not_for_this_task'
+        ? 'This task is to work without a test account.'
+        : 'No test account is saved for this project.'
+    } Do not guess a login, and do not look for one in the code. Check what works without signing in; if the app cannot be checked without it, report \`not_tested\` with \`signInNeeded\`.`;
+  const lead =
+    accounts.length === 1
+      ? 'Sign in to the app with this test account.'
+      : 'Sign in to the app with each of these test accounts in turn, signing out in between, and compare what each of them can see and do.';
+  return `${lead} Use it only in the app's own sign-in form: never write a password into a file, a finding or your answer. If it does not work, report that with \`signInNeeded\` instead of trying others.\n\n${JSON.stringify(accounts, null, 2)}`;
 }
 
 const toolError = (text: string) => ({ isError: true as const, content: [{ type: 'text' as const, text }] });
@@ -190,6 +223,10 @@ export function createEmberlineMcpServer(
           .array(z.string())
           .optional()
           .describe('The problems, one each: what you did, what happened, what should have happened.'),
+        signInNeeded: z
+          .boolean()
+          .optional()
+          .describe('True when you could not get past a sign-in: no test account, or it did not work.'),
       },
     },
     async (args) => {
@@ -197,8 +234,47 @@ export function createEmberlineMcpServer(
         outcome: args.outcome,
         summary: args.summary.trim().slice(0, CHECK_LIMITS.summary),
         findings: clipList(args.findings, CHECK_LIMITS.findings, CHECK_LIMITS.finding),
+        ...(args.signInNeeded ? { signInNeeded: true } : {}),
       });
       return problem ? toolError(problem) : toolText('Recorded. The check is finished; stop now.');
+    },
+  );
+
+  server.registerTool(
+    'test_account',
+    {
+      title: 'Get the test account for the app',
+      description:
+        "Get the login a person saved for signing in to this project's app. Call it only when the app you are checking in the browser asks you to sign in, and use it only there.",
+      inputSchema: {},
+    },
+    async () => {
+      const runId = env.EMBERLINE_RUN_ID;
+      const token = env.EMBERLINE_HOOK_TOKEN;
+      if (!runId || !token) return toolError('not running under Emberline');
+      const base = env.EMBERLINE_CORE_URL || 'http://127.0.0.1:7420';
+      cli?.report('PreToolUse', { tool_name: TEST_ACCOUNT_TOOL });
+      try {
+        const res = await fetch(
+          new URL(`/api/internal/runs/${encodeURIComponent(runId)}/test-account`, base),
+          {
+            method: 'POST',
+            headers: { authorization: `Bearer ${token}` },
+            signal: AbortSignal.timeout(TIMEOUT_MS),
+          },
+        );
+        if (!res.ok)
+          return toolError(
+            TEST_ACCOUNT_HTTP_MESSAGES[res.status] ?? `Emberline answered HTTP ${res.status}.`,
+          );
+        const parsed = TestAccountAnswer.safeParse(await res.json().catch(() => null));
+        if (!parsed.success) return toolError('Emberline answered with an unexpected response.');
+        return toolText(describeTestAccounts(parsed.data));
+      } catch (err) {
+        return toolError(`Could not reach Emberline: ${err instanceof Error ? err.message : String(err)}`);
+      } finally {
+        cli?.report('PostToolUse', { tool_name: TEST_ACCOUNT_TOOL });
+      }
     },
   );
 
