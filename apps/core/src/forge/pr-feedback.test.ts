@@ -26,7 +26,7 @@ let github: {
   threads: object[];
   reviews: object[];
   checkRuns: object[] | null;
-  workflows: object[] | null;
+  workflows: ReturnType<typeof workflow>[] | null;
   /** By workflow run. */
   jobs: Record<string, object[]>;
   access: Record<string, string>;
@@ -64,6 +64,8 @@ const workflow = (id: number, event: string, conclusion: string | null) => ({
   event,
   status: conclusion ? 'completed' : 'in_progress',
   conclusion,
+  repository: { full_name: 'acme/shop' },
+  head_repository: { full_name: 'acme/shop' } as { full_name: string } | null,
 });
 /** One workflow run with one failed job, as GitHub reports it in both places. */
 function failWith(event: string): void {
@@ -250,6 +252,19 @@ describe('what a pull request got back', () => {
       expect(await read()).toMatchObject({ items: [], checksLeftOut: 1 });
       expect(github.requests.some((r) => r.url.includes('/logs'))).toBe(false);
       expect((await send(['check:x'])).statusCode).toBe(409);
+    },
+  );
+
+  // Anyone can open one from a fork at the same commit, with a title of their own.
+  it.each(['stranger/shop', null])(
+    'leaves out a check of a pull request from %s at this commit',
+    async (from) => {
+      failWith('pull_request');
+      github.workflows![0]!.head_repository = from === null ? null : { full_name: from };
+      expect(await read()).toMatchObject({ items: [], checksLeftOut: 1 });
+      github.checkRuns = null;
+      expect(await read()).toMatchObject({ items: [], checksLeftOut: 1 });
+      expect(github.requests.some((r) => r.url.includes('/logs'))).toBe(false);
     },
   );
 

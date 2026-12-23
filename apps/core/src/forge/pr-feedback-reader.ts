@@ -64,7 +64,8 @@ interface CheckRun extends Check {
 
 interface WorkflowRun extends Check {
   id: number;
-  event: string;
+  /** Started by this repository's own code: not by a comment, nor by a pull request from a fork. */
+  ofCode: boolean;
 }
 
 const PULL_REQUEST_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
@@ -213,7 +214,7 @@ export class PrFeedbackReader {
     const workflowRuns = await this.workflowRuns(target, sha);
     const others = [...(statuses ?? []), ...(checkRuns ?? []).filter((c) => !c.byActions)];
     const byActions = (checkRuns ?? []).filter((c) => c.byActions);
-    const ofCode = (workflowRuns ?? []).filter((r) => CODE_EVENTS.has(r.event));
+    const ofCode = (workflowRuns ?? []).filter((r) => r.ofCode);
 
     const failed: PrFeedbackItem[] = [];
     const add = (name: string, url: string | null, text = '') =>
@@ -246,7 +247,7 @@ export class PrFeedbackReader {
       workflowRuns === null
         ? 0
         : checkRuns === null
-          ? workflowRuns.filter((r) => r.failed && !CODE_EVENTS.has(r.event)).length
+          ? workflowRuns.filter((r) => r.failed && !r.ofCode).length
           : byActions.filter((c) => c.failed && !jobIds.has(c.id)).length;
     return {
       failed,
@@ -304,6 +305,8 @@ export class PrFeedbackReader {
         id: number;
         name?: string | null;
         event?: string;
+        repository?: { full_name?: string } | null;
+        head_repository?: { full_name?: string } | null;
         status: string;
         conclusion: string | null;
         html_url?: string;
@@ -314,7 +317,11 @@ export class PrFeedbackReader {
       (data.workflow_runs ?? []).map((r) => ({
         id: r.id,
         name: r.name ?? 'GitHub Actions',
-        event: r.event ?? '',
+        // A fork's pull request can be at the same commit, with a title and text of anyone's.
+        ofCode:
+          CODE_EVENTS.has(r.event ?? '') &&
+          Boolean(r.repository?.full_name) &&
+          r.head_repository?.full_name === r.repository?.full_name,
         failed: FAILED.has(r.conclusion ?? ''),
         pending: r.status !== 'completed',
         url: webUrl(r.html_url),
