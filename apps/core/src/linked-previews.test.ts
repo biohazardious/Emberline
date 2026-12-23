@@ -349,6 +349,26 @@ describe('what a start leaves out', { timeout: 40_000 }, () => {
     expect((await main(vault)).status).toBe('stopped');
   });
 
+  it('a project that may use the cloud never gets the address of one for local models only', async () => {
+    const [desk, web, apiProject, vault] = [
+      await createProject('Desk'),
+      await createProject('Web'),
+      await createProject('API'),
+      await createProject('Vault'),
+    ];
+    await group([desk, apiProject, vault], [web, apiProject], [apiProject, vault]);
+    for (const p of [desk, vault]) await api('PATCH', `/api/projects/${p.id}/settings`, { localOnly: true });
+    // Desk may use both. The API runs for Web too, so it must not show the vault's data.
+    await startMain(desk);
+    await until(() => main(desk), 'running');
+    expect((await main(vault)).status).toBe('running');
+    await page((await main(apiProject)).port, 'API v1');
+    await startMain(web);
+    await until(() => main(web), 'running');
+    await page((await main(web)).port, 'Web v1 < API v1');
+    expect((await main(web)).uses).toMatchObject([{ name: 'API' }, { name: 'Vault', leftOut: 'local_only' }]);
+  });
+
   it('a project outside a group, or linked to none, keeps the static build of main', async () => {
     const [alone, member, other] = [
       await createProject('Alone'),

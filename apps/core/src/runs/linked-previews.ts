@@ -30,6 +30,7 @@ interface Plan {
   leftOut: Map<string, NonNullable<PreviewUse['leftOut']>>;
   names: Map<string, string>;
   variables: Map<string, string>;
+  /** Whose addresses a project gets: never one for local models only when it may use the cloud itself. */
   uses: (projectId: string) => string[];
 }
 
@@ -75,7 +76,12 @@ export class LinkedPreviews implements PreviewLinks {
     const direct = db.select().from(projectGroupUses).where(eq(projectGroupUses.projectId, projectId)).get();
     const group = direct && groupOf(db, projectId);
     if (!group) return null;
-    const uses = (id: string) => group.projects.find((p) => p.projectId === id)?.uses ?? [];
+    const linked = (id: string) => group.projects.find((p) => p.projectId === id)?.uses ?? [];
+    const localOnly = new Set(
+      group.projects.map((p) => p.projectId).filter((id) => projectIsLocalOnly(db, id)),
+    );
+    // For each project, not only the started one: its preview also serves others, which may use the cloud.
+    const uses = (id: string) => linked(id).filter((used) => localOnly.has(id) || !localOnly.has(used));
     const names = new Map(
       db
         .select({ id: projects.id, name: projects.name })
@@ -89,20 +95,21 @@ export class LinkedPreviews implements PreviewLinks {
         .all()
         .map((p) => [p.id, p.name]),
     );
-    const mayUseLocal = projectIsLocalOnly(db, projectId);
     const leftOut: Plan['leftOut'] = new Map();
     const chosen = new Set<string>();
-    const queue = [...uses(projectId)];
+    // One that local-only projects use through a project that may use the cloud is that one's to report.
+    const met = localOnly.has(projectId) ? uses : linked;
+    const queue = [...met(projectId)];
     const seen = new Set([projectId]);
     for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
       if (seen.has(id)) continue;
       seen.add(id);
-      if (!mayUseLocal && projectIsLocalOnly(db, id)) leftOut.set(id, 'local_only');
+      if (!localOnly.has(projectId) && localOnly.has(id)) leftOut.set(id, 'local_only');
       else if (!main.kindOf(id)) leftOut.set(id, 'no_preview');
       else if (chosen.size >= PREVIEW_USES_MAX) leftOut.set(id, 'limit');
       else {
         chosen.add(id);
-        queue.push(...uses(id));
+        queue.push(...met(id));
       }
     }
     // Each after what it uses; projects that use each other start in the order they are met.
