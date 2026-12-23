@@ -727,7 +727,7 @@ export class ForgeService extends EventEmitter<ForgeServiceEvents> {
     token: string,
     sha: string,
   ): Promise<ForgeCiStatus> {
-    return (await this.reader.checks({ remote, token }, sha, { details: false })).status;
+    return await this.reader.status({ remote, token }, sha);
   }
 }
 

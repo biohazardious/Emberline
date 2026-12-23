@@ -25,6 +25,11 @@ const LOG_LINES = 60;
 const LOGS_CACHED = 50;
 const ACCESS_TTL_MS = 60 * 60_000;
 const FAILED = new Set(['failure', 'timed_out', 'startup_failure']);
+/**
+ * What starts a workflow that runs on the code. Every other event is left out, a new one too: a
+ * comment or a review anyone can write, and those that pass on what another workflow was given.
+ */
+const CODE_EVENTS = new Set(['push', 'pull_request', 'pull_request_target', 'merge_group']);
 
 export interface PullRequestState {
   open: boolean;
@@ -36,8 +41,10 @@ export interface PullRequestState {
 }
 
 export interface CheckState {
-  status: ForgeCiStatus;
   failed: PrFeedbackItem[];
+  /** Failed checks that something other than the code started. */
+  leftOut: number;
+  /** One that is not left out has not ended. */
   pending: boolean;
   /** The token may not read them. */
   unread: boolean;
@@ -48,9 +55,16 @@ interface Check {
   failed: boolean;
   pending: boolean;
   url: string | null;
-  text: string;
-  /** The GitHub Actions job whose log says why. */
-  jobId: number | null;
+}
+
+interface CheckRun extends Check {
+  id: number;
+  byActions: boolean;
+}
+
+interface WorkflowRun extends Check {
+  id: number;
+  event: string;
 }
 
 const PULL_REQUEST_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
@@ -178,48 +192,74 @@ export class PrFeedbackReader {
     };
   }
 
-  /** The checks of a commit. `details`: with what the failed ones say. */
-  async checks(target: ForgeTarget, sha: string, { details = true } = {}): Promise<CheckState> {
-    const [statuses, runs] = [await this.statuses(target, sha), await this.checkRuns(target, sha)];
-    const all = [...(statuses ?? []), ...(runs ?? [])];
-    const failedChecks = all.filter((c) => c.failed);
-    const pending = all.some((c) => c.pending);
+  /** How the checks of a commit stand, all of them; what they say is not read. */
+  async status(target: ForgeTarget, sha: string): Promise<ForgeCiStatus> {
+    const statuses = (await this.statuses(target, sha)) ?? [];
+    const runs = await this.checkRuns(target, sha);
+    const all = [...statuses, ...(runs ?? (await this.workflowRuns(target, sha)) ?? [])];
+    if (all.some((c) => c.failed)) return 'failure';
+    if (all.some((c) => c.pending)) return 'pending';
+    return all.length > 0 ? 'success' : 'unknown';
+  }
+
+  /**
+   * The failed checks of a commit, with the end of the log of those whose workflow runs on the code.
+   * A workflow that a comment starts can print that comment, and other apps can quote one: words of
+   * someone without write access. The first are left out, the others come without their text.
+   */
+  async checks(target: ForgeTarget, sha: string): Promise<CheckState> {
+    const statuses = await this.statuses(target, sha);
+    const checkRuns = await this.checkRuns(target, sha);
+    const workflowRuns = await this.workflowRuns(target, sha);
+    const others = [...(statuses ?? []), ...(checkRuns ?? []).filter((c) => !c.byActions)];
+    const byActions = (checkRuns ?? []).filter((c) => c.byActions);
+    const ofCode = (workflowRuns ?? []).filter((r) => CODE_EVENTS.has(r.event));
+
     const failed: PrFeedbackItem[] = [];
-    let logs = LOGS_PER_READ;
-    for (const check of failedChecks) {
-      let text = check.text;
-      if (details && check.jobId !== null && logs > 0) {
-        logs -= 1;
-        text = (await this.jobLog(target, check.jobId)) || text;
-      }
+    const add = (name: string, url: string | null, text = '') =>
       failed.push({
-        key: `check:${sha}:${digest(check.name)}`,
+        key: `check:${sha}:${digest(name)}`,
         kind: 'check',
-        title: clean(check.name).replace(/\n/g, ' ').slice(0, 200),
+        title: clean(name).replace(/\n/g, ' ').slice(0, 200),
         author: null,
         path: null,
         line: null,
         text,
-        url: check.url,
+        url,
       });
+    for (const check of others) if (check.failed) add(check.name, check.url);
+    const jobIds = new Set<number>();
+    let logs = LOGS_PER_READ;
+    for (const run of ofCode) {
+      if (!run.failed) continue;
+      const jobs = await this.failedJobs(target, run.id);
+      if (jobs.length === 0) add(run.name, run.url);
+      for (const job of jobs) {
+        jobIds.add(job.id);
+        logs -= 1;
+        const text = logs >= 0 ? await this.jobLog(target, job.id) : '';
+        add(`${run.name} / ${job.name}`, webUrl(job.html_url), text);
+      }
     }
+    // The check run of a job has the job's id. One without a job was made by a workflow, any of them.
+    const leftOut =
+      workflowRuns === null
+        ? 0
+        : checkRuns === null
+          ? workflowRuns.filter((r) => r.failed && !CODE_EVENTS.has(r.event)).length
+          : byActions.filter((c) => c.failed && !jobIds.has(c.id)).length;
     return {
-      status: failed.length > 0 ? 'failure' : pending ? 'pending' : all.length > 0 ? 'success' : 'unknown',
       failed,
-      pending,
-      unread: runs === null || statuses === null,
+      leftOut,
+      pending: [...others, ...ofCode].some((c) => c.pending),
+      unread: statuses === null || (workflowRuns === null && (checkRuns === null || byActions.length > 0)),
     };
   }
 
   /** What services outside GitHub report; null when the token may not read it. */
   private async statuses(target: ForgeTarget, sha: string): Promise<Check[] | null> {
     const data = await this.read<{
-      statuses?: {
-        context: string;
-        state: string;
-        description?: string | null;
-        target_url?: string | null;
-      }[];
+      statuses?: { context: string; state: string; target_url?: string | null }[];
     }>(target, `/commits/${sha}/status?per_page=100`);
     return (
       data &&
@@ -228,14 +268,12 @@ export class PrFeedbackReader {
         failed: s.state === 'failure' || s.state === 'error',
         pending: s.state === 'pending',
         url: webUrl(s.target_url),
-        text: clipStart(clean(s.description ?? '')),
-        jobId: null,
       }))
     );
   }
 
-  /** GitHub Actions and apps. A fine-grained token cannot read check runs; it can read Actions. */
-  private async checkRuns(target: ForgeTarget, sha: string): Promise<Check[] | null> {
+  /** Checks of GitHub Actions and of apps; null with a fine-grained token, which cannot read them. */
+  private async checkRuns(target: ForgeTarget, sha: string): Promise<CheckRun[] | null> {
     const data = await this.read<{
       check_runs?: {
         id: number;
@@ -243,64 +281,52 @@ export class PrFeedbackReader {
         status: string;
         conclusion: string | null;
         html_url?: string | null;
-        output?: { title?: string | null; summary?: string | null } | null;
         app?: { slug?: string } | null;
       }[];
     }>(target, `/commits/${sha}/check-runs?per_page=100&filter=latest`);
-    if (!data) return this.actionsJobs(target, sha);
-    return (data.check_runs ?? []).map((c) => ({
-      name: c.name,
-      failed: FAILED.has(c.conclusion ?? ''),
-      pending: c.status !== 'completed',
-      url: webUrl(c.html_url),
-      text: clipStart(clean([c.output?.title, c.output?.summary].filter(Boolean).join('\n'))),
-      // The check run of an Actions job has the job's id.
-      jobId: c.app?.slug === 'github-actions' ? c.id : null,
-    }));
+    return (
+      data &&
+      (data.check_runs ?? []).map((c) => ({
+        id: c.id,
+        name: c.name,
+        failed: FAILED.has(c.conclusion ?? ''),
+        pending: c.status !== 'completed',
+        url: webUrl(c.html_url),
+        byActions: c.app?.slug === 'github-actions',
+      }))
+    );
   }
 
-  private async actionsJobs(target: ForgeTarget, sha: string): Promise<Check[] | null> {
+  /** The workflow runs of a commit, with what started each; null when the token may not read them. */
+  private async workflowRuns(target: ForgeTarget, sha: string): Promise<WorkflowRun[] | null> {
     const data = await this.read<{
       workflow_runs?: {
         id: number;
         name?: string | null;
+        event?: string;
         status: string;
         conclusion: string | null;
         html_url?: string;
       }[];
-    }>(target, `/actions/runs?head_sha=${sha}&per_page=50`);
-    if (!data) return null;
-    const out: Check[] = [];
-    for (const run of data.workflow_runs ?? []) {
-      const name = run.name ?? 'GitHub Actions';
-      const failed = FAILED.has(run.conclusion ?? '');
-      const jobs = failed
-        ? await this.read<{
-            jobs?: { id: number; name: string; conclusion: string | null; html_url?: string }[];
-          }>(target, `/actions/runs/${run.id}/jobs?filter=latest&per_page=100`)
-        : null;
-      const broken = (jobs?.jobs ?? []).filter((j) => FAILED.has(j.conclusion ?? ''));
-      for (const job of broken) {
-        out.push({
-          name: `${name} / ${job.name}`,
-          failed: true,
-          pending: false,
-          url: webUrl(job.html_url),
-          text: '',
-          jobId: job.id,
-        });
-      }
-      if (broken.length === 0)
-        out.push({
-          name,
-          failed,
-          pending: run.status !== 'completed',
-          url: webUrl(run.html_url),
-          text: '',
-          jobId: null,
-        });
-    }
-    return out;
+    }>(target, `/actions/runs?head_sha=${sha}&per_page=100`);
+    return (
+      data &&
+      (data.workflow_runs ?? []).map((r) => ({
+        id: r.id,
+        name: r.name ?? 'GitHub Actions',
+        event: r.event ?? '',
+        failed: FAILED.has(r.conclusion ?? ''),
+        pending: r.status !== 'completed',
+        url: webUrl(r.html_url),
+      }))
+    );
+  }
+
+  private async failedJobs(target: ForgeTarget, runId: number) {
+    const data = await this.read<{
+      jobs?: { id: number; name: string; conclusion: string | null; html_url?: string }[];
+    }>(target, `/actions/runs/${runId}/jobs?filter=latest&per_page=100`);
+    return (data?.jobs ?? []).filter((j) => FAILED.has(j.conclusion ?? ''));
   }
 
   /** The end of a job's log; empty when it cannot be read (expired, or not the token's to read). */

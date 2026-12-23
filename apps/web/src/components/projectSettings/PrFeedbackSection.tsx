@@ -63,6 +63,11 @@ export function PrFeedbackSection({ project }: { project: Project }) {
                 'Only comments from people who may write to the repository are sent, and the agent gets them as information. The conversation below a pull request is not read, only its reviews.',
               )}
             </p>
+            <p>
+              {t(
+                'Checks that a comment or a review can start are left out. A check of another service is sent by name only.',
+              )}
+            </p>
           </div>
         </Disclosure>
       )}

@@ -3550,6 +3550,12 @@ const tr: Catalog = {
     'Bu görev şu anda mesaj alamıyor. Nedenini görmek için görevi açın ya da yeni bir görev başlatın.',
   'Send to this task': 'Bu göreve gönder',
   'New task…': 'Yeni görev…',
+  '1 failed check is left out: a push did not start it, so its log may hold comments of anyone.':
+    '1 başarısız kontrol dışarıda bırakıldı: onu bir push başlatmadı, bu yüzden günlüğünde herhangi birinin yorumu olabilir.',
+  '{n} failed checks are left out: a push did not start them, so their logs may hold comments of anyone.':
+    '{n} başarısız kontrol dışarıda bırakıldı: onları bir push başlatmadı, bu yüzden günlüklerinde herhangi birinin yorumu olabilir.',
+  'Checks that a comment or a review can start are left out. A check of another service is sent by name only.':
+    'Bir yorumun ya da incelemenin başlatabildiği kontroller dışarıda bırakılır. Başka bir hizmetin kontrolü yalnızca adıyla gönderilir.',
 };
 
 export default tr;

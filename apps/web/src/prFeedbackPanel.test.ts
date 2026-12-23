@@ -19,6 +19,7 @@ const none: PrFeedback = {
   open: true,
   items: [],
   leftOut: 0,
+  checksLeftOut: 0,
   checksPending: false,
   checksUnread: false,
   unpushed: false,
@@ -88,8 +89,9 @@ describe('PrFeedbackPanel', () => {
   });
 
   it('says what it leaves out and why it stopped', async () => {
-    await show({ leftOut: 2, stopped: { reason: 'rounds', message: null } });
+    await show({ leftOut: 2, checksLeftOut: 1, stopped: { reason: 'rounds', message: null } });
     await waitFor(() => expect(document.body.textContent).toContain('2 comments are left out'));
+    expect(document.body.textContent).toContain('1 failed check is left out');
     expect(document.body.textContent).toContain('stopped sending feedback by itself after 3 rounds');
   });
 });

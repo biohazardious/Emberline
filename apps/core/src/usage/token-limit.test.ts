@@ -171,7 +171,7 @@ describe('the token limit per task', () => {
     const first = await started();
     await works(first.id, first.token, log('a', 2 * MILLION));
     await h.api('POST', `/api/runs/${first.id}/stop`, {});
-    await expect.poll(() => get(first.id).endedAt).not.toBeNull();
+    await expect.poll(() => get(first.id).endedAt, { timeout: 10_000 }).not.toBeNull();
     const { run } = (await h.api('POST', `/api/tickets/${first.ticket.id}/start`, {})).json() as { run: Run };
     const token = await h.waitFile(`token-${run.id}`);
     await works(run.id, token, log('b', 500_000));

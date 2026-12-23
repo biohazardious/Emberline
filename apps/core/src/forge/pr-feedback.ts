@@ -300,7 +300,7 @@ export class PrFeedbackService {
     if (pr.headBranch !== run.branch) return null;
     const checks = pr.open
       ? await reader.checks(target, pr.headSha)
-      : { failed: [], pending: false, unread: false };
+      : { failed: [], leftOut: 0, pending: false, unread: false };
     const { sent, stopped } = this.history(run.id);
     return {
       target,
@@ -311,6 +311,7 @@ export class PrFeedbackService {
         open: pr.open,
         items: pr.open ? [...checks.failed, ...pr.comments].filter((i) => !sent.has(i.key)) : [],
         leftOut: pr.leftOut,
+        checksLeftOut: checks.leftOut,
         checksPending: checks.pending,
         checksUnread: checks.unread,
         unpushed: pr.open && (await this.unpushed(run.worktreePath, pr.headSha)),

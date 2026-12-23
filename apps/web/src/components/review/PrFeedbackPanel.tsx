@@ -53,7 +53,7 @@ export function PrFeedbackPanel({ run, say }: { run: Run; say: (notice: string) 
     }
   };
   const quiet = items.length === 0 && !feedback.unpushed && !stopped && !feedback.checksUnread;
-  if (quiet && feedback.leftOut === 0) return null;
+  if (quiet && feedback.leftOut === 0 && feedback.checksLeftOut === 0) return null;
 
   return (
     <section className="pr-feedback" aria-label={t('Feedback on the pull request')}>
@@ -132,6 +132,18 @@ export function PrFeedbackPanel({ run, say }: { run: Run; say: (notice: string) 
             : t('{n} comments are left out: their authors may not write to the repository.', {
                 n: feedback.leftOut,
               })}
+        </p>
+      )}
+      {feedback.checksLeftOut > 0 && (
+        <p className="muted small">
+          {feedback.checksLeftOut === 1
+            ? t(
+                '1 failed check is left out: a push did not start it, so its log may hold comments of anyone.',
+              )
+            : t(
+                '{n} failed checks are left out: a push did not start them, so their logs may hold comments of anyone.',
+                { n: feedback.checksLeftOut },
+              )}
         </p>
       )}
       {feedback.checksUnread && (

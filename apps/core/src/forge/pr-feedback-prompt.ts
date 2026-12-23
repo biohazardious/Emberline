@@ -17,7 +17,7 @@ function quoted(text: string): string {
 function section(item: PrFeedbackItem): string {
   if (item.kind === 'check') {
     const name = `### Failed check: ${oneLine(item.title ?? '')}`;
-    return item.text ? `${name}\n${quoted(item.text)}` : `${name}\nIt gives no details.`;
+    return item.text ? `${name}\n${quoted(item.text)}` : `${name}\nIts output is not included here.`;
   }
   const where = item.path ? ` on \`${oneLine(item.path)}${item.line === null ? '' : `:${item.line}`}\`` : '';
   return `### Comment by @${oneLine(item.author ?? '')}${where}\n${quoted(item.text)}`;

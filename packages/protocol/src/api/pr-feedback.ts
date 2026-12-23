@@ -16,7 +16,7 @@ export const PrFeedbackItem = z.object({
   author: z.string().nullable(),
   path: z.string().nullable(),
   line: z.number().int().nullable(),
-  /** As the agent gets it; empty for a check that says nothing. */
+  /** As the agent gets it; empty for a check without a log, or of another app. */
   text: z.string(),
   url: z.string().nullable(),
 });
@@ -37,6 +37,8 @@ export const PrFeedback = z.object({
   items: z.array(PrFeedbackItem),
   /** Comments of people without write access: never sent. */
   leftOut: z.number().int(),
+  /** Failed checks that a comment may have started, whose log can hold its words: never sent. */
+  checksLeftOut: z.number().int(),
   checksPending: z.boolean(),
   /** The account's token may not read the checks. */
   checksUnread: z.boolean(),
