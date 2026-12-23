@@ -36,6 +36,12 @@ export function navigateUrl(c: Pick<BrowserToolCall, 'toolName' | 'detail'>): st
   return m ? browsableHref(m[1]!) : null;
 }
 
+/** The app at an address, as the daemon's pickRunTab tells them apart: the static demos share an origin. */
+export function browserAppOf(url: string): string {
+  const { origin, pathname } = new URL(url);
+  return origin + (/^\/api\/demo\/[^/]+/.exec(pathname)?.[0] ?? '');
+}
+
 /**
  * Per project with a browser tool call in the last BROWSER_AGENT_WINDOW_MS before `now`: the URL
  * its agent navigated to last (the Live Browser follows the tab at that URL).

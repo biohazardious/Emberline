@@ -163,6 +163,7 @@ import {
   BROWSER_AGENT_WINDOW_MS,
   type BrowserAgentActivity,
   browserAgentActivity,
+  browserAppOf,
   isBrowserToolCall,
   NAVIGATE_TOOL,
   navigateUrl,
@@ -2487,8 +2488,27 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     );
   }
 
-  /** The URL a run's agent navigated to last, null before it did. */
+  /**
+   * The URL a run's agent navigated to last, for finding its page. Null before it did, and while the
+   * agent of another open run went to the same app: a page there could be that one's.
+   */
   browserUrlOf(runId: string): string | null {
+    const url = this.lastNavigation(runId);
+    if (!url) return null;
+    const app = browserAppOf(url);
+    const others = this.db
+      .select({ id: runs.id })
+      .from(runs)
+      .where(and(isNull(runs.endedAt), ne(runs.id, runId)))
+      .all();
+    const shared = others.some(({ id }) => {
+      const theirs = this.lastNavigation(id);
+      return theirs !== null && browserAppOf(theirs) === app;
+    });
+    return shared ? null : url;
+  }
+
+  private lastNavigation(runId: string): string | null {
     const last = this.db
       .select({ payload: runEvents.payload })
       .from(runEvents)

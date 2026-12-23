@@ -274,6 +274,19 @@ describe('two checks at once', () => {
     await step(a.id, 'click', { element: 'Sign in' });
     expect(t.runs.browserUrlOf(a.id)).toBe('http://localhost:4403/');
     expect(t.runs.browserUrlOf(b.id)).toBe('http://localhost:4406/');
+    // No agent is signed in here, so the start of a queued run ends it.
+    t.db.update(runs).set({ state: 'working', endedAt: null }).run();
+    // At one app, a single page there could be either's: neither is said to be the run's own.
+    await step(b.id, 'navigate', { url: 'http://localhost:4403/orders' });
+    expect([t.runs.browserUrlOf(a.id), t.runs.browserUrlOf(b.id)]).toEqual([null, null]);
+    const demo = (token: string) => `http://core:7420/api/demo/${token}/`;
+    await step(a.id, 'navigate', { url: demo('one') });
+    await step(b.id, 'navigate', { url: demo('two') });
+    expect(t.runs.browserUrlOf(a.id)).toBe(demo('one'));
+    await step(b.id, 'navigate', { url: `${demo('one')}index.html` });
+    expect(t.runs.browserUrlOf(a.id)).toBeNull();
+    t.db.update(runs).set({ endedAt: new Date() }).where(eq(runs.id, b.id)).run();
+    expect(t.runs.browserUrlOf(a.id)).toBe(demo('one'));
   });
 });
 
