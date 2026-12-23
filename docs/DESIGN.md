@@ -88,7 +88,7 @@ Every provider builds a launch spec (command, arguments, environment, files) for
 - **A check of the app** ends with the agent's `check_result` (`passed`, `problems` or `not_tested`, with its findings). Passed without changes finishes the task; anything else, or no browser step at all, waits for you with the findings.
 - State detection prefers hooks, then the session transcript, and uses screen parsing only where unavoidable (usage-limit banners and reset times), covered by fixture tests.
 - Resume: a live PTY gets a continue prompt typed in; an ended session is restarted with the CLI's resume flag in the same worktree.
-- Provider API keys are scoped to the agent that uses them: Claude gets the Anthropic key, Codex the OpenAI key, Aider the Gemini key. Antigravity uses its own Google sign-in, not a key.
+- Provider API keys are scoped to the agent that uses them: Claude gets the Anthropic key, Codex the OpenAI key, Aider the Gemini key. Antigravity uses its own Google sign-in; a route can choose the Gemini key for it instead.
 
 Every CLI has one `ProviderAdapter` (`packages/adapter-sdk`): Claude Code and the wrapped CLIs in `adapter-claude`, Codex in `adapter-codex`, OpenCode in `adapter-opencode`. Core registers them by `AgentId` and never reads a CLI's wording itself. The adapter contract lives in `packages/adapter-sdk`, the wire schemas in `packages/protocol`. Both are Apache-2.0 so third-party adapters can use any license.
 

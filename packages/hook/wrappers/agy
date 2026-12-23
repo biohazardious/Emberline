@@ -35,6 +35,9 @@ if [ "$1" = "login" ] || [ "$1" = "auth" ] || [ "$#" -eq 0 ]; then
   exec "$AGY_BIN"
 fi
 
+# These need no sign-in and are no run.
+case "$1" in update | --version) exec "$AGY_BIN" "$@" ;; esac
+
 ARGS=()
 PROMPT=""
 CONTINUE_FLAG=""
@@ -84,7 +87,16 @@ signed_in() {
   done
   [ -s "${RUNNER_HOME}/.config/antigravity/plugin-secrets.json" ]
 }
-if signed_in; then
+if [ "${EMBERLINE_AGY_API_KEY:-0}" = "1" ]; then
+  # The route chose the Gemini API key. agy uses GEMINI_API_KEY only with this setting, given for this
+  # session alone, so runs on the Google sign-in beside it are not touched.
+  if [ -z "${GEMINI_API_KEY:-}" ]; then
+    echo "❌ This run uses the Gemini API key, and none is saved in Emberline under Settings -> Agents." >&2
+    exit 41
+  fi
+  ARGS+=("--settings" '{"modelProvider":"gemini"}')
+fi
+if [ "${EMBERLINE_AGY_API_KEY:-0}" = "1" ] || signed_in; then
   if [ -n "$PROMPT" ]; then
     "$AGY_BIN" "${SKIP_APPROVALS[@]}" --output-format stream-json ${CONTINUE_FLAG} "${ARGS[@]}" -p "$PROMPT" 2>&1 | node "$STREAM_PARSER"
     exit $?

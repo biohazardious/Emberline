@@ -4,6 +4,7 @@ import {
   type ModelCapabilityTier,
   PERSONA_CAPABILITY_TARGETS,
   type PersonaRouteMap,
+  keyIsDefault,
   PROVIDER_RUNTIME,
   type ProviderAuthStatus,
   type Route,
@@ -96,10 +97,17 @@ export const TIER_COLORS: Record<
   },
 };
 
-/** A single route; keeps `prior` (the credential the user had on the first route) when the provider still supports it. */
-export function defaultRoute(agent: AgentId, model: Route['model'], prior?: Route['credential']): Route {
+/**
+ * A single route; keeps the credential of `prior` (the first route the user had) when the provider
+ * still supports it. Another agent's API key does not put Antigravity on its paid key.
+ */
+export function defaultRoute(agent: AgentId, model: Route['model'], prior?: Route): Route {
   const allowed = PROVIDER_RUNTIME[agent].credentials;
-  return { agent, model, credential: prior && allowed.includes(prior) ? prior : allowed[0]! };
+  const keep =
+    prior &&
+    allowed.includes(prior.credential) &&
+    (prior.credential !== 'api_key' || prior.agent === agent || keyIsDefault(agent));
+  return { agent, model, credential: keep ? prior.credential : allowed[0]! };
 }
 
 export type CapabilityPreset = 'auto-rank' | 'multi-provider';
@@ -117,7 +125,7 @@ export function buildPresetRoutes(
     // acknowledged; until then UI/UX keeps its route, and QA goes to Codex when it can.
     const specialist = enabledProviders.includes('antigravity') && antigravityAcknowledged;
     const pick = (agent: AgentId, rank: number, chain: Route[]): Route[] => [
-      defaultRoute(agent, selectProviderModelByRank(agent, rank), chain[0]?.credential),
+      defaultRoute(agent, selectProviderModelByRank(agent, rank), chain[0]),
     ];
     const ui = specialist ? pick('antigravity', 5, personaRoutes.ui_ux) : personaRoutes.ui_ux;
     const qa = specialist
@@ -144,18 +152,14 @@ export function buildPresetRoutes(
     return {
       routes: {
         product_owner: [
-          defaultRoute(core, selectProviderModelByRank(core, 5), personaRoutes.product_owner[0]?.credential),
+          defaultRoute(core, selectProviderModelByRank(core, 5), personaRoutes.product_owner[0]),
         ],
-        architect: [
-          defaultRoute(core, selectProviderModelByRank(core, 5), personaRoutes.architect[0]?.credential),
-        ],
+        architect: [defaultRoute(core, selectProviderModelByRank(core, 5), personaRoutes.architect[0])],
         ui_ux: ui,
-        coder: [defaultRoute(core, selectProviderModelByRank(core, 4), personaRoutes.coder[0]?.credential)],
-        dba: [defaultRoute(core, selectProviderModelByRank(core, 4), personaRoutes.dba[0]?.credential)],
+        coder: [defaultRoute(core, selectProviderModelByRank(core, 4), personaRoutes.coder[0])],
+        dba: [defaultRoute(core, selectProviderModelByRank(core, 4), personaRoutes.dba[0])],
         qa,
-        security: [
-          defaultRoute(core, selectProviderModelByRank(core, 4), personaRoutes.security[0]?.credential),
-        ],
+        security: [defaultRoute(core, selectProviderModelByRank(core, 4), personaRoutes.security[0])],
       },
       notice: t('The work is split over your agents. {fallbacks} Save to keep it.', { fallbacks }),
     };
@@ -166,7 +170,7 @@ export function buildPresetRoutes(
     const p = meta.id;
     const agent = personaRoutes[p][0]?.agent ?? defaultAgent ?? 'claude';
     const model = selectProviderModelByRank(agent, PERSONA_CAPABILITY_TARGETS[p].recommendedRank);
-    next[p] = [defaultRoute(agent, model, personaRoutes[p][0]?.credential)];
+    next[p] = [defaultRoute(agent, model, personaRoutes[p][0])];
   }
   return {
     routes: next,

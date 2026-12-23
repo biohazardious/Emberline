@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as orchestration from './factory/orchestration.js';
 import { quotaWindows, runs as runsTable, tickets as ticketsTable } from './db/schema.js';
 import { retireGemini } from './factory/retire-gemini.js';
+import { resetOldAgyKeyRoutes } from './factory/agy-key-routes.js';
 import { updateFactorySettings } from './factory/settings.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
 import { rmTemp } from './test-rm.js';
@@ -32,7 +33,7 @@ function writeFake(dir: string, name: string): string {
       `mv "${dir}/.token-$EMBERLINE_RUN_ID" "${dir}/token-$EMBERLINE_RUN_ID"`,
       `echo "${name} $*" >> "${dir}/args-$EMBERLINE_RUN_ID"`,
       // One write: the tests read the env file as soon as it exists, so it appears whole.
-      `printf 'key=%s\\ncredits=%s\\n' "\${ANTHROPIC_API_KEY:-none}" "\${EMBERLINE_USE_CREDITS:-unset}" > "${dir}/.env-$EMBERLINE_RUN_ID"`,
+      `printf 'key=%s\\ncredits=%s\\ngemini=%s\\nagykey=%s\\n' "\${ANTHROPIC_API_KEY:-none}" "\${EMBERLINE_USE_CREDITS:-unset}" "\${GEMINI_API_KEY:-none}" "\${EMBERLINE_AGY_API_KEY:-unset}" > "${dir}/.env-$EMBERLINE_RUN_ID"`,
       `mv "${dir}/.env-$EMBERLINE_RUN_ID" "${dir}/env-$EMBERLINE_RUN_ID"`,
       'while read line; do',
       `  echo "$line" >> "${dir}/lines-$EMBERLINE_RUN_ID"`,
@@ -175,6 +176,24 @@ describe('runs carry their route', () => {
     const { run } = await startTicket('Credits run');
     expect(run.credential).toBe('credits');
     expect(await waitFile(`env-${run.id}`)).toContain('credits=1');
+  });
+
+  it('gives Antigravity the Gemini key only on a route that names it', async () => {
+    updateFactorySettings(t.db, { geminiApiKey: 'gem-test' });
+    const { run } = await startTicket('On the sign-in');
+    expect(run).toMatchObject({ agent: 'antigravity', credential: 'login' });
+    expect(await waitFile(`env-${run.id}`)).toContain('gemini=none\nagykey=unset');
+
+    updateFactorySettings(t.db, {
+      personaRoutes: { qa: [{ agent: 'antigravity', model: 'argon', credential: 'api_key' }] },
+    });
+    const { run: keyed } = await startTicket('On the key', 'qa');
+    expect(keyed.credential).toBe('api_key');
+    expect(await waitFile(`env-${keyed.id}`)).toContain('credits=0\ngemini=gem-test\nagykey=1');
+
+    // What an older core stored with the key goes back to the sign-in, once.
+    resetOldAgyKeyRoutes(t.db);
+    expect(await getRun(keyed.id)).toMatchObject({ credential: 'login', routes: [{ credential: 'login' }] });
   });
 
   it('a tagged ticket leads with the tag (even a disabled provider), strips it and keeps the persona chain after it', async () => {
@@ -577,7 +596,7 @@ describe('lanes and policy', () => {
     });
     expect(missing.statusCode).toBe(404);
     const unsupported = await api('POST', `/api/runs/${run.id}/handoff`, {
-      route: { agent: 'antigravity', model: 'argon', credential: 'api_key' },
+      route: { agent: 'claude', model: 'opus', credential: 'credits' },
     });
     expect(unsupported.statusCode).toBe(400);
     expect(unsupported.json().error).toBe('route_unsupported');

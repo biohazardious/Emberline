@@ -40,6 +40,7 @@ import { runSuggestion } from './runs/suggest.js';
 import { rmTemp } from './test-rm.js';
 import { composeConfigJson } from './test-compose.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
+import { installedAgyVersion } from './toolchain/agy-version.js';
 import { UpdateService } from './updates/service.js';
 import { runWorktreeCommand } from './worktree-config/lifecycle.js';
 import { DEFAULT_PREVIEW_LIMITS } from './config.js';
@@ -314,6 +315,16 @@ const CALL_SITES: CallSite[] = [
     name: 'worktree-config/lifecycle: worktree.yml commands',
     expect: 'runner',
     run: (d) => runWorktreeCommand('true', d, 5_000),
+  },
+  {
+    name: 'toolchain/agy-version: agy --version (agent CLI)',
+    expect: 'runner',
+    run: async (d) => {
+      mkdirSync(path.join(d, 'tools/bin'), { recursive: true });
+      writeFileSync(path.join(d, 'tools/bin/agy'), '');
+      expect(await installedAgyVersion(path.join(d, 'tools'))).toBe('1.6.2');
+    },
+    canned: () => ({ ...OK, stdout: '1.6.2\n' }),
   },
   {
     name: 'updates/service: clearing the npx cache in the runner home',

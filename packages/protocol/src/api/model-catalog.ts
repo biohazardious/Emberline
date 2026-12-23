@@ -187,6 +187,12 @@ function compareVersionsNewestFirst(a: number[], b: number[]): number {
 }
 
 /**
+ * What agy 1.6.2 lists on a Gemini API key: Gemini models named by version. The Claude models, the
+ * orchestrators and the unnumbered previews (`gemini-helium-high`) need the Google sign-in.
+ */
+const GEMINI_KEY_MODEL = /^gemini-\d/;
+
+/**
  * The id to hand the CLI for a stored model id. An entry's own cliId wins. A built-in id that
  * is a family name (`argon`) maps to the highest-ranked catalog entry the CLI listed of that family,
  * the newest version first on equal rank. Claude's and aider's built-in aliases are accepted by
@@ -195,15 +201,24 @@ function compareVersionsNewestFirst(a: number[], b: number[]): number {
  * Only discovered entries take part in the family match: a model a person typed in is chosen by
  * naming it, and adding one must not move routes that name a built-in. An entry the CLI stopped
  * listing is used only when no listed one matches, and Antigravity's never: `agy` refuses to start
- * with a model that is not in its list.
+ * with a model that is not in its list. On a Gemini API key (`credential`) that list is shorter than
+ * the signed-in account's, which is the one the catalog has.
  */
-export function resolveCliModel(agent: AgentId, id: string): string | null {
-  const offered = (catalog[agent] ?? []).filter((m) => agent !== 'antigravity' || !m.missingSince);
+export function resolveCliModel(agent: AgentId, id: string, credential?: string): string | null {
+  const allowed = (m: ProviderModelInfo) =>
+    agent !== 'antigravity' ||
+    credential !== 'api_key' ||
+    m.source === 'manual' ||
+    GEMINI_KEY_MODEL.test(m.cliId ?? m.id);
+  const offered = (catalog[agent] ?? []).filter(
+    (m) => (agent !== 'antigravity' || !m.missingSince) && allowed(m),
+  );
   const direct = getModelsForProvider(agent).find((m) => m.id === id);
   const fromCatalog = offered.some((m) => m.id === id);
   if (direct && (direct.cliId || fromCatalog)) return direct.cliId ?? direct.id;
   const builtin = (BUILTIN_MODELS[agent] ?? []).some((m) => m.id === id);
-  if (!builtin) return direct && !(agent === 'antigravity' && direct.missingSince) ? direct.id : null;
+  if (!builtin)
+    return direct && allowed(direct) && !(agent === 'antigravity' && direct.missingSince) ? direct.id : null;
   if (agent === 'claude' || agent === 'aider') return id;
   const family = id.split('-');
   type Match = {

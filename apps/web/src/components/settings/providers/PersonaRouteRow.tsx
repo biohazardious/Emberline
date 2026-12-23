@@ -111,6 +111,7 @@ export function PersonaRouteRow({
             keyConfigured={{
               claude: Boolean(settings?.anthropicKeyStored),
               codex: Boolean(settings?.openaiKeyStored),
+              antigravity: Boolean(settings?.geminiKeyStored),
               aider: Boolean(
                 settings?.anthropicKeyStored || settings?.openaiKeyStored || settings?.geminiKeyStored,
               ),

@@ -1,9 +1,11 @@
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import type { UpdateStatus } from '@emberline/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type OpenedDb, openDb } from './db/index.js';
 import { getFactorySettings, updateFactorySettings } from './factory/settings.js';
+import { agyManifestUrl } from './toolchain/agy-version.js';
 import { UpdateService } from './updates/service.js';
 import { compareVersions, splitPackageSpec } from './updates/versions.js';
 import { rmTemp } from './test-rm.js';
@@ -110,14 +112,14 @@ describe('UpdateService', () => {
     });
     expect(status.items.find((i) => i.id === 'cli:codex')?.state).toBe('not_installed');
     expect(status.available).toBe(2);
-    expect(updates.get().status.checkedAt).toBe(status.checkedAt);
+    expect((await updates.get()).status.checkedAt).toBe(status.checkedAt);
 
     // An update installed after the check shows without another request.
     writeJson(path.join(toolsDir, 'npm/lib/node_modules/@anthropic-ai/claude-code/package.json'), {
       version: '2.1.0',
     });
     const fetched = calls.length;
-    const after = updates.get().status;
+    const after = (await updates.get()).status;
     expect(after.items.find((i) => i.id === 'cli:claude')).toMatchObject({
       installed: '2.1.0',
       state: 'up_to_date',
@@ -126,12 +128,33 @@ describe('UpdateService', () => {
     expect(calls).toHaveLength(fetched);
   });
 
+  it("compares agy --version with Google's release, and sees an update agy made itself", async () => {
+    const agy = path.join(toolsDir, 'bin/agy');
+    const install = (says: string) => {
+      mkdirSync(path.dirname(agy), { recursive: true });
+      writeFileSync(agy, `#!/bin/sh\n[ "$1" = "--version" ] && echo "${says}"\n`, { mode: 0o755 });
+    };
+    install('1.5.9');
+    const updates = service({ [RELEASES]: [], [agyManifestUrl()]: { version: '1.6.2' } });
+    const item = (status: UpdateStatus) => status.items.find((i) => i.id === 'cli:antigravity');
+
+    expect(item(await updates.check())).toMatchObject({
+      installed: '1.5.9',
+      latest: '1.6.2',
+      state: 'update_available',
+    });
+    install('1.6.2 ');
+    expect(item((await updates.get()).status)).toMatchObject({ installed: '1.6.2', state: 'up_to_date' });
+    install('something else');
+    expect(item((await updates.get()).status)).toMatchObject({ installed: null, state: 'unknown' });
+  });
+
   it('sends the GitHub token to api.github.com only and never returns it', async () => {
     writeJson(path.join(toolsDir, 'npm/lib/node_modules/@anthropic-ai/claude-code/package.json'), {
       version: '2.0.1',
     });
     const updates = service({ [RELEASES]: [] });
-    const view = updates.updateConfig({ githubToken: 'ghp_secret' });
+    const view = await updates.updateConfig({ githubToken: 'ghp_secret' });
     expect(view.config.tokenConfigured).toBe(true);
     expect(JSON.stringify(view)).not.toContain('ghp_secret');
 
@@ -144,7 +167,7 @@ describe('UpdateService', () => {
     }
     expect(calls.some((c) => c.url.startsWith('https://registry.npmjs.org/'))).toBe(true);
 
-    expect(updates.updateConfig({ githubToken: null }).config.tokenConfigured).toBe(false);
+    expect((await updates.updateConfig({ githubToken: null })).config.tokenConfigured).toBe(false);
   });
 
   it('explains a 404 from a private repository without a token', async () => {
@@ -156,13 +179,13 @@ describe('UpdateService', () => {
   it('sends nothing on its own while automatic checks are off', async () => {
     vi.useFakeTimers();
     const updates = service({ [RELEASES]: [] });
-    updates.updateConfig({ autoCheck: false });
+    await updates.updateConfig({ autoCheck: false });
     updates.start();
     await vi.advanceTimersByTimeAsync(13 * 60 * 60_000);
     updates.stop();
     expect(calls).toHaveLength(0);
 
-    updates.updateConfig({ autoCheck: true });
+    await updates.updateConfig({ autoCheck: true });
     updates.start();
     await vi.advanceTimersByTimeAsync(61_000);
     updates.stop();
@@ -171,7 +194,7 @@ describe('UpdateService', () => {
 
   it('forgets a stored result once Emberline runs a different version', async () => {
     await service({ [RELEASES]: [{ tag_name: 'v0.1.3', html_url: 'u' }] }).check();
-    const after = service({}, '0.1.3').get().status;
+    const after = (await service({}, '0.1.3').get()).status;
     expect(after).toMatchObject({ checkedAt: null, currentVersion: '0.1.3', items: [], available: 0 });
   });
 

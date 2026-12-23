@@ -95,11 +95,12 @@ export function launchModel(
   agent: AgentId,
   model: string | null | undefined,
   listRead: boolean,
+  credential?: string,
 ): { cliModel?: string; unresolved?: string } {
   const named = model && model !== 'auto' ? model : undefined;
   const wanted = named ?? AUTO_MODEL[agent];
   if (!wanted) return {};
-  const resolved = resolveCliModel(agent, wanted);
+  const resolved = resolveCliModel(agent, wanted, credential);
   const builtin = (BUILTIN_MODELS[agent] ?? []).some((m) => m.id === wanted);
   const cliModel = resolved ?? (builtin && !listRead ? preDiscoveryCliModel(agent, wanted) : undefined);
   if (cliModel && MODEL_ID_RE.test(cliModel)) return { cliModel };

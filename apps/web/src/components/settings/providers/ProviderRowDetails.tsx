@@ -131,6 +131,7 @@ export function ProviderRowDetails({
   const showApiKeySection =
     providerId === 'claude' ||
     providerId === 'codex' ||
+    providerId === 'antigravity' ||
     (providerId === 'aider' && (isEnabled || Boolean(settings.geminiKeyStored)));
 
   return (
@@ -239,11 +240,24 @@ export function ProviderRowDetails({
               onSave={(openaiApiKey) => form.save({ openaiApiKey })}
             />
           )}
-          {providerId === 'aider' && (isEnabled || Boolean(settings.geminiKeyStored)) && (
+          {providerId === 'antigravity' && (
+            <p className="muted small">
+              {t(
+                'Your Google sign-in stays the default. A role uses this key only where you choose API key as its sign-in method. Google bills it per token, and it offers Gemini models only. Aider uses the same key.',
+              )}
+            </p>
+          )}
+          {(providerId === 'aider' || providerId === 'antigravity') && (
             <>
               <ApiKeyField
-                label={t("Google Gemini API key, for Aider's Gemini models")}
-                configured={Boolean(settings.geminiKeyConfigured)}
+                label={
+                  providerId === 'aider'
+                    ? t("Google Gemini API key, for Aider's Gemini models")
+                    : t('Google Gemini API key')
+                }
+                configured={Boolean(
+                  providerId === 'aider' ? settings.geminiKeyConfigured : settings.geminiKeyStored,
+                )}
                 placeholder="AIzaSy..."
                 onSave={(geminiApiKey) => form.save({ geminiApiKey })}
               />

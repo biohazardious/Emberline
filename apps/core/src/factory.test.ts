@@ -17,7 +17,11 @@ import type {
 import { afterEach, describe, expect, it } from 'vitest';
 import { openDb } from './db/index.js';
 import { auditWorktreeSlop } from './factory/service.js';
-import { getProviderEnvFromSettings, updateFactorySettings } from './factory/settings.js';
+import {
+  defaultCredentialFor,
+  getProviderEnvFromSettings,
+  updateFactorySettings,
+} from './factory/settings.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
 
 let t: TestApp | undefined;
@@ -381,8 +385,13 @@ describe('AI Coding Factory (F1–F4)', () => {
       });
       expect(getProviderEnvFromSettings(db, 'claude')).toEqual({ ANTHROPIC_API_KEY: 'sk-ant-test' });
       expect(getProviderEnvFromSettings(db, 'codex')).toEqual({ OPENAI_API_KEY: 'sk-openai-test' });
-      // agy has no API-key mode; the Gemini key reaches Aider only.
-      expect(getProviderEnvFromSettings(db, 'antigravity')).toEqual({});
+      // agy gets it on a route that names the key, and by default runs on its Google sign-in.
+      expect(getProviderEnvFromSettings(db, 'antigravity', 'login')).toEqual({});
+      expect(defaultCredentialFor(db, 'antigravity')).toBe('login');
+      expect(getProviderEnvFromSettings(db, 'antigravity', 'api_key')).toEqual({
+        GEMINI_API_KEY: 'gem-test',
+        GOOGLE_API_KEY: 'gem-test',
+      });
       expect(getProviderEnvFromSettings(db, 'gemini')).toEqual({});
       expect(Object.keys(getProviderEnvFromSettings(db, 'aider')).sort()).toEqual([
         'ANTHROPIC_API_KEY',

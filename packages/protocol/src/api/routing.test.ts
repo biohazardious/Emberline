@@ -43,7 +43,7 @@ describe('routing helpers', () => {
 
   it('knows which credentials and resume mode each provider supports', () => {
     expect(PROVIDER_RUNTIME.antigravity).toEqual({
-      credentials: ['login', 'credits'],
+      credentials: ['login', 'credits', 'api_key'],
       resumeMode: 'continue_latest',
     });
     expect(PROVIDER_RUNTIME.aider.credentials).toEqual(['api_key']);

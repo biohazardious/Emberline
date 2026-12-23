@@ -2027,6 +2027,9 @@ const tr: Catalog = {
     'Oturumunuzu kullanmak istemiyorsanız Anthropic API anahtarı',
   'OpenAI API key, if you do not want to use your sign-in':
     'Oturumunuzu kullanmak istemiyorsanız OpenAI API anahtarı',
+  'Your Google sign-in stays the default. A role uses this key only where you choose API key as its sign-in method. Google bills it per token, and it offers Gemini models only. Aider uses the same key.':
+    'Varsayılan, Google oturumunuz olarak kalır. Bir rol bu anahtarı yalnızca oturum açma yöntemi olarak API anahtarını seçtiğinizde kullanır. Google onu token başına ücretlendirir ve anahtar yalnızca Gemini modellerini sunar. Aider da aynı anahtarı kullanır.',
+  'Google Gemini API key': 'Google Gemini API anahtarı',
   "Google Gemini API key, for Aider's Gemini models":
     "Aider'ın Gemini modelleri için Google Gemini API anahtarı",
   'Remove key': 'Anahtarı kaldır',

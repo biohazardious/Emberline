@@ -143,7 +143,7 @@ describe('retiring Gemini CLI on upgrade', () => {
     ]);
   });
 
-  it('keeps an Antigravity step stored on the API key; it is read as its login', () => {
+  it('keeps an Antigravity step stored on the API key', () => {
     store({
       enabledProviders: ['gemini', 'antigravity'],
       personaRoutes: {
@@ -159,7 +159,7 @@ describe('retiring Gemini CLI on upgrade', () => {
       'QA & Test Engineer → next in its chain',
     ]);
     expect(getFactorySettings(t.db).personaRoutes.qa).toEqual([
-      { agent: 'antigravity', model: 'gemini-pro', credential: 'login' },
+      { agent: 'antigravity', model: 'gemini-pro', credential: 'api_key' },
     ]);
   });
 

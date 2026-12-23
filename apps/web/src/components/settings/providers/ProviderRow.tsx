@@ -99,7 +99,7 @@ export function ProviderRow({
       ? Boolean(settings.anthropicKeyStored)
       : providerId === 'codex'
         ? Boolean(settings.openaiKeyStored)
-        : providerId === 'aider'
+        : providerId === 'aider' || providerId === 'antigravity'
           ? Boolean(settings.geminiKeyStored)
           : false;
 

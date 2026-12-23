@@ -19,6 +19,7 @@ import { execCommand, RUNNER_BIN, runnerSystemCommand } from '../command-exec.js
 import { type Db, getSetting, setSetting } from '../db/index.js';
 import { badRequest, notFound } from '../errors.js';
 import { getFactorySettings } from '../factory/settings.js';
+import { agyManifestUrl, installedAgyVersion } from '../toolchain/agy-version.js';
 import { CLI_PACKAGES } from '../toolchain/service.js';
 import { compareVersions, isVersion, splitPackageSpec } from './versions.js';
 
@@ -100,7 +101,7 @@ export class UpdateService {
     this.timer = undefined;
   }
 
-  get(): UpdatesResponse {
+  async get(): Promise<UpdatesResponse> {
     const stored = this.readSetting<UpdateStatus>(STATUS_KEY);
     const status: UpdateStatus =
       stored && stored.currentVersion === this.options.version
@@ -108,12 +109,12 @@ export class UpdateService {
         : // Emberline was upgraded since the last check: the stored result is about another version.
           { checkedAt: null, currentVersion: this.options.version, release: null, items: [], available: 0 };
     // Installs and cache refreshes since the check show at once: only the latest versions come from the network.
-    const items = status.items.map((item) => this.withLocalVersion(item));
+    const items = await Promise.all(status.items.map((item) => this.withLocalVersion(item)));
     const available = items.filter((i) => i.state === 'update_available').length;
     return { config: this.configView(), status: { ...status, items, available } };
   }
 
-  updateConfig(rawBody: unknown): UpdatesResponse {
+  async updateConfig(rawBody: unknown): Promise<UpdatesResponse> {
     const parsed = UpdateConfigBody.safeParse(rawBody);
     if (!parsed.success) throw badRequest(parsed.error.issues.map((i) => i.message).join('; '));
     const body = parsed.data;
@@ -248,20 +249,15 @@ export class UpdateService {
           provider,
           mcpId: null,
         };
-        const installed = this.installedCliVersion(provider);
+        const installed = await this.installedCliVersion(provider);
         if (installed === undefined) return base;
         const withInstalled = { ...base, installed };
-        if (!source.npm && !source.pypi) {
-          return {
-            ...withInstalled,
-            state: 'unknown',
-            note: 'No public version source; use Update to fetch the latest',
-          };
-        }
         try {
           const latest = source.npm
             ? await this.npmLatest(source.npm)
-            : await this.pypiLatest(source.pypi as string);
+            : source.pypi
+              ? await this.pypiLatest(source.pypi)
+              : await this.agyLatest();
           return { ...withInstalled, latest, state: compareState(installed, latest) };
         } catch (err) {
           return { ...withInstalled, state: 'error', note: (err as Error).message };
@@ -303,10 +299,10 @@ export class UpdateService {
   }
 
   /** A stored CLI or npx MCP item with the version installed now. */
-  private withLocalVersion(item: UpdateItem): UpdateItem {
+  private async withLocalVersion(item: UpdateItem): Promise<UpdateItem> {
     if (!item.latest || item.state === 'error') return item;
     if (item.kind === 'cli' && item.provider) {
-      const installed = this.installedCliVersion(item.provider);
+      const installed = await this.installedCliVersion(item.provider);
       if (installed === undefined) return { ...item, installed: null, state: 'not_installed' };
       return { ...item, installed, state: compareState(installed, item.latest) };
     }
@@ -350,7 +346,7 @@ export class UpdateService {
   }
 
   /** The installed version of a CLI, null when installed without a readable version, undefined when absent. */
-  private installedCliVersion(provider: AgentId): string | null | undefined {
+  private async installedCliVersion(provider: AgentId): Promise<string | null | undefined> {
     const source = CLI_PACKAGES[provider];
     if (source.npm) {
       const pkg = path.join(this.toolsDir, 'npm', 'lib', 'node_modules', source.npm, 'package.json');
@@ -362,8 +358,7 @@ export class UpdateService {
       if (!existsSync(venv)) return undefined;
       return pipxVersion(venv, source.pypi);
     }
-    if (provider === 'antigravity')
-      return existsSync(path.join(this.toolsDir, 'bin', 'agy')) ? null : undefined;
+    if (provider === 'antigravity') return installedAgyVersion(this.toolsDir);
     return undefined;
   }
 
@@ -396,6 +391,14 @@ export class UpdateService {
     if (!res.ok) throw new Error(`PyPI answered ${res.status}`);
     const version = ((await res.json()) as { info?: { version?: unknown } }).info?.version;
     if (typeof version !== 'string') throw new Error('PyPI gave no version');
+    return version;
+  }
+
+  private async agyLatest(): Promise<string> {
+    const res = await this.fetch(agyManifestUrl(), { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+    if (!res.ok) throw new Error(`Google's release server answered ${res.status}`);
+    const version = ((await res.json()) as { version?: unknown }).version;
+    if (typeof version !== 'string') throw new Error("Google's release server gave no version");
     return version;
   }
 

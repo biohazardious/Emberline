@@ -73,6 +73,10 @@ describe('handoffCandidates', () => {
     );
     expect(defaultRouteFor(settings(), 'claude', 'coder')?.credential).toBe('login');
     expect(defaultRouteFor(settings(), 'antigravity', 'coder')?.credential).toBe('login');
+    // Its key is paid for per token, and only a route that names it uses it.
+    expect(defaultRouteFor(settings({ geminiKeyStored: true }), 'antigravity', 'coder')?.credential).toBe(
+      'login',
+    );
     expect(defaultRouteFor(settings(), 'aider', 'coder')).toBeUndefined();
     const keyed: Route = { agent: 'claude', model: 'opus', credential: 'api_key' };
     expect(

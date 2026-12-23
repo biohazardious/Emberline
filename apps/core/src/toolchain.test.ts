@@ -174,6 +174,21 @@ describe('ToolchainService', () => {
     expect((await t.ptyd.get().list()).sessions).toHaveLength(0);
   });
 
+  it('updates agy with its own command and reads its version', async () => {
+    const agy = path.join(t.dir, 'ai-tools', 'bin', 'agy');
+    mkdirSync(path.dirname(agy), { recursive: true });
+    const says = (version: string) => `#!/bin/sh\n[ "$1" = "--version" ] && echo ${version}\n`;
+    const next = path.join(t.dir, 'new-agy');
+    writeFileSync(next, says('1.6.2'), { mode: 0o755 });
+    writeFileSync(agy, `${says('1.5.9')}[ "$1" = "update" ] && mv ${JSON.stringify(next)} "$0"\nexit 0\n`, {
+      mode: 0o755,
+    });
+    const toolchain = new ToolchainService(t.db, t.ptyd, t.config.workspacesDir);
+    expect((await toolchain.getToolStatus('antigravity')).version).toBe('1.5.9');
+    const res = await toolchain.executeAction('antigravity', { action: 'update', spawnTerminal: false });
+    expect(res.tool.version).toBe('1.6.2');
+  });
+
   it('surfaces a failing install', async () => {
     const toolchain = new ToolchainService(t.db, t.ptyd, t.config.workspacesDir);
     await expect(

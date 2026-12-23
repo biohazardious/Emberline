@@ -2032,8 +2032,11 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     // A run on the user's own server gets no key of a provider: it would be sent there.
     const extraEnv = local ? {} : getProviderEnvFromSettings(this.db, row.agent, credential);
     // Antigravity AI credits are a setting in agy's shared settings.json; the CLI seed writes it per run.
-    if (row.agent === 'antigravity')
+    if (row.agent === 'antigravity') {
       extraEnv.EMBERLINE_USE_CREDITS = row.credential === 'credits' ? '1' : '0';
+      // The agy wrapper uses the key only when told to: a key in the environment alone is no choice.
+      if (credential === 'api_key') extraEnv.EMBERLINE_AGY_API_KEY = '1';
+    }
     // Tests substitute a fake `claude`; the Claude-specific extras need the real CLI.
     const isRealClaude = this.isRealClaude();
     const { customMcpServers } = resolveMcpServersForPersona(this.db, persona);
@@ -2054,7 +2057,12 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const { cliModel, unresolved } =
       local || (provider.hooks === 'native' && !isRealClaude)
         ? {}
-        : launchModel(row.agent as AgentId, resolvedModel, providerListRead(this.db, row.agent as AgentId));
+        : launchModel(
+            row.agent as AgentId,
+            resolvedModel,
+            providerListRead(this.db, row.agent as AgentId),
+            credential,
+          );
     if (unresolved) {
       this.note(row.id, 'model_unresolved', {
         model: unresolved,

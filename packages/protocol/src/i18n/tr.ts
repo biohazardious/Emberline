@@ -1452,11 +1452,11 @@ const tr: Catalog = {
   'GitHub answered {status}{hint}': 'GitHub {status} yanıtını verdi{hint}',
   'No releases published yet': 'Henüz yayımlanmış sürüm yok',
   'Could not reach GitHub: {message}': "GitHub'a ulaşılamadı: {message}",
-  'No public version source; use Update to fetch the latest':
-    "Herkese açık sürüm kaynağı yok; en yenisini almak için Güncelle'yi kullanın",
   'Pinned to {spec}': '{spec} sürümüne sabitlenmiş',
   'Pinned by Emberline {version}; reinstall after updating Emberline to get its version':
     "Emberline {version} tarafından sabitlenmiş; onun sürümünü almak için Emberline'ı güncelledikten sonra yeniden kurun",
+  "Google's release server answered {status}": "Google'ın sürüm sunucusu {status} yanıtını verdi",
+  "Google's release server gave no version": "Google'ın sürüm sunucusu sürüm bildirmedi",
   'npm registry answered {status}': 'npm kayıt deposu {status} yanıtını verdi',
   'npm registry gave no version': 'npm kayıt deposu sürüm bildirmedi',
   'PyPI gave no version': 'PyPI sürüm bildirmedi',

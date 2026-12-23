@@ -11,7 +11,12 @@ const wrapper = fileURLToPath(new URL('../wrappers/agy', import.meta.url));
  * The wrapper on a runner home of its own (never the host's /home/node, which may be signed in),
  * with stand-ins for agy and a leftover gemini binary that record being called.
  */
-function runWrapper(signIn: Record<string, string>, args = ['--model', 'gemini-pro'], version = '1.6.2') {
+function runWrapper(
+  signIn: Record<string, string>,
+  args = ['--model', 'gemini-pro'],
+  version = '1.6.2',
+  env: Record<string, string> = {},
+) {
   const dir = mkdtempSync(path.join(tmpdir(), 'agy-'));
   const home = path.join(dir, 'home');
   const tools = path.join(dir, 'tools');
@@ -40,6 +45,7 @@ function runWrapper(signIn: Record<string, string>, args = ['--model', 'gemini-p
       EMBERLINE_RUNNER_HOME: home,
       EMBERLINE_TOOLS_DIR: tools,
       GEMINI_API_KEY: 'k',
+      ...env,
     },
     encoding: 'utf8',
   });
@@ -69,6 +75,25 @@ describe('agy wrapper', () => {
     const { res, called } = runWrapper({ [file]: '{"token":"x"}' });
     expect(res.status).toBe(0);
     expect(called).toEqual(['agy --effort high']);
+  });
+
+  it('hands agy update and agy --version on without a sign-in', () => {
+    expect(runWrapper({}, ['update']).called).toEqual(['agy update']);
+    expect(runWrapper({}, ['--version']).res.stdout).toContain('1.6.2');
+  });
+
+  it('runs on the Gemini key only when the run chose it, with or without a sign-in', () => {
+    const called = 'agy --effort high --settings {"modelProvider":"gemini"}';
+    const chosen = { EMBERLINE_AGY_API_KEY: '1' };
+    const args = ['--model', 'gemini-pro'];
+    const token = { '.gemini/antigravity-cli/antigravity-oauth-token-unified': 'x' };
+    expect(runWrapper({}, args, '1.6.2', chosen).called).toEqual([called]);
+    expect(runWrapper(token, args, '1.6.2', chosen).called).toEqual([called]);
+    // The key in the environment alone is no choice.
+    expect(runWrapper(token, args).called).toEqual(['agy --effort high']);
+    const noKey = runWrapper(token, args, '1.6.2', { ...chosen, GEMINI_API_KEY: '' });
+    expect(noKey.res.status).toBe(41);
+    expect(noKey.called).toEqual([]);
   });
 
   it.each([

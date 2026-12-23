@@ -50,13 +50,21 @@ export type ResumeMode = 'session' | 'continue_latest' | 'fresh';
 /** Facts about each CLI that routing needs (which credentials it can use, how it continues). */
 export const PROVIDER_RUNTIME: Record<AgentId, { credentials: Credential[]; resumeMode: ResumeMode }> = {
   claude: { credentials: ['login', 'api_key'], resumeMode: 'session' },
-  antigravity: { credentials: ['login', 'credits'], resumeMode: 'continue_latest' },
+  antigravity: { credentials: ['login', 'credits', 'api_key'], resumeMode: 'continue_latest' },
   codex: { credentials: ['login', 'api_key'], resumeMode: 'fresh' },
   copilot: { credentials: ['login'], resumeMode: 'fresh' },
   aider: { credentials: ['api_key'], resumeMode: 'fresh' },
   // Its models are the ones on your own servers: there is nothing to sign in to.
   opencode: { credentials: ['login'], resumeMode: 'session' },
 };
+
+/**
+ * Whether `agent` runs on its stored API key when nobody chose a credential. Not Antigravity: its
+ * Google sign-in is the default, and the key (Aider's too, billed per token) runs only where a route names it.
+ */
+export function keyIsDefault(agent: AgentId): boolean {
+  return agent !== 'antigravity' && (PROVIDER_RUNTIME[agent]?.credentials.includes('api_key') ?? false);
+}
 
 /** A quota lane: limits of one agent signed in one way, for one pool of models (`*` = all). */
 export interface Lane {

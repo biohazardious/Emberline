@@ -19,6 +19,7 @@ import { type Db, getSetting, setSetting } from '../db/index.js';
 import { conflict } from '../errors.js';
 import { getFactorySettings } from '../factory/service.js';
 import type { PtydBridge } from '../ptyd-bridge.js';
+import { installedAgyVersion } from './agy-version.js';
 
 interface ToolSpec {
   provider: AgentId;
@@ -48,9 +49,10 @@ const TOOL_SPECS: Record<AgentId, ToolSpec> = {
     installMethod: 'script',
     installCommand:
       'curl -fsSL https://antigravity.google/cli/install.sh | bash -s -- --dir /opt/ai-tools/bin',
-    updateCommand:
-      'curl -fsSL https://antigravity.google/cli/install.sh | bash -s -- --dir /opt/ai-tools/bin',
-    uninstallCommand: 'rm -f /opt/ai-tools/bin/agy',
+    // The installer changes nothing when agy is already there.
+    updateCommand: 'agy update',
+    // An update can leave the previous binary beside it, for sessions that still run it.
+    uninstallCommand: 'rm -f /opt/ai-tools/bin/agy /opt/ai-tools/bin/agy.*.old',
   },
   codex: {
     provider: 'codex',
@@ -280,6 +282,8 @@ export class ToolchainService {
         }
       }
     }
+
+    if (spec.provider === 'antigravity') return (await installedAgyVersion(this.toolsDir)) ?? 'installed';
 
     // Never execute the binary from core (see runInRunner).
     return 'installed';

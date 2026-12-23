@@ -12,6 +12,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - The page of a run that checks the app shows the browser beside its activity: the agent's page as it is now, its latest steps, and whether it is in the browser, thinking, waiting for you, starting the app or at work elsewhere. **Code → Browser** says the same, also for a check that was started somewhere else.
 - A QA check ends with a result. One that passed is Done. One that found problems lists them and offers **Fix the problems**, and one that could not test the app says why.
 - **Settings → Usage limits** shows Antigravity's 5-hour and weekly limits, for Gemini and for its other models, and the tokens it used. It needs `agy` 1.5.22 or later.
+- Antigravity can run on a Gemini API key. Save it under **Settings → Agents → Antigravity** and choose **API key** as the sign-in method of a role under **Agent per persona**. Google bills it per token, and it offers Gemini models only. The Google sign-in stays the default, also when a key is already saved for Aider.
 
 ### Changed
 
@@ -19,6 +20,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - Token counts under **Settings → Usage limits** include the work of Claude's subagents, and a finished run's log is read once instead of at every refresh.
 - The first start asks only for a new admin password. The setup token from the log is gone, and `EMBERLINE_SETUP_TOKEN` no longer does anything. The first visitor chooses the password, so open a new install, and one after `make reset-password`, before the internet can reach it.
 - A run's activity lies on a card, and shows the latest steps while the agent works. After half a minute without a new one it says so. **Changes** lies on cards too, with all its buttons in one row.
+- **Settings → General → Updates** shows which `agy` is installed and whether Google has a newer one.
 - What the browser tools save goes to `.emberline/browser` in the run's worktree and is never committed. It went to `artifacts`, and from there into the project.
 
 ### Fixed
@@ -29,6 +31,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - After signing in to an agent, its model list stayed the one Emberline ships until the next day or a manual refresh, so Codex offered models such as `o3` that a ChatGPT account can't use, and its runs failed at once. Emberline now reads the list within seconds of a sign-in, or of turning an agent on.
 - The model pickers leave out models the agent's own list doesn't have. A Copilot account that only has automatic model choice is offered just that.
 - A failed Codex run shows the error itself instead of the lines before it.
+- **Update** did nothing for Antigravity and still said it was done: Google's installer leaves an `agy` that is already there alone. Emberline now runs `agy update`.
 - The sign-in command shown under **Settings → Agents** works on every install: it is the CLI's own, for an Emberline terminal, instead of a `make` command that only a source checkout has.
 
 ## [0.14.0] - 2026-12-23

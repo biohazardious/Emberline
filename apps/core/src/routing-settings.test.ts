@@ -8,11 +8,13 @@ import {
   coerceModelForProvider,
   getModelsForProvider,
   type ProviderModelInfo,
+  type Route,
   selectProviderModelByRank,
   setModelCatalog,
 } from '@emberline/protocol';
 import { RUNNER_BIN } from './command-exec.js';
 import { settings } from './db/schema.js';
+import { resetOldAgyKeyRoutes } from './factory/agy-key-routes.js';
 import {
   getFactorySettings,
   getProviderEnvFromSettings,
@@ -93,9 +95,9 @@ describe('persona routes', () => {
     const saved = updateFactorySettings(t.db, {
       personaRoutes: {
         ui_ux: [
-          { agent: 'antigravity', model: 'argon', credential: 'api_key' },
+          { agent: 'antigravity', model: 'argon', credential: 'login' },
           { agent: 'codex', model: 'o3', credential: 'login' },
-          { agent: 'claude', model: 'opus', credential: 'login' },
+          { agent: 'claude', model: 'opus', credential: 'credits' },
           { agent: 'claude', model: 'opus', credential: 'login' },
         ],
       },
@@ -412,7 +414,7 @@ describe('the Gemini key after Gemini CLI', () => {
     });
   });
 
-  it('an Antigravity step on the API key runs on its login', () => {
+  it('an Antigravity step an older core stored on the API key stays on its login, one chosen now is kept', () => {
     withHome({}, () => {
       storeRaw(
         {
@@ -422,9 +424,17 @@ describe('the Gemini key after Gemini CLI', () => {
         },
         { geminiApiKey: 'k' },
       );
-      expect(getFactorySettings(t.db).personaRoutes.ui_ux).toEqual([
-        { agent: 'antigravity', model: 'argon', credential: 'login' },
-      ]);
+      resetOldAgyKeyRoutes(t.db);
+      const routes = () => getFactorySettings(t.db).personaRoutes.ui_ux;
+      expect(routes()).toEqual([{ agent: 'antigravity', model: 'argon', credential: 'login' }]);
+
+      const keyed: Route = { agent: 'antigravity', model: 'argon', credential: 'api_key' };
+      updateFactorySettings(t.db, { personaRoutes: { ui_ux: [keyed] } });
+      resetOldAgyKeyRoutes(t.db); // the next start
+      expect(routes()).toEqual([keyed]);
+      expect(routeUsable(t.db, keyed)).toBe(true);
+      updateFactorySettings(t.db, { geminiApiKey: null });
+      expect(routeUsable(t.db, keyed)).toBe(false);
     });
   });
 });

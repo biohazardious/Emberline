@@ -15,6 +15,7 @@ import {
   getModelsForProvider,
   isLocalModel,
   isModelValidForProvider,
+  keyIsDefault,
   MAX_ROUTES,
   type McpServerEntry,
   PROJECT_GATE_KEYS,
@@ -79,8 +80,7 @@ export function providerKeySecrets(db: Db): string[] {
 const PROVIDER_KEY_ACCESS: Record<AgentId, readonly ('anthropic' | 'openai' | 'gemini')[]> = {
   claude: ['anthropic'],
   codex: ['openai'],
-  // agy has no API-key mode: the Gemini key is Aider's alone.
-  antigravity: [],
+  antigravity: ['gemini'],
   aider: ['anthropic', 'openai', 'gemini'],
   copilot: [],
   opencode: [],
@@ -144,10 +144,10 @@ function keyStoredFor(agent: AgentId, keys: StoredProviderKeys): boolean {
   );
 }
 
-/** The credential today's runs of `agent` use: the stored key when it has one, else the CLI login. */
+/** The credential today's runs of `agent` use: the stored key when it has one, else the CLI login ({@link keyIsDefault}). */
 function defaultCredential(agent: AgentId, keys: StoredProviderKeys): Credential {
   const allowed = PROVIDER_RUNTIME[agent]?.credentials ?? ['login'];
-  return allowed.includes('api_key') && keyStoredFor(agent, keys) ? 'api_key' : allowed[0]!;
+  return keyIsDefault(agent) && keyStoredFor(agent, keys) ? 'api_key' : allowed[0]!;
 }
 
 /** 0.1.x stored one agent + model per persona (and a Claude auto-downgrade switch). */

@@ -110,6 +110,7 @@ export function systemCommand(request: UntargetedRequest): ExecRequest {
  * - runs/preview-framing.ts: curl to a preview (a command preview listens on the runner's localhost)
  * - runs/suggest.ts: the answer suggestion (agent CLI)
  * - worktree-config/lifecycle.ts: worktree.yml commands (workspace code)
+ * - toolchain/agy-version.ts: `agy --version`
  * - updates/service.ts: clearing the npx cache in the runner home (not mounted in ops)
  * - factory/browser-daemon.ts: the browser daemon (the image's node and script, `runAs: 'browser'`)
  * - routes/projects.ts: the provider login terminal (agent CLIs); routes/terminals.ts: shell and agent

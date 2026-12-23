@@ -9,6 +9,7 @@ import {
   laneCovers,
   laneOf,
   PERSONA_CAPABILITY_TARGETS,
+  keyIsDefault,
   PROVIDER_RUNTIME,
   type Route,
   type Run,
@@ -43,6 +44,8 @@ export function keySavedFor(settings: SettingsView, agent: AgentId): boolean {
       return settings.openaiKeyStored;
     case 'aider':
       return settings.anthropicKeyStored || settings.openaiKeyStored || settings.geminiKeyStored;
+    case 'antigravity':
+      return settings.geminiKeyStored;
     default:
       return false;
   }
@@ -50,7 +53,8 @@ export function keySavedFor(settings: SettingsView, agent: AgentId): boolean {
 
 /**
  * The route a provider gets when nobody configured one for this persona: the model closest to the
- * persona's target rank (else the provider's first model), on the saved API key when there is one,
+ * persona's target rank (else the provider's first model), on the saved API key when there is one
+ * (not Antigravity, whose key only a route that names it uses),
  * else the first sign-in method the provider allows. Never AI credits by default; undefined when the
  * provider can only run on a key and none is saved.
  */
@@ -66,7 +70,7 @@ export function defaultRouteFor(
     ? selectProviderModelByRank(agent, PERSONA_CAPABILITY_TARGETS[persona].recommendedRank)
     : (offeredModels(agent)[0]?.id ?? 'auto');
   if (!model) return undefined;
-  const keyed = allowed.includes('api_key') && keySavedFor(settings, agent);
+  const keyed = keyIsDefault(agent) && keySavedFor(settings, agent);
   const credential = keyed ? 'api_key' : allowed.find((c) => c !== 'api_key' && c !== 'credits');
   return credential ? { agent, model, credential } : undefined;
 }

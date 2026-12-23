@@ -138,6 +138,22 @@ describe('resolveCliModel', () => {
     } as never);
     expect(resolveCliModel('antigravity', 'argon')).toBe('gemini-4-argon-high');
   });
+  it('on a Gemini API key leaves out the Antigravity models that need the Google sign-in', () => {
+    setModelCatalog({
+      antigravity: [
+        entry('gemini-pro-orchestrator', 5),
+        entry('gemini-helium-high', 5),
+        entry('claude-opus-5-5-high', 5),
+        entry('gemini-4-carbon-high', 4),
+      ],
+    } as never);
+    const onKey = (id: string) => resolveCliModel('antigravity', id, 'api_key');
+    expect(onKey('gemini-4-carbon-high')).toBe('gemini-4-carbon-high');
+    expect(onKey('gemini-helium-high')).toBeNull();
+    expect(onKey('claude-opus-5-5-high')).toBeNull();
+    expect(onKey('gemini-pro')).toBeNull();
+    expect(resolveCliModel('antigravity', 'claude-opus-5-5-high', 'login')).toBe('claude-opus-5-5-high');
+  });
   it('on equal rank and version, prefers the id with the shorter tail after the family', () => {
     setModelCatalog({
       antigravity: [entry('gemini-4-argon-high', 4), entry('gemini-4-pro-argon', 4)],
