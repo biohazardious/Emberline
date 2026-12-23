@@ -2,6 +2,8 @@
  * A main preview that runs by a plain command (an API without Docker Compose): a dev server in the
  * runner, like a run's command preview. It works in a checkout of its own beside the runs' worktrees,
  * so what an install or the app writes never stands in the way of a merge into the main workspace.
+ * Each start takes the main workspace as it is then, uncommitted edits included, like a container
+ * preview, which is built from the workspace itself.
  */
 import { existsSync } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
@@ -10,7 +12,7 @@ import type { WorktreeConfig } from '@emberline/protocol';
 import { execCommand, RUNNER_BIN, runnerSystemCommand } from '../command-exec.js';
 import { answeredHttp, COMPOSE_LOGS_MAX_CHARS } from '../docker/compose.js';
 import type { ComposePreviewOutcome, ComposePreviewTiming } from '../docker/compose-preview.js';
-import { withMainWorkspaceLock } from '../factory/merge.js';
+import { snapshotRunOutput, withMainWorkspaceLock } from '../factory/merge.js';
 import { execGitFile } from '../git-exec.js';
 import { screenTextOf } from '../models/screen-text.js';
 import { realDirUnder } from '../outputs/safe-fs.js';
@@ -39,12 +41,12 @@ export interface MainCommandTarget {
   urls: Record<string, string>;
 }
 
-/** The commit the main workspace has checked out, in the preview's own checkout; a plain folder runs in place. */
+/** The main workspace's files as they are now, in the preview's own checkout; a plain folder runs in place. */
 async function checkout({ project, workspacesDir, config }: MainCommandTarget): Promise<string> {
   if (!existsSync(path.join(project.path, '.git'))) return project.path;
   const dir = path.join(workspacesDir, '.worktrees', project.slug, 'main-preview');
   await withMainWorkspaceLock(project.path, async () => {
-    const commit = (await execGitFile(['rev-parse', 'HEAD'], { cwd: project.path })).stdout.trim();
+    const commit = await snapshotRunOutput(project.path);
     if (existsSync(path.join(dir, '.git'))) {
       const reset = ['reset', '-q', '--hard', commit];
       if (

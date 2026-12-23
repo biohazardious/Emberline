@@ -1214,6 +1214,8 @@ const tr: Catalog = {
   'it was stopped': 'durduruldu',
   'this project is now previewed in another way; start it again':
     'bu proje artık başka bir yolla önizleniyor; yeniden başlatın',
+  'its address was given to another preview; restart the preview that uses it instead':
+    'adresi başka bir önizlemeye verildi; bunun yerine onu kullanan önizlemeyi yeniden başlatın',
   'main could not be checked out: {error}': "main'in kopyası alınamadı: {error}",
   'the setup command {command} failed': 'kurulum komutu {command} başarısız oldu',
   'the command {command} stopped': '{command} komutu durdu',

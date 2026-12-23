@@ -134,12 +134,16 @@ export class LinkedPreviews implements PreviewLinks {
     return `http://${kind === 'command' ? 'localhost' : RUNNER_HOST}:${up.port}`;
   }
 
-  /** Starts what the project uses, one after the other, and waits until each answers. */
+  /**
+   * Starts what the project uses, one after the other, and waits until each answers. One that runs
+   * already goes on, unless `fresh`.
+   */
   async bring(
     projectId: string,
     holder: string,
     kind: Kind,
     cancelled: () => boolean,
+    fresh = false,
   ): Promise<BringOutcome> {
     const { main } = this.deps;
     const plan = this.plan(projectId);
@@ -161,7 +165,7 @@ export class LinkedPreviews implements PreviewLinks {
       });
       if (cancelled()) return { ok: false, error: 'stopped', logs: null };
       try {
-        await main.ensure(id, holder, urlsFor(id, main.kindOf(id) ?? 'command'));
+        await main.ensure(id, holder, urlsFor(id, main.kindOf(id) ?? 'command'), fresh);
       } catch (error) {
         if (!(error instanceof HttpError)) throw error;
         return failed(error.message);

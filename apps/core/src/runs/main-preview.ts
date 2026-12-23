@@ -20,6 +20,7 @@ import {
   isComposeService,
   type MainPreviewStatus,
   type PreviewUse,
+  type StartMainPreviewBody,
   type WorktreeComposeService,
   withHint,
 } from '@emberline/protocol';
@@ -133,6 +134,7 @@ export interface PreviewLinks {
     holder: string,
     kind: 'compose' | 'command',
     cancelled: () => boolean,
+    fresh?: boolean,
   ) => Promise<BringOutcome>;
   uses: (projectId: string, holder: string, requestHost?: string) => Promise<PreviewUse[]>;
   holderNames: (holders: readonly string[]) => string[];
@@ -154,11 +156,15 @@ export interface MainPreviewDeps {
   envForMain: (projectId: string) => Promise<Record<string, string>>;
   /** Runs `fn` under the preview port lock (allocation and its record happen together). */
   withPorts: <T>(fn: () => Promise<T>) => Promise<T>;
-  /** A free port of the kind's range for this project's main preview, never one in `exclude`. Under {@link withPorts}. */
+  /**
+   * A free port of the kind's range for this project's main preview, never one in `exclude`:
+   * `prefer` when it is free. Under {@link withPorts}.
+   */
   allocatePort: (
     projectId: string,
     kind: 'compose' | 'command',
     exclude: ReadonlySet<number>,
+    prefer?: number | null,
   ) => Promise<number>;
   timing: () => ComposePreviewTiming;
   /** One framing probe per start of a preview. */
@@ -372,9 +378,13 @@ export class MainPreviews {
   /**
    * Starts main's preview: 409 without a preview service, and for a compose one without the engine or
    * without the compose file in main. A start while one is starting cancels the first. The projects
-   * it uses start first, unless `alone`. Returns `starting`.
+   * it uses start first (`fresh`: also those that run already), unless `alone`. Returns `starting`.
    */
-  async start(projectId: string, requestHost?: string, alone = false): Promise<MainPreviewStatus> {
+  async start(
+    projectId: string,
+    requestHost?: string,
+    { alone = false, fresh = false }: StartMainPreviewBody = {},
+  ): Promise<MainPreviewStatus> {
     this.project(projectId);
     const links = this.deps.links();
     const linking = !alone && links.needsOthers(projectId);
@@ -382,6 +392,7 @@ export class MainPreviews {
     await this.lock.run(projectId, () =>
       this.startHeld(projectId, {
         linking,
+        fresh,
         urls: {},
         usedBy: this.read(projectId)?.usedBy ?? [],
         linked: false,
@@ -405,10 +416,44 @@ export class MainPreviews {
   }
 
   /**
-   * For another preview (`holder`), with the addresses this one needs itself: goes on when it runs or
-   * starts with them already, else starts it. {@link settled} waits for it.
+   * Starts the project's preview again with its files as they are now, on the port it had, so the
+   * previews it runs for find it at the same address. One that runs only for them keeps doing so.
    */
-  async ensure(projectId: string, holder: string, urls: Record<string, string>): Promise<void> {
+  async restart(projectId: string, requestHost?: string): Promise<MainPreviewStatus> {
+    this.project(projectId);
+    const linked = await this.lock.run(projectId, async () => {
+      await this.reconcileHeld(projectId);
+      const state = this.read(projectId);
+      if (!state || state.status === 'stopped') return false;
+      const { port, usedBy = [], urls = {} } = state;
+      // A failed one gave its port back.
+      if (!isUp(state) && usedBy.length > 0 && !(await this.portIsFree(projectId, port)))
+        throw conflict('its address was given to another preview; restart the preview that uses it instead');
+      if (!state.linked) return false;
+      await this.startHeld(projectId, { linking: false, urls, usedBy, linked: true });
+      return true;
+    });
+    return linked ? this.status(projectId, requestHost) : this.start(projectId, requestHost);
+  }
+
+  private async portIsFree(projectId: string, port: number | null): Promise<boolean> {
+    const kind = this.kindOf(projectId);
+    return (
+      !kind ||
+      (await this.deps.withPorts(() => this.deps.allocatePort(projectId, kind, new Set(), port))) === port
+    );
+  }
+
+  /**
+   * For another preview (`holder`), with the addresses this one needs itself: goes on when it runs or
+   * starts with them already, else (or when `fresh`) starts it. {@link settled} waits for it.
+   */
+  async ensure(
+    projectId: string,
+    holder: string,
+    urls: Record<string, string>,
+    fresh = false,
+  ): Promise<void> {
     this.project(projectId);
     await this.lock.run(projectId, async () => {
       await this.reconcileHeld(projectId);
@@ -420,7 +465,7 @@ export class MainPreviews {
           !job.linking
         : isUp(before) && (await this.ownStatus(projectId, undefined, true)).status === 'running';
       const state = this.read(projectId);
-      if (up && state && Object.entries(urls).every(([name, url]) => state.urls?.[name] === url)) {
+      if (!fresh && up && state && Object.entries(urls).every(([name, url]) => state.urls?.[name] === url)) {
         this.write(projectId, { ...state, usedBy });
         return;
       }
@@ -481,7 +526,13 @@ export class MainPreviews {
 
   private async startHeld(
     projectId: string,
-    opts: { linking: boolean; urls: Record<string, string>; usedBy: string[]; linked: boolean },
+    opts: {
+      linking: boolean;
+      fresh?: boolean;
+      urls: Record<string, string>;
+      usedBy: string[];
+      linked: boolean;
+    },
   ): Promise<void> {
     const project = this.project(projectId);
     const target = this.target(projectId);
@@ -501,11 +552,12 @@ export class MainPreviews {
       }
     }
     const generation = this.nextGeneration(projectId);
+    const portBefore = this.read(projectId)?.port;
     await this.stopHeld(projectId);
     const env = await this.deps.envForMain(projectId);
-    const { linking, urls, usedBy, linked } = opts;
+    const { linking, fresh, urls, usedBy, linked } = opts;
     const port = await this.deps.withPorts(async () => {
-      const port = await this.deps.allocatePort(projectId, target.kind, new Set());
+      const port = await this.deps.allocatePort(projectId, target.kind, new Set(), portBefore);
       this.write(projectId, {
         status: 'starting',
         port,
@@ -523,7 +575,14 @@ export class MainPreviews {
       });
       return port;
     });
-    this.launch(projectId, project, target, port, { env, urls, generation, linking, refresh: false });
+    this.launch(projectId, project, target, port, {
+      env,
+      urls,
+      generation,
+      linking,
+      fresh,
+      refresh: false,
+    });
   }
 
   /** A person's Stop: ends a start still going, takes the project down (volumes kept), frees the port. */
@@ -668,12 +727,15 @@ export class MainPreviews {
       urls,
       generation,
       linking,
+      fresh,
       refresh,
     }: {
       env: Record<string, string>;
       urls: Record<string, string>;
       generation: number;
       linking: boolean;
+      /** `linking` also restarts the projects that run already. */
+      fresh?: boolean;
       refresh: boolean;
     },
   ): Job {
@@ -704,7 +766,7 @@ export class MainPreviews {
       if (linking) {
         const others = await this.deps
           .links()
-          .bring(projectId, `main:${projectId}`, what.kind, () => !current());
+          .bring(projectId, `main:${projectId}`, what.kind, () => !current(), fresh);
         if (!current()) return { ok: false, cancelled: true };
         if (!others.ok) return others;
         addresses = others.urls;

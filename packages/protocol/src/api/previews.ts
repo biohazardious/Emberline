@@ -92,10 +92,12 @@ export const StartPreviewBody = z.object({
   port: z.number().int().min(1024).max(65535).optional(),
   /** Without starting the projects it uses. */
   alone: z.boolean().optional(),
+  /** Restarts the projects it uses too, instead of going on with those that run. */
+  fresh: z.boolean().optional(),
 });
 export type StartPreviewBody = z.input<typeof StartPreviewBody>;
 
-export const StartMainPreviewBody = StartPreviewBody.pick({ alone: true });
+export const StartMainPreviewBody = StartPreviewBody.pick({ alone: true, fresh: true });
 export type StartMainPreviewBody = z.infer<typeof StartMainPreviewBody>;
 
 /**

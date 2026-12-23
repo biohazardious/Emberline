@@ -5,7 +5,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
+import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   AgentPreviewResponse,
@@ -113,6 +113,7 @@ const main = async (p: TestProject) =>
   MainPreviewStatus.parse((await api('GET', `/api/projects/${p.id}/preview`)).json());
 const startMain = (p: TestProject, body?: object) => api('POST', `/api/projects/${p.id}/preview/start`, body);
 const stopMain = (p: TestProject) => api('POST', `/api/projects/${p.id}/preview/stop`);
+const restart = (p: TestProject) => api('POST', `/api/projects/${p.id}/preview/restart`);
 const newRun = async (p: TestProject) => (await t.runs.enqueue({ projectId: p.id, prompt: 'x' })).id;
 const run = async (id: string) =>
   RunPreviewStatus.parse((await api('GET', `/api/runs/${id}/preview`)).json());
@@ -285,6 +286,100 @@ describe('previews of projects that use each other', { timeout: 40_000 }, () => 
     await page((await run(id)).port, 'Web v1 < API v2');
     // What the preview writes stays out of the main workspace.
     expect(execFileSync('git', ['-C', apiProject.path, 'status', '--porcelain']).toString()).toBe('');
+  });
+
+  it('a restart takes in edits that are not committed, at the same address, for who uses it', async () => {
+    const [web, apiProject] = [await createProject('Web'), await createProject('API')];
+    await group([web, apiProject]);
+    await startMain(web);
+    await until(() => main(web), 'running');
+    const [before, webBefore] = [await main(apiProject), await main(web)];
+    const git = (...args: string[]) => execFileSync('git', ['-C', apiProject.path, ...args]).toString();
+    const [head, ref] = [git('rev-parse', 'HEAD'), git('for-each-ref')];
+
+    const edit = (version: number, extra: Record<string, string> = {}) => {
+      const files = { 'server.mjs': `import './extra.mjs';${server('API', version)}`, ...extra };
+      for (const [name, text] of Object.entries(files)) writeFileSync(path.join(apiProject.path, name), text);
+    };
+    edit(2, { 'extra.mjs': '' });
+    expect((await restart(apiProject)).json()).toMatchObject({ status: 'starting' });
+    await until(() => main(apiProject), 'running');
+    expect(await main(apiProject)).toMatchObject({ port: before.port, usedBy: ['Web'] });
+    // The app itself went on, and finds the API where it was.
+    expect((await main(web)).terminalId).toBe(webBefore.terminalId);
+    await page(webBefore.port, 'Web v1 < API v2');
+    // The edits are where the person left them, in no commit.
+    expect(git('status', '--porcelain')).toBe(' M server.mjs\n?? extra.mjs\n');
+    expect([git('rev-parse', 'HEAD'), git('for-each-ref')]).toEqual([head, ref]);
+
+    // An edit that is taken back is gone from the preview too.
+    git('checkout', '-q', '--', 'server.mjs');
+    rmSync(path.join(apiProject.path, 'extra.mjs'));
+    await restart(apiProject);
+    await until(() => main(apiProject), 'running');
+    await page(webBefore.port, 'Web v1 < API v1');
+    expect(
+      existsSync(
+        path.join(
+          t.config.workspacesDir,
+          '.worktrees',
+          path.basename(apiProject.path),
+          'main-preview/extra.mjs',
+        ),
+      ),
+    ).toBe(false);
+
+    await stopMain(web);
+    await until(() => main(apiProject), 'stopped');
+  });
+
+  it('Restart leaves the projects it uses running; Restart all takes them along', async () => {
+    const [web, apiProject] = [await createProject('Web'), await createProject('API')];
+    await group([web, apiProject]);
+    const id = await newRun(web);
+    await startRun(id);
+    await until(() => run(id), 'running');
+    const [own, used] = [await run(id), await main(apiProject)];
+    writeFileSync(path.join(apiProject.path, 'server.mjs'), server('API', 2));
+
+    await startRun(id);
+    await until(() => run(id), 'running');
+    expect((await run(id)).terminalId).not.toBe(own.terminalId);
+    expect((await main(apiProject)).terminalId).toBe(used.terminalId);
+    await page((await run(id)).port, 'Web v1 < API v1');
+
+    await startRun(id, { fresh: true });
+    await until(() => run(id), 'running');
+    expect((await main(apiProject)).port).toBe(used.port);
+    await page((await run(id)).port, 'Web v1 < API v2');
+
+    await startMain(web);
+    await until(() => main(web), 'running');
+    writeFileSync(path.join(apiProject.path, 'server.mjs'), server('API', 3));
+    await startMain(web, { fresh: true });
+    await until(() => main(web), 'running');
+    await page((await main(web)).port, 'Web v1 < API v3');
+    // The task's preview uses the same one.
+    await page((await run(id)).port, 'Web v1 < API v3');
+  });
+
+  it('one that failed after an edit comes back at its address with the next restart', async () => {
+    const [web, apiProject] = [await createProject('Web'), await createProject('API')];
+    await group([web, apiProject]);
+    await startMain(web);
+    await until(() => main(web), 'running');
+    const { port } = await main(apiProject);
+    writeFileSync(path.join(apiProject.path, 'server.mjs'), BROKEN);
+    await restart(apiProject);
+    await until(() => main(apiProject), 'failed');
+    expect((await main(web)).uses).toMatchObject([{ name: 'API', status: 'failed' }]);
+    writeFileSync(path.join(apiProject.path, 'server.mjs'), server('API', 2));
+    await restart(apiProject);
+    await until(() => main(apiProject), 'running');
+    expect((await main(apiProject)).port).toBe(port);
+    await page((await main(web)).port, 'Web v1 < API v2');
+    await stopMain(web);
+    await until(() => main(apiProject), 'stopped');
   });
 
   it('projects that use each other start, also when both are started at once', async () => {

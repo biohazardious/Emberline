@@ -1110,9 +1110,14 @@ export function registerProjectRoutes(
   app.post<{ Params: { id: string } }>(
     '/api/projects/:id/preview/start',
     async (request): Promise<MainPreviewStatus> => {
-      const { alone } = StartMainPreviewBody.parse(request.body ?? {});
-      return runs.mainPreviews.start(request.params.id, request.host, alone);
+      const body = StartMainPreviewBody.parse(request.body ?? {});
+      return runs.mainPreviews.start(request.params.id, request.host, body);
     },
+  );
+
+  app.post<{ Params: { id: string } }>(
+    '/api/projects/:id/preview/restart',
+    async (request): Promise<MainPreviewStatus> => runs.mainPreviews.restart(request.params.id, request.host),
   );
 
   app.post<{ Params: { id: string } }>(

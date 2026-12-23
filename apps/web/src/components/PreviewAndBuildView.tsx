@@ -8,9 +8,9 @@ import type {
   WorkspaceDemoTarget,
 } from '@emberline/protocol';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
-import { Box, ExternalLink, Package, Play, RotateCw, Square } from 'lucide-react';
+import { Box, ExternalLink, Package, Play, RefreshCw, RotateCw, Square } from 'lucide-react';
 import { api, errorMessage } from '../api';
 import {
   FRAMING_UNKNOWN_NOTE,
@@ -26,6 +26,7 @@ import {
   previewEmptyText,
   previewFrameMode,
   previewProblem,
+  usesSummary,
 } from '../containerPreview';
 import {
   containerPreviewHint,
@@ -35,7 +36,9 @@ import {
   writeHintDismissed,
 } from '../containerPreviewSetup';
 import { useApi } from '../hooks/useApi';
+import { projectPath } from '../projectPaths';
 import { DEMO_IFRAME_SANDBOX } from '../sandbox';
+import { Disclosure } from './ui/Disclosure';
 import './projectStatus/project-status.css';
 import { t, tServer } from '../i18n';
 
@@ -114,7 +117,9 @@ export function PreviewAndBuildView({
   children: ReactNode;
 }) {
   const path = previewApiPath(project.id, target);
-  const poll = useApi<PreviewStatus>(path, (data) => (data?.status === 'starting' ? 2_000 : 8_000));
+  const poll = useApi<PreviewStatus>(path, (data) =>
+    data?.status === 'starting' || data?.uses?.some((u) => u.status === 'starting') ? 2_000 : 8_000,
+  );
   const [showStatic, setShowStatic] = useState(false);
   const primary = choosePrimaryView(target, poll.data, engineAvailable);
   const hint = <ContainerPreviewHint projectId={project.id} target={target} preview={poll.data} />;
@@ -205,11 +210,26 @@ function ContainerPreview({
 
   const usedBy = 'usedBy' in status ? status.usedBy : undefined;
 
-  const act = async (action: 'start' | 'stop', body: StartPreviewBody = {}) => {
+  // Once a project it uses is back after a restart, the page asks it again.
+  const waiting = status.uses?.some((u) => u.status === 'starting') ?? false;
+  const waited = useRef(waiting);
+  useEffect(() => {
+    if (waited.current && !waiting) setNonce((n) => n + 1);
+    waited.current = waiting;
+  }, [waiting]);
+
+  const act = async (action: 'start' | 'stop', body: StartPreviewBody = {}) =>
+    post(`${path}/${action}`, body);
+  // A task's preview keeps the command and the port a person chose for it.
+  const again: StartPreviewBody =
+    status.runId && status.kind === 'command' && status.command && status.port
+      ? { command: status.command, port: status.port }
+      : {};
+  const post = async (url: string, body: StartPreviewBody = {}) => {
     setBusy(true);
     setActionError(undefined);
     try {
-      await api<PreviewStatus>(`${path}/${action}`, 'POST', body);
+      await api<PreviewStatus>(url, 'POST', body);
     } catch (err) {
       setActionError(errorMessage(err));
     } finally {
@@ -264,6 +284,17 @@ function ContainerPreview({
               onClick={() => void act('start')}
             >
               <Play className="icon" aria-hidden /> {busy ? t('Starting…') : t('Start')}
+            </button>
+          )}
+          {status.status === 'running' && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={busy}
+              title={t('Stops it and starts it again with the files as they are now')}
+              onClick={() => void act('start', again)}
+            >
+              <RefreshCw className="icon" aria-hidden /> {t('Restart')}
             </button>
           )}
           {status.status === 'running' && status.url && (
@@ -325,7 +356,15 @@ function ContainerPreview({
       {unavailable && status.status !== 'stopped' && (
         <p className="muted small container-preview-note">{unavailable}</p>
       )}
-      {status.uses && <UsedProjects uses={status.uses} />}
+      {status.uses && (
+        <UsedProjects
+          uses={status.uses}
+          busy={busy}
+          running={status.status === 'running'}
+          onRestart={(id) => void post(`/api/projects/${id}/preview/restart`)}
+          onRestartAll={() => void act('start', { ...again, fresh: true })}
+        />
+      )}
       {usedBy && active && (
         <p className="muted small container-preview-note">
           {t('Also runs for the previews of: {names}', { names: [...new Set(usedBy)].join(', ') })}
@@ -383,36 +422,96 @@ function ContainerPreview({
   );
 }
 
-/** The projects of the group the app uses: whether each runs from main, and how the app finds it. */
-function UsedProjects({ uses }: { uses: readonly PreviewUse[] }) {
+/** The projects of the group the app uses: one line, and on request whether each runs and how the app finds it. */
+function UsedProjects({
+  uses,
+  busy,
+  running,
+  onRestart,
+  onRestartAll,
+}: {
+  uses: readonly PreviewUse[];
+  busy: boolean;
+  /** The app itself runs. */
+  running: boolean;
+  onRestart: (projectId: string) => void;
+  onRestartAll: () => void;
+}) {
+  const summary = usesSummary(uses);
   return (
     <section className="container-preview-uses" aria-label={t('Projects it uses')}>
-      <span className="muted small">{t('Projects it uses, from main:')}</span>
-      <ul>
-        {uses.map((use) => {
-          const badge = previewBadge({ ...use, port: null });
-          return (
-            <li key={use.projectId}>
-              <strong>{use.name}</strong>
-              {use.leftOut ? (
-                <span className="muted small">{leftOutText(use.leftOut)}</span>
-              ) : (
-                <span className={badge.className}>{badge.text}</span>
-              )}
-              {!use.leftOut && use.variable && (
-                <code className="mono muted small" title={t('The variable that holds its address')}>
-                  {use.variable}
-                </code>
-              )}
-              {use.url && (
-                <a href={use.url} target="_blank" rel="noreferrer" className="small">
-                  {t('Open')}
-                </a>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      {running && uses.some((u) => !u.leftOut) && (
+        <button
+          type="button"
+          className="btn btn-sm container-preview-restart-all"
+          disabled={busy}
+          title={t('Restarts this app and the projects it uses with their files as they are now')}
+          onClick={onRestartAll}
+        >
+          <RefreshCw className="icon" aria-hidden /> {t('Restart all')}
+        </button>
+      )}
+      <Disclosure
+        label={
+          <span className="container-preview-uses-summary">
+            {summary.count}
+            <span className={summary.badge.className}>{summary.badge.text}</span>
+            {summary.leftOut && <span className="muted small">{summary.leftOut}</span>}
+          </span>
+        }
+      >
+        <ul>
+          {uses.map((use) => {
+            const badge = previewBadge({ ...use, port: null });
+            return (
+              <li key={use.projectId}>
+                <div className="container-preview-use">
+                  <Link href={`${projectPath(use.projectId, 'code')}?view=preview`}>{use.name}</Link>
+                  {!use.leftOut && <span className={badge.className}>{badge.text}</span>}
+                  {use.leftOut ? (
+                    <span className="muted small">{leftOutText(use.leftOut)}</span>
+                  ) : (
+                    use.variable && (
+                      <code className="mono muted" title={t('The variable that holds its address')}>
+                        {use.variable}
+                      </code>
+                    )
+                  )}
+                </div>
+                {running && !use.leftOut && use.status !== 'stopped' && (
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    disabled={busy || use.status === 'starting'}
+                    title={t('Restart')}
+                    aria-label={t('Restart {name}', { name: use.name })}
+                    onClick={() => onRestart(use.projectId)}
+                  >
+                    <RefreshCw className="icon" aria-hidden />
+                  </button>
+                )}
+                {use.url && (
+                  <a
+                    href={use.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="icon-btn"
+                    title={t('Open')}
+                    aria-label={t('Open {name}', { name: use.name })}
+                  >
+                    <ExternalLink className="icon" aria-hidden />
+                  </a>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        <p className="muted small">
+          {t(
+            'They run from main, with edits that are not committed yet. Restart one to take later edits in.',
+          )}
+        </p>
+      </Disclosure>
     </section>
   );
 }

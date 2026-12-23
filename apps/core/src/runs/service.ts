@@ -830,7 +830,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       docker: this.docker,
       envForMain: (projectId) => this.dockerEnvForMain(projectId),
       withPorts: (fn) => this.previewPortLock.run('ports', fn),
-      allocatePort: (projectId, kind, exclude) => this.allocateMainPreviewPort(projectId, kind, exclude),
+      allocatePort: (...args) => this.allocateMainPreviewPort(...args),
       ptyd,
       links: () => this.linkedPreviews,
       timing: () => this.composePreviewTiming,
@@ -3894,6 +3894,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     projectId: string,
     kind: PreviewKind,
     exclude: ReadonlySet<number>,
+    prefer?: number | null,
   ): Promise<number> {
     const taken = this.activeComposePreviewPorts(null);
     for (const port of this.mainPreviews.reservedPorts(projectId)) taken.add(port);
@@ -3903,16 +3904,22 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       for (const s of sessions)
         if (s.status === 'running' && s.meta.previewPort) taken.add(Number(s.meta.previewPort));
     }
-    return this.freePreviewPort(`main:${projectId}`, kind, taken);
+    return this.freePreviewPort(`main:${projectId}`, kind, taken, prefer);
   }
 
-  /** The first port of the kind's range from `key`'s stable start that is not `taken`; 409 when none is. */
-  private freePreviewPort(key: string, kind: PreviewKind, taken: ReadonlySet<number>): number {
+  /** `prefer`, else the first port of the kind's range from `key`'s stable start that is not `taken`; 409 when none is. */
+  private freePreviewPort(
+    key: string,
+    kind: PreviewKind,
+    taken: ReadonlySet<number>,
+    prefer?: number | null,
+  ): number {
     let hash = 0;
     for (let i = 0; i < key.length; i++) {
       hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
     }
     const { first, last } = this.config.previewPorts[kind === 'compose' ? 'docker' : 'runner'];
+    if (prefer && prefer >= first && prefer <= last && !taken.has(prefer)) return prefer;
     const size = last - first + 1;
     for (let i = 0; i < size; i++) {
       const port = first + ((hash + i) % size);
@@ -4193,7 +4200,13 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       this.record(id, { source: 'system', type: 'preview_failed', payload: { error, logs } });
     };
     const run = async () => {
-      const others = await this.linkedPreviews.bring(projectId, `run:${id}`, what.kind, () => !current());
+      const others = await this.linkedPreviews.bring(
+        projectId,
+        `run:${id}`,
+        what.kind,
+        () => !current(),
+        body.fresh,
+      );
       await this.previewRunLock.run(id, async () => {
         if (!current()) return;
         if (!others.ok) return fail(others.error, others.logs);

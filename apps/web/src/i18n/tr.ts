@@ -2473,7 +2473,22 @@ const tr: Catalog = {
   'The preview ended': 'Önizleme sona erdi',
   'Output (untrusted)': 'Çıktı (güvenilmez)',
   'Start without the other projects': 'Diğer projeler olmadan başlat',
-  'Projects it uses, from main:': "Kullandığı projeler, main'den:",
+  'Projects it uses: {count}': 'Kullandığı projeler: {count}',
+  'Not running: {names}': 'Çalışmıyor: {names}',
+  'Starting: {running} of {total} run': 'Başlatılıyor: {running}/{total} çalışıyor',
+  '{running} of {total} run': '{running}/{total} çalışıyor',
+  'All running': 'Hepsi çalışıyor',
+  '{count} not started': '{count} başlatılmadı',
+  Restart: 'Yeniden başlat',
+  'Restart all': 'Hepsini yeniden başlat',
+  'Restart {name}': 'Yeniden başlat: {name}',
+  'Open {name}': 'Aç: {name}',
+  'Stops it and starts it again with the files as they are now':
+    'Durdurur ve dosyaların şimdiki haliyle yeniden başlatır',
+  'Restarts this app and the projects it uses with their files as they are now':
+    'Bu uygulamayı ve kullandığı projeleri dosyalarının şimdiki haliyle yeniden başlatır',
+  'They run from main, with edits that are not committed yet. Restart one to take later edits in.':
+    "main'den, henüz commit edilmemiş değişikliklerle birlikte çalışırlar. Sonraki değişiklikleri almak için projeyi yeniden başlatın.",
   'The variable that holds its address': 'Adresini tutan değişken',
   'Also runs for the previews of: {names}': 'Şu önizlemeler için de çalışıyor: {names}',
   'Preview - {label}': 'Önizleme - {label}',

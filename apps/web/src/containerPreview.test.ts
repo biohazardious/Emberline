@@ -40,6 +40,7 @@ import {
   screenshotPoint,
   shownPointer,
   startsToo,
+  usesSummary,
 } from './containerPreview';
 
 const main = { kind: 'main' as const, exists: true };
@@ -659,5 +660,23 @@ describe('framing panel header', () => {
     });
     expect(failed.ran).toBe(true);
     expect(refreshed).toBe(1);
+  });
+});
+
+describe('the projects a preview uses, in one line', () => {
+  const use = (name: string, status: PreviewUse['status'], leftOut?: PreviewUse['leftOut']): PreviewUse => ({
+    ...{ projectId: name, name, status, url: null, variable: null },
+    ...(leftOut ? { leftOut } : {}),
+  });
+  it.each([
+    [[use('A', 'running'), use('B', 'running')], 'All running', null],
+    [[use('A', 'running'), use('B', 'starting')], 'Starting: 1 of 2 run', null],
+    [[use('A', 'running'), use('B', 'failed'), use('C', 'exited')], 'Not running: B, C', null],
+    [[use('A', 'running'), use('B', 'stopped')], '1 of 2 run', null],
+    [[use('A', 'stopped'), use('B', 'stopped', 'limit')], 'Stopped', '1 not started'],
+  ])('%#', (uses, badge, leftOut) => {
+    const summary = usesSummary(uses);
+    expect(summary).toMatchObject({ count: `Projects it uses: ${uses.length}`, leftOut });
+    expect(summary.badge.text).toBe(badge);
   });
 });

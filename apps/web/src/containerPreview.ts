@@ -65,6 +65,35 @@ export function canStartAlone(p: PreviewLike): boolean {
   return p.status === 'failed' && startsToo(p).some((u) => u.status !== 'running');
 }
 
+/** The projects a preview uses in one line: how many, and which of them need a look. */
+export function usesSummary(uses: readonly PreviewUse[]): {
+  count: string;
+  badge: { text: string; className: string };
+  leftOut: string | null;
+} {
+  const all = startsToo({ uses: [...uses] });
+  const running = all.filter((u) => u.status === 'running').length;
+  const down = all.filter((u) => u.status === 'failed' || u.status === 'exited').map((u) => u.name);
+  const badge = () => {
+    if (down.length > 0)
+      return { text: t('Not running: {names}', { names: down.join(', ') }), className: 'badge badge-bad' };
+    if (all.some((u) => u.status === 'starting'))
+      return {
+        text: t('Starting: {running} of {total} run', { running, total: all.length }),
+        className: 'badge badge-soft',
+      };
+    if (running === 0) return { text: t('Stopped'), className: 'badge' };
+    if (running === all.length) return { text: t('All running'), className: 'badge badge-ok' };
+    return { text: t('{running} of {total} run', { running, total: all.length }), className: 'badge' };
+  };
+  const out = uses.length - all.length;
+  return {
+    count: t('Projects it uses: {count}', { count: uses.length }),
+    badge: badge(),
+    leftOut: out > 0 ? t('{count} not started', { count: out }) : null,
+  };
+}
+
 /** Why a start leaves a project out. */
 export function leftOutText(reason: NonNullable<PreviewUse['leftOut']>): string {
   switch (reason) {
