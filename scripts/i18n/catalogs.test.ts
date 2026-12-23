@@ -10,7 +10,8 @@ import {
   VERSION_POLICIES,
 } from '../../packages/protocol/src/index.js';
 import { describe, expect, it } from 'vitest';
-import { interfaceTexts, messageShapes, shapeOf } from './texts.ts';
+import { fillIn, lookUp, messageTranslator } from '../../packages/protocol/src/i18n/translate.js';
+import { auditMessages, interfaceTexts, mergeCheckTexts, messageShapes, shapeOf } from './texts.ts';
 
 /** Every language but English has two catalogs: the messages of core and the texts of the web app. */
 const languages = await Promise.all(
@@ -36,7 +37,7 @@ const forms = (entry: Catalog[string]): string[] =>
     : Object.entries(entry).flatMap(([key, text]) => (key === 'by' ? [] : [text]));
 const edges = (text: string) => [/^\s*/.exec(text)![0], /\s*$/.exec(text)![0]];
 
-describe.each(languages)('the $id catalogs', ({ messages, texts }) => {
+describe.each(languages)('the $id catalogs', ({ id, messages, texts }) => {
   const all: Catalog = { ...messages, ...texts };
 
   it('translate every text of the interface (node scripts/i18n/missing.ts lists what is missing)', () => {
@@ -53,6 +54,20 @@ describe.each(languages)('the $id catalogs', ({ messages, texts }) => {
     expect(
       Object.keys(messages).filter((text) => !written.has(shapeOf(text)) && !PUT_TOGETHER.has(text)),
     ).toEqual([]);
+  });
+
+  it('translate every text the merge check can answer, each as its own message', () => {
+    // A hold is its label and a full stop; the interface translates the label (review/Verdict.tsx).
+    const answers = [...mergeCheckTexts(), ...auditMessages()].filter((text) => text !== '{}.');
+    expect(answers.length).toBeGreaterThan(40);
+    const translate = messageTranslator(all, id);
+    const wrong = answers.filter((text) => {
+      const key = Object.keys(all).find((entry) => shapeOf(entry) === text);
+      if (key === undefined) return true;
+      const values = Object.fromEntries((key.match(/\w+(?=\})/g) ?? []).map((name) => [name, '7']));
+      return translate(fillIn(key, values)) !== fillIn(lookUp(all, id, key, values), values);
+    });
+    expect(wrong).toEqual([]);
   });
 
   it('translate the fixed labels the interface takes from the protocol package', () => {

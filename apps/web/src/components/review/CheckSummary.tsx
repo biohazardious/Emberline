@@ -16,6 +16,13 @@ const WORDS: Record<MergeCheckResult['state'], string> = {
   pending: t('Not run'),
 };
 
+/** What Emberline's own audit found, one `file:line: message` a line; other output is a tool's or an agent's. */
+const detailsOf = ({ id, output }: MergeCheckResult): string | null =>
+  id === 'secrets' || id === 'hygiene'
+    ? (output?.replace(/^(.*?:\d+: )(.*)$/gm, (_, at: string, message: string) => at + tServer(message)) ??
+      null)
+    : output;
+
 /** One line for all checks: what failed, else how many passed. */
 export function checksLine(checks: readonly MergeCheckResult[]): string {
   const failed = checks.filter((c) => c.state === 'failed');
@@ -68,7 +75,7 @@ export function CheckSummary({ checks, onFix }: Props) {
             {check.output &&
               (check.state === 'failed' || check.id === 'hygiene' || check.id === 'critic') && (
                 <pre tabIndex={0} aria-label={t('{check}: details', { check: NAMES[check.id] })}>
-                  {check.output}
+                  {detailsOf(check)}
                 </pre>
               )}
           </li>

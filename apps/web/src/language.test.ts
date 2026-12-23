@@ -80,6 +80,30 @@ describe('the language of the interface', () => {
     }
   });
 
+  it('translates what the audit found, and leaves the output of a command alone', async () => {
+    await pageIn('tr');
+    const { CheckSummary } = await import('./components/review/CheckSummary');
+    const html = (id: 'hygiene' | 'build') =>
+      renderToStaticMarkup(
+        createElement(CheckSummary, {
+          checks: [
+            {
+              id,
+              state: 'failed',
+              summary: '2 findings',
+              output:
+                'src/a.ts:1: Type safety bypassed with `any`.\nb.ts:12: Skipped or unimplemented test committed.',
+              fixPrompt: null,
+            },
+          ],
+          onFix: null,
+        }),
+      );
+    expect(html('hygiene')).toContain('src/a.ts:1: `any` ile tip güvenliği atlanmış.\nb.ts:12: ');
+    expect(html('hygiene')).not.toContain('committed');
+    expect(html('build')).toContain('src/a.ts:1: Type safety bypassed with `any`.');
+  });
+
   it('is remembered and the page opens again when one is picked', async () => {
     const { switchLanguage } = await pageIn(null);
     switchLanguage('tr', true);

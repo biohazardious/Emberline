@@ -101,3 +101,62 @@ export function messageShapes(): Set<string> {
   for (const file of MESSAGE_SOURCES.flatMap(sourceFiles)) visit(parse(file));
   return found;
 }
+
+/** The names of the parameters of the function `name` that `node` can call, from the nearest scope out. */
+function parametersOf(name: string, node: ts.Node): string[] {
+  for (let scope = node.parent; scope; scope = scope.parent) {
+    if (!ts.isBlock(scope) && !ts.isSourceFile(scope)) continue;
+    for (const statement of scope.statements) {
+      if (!ts.isVariableStatement(statement)) continue;
+      for (const { name: own, initializer } of statement.declarationList.declarations)
+        if (own.getText() === name && initializer && ts.isArrowFunction(initializer))
+          return initializer.parameters.map((p) => p.name.getText());
+    }
+  }
+  return [];
+}
+
+/**
+ * Every text the merge check (apps/core/src/review/merge-check.ts) answers: its reasons and the
+ * summaries of its checks. A value is `{}`; one that puts words together, such as a call, is kept as
+ * it is written, so that no catalog has it: a translation would leave those words in English.
+ */
+export function mergeCheckTexts(): Set<string> {
+  const found = new Set<string>();
+  const add = (node: ts.Expression): void => {
+    if (ts.isParenthesizedExpression(node)) add(node.expression);
+    else if (ts.isConditionalExpression(node)) [node.whenTrue, node.whenFalse].forEach(add);
+    else if (ts.isStringLiteralLike(node)) found.add(node.text);
+    else if (ts.isTemplateExpression(node)) {
+      const value = ({ expression: e }: ts.TemplateSpan) =>
+        ts.isIdentifier(e) || ts.isPropertyAccessExpression(e) ? '{}' : `{${e.getText()}}`;
+      found.add(node.head.text + node.templateSpans.map((s) => value(s) + s.literal.text).join(''));
+    } else found.add(`{${node.getText()}}`);
+  };
+  const visit = (node: ts.Node): void => {
+    if (ts.isPropertyAssignment(node) && ['text', 'summary'].includes(node.name.getText()))
+      add(node.initializer);
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+      const summary = node.arguments[parametersOf(node.expression.text, node).indexOf('summary')];
+      if (summary) add(summary);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(parse(path.join(ROOT, 'apps/core/src/review/merge-check.ts')));
+  return found;
+}
+
+/** The messages of the code hygiene and secret audit, which the merge check passes on. */
+export function auditMessages(): Set<string> {
+  const found = new Set<string>();
+  const visit = (node: ts.Node): void => {
+    if (ts.isPropertyAssignment(node) && node.name.getText() === 'message') {
+      const { initializer: message } = node;
+      // Taken over from another finding of the same file.
+      if (!ts.isPropertyAccessExpression(message)) for (const text of shapes(message)) found.add(text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(parse(path.join(ROOT, 'apps/core/src/factory/slop-guard.ts')));
+  return found;
+}

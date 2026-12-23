@@ -45,8 +45,6 @@ export interface MergeFacts {
   secrets: number;
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
 /** Not finished: nothing of it can be merged, whatever else is true. */
 const UNFINISHED = new Set(['queued', 'starting', 'working', 'waiting_input', 'rate_limited']);
 
@@ -100,26 +98,42 @@ export function decideMerge(facts: MergeFacts): Pick<RunMergeCheck, 'state' | 'r
 
   const reasons: MergeReason[] = [];
   const conflicts = facts.conflicts ?? [];
+  const files = conflicts.length;
   if (conflicts.length > 0)
     reasons.push({
       code: 'conflict',
-      text: `It conflicts with ${target} in ${plural(conflicts.length, 'file')}.`,
+      text:
+        files === 1
+          ? `It conflicts with ${target} in ${files} file.`
+          : `It conflicts with ${target} in ${files} files.`,
       files: [...conflicts],
     });
   const own = Math.max(0, facts.comments - (facts.carried?.count ?? 0));
   if (own > 0)
     reasons.push({
       code: 'comments',
-      text: `${plural(own, 'blocking comment is', 'blocking comments are')} open.`,
+      text: own === 1 ? `${own} blocking comment is open.` : `${own} blocking comments are open.`,
     });
-  if (facts.carried)
+  if (facts.carried) {
+    const { count, fromRun } = facts.carried;
     reasons.push({
       code: 'carried_comments',
-      text: `Check that ${plural(facts.carried.count, 'blocking comment')} from the previous attempt ${facts.carried.count === 1 ? 'was' : 'were'} addressed.`,
-      runId: facts.carried.fromRun,
+      text:
+        count === 1
+          ? `Check that ${count} blocking comment from the previous attempt was addressed.`
+          : `Check that ${count} blocking comments from the previous attempt were addressed.`,
+      runId: fromRun,
     });
-  if (facts.secrets > 0)
-    reasons.push({ code: 'secret', text: `${plural(facts.secrets, 'secret')} found in the changes.` });
+  }
+  const { secrets } = facts;
+  if (secrets > 0)
+    reasons.push({
+      code: 'secret',
+      text:
+        secrets === 1
+          ? `${secrets} secret found in the changes.`
+          : `${secrets} secrets found in the changes.`,
+    });
 
   const held = run.attention;
   if (held?.reason === 'blocked')
@@ -202,7 +216,8 @@ function auditChecks(
     if (!on.secretGuardGate) return make('secrets', 'off', 'Switched off');
     if (!audit) return make('secrets', 'pending', 'Could not be checked');
     if (audit.secretGuardPassed) return make('secrets', 'passed', 'None found');
-    return make('secrets', 'failed', `${plural(audit.secretLeakCount, 'secret')} found`, secrets);
+    const n = audit.secretLeakCount;
+    return make('secrets', 'failed', n === 1 ? `${n} secret found` : `${n} secrets found`, secrets);
   };
   const hygieneCheck = () => {
     if (!on.antiSlopGate) return make('hygiene', 'off', 'Switched off');
@@ -294,14 +309,16 @@ export class MergeCheckService {
       checks.push(...auditChecks(audit, settings));
       const reviewed = criticCheck(settings.crossProviderCritic, critic);
       if (reviewed) checks.push(reviewed);
-      if (conflicts)
+      if (conflicts) {
+        const n = conflicts.length;
         checks.push({
           id: 'conflicts',
-          state: conflicts.length > 0 ? 'failed' : 'passed',
-          summary: conflicts.length > 0 ? plural(conflicts.length, 'file') : 'None',
-          output: conflicts.length > 0 ? conflicts.join('\n') : null,
+          state: n > 0 ? 'failed' : 'passed',
+          summary: n === 0 ? 'None' : n === 1 ? `${n} file` : `${n} files`,
+          output: n > 0 ? conflicts.join('\n') : null,
           fixPrompt: null,
         });
+      }
     }
     return {
       runId,

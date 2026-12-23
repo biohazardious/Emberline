@@ -962,12 +962,20 @@ const tr: Catalog = {
     '"Origin ile eşitle" bu işin dayandığı geçmişi değiştirdi.',
   'The working copy of this run is gone, and its work is not merged.':
     'Bu çalıştırmanın çalışma kopyası yok ve işi birleştirilmemiş.',
-  'It conflicts with {target} in {plural}.': '{target} ile şurada çakışıyor: {plural}.',
-  'Check that {plural} from the previous attempt was addressed.':
-    'Önceki denemedeki şu konunun ele alındığını kontrol edin: {plural}.',
-  'Check that {plural} from the previous attempt were addressed.':
-    'Önceki denemedeki şu konuların ele alındığını kontrol edin: {plural}.',
-  '{plural} found in the changes.': 'Değişikliklerde {plural} bulundu.',
+  'It conflicts with {target} in {n} file.': '{target} ile {n} dosyada çakışıyor.',
+  'It conflicts with {target} in {n} files.': '{target} ile {n} dosyada çakışıyor.',
+  '{n} blocking comment is open.': '{n} engelleyici yorum açık.',
+  '{n} blocking comments are open.': '{n} engelleyici yorum açık.',
+  'Check that {n} blocking comment from the previous attempt was addressed.':
+    'Önceki denemedeki {n} engelleyici yorumun ele alındığını kontrol edin.',
+  'Check that {n} blocking comments from the previous attempt were addressed.':
+    'Önceki denemedeki {n} engelleyici yorumun ele alındığını kontrol edin.',
+  '{n} secret found in the changes.': 'Değişikliklerde {n} gizli bilgi bulundu.',
+  '{n} secrets found in the changes.': 'Değişikliklerde {n} gizli bilgi bulundu.',
+  '{n} file': '{n} dosya',
+  '{n} files': '{n} dosya',
+  '{n} secret found': '{n} gizli bilgi bulundu',
+  '{n} secrets found': '{n} gizli bilgi bulundu',
   'The agent is blocked: {quoted}': 'Ajan engellendi: {quoted}',
   'The agent is blocked.': 'Ajan engellendi.',
   'The run failed, so its work may not be complete.':
