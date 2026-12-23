@@ -89,6 +89,7 @@ import {
   unblockedSince,
 } from './dependencies.js';
 import { clipCodeUnits, clipText } from '../text/control-chars.js';
+import { includesProjectSummary, projectSummary } from './project-summary.js';
 import { DEPENDENCY_SECTION_MAX, dependencyContextSection } from './dependency-context.js';
 import { KeyedMutex } from '../keyed-mutex.js';
 import { slugify } from '../routes/projects.js';
@@ -2590,7 +2591,13 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       }
     }
     // Built before anything changes: a section that cannot be built refuses the start cleanly.
-    const prompt = this.startPrompt(ticket, opts.extraPromptSection ?? '');
+    const summary = projectSummary(this.db, ticket.projectId, [ticket.id, ...ticket.dependsOn]);
+    const withSummary = summary !== '' && includesProjectSummary(this.db, ticket);
+    const { prompt, summaryLength } = this.startPrompt(
+      ticket,
+      opts.extraPromptSection ?? '',
+      withSummary ? summary : '',
+    );
     // So is a mode the run's agent cannot honour (before an idle run is replaced).
     const request = this.runRequest(ticket, input, opts.unattended, prompt);
     this.runs.assertStartable(request.body, request.origin);
@@ -2602,7 +2609,10 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     try {
       if (active && opts.replaceIdleRun)
         await this.runs.stop(active.id, { source: 'system', reason: opts.replaceIdleRun.reason });
-      return await this.startUnguarded(ticket, input, opts.unattended, prompt);
+      const started = await this.startUnguarded(ticket, input, opts.unattended, prompt);
+      // Also when it was left out: only starts that had a summary to give are compared.
+      if (summary) this.runs.note(started.run.id, 'project_summary', { length: summaryLength });
+      return started;
     } finally {
       this.startingTickets.delete(id);
     }
@@ -2611,8 +2621,8 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   private async startUnguarded(
     ticket: Ticket,
     input: StartTicketBody,
-    unattended = false,
-    prompt = this.startPrompt(ticket, ''),
+    unattended: boolean | undefined,
+    prompt: string,
   ): Promise<{ ticket: Ticket; run: Run }> {
     const id = ticket.id;
     const request = this.runRequest(ticket, input, unattended, prompt);
@@ -2653,18 +2663,26 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
 
   /**
    * The ticket prompt, what its finished direct dependencies handed over, then `extra` (review
-   * feedback for a fresh attempt). Kept within the run prompt limit: `extra` is a person's direct
-   * feedback, so it gets its room before the dependency context. A string is clipped (never
-   * refused); a function builds its section for the room it is given.
+   * feedback for a fresh attempt), then the project summary. Kept within the run prompt limit: `extra`
+   * is a person's direct feedback, so it gets its room before the dependency context. A string is
+   * clipped (never refused); a function builds its section for the room it is given. The summary
+   * goes in whole or, when the rest leaves no room for it, not at all.
    */
-  private startPrompt(ticket: Ticket, extra: string | ((room: number) => string)): string {
+  private startPrompt(
+    ticket: Ticket,
+    extra: string | ((room: number) => string),
+    summary: string,
+  ): { prompt: string; summaryLength: number } {
     const base = this.promptWithExistingTickets(ticket, ticketPrompt(ticket));
     const extraRoom = Math.max(0, RUN_PROMPT_MAX - base.length - 2);
     const built = (typeof extra === 'function' ? extra(extraRoom) : extra).trim();
     const section = built && extraRoom > 1 ? clipText(built, extraRoom) : '';
     const reserved = section ? section.length + 2 : 0;
     const withDeps = this.promptWithDependencyContext(ticket, base, RUN_PROMPT_MAX - reserved);
-    return section ? `${withDeps}\n\n${section}` : withDeps;
+    const task = section ? `${withDeps}\n\n${section}` : withDeps;
+    return summary && task.length + 2 + summary.length <= RUN_PROMPT_MAX
+      ? { prompt: `${task}\n\n${summary}`, summaryLength: summary.length }
+      : { prompt: task, summaryLength: 0 };
   }
 
   /** A planning (`product_owner`) ticket's prompt plus the project's other tickets, so it writes no duplicates. */

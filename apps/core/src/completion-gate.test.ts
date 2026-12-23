@@ -4,6 +4,7 @@ import path from 'node:path';
 import {
   BROWSER_CHECK_TITLE,
   IssueSyncSettings,
+  type ProjectSummaryResponse,
   type Run,
   type RunBrowser,
   type RunDetail,
@@ -765,6 +766,90 @@ describe('dependency context in the dependent prompt', () => {
     const prompt = t.runs.get(run.id).prompt;
     expect(prompt.length).toBeLessThanOrEqual(20_000);
     expect(prompt).toContain('## Context from finished dependencies');
+  });
+});
+
+describe('the project summary in a starting task', () => {
+  const summaryOf = async (projectId: string) =>
+    (await api('GET', `/api/projects/${projectId}/summary`)).json() as ProjectSummaryResponse;
+  const startTask = async (projectId: string, title: string) => {
+    const ticket = await createTicket(projectId, { title, status: 'backlog' });
+    const { run } = (await api('POST', `/api/tickets/${ticket.id}/start`, {})).json() as { run: Run };
+    await waitFile(`token-${run.id}`);
+    return { ticket, run: t.runs.get(run.id) };
+  };
+  /** A finished task whose work is in main. */
+  const merged = async (projectId: string, title: string) => {
+    const made = await startTask(projectId, title);
+    t.runs.note(made.run.id, 'merged_to_main', {});
+    t.db
+      .update(tickets)
+      .set({
+        status: 'done',
+        completion: {
+          runId: made.run.id,
+          summary: `built ${title}`,
+          handoff: `see ${title}.ts`,
+          blockers: [],
+          at: '2026-12-23T10:00:00.000Z',
+        },
+      })
+      .where(eq(tickets.id, made.ticket.id))
+      .run();
+    return made;
+  };
+
+  it('tells about merged work, until its merge is undone, and about nothing before', async () => {
+    const project = await createProject();
+    const first = await merged(project.id, 'Schema');
+    expect(first.run.prompt).toBe(`${first.ticket.key}: Schema`);
+
+    const next = await startTask(project.id, 'Screen');
+    expect(next.run.prompt).toContain(`- ${first.ticket.key} Schema: built Schema\n  Handoff: see Schema.ts`);
+    expect(next.run.prompt).not.toContain(`- ${next.ticket.key} `);
+    expect(await eventPayload(next.run, 'project_summary')).toMatchObject({ length: expect.any(Number) });
+
+    t.runs.note(first.run.id, 'merge_undone', {});
+    expect((await summaryOf(project.id)).text).not.toContain('built Schema');
+    t.runs.note(first.run.id, 'merge_restored', {});
+    expect((await summaryOf(project.id)).text).toContain('built Schema');
+  });
+
+  it("uses the agent's last message when it cannot signal completion", async () => {
+    const project = await createProject();
+    const { ticket, run } = await merged(project.id, 'Schema');
+    t.db.update(tickets).set({ completion: null }).where(eq(tickets.id, ticket.id)).run();
+    t.runs.note(run.id, 'Stop', { last_assistant_message: 'The tables are\nin schema.ts' });
+    expect((await summaryOf(project.id)).text).toContain('Schema: The tables are in schema.ts');
+  });
+
+  it('takes notes, can be off or for every other task, and compares the finished runs', async () => {
+    const project = await createProject();
+    const patch = (body: object) => api('PATCH', `/api/projects/${project.id}/summary`, body);
+    expect((await patch({ notes: 'Use SQLite.' })).json()).toMatchObject({
+      mode: 'on',
+      notes: 'Use SQLite.',
+    });
+    expect((await patch({ mode: 'sometimes' })).statusCode).toBe(400);
+
+    await patch({ mode: 'off' });
+    const off = await startTask(project.id, 'One');
+    expect(off.run.prompt).not.toContain('Use SQLite.');
+    expect(await eventPayload(off.run, 'project_summary')).toEqual({ length: 0 });
+    // Ended, so the next two find a free slot.
+    const end = (run: Run) => t.db.update(runs).set({ state: 'done' }).where(eq(runs.id, run.id)).run();
+    end(off.run);
+
+    await patch({ mode: 'half' });
+    const two = await startTask(project.id, 'Two');
+    const three = await startTask(project.id, 'Three');
+    expect([two, three].map(({ run }) => run.prompt.includes('Use SQLite.'))).toEqual([true, false]);
+
+    end(two.run);
+    end(three.run);
+    expect((await summaryOf(project.id)).comparison).toMatchObject([
+      { agent: 'claude', with: { runs: 1, tokens: null }, without: { runs: 2, tokens: null } },
+    ]);
   });
 });
 

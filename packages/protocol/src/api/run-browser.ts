@@ -1,6 +1,7 @@
 /** API contracts: what a run does in the browser (`GET /api/runs/:id/browser`). */
 import { z } from 'zod';
 import { BrowserAgentAction } from './factory-settings.js';
+import { withoutProjectSummary } from './project-summary.js';
 
 /** The first line of the task that checks an app in the browser. */
 export const BROWSER_CHECK_TITLE = 'Check the app in the browser';
@@ -9,7 +10,7 @@ const OLD_BROWSER_CHECK = '[Live Browser QA Verification]';
 
 /** Whether a run's task is a check of the app in the browser. */
 export const isBrowserCheck = (run: { title: string | null; prompt: string }): boolean =>
-  [run.title ?? '', run.prompt].some(
+  [run.title ?? '', withoutProjectSummary(run.prompt)].some(
     (text) => text.includes(OLD_BROWSER_CHECK) || text.includes(BROWSER_CHECK_TITLE),
   );
 

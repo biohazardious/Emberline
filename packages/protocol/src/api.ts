@@ -6,6 +6,7 @@ export * from './api/personas.js';
 export * from './api/projects.js';
 export * from './api/terminals.js';
 export * from './api/run-status.js';
+export * from './api/project-summary.js';
 export * from './api/run-browser.js';
 export * from './api/runs.js';
 export * from './api/timeline.js';

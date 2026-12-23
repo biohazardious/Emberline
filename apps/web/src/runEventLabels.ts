@@ -55,5 +55,6 @@ export const EVENT_LABEL: Record<string, string> = {
   completion_nudged: t('Asked to confirm completion'),
   completion_missing: t('Held: no completion signal'),
   completion_blocked: t('Held: blocked'),
+  project_summary: t('project summary'),
   ...WORKTREE_EVENT_LABELS,
 };

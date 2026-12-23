@@ -35,7 +35,7 @@ export function LocalOnlySection({ project }: { project: Project }) {
       </h2>
       <SettingRow
         label={t('Use only local models')}
-        summary={t('No agent, review, suggested answer or plan in this project uses a model in the cloud.')}
+        summary={t('Nothing in this project uses a model in the cloud.')}
         control={
           <Switch
             checked={on}

@@ -195,6 +195,13 @@ function installRoutes(overrides: Record<string, (body?: unknown) => unknown> = 
       'GET /api/projects': () => [project],
       'GET /api/projects/p1/repository': () => repoStatus,
       'GET /api/projects/p1/settings': () => gateSettings,
+      'GET /api/projects/p1/summary': () => ({
+        mode: 'on',
+        notes: '',
+        text: '## Project summary',
+        estimatedTokens: 900,
+        comparison: [],
+      }),
       'GET /api/projects/p1/worktree-config': () => worktreeStatus,
       'GET /api/projects/p1/container-preview': () => containerPreviewOptions,
       'POST /api/projects/p1/container-preview/diff': () => ({
@@ -301,6 +308,7 @@ describe('Project settings and Wizard interactive flows and disclosures', () => 
     expect(headings).toEqual([
       'Repository',
       'Checks',
+      'Project summary',
       'Models',
       'Worktree config',
       'Scheduled jobs',
