@@ -2502,8 +2502,10 @@ const tr: Catalog = {
   'Not started: its main has nothing to preview.': "Başlatılmaz: main'inde önizlenecek bir şey yok.",
   'Not started: it allows only local models, and this project does not.':
     'Başlatılmaz: yalnızca yerel modellere izin veriyor, bu proje ise vermiyor.',
-  'Not started: one start brings up at most {max} projects.':
-    'Başlatılmaz: bir başlatma en çok {max} projeyi çalıştırır.',
+  'Not started: the server is short of memory. Stop other previews, then restart all.':
+    'Başlatılmadı: sunucuda bellek az. Diğer önizlemeleri durdurun, sonra hepsini yeniden başlatın.',
+  'Not started: no preview port is free. Stop other previews, then restart all.':
+    'Başlatılmadı: boş önizleme portu yok. Diğer önizlemeleri durdurun, sonra hepsini yeniden başlatın.',
   'The preview runs but has no address yet.': 'Önizleme çalışıyor ama henüz adresi yok.',
   'Nothing is serving. Start to try again.': "Yanıt veren bir şey yok. Yeniden denemek için Başlat'a basın.",
   'the compose preview service': 'compose önizleme servisini',

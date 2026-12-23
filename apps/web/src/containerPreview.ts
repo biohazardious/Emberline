@@ -5,7 +5,6 @@
 import {
   BROWSER_CHECK_TITLE,
   PLAYTEST_HELD_MESSAGE,
-  PREVIEW_USES_MAX,
   type BrowserAgentAction,
   type BrowserUrlResponse,
   type BrowserViewportSnapshot,
@@ -101,8 +100,10 @@ export function leftOutText(reason: NonNullable<PreviewUse['leftOut']>): string 
       return t('Not started: its main has nothing to preview.');
     case 'local_only':
       return t('Not started: it allows only local models, and this project does not.');
-    case 'limit':
-      return t('Not started: one start brings up at most {max} projects.', { max: PREVIEW_USES_MAX });
+    case 'memory':
+      return t('Not started: the server is short of memory. Stop other previews, then restart all.');
+    case 'ports':
+      return t('Not started: no preview port is free. Stop other previews, then restart all.');
   }
 }
 

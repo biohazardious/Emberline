@@ -18,9 +18,12 @@ import { PtydServer } from '@emberline/ptyd/server';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runs as runRows } from './db/schema.js';
+import { shortOfMemory } from './runs/linked-previews.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
 
 type TestProject = { id: string; name: string; path: string };
+
+const GIB = 1024 ** 3;
 
 let t: TestApp;
 let ptydServer: PtydServer;
@@ -38,6 +41,8 @@ beforeEach(async () => {
     stopSettleMs: 1_000,
     cancelRetryMs: 100,
   };
+  t.runs.previewRoom.parallel = 3;
+  t.runs.previewRoom.memory = () => ({ free: 8 * GIB, total: 16 * GIB });
   ptydServer = new PtydServer({ socketPath: t.config.ptydSocket });
   await ptydServer.listen();
   t.ptyd.start();
@@ -424,24 +429,69 @@ describe('previews of projects that use each other', { timeout: 40_000 }, () => 
 });
 
 describe('what a start leaves out', { timeout: 40_000 }, () => {
-  it('a project without a preview, one for local models only, and more than five', async () => {
+  it('a project without a preview and one for local models only; every other one starts', async () => {
     const web = await createProject('Web');
     const docs = await createProject('Docs', null);
     const vault = await createProject('Vault');
     const services: TestProject[] = [];
-    for (let n = 1; n <= 6; n++) services.push(await createProject(`S${n}`));
+    for (let n = 1; n <= 8; n++) services.push(await createProject(`S${n}`));
     await group([web, docs, vault, ...services]);
     await api('PATCH', `/api/projects/${vault.id}/settings`, { localOnly: true });
     const uses = (await main(web)).uses!;
-    expect(uses.filter((u) => !u.leftOut)).toHaveLength(5);
-    expect(uses.flatMap((u) => (u.leftOut ? [u.leftOut] : [])).sort()).toEqual([
-      'limit',
-      'local_only',
-      'no_preview',
-    ]);
+    expect(uses.filter((u) => !u.leftOut)).toHaveLength(8);
+    expect(uses.flatMap((u) => (u.leftOut ? [u.leftOut] : [])).sort()).toEqual(['local_only', 'no_preview']);
     await startMain(web);
     await until(() => main(web), 'running');
     expect((await main(vault)).status).toBe('stopped');
+    const answers = services.map((s) => `${s.name} v1`).join(' < ');
+    await page((await main(web)).port, `Web v1 < ${answers}`);
+  });
+
+  it('what the server has no memory for, and what needs it; Restart all tries again', async () => {
+    const [web, a, b, c] = [
+      await createProject('Web'),
+      await createProject('A'),
+      await createProject('B'),
+      await createProject('C'),
+    ];
+    // C runs already, so it takes nothing more.
+    await group([web, a, b, c], [a, b]);
+    await startMain(c);
+    await until(() => main(c), 'running');
+    t.runs.previewRoom.memory = () => ({ free: 0.4 * GIB, total: 4 * GIB });
+    await startMain(web);
+    await until(() => main(web), 'running');
+    const uses = async () =>
+      Object.fromEntries((await main(web)).uses!.map((u) => [u.name, u.leftOut ?? u.status]));
+    expect(await uses()).toEqual({ C: 'running', B: 'memory', A: 'memory' });
+    expect((await main(a)).status).toBe('stopped');
+    await page((await main(web)).port, 'Web v1 < C v1');
+
+    t.runs.previewRoom.memory = () => ({ free: 3 * GIB, total: 4 * GIB });
+    await startMain(web, { fresh: true });
+    await until(() => main(web), 'running');
+    expect(await uses()).toEqual({ A: 'running', B: 'running', C: 'running' });
+  });
+
+  it('what there is no port for; one stays free for the app', async () => {
+    t.config.previewPorts.runner = { first: 21_300, last: 21_302 };
+    const web = await createProject('Web');
+    const services = [await createProject('A'), await createProject('B'), await createProject('C')];
+    await group([web, ...services]);
+    await startMain(web);
+    await until(() => main(web), 'running');
+    expect((await main(web)).uses!.map((u) => u.leftOut ?? u.status).sort()).toEqual([
+      'ports',
+      'running',
+      'running',
+    ]);
+    await stopMain(web);
+    await until(() => main(services[0]!), 'stopped');
+    await until(() => main(services[1]!), 'stopped');
+    const id = await newRun(web);
+    await startRun(id);
+    await until(() => run(id), 'running');
+    expect((await run(id)).uses!.filter((u) => u.status === 'running')).toHaveLength(2);
   });
 
   it('a project that may use the cloud never gets the address of one for local models only', async () => {
@@ -505,6 +555,20 @@ describe('what a start leaves out', { timeout: 40_000 }, () => {
       expect((await startRun(id)).json()).toMatchObject({ status: 'running', kind: 'command' });
       expect((await run(id)).uses).toBeUndefined();
     }
+  });
+});
+
+describe('free memory', () => {
+  it.each([
+    [16, 4, 0, false],
+    [16, 1.9, 0, true],
+    // Three that start now have not taken their memory yet.
+    [16, 3, 3, true],
+    [64, 2.1, 0, false],
+    [2, 0.6, 0, false],
+    [2, 0.4, 0, true],
+  ])('%d GB in all, %d GB free, %d starting: short %s', (total, free, starting, short) => {
+    expect(shortOfMemory(free * GIB, total * GIB, starting)).toBe(short);
   });
 });
 

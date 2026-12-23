@@ -16,6 +16,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 ### Changed
 
 - **Token limit**: Claude Code, Codex and OpenCode now pause between two steps, before the step that would pass the limit. Before, one long step could take a task far past it. Only a step much larger than the last one still goes over, or several subagents at once.
+- A preview in a group can start as many other projects as it needs; before, 5 was the limit. Projects that don't need each other start at the same time, up to 4. When the server gets short of memory or preview ports, Emberline starts no more, and the preview runs with those that are up. The Preview page says which ones were not started and why.
 
 ### Fixed
 

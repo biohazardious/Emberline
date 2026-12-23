@@ -8,9 +8,6 @@ export const PreviewFraming = z.object({
 });
 export type PreviewFraming = z.infer<typeof PreviewFraming>;
 
-/** Most other projects one start of a preview brings up; the ones farthest away are left out. */
-export const PREVIEW_USES_MAX = 5;
-
 /** A project of the group that the previewed one uses, itself or through another one. */
 export const PreviewUse = z.object({
   projectId: z.string(),
@@ -22,9 +19,10 @@ export const PreviewUse = z.object({
   variable: z.string().nullable(),
   /**
    * Why a start leaves it out: nothing to preview in main, it allows only local models while the
-   * previewed project may use the cloud, or more than {@link PREVIEW_USES_MAX} are needed.
+   * previewed project may use the cloud, or the last start had no room for it, because the server was
+   * short of memory or of preview ports.
    */
-  leftOut: z.enum(['no_preview', 'local_only', 'limit']).optional(),
+  leftOut: z.enum(['no_preview', 'local_only', 'memory', 'ports']).optional(),
 });
 export type PreviewUse = z.infer<typeof PreviewUse>;
 

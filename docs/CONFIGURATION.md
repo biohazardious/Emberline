@@ -100,7 +100,8 @@ server: { proxy: { '/api': process.env.EMBERLINE_URL_API ?? 'http://localhost:30
 ```
 
 - The page inside **Code → Preview** runs in a frame without an origin of its own, which protects your session. There, the app's own requests need the header `Access-Control-Allow-Origin: *` from its server. **Open** and **Code → Browser** need nothing.
-- One start brings up at most 5 other projects, the nearest first. A project whose main has nothing to preview is left out, and so is one that allows only local models when the started project may use the cloud.
+- One start brings up every project that is needed, a few at the same time (up to 4, fewer on a server with few processors). Before each one, Emberline looks at the server's free memory. When less than about 15% is left (between 512 MB and 2 GB), it starts no more, and the preview runs with those that are up. One preview port stays free for the app itself. The Preview page says which projects were not started and why.
+- A project whose main has nothing to preview is left out, and so is one that allows only local models when the started project may use the cloud.
 - One preview of a project serves everyone who uses it. When you didn't start it yourself, it stops with the last preview that needs it. After a merge into its main it restarts on the same port.
 - A preview of main shows the project's files as they were when it started, with edits that are not committed. **Restart** takes later edits in, for the app itself or for one of the projects it uses, which keeps its address. **Restart all** does it for all of them. `POST .../preview/restart` restarts one, and `POST .../preview/start` with `{"fresh": true}` all.
 - When one of them does not come up, the start fails with its name and output, and **Start without the other projects** starts yours alone. `POST .../preview/start` takes `{"alone": true}` for the same.

@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypt
 import { EventEmitter } from 'node:events';
 import { existsSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
+import { availableParallelism, freemem, totalmem } from 'node:os';
 import path from 'node:path';
 import type { Readable } from 'node:stream';
 import { stripVTControlCharacters } from 'node:util';
@@ -132,7 +133,7 @@ import {
   type OwnershipRun,
   resolveDockerOwner,
 } from '../docker/inventory.js';
-import { LinkedPreviews } from './linked-previews.js';
+import { LinkedPreviews, type PreviewRoom, shortOfMemory } from './linked-previews.js';
 import { composeEngineOffMessage, composePreviewLabel, MainPreviews } from './main-preview.js';
 import { previewUrl } from './preview-url.js';
 import { type AttentionFacts, attachAttention, loadAttentionFacts } from './attention.js';
@@ -803,6 +804,22 @@ export class RunService extends EventEmitter<RunServiceEvents> {
   /** The container previews of projects' main workspaces; they share the preview port allocator. */
   readonly mainPreviews: MainPreviews;
   private readonly linkedPreviews: LinkedPreviews;
+  /** What the server has room for when a preview starts others (public for tests). */
+  readonly previewRoom: PreviewRoom & { memory: () => { free: number; total: number } } = {
+    parallel: Math.min(4, Math.max(1, Math.floor(availableParallelism() / 2))),
+    memory: () => ({ free: freemem(), total: totalmem() }),
+    short: async (kind, starting, keep) => {
+      const { first, last } = this.config.previewPorts[kind === 'compose' ? 'docker' : 'runner'];
+      const taken = await this.portsTakenAroundMain(null, kind);
+      let free = 0;
+      for (let port = first; port <= last; port++) if (!taken.has(port)) free++;
+      if (free <= keep) return 'ports';
+      // An engine elsewhere has memory of its own.
+      if (kind === 'compose' && engineHostName(this.config.dockerHost ?? '') !== 'docker') return null;
+      const memory = this.previewRoom.memory();
+      return shortOfMemory(memory.free, memory.total, starting) ? 'memory' : null;
+    },
+  };
   /** Run previews that wait for the projects they use, by run id. */
   private readonly linkJobs = new Map<string, LinkJob>();
   private linkedTimer?: NodeJS.Timeout;
@@ -861,6 +878,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     this.linkedPreviews = new LinkedPreviews({
       db,
       main: this.mainPreviews,
+      room: this.previewRoom,
       engineHost: () => engineHostName(config.dockerHost ?? ''),
       runStatus: async (id) => (this.hasRun(id) ? this.ownPreviewStatus(id) : null),
       answers: (kind) =>
@@ -3970,15 +3988,21 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     exclude: ReadonlySet<number>,
     prefer?: number | null,
   ): Promise<number> {
-    const taken = this.activeComposePreviewPorts(null);
-    for (const port of this.mainPreviews.reservedPorts(projectId)) taken.add(port);
+    const taken = await this.portsTakenAroundMain(projectId, kind);
     for (const port of exclude) taken.add(port);
+    return this.freePreviewPort(`main:${projectId}`, kind, taken, prefer);
+  }
+
+  /** The ports of every run's preview and of the main previews, but that of `projectId`. */
+  private async portsTakenAroundMain(projectId: string | null, kind: PreviewKind): Promise<Set<number>> {
+    const taken = this.activeComposePreviewPorts(null);
+    for (const port of this.mainPreviews.reservedPorts(projectId ?? undefined)) taken.add(port);
     if (kind === 'command') {
       const { sessions } = await this.ptyd.get().list();
       for (const s of sessions)
         if (s.status === 'running' && s.meta.previewPort) taken.add(Number(s.meta.previewPort));
     }
-    return this.freePreviewPort(`main:${projectId}`, kind, taken, prefer);
+    return taken;
   }
 
   /** `prefer`, else the first port of the kind's range from `key`'s stable start that is not `taken`; 409 when none is. */
