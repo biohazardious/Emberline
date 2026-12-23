@@ -14,7 +14,8 @@
 #     environment variables; Dockge: .env). Where there is no environment (TrueNAS "Install via YAML"),
 #     replace both ${EMBERLINE_DOCKER_ENGINE:-1} below with 0.
 #   - Needs Docker Compose v2: docker-compose 1.x ignores deploy.replicas and would start the engine anyway.
-#   - The first start prints a one-time setup token in the core log.
+#   - The first visitor chooses the admin password: open Emberline right after the first start, and
+#     before the internet can reach it.
 # See SECURITY.md before exposing it beyond localhost.
 name: emberline
 

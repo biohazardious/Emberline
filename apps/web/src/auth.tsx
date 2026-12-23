@@ -322,7 +322,6 @@ function CopyButton({ text, label }: { text: string; label: string }) {
 }
 
 function SetupForm({ onDone, instanceName }: { onDone: () => Promise<void>; instanceName?: string }) {
-  const [setupToken, setSetupToken] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [generated, setGenerated] = useState<string>();
@@ -343,18 +342,11 @@ function SetupForm({ onDone, instanceName }: { onDone: () => Promise<void>; inst
     setBusy(true);
     setError(undefined);
     try {
-      const issued = await api<SessionIssued>('/api/auth/setup', 'POST', {
-        password,
-        setupToken: setupToken.trim(),
-      });
+      const issued = await api<SessionIssued>('/api/auth/setup', 'POST', { password });
       setSessionKey(issued.sessionKey);
       await onDone();
     } catch (e) {
-      setError(
-        e instanceof ApiRequestError && e.status === 403
-          ? t('That setup token is not valid. Copy it again from the core log.')
-          : errorMessage(e),
-      );
+      setError(errorMessage(e));
       setBusy(false);
     }
   };
@@ -362,81 +354,52 @@ function SetupForm({ onDone, instanceName }: { onDone: () => Promise<void>; inst
   return (
     <AuthLayout
       title={t('Set up Emberline')}
-      subtitle={t('Claim this server and set the admin password.')}
+      subtitle={t('Choose the admin password. You sign in with it from now on.')}
       instanceName={instanceName}
     >
       <form className="form auth-form" onSubmit={(e) => void submit(e)}>
         {/* Single-user app: a fixed username lets password managers file the credential. */}
         <input type="text" name="username" autoComplete="username" value="admin" readOnly hidden />
-        <section className="auth-step">
-          <span className="auth-step-n">1</span>
-          <div>
-            <label className="field" htmlFor="setup-token">
-              <span>{t('Setup token')}</span>
-              <input
-                id="setup-token"
-                className="input mono"
-                autoComplete="off"
-                spellCheck={false}
-                required
-                autoFocus
-                value={setupToken}
-                onChange={(e) => setSetupToken(e.target.value)}
-                placeholder={t('Paste the token from the core log')}
-              />
-            </label>
-            <p className="auth-help">{t('Read the one-time token from the core log:')}</p>
+        <PasswordField
+          id="setup-password"
+          label={t('Admin password')}
+          value={password}
+          onChange={(v) => {
+            setPassword(v);
+            setGenerated(undefined);
+          }}
+          autoComplete="new-password"
+          autoFocus
+          minLength={MIN_PASSWORD_LENGTH}
+          describedBy="setup-strength"
+        />
+        <StrengthMeter password={password} id="setup-strength" />
+        <PasswordField
+          id="setup-confirm"
+          label={t('Confirm password')}
+          value={confirm}
+          onChange={setConfirm}
+          autoComplete="new-password"
+        />
+        {mismatch && (
+          <small className="field-warn" role="status">
+            {t('The passwords do not match.')}
+          </small>
+        )}
+        <button type="button" className="btn btn-ghost btn-sm auth-generate" onClick={generate}>
+          <WandSparkles className="icon" aria-hidden /> {t('Generate password')}
+        </button>
+        {generated && (
+          <div className="auth-generated" role="status">
+            <span>
+              <KeyRound className="icon" aria-hidden /> {t('Save this password now:')}
+            </span>
             <div className="auth-command">
-              <code>{t('make logs | grep "setup token"')}</code>
-              <CopyButton text={t('make logs | grep "setup token"')} label={t('Copy command')} />
+              <code>{generated}</code>
+              <CopyButton text={generated} label={t('Copy password')} />
             </div>
           </div>
-        </section>
-
-        <section className="auth-step">
-          <span className="auth-step-n">2</span>
-          <div className="auth-step-body">
-            <PasswordField
-              id="setup-password"
-              label={t('Admin password')}
-              value={password}
-              onChange={(v) => {
-                setPassword(v);
-                setGenerated(undefined);
-              }}
-              autoComplete="new-password"
-              minLength={MIN_PASSWORD_LENGTH}
-              describedBy="setup-strength"
-            />
-            <StrengthMeter password={password} id="setup-strength" />
-            <PasswordField
-              id="setup-confirm"
-              label={t('Confirm password')}
-              value={confirm}
-              onChange={setConfirm}
-              autoComplete="new-password"
-            />
-            {mismatch && (
-              <small className="field-warn" role="status">
-                {t('The passwords do not match.')}
-              </small>
-            )}
-            <button type="button" className="btn btn-ghost btn-sm auth-generate" onClick={generate}>
-              <WandSparkles className="icon" aria-hidden /> {t('Generate password')}
-            </button>
-            {generated && (
-              <div className="auth-generated" role="status">
-                <span>
-                  <KeyRound className="icon" aria-hidden /> {t('Save this password now:')}
-                </span>
-                <div className="auth-command">
-                  <code>{generated}</code>
-                  <CopyButton text={generated} label={t('Copy password')} />
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
+        )}
 
         {error && (
           <p className="auth-error" role="alert">
@@ -446,7 +409,7 @@ function SetupForm({ onDone, instanceName }: { onDone: () => Promise<void>; inst
         <button
           id="setup-submit"
           className="btn btn-primary auth-submit"
-          disabled={busy || mismatch || password.length < MIN_PASSWORD_LENGTH || !setupToken.trim()}
+          disabled={busy || mismatch || password.length < MIN_PASSWORD_LENGTH}
         >
           {busy ? (
             <>
@@ -542,7 +505,7 @@ function LoginForm({
               <code>{t('make reset-password')}</code>
               <CopyButton text={t('make reset-password')} label={t('Copy command')} />
             </div>
-            <p>{t('Clears the password and prints a new setup token; projects and runs are kept.')}</p>
+            <p>{t('Clears the password, so you can choose a new one here. Projects and runs are kept.')}</p>
           </div>
         )}
       </form>

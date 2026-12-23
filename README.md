@@ -48,7 +48,6 @@ Requirements: **Docker** with Compose v2 on a Linux host. The images are `linux/
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/biohazardious/Emberline/main/deploy/compose.yaml
 docker compose up -d         # the latest release; pin one with EMBERLINE_VERSION=<version>
-docker compose logs core     # the first start prints a one-time setup token
 ```
 
 The privileged, rootless [Docker engine](#docker-engine) for agents and compose previews is on by default; set `EMBERLINE_DOCKER_ENGINE=0` in `.env` to turn it off.
@@ -62,12 +61,11 @@ git clone https://github.com/biohazardious/Emberline.git
 cd Emberline
 cp .env.example .env     # optional: bind address, port, time zone
 make up                  # build and start core, runner, ops and the Docker engine -> http://127.0.0.1:7420
-make logs                # the first start prints a one-time setup token
 ```
 
 ### First steps
 
-Open `http://127.0.0.1:7420`, enter the setup token and choose the admin password. **Home** then leads you through three steps, and remembers where you were:
+Open `http://127.0.0.1:7420` and choose the admin password. Do it right after the first start, and before the internet can reach Emberline, because the first visitor chooses it. **Home** then leads you through three steps, and remembers where you were:
 
 1. **Install a CLI** under **Settings → Agents**. It goes into a persistent volume in the runner, so it survives image updates and can be updated from the same page. **Sign in** once with your own account, on the same page, which opens a terminal in the runner, or run the CLI's own login in an Emberline terminal (`claude login`, `codex login --device-auth`, `agy login`, `copilot login --device-code`; from a source checkout also `make claude-login` and the like). Credentials stay in the runner's home volume. API keys, if you prefer them, can be set there instead. To use only models of your own, add your server under **Settings → Local models**; no login is needed.
 2. **Add a project:** a new idea, a Git URL or a folder.
@@ -81,7 +79,7 @@ Day-to-day commands (from source):
 make upgrade-core        # rebuild and restart core only (it also creates a missing Docker engine); running agents keep running.
                          # Not enough when the release notes say so (0.6.1 and 0.7.0 do: 0.7.0 adds the ops service); use make up
 make backup              # consistent database snapshot, copied to ./backups/ (back up /data/secrets.key separately)
-make reset-password      # forgot the admin password: clears it, then use the new setup token
+make reset-password      # forgot the admin password: clears it, then open Emberline and choose a new one
 make down
 ```
 
@@ -114,7 +112,6 @@ Core also understands the following variables. They are not passed through by `c
 
 | Variable                         | Default             | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | -------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `EMBERLINE_SETUP_TOKEN`          | random              | Choose the first-run setup token instead of reading it from the log.                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `EMBERLINE_TRUST_PROXY`          | `false`             | Trust `X-Forwarded-*` from a reverse proxy in front of core. The proxy must overwrite `X-Forwarded-Host` and `X-Forwarded-For` (nginx: `proxy_set_header X-Forwarded-Host $host;` and `proxy_set_header X-Forwarded-For $remote_addr;`, not `$proxy_add_x_forwarded_for`: sessions are bound to that address), and core should be reachable only through it (`EMBERLINE_BIND=127.0.0.1`). The wizard's reference files need a larger upload limit than nginx's default (nginx: `client_max_body_size 45m;`). |
 | `EMBERLINE_SECURE_COOKIES`       | `false`             | Force `Secure` session cookies. Requests that arrive over HTTPS get them anyway.                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `EMBERLINE_FORGET_SECRETS`       | unset               | `1` for one start after restoring a database without its secrets key: stored secrets the current key cannot read are cleared instead of stopping core (you enter them again in Settings). Core saves `emberline.db.pre-forget-secrets-*.bak` first and logs which secrets it cleared. Remove the variable afterwards.                                                                                                                                                                                        |
@@ -257,7 +254,7 @@ Emberline gives AI agents a shell, your git credentials and your provider logins
 
 - **Keep it private.** By default it listens on `127.0.0.1` only. To reach it from other devices, put it behind a VPN (Tailscale, WireGuard) or a TLS reverse proxy. Plain HTTP on a LAN is tolerated, but passwords and session cookies then travel unencrypted.
 - **Host names are checked.** Requests whose `Host` is not an IP address, `localhost` or a name in `EMBERLINE_ALLOWED_HOSTS` get HTTP 421, which stops DNS-rebinding pages from reaching Emberline through your browser. WebSocket connections must also carry an `Origin` header.
-- **Single admin account.** The first visitor needs the setup token from the server log, so nobody else on the network can claim a fresh instance.
+- **Single admin account.** The first visitor chooses its password, so open Emberline right after the first start and choose it before you let the internet reach your install.
 - **Separate containers, separate roles.** `core` (API and UI) runs no workspace processes and ships without git, ssh or build tools. Agents and the workspace code they run (installs, builds, tests) run in `runner`. Emberline's own commands (git for imports, merges and pushes, the Docker CLI) run in `ops`, which agents can neither see nor reach. Git commands ignore repository hooks and command-running config.
 - **The Docker engine is privileged, and on by default.** It runs rootless and never gets the host's Docker socket, and its API needs a client certificate, but the container itself is privileged, and anything that can start containers in it (every agent) can control all of it. See [Docker engine](#docker-engine).
 - **Preview ports are published.** By default 4300-4349 are published on `EMBERLINE_BIND`: the runner publishes 4300-4324 on every install, and the Docker engine 4325-4349 unless `EMBERLINE_DOCKER_ENGINE=0`. With `0.0.0.0` a running preview is open to your network without a login.

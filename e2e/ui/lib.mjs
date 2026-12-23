@@ -66,7 +66,7 @@ export async function signInApi() {
     async () => (await fetch(`${BASE}/api/health`).catch(() => null))?.ok,
     'core never became healthy',
   );
-  await api('POST', '/api/auth/setup', { password: PASSWORD, setupToken: 'e2e-setup-token' });
+  await api('POST', '/api/auth/setup', { password: PASSWORD });
   const login = await api('POST', '/api/auth/login', { password: PASSWORD });
   assert.equal(login.status, 200, login.text);
   cookie = login.headers

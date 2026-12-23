@@ -8,7 +8,7 @@ import {
   type SessionIssued,
   SetupBody,
 } from '@emberline/protocol';
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
 import { hash, verify } from '@node-rs/argon2';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -56,6 +56,8 @@ const MAX_TRACKED_CLIENTS = 10_000;
 export const ADDRESS_CHANGED_MESSAGE = 'signed out: your network address changed';
 export const FROM_CONTAINER_MESSAGE =
   "session cookies are not accepted from Emberline's own containers (an agent's preview could have replayed it)";
+export const SETUP_FROM_CONTAINER_MESSAGE =
+  "the admin password cannot be set from one of Emberline's own containers";
 
 type SessionState = 'ok' | 'none' | 'address_changed' | 'key_missing' | 'from_container';
 
@@ -79,7 +81,8 @@ const presentedKey = (r: FastifyRequest): string | undefined => {
 /**
  * Single-user auth (docs/DESIGN.md §3.8).
  *
- * - Password hashed with argon2id, set once during first-run setup.
+ * - Password hashed with argon2id, set once during first-run setup by the first visitor, who is
+ *   never one of Emberline's own containers.
  * - HTTP-only, SameSite=Lax session cookie.
  * - CSRF: mutating /api requests must send the `x-emberline-csrf` header (a custom header cannot
  *   be sent cross-origin without a CORS preflight, which core never allows) and any Origin header
@@ -107,11 +110,8 @@ export function registerAuth(
   store.purgeExpired();
   const failures = new Map<string, { count: number; since: number }>();
 
-  // Without this, whoever reaches a fresh instance first (a LAN peer, an agent in the runner, a
-  // DNS-rebinding page) could claim it.
-  const setupToken = config.setupToken ?? randomBytes(18).toString('base64url');
   if (getSetting<string>(db, PASSWORD_KEY) === undefined) {
-    app.log.warn(`First-run setup token: ${setupToken} (enter it on the setup page)`);
+    app.log.warn('No admin password yet: open Emberline in a browser and choose one now');
   }
 
   const sessionToken = (request: FastifyRequest) =>
@@ -243,11 +243,15 @@ export function registerAuth(
 
   app.post('/api/auth/setup', async (request, reply) => {
     if (getSetting<string>(db, PASSWORD_KEY) !== undefined) throw conflict('setup already completed');
-    const { password, setupToken: provided } = SetupBody.parse(request.body);
-    if (!sameSecret(provided, setupToken)) {
-      throw new HttpError(403, 'forbidden', 'invalid setup token (see the core log)');
+    // After a password reset agents may be running; they must not choose the new password.
+    if (await containers.hasOrRefresh(request.raw.socket.remoteAddress)) {
+      throw new HttpError(403, 'setup_from_container', SETUP_FROM_CONTAINER_MESSAGE);
     }
-    setSetting(db, PASSWORD_KEY, await hash(password));
+    const { password } = SetupBody.parse(request.body);
+    const passwordHash = await hash(password);
+    // Again, with nothing awaited before the write: two visitors at once must not both set a password.
+    if (getSetting<string>(db, PASSWORD_KEY) !== undefined) throw conflict('setup already completed');
+    setSetting(db, PASSWORD_KEY, passwordHash);
     return { ok: true, sessionKey: issueSession(request, reply) } satisfies SessionIssued;
   });
 
@@ -358,10 +362,4 @@ function sameHost(origin: string, host: string): boolean {
   } catch {
     return false;
   }
-}
-
-function sameSecret(a: string, b: string): boolean {
-  const left = Buffer.from(a);
-  const right = Buffer.from(b);
-  return left.length === right.length && timingSafeEqual(left, right);
 }

@@ -53,16 +53,12 @@ const tr: Catalog = {
   Strong: 'Güçlü',
   'At least {MIN_PASSWORD_LENGTH} characters': 'En az {MIN_PASSWORD_LENGTH} karakter',
   'The two passwords do not match.': 'İki parola birbiriyle eşleşmiyor.',
-  'That setup token is not valid. Copy it again from the core log.':
-    "Bu kurulum token'ı geçerli değil. Core günlüğünden yeniden kopyalayın.",
   'Set up Emberline': "Emberline'ı kurun",
-  'Claim this server and set the admin password.':
-    'Bu sunucuyu sahiplenin ve yönetici parolasını belirleyin.',
-  'Setup token': "Kurulum token'ı",
-  'Paste the token from the core log': "Core günlüğündeki token'ı yapıştırın",
-  'Read the one-time token from the core log:': "Tek kullanımlık token'ı core günlüğünden okuyun:",
-  'make logs | grep "setup token"': ' grep "setup token"',
   'Copy command': 'Komutu kopyala',
+  'Choose the admin password. You sign in with it from now on.':
+    'Yönetici parolasını seçin. Bundan sonra bu parolayla oturum açacaksınız.',
+  'Clears the password, so you can choose a new one here. Projects and runs are kept.':
+    'Parolayı siler; burada yenisini seçebilirsiniz. Projeler ve çalıştırmalar korunur.',
   'Admin password': 'Yönetici parolası',
   'Confirm password': 'Parolayı doğrula',
   'The passwords do not match.': 'Parolalar eşleşmiyor.',
@@ -80,8 +76,6 @@ const tr: Catalog = {
   'Reset password': 'Parolayı sıfırla',
   'Run on the server, then reload this page:': 'Sunucuda çalıştırın, sonra bu sayfayı yenileyin:',
   'make reset-password': 'make reset-password',
-  'Clears the password and prints a new setup token; projects and runs are kept.':
-    "Parolayı siler ve yeni bir kurulum token'ı yazdırır; projeler ve çalıştırmalar korunur.",
   Low: 'Düşük',
   Normal: 'Normal',
   High: 'Yüksek',

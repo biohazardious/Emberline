@@ -68,11 +68,6 @@ export interface CoreConfig {
   /** IANA zone for limit reset times printed without one (should match the runner's TZ). */
   timeZone: string;
   /**
-   * One-time token that first-run setup requires. When unset, core generates one per boot and
-   * prints it to its log while no password exists.
-   */
-  setupToken?: string;
-  /**
    * Extra host names core answers to besides IP literals, `localhost` and the hook URL's host,
    * normalised by `normalizeHostName` (lower case, no port, no trailing dot); `*` disables the
    * Host check.
@@ -255,7 +250,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CoreConfig {
     // Verified live: 1.5 s after Esc the picker has closed and a typed prompt arrives as a message.
     pickerCancelWaitMs: 1_500,
     timeZone: parseTimeZone(env.EMBERLINE_TIMEZONE || env.TZ).zone,
-    setupToken: env.EMBERLINE_SETUP_TOKEN?.trim() || undefined,
     allowedHosts: parseAllowedHosts(env.EMBERLINE_ALLOWED_HOSTS ?? '').hosts,
     transcriptsDir: env.EMBERLINE_TRANSCRIPTS_DIR ?? '/home/node/.claude/projects',
     eventRetentionDays: parseRetentionDays(env.EMBERLINE_EVENT_RETENTION_DAYS),
