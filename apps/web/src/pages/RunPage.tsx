@@ -10,15 +10,18 @@ import { MergeUndoDialog, mergeUndoLabel } from '../components/git/MergeUndoDial
 import { LogNotice, RunActivity, useRunTimeline } from '../components/run/RunActivity';
 import { branchDiffQuery } from '../components/run/branchDiff';
 import { RunBrowserPanel } from '../components/run/RunBrowserPanel';
+import { RunFacts } from '../components/run/RunFacts';
 import { RunDock } from '../components/run/RunDock';
 import { contendersOf, TwoResults } from '../components/run/TwoResults';
 import { useRunMerge } from '../components/run/useRunMerge';
 import { useRunCleanup } from '../components/run/useRunCleanup';
 import { StatusLabel, StatusMark } from '../components/RunStatus';
+import { ColumnResizer } from '../components/ui/ColumnResizer';
 import { MoreMenu, type MoreMenuItem } from '../components/ui/MoreMenu';
 import { PageFrame } from '../components/ui/PageFrame';
 import { HANDOFF_STATES } from '../handoffCandidates';
-import { askLabel } from '../homeGroups';
+import { askLabel, homeGroups } from '../homeGroups';
+import { useMediaQuery } from '../hooks/mediaQuery';
 import { clearPresenceRun, setPresenceRun } from '../hooks/eventHub';
 import { liveKeys, runQuery, useProjectTicket, useRuns } from '../hooks/liveData';
 import { useQueryParam } from '../hooks/navigation';
@@ -81,6 +84,38 @@ const UNDO_FOR: Partial<Record<RunStatusReason, MergeUndoAction>> = {
   merged_automatically: 'undo',
   undone: 'restore',
 };
+
+/** Where the facts have room beside the conversation. */
+const FACTS_FIT = '(min-width: 1180px)';
+
+/** Once this run has its answer or its merge: the way to the next one that waits for a person. */
+function NextWaiting({ run, runs }: { run: Run; runs: readonly Run[] | undefined }) {
+  const waits = run.status.kind === 'needs_you' || run.status.kind === 'ready';
+  const waited = useRef(waits);
+  if (waits) waited.current = true;
+  if (waits || !waited.current) return null;
+  const others = homeGroups(runs ?? [])
+    .filter((g) => g.kind === 'needs_you' || g.kind === 'ready')
+    .flatMap((g) => g.runs)
+    .filter((r) => r.id !== run.id);
+  const next = others[0];
+  if (!next) return null;
+  return (
+    <p className="run-next" role="status">
+      <span>
+        {others.length === 1
+          ? t('One more run waits for you.')
+          : t('{count} more runs wait for you.', { count: others.length })}
+      </span>
+      <Link
+        href={runPath(next.id, next.status.kind === 'ready' && next.worktreePath ? 'changes' : 'activity')}
+        className="btn btn-sm"
+      >
+        {t('Open the next one')}
+      </Link>
+    </p>
+  );
+}
 
 function RunView({ run, projectName }: { run: Run; projectName: string | undefined }) {
   const client = useQueryClient();
@@ -222,6 +257,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
     );
 
   const panel = view === 'activity' && browser?.shown ? browser : undefined;
+  const facts = useMediaQuery(FACTS_FIT) && view === 'activity' && !panel;
   const { title } = inboxHeading(run, new Map(ticket ? [[ticket.id, ticket]] : []));
   return (
     <div className="run-page" data-view={view}>
@@ -263,12 +299,22 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
         )}
         {cleanup.notice}
         {merge.notice}
+        <NextWaiting run={run} runs={runs} />
         {run.contender && run.ticketId && (
           <TwoResults ticketId={run.ticketId} runs={contendersOf(runs, run.ticketId)} current={run.id} />
         )}
         {view !== 'changes' && <LogNotice run={run} timeline={timeline.data} />}
         <div className="run-layout" data-browser={panel !== undefined}>
           {panel && <RunBrowserPanel run={run} browser={panel} />}
+          {panel && (
+            <ColumnResizer
+              id="run-browser"
+              label={t('Width of the browser')}
+              initial={560}
+              min={320}
+              side="right"
+            />
+          )}
           <div className="run-main">
             <ErrorBoundary resetKey={`${run.id}:${view}`} compact>
               {view === 'activity' && <RunActivity run={run} timeline={timeline} />}
@@ -296,6 +342,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
               <RunDock run={run} onTask={onTask} pinRef={pinRef} handoff={handoff} prepared={prepared} />
             )}
           </div>
+          {facts && <RunFacts run={run} diff={diff.data} timeline={timeline.data} />}
         </div>
       </PageFrame>
     </div>

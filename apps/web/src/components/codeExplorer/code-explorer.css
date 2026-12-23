@@ -8,18 +8,40 @@
   min-height: 0;
 }
 
+/* The files and the editor reach the edges of the sheet, with a line to drag between them. */
+@media (min-width: 821px) {
+  .page-frame:has(> .code-explorer-page) {
+    gap: 0;
+  }
+
+  .code-explorer-page {
+    margin: 0 calc(-1 * var(--sheet-gap)) calc(-1 * var(--sheet-gap));
+  }
+
+  .code-explorer-page > .banner {
+    margin: 10px var(--sheet-gap) 0;
+  }
+
+  .code-explorer-page .panel {
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+}
+
 /* The files and the open one scroll on their own, inside what the window leaves them. */
 .page-frame:has(> .code-explorer-page) {
   min-height: 560px;
 }
 
 .code-explorer-grid {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 320px minmax(0, 1fr);
+  grid-template-columns: min(var(--column, 270px), 100% - 320px) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  gap: 16px;
 }
 
 .code-target-select {
@@ -128,12 +150,10 @@
   align-items: center;
   justify-content: space-between;
   flex: none;
-  min-height: 30px;
-  padding: 0 6px;
-  border-radius: var(--radius-xs);
+  min-height: 28px;
+  padding: 0 4px 0 6px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
-  background: transparent;
-  border-left: 2px solid transparent;
   font-size: var(--text-xs);
   gap: 4px;
 }
@@ -144,19 +164,35 @@
 
 .code-tree-row-selected {
   background: var(--surface-hover);
-  border-left-color: var(--text);
 }
 
 .code-tree-row-name {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
   overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
-  flex: 1;
-  color: var(--text);
+  cursor: pointer;
+}
+
+.code-tree-row-name:focus-visible {
+  outline: none;
+}
+
+.code-tree-row:has(> .code-tree-row-name:focus-visible) {
+  outline: 2px solid var(--ember-2);
+  outline-offset: -2px;
 }
 
 .code-tree-row-dir {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .code-tree-row-selected .code-tree-row-name {
@@ -177,11 +213,17 @@
 }
 
 .code-tree-row-icon-btn {
-  min-height: 28px;
-  padding: 0 6px;
+  min-height: 24px;
+  padding: 0 5px;
   font-size: var(--text-xs);
-  opacity: 0.75;
   text-decoration: none;
+}
+
+/* With a mouse, what can be done with a file shows on the row it points at. */
+@media (hover: hover) and (min-width: 821px) {
+  .code-tree-row:not(:hover, :focus-within) .code-tree-row-icon-btn {
+    opacity: 0;
+  }
 }
 
 .code-tree-empty {
@@ -197,28 +239,47 @@
   overflow: hidden;
 }
 
+/* The open files on the left, what can be done with the shown one on the right. */
+.code-stage-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 6px 12px 6px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
 .code-stage-tabs-bar {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 4px;
   overflow-x: auto;
-  background: var(--bg-elevated);
-  border-bottom: 1px solid var(--border);
-  padding: 4px 8px;
+  scrollbar-width: none;
 }
 
 .code-stage-tab {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: var(--radius-xs);
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 6px 0 12px;
+  border-radius: var(--radius);
+  color: var(--muted);
   cursor: pointer;
   font-size: var(--text-xs);
-  background: transparent;
-  border: 1px solid transparent;
-  color: var(--muted);
   flex-shrink: 0;
+}
+
+.code-stage-tab-name {
+  align-self: stretch;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
 .code-stage-tab:hover {
@@ -226,10 +287,11 @@
   background: var(--surface-2);
 }
 
-.code-stage-tab-active {
-  background: var(--surface);
-  border-color: var(--border-strong);
+.code-stage-tab-active,
+.code-stage-tab-active:hover {
+  background: var(--surface-hover);
   color: var(--text);
+  font-weight: 500;
 }
 
 .code-stage-tab-dirty {
@@ -254,36 +316,17 @@
   color: var(--text);
 }
 
-.code-stage-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  background: var(--surface-2);
-  border-bottom: 1px solid var(--border);
-  padding: 6px 10px;
-  gap: 8px;
-}
-
-.code-stage-file-info {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  flex-wrap: wrap;
-}
-
 .code-stage-filepath {
-  font-size: var(--text-sm);
-  font-weight: 600;
   overflow: hidden;
+  color: var(--text);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .code-stage-stateline {
-  font-size: var(--text-xs);
+  margin-right: auto;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .code-stage-actions {
@@ -460,9 +503,14 @@
 }
 
 .code-stage-footer {
-  padding: 6px 10px;
-  border-top: 1px solid var(--border);
-  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 2px 6px 2px 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--text-xs);
 }
 
 @media (max-width: 820px) {
@@ -479,6 +527,14 @@
     flex: none;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto;
+  }
+
+  .code-stage-bar {
+    flex-wrap: wrap;
+  }
+
+  .code-stage-tabs-bar {
+    flex: 1 0 100%;
   }
 
   .code-stage-panel {
@@ -515,6 +571,11 @@
   .code-stage-actions {
     flex: 1 1 100%;
     flex-wrap: wrap;
+  }
+
+  .code-stage-footer {
+    flex-wrap: wrap;
+    padding-block: 6px;
   }
 
   .code-stage-actions .segmented {

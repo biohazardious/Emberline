@@ -22,6 +22,8 @@ export interface OpenTab {
   binary: boolean;
   sizeBytes: number;
   error?: string;
+  /** Open since the last visit, and read only when it is looked at. */
+  unloaded?: boolean;
 }
 
 export function formatBytes(bytes: number): string {

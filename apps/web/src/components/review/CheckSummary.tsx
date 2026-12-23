@@ -2,14 +2,14 @@ import type { MergeCheckResult } from '@emberline/protocol';
 import { useState } from 'react';
 import { t, tServer } from '../../i18n';
 
-const NAMES: Record<MergeCheckResult['id'], string> = {
+export const CHECK_NAMES: Record<MergeCheckResult['id'], string> = {
   build: t('Build, lint and tests'),
   secrets: t('Secrets'),
   hygiene: t('Code hygiene'),
   critic: t('Review by another agent'),
   conflicts: t('Conflicts'),
 };
-const WORDS: Record<MergeCheckResult['state'], string> = {
+export const CHECK_WORDS: Record<MergeCheckResult['state'], string> = {
   passed: t('Passed'),
   failed: t('Failed'),
   off: t('Not checked'),
@@ -28,7 +28,7 @@ export function checksLine(checks: readonly MergeCheckResult[]): string {
   const failed = checks.filter((c) => c.state === 'failed');
   if (failed.length > 0)
     return failed.length === 1
-      ? t('{NAMES} failed', { NAMES: NAMES[failed[0]!.id] })
+      ? t('{NAMES} failed', { NAMES: CHECK_NAMES[failed[0]!.id] })
       : t('{count} of {count2} checks failed', { count: failed.length, count2: checks.length });
   const passed = checks.filter((c) => c.state === 'passed').length;
   return passed === 0
@@ -54,9 +54,9 @@ export function CheckSummary({ checks, onFix }: Props) {
       <ul>
         {checks.map((check) => (
           <li key={check.id} data-state={check.state}>
-            <span className="checks-name">{NAMES[check.id]}</span>
-            <span className="checks-state">{WORDS[check.state]}</span>
-            {tServer(check.summary) !== WORDS[check.state] && (
+            <span className="checks-name">{CHECK_NAMES[check.id]}</span>
+            <span className="checks-state">{CHECK_WORDS[check.state]}</span>
+            {tServer(check.summary) !== CHECK_WORDS[check.state] && (
               <span className="muted">{tServer(check.summary)}</span>
             )}
             {check.state === 'failed' && check.fixPrompt && onFix && (
@@ -74,7 +74,7 @@ export function CheckSummary({ checks, onFix }: Props) {
             )}
             {check.output &&
               (check.state === 'failed' || check.id === 'hygiene' || check.id === 'critic') && (
-                <pre tabIndex={0} aria-label={t('{check}: details', { check: NAMES[check.id] })}>
+                <pre tabIndex={0} aria-label={t('{check}: details', { check: CHECK_NAMES[check.id] })}>
                   {detailsOf(check)}
                 </pre>
               )}

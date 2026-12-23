@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { ListFilter } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { t } from '../i18n';
 import { filterOptions, NO_FILTER, type TaskFacts, type TaskFilter } from '../taskFilter';
 import { SearchInput } from './ui/SearchInput';
@@ -24,7 +25,10 @@ export function TaskFilterFields({
     { name: 'persona', any: t('Any persona'), label: t('Filter by persona') },
     { name: 'priority', any: t('Any priority'), label: t('Filter by priority') },
   ] as const;
-  const chosen = fields.some(({ name }) => filter[name]);
+  const chosen = fields.filter(({ name }) => filter[name]).length;
+  // What is chosen always shows.
+  const [open, setOpen] = useState(false);
+  const shown = open || chosen > 0;
   return (
     <>
       <SearchInput
@@ -35,7 +39,20 @@ export function TaskFilterFields({
         value={filter.query}
         onChange={(query) => onChange({ ...filter, query })}
       />
-      <div className="task-filter-choices">
+      <button
+        type="button"
+        className="btn btn-sm task-filter-toggle"
+        aria-expanded={shown}
+        aria-controls={`${id}-choices`}
+        onClick={() => {
+          // Closed, the choices would still narrow the list without saying so.
+          if (shown && chosen > 0) onChange({ ...NO_FILTER, query: filter.query });
+          setOpen(!shown);
+        }}
+      >
+        <ListFilter className="icon" aria-hidden /> {t('Filter')}
+      </button>
+      <div id={`${id}-choices`} className="task-filter-choices" hidden={!shown}>
         {fields.map(({ name, any, label }) => (
           <select
             key={name}
@@ -52,7 +69,7 @@ export function TaskFilterFields({
             ))}
           </select>
         ))}
-        {chosen && (
+        {chosen > 0 && (
           <button type="button" className="link-btn" onClick={() => onChange(NO_FILTER)}>
             {t('Clear filter')}
           </button>

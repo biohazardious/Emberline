@@ -7,6 +7,7 @@ import type * as ApiModule from './api';
 import { apiRoutes, cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
 import { PlanPage } from './pages/PlanPage';
 import { testRun } from './testRun';
+import { Toasts } from './toast';
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiModule>()),
@@ -387,7 +388,31 @@ describe('the Plan', () => {
       },
     });
     const container = await open();
-    await click(labelled(container, 'Add Add offline leaderboard cache to the plan and the board'));
+    await click(labelled(container, 'Other ways to add Add offline leaderboard cache'));
+    await click(getButton('Add to plan and board'));
+    // It is what the button does from now on.
+    expect(labelled(container, 'Add Add offline leaderboard cache to the plan and the board')).toBeTruthy();
     expect(sent).toEqual([{ suggestionIds: ['s1'], autoStart: false }]);
+  });
+
+  it('takes a dismissed idea back, and removes it when nobody does', async () => {
+    const dropped = vi.fn(() => clonePlan());
+    mock({ 'DELETE /api/projects/p1/roadmap/items/s1': dropped });
+    const container = await open();
+    const title = 'Add offline leaderboard cache';
+    const toasts = await renderDom(createElement(Toasts));
+    const dismiss = async () => {
+      await click(labelled(container, `More for ${title}`));
+      await click(getButton('Dismiss', container));
+    };
+    await dismiss();
+    expect(container.querySelector('.plan-ideas')?.textContent).not.toContain(title);
+    await click(getButton('Undo', toasts.container));
+    expect(container.querySelector('.plan-ideas')?.textContent).toContain(title);
+    expect(dropped).not.toHaveBeenCalled();
+    // Leaving the page is no change of mind.
+    await dismiss();
+    await cleanup();
+    expect(dropped).toHaveBeenCalledTimes(1);
   });
 });

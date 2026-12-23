@@ -108,6 +108,30 @@ const page = (runs: Run[] | undefined, patch: Partial<Parameters<typeof HomePage
 const textOf = () => document.body.textContent ?? '';
 
 describe('Home: what needs you', () => {
+  it('J and K go through the runs, and a number goes to an answer without sending it', async () => {
+    await renderDom(page([asks('a'), testRun('b')]));
+    await waitFor(() => expect(textOf()).toContain('Which database?'));
+    const press = (key: string) =>
+      (document.activeElement ?? document.body).dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      );
+    const focused = () => document.activeElement?.textContent;
+    press('j');
+    expect(focused()).toBe('Run a');
+    press('j');
+    expect(focused()).toBe('Run b');
+    press('k');
+    expect(focused()).toBe('Run a');
+    press('2');
+    expect(focused()).toBe('Postgres');
+    expect(posts).toEqual([]);
+    // A number in an answer is only a number.
+    const box = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Your answer"]')!;
+    box.focus();
+    press('1');
+    expect(document.activeElement).toBe(box);
+  });
+
   it('opens the oldest question in place, and one click on an option answers it', async () => {
     await renderDom(page([asks('a')]));
     await waitFor(() => expect(textOf()).toContain('Which database?'));

@@ -21,7 +21,12 @@ import { NewTask } from './components/composer/NewTask';
 import { PhoneProjectNav, PhoneTabBar } from './components/PhoneNav';
 import { liveRuns } from './homeGroups';
 import { usePageProjectId } from './hooks/pageProject';
-import { useShellShortcuts, useShellTheme } from './components/sidebar/shellHelpers';
+import {
+  readStorage,
+  useShellShortcuts,
+  useShellTheme,
+  writeStorage,
+} from './components/sidebar/shellHelpers';
 import { SystemLine } from './components/SystemLine';
 import { ProjectWizard } from './components/wizard/WizardShell';
 import { LiveEvents, useRuns, useScheduler } from './hooks/liveData';
@@ -48,6 +53,8 @@ const ProjectSettingsPage = lazy(() =>
   import('./pages/ProjectSettingsPage').then((m) => ({ default: m.ProjectSettingsPage })),
 );
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+
+const COLLAPSED_STORAGE_KEY = 'emberline.sidebarCollapsed';
 
 function PageSuspense({ className = 'page-fill', children }: { className?: string; children: ReactNode }) {
   return <Suspense fallback={<div className={className} aria-busy="true" />}>{children}</Suspense>;
@@ -96,7 +103,7 @@ function Shell() {
   const [wizardOpen, setWizardOpen] = useState(false);
   const [newTask, setNewTask] = useState<TaskPreset>();
   const [cmdOpen, setCmdOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => readStorage(COLLAPSED_STORAGE_KEY) === '1');
 
   const projectList = useMemo(() => projects.data ?? [], [projects.data]);
   const openRun = useCallback((run: Run) => navigate(runPath(run.id)), [navigate]);
@@ -134,7 +141,10 @@ function Shell() {
         <AppSidebar
           instanceName={instanceName}
           collapsed={collapsed}
-          onToggleCollapse={() => setCollapsed((c) => !c)}
+          onToggleCollapse={() => {
+            setCollapsed(!collapsed);
+            writeStorage(COLLAPSED_STORAGE_KEY, collapsed ? null : '1');
+          }}
           location={location}
           system={system.data}
           updatesAvailable={updates.data?.status.available ?? 0}

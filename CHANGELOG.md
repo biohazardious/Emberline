@@ -4,6 +4,26 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- The columns on **Code** and **Changes**, and the browser beside a run, can be dragged to the width you like. The arrow keys move them too, and a double-click puts them back.
+- **Code** opens again with the files and folders you had open. Folders start closed. **Ctrl P** goes to the file search, and Enter opens the best match.
+- On a wide screen a run shows its changed files, checks, agent, working time and branch beside its activity.
+- After an answer or a merge, the run page offers the next run that waits for you.
+- A dismissed idea can be brought back with **Undo** for 8 seconds.
+- Every project has a colour, shown beside its name.
+- On Home, **J** and **K** go through the runs. The keys **1** to **9** go to an answer the agent offered, and Enter sends it.
+
+### Changed
+
+- A new look for the whole app: the page is a sheet beside the sidebar, and the title, the views and the actions share one bar that stays in place.
+- Ideas have one **Add to plan** button. Its arrow has **Add to plan and board** and **Start now**, and it remembers which of the first two you used last.
+- **Home** has two columns on a wide screen, with Usage and finished work on the right.
+- The filters on **Tasks** are behind one **Filter** button.
+- A run shows what you wrote. What Emberline added for the agent is behind **Show what Emberline added**.
+- The sidebar stays folded when you fold it.
+- **Git** shows the commits and the open commit in turn on a window up to 1080 pixels wide, where the two had too little room side by side.
+
 ## [0.16.0] - 2026-12-23
 
 ### Before you update

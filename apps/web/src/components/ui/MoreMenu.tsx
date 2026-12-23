@@ -1,4 +1,4 @@
-import { MoreHorizontal } from 'lucide-react';
+import { type LucideIcon, MoreHorizontal } from 'lucide-react';
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
@@ -32,6 +32,8 @@ export interface MoreMenuProps {
   className?: string;
   /** Shows the dots alone, for a menu on every row of a list; needs `ariaLabel`. */
   compact?: boolean;
+  /** Takes the place of the dots. */
+  icon?: LucideIcon;
 }
 
 export function MoreMenu({
@@ -41,6 +43,7 @@ export function MoreMenu({
   align = 'right',
   className,
   compact = false,
+  icon: Icon = MoreHorizontal,
 }: MoreMenuProps) {
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -190,7 +193,7 @@ export function MoreMenu({
         onClick={() => setOpen((prev) => !prev)}
         onKeyDown={handleTriggerKeyDown}
       >
-        <MoreHorizontal className="icon" aria-hidden="true" />
+        <Icon className="icon" aria-hidden="true" />
         {!compact && <span>{label}</span>}
       </button>
       {open && (

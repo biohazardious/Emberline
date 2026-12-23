@@ -18,6 +18,8 @@ import { ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
 import { describeFileType, FileTypeIcon, formatBytes, getFileDownloadUrl } from './fileTypes';
 import { t } from '../../i18n';
 
+export const FILE_SEARCH_ID = 'code-file-search';
+
 export function CodeExplorerTree({
   projectId,
   targetId,
@@ -29,7 +31,7 @@ export function CodeExplorerTree({
   loadError,
   filterText,
   onFilterTextChange,
-  collapsedDirs,
+  openDirs,
   onToggleDir,
   activePath,
   onOpenFile,
@@ -51,7 +53,7 @@ export function CodeExplorerTree({
   loadError?: unknown;
   filterText: string;
   onFilterTextChange: (next: string) => void;
-  collapsedDirs: ReadonlySet<string>;
+  openDirs: ReadonlySet<string>;
   onToggleDir: (dirPath: string) => void;
   activePath: string | null;
   onOpenFile: (relPath: string) => void;
@@ -122,22 +124,29 @@ export function CodeExplorerTree({
           <button
             type="button"
             className="btn btn-sm btn-ghost code-tree-action-btn"
+            aria-label={t('Create file')}
+            title={t('Create file')}
+            aria-expanded={creatingFile}
             onClick={() => setCreatingFile((v) => !v)}
           >
-            <FilePlus className="icon" aria-hidden /> {t('Create file')}
+            <FilePlus className="icon" aria-hidden />
           </button>
           <button
             type="button"
             className="btn btn-sm btn-ghost code-tree-action-btn"
+            aria-label={t('Upload files')}
+            title={t('Upload files')}
+            aria-expanded={showUploadBox}
             onClick={() => setShowUploadBox((v) => !v)}
           >
-            <Upload className="icon" aria-hidden /> {t('Upload files')}
+            <Upload className="icon" aria-hidden />
           </button>
           <button
             type="button"
             className="btn btn-sm btn-ghost code-tree-action-btn"
             onClick={onRefresh}
             aria-label={t('Refresh workspace files')}
+            title={t('Refresh workspace files')}
           >
             <RefreshCw className="icon" aria-hidden />
           </button>
@@ -199,7 +208,15 @@ export function CodeExplorerTree({
       )}
 
       <SearchInput
+        id={FILE_SEARCH_ID}
         className="code-explorer-search"
+        hint="Ctrl P"
+        onEnter={() => {
+          const best = visibleEntries.find((entry) => entry.kind === 'file');
+          if (!filterText.trim() || !best) return;
+          onOpenFile(best.path);
+          onFilterTextChange('');
+        }}
         ariaLabel={t('Filter workspace files')}
         placeholder={t('Filter files…')}
         value={filterText}
@@ -221,7 +238,7 @@ export function CodeExplorerTree({
         {visibleEntries.map((entry) => {
           const depth = entry.path.split('/').length - 1;
           const isDir = entry.kind === 'directory';
-          const isCollapsed = isDir && collapsedDirs.has(entry.path);
+          const isCollapsed = isDir && !openDirs.has(entry.path);
           const isSelected = !isDir && activePath === entry.path;
           const fileDesc = !isDir ? describeFileType(entry.path) : null;
 
@@ -229,7 +246,8 @@ export function CodeExplorerTree({
             <div
               key={entry.path}
               className={`code-tree-row${isSelected ? ' code-tree-row-selected' : ''}`}
-              style={{ paddingLeft: `${6 + depth * 12}px` }}
+              data-dir={isDir || undefined}
+              style={{ paddingLeft: `${6 + (filterText.trim() ? 0 : depth) * 12}px` }}
               onClick={() => {
                 if (isDir) {
                   onToggleDir(entry.path);
@@ -239,7 +257,13 @@ export function CodeExplorerTree({
                 }
               }}
             >
-              <span className={`mono code-tree-row-name${isDir ? ' code-tree-row-dir' : ''}`}>
+              {/* The whole row takes the click; the button is there for the keyboard. */}
+              <button
+                type="button"
+                className={`code-tree-row-name${isDir ? ' code-tree-row-dir' : ''}`}
+                aria-expanded={isDir && !filterText.trim() ? !isCollapsed : undefined}
+                aria-current={isSelected || undefined}
+              >
                 {isDir ? (
                   isCollapsed ? (
                     <>
@@ -254,7 +278,10 @@ export function CodeExplorerTree({
                   <FileTypeIcon icon={fileDesc?.icon ?? FileText} />
                 )}{' '}
                 {entry.name}
-              </span>
+                {filterText.trim() && entry.path !== entry.name && (
+                  <span className="muted"> {entry.path.slice(0, -entry.name.length - 1)}</span>
+                )}
+              </button>
               {!isDir && (
                 <span className="code-tree-row-meta">
                   {entry.sizeBytes >= 100 * 1024 && (

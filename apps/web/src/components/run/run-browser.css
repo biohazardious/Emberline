@@ -2,10 +2,10 @@
 
 .run-browser {
   order: 1;
-  flex: 1 1 0;
+  flex: 0 0 min(var(--column, 560px), 100% - 320px);
   align-self: start;
   min-width: 0;
-  max-width: 860px;
+  padding-left: 12px;
   max-height: 100%;
   overflow-y: auto;
 }

@@ -158,7 +158,19 @@
 .search-field-input {
   padding: 5px 28px 5px 28px;
   font-size: var(--text-xs);
-  height: 30px;
+  height: 34px;
+}
+
+.search-field-hint {
+  position: absolute;
+  right: 8px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: var(--text-xs);
+  pointer-events: none;
 }
 
 .search-field-input::-webkit-search-cancel-button {

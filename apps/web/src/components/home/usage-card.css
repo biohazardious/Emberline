@@ -204,7 +204,7 @@
   }
 }
 
-@media (max-width: 800px) {
+@container (max-width: 700px) {
   .home-usage-agents li {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 10px 20px;
@@ -212,6 +212,25 @@
 
   .home-usage-agent {
     grid-column: 1 / -1;
+  }
+}
+
+/* Beside the runs there is room for two figures in a row. */
+@container (max-width: 345px) {
+  .home-usage-figures {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 16px;
+  }
+
+  .home-usage-figure strong {
+    font-size: var(--text-lg);
+  }
+
+  .home-usage-top,
+  .home-usage-agents li,
+  .home-usage-silent {
+    padding-inline: 16px;
   }
 }
 

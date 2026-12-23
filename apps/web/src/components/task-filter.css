@@ -9,6 +9,14 @@
   gap: 8px;
 }
 
+.task-filter-choices[hidden] {
+  display: none;
+}
+
+.task-filter-toggle[aria-expanded='true'] {
+  background: var(--surface-hover);
+}
+
 .task-filter-choices select {
   width: auto;
   max-width: 200px;
@@ -20,7 +28,10 @@
 }
 
 @media (max-width: 640px) {
-  .task-filter-search,
+  .task-filter-search {
+    flex: 1 1 0;
+  }
+
   .task-filter-choices {
     flex: 1 1 100%;
   }

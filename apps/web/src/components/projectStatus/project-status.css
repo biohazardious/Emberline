@@ -116,7 +116,7 @@
 .build-console-card {
   padding: 14px 16px;
   border-radius: var(--radius-sm);
-  background: var(--surface-2);
+  background: var(--surface);
   border: 1px solid var(--border);
   display: flex;
   flex-direction: column;

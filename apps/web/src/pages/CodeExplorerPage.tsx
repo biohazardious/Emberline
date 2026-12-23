@@ -7,12 +7,14 @@ import type {
   WorkspaceFileEntry,
 } from '@emberline/protocol';
 import { isEmberlineDirPath, isWorktreeYmlPath } from '@emberline/protocol';
-import { type MouseEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, errorMessage } from '../api';
 import { CodeExplorerStage } from '../components/codeExplorer/CodeExplorerStage';
+import { ColumnResizer } from '../components/ui/ColumnResizer';
+import { foldersOf, rankFiles, readCodeMemory, writeCodeMemory } from '../codeMemory';
 import { useNewTask } from '../newTask';
 import { CodeExplorerToolbar } from '../components/codeExplorer/CodeExplorerToolbar';
-import { CodeExplorerTree } from '../components/codeExplorer/CodeExplorerTree';
+import { CodeExplorerTree, FILE_SEARCH_ID } from '../components/codeExplorer/CodeExplorerTree';
 import { type OpenTab, readFileAsBase64 } from '../components/codeExplorer/fileTypes';
 import { useRuns } from '../hooks/liveData';
 import { useProject } from '../hooks/useProjects';
@@ -20,6 +22,16 @@ import { useThemeMode } from '../hooks/useThemeMode';
 import { useWorkspaceFileLoader, useWorkspaceFiles } from '../hooks/useWorkspaceFiles';
 import '../components/codeExplorer/code-explorer.css';
 import { t } from '../i18n';
+
+const unloadedTab = (path: string): OpenTab => ({
+  path,
+  content: '',
+  savedContent: '',
+  loading: true,
+  binary: false,
+  sizeBytes: 0,
+  unloaded: true,
+});
 
 export function CodeExplorerPage({ projectId }: { projectId: string }) {
   const {
@@ -35,7 +47,9 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
   const [targetId, setTargetId] = useState<string>('main');
   const [filterText, setFilterText] = useState('');
   const newTask = useNewTask();
-  const [collapsedDirs, setCollapsedDirs] = useState<Set<string>>(() => new Set());
+  // Folders start closed; the ones that were open the last time are open again.
+  const [memory] = useState(() => readCodeMemory(projectId));
+  const [openDirs, setOpenDirs] = useState<Set<string>>(() => new Set(memory.folders));
   const [tabs, setTabs] = useState<OpenTab[]>([]);
   const [activePath, setActivePath] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -44,6 +58,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const restored = useRef(false);
   const fileList = useWorkspaceFiles(projectId, targetId);
   const loadWorkspaceFile = useWorkspaceFileLoader(projectId, targetId);
 
@@ -52,7 +67,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
       setError(null);
       setActivePath(relPath);
       const existing = tabs.find((t) => t.path === relPath);
-      if (existing && !existing.error && !forceReload) return;
+      if (existing && !existing.error && !existing.unloaded && !forceReload) return;
 
       setTabs((prev) => {
         const nextTab: OpenTab = {
@@ -109,6 +124,17 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
     if (tabs.length > 0 || activePath || fileOpen) return;
     const files = (fileList.data?.entries ?? []).filter((f: WorkspaceFileEntry) => f.kind === 'file');
     if (files.length === 0) return;
+    if (!restored.current && targetId === 'main') {
+      restored.current = true;
+      const there = memory.tabs.filter((path) => files.some((f) => f.path === path));
+      const last = there.find((path) => path === memory.active) ?? there.at(-1);
+      if (last) {
+        // The others load when they are opened.
+        setTabs(there.map(unloadedTab));
+        void openFile(last, true);
+        return;
+      }
+    }
     const preferred =
       files.find((f) => f.path === 'PROJECT.md') ??
       files.find((f) => f.path === 'README.md') ??
@@ -116,7 +142,38 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
       files.find((f) => f.path === 'index.html') ??
       files[0];
     if (preferred) void openFile(preferred.path);
-  }, [fileList.data, tabs.length, activePath, openFile, fileOpen]);
+  }, [fileList.data, tabs.length, activePath, openFile, fileOpen, targetId, memory]);
+
+  // The folders around the open file open with it, so the list shows where it is.
+  useEffect(() => {
+    if (activePath) setOpenDirs((prev) => new Set([...prev, ...foldersOf(activePath)]));
+  }, [activePath]);
+  // Only main is remembered: an agent's copy of the files goes with its run.
+  const openPaths = tabs.map((tab) => tab.path).join('\n');
+  useEffect(() => {
+    if (targetId !== 'main' || (!openPaths && !restored.current)) return;
+    writeCodeMemory(projectId, {
+      tabs: openPaths ? openPaths.split('\n') : [],
+      active: activePath,
+      folders: [...openDirs],
+    });
+  }, [projectId, targetId, openPaths, activePath, openDirs]);
+
+  // Ctrl or Cmd+P goes to the search for a file, as in an editor; Enter there opens the best match.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'p') return;
+      if (document.querySelector('dialog[open]')) return;
+      const search = document.getElementById(FILE_SEARCH_ID);
+      if (!(search instanceof HTMLInputElement) || search.offsetParent === null) return;
+      e.preventDefault();
+      search.focus();
+      search.select();
+    };
+    // Before the editor, which has a use of its own for some keys.
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, []);
 
   const activeTab = useMemo(() => tabs.find((t) => t.path === activePath) ?? null, [tabs, activePath]);
   const anyDirty = useMemo(() => tabs.some((t) => !t.binary && t.content !== t.savedContent), [tabs]);
@@ -232,6 +289,11 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
     }
   };
 
+  const showNext = (tab: OpenTab | undefined) => {
+    if (tab) void openFile(tab.path);
+    else setActivePath(null);
+  };
+
   const handleDeleteFile = async (relPath: string) => {
     if (isWorktreeYmlPath(relPath) || isEmberlineDirPath(relPath)) return;
     if (!window.confirm(t('Delete "{relPath}" from workspace?', { relPath }))) return;
@@ -242,7 +304,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
       if (fileOpen) closeFileParam();
       if (activePath === relPath) {
         const remaining = tabs.filter((t) => t.path !== relPath);
-        setActivePath(remaining[0]?.path ?? null);
+        showNext(remaining[0]);
       }
       await fileList.refresh();
     } catch (err) {
@@ -256,7 +318,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
     setTabs(nextTabs);
     if (activePath === pathToClose) {
       if (fileOpen) closeFileParam();
-      setActivePath(nextTabs[nextTabs.length - 1]?.path ?? null);
+      showNext(nextTabs.at(-1));
     }
   };
 
@@ -268,7 +330,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
   };
 
   const toggleDir = (dirPath: string) => {
-    setCollapsedDirs((prev) => {
+    setOpenDirs((prev) => {
       const next = new Set(prev);
       if (next.has(dirPath)) next.delete(dirPath);
       else next.add(dirPath);
@@ -278,16 +340,15 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
 
   const visibleEntries = useMemo(() => {
     const all = fileList.data?.entries ?? [];
-    const q = filterText.trim().toLowerCase();
-    if (q) return all.filter((f: WorkspaceFileEntry) => f.path.toLowerCase().includes(q));
+    if (filterText.trim()) return rankFiles(all, filterText);
     return all.filter((entry: WorkspaceFileEntry) => {
       const parts = entry.path.split('/');
       for (let i = 1; i < parts.length; i++) {
-        if (collapsedDirs.has(parts.slice(0, i).join('/'))) return false;
+        if (!openDirs.has(parts.slice(0, i).join('/'))) return false;
       }
       return true;
     });
-  }, [fileList.data?.entries, filterText, collapsedDirs]);
+  }, [fileList.data?.entries, filterText, openDirs]);
 
   return (
     <div className="code-explorer-page">
@@ -324,7 +385,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
           loadError={fileList.error}
           filterText={filterText}
           onFilterTextChange={setFilterText}
-          collapsedDirs={collapsedDirs}
+          openDirs={openDirs}
           onToggleDir={toggleDir}
           activePath={activePath}
           onOpenFile={showFile}
@@ -337,6 +398,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
           onCreateFile={handleCreateFile}
         />
 
+        <ColumnResizer id="code-files" label={t('Width of the file list')} initial={270} />
         <CodeExplorerStage
           projectId={projectId}
           projectSlug={project?.slug}
@@ -346,7 +408,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
           activeTab={activeTab}
           onBack={fileOpen ? () => closeFileParam() : undefined}
           onSelectTab={(path) => {
-            setActivePath(path);
+            void openFile(path);
             if (fileOpen) openFileParam(path);
           }}
           onCloseTab={closeTab}

@@ -5,6 +5,8 @@ export interface Toast {
   id: number;
   kind: 'error' | 'info';
   text: string;
+  /** A way back, such as Undo; pressing it closes the message. */
+  action?: { label: string; run: () => void };
 }
 
 type Listener = (toasts: Toast[]) => void;
@@ -22,16 +24,21 @@ function dismiss(id: number): void {
   publish();
 }
 
-function push(kind: Toast['kind'], text: string): void {
+function push(kind: Toast['kind'], text: string, action?: Toast['action'], ms?: number): () => void {
   const id = nextId++;
-  toasts = [...toasts.slice(-3), { id, kind, text }];
+  toasts = [...toasts.slice(-3), { id, kind, text, action }];
   publish();
-  setTimeout(() => dismiss(id), kind === 'error' ? 8_000 : 4_000);
+  const close = () => dismiss(id);
+  setTimeout(close, ms ?? (kind === 'error' ? 8_000 : 4_000));
+  return close;
 }
 
 /** Surfaces a failed user action instead of swallowing it. */
 export const toastError = (text: string) => push('error', text);
 export const toastInfo = (text: string) => push('info', text);
+/** Says what was done and offers to take it back for as long as the message stays; the answer closes it. */
+export const toastUndo = (text: string, undo: () => void, ms: number): (() => void) =>
+  push('info', text, { label: t('Undo'), run: undo }, ms);
 
 /** Renders the toast stack; mount once in the shell. */
 export function Toasts() {
@@ -52,6 +59,18 @@ export function Toasts() {
           role={toast.kind === 'error' ? 'alert' : 'status'}
         >
           <span>{toast.text}</span>
+          {toast.action && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                toast.action?.run();
+                dismiss(toast.id);
+              }}
+            >
+              {toast.action.label}
+            </button>
+          )}
           <button
             type="button"
             className="toast-close"

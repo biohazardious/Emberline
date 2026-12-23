@@ -1,6 +1,6 @@
 import { type Project, type ProjectGroup, RUN_STATUS_LABELS, type Run } from '@emberline/protocol';
 import { Activity, Check, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { inboxHeading } from '../attention';
 import { ViewErrorBanner, ViewLoadingState } from '../components/ErrorBoundary';
 import '../components/home/home.css';
@@ -16,6 +16,7 @@ import { byDay, DONE_SHOWN, type HomeGroup, homeGroups, liveRuns } from '../home
 import { useTicketNames } from '../hooks/ticketNames';
 import { NARROW, useMediaQuery } from '../hooks/mediaQuery';
 import { useQueryParam } from '../hooks/navigation';
+import { isTyping } from '../newTask';
 import { runsOn } from '../localModels';
 import { useNow } from '../time';
 import { t } from '../i18n';
@@ -100,6 +101,24 @@ export function HomePage({
       onExpand={() => setExpanded(run.id)}
     />
   );
+
+  // J and K go down and up the runs, as in a review; Enter opens the one with the focus.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const step = { j: 1, k: -1 }[e.key.toLowerCase()];
+      if (!step || e.altKey || e.ctrlKey || e.metaKey || isTyping(e.target)) return;
+      if (document.querySelector('dialog[open]')) return;
+      const titles = [...document.querySelectorAll<HTMLElement>('.home .home-row-title')];
+      const row = document.activeElement?.closest('.home-row');
+      const at = titles.findIndex((title) => row?.contains(title));
+      const next = titles[at < 0 ? 0 : at + step];
+      if (!next) return;
+      e.preventDefault();
+      next.focus();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const live = useMemo(() => liveRuns(scoped), [scoped]);
 

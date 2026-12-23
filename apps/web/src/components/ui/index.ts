@@ -1,3 +1,4 @@
+export { ColumnResizer } from './ColumnResizer';
 export { Disclosure, type DisclosureProps } from './Disclosure';
 export { HelpHint, type HelpHintProps } from './HelpHint';
 export { MoreMenu, type MoreMenuItem, type MoreMenuProps } from './MoreMenu';
