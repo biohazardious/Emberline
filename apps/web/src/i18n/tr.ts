@@ -1467,8 +1467,13 @@ const tr: Catalog = {
   'Last 24 hours': 'Son 24 saat',
   'Weekly token usage': 'Haftalık token kullanımı',
   'Last 7 days': 'Son 7 gün',
-  'Antigravity does not expose a live usage figure; when a run hits a limit, its reset time appears above.':
-    'Antigravity canlı kullanım bilgisi vermez; bir çalıştırma limite ulaşınca sıfırlanma zamanı yukarıda görünür.',
+  'Antigravity shows its limits here once you are signed in with agy 1.5.22 or later. Update it under Settings → Agents.':
+    "Antigravity, agy 1.5.22 ya da sonraki bir sürümle oturum açtığınızda limitlerini burada gösterir. Güncellemek için Ayarlar → Ajanlar'ı açın.",
+  'Antigravity, reported {dateTimeShort}.': 'Antigravity, {dateTimeShort} itibarıyla.',
+  '{group}, 5 hours': '{group}, 5 saat',
+  '{group}, 7 days': '{group}, 7 gün',
+  'Tokens: {day} in 24 hours, {week} in 7 days': 'Token: 24 saatte {day}, 7 günde {week}',
+  'Or in an Emberline terminal:': 'Ya da bir Emberline terminalinde:',
   Unconfigured: 'Yapılandırılmamış',
   'Active: {activeCount}': 'Etkin: {activeCount}',
   'Done: {doneCount}': 'Biten: {doneCount}',
@@ -2020,7 +2025,7 @@ const tr: Catalog = {
     'Google, Antigravity tüketici oturumunun (Google AI Pro/Ultra) Emberline gibi üçüncü taraf araçlarda kullanılmasını desteklemiyor ve bu nedenle hesapları askıya aldı. Bu riski kendi hesabım için kabul ediyorum.',
   'Opening terminal…': 'Terminal açılıyor…',
   'Sign in again': 'Yeniden oturum aç',
-  'Copy {makeLoginCmd}': 'Kopyala: {makeLoginCmd}',
+  'Copy {command}': 'Kopyala: {command}',
   '{label} API key': '{label} API anahtarı',
   'Anthropic API key, if you do not want to use your sign-in':
     'Oturumunuzu kullanmak istemiyorsanız Anthropic API anahtarı',

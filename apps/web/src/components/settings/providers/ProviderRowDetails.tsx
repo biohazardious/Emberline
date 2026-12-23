@@ -23,13 +23,6 @@ import { OAUTH_LOGIN_PROVIDERS } from '../settingsMeta';
 import type { SettingsForm } from '../useSettingsForm';
 import { t, tx } from '../../../i18n';
 
-export const MAKE_LOGIN_CMD: Partial<Record<AgentId, string>> = {
-  antigravity: 'make agy-login',
-  claude: 'make claude-login',
-  codex: 'make codex-login',
-  copilot: 'make copilot-login',
-};
-
 /** A key is sent once, by its own button, and never shown again. */
 function ApiKeyField({
   label,
@@ -111,7 +104,8 @@ export function ProviderRowDetails({
         ? Boolean(settings.openaiKeyConfigured)
         : false;
   const isAuthReady = Boolean(authStatus?.authenticated || isKeyConfigured);
-  const makeLoginCmd = MAKE_LOGIN_CMD[providerId];
+  // The CLI's own command: it works in any Emberline terminal, however Emberline was installed.
+  const loginCmd = supportsOAuthLogin ? authStatus?.loginCommandHint : undefined;
 
   const [removingKey, setRemovingKey] = useState(false);
   const [copiedCmd, setCopiedCmd] = useState(false);
@@ -128,9 +122,9 @@ export function ProviderRowDetails({
     }
   };
 
-  const handleCopyMakeCmd = () => {
-    if (!makeLoginCmd) return;
-    void navigator.clipboard?.writeText(makeLoginCmd);
+  const handleCopyLoginCmd = () => {
+    if (!loginCmd) return;
+    void navigator.clipboard?.writeText(loginCmd);
     setCopiedCmd(true);
   };
 
@@ -208,14 +202,15 @@ export function ProviderRowDetails({
                 </>
               )}
             </button>
-            {makeLoginCmd && (
+            {loginCmd && (
               <span className="provider-cmd-pill">
-                <code className="mono">{makeLoginCmd}</code>
+                <span className="muted">{t('Or in an Emberline terminal:')}</span>
+                <code className="mono">{loginCmd}</code>
                 <button
                   type="button"
                   className="btn btn-sm btn-ghost"
-                  onClick={handleCopyMakeCmd}
-                  aria-label={t('Copy {makeLoginCmd}', { makeLoginCmd })}
+                  onClick={handleCopyLoginCmd}
+                  aria-label={t('Copy {command}', { command: loginCmd })}
                 >
                   {copiedCmd ? ico(Check) : ico(Copy)} {copiedCmd ? t('Copied') : t('Copy command')}
                 </button>

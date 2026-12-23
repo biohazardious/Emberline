@@ -25,6 +25,19 @@ export const ProviderTokenTelemetry = z.object({
 });
 export type ProviderTokenTelemetry = z.infer<typeof ProviderTokenTelemetry>;
 
+/** Antigravity's limits: each group of models shares a 5-hour and a weekly one; null where agy names none. */
+export const AntigravityQuota = z.object({
+  groups: z.array(
+    z.object({
+      name: z.string(),
+      fiveHour: ClaudeUsageWindow.nullable(),
+      sevenDay: ClaudeUsageWindow.nullable(),
+    }),
+  ),
+  updatedAt: z.string(),
+});
+export type AntigravityQuota = z.infer<typeof AntigravityQuota>;
+
 export const ClaudeUsageTelemetry = z.object({
   available: z.boolean(),
   authenticated: z.boolean(),
@@ -46,6 +59,8 @@ export const ClaudeUsageTelemetry = z.object({
   dailyTokens: ClaudeTokenBucket,
   weeklyTokens: ClaudeTokenBucket,
   providerTokens: z.record(z.string(), ProviderTokenTelemetry).optional(),
+  /** Null while Antigravity is off, signed out, or its agy cannot say (before 1.5.22). */
+  antigravityQuota: AntigravityQuota.nullable().optional(),
   /** When Claude Code last reported fiveHour/sevenDay/extraUsage to its status line; null before any report. */
   limitsUpdatedAt: z.string().nullable().optional(),
   updatedAt: z.string(),

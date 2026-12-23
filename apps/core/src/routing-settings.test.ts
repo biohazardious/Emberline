@@ -638,6 +638,8 @@ describe('a route model the agent lacks, over HTTP', () => {
 describe('Antigravity sign-in detection', () => {
   const wrapper = fileURLToPath(new URL('../../../packages/hook/wrappers/agy', import.meta.url));
   const OAUTH = '.gemini/antigravity-cli/antigravity-oauth-token';
+  const UNIFIED = '.gemini/antigravity-cli/antigravity-oauth-token-unified';
+  const SESSION = '.gemini/antigravity-cli/antigravity-oauth-token-unified-session';
   const PLUGIN = '.config/antigravity/plugin-secrets.json';
   const JETSKI = '.gemini/antigravity-cli/jetski_state.pbtxt';
 
@@ -675,6 +677,14 @@ describe('Antigravity sign-in detection', () => {
 
   it.each<{ name: string; files: Record<string, string>; signedIn: boolean }>([
     { name: 'the oauth token', files: { [OAUTH]: 'ya29.token' }, signedIn: true },
+    {
+      name: 'the token file of newer agy versions (seen in 1.6.2)',
+      files: { [UNIFIED]: 'x', [SESSION]: '' },
+      signedIn: true,
+    },
+    { name: 'an empty newer token file', files: { [UNIFIED]: '' }, signedIn: false },
+    { name: 'the session marker alone', files: { [SESSION]: 'x' }, signedIn: false },
+    { name: 'a leftover temporary token file', files: { [`${UNIFIED}.tmp`]: 'x' }, signedIn: false },
     { name: 'plugin-secrets.json', files: { [PLUGIN]: '{"token":"x"}' }, signedIn: true },
     { name: 'a short token', files: { [OAUTH]: 'x' }, signedIn: true },
     { name: 'an empty oauth token file', files: { [OAUTH]: '' }, signedIn: false },

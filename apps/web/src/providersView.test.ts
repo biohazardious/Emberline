@@ -92,7 +92,7 @@ function makeSettings(overrides: Partial<FactorySettings> = {}): FactorySettings
     method,
     label,
     cliInstalled,
-    loginCommandHint: 'login',
+    loginCommandHint: 'claude login',
   });
   return FactorySettings.parse({
     enabledProviders: ['claude', 'antigravity', 'codex'],
@@ -381,7 +381,7 @@ describe('Settings: agents, agent per persona and project SDKs (AC-6.2, AC-6.3, 
 
     const claudeRow = container.querySelector<HTMLElement>('[data-provider-row="claude"]')!;
     await click(claudeRow.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')!);
-    expect(claudeRow.textContent).toContain('make claude-login');
+    expect(claudeRow.textContent).toContain('Or in an Emberline terminal:claude login');
     expect(claudeRow.textContent).toContain('/opt/ai-tools/bin/claude');
     const key = claudeRow.querySelector<HTMLInputElement>('input[type="password"]')!;
     await typeInto(key, 'sk-ant-test-999');

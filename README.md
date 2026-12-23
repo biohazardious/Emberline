@@ -69,7 +69,7 @@ make logs                # the first start prints a one-time setup token
 
 Open `http://127.0.0.1:7420`, enter the setup token and choose the admin password. **Home** then leads you through three steps, and remembers where you were:
 
-1. **Install a CLI** under **Settings → Agents**. It goes into a persistent volume in the runner, so it survives image updates and can be updated from the same page. **Sign in** once with your own account, on the same page, which opens a terminal in the runner, or run the CLI's login from a shell (`make claude-login`, `make codex-login`, `make agy-login`, `make copilot-login` when built from source). Credentials stay in the runner's home volume. API keys, if you prefer them, can be set there instead. To use only models of your own, add your server under **Settings → Local models**; no login is needed.
+1. **Install a CLI** under **Settings → Agents**. It goes into a persistent volume in the runner, so it survives image updates and can be updated from the same page. **Sign in** once with your own account, on the same page, which opens a terminal in the runner, or run the CLI's own login in an Emberline terminal (`claude login`, `codex login --device-auth`, `agy login`, `copilot login --device-code`; from a source checkout also `make claude-login` and the like). Credentials stay in the runner's home volume. API keys, if you prefer them, can be set there instead. To use only models of your own, add your server under **Settings → Local models**; no login is needed.
 2. **Add a project:** a new idea, a Git URL or a folder.
 3. **Start the first task.**
 

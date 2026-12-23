@@ -22,6 +22,15 @@ if [ ! -x "$AGY_BIN" ]; then
 fi
 
 if [ "$1" = "login" ] || [ "$1" = "auth" ] || [ "$#" -eq 0 ]; then
+  # `agy login` came with 1.5.28; an older agy signs in from its own screen. --no-browser: the
+  # runner has no browser, so agy prints the address and takes the code.
+  VERSION="$("$AGY_BIN" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)"
+  if [ "$1" = "login" ] && [ -n "$VERSION" ] &&
+    [ "$(printf '%s\n' 1.5.28 "$VERSION" | sort -V | head -n 1)" = "1.5.28" ]; then
+    shift
+    [ "$#" -gt 0 ] || set -- --no-browser
+    exec "$AGY_BIN" login "$@"
+  fi
   echo "🚀 Google Antigravity CLI (agy) — Interactive Google Account OAuth"
   exec "$AGY_BIN"
 fi
@@ -60,11 +69,22 @@ if [ "${EMBERLINE_AUTO_APPROVE:-0}" = "1" ]; then
   SKIP_APPROVALS=("--dangerously-skip-permissions")
 fi
 
-# agy's sign-in: either file, non-empty. Core's Settings card reads the same two files the same way
-# (factory/settings.ts), so it never says signed in while runs exit 41. The home is the runner's;
-# tests point it elsewhere with the variable core reads it from.
+# agy's sign-in: one of its files, non-empty. Core's Settings card reads the same files the same way
+# (hasNonEmptyAntigravitySecrets in factory/settings.ts), so it never says signed in while runs exit
+# 41. The token file's name depends on agy's version (`…-token`, `…-token-unified`); `-session` is a
+# marker beside it, and a name with a dot is a temporary or lock file. The home is the runner's; tests
+# point it elsewhere with the variable core reads it from.
 RUNNER_HOME="${EMBERLINE_RUNNER_HOME:-/home/node}"
-if [ -s "${RUNNER_HOME}/.gemini/antigravity-cli/antigravity-oauth-token" ] || [ -s "${RUNNER_HOME}/.config/antigravity/plugin-secrets.json" ]; then
+signed_in() {
+  local file name
+  for file in "${RUNNER_HOME}/.gemini/antigravity-cli/antigravity-oauth-token"*; do
+    name="${file##*/}"
+    case "$name" in *-session | *.*) continue ;; esac
+    [ -s "$file" ] && return 0
+  done
+  [ -s "${RUNNER_HOME}/.config/antigravity/plugin-secrets.json" ]
+}
+if signed_in; then
   if [ -n "$PROMPT" ]; then
     "$AGY_BIN" "${SKIP_APPROVALS[@]}" --output-format stream-json ${CONTINUE_FLAG} "${ARGS[@]}" -p "$PROMPT" 2>&1 | node "$STREAM_PARSER"
     exit $?
@@ -73,6 +93,6 @@ if [ -s "${RUNNER_HOME}/.gemini/antigravity-cli/antigravity-oauth-token" ] || [ 
   fi
 else
   echo "❌ Google Antigravity CLI (agy) is not signed in yet." >&2
-  echo "👉 Go to Settings & Keys -> Google Antigravity -> click Console Login, select 1. Google OAuth, and paste the authorization code." >&2
+  echo "👉 In Emberline, open Settings -> Agents -> Antigravity and press Sign in, or run 'agy login' in an Emberline terminal." >&2
   exit 41
 fi

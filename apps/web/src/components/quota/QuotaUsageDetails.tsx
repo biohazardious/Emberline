@@ -1,7 +1,9 @@
 import type {
   AgentId,
+  AntigravityQuota,
   ClaudeTokenBucket,
   ClaudeUsageTelemetry,
+  ClaudeUsageWindow,
   ProviderRegistryEntry,
 } from '@emberline/protocol';
 import { Calendar, ChartColumn, Clock, CreditCard, Timer, Zap } from 'lucide-react';
@@ -162,6 +164,59 @@ function TokenBucketCard({
   );
 }
 
+/** Whole percent used, or null when agy did not say. */
+export const usedPercent = (w: ClaudeUsageWindow | null | undefined): number | null =>
+  w ? Math.min(100, Math.max(0, Math.round(w.utilizationPercent))) : null;
+
+function AntigravityLimits({ quota, now }: { quota: AntigravityQuota | null; now: number }) {
+  if (!quota) {
+    return (
+      <p className="muted quota-details-note">
+        {t(
+          'Antigravity shows its limits here once you are signed in with agy 1.5.22 or later. Update it under Settings → Agents.',
+        )}
+      </p>
+    );
+  }
+  return (
+    <>
+      <p className="muted quota-details-note">
+        {t('Antigravity, reported {dateTimeShort}.', { dateTimeShort: dateTimeShort(quota.updatedAt) })}
+      </p>
+      {quota.groups.map((group) => {
+        const five = usedPercent(group.fiveHour);
+        const seven = usedPercent(group.sevenDay);
+        return (
+          <div key={group.name} className="quota-gauges">
+            {five !== null && (
+              <LimitGauge
+                icon={<Timer className="icon" aria-hidden="true" />}
+                title={t('{group}, 5 hours', { group: group.name })}
+                percent={five}
+                remaining={t('{value}% remaining in 5h window', { value: 100 - five })}
+                resetsAt={group.fiveHour?.resetsAt ?? null}
+                resetLabel={clockShort}
+                now={now}
+              />
+            )}
+            {seven !== null && (
+              <LimitGauge
+                icon={<Calendar className="icon" aria-hidden="true" />}
+                title={t('{group}, 7 days', { group: group.name })}
+                percent={seven}
+                remaining={t('{value}% remaining this week', { value: 100 - seven })}
+                resetsAt={group.sevenDay?.resetsAt ?? null}
+                resetLabel={dateTimeShort}
+                now={now}
+              />
+            )}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
 export function QuotaUsageDetails({
   usage,
   fivePct,
@@ -305,11 +360,7 @@ export function QuotaUsageDetails({
             </div>
 
             {providerTelemetry.some((p) => p.providerId === 'antigravity') && (
-              <p className="muted quota-details-note">
-                {t(
-                  'Antigravity does not expose a live usage figure; when a run hits a limit, its reset time appears above.',
-                )}
-              </p>
+              <AntigravityLimits quota={usage.antigravityQuota ?? null} now={now} />
             )}
           </>
         )}
@@ -328,6 +379,14 @@ export function QuotaUsageDetails({
                   </span>
                 </div>
                 <span className="muted quota-bucket-sub">{p.authLabel}</span>
+                {p.providerId === 'antigravity' && usage?.providerTokens?.antigravity && (
+                  <span className="muted quota-bucket-sub">
+                    {t('Tokens: {day} in 24 hours, {week} in 7 days', {
+                      day: formatTokensCompact(usage.providerTokens.antigravity.dailyTokens.totalTokens),
+                      week: formatTokensCompact(usage.providerTokens.antigravity.weeklyTokens.totalTokens),
+                    })}
+                  </span>
+                )}
                 <div className="muted quota-provider-counts">
                   <span>
                     {tx('Active: {activeCount}', { activeCount: <strong>{p.activeCount}</strong> })}

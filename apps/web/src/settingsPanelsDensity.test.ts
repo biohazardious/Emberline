@@ -292,6 +292,51 @@ describe('AC-6.5 Settings panels density budget (at most 60% of 0.9.3 words)', (
 });
 
 describe('Settings panels interactive actions and disclosures', () => {
+  it("shows Antigravity's limits and tokens when agy reports them", async () => {
+    const bucket = { ...claudeUsageFixture.dailyTokens, totalTokens: 1_297 };
+    installBaseRoutes({
+      'GET /api/factory/claude-usage': () => ({
+        ...claudeUsageFixture,
+        providerTokens: {
+          antigravity: { hourlyTokens: bucket, dailyTokens: bucket, weeklyTokens: bucket },
+        },
+        antigravityQuota: {
+          groups: [
+            {
+              name: 'Gemini Models',
+              fiveHour: { utilizationPercent: 3, resetsAt: null, severity: 'normal' },
+              sevenDay: { utilizationPercent: 61, resetsAt: null, severity: 'normal' },
+            },
+            {
+              name: 'Claude and GPT models',
+              fiveHour: null,
+              sevenDay: { utilizationPercent: 12, resetsAt: null, severity: 'normal' },
+            },
+          ],
+          updatedAt: '2026-11-16T01:30:00.000Z',
+        },
+      }),
+    });
+    const view = await renderDom(createElement(QuotaPanel));
+    await waitFor(() => expect(view.container.textContent).toContain('7 days 61%'));
+    expect(view.container.textContent).toContain('5 hours 3%');
+    expect(view.container.textContent).not.toContain('Unknown');
+    await click(getButton('Usage details', view.container));
+    const text = view.container.textContent;
+    expect(text).toContain('Gemini Models, 7 days');
+    expect(text).toContain('Claude and GPT models, 7 days');
+    // A limit agy does not name is left out, not shown as 0%.
+    expect(text).not.toContain('Claude and GPT models, 5 hours');
+    expect(text).toContain('Tokens: 1.3K in 24 hours, 1.3K in 7 days');
+  });
+
+  it('says what Antigravity needs while it reports no limits', async () => {
+    const view = await renderDom(createElement(QuotaPanel));
+    await waitFor(() => expect(view.container.textContent).toContain('Unknown'));
+    await click(getButton('Usage details', view.container));
+    expect(view.container.textContent).toContain('agy 1.5.22 or later');
+  });
+
   it('resumes a paused lane, updates parallel runs, and expands Usage details in QuotaPanel', async () => {
     const resumedCalls: unknown[] = [];
     const concurrencyCalls: unknown[] = [];

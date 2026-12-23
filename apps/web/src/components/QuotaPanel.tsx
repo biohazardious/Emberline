@@ -1,6 +1,7 @@
 import {
   type AgentId,
   type ClaudeUsageTelemetry,
+  type ClaudeUsageWindow,
   type FactorySettings,
   MAX_CONCURRENCY,
   PROVIDER_REGISTRY,
@@ -22,12 +23,48 @@ import {
   type ProviderTelemetryItem,
   QuotaMeterBar,
   QuotaUsageDetails,
+  usedPercent,
 } from './quota/QuotaUsageDetails';
 import './settings/settings-panels.css';
 import { HelpHint } from './ui/HelpHint';
 import { t, tServer } from '../i18n';
 
 export { formatClaudePlanLabel, formatTokensCompact };
+
+function LaneMeter({
+  fiveHour,
+  sevenDay,
+  now,
+}: {
+  fiveHour: ClaudeUsageWindow | null;
+  sevenDay: ClaudeUsageWindow | null;
+  now: number;
+}) {
+  const fivePct = usedPercent(fiveHour) ?? 0;
+  const sevenPct = usedPercent(sevenDay) ?? 0;
+  return (
+    <span className="quota-lane-meter">
+      <QuotaMeterBar percent={fivePct} />
+      <span>
+        {fiveHour
+          ? fiveHour.resetsAt
+            ? t('5 hours {fivePct}%, {resetText}', { fivePct, resetText: resetText(fiveHour.resetsAt, now) })
+            : t('5 hours {fivePct}%', { fivePct })
+          : t('5 hours —')}
+      </span>
+      <span className="muted">
+        {sevenDay
+          ? sevenDay.resetsAt
+            ? t('7 days {sevenPct}%, {resetText}', {
+                sevenPct,
+                resetText: resetText(sevenDay.resetsAt, now),
+              })
+            : t('7 days {sevenPct}%', { sevenPct })
+          : t('7 days —')}
+      </span>
+    </span>
+  );
+}
 
 export function QuotaPanel({ compact = false }: { compact?: boolean }) {
   const { scheduler, setScheduler } = useScheduler();
@@ -145,12 +182,24 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
   const lanes = providerTelemetry.map((p) => {
     const matching = windows.find((w) => w.agent === p.providerId);
     if (matching) coveredWindowIds.add(matching.id);
-    const hasMeter = p.providerId === 'claude' && Boolean(usage?.fiveHour || usage?.sevenDay);
+    // Antigravity's own models lead its list of groups; the details show every group.
+    const windowsOf =
+      p.providerId === 'claude'
+        ? usage
+        : p.providerId === 'antigravity'
+          ? usage?.antigravityQuota?.groups[0]
+          : undefined;
+    const meter =
+      windowsOf?.fiveHour || windowsOf?.sevenDay
+        ? { fiveHour: windowsOf.fiveHour, sevenDay: windowsOf.sevenDay }
+        : null;
     const isKnownAvailable =
       !matching &&
       (p.providerId === 'claude'
-        ? Boolean(usage?.authenticated || hasMeter)
-        : p.providerId !== 'antigravity' && p.authenticated);
+        ? Boolean(usage?.authenticated || meter)
+        : p.providerId === 'antigravity'
+          ? Boolean(meter)
+          : p.authenticated);
     const stateKind: 'paused' | 'ok' | 'unknown' = matching ? 'paused' : isKnownAvailable ? 'ok' : 'unknown';
     const stateText = matching
       ? t('Paused until {clockShort}', { clockShort: clockShort(matching.resetsAt ?? matching.resumeAt) })
@@ -160,7 +209,7 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
     return {
       provider: p,
       window: matching ?? null,
-      hasMeter,
+      meter,
       stateKind,
       stateText,
     };
@@ -251,7 +300,7 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
       </header>
 
       <ul className="quota-lane-list" aria-label={t('Agents')}>
-        {lanes.map(({ provider: p, window: laneWindow, hasMeter, stateKind, stateText }) => (
+        {lanes.map(({ provider: p, window: laneWindow, meter, stateKind, stateText }) => (
           <li key={p.providerId} className="quota-lane-row">
             <div className="quota-lane-identity">
               <ProviderMark id={p.entry.id} />
@@ -261,33 +310,9 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
             <div className="quota-lane-metrics">
               <span className={`badge quota-state-${stateKind}`}>{stateText}</span>
 
-              {hasMeter && usage && (
-                <span className="quota-lane-meter">
-                  <QuotaMeterBar percent={fivePct} />
-                  <span>
-                    {usage.fiveHour
-                      ? usage.fiveHour.resetsAt
-                        ? t('5 hours {fivePct}%, {resetText}', {
-                            fivePct,
-                            resetText: resetText(usage.fiveHour.resetsAt, now),
-                          })
-                        : t('5 hours {fivePct}%', { fivePct })
-                      : t('5 hours —')}
-                  </span>
-                  <span className="muted">
-                    {usage.sevenDay
-                      ? usage.sevenDay.resetsAt
-                        ? t('7 days {sevenPct}%, {resetText}', {
-                            sevenPct,
-                            resetText: resetText(usage.sevenDay.resetsAt, now),
-                          })
-                        : t('7 days {sevenPct}%', { sevenPct })
-                      : t('7 days —')}
-                  </span>
-                </span>
-              )}
+              {meter && <LaneMeter {...meter} now={now} />}
 
-              {!hasMeter && laneWindow && (
+              {!meter && laneWindow && (
                 <span className="muted">
                   {t('Resets in {countdown}', { countdown: formatCountdown(laneWindow.resumeAt, now) })}
                 </span>

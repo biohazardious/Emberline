@@ -115,6 +115,8 @@ import {
   runnerBrowserDaemon,
   withRunActivity,
 } from '../factory/browser-daemon.js';
+import { hasNonEmptyAntigravitySecrets } from '../factory/settings.js';
+import { AntigravityQuotaReader } from '../usage/antigravity-quota.js';
 import { claudeUsageTelemetry, RUNNER_HOME } from '../usage/claude-usage.js';
 import { type BrowserTabOptions, ProjectBrowserTabs } from '../factory/project-browser-tabs.js';
 import {
@@ -1302,9 +1304,9 @@ export function registerProjectRoutes(
           'Follow the Anthropic OAuth URL in the terminal to sign in with your Claude subscription.',
       },
       antigravity: {
-        cmd: 'agy',
+        cmd: 'agy login',
         instructions:
-          'Select "1. Google OAuth" in the Antigravity CLI, open the URL in your browser, and paste the authorization code below (no API key required).',
+          'Open the URL in your browser, sign in with your Google account, and paste the code it shows into the terminal. If the CLI asks how to sign in first, choose Google OAuth.',
       },
       // Device code flows: the browser flows wait for a redirect to localhost, which is the runner
       // container, not the machine the browser runs on.
@@ -1367,11 +1369,28 @@ export function registerProjectRoutes(
     };
   });
 
+  const antigravityQuota = new AntigravityQuotaReader({
+    client: () =>
+      ptyd.status === 'connected' &&
+      ptyd.available &&
+      getFactorySettings(db).enabledProviders.includes('antigravity') &&
+      hasNonEmptyAntigravitySecrets(RUNNER_HOME)
+        ? ptyd.get()
+        : null,
+    runnerHome: RUNNER_HOME,
+    toolsDir: process.env.EMBERLINE_TOOLS_DIR ?? '/opt/ai-tools',
+  });
+
   app.get<{ Querystring: { refresh?: string } }>(
     '/api/factory/claude-usage',
     async (request): Promise<ClaudeUsageTelemetry> => {
       // Core reads the runner home itself (the runner-home volume, mounted read-only).
-      return claudeUsageTelemetry(RUNNER_HOME, { forceRefresh: request.query.refresh === '1' });
+      const opts = { forceRefresh: request.query.refresh === '1' };
+      const [usage, quota] = await Promise.all([
+        claudeUsageTelemetry(RUNNER_HOME, opts),
+        antigravityQuota.read(opts),
+      ]);
+      return { ...usage, antigravityQuota: quota };
     },
   );
 

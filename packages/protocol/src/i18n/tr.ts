@@ -1039,8 +1039,8 @@ const tr: Catalog = {
   'demo link expired or unknown': 'demo bağlantısının süresi dolmuş ya da bağlantı bilinmiyor',
   'Follow the Anthropic OAuth URL in the terminal to sign in with your Claude subscription.':
     'Claude aboneliğinizle oturum açmak için terminaldeki Anthropic OAuth adresini izleyin.',
-  'Select "1. Google OAuth" in the Antigravity CLI, open the URL in your browser, and paste the authorization code below (no API key required).':
-    'Antigravity CLI\'da "1. Google OAuth" seçin, adresi tarayıcınızda açın ve yetkilendirme kodunu aşağıya yapıştırın (API anahtarı gerekmez).',
+  'Open the URL in your browser, sign in with your Google account, and paste the code it shows into the terminal. If the CLI asks how to sign in first, choose Google OAuth.':
+    'Adresi tarayıcınızda açın, Google hesabınızla oturum açın ve gösterilen kodu terminale yapıştırın. CLI önce nasıl oturum açacağınızı sorarsa Google OAuth seçin.',
   'Open the URL in your browser and enter the code shown in the terminal. If OpenAI refuses the code, turn on device code sign-in for Codex in your ChatGPT security settings first.':
     'Adresi tarayıcınızda açın ve terminalde gösterilen kodu girin. OpenAI kodu reddederse önce ChatGPT güvenlik ayarlarınızda Codex için cihaz koduyla oturum açmayı etkinleştirin.',
   'Open the URL in your browser and enter the code shown in the terminal.':

@@ -1,5 +1,5 @@
 /** Factory settings, provider keys and auth detection, persona to agent/model/MCP routing. */
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import {
   AgentId,
@@ -168,9 +168,11 @@ function legacyChain(
 }
 
 /**
- * Antigravity is signed in when either of agy's sign-in files is there and not empty: exactly what
- * the agy wrapper (packages/hook/wrappers/agy, `[ -s … ]`) checks before it runs agy. Anything
- * more lenient would show a signed-in card for runs that exit 41 "not signed in".
+ * Antigravity is signed in when one of agy's sign-in files is there and not empty: exactly what
+ * the agy wrapper (packages/hook/wrappers/agy) checks before it runs agy. Anything more lenient
+ * would show a signed-in card for runs that exit 41 "not signed in". The token file's name has
+ * changed between agy versions (`antigravity-oauth-token`, then `…-unified`), so any suffix counts,
+ * except the `-session` marker beside it and temporary or lock files (`.tmp`).
  */
 export function hasNonEmptyAntigravitySecrets(home: string): boolean {
   const nonEmpty = (file: string) => {
@@ -180,9 +182,20 @@ export function hasNonEmptyAntigravitySecrets(home: string): boolean {
       return false;
     }
   };
+  const cliDir = path.join(home, '.gemini', 'antigravity-cli');
+  let names: string[] = [];
+  try {
+    names = readdirSync(cliDir);
+  } catch {
+    // no agy home yet
+  }
   return (
-    nonEmpty(path.join(home, '.gemini', 'antigravity-cli', 'antigravity-oauth-token')) ||
-    nonEmpty(path.join(home, '.config', 'antigravity', 'plugin-secrets.json'))
+    names.some(
+      (name) =>
+        /^antigravity-oauth-token[^.]*$/.test(name) &&
+        !name.endsWith('-session') &&
+        nonEmpty(path.join(cliDir, name)),
+    ) || nonEmpty(path.join(home, '.config', 'antigravity', 'plugin-secrets.json'))
   );
 }
 
@@ -294,14 +307,14 @@ function detectRunnerProviderAuth(params: {
           method: 'oauth_cli' as const,
           label: 'Google Account OAuth',
           cliInstalled: true,
-          loginCommandHint: 'agy',
+          loginCommandHint: 'agy login',
         }
       : {
           authenticated: false,
           method: 'none' as const,
           label: 'Google OAuth (No Key Needed)',
           cliInstalled: true,
-          loginCommandHint: 'agy',
+          loginCommandHint: 'agy login',
         },
     codex: codexOAuth
       ? {

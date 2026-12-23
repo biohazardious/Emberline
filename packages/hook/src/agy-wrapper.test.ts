@@ -11,7 +11,7 @@ const wrapper = fileURLToPath(new URL('../wrappers/agy', import.meta.url));
  * The wrapper on a runner home of its own (never the host's /home/node, which may be signed in),
  * with stand-ins for agy and a leftover gemini binary that record being called.
  */
-function runWrapper(signIn: Record<string, string>) {
+function runWrapper(signIn: Record<string, string>, args = ['--model', 'gemini-pro'], version = '1.6.2') {
   const dir = mkdtempSync(path.join(tmpdir(), 'agy-'));
   const home = path.join(dir, 'home');
   const tools = path.join(dir, 'tools');
@@ -27,10 +27,13 @@ function runWrapper(signIn: Record<string, string>) {
     [path.join(tools, 'bin', 'agy'), 'agy'],
     [path.join(bin, 'gemini'), 'gemini'],
   ] as const) {
-    writeFileSync(file, `#!/bin/sh\necho ${name} >> ${JSON.stringify(calls)}\n`);
+    writeFileSync(
+      file,
+      `#!/bin/sh\nif [ "$1" = --version ]; then echo ${version}; exit 0; fi\necho "${name} $*" >> ${JSON.stringify(calls)}\n`,
+    );
     chmodSync(file, 0o755);
   }
-  const res = spawnSync('bash', [wrapper, '--model', 'gemini-pro'], {
+  const res = spawnSync('bash', [wrapper, ...args], {
     env: {
       PATH: `${bin}:${process.env.PATH ?? ''}`,
       HOME: home,
@@ -58,12 +61,27 @@ describe('agy wrapper', () => {
     expect(called).toEqual([]);
   });
 
-  it.each(['.gemini/antigravity-cli/antigravity-oauth-token', '.config/antigravity/plugin-secrets.json'])(
-    'signed in through %s it runs agy, never gemini',
-    (file) => {
-      const { res, called } = runWrapper({ [file]: '{"token":"x"}' });
-      expect(res.status).toBe(0);
-      expect(called).toEqual(['agy']);
-    },
-  );
+  it.each([
+    '.gemini/antigravity-cli/antigravity-oauth-token',
+    '.gemini/antigravity-cli/antigravity-oauth-token-unified',
+    '.config/antigravity/plugin-secrets.json',
+  ])('signed in through %s it runs agy, never gemini', (file) => {
+    const { res, called } = runWrapper({ [file]: '{"token":"x"}' });
+    expect(res.status).toBe(0);
+    expect(called).toEqual(['agy --effort high']);
+  });
+
+  it.each([
+    // `agy login` came with 1.5.28; an older one signs in from its own screen.
+    { version: '1.6.2', args: ['login'], called: 'agy login --no-browser' },
+    { version: '1.5.28', args: ['login'], called: 'agy login --no-browser' },
+    { version: '1.5.9', args: ['login'], called: 'agy' },
+    { version: 'unknown', args: ['login'], called: 'agy' },
+    { version: '1.6.2', args: ['login', '--status'], called: 'agy login --status' },
+    { version: '1.6.2', args: [], called: 'agy' },
+  ])('agy $version: `agy $args` runs `$called` without a sign-in', ({ version, args, called }) => {
+    const run = runWrapper({}, args, version);
+    expect(run.res.status).toBe(0);
+    expect(run.called.map((c) => c.trim())).toEqual([called]);
+  });
 });
