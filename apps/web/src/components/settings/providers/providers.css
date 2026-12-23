@@ -332,7 +332,15 @@
 }
 
 @media (max-width: 640px) {
-  .provider-row-main,
+  .provider-row-main {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .provider-row-identity {
+    flex: 0 1 auto;
+  }
+
   .persona-route-row-main,
   .sdk-row-main {
     flex-direction: column;
@@ -340,14 +348,12 @@
     gap: 8px;
   }
 
-  .provider-row-identity,
   .persona-route-identity,
   .persona-route-summary,
   .sdk-row-identity {
     flex: 1 1 auto;
   }
 
-  .provider-row-controls,
   .persona-route-controls,
   .sdk-row-actions {
     margin-left: 0;

@@ -1,6 +1,7 @@
 import type {
   BrowserActionBody,
   BrowserConsoleEntry,
+  BrowserKeyPress,
   BrowserUrlResponse,
   BrowserViewportSnapshot,
   BuildDemoResponse,
@@ -64,6 +65,8 @@ export function LiveBrowserStudio({
   const qaCheck = useQaCheck(project.id);
 
   const inFlightRef = useRef(false);
+  const waitingKeys = useRef<BrowserKeyPress[]>([]);
+  const sendingKeys = useRef(false);
   const prevErrorCountRef = useRef(0);
 
   const fetchSnapshot = useCallback(
@@ -236,6 +239,18 @@ export function LiveBrowserStudio({
     await sendAction({ action: 'type', text, submit: submitKey });
   };
 
+  // Keys are tapped faster than the browser answers: those pressed meanwhile go together, in order.
+  const handlePressKey = async (press: BrowserKeyPress) => {
+    waitingKeys.current.push(press);
+    if (sendingKeys.current) return;
+    sendingKeys.current = true;
+    while (waitingKeys.current.length > 0) {
+      const sent = await sendAction({ action: 'key', keys: waitingKeys.current.splice(0, 50) });
+      if (!sent) waitingKeys.current = [];
+    }
+    sendingKeys.current = false;
+  };
+
   // The agent's check is watched here, so the browser is on the app's page before it starts.
   const handleRunQaBrowserCheck = async () => {
     const url = await targetBrowserUrl().catch(() => null);
@@ -353,7 +368,7 @@ export function LiveBrowserStudio({
           onTypeInputChange={setTypeInput}
           onCanvasClick={(e) => void handleCanvasClick(e)}
           onTypeSubmit={(e, submitKey) => void handleTypeSubmit(e, submitKey)}
-          onPressKey={(key) => void sendAction({ action: 'key', key })}
+          onPressKey={(press) => void handlePressKey(press)}
         />
 
         {panelOpen && (

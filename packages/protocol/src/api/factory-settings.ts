@@ -456,6 +456,15 @@ export const BrowserViewportSnapshot = z.object({
 });
 export type BrowserViewportSnapshot = z.infer<typeof BrowserViewportSnapshot>;
 
+/** One key, by its DOM name (`Delete`, `ArrowUp`) or its character, with the modifiers held down for it. */
+export const BrowserKeyPress = z.object({
+  key: z.string().min(1).max(20),
+  ctrl: z.boolean().optional(),
+  alt: z.boolean().optional(),
+  shift: z.boolean().optional(),
+});
+export type BrowserKeyPress = z.infer<typeof BrowserKeyPress>;
+
 export const BrowserActionBody = z.object({
   action: z.enum([
     'navigate',
@@ -481,6 +490,8 @@ export const BrowserActionBody = z.object({
   text: z.string().optional(),
   submit: z.boolean().optional(),
   key: z.string().optional(),
+  /** Several key presses in order, in place of `key`. */
+  keys: z.array(BrowserKeyPress).max(50).optional(),
   targetId: z.string().optional(),
 });
 export type BrowserActionBody = z.input<typeof BrowserActionBody>;

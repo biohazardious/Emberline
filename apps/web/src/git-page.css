@@ -1,5 +1,6 @@
 /* The Git page: what is specific to it. Everything else uses the shared tokens and classes. */
 .git-page {
+  flex: 1 0 auto;
   display: grid;
   gap: 16px;
   align-content: start;

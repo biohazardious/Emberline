@@ -1,19 +1,5 @@
 /* How the pages adapt to narrower screens. */
 
-.code-explorer-page {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  flex: 1;
-  min-height: calc(100dvh - 84px);
-}
-
-@media (max-width: 820px) {
-  .code-explorer-page {
-    min-height: 640px;
-  }
-}
-
 @media (max-width: 640px) {
   .content {
     padding: 16px;

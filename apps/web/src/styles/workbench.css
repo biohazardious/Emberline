@@ -33,26 +33,6 @@
   flex-direction: column;
 }
 
-/* Two-column workbenches stack on narrow screens. */
-.code-explorer-grid {
-  grid-template-columns: 320px minmax(0, 1fr);
-}
-
-.browser-studio-grid {
-  grid-template-columns: minmax(0, 1fr) 330px;
-}
-
-@media (max-width: 820px) {
-  .code-explorer-grid {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(160px, 30%) minmax(0, 1fr);
-  }
-
-  .browser-studio-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 /*
  * Items of a wrapping flex row (written inline across the components) never get wider than the
  * row: one with long content shrinks and wraps inside instead of pushing the page sideways.

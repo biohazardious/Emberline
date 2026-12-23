@@ -342,6 +342,16 @@ await scenario(
     };
     await page.goto(`${own}/code`);
     const file = page.getByText('CLAUDE.md', { exact: true }).first();
+    await file.waitFor();
+    // The list scrolls with the page, not inside a small box of its own.
+    const cut = await page.locator('.code-tree-list').evaluate((tree) => {
+      const boxes = [];
+      for (let el = tree; el && el.tagName !== 'MAIN'; el = el.parentElement)
+        if (el.scrollHeight > el.clientHeight + 1 && getComputedStyle(el).overflowY !== 'visible')
+          boxes.push(`${el.className}: ${el.clientHeight} of ${el.scrollHeight}px`);
+      return boxes;
+    });
+    assert.deepEqual(cut, [], 'the file list is cut off');
     await file.click();
     await inView(page.getByRole('button', { name: 'Files', exact: true }));
     await page.locator('.monaco-editor').first().waitFor();
@@ -428,6 +438,29 @@ await scenario(
     assert.equal(squeezed, 0, 'items of the menu overlap');
     // A tap has to reach the last item too.
     await menu.getByRole('menuitem').last().click({ trial: true });
+  },
+  { context: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+);
+
+await scenario(
+  'phone: the browser keyboard fits the screen and lies right under the text field',
+  async (page) => {
+    await page.goto(`${origin(page)}/projects/${project.id}/code?view=browser`);
+    await page.getByRole('button', { name: 'Send keys' }).tap();
+    const keyboard = page.getByRole('group', { name: 'Keyboard' });
+    await keyboard.getByRole('button', { name: 'Del', exact: true }).waitFor();
+    const keys = await keyboard.getByRole('button').evaluateAll((all) =>
+      all.map((key) => {
+        const { left, right, height } = key.getBoundingClientRect();
+        return { left, right, height, cut: key.scrollWidth > key.clientWidth };
+      }),
+    );
+    for (const key of keys)
+      assert.ok(key.left >= 0 && key.right <= 390 && key.height >= 36 && !key.cut, JSON.stringify(key));
+    const send = await page.getByRole('button', { name: 'Send text', exact: true }).boundingBox();
+    const top = (await keyboard.boundingBox()).y;
+    assert.ok(top - (send.y + send.height) < 24, 'there is a gap above the keyboard');
+    await fitsWidth(page, 'the browser keyboard');
   },
   { context: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
 );

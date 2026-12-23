@@ -22,6 +22,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - A QA check ends with a result. One that passed is Done. One that found problems lists them and offers **Fix the problems**, and one that could not test the app says why.
 - **Settings → Usage limits** shows Antigravity's 5-hour and weekly limits, for Gemini and for its other models, and the tokens it used. It needs `agy` 1.5.22 or later.
 - Antigravity can run on a Gemini API key. Save it under **Settings → Agents → Antigravity** and choose **API key** as the sign-in method of a persona under **Agent per persona**. Google bills it per token, and it offers Gemini models only. The Google sign-in stays the default, also when a key is already saved for Aider.
+- **Code → Browser → Send keys** has a small keyboard with Del, Home, End, the arrows, Shift, Ctrl and Alt. Shift, Ctrl and Alt stay down for the next key, so Ctrl and then A selects everything.
 - `EMBERLINE_INSTANCE_NAME` gives an install a short name, such as `Test`, shown beside the logo, on the sign-in page, on a phone's bottom bar and in the browser tab. Two installs on one address no longer sign each other out when one of them has a name.
 
 ### Changed
@@ -50,6 +51,9 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **While you were away** left out runs that were cleaned up before you came back. It counts them now, and says how many are no longer listed.
 - A task that Claude finished and Emberline merged by itself was listed as "Stopped", so **While you were away** and **Home** did not say that it was merged.
 - A QA check that found nothing to change was held as "Finished without changes".
+- On a phone, the list under **Code → Files** was squeezed into a small box. It now has its full length, with rows that are easy to tap. On a computer, a long list scrolls inside the window beside the open file.
+- **Send keys** had no Del key, and typing `Del` wrote the word into the page. A full stop sent as a key deleted text instead of being typed.
+- Several places had large gaps or squeezed text, mostly on a phone: the browser's **Send keys** and side panel, project settings, the agents under **Settings → Agents**, and the changed files of a worktree. A run with a long title and an open question left its activity and its terminal only a few lines; now the page scrolls.
 - Files the agent of a QA check had changed went into the project without a word: by themselves when the check passed, and after "There is nothing to merge" when you marked its task done. Emberline now names them and merges them only when you say so, on the run's page, on the board and under **Code**. A fix you asked for with **Fix the problems** is still merged like other work.
 - **Home** says how a held QA check ended, such as "The app was not tested", instead of only that it was checked, and its button says **Decide** when there is no problem to fix.
 - Two visitors finishing the first setup at the same moment could both set the password; now only the first one does. The others are taken to the sign-in page.

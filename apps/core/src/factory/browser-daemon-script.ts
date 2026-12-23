@@ -7,7 +7,7 @@
 import path from 'node:path';
 import { PLAYTEST_HELD_MESSAGE } from '@emberline/protocol';
 
-export const BROWSER_DAEMON_VERSION = '1.7.0';
+export const BROWSER_DAEMON_VERSION = '1.8.0';
 
 /** Where the runner image keeps the daemon's script and the hook (root's, 0644). */
 export const RUNNER_BROWSER_FILES_DIR = '/opt/emberline/browser';
@@ -721,15 +721,62 @@ async function withCdpPage(tab, fn) {
 const KEY_MAP = {
   Enter: { key: 'Enter', code: 'Enter', keyCode: 13, text: '\\r' },
   Space: { key: ' ', code: 'Space', keyCode: 32, text: ' ' },
-  ' ': { key: ' ', code: 'Space', keyCode: 32, text: ' ' },
   Escape: { key: 'Escape', code: 'Escape', keyCode: 27 },
   Backspace: { key: 'Backspace', code: 'Backspace', keyCode: 8 },
   Tab: { key: 'Tab', code: 'Tab', keyCode: 9 },
-  ArrowUp: { key: 'ArrowUp', code: 'ArrowUp', keyCode: 38 },
-  ArrowDown: { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40 },
+  PageUp: { key: 'PageUp', code: 'PageUp', keyCode: 33 },
+  PageDown: { key: 'PageDown', code: 'PageDown', keyCode: 34 },
+  End: { key: 'End', code: 'End', keyCode: 35 },
+  Home: { key: 'Home', code: 'Home', keyCode: 36 },
   ArrowLeft: { key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37 },
+  ArrowUp: { key: 'ArrowUp', code: 'ArrowUp', keyCode: 38 },
   ArrowRight: { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39 },
+  ArrowDown: { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40 },
+  Insert: { key: 'Insert', code: 'Insert', keyCode: 45 },
+  Delete: { key: 'Delete', code: 'Delete', keyCode: 46 },
 };
+for (let n = 1; n <= 12; n++) KEY_MAP['F' + n] = { key: 'F' + n, code: 'F' + n, keyCode: 111 + n };
+
+/** The keys of a US keyboard that type a sign: [plain, with Shift, code, keyCode]. */
+const SIGN_KEYS = [
+  ...[...')!@#$%^&*('].map((shifted, n) => [String(n), shifted, 'Digit' + n, 48 + n]),
+  [';', ':', 'Semicolon', 186],
+  ['=', '+', 'Equal', 187],
+  [',', '<', 'Comma', 188],
+  ['-', '_', 'Minus', 189],
+  ['.', '>', 'Period', 190],
+  ['/', '?', 'Slash', 191],
+  ['\`', '~', 'Backquote', 192],
+  ['[', '{', 'BracketLeft', 219],
+  ['\\\\', '|', 'Backslash', 220],
+  [']', '}', 'BracketRight', 221],
+  ["'", '"', 'Quote', 222],
+];
+
+const MODIFIER_KEYS = [
+  { name: 'ctrl', bit: 2, key: 'Control', code: 'ControlLeft', keyCode: 17 },
+  { name: 'alt', bit: 1, key: 'Alt', code: 'AltLeft', keyCode: 18 },
+  { name: 'shift', bit: 8, key: 'Shift', code: 'ShiftLeft', keyCode: 16 },
+];
+
+/**
+ * What CDP needs to press a key given by its DOM name or its character; null for a name it does not
+ * know. The key code never comes from the character: '.' is 46 there, which is the Delete key.
+ */
+function keyFor(name, shift) {
+  if (Object.hasOwn(KEY_MAP, name)) return KEY_MAP[name];
+  if (name === ' ') return KEY_MAP.Space;
+  if ([...name].length !== 1) return null;
+  if (/^[a-z]$/i.test(name)) {
+    const upper = name.toUpperCase();
+    const text = shift ? upper : name;
+    return { key: text, code: 'Key' + upper, keyCode: upper.charCodeAt(0), text };
+  }
+  const sign = SIGN_KEYS.find((s) => s[0] === name || s[1] === name);
+  if (!sign) return { key: name, code: '', keyCode: 0, text: name };
+  const text = shift ? sign[1] : name;
+  return { key: text, code: sign[2], keyCode: sign[3], text };
+}
 
 function stopPlaytestLoop(reason = 'Playtest stopped') {
   if (playtestTimer) {
@@ -877,13 +924,14 @@ function planPlaytestStep(tried, labelOf) {
   return { action: 'again' };
 }
 
-async function pressKey(call, k, holdMs = 0) {
+async function pressKey(call, k, holdMs = 0, modifiers = 0) {
   await call('Input.dispatchKeyEvent', {
     type: k.text ? 'keyDown' : 'rawKeyDown',
     key: k.key,
     code: k.code,
     text: k.text,
     unmodifiedText: k.text,
+    modifiers,
     windowsVirtualKeyCode: k.keyCode,
     nativeVirtualKeyCode: k.keyCode,
   });
@@ -892,9 +940,31 @@ async function pressKey(call, k, holdMs = 0) {
     type: 'keyUp',
     key: k.key,
     code: k.code,
+    modifiers,
     windowsVirtualKeyCode: k.keyCode,
     nativeVirtualKeyCode: k.keyCode,
   });
+}
+
+/** One press from the on-screen keyboard, its modifiers held down around it as a hand would. */
+async function pressWithModifiers(call, press) {
+  const k = keyFor(String(press.key), Boolean(press.shift));
+  if (!k) return;
+  const held = MODIFIER_KEYS.filter((m) => press[m.name]);
+  const modifier = (type, m, modifiers) =>
+    call('Input.dispatchKeyEvent', {
+      type,
+      key: m.key,
+      code: m.code,
+      modifiers,
+      windowsVirtualKeyCode: m.keyCode,
+      nativeVirtualKeyCode: m.keyCode,
+    });
+  let bits = 0;
+  for (const m of held) await modifier('rawKeyDown', m, (bits |= m.bit));
+  // With Ctrl or Alt a key is a shortcut and types nothing.
+  await pressKey(call, press.ctrl || press.alt ? { ...k, text: undefined } : k, 0, bits);
+  for (const m of held.reverse()) await modifier('keyUp', m, (bits &= ~m.bit));
 }
 
 async function clickAt(call, x, y, button = 'left') {
@@ -1264,14 +1334,7 @@ async function handleAction(body, q) {
       }
       await new Promise((r) => setTimeout(r, 180));
     } else if (action === 'key') {
-      const rawKey = String(body.key || 'Space');
-      const mapped = KEY_MAP[rawKey] || {
-        key: rawKey,
-        code: rawKey.length === 1 ? 'Key' + rawKey.toUpperCase() : rawKey,
-        keyCode: rawKey.length === 1 ? rawKey.toUpperCase().charCodeAt(0) : 0,
-        text: rawKey.length === 1 ? rawKey : undefined,
-      };
-      await pressKey(call, mapped);
+      for (const press of body.keys || [{ key: body.key || 'Space' }]) await pressWithModifiers(call, press);
       await new Promise((r) => setTimeout(r, 150));
     }
   }).catch(() => {});

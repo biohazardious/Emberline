@@ -66,3 +66,11 @@
   color: var(--text);
   font-weight: 600;
 }
+
+@media (max-width: 640px) {
+  /* A list to choose from gets the whole row, and the buttons stay beside it. */
+  .page-frame-actions:has(select) {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+  }
+}

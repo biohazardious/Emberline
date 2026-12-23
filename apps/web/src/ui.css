@@ -488,6 +488,12 @@
   gap: 20px;
 }
 
+/* Back to the list a page was opened from. */
+.turn-back {
+  align-self: flex-start;
+  margin-left: -8px;
+}
+
 /* --- Phone-width hit targets (>= 44px) ------------------------------------- */
 
 @media (max-width: 640px) {
@@ -498,6 +504,15 @@
 
   .ui-setting-main {
     flex-wrap: wrap;
+  }
+
+  /* Beside a wide control the text would be a column of single words: the control goes below. */
+  .ui-setting-copy {
+    min-width: min(10rem, 100%);
+  }
+
+  .ui-setting-control {
+    max-width: 100%;
   }
 
   .ui-disclosure-trigger,
@@ -519,11 +534,6 @@
   .icon-btn:not(.ui-help-trigger) {
     min-width: 40px;
     min-height: 40px;
-  }
-
-  .turn-back {
-    align-self: flex-start;
-    margin-left: -8px;
   }
 
   /* The whole row opens what its title names. */

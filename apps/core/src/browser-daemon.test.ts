@@ -149,8 +149,62 @@ describe('browser daemon tabs per project', () => {
       'agent2',
     );
   });
+});
+
+type CdpKey = { type: string; key: string; windowsVirtualKeyCode: number; modifiers: number; text?: string };
+
+describe('browser daemon keys', () => {
+  const from = BROWSER_DAEMON_SCRIPT.indexOf('const KEY_MAP = {');
+  const keys = BROWSER_DAEMON_SCRIPT.slice(
+    from,
+    BROWSER_DAEMON_SCRIPT.indexOf('\nfunction stopPlaytestLoop', from),
+  );
+  const press =
+    /async function pressKey\([\s\S]*?\n\}[\s\S]*?async function pressWithModifiers\([\s\S]*?\n\}/.exec(
+      BROWSER_DAEMON_SCRIPT,
+    )?.[0];
+  const pressWithModifiers = new Function(`${keys}\n${press}\nreturn pressWithModifiers;`)() as (
+    call: (method: string, event: CdpKey) => Promise<void>,
+    press: { key: string; ctrl?: boolean; alt?: boolean; shift?: boolean },
+  ) => Promise<void>;
+  const events = async (one: Parameters<typeof pressWithModifiers>[1]) => {
+    const seen: CdpKey[] = [];
+    await pressWithModifiers(async (_method, event) => void seen.push(event), one);
+    return seen.map((e) => [e.type, e.key, e.windowsVirtualKeyCode, e.modifiers, e.text ?? null]);
+  };
+
+  it('presses Delete as the Delete key, and types no text with it', async () => {
+    expect(await events({ key: 'Delete' })).toEqual([
+      ['rawKeyDown', 'Delete', 46, 0, null],
+      ['keyUp', 'Delete', 46, 0, null],
+    ]);
+  });
+
+  it('types a full stop as a full stop, whose character code is that of Delete', async () => {
+    expect((await events({ key: '.' }))[0]).toEqual(['keyDown', '.', 190, 0, '.']);
+    expect((await events({ key: '-' }))[0]).toEqual(['keyDown', '-', 189, 0, '-']);
+  });
+
+  it('types what a keyboard types with Shift', async () => {
+    expect((await events({ key: 'a', shift: true }))[1]).toEqual(['keyDown', 'A', 65, 8, 'A']);
+    expect((await events({ key: '1', shift: true }))[1]).toEqual(['keyDown', '!', 49, 8, '!']);
+  });
+
+  it('holds Ctrl down around the key, which then types nothing', async () => {
+    expect(await events({ key: 'a', ctrl: true })).toEqual([
+      ['rawKeyDown', 'Control', 17, 2, null],
+      ['rawKeyDown', 'a', 65, 2, null],
+      ['keyUp', 'a', 65, 2, null],
+      ['keyUp', 'Control', 17, 0, null],
+    ]);
+  });
+
+  it('presses nothing for a name it does not know', async () => {
+    expect(await events({ key: 'Del' })).toEqual([]);
+  });
+
   it('the daemon version moved with the script', () => {
-    expect(BROWSER_DAEMON_VERSION).toBe('1.7.0');
+    expect(BROWSER_DAEMON_VERSION).toBe('1.8.0');
   });
 });
 

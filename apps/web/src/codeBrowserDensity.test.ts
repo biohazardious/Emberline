@@ -290,8 +290,57 @@ describe('LiveBrowserStudio interactions and progressive disclosure', () => {
     await click(getButton('Send text', container));
     expect(actions).toContainEqual(expect.objectContaining({ action: 'type', text: 'hello', submit: false }));
 
-    await click(getButton('Press Esc', container));
-    expect(actions).toContainEqual(expect.objectContaining({ action: 'key', key: 'Escape' }));
+    await click(getButton('Esc', container));
+    await click(getButton('Del', container));
+    await click(getButton('Ctrl', container));
+    expect(getButton('Ctrl', container).getAttribute('aria-pressed')).toBe('true');
+    await click(getButton('a', container));
+    expect(getButton('Ctrl', container).getAttribute('aria-pressed')).toBe('false');
+    await click(getButton('Shift', container));
+    await click(getButton('!', container));
+    const presses = () => actions.flatMap((a) => (a.action === 'key' ? (a.keys ?? []) : []));
+    await waitFor(() =>
+      expect(presses()).toEqual([
+        { key: 'Escape' },
+        { key: 'Delete' },
+        { key: 'a', ctrl: true },
+        { key: '1', shift: true },
+      ]),
+    );
+  });
+
+  it('sends keys tapped while the browser is still busy together, in their order', async () => {
+    sessionStorage.clear();
+    const sent: BrowserActionBody[] = [];
+    let answerFirst = () => {};
+    const first = new Promise<void>((resolve) => (answerFirst = resolve));
+    vi.mocked(api).mockImplementation(
+      apiRoutes({
+        'GET /api/projects': () => [project],
+        'GET /api/projects/p1/status': () => statusSummary,
+        'GET /api/system': () => ({ apiVersion: '1', ptyd: 'connected', docker: { available: true } }),
+        'GET /api/projects/p1/browser-viewport?targetId=main': () => idleSnapshot,
+        'POST /api/projects/p1/browser-action': async (body) => {
+          sent.push(body as BrowserActionBody);
+          if (sent.length === 1) await first;
+          return idleSnapshot;
+        },
+      }),
+    );
+    const { container } = await renderDom(createElement(BrowserView, { projectId: 'p1' }), {
+      path: '/projects/p1/browser',
+    });
+    await waitFor(() => expect(queryButton('Send keys', container)).toBeTruthy());
+    await click(getButton('Send keys', container));
+    for (const key of ['Del', 'h', 'i', 'Del']) await click(getButton(key, container));
+    expect(sent.map((a) => a.keys)).toEqual([[{ key: 'Delete' }]]);
+    await act(async () => answerFirst());
+    await waitFor(() =>
+      expect(sent.map((a) => a.keys)).toEqual([
+        [{ key: 'Delete' }],
+        [{ key: 'h' }, { key: 'i' }, { key: 'Delete' }],
+      ]),
+    );
   });
 });
 

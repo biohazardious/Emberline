@@ -210,3 +210,10 @@
   justify-content: space-between;
   gap: 8px;
 }
+
+@media (max-width: 640px) {
+  /* Below the title, not across from it. */
+  .row-meta {
+    margin-left: 0;
+  }
+}

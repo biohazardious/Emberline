@@ -8,6 +8,12 @@
   gap: 8px;
 }
 
+/* The text gives way first, so a lone close button stays beside it. */
+.project-status-banner > span:first-child {
+  flex: 1 1 0;
+  min-width: min(12rem, 100%);
+}
+
 .project-status-banner-actions {
   display: inline-flex;
   align-items: center;
@@ -267,8 +273,7 @@
   border-radius: var(--radius-xs);
   background: var(--bg);
   border: 1px solid var(--border);
-  max-height: 54px;
-  overflow-y: auto;
+  overflow-wrap: anywhere;
 }
 
 /* --- PreviewAndBuildView & DemoFreshness ----------------------------------- */

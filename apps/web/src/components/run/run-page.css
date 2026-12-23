@@ -339,6 +339,33 @@
     gap: 8px;
   }
 
+  .run-page .ui-page-title {
+    font-size: var(--text-lg);
+  }
+
+  /*
+   * A long title and a question can fill the screen between them. The activity and the terminal keep
+   * a readable height then, and the page scrolls.
+   */
+  .run-page:is([data-view='activity'], [data-view='terminal']):not(:has([data-browser='true'])),
+  .run-page:is([data-view='activity'], [data-view='terminal']) .run-layout:not([data-browser='true']) {
+    flex: 1 0 auto;
+  }
+
+  .run-page .run-activity {
+    flex: 1 1 0px;
+    min-height: 260px;
+  }
+
+  .run-page .term-shell {
+    flex: 1 1 0px;
+    min-height: 340px;
+  }
+
+  .run-page .run-dock {
+    max-height: none;
+  }
+
   .run-turns {
     gap: 24px;
     padding: 16px;

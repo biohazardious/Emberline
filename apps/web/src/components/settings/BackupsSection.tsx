@@ -193,7 +193,9 @@ export function BackupsSection() {
             })}
           </p>
         )}
-        {data.backups.length === 0 && <p className="muted small">{t('There are no backups yet.')}</p>}
+        {data.backups.length === 0 && (
+          <p className="muted small backup-none">{t('There are no backups yet.')}</p>
+        )}
         {data.backups.map((backup) => {
           const time = when(backup.createdAt);
           return (

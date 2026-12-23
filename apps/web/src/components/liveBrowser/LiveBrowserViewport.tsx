@@ -1,21 +1,10 @@
-import type { BrowserViewportSnapshot } from '@emberline/protocol';
+import type { BrowserKeyPress, BrowserViewportSnapshot } from '@emberline/protocol';
 import type { FormEvent, MouseEvent } from 'react';
 import { shownPointer } from '../../containerPreview';
 import { Disclosure } from '../ui/Disclosure';
+import { BrowserKeyboard } from './BrowserKeyboard';
 import type { BrowserDeviceSize } from './LiveBrowserToolbar';
 import { t } from '../../i18n';
-
-export const QUICK_KEYS = [
-  { label: t('Press Space'), key: 'Space' },
-  { label: t('Press Enter'), key: 'Enter' },
-  { label: t('Press Esc'), key: 'Escape' },
-  { label: t('Press Up'), key: 'ArrowUp' },
-  { label: t('Press Down'), key: 'ArrowDown' },
-  { label: t('Press Left'), key: 'ArrowLeft' },
-  { label: t('Press Right'), key: 'ArrowRight' },
-  { label: t('Press Tab'), key: 'Tab' },
-  { label: t('Press Backspace'), key: 'Backspace' },
-] as const;
 
 export interface LiveBrowserViewportProps {
   snap: BrowserViewportSnapshot | null;
@@ -27,7 +16,7 @@ export interface LiveBrowserViewportProps {
   onTypeInputChange: (next: string) => void;
   onCanvasClick: (e: MouseEvent<HTMLImageElement>) => void;
   onTypeSubmit: (e: FormEvent, submitKey: boolean) => void;
-  onPressKey: (key: string) => void;
+  onPressKey: (press: BrowserKeyPress) => void;
 }
 
 export function LiveBrowserViewport({
@@ -113,19 +102,7 @@ export function LiveBrowserViewport({
               </button>
             </form>
 
-            <div className="live-browser-keys-row">
-              {QUICK_KEYS.map((k) => (
-                <button
-                  key={k.key}
-                  type="button"
-                  className="chip-btn mono live-browser-key-btn"
-                  disabled={acting}
-                  onClick={() => onPressKey(k.key)}
-                >
-                  {k.label}
-                </button>
-              ))}
-            </div>
+            <BrowserKeyboard onPress={onPressKey} />
           </div>
         </Disclosure>
       </div>
