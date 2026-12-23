@@ -1,20 +1,24 @@
 /**
  * The token limit per task: while an agent works on a task, core counts what all runs of the task
- * used, and pauses the run once that passes the project's limit. A person who goes on allows the task
+ * used, and pauses the run between two steps, before the one that would pass the project's limit. A person who goes on allows the task
  * as many tokens again.
  */
-import { type Run, TokenLimitSettings } from '@emberline/protocol';
+import { TokenLimitSettings } from '@emberline/protocol';
 import { and, desc, eq, isNotNull, isNull, or } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { readProjectSettings, writeProjectSettings } from '../db/project-settings.js';
 import { runEvents, runs, runUsage } from '../db/schema.js';
+import { isPaused } from '../runs/lifecycle.js';
 import type { RunService } from '../runs/service.js';
+import type { StepWatch } from './step-watch.js';
 import type { TicketUsageService } from './ticket-usage.js';
 
 const SETTINGS_KEY = 'tokenLimit';
-const CHECK_MS = 15_000;
-/** The agent logs a step's result just after it reported the step. */
-const STEP_LOGGED_MS = 1_000;
+const CHECK_MS = 500;
+/** A run whose steps are not in a log core can read is only looked at this often. */
+const UNREAD_CHECK_MS = 15_000;
+/** Steps after which a run is paused inside one: with subagents at work, there may be no gap. */
+const STEPS_WITHOUT_GAP = 2;
 
 export function readTokenLimit(db: Db, projectId: string): TokenLimitSettings {
   const parsed = TokenLimitSettings.safeParse(readProjectSettings(db, projectId)[SETTINGS_KEY]);
@@ -25,25 +29,32 @@ export function writeTokenLimit(db: Db, projectId: string, settings: TokenLimitS
   writeProjectSettings(db, projectId, { [SETTINGS_KEY]: settings });
 }
 
+/** What is known of a run at work. */
+interface Watched {
+  steps: number;
+  usedTokens: number;
+  /** The steps it had when its next one would pass the limit; null while there is room for it. */
+  overSince: number | null;
+  countedAt: number;
+}
+
 export class TokenLimitService {
-  /** Runs over the limit that wait for the end of a step, with what their task used. */
-  private readonly over = new Map<string, { usedTokens: number; limitTokens: number }>();
-  private readonly pausing = new Map<string, NodeJS.Timeout>();
+  private readonly watched = new Map<string, Watched>();
   private timer: NodeJS.Timeout | undefined;
   private checking = false;
   private stopped = false;
-  private readonly stepLoggedMs: number;
+  private readonly now: () => number;
   private readonly log: (message: string, error: unknown) => void;
 
   constructor(
     private readonly db: Db,
     private readonly runService: RunService,
     private readonly usage: Pick<TicketUsageService, 'ofTicket'>,
-    options: { stepLoggedMs?: number; log?: (message: string, error: unknown) => void } = {},
+    private readonly steps: Pick<StepWatch, 'look' | 'keep'>,
+    options: { log?: (message: string, error: unknown) => void; now?: () => number } = {},
   ) {
-    this.stepLoggedMs = options.stepLoggedMs ?? STEP_LOGGED_MS;
+    this.now = options.now ?? Date.now;
     this.log = options.log ?? (() => undefined);
-    runService.on('run', (run) => this.follow(run));
   }
 
   start(): void {
@@ -54,33 +65,30 @@ export class TokenLimitService {
   stop(): void {
     this.stopped = true;
     clearInterval(this.timer);
-    for (const timer of this.pausing.values()) clearTimeout(timer);
-    this.pausing.clear();
-    this.over.clear();
+    this.watched.clear();
   }
 
-  /** Counts the tasks being worked on, and pauses the runs of those over their limit. */
+  /** Counts the tasks being worked on, and pauses each run whose next step would pass the limit. */
   async check(): Promise<void> {
     if (this.checking || this.stopped) return;
     this.checking = true;
     try {
+      const limits = new Map<string, number | null>();
       const working = this.db
-        .select({ id: runs.id, projectId: runs.projectId, ticketId: runs.ticketId })
+        .select()
         .from(runs)
         .where(and(eq(runs.state, 'working'), isNotNull(runs.ticketId), isNull(runs.endedAt)))
-        .all();
-      for (const { id, projectId, ticketId } of working) {
-        const limitTokens = readTokenLimit(this.db, projectId).tokens;
-        const usedTokens = limitTokens === null ? 0 : (await this.usage.ofTicket(ticketId!)).totalTokens;
+        .all()
+        .filter(({ projectId }) => {
+          if (!limits.has(projectId)) limits.set(projectId, readTokenLimit(this.db, projectId).tokens);
+          return limits.get(projectId) !== null;
+        });
+      const ids = new Set(working.map((run) => run.id));
+      for (const id of this.watched.keys()) if (!ids.has(id)) this.watched.delete(id);
+      this.steps.keep(ids);
+      for (const run of working) {
+        await this.checkRun(run, limits.get(run.projectId)!);
         if (this.stopped) return;
-        if (limitTokens === null || usedTokens < this.allowedBefore(ticketId!) + limitTokens) {
-          this.over.delete(id);
-          continue;
-        }
-        const waited = this.over.has(id);
-        this.over.set(id, { usedTokens, limitTokens });
-        // Claude Code reports every step, and its turn ends in one. The other agents report only some.
-        if (waited && this.runService.isOneShot(id)) await this.pause(id);
       }
     } catch (error) {
       this.log('checking the token limit failed', error);
@@ -89,9 +97,47 @@ export class TokenLimitService {
     }
   }
 
+  private async checkRun(run: typeof runs.$inferSelect, limitTokens: number): Promise<void> {
+    const step = await this.steps.look(run);
+    let known = this.watched.get(run.id);
+    const due = step
+      ? known?.steps !== step.steps
+      : !known || this.now() - known.countedAt >= UNREAD_CHECK_MS;
+    if (due) {
+      const { totalTokens } = await this.usage.ofTicket(run.ticketId!);
+      known = {
+        steps: step?.steps ?? 0,
+        usedTokens: totalTokens,
+        overSince: known?.overSince ?? null,
+        countedAt: this.now(),
+      };
+      this.watched.set(run.id, known);
+    }
+    if (!known || this.stopped) return;
+    const { usedTokens } = known;
+    if (usedTokens + (step?.nextTokens ?? 0) <= this.allowedBefore(run.ticketId!) + limitTokens) {
+      known.overSince = null;
+      return;
+    }
+    const first = known.overSince === null;
+    known.overSince ??= known.steps;
+    // Another run of the task can have passed the limit while this agent, whose steps are not known,
+    // works. It gets one more look, to finish by itself.
+    const now = step
+      ? step.between || step.steps - known.overSince >= STEPS_WITHOUT_GAP
+      : !first && due && this.runService.isOneShot(run.id);
+    if (!now) return;
+    try {
+      if (await this.runService.pauseAtTokenLimit(run.id, { usedTokens, limitTokens }))
+        this.watched.delete(run.id);
+    } catch (error) {
+      this.log(`pausing run ${run.id} at its token limit failed`, error);
+    }
+  }
+
   /**
    * A person makes the run go on (or started it): from here its task may use the whole limit again.
-   * Nothing changes while the task is within its limit, or for a message to an agent at work.
+   * Nothing changes while the task has not come to its limit, or for a message to an agent at work.
    */
   async personContinues(runId: string): Promise<void> {
     const run = this.db.select().from(runs).where(eq(runs.id, runId)).get();
@@ -99,7 +145,8 @@ export class TokenLimitService {
     const limitTokens = readTokenLimit(this.db, run.projectId).tokens;
     if (limitTokens === null) return;
     const { totalTokens } = await this.usage.ofTicket(run.ticketId);
-    if (totalTokens < this.allowedBefore(run.ticketId) + limitTokens) return;
+    // A paused run is still within it, by less than one step.
+    if (!isPaused(run) && totalTokens < this.allowedBefore(run.ticketId) + limitTokens) return;
     this.runService.note(runId, 'token_limit_raised', { usedTokens: totalTokens });
   }
 
@@ -134,30 +181,5 @@ export class TokenLimitService {
         const used = (payload as { usedTokens?: unknown } | null)?.usedTokens;
         return typeof used === 'number' ? Math.max(most, used) : most;
       }, 0);
-  }
-
-  private follow(run: Run): void {
-    if (!this.over.has(run.id)) return;
-    if (run.state !== 'working') {
-      this.over.delete(run.id);
-      return;
-    }
-    if (run.lastEvent !== 'PostToolUse' || this.pausing.has(run.id)) return;
-    const timer = setTimeout(() => {
-      this.pausing.delete(run.id);
-      void this.pause(run.id);
-    }, this.stepLoggedMs);
-    timer.unref();
-    this.pausing.set(run.id, timer);
-  }
-
-  private async pause(id: string): Promise<void> {
-    const pause = this.over.get(id);
-    if (!pause) return;
-    try {
-      if (await this.runService.pauseAtTokenLimit(id, pause)) this.over.delete(id);
-    } catch (error) {
-      this.log(`pausing run ${id} at its token limit failed`, error);
-    }
   }
 }

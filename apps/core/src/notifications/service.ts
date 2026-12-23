@@ -79,7 +79,7 @@ function waitingText(label: string, run: Run, attention: NonNullable<Run['attent
     case 'stalled':
       return `Run "${label}" showed no activity for ${minutesOf(STALL_WATCHDOG_MS)} minutes and may be stuck. Have a look at its terminal.`;
     case 'token_limit':
-      return `Run "${label}" passed the token limit of its task and is paused. Decide whether it goes on.`;
+      return `Run "${label}" is paused at the token limit of its task. Decide whether it goes on.`;
     case 'blocked': {
       const items = (detail ?? '').split('\n').filter(Boolean);
       return `Run "${label}" cannot finish its ticket and needs you:${items.length > 0 ? items.map((b) => `\n- ${b}`).join('') : ' no details given.'}`;

@@ -44,7 +44,7 @@ async function turnsOf(realHome: string, rels: string[], reader: () => LineReade
 }
 
 /** Codex's reader, for a session only that began in the run's worktree while it ran. */
-function ownCodexReader(cwd: string, within: (ts: number) => boolean): LineReader {
+export function ownCodexReader(cwd: string, within: (ts: number) => boolean): LineReader {
   const read = codexReader();
   let own = false;
   return (line, file, i) => {
@@ -63,12 +63,17 @@ function ownCodexReader(cwd: string, within: (ts: number) => boolean): LineReade
   };
 }
 
+/** The time the run's own log lines carry. */
+export function runClock(run: Pick<RunLogRow, 'createdAt' | 'endedAt'>, now: number) {
+  const from = run.createdAt.getTime() - SLACK_MS;
+  const to = (run.endedAt?.getTime() ?? now) + SLACK_MS;
+  return { from, within: (ts: number) => ts >= from && ts <= to };
+}
+
 export async function runTurns(homeDir: string, run: RunLogRow, now = Date.now()): Promise<Turn[] | null> {
   const realHome = await realHomeOf(homeDir);
   if (!realHome) return null;
-  const from = run.createdAt.getTime() - SLACK_MS;
-  const to = (run.endedAt?.getTime() ?? now) + SLACK_MS;
-  const within = (ts: number) => ts >= from && ts <= to;
+  const { from, within } = runClock(run, now);
 
   let turns: Turn[] = [];
   if (run.agent === 'claude' || run.agent === 'opencode') {

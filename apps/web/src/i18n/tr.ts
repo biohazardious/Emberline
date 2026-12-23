@@ -3268,8 +3268,10 @@ const tr: Catalog = {
     'Sonra devam edip etmeyeceğini sorar. Dosyaları kalır ve aynı çalıştırma sürer.',
   'All runs of the task count, with the tokens read from the cache, as its Usage shows them.':
     'Görevin bütün çalıştırmaları, önbellekten okunan tokenlarla birlikte sayılır; Kullanım bölümünde göründüğü gibi.',
-  'Claude Code, Codex and OpenCode are counted while they work, and pause soon after they pass the limit. Antigravity is counted only when it has finished, so the limit stops what comes after that.':
-    'Claude Code, Codex ve OpenCode çalışırken sayılır ve sınırı aştıktan kısa süre sonra duraklar. Antigravity ancak bitirdiğinde sayılır; sınır bundan sonrasını durdurur.',
+  'Claude Code, Codex and OpenCode are counted after every step. They pause between two steps, before one that would pass the limit, so no command is cut off. Only a step much larger than the last one still goes over it, or several subagents at once.':
+    'Claude Code, Codex ve OpenCode her adımdan sonra sayılır. İki adım arasında, sınırı aşacak adımdan önce duraklarlar; böylece hiçbir komut yarıda kesilmez. Sınırı yalnızca bir öncekinden çok daha büyük bir adım ya da aynı anda çalışan birkaç alt ajan aşabilir.',
+  'Antigravity is counted only when it has finished, so the limit stops what comes after that.':
+    'Antigravity ancak bitirdiğinde sayılır; sınır bundan sonrasını durdurur.',
   'Copilot, Aider, and Codex on your own model server have no token counts. The limit does not stop them.':
     'Copilot, Aider ve kendi model sunucunuzdaki Codex için token sayısı yoktur. Sınır onları durdurmaz.',
   'No limit': 'Sınır yok',

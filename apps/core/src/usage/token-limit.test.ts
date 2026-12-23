@@ -4,6 +4,7 @@ import type { Run, Ticket, TicketUsage } from '@emberline/protocol';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type AgentHarness, startAgentHarness, wgit } from '../test-agent-harness.js';
 import { authHeaders } from '../test-utils.js';
+import { StepWatch } from './step-watch.js';
 import { TicketUsageService } from './ticket-usage.js';
 import { TokenLimitService } from './token-limit.js';
 
@@ -30,8 +31,13 @@ beforeEach(async () => {
   writeFileSync(file, standIn(h.t.dir), { mode: 0o755 });
   h.t.config.claudeCommand = file;
   process.env.EMBERLINE_CODEX_COMMAND = file;
-  const usage = new TicketUsageService(h.t.db, h.t.runs, path.resolve(h.t.config.transcriptsDir, '../..'));
-  limit = new TokenLimitService(h.t.db, h.t.runs, usage, { stepLoggedMs: 0 });
+  const home = path.resolve(h.t.config.transcriptsDir, '../..');
+  limit = new TokenLimitService(
+    h.t.db,
+    h.t.runs,
+    new TicketUsageService(h.t.db, h.t.runs, home),
+    new StepWatch(home),
+  );
   project = await h.gitProject();
 });
 afterEach(async () => {
@@ -48,16 +54,25 @@ const setLimit = (tokens: number | null) =>
     headers: authHeaders(h.cookie),
   });
 
-/** The log of a Claude session that used `tokens` so far. */
-function log(name: string, tokens: number): string {
+/** The log of a Claude session whose steps used `tokens`; the last one's command ended unless `running`. */
+function log(name: string, tokens: number[], running = false): string {
   mkdirSync(h.t.config.transcriptsDir, { recursive: true });
   const file = path.join(h.t.config.transcriptsDir, `${name}.jsonl`);
-  const line = {
-    type: 'assistant',
-    timestamp: new Date().toISOString(),
-    message: { id: 'm', model: 'claude-opus-5-6', usage: { input_tokens: tokens, output_tokens: 0 } },
-  };
-  writeFileSync(file, `${JSON.stringify(line)}\n`);
+  const lines = tokens.flatMap((input_tokens, i) => {
+    const answer = {
+      type: 'assistant',
+      timestamp: new Date().toISOString(),
+      message: {
+        id: `m${i}`,
+        model: 'claude-opus-5-6',
+        content: [{ type: 'tool_use', id: `t${i}`, name: 'Bash' }],
+        usage: { input_tokens, output_tokens: 0 },
+      },
+    };
+    const result = { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: `t${i}` }] } };
+    return running && i === tokens.length - 1 ? [answer] : [answer, result];
+  });
+  writeFileSync(file, lines.map((line) => `${JSON.stringify(line)}\n`).join(''));
   return file;
 }
 
@@ -99,37 +114,35 @@ describe('the token limit per task', () => {
     expect((await setLimit(null)).json()).toEqual({ tokens: null });
 
     const { id, token } = await started();
-    await works(id, token, log('a', 900 * MILLION));
-    await limit.check();
-    await h.hook(id, 'PostToolUse', token);
+    await works(id, token, log('a', [900 * MILLION]));
     await limit.check();
     expect(get(id).state).toBe('working');
   });
 
-  it('pauses after the step, asks, and goes on in the same session for as many tokens again', async () => {
+  it('pauses before the step that would pass it, asks, and goes on for as many tokens again', async () => {
     await setLimit(MILLION);
     const { ticket, id, token } = await started();
-    const file = log('a', 900_000);
+    const file = log('a', [300_000, 300_000]);
     await works(id, token, file);
     await limit.check();
-    await h.hook(id, 'PostToolUse', token);
-    await h.hook(id, 'PreToolUse', token);
+    expect(get(id).state).toBe('working');
 
-    log('a', 1_200_000);
+    log('a', [300_000, 300_000, 350_000], true);
     await limit.check();
     await limit.check();
     // A step is still running: it is not cut off.
     expect(get(id).state).toBe('working');
     writeFileSync(path.join(get(id).worktreePath, 'half-done.txt'), 'x');
-    await h.hook(id, 'PostToolUse', token);
-    await expect.poll(() => get(id).state).toBe('waiting_input');
+    log('a', [300_000, 300_000, 350_000]);
+    await limit.check();
     expect(get(id)).toMatchObject({
+      state: 'waiting_input',
       endedAt: null,
       terminalId: null,
-      status: { kind: 'needs_you', reason: 'token_limit', detail: '1200000/1000000' },
+      status: { kind: 'needs_you', reason: 'token_limit', detail: '950000/1000000' },
     });
     expect((await h.api('GET', `/api/tickets/${ticket.id}/usage`)).json() as TicketUsage).toMatchObject({
-      totalTokens: 1_200_000,
+      totalTokens: 950_000,
       tokenLimit: MILLION,
     });
 
@@ -145,21 +158,19 @@ describe('the token limit per task', () => {
     expect(args(id)).toContain('--resume\nsession-1');
     expect(existsSync(path.join(get(id).worktreePath, 'half-done.txt'))).toBe(true);
     await works(id, next, file);
-    log('a', 2_100_000);
-    await limit.check();
-    await h.hook(id, 'PostToolUse', next);
+    const more = [300_000, 300_000, 350_000, 350_000];
+    log('a', more);
     await limit.check();
     expect(get(id).state).toBe('working');
-    log('a', 2_300_000);
+    log('a', [...more, 400_000]);
     await limit.check();
-    await h.hook(id, 'PostToolUse', next);
-    await expect.poll(() => get(id).status.detail).toBe('2300000/1000000');
+    expect(get(id).status.detail).toBe('1700000/1000000');
   });
 
   it('leaves a run alone that finishes before it can be paused', async () => {
     await setLimit(MILLION);
     const { id, token } = await started();
-    await works(id, token, log('a', 2 * MILLION));
+    await works(id, token, log('a', [2 * MILLION], true));
     await limit.check();
     await h.hook(id, 'Stop', token);
     await limit.check();
@@ -169,34 +180,31 @@ describe('the token limit per task', () => {
   it('counts the earlier runs of the task, and a person who starts it again allows more', async () => {
     await setLimit(MILLION);
     const first = await started();
-    await works(first.id, first.token, log('a', 2 * MILLION));
+    await works(first.id, first.token, log('a', [2 * MILLION]));
     await h.api('POST', `/api/runs/${first.id}/stop`, {});
     await expect.poll(() => get(first.id).endedAt, { timeout: 10_000 }).not.toBeNull();
     const { run } = (await h.api('POST', `/api/tickets/${first.ticket.id}/start`, {})).json() as { run: Run };
     const token = await h.waitFile(`token-${run.id}`);
-    await works(run.id, token, log('b', 500_000));
+    await works(run.id, token, log('b', [400_000]));
     await limit.check();
-    await h.hook(run.id, 'PostToolUse', token);
     expect(get(run.id).state).toBe('working');
-    log('b', 1_100_000);
+    log('b', [400_000, 400_000]);
     await limit.check();
-    await h.hook(run.id, 'PostToolUse', token);
-    await expect.poll(() => get(run.id).status.reason).toBe('token_limit');
+    expect(get(run.id).status.reason).toBe('token_limit');
   });
 
   it('can be stopped while it is paused', async () => {
     await setLimit(MILLION);
     const { id, token } = await started();
-    await works(id, token, log('a', 2 * MILLION));
+    await works(id, token, log('a', [2 * MILLION]));
     await limit.check();
-    await h.hook(id, 'PostToolUse', token);
-    await expect.poll(() => get(id).state).toBe('waiting_input');
+    expect(get(id).state).toBe('waiting_input');
     await h.api('POST', `/api/runs/${id}/stop`, {});
     expect(get(id)).toMatchObject({ state: 'failed', cancelled: true, status: { reason: 'stopped' } });
     expect(existsSync(get(id).worktreePath)).toBe(true);
   });
 
-  it('pauses an agent that reports few steps, and hands its cut-off instruction over again', async () => {
+  it('pauses an agent whose steps it cannot read, and hands its cut-off instruction over again', async () => {
     const { ticket, id, token } = await started('[Preferred Agent: codex · Model: auto]\nDo it', 'auto');
     expect(get(id).agent).toBe('codex');
     await works(id, token);
@@ -215,9 +223,14 @@ describe('the token limit per task', () => {
 
     await setLimit(MILLION);
     const tokens = { totalTokens: 3 * MILLION } as TicketUsage;
-    const fixed = new TokenLimitService(h.t.db, h.t.runs, { ofTicket: async () => tokens });
+    let now = 0;
+    const unread = { look: async () => null, keep: () => undefined };
+    const usage = { ofTicket: async () => tokens };
+    const fixed = new TokenLimitService(h.t.db, h.t.runs, usage, unread, { now: () => now });
+    await fixed.check();
     await fixed.check();
     expect(get(id).state).toBe('working');
+    now += 15_000;
     await fixed.check();
     fixed.stop();
     expect(get(id).status.reason).toBe('token_limit');

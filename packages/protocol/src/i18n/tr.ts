@@ -903,8 +903,8 @@ const tr: Catalog = {
   'device not found': 'cihaz bulunamadı',
   'Run "{label}" showed no activity for {minutesOf} minutes and may be stuck. Have a look at its terminal.':
     '"{label}" çalıştırması {minutesOf} dakikadır etkinlik göstermedi, takılmış olabilir. Terminaline bir bakın.',
-  'Run "{label}" passed the token limit of its task and is paused. Decide whether it goes on.':
-    '"{label}" çalıştırması görevinin token sınırını aştı ve duraklatıldı. Devam edip etmeyeceğine siz karar verin.',
+  'Run "{label}" is paused at the token limit of its task. Decide whether it goes on.':
+    '"{label}" çalıştırması görevinin token sınırında duraklatıldı. Devam edip etmeyeceğine siz karar verin.',
   'Run "{label}" cannot finish its ticket and needs you:{items}':
     '"{label}" çalıştırması görevini bitiremiyor ve sizi bekliyor:{items}',
   'Run "{label}" is held for you: {detail}. The ticket stays in Review until you answer it.':

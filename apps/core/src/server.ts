@@ -85,6 +85,7 @@ import type { TicketService } from './tickets/service.js';
 import { ToolchainService } from './toolchain/service.js';
 import { UpdateService } from './updates/service.js';
 import { TicketUsageService } from './usage/ticket-usage.js';
+import { StepWatch } from './usage/step-watch.js';
 import { TokenLimitService } from './usage/token-limit.js';
 
 /** The release this core is, from its own manifest (`scripts/version.ts` keeps every manifest the same). */
@@ -212,13 +213,11 @@ export async function buildServer(
   };
   presence.onWatched = markSeen;
   // The transcripts are at `.claude/projects` in the runner's home.
-  const ticketUsage = new TicketUsageService(
-    deps.db,
-    deps.runs,
-    path.resolve(deps.config.transcriptsDir, '../..'),
-    { log: (message, err) => app.log.warn({ err }, message) },
-  );
-  const tokenLimit = new TokenLimitService(deps.db, deps.runs, ticketUsage, {
+  const runnerHome = path.resolve(deps.config.transcriptsDir, '../..');
+  const ticketUsage = new TicketUsageService(deps.db, deps.runs, runnerHome, {
+    log: (message, err) => app.log.warn({ err }, message),
+  });
+  const tokenLimit = new TokenLimitService(deps.db, deps.runs, ticketUsage, new StepWatch(runnerHome), {
     log: (message, err) => app.log.warn({ err }, message),
   });
   const away = new AwayService(deps.db, () => deps.runs.list());

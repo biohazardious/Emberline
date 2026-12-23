@@ -471,7 +471,7 @@ describe('NotificationService run events', () => {
     h.runs.emit('run', run('waiting_input', 'token_limit_reached', attention, { title: 'Big job' }), true);
     await h.flush();
     expect(h.sent[0]!.body).toBe(
-      'Run "Big job" passed the token limit of its task and is paused. Decide whether it goes on.',
+      'Run "Big job" is paused at the token limit of its task. Decide whether it goes on.',
     );
   });
 });

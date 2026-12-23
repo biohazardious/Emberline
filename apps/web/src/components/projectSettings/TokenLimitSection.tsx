@@ -74,7 +74,12 @@ export function TokenLimitSection({ project }: { project: Project }) {
             </p>
             <p>
               {t(
-                'Claude Code, Codex and OpenCode are counted while they work, and pause soon after they pass the limit. Antigravity is counted only when it has finished, so the limit stops what comes after that.',
+                'Claude Code, Codex and OpenCode are counted after every step. They pause between two steps, before one that would pass the limit, so no command is cut off. Only a step much larger than the last one still goes over it, or several subagents at once.',
+              )}
+            </p>
+            <p>
+              {t(
+                'Antigravity is counted only when it has finished, so the limit stops what comes after that.',
               )}
             </p>
             <p>

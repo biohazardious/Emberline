@@ -40,7 +40,7 @@ const CHUNK = 1024 * 1024;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+export const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 /** A non-empty string of at most 200 characters, else null. */
 const shortString = (v: unknown): string | null => (typeof v === 'string' && v && v.length <= 200 ? v : null);
 /** A turn's token count: a whole number from 0 to a billion (no turn comes near), else 0. */
@@ -77,7 +77,7 @@ function addTokens(bucket: ClaudeTokenBucket, t: Tokens): void {
 }
 
 /** `rel` below the real home, opened as {@link openVerifiedFile} does; null when missing or refused. */
-async function openUnder(realHome: string, rel: string): Promise<OpenedFile | null> {
+export async function openUnder(realHome: string, rel: string): Promise<OpenedFile | null> {
   const abs = path.join(realHome, rel);
   return openVerifiedFile(abs, abs).catch(() => null);
 }
@@ -319,7 +319,7 @@ function telemetryOf(turns: readonly Turn[], now: number, timeZone?: string): Pr
   };
 }
 
-function parseRecord(line: string): Record<string, unknown> | null {
+export function parseRecord(line: string): Record<string, unknown> | null {
   try {
     const parsed: unknown = JSON.parse(line);
     return isRecord(parsed) ? parsed : null;
