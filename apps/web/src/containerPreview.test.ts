@@ -619,6 +619,14 @@ describe('Auto-Interact start banner (B-12)', () => {
     expect(bannerAfterSnapshot(other, { playtestElsewhere: false })).toBe(other);
     expect(bannerAfterSnapshot(undefined, { playtestElsewhere: false })).toBeUndefined();
   });
+
+  it('that there is nothing to open goes once an agent shows the app, other errors stay', () => {
+    const nothing = { kind: 'err' as const, text: 'Nothing to open yet', nothingOpen: true };
+    const other = { kind: 'err' as const, text: 'down', nothingOpen: false };
+    expect(bannerAfterSnapshot(nothing, { following: false })).toBe(nothing);
+    expect(bannerAfterSnapshot(nothing, { following: true })).toBeUndefined();
+    expect(bannerAfterSnapshot(other, { following: true })).toBe(other);
+  });
 });
 
 describe('framing panel header', () => {

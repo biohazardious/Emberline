@@ -182,7 +182,11 @@ export function LiveBrowserStudio({
       now: () => Date.now(),
       describeError: errorMessage,
     });
-    setBanner(res.message ? { kind: res.problem ? 'err' : 'info', text: res.message } : undefined);
+    setBanner(
+      res.message
+        ? { kind: res.problem ? 'err' : 'info', text: res.message, nothingOpen: res.url === null }
+        : undefined,
+    );
     return res.url;
   };
 

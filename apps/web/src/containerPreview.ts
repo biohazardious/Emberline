@@ -468,7 +468,12 @@ const PLAYTEST_NOT_STARTED: Record<NonNullable<BrowserViewportSnapshot['playtest
 };
 
 /** `playtestRefusal`: the banner says another project runs Auto-Interact; it goes once that one stops. */
-export type LiveBanner = { kind: 'ok' | 'err' | 'info'; text: string; playtestRefusal?: true };
+export type LiveBanner = {
+  kind: 'ok' | 'err' | 'info';
+  text: string;
+  playtestRefusal?: true;
+  nothingOpen?: boolean;
+};
 
 /** The banner after Start Auto-Interact: started, refused (another project runs it), not started here, or none. */
 export function playtestStartBanner(
@@ -490,10 +495,14 @@ export function playtestRefusalBanner(
     : undefined;
 }
 
-/** The banner after a poll: a start or stop refusal goes once the other project's Auto-Interact stopped. */
+/**
+ * The banner after a poll: a start or stop refusal goes once the other project's Auto-Interact stopped,
+ * and that there is nothing to open once an agent has the app open.
+ */
 export function bannerAfterSnapshot(
   b: LiveBanner | undefined,
-  snap: Pick<BrowserViewportSnapshot, 'playtestElsewhere'>,
+  snap: Pick<BrowserViewportSnapshot, 'playtestElsewhere' | 'following'>,
 ): LiveBanner | undefined {
+  if (b?.nothingOpen && snap.following) return undefined;
   return b?.playtestRefusal && !snap.playtestElsewhere ? undefined : b;
 }
