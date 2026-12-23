@@ -6,7 +6,7 @@ import path from 'node:path';
 import type { Readable } from 'node:stream';
 import { stripVTControlCharacters } from 'node:util';
 import { isPermissionNotification, type PermissionPrompt, type RateLimitInfo } from '@emberline/adapter-sdk';
-import { CONTINUE_PROMPT, PERSONA_CATALOG, personaBrief } from '@emberline/adapter-claude';
+import { CONTINUE_PROMPT, personaBrief } from '@emberline/adapter-claude';
 import {
   type AgentId,
   isKnownAgent,
@@ -14,6 +14,8 @@ import {
   type AgentPreviewResponse,
   type AgentModelId,
   type AgentPersona,
+  findPersona,
+  resolvePersona,
   type BrowserAgentAction,
   BrowserCheckResult,
   isBrowserCheck,
@@ -1281,7 +1283,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     body: ReturnType<typeof CreateRunBodySchema.parse>,
     origin?: RunOrigin,
   ): { persona: AgentPersona; routes: Route[]; routeIndex: number; route: Route; prompt: string } {
-    const persona = body.persona ?? 'coder';
+    // A successor keeps its predecessor's persona, also one deleted meanwhile; new work goes to its stand-in.
+    const persona = origin?.predecessor ? body.persona : resolvePersona(body.persona);
     const tag = routingTag(body.prompt ?? '');
     const explicitAgent = tag?.agent ?? input.agent;
     const explicitModel = (body.model && body.model !== 'auto' ? body.model : undefined) ?? tag?.model;
@@ -1705,6 +1708,12 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     });
   }
 
+  /** Says once more that a run failed, after another agent was to take over and could not. */
+  announceFailure(id: string): void {
+    const run = this.getRun(id);
+    if (run.state === 'failed') this.emit('run', run, true);
+  }
+
   /** Ticket, last answer, worktree state and recent tool calls for a handoff prompt. */
   private async handoffContext(row: RunRow, reason: string, sameAgent: boolean): Promise<HandoffPromptInput> {
     const ticket = row.ticketId
@@ -2085,7 +2094,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     });
 
     const personaPrefix =
-      persona !== 'coder' && PERSONA_CATALOG[persona] ? `[${PERSONA_CATALOG[persona].shortLabel}] ` : '';
+      persona !== 'coder' && findPersona(persona) ? `[${findPersona(persona)!.shortLabel}] ` : '';
     const modelSuffix =
       isRealClaude && resolvedModel && resolvedModel !== 'auto' ? ` (${localModelName(resolvedModel)})` : '';
     // The hook is the runner image's (root's): no agent can replace what its node processes preload.

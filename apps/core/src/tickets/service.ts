@@ -8,6 +8,7 @@ import {
   AgentCreateTicketsPayload as AgentCreateTicketsPayloadSchema,
   type AgentModelId,
   type AgentPersona,
+  resolvePersona,
   type BrowserCheckHold,
   type BulkTicketBody,
   type BulkTicketResult,
@@ -402,6 +403,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
         run.projectId &&
         run.ticketId &&
         !run.cancelled &&
+        !this.scheduler.takingOver(run.id) &&
         this.autoChainProjects.has(run.projectId)
       ) {
         this.ticketRunFailed(run, run.projectId);
@@ -2284,7 +2286,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
           body: body.body,
           status: body.status,
           priority: body.priority,
-          persona: body.persona,
+          persona: resolvePersona(body.persona),
           permissionMode: body.permissionMode,
           position: edgePosition(this.db, projectId, body.status, 'bottom'),
           depth,
@@ -2451,6 +2453,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const { dependsOn, ...patch } = UpdateTicketBodySchema.parse(input);
     const blockedBefore = dependsOn ? this.dependenciesOf([id]) : undefined;
     if (dependsOn) replaceDependencies(this.db, current, dependsOn);
+    if (patch.persona) patch.persona = resolvePersona(patch.persona);
     const set: Partial<TicketRow> = { ...patch, updatedAt: new Date() };
     const reorderOnly =
       dependsOn === undefined &&
@@ -2483,6 +2486,28 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       if (freed.length > 0) this.dispatchUnblocked(current.projectId, freed);
     }
     return ticket;
+  }
+
+  /** The tasks that still have work ahead and are given to `persona`. */
+  openWith(persona: AgentPersona): number {
+    const row = this.db
+      .select({ n: count() })
+      .from(tickets)
+      .where(and(eq(tickets.persona, persona), ne(tickets.status, 'done')))
+      .get();
+    return row?.n ?? 0;
+  }
+
+  /** Gives every open task of a deleted persona to its stand-in; finished ones keep its name. */
+  moveOpenTasks(from: AgentPersona, to: AgentPersona): number {
+    const rows = this.db
+      .update(tickets)
+      .set({ persona: to, updatedAt: new Date() })
+      .where(and(eq(tickets.persona, from), ne(tickets.status, 'done')))
+      .returning({ id: tickets.id })
+      .all();
+    this.publishTickets(rows.map((r) => r.id));
+    return rows.length;
   }
 
   /** `blockedBy` of the tickets waiting for `id` shows its status and title: republish them. */

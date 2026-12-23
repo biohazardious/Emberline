@@ -21,9 +21,11 @@ export async function routesOnFable(
 ): Promise<string[]> {
   const fable = modelLabel('claude', 'fable');
   const found: string[] = [];
-  const routes = getFactorySettings(db).personaRoutes;
-  for (const [persona, chain] of Object.entries(routes) as [keyof typeof routes, typeof routes.coder][]) {
-    const label = PERSONA_CATALOG[persona]?.label ?? persona;
+  const { personaRoutes: routes, personas } = getFactorySettings(db);
+  for (const [persona, chain] of Object.entries(routes)) {
+    const own = personas.find((p) => p.id === persona);
+    if (own?.removed) continue;
+    const label = (own?.builtIn && !own.edited ? PERSONA_CATALOG[own.basedOn].label : own?.label) ?? persona;
     chain.forEach((route, i) => {
       if (onFable(route.agent, route.model))
         found.push(`${label}${i > 0 ? ` (fallback ${i})` : ''} → ${fable}`);

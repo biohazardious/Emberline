@@ -305,12 +305,9 @@ describe('the settings page', () => {
     vi.mocked(api).mockImplementation(defaultRoutes(makeSettings({ enabledProviders: ['claude', 'codex'] })));
     const { container } = await open('/settings?tab=routing');
     await waitFor(() => expect(container.querySelector('[data-persona-row="qa"]')).not.toBeNull());
-    await click(getButton('Apply preset', container));
-    await click(
-      [...container.querySelectorAll('[role="menuitem"]')].find((el) =>
-        el.textContent?.includes('Match each persona'),
-      )!,
-    );
+    await click(getButton('Presets', container));
+    await click(container.querySelector<HTMLElement>('[data-setup="quality"]')!);
+    await click(getButton('Use this setup', container));
     const link = (name: string) =>
       [...container.querySelectorAll<HTMLAnchorElement>('.settings-nav-list a')].find((a) =>
         a.textContent?.includes(name),

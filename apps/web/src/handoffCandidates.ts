@@ -7,7 +7,7 @@ import {
   type Lane,
   laneCovers,
   laneOf,
-  PERSONA_CAPABILITY_TARGETS,
+  personaStrength,
   PROVIDER_RUNTIME,
   type Route,
   type Run,
@@ -62,7 +62,7 @@ export function defaultRouteFor(
   if (agent === 'opencode' && getModelsForProvider(agent).length === 0) return undefined;
   const allowed = PROVIDER_RUNTIME[agent]?.credentials ?? ['login'];
   const model = persona
-    ? selectProviderModelByRank(agent, PERSONA_CAPABILITY_TARGETS[persona].recommendedRank)
+    ? selectProviderModelByRank(agent, personaStrength(persona))
     : getModelsForProvider(agent)[0]?.id;
   if (!model) return undefined;
   const keyed = allowed.includes('api_key') && keySavedFor(settings, agent);

@@ -2,6 +2,7 @@
 export * from './api/common.js';
 export * from './api/project-materials.js';
 export * from './api/auth.js';
+export * from './api/personas.js';
 export * from './api/projects.js';
 export * from './api/terminals.js';
 export * from './api/run-status.js';
@@ -11,6 +12,7 @@ export * from './api/timeline.js';
 export * from './api/answers.js';
 export * from './api/model-endpoints.js';
 export * from './api/routing.js';
+export * from './api/persona-setups.js';
 export * from './api/scheduler.js';
 export * from './api/search.js';
 export * from './api/tickets.js';

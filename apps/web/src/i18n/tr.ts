@@ -334,23 +334,22 @@ const tr: Catalog = {
   'No prompts at all, only inside the isolated runner': 'Hiç soru sormaz, yalnızca yalıtılmış runner içinde',
   'Permission mode': 'İzin modu',
   Coder: 'Yazılımcı',
-  'Full-Stack Software Engineer — implements features and fixes bugs with tests':
-    'Full-Stack Yazılım Mühendisi — testleriyle birlikte özellik geliştirir, hata düzeltir',
+  'Implements features and fixes bugs with tests': 'Testleriyle birlikte özellik geliştirir, hata düzeltir',
   'Product Owner': 'Ürün Sahibi',
-  'Product Owner — refines PROJECT.md, user stories, and acceptance criteria':
-    "Ürün Sahibi — PROJECT.md'yi, kullanıcı hikâyelerini ve kabul ölçütlerini geliştirir",
+  'Refines PROJECT.md, user stories, and acceptance criteria':
+    "PROJECT.md'yi, kullanıcı hikâyelerini ve kabul ölçütlerini geliştirir",
   Architect: 'Mimar',
-  'System Architect — designs module boundaries, contracts, and repo structure':
-    'Sistem Mimarı — modül sınırlarını, sözleşmeleri ve depo yapısını tasarlar',
-  'UI/UX Engineer — polishes layout, design system, accessibility, and interactions':
-    'UI/UX Mühendisi — yerleşimi, tasarım sistemini, erişilebilirliği ve etkileşimleri iyileştirir',
-  'Database Architect — designs schemas, migrations, indexes, and queries':
-    "Veritabanı Mimarı — şemaları, migration'ları, indeksleri ve sorguları tasarlar",
-  'QA & Test Engineer — writes unit/integration/E2E tests and verifies edge cases':
-    'QA ve Test Mühendisi — birim, entegrasyon ve E2E testleri yazar, uç durumları doğrular',
+  'Designs module boundaries, contracts, and repo structure':
+    'Modül sınırlarını, sözleşmeleri ve depo yapısını tasarlar',
+  'Polishes layout, design system, accessibility, and interactions':
+    'Yerleşimi, tasarım sistemini, erişilebilirliği ve etkileşimleri iyileştirir',
+  'Designs schemas, migrations, indexes, and queries':
+    "Şemaları, migration'ları, indeksleri ve sorguları tasarlar",
+  'Writes unit/integration/E2E tests and verifies edge cases':
+    'Birim, entegrasyon ve E2E testleri yazar, uç durumları doğrular',
   Security: 'Güvenlik',
-  'Security Engineer — audits auth, input validation, permissions, and secrets':
-    'Güvenlik Mühendisi — kimlik doğrulamayı, girdi doğrulamayı, izinleri ve gizli bilgileri denetler',
+  'Audits auth, input validation, permissions, and secrets':
+    'Kimlik doğrulamayı, girdi doğrulamayı, izinleri ve gizli bilgileri denetler',
   'Agent Persona': 'Ajan rolü',
   'Dismiss this hint': 'Bu ipucunu kapat',
   'Checking for a container preview…': 'Konteyner önizlemesi kontrol ediliyor…',
@@ -1846,12 +1845,6 @@ const tr: Catalog = {
   'Usage is not known yet.': 'Kullanım henüz bilinmiyor.',
   'Could not load the usage limits': 'Kullanım limitleri yüklenemedi',
   'Agent per persona': 'Rol başına ajan',
-  'how ranks work': 'güç sıralaması nasıl işler',
-  'The first agent does the work. The ones below it take over when it has reached its limit, if you chose that under Usage limits.':
-    'İşi ilk ajan yapar. Kullanım limitleri bölümünde seçtiyseniz, o limitine ulaşınca altındakiler devralır.',
-  'Each persona has a recommended model strength from 1 to 5: the highest for Architect and Product Owner, a middle one for QA.':
-    'Her rolün 1 ile 5 arasında önerilen bir model gücü vardır: Mimar ve Ürün Sahibi için en yüksek, QA için orta.',
-  'Persona routes': 'Rol yönlendirmeleri',
   'Loading project SDKs…': "Proje SDK'ları yükleniyor…",
   'No project SDKs are known.': "Bilinen proje SDK'sı yok.",
   'Could not load project SDKs': "Proje SDK'ları yüklenemedi",
@@ -1976,23 +1969,6 @@ const tr: Catalog = {
   'Update all': 'Tümünü güncelle',
   'Could not load CLI toolchain status: {error}': 'CLI araçlarının durumu yüklenemedi: {error}',
   'Agent providers': 'Ajan sağlayıcıları',
-  Reasoning: 'Akıl yürütme',
-  Fast: 'Hızlı',
-  'on your server': 'sunucunuzda',
-  fallback: 'yedek',
-  fallbacks: 'yedek',
-  'Strength {activeRank} of 5': 'Güç {activeRank}/5',
-  'Hide {label} routing': '{label} yönlendirmesini gizle',
-  'Show {label} routing': '{label} yönlendirmesini göster',
-  'Aims for strength {recommendedRank} of 5': 'Hedeflenen güç {recommendedRank}/5',
-  '{label} tier': '{label} seviyesi',
-  Medium: 'Orta',
-  'Match each persona': 'Her role uygun modeli ver',
-  'The model each persona is recommended, on the agent it has now':
-    'Şimdiki ajanı üzerinde, her role önerilen model',
-  'Split over my agents': 'Ajanlarıma dağıt',
-  'UI and QA go to other agents than the code': 'UI ve QA, koddan farklı ajanlara gider',
-  'Apply preset': 'Hazır ayarı uygula',
   'Accept the Antigravity account risk before enabling it.':
     'Etkinleştirmeden önce Antigravity hesap riskini kabul edin.',
   'At least one agent must stay on.': 'En az bir ajan açık kalmalı.',
@@ -2066,7 +2042,6 @@ const tr: Catalog = {
   'daily run budget': 'günlük çalıştırma bütçesi',
   'ticket depth generations': 'görev derinliği nesil',
   'archive storage gb apk installer': 'arşiv depolama gb apk kurulum dosyası',
-  'routing model fallback chain preset rank': 'yönlendirme model yedek zincir hazır ayar güç',
   'Tools and skills': 'Araçlar ve beceriler',
   'plugins instructions': 'eklentiler talimatlar',
   'android flutter java rust go toolchain install': 'android flutter java rust go araç zinciri kur',
@@ -2075,18 +2050,6 @@ const tr: Catalog = {
   Off: 'Kapalı',
   'CLI not installed': 'CLI kurulu değil',
   'Not signed in': 'Oturum açılmamış',
-  'HIGH (★4–5)': 'YÜKSEK (★4–5)',
-  'MEDIUM (★3)': 'ORTA (★3)',
-  'LOW (★1–2)': 'DÜŞÜK (★1–2)',
-  'Fallbacks were reset.': 'Yedekler sıfırlandı.',
-  'Fallbacks were reset, except {kept}, which kept its route: Antigravity is not enabled with its terms acknowledged.':
-    'Yedekler sıfırlandı; yalnızca {kept} kendi yönlendirmesini korudu: Antigravity, koşulları kabul edilerek etkinleştirilmemiş.',
-  'Fallbacks were reset, except {kept}, which kept their routes: Antigravity is not enabled with its terms acknowledged.':
-    'Yedekler sıfırlandı; yalnızca şunlar kendi yönlendirmesini korudu: {kept}. Antigravity, koşulları kabul edilerek etkinleştirilmemiş.',
-  'The work is split over your agents. {fallbacks} Save to keep it.':
-    'İş ajanlarınıza dağıtıldı. {fallbacks} Korumak için kaydedin.',
-  'Each persona has the model of its rank. Fallbacks were reset. Save to keep it.':
-    'Her rolde kendi gücündeki model var. Yedekler sıfırlandı. Korumak için kaydedin.',
   'Could not save the theme: {error}': 'Tema kaydedilemedi: {error}',
   'Finished worktrees cleaned up. {kept}': "Biten worktree'ler temizlendi. {kept}",
   'Finished worktrees cleaned up.': "Biten worktree'ler temizlendi.",
@@ -3175,6 +3138,114 @@ const tr: Catalog = {
     '{agent} canlı tarayıcıyı kullanamaz, bu yüzden kod ve komutlarla çalışır. Kontrolü buradan izlemek için başka bir ajanla çalıştırın.',
   'took {n} browser step': '{n} tarayıcı adımı attı',
   'took {n} browser steps': '{n} tarayıcı adımı attı',
+  "When an agent can't go on": 'Bir ajan devam edemediğinde',
+  'Which agent is next is the order in the list above.': 'Sıradaki ajanı yukarıdaki listedeki sıra belirler.',
+  'At its usage limit': 'Kullanım limitine ulaşınca',
+  'Now only some tasks go on with the next agent.':
+    'Şu anda yalnızca bazı görevlere sıradaki ajan devam ediyor.',
+  'The next agent goes on with the task.': 'Göreve sıradaki ajan devam eder.',
+  'The task waits until the limit resets.': 'Görev, limit sıfırlanana kadar bekler.',
+  'When it fails': 'Başarısız olunca',
+  'The next agent goes on, also when one is not installed or signed in.':
+    'Sıradaki ajan devam eder; bir ajan kurulu değilse ya da oturumu açık değilse de.',
+  'The task waits for you, also when an agent is not installed or signed in.':
+    'Görev sizi bekler; bir ajan kurulu değilse ya da oturumu açık değilse de.',
+  'No other agent takes over for: {names}': 'Şu rollerde devralacak başka ajan yok: {names}',
+  'Add fallbacks': 'Yedek ekle',
+  'how personas work': 'rollerin nasıl çalıştığı',
+  'A persona is a role a task is given to, with its own instructions and agents.':
+    'Rol, bir görevin verildiği kişiliktir; kendi talimatları ve ajanları vardır.',
+  'The first agent does the work. The ones after it take over when it cannot go on.':
+    'İşi ilk ajan yapar. O devam edemeyince arkasındakiler devralır.',
+  'The five bars show how strong the first model is.':
+    'Beş çubuk, ilk modelin ne kadar güçlü olduğunu gösterir.',
+  'Suggest with AI': 'Yapay zekâ önersin',
+  Presets: 'Hazır ayarlar',
+  'Add persona': 'Rol ekle',
+  Personas: 'Roller',
+  'Deleted personas ({count})': 'Silinen roller ({count})',
+  Restore: 'Geri getir',
+  Nobody: 'Hiç kimse',
+  'Turned off, not installed or not signed in': 'Kapalı, kurulu değil ya da oturumu açık değil',
+  'Not ready': 'Hazır değil',
+  'No open task uses it. Finished tasks keep its name, and you can restore it later.':
+    'Açık hiçbir görev bu rolü kullanmıyor. Biten görevlerde adı kalır, rolü sonra geri getirebilirsiniz.',
+  '{count} open task moves to the persona you pick. Finished tasks keep its name, and you can restore it later.':
+    '{count} açık görev seçtiğiniz role geçer. Biten görevlerde adı kalır, rolü sonra geri getirebilirsiniz.',
+  '{count} open tasks move to the persona you pick. Finished tasks keep its name, and you can restore it later.':
+    '{count} açık görev seçtiğiniz role geçer. Biten görevlerde adı kalır, rolü sonra geri getirebilirsiniz.',
+  'Who takes over': 'Kim devralsın',
+  'Delete persona': 'Rolü sil',
+  '{name} copy': '{name} kopyası',
+  'Edit {name}': '{name} rolünü düzenle',
+  'Add a persona': 'Rol ekle',
+  'Start from': 'Başlangıç',
+  'An empty persona': 'Boş bir rol',
+  'Docs writer': 'Belge yazarı',
+  'Short name': 'Kısa ad',
+  'From the name': 'Addan alınır',
+  'What it is for': 'Ne işe yarar',
+  'Writes and updates the documentation': 'Belgeleri yazar ve güncel tutar',
+  'Shown when you pick a persona. The agent that plans work reads it too.':
+    'Rol seçerken görünür. İşi planlayan ajan da bunu okur.',
+  Instructions: 'Talimatlar',
+  'Tell the agent how to work, what to look after and what to leave alone.':
+    'Ajana nasıl çalışacağını, neye dikkat edeceğini ve neye dokunmayacağını anlatın.',
+  'Its agent reads this before each task. Empty it to go back to the original text.':
+    'Ajanı bunu her görevden önce okur. Özgün metne dönmek için boşaltın.',
+  'Its agent reads this before each task.': 'Ajanı bunu her görevden önce okur.',
+  'Model strength': 'Model gücü',
+  'How strong a model presets and AI suggestions pick for it. 5 is the strongest.':
+    "Hazır ayarların ve yapay zekâ önerilerinin bu role seçeceği modelin gücü. En güçlüsü 5'tir.",
+  'Works like': 'Şunun gibi çalışır',
+  'Decides when its tasks come in a plan and how they are checked.':
+    'Görevlerinin plandaki sırasını ve nasıl denetleneceğini belirler.',
+  'Strength {strength} of 5': 'Güç {strength}/5',
+  Duplicate: 'Çoğalt',
+  'Reset to original': 'Özgün hâline döndür',
+  Yours: 'Sizin',
+  Edited: 'Düzenlendi',
+  'Hide the agents of {name}': '{name} rolünün ajanlarını gizle',
+  'Change the agents of {name}': '{name} rolünün ajanlarını değiştir',
+  Balanced: 'Dengeli',
+  'Each persona gets a model as strong as its work needs.':
+    'Her rol, işinin gerektirdiği güçte bir model alır.',
+  'Best quality': 'En iyi kalite',
+  'One step stronger everywhere. Reaches limits sooner.':
+    'Her yerde bir kademe daha güçlü. Limitler daha çabuk dolar.',
+  'Save usage': 'Kullanımdan tasarruf',
+  'One step lighter everywhere. Your limits last longer.':
+    'Her yerde bir kademe daha hafif. Limitleriniz daha uzun yeter.',
+  'Split the work': 'İşi paylaştır',
+  'Checks and design go to other agents than the code.':
+    'Denetim ve tasarım, kodu yazandan başka ajanlara gider.',
+  'My own models': 'Kendi modellerim',
+  'Everything runs on your own servers.': 'Her şey kendi sunucularınızda çalışır.',
+  'First agents stay. The other ones take over behind them.':
+    'İlk ajanlar kalır. Diğerleri arkalarında yedek olur.',
+  'Use Claude for code and other agents for the rest': "Kod için Claude'u, gerisi için diğer ajanları kullan",
+  'Keep usage low, quality only where it matters': 'Kullanım az olsun, kalite yalnızca önemli yerde',
+  'Always have a fallback on another agent': 'Her zaman başka bir ajanda yedek olsun',
+  'An AI looks at your personas, your agents and their limits, and picks who does what.':
+    'Yapay zekâ rollerinize, ajanlarınıza ve limitlerine bakıp kimin ne yapacağını seçer.',
+  'What matters to you? You can leave this empty.': 'Sizin için ne önemli? Boş bırakabilirsiniz.',
+  'Suggest again': 'Yeniden öner',
+  Suggest: 'Öner',
+  'This can take a minute or two.': 'Bir iki dakika sürebilir.',
+  'Needs a model under Local models.': 'Yerel modeller bölümünde bir model gerekir.',
+  'Needs a second agent that is signed in.': 'Oturumu açık ikinci bir ajan gerekir.',
+  'Needs an agent that is signed in.': 'Oturumu açık bir ajan gerekir.',
+  'What changes': 'Neler değişir',
+  'Suggested by {name}': 'Öneren: {name}',
+  'Nothing: your personas are already set up like this.': 'Hiçbir şey: rolleriniz zaten böyle ayarlı.',
+  'Stays as it is: {names}': 'Olduğu gibi kalır: {names}',
+  'Use this setup': 'Bu ayarı kullan',
+  'You can still change it before you save.': 'Kaydetmeden önce yine değiştirebilirsiniz.',
+  'routing model fallback chain preset AI suggest strength':
+    'yönlendirme model yedek zincir hazır ayar yapay zekâ öneri güç',
+  'role custom instructions edit delete': 'persona özel talimat düzenle sil',
+  'fallback agent takes over usage limit not signed in':
+    'yedek ajan devralır kullanım limiti oturum açık değil',
 };
 
 export default tr;

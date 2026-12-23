@@ -3,10 +3,10 @@
  * every unattended Claude Code session gets in its system prompt.
  */
 import { decorateWithPersona, type PersonaBrief } from '@emberline/adapter-sdk';
-import type { AgentPersona } from '@emberline/protocol';
+import { activePersonas, allPersonas, type BuiltinPersona, findPersona } from '@emberline/protocol';
 
 export interface PersonaSpec {
-  id: AgentPersona;
+  id: BuiltinPersona;
   label: string;
   shortLabel: string;
   roleTitle: string;
@@ -53,7 +53,7 @@ export const RUNNER_ENVIRONMENT = [
 
 export const AUTONOMOUS_EXECUTION_POLICY = `AUTONOMOUS EXECUTION MODE: You are running unattended inside the Emberline AI Coding Factory. Never ask the user clarifying questions, never pause for confirmation, and never ask whether to commit or open a PR (Emberline automatically syncs and commits your worktree when your turn finishes). When multiple implementation choices exist (e.g. localStorage vs external backend/database), choose the simplest self-contained local option that satisfies PROJECT.md, state your choice briefly, and complete the entire task in this turn.\n\n${ANTI_SLOP_ENGINEERING_RULES}\n\n${ANTI_VIBE_UI_RULES}\n\n${REPOSITORY_RULES}`;
 
-export const PERSONA_CATALOG: Record<AgentPersona, PersonaSpec> = {
+export const PERSONA_CATALOG: Record<BuiltinPersona, PersonaSpec> = {
   product_owner: {
     id: 'product_owner',
     label: 'Product Owner',
@@ -116,23 +116,40 @@ export const PERSONA_CATALOG: Record<AgentPersona, PersonaSpec> = {
  * Prepends role-specific instructions for non-default personas (or when explicitly requested)
  * so the CLI coding agent operates with the chosen specialist mindset.
  */
-export function decoratePromptWithPersona(
-  prompt: string | undefined,
-  persona: AgentPersona = 'coder',
-): string | undefined {
+export function decoratePromptWithPersona(prompt: string | undefined, persona = 'coder'): string | undefined {
   if (!prompt) return prompt;
   return decorateWithPersona(prompt, personaBrief(persona));
 }
 
-/** The instructions a persona adds to a run's first prompt; none for the default `coder`. */
-export function personaBrief(persona: AgentPersona = 'coder'): PersonaBrief | undefined {
-  if (persona === 'coder') return undefined;
-  const spec = PERSONA_CATALOG[persona] ?? PERSONA_CATALOG.coder;
+/**
+ * Who a planning agent can give work to, when that is not just the predefined personas its prompt
+ * names: added ones with what they are for, and deleted ones to leave out.
+ */
+export function personaRoster(): string {
+  const added = activePersonas().filter((p) => !p.builtIn);
+  const gone = allPersonas().filter((p) => p.builtIn && p.removed);
+  const lines = [
+    ...added.map((p) => `- \`${p.id}\` (${p.label})${p.hint ? `: ${p.hint}` : ''}`),
+    ...(gone.length > 0 ? [`- Not available, do not use: ${gone.map((p) => `\`${p.id}\``).join(', ')}`] : []),
+  ];
+  return lines.length > 0 ? ['[PERSONAS OF THIS INSTALLATION]:', ...lines].join('\n') : '';
+}
+
+/**
+ * The instructions a persona adds to a run's first prompt; none for `coder` as it ships. A persona
+ * someone added follows the quality rules of the predefined one it is based on.
+ */
+export function personaBrief(persona = 'coder'): PersonaBrief | undefined {
+  const own = findPersona(persona);
+  const base = own?.basedOn ?? 'coder';
+  const spec = PERSONA_CATALOG[base];
+  const systemPrompt = own?.instructions || spec.systemPrompt;
+  if ((own?.builtIn ?? true) && base === 'coder' && systemPrompt === spec.systemPrompt) return undefined;
   const rules =
-    persona === 'ui_ux'
+    base === 'ui_ux'
       ? `${ANTI_VIBE_UI_RULES}\n\n${ANTI_SLOP_ENGINEERING_RULES}\n\n${REPOSITORY_RULES}`
-      : persona === 'product_owner'
-        ? REPOSITORY_RULES
+      : base === 'product_owner'
+        ? [REPOSITORY_RULES, personaRoster()].filter(Boolean).join('\n\n')
         : `${ANTI_SLOP_ENGINEERING_RULES}\n\n${REPOSITORY_RULES}`;
-  return { roleTitle: spec.roleTitle, systemPrompt: spec.systemPrompt, rules };
+  return { roleTitle: own && !own.builtIn ? own.label : spec.roleTitle, systemPrompt, rules };
 }

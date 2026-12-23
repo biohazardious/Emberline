@@ -72,7 +72,10 @@ const docker = new DockerEngine(config.dockerHost, {
   onChange: (status) => logDocker(status),
 });
 const runs = new RunService(db, config, ptyd, docker);
-const scheduler = new Scheduler(db, runs, ptyd, config);
+const scheduler = new Scheduler(db, runs, ptyd, config, {
+  // Asked only once runs start, when the toolchain below is there.
+  installed: (agent) => toolchain.presence(agent).installed,
+});
 const tickets = new TicketService(db, runs, scheduler);
 const toolchain = new ToolchainService(db, ptyd, config.workspacesDir);
 let logDiscovery: (message: string, err?: unknown) => void = () => undefined;

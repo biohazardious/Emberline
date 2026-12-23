@@ -31,7 +31,7 @@ import { HttpError } from '../errors.js';
 import { withLocalModel } from '../endpoints/local-only.js';
 import { probeEndpoint, unreachableReason } from '../endpoints/probe.js';
 import { endpointBusy, endpointRow, HOLDS_A_SLOT } from '../endpoints/store.js';
-import { getQuotaPolicy, routeUsable } from '../factory/settings.js';
+import { getFactorySettings, getQuotaPolicy, routeUsable } from '../factory/settings.js';
 import type { PtydBridge } from '../ptyd-bridge.js';
 import { runAdapter } from '../runs/providers.js';
 import { providerListRead } from '../models/catalog.js';
@@ -55,6 +55,8 @@ export interface SchedulerOptions {
   screenSettleMs: number;
   /** Asks whether a model server answers, before a run starts on it. */
   probe: typeof probeEndpoint;
+  /** Whether an agent's CLI is on the runner. */
+  installed: (agent: AgentId) => boolean;
 }
 
 export const DEFAULT_SCHEDULER_OPTIONS: SchedulerOptions = {
@@ -65,6 +67,7 @@ export const DEFAULT_SCHEDULER_OPTIONS: SchedulerOptions = {
   tickMs: 5_000,
   screenSettleMs: 1_500,
   probe: probeEndpoint,
+  installed: () => true,
 };
 
 /** A model server that answered is not asked again for this long. */
@@ -77,6 +80,13 @@ const MAX_CONCURRENCY_KEY = 'scheduler.maxConcurrentRuns';
 
 /** Runs a person may hand to another route: stuck on a limit, failed, or waiting for an answer. */
 const MANUAL_HANDOFF_STATES: ReadonlySet<string> = new Set(['rate_limited', 'failed', 'waiting_input']);
+/** How a run ends when its agent could not do the work; a person's stop or an unanswered prompt is not one. */
+const AGENT_FAILURES: ReadonlySet<string> = new Set([
+  'agent_not_signed_in',
+  'local_model_refused',
+  'process_exited',
+  'spawn_failed',
+]);
 const DEFAULT_MAX_CONCURRENCY = 2;
 
 const toWindow = (row: WindowRow): QuotaWindow => ({
@@ -134,6 +144,8 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
   private readonly fallbackChecked = new Map<string, string>();
   /** Runs with an automatic handoff under way (from the limit hook or a dispatch pass). */
   private readonly handingOff = new Set<string>();
+  /** Failed runs the next agent could not take over: not tried again until they ran once more. */
+  private readonly notTakenOver = new Set<string>();
   private readonly options: SchedulerOptions;
   /** When each model server last answered, or since when it does not. */
   private readonly servers = new Map<string, { answeredAt: number } | { awaySince: number }>();
@@ -159,6 +171,8 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
     const onRun = (run: Run, stateChanged: boolean) => {
       // A rate-limited run whose process exited still waits: only an end state frees its memory.
       if (run.state === 'done' || run.state === 'failed') this.forgetSkipped(run.id);
+      if (stateChanged && run.state === 'failed') this.takeOverFailed(run);
+      else if (stateChanged) this.notTakenOver.delete(run.id);
       if (stateChanged) {
         this.fallbackChecked.delete(run.id);
         this.kick();
@@ -167,6 +181,7 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
     const onRemoved = (id: string) => {
       this.forgetSkipped(id);
       this.fallbackChecked.delete(id);
+      this.notTakenOver.delete(id);
       this.kick();
     };
     runs.on('rateLimited', onRateLimited);
@@ -403,7 +418,12 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
       if (!row || row.handedOffTo || !isKnownAgent(row.agent)) continue;
       let route = currentRoute(row);
       let index = -1;
-      if (this.laneClosed(laneOf(route), closed)) {
+      if (candidate.state === 'queued' && policy.failed === 'fallback' && !this.agentReady(route)) {
+        // Its agent could only fail: the next one that can work takes it, if there is one now.
+        index = runRoutes(row).findIndex((r) => this.agentReady(r) && this.routeOpen(row.id, r, closed));
+        if (index >= 0) route = runRoutes(row)[index]!;
+      }
+      if (index < 0 && this.laneClosed(laneOf(route), closed)) {
         // Rate-limited runs wait for their own lane; a queued run may start on a fallback route.
         if (candidate.state !== 'queued' || policy.newRuns !== 'fallback') continue;
         index = runRoutes(row).findIndex((r) => this.routeOpen(row.id, r, closed));
@@ -656,6 +676,60 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
       this.recordLimit(run.id, { ...lane, pool: onScreen.pool }, onScreen, 'screen', lane.pool);
       this.armWake();
     }
+  }
+
+  /** Whether the route's agent is installed and signed in; a model server is asked when a run needs it. */
+  private agentReady(route: Route): boolean {
+    if (!isKnownAgent(route.agent) || !this.options.installed(route.agent)) return false;
+    if (isLocalModel(route.model)) return true;
+    return getFactorySettings(this.db).providerAuth?.[route.agent].authenticated ?? true;
+  }
+
+  /** Whether another agent is taking over from this failed run right now, so nobody needs to hear of it. */
+  takingOver(runId: string): boolean {
+    return this.handingOff.has(runId);
+  }
+
+  /**
+   * Policy `failed = fallback`: the next agent of the chain goes on in the worktree of a run whose own
+   * could not. Only forward in the chain, so a task never goes back to an agent that failed at it.
+   * Marked synchronously: the listeners after this one can already ask {@link takingOver}.
+   */
+  private takeOverFailed(run: Run): void {
+    if (!run.lastEvent || !AGENT_FAILURES.has(run.lastEvent) || getQuotaPolicy(this.db).failed !== 'fallback')
+      return;
+    const row = this.db.select().from(runs).where(eq(runs.id, run.id)).get();
+    if (
+      !row ||
+      row.cancelledAt ||
+      row.handedOffTo ||
+      row.handoffCount >= MAX_HANDOFFS ||
+      this.handingOff.has(row.id) ||
+      this.notTakenOver.has(row.id) ||
+      !existsSync(row.worktreePath)
+    )
+      return;
+    const closed = this.openWindows();
+    const next = runRoutes(row)
+      .slice(row.routeIndex + 1)
+      .find((r) => this.agentReady(r) && this.routeOpen(row.id, r, closed));
+    if (!next) return;
+    this.handingOff.add(row.id);
+    void (async () => {
+      try {
+        const reason = this.runs.getRun(row.id).status.detail ?? 'it stopped with an error';
+        await this.runs.handOff(row.id, next, { reason, source: 'system', automatic: true });
+        this.handingOff.delete(row.id);
+      } catch (error) {
+        this.handingOff.delete(row.id);
+        this.notTakenOver.add(row.id);
+        if (this.disposed) return;
+        this.runs.note(row.id, 'handoff_failed', { message: (error as Error).message });
+        // Nobody took over after all: the failure is news again.
+        this.runs.announceFailure(row.id);
+      }
+      this.kick();
+    })().catch(() => undefined);
   }
 
   /** Policy `inFlight = fallback`: move the limited run to the first route whose lane is open. */

@@ -279,7 +279,7 @@ describe('AI Coding Factory (F1–F4)', () => {
     const updatedSettings = patchSettingsRes.json() as FactorySettings;
     expect(updatedSettings.theme).toBe('light');
     expect(updatedSettings.autoPickupBacklog).toBe(true);
-    expect(updatedSettings.personaRoutes.ui_ux[0]?.agent).toBe('codex');
+    expect(updatedSettings.personaRoutes.ui_ux![0]?.agent).toBe('codex');
     expect(updatedSettings.geminiKeyConfigured).toBe(true);
     // The Gemini key is Aider's; saving it enables no provider.
     expect(updatedSettings.enabledProviders).toEqual(initialSettings.enabledProviders.concat('codex'));

@@ -166,6 +166,8 @@ export class NotificationService {
     }
     if (runs) {
       runs.on('run', (emitted) => {
+        // Another agent goes on with it: nothing for a person to do, and its own run says how it went.
+        if (scheduler?.takingOver(emitted.id)) return;
         // Never throws into the emitter (a DB error must not escape RunService.record).
         try {
           // In-process payloads carry no attention; computed once per emit, shared with the events socket.

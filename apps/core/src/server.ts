@@ -44,6 +44,7 @@ import { registerSshKeyRoutes } from './routes/ssh-keys.js';
 import { sshKeyMissingProjects } from './ssh-keys/remote.js';
 import { registerIssueRoutes } from './routes/issues.js';
 import { registerModelRoutes } from './routes/models.js';
+import { registerPersonaRoutes } from './routes/personas.js';
 import { registerModelEndpointRoutes } from './routes/model-endpoints.js';
 import { registerAwayRoutes } from './routes/away.js';
 import { registerNoticeRoutes } from './routes/notices.js';
@@ -428,6 +429,13 @@ export async function buildServer(
     hookUrl: deps.config.hookUrl,
     onChange: () => deps.scheduler.wake(),
     ...(deps.probeEndpoint ? { probe: deps.probeEndpoint } : {}),
+  });
+  registerPersonaRoutes(app, {
+    db: deps.db,
+    tickets: deps.tickets,
+    scheduler: deps.scheduler,
+    installed: (agent) => toolchain.presence(agent).installed,
+    cwd: deps.config.workspacesDir,
   });
   registerEventRoutes(app, deps.runs, deps.tickets, deps.scheduler, presence, notices, away);
 

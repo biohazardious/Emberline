@@ -1,6 +1,6 @@
 /** API contracts: archived run build outputs (APKs, installers, firmware). */
 import { z } from 'zod';
-import { AgentPersona } from './projects.js';
+import { AgentPersona } from './personas.js';
 
 export const ProjectBuildOutput = z.object({
   id: z.string(),

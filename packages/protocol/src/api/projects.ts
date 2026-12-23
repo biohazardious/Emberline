@@ -10,11 +10,8 @@ import {
   REFERENCE_URLS_MAX,
   ReferenceUrl,
 } from './project-materials.js';
+import { AgentPersona } from './personas.js';
 import { ProjectChoices } from '../presets/types.js';
-
-/** Specialized AI Coding Factory agent personas. */
-export const AgentPersona = z.enum(['product_owner', 'architect', 'ui_ux', 'coder', 'dba', 'qa', 'security']);
-export type AgentPersona = z.infer<typeof AgentPersona>;
 
 export const ProjectAppType = z.enum([
   'web_saas',

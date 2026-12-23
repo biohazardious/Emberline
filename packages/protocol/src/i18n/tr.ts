@@ -1678,20 +1678,6 @@ const tr: Catalog = {
   'The open-source agent CLI. Emberline runs it on the models of your own servers.':
     "Açık kaynak ajan CLI'ı. Emberline onu kendi sunucularınızın modelleriyle çalıştırır.",
   'MIT licensed, and it needs no account.': 'MIT lisanslıdır ve hesap istemez.',
-  'Rank 5 (High) · Product strategy, requirement decomposition & backlog orchestration':
-    'Güç 5 (Yüksek) · Ürün stratejisi, gereksinimleri parçalama ve backlog yönetimi',
-  'Rank 5 (High) · System blueprint, module boundaries & technical trade-offs':
-    'Güç 5 (Yüksek) · Sistem planı, modül sınırları ve teknik ödünler',
-  'Rank 4 (High) · Full-stack implementation, complex logic & self-healing builds':
-    'Güç 4 (Yüksek) · Full-stack geliştirme, karmaşık mantık ve kendini onaran derlemeler',
-  'Rank 4 (High) · Data modeling, migrations, indexing & query optimization':
-    'Güç 4 (Yüksek) · Veri modelleme, geçişler, indeksleme ve sorgu iyileştirme',
-  'Rank 4 (High) · Threat modeling, auth hardening & vulnerability auditing':
-    'Güç 4 (Yüksek) · Tehdit modelleme, yetkilendirme sıkılaştırma ve güvenlik açığı denetimi',
-  'Rank 4 (High) · Design systems, responsive layouts, accessibility & visual polish':
-    'Güç 4 (Yüksek) · Tasarım sistemleri, duyarlı düzenler, erişilebilirlik ve görsel iyileştirme',
-  'Rank 3 (Medium) · Fast unit/integration/E2E testing & regression verification':
-    'Güç 3 (Orta) · Hızlı birim/entegrasyon/E2E testleri ve regresyon doğrulama',
   'use letters, digits, ".", "-" or "_"': 'harf, rakam, ".", "-" ya da "_" kullanın',
   'nothing to update': 'güncellenecek bir şey yok',
   'Ready to review': 'İncelemeye hazır',
@@ -2483,6 +2469,21 @@ const tr: Catalog = {
     "ajanın tarayıcı araçları yok, bu yüzden uygulamaya bakamadı; görevi başka bir ajana devredin ya da Ayarlar'da rolü için Playwright'ı açın",
   'the agent ended without saying how the check went; its answer may tell more':
     'ajan kontrolün nasıl geçtiğini söylemeden sonlandı; yanıtı daha fazlasını söyleyebilir',
+  'There is no such persona.': 'Böyle bir rol yok.',
+  'There is no persona "{persona}".': '"{persona}" adında bir rol yok.',
+  'There is no such persona to copy.': 'Kopyalanacak böyle bir rol yok.',
+  'There is already a persona called {label}.': '{label} adında bir rol zaten var.',
+  'Emberline keeps up to {count} added personas.': 'Emberline eklenen en çok {count} rol tutar.',
+  'Write what this persona should do.': 'Bu rolün ne yapması gerektiğini yazın.',
+  'Only a predefined persona can be reset.': 'Yalnızca hazır gelen bir rol özgün hâline döndürülebilir.',
+  'Emberline needs {label} itself. You can edit it instead.':
+    "{label} rolü Emberline'ın kendisine gerekir. Onu silmek yerine düzenleyebilirsiniz.",
+  'Pick another persona to take over its open tasks.': 'Açık görevlerini devralacak başka bir rol seçin.',
+  'No agent is ready. Install and sign in to one under Agents.':
+    'Hazır bir ajan yok. Ajanlar bölümünde birini kurup oturum açın.',
+  'A suggestion needs Claude, Antigravity or a model on your own server. The ready-made setups work without one.':
+    'Öneri için Claude, Antigravity ya da kendi sunucunuzda bir model gerekir. Hazır ayarlar bunlar olmadan da çalışır.',
+  'No suggestion came back: {reason}': 'Öneri gelmedi: {reason}',
 };
 
 export default tr;

@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
 import { providerStatus } from './components/settings/settingsMeta';
-import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, typeInto, waitFor } from './domRender';
+import { apiRoutes, cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
 import { SettingsPage } from './pages/SettingsPage';
 
 vi.mock('./api', async (importOriginal) => ({
@@ -413,35 +413,5 @@ describe('Settings: agents, agent per persona and project SDKs (AC-6.2, AC-6.3, 
     await click(getButton('Install', androidRow));
     await waitFor(() => expect(sdkActions).toEqual([{ id: 'android', body: { action: 'install' } }]));
     await waitFor(() => expect(window.location.pathname).toBe('/terminals/term-sdk'));
-  });
-
-  it('saves edited persona routes together, and only them', async () => {
-    const patches: Record<string, unknown>[] = [];
-    vi.mocked(api).mockImplementation(
-      apiRoutes({
-        'GET /api/factory/settings': () => makeSettings(),
-        'PATCH /api/factory/settings': (body) => {
-          patches.push(body as Record<string, unknown>);
-          return makeSettings(body as Partial<FactorySettings>);
-        },
-        'GET /api/models': () => ({ catalog: {} }),
-      }),
-    );
-    const { container } = await renderDom(
-      createElement(SettingsPage, { theme: 'dark', onChangeTheme: () => undefined }),
-      { path: '/settings?tab=routing' },
-    );
-    await waitFor(() => expect(container.querySelector('[data-persona-row="ui_ux"]')).not.toBeNull());
-    expect(queryButton('Save', container)).toBeNull();
-    await click(getButton('Apply preset', container));
-    const items = [...container.querySelectorAll<HTMLElement>('[role="menuitem"]')];
-    expect(items).toHaveLength(2);
-    await click(items.find((el) => el.textContent?.includes('Match each persona'))!);
-    await click(getButton('Save', container));
-    await waitFor(() => expect(patches).toHaveLength(1));
-    expect(Object.keys(patches[0]!)).toEqual(['personaRoutes']);
-    // Matching to ranks starts each chain anew.
-    expect((patches[0]!.personaRoutes as Record<string, unknown[]>).ui_ux).toHaveLength(1);
-    await waitFor(() => expect(queryButton('Save', container)).toBeNull());
   });
 });

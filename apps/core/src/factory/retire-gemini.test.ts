@@ -192,7 +192,7 @@ describe('retiring Gemini CLI on upgrade', () => {
     });
     expect(retire().lines).toEqual(['QA & Test Engineer → next in its chain']);
     expect((stored() as { personaRoutes: { qa: unknown[] } }).personaRoutes.qa).toEqual([]);
-    expect(getFactorySettings(t.db).personaRoutes.qa.map((r) => r.agent)).toEqual(['codex']);
+    expect(getFactorySettings(t.db).personaRoutes.qa!.map((r) => r.agent)).toEqual(['codex']);
   });
 
   it('drops without a word a step on Gemini when the stored providers did not enable it', () => {
@@ -250,7 +250,7 @@ describe('retiring Gemini CLI on upgrade', () => {
     expect(read.defaultAgent).toBe('antigravity');
     expect(read.enabledProviders).toEqual(['antigravity']);
     // The emptied chain runs on that default.
-    expect(read.personaRoutes.qa.map((r) => r.agent)).toEqual(['antigravity']);
+    expect(read.personaRoutes.qa!.map((r) => r.agent)).toEqual(['antigravity']);
     expect(result.lines).toEqual([
       'Default agent → Antigravity (the only provider left on)',
       'QA & Test Engineer → next in its chain',
@@ -295,7 +295,7 @@ describe('retiring Gemini CLI on upgrade', () => {
     });
     expect(retire().lines).toEqual(['UI/UX Engineer → next in its chain']);
     expect(stored()).toMatchObject({ personaAgents: { coder: 'claude' }, personaModels: { coder: 'opus' } });
-    expect(getFactorySettings(t.db).personaRoutes.ui_ux[0]!.agent).not.toBe('antigravity');
+    expect(getFactorySettings(t.db).personaRoutes.ui_ux![0]!.agent).not.toBe('antigravity');
 
     store({
       enabledProviders: ['claude', 'gemini'],
@@ -303,7 +303,7 @@ describe('retiring Gemini CLI on upgrade', () => {
       personaModels: { ui_ux: 'gemini-pro' },
     });
     expect(retire().lines).toEqual(['UI/UX Engineer → next in its chain']);
-    expect(getFactorySettings(t.db).personaRoutes.ui_ux[0]!.agent).toBe('claude');
+    expect(getFactorySettings(t.db).personaRoutes.ui_ux![0]!.agent).toBe('claude');
   });
 
   it.each(['queued', 'starting', 'working', 'waiting_input', 'rate_limited'])(

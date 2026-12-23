@@ -1,5 +1,4 @@
 /** Static provider registry: labels, terms and the models Emberline ships knowing about. */
-import type { AgentPersona } from './projects.js';
 import type { AgentId, ModelCapabilityTier } from './runs.js';
 
 /** 1-5 star rank for the multi-provider model matrix. */
@@ -358,44 +357,3 @@ export const PROVIDER_REGISTRY = Object.fromEntries(
     { ...def, models: def.models.map((m): ProviderModelInfo => ({ ...m, source: 'builtin' })) },
   ]),
 ) as Record<AgentId, ProviderRegistryEntry>;
-
-export const PERSONA_CAPABILITY_TARGETS: Record<
-  AgentPersona,
-  { recommendedRank: ModelRank; recommendedTier: ModelCapabilityTier; summary: string }
-> = {
-  product_owner: {
-    recommendedRank: 5,
-    recommendedTier: 'high',
-    summary: 'Rank 5 (High) · Product strategy, requirement decomposition & backlog orchestration',
-  },
-  architect: {
-    recommendedRank: 5,
-    recommendedTier: 'high',
-    summary: 'Rank 5 (High) · System blueprint, module boundaries & technical trade-offs',
-  },
-  coder: {
-    recommendedRank: 4,
-    recommendedTier: 'high',
-    summary: 'Rank 4 (High) · Full-stack implementation, complex logic & self-healing builds',
-  },
-  dba: {
-    recommendedRank: 4,
-    recommendedTier: 'high',
-    summary: 'Rank 4 (High) · Data modeling, migrations, indexing & query optimization',
-  },
-  security: {
-    recommendedRank: 4,
-    recommendedTier: 'high',
-    summary: 'Rank 4 (High) · Threat modeling, auth hardening & vulnerability auditing',
-  },
-  ui_ux: {
-    recommendedRank: 4,
-    recommendedTier: 'high',
-    summary: 'Rank 4 (High) · Design systems, responsive layouts, accessibility & visual polish',
-  },
-  qa: {
-    recommendedRank: 3,
-    recommendedTier: 'medium',
-    summary: 'Rank 3 (Medium) · Fast unit/integration/E2E testing & regression verification',
-  },
-};

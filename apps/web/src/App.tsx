@@ -1,4 +1,11 @@
-import type { FactorySettings, Project, Run, SystemStatus, UpdatesResponse } from '@emberline/protocol';
+import {
+  type FactorySettings,
+  type Project,
+  type Run,
+  setPersonas,
+  type SystemStatus,
+  type UpdatesResponse,
+} from '@emberline/protocol';
 import { useQueryClient } from '@tanstack/react-query';
 import { lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Redirect, Route, Switch, useLocation, useSearch } from 'wouter';
@@ -71,6 +78,8 @@ function Shell() {
   const factorySettings = useApi<FactorySettings>('/api/factory/settings', 15_000);
   const { runs, loading: runsLoading, error: runsError, refresh: refreshRuns } = useRuns();
   useModelCatalog();
+  // During render, as the model catalog above: what is below reads the new list in the same pass.
+  if (factorySettings.data) setPersonas(factorySettings.data.personas);
   const { scheduler } = useScheduler();
   const [theme, applyTheme] = useShellTheme(factorySettings.data, useQueryClient());
   const serverLanguage = factorySettings.data?.language;

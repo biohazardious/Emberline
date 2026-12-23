@@ -6,6 +6,7 @@
  */
 import {
   type AgentPersona,
+  personaBase,
   type CommitIdentity,
   DEFAULT_COMMIT_IDENTITY,
   type Run,
@@ -78,8 +79,9 @@ function oneLine(text: string): string {
 
 /** The conventional type a persona's output is committed as. */
 function commitType(persona: AgentPersona | null | undefined): 'test' | 'docs' | 'feat' {
-  if (persona === 'qa') return 'test';
-  if (persona === 'product_owner') return 'docs';
+  const base = personaBase(persona);
+  if (base === 'qa') return 'test';
+  if (base === 'product_owner') return 'docs';
   return 'feat';
 }
 

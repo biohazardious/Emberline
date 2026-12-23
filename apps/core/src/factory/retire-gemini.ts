@@ -6,7 +6,7 @@
  * more, so nothing here may index a map by it.
  */
 import { PERSONA_CATALOG } from '@emberline/adapter-claude';
-import { AgentId, type AgentPersona } from '@emberline/protocol';
+import { AgentId, type BuiltinPersona } from '@emberline/protocol';
 import { and, eq, inArray, notInArray } from 'drizzle-orm';
 import { type Db, getSetting, setSetting } from '../db/index.js';
 import { quotaWindows, runs } from '../db/schema.js';
@@ -44,7 +44,7 @@ export interface RetireGeminiResult {
 }
 
 const personaLabel = (persona: string, index: number) =>
-  `${PERSONA_CATALOG[persona as AgentPersona]?.label ?? persona}${index > 0 ? ` (fallback ${index})` : ''}`;
+  `${PERSONA_CATALOG[persona as BuiltinPersona]?.label ?? persona}${index > 0 ? ` (fallback ${index})` : ''}`;
 
 /**
  * Rewrites one stored chain; null when it names no Gemini step. A Gemini step is dropped and the

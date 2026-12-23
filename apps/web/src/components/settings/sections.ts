@@ -159,7 +159,11 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     label: t('Agent per persona'),
     icon: Route,
     level: 'advanced',
-    settings: [{ label: t('Agent per persona'), also: t('routing model fallback chain preset rank') }],
+    settings: [
+      { label: t('Agent per persona'), also: t('routing model fallback chain preset AI suggest strength') },
+      { label: t('Add persona'), also: t('role custom instructions edit delete') },
+      { label: t('When it fails'), also: t('fallback agent takes over usage limit not signed in') },
+    ],
   },
   {
     id: 'mcp_plugins',

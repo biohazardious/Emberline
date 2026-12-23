@@ -259,7 +259,7 @@ describe('a model server', () => {
       await api('PATCH', '/api/factory/settings', { defaultAgent: 'opencode' })
     ).json<FactorySettings>();
     // The personas that followed the default agent follow the new one; one set to another agent stays.
-    expect(saved.personaRoutes.coder[0]).toMatchObject({ agent: 'opencode', model: 'auto' });
+    expect(saved.personaRoutes.coder![0]).toMatchObject({ agent: 'opencode', model: 'auto' });
     expect(saved.personaRoutes.qa).toEqual(own);
     const { route, problem } = (
       await api('GET', `/api/start-check?persona=coder&projectId=${projectId}`)

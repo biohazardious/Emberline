@@ -700,8 +700,10 @@ await scenario(
     assert.equal(await more.getAttribute('aria-expanded'), 'true');
 
     await page.getByRole('link', { name: 'Agent per persona' }).click();
-    await page.getByRole('button', { name: 'Apply preset', exact: true }).click();
-    await page.getByRole('menuitem').first().click();
+    await page.getByRole('button', { name: 'Presets', exact: true }).click();
+    const setup = page.getByRole('dialog', { name: 'Presets', exact: true });
+    await setup.getByRole('radio', { name: /Best quality/ }).click();
+    await setup.getByRole('button', { name: 'Use this setup', exact: true }).click();
     const saveBar = page.locator('.ui-save-bar');
     await saveBar.waitFor();
     await page.getByRole('link', { name: 'General', exact: true }).click();
@@ -821,7 +823,7 @@ await scenario('keyboard: Switch, MoreMenu and Disclosure work by keyboard only'
   assert.equal(await disclosure.getAttribute('aria-expanded'), 'false', 'Enter closed Disclosure');
 
   await page.goto(`${origin(page)}/settings?tab=providers&view=routing`);
-  const menuBtn = page.getByRole('button', { name: 'Apply preset', exact: true });
+  const menuBtn = page.getByRole('button', { name: 'More for Coder', exact: true });
   await menuBtn.waitFor();
   await menuBtn.focus();
   await page.keyboard.press('Enter');

@@ -1,7 +1,8 @@
 /** API contracts: tickets / board. */
 import { z } from 'zod';
 import { ForgeProvider } from './forge.js';
-import { AgentPersona, PermissionMode } from './projects.js';
+import { AgentPersona } from './personas.js';
+import { PermissionMode } from './projects.js';
 
 /**
  * Board columns. A ticket with an active run sits in `in_progress` and shows the run's live

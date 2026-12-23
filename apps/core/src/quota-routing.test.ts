@@ -141,6 +141,39 @@ const AGY_QUOTA = {
     'error: Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 31h43m5s. AGY_ERROR: RESOURCE_EXHAUSTED (code 429)',
 };
 
+describe('an agent that fails', () => {
+  /** Antigravity stops at once; Claude can work with its stored key. */
+  const failing = (failed: 'wait' | 'fallback') => {
+    writeFileSync(process.env.EMBERLINE_ANTIGRAVITY_COMMAND!, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+    updateFactorySettings(t.db, { anthropicApiKey: 'sk-ant-test', quotaPolicy: { failed } });
+    // Stands for a sign-in that is there, but no longer works.
+    vi.spyOn(t.scheduler as unknown as { agentReady: () => boolean }, 'agentReady').mockReturnValue(true);
+  };
+
+  /** The run after core looked at its session once more. */
+  const seen = async (id: string) => {
+    await t.runs.reconcile();
+    return getRun(id);
+  };
+
+  it('hands the task to the next agent in the same worktree when that is switched on', async () => {
+    failing('fallback');
+    const { run } = await startTicket('Broken agent');
+    await expect.poll(async () => (await seen(run.id)).handedOffTo, { timeout: 8_000 }).toBeTruthy();
+    const next = await getRun((await getRun(run.id)).handedOffTo!);
+    expect(next).toMatchObject({ agent: 'claude', model: 'opus', persona: 'ui_ux' });
+    expect(next.worktreePath).toBe(run.worktreePath);
+  });
+
+  it('waits for a person when it is off', async () => {
+    failing('wait');
+    const { run } = await startTicket('Broken agent');
+    await expect.poll(async () => (await seen(run.id)).state, { timeout: 8_000 }).toBe('failed');
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect((await getRun(run.id)).handedOffTo).toBeNull();
+  });
+});
+
 describe('runs carry their route', () => {
   it("stores the persona chain, the route and starts the route's CLI", async () => {
     const { run } = await startTicket('Colour-blind cats');

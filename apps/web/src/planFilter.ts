@@ -1,6 +1,6 @@
 import type { RoadmapCategory, RoadmapItem, RoadmapItemStatus, RoadmapMilestone } from '@emberline/protocol';
 import { PRIORITY_LABELS } from './boardFilter';
-import { PERSONA_BY_ID } from './components/PersonaBadge';
+import { personaMeta } from './components/PersonaBadge';
 import { fold, t } from './i18n';
 
 export const PLAN_STATUS_LABELS: Record<RoadmapItemStatus, string> = {
@@ -25,7 +25,7 @@ function searchable(item: RoadmapItem, milestone: RoadmapMilestone): string {
     item.ticketKey ?? '',
     PLAN_STATUS_LABELS[item.status],
     CATEGORY_LABELS[item.category],
-    PERSONA_BY_ID[item.persona].label,
+    personaMeta(item.persona).label,
     PRIORITY_LABELS[item.priority],
     milestone.code,
     milestone.title,

@@ -10,7 +10,7 @@ import {
 import { type Dispatch, type ReactNode, useEffect, useRef, useState } from 'react';
 import { api, errorMessage } from '../../api';
 import { GATE_LABELS } from '../../projectSettings';
-import { PERSONA_BY_ID } from '../PersonaBadge';
+import { personaMeta } from '../PersonaBadge';
 import { SettingRow } from '../ui/SettingRow';
 import { MaterialList } from './MaterialList';
 import { parseReferenceUrls, summaryMaterialsNote } from './materials';
@@ -311,7 +311,7 @@ export function StepSummary({
           summary={
             imported
               ? state.startFactory
-                ? t('[Factory] from vision ({label})', { label: PERSONA_BY_ID.product_owner.label })
+                ? t('[Factory] from vision ({label})', { label: personaMeta('product_owner').label })
                 : t('No initial tickets')
               : data?.kind === 'new'
                 ? data.data.tickets.map((t) => t.title).join(', ')

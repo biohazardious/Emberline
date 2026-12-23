@@ -1,8 +1,7 @@
-import type { FactorySettings, PersonaRouteMap, Route, Run } from '@emberline/protocol';
+import type { Run } from '@emberline/protocol';
 import { describe, expect, it } from 'vitest';
 import { answerErrorText } from './answer';
 import { formatAgentDisplayName } from './agentLabel';
-import { buildPresetRoutes } from './components/settings/settingsMeta';
 import { handoffCandidates } from './handoffCandidates';
 import { recoverErrorText } from './holdRecovery';
 
@@ -42,57 +41,5 @@ describe('an old Gemini CLI run', () => {
     const agents = handoffCandidates(geminiRun, settings).map((c) => c.route.agent);
     expect(agents).not.toContain('gemini');
     expect(agents).toContain('claude');
-  });
-});
-
-describe('the multi-provider preset', () => {
-  const claude = (model: string): Route[] => [{ agent: 'claude', model, credential: 'login' }];
-  const routes = {
-    product_owner: claude('fable'),
-    architect: claude('fable'),
-    ui_ux: claude('opus'),
-    coder: claude('opus'),
-    dba: claude('opus'),
-    qa: claude('sonnet'),
-    security: claude('opus'),
-  } as PersonaRouteMap;
-
-  it('gives UI/UX and QA to Antigravity once it is enabled and acknowledged', () => {
-    const { routes: next, notice } = buildPresetRoutes(
-      'multi-provider',
-      routes,
-      ['claude', 'antigravity'],
-      'claude',
-      true,
-    );
-    expect(next.ui_ux[0]?.agent).toBe('antigravity');
-    expect(next.qa[0]?.agent).toBe('antigravity');
-    expect(notice).toContain('Fallbacks were reset. Save to keep it.');
-  });
-
-  it('leaves UI/UX and QA on their routes while Antigravity is not ready', () => {
-    for (const [enabled, ack] of [
-      [['claude'], true],
-      [['claude', 'antigravity'], false],
-    ] as [FactorySettings['enabledProviders'], boolean][]) {
-      const { routes: next, notice } = buildPresetRoutes('multi-provider', routes, enabled, 'claude', ack);
-      expect(next.ui_ux).toEqual(routes.ui_ux);
-      expect(next.qa).toEqual(routes.qa);
-      expect(notice).toContain(
-        'Fallbacks were reset, except UI/UX and QA, which kept their routes: Antigravity is not enabled with its terms acknowledged.',
-      );
-    }
-  });
-
-  it('still sends QA to Codex when Codex is enabled and Antigravity is not', () => {
-    const { routes: next, notice } = buildPresetRoutes(
-      'multi-provider',
-      routes,
-      ['claude', 'codex'],
-      'claude',
-    );
-    expect(next.qa[0]?.agent).toBe('codex');
-    expect(next.ui_ux).toEqual(routes.ui_ux);
-    expect(notice).toContain('Fallbacks were reset, except UI/UX, which kept its route:');
   });
 });

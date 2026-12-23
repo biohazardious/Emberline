@@ -53,6 +53,12 @@ export function startCheck(
       };
     }
   }
+  /** Its agent can start: a run on another one could only fail. */
+  const ready = (r: Route) => tools.presence(r.agent).installed && signedIn(r) && routeUsable(db, r);
+  if (settings.quotaPolicy.failed === 'fallback' && !ready(chain[0]!)) {
+    const takesOver = chain.findIndex((r) => ready(r) && scheduler.startable([r]).open);
+    if (takesOver > 0) chain = chain.slice(takesOver);
+  }
   const { open, limitedUntil } = scheduler.startable(chain);
   const route = open ?? chain[0]!;
 

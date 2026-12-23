@@ -1,6 +1,7 @@
 /** API contracts: runs. */
 import { z } from 'zod';
-import { AgentPersona, PermissionMode } from './projects.js';
+import { AgentPersona } from './personas.js';
+import { PermissionMode } from './projects.js';
 import { MODEL_ID_RE } from './model-catalog.js';
 import { RunStatus } from './run-status.js';
 

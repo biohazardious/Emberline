@@ -1,4 +1,9 @@
-import type { FactorySettings, PersonaRouteMap, UpdateFactorySettingsBody } from '@emberline/protocol';
+import {
+  type FactorySettings,
+  type PersonaRouteMap,
+  setPersonas,
+  type UpdateFactorySettingsBody,
+} from '@emberline/protocol';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, errorMessage } from '../../api';
 import { useFactorySettings } from '../../hooks/useFactorySettings';
@@ -30,6 +35,7 @@ export interface SettingsForm {
 export function useSettingsForm() {
   const query = useFactorySettings(10_000);
   const { data: settings, setData, refresh } = query;
+  if (settings) setPersonas(settings.personas);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<SettingsDrafts>({ routes: null, tools: null });

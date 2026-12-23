@@ -1,5 +1,5 @@
 import { RUN_STATUS_LABELS, type Run, type Ticket } from '@emberline/protocol';
-import { PERSONA_BY_ID } from './components/PersonaBadge';
+import { personaMeta } from './components/PersonaBadge';
 import { fold, t } from './i18n';
 
 export const PRIORITY_LABELS = [t('Low'), t('Normal'), t('High'), t('Urgent')] as const;
@@ -13,7 +13,7 @@ export function isTicketBlocked(ticket: Ticket): boolean {
  * card shows for its persona, priority and status. So "urgent", "qa" and "needs you" are filters too.
  */
 function searchable(ticket: Ticket, run: Run | undefined): string {
-  const persona = PERSONA_BY_ID[ticket.persona];
+  const persona = personaMeta(ticket.persona);
   const words = [
     ticket.key,
     ticket.title,

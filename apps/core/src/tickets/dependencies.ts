@@ -1,11 +1,18 @@
-import { type AgentPersona, normalizeTicketRef, type Ticket, type TicketStatus } from '@emberline/protocol';
+import {
+  type AgentPersona,
+  type BuiltinPersona,
+  normalizeTicketRef,
+  personaBase,
+  type Ticket,
+  type TicketStatus,
+} from '@emberline/protocol';
 import { asc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { ticketDependencies, tickets } from '../db/schema.js';
 import { HttpError } from '../errors.js';
 
 /** Default execution tiers: lower tiers run first when a batch states no dependencies. */
-export const DEPENDENCY_TIERS: Record<AgentPersona, 0 | 1 | 2> = {
+export const DEPENDENCY_TIERS: Record<BuiltinPersona, 0 | 1 | 2> = {
   architect: 0,
   dba: 0,
   coder: 1,
@@ -60,10 +67,10 @@ export function wouldCreateCycle(edges: Edge[], candidate: Edge): boolean {
 /** Tier 1 waits for tier 0, tier 2 for tier 1 (or tier 0 when tier 1 is absent). A single tier gets no edges. */
 export function defaultTierEdges(batch: Pick<BatchTicket, 'id' | 'persona'>[]): Edge[] {
   const byTier: string[][] = [[], [], []];
-  for (const ticket of batch) byTier[DEPENDENCY_TIERS[ticket.persona]]?.push(ticket.id);
+  for (const ticket of batch) byTier[DEPENDENCY_TIERS[personaBase(ticket.persona)]]?.push(ticket.id);
   const edges: Edge[] = [];
   for (const ticket of batch) {
-    const tier = DEPENDENCY_TIERS[ticket.persona];
+    const tier = DEPENDENCY_TIERS[personaBase(ticket.persona)];
     if (tier === 0) continue;
     const below = (tier === 2 && (byTier[1]?.length ?? 0) > 0 ? byTier[1] : byTier[0]) ?? [];
     for (const dependsOnId of below) edges.push({ ticketId: ticket.id, dependsOnId });

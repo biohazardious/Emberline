@@ -2,7 +2,7 @@ import type { AgentId, BrainstormSuggestion } from '@emberline/protocol';
 import { type FormEvent, useState } from 'react';
 import type { Plan } from '../../hooks/usePlan';
 import { CATEGORY_LABELS } from '../../planFilter';
-import { PERSONA_BY_ID } from '../PersonaBadge';
+import { personaMeta } from '../PersonaBadge';
 import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
 import { AgentChoice, agentChoiceText } from './AgentChoice';
 import { t } from '../../i18n';
@@ -97,7 +97,7 @@ function Idea({
   const details = [
     CATEGORY_LABELS[idea.category],
     IMPACT_LABELS[idea.impact],
-    PERSONA_BY_ID[idea.persona].label,
+    personaMeta(idea.persona).label,
     agentChoiceText(idea.preferredAgent, idea.preferredModel),
   ].join(', ');
   return (
