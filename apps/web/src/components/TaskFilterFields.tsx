@@ -1,0 +1,63 @@
+import { useMemo } from 'react';
+import { t } from '../i18n';
+import { filterOptions, NO_FILTER, type TaskFacts, type TaskFilter } from '../taskFilter';
+import { SearchInput } from './ui/SearchInput';
+import './task-filter.css';
+
+/** The search and the choices that narrow the tasks of the board or the plan. */
+export function TaskFilterFields({
+  id,
+  searchLabel,
+  tasks,
+  filter,
+  onChange,
+}: {
+  id: string;
+  searchLabel: string;
+  tasks: readonly TaskFacts[];
+  filter: TaskFilter;
+  onChange: (next: TaskFilter) => void;
+}) {
+  const options = useMemo(() => filterOptions(tasks, filter), [tasks, filter]);
+  const fields = [
+    { name: 'status', any: t('Any status'), label: t('Filter by status') },
+    { name: 'persona', any: t('Any persona'), label: t('Filter by persona') },
+    { name: 'priority', any: t('Any priority'), label: t('Filter by priority') },
+  ] as const;
+  const chosen = fields.some(({ name }) => filter[name]);
+  return (
+    <>
+      <SearchInput
+        id={id}
+        className="task-filter-search"
+        ariaLabel={searchLabel}
+        placeholder={t('Search tasks')}
+        value={filter.query}
+        onChange={(query) => onChange({ ...filter, query })}
+      />
+      <div className="task-filter-choices">
+        {fields.map(({ name, any, label }) => (
+          <select
+            key={name}
+            className={`input${filter[name] ? ' task-filter-chosen' : ''}`}
+            aria-label={label}
+            value={filter[name]}
+            onChange={(e) => onChange({ ...filter, [name]: e.target.value })}
+          >
+            <option value="">{any}</option>
+            {options[name].map(({ value, label: text }) => (
+              <option key={value} value={value}>
+                {text}
+              </option>
+            ))}
+          </select>
+        ))}
+        {chosen && (
+          <button type="button" className="link-btn" onClick={() => onChange(NO_FILTER)}>
+            {t('Clear filter')}
+          </button>
+        )}
+      </div>
+    </>
+  );
+}

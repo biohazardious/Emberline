@@ -11,6 +11,7 @@ import { GitSection } from './components/settings/GitSection';
 import { apiRoutes, cleanup, click, deferred, getButton, renderDom, waitFor } from './domRender';
 import { PlanPage } from './pages/PlanPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { NO_FILTER } from './taskFilter';
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiModule>()),
@@ -39,7 +40,7 @@ function makeBoardCtx(overrides: Partial<BoardCtx> = {}): BoardCtx {
       setActive: () => undefined,
     },
     onBulkApplied: () => undefined,
-    filter: '',
+    filter: NO_FILTER,
     filterActive: false,
     filteredCount: 0,
     updateFilter: () => undefined,

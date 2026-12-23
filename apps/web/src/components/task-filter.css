@@ -1,0 +1,33 @@
+.task-filter-search {
+  flex: 0 1 280px;
+}
+
+.task-filter-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.task-filter-choices select {
+  width: auto;
+  max-width: 200px;
+}
+
+.task-filter-choices .task-filter-chosen {
+  border-color: var(--text);
+  font-weight: 500;
+}
+
+@media (max-width: 640px) {
+  .task-filter-search,
+  .task-filter-choices {
+    flex: 1 1 100%;
+  }
+
+  .task-filter-choices select {
+    flex: 1 1 calc(50% - 4px);
+    min-width: 0;
+    max-width: none;
+  }
+}

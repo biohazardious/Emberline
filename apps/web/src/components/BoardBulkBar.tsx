@@ -10,7 +10,7 @@ import { Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api, errorMessage } from '../api';
 import type { BoardSelection } from '../boardSelection';
-import { PRIORITY_LABELS } from '../boardFilter';
+import { PRIORITY_LABELS } from '../taskFilter';
 import { personaList } from './PersonaBadge';
 import { t, tServer, tx } from '../i18n';
 

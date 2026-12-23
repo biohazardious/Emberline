@@ -9,6 +9,12 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **Project groups**: projects that make one product, such as a backend, a frontend and a landing page, can be put into a group under **Projects → New group**. Each keeps its own Git repository, tasks and settings. The group's page shows what needs you in any of them, holds notes that every agent in the group gets, and says what each project is for, which others it uses and which file describes what it offers. A task is told this and what the projects it uses finished lately, up to about 750 tokens beside its project summary, and without using a model.
 - A task can wait for a task in another project of its group. When that one is merged, the waiting task gets its handoff and starts in its own project, if automatic starting is on there. Before a project leaves its group or is removed, Emberline lists the tasks that still wait across it and asks.
 - **Home** can show the runs of one group, and the sidebar lists groups that fold.
+- An idea can go to the plan and the board in one step, from its menu.
+
+### Changed
+
+- **Tasks → Plan** and **Tasks → Board** filter by status, persona and priority with a list for each, and the text field only searches.
+- In the plan, a task that is not on the board says **Not on the board** and has an **Add to board** button. Before, it said "To do", like the tasks on the board, and the action was in its menu.
 
 ## [0.15.0] - 2026-12-23
 

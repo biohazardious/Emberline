@@ -3,6 +3,7 @@ import { Link } from 'wouter';
 import { shortFileList } from '../../holdRecovery';
 import { runPath } from '../../projectPaths';
 import { blockingMessage, leftFilesText, unmergeableText } from '../../reviewComments';
+import { NO_FILTER } from '../../taskFilter';
 import { BoardBulkBar } from '../BoardBulkBar';
 import { BOARD_COLUMNS, TicketCard } from '../BoardCard';
 import { NARROW, useMediaQuery } from '../../hooks/mediaQuery';
@@ -198,7 +199,7 @@ export function BoardColumnsSection({
           {filterActive && filteredCount === 0 && (tickets?.length ?? 0) > 0 && (
             <div className="empty board-filter-empty">
               <p>{t('No task matches the filter.')}</p>
-              <button type="button" className="btn btn-sm" onClick={() => updateFilter('')}>
+              <button type="button" className="btn btn-sm" onClick={() => updateFilter(NO_FILTER)}>
                 {t('Clear filter')}
               </button>
             </div>

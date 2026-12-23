@@ -28,6 +28,7 @@ import { GitPage } from './pages/GitPage';
 import { BrowserView } from './components/code/BrowserView';
 import { ProjectSettingsPage } from './pages/ProjectSettingsPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { NO_FILTER } from './taskFilter';
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiModule>()),
@@ -290,7 +291,7 @@ describe('AC-6.6 rendered UX copy & chrome guards', () => {
         setActive: () => undefined,
       },
       onBulkApplied: () => undefined,
-      filter: '',
+      filter: NO_FILTER,
       filterActive: false,
       filteredCount: 0,
       updateFilter: () => undefined,

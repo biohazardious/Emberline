@@ -1,6 +1,7 @@
-import { type Run, RUN_STATUS_LABELS, type Ticket } from '@emberline/protocol';
+import type { Run, Ticket } from '@emberline/protocol';
 import { describe, expect, it } from 'vitest';
-import { filterTickets } from './boardFilter';
+import { filterTickets, ticketFacts } from './boardFilter';
+import { filterOptions, NO_FILTER, type TaskFilter } from './taskFilter';
 import { testStatus } from './testStatus';
 
 function makeTicket(overrides: Partial<Ticket> = {}): Ticket {
@@ -55,7 +56,7 @@ function makeRun(overrides: Partial<Run> = {}): Run {
   } as Run;
 }
 
-describe('the one filter field of the board', () => {
+describe('the filter of the board', () => {
   const urgent = makeTicket({
     id: 't1',
     key: 'EMB-1',
@@ -78,7 +79,9 @@ describe('the one filter field of the board', () => {
     blockedBy: [{ id: 't1', key: 'EMB-1', title: 'Dep', status: 'in_progress' }],
   });
   const runs = new Map([['t1', makeRun({ agent: 'codex', branch: 'feat/mobile-drawer' })]]);
-  const find = (query: string) => filterTickets([urgent, blocked], runs, query).map((t) => t.key);
+  const choose = (filter: Partial<TaskFilter>) =>
+    filterTickets([urgent, blocked], runs, { ...NO_FILTER, ...filter }).map((t) => t.key);
+  const find = (query: string) => choose({ query });
 
   it('shows every task without a word', () => {
     expect(find('')).toEqual(['EMB-1', 'EMB-2']);
@@ -91,10 +94,25 @@ describe('the one filter field of the board', () => {
     expect(find('emb-1 orders')).toEqual([]);
   });
 
-  it('finds a priority, a persona, a status and what waits, by the words on the card', () => {
-    expect(find('urgent')).toEqual(['EMB-1']);
-    expect(find('DBA')).toEqual(['EMB-2']);
-    expect(find('blocked')).toEqual(['EMB-2']);
-    expect(find(RUN_STATUS_LABELS[runs.get('t1')!.status.kind])).toEqual(['EMB-1']);
+  it('narrows by status, persona and priority, together with the search', () => {
+    expect(choose({ priority: '3' })).toEqual(['EMB-1']);
+    expect(choose({ persona: 'dba' })).toEqual(['EMB-2']);
+    expect(choose({ status: 'blocked' })).toEqual(['EMB-2']);
+    expect(choose({ status: runs.get('t1')!.status.kind })).toEqual(['EMB-1']);
+    expect(choose({ status: 'blocked', persona: 'dba', query: 'orders' })).toEqual(['EMB-2']);
+    expect(choose({ status: 'blocked', priority: '3' })).toEqual([]);
+  });
+
+  it('searches only the text: the names of the choices are not words of a task', () => {
+    expect(find('urgent')).toEqual([]);
+    expect(find('blocked')).toEqual([]);
+  });
+
+  it('offers the choices that lead to a task, and keeps a chosen one that nothing has now', () => {
+    const facts = [urgent, blocked].map((t) => ticketFacts({ ...t, status: 'ready' }, undefined));
+    const options = filterOptions(facts, { ...NO_FILTER, persona: 'qa' });
+    expect(options.status.map((o) => o.value)).toEqual(['not_started', 'blocked']);
+    expect(options.priority.map((o) => o.label)).toEqual(['Urgent', 'Normal']);
+    expect(options.persona.map((o) => o.value).sort()).toEqual(['dba', 'qa', 'ui_ux']);
   });
 });

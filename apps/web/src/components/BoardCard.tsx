@@ -9,7 +9,7 @@ import {
   waitingLabel,
   waitingTitle,
 } from '../ticketDeps';
-import { PRIORITY_LABELS } from '../boardFilter';
+import { PRIORITY_LABELS } from '../taskFilter';
 import { personaMeta } from './PersonaBadge';
 import { StatusLabel } from './RunStatus';
 import './board/board.css';

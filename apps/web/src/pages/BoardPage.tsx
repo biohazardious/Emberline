@@ -27,6 +27,7 @@ import { runPath } from '../projectPaths';
 import type { Unmergeable } from '../reviewComments';
 import { type MergeConsent, mergeRun } from '../runMerge';
 import type { SyncResolvingNotice } from '../syncResolution';
+import { isFiltering, NO_FILTER, type TaskFilter } from '../taskFilter';
 import { dropIntoInProgress } from '../ticketDeps';
 import { toastError, toastInfo } from '../toast';
 import '../components/board/board.css';
@@ -38,14 +39,20 @@ function boardFilterKey(projectId: string): string {
   return `emberline.board.filter.${projectId}`;
 }
 
-function readFilter(projectId: string): string {
+function readFilter(projectId: string): TaskFilter {
   try {
-    const stored = JSON.parse(localStorage.getItem(boardFilterKey(projectId)) ?? 'null') as {
-      query?: unknown;
-    } | null;
-    return typeof stored?.query === 'string' ? stored.query : '';
+    const stored = JSON.parse(localStorage.getItem(boardFilterKey(projectId)) ?? 'null') as Partial<
+      Record<keyof TaskFilter, unknown>
+    > | null;
+    const text = (value: unknown) => (typeof value === 'string' ? value : '');
+    return {
+      query: text(stored?.query),
+      status: text(stored?.status),
+      persona: text(stored?.persona),
+      priority: text(stored?.priority),
+    };
   } catch {
-    return '';
+    return NO_FILTER;
   }
 }
 
@@ -101,10 +108,10 @@ export function BoardPage({ projectId }: { projectId: string }) {
   }, [tickets, resolvingNotice, conflictDrop]);
 
   const [filter, setFilter] = useState(() => readFilter(projectId));
-  const updateFilter = (next: string) => {
+  const updateFilter = (next: TaskFilter) => {
     setFilter(next);
     try {
-      if (next.trim()) localStorage.setItem(boardFilterKey(projectId), JSON.stringify({ query: next }));
+      if (isFiltering(next)) localStorage.setItem(boardFilterKey(projectId), JSON.stringify(next));
       else localStorage.removeItem(boardFilterKey(projectId));
     } catch {
       // Storage unavailable: the filter lasts for this visit.
@@ -124,7 +131,7 @@ export function BoardPage({ projectId }: { projectId: string }) {
     return map;
   }, [runs]);
 
-  const filterActive = filter.trim() !== '';
+  const filterActive = isFiltering(filter);
   const shown = useMemo(() => filterTickets(tickets ?? [], latestRun, filter), [tickets, latestRun, filter]);
   const allColumns = useMemo(() => byColumn(tickets ?? []), [tickets]);
   const visibleColumns = useMemo(() => byColumn(shown), [shown]);

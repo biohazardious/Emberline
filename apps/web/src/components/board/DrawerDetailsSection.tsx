@@ -1,4 +1,4 @@
-import { PRIORITY_LABELS } from '../../boardFilter';
+import { PRIORITY_LABELS } from '../../taskFilter';
 import type { GroupTicket, Ticket, TicketStatus } from '@emberline/protocol';
 import { X } from 'lucide-react';
 import { useState } from 'react';

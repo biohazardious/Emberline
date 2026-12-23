@@ -4,14 +4,15 @@ import { Link } from 'wouter';
 import { Ideas } from '../components/plan/Ideas';
 import { MilestoneSection } from '../components/plan/MilestoneSection';
 import { SectionState } from '../components/SectionState';
+import { TaskFilterFields } from '../components/TaskFilterFields';
 import { MoreMenu } from '../components/ui/MoreMenu';
 import { PageHeader } from '../components/ui/PageHeader';
-import { SearchInput } from '../components/ui/SearchInput';
 import { useRuns } from '../hooks/liveData';
 import { useFactorySettings } from '../hooks/useFactorySettings';
 import { type Plan, usePlan } from '../hooks/usePlan';
-import { filterPlan } from '../planFilter';
+import { filterPlan, planItemFacts } from '../planFilter';
 import { runPath } from '../projectPaths';
+import { isFiltering, NO_FILTER } from '../taskFilter';
 import '../components/plan/plan.css';
 import { t } from '../i18n';
 
@@ -22,13 +23,20 @@ export function PlanPage({ projectId }: { projectId: string }) {
   const plan = usePlan(projectId);
   const { runs } = useRuns();
   const enabled = useFactorySettings().data?.enabledProviders ?? ['claude'];
-  const [filter, setFilter] = useState('');
+  const [filter, setFilter] = useState(NO_FILTER);
   const latestRun = useMemo(() => {
     const map = new Map<string, Run>();
     // Runs arrive newest first.
     for (const run of runs ?? []) if (run.ticketId && !map.has(run.ticketId)) map.set(run.ticketId, run);
     return map;
   }, [runs]);
+  const facts = useMemo(
+    () =>
+      (plan.plan?.milestones ?? []).flatMap((milestone) =>
+        milestone.items.map((item) => planItemFacts(item, milestone, latestRun.get(item.ticketId ?? ''))),
+      ),
+    [plan.plan, latestRun],
+  );
 
   if (!plan.plan) {
     return (
@@ -42,7 +50,7 @@ export function PlanPage({ projectId }: { projectId: string }) {
     );
   }
   const { milestones, totalItems, completedItems } = plan.plan;
-  const shown = filterPlan(milestones, filter);
+  const shown = filterPlan(milestones, latestRun, filter);
 
   return (
     <div className="plan-page">
@@ -73,11 +81,11 @@ export function PlanPage({ projectId }: { projectId: string }) {
       >
         <div className="board-bar">
           {totalItems > 0 && (
-            <SearchInput
-              className="board-search"
-              ariaLabel={t('Filter the plan')}
-              placeholder={t('Filter by text, status, persona or priority')}
-              value={filter}
+            <TaskFilterFields
+              id="plan-search"
+              searchLabel={t('Plan search')}
+              tasks={facts}
+              filter={filter}
               onChange={setFilter}
             />
           )}
@@ -108,7 +116,9 @@ export function PlanPage({ projectId }: { projectId: string }) {
 
       <AddToPlan plan={plan} />
 
-      {filter.trim() && shown.length === 0 && <p className="muted">{t('Nothing in the plan matches.')}</p>}
+      {isFiltering(filter) && shown.length === 0 && (
+        <p className="muted">{t('Nothing in the plan matches.')}</p>
+      )}
       {shown.map(({ milestone, items }) => (
         <MilestoneSection
           key={milestone.id}

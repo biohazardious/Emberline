@@ -1,25 +1,30 @@
 import type { Ticket, TicketExportFormat } from '@emberline/protocol';
 import { Download, FolderGit2, ListChecks, Sparkles } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../../api';
+import { ticketFacts } from '../../boardFilter';
 import { useAutoStart } from '../../hooks/useAutoStart';
 import { useNewTask } from '../../newTask';
 import { BOARD_COLUMNS } from '../BoardCard';
 import { BoardExportMenu } from '../BoardExportMenu';
+import { TaskFilterFields } from '../TaskFilterFields';
 import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
 import { PageHeader } from '../ui/PageHeader';
-import { SearchInput } from '../ui/SearchInput';
 import { Switch } from '../ui/Switch';
 import type { BoardCtx } from './boardMeta';
 import { t, tx } from '../../i18n';
 
 export function BoardHeaderSection({ ctx }: { ctx: BoardCtx }) {
-  const { projectId, project, tickets, canSeed, bulkSelection, patchTicket, setError } = ctx;
+  const { projectId, project, tickets, canSeed, bulkSelection, patchTicket, setError, latestRun } = ctx;
   const newTask = useNewTask();
   const [seeding, setSeeding] = useState(false);
   const [exportFormat, setExportFormat] = useState<TicketExportFormat | null>(null);
   const total = tickets?.length ?? 0;
+  const facts = useMemo(
+    () => (tickets ?? []).map((ticket) => ticketFacts(ticket, latestRun.get(ticket.id))),
+    [tickets, latestRun],
+  );
 
   const seedTickets = async () => {
     setSeeding(true);
@@ -89,12 +94,11 @@ export function BoardHeaderSection({ ctx }: { ctx: BoardCtx }) {
     >
       <div className="board-bar">
         {(total > 0 || ctx.filterActive) && (
-          <SearchInput
+          <TaskFilterFields
             id="board-search"
-            className="board-search"
-            ariaLabel={t('Filter tasks')}
-            placeholder={t('Filter by text, status, persona or priority')}
-            value={ctx.filter}
+            searchLabel={t('Task search')}
+            tasks={facts}
+            filter={ctx.filter}
             onChange={ctx.updateFilter}
           />
         )}

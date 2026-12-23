@@ -118,6 +118,7 @@ export function usePlan(projectId: string) {
       act(name, () => dispatch({ itemIds, autoStart })),
     startIdeas: (name: string, suggestionIds: string[]) =>
       act(name, () => dispatch({ suggestionIds, autoStart: true })),
+    addIdeaToBoard: (id: string) => act(id, () => dispatch({ suggestionIds: [id], autoStart: false })),
     clearIdeas: () => act('clear-ideas', () => change('items/__all_suggestions__', 'DELETE')),
     addIdea: (idea: BrainstormSuggestion) =>
       act(idea.id, async () => {
@@ -136,7 +137,7 @@ export function usePlan(projectId: string) {
           status: 'planned',
         });
         await change(`items/${idea.id}`, 'DELETE');
-        return target ? t('Added to {title}.', { title: target.title }) : undefined;
+        return target ? t('Added to {title}, not on the board yet.', { title: target.title }) : undefined;
       }),
   };
 }

@@ -239,7 +239,13 @@ a.plan-item-title:hover {
 
   .plan-item-side {
     flex-basis: 100%;
+    flex-wrap: wrap;
     padding-left: 28px;
+  }
+
+  /* Its own line, so the buttons and the menu stay on one. */
+  .plan-item-off {
+    flex-basis: 100%;
   }
 
   .plan-item-side > :last-child {

@@ -1,43 +1,39 @@
-import { RUN_STATUS_LABELS, type Run, type Ticket } from '@emberline/protocol';
-import { personaMeta } from './components/PersonaBadge';
-import { fold, t } from './i18n';
-
-export const PRIORITY_LABELS = [t('Low'), t('Normal'), t('High'), t('Urgent')] as const;
+import type { Run, Ticket } from '@emberline/protocol';
+import { matchesFilter, type TaskFacts, type TaskFilter, type TaskStatusKey } from './taskFilter';
 
 export function isTicketBlocked(ticket: Ticket): boolean {
   return ticket.blockedBy.length > 0 || (ticket.completion?.blockers.length ?? 0) > 0;
 }
 
-/**
- * What one filter field looks in: the task's text, its issue, its branch and agent, and the words the
- * card shows for its persona, priority and status. So "urgent", "qa" and "needs you" are filters too.
- */
-function searchable(ticket: Ticket, run: Run | undefined): string {
-  const persona = personaMeta(ticket.persona);
-  const words = [
-    ticket.key,
-    ticket.title,
-    ticket.body,
-    persona.label,
-    persona.shortLabel,
-    PRIORITY_LABELS[ticket.priority],
-    isTicketBlocked(ticket) ? t('blocked waiting') : '',
-    ticket.external ? `#${ticket.external.number} ${ticket.external.labels.join(' ')}` : '',
-    run ? `${run.branch ?? ''} ${run.agent} ${t(RUN_STATUS_LABELS[run.status.kind])}` : '',
-  ];
-  return fold(words.join(' '));
+function ticketStatuses(ticket: Ticket, run: Run | undefined): TaskStatusKey[] {
+  if (ticket.status === 'done') return ['done'];
+  const started = ticket.status === 'in_progress' || ticket.status === 'review';
+  const status = run ? run.status.kind : started ? 'in_progress' : 'not_started';
+  return isTicketBlocked(ticket) ? [status, 'blocked'] : [status];
 }
 
-/** The tasks that hold every word of `query`. */
+/** The search looks in the task's text, its issue, and its branch and agent. */
+export function ticketFacts(ticket: Ticket, run: Run | undefined): TaskFacts {
+  return {
+    text: [
+      ticket.key,
+      ticket.title,
+      ticket.body,
+      ticket.external ? `#${ticket.external.number} ${ticket.external.labels.join(' ')}` : '',
+      run ? `${run.branch ?? ''} ${run.agent}` : '',
+    ].join(' '),
+    statuses: ticketStatuses(ticket, run),
+    persona: ticket.persona,
+    priority: ticket.priority,
+  };
+}
+
 export function filterTickets(
   tickets: readonly Ticket[],
   latestRunByTicket: ReadonlyMap<string, Run>,
-  query: string,
+  filter: TaskFilter,
 ): Ticket[] {
-  const words = fold(query).split(/\s+/).filter(Boolean);
-  if (words.length === 0) return [...tickets];
-  return tickets.filter((ticket) => {
-    const text = searchable(ticket, latestRunByTicket.get(ticket.id));
-    return words.every((word) => text.includes(word));
-  });
+  return tickets.filter((ticket) =>
+    matchesFilter(ticketFacts(ticket, latestRunByTicket.get(ticket.id)), filter),
+  );
 }

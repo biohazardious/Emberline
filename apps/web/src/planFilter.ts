@@ -1,14 +1,12 @@
-import type { RoadmapCategory, RoadmapItem, RoadmapItemStatus, RoadmapMilestone } from '@emberline/protocol';
-import { PRIORITY_LABELS } from './boardFilter';
-import { personaMeta } from './components/PersonaBadge';
-import { fold, t } from './i18n';
-
-export const PLAN_STATUS_LABELS: Record<RoadmapItemStatus, string> = {
-  idea: t('Idea'),
-  planned: t('To do'),
-  in_progress: t('In progress'),
-  done: t('Done'),
-};
+import type { RoadmapCategory, RoadmapItem, RoadmapMilestone, Run } from '@emberline/protocol';
+import { t } from './i18n';
+import {
+  isFiltering,
+  matchesFilter,
+  type TaskFacts,
+  type TaskFilter,
+  type TaskStatusKey,
+} from './taskFilter';
 
 export const CATEGORY_LABELS: Record<RoadmapCategory, string> = {
   feature: t('Feature'),
@@ -18,35 +16,47 @@ export const CATEGORY_LABELS: Record<RoadmapCategory, string> = {
   qa_security: t('QA and security'),
 };
 
-function searchable(item: RoadmapItem, milestone: RoadmapMilestone): string {
-  const words = [
-    item.title,
-    item.description,
-    item.ticketKey ?? '',
-    PLAN_STATUS_LABELS[item.status],
-    CATEGORY_LABELS[item.category],
-    personaMeta(item.persona).label,
-    PRIORITY_LABELS[item.priority],
-    milestone.code,
-    milestone.title,
-  ];
-  return fold(words.join(' '));
+/** The one status a row shows; an item without a task is in the plan only. */
+export function planItemStatus(item: RoadmapItem, run: Run | undefined): TaskStatusKey {
+  if (item.status === 'done') return 'done';
+  if (run) return run.status.kind;
+  if (item.status === 'in_progress') return 'in_progress';
+  return item.ticketId ? 'not_started' : 'off_board';
 }
 
-/** The milestones with the items that hold every word of `query`; without words, all of them. */
+export function planItemFacts(
+  item: RoadmapItem,
+  milestone: RoadmapMilestone,
+  run: Run | undefined,
+): TaskFacts {
+  return {
+    text: [
+      item.title,
+      item.description,
+      item.ticketKey ?? '',
+      CATEGORY_LABELS[item.category],
+      milestone.code,
+      milestone.title,
+    ].join(' '),
+    statuses: [planItemStatus(item, run)],
+    persona: item.persona,
+    priority: item.priority,
+  };
+}
+
+/** The milestones with the items the filter leaves; without a filter, all of them. */
 export function filterPlan(
   milestones: readonly RoadmapMilestone[],
-  query: string,
+  latestRunByTicket: ReadonlyMap<string, Run>,
+  filter: TaskFilter,
 ): { milestone: RoadmapMilestone; items: RoadmapItem[] }[] {
-  const words = fold(query).split(/\s+/).filter(Boolean);
-  if (words.length === 0) return milestones.map((milestone) => ({ milestone, items: milestone.items }));
+  if (!isFiltering(filter)) return milestones.map((milestone) => ({ milestone, items: milestone.items }));
   return milestones
     .map((milestone) => ({
       milestone,
-      items: milestone.items.filter((item) => {
-        const text = searchable(item, milestone);
-        return words.every((word) => text.includes(word));
-      }),
+      items: milestone.items.filter((item) =>
+        matchesFilter(planItemFacts(item, milestone, latestRunByTicket.get(item.ticketId ?? '')), filter),
+      ),
     }))
     .filter(({ items }) => items.length > 0);
 }

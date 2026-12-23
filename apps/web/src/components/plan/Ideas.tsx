@@ -122,6 +122,12 @@ function Idea({
           ariaLabel={t('More for {title}', { title: idea.title })}
           items={[
             {
+              id: `idea-board-${idea.id}`,
+              label: t('Add to plan and board'),
+              disabled: busy,
+              onSelect: () => void plan.addIdeaToBoard(idea.id),
+            },
+            {
               id: `idea-start-${idea.id}`,
               label: t('Start now'),
               disabled: busy,

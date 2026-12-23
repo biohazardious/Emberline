@@ -198,13 +198,28 @@ describe('the Plan', () => {
     expect(labelled(container, 'Start Clean APK build')).toBeNull();
   });
 
-  it('filters by the words a row shows, and hides milestones without a match', async () => {
+  it('filters by status, persona and priority and by words, and hides milestones without a match', async () => {
     mock();
     const container = await open();
-    const field = container.querySelector<HTMLInputElement>('input[type="search"]')!;
-    await typeInto(field, 'urgent qa');
-    expect(container.textContent).toContain('Clean APK build');
+    const choose = (label: string, value: string) =>
+      act(async () => {
+        const select = container.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
+        select.value = value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    const titles = () => [...container.querySelectorAll('.plan-item-title')].map((el) => el.textContent);
+    const idea = 'Add offline leaderboard cache';
+    await choose('Filter by priority', '3');
+    await choose('Filter by persona', 'qa');
+    expect(titles()).toEqual(['Clean APK build', idea]);
     expect(container.textContent).not.toContain('Core gameplay');
+    await click(getButton('Clear filter', container));
+    await choose('Filter by status', 'off_board');
+    expect(titles()).toEqual(['Score counter', idea]);
+    await choose('Filter by status', '');
+    const field = container.querySelector<HTMLInputElement>('input[type="search"]')!;
+    await typeInto(field, 'best score');
+    expect(titles()).toEqual(['Score counter', idea]);
     await typeInto(field, 'nothing like it');
     expect(container.textContent).toContain('Nothing in the plan matches.');
   });
@@ -219,7 +234,8 @@ describe('the Plan', () => {
     });
     const container = await open();
     await click(labelled(container, 'Start Score counter'));
-    await pick(container, 'More for Score counter', 'Add to the board');
+    expect(container.textContent).toContain('Not on the board');
+    await click(labelled(container, 'Add Score counter to the board'));
     expect(container.querySelector('.plan-notice')?.textContent).toBe('1 task added to the board.');
     await click(labelled(container, 'Start Core gameplay'));
     expect(sent).toEqual([
@@ -357,6 +373,21 @@ describe('the Plan', () => {
       ['add', expect.objectContaining({ milestoneId: 'm2', title: 'Add offline leaderboard cache' })],
       ['drop', undefined],
     ]);
-    expect(container.querySelector('.plan-notice')?.textContent).toBe('Added to Android release.');
+    expect(container.querySelector('.plan-notice')?.textContent).toBe(
+      'Added to Android release, not on the board yet.',
+    );
+  });
+
+  it('puts an idea on the board without starting it', async () => {
+    const sent: unknown[] = [];
+    mock({
+      'POST /api/projects/p1/roadmap/dispatch': (body) => {
+        sent.push(body);
+        return { roadmap: clonePlan(), createdTickets: [{ id: 't1' }], startedRun: null };
+      },
+    });
+    const container = await open();
+    await pick(container, 'More for Add offline leaderboard cache', 'Add to plan and board');
+    expect(sent).toEqual([{ suggestionIds: ['s1'], autoStart: false }]);
   });
 });

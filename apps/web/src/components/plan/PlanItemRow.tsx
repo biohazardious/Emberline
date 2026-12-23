@@ -1,10 +1,10 @@
 import { type AgentId, type RoadmapItem, type Run, RUN_STATUS_LABELS } from '@emberline/protocol';
 import { useState } from 'react';
 import { Link } from 'wouter';
-import { PRIORITY_LABELS } from '../../boardFilter';
 import type { Plan } from '../../hooks/usePlan';
-import { PLAN_STATUS_LABELS } from '../../planFilter';
+import { planItemStatus } from '../../planFilter';
 import { runPath, taskPath } from '../../projectPaths';
+import { PRIORITY_LABELS, TASK_STATUS_LABELS } from '../../taskFilter';
 import { personaMeta } from '../PersonaBadge';
 import { StatusMark } from '../RunStatus';
 import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
@@ -29,6 +29,7 @@ export function PlanItemRow({
   const [choosing, setChoosing] = useState(false);
   const busy = plan.busy !== undefined;
   const done = item.status === 'done';
+  const boardAction = `board-${item.id}`;
   const details = [
     personaMeta(item.persona).label,
     agentChoiceText(item.preferredAgent, item.preferredModel),
@@ -36,16 +37,6 @@ export function PlanItemRow({
   ].join(', ');
 
   const more: MoreMenuItem[] = [
-    ...(item.ticketId || done
-      ? []
-      : [
-          {
-            id: `plan-board-${item.id}`,
-            label: t('Add to the board'),
-            disabled: busy,
-            onSelect: () => void plan.sendItems(item.id, [item.id], false),
-          },
-        ]),
     ...(done
       ? []
       : [
@@ -94,18 +85,31 @@ export function PlanItemRow({
             {t(RUN_STATUS_LABELS[run.status.kind])}
           </span>
         ) : (
-          <span>{PLAN_STATUS_LABELS[item.status]}</span>
+          <span className={item.ticketId || done ? undefined : 'plan-item-off'}>
+            {TASK_STATUS_LABELS[planItemStatus(item, run)]}
+          </span>
         )}
         {!item.ticketId && !done && (
-          <button
-            type="button"
-            className="btn btn-sm"
-            disabled={busy}
-            aria-label={t('Start {title}', { title: item.title })}
-            onClick={() => void plan.sendItems(item.id, [item.id], true)}
-          >
-            {plan.busy === item.id ? t('Starting…') : t('Start')}
-          </button>
+          <>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={busy}
+              aria-label={t('Add {title} to the board', { title: item.title })}
+              onClick={() => void plan.sendItems(boardAction, [item.id], false)}
+            >
+              {plan.busy === boardAction ? t('Adding…') : t('Add to board')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={busy}
+              aria-label={t('Start {title}', { title: item.title })}
+              onClick={() => void plan.sendItems(item.id, [item.id], true)}
+            >
+              {plan.busy === item.id ? t('Starting…') : t('Start')}
+            </button>
+          </>
         )}
         <MoreMenu compact items={more} ariaLabel={t('More for {title}', { title: item.title })} />
       </div>

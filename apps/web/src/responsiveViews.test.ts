@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { Project, Ticket } from '@emberline/protocol';
-import { createElement } from 'react';
+import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
@@ -113,8 +113,19 @@ describe('BoardPage filtering, loading, and error recovery', () => {
     expect(document.body.textContent).toContain('SQLite WAL Checkpoint');
     expect(document.body.textContent).toContain('1 of 2');
 
-    await click(document.querySelector('button[aria-label="Clear filter tasks"]')!);
+    await click(document.querySelector('button[aria-label="Clear task search"]')!);
     await waitFor(() => expect(document.body.textContent).toContain('Responsive Kanban Filter'));
+
+    const persona = document.querySelector<HTMLSelectElement>('select[aria-label="Filter by persona"]')!;
+    await act(async () => {
+      persona.value = 'dba';
+      persona.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(document.body.textContent).not.toContain('Responsive Kanban Filter');
+    expect(JSON.parse(localStorage.getItem('emberline.board.filter.p1')!)).toMatchObject({ persona: 'dba' });
+    await click(getButton('Clear filter'));
+    expect(document.body.textContent).toContain('Responsive Kanban Filter');
+    expect(localStorage.getItem('emberline.board.filter.p1')).toBeNull();
   });
 
   it('is one list on a phone: what is going on first, and only columns that hold something', async () => {

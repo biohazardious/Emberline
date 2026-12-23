@@ -3,6 +3,7 @@ import type { BoardSelectionState } from '../../hooks/useBoardSelection';
 import type { Unmergeable } from '../../reviewComments';
 import type { MergeConsent } from '../../runMerge';
 import type { SyncResolvingNotice } from '../../syncResolution';
+import type { TaskFilter } from '../../taskFilter';
 
 export const POSITION_STEP = 1024;
 
@@ -34,11 +35,10 @@ export interface BoardCtx {
   canSeed: boolean;
   bulkSelection: BoardSelectionState;
   onBulkApplied: (result: BulkTicketResult) => void;
-  /** What the filter field holds. */
-  filter: string;
+  filter: TaskFilter;
   filterActive: boolean;
   filteredCount: number;
-  updateFilter: (next: string) => void;
+  updateFilter: (next: TaskFilter) => void;
   openImport: () => void;
   patchTicket: (ticket: Ticket) => void;
   error: string | undefined;
