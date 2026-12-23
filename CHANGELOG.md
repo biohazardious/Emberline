@@ -23,7 +23,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Fixed
 
-- Two visitors finishing the first setup at the same moment could both set the password; now only the first one does.
+- Two visitors finishing the first setup at the same moment could both set the password; now only the first one does. The others are taken to the sign-in page.
 - A QA check that found nothing to change was held as "Finished without changes".
 - Antigravity showed as not signed in, and its runs refused to start, after signing in with a newer `agy` (seen with 1.6.2), which keeps its sign-in in a file with another name.
 - After signing in to an agent, its model list stayed the one Emberline ships until the next day or a manual refresh, so Codex offered models such as `o3` that a ChatGPT account can't use, and its runs failed at once. Emberline now reads the list within seconds of a sign-in, or of turning an agent on.

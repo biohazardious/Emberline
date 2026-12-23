@@ -71,6 +71,8 @@ const tr: Catalog = {
   'Sign in': 'Oturum aç',
   'Enter the admin password.': 'Yönetici parolasını girin.',
   Password: 'Parola',
+  'The admin password was already set in another browser. Sign in with it.':
+    'Yönetici parolası başka bir tarayıcıda zaten belirlendi. O parolayla oturum açın.',
   '{notice} Sign in again.': '{notice} Yeniden oturum açın.',
   'Signing in…': 'Oturum açılıyor…',
   'Reset password': 'Parolayı sıfırla',

@@ -57,6 +57,8 @@ export const useAuth = () => useContext(AuthContext);
 export function AuthGate({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>();
   const [error, setError] = useState<string>();
+  // Another visitor chose the password while this browser had the first-start page open.
+  const [setupTaken, setSetupTaken] = useState(false);
   // Probed once per mount, and only for a sign-in notice.
   const [storageBlocked] = useState(() => storageProbe());
   const instanceName = state?.instanceName;
@@ -105,9 +107,26 @@ export function AuthGate({ children }: { children: ReactNode }) {
     );
   }
   if (!state) return <div className="splash" aria-busy="true" />;
-  if (state.setupRequired) return <SetupForm onDone={refresh} instanceName={instanceName} />;
+  if (state.setupRequired) {
+    const onTaken = () => {
+      setSetupTaken(true);
+      return refresh();
+    };
+    return <SetupForm onDone={refresh} onTaken={onTaken} instanceName={instanceName} />;
+  }
   const gate = authGateState(state, getSessionKey(), storageBlocked);
-  if (!gate.signedIn) return <LoginForm onDone={refresh} notice={gate.notice} instanceName={instanceName} />;
+  if (!gate.signedIn)
+    return (
+      <LoginForm
+        onDone={async () => {
+          await refresh();
+          setSetupTaken(false);
+        }}
+        notice={gate.notice}
+        setupTaken={setupTaken}
+        instanceName={instanceName}
+      />
+    );
   return <AuthContext.Provider value={{ logout, instanceName }}>{children}</AuthContext.Provider>;
 }
 
@@ -321,7 +340,16 @@ function CopyButton({ text, label }: { text: string; label: string }) {
   );
 }
 
-function SetupForm({ onDone, instanceName }: { onDone: () => Promise<void>; instanceName?: string }) {
+function SetupForm({
+  onDone,
+  onTaken,
+  instanceName,
+}: {
+  onDone: () => Promise<void>;
+  /** The password was already chosen elsewhere: shows the sign-in page. */
+  onTaken: () => Promise<void>;
+  instanceName?: string;
+}) {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [generated, setGenerated] = useState<string>();
@@ -346,6 +374,7 @@ function SetupForm({ onDone, instanceName }: { onDone: () => Promise<void>; inst
       setSessionKey(issued.sessionKey);
       await onDone();
     } catch (e) {
+      if (e instanceof ApiRequestError && e.status === 409) return onTaken();
       setError(errorMessage(e));
       setBusy(false);
     }
@@ -354,8 +383,8 @@ function SetupForm({ onDone, instanceName }: { onDone: () => Promise<void>; inst
   return (
     <AuthLayout
       title={t('Set up Emberline')}
-      subtitle={t('Choose the admin password. You sign in with it from now on.')}
       instanceName={instanceName}
+      subtitle={t('Choose the admin password. You sign in with it from now on.')}
     >
       <form className="form auth-form" onSubmit={(e) => void submit(e)}>
         {/* Single-user app: a fixed username lets password managers file the credential. */}
@@ -427,10 +456,12 @@ function SetupForm({ onDone, instanceName }: { onDone: () => Promise<void>; inst
 function LoginForm({
   onDone,
   notice,
+  setupTaken,
   instanceName,
 }: {
   onDone: () => Promise<void>;
   notice?: string;
+  setupTaken: boolean;
   instanceName?: string;
 }) {
   const [password, setPassword] = useState('');
@@ -458,7 +489,7 @@ function LoginForm({
   };
 
   return (
-    <AuthLayout title={t('Sign in')} subtitle={t('Enter the admin password.')} instanceName={instanceName}>
+    <AuthLayout title={t('Sign in')} instanceName={instanceName} subtitle={t('Enter the admin password.')}>
       <form className="form auth-form" onSubmit={(e) => void submit(e)}>
         {/* Single-user app: a fixed username lets password managers file the credential. */}
         <input type="text" name="username" autoComplete="username" value="admin" readOnly hidden />
@@ -470,7 +501,12 @@ function LoginForm({
           autoComplete="current-password"
           autoFocus
         />
-        {notice && !error && (
+        {setupTaken && !error && (
+          <p className="auth-notice" role="status">
+            {t('The admin password was already set in another browser. Sign in with it.')}
+          </p>
+        )}
+        {notice && !setupTaken && !error && (
           <p className="auth-notice" role="status">
             {/* "signed out: …" from core; shown as a sentence. */}
             {t('{notice} Sign in again.', { notice: asSentence(tServer(notice)) })}
