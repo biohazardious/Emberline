@@ -5241,7 +5241,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         try {
           const snap = await this.ptyd.get().snapshot(sessionId, 40);
           const cleaned = closingLines(stripVTControlCharacters(snap.data ?? '')).join(' · ');
-          if (cleaned) exitMessage = cleaned.slice(0, 480);
+          if (cleaned) exitMessage = projectPasswordMask(this.db, row.projectId)(cleaned).slice(0, 480);
         } catch {
           // ignore snapshot errors
         }

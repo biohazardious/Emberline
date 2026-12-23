@@ -1,4 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
 import {
   type AgentTestAccounts,
   ALL_TEST_ACCOUNTS,
@@ -219,6 +221,24 @@ describe('a password an agent used', () => {
     expect(asked?.payload).toEqual({ accounts: ['Admin'] });
     const browser: RunBrowser = (await api('GET', `/api/runs/${run.id}/browser`)).json();
     expect(browser.result?.findings).toEqual(['[password] is refused']);
+  });
+
+  it('is hidden in what its terminal said last when it ends with an error', async () => {
+    const p = await createProject('Shop');
+    await add(p);
+    const agent = path.join(t.dir, 'failing-agent');
+    writeFileSync(agent, `#!/bin/sh\necho 'error: ${ADMIN.password} was refused'\nexit 3\n`, { mode: 0o755 });
+    t.config.claudeCommand = agent;
+    const { id } = await t.runs.enqueue({ projectId: p, prompt: 'Check it' });
+    await t.runs.launch(id);
+    const detail = () => api('GET', `/api/runs/${id}`);
+    const ended = async () => {
+      await t.runs.reconcile();
+      return (await detail()).json().endedAt;
+    };
+    await expect.poll(ended, { timeout: 10_000 }).toBeTruthy();
+    expect((await detail()).body).toContain('error: [password] was refused');
+    expect((await detail()).body).not.toContain(ADMIN.password);
   });
 
   it('is hidden also in JSON and in an address', () => {
