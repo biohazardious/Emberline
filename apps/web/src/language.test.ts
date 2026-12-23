@@ -42,6 +42,28 @@ describe('the language of the interface', () => {
     expect(await counts('tr')).toEqual(['999', '1,5K', '4,32M', '1,23B']);
   });
 
+  it('says the state of a pull request and its checks', async () => {
+    const said = async (stored: string | null) => {
+      await pageIn(stored);
+      const { pullRequestLabel } = await import('./pullRequestLabel');
+      return [
+        pullRequestLabel({ provider: 'github', number: 7, state: 'open', ciStatus: 'failure' }),
+        pullRequestLabel({ provider: 'gitlab', number: 8, state: 'merged', ciStatus: 'success' }),
+        pullRequestLabel({ provider: 'github', number: 9, state: 'closed', ciStatus: 'unknown' }),
+      ];
+    };
+    expect(await said(null)).toEqual([
+      'Pull request 7, open, CI failed',
+      'Merge request 8, merged, CI passed',
+      'Pull request 9, closed',
+    ]);
+    expect(await said('tr')).toEqual([
+      'Pull request 7, açık, CI başarısız',
+      'Merge request 8, birleştirildi, CI başarılı',
+      'Pull request 9, kapalı',
+    ]);
+  });
+
   it('translates texts, words with a context, elements and messages of core', async () => {
     const { language, t, tx, tServer, fold } = await pageIn('tr');
     expect(language).toBe('tr');

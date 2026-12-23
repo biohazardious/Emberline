@@ -16,6 +16,7 @@ import { CommitDialog } from './CommitDialog';
 import { PreviewDialog } from './PreviewDialog';
 import { PullRequestDialog, pullRequestWord } from './PullRequestDialog';
 import { t } from '../../i18n';
+import { pullRequestLabel } from '../../pullRequestLabel';
 
 /** What a run's changes offer besides reviewing: commit, push, a pull request, another agent's review, a preview. */
 export function useRunTools(
@@ -140,8 +141,7 @@ export function useRunTools(
     <>
       {pr && (
         <a href={pr.url} target="_blank" rel="noreferrer" title={pr.title}>
-          {word === 'merge request' ? t('Merge request') : t('Pull request')} {pr.number}, {pr.state}
-          {pr.ciStatus !== 'unknown' ? t(', CI {ciStatus}', { ciStatus: pr.ciStatus }) : ''}
+          {pullRequestLabel(pr)}
         </a>
       )}
       {preview?.status === 'running' && preview.url && (
