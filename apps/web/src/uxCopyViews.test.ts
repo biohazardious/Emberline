@@ -2,10 +2,12 @@
 import {
   FactorySettings,
   type ActiveProjectPreference,
+  type ContainerPreviewOptionsResponse,
   type GitBranch,
   type GitCommitsPage,
   type GitPageStatus,
   type Project,
+  type ProjectSettingsResponse,
   type SystemStatus,
 } from '@emberline/protocol';
 import { createElement, type FunctionComponent } from 'react';
@@ -16,7 +18,7 @@ import { EMPTY_SELECTION } from './boardSelection';
 import { BoardHeaderSection } from './components/board/BoardHeaderSection';
 import type { BoardCtx } from './components/board/boardMeta';
 import { PlanPage } from './pages/PlanPage';
-import { apiRoutes, cleanup, renderDom, waitFor } from './domRender';
+import { apiRoutes, cleanup, renderDom, settle, waitFor } from './domRender';
 import { BuildsView } from './components/code/BuildsView';
 import { CodeExplorerPage } from './pages/CodeExplorerPage';
 import { HomePage } from './pages/HomePage';
@@ -171,22 +173,20 @@ const dockerStatus = {
   composeStacks: [],
 };
 
-const projectSettings = {
-  defaultAgent: 'claude',
-  defaultPersona: 'coder',
-  defaultPermissionMode: 'default',
-  autoMerge: false,
-  mergeStrategy: 'squash',
-  maxConcurrentRuns: 2,
-  worktreeBaseDir: null,
-  demoCommand: null,
-  demoPort: null,
-  demoHealthUrl: null,
-  demoReadyTimeoutSec: null,
-  workingBranch: 'develop',
-  autoPull: true,
-  serializeOverlappingTickets: true,
-  autoResolveAdditiveConflicts: true,
+const gateValues: ProjectSettingsResponse['global'] = {
+  selfHealingBuildGate: true,
+  antiSlopGate: true,
+  secretGuardGate: true,
+  crossProviderCritic: false,
+  mergeWhenChecksPass: true,
+  requireCompletionSignal: true,
+};
+
+const projectSettings: ProjectSettingsResponse = {
+  localOnly: false,
+  gates: {},
+  effective: gateValues,
+  global: gateValues,
 };
 
 const pathStatus = {
@@ -196,10 +196,12 @@ const pathStatus = {
   dirty: false,
 };
 
-const previewInfo = {
-  supported: false,
+const previewInfo: ContainerPreviewOptionsResponse = {
+  available: false,
   reason: 'No compose file',
-  environments: [],
+  file: null,
+  services: [],
+  commandPreview: false,
 };
 
 const nothing = () => Promise.resolve();
@@ -438,7 +440,9 @@ describe('AC-6.6 rendered UX copy & chrome guards', () => {
     const view = await renderDom(createElement(ProjectSettingsPage, { projectId: 'p1' }), {
       path: '/projects/p1/settings',
     });
-    await waitFor(() => expect(view.container.querySelector('h1')).not.toBeNull());
+    // The title is there while the sections still load; they are checked too.
+    await waitFor(() => expect(view.container.textContent).toContain('Build and test before a merge'));
+    await settle();
     assertPageChrome(view.container, 'ProjectSettingsPage');
   });
 });
