@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypt
 import { EventEmitter } from 'node:events';
 import { existsSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
-import { availableParallelism, freemem, totalmem } from 'node:os';
+import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import type { Readable } from 'node:stream';
 import { stripVTControlCharacters } from 'node:util';
@@ -133,7 +133,7 @@ import {
   type OwnershipRun,
   resolveDockerOwner,
 } from '../docker/inventory.js';
-import { LinkedPreviews, type PreviewRoom, shortOfMemory } from './linked-previews.js';
+import { LinkedPreviews, type PreviewRoom, serverMemory, shortOfMemory } from './linked-previews.js';
 import { composeEngineOffMessage, composePreviewLabel, MainPreviews } from './main-preview.js';
 import { previewUrl } from './preview-url.js';
 import { type AttentionFacts, attachAttention, loadAttentionFacts } from './attention.js';
@@ -807,7 +807,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
   /** What the server has room for when a preview starts others (public for tests). */
   readonly previewRoom: PreviewRoom & { memory: () => { free: number; total: number } } = {
     parallel: Math.min(4, Math.max(1, Math.floor(availableParallelism() / 2))),
-    memory: () => ({ free: freemem(), total: totalmem() }),
+    memory: serverMemory,
     short: async (kind, starting, keep) => {
       const { first, last } = this.config.previewPorts[kind === 'compose' ? 'docker' : 'runner'];
       const taken = await this.portsTakenAroundMain(null, kind);

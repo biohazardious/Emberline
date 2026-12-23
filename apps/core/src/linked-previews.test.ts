@@ -18,7 +18,7 @@ import { PtydServer } from '@emberline/ptyd/server';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runs as runRows } from './db/schema.js';
-import { shortOfMemory } from './runs/linked-previews.js';
+import { shortOfMemory, zfsCacheToGiveBack } from './runs/linked-previews.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
 
 type TestProject = { id: string; name: string; path: string };
@@ -569,6 +569,19 @@ describe('free memory', () => {
     [2, 0.4, 0, true],
   ])('%d GB in all, %d GB free, %d starting: short %s', (total, free, starting, short) => {
     expect(shortOfMemory(free * GIB, total * GIB, starting)).toBe(short);
+  });
+
+  it('counts what the ZFS cache gives back as free, as on TrueNAS', () => {
+    const stats = [
+      '9 1 0x01 147 39984 5042385 1234',
+      'name                            type data',
+      'c_min                           4    8447106688',
+      'size                            4    173776951984',
+      'data_size                       4    160000000000',
+    ];
+    expect(zfsCacheToGiveBack(stats.join('\n'))).toBe(173776951984 - 8447106688);
+    expect(zfsCacheToGiveBack('size 4 5\nc_min 4 9')).toBe(0);
+    expect(zfsCacheToGiveBack('')).toBe(0);
   });
 });
 

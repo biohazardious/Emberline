@@ -4,6 +4,8 @@
  * preview of a project serves every preview that uses it; one that no person started stops with the
  * last of them. A preview is named by its holder key: `run:<run id>` or `main:<project id>`.
  */
+import { readFileSync } from 'node:fs';
+import { freemem, totalmem } from 'node:os';
 import { type PreviewUse, previewUrlVariables, type RunPreviewStatus } from '@emberline/protocol';
 import { eq, inArray, or } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
@@ -40,6 +42,27 @@ const MIB = 1024 ** 2;
 export function shortOfMemory(free: number, total: number, starting: number): boolean {
   const reserve = Math.min(2_048 * MIB, Math.max(512 * MIB, total * 0.15));
   return free < reserve + starting * 512 * MIB;
+}
+
+/**
+ * What ZFS gives back of its cache when programs need memory, from its `arcstats`. Linux counts all of
+ * it as used, and on a host such as TrueNAS it takes most of what is free.
+ */
+export function zfsCacheToGiveBack(arcstats: string): number {
+  const value = (name: string) =>
+    Number(new RegExp(`^${name}\\s+\\d+\\s+(\\d+)$`, 'm').exec(arcstats)?.[1] ?? 0);
+  return Math.max(0, value('size') - value('c_min'));
+}
+
+/** The memory a new preview could take, and all there is; core sees the host's figures. */
+export function serverMemory(): { free: number; total: number } {
+  let arcstats = '';
+  try {
+    arcstats = readFileSync('/proc/spl/kstat/zfs/arcstats', 'utf8');
+  } catch {
+    // A host without ZFS.
+  }
+  return { free: freemem() + zfsCacheToGiveBack(arcstats), total: totalmem() };
 }
 
 export interface PreviewRoom {
