@@ -675,6 +675,8 @@ await scenario('local models: a task goes through its checks without the cloud',
 await scenario(
   'settings: found by search, a switch saves at once, persona routes save together',
   async (page) => {
+    // Presets need an agent that is signed in. The key is only stored: nothing runs on it here.
+    await api('PATCH', '/api/factory/settings', { anthropicApiKey: 'e2e-not-a-real-key' });
     await page.goto(`${origin(page)}/settings`);
     const search = page.getByRole('searchbox', { name: 'Search settings' });
     await search.fill('todo');
@@ -710,6 +712,7 @@ await scenario(
     await page.getByRole('link', { name: /Agent per persona\s*Not saved/ }).click();
     await saveBar.getByRole('button', { name: 'Discard', exact: true }).click();
     await saveBar.waitFor({ state: 'hidden' });
+    await api('PATCH', '/api/factory/settings', { anthropicApiKey: null });
   },
 );
 
