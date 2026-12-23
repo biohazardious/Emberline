@@ -46,7 +46,7 @@
 
 .bulk-bar {
   position: sticky;
-  top: 0;
+  top: var(--bar-height);
   z-index: 5;
   display: grid;
   gap: 8px;

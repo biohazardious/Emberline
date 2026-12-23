@@ -150,7 +150,7 @@ export function AppSidebar({
           // Another project opens on the page you are on; the open one goes to its tasks.
           href={(p.id !== inProject && switchProjectPath(location, p.id)) || projectPath(p.id)}
           label={p.name}
-          icon={<ProjectTile name={p.name} />}
+          icon={<ProjectTile id={p.id} name={p.name} />}
           current={false}
         >
           {kind && <StatusMark kind={kind} />}

@@ -1,6 +1,6 @@
 import { type Project, type ProjectGroup, RUN_STATUS_LABELS, type Run } from '@emberline/protocol';
 import { Activity, Check, Search } from 'lucide-react';
-import { Fragment, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { inboxHeading } from '../attention';
 import { ViewErrorBanner, ViewLoadingState } from '../components/ErrorBoundary';
 import '../components/home/home.css';
@@ -12,7 +12,7 @@ import { UsageCard } from '../components/home/UsageCard';
 import { WatchPane } from '../components/home/WatchPane';
 import { EmptyState } from '../components/ui/EmptyState';
 import { PageHeader } from '../components/ui/PageHeader';
-import { byDay, DONE_SHOWN, homeGroups, liveRuns } from '../homeGroups';
+import { byDay, DONE_SHOWN, type HomeGroup, homeGroups, liveRuns } from '../homeGroups';
 import { useTicketNames } from '../hooks/ticketNames';
 import { NARROW, useMediaQuery } from '../hooks/mediaQuery';
 import { useQueryParam } from '../hooks/navigation';
@@ -106,6 +106,37 @@ export function HomePage({
   // The agents' logs do not say which project they worked on, so it shows only where all of them do.
   const usage = !running && !shownProjects && !only && (runs?.length ?? 0) > 0 && <UsageCard now={now} />;
 
+  const section = ({ kind, runs: list }: HomeGroup) => {
+    const shown = kind === 'done' && !allDone && !only ? list.slice(0, DONE_SHOWN) : list;
+    return (
+      <section key={kind} className="home-group" aria-labelledby={`home-${kind}`}>
+        <h2 id={`home-${kind}`}>
+          {t(RUN_STATUS_LABELS[kind])} <span className="muted">{list.length}</span>
+        </h2>
+        <div className="home-card ui-card">
+          {kind === 'done' ? (
+            byDay(shown, now).map(({ day, runs: ofDay }) => (
+              <section key={ofDay[0]!.id} aria-label={day}>
+                <h3>{day}</h3>
+                <ul className="home-rows">{ofDay.map((r) => row(r, false))}</ul>
+              </section>
+            ))
+          ) : (
+            <ul className="home-rows">{shown.map((r) => row(r, r.id === openAsk?.id))}</ul>
+          )}
+          {shown.length < list.length && (
+            <button type="button" className="home-all" onClick={() => setAllDone(true)}>
+              {t('Show all {count}', { count: list.length })}
+            </button>
+          )}
+        </div>
+      </section>
+    );
+  };
+  // What asks for you or still goes on is in the middle; what is over stands beside it.
+  const open = groups.filter((g) => (running ? g.kind === 'waiting' : g.kind !== 'done'));
+  const done = running ? undefined : groups.find((g) => g.kind === 'done');
+
   return (
     <div className="home">
       <PageHeader
@@ -155,91 +186,70 @@ export function HomePage({
       )}
       {runsLoading && !runs && !runsError && <ViewLoadingState label={t('Loading your runs…')} />}
 
-      {!running && projects && runs?.length === 0 ? (
-        <FirstSteps hasProject={projects.length > 0} onNewProject={onNewProject} onNewTask={onNewTask} />
-      ) : (
-        runs &&
-        !only &&
-        (running ? live : asking).length === 0 &&
-        (running ? (
-          <EmptyState
-            icon={Activity}
-            title={t('No agent is running right now.')}
-            action={
-              <button type="button" className="btn wide-only" onClick={onNewTask}>
-                {t('New task')}
-              </button>
-            }
-          >
-            {t('Start a task and watch its agent work here.')}
-          </EmptyState>
-        ) : (
-          <p className="home-quiet ui-card">
-            <span className="home-quiet-mark" aria-hidden>
-              <Check className="icon" />
-            </span>
-            {t('Nothing needs you right now.')}
-          </p>
-        ))
-      )}
-
-      {report && (
-        <AwaySummary {...report} now={now} only={only} onOnly={(on) => setOnlyParam(on ? '1' : null)} />
-      )}
-
-      {running && live.length > 0 && (
-        <section className="home-group" aria-label={t('Running agents')}>
-          {narrow ? (
-            <ul className="home-rows home-card ui-card">{live.map((r) => row(r, r.id === openAsk?.id))}</ul>
+      <div className="home-columns">
+        <div className="home-main">
+          {!running && projects && runs?.length === 0 ? (
+            <FirstSteps hasProject={projects.length > 0} onNewProject={onNewProject} onNewTask={onNewTask} />
           ) : (
-            <div className="watch-grid">
-              {live.map((run) => (
-                <WatchPane
-                  key={run.id}
-                  run={run}
-                  title={inboxHeading(run, names).title}
-                  onOpen={() => onOpenRun(run)}
-                />
-              ))}
-            </div>
+            runs &&
+            !only &&
+            (running ? live : asking).length === 0 &&
+            (running ? (
+              <EmptyState
+                icon={Activity}
+                title={t('No agent is running right now.')}
+                action={
+                  <button type="button" className="btn wide-only" onClick={onNewTask}>
+                    {t('New task')}
+                  </button>
+                }
+              >
+                {t('Start a task and watch its agent work here.')}
+              </EmptyState>
+            ) : (
+              <p className="home-quiet ui-card">
+                <span className="home-quiet-mark" aria-hidden>
+                  <Check className="icon" />
+                </span>
+                {t('Nothing needs you right now.')}
+              </p>
+            ))
           )}
-        </section>
-      )}
 
-      {asking.length === 0 && usage}
+          {report && (
+            <AwaySummary {...report} now={now} only={only} onOnly={(on) => setOnlyParam(on ? '1' : null)} />
+          )}
 
-      {groups
-        .filter((g) => !running || g.kind === 'waiting')
-        .map(({ kind, runs: list }) => {
-          const shown = kind === 'done' && !allDone && !only ? list.slice(0, DONE_SHOWN) : list;
-          return (
-            <Fragment key={kind}>
-              <section className="home-group" aria-labelledby={`home-${kind}`}>
-                <h2 id={`home-${kind}`}>
-                  {t(RUN_STATUS_LABELS[kind])} <span className="muted">{list.length}</span>
-                </h2>
-                <div className="home-card ui-card">
-                  {kind === 'done' ? (
-                    byDay(shown, now).map(({ day, runs: ofDay }) => (
-                      <section key={ofDay[0]!.id} aria-label={day}>
-                        <h3>{day}</h3>
-                        <ul className="home-rows">{ofDay.map((r) => row(r, false))}</ul>
-                      </section>
-                    ))
-                  ) : (
-                    <ul className="home-rows">{shown.map((r) => row(r, r.id === openAsk?.id))}</ul>
-                  )}
-                  {shown.length < list.length && (
-                    <button type="button" className="home-all" onClick={() => setAllDone(true)}>
-                      {t('Show all {count}', { count: list.length })}
-                    </button>
-                  )}
+          {running && live.length > 0 && (
+            <section className="home-group" aria-label={t('Running agents')}>
+              {narrow ? (
+                <ul className="home-rows home-card ui-card">
+                  {live.map((r) => row(r, r.id === openAsk?.id))}
+                </ul>
+              ) : (
+                <div className="watch-grid">
+                  {live.map((run) => (
+                    <WatchPane
+                      key={run.id}
+                      run={run}
+                      title={inboxHeading(run, names).title}
+                      onOpen={() => onOpenRun(run)}
+                    />
+                  ))}
                 </div>
-              </section>
-              {kind === 'needs_you' && usage}
-            </Fragment>
-          );
-        })}
+              )}
+            </section>
+          )}
+
+          {open.map(section)}
+        </div>
+        {(usage || done) && (
+          <aside className="home-rail" aria-label={t('Usage and finished work')}>
+            {usage}
+            {done && section(done)}
+          </aside>
+        )}
+      </div>
     </div>
   );
 }

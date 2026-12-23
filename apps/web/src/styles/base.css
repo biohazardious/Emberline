@@ -1,19 +1,19 @@
 /* Colours, type and page basics: every other file uses these tokens. */
 
 :root {
-  --bg: #090a0d;
-  --bg-elevated: #0d0f14;
-  --surface: #13161d;
-  --surface-2: #191d26;
-  --surface-hover: #1f2430;
-  --border: hsl(222 15% 18%);
-  --border-strong: hsl(222 16% 25%);
+  --bg: #0e0d0c;
+  --bg-elevated: #1f1d1b;
+  --surface: #1a1917;
+  --surface-2: #22211e;
+  --surface-hover: #2b2926;
+  --border: #2b2926;
+  --border-strong: #3b3834;
   /* Outlines that must be seen to use a control (3:1 on every surface). */
-  --control: hsl(222 14% 45%);
+  --control: #7d766e;
   /* The ground of what needs you. */
-  --ember-wash: hsl(20 60% 9%);
-  --text: hsl(220 22% 93%);
-  --muted: hsl(220 11% 64%);
+  --ember-wash: #2a1a11;
+  --text: #efedea;
+  --muted: #a8a29b;
   --ember-1: hsl(20 92% 55%);
   --ember-2: hsl(28 96% 61%);
   --ember-3: hsl(350 80% 56%);
@@ -22,29 +22,35 @@
   --bad: hsl(355 78% 68%);
   --info: hsl(210 90% 68%);
   /* Text on ember-filled controls. */
-  --on-accent: #090a0d;
+  --on-accent: #140b06;
   --violet: hsl(270 85% 76%);
+  /* The bar on top of a page, and the room between the sheet's edge and what is on it. */
+  --bar-height: 57px;
+  --sheet-gap: 24px;
+  /* The page itself: one sheet on the ground, with its outline. */
+  --sheet: #181715;
+  --sheet-edge: 0 0 0 1px #2a2825;
   /* The one type scale. The root is 14px, so these are 12, 13, 14, 16 and 22 px. */
   --text-xs: 0.86rem;
   --text-sm: 0.93rem;
   --text-md: 1rem;
   --text-lg: 1.15rem;
   --text-xl: 1.58rem;
-  --radius: 8px;
-  --radius-sm: 6px;
+  --radius: 9px;
+  --radius-sm: 7px;
   /* Cards: a white (or raised) ground, a light outline and this shadow. */
   --radius-lg: 12px;
-  --shadow-sm: 0 1px 2px hsl(222 40% 2% / 0.4);
-  --shadow-md: 0 12px 32px hsl(222 40% 2% / 0.55);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-md: 0 12px 32px rgb(0 0 0 / 0.55);
   /* Between the rows of a card. */
-  --line: hsl(222 15% 16%);
+  --line: #262422;
   /* What the person can type in. */
-  --field: #0d0f14;
+  --field: #141312;
   /* A ground that holds cards or choices, and what lies on it: a card, a button, the chosen one. */
-  --well: #0e1016;
-  --raised: #1a1e28;
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --well: #141312;
+  --raised: #211f1d;
+  --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, monospace;
 
   /* Aliases used by older components; they follow the theme tokens above. */
   --accent: var(--ember-2);
@@ -66,27 +72,26 @@
   color: var(--text);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
-  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
 }
 
 :root[data-theme='light'] {
-  --bg: #f5f6f8;
+  --bg: #eeedea;
   --bg-elevated: #ffffff;
   --surface: #ffffff;
-  --surface-2: #f0f2f6;
-  --surface-hover: #e8ebf1;
-  --border: hsl(220 18% 89%);
-  --border-strong: hsl(220 16% 81%);
-  --line: hsl(220 20% 93%);
+  --surface-2: #f5f4f2;
+  --surface-hover: #e7e5e1;
+  --border: #e4e2de;
+  --border-strong: #d3d0ca;
+  --line: #efedea;
   --field: #ffffff;
-  --well: #eceff4;
+  --well: #f3f2ef;
   --raised: #ffffff;
-  --shadow-sm: 0 1px 2px hsl(222 30% 20% / 0.06), 0 1px 4px hsl(222 30% 20% / 0.04);
-  --shadow-md: 0 12px 32px hsl(222 30% 20% / 0.16);
-  --control: hsl(220 12% 50%);
-  --ember-wash: hsl(24 90% 95%);
-  --text: hsl(222 28% 12%);
-  --muted: hsl(220 12% 38%);
+  --shadow-sm: 0 1px 2px rgb(40 30 20 / 0.07);
+  --shadow-md: 0 12px 32px rgb(40 30 20 / 0.16);
+  --control: #827b73;
+  --ember-wash: #fdf1ea;
+  --text: #1d1b19;
+  --muted: #625d57;
   --ember-1: hsl(18 88% 40%);
   --ember-2: hsl(20 90% 36%);
   --ember-3: hsl(350 75% 48%);
@@ -96,6 +101,8 @@
   --info: hsl(212 80% 42%);
   --on-accent: #ffffff;
   --violet: hsl(270 60% 45%);
+  --sheet: #ffffff;
+  --sheet-edge: 0 0 0 1px rgb(40 30 20 / 0.07), 0 2px 8px rgb(40 30 20 / 0.05);
   color-scheme: light;
 }
 
@@ -166,6 +173,73 @@ a {
 .splash {
   height: 100%;
   background: var(--bg);
+}
+
+/* --- projects -------------------------------------------------------------- */
+
+/* A project's own colour: its tile, and the mark beside its name. */
+[data-hue] {
+  --project-tile: oklch(0.36 0.07 var(--project-hue));
+  --project-letter: oklch(0.9 0.06 var(--project-hue));
+  --project-mark: oklch(0.68 0.13 var(--project-hue));
+}
+
+[data-theme='light'] [data-hue] {
+  --project-tile: oklch(0.9 0.06 var(--project-hue));
+  --project-letter: oklch(0.38 0.09 var(--project-hue));
+  --project-mark: oklch(0.62 0.14 var(--project-hue));
+}
+
+/* Projects get them in turn (projectHue.ts). None is close to ember, which means something. */
+[data-hue='0'] {
+  --project-hue: 245;
+}
+
+[data-hue='1'] {
+  --project-hue: 155;
+}
+
+[data-hue='2'] {
+  --project-hue: 335;
+}
+
+[data-hue='3'] {
+  --project-hue: 85;
+}
+
+[data-hue='4'] {
+  --project-hue: 275;
+}
+
+[data-hue='5'] {
+  --project-hue: 200;
+}
+
+[data-hue='6'] {
+  --project-hue: 10;
+}
+
+[data-hue='7'] {
+  --project-hue: 125;
+}
+
+[data-hue='8'] {
+  --project-hue: 305;
+}
+
+[data-hue='9'] {
+  --project-hue: 225;
+}
+
+/* A project's name with its mark, where a list holds several projects. */
+.project-name::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 3px;
+  background: var(--project-mark);
 }
 
 /* --- brand ----------------------------------------------------------------- */

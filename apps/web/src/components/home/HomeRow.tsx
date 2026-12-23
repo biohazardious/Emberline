@@ -8,6 +8,7 @@ import { liveKeys } from '../../hooks/liveData';
 import { statusLine } from '../../runStatus';
 import { toastError } from '../../toast';
 import { StatusMark } from '../RunStatus';
+import { projectHue } from '../../projectHue';
 import { runPath } from '../../projectPaths';
 import { t } from '../../i18n';
 
@@ -90,7 +91,11 @@ export function HomeRow({
         <p className="home-row-meta">
           <span className="sr-only">{t(RUN_STATUS_LABELS[run.status.kind])}. </span>
           {name.key && <span className="home-row-key">{name.key}</span>}
-          {projectName && <span className="home-row-project">{projectName}</span>}
+          {projectName && (
+            <span className="home-row-project project-name" data-hue={projectHue(run.projectId)}>
+              {projectName}
+            </span>
+          )}
           <span className="home-row-when">{statusLine(run.status, now)}</span>
           {agent && <span>{agent}</span>}
         </p>

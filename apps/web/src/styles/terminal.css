@@ -17,7 +17,7 @@
   min-height: 240px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: #090a0d;
+  background: #0e0d0c;
   overflow: hidden;
 }
 
@@ -26,7 +26,7 @@
 }
 
 .term-shell[data-state='live'] {
-  border-color: hsl(222 16% 24%);
+  border-color: var(--border-strong);
 }
 
 .term-shell[data-state='exited'] {

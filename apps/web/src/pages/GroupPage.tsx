@@ -202,7 +202,7 @@ export function GroupPage({
                 .map((m) => m.project.name);
               return (
                 <li key={project.id} className="home-row project-row group-project">
-                  <ProjectTile name={project.name} />
+                  <ProjectTile id={project.id} name={project.name} />
                   <div className="home-row-main">
                     <Link href={projectPath(project.id)} className="home-row-title">
                       {project.name}
