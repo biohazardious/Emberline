@@ -72,7 +72,7 @@ e2e: ## End-to-end smoke test, the Playwright ticket-to-merge suite (traces in $
 	[ $$status -eq 0 ] || $(E2E) logs --tail 80; \
 	$(E2E) down -v >/dev/null 2>&1; rm -rf $$ws 2>/dev/null || true; exit $$status
 
-e2e-upgrade: ## Upgrade paths: 0.5/0.6/0.7 data volumes to the current images (snapshot, rows, secrets, ops banner, rollback drill); needs the release tags
+e2e-upgrade: ## Upgrade paths: 0.5/0.6/0.7/0.16 data volumes to the current images (snapshot, rows, secrets, ops banner, rollback drill); needs the release tags
 	@set -e; \
 	if [ -z "$(E2E_PREBUILT)" ]; then \
 	  docker build -q --target core -t emberline/core:$(E2E_TAG) . >/dev/null; \

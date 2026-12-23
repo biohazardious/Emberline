@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# `make e2e-upgrade`: the upgrade paths from 0.5, 0.6 and 0.7 data volumes to the current images.
+# `make e2e-upgrade`: the upgrade paths from 0.5, 0.6, 0.7 and 0.16 data volumes to the current images.
 # For each release it seeds the data volume as that release left it (its migrations, a project, a
 # ticket, a run, a review comment and a secret), starts the current core under that release's own
 # compose file, and checks (e2e/upgrade-check.mjs):
@@ -15,7 +15,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSIONS=${UPGRADE_VERSIONS:-"0.5.2 0.6.2 0.7.0"}
+VERSIONS=${UPGRADE_VERSIONS:-"0.5.2 0.6.2 0.7.0 0.16.0"}
 # The compose files read the same variable for their images.
 export EMBERLINE_E2E_TAG=${EMBERLINE_E2E_TAG:-e2e}
 CORE=emberline/core:$EMBERLINE_E2E_TAG
