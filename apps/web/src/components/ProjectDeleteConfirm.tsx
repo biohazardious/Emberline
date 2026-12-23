@@ -1,8 +1,9 @@
-import type { Project } from '@emberline/protocol';
+import type { CrossProjectWait, Project } from '@emberline/protocol';
 import { useEffect, useRef, useState } from 'react';
 import { api, errorMessage } from '../api';
 import { projectDeleteChoices } from '../projectDelete';
 import './project-settings-ux.css';
+import { WaitsNotice, waitsOf } from './groups/WaitsNotice';
 import { Disclosure } from './ui/Disclosure';
 import { t, tx } from '../i18n';
 
@@ -28,6 +29,8 @@ export function ProjectDeleteConfirm({
   const { keep, purge } = projectDeleteChoices(project);
   const [busy, setBusy] = useState<'keep' | 'purge' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Tasks of other projects that wait for one of this project's. */
+  const [waits, setWaits] = useState<CrossProjectWait[]>();
   const cancelRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -38,10 +41,15 @@ export function ProjectDeleteConfirm({
     setBusy(which);
     setError(null);
     try {
-      const res = await api<ProjectDeleted>((which === 'keep' ? keep : purge).url, 'DELETE');
+      const res = await api<ProjectDeleted>(
+        `${(which === 'keep' ? keep : purge).url}${waits ? '&dropWaits=1' : ''}`,
+        'DELETE',
+      );
       await onDeleted(res);
     } catch (e) {
-      setError(errorMessage(e));
+      const list = waitsOf(e);
+      if (list) setWaits(list);
+      else setError(errorMessage(e));
       setBusy(null);
     }
   };
@@ -74,6 +82,7 @@ export function ProjectDeleteConfirm({
           <strong>{purge.label}:</strong> {purge.description}
         </p>
       </Disclosure>
+      {waits && <WaitsNotice waits={waits} />}
       {error && (
         <p className="form-error small" role="alert">
           {error}

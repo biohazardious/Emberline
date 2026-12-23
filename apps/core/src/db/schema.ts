@@ -566,6 +566,51 @@ export const ticketDependencies = sqliteTable(
   ],
 );
 
+/** Projects that belong to one product. What they share is told to their agents (tickets/project-group.ts). */
+export const projectGroups = sqliteTable('project_groups', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  /** The person's notes for every agent in the group. */
+  notes: text('notes').notNull().default(''),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+/** A project is in one group at most, so its id is the key. */
+export const projectGroupMembers = sqliteTable(
+  'project_group_members',
+  {
+    projectId: text('project_id')
+      .primaryKey()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    groupId: text('group_id')
+      .notNull()
+      .references(() => projectGroups.id, { onDelete: 'cascade' }),
+    /** What the project is for, in one line. */
+    role: text('role').notNull().default(''),
+    /** The file that describes what others can use of it, relative to its folder; empty for none. */
+    contractFile: text('contract_file').notNull().default(''),
+    addedAt: integer('added_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [index('project_group_members_group_idx').on(t.groupId)],
+);
+
+/** `projectId` uses `usesId`, both in the same group. A project that leaves takes its rows with it. */
+export const projectGroupUses = sqliteTable(
+  'project_group_uses',
+  {
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projectGroupMembers.projectId, { onDelete: 'cascade' }),
+    usesId: text('uses_id')
+      .notNull()
+      .references(() => projectGroupMembers.projectId, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.projectId, t.usesId] }),
+    index('project_group_uses_uses_idx').on(t.usesId),
+  ],
+);
+
 /** Archived run deliverables (APKs, installers, firmware). Rows outlive their run on purpose, so `runId` has no foreign key. */
 export const buildOutputs = sqliteTable(
   'build_outputs',

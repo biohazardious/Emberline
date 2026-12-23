@@ -50,7 +50,16 @@ import {
   readWizardTickets,
   writeProjectSettings,
 } from '../db/project-settings.js';
-import { issueTombstones, projects, removedRuns, runEvents, runs, settings, tickets } from '../db/schema.js';
+import {
+  issueTombstones,
+  projects,
+  removedRuns,
+  runEvents,
+  runs,
+  settings,
+  ticketDependencies,
+  tickets,
+} from '../db/schema.js';
 import { conflict, HttpError, notFound } from '../errors.js';
 import {
   buildFactoryOrchestratorPrompt,
@@ -81,6 +90,7 @@ import { mergeUndone, ticketMergeUndone } from '../git-page/merge-line.js';
 import { BranchFootprints, type BusyFootprint, busyFootprint, claimedPaths, overlapWait } from './overlap.js';
 import {
   type CreatedDraft,
+  type Edge,
   dependentIds,
   loadDependencies,
   normalizeTicketTitle,
@@ -91,6 +101,7 @@ import {
 } from './dependencies.js';
 import { clipCodeUnits, clipText } from '../text/control-chars.js';
 import { includesProjectSummary, projectSummary } from './project-summary.js';
+import { groupContext } from '../project-groups/context.js';
 import { DEPENDENCY_SECTION_MAX, dependencyContextSection } from './dependency-context.js';
 import { KeyedMutex } from '../keyed-mutex.js';
 import { slugify } from '../routes/projects.js';
@@ -1250,16 +1261,41 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   }
 
   /**
-   * `ticketIds` may have just lost their last blocker through a person's change: a chaining project
-   * dispatches its queue, any other project starts only those tickets.
+   * `ticketIds` may have just lost their last blocker: each starts in its own project (another one of
+   * the group perhaps). A chaining project dispatches its queue, any other starts only those tickets.
    */
-  private dispatchUnblocked(projectId: string, ticketIds: string[]): void {
-    if (!getFactorySettings(this.db).autoPickupReady) return;
+  private dispatchUnblocked(ticketIds: string[]): void {
+    if (ticketIds.length === 0 || !getFactorySettings(this.db).autoPickupReady) return;
+    const rows = this.db
+      .select({ id: tickets.id, projectId: tickets.projectId })
+      .from(tickets)
+      .where(inArray(tickets.id, ticketIds))
+      .all();
+    for (const projectId of new Set(rows.map((r) => r.projectId)))
+      this.dispatchIn(
+        projectId,
+        rows.filter((r) => r.projectId === projectId).map((r) => r.id),
+      );
+  }
+
+  private dispatchIn(projectId: string, ticketIds: string[]): void {
     const opts: DispatchOptions = this.autoChainProjects.has(projectId)
       ? {}
       : { only: new Set(ticketIds), chain: false };
-    if (opts.only?.size === 0) return;
     void this.dispatchNextReadyTicket(projectId, opts).catch(() => undefined);
+  }
+
+  /** The tickets of other projects that waited for the run's. */
+  private dependentsElsewhere(run: { ticketId: string | null; projectId: string }): string[] {
+    if (!run.ticketId) return [];
+    return this.db
+      .select({ id: tickets.id })
+      .from(tickets)
+      .where(
+        and(inArray(tickets.id, dependentIds(this.db, run.ticketId)), ne(tickets.projectId, run.projectId)),
+      )
+      .all()
+      .map((r) => r.id);
   }
 
   /** Active runs working on one of the project's tickets; ticket-less runs never count. */
@@ -1864,8 +1900,9 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     //    otherwise start only the tickets that were waiting for this one (like a manual move to Done).
     if (this.autoChainProjects.has(run.projectId) && fSettings.autoPickupReady) {
       await this.dispatchNextReadyTicket(run.projectId).catch(() => undefined);
+      if (movedToDone && run.ticketId) this.dispatchUnblocked(this.dependentsElsewhere(run));
     } else if (movedToDone && run.ticketId) {
-      this.dispatchUnblocked(run.projectId, dependentIds(this.db, run.ticketId));
+      this.dispatchUnblocked(dependentIds(this.db, run.ticketId));
     }
   }
 
@@ -1912,9 +1949,10 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       await this.runs
         .stop(run.id, { source: 'system', reason: 'factory_step_finished' })
         .catch(() => undefined);
-    if (this.autoChainProjects.has(run.projectId))
+    if (this.autoChainProjects.has(run.projectId)) {
       await this.dispatchNextReadyTicket(run.projectId).catch(() => undefined);
-    else this.dispatchUnblocked(run.projectId, dependentIds(this.db, run.ticketId!));
+      this.dispatchUnblocked(this.dependentsElsewhere(run));
+    } else this.dispatchUnblocked(dependentIds(this.db, run.ticketId!));
     return true;
   }
 
@@ -2068,7 +2106,28 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   /** The board as an export document; `statuses` narrows the rows, counts always cover every column. */
   exportBoard(projectId: string, statuses: readonly TicketStatus[], now = new Date()): TicketExport {
     const project = this.project(projectId);
-    return buildTicketExport(project, this.list(projectId), statuses, now);
+    const board = this.list(projectId);
+    const elsewhere = this.db
+      .select({ id: tickets.id, key: tickets.key, project: projects.name })
+      .from(tickets)
+      .innerJoin(projects, eq(projects.id, tickets.projectId))
+      .where(
+        and(
+          inArray(
+            tickets.id,
+            board.flatMap((t) => t.dependsOn),
+          ),
+          ne(tickets.projectId, projectId),
+        ),
+      )
+      .all();
+    return buildTicketExport(
+      project,
+      board,
+      statuses,
+      now,
+      new Map(elsewhere.map((t) => [t.id, `${t.key} (${t.project})`])),
+    );
   }
 
   /** One action over several tickets of the board; see `applyBulkTicketAction`. */
@@ -2214,7 +2273,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const ids = [...deferred.keys()];
     this.overlapDeferred.delete(projectId);
     this.publishTickets(ids);
-    this.dispatchUnblocked(projectId, ids);
+    this.dispatchUnblocked(ids);
   }
 
   /** Resolves the batch's refs/keys (or the default tiers), stores the edges and notes the outcome on the run (if any). */
@@ -2514,10 +2573,10 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     // when the factory already chains this project); a plain board move starts nothing else.
     if (patch.status === 'done' && current.status !== 'done') {
       this.failedInARow.delete(current.projectId);
-      this.dispatchUnblocked(current.projectId, dependentIds(this.db, id));
+      this.dispatchUnblocked(dependentIds(this.db, id));
     } else if (blockedBefore && ticket.status !== 'done') {
       const freed = unblockedSince(this.db, [id], blockedBefore);
-      if (freed.length > 0) this.dispatchUnblocked(current.projectId, freed);
+      this.dispatchUnblocked(freed);
     }
     return ticket;
   }
@@ -2549,7 +2608,18 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     this.publishTickets(dependentIds(this.db, id));
   }
 
-  private publishTickets(ids: string[]): void {
+  /** Takes these dependencies away and starts nothing; the caller publishes the tickets. */
+  endDependencies(edges: readonly Edge[]): void {
+    for (const { ticketId, dependsOnId } of edges)
+      this.db
+        .delete(ticketDependencies)
+        .where(
+          and(eq(ticketDependencies.ticketId, ticketId), eq(ticketDependencies.dependsOnId, dependsOnId)),
+        )
+        .run();
+  }
+
+  publishTickets(ids: string[]): void {
     if (ids.length === 0) return;
     const rows = this.db.select().from(tickets).where(inArray(tickets.id, ids)).all();
     for (const ticket of this.withDependencies(rows)) this.emit('ticket', ticket);
@@ -2589,7 +2659,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     // Their edge to it went with it (ON DELETE CASCADE).
     this.publishTickets(waiting);
     const freed = unblockedSince(this.db, waiting, blockedBefore);
-    if (freed.length > 0) this.dispatchUnblocked(row.projectId, freed);
+    this.dispatchUnblocked(freed);
   }
 
   /**
@@ -2630,6 +2700,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       ticket,
       opts.extraPromptSection ?? '',
       withSummary ? summary : '',
+      includesProjectSummary(this.db, ticket),
     );
     // So is a mode the run's agent cannot honour (before an idle run is replaced).
     const request = this.runRequest(ticket, input, opts.unattended, prompt);
@@ -2698,13 +2769,15 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
    * The ticket prompt, what its finished direct dependencies handed over, then `extra` (review
    * feedback for a fresh attempt), then the project summary. Kept within the run prompt limit: `extra`
    * is a person's direct feedback, so it gets its room before the dependency context. A string is
-   * clipped (never refused); a function builds its section for the room it is given. The summary
-   * goes in whole or, when the rest leaves no room for it, not at all.
+   * clipped (never refused); a function builds its section for the room it is given. Last comes what
+   * the group tells (`memory`: also its notes and related work). The summary goes in whole or, when
+   * the rest leaves no room for it, not at all.
    */
   private startPrompt(
     ticket: Ticket,
     extra: string | ((room: number) => string),
     summary: string,
+    memory: boolean,
   ): { prompt: string; summaryLength: number } {
     const base = this.promptWithExistingTickets(ticket, ticketPrompt(ticket));
     const extraRoom = Math.max(0, RUN_PROMPT_MAX - base.length - 2);
@@ -2713,9 +2786,18 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const reserved = section ? section.length + 2 : 0;
     const withDeps = this.promptWithDependencyContext(ticket, base, RUN_PROMPT_MAX - reserved);
     const task = section ? `${withDeps}\n\n${section}` : withDeps;
-    return summary && task.length + 2 + summary.length <= RUN_PROMPT_MAX
-      ? { prompt: `${task}\n\n${summary}`, summaryLength: summary.length }
-      : { prompt: task, summaryLength: 0 };
+    const group = groupContext(this.db, ticket.projectId, {
+      dependsOn: ticket.dependsOn,
+      leaveOut: [ticket.id],
+      memory,
+      max: RUN_PROMPT_MAX - task.length - 2,
+    });
+    const told = group ? `\n\n${group}` : '';
+    const fits = summary !== '' && task.length + 2 + summary.length + told.length <= RUN_PROMPT_MAX;
+    return {
+      prompt: `${task}${fits ? `\n\n${summary}` : ''}${told}`,
+      summaryLength: fits ? summary.length : 0,
+    };
   }
 
   /** A planning (`product_owner`) ticket's prompt plus the project's other tickets, so it writes no duplicates. */
@@ -2741,7 +2823,8 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const finished = this.db
       .select({ key: tickets.key, title: tickets.title, completion: tickets.completion })
       .from(tickets)
-      .where(inArray(tickets.id, ticket.dependsOn))
+      // What another project handed over comes with the rest about the group.
+      .where(and(inArray(tickets.id, ticket.dependsOn), eq(tickets.projectId, ticket.projectId)))
       .all()
       .flatMap((dep) =>
         dep.completion ? [{ key: dep.key, title: dep.title, completion: dep.completion }] : [],

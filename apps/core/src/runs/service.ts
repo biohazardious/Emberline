@@ -7,6 +7,7 @@ import type { Readable } from 'node:stream';
 import { stripVTControlCharacters } from 'node:util';
 import { isPermissionNotification, type PermissionPrompt, type RateLimitInfo } from '@emberline/adapter-sdk';
 import { CONTINUE_PROMPT, personaBrief } from '@emberline/adapter-claude';
+import { withCurrentGroupContext } from '../project-groups/context.js';
 import {
   type AgentId,
   isKnownAgent,
@@ -56,6 +57,7 @@ import {
   type RunPreviewStatus,
   type RunState,
   sameRoute,
+  withoutGroupContext,
   type SessionInfo,
   type RunTelemetry,
   type StartPreviewBody,
@@ -1768,7 +1770,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
             body: ticket.body.replace(new RegExp(ROUTE_TAG.source, 'gi'), '').trim(),
           }
         : null,
-      originalPrompt: row.prompt,
+      originalPrompt: withoutGroupContext(row.prompt),
       from: { agent: row.agent, model: runModel(row) },
       reason,
       finalMessage: this.finalMessage(row),
@@ -2030,10 +2032,12 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       });
     }
     const dockerEnv = await this.dockerEnvFor(row);
+    // The run may have waited in the queue or in its setup while a project left the group.
+    const task = options.prompt && withCurrentGroupContext(this.db, row, options.prompt);
+    if (task && options.type === 'spawned' && options.prompt === row.prompt && task !== row.prompt)
+      this.db.update(runs).set({ prompt: task }).where(eq(runs.id, row.id)).run();
     const personaPrompt =
-      options.type === 'spawned' && options.prompt
-        ? provider.decoratePrompt(options.prompt, personaBrief(persona))
-        : options.prompt;
+      options.type === 'spawned' && task ? provider.decoratePrompt(task, personaBrief(persona)) : task;
     // A fresh start with a task learns about the Docker engine once; a resumed session already knows.
     const decorated =
       personaPrompt && options.type === 'spawned' && dockerEnv.DOCKER_HOST

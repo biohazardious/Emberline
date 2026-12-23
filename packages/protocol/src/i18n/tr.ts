@@ -40,6 +40,15 @@ const tr: Catalog = {
   'Scheduled runs need Autonomous or Bypass permissions; re-enable the job with one of them':
     'Zamanlanmış çalıştırmalar Otonom kip ya da İzinleri atla ister; işi bunlardan biriyle yeniden etkinleştirin',
   'no such project': 'böyle bir proje yok',
+  'no such group': 'böyle bir grup yok',
+  'no such project in this group': 'bu grupta böyle bir proje yok',
+  '{name} is already in the group {group}.': '{name} zaten {group} grubunda.',
+  'A project can only use another project of its group.':
+    'Bir proje yalnızca kendi grubundaki başka bir projeyi kullanabilir.',
+  '1 task still waits for a task in another project.':
+    '1 görev hâlâ başka bir projedeki bir görevi bekliyor.',
+  '{n} tasks still wait for a task in another project.':
+    '{n} görev hâlâ başka bir projedeki bir görevi bekliyor.',
   'no such scheduled job': 'böyle bir zamanlanmış iş yok',
   'Scheduled runs need Autonomous or Bypass permissions; choose one to re-enable this job':
     'Zamanlanmış çalıştırmalar Otonom kip ya da İzinleri atla ister; bu işi yeniden etkinleştirmek için birini seçin',

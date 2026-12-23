@@ -69,6 +69,8 @@ export function projectPath(
   return `/projects/${encodeURIComponent(projectId)}/${page}${search ? `?${search}` : ''}`;
 }
 
+export const groupPath = (groupId: string): string => `/groups/${encodeURIComponent(groupId)}`;
+
 export const taskPath = (projectId: string, ticketId: string): string =>
   projectPath(projectId, 'tasks', { ticket: ticketId });
 

@@ -1,10 +1,12 @@
 import { PRIORITY_LABELS } from '../../boardFilter';
-import type { Ticket, TicketStatus } from '@emberline/protocol';
+import type { GroupTicket, Ticket, TicketStatus } from '@emberline/protocol';
 import { X } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../../api';
 import { runPath, taskPath } from '../../projectPaths';
+import { useProjects } from '../../hooks/useProjects';
+import { groupOf, useGroupTickets, useProjectGroups } from '../../hooks/useProjectGroups';
 import { dependencyCandidates } from '../../ticketDeps';
 import { timeAgo } from '../../time';
 import { BOARD_COLUMNS, IssueChips } from '../BoardCard';
@@ -30,8 +32,22 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
     onMove,
   } = ctx;
   const [depError, setDepError] = useState<string>();
-  const byId = new Map(allTickets.map((t) => [t.id, t]));
-  const candidates = dependencyCandidates(ticket, allTickets);
+  const groups = useProjectGroups();
+  const projects = useProjects();
+  const group = groupOf(groups.data, ticket.projectId);
+  // Tasks of the other projects of its group can be waited for too.
+  const elsewhere = (useGroupTickets(group?.id) ?? []).filter((x) => x.projectId !== ticket.projectId);
+  const byId = new Map<string, GroupTicket>([...elsewhere, ...allTickets].map((x) => [x.id, x]));
+  const candidates = dependencyCandidates<GroupTicket>(ticket, [...allTickets, ...elsewhere]);
+  const projectName = (id: string) => projects.data?.find((p) => p.id === id)?.name ?? '';
+  const own = candidates.filter((c) => c.projectId === ticket.projectId);
+  const others = (group?.projects ?? []).flatMap(({ projectId }) => {
+    const tasks = candidates.filter(
+      (c) => c.projectId === projectId && projectId !== ticket.projectId && c.status !== 'done',
+    );
+    return tasks.length > 0 ? [{ projectId, tasks }] : [];
+  });
+  const none = own.length === 0 && others.length === 0;
 
   const setDependsOn = async (next: string[]) => {
     setBusyAction('deps');
@@ -44,6 +60,12 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
       setBusyAction(undefined);
     }
   };
+
+  const option = (task: GroupTicket) => (
+    <option key={task.id} value={task.id}>
+      {task.key} {task.title}
+    </option>
+  );
 
   return (
     <section className="drawer-section" aria-label={t('Details')}>
@@ -154,10 +176,15 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
                 <li key={id} className="dep-item">
                   {dep ? (
                     <>
-                      <Link href={taskPath(ticket.projectId, dep.id)} className="mono dep-key">
+                      <Link href={taskPath(dep.projectId, dep.id)} className="mono dep-key">
                         {dep.key}
                       </Link>
-                      <span className="dep-title">{dep.title}</span>
+                      <span className="dep-title">
+                        {dep.title}
+                        {dep.projectId !== ticket.projectId && (
+                          <span className="muted"> {projectName(dep.projectId)}</span>
+                        )}
+                      </span>
                       <span className="badge badge-soft">{dep.status.replace('_', ' ')}</span>
                     </>
                   ) : (
@@ -181,14 +208,15 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
           id="drawer-dep-add"
           className="input"
           value=""
-          disabled={!!busyAction || candidates.length === 0}
+          disabled={!!busyAction || none}
           onChange={(e) => e.target.value && void setDependsOn([...ticket.dependsOn, e.target.value])}
         >
-          <option value="">{candidates.length === 0 ? t('None available') : t('Add dependency…')}</option>
-          {candidates.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.key} {c.title}
-            </option>
+          <option value="">{none ? t('None available') : t('Add dependency…')}</option>
+          {own.map(option)}
+          {others.map(({ projectId, tasks }) => (
+            <optgroup key={projectId} label={projectName(projectId)}>
+              {tasks.map(option)}
+            </optgroup>
           ))}
         </select>
         {depError && (

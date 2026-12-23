@@ -75,7 +75,16 @@ export const Ticket = z.object({
   dependsOn: z.array(z.string()).default([]),
   /** Dependencies that are not done yet. */
   blockedBy: z
-    .array(z.object({ id: z.string(), key: z.string(), title: z.string(), status: TicketStatus }))
+    .array(
+      z.object({
+        id: z.string(),
+        key: z.string(),
+        title: z.string(),
+        status: TicketStatus,
+        /** The project it is in, when that is another one of the group. */
+        otherProject: z.object({ id: z.string(), name: z.string() }).optional(),
+      }),
+    )
     .default([]),
   /** Latest `ticket_complete` signal of an agent run on this ticket. */
   completion: TicketCompletion.nullable().default(null),

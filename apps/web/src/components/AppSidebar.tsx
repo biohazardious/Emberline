@@ -1,11 +1,20 @@
-import { type Project, RUN_STATUS_LABELS, type Run, type SystemStatus } from '@emberline/protocol';
+import {
+  type Project,
+  type ProjectGroup,
+  RUN_STATUS_LABELS,
+  type Run,
+  type SystemStatus,
+} from '@emberline/protocol';
 import {
   Activity,
+  ChevronDown,
+  ChevronRight,
   ChevronsLeft,
   ChevronsRight,
   FileCode,
   GitBranch,
   House,
+  Layers,
   type LucideIcon,
   Plus,
   Search,
@@ -13,9 +22,11 @@ import {
   SlidersHorizontal,
   SquareKanban,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Link } from 'wouter';
+import { groupOf } from '../hooks/useProjectGroups';
 import {
+  groupPath,
   pageInside,
   PROJECT_PAGES,
   type ProjectPage,
@@ -28,6 +39,7 @@ import { BrandLogo } from './BrandLogo';
 import { InstanceBadge } from './InstanceBadge';
 import { ProjectTile } from './ProjectTile';
 import { StatusMark } from './RunStatus';
+import { readStorage, writeStorage } from './sidebar/shellHelpers';
 import './sidebar/sidebar.css';
 import { t } from '../i18n';
 
@@ -37,6 +49,8 @@ const PAGE_ICONS: Record<ProjectPage, LucideIcon> = {
   git: GitBranch,
   settings: SlidersHorizontal,
 };
+
+const FOLDED_STORAGE_KEY = 'emberline.foldedGroups';
 
 /** The one count of what waits for a person, beside Home. */
 export function NeedsYouCount({ count }: { count: number }) {
@@ -90,6 +104,7 @@ export function AppSidebar({
   system,
   updatesAvailable,
   projects,
+  groups = [],
   runs,
   activeProject,
   needsYou,
@@ -104,6 +119,7 @@ export function AppSidebar({
   system: SystemStatus | undefined;
   updatesAvailable: number;
   projects: readonly Project[];
+  groups?: readonly ProjectGroup[];
   runs: readonly Run[];
   activeProject: Project | undefined;
   needsYou: number;
@@ -112,12 +128,54 @@ export function AppSidebar({
   onOpenCommandPalette: () => void;
   instanceName?: string;
 }) {
+  const [folded, setFolded] = useState(() => (readStorage(FOLDED_STORAGE_KEY) ?? '').split(' '));
+  const toggleFold = (id: string) => {
+    const next = folded.includes(id) ? folded.filter((x) => x !== id) : [...folded, id];
+    setFolded(next);
+    writeStorage(FOLDED_STORAGE_KEY, next.join(' ').trim() || null);
+  };
   const inProject = projectIdFromPath(location);
   const collapseLabel = collapsed ? t('Expand sidebar') : t('Collapse sidebar');
   const updatesLabel =
     updatesAvailable === 1
       ? t('{updatesAvailable} update available', { updatesAvailable })
       : t('{updatesAvailable} updates available', { updatesAvailable });
+
+  const projectItem = (p: Project) => {
+    const { kind } = projectRollup(runs, p.id);
+    const open = p.id === activeProject?.id;
+    return (
+      <div key={p.id} className="sidebar-group" role="group" aria-label={p.name}>
+        <NavLink
+          // Another project opens on the page you are on; the open one goes to its tasks.
+          href={(p.id !== inProject && switchProjectPath(location, p.id)) || projectPath(p.id)}
+          label={p.name}
+          icon={<ProjectTile name={p.name} />}
+          current={false}
+        >
+          {kind && <StatusMark kind={kind} />}
+          <span className="sr-only">{kind ? t(RUN_STATUS_LABELS[kind]) : t('Nothing open')}</span>
+        </NavLink>
+        {open && (
+          <div className="sidebar-group sidebar-pages">
+            {PROJECT_PAGES.map((page) => {
+              const Icon = PAGE_ICONS[page.id];
+              return (
+                <NavLink
+                  key={page.id}
+                  sub
+                  href={projectPath(p.id, page.id)}
+                  label={page.label}
+                  icon={<Icon className="icon" aria-hidden />}
+                  current={location === projectPath(p.id, page.id) || pageInside(location) === page.id}
+                />
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <nav id="workspace-sidebar" className="sidebar" aria-label={t('Main')}>
@@ -209,41 +267,50 @@ export function AppSidebar({
         >
           {t('Projects')}
         </Link>
-        {projects.map((p) => {
-          const { kind } = projectRollup(runs, p.id);
-          const open = p.id === activeProject?.id;
+        {groups.map((g) => {
+          const { kind } = projectRollup(runs, ...g.projects.map((p) => p.projectId));
+          const isFolded = folded.includes(g.id);
+          const inside = projects.filter((p) => g.projects.some((m) => m.projectId === p.id));
+          // The open project keeps its pages in sight.
+          const shown = isFolded ? inside.filter((p) => p.id === activeProject?.id) : inside;
+          const toggleLabel = isFolded
+            ? t('Show the projects of {name}', { name: g.name })
+            : t('Hide the projects of {name}', { name: g.name });
           return (
-            <div key={p.id} className="sidebar-group" role="group" aria-label={p.name}>
-              <NavLink
-                // Another project opens on the page you are on; the open one goes to its tasks.
-                href={(p.id !== inProject && switchProjectPath(location, p.id)) || projectPath(p.id)}
-                label={p.name}
-                icon={<ProjectTile name={p.name} />}
-                current={false}
-              >
-                {kind && <StatusMark kind={kind} />}
-                <span className="sr-only">{kind ? t(RUN_STATUS_LABELS[kind]) : t('Nothing open')}</span>
-              </NavLink>
-              {open && (
-                <div className="sidebar-group sidebar-pages">
-                  {PROJECT_PAGES.map((page) => {
-                    const Icon = PAGE_ICONS[page.id];
-                    return (
-                      <NavLink
-                        key={page.id}
-                        sub
-                        href={projectPath(p.id, page.id)}
-                        label={page.label}
-                        icon={<Icon className="icon" aria-hidden />}
-                        current={location === projectPath(p.id, page.id) || pageInside(location) === page.id}
-                      />
-                    );
-                  })}
-                </div>
+            <div key={g.id} className="sidebar-group" role="group" aria-label={g.name}>
+              <div className="nav-fold-row">
+                <button
+                  type="button"
+                  className="icon-btn nav-fold"
+                  aria-expanded={!isFolded}
+                  aria-label={toggleLabel}
+                  title={toggleLabel}
+                  onClick={() => toggleFold(g.id)}
+                >
+                  {isFolded ? (
+                    <ChevronRight className="icon" aria-hidden />
+                  ) : (
+                    <ChevronDown className="icon" aria-hidden />
+                  )}
+                </button>
+                <NavLink
+                  href={groupPath(g.id)}
+                  label={g.name}
+                  icon={<Layers className="icon" aria-hidden />}
+                  current={location === groupPath(g.id)}
+                >
+                  {isFolded && <span className="nav-size muted">{g.projects.length}</span>}
+                  {kind && <StatusMark kind={kind} />}
+                  <span className="sr-only">{kind ? t(RUN_STATUS_LABELS[kind]) : t('Nothing open')}</span>
+                </NavLink>
+              </div>
+              {shown.length > 0 && (
+                <div className="sidebar-group sidebar-pages">{shown.map(projectItem)}</div>
               )}
             </div>
           );
         })}
+        {projects.filter((p) => !groupOf(groups, p.id)).map(projectItem)}
       </div>
 
       <div className="sidebar-group sidebar-end">

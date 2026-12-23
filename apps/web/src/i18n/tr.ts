@@ -3352,6 +3352,51 @@ const tr: Catalog = {
   "No cost of its own: it is part of the agent's plan or ran on your own server.":
     'Ayrı bir maliyeti yok: ajanın planına dahil ya da kendi sunucunuzda çalıştı.',
   'less than {cost}': '{cost} altında',
+  'Could not load the group': 'Grup yüklenemedi',
+  'This group does not exist any more.': 'Bu grup artık yok.',
+  'Show the projects of {name}': '{name} projelerini göster',
+  'Hide the projects of {name}': '{name} projelerini gizle',
+  'Its projects stay as they are. The notes of the group are deleted.':
+    'Projeleri olduğu gibi kalır. Grubun notları silinir.',
+  'Delete anyway': 'Yine de sil',
+  'Delete group': 'Grubu sil',
+  'Edit group': 'Grubu düzenle',
+  'New group': 'Yeni grup',
+  'Projects in it': 'İçindeki projeler',
+  'Already in {group}': 'Zaten {group} grubunda',
+  'Their code, Git repositories, tasks and settings stay as they are.':
+    'Kodları, Git depoları, görevleri ve ayarları olduğu gibi kalır.',
+  'Save anyway': 'Yine de kaydet',
+  'Create group': 'Grup oluştur',
+  'Give a file inside the project, such as docs/openapi.yaml.':
+    'Projenin içinden bir dosya verin, örneğin docs/openapi.yaml.',
+  '{project} in {group}': '{group} grubunda {project}',
+  'File that describes what it offers': 'Sunduklarını anlatan dosya',
+  'Agents of the projects that use this one read it when they need it.':
+    'Bu projeyi kullanan projelerin ajanları gerektiğinde onu okur.',
+  'Projects it uses': 'Kullandığı projeler',
+  'Its tasks are told what those projects finished lately.':
+    'Görevlerine, bu projelerde son bitenler anlatılır.',
+  'These tasks stop waiting if you go on. Nothing starts by itself.':
+    'Devam ederseniz bu görevler beklemeyi bırakır. Hiçbir şey kendiliğinden başlamaz.',
+  '{key} in {project} waits for {other} in {otherProject}':
+    '{project} içindeki {key}, {otherProject} içindeki {other} görevini bekliyor',
+  '{count} project': '{count} proje',
+  '{count} projects': '{count} proje',
+  'Waiting for another project': 'Başka bir projeyi bekleyenler',
+  'Waits for {key} in {project}': '{project} içindeki {key} görevini bekliyor',
+  'No projects in this group yet.': 'Bu grupta henüz proje yok.',
+  'Offers {file}': 'Sunduğu: {file}',
+  'Uses {projects}': 'Kullandığı: {projects}',
+  'Used by {projects}': 'Kullanan: {projects}',
+  'Notes for every agent in this group': 'Bu gruptaki her ajan için notlar',
+  'What all of them must know, such as: prices are in cents':
+    'Hepsinin bilmesi gerekenler, örneğin: fiyatlar kuruş cinsindendir',
+  'Each new task gets them with its project summary, where that is on.':
+    'Her yeni görev bunları, açıksa proje özetiyle birlikte alır.',
+  Groups: 'Gruplar',
+  'Not in a group': 'Grubu olmayanlar',
+  '{key} in {project}': '{project} içindeki {key}',
 };
 
 export default tr;

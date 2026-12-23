@@ -3,18 +3,22 @@ import { t } from './i18n';
 
 type Blocker = Ticket['blockedBy'][number];
 
+/** A blocker by its key, and its project where that is another one. */
+export const blockerName = ({ key, otherProject }: Blocker): string =>
+  otherProject ? t('{key} in {project}', { key, project: otherProject.name }) : key;
+
 /** Badge text for a card that waits on other tickets, or undefined when nothing blocks it. */
 export function waitingLabel(blockedBy: readonly Blocker[]): string | undefined {
   if (blockedBy.length === 0) return undefined;
   const [only] = blockedBy;
   return blockedBy.length === 1 && only
-    ? t('⏳ waiting for {key}', { key: only.key })
+    ? t('⏳ waiting for {key}', { key: blockerName(only) })
     : t('⏳ waiting for {count} tickets', { count: blockedBy.length });
 }
 
 /** Hover text listing each blocker with its title and status. */
 export function waitingTitle(blockedBy: readonly Blocker[]): string {
-  return blockedBy.map((b) => `${b.key} ${b.title} (${b.status.replace('_', ' ')})`).join('\n');
+  return blockedBy.map((b) => `${blockerName(b)} ${b.title} (${b.status.replace('_', ' ')})`).join('\n');
 }
 
 /** Overlap wait shown on a Ready card while a busy run edits overlapping files. */
@@ -40,7 +44,10 @@ export function overlapWaitingTitle(waitingOn: TicketOverlapWait): string {
  * Tickets that may be added as a dependency of `ticket`: not itself, not already a dependency,
  * and not a ticket that (transitively) depends on it, since that would close a cycle.
  */
-export function dependencyCandidates(ticket: Ticket, all: readonly Ticket[]): Ticket[] {
+export function dependencyCandidates<T extends Pick<Ticket, 'id' | 'dependsOn'>>(
+  ticket: Pick<Ticket, 'id' | 'dependsOn'>,
+  all: readonly T[],
+): T[] {
   const dependents = new Set<string>();
   let grew = true;
   while (grew) {

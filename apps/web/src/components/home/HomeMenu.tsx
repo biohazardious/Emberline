@@ -9,19 +9,28 @@ import { t } from '../../i18n';
 type Ask = 'clean' | 'stop';
 
 /** Home's two bulk actions. Both ask first, and say what they do and to how many runs. */
-export function useHomeMenu(runs: readonly Run[], projectId: string | null, projectName: string | undefined) {
+export function useHomeMenu(
+  runs: readonly Run[],
+  projectIds: readonly string[] | null,
+  name: string | undefined,
+) {
   const [ask, setAsk] = useState<Ask>();
   const [busy, setBusy] = useState(false);
   const live = runs.filter((r) => !r.endedAt);
-  const where = projectName ? t('in {projectName}', { projectName }) : t('in every project');
+  const where = name ? t('in {projectName}', { projectName: name }) : t('in every project');
 
   const clean = async () => {
-    const res = await api<GarbageCollectRunsResponse>('/api/runs/gc', 'POST', {
-      projectId: projectId ?? undefined,
-      keepRecent: 0,
-      includeFailed: true,
-      pruneWorktrees: true,
-    });
+    const res = { removedRuns: 0, keptWorktrees: [] as GarbageCollectRunsResponse['keptWorktrees'] };
+    for (const projectId of projectIds ?? [undefined]) {
+      const of = await api<GarbageCollectRunsResponse>('/api/runs/gc', 'POST', {
+        projectId,
+        keepRecent: 0,
+        includeFailed: true,
+        pruneWorktrees: true,
+      });
+      res.removedRuns += of.removedRuns;
+      res.keptWorktrees.push(...of.keptWorktrees);
+    }
     const removed =
       res.removedRuns === 1
         ? t('Removed {removedRuns} finished run.', { removedRuns: res.removedRuns })

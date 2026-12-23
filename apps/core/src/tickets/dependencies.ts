@@ -6,9 +6,10 @@ import {
   type Ticket,
   type TicketStatus,
 } from '@emberline/protocol';
-import { asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../db/index.js';
-import { ticketDependencies, tickets } from '../db/schema.js';
+import { projectGroupMembers, projects, ticketDependencies, tickets } from '../db/schema.js';
 import { HttpError } from '../errors.js';
 
 /** Default execution tiers: lower tiers run first when a batch states no dependencies. */
@@ -151,6 +152,7 @@ export function loadDependencies(db: Db, ids: string[]): Map<string, TicketDepen
   const result = new Map<string, TicketDependencies>();
   for (const id of ids) result.set(id, { dependsOn: [], blockedBy: [] });
   if (ids.length === 0) return result;
+  const waiting = alias(tickets, 'waiting');
   const rows = db
     .select({
       ticketId: ticketDependencies.ticketId,
@@ -158,9 +160,14 @@ export function loadDependencies(db: Db, ids: string[]): Map<string, TicketDepen
       key: tickets.key,
       title: tickets.title,
       status: tickets.status,
+      projectId: tickets.projectId,
+      project: projects.name,
+      waitingProjectId: waiting.projectId,
     })
     .from(ticketDependencies)
     .innerJoin(tickets, eq(tickets.id, ticketDependencies.dependsOnId))
+    .innerJoin(projects, eq(projects.id, tickets.projectId))
+    .innerJoin(waiting, eq(waiting.id, ticketDependencies.ticketId))
     .where(inArray(ticketDependencies.ticketId, ids))
     .orderBy(asc(ticketDependencies.createdAt), asc(tickets.number))
     .all();
@@ -169,19 +176,41 @@ export function loadDependencies(db: Db, ids: string[]): Map<string, TicketDepen
     if (!entry) continue;
     entry.dependsOn.push(r.id);
     if (r.status !== 'done') {
-      entry.blockedBy.push({ id: r.id, key: r.key, title: r.title, status: r.status as TicketStatus });
+      entry.blockedBy.push({
+        id: r.id,
+        key: r.key,
+        title: r.title,
+        status: r.status as TicketStatus,
+        ...(r.projectId === r.waitingProjectId ? {} : { otherProject: { id: r.projectId, name: r.project } }),
+      });
     }
   }
   return result;
 }
 
-/** Every dependency edge between the project's tickets. */
+/** The project and the others of its group: a ticket may wait for a ticket in any of them. */
+function relatedProjectIds(db: Db, projectId: string): string[] {
+  const own = db
+    .select({ groupId: projectGroupMembers.groupId })
+    .from(projectGroupMembers)
+    .where(eq(projectGroupMembers.projectId, projectId))
+    .get();
+  if (!own) return [projectId];
+  return db
+    .select({ projectId: projectGroupMembers.projectId })
+    .from(projectGroupMembers)
+    .where(eq(projectGroupMembers.groupId, own.groupId))
+    .all()
+    .map((r) => r.projectId);
+}
+
+/** Every dependency edge from the tickets of the project and of the others in its group. */
 export function projectEdges(db: Db, projectId: string): Edge[] {
   return db
     .select({ ticketId: ticketDependencies.ticketId, dependsOnId: ticketDependencies.dependsOnId })
     .from(ticketDependencies)
     .innerJoin(tickets, eq(tickets.id, ticketDependencies.ticketId))
-    .where(eq(tickets.projectId, projectId))
+    .where(inArray(tickets.projectId, relatedProjectIds(db, projectId)))
     .all();
 }
 
@@ -208,7 +237,8 @@ export function unblockedSince(
 }
 
 /**
- * Replaces a ticket's dependency set with the tickets `refs` name (ids or keys of the project);
+ * Replaces a ticket's dependency set with the tickets `refs` name (ids or keys of the project, or ids
+ * of the other projects in its group: their keys may be the same);
  * validates everything (unknown refs: 400, cycles: 409) before writing anything.
  */
 export function replaceDependencies(
@@ -217,10 +247,19 @@ export function replaceDependencies(
   refs: string[],
 ): void {
   const siblings = db.select().from(tickets).where(eq(tickets.projectId, current.projectId)).all();
+  const elsewhere = db
+    .select({ id: tickets.id, key: tickets.key })
+    .from(tickets)
+    .where(
+      and(inArray(tickets.id, refs), inArray(tickets.projectId, relatedProjectIds(db, current.projectId))),
+    )
+    .all();
   const ids = new Set<string>();
   for (const ref of refs) {
     const hit =
-      siblings.find((t) => t.id === ref) ?? siblings.find((t) => t.key.toUpperCase() === ref.toUpperCase());
+      siblings.find((t) => t.id === ref) ??
+      siblings.find((t) => t.key.toUpperCase() === ref.toUpperCase()) ??
+      elsewhere.find((t) => t.id === ref);
     if (!hit) throw new HttpError(400, 'unknown_dependency', `no ticket "${ref}" in this project`);
     ids.add(hit.id);
   }

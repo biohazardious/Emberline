@@ -7,6 +7,8 @@ import {
   readProjectSummary,
   writeProjectSummary,
 } from '../tickets/project-summary.js';
+import { groupContext } from '../project-groups/context.js';
+import { edgesToDrop } from '../project-groups/store.js';
 import { projectIsLocalOnly } from '../endpoints/local-only.js';
 import { routingTag } from '../runs/route.js';
 import { startCheck } from '../tickets/start-check.js';
@@ -1292,7 +1294,9 @@ export function registerProjectRoutes(
   );
 
   const summaryResponse = (projectId: string): ProjectSummaryResponse => {
-    const text = projectSummary(db, projectId);
+    const text = [projectSummary(db, projectId), groupContext(db, projectId, { memory: true })]
+      .filter(Boolean)
+      .join('\n\n');
     return {
       ...readProjectSummary(db, projectId),
       text,
@@ -1739,12 +1743,14 @@ export function registerProjectRoutes(
     });
   });
 
-  app.delete<{ Params: { id: string }; Querystring: { deleteFiles?: string } }>(
+  app.delete<{ Params: { id: string }; Querystring: { deleteFiles?: string; dropWaits?: string } }>(
     '/api/projects/:id',
     async (request) => {
       const projectId = request.params.id;
       const row = db.select().from(projects).where(eq(projects.id, projectId)).get();
       if (!row) throw notFound('no such project');
+      // Tasks of other projects may wait for one of this project's: asked before anything stops.
+      edgesToDrop(db, [projectId], { agreed: request.query.dropWaits === '1', deleted: true });
 
       tickets.setAutoChain(projectId, false);
       runs.gitGateway.forgetClone(projectId);
@@ -1812,9 +1818,11 @@ export function registerProjectRoutes(
             'removing the archived build outputs of a deleted project failed',
           );
         });
+        const waited = edgesToDrop(db, [projectId], { agreed: true, deleted: true }).map((e) => e.ticketId);
         db.delete(projects).where(eq(projects.id, projectId)).run();
         void browserTabs.forget(projectId).catch(() => undefined);
         tickets.forgetProject(projectId);
+        tickets.publishTickets([...new Set(waited)]);
       } catch (err) {
         // The project stays: its main preview must not be treated as a deleted project's (now, or
         // once a teardown still running gets to it).

@@ -760,6 +760,25 @@ describe('dependency-aware dispatch', () => {
     expect(forB.at(-1)?.dependsOn).toEqual([a.id]);
   });
 
+  it('a merged task starts the one that waited for it in another project of its group', async () => {
+    const backend = await createProject('Backend');
+    const frontend = await createProject('Frontend');
+    await api('POST', '/api/project-groups', { name: 'Shop', projectIds: [backend.id, frontend.id] });
+    const orders = await createTicket(backend.id, { title: 'Orders', status: 'ready' });
+    const page = await createTicket(frontend.id, { title: 'Order page', status: 'ready' });
+    const other = await createTicket(frontend.id, { title: 'Not waiting', status: 'ready' });
+    await api('PATCH', `/api/tickets/${page.id}`, { dependsOn: [orders.id] });
+
+    // Backend chains its own queue; Frontend does not, so only the task that waited starts there.
+    await api('PUT', `/api/projects/${backend.id}/auto-start`, { enabled: true });
+    await expect.poll(() => runsFor(orders.id).length, { timeout: 5_000 }).toBe(1);
+    await finish(runsFor(orders.id)[0] as Run);
+    await expect.poll(() => runsFor(page.id).length, { timeout: 10_000 }).toBe(1);
+    expect(runsFor(page.id)[0]?.projectId).toBe(frontend.id);
+    expect(await statusOf(orders.id)).toBe('done');
+    expect(runsFor(other.id)).toEqual([]);
+  });
+
   it('runs the APK example in dependency order', async () => {
     const project = await createProject();
     const { run: po, tickets } = await ingestDrafts(project.id, [

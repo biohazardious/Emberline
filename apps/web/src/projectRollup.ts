@@ -10,9 +10,9 @@ export interface ProjectRollup {
 
 const IDLE: ProjectRollup = { kind: null, counts: [] };
 
-/** One status per project, taken from its runs like a task takes its own. */
-export function projectRollup(runs: readonly Run[], projectId: string): ProjectRollup {
-  const kinds = runs.filter((r) => r.projectId === projectId).map((r) => r.status.kind);
+/** One status for a project, or for all projects of a group, taken from their runs like a task takes its own. */
+export function projectRollup(runs: readonly Run[], ...projectIds: string[]): ProjectRollup {
+  const kinds = runs.filter((r) => projectIds.includes(r.projectId)).map((r) => r.status.kind);
   const kind = rollupStatus(kinds);
   if (kind === null || kind === 'done') return IDLE;
   const order = ['needs_you', 'ready', 'working', 'waiting'] as const;

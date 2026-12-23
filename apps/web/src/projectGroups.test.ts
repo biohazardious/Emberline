@@ -1,0 +1,309 @@
+// @vitest-environment happy-dom
+import type { GroupTicket, ProjectGroup, Run } from '@emberline/protocol';
+import { createElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { api, ApiRequestError } from './api';
+import type * as ApiModule from './api';
+import { AppSidebar } from './components/AppSidebar';
+import { GroupDialog } from './components/groups/GroupDialog';
+import { GroupProjectDialog } from './components/groups/GroupProjectDialog';
+import { ProjectDeleteConfirm } from './components/ProjectDeleteConfirm';
+import { apiRoutes, choose, cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
+import { crossProjectWaits, GroupPage } from './pages/GroupPage';
+import { HomePage } from './pages/HomePage';
+import { ProjectsPage } from './pages/ProjectsPage';
+import { blockerName, waitingLabel } from './ticketDeps';
+import { installDialog, testProject, testRun } from './testRun';
+
+vi.mock('./api', async (importOriginal) => ({
+  ...(await importOriginal<typeof ApiModule>()),
+  api: vi.fn(),
+}));
+
+const backend = testProject('p1', 'Backend');
+const frontend = testProject('p2', 'Frontend');
+const alone = testProject('p3', 'Alone');
+const projects = [backend, frontend, alone];
+const shop: ProjectGroup = {
+  id: 'g1',
+  name: 'Shop',
+  notes: 'Prices are in cents.',
+  createdAt: '2026-12-01T00:00:00.000Z',
+  projects: [
+    { projectId: 'p1', role: 'The API', contractFile: 'docs/openapi.yaml', uses: [] },
+    { projectId: 'p2', role: '', contractFile: '', uses: ['p1'] },
+  ],
+};
+const task = (id: string, projectId: string, patch: Partial<GroupTicket> = {}): GroupTicket => ({
+  id,
+  projectId,
+  key: id.toUpperCase(),
+  title: `Task ${id}`,
+  status: 'ready',
+  dependsOn: [],
+  ...patch,
+});
+const waits = [
+  {
+    ticketId: 't2',
+    key: 'FRO-9',
+    title: 'Checkout',
+    project: 'Frontend',
+    dependsOnKey: 'BAC-14',
+    dependsOnProject: 'Backend',
+  },
+];
+const refusal = () => new ApiRequestError(409, 'tasks_waiting', '1 task still waits.', { waits });
+
+let sent: { path: string; body?: unknown }[];
+let groupTickets: GroupTicket[];
+beforeEach(() => {
+  installDialog();
+  localStorage.clear();
+  window.history.replaceState(null, '', '/');
+  sent = [];
+  groupTickets = [];
+  vi.mocked(api).mockImplementation(
+    apiRoutes({
+      'GET /api/project-groups/g1/tickets': () => groupTickets,
+      'GET /api/away': () => ({ away: null }),
+      'GET /api/factory/claude-usage': () => ({ authenticated: false }),
+      'POST /api/project-groups': (body) => {
+        sent.push({ path: 'create', body });
+        return { ...shop, id: 'g2' };
+      },
+      'PATCH /api/project-groups/g1': (body) => {
+        sent.push({ path: 'update', body });
+        if (!(body as { dropWaits?: boolean }).dropWaits && !(body as { notes?: string }).notes)
+          throw refusal();
+        return shop;
+      },
+      'PATCH /api/project-groups/g1/projects/p1': (body) => {
+        sent.push({ path: 'member', body });
+        return shop;
+      },
+      'DELETE /api/projects/p1?deleteFiles=0': () => {
+        throw refusal();
+      },
+      'DELETE /api/projects/p1?deleteFiles=0&dropWaits=1': () => {
+        sent.push({ path: 'removed' });
+        return { ok: true, deletedProjectId: 'p1', nextActiveProjectId: null };
+      },
+    }),
+  );
+});
+afterEach(async () => {
+  await cleanup();
+  vi.mocked(api).mockReset();
+});
+
+const noop = () => undefined;
+const done = () => Promise.resolve();
+const textOf = (sel = 'body') => document.querySelector(sel)?.textContent ?? '';
+const box = (name: string) =>
+  [...document.querySelectorAll<HTMLLabelElement>('.group-pick')]
+    .find((l) => l.textContent?.includes(name))!
+    .querySelector('input')!;
+
+const groupPage = (runs: Run[] = []) =>
+  createElement(GroupPage, {
+    group: shop,
+    groups: [shop],
+    projects,
+    runs,
+    onChanged: done,
+    onOpenRun: noop,
+  });
+
+describe('the group page', () => {
+  it('shows what is open in its projects, how they belong together and the notes', async () => {
+    groupTickets = [
+      task('bac-14', 'p1', { status: 'in_progress' }),
+      task('fro-9', 'p2', { dependsOn: ['bac-14'] }),
+    ];
+    await renderDom(
+      groupPage([
+        testRun('r1', { projectId: 'p1', title: 'Orders', status: { kind: 'ready', reason: 'finished' } }),
+        testRun('r2', { projectId: 'p3', title: 'Elsewhere' }),
+      ]),
+    );
+    await waitFor(() => expect(textOf()).toContain('Waits for BAC-14 in Backend'));
+    expect(textOf()).toContain('Orders');
+    expect(textOf()).not.toContain('Elsewhere');
+    expect(textOf()).toContain('Used by Frontend');
+    expect(textOf()).toContain('Uses Backend');
+    expect(document.querySelector('a[href*="file="]')?.getAttribute('href')).toBe(
+      '/projects/p1/code?file=docs%2Fopenapi.yaml',
+    );
+    expect(document.querySelector<HTMLTextAreaElement>('#group-notes')?.value).toBe('Prices are in cents.');
+  });
+
+  it('saves the notes', async () => {
+    await renderDom(groupPage());
+    await typeInto(document.querySelector<HTMLTextAreaElement>('#group-notes')!, 'Dates are UTC.');
+    await click(getButton('Save notes'));
+    await waitFor(() => expect(sent).toEqual([{ path: 'update', body: { notes: 'Dates are UTC.' } }]));
+  });
+
+  it('counts only tasks nobody works on that wait for another project', () => {
+    const list = [
+      task('a', 'p1', { status: 'done' }),
+      task('b', 'p1'),
+      task('c', 'p2', { dependsOn: ['a'] }),
+      task('d', 'p2', { dependsOn: ['c'] }),
+      task('e', 'p2', { dependsOn: ['b'] }),
+      task('f', 'p2', { dependsOn: ['b'], status: 'in_progress' }),
+    ];
+    expect(crossProjectWaits(list).map((w) => w.task.id)).toEqual(['e']);
+  });
+});
+
+describe('the dialogs', () => {
+  it('makes a group of the picked projects and offers none that is in another', async () => {
+    const saved = vi.fn();
+    await renderDom(createElement(GroupDialog, { groups: [shop], projects, onSaved: saved, onClose: noop }));
+    expect(textOf()).toContain('Already in Shop');
+    expect(box('Backend').disabled).toBe(true);
+    await typeInto(document.querySelector<HTMLInputElement>('#group-name')!, 'Home');
+    await click(box('Alone'));
+    await click(getButton('Create group'));
+    await waitFor(() => expect(saved).toHaveBeenCalled());
+    expect(sent).toEqual([{ path: 'create', body: { name: 'Home', projectIds: ['p3'] } }]);
+  });
+
+  it('names the tasks that still wait before a project leaves, and goes on only when asked again', async () => {
+    const saved = vi.fn();
+    await renderDom(
+      createElement(GroupDialog, { group: shop, groups: [shop], projects, onSaved: saved, onClose: noop }),
+    );
+    await click(box('Backend'));
+    await click(getButton('Save'));
+    await waitFor(() => expect(textOf()).toContain('FRO-9 in Frontend waits for BAC-14 in Backend'));
+    expect(saved).not.toHaveBeenCalled();
+    await click(getButton('Save anyway'));
+    await waitFor(() => expect(saved).toHaveBeenCalled());
+    expect(sent.map((s) => (s.body as { dropWaits: boolean }).dropWaits)).toEqual([false, true]);
+  });
+
+  it('refuses a file outside the project before it sends anything', async () => {
+    await renderDom(
+      createElement(GroupProjectDialog, {
+        group: shop,
+        member: shop.projects[0]!,
+        project: backend,
+        others: [frontend],
+        onSaved: noop,
+        onClose: noop,
+      }),
+    );
+    const file = document.querySelector<HTMLInputElement>('#group-contract')!;
+    await typeInto(file, '../secrets.env');
+    await click(getButton('Save'));
+    expect(textOf()).toContain('Give a file inside the project');
+    expect(sent).toEqual([]);
+    await typeInto(file, 'api.yaml');
+    await click(box('Frontend'));
+    await click(getButton('Save'));
+    await waitFor(() =>
+      expect(sent[0]?.body).toEqual({ role: 'The API', contractFile: 'api.yaml', uses: ['p2'] }),
+    );
+  });
+
+  it('removing a project others wait for asks once more', async () => {
+    const deleted = vi.fn();
+    await renderDom(
+      createElement(ProjectDeleteConfirm, { project: backend, onDeleted: deleted, onCancel: noop }),
+    );
+    await click(getButton('Remove from Emberline'));
+    await waitFor(() => expect(textOf()).toContain('waits for BAC-14 in Backend'));
+    expect(deleted).not.toHaveBeenCalled();
+    await click(getButton('Remove from Emberline'));
+    await waitFor(() => expect(deleted).toHaveBeenCalled());
+  });
+});
+
+describe('where groups show', () => {
+  it('Projects lists the groups first, then the projects in none', async () => {
+    await renderDom(
+      createElement(ProjectsPage, {
+        projects,
+        groups: [shop],
+        error: null,
+        onRetry: done,
+        runs: [],
+        onNewProject: noop,
+      }),
+    );
+    expect([...document.querySelectorAll('h2')].map((h) => h.textContent)).toEqual([
+      'Groups',
+      'Not in a group',
+    ]);
+    expect([...document.querySelectorAll('.home-row-title')].map((a) => a.textContent)).toEqual([
+      'Shop',
+      'Alone',
+    ]);
+  });
+
+  it('the sidebar folds a group, keeps the open project in sight and remembers it', async () => {
+    const sidebar = () =>
+      createElement(AppSidebar, {
+        collapsed: false,
+        onToggleCollapse: noop,
+        location: '/projects/p1/tasks',
+        system: undefined,
+        updatesAvailable: 0,
+        projects,
+        groups: [shop],
+        runs: [testRun('r1', { projectId: 'p2', status: { kind: 'needs_you', reason: 'question' } })],
+        activeProject: backend,
+        needsYou: 1,
+        running: 0,
+        onNewTask: noop,
+        onOpenCommandPalette: noop,
+      });
+    await renderDom(sidebar());
+    const group = () => document.querySelector('[role="group"][aria-label="Shop"]')!;
+    expect(group().textContent).toContain('Frontend');
+    expect(group().querySelector('.nav-fold-row .status-mark')).not.toBeNull();
+    const fold = document.querySelector('.nav-fold')!;
+    expect(fold.getAttribute('aria-label')).toBe('Hide the projects of Shop');
+    await click(fold);
+    expect(group().textContent).not.toContain('Frontend');
+    expect(group().textContent).toContain('Backend');
+    await cleanup();
+    await renderDom(sidebar());
+    expect(group().textContent).not.toContain('Frontend');
+  });
+
+  it("Home's filter shows the runs of one group", async () => {
+    await renderDom(
+      createElement(HomePage, {
+        runs: [
+          testRun('r1', { projectId: 'p1', title: 'In the shop' }),
+          testRun('r3', { projectId: 'p3', title: 'Elsewhere' }),
+        ],
+        runsLoading: false,
+        runsError: null,
+        onRetryRuns: done,
+        projects,
+        groups: [shop],
+        onOpenRun: noop,
+        onNewTask: noop,
+        onNewProject: noop,
+        onSearch: noop,
+      }),
+    );
+    expect(textOf('.home')).toContain('Elsewhere');
+    await choose(document.querySelector<HTMLSelectElement>('.home-project')!, 'group:g1');
+    await waitFor(() => expect(textOf('.home')).not.toContain('Elsewhere'));
+    expect(textOf('.home')).toContain('In the shop');
+  });
+
+  it('a card says which project the task it waits for is in', () => {
+    const blocker = { id: 'x', key: 'BAC-14', title: 'Orders', status: 'ready' as const };
+    expect(blockerName(blocker)).toBe('BAC-14');
+    expect(waitingLabel([{ ...blocker, otherProject: { id: 'p1', name: 'Backend' } }])).toContain(
+      'BAC-14 in Backend',
+    );
+  });
+});

@@ -1,5 +1,5 @@
 import type { AgentPersona, PermissionMode, Ticket } from '@emberline/protocol';
-import { overlapWaitingFor, overlapWaitingLabel } from '../../ticketDeps';
+import { blockerName, overlapWaitingFor, overlapWaitingLabel } from '../../ticketDeps';
 import { StartNotice, useStartCheck } from '../composer/StartNotice';
 import { modeHint, PermissionModePicker } from '../PermissionModePicker';
 import { PersonaPicker } from '../PersonaBadge';
@@ -51,7 +51,7 @@ export function DrawerStartSection({
         {blocked ? (
           <span className="muted small" role={confirming ? 'alert' : undefined}>
             {confirming ? t('Still waiting for ') : t('Waiting for ')}
-            {ticket.blockedBy.map((b) => b.key).join(', ')}.
+            {ticket.blockedBy.map(blockerName).join(', ')}.
           </span>
         ) : overlap ? (
           <span className="muted small">{overlapWaitingLabel(overlap)}.</span>

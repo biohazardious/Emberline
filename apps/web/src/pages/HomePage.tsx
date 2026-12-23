@@ -1,30 +1,27 @@
-import { type Project, RUN_STATUS_LABELS, type Run, type Ticket } from '@emberline/protocol';
-import { useQueries } from '@tanstack/react-query';
+import { type Project, type ProjectGroup, RUN_STATUS_LABELS, type Run } from '@emberline/protocol';
 import { Activity, Check, Search } from 'lucide-react';
 import { Fragment, useMemo, useState } from 'react';
-import { inboxHeading, type TicketName } from '../attention';
+import { inboxHeading } from '../attention';
 import { ViewErrorBanner, ViewLoadingState } from '../components/ErrorBoundary';
 import '../components/home/home.css';
 import { AwaySummary, useAwayNews } from '../components/home/AwaySummary';
 import { FirstSteps } from '../components/home/FirstSteps';
 import { useHomeMenu } from '../components/home/HomeMenu';
-import { HomeRow } from '../components/home/HomeRow';
+import { AskRow } from '../components/home/AskRow';
 import { UsageCard } from '../components/home/UsageCard';
 import { WatchPane } from '../components/home/WatchPane';
-import { AskPanel } from '../components/run/AskPanel';
 import { EmptyState } from '../components/ui/EmptyState';
 import { PageHeader } from '../components/ui/PageHeader';
-import { askLabel, byDay, DONE_SHOWN, homeGroups, liveRuns } from '../homeGroups';
-import { ticketsQuery } from '../hooks/liveData';
+import { byDay, DONE_SHOWN, homeGroups, liveRuns } from '../homeGroups';
+import { useTicketNames } from '../hooks/ticketNames';
 import { NARROW, useMediaQuery } from '../hooks/mediaQuery';
 import { useQueryParam } from '../hooks/navigation';
 import { runsOn } from '../localModels';
 import { useNow } from '../time';
 import { t } from '../i18n';
 
-/** Ticket key and title by id, from the projects' ticket lists (stable reference: re-run only on new data). */
-const ticketNames = (lists: { data?: Ticket[] }[]): Map<string, TicketName> =>
-  new Map(lists.flatMap((q) => (q.data ?? []).map((t) => [t.id, { key: t.key, title: t.title }] as const)));
+/** A group in the project filter's address, beside the ids of projects. */
+const GROUP = 'group:';
 
 /** Every run in one list by status, with what needs you answered in place. */
 export function HomePage({
@@ -33,6 +30,7 @@ export function HomePage({
   runsError,
   onRetryRuns,
   projects,
+  groups: projectGroups = [],
   onOpenRun,
   onNewTask,
   onNewProject,
@@ -44,6 +42,7 @@ export function HomePage({
   runsError: unknown;
   onRetryRuns: () => Promise<void>;
   projects: readonly Project[] | undefined;
+  groups?: readonly ProjectGroup[];
   onOpenRun: (run: Run) => void;
   onNewTask: () => void;
   onNewProject: () => void;
@@ -56,17 +55,23 @@ export function HomePage({
   const [projectParam, setProjectParam] = useQueryParam('project');
   const project = projects?.find((p) => p.id === projectParam);
   const projectId = project?.id ?? null;
+  const group = projectGroups.find((g) => `${GROUP}${g.id}` === projectParam);
+  /** The projects whose runs show; null for all of them. */
+  const shownProjects = useMemo(
+    () => (projectId ? [projectId] : (group?.projects.map((p) => p.projectId) ?? null)),
+    [projectId, group],
+  );
   const [allDone, setAllDone] = useState(false);
   // The question that is open; undefined: the oldest one.
   const [expanded, setExpanded] = useState<string>();
 
   const scoped = useMemo(
-    () => (runs ?? []).filter((r) => !projectId || r.projectId === projectId),
-    [runs, projectId],
+    () => (runs ?? []).filter((r) => !shownProjects || shownProjects.includes(r.projectId)),
+    [runs, shownProjects],
   );
   // The report covers every project, so it shows only where all of them do.
   const awayNews = useAwayNews(runs);
-  const report = running || projectId ? undefined : awayNews;
+  const report = running || shownProjects ? undefined : awayNews;
   const [onlyParam, setOnlyParam] = useQueryParam('away');
   const only = onlyParam !== null && report !== undefined;
   const allGroups = useMemo(() => homeGroups(scoped), [scoped]);
@@ -77,17 +82,13 @@ export function HomePage({
     : allGroups;
   const asking = groups.find((g) => g.kind === 'needs_you')?.runs ?? [];
   const openAsk = asking.find((r) => r.id === expanded) ?? asking[0];
-  const menu = useHomeMenu(scoped, projectId, project?.name);
+  const menu = useHomeMenu(scoped, shownProjects, project?.name ?? group?.name);
 
-  const ticketProjects = useMemo(
-    () => [...new Set(scoped.filter((r) => r.ticketId).map((r) => r.projectId))].sort(),
-    [scoped],
-  );
-  const names = useQueries({ queries: ticketProjects.map(ticketsQuery), combine: ticketNames });
+  const names = useTicketNames(scoped);
   const projectName = (id: string) => projects?.find((p) => p.id === id)?.name;
 
   const row = (run: Run, open: boolean) => (
-    <HomeRow
+    <AskRow
       key={run.id}
       run={run}
       name={inboxHeading(run, names)}
@@ -95,27 +96,15 @@ export function HomePage({
       agent={running ? runsOn(run) : undefined}
       now={now}
       onOpen={() => onOpenRun(run)}
-      action={
-        run.status.kind !== 'needs_you' ? undefined : open ? null : (
-          <button
-            type="button"
-            className="btn btn-sm"
-            aria-expanded={false}
-            onClick={() => setExpanded(run.id)}
-          >
-            {askLabel(run)}
-          </button>
-        )
-      }
-    >
-      {open && <AskPanel key={run.attention?.occurrence ?? run.id} run={run} />}
-    </HomeRow>
+      open={open}
+      onExpand={() => setExpanded(run.id)}
+    />
   );
 
   const live = useMemo(() => liveRuns(scoped), [scoped]);
 
   // The agents' logs do not say which project they worked on, so it shows only where all of them do.
-  const usage = !running && !projectId && !only && (runs?.length ?? 0) > 0 && <UsageCard now={now} />;
+  const usage = !running && !shownProjects && !only && (runs?.length ?? 0) > 0 && <UsageCard now={now} />;
 
   return (
     <div className="home">
@@ -127,10 +116,19 @@ export function HomePage({
               <select
                 className="input home-project"
                 aria-label={t('Show runs of')}
-                value={projectId ?? ''}
+                value={project || group ? projectParam! : ''}
                 onChange={(e) => setProjectParam(e.target.value || null)}
               >
                 <option value="">{t('All projects')}</option>
+                {projectGroups.length > 0 && (
+                  <optgroup label={t('Groups')}>
+                    {projectGroups.map((g) => (
+                      <option key={g.id} value={`${GROUP}${g.id}`}>
+                        {g.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
                 {projects?.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}

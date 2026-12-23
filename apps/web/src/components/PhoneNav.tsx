@@ -35,10 +35,7 @@ export function PhoneTabBar({
           {t('Running')} <RunningCount count={running} />
         </span>
       </Link>
-      <Link
-        href="/projects"
-        aria-current={current(location.startsWith('/projects') || location.startsWith('/runs/'))}
-      >
+      <Link href="/projects" aria-current={current(/^\/(projects|groups|runs)(\/|$)/.test(location))}>
         <FolderGit2 className="icon" aria-hidden />
         {t('Projects')}
       </Link>

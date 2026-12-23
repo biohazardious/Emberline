@@ -46,6 +46,7 @@ import { sshKeyMissingProjects } from './ssh-keys/remote.js';
 import { registerIssueRoutes } from './routes/issues.js';
 import { registerModelRoutes } from './routes/models.js';
 import { registerPersonaRoutes } from './routes/personas.js';
+import { registerProjectGroupRoutes } from './routes/project-groups.js';
 import { registerModelEndpointRoutes } from './routes/model-endpoints.js';
 import { registerAwayRoutes } from './routes/away.js';
 import { registerNoticeRoutes } from './routes/notices.js';
@@ -442,6 +443,7 @@ export async function buildServer(
     onChange: () => deps.scheduler.wake(),
     ...(deps.probeEndpoint ? { probe: deps.probeEndpoint } : {}),
   });
+  registerProjectGroupRoutes(app, deps);
   registerPersonaRoutes(app, {
     db: deps.db,
     tickets: deps.tickets,

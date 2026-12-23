@@ -1,5 +1,6 @@
 /** API contracts: the project summary agents get when a task starts (`/api/projects/:id/summary`). */
 import { z } from 'zod';
+import { withoutGroupContext } from './project-groups.js';
 
 /** First line of the summary in a run's prompt; what comes after it is not the task. */
 export const PROJECT_SUMMARY_HEADING = '## Project summary';
@@ -55,8 +56,9 @@ export const ProjectSummaryResponse = ProjectSummarySettings.extend({
 });
 export type ProjectSummaryResponse = z.infer<typeof ProjectSummaryResponse>;
 
-/** A run's prompt without the project summary: only the task and what belongs to it. */
-export const withoutProjectSummary = (prompt: string): string => {
+/** A run's prompt without the project summary and its group's: only the task and what belongs to it. */
+export const withoutProjectSummary = (stored: string): string => {
+  const prompt = withoutGroupContext(stored);
   const at = prompt.indexOf(`\n\n${PROJECT_SUMMARY_HEADING}\n`);
   return at === -1 ? prompt : prompt.slice(0, at);
 };

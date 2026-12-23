@@ -43,13 +43,13 @@ export interface FinishedTask {
 }
 
 /** No route tag: a run reads its agent and model from one in its prompt. */
-const clean = (text: string): string =>
+export const clean = (text: string): string =>
   stripControlChars(text).replaceAll(new RegExp(ROUTE_TAG.source, 'gi'), '').trim();
-const oneLine = (text: string, max: number): string => clipText(clean(text).replace(/\s+/g, ' '), max);
+export const oneLine = (text: string, max: number): string => clipText(clean(text).replace(/\s+/g, ' '), max);
 const taskLine = (task: { key: string; title: string }): string =>
   `- ${task.key} ${oneLine(task.title, TITLE_MAX)}`;
 
-function finishedLine(task: FinishedTask, detailed: boolean): string {
+export function finishedLine(task: FinishedTask, detailed: boolean): string {
   const summary = detailed ? oneLine(task.completion?.summary ?? '', SUMMARY_MAX) : '';
   const handoff = detailed ? oneLine(task.completion?.handoff ?? '', HANDOFF_MAX) : '';
   return [taskLine(task), summary && `: ${summary}`, handoff && `\n  Handoff: ${handoff}`].join('');
@@ -129,9 +129,23 @@ function mergedTasks(db: Db, projectId: string): MergedTask[] {
     .sort((a, b) => b.at - a.at);
 }
 
+/** The tasks merged last, newest first; the first `detailed` with what their agents said about them. */
+export function finishedTasks(
+  db: Db,
+  projectId: string,
+  leaveOut: readonly string[],
+  detailed = DETAILED,
+): FinishedTask[] {
+  return mergedTasks(db, projectId)
+    .filter(({ id }) => !leaveOut.includes(id))
+    .map((task, i) => {
+      const said = i < detailed && !task.completion ? task.lastMessage() : null;
+      return said ? { ...task, completion: { summary: said, handoff: '' } } : task;
+    });
+}
+
 /** The project's summary as a starting task gets it; `leaveOut` are tasks its prompt already tells about. */
 export function projectSummary(db: Db, projectId: string, leaveOut: readonly string[] = []): string {
-  const told = ({ id }: { id: string }) => !leaveOut.includes(id);
   const inProgress = db
     .select({ id: tickets.id, key: tickets.key, title: tickets.title })
     .from(tickets)
@@ -140,13 +154,8 @@ export function projectSummary(db: Db, projectId: string, leaveOut: readonly str
     .all();
   return projectSummarySection({
     notes: readProjectSummary(db, projectId).notes,
-    inProgress: inProgress.filter(told),
-    finished: mergedTasks(db, projectId)
-      .filter(told)
-      .map((task, i) => {
-        const said = i < DETAILED && !task.completion ? task.lastMessage() : null;
-        return said ? { ...task, completion: { summary: said, handoff: '' } } : task;
-      }),
+    inProgress: inProgress.filter(({ id }) => !leaveOut.includes(id)),
+    finished: finishedTasks(db, projectId, leaveOut),
   });
 }
 

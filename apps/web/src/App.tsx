@@ -13,7 +13,7 @@ import { api } from './api';
 import { AuthGate, useAuth } from './auth';
 import { AppSidebar } from './components/AppSidebar';
 import { CommandPalette } from './components/CommandPalette';
-import { ErrorBoundary } from './components/ErrorBoundary';
+import { ErrorBoundary, ViewErrorBanner } from './components/ErrorBoundary';
 import { ProjectGate } from './components/ProjectGate';
 import { NewTaskContext, type TaskPreset } from './newTask';
 import { toastError, toastInfo } from './toast';
@@ -27,9 +27,11 @@ import { ProjectWizard } from './components/wizard/WizardShell';
 import { LiveEvents, useRuns, useScheduler } from './hooks/liveData';
 import { useActiveProject } from './hooks/useActiveProject';
 import { useApi } from './hooks/useApi';
+import { useProjectGroups } from './hooks/useProjectGroups';
 import { useAttention } from './hooks/useAttention';
 import { onNotificationOpen } from './push';
 import { useModelCatalog } from './modelCatalog';
+import { GroupPage } from './pages/GroupPage';
 import { HomePage } from './pages/HomePage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { RunPage } from './pages/RunPage';
@@ -73,6 +75,7 @@ function Shell() {
   const system = useApi<SystemStatus>('/api/system', 5_000);
   const updates = useApi<UpdatesResponse>('/api/updates', 5 * 60_000);
   const projects = useApi<Project[]>('/api/projects', 10_000);
+  const groups = useProjectGroups();
   const factorySettings = useApi<FactorySettings>('/api/factory/settings', 15_000);
   const { runs, loading: runsLoading, error: runsError, refresh: refreshRuns } = useRuns();
   useModelCatalog();
@@ -134,6 +137,7 @@ function Shell() {
           system={system.data}
           updatesAvailable={updates.data?.status.available ?? 0}
           projects={projectList}
+          groups={groups.data ?? []}
           runs={runs ?? []}
           activeProject={projectList.find((p) => p.id === openId)}
           needsYou={attention.count}
@@ -159,6 +163,7 @@ function Shell() {
                         runsError={runsError}
                         onRetryRuns={refreshRuns}
                         projects={projects.data}
+                        groups={groups.data}
                         onOpenRun={openRun}
                         onNewTask={() => openNewTask()}
                         onNewProject={() => setWizardOpen(true)}
@@ -169,11 +174,46 @@ function Shell() {
                   <Route path="/projects">
                     <ProjectsPage
                       projects={projects.data}
+                      groups={groups.data}
+                      onGroupsChanged={groups.refresh}
                       error={projects.error}
                       onRetry={projects.refresh}
                       runs={runs ?? []}
                       onNewProject={() => setWizardOpen(true)}
                     />
+                  </Route>
+                  <Route path="/groups/:id">
+                    {(p: { id: string }) => {
+                      const group = groups.data?.find((g) => g.id === p.id);
+                      if (group && projects.data)
+                        return (
+                          <GroupPage
+                            key={group.id}
+                            group={group}
+                            groups={groups.data ?? []}
+                            projects={projects.data}
+                            runs={runs ?? []}
+                            onChanged={groups.refresh}
+                            onOpenRun={openRun}
+                          />
+                        );
+                      if (groups.error && !groups.data)
+                        return (
+                          <ViewErrorBanner
+                            label={t('Could not load the group')}
+                            error={groups.error}
+                            onRetry={groups.refresh}
+                          />
+                        );
+                      if (!groups.data || !projects.data)
+                        return <div className="page-fill" aria-busy="true" />;
+                      return (
+                        <div className="empty">
+                          <p>{t('This group does not exist any more.')}</p>
+                          <Link href="/projects">{t('Go to Projects')}</Link>
+                        </div>
+                      );
+                    }}
                   </Route>
                   {PROJECT_ROUTES.map(({ name, page }) => (
                     <Route key={name} path={`/projects/:id/${name}`}>

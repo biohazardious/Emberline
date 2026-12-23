@@ -267,6 +267,13 @@
       "when": 1798020619558,
       "tag": "0037_wise_roulette",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1798025599776,
+      "tag": "0038_yielding_boomer",
+      "breakpoints": true
     }
   ]
 }

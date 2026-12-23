@@ -22,13 +22,14 @@ export function statusCounts(tickets: readonly Pick<Ticket, 'status'>[]): Ticket
 /**
  * The board as a self-contained document. `tickets` is the whole board (counts cover all of it);
  * `statuses` picks the exported columns, an empty list meaning every column. Rows follow the board:
- * column order, then position inside the column.
+ * column order, then position inside the column. `elsewhere` names dependencies in other projects by id.
  */
 export function buildTicketExport(
   project: ExportProject,
   tickets: readonly Ticket[],
   statuses: readonly TicketStatus[],
   now: Date,
+  elsewhere: ReadonlyMap<string, string> = new Map(),
 ): TicketExport {
   const covered = statuses.length > 0 ? [...statuses] : [...TicketStatus.options];
   const keyById = new Map(tickets.map((t) => [t.id, t.key]));
@@ -43,8 +44,8 @@ export function buildTicketExport(
       priority: t.priority,
       persona: t.persona,
       depth: t.depth,
-      dependsOn: t.dependsOn.map((id) => keyById.get(id) ?? id),
-      blockedBy: t.blockedBy.map((b) => b.key),
+      dependsOn: t.dependsOn.map((id) => keyById.get(id) ?? elsewhere.get(id) ?? id),
+      blockedBy: t.blockedBy.map((b) => elsewhere.get(b.id) ?? b.key),
       completionSummary: t.completion?.summary ?? null,
       completionBlockers: t.completion?.blockers ?? [],
       issueUrl: t.external?.url ?? null,
