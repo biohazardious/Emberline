@@ -2693,6 +2693,7 @@ const tr: Catalog = {
   '{n} needs you': '{n} sizi bekliyor',
   '{n} need you': '{n} sizi bekliyor',
   '{n} ready to review': '{n} incelemeye hazır',
+  '{n} no longer listed': 'artık listede olmayan: {n}',
   'Got it': 'Anladım',
   'Show these': 'Bunları göster',
   'Show all runs': 'Tüm çalıştırmaları göster',

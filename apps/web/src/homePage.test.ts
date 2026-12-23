@@ -202,6 +202,21 @@ describe('Home: while you were away', () => {
     expect(rows()).toHaveLength(4);
   });
 
+  it('counts what was cleaned up since, and says that it is not in the list', async () => {
+    away = {
+      ...away,
+      removed: [
+        { id: 'gone', outcome: 'merged' },
+        { id: 'm', outcome: 'merged' },
+      ],
+    };
+    await renderDom(page([merged]));
+    await waitFor(() => expect(summary()?.textContent).toContain('2 merged'));
+    expect(summary()?.textContent).toContain('1 no longer listed');
+    await click(getButton('Show these'));
+    expect(rows()).toEqual(['Run m']);
+  });
+
   it('does not say that nothing needs you while it leaves out what does', async () => {
     await renderDom(page([merged, asks('a', { status: { since: before } })]), { path: '/?away=1' });
     await waitFor(() => expect(rows()).toEqual(['Run m']));

@@ -203,6 +203,7 @@ export async function buildServer(
   };
   presence.onWatched = markSeen;
   const away = new AwayService(deps.db, () => deps.runs.list());
+  deps.runs.on('removed', () => away.runRemoved());
   presence.onActive = () => {
     try {
       away.active();

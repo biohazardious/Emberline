@@ -49,7 +49,7 @@ import {
   readWizardTickets,
   writeProjectSettings,
 } from '../db/project-settings.js';
-import { issueTombstones, projects, runEvents, runs, settings, tickets } from '../db/schema.js';
+import { issueTombstones, projects, removedRuns, runEvents, runs, settings, tickets } from '../db/schema.js';
 import { conflict, HttpError, notFound } from '../errors.js';
 import {
   buildFactoryOrchestratorPrompt,
@@ -2227,13 +2227,16 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   /** Runs created for the project in the last 24 hours. */
   runsLast24h(projectId: string): number {
     const since = new Date(Date.now() - 24 * 60 * 60_000);
-    return (
+    // The clean-up may have removed some of the day's finished runs already; they count too.
+    const started = (table: typeof runs | typeof removedRuns) =>
       this.db
         .select({ n: count() })
-        .from(runs)
-        .where(and(eq(runs.projectId, projectId), isNull(runs.predecessorRunId), gte(runs.createdAt, since)))
-        .get()?.n ?? 0
-    );
+        .from(table)
+        .where(
+          and(eq(table.projectId, projectId), isNull(table.predecessorRunId), gte(table.createdAt, since)),
+        )
+        .get()?.n ?? 0;
+    return started(runs) + started(removedRuns);
   }
 
   dailyBudgetExhausted(

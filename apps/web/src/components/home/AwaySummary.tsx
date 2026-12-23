@@ -1,6 +1,7 @@
 import {
   AWAY_OUTCOMES,
   type Away,
+  type AwayRemovedRun,
   type AwayOutcome,
   awayOutcome,
   type AwayState,
@@ -31,7 +32,9 @@ export function useAwayNews(runs: readonly Run[] | undefined) {
     const outcome = awayOutcome(run, away);
     if (outcome) news.set(run.id, outcome);
   }
-  return news.size > 0 ? { away, news, onDismissed: setData } : undefined;
+  // Still listed until its removal arrives here too: counted once, as listed.
+  const gone = (data.removed ?? []).filter((run) => !news.has(run.id));
+  return news.size + gone.length > 0 ? { away, news, gone, onDismissed: setData } : undefined;
 }
 
 /**
@@ -41,6 +44,7 @@ export function useAwayNews(runs: readonly Run[] | undefined) {
 export function AwaySummary({
   away,
   news,
+  gone,
   now,
   only,
   onOnly,
@@ -48,6 +52,8 @@ export function AwaySummary({
 }: {
   away: Away;
   news: ReadonlyMap<string, AwayOutcome>;
+  /** News whose runs were cleaned up since: counted, but not in the list. */
+  gone: readonly AwayRemovedRun[];
   now: number;
   /** Whether Home shows only these runs. */
   only: boolean;
@@ -55,7 +61,7 @@ export function AwaySummary({
   onDismissed: (state: AwayState) => void;
 }) {
   const [busy, setBusy] = useState(false);
-  const outcomes = [...news.values()];
+  const outcomes = [...news.values(), ...gone.map((run) => run.outcome)];
   const dismiss = async () => {
     setBusy(true);
     try {
@@ -75,13 +81,16 @@ export function AwaySummary({
             const n = outcomes.filter((o) => o === outcome).length;
             return n > 0 && <li key={outcome}>{LABELS[outcome](n)}</li>;
           })}
+          {gone.length > 0 && <li className="muted">{t('{n} no longer listed', { n: gone.length })}</li>}
           <li className="muted">{t('Since {time}', { time: clockTime(away.from, now) })}</li>
         </ul>
       </div>
       <div className="actions">
-        <button type="button" className="btn btn-sm" onClick={() => onOnly(!only)}>
-          {only ? t('Show all runs') : t('Show these')}
-        </button>
+        {(news.size > 0 || only) && (
+          <button type="button" className="btn btn-sm" onClick={() => onOnly(!only)}>
+            {only ? t('Show all runs') : t('Show these')}
+          </button>
+        )}
         <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => void dismiss()}>
           {t('Got it')}
         </button>

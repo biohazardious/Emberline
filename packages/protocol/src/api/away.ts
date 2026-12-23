@@ -6,12 +6,21 @@ import type { Run } from './runs.js';
 export const Away = z.object({ from: z.string(), to: z.string() });
 export type Away = z.infer<typeof Away>;
 
-/** The absence to report, or null when there was none or a person dismissed it. */
-export const AwayState = z.object({ away: Away.nullable() });
-export type AwayState = z.infer<typeof AwayState>;
-
 export const AWAY_OUTCOMES = ['merged', 'failed', 'needs_you', 'ready'] as const;
 export type AwayOutcome = (typeof AWAY_OUTCOMES)[number];
+
+/** A run with news from the absence that the automatic clean-up has removed since. */
+export const AwayRemovedRun = z.object({ id: z.string(), outcome: z.enum(['merged', 'failed']) });
+export type AwayRemovedRun = z.infer<typeof AwayRemovedRun>;
+export type RemovedOutcome = AwayRemovedRun['outcome'];
+
+/** The absence to report, or null when there was none or a person dismissed it. */
+export const AwayState = z.object({
+  away: Away.nullable(),
+  /** Absent when there are none. */
+  removed: z.array(AwayRemovedRun).optional(),
+});
+export type AwayState = z.infer<typeof AwayState>;
 
 /**
  * What became of a run during the absence that is still news: it was merged by itself, failed, or

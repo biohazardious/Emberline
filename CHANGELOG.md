@@ -46,6 +46,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - The message on a failed run could name a note or a tool call as the cause. It now says what ended the run, such as a runner restart. A failed Codex run shows the error itself instead of the lines before it.
 - When another agent took over a task, the earlier agent's run was listed as "Done". It now says why it ended.
 - **Code → Browser** and the run's page said "passed" for a QA check whose agent never opened the browser, while its task was held as not tested. They now say it was not tested, and why.
+- The daily limit on automatic runs, and the usage of the last days beside it, left out finished runs that Emberline had already cleaned up. As it keeps the newest 10 of each project, a busy project could go past its limit. Every run counts now, so such a project may pause where it did not before; the limit is 40 a day unless you changed it.
+- **While you were away** left out runs that were cleaned up before you came back. It counts them now, and says how many are no longer listed.
 - A QA check that found nothing to change was held as "Finished without changes".
 - Two visitors finishing the first setup at the same moment could both set the password; now only the first one does. The others are taken to the sign-in page.
 

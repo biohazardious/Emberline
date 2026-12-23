@@ -131,7 +131,8 @@ import { previewUrl } from './preview-url.js';
 import { type AttentionFacts, attachAttention, loadAttentionFacts } from './attention.js';
 import { closingLines, computeStatus } from './status.js';
 import type { Db } from '../db/index.js';
-import { projects, runEvents, type RunResolution, runs, tickets } from '../db/schema.js';
+import { projects, removedRuns, runEvents, type RunResolution, runs, tickets } from '../db/schema.js';
+import { deleteRunRow } from './removed-runs.js';
 import {
   allCompactions,
   compactExpiredRunEvents,
@@ -295,6 +296,8 @@ interface RemoveRunOptions {
   composeDone?: boolean;
   /** Of those, the ones whose `down` failed: tried again. */
   failedDowns?: ReadonlySet<string>;
+  /** The clean-up of old runs removes it, not a person: the away report still tells about it. */
+  automatic?: boolean;
 }
 interface StopPreviewOptions {
   /** Also remove the preview project's volumes and built images (CLEANUP_DOWN). */
@@ -1148,10 +1151,18 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       .from(runs)
       .where(and(eq(runs.projectId, projectId), gte(runs.createdAt, since)))
       .all();
-    for (const row of rows) {
-      const bucket = buckets.get(dateOf(row.createdAt));
+    const removed = this.db
+      .select()
+      .from(removedRuns)
+      .where(and(eq(removedRuns.projectId, projectId), gte(removedRuns.createdAt, since)))
+      .all();
+    const used = [
+      ...rows.map((row) => ({ createdAt: row.createdAt, telemetry: this.getTelemetry(row.id) })),
+      ...removed.map((row) => ({ createdAt: row.createdAt, telemetry: row })),
+    ];
+    for (const { createdAt, telemetry } of used) {
+      const bucket = buckets.get(dateOf(createdAt));
       if (!bucket) continue;
-      const telemetry = this.getTelemetry(row.id);
       bucket.runs += 1;
       bucket.inputTokens += telemetry.inputTokens;
       bucket.outputTokens += telemetry.outputTokens;
@@ -4349,7 +4360,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
    */
   async remove(
     id: string,
-    { composeDone = false, failedDowns = new Set<string>() }: RemoveRunOptions = {},
+    { composeDone = false, failedDowns = new Set<string>(), automatic = false }: RemoveRunOptions = {},
   ): Promise<void> {
     const row = this.row(id);
     this.agentPreviewStarts.delete(id);
@@ -4408,7 +4419,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       await execGitFile(['update-ref', '-d', `${REVIEW_REF_PREFIX}${id}`], { cwd: project.path }).catch(
         () => undefined,
       );
-    this.db.delete(runs).where(eq(runs.id, id)).run();
+    deleteRunRow(this.db, this.get(id), this.getTelemetry(id), { news: automatic });
     this.emit('removed', id);
   }
 
@@ -4903,7 +4914,9 @@ export class RunService extends EventEmitter<RunServiceEvents> {
                   // Teardown commands (and compose downs) may take minutes: they run beside reconcile, and this worktree is
                   // pruned (and its run removed) only once they finished. The guard keeps a later
                   // pass from starting them again meanwhile.
-                  void this.teardowns.teardownThenPrune(stale, proj, () => this.remove(stale.id));
+                  void this.teardowns.teardownThenPrune(stale, proj, () =>
+                    this.remove(stale.id, { automatic: true }),
+                  );
                   return false;
                 }
                 await this.pruneRunWorktree(proj.path, worktreePath).catch(() => undefined);
@@ -4913,7 +4926,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
               // next pass finds it pruned or tearing down.
               if (pruned !== true) continue;
             }
-            await this.remove(stale.id).catch(() => undefined);
+            await this.remove(stale.id, { automatic: true }).catch(() => undefined);
           }
         }
         if (runsLeft > 0) {

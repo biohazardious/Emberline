@@ -6,6 +6,7 @@ import type {
   PermissionMode,
   Route,
   TicketCompletion,
+  RemovedOutcome,
 } from '@emberline/protocol';
 import { sql } from 'drizzle-orm';
 import {
@@ -373,6 +374,48 @@ export const runEventCompactions = sqliteTable('run_event_compactions', {
   outputTokens: integer('output_tokens'),
   cachedTokens: integer('cached_tokens'),
 });
+
+/**
+ * What is still told about a run after it was removed (runs/removed-runs.ts): old finished runs are
+ * cleaned up, but the project summary, usage by day, the daily run limit and the away report look
+ * further back than the runs that are kept.
+ */
+export const removedRuns = sqliteTable(
+  'removed_runs',
+  {
+    runId: text('run_id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    ticketId: text('ticket_id'),
+    agent: text('agent').notNull(),
+    persona: text('persona'),
+    state: text('state').notNull(),
+    predecessorRunId: text('predecessor_run_id'),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    /** Its telemetry when it was removed. */
+    inputTokens: integer('input_tokens').notNull(),
+    outputTokens: integer('output_tokens').notNull(),
+    cachedTokens: integer('cached_tokens').notNull(),
+    toolCalls: integer('tool_calls').notNull(),
+    durationSec: integer('duration_sec').notNull(),
+    isEstimated: integer('is_estimated', { mode: 'boolean' }).notNull(),
+    /** Length of the project summary its prompt had (0: none); null when that was not noted. */
+    summaryLength: integer('summary_length'),
+    /** Its newest merge note (`merge_undone` when its work was taken out again), if any. */
+    mergeNote: text('merge_note'),
+    mergeNoteAt: integer('merge_note_at', { mode: 'timestamp_ms' }),
+    /** The start of its last message, for a task whose agent signalled no summary. */
+    lastMessage: text('last_message'),
+    /** Its news for the away report, when the automatic clean-up removed it. */
+    outcome: text('outcome').$type<RemovedOutcome>(),
+    outcomeAt: integer('outcome_at', { mode: 'timestamp_ms' }),
+  },
+  (t) => [
+    index('removed_runs_project_created_idx').on(t.projectId, t.createdAt),
+    index('removed_runs_outcome_idx').on(t.outcomeAt),
+  ],
+);
 
 /**
  * Exhausted usage windows per lane (agent + credential + pool). A window with `resumedAt` null

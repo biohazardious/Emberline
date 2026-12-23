@@ -1,6 +1,8 @@
 import { EventEmitter } from 'node:events';
-import { type Away, type AwayState, awayOutcome, type Run } from '@emberline/protocol';
+import { type Away, type AwayRemovedRun, type AwayState, awayOutcome, type Run } from '@emberline/protocol';
+import { and, gte, isNotNull, lte } from 'drizzle-orm';
 import { type Db, getSetting, setSetting } from '../db/index.js';
+import { removedRuns } from '../db/schema.js';
 
 /** Nobody did anything in Emberline for this long: the next sign of a person ends an absence. */
 export const AWAY_AFTER_MS = 30 * 60_000;
@@ -30,7 +32,9 @@ export class AwayService extends EventEmitter<AwayServiceEvents> {
   }
 
   state(): AwayState {
-    return { away: this.load()?.away ?? null };
+    const away = this.load()?.away ?? null;
+    const removed = this.removedDuring(away);
+    return removed.length > 0 ? { away, removed } : { away };
   }
 
   /** A person did something in Emberline. */
@@ -61,9 +65,35 @@ export class AwayService extends EventEmitter<AwayServiceEvents> {
     return this.state();
   }
 
+  /** A run was removed: the report tells about it from what is left of it. */
+  runRemoved(): void {
+    const state = this.state();
+    if (state.removed) this.emit('change', state);
+  }
+
+  /** The news of the absence whose runs the automatic clean-up has removed since. */
+  private removedDuring(away: Away | null): AwayRemovedRun[] {
+    if (!away) return [];
+    const rows = this.db
+      .select({ id: removedRuns.runId, outcome: removedRuns.outcome })
+      .from(removedRuns)
+      .where(
+        and(
+          isNotNull(removedRuns.outcome),
+          gte(removedRuns.outcomeAt, new Date(away.from)),
+          lte(removedRuns.outcomeAt, new Date(away.to)),
+        ),
+      )
+      .all();
+    return rows.flatMap(({ id, outcome }) => (outcome ? [{ id, outcome }] : []));
+  }
+
   /** Whether an absence still has something to tell. */
   private unread(away: Away | null): boolean {
-    return away !== null && this.runs().some((run) => awayOutcome(run, away) !== null);
+    return (
+      away !== null &&
+      (this.removedDuring(away).length > 0 || this.runs().some((run) => awayOutcome(run, away) !== null))
+    );
   }
 
   private load(): Stored | undefined {

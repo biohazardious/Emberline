@@ -1,6 +1,6 @@
 /** API contracts: live events (`/api/events` WebSocket). */
 import { z } from 'zod';
-import { Away } from './away.js';
+import { AwayState } from './away.js';
 import { Notice } from './notices.js';
 import { Run } from './runs.js';
 import { SchedulerState } from './scheduler.js';
@@ -30,7 +30,7 @@ export const ServerEvent = z.discriminatedUnion('type', [
   /** The notices changed: the whole current list. */
   z.object({ type: z.literal('notices'), notices: z.array(Notice) }),
   /** The absence that Home reports changed. */
-  z.object({ type: z.literal('away'), away: Away.nullable() }),
+  AwayState.extend({ type: z.literal('away') }),
   /** The model catalog changed (a read, a refresh, an id added or removed): fetch `/api/models` again. */
   z.object({ type: z.literal('models') }),
 ]);

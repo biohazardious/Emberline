@@ -13,10 +13,11 @@ import {
   type Ticket,
   type TicketCompletion,
 } from '@emberline/protocol';
-import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, ne } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { readProjectSettings, writeProjectSettings } from '../db/project-settings.js';
-import { runEvents, runs, tickets } from '../db/schema.js';
+import { removedRuns, runEvents, runs, tickets } from '../db/schema.js';
+import { lastAgentMessage, SUMMARY_MERGE_NOTES } from '../runs/removed-runs.js';
 import { ROUTE_TAG } from '../runs/route.js';
 import { clipText, stripControlChars } from '../text/control-chars.js';
 
@@ -77,51 +78,55 @@ export function projectSummarySection(
   return notes || open.length > 0 || lines.length > 0 ? clipText(text, max) : '';
 }
 
-type MergedTask = FinishedTask & { id: string; runId: string };
-
-/** The run's last message, from its newest `Stop`. */
-function lastMessage(db: Db, runId: string): FinishedTask['completion'] {
-  const stop = db
-    .select({ payload: runEvents.payload })
-    .from(runEvents)
-    .where(and(eq(runEvents.runId, runId), eq(runEvents.type, 'Stop')))
-    .orderBy(desc(runEvents.id))
-    .limit(1)
-    .get();
-  const said = (stop?.payload as { last_assistant_message?: unknown } | null)?.last_assistant_message;
-  return typeof said === 'string' && said.trim() ? { summary: said, handoff: '' } : null;
-}
+/** `lastMessage`: what its agent said last, read only when the task has no completion. */
+type MergedTask = FinishedTask & { id: string; lastMessage: () => string | null };
 
 /** Tasks whose work is in main now, the latest merge first. Planning tasks are left out: they build nothing. */
 function mergedTasks(db: Db, projectId: string): MergedTask[] {
-  const notes = db
-    .select({
-      id: tickets.id,
-      key: tickets.key,
-      title: tickets.title,
-      completion: tickets.completion,
-      runId: runs.id,
-      type: runEvents.type,
-    })
+  const done = db
+    .select({ id: tickets.id, key: tickets.key, title: tickets.title, completion: tickets.completion })
     .from(tickets)
-    .innerJoin(runs, eq(runs.ticketId, tickets.id))
-    .innerJoin(runEvents, eq(runEvents.runId, runs.id))
     .where(
-      and(
-        eq(tickets.projectId, projectId),
-        eq(tickets.status, 'done'),
-        ne(tickets.persona, 'product_owner'),
-        inArray(runEvents.type, ['merged_to_main', 'merged_by_person', 'merge_undone', 'merge_restored']),
-      ),
+      and(eq(tickets.projectId, projectId), eq(tickets.status, 'done'), ne(tickets.persona, 'product_owner')),
     )
+    .all();
+  const live = db
+    .select({ ticketId: runs.ticketId, runId: runs.id, type: runEvents.type, at: runEvents.ts })
+    .from(runs)
+    .innerJoin(runEvents, eq(runEvents.runId, runs.id))
+    .where(and(eq(runs.projectId, projectId), inArray(runEvents.type, [...SUMMARY_MERGE_NOTES])))
     .orderBy(asc(runEvents.id))
     .all();
-  const merged = new Map<string, MergedTask>();
-  for (const { type, ...task } of notes) {
-    merged.delete(task.id);
-    if (type !== 'merge_undone') merged.set(task.id, task);
-  }
-  return [...merged.values()].reverse();
+  const removed = db.select().from(removedRuns).where(eq(removedRuns.projectId, projectId)).all();
+  const notes = [
+    ...removed.flatMap(({ ticketId, mergeNote: type, mergeNoteAt: at, lastMessage }) =>
+      type && at ? [{ ticketId, type, at, lastMessage: () => lastMessage }] : [],
+    ),
+    ...live.map(({ runId, ...note }) => ({ ...note, lastMessage: () => lastAgentMessage(db, runId) })),
+  ].sort((a, b) => a.at.getTime() - b.at.getTime());
+  const newest = new Map(notes.map((note) => [note.ticketId, note]));
+  // Before 0.15 nothing was kept of a cleaned-up run. Only merged or dismissed work was cleaned up, and
+  // an agent that signalled completion is the best sign left of the first.
+  const known = new Set([
+    ...db
+      .select({ ticketId: runs.ticketId })
+      .from(runs)
+      .where(eq(runs.projectId, projectId))
+      .all()
+      .map((run) => run.ticketId),
+    ...removed.map((run) => run.ticketId),
+  ]);
+  return done
+    .flatMap((task) => {
+      const note = newest.get(task.id);
+      if (note)
+        return note.type === 'merge_undone'
+          ? []
+          : [{ ...task, at: note.at.getTime(), lastMessage: note.lastMessage }];
+      if (known.has(task.id) || !task.completion || task.completion.blockers.length > 0) return [];
+      return [{ ...task, at: Date.parse(task.completion.at), lastMessage: () => null }];
+    })
+    .sort((a, b) => b.at - a.at);
 }
 
 /** The project's summary as a starting task gets it; `leaveOut` are tasks its prompt already tells about. */
@@ -138,9 +143,10 @@ export function projectSummary(db: Db, projectId: string, leaveOut: readonly str
     inProgress: inProgress.filter(told),
     finished: mergedTasks(db, projectId)
       .filter(told)
-      .map((task, i) =>
-        i < DETAILED && !task.completion ? { ...task, completion: lastMessage(db, task.runId) } : task,
-      ),
+      .map((task, i) => {
+        const said = i < DETAILED && !task.completion ? task.lastMessage() : null;
+        return said ? { ...task, completion: { summary: said, handoff: '' } } : task;
+      }),
   });
 }
 
@@ -161,15 +167,17 @@ export function includesProjectSummary(db: Db, ticket: Pick<Ticket, 'projectId' 
   return mode === 'half' ? Number(/\d+$/.exec(ticket.key)?.[0] ?? 0) % 2 === 0 : mode === 'on';
 }
 
-function averages(telemetry: RunTelemetry[]): ProjectSummaryAverages {
+type RunFigures = Pick<RunTelemetry, 'toolCalls' | 'isEstimated'> & { tokens: number };
+
+function averages(figures: RunFigures[]): ProjectSummaryAverages {
   const mean = (values: number[]) =>
     values.length === 0 ? null : Math.round(values.reduce((sum, v) => sum + v, 0) / values.length);
-  const measured = telemetry.filter((t) => !t.isEstimated);
+  const measured = figures.filter((f) => !f.isEstimated);
   return {
-    runs: telemetry.length,
-    toolCalls: mean(telemetry.map((t) => t.toolCalls)) ?? 0,
+    runs: figures.length,
+    toolCalls: mean(figures.map((f) => f.toolCalls)) ?? 0,
     measuredRuns: measured.length,
-    tokens: mean(measured.map((t) => t.totalTokens)),
+    tokens: mean(measured.map((f) => f.tokens)),
   };
 }
 
@@ -179,8 +187,8 @@ export function compareProjectSummary(
   projectId: string,
   telemetryOf: (runId: string) => RunTelemetry,
 ): ProjectSummaryComparison[] {
-  const rows = db
-    .select({ id: runs.id, agent: runs.agent, payload: runEvents.payload })
+  const live = db
+    .select({ id: runs.id, agent: runs.agent, createdAt: runs.createdAt, payload: runEvents.payload })
     .from(runs)
     .innerJoin(runEvents, eq(runEvents.runId, runs.id))
     .where(
@@ -193,18 +201,45 @@ export function compareProjectSummary(
     )
     .orderBy(desc(runs.createdAt))
     .limit(COMPARED_RUNS)
-    .all();
+    .all()
+    .map(({ id, payload, ...run }) => ({
+      ...run,
+      given: ((payload as { length?: number } | null)?.length ?? 0) > 0,
+      figures: (): RunFigures => {
+        const telemetry = telemetryOf(id);
+        return { ...telemetry, tokens: telemetry.totalTokens };
+      },
+    }));
+  const removed = db
+    .select()
+    .from(removedRuns)
+    .where(
+      and(
+        eq(removedRuns.projectId, projectId),
+        eq(removedRuns.state, 'done'),
+        ne(removedRuns.persona, 'product_owner'),
+        isNotNull(removedRuns.summaryLength),
+      ),
+    )
+    .orderBy(desc(removedRuns.createdAt))
+    .limit(COMPARED_RUNS)
+    .all()
+    .map((run) => ({
+      agent: run.agent,
+      createdAt: run.createdAt,
+      given: (run.summaryLength ?? 0) > 0,
+      figures: (): RunFigures => ({
+        ...run,
+        tokens: run.inputTokens + run.outputTokens + run.cachedTokens,
+      }),
+    }));
+  const rows = [...live, ...removed]
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .slice(0, COMPARED_RUNS);
   const agents = [...new Set(rows.map((r) => r.agent))].sort();
   return agents.map((agent) => {
     const of = (given: boolean) =>
-      averages(
-        rows
-          .filter(
-            (r) =>
-              r.agent === agent && ((r.payload as { length?: number } | null)?.length ?? 0) > 0 === given,
-          )
-          .map((r) => telemetryOf(r.id)),
-      );
+      averages(rows.filter((r) => r.agent === agent && r.given === given).map((r) => r.figures()));
     return { agent, with: of(true), without: of(false) };
   });
 }

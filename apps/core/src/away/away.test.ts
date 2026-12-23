@@ -1,4 +1,5 @@
 import type { ServerEvent } from '@emberline/protocol';
+import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { projects, runEvents, runs } from '../db/schema.js';
@@ -80,6 +81,22 @@ describe('AwayService', () => {
     now += 2 * HOUR;
     away.active();
     expect(away.state()).toEqual({ away: { from: iso(START), to: iso(START + 4 * HOUR) } });
+  });
+
+  it('still reports a run the automatic clean-up removed, but not one a person removed', async () => {
+    away.active();
+    for (const id of ['r1', 'r2', 'r3']) finished(id, START + HOUR);
+    for (const id of ['r1', 'r2']) t.db.update(runs).set({ state: 'failed' }).where(eq(runs.id, id)).run();
+    now += 2 * HOUR;
+    away.active();
+    await t.runs.remove('r1', { automatic: true });
+    await t.runs.remove('r2');
+    await t.runs.remove('r3', { automatic: true });
+    expect(away.state()).toMatchObject({ removed: [{ id: 'r1', outcome: 'failed' }] });
+    now += 2 * HOUR;
+    away.active();
+    expect(away.state().away?.from).toBe(iso(START));
+    expect(away.dismiss()).toEqual({ away: null });
   });
 
   it('an absence with nothing left to tell gives way to the next one', () => {

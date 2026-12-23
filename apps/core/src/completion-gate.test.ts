@@ -16,7 +16,7 @@ import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { localCommandExecutor, setCommandExecutor } from './command-exec.js';
 import { writeIssueSync, writeWizardTickets } from './db/project-settings.js';
-import { projects, runs, tickets } from './db/schema.js';
+import { projects, runEvents, runs, tickets } from './db/schema.js';
 import { HOLD_EVENTS } from './runs/hold-events.js';
 import { PRUNE_PROTECTED_EVENT_TYPES } from './runs/service.js';
 import { rmTemp } from './test-rm.js';
@@ -678,6 +678,8 @@ describe('dependency context in the dependent prompt', () => {
 
   it('lists the finished direct dependencies, oldest first; not transitive ones', async () => {
     const project = await createProject();
+    // Which would tell about the transitive ones.
+    await api('PATCH', `/api/projects/${project.id}/summary`, { mode: 'off' });
     const a = await createTicket(project.id, { title: 'Schema', status: 'done' });
     const b = await createTicket(project.id, { title: 'API', status: 'done' });
     const c = await createTicket(project.id, { title: 'Auth', status: 'done' });
@@ -796,6 +798,8 @@ describe('the project summary in a starting task', () => {
       })
       .where(eq(tickets.id, made.ticket.id))
       .run();
+    // Ended, so the next one finds a free slot.
+    t.db.update(runs).set({ state: 'done' }).where(eq(runs.id, made.run.id)).run();
     return made;
   };
 
@@ -821,6 +825,33 @@ describe('the project summary in a starting task', () => {
     t.db.update(tickets).set({ completion: null }).where(eq(tickets.id, ticket.id)).run();
     t.runs.note(run.id, 'Stop', { last_assistant_message: 'The tables are\nin schema.ts' });
     expect((await summaryOf(project.id)).text).toContain('Schema: The tables are in schema.ts');
+  });
+
+  it('still tells about a task whose finished run was cleaned up, until its merge is undone', async () => {
+    const project = await createProject();
+    const signalled = await merged(project.id, 'Schema');
+    const silent = await merged(project.id, 'Screen');
+    t.db.update(tickets).set({ completion: null }).where(eq(tickets.id, silent.ticket.id)).run();
+    t.runs.note(silent.run.id, 'Stop', { last_assistant_message: 'The screen is\nin app.tsx' });
+    const undone = await merged(project.id, 'Export');
+    t.runs.note(undone.run.id, 'merge_undone', {});
+    const before = (await summaryOf(project.id)).text;
+    expect(before).toContain('Schema: built Schema\n  Handoff: see Schema.ts');
+    for (const { run } of [signalled, silent, undone]) await t.runs.remove(run.id);
+    expect((await summaryOf(project.id)).text).toBe(before);
+    expect(before).not.toContain('built Export');
+  });
+
+  it('tells about tasks whose runs an older version cleaned up, but not about work that was not merged', async () => {
+    const project = await createProject();
+    const old = await merged(project.id, 'Schema');
+    t.db.delete(runs).where(eq(runs.id, old.run.id)).run();
+    expect((await summaryOf(project.id)).text).toContain('Schema: built Schema');
+
+    const dismissed = await merged(project.id, 'Draft');
+    t.db.delete(runEvents).where(eq(runEvents.runId, dismissed.run.id)).run();
+    await t.runs.remove(dismissed.run.id);
+    expect((await summaryOf(project.id)).text).not.toContain('Draft');
   });
 
   it('takes notes, can be off or for every other task, and compares the finished runs', async () => {
@@ -850,6 +881,14 @@ describe('the project summary in a starting task', () => {
     expect((await summaryOf(project.id)).comparison).toMatchObject([
       { agent: 'claude', with: { runs: 1, tokens: null }, without: { runs: 2, tokens: null } },
     ]);
+    // The clean-up of old runs takes none of it away, and the day's totals and limit keep them too.
+    const compared = (await summaryOf(project.id)).comparison;
+    const usageOf = async () => (await api('GET', `/api/projects/${project.id}/usage?days=7`)).json();
+    const usage = (await usageOf()) as { runsLast24h: number };
+    expect(usage.runsLast24h).toBe(3);
+    for (const { run } of [off, two]) await t.runs.remove(run.id);
+    expect((await summaryOf(project.id)).comparison).toEqual(compared);
+    expect(await usageOf()).toMatchObject({ runsLast24h: 3, days: usage['days' as never] });
   });
 });
 

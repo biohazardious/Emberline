@@ -49,7 +49,7 @@ export function registerEventRoutes(
     const onNotice = (notice: ProjectNotice) => send({ type: 'project_notice', notice });
 
     const onNotices = (list: Notice[]) => send({ type: 'notices', notices: list });
-    const onAway = (state: AwayState) => send({ type: 'away', away: state.away });
+    const onAway = (state: AwayState) => send({ type: 'away', ...state });
     const onModels = () => send({ type: 'models' });
 
     runs.on('run', onRun);

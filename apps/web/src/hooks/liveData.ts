@@ -58,12 +58,14 @@ export function LiveEvents(): null {
         case 'notices':
           client.setQueryData(['api', '/api/notices'], event.notices);
           break;
-        case 'away':
+        case 'away': {
+          const { type: _, ...state } = event;
           // A read still on its way may be from before this change.
           void client
             .cancelQueries({ queryKey: ['api', '/api/away'] })
-            .then(() => client.setQueryData<AwayState>(['api', '/api/away'], { away: event.away }));
+            .then(() => client.setQueryData<AwayState>(['api', '/api/away'], state));
           break;
+        }
         case 'models':
           // A read in the background found other models: every picker and the provider cards list them.
           void invalidateModelCatalog(client);
