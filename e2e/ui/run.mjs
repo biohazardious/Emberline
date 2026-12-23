@@ -347,7 +347,7 @@ await scenario(
     const cut = await page.locator('.code-tree-list').evaluate((tree) => {
       const boxes = [];
       for (let el = tree; el && el.tagName !== 'MAIN'; el = el.parentElement)
-        if (el.scrollHeight > el.clientHeight + 1 && getComputedStyle(el).overflowY !== 'visible')
+        if (el.scrollHeight > el.clientHeight + 1 && window.getComputedStyle(el).overflowY !== 'visible')
           boxes.push(`${el.className}: ${el.clientHeight} of ${el.scrollHeight}px`);
       return boxes;
     });
@@ -904,6 +904,46 @@ await scenario("phone: a table in an agent's answer keeps its words whole", asyn
   });
   assert.equal(lines, 1, `"performance" is split over ${lines} lines`);
   assert.ok(extra <= 0, `the table makes the page scroll ${extra}px sideways`);
+});
+
+await scenario('qa check: files its agent left merge only once a person was shown them', async (page) => {
+  const made = await api('POST', '/api/projects', { name: `QA ${REPO}` });
+  assert.equal(made.status, 201, made.text);
+  const shop = made.json.project;
+  // Its own project, with the queue on: only the factory's runs go through its checks.
+  await api('PUT', `/api/projects/${shop.id}/auto-start`, { enabled: true });
+  const ticket = (
+    await api('POST', `/api/projects/${shop.id}/tickets`, {
+      title: 'Check the app in the browser [e2e:work:qa]',
+      status: 'ready',
+    })
+  ).json;
+  const run = await until(async () => {
+    const found = await latestRun(ticket.id);
+    return found?.status.reason === 'held' ? found : null;
+  }, 'the check that left a file was never held');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${origin(page)}/runs/${run.id}`);
+  const activity = page.locator('.run-activity');
+  await activity.getByText('Finished work.').first().waitFor();
+  const covered = await page.evaluate(() => {
+    const bottom = document.querySelector('.run-activity').getBoundingClientRect().bottom;
+    return Math.round(bottom - document.querySelector('.run-dock').getBoundingClientRect().top);
+  });
+  assert.ok(covered <= 0, `the question covers ${covered}px of the activity`);
+
+  await page.goto(`${origin(page)}/runs/${run.id}?view=changes`);
+  await page.getByRole('button', { name: 'More', exact: false }).last().click();
+  await page.getByRole('menuitem', { name: 'Merge anyway' }).click();
+  await page.getByText('its agent changed e2e-work-qa.txt. Nothing was merged.').waitFor();
+  assert.equal(await mainFile(shop.id, 'e2e-work-qa.txt'), null, 'the file was merged unseen');
+  await page.getByRole('button', { name: 'Merge these too' }).click();
+  await until(
+    async () => (await mainFile(shop.id, 'e2e-work-qa.txt')) !== null,
+    'the file was not merged after a person accepted it',
+  );
+  await api('DELETE', `/api/projects/${shop.id}?deleteFiles=true`);
 });
 
 await scenario('responsive: 390px viewport has no horizontal overflow', async (page) => {

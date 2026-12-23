@@ -264,6 +264,12 @@
 }
 
 @media (max-width: 640px) {
+  /* What the agent needs can fill the screen: it scrolls with the page, and never covers the activity. */
+  .run-page .run-layout[data-browser='true'] .run-dock:has(.run-pin) {
+    position: static;
+    max-height: none;
+  }
+
   .run-browser-head {
     padding-block: 0;
   }
