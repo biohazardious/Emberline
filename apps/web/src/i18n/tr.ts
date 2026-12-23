@@ -686,6 +686,15 @@ const tr: Catalog = {
   '{blockingMessage} on {key}. It was not moved to Done.':
     '{key}: {blockingMessage}. Bitti sütununa taşınmadı.',
   'Merge anyway': 'Yine de birleştir',
+  '{name} only checks the app, but its agent changed {shortFileList}. Nothing was merged.':
+    '{name} yalnızca uygulamayı kontrol ediyor ama ajanı şunları değiştirdi: {shortFileList}. Hiçbir şey birleştirilmedi.',
+  'This run only checks the app, but its agent changed {shortFileList}. Nothing was merged.':
+    'Bu çalıştırma yalnızca uygulamayı kontrol ediyor ama ajanı şunları değiştirdi: {shortFileList}. Hiçbir şey birleştirilmedi.',
+  'Merge these too': 'Bunları da birleştir',
+  'Look at the changes': 'Değişikliklere bak',
+  Decide: 'Karar ver',
+  'fix of the found problems requested': 'bulunan sorunların düzeltilmesi istendi',
+  'files of the check accepted': 'kontrolün dosyaları kabul edildi',
   '{key} conflicts with main in {shortFileList}. Nothing was merged.':
     '{key} şu dosyalarda main ile çakışıyor: {shortFileList}. Hiçbir şey birleştirilmedi.',
   'Open run': 'Çalıştırmayı aç',
@@ -2891,7 +2900,7 @@ const tr: Catalog = {
   'Asked a question {ago}': '{ago} bir soru sordu',
   'Asked for permission {ago}': '{ago} izin istedi',
   'No sign of progress since {clockTime}': '{clockTime} saatinden beri ilerleme belirtisi yok',
-  'Checked the app {ago}': 'Uygulamayı kontrol etti, {ago}',
+  '{result}, {ago}': '{result}, {ago}',
   'Held before the merge {ago}': 'Birleştirmeden önce bekletildi, {ago}',
   'Reported a blocker {ago}': '{ago} bir engel bildirdi',
   'Failed {ago}': '{ago} başarısız oldu',

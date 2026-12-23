@@ -25,6 +25,13 @@ describe('status text', () => {
     expect(waiting('slot')).toBe('Waits for a free slot');
   });
 
+  it('says how a held check of the app ended', () => {
+    const held = { kind: 'needs_you', reason: 'held', since: '2026-03-01T11:00:00Z' } as const;
+    expect(statusLine(testStatus({ ...held, detail: 'The app was not tested' }), now)).toMatch(
+      /^The app was not tested, /,
+    );
+  });
+
   it('names the date of a time that is not near', () => {
     expect(clockTime('2026-03-04T13:40:00Z', now)).toContain(at('2026-03-04T13:40:00Z'));
     expect(clockTime('2026-03-04T13:40:00Z', now)).not.toBe(at('2026-03-04T13:40:00Z'));

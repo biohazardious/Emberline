@@ -1,23 +1,42 @@
+import { runPath } from '../../projectPaths';
+import type { MergeConsent } from '../../runMerge';
 import { X } from 'lucide-react';
 import { Link } from 'wouter';
-import { blockingMessage } from '../../reviewComments';
+import { blockingMessage, leftFilesText } from '../../reviewComments';
 import type { StatusBannerMessage } from './projectStatusHelpers';
 import { t } from '../../i18n';
 
-/** What came of a merge or a build started here, and the two merges that ask first. */
+export interface BlockedSync {
+  runId: string;
+  count: number;
+  consent: MergeConsent;
+}
+export interface LeftFilesSync {
+  runId: string;
+  files: string[];
+  consent: MergeConsent;
+}
+
+/** What came of a merge or a build started here, and the merges that ask first. */
 export function SyncBanners({
   blockedSync,
   onConfirmBlockedSync,
   onClearBlockedSync,
+  leftFilesSync,
+  onConfirmLeftFilesSync,
+  onClearLeftFilesSync,
   missingSync,
   onConfirmMissingSync,
   onClearMissingSync,
   banner,
   onClearBanner,
 }: {
-  blockedSync: { runId: string; count: number } | undefined;
-  onConfirmBlockedSync: (runId: string) => void;
+  blockedSync: BlockedSync | undefined;
+  onConfirmBlockedSync: (sync: BlockedSync) => void;
   onClearBlockedSync: () => void;
+  leftFilesSync: LeftFilesSync | undefined;
+  onConfirmLeftFilesSync: (sync: LeftFilesSync) => void;
+  onClearLeftFilesSync: () => void;
   missingSync: { ticketId: string } | undefined;
   onConfirmMissingSync: (ticketId: string) => void;
   onClearMissingSync: () => void;
@@ -33,14 +52,25 @@ export function SyncBanners({
               blockingMessage: blockingMessage(blockedSync.count),
             })}
           </span>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => onConfirmBlockedSync(blockedSync.runId)}
-          >
+          <button type="button" className="btn btn-sm" onClick={() => onConfirmBlockedSync(blockedSync)}>
             {t('Merge anyway')}
           </button>
           <button type="button" className="btn btn-sm btn-ghost" onClick={onClearBlockedSync}>
+            {t('Cancel')}
+          </button>
+        </div>
+      )}
+
+      {leftFilesSync && (
+        <div className="banner banner-warn panel-blocked-sync" role="alert">
+          <span>{leftFilesText(leftFilesSync.files, null)}</span>
+          <Link href={runPath(leftFilesSync.runId, 'changes')} className="btn btn-sm">
+            {t('Look at the changes')}
+          </Link>
+          <button type="button" className="btn btn-sm" onClick={() => onConfirmLeftFilesSync(leftFilesSync)}>
+            {t('Merge these too')}
+          </button>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={onClearLeftFilesSync}>
             {t('Cancel')}
           </button>
         </div>

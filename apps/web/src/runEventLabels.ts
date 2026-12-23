@@ -43,6 +43,8 @@ export const EVENT_LABEL: Record<string, string> = {
   no_changes: t('held: no changes'),
   check_result: t('result of the browser check'),
   browser_check: t('held: browser check'),
+  check_fix_requested: t('fix of the found problems requested'),
+  check_files_accepted: t('files of the check accepted'),
   pipeline_interrupted: t('held: checks cut off by an update'),
   headless_needs_auto: t('failed: needs Autonomous mode'),
   stall_detected: 'stalled',

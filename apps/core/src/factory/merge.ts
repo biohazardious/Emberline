@@ -522,6 +522,40 @@ export async function runProducedChanges(worktreePath: string, mainWorkspacePath
   }
 }
 
+const gitPaths = (stdout: string): string[] => stdout.split('\0').filter(Boolean);
+
+/** The files a branch at `tip` changed since it left what `mainWorkspacePath` has checked out. */
+const filesOfBranch = async (mainWorkspacePath: string, tip: string): Promise<string[]> =>
+  gitPaths(
+    (
+      await execGitFile(['diff', '--name-only', '--no-renames', '-z', `HEAD...${tip}`], {
+        cwd: mainWorkspacePath,
+      })
+    ).stdout,
+  );
+
+/** The files a merge of the run would bring to main, committed or not; none when it produced nothing. */
+export async function runChangedFiles(worktreePath: string, mainWorkspacePath: string): Promise<string[]> {
+  if (!existsSync(worktreePath) || !(await runProducedChanges(worktreePath, mainWorkspacePath))) return [];
+  const inWorktree = { cwd: worktreePath };
+  const status = await execGitFile(
+    [
+      'status',
+      '--porcelain',
+      '-z',
+      '--no-renames',
+      '--untracked-files=all',
+      '--',
+      '.',
+      ...RUN_OUTPUT_EXCLUDES,
+    ],
+    inWorktree,
+  );
+  const tip = (await execGitFile(['rev-parse', 'HEAD'], inWorktree)).stdout.trim();
+  const committed = await filesOfBranch(mainWorkspacePath, tip);
+  return [...new Set([...committed, ...gitPaths(status.stdout).map((line) => line.slice(3))])].sort();
+}
+
 /** The refusal to merge a run Match origin set aside; `label` names it (its ticket's key). */
 export const runSetAside = (label: string) =>
   new HttpError(
@@ -582,6 +616,8 @@ async function mergeRunIntoMainWorkspace(params: {
    * built but the run's branch, worktree and index untouched; may throw to refuse, which leaves them so.
    */
   beforeMerge?: () => void;
+  /** Called after `beforeMerge` allowed it, with the files the merge would bring; may throw to refuse too. */
+  reviewFiles?: (files: string[]) => void;
   /** Who the output, snapshot and merge commits are made as (default: DEFAULT_COMMIT_IDENTITY). */
   identity?: CommitIdentity;
   /** The output commit's subject (default: `feat(<label>): factory run output`); see runOutputSubject. */
@@ -705,7 +741,11 @@ async function mergeRunIntoMainWorkspace(params: {
       });
     }
 
-    beforeMerge?.();
+    if (params.reviewFiles) {
+      const files = await filesOfBranch(mainWorkspacePath, tip);
+      beforeMerge?.();
+      params.reviewFiles(files);
+    } else beforeMerge?.();
     if (output) {
       // The worktree's index takes the output first (as `git add -A`), then the branch moves: a
       // failure, or an agent's git command, in between finds the index ahead of HEAD, never behind.

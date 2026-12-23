@@ -39,7 +39,7 @@ export function statusLine(status: RunStatus, now = Date.now()): string {
       return t('No sign of progress since {clockTime}', { clockTime: clockTime(status.since, now) });
     case 'held':
       return BROWSER_CHECK_HOLDS.has(status.detail ?? '')
-        ? t('Checked the app {ago}', { ago })
+        ? t('{result}, {ago}', { result: holdLabel(status.detail!), ago })
         : t('Held before the merge {ago}', { ago });
     case 'blocked':
       return t('Reported a blocker {ago}', { ago });

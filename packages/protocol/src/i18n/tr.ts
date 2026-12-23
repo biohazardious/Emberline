@@ -1223,6 +1223,12 @@ const tr: Catalog = {
     'ajan hiçbir şey değiştirmeden ve ne yaptığını söylemeden sonlandı',
   'the agent ended without changing anything': 'ajan hiçbir şey değiştirmeden sonlandı',
   'Mark done anyway': 'Yine de bitti say',
+  'Mark done without merging': 'Birleştirmeden bitti say',
+  'The agent changed {files}. Look at them and decide there.':
+    'Ajan şunları değiştirdi: {files}. Bunlara bakıp orada karar verin.',
+  'the check passed, but the agent changed files, which a check should not do':
+    'kontrol başarılı ama ajan dosya değiştirdi; bir kontrol bunu yapmamalı',
+  'the check passed': 'kontrol başarılı',
   'Move {ticketKey} to Done as finished. There is nothing to merge.':
     "{ticketKey} görevini bitmiş olarak Bitti'ye taşır. Birleştirilecek bir şey yok.",
   'Move {ticketKey} to Done as not needed. Nothing is merged, and the branch is kept until the next cleanup.':
@@ -2450,6 +2456,7 @@ const tr: Catalog = {
     'Bu yedekteki gizli bilgiler başka bir gizli anahtarla şifrelenmiş; hiçbir şey değiştirilmedi. Geri yüklemek için yedeğin alındığı anahtar gerekir.',
   'Problems found': 'Sorunlar bulundu',
   'The app was not tested': 'Uygulama test edilmedi',
+  'The check changed files': 'Kontrol dosya değiştirdi',
   'The check gave no result': 'Kontrol sonuç vermedi',
   'the check found problems: {found}': 'kontrol sorunlar buldu: {found}',
   'the check found problems': 'kontrol sorunlar buldu',

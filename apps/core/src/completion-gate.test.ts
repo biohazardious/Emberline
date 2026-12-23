@@ -21,6 +21,7 @@ import { HOLD_EVENTS } from './runs/hold-events.js';
 import { PRUNE_PROTECTED_EVENT_TYPES } from './runs/service.js';
 import { rmTemp } from './test-rm.js';
 import { authHeaders, createTestApp, seedForgeAccount, setupAndLogin, type TestApp } from './test-utils.js';
+import { checkMustNotChange } from './tickets/browser-check.js';
 import {
   DEPENDENCY_BLOCK_MAX,
   DEPENDENCY_SECTION_MAX,
@@ -1416,10 +1417,64 @@ describe('a run that changed nothing', () => {
       expect(browser).toMatchObject({ shown: true, steps: 1, result: { outcome: 'passed' } });
     });
 
-    it('that passed and changed files goes through the merge', async () => {
+    it('that passed and changed files waits for a person, who is told which', async () => {
       const { ticket, run } = await check({ outcome: 'passed' }, { writes: true });
-      expect(await eventTypes(run)).toContain('merged_to_main');
-      expect(await statusOf(ticket.id)).toBe('done');
+      expect(await statusOf(ticket.id)).toBe('review');
+      expect(await eventTypes(run)).not.toContain('merged_to_main');
+      expect((await runDetail(run)).attention?.detail).toBe('The check changed files');
+      const { why, suggestions } = await recovery(run);
+      expect(why).toBe('the check passed, but the agent changed files, which a check should not do');
+      expect(suggestions.map((s) => s.id)).toEqual(['open_review', 'discard']);
+      expect(suggestions[0]!.detail).toContain('fix.txt');
+    });
+
+    it('that changed files is merged only by someone who was shown them', async () => {
+      const { ticket, run } = await check({ outcome: 'passed' }, { steps: 0, writes: true });
+      expect((await recovery(run)).suggestions.map((s) => s.id)).not.toContain('merge_now');
+      const sync = (body: object) =>
+        api('POST', `/api/projects/${run.projectId}/sync-worktree`, { runId: run.id, ...body });
+      // `force` is a yes to open review comments, not to these files.
+      for (const body of [{}, { force: true }]) {
+        const refused = await sync(body);
+        expect(refused.statusCode).toBe(409);
+        expect(refused.json()).toMatchObject({ error: 'check_left_files', files: ['fix.txt'] });
+      }
+      expect(await statusOf(ticket.id)).toBe('review');
+      expect((await sync({ acceptFiles: true })).json()).toMatchObject({ ok: true });
+      expect(await eventTypes(run)).toContain('check_files_accepted');
+      // They are in main now: nothing is left to ask about.
+      expect((await sync({})).json()).toMatchObject({ ok: true, alreadyMerged: true });
+    });
+
+    it('keeps no yes to its files while the agent is still at work', async () => {
+      const { run } = await check({ outcome: 'passed' }, { writes: true });
+      t.db.update(runs).set({ state: 'working' }).where(eq(runs.id, run.id)).run();
+      const refused = await api('POST', `/api/projects/${run.projectId}/sync-worktree`, {
+        runId: run.id,
+        acceptFiles: true,
+      });
+      expect(refused.json()).toMatchObject({ error: 'run_unfinished' });
+      expect(checkMustNotChange(t.db, run)).toBe(true);
+    });
+
+    it('without a result, but with changed files, is held too', async () => {
+      const { ticket, run } = await check(null, { writes: true });
+      expect(await statusOf(ticket.id)).toBe('review');
+      expect(await eventTypes(run)).not.toContain('merged_to_main');
+      expect((await recovery(run)).suggestions.map((s) => s.id)).toContain('open_review');
+    });
+
+    it.each([
+      { writes: false, asksAgain: false },
+      { writes: true, asksAgain: true },
+    ])('that is asked for a fix may change files, unless it had before ($writes)', async (c) => {
+      const found = { outcome: 'problems', findings: ['Save does nothing'] };
+      const { run } = await check(found, { writes: c.writes });
+      expect(checkMustNotChange(t.db, run)).toBe(true);
+      const fix = (await recovery(run)).suggestions.find((s) => s.id === 'fix_findings')!;
+      const res = await api('POST', `/api/runs/${run.id}/recover`, { text: fix.prompt });
+      expect(res.statusCode).toBe(200);
+      expect(checkMustNotChange(t.db, run)).toBe(c.asksAgain);
     });
 
     it('that found problems is held with them, and the fix is one step away', async () => {

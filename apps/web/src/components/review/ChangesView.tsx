@@ -245,7 +245,7 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
             label: t('Merge anyway'),
             danger: true,
             disabled: merge.busy,
-            onSelect: () => void merge.merge(true),
+            onSelect: () => void merge.merge({ force: true }),
           },
         ]
       : []),

@@ -19,7 +19,8 @@ import {
   isCompletedWorktreeTarget,
   type StatusBannerMessage,
 } from './projectStatusHelpers';
-import { SyncBanners } from './SyncBanners';
+import type { MergeConsent } from '../../runMerge';
+import { type BlockedSync, type LeftFilesSync, SyncBanners } from './SyncBanners';
 import { WorktreesSectionView } from './WorktreesView';
 import './project-status.css';
 import { dateLocale, t } from '../../i18n';
@@ -41,7 +42,8 @@ export function ProjectWorkspaceView({ project, view }: { project: Project; view
   const [syncingRunId, setSyncingRunId] = useState<string>();
   const [buildingTargetId, setBuildingTargetId] = useState<string>();
   const [banner, setBanner] = useState<StatusBannerMessage>();
-  const [blockedSync, setBlockedSync] = useState<{ runId: string; count: number }>();
+  const [blockedSync, setBlockedSync] = useState<BlockedSync>();
+  const [leftFilesSync, setLeftFilesSync] = useState<LeftFilesSync>();
   const [missingSync, setMissingSync] = useState<{ ticketId: string }>();
   const [demoErrors, setDemoErrors] = useState<DemoRuntimeError[]>([]);
   const [lastBuildOutput, setLastBuildOutput] = useState('');
@@ -113,19 +115,21 @@ export function ProjectWorkspaceView({ project, view }: { project: Project; view
     );
   if (!activeTarget) return <p className="muted">{t('This project has no workspace yet.')}</p>;
 
-  const syncToMain = async (runId: string, force = false) => {
+  const syncToMain = async (runId: string, consent: MergeConsent = {}) => {
     setSyncingRunId(runId);
     setBanner(undefined);
     setBlockedSync(undefined);
+    setLeftFilesSync(undefined);
     setMissingSync(undefined);
     await executeSyncWorktree({
       projectId: project.id,
       runId,
-      force,
+      consent,
       refreshAll: statusPoll.refresh,
       onMerged: () => updateQuery({ target: null }),
       onBanner: setBanner,
-      onBlocked: (count) => setBlockedSync({ runId, count }),
+      onBlocked: (count) => setBlockedSync({ runId, count, consent }),
+      onLeftFiles: (files) => setLeftFilesSync({ runId, files, consent }),
       onMissing: (ticketId) => setMissingSync({ ticketId }),
     });
     setSyncingRunId(undefined);
@@ -149,8 +153,13 @@ export function ProjectWorkspaceView({ project, view }: { project: Project; view
     <section className="project-workspace" aria-label={view === 'preview' ? t('Preview') : t('Worktrees')}>
       <SyncBanners
         blockedSync={blockedSync}
-        onConfirmBlockedSync={(runId) => void syncToMain(runId, true)}
+        onConfirmBlockedSync={({ runId, consent }) => void syncToMain(runId, { ...consent, force: true })}
         onClearBlockedSync={() => setBlockedSync(undefined)}
+        leftFilesSync={leftFilesSync}
+        onConfirmLeftFilesSync={({ runId, consent }) =>
+          void syncToMain(runId, { ...consent, acceptFiles: true })
+        }
+        onClearLeftFilesSync={() => setLeftFilesSync(undefined)}
         missingSync={missingSync}
         onConfirmMissingSync={(ticketId) => void moveToDoneUnmerged(ticketId)}
         onClearMissingSync={() => setMissingSync(undefined)}

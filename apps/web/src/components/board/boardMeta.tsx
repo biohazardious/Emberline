@@ -1,6 +1,7 @@
 import type { BulkTicketResult, Project, Run, Ticket, TicketStatus } from '@emberline/protocol';
 import type { BoardSelectionState } from '../../hooks/useBoardSelection';
 import type { Unmergeable } from '../../reviewComments';
+import type { MergeConsent } from '../../runMerge';
 import type { SyncResolvingNotice } from '../../syncResolution';
 
 export const POSITION_STEP = 1024;
@@ -42,7 +43,11 @@ export interface BoardCtx {
   patchTicket: (ticket: Ticket) => void;
   error: string | undefined;
   setError: (message: string | undefined) => void;
-  blockedDrop: { ticket: Ticket; target: DropTarget; count: number } | undefined;
+  blockedDrop: { ticket: Ticket; target: DropTarget; count: number; consent: MergeConsent } | undefined;
+  /** A check of the app whose agent changed files, dropped on Done. */
+  leftFilesDrop:
+    { ticket: Ticket; target: DropTarget; runId: string; files: string[]; consent: MergeConsent } | undefined;
+  clearLeftFilesDrop: () => void;
   missingDrop: { ticket: Ticket; target: DropTarget; why: Unmergeable } | undefined;
   resolvingNotice?: SyncResolvingNotice | undefined;
   /** A merge that stopped on conflicts. */
@@ -54,7 +59,7 @@ export interface BoardCtx {
   moveTicket: (
     ticket: Ticket,
     target: DropTarget,
-    opts?: { force?: boolean; skipMerge?: boolean },
+    opts?: MergeConsent & { skipMerge?: boolean },
   ) => Promise<void>;
   openTicket: (id: string) => void;
 }

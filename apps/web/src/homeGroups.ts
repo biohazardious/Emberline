@@ -1,5 +1,12 @@
 /** What Home shows: every run once, in the group of its status. */
-import { type Run, RUN_STATUS_KINDS, type RunStatusKind, runStatusAction } from '@emberline/protocol';
+import {
+  BROWSER_CHECK_HOLDS,
+  holdLabelOf,
+  type Run,
+  RUN_STATUS_KINDS,
+  type RunStatusKind,
+  runStatusAction,
+} from '@emberline/protocol';
 import { dayName } from './time';
 import { t } from './i18n';
 
@@ -57,9 +64,14 @@ export const needsYouRuns = (runs: readonly Run[]): Run[] =>
 export const liveRuns = (runs: readonly Run[]): Run[] =>
   runs.filter((r) => !r.endedAt && (r.status.kind === 'working' || r.status.kind === 'needs_you'));
 
-/** The label of a row's button for a run that needs you. */
-export const askLabel = (run: Run): string =>
-  runStatusAction(run.status) === 'answer' ? t('Answer') : t('Fix');
+/** The label of a row's button for a run that needs you. A check of the app that found no problem leaves nothing to fix. */
+export function askLabel({ status }: Run): string {
+  if (runStatusAction(status) === 'answer') return t('Answer');
+  const checked = status.reason === 'held' && BROWSER_CHECK_HOLDS.has(status.detail ?? '');
+  return checked && status.detail !== holdLabelOf('browser_check', { outcome: 'problems' })
+    ? t('Decide')
+    : t('Fix');
+}
 
 /** Whether a waiting run can be told to go on now instead of at its time. */
 export const canResumeNow = (run: Run): boolean =>

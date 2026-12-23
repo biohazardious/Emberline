@@ -1,5 +1,6 @@
 import type { ReviewComment, ReviewCommentPriority, Run } from '@emberline/protocol';
 import { ApiRequestError } from './api';
+import { shortFileList } from './holdRecovery';
 import { t } from './i18n';
 
 export const PRIORITY_ORDER: readonly ReviewCommentPriority[] = ['blocking', 'important', 'suggestion'];
@@ -94,6 +95,26 @@ export function reviewBlockedCount(error: unknown): number | null {
   if (error.status !== 409 || error.code !== 'review_blocked') return null;
   const n = error.data.blocking;
   return typeof n === 'number' && n > 0 ? n : null;
+}
+
+/** The files when `error` is the 409 of a check of the app that changed some, else null. */
+export function checkLeftFiles(error: unknown): string[] | null {
+  if (!(error instanceof ApiRequestError)) return null;
+  if (error.status !== 409 || error.code !== 'check_left_files') return null;
+  return Array.isArray(error.data.files) ? error.data.files.filter((f) => typeof f === 'string') : [];
+}
+
+/** What a check of the app changed, before anything of it is merged. `name`: its task, when known. */
+export function leftFilesText(files: readonly string[], name: string | null): string {
+  const list = shortFileList(files);
+  return name
+    ? t('{name} only checks the app, but its agent changed {shortFileList}. Nothing was merged.', {
+        name,
+        shortFileList: list,
+      })
+    : t('This run only checks the app, but its agent changed {shortFileList}. Nothing was merged.', {
+        shortFileList: list,
+      });
 }
 
 export function blockingMessage(count: number): string {

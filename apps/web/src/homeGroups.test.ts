@@ -77,6 +77,16 @@ describe('what a row offers', () => {
     expect([needs('question'), needs('failed'), needs('held')]).toEqual(['Answer', 'Fix', 'Fix']);
   });
 
+  it('says Decide for a check of the app that found no problem to fix', () => {
+    const held = (detail: string) =>
+      askLabel(testRun('a', { status: { kind: 'needs_you', reason: 'held', detail } }));
+    expect(['The app was not tested', 'The check changed files', 'Problems found'].map(held)).toEqual([
+      'Decide',
+      'Decide',
+      'Fix',
+    ]);
+  });
+
   it('lets only a wait for a provider be cut short', () => {
     const waits = (reason: 'usage_limit' | 'retry' | 'dependency' | 'slot') =>
       canResumeNow(testRun('a', { status: { kind: 'waiting', reason } }));

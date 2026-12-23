@@ -25,6 +25,8 @@ export interface RecoveryInput {
    * agent was asked, or a resolver run on the branch works on it. Null when none is.
    */
   resolving?: ConflictInFlight | null;
+  /** The files a check of the app changed and main does not have (browser_check holds only). */
+  changedFiles?: string[];
 }
 
 /** Who resolves a held run's merge conflict right now (conflict-ladder.ts). */
@@ -420,10 +422,24 @@ function reviewBlocked(input: RecoveryInput): { why: string; suggestions: Recove
   };
 }
 
+/** What the suggested prompt for a check's findings asks; the note about it (recovery-service.ts) looks for it. */
+export const FIX_FINDINGS = 'Fix every one of them and commit.';
 const CHECK_AGAIN = 'Open the app in the browser again, check it, and finish with the `check_result` tool.';
 
 function browserCheck(input: RecoveryInput): { why: string; suggestions: RecoverySuggestion[] } {
   const payload = input.hold.payload;
+  const files = input.changedFiles ?? [];
+  // With files there is something to merge, so Done is said with or without them.
+  const close =
+    files.length > 0
+      ? [
+          {
+            ...openReview(),
+            detail: `The agent changed ${fileList(files)}. Look at them and decide there.`,
+          },
+          discard(input.ticketKey, undefined, 'Mark done without merging'),
+        ]
+      : [markDone(input.ticketKey)];
   const summary = text(payload, 'summary');
   const again = (detail: string) =>
     suggestion({
@@ -445,30 +461,38 @@ function browserCheck(input: RecoveryInput): { why: string; suggestions: Recover
           kind: 'prompt',
           label: 'Fix the problems',
           detail: 'Ask the agent to fix them and check the app again.',
-          prompt: `Your check of the app found these problems:\n\n${list}\n\nFix every one of them and commit. ${CHECK_AGAIN}`,
+          prompt: `Your check of the app found these problems:\n\n${list}\n\n${FIX_FINDINGS} ${CHECK_AGAIN}`,
         }),
-        markDone(input.ticketKey),
+        ...close,
       ],
     };
   }
+  if (payload?.outcome === 'left_files')
+    return {
+      why:
+        files.length > 0
+          ? 'the check passed, but the agent changed files, which a check should not do'
+          : 'the check passed',
+      suggestions: close,
+    };
   if (payload?.unseen === true)
     return {
       why: 'the agent reported that the check passed, but it never opened the browser',
-      suggestions: [again('Ask the agent to open the app this time.'), markDone(input.ticketKey)],
+      suggestions: [again('Ask the agent to open the app this time.'), ...close],
     };
   if (payload?.outcome === 'not_tested')
     return {
       why: summary ? `the agent could not test the app: ${summary}` : 'the agent could not test the app',
-      suggestions: [again('Ask the agent to try once more.'), markDone(input.ticketKey)],
+      suggestions: [again('Ask the agent to try once more.'), ...close],
     };
   if (payload?.browser === false)
     return {
       why: 'the agent has no browser tools, so it could not look at the app; hand the task to another agent, or turn Playwright on for its role in Settings',
-      suggestions: [markDone(input.ticketKey)],
+      suggestions: close,
     };
   return {
     why: 'the agent ended without saying how the check went; its answer may tell more',
-    suggestions: [again('Ask the agent to check the app and report the result.'), markDone(input.ticketKey)],
+    suggestions: [again('Ask the agent to check the app and report the result.'), ...close],
   };
 }
 

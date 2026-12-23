@@ -1,7 +1,8 @@
 import type { BuildDemoResponse, SyncWorktreeResponse, WorkspaceDemoTarget } from '@emberline/protocol';
 import { api, errorMessage } from '../../api';
 import { builtLine, staleBadge } from '../../demoFreshness';
-import { reviewBlockedCount, worktreeMissing } from '../../reviewComments';
+import { checkLeftFiles, reviewBlockedCount, worktreeMissing } from '../../reviewComments';
+import type { MergeConsent } from '../../runMerge';
 import { syncWorktreeOutcome } from '../../syncResolution';
 import { toastInfo } from '../../toast';
 import { t, tServer } from '../../i18n';
@@ -31,28 +32,29 @@ export function isCompletedWorktreeTarget(t: WorkspaceDemoTarget): boolean {
 export async function executeSyncWorktree({
   projectId,
   runId,
-  force,
+  consent,
   refreshAll,
   onMerged,
   onBanner,
   onBlocked,
+  onLeftFiles,
   onMissing,
 }: {
   projectId: string;
   runId: string;
-  force: boolean;
+  consent: MergeConsent;
   refreshAll: () => Promise<void>;
   onMerged: () => void;
   onBanner: (msg: StatusBannerMessage) => void;
   onBlocked: (count: number) => void;
+  onLeftFiles: (files: string[]) => void;
   onMissing: (ticketId: string) => void;
 }): Promise<void> {
   try {
-    const res = await api<SyncWorktreeResponse>(
-      `/api/projects/${projectId}/sync-worktree`,
-      'POST',
-      force ? { runId, force: true } : { runId },
-    );
+    const res = await api<SyncWorktreeResponse>(`/api/projects/${projectId}/sync-worktree`, 'POST', {
+      runId,
+      ...consent,
+    });
     await refreshAll();
     const outcome = syncWorktreeOutcome(res);
     if (outcome.kind === 'merged') {
@@ -66,8 +68,10 @@ export async function executeSyncWorktree({
     }
   } catch (e) {
     const blocking = reviewBlockedCount(e);
+    const files = checkLeftFiles(e);
     const missing = worktreeMissing(e);
     if (blocking !== null) onBlocked(blocking);
+    else if (files) onLeftFiles(files);
     else if (missing?.ticketId) onMissing(missing.ticketId);
     else onBanner({ kind: 'err', text: errorMessage(e) });
   }

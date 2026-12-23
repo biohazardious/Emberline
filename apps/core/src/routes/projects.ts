@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { localReviewer } from '../factory/rival-critic.js';
+import { CHECK_FILES_ACCEPTED } from '../tickets/browser-check.js';
 import {
   compareProjectSummary,
   projectSummary,
@@ -13,6 +14,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
+  isBrowserCheck,
   ActiveProjectPreference,
   MATERIALS_ERROR_CODE,
   PROJECT_CONFLICT,
@@ -996,6 +998,22 @@ export function registerProjectRoutes(
           undone: () => mergeUndone(db, project.path, run.id),
           // A person's request is answered now, not after a release on main has finished.
           refuseWhileHeld: true,
+          // A check of the app is asked to change nothing: what it changed anyway is named first.
+          ...(isBrowserCheck(run)
+            ? {
+                reviewFiles: (files: string[]) => {
+                  if (files.length === 0) return;
+                  // Noted before the merge: one that conflicts goes on without asking again.
+                  if (body.acceptFiles) return runs.note(run.id, CHECK_FILES_ACCEPTED, {});
+                  throw new HttpError(
+                    409,
+                    'check_left_files',
+                    `This check of the app changed files: ${files.join(', ')}. Look at them before you merge.`,
+                    { files },
+                  );
+                },
+              }
+            : {}),
           // Only work that is not in main yet is held back: a no-op merge needs no override.
           beforeMerge: () => {
             // Half of a turn is not a result: the diff a person looked at would not be what is merged.

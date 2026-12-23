@@ -52,6 +52,8 @@ function makeBoardCtx(overrides: Partial<BoardCtx> = {}): BoardCtx {
     resolvingNotice: undefined,
     conflictDrop: undefined,
     clearConflictDrop: () => undefined,
+    leftFilesDrop: undefined,
+    clearLeftFilesDrop: () => undefined,
     clearBlockedDrop: () => undefined,
     clearMissingDrop: () => undefined,
     clearResolvingNotice: () => undefined,

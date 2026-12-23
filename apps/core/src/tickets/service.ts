@@ -42,6 +42,7 @@ import { type Db, getSetting, setSetting } from '../db/index.js';
 import type { AgentFileRejection } from '../factory/agent-files.js';
 import type { HealFailure } from '../factory/conflict-heal.js';
 import { runCommit } from '../factory/commit-identity.js';
+import { checkMustNotChange } from './browser-check.js';
 import { EXISTING_TICKETS_MAX, existingTicketsSection } from './existing-tickets.js';
 import {
   factoryWorkingBranch,
@@ -1697,7 +1698,26 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       return;
     }
 
-    // 1c. A run that changed nothing and did not say why (no completion of this turn) is not done:
+    // 1c. A check of the app that gave no result but changed files: they wait for a person, like those
+    //     of a check that passed (settleBrowserCheck).
+    if (
+      browserCheck &&
+      run.worktreePath &&
+      run.worktreePath !== projectRow.path &&
+      checkMustNotChange(this.db, run) &&
+      !branchMergedBefore(this.db, run.id) &&
+      (await runProducedChanges(run.worktreePath, projectRow.path))
+    ) {
+      if (stale()) return;
+      this.runs.note(run.id, 'browser_check', {
+        outcome: 'no_result' satisfies BrowserCheckHold,
+        browser: this.runs.browserOf(run.id).mode !== 'no_tools',
+      });
+      await this.closeAndGoOn(run);
+      return;
+    }
+
+    // 1d. A run that changed nothing and did not say why (no completion of this turn) is not done:
     //     its branch is already in main, so the merge would find nothing and the ticket would reach
     //     Done empty. It is held for a person instead, its session closed like other holds', and the
     //     rest of the queue goes on. Left out: the Factory orchestrator and any run whose tickets file
@@ -1729,7 +1749,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       return;
     }
 
-    // 1d–2d. The gates, in order: the run's worktree.yml must stay usable on main, an Auto Bootstrap
+    // 1e–2d. The gates, in order: the run's worktree.yml must stay usable on main, an Auto Bootstrap
     //     must write its worktree commands, then the build/lint/test gate, the secret and anti-slop
     //     guard, the cross-provider critic and open blocking review feedback (runs/gates.ts). A gate
     //     that asked the agent for a fix or handed the hold to a person ends this pass: the agent's
@@ -1852,8 +1872,9 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   /**
    * Ends a check of the app in the browser by the result its agent reported, whoever started it. A
    * check that passed and changed nothing has nothing left to review: its ticket is Done. Problems,
-   * an app that could not be tested, or a pass without one step in the browser hold it for a person. False when there is no result, or the
-   * agent also changed files: those go through the checks and the merge like any other work.
+   * an app that could not be tested, a pass without one step in the browser, or files nobody asked for
+   * hold it for a person. False when there is no result, or when the agent was asked to fix what an
+   * earlier check found: that goes through the checks and the merge like any other work.
    */
   private async settleBrowserCheck(run: Run, projectPath: string, stale: () => boolean): Promise<boolean> {
     const result = this.runs.latestCheckResult(run.id);
@@ -1868,11 +1889,20 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       await this.closeAndGoOn(run);
       return true;
     }
+    const changed =
+      run.worktreePath !== projectPath && (await runProducedChanges(run.worktreePath, projectPath));
+    if (stale()) return true;
+    if (changed && checkMustNotChange(this.db, run)) {
+      this.runs.note(run.id, 'browser_check', {
+        ...result,
+        outcome: 'left_files' satisfies BrowserCheckHold,
+      });
+      await this.closeAndGoOn(run);
+      return true;
+    }
     // Ends the hold of an earlier check that found problems.
     this.runs.note(run.id, 'completion_accepted', {});
-    if (run.worktreePath !== projectPath && (await runProducedChanges(run.worktreePath, projectPath)))
-      return false;
-    if (stale()) return true;
+    if (changed) return false;
     try {
       this.moveToTop(run.ticketId!, 'done');
     } catch {

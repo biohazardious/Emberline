@@ -2,7 +2,7 @@ import { type DragEvent, useState } from 'react';
 import { Link } from 'wouter';
 import { shortFileList } from '../../holdRecovery';
 import { runPath } from '../../projectPaths';
-import { blockingMessage, unmergeableText } from '../../reviewComments';
+import { blockingMessage, leftFilesText, unmergeableText } from '../../reviewComments';
 import { BoardBulkBar } from '../BoardBulkBar';
 import { BOARD_COLUMNS, TicketCard } from '../BoardCard';
 import { NARROW, useMediaQuery } from '../../hooks/mediaQuery';
@@ -48,6 +48,8 @@ export function BoardColumnsSection({
     updateFilter,
     error,
     blockedDrop,
+    leftFilesDrop,
+    clearLeftFilesDrop,
     missingDrop,
     resolvingNotice,
     clearBlockedDrop,
@@ -102,11 +104,43 @@ export function BoardColumnsSection({
           <button
             type="button"
             className="btn btn-sm"
-            onClick={() => void moveTicket(blockedDrop.ticket, blockedDrop.target, { force: true })}
+            onClick={() =>
+              void moveTicket(blockedDrop.ticket, blockedDrop.target, { ...blockedDrop.consent, force: true })
+            }
           >
             {t('Merge anyway')}
           </button>
           <button type="button" className="btn btn-sm btn-ghost" onClick={clearBlockedDrop}>
+            {t('Cancel')}
+          </button>
+        </div>
+      )}
+      {leftFilesDrop && (
+        <div className="banner banner-warn board-blocked-drop" role="alert">
+          <span>{leftFilesText(leftFilesDrop.files, leftFilesDrop.ticket.key)}</span>
+          <Link href={runPath(leftFilesDrop.runId, 'changes')} className="btn btn-sm">
+            {t('Look at the changes')}
+          </Link>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() =>
+              void moveTicket(leftFilesDrop.ticket, leftFilesDrop.target, {
+                ...leftFilesDrop.consent,
+                acceptFiles: true,
+              })
+            }
+          >
+            {t('Merge these too')}
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => void moveTicket(leftFilesDrop.ticket, leftFilesDrop.target, { skipMerge: true })}
+          >
+            {t('Move to Done without merging')}
+          </button>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={clearLeftFilesDrop}>
             {t('Cancel')}
           </button>
         </div>

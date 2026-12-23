@@ -85,6 +85,8 @@ export const SyncWorktreeBody = z.object({
   runId: z.string().min(1),
   /** Merge although the run has open blocking review comments (noted as review_blocking_overridden). */
   force: z.boolean().optional(),
+  /** Merge the files a check of the app changed; without it they are named and nothing is merged (`check_left_files`). */
+  acceptFiles: z.boolean().optional(),
 });
 export type SyncWorktreeBody = z.input<typeof SyncWorktreeBody>;
 

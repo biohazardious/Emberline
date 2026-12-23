@@ -125,14 +125,18 @@ export function worktreeCheckOf(type: string, payload: unknown): 'worktree_yml' 
   return null;
 }
 
-/** Why a `browser_check` note holds a run; `no_result`: the agent ended without saying how the check went. */
-export type BrowserCheckHold = 'problems' | 'not_tested' | 'no_result';
+/**
+ * Why a `browser_check` note holds a run; `no_result`: the agent ended without saying how the check went,
+ * `left_files`: it passed, but its agent changed files, which nobody asked for.
+ */
+export type BrowserCheckHold = 'problems' | 'not_tested' | 'no_result' | 'left_files';
 const BROWSER_CHECK_LABELS: Readonly<Record<string, string>> = {
   problems: 'Problems found',
   not_tested: 'The app was not tested',
+  left_files: 'The check changed files',
 };
 
-/** The labels of every hold by a browser check: there is no merge to speak of. */
+/** The labels of every hold by a browser check: they say how the check went, not what stopped a merge. */
 export const BROWSER_CHECK_HOLDS: ReadonlySet<string> = new Set([
   ...Object.values(BROWSER_CHECK_LABELS),
   HOLD_LABELS.browser_check!,

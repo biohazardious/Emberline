@@ -1,15 +1,22 @@
 import { existsSync } from 'node:fs';
-import { NEEDS_PERSON_INPUT, type RecoverResponse, type Run, type RunRecovery } from '@emberline/protocol';
+import {
+  isBrowserCheck,
+  NEEDS_PERSON_INPUT,
+  type RecoverResponse,
+  type Run,
+  type RunRecovery,
+} from '@emberline/protocol';
 import { and, asc, desc, eq, gt, inArray, ne } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { projects, reviewComments, runEvents, tickets } from '../db/schema.js';
 import { HttpError } from '../errors.js';
 import { mainMoversFor, type MergeProbeResult, probeMerge, supersedingFor } from '../factory/merge-probe.js';
-import { mainWorkspaceBranch } from '../factory/merge.js';
+import { mainWorkspaceBranch, runChangedFiles, runProducedChanges } from '../factory/merge.js';
 import { KeyedMutex } from '../keyed-mutex.js';
 import type { Scheduler } from '../scheduler/service.js';
 import { currentHold, handoffChain } from './hold-outcome.js';
-import { buildRecovery, type ConflictInFlight, type RecoveryInput } from './recovery.js';
+import { CHECK_FIX_REQUESTED } from '../tickets/browser-check.js';
+import { buildRecovery, type ConflictInFlight, FIX_FINDINGS, type RecoveryInput } from './recovery.js';
 import { isHeldRun, refuseRemovedAgent, type RunService } from './service.js';
 
 /** The handoff reason of a held run that continues in a successor. */
@@ -88,6 +95,10 @@ export class RecoveryService {
       reviewComments: hold.type === 'review_blocked' ? this.openBlockingComments(run) : [],
       completionReminder: this.opts.completionReminder(run),
       resolving: hold.type === 'merge_failed' ? this.conflictInFlight(run, hold.id) : null,
+      changedFiles:
+        hold.type === 'browser_check' && project && run.worktreePath !== project.path
+          ? await runChangedFiles(run.worktreePath, project.path).catch(() => [])
+          : [],
     });
     return { ...recovery, delivery: this.deliveryFor(run) };
   }
@@ -140,6 +151,7 @@ export class RecoveryService {
       if (BUSY_STATES.has(run.state)) throw busy(run);
       if (!isHeldRun(run)) throw new HttpError(409, 'not_held', 'nothing holds this run any more');
       const delivery = this.deliveryFor(run);
+      if (delivery !== 'none') await this.noteFixRequest(run, text);
       if (delivery === 'session')
         return { delivery, run: await this.runs.prompt(run.id, text, { automatic: false }) };
       if (delivery === 'none') throw this.refusal(run);
@@ -155,6 +167,17 @@ export class RecoveryService {
       await this.scheduler.tick();
       return { delivery, run: this.runs.getRun(successor.id) };
     });
+  }
+
+  /**
+   * Notes that a person asked a check of the app to fix what it found, so its fix is merged like other
+   * work. Not when the check had changed files before: those are still to be shown to them.
+   */
+  private async noteFixRequest(run: Run, text: string): Promise<void> {
+    if (!isBrowserCheck(run) || !text.includes(FIX_FINDINGS) || !run.worktreePath) return;
+    const project = this.db.select().from(projects).where(eq(projects.id, run.projectId)).get();
+    if (project && !(await runProducedChanges(run.worktreePath, project.path)))
+      this.runs.note(run.id, CHECK_FIX_REQUESTED, {});
   }
 
   /**

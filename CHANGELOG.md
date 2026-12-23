@@ -49,6 +49,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - The daily limit on automatic runs, and the usage of the last days beside it, left out finished runs that Emberline had already cleaned up. As it keeps the newest 10 of each project, a busy project could go past its limit. Every run counts now, so such a project may pause where it did not before; the limit is 40 a day unless you changed it.
 - **While you were away** left out runs that were cleaned up before you came back. It counts them now, and says how many are no longer listed.
 - A QA check that found nothing to change was held as "Finished without changes".
+- Files the agent of a QA check had changed went into the project without a word: by themselves when the check passed, and after "There is nothing to merge" when you marked its task done. Emberline now names them and merges them only when you say so, on the run's page, on the board and under **Code**. A fix you asked for with **Fix the problems** is still merged like other work.
+- **Home** says how a held QA check ended, such as "The app was not tested", instead of only that it was checked, and its button says **Decide** when there is no problem to fix.
 - Two visitors finishing the first setup at the same moment could both set the password; now only the first one does. The others are taken to the sign-in page.
 
 ## [0.14.0] - 2026-12-23

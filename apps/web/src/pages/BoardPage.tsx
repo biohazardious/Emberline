@@ -19,7 +19,7 @@ import { useBoardSelection } from '../hooks/useBoardSelection';
 import { useProject } from '../hooks/useProjects';
 import { runPath } from '../projectPaths';
 import type { Unmergeable } from '../reviewComments';
-import { mergeRun } from '../runMerge';
+import { type MergeConsent, mergeRun } from '../runMerge';
 import type { SyncResolvingNotice } from '../syncResolution';
 import { dropIntoInProgress } from '../ticketDeps';
 import { toastError, toastInfo } from '../toast';
@@ -74,7 +74,8 @@ export function BoardPage({ projectId }: { projectId: string }) {
 
   const [importOpen, setImportOpen] = useState(false);
   const [error, setError] = useState<string>();
-  const [blockedDrop, setBlockedDrop] = useState<{ ticket: Ticket; target: DropTarget; count: number }>();
+  const [blockedDrop, setBlockedDrop] = useState<BoardCtx['blockedDrop']>();
+  const [leftFilesDrop, setLeftFilesDrop] = useState<BoardCtx['leftFilesDrop']>();
   const [missingDrop, setMissingDrop] = useState<{ ticket: Ticket; target: DropTarget; why: Unmergeable }>();
   const [resolvingNotice, setResolvingNotice] = useState<SyncResolvingNotice>();
   const [conflictDrop, setConflictDrop] = useState<{ ticket: Ticket; runId: string; files: string[] }>();
@@ -134,7 +135,11 @@ export function BoardPage({ projectId }: { projectId: string }) {
   /** Finished work goes on top, where a task that a run finished goes too. */
   const topOfDone = () => allColumns.get('done')?.[0]?.id ?? null;
 
-  const move = async (ticket: Ticket, target: DropTarget, { force = false, skipMerge = false } = {}) => {
+  const move = async (
+    ticket: Ticket,
+    target: DropTarget,
+    { skipMerge = false, ...consent }: MergeConsent & { skipMerge?: boolean } = {},
+  ) => {
     const column = (allColumns.get(target.status) ?? []).filter((t) => t.id !== ticket.id);
     const position = slotPosition(column, target.beforeId);
     if (ticket.status === target.status && ticket.position === position) return;
@@ -143,6 +148,7 @@ export function BoardPage({ projectId }: { projectId: string }) {
     const dropAction = target.status === 'in_progress' ? dropIntoInProgress(ticket, hasLiveRun) : 'move';
     setError(undefined);
     setBlockedDrop(undefined);
+    setLeftFilesDrop(undefined);
     setMissingDrop(undefined);
     setResolvingNotice(undefined);
     setConflictDrop(undefined);
@@ -154,8 +160,11 @@ export function BoardPage({ projectId }: { projectId: string }) {
     }
 
     if (target.status === 'done' && ticket.status !== 'done' && currentRun?.branch && !skipMerge) {
-      const outcome = await mergeRun(currentRun, force);
-      if (outcome.kind === 'blocked') return setBlockedDrop({ ticket, target, count: outcome.count });
+      const outcome = await mergeRun(currentRun, consent);
+      if (outcome.kind === 'blocked')
+        return setBlockedDrop({ ticket, target, count: outcome.count, consent });
+      if (outcome.kind === 'left_files')
+        return setLeftFilesDrop({ ticket, target, runId: currentRun.id, files: outcome.files, consent });
       if (outcome.kind === 'unmergeable') return setMissingDrop({ ticket, target, why: outcome.why });
       if (outcome.kind === 'error') return setError(outcome.text);
       if (outcome.kind !== 'merged') {
@@ -209,6 +218,8 @@ export function BoardPage({ projectId }: { projectId: string }) {
     error,
     setError,
     blockedDrop,
+    leftFilesDrop,
+    clearLeftFilesDrop: () => setLeftFilesDrop(undefined),
     missingDrop,
     resolvingNotice,
     conflictDrop,
