@@ -96,8 +96,10 @@ describe('gatewayRemoteFor', () => {
     });
     expect(gatewayRemoteFor(db, gateway, project(), 'https://example.com/a.git')).toBeNull();
     generateKey(db, 'shared');
-    expect(gatewayRemoteFor(db, gateway, project(), 'git@github.com:alice/app.git')).toMatchObject({
-      gateway,
+    const remote = gatewayRemoteFor(db, gateway, project(), 'git@github.com:alice/app.git');
+    // By identity: comparing its contents walks the whole database and takes seconds.
+    expect(remote?.gateway).toBe(gateway);
+    expect(remote).toMatchObject({
       projectId: 'p1',
       url: 'git@github.com:alice/app.git',
       credential: { kind: 'ssh', keyScope: 'shared' },
