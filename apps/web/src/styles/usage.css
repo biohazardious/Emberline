@@ -186,13 +186,31 @@
   margin-top: 4px;
 }
 
+/* The list takes the whole width below the line and its button. */
 .container-preview-uses {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 8px;
   padding: 6px 12px;
 }
 
+.container-preview-uses .ui-disclosure {
+  display: contents;
+}
+
+.container-preview-uses .ui-disclosure-trigger {
+  grid-area: 1 / 1;
+  align-self: center;
+  justify-self: start;
+}
+
 .container-preview-restart-all {
-  float: right;
-  margin-left: 8px;
+  grid-area: 1 / 2;
+}
+
+.container-preview-uses .ui-disclosure-panel {
+  grid-area: 2 / 1 / auto / -1;
 }
 
 .container-preview-uses-summary {
@@ -213,7 +231,7 @@
   grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: 6px;
   max-height: 264px;
-  margin: 6px 0;
+  margin: 0 0 6px;
   padding: 0;
   overflow-y: auto;
   list-style: none;
