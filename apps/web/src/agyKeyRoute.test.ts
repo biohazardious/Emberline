@@ -1,17 +1,47 @@
+import {
+  activePersonas,
+  type AgentId,
+  buildPersonaSetup,
+  type Credential,
+  PERSONA_SETUPS,
+  type PersonaRouteMap,
+  readyAgents,
+} from '@emberline/protocol';
 import { describe, expect, it } from 'vitest';
-import { defaultRoute } from './components/settings/settingsMeta';
 
-describe('defaultRoute', () => {
-  const on = (agent: 'claude' | 'codex' | 'antigravity', credential: 'login' | 'api_key' | 'credits') => ({
-    agent,
-    model: 'auto' as const,
-    credential,
+describe("Antigravity's paid key", () => {
+  const signedIn = { authenticated: true, method: 'oauth_cli', label: 'Google Account OAuth' } as const;
+  // The Gemini key is saved: Aider uses the same one.
+  const settings = {
+    enabledProviders: ['claude', 'antigravity'],
+    defaultAgent: 'claude',
+    providerAuth: { claude: signedIn, antigravity: signedIn },
+    antigravityTermsAcknowledged: true,
+    anthropicKeyStored: true,
+    openaiKeyStored: true,
+    geminiKeyStored: true,
+  } as unknown as Parameters<typeof readyAgents>[0];
+  const agents = readyAgents(settings, () => true);
+  const everyone = (agent: AgentId, credential: Credential): PersonaRouteMap =>
+    Object.fromEntries(activePersonas().map((p) => [p.id, [{ agent, model: 'auto', credential }]]));
+  const agyWays = (setup: (typeof PERSONA_SETUPS)[number], routes: PersonaRouteMap) =>
+    new Set(
+      Object.values(buildPersonaSetup(setup, { personas: activePersonas(), routes, agents }))
+        .flat()
+        .filter((r) => r.agent === 'antigravity')
+        .map((r) => r.credential),
+    );
+
+  it('is not how Antigravity signs in for an AI suggestion', () => {
+    expect(agents).toContainEqual({ agent: 'antigravity', credential: 'login' });
   });
 
-  it("keeps the credential, but another agent's API key never puts Antigravity on its paid key", () => {
-    expect(defaultRoute('codex', 'auto', on('claude', 'api_key')).credential).toBe('api_key');
-    expect(defaultRoute('antigravity', 'auto', on('claude', 'api_key')).credential).toBe('login');
-    expect(defaultRoute('antigravity', 'auto', on('antigravity', 'api_key')).credential).toBe('api_key');
-    expect(defaultRoute('claude', 'auto', on('antigravity', 'credits')).credential).toBe('login');
+  it.each(PERSONA_SETUPS)('is never picked by the preset %s', (setup) => {
+    expect([...agyWays(setup, everyone('claude', 'api_key'))].filter((c) => c !== 'login')).toEqual([]);
+    expect([...agyWays(setup, everyone('antigravity', 'login'))].filter((c) => c !== 'login')).toEqual([]);
+  });
+
+  it('stays where a person chose it', () => {
+    expect(agyWays('balanced', everyone('antigravity', 'api_key'))).toContain('api_key');
   });
 });

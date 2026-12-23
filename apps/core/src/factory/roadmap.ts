@@ -5,7 +5,10 @@ import path from 'node:path';
 import {
   AgentId,
   type AgentModelId,
+  activePersonas,
   type AgentPersona,
+  personaBase,
+  resolvePersona,
   type AutoGenerateRoadmapBody,
   type AutoGenerateRoadmapResponse,
   type BrainstormRequestBody,
@@ -28,6 +31,7 @@ import {
   type UpdateRoadmapItemBody,
 } from '@emberline/protocol';
 import { KeyedMutex } from '../keyed-mutex.js';
+import { chainOf } from './settings.js';
 import { ROUTE_TAG } from '../runs/route.js';
 import { keepRejected, parseAgentFile } from './agent-files.js';
 import type { TicketService } from '../tickets/service.js';
@@ -60,13 +64,13 @@ function defaultRoutingForPersona(
 } {
   if (fSettings) {
     const enabled: AgentId[] = fSettings.enabledProviders?.length ? fSettings.enabledProviders : ['claude'];
-    const route = fSettings.personaRoutes[persona][0]!;
+    const route = chainOf(fSettings, persona)[0]!;
     const preferredAgent: AgentId = enabled.includes(route.agent) ? route.agent : (enabled[0] ?? 'claude');
     const rawModel = route.model;
     const preferredModel = coerceModelForProvider(preferredAgent, rawModel, persona);
     return { preferredAgent, preferredModel };
   }
-  switch (persona) {
+  switch (personaBase(persona)) {
     case 'product_owner':
     case 'architect':
       return { preferredAgent: 'claude', preferredModel: 'fable' };
@@ -82,10 +86,18 @@ function defaultRoutingForPersona(
   }
 }
 
+/** The personas an agent may give an item to, as its JSON example spells them. */
+const personaChoices = (): string =>
+  activePersonas()
+    .filter((p) => p.id !== 'product_owner')
+    .map((p) => p.id)
+    .join('|');
+
 function categoryForPersona(persona: AgentPersona): RoadmapCategory {
-  if (persona === 'ui_ux') return 'ui_ux';
-  if (persona === 'architect' || persona === 'product_owner' || persona === 'dba') return 'architecture';
-  if (persona === 'qa' || persona === 'security') return 'qa_security';
+  const base = personaBase(persona);
+  if (base === 'ui_ux') return 'ui_ux';
+  if (base === 'architect' || base === 'product_owner' || base === 'dba') return 'architecture';
+  if (base === 'qa' || base === 'security') return 'qa_security';
   return 'feature';
 }
 
@@ -127,9 +139,10 @@ export function inferPersonaAndCategoryFromText(text: string): {
 }
 
 function milestoneIndexForPersona(persona: AgentPersona): number {
-  if (persona === 'product_owner' || persona === 'architect') return 0; // M1
-  if (persona === 'coder' || persona === 'dba') return 1; // M2
-  if (persona === 'ui_ux') return 2; // M3
+  const base = personaBase(persona);
+  if (base === 'product_owner' || base === 'architect') return 0; // M1
+  if (base === 'coder' || base === 'dba') return 1; // M2
+  if (base === 'ui_ux') return 2; // M3
   return 3; // M4 (qa / security)
 }
 
@@ -932,6 +945,15 @@ async function readOrInitRoadmapFile(
     }
   }
 
+  // An item given to a persona deleted since belongs to its stand-in.
+  for (const entry of [...stored.milestones.flatMap((m) => m.items), ...(stored.suggestions ?? [])]) {
+    const persona = resolvePersona(entry.persona);
+    if (persona !== entry.persona) {
+      entry.persona = persona;
+      dirty = true;
+    }
+  }
+
   // Purge any legacy pre-seeded static template suggestions so projects start clean/empty until user brainstorms
   if (Array.isArray(stored.suggestions) && stored.suggestions.length > 0) {
     const beforeSugLen = stored.suggestions.length;
@@ -989,7 +1011,7 @@ async function readOrInitRoadmapFile(
             if (existingTitles.has(normTitle)) continue;
             existingTitles.add(normTitle);
             const inferred = inferPersonaAndCategoryFromText(`${rawItem.title} ${rawItem.description ?? ''}`);
-            const persona: AgentPersona = rawItem.persona ?? inferred.persona;
+            const persona: AgentPersona = resolvePersona(rawItem.persona ?? inferred.persona);
             const routing = defaultRoutingForPersona(persona, fSettings);
             targetMs.items.push({
               id: `item-${randomUUID().slice(0, 8)}`,
@@ -1061,7 +1083,7 @@ async function readOrInitRoadmapFile(
       const existingSuggestionTitles = new Set(stored.suggestions.map((s) => s.title.toLowerCase()));
       for (const s of read.data.suggestions) {
         if (existingSuggestionTitles.has(s.title.toLowerCase())) continue;
-        const persona: AgentPersona = s.persona ?? 'coder';
+        const persona: AgentPersona = resolvePersona(s.persona ?? 'coder');
         const routing = defaultRoutingForPersona(persona, fSettings);
         const requestedAgent = s.preferredAgent ?? routing.preferredAgent;
         const validAgent = enabledProviders.includes(requestedAgent)
@@ -1293,7 +1315,7 @@ async function addRoadmapItemUnlocked(
 ): Promise<ProjectRoadmapState> {
   const stored = await readOrInitRoadmapFile(project, ticketService);
   const inferred = inferPersonaAndCategoryFromText(`${input.title} ${input.description ?? ''}`);
-  const persona: AgentPersona = input.persona ?? inferred.persona;
+  const persona: AgentPersona = resolvePersona(input.persona ?? inferred.persona);
   const category: RoadmapCategory = input.category ?? inferred.category;
   const priority = input.priority ?? inferred.priority;
 
@@ -1362,7 +1384,7 @@ async function autoGenerateProjectRoadmapUnlocked(
       focusClause,
       `1. Read \`PROJECT.md\` and inspect the files in \`${project.path}\`.`,
       `2. Write a comprehensive, project-tailored roadmap JSON file to \`${project.path}/.emberline/roadmap-generated.json\` with the exact structure:`,
-      `{"visionSummary": "1-2 sentence executive summary of ${project.name}", "milestones": [{"code": "M1", "title": "...", "description": "...", "items": [{"title": "...", "description": "Detailed implementation spec", "persona": "architect|coder|ui_ux|dba|qa|security", "category": "architecture|feature|ui_ux|performance|qa_security", "priority": 2}]}]}`,
+      `{"visionSummary": "1-2 sentence executive summary of ${project.name}", "milestones": [{"code": "M1", "title": "...", "description": "...", "items": [{"title": "...", "description": "Detailed implementation spec", "persona": "${personaChoices()}", "category": "architecture|feature|ui_ux|performance|qa_security", "priority": 2}]}]}`,
       `3. Include 4 clear milestones (M1..M4) with 2-4 concrete, non-duplicate tasks per milestone tailored strictly to **${project.name}**. Do NOT modify application source files in this run.`,
     ].join('\n');
 
@@ -1626,7 +1648,7 @@ async function runProjectBrainstormUnlocked(
         ? `2. Avoid duplicating already completed/planned roadmap items:\n${existingItemTitles}`
         : `2. Propose new, non-duplicate ideas tailored strictly to this project.`,
       `3. Write 4 to 6 concrete, project-specific suggestions to \`${project.path}/.emberline/brainstorm-suggestions.json\` with the exact JSON format:`,
-      `{"suggestions": [{"title": "...", "rationale": "Why this improves ${project.name}", "implementationPrompt": "Detailed instructions for the specialist agent", "category": "feature|ui_ux|architecture|performance|qa_security", "impact": "high|medium", "effort": "small|medium|large", "persona": "coder|ui_ux|architect|dba|qa|security", "preferredAgent": "claude", "preferredModel": "fable|opus|sonnet", "suggestedMilestoneCode": "M2|M3|M4"}]}`,
+      `{"suggestions": [{"title": "...", "rationale": "Why this improves ${project.name}", "implementationPrompt": "Detailed instructions for the specialist agent", "category": "feature|ui_ux|architecture|performance|qa_security", "impact": "high|medium", "effort": "small|medium|large", "persona": "${personaChoices()}", "preferredAgent": "claude", "preferredModel": "fable|opus|sonnet", "suggestedMilestoneCode": "M2|M3|M4"}]}`,
       `4. IMPORTANT: Every suggestion MUST be 100% relevant to **${project.name}**. Do NOT modify source files or create \`.emberline/new-tickets.json\`—only write \`${project.path}/.emberline/brainstorm-suggestions.json\`.`,
     ].join('\n');
 

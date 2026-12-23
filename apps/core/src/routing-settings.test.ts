@@ -67,7 +67,7 @@ describe('persona routes', () => {
     expect(cfg.personaRoutes.ui_ux).toEqual([{ agent: 'antigravity', model: 'argon', credential: 'login' }]);
     // A stored Anthropic key is used by Claude runs today, so the migrated route keeps it.
     expect(cfg.personaRoutes.coder).toEqual([{ agent: 'claude', model: 'opus', credential: 'api_key' }]);
-    expect(cfg.quotaPolicy).toEqual({ newRuns: 'wait', inFlight: 'wait' });
+    expect(cfg.quotaPolicy).toEqual({ newRuns: 'wait', inFlight: 'wait', failed: 'wait' });
   });
 
   it('turns quotaAutoDowngrade into a second Claude route', () => {
@@ -107,7 +107,7 @@ describe('persona routes', () => {
       { agent: 'antigravity', model: 'argon', credential: 'login' },
       { agent: 'claude', model: 'opus', credential: 'login' },
     ]);
-    expect(saved.quotaPolicy).toEqual({ newRuns: 'wait', inFlight: 'fallback' });
+    expect(saved.quotaPolicy).toEqual({ newRuns: 'wait', inFlight: 'fallback', failed: 'wait' });
   });
 
   it('keeps an Antigravity credits route and a Claude api_key route without a stored key', () => {
@@ -216,9 +216,9 @@ describe('persona routes', () => {
   });
 
   it('reads the quota policy on its own, with defaults', () => {
-    expect(getQuotaPolicy(t.db)).toEqual({ newRuns: 'wait', inFlight: 'wait' });
+    expect(getQuotaPolicy(t.db)).toEqual({ newRuns: 'wait', inFlight: 'wait', failed: 'wait' });
     updateFactorySettings(t.db, { quotaPolicy: { inFlight: 'fallback' } });
-    expect(getQuotaPolicy(t.db)).toEqual({ newRuns: 'wait', inFlight: 'fallback' });
+    expect(getQuotaPolicy(t.db)).toEqual({ newRuns: 'wait', inFlight: 'fallback', failed: 'wait' });
     expect(getQuotaPolicy(t.db)).toEqual(getFactorySettings(t.db).quotaPolicy);
   });
 

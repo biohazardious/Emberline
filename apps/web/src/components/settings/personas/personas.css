@@ -1,0 +1,499 @@
+/* Settings > Agent per persona: the list, and its dialogs. */
+
+.persona-row-main {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  gap: 4px 14px;
+  align-items: center;
+  padding: 14px 0;
+}
+
+.persona-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 48px;
+  height: 32px;
+  padding: 0 6px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--persona) 13%, transparent);
+  color: var(--persona);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  --persona: var(--info);
+}
+
+.persona-mark-product_owner {
+  --persona: var(--ember-2);
+}
+.persona-mark-architect {
+  --persona: var(--violet);
+}
+.persona-mark-ui_ux {
+  --persona: var(--ember-3);
+}
+.persona-mark-dba {
+  --persona: var(--ok);
+}
+.persona-mark-qa {
+  --persona: var(--warn);
+}
+.persona-mark-security {
+  --persona: var(--bad);
+}
+
+.persona-row-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.persona-row-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-md);
+}
+
+.persona-row-hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.persona-row-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.persona-strength {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+  margin-right: 8px;
+}
+
+.persona-strength > span {
+  width: 4px;
+  border-radius: 1px;
+  background: var(--border-strong);
+}
+
+.persona-strength > .on {
+  background: var(--muted);
+}
+
+.persona-strength > :nth-child(1) {
+  height: 6px;
+}
+.persona-strength > :nth-child(2) {
+  height: 8px;
+}
+.persona-strength > :nth-child(3) {
+  height: 10px;
+}
+.persona-strength > :nth-child(4) {
+  height: 12px;
+}
+.persona-strength > :nth-child(5) {
+  height: 14px;
+}
+
+.persona-chain {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.persona-chain > li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.persona-chain-then {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+
+.persona-chain-step {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 5px;
+  min-width: 0;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: var(--text-xs);
+}
+
+.persona-chain-step .provider-mark {
+  margin-right: 1px;
+}
+
+.persona-chain-agent {
+  font-weight: 600;
+}
+
+.persona-chain-model {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.persona-chain-off {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--warn) 50%, var(--border));
+}
+
+.persona-chain-warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--warn);
+}
+
+.persona-chain-warning svg {
+  width: 12px;
+  height: 12px;
+}
+
+.persona-row-details {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.persona-row-model {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.persona-deleted {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.persona-deleted li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 0;
+}
+
+.persona-deleted .btn {
+  margin-left: auto;
+}
+
+.persona-alone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: 14px 0 0;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  font-size: var(--text-sm);
+}
+
+.persona-alone > span {
+  flex: 1 1 240px;
+}
+
+/* --- Dialogs ---------------------------------------------------------------- */
+
+:is(#persona-editor, #persona-setup, #delete-persona) {
+  padding: 20px;
+}
+
+#persona-setup {
+  width: min(760px, calc(100vw - 24px));
+}
+
+.persona-form,
+.persona-wish {
+  display: grid;
+  gap: 16px;
+}
+
+.persona-form-names {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px;
+  gap: 12px;
+}
+
+.persona-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: var(--text-sm);
+}
+
+.persona-field > :is(span, legend, label) {
+  padding: 0;
+  font-weight: 600;
+}
+
+.persona-field legend {
+  margin-bottom: 6px;
+}
+
+.persona-field small {
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+
+.persona-field .segmented {
+  justify-self: start;
+}
+
+.persona-field .segmented button {
+  min-width: 44px;
+}
+
+.persona-instructions {
+  min-height: 130px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.persona-wishes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.persona-wishes button {
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-xs);
+  text-align: left;
+  cursor: pointer;
+}
+
+.persona-wishes button:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.persona-thinking {
+  animation: persona-thinking 1.4s ease-in-out infinite;
+}
+
+@keyframes persona-thinking {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .persona-thinking {
+    animation: none;
+  }
+}
+
+.persona-setups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.persona-setup {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  gap: 4px 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.persona-setup > .muted {
+  grid-column: 1 / -1;
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+
+.persona-setup-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+
+.persona-setup:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.persona-setup[aria-checked='true'] {
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--text);
+}
+
+.persona-setup[aria-checked='true'] .persona-setup-icon {
+  color: var(--text);
+}
+
+.persona-setup:disabled {
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.persona-preview {
+  display: grid;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: var(--text-sm);
+}
+
+.persona-preview h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.persona-preview h3 .muted {
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+
+.persona-preview ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.persona-preview > ul > li {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 4px 16px;
+  align-items: center;
+  padding: 10px 0;
+}
+
+.persona-preview > ul > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.persona-preview li > label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.persona-preview li > .persona-chain {
+  margin: 0;
+}
+
+.persona-preview li > p {
+  grid-column: 2;
+}
+
+.persona-skipped > :not(label) {
+  opacity: 0.45;
+}
+
+.persona-preview-actions {
+  position: sticky;
+  bottom: -20px;
+  align-items: center;
+  margin: 0 -20px -20px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+  background: var(--bg-elevated);
+}
+
+@media (max-width: 640px) {
+  .persona-page .providers-view-actions .icon {
+    display: none;
+  }
+
+  .persona-page .providers-view-actions {
+    gap: 6px;
+  }
+
+  .persona-row-main {
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
+  .persona-row-main .persona-strength {
+    display: none;
+  }
+
+  .persona-row-text {
+    display: contents;
+  }
+
+  .persona-row-name {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+  }
+
+  .persona-row-controls {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .persona-mark {
+    align-self: center;
+  }
+
+  .persona-row-hint,
+  .persona-row-text > .persona-chain {
+    grid-column: 1 / -1;
+  }
+
+  .persona-setups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .persona-preview > ul > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .persona-preview li > p {
+    grid-column: 1;
+  }
+
+  .persona-form-names {
+    grid-template-columns: minmax(0, 1fr) 110px;
+  }
+}

@@ -8,6 +8,9 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 - `EMBERLINE_INSTANCE_NAME` gives an install a short name, such as `Test`, shown beside the logo, on the sign-in page, on a phone's bottom bar and in the browser tab. Two installs on one address no longer sign each other out when one of them has a name.
 - **Home** shows usage: tokens of the last 24 hours and of each of the last 7 days, how fast the model writes, and how much of the 5-hour and weekly limits is used, for each agent. The numbers come from the logs of Claude Code, Antigravity, Codex and models on your own servers. Copilot and Aider report none, and the card says so when they are on.
+- **Settings → Agent per persona** takes personas of your own: give one a name, instructions and a model strength, or start from a copy. The predefined ones can be edited and reset too. Deleting one asks who takes over its open tasks, and it can be restored.
+- **Suggest with AI** picks the agents of all personas from what you have and what you wish for. Like the presets, it shows each change first, and nothing applies until you save.
+- When an agent fails, or is not installed or signed in, the next agent of the persona can go on with the task. The switch is under **Agent per persona** and is off until you turn it on.
 - Antigravity, Codex, Copilot and OpenCode use the live browser like Claude Code does: they open the run's preview, click and type, and their steps show as they happen. Their role's Playwright switch in Settings counts for them too. Aider can't, because it takes no such tools. This needs the new runner image as well.
 - The page of a run that checks the app shows the browser beside its activity: the agent's page as it is now, its latest steps, and whether it is in the browser, thinking, waiting for you, starting the app or at work elsewhere. **Code → Browser** says the same, also for a check that was started somewhere else.
 - A QA check ends with a result. One that passed is Done. One that found problems lists them and offers **Fix the problems**, and one that could not test the app says why.
@@ -18,6 +21,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 - Signing in to Antigravity uses `agy login`, which prints an address and takes the code. An `agy` older than 1.5.28 still opens its own screen.
 - Token counts under **Settings → Usage limits** include the work of Claude's subagents, and a finished run's log is read once instead of at every refresh.
+- **Agent per persona** shows every agent of a persona in the order they take over, and marks one that is not ready. **Presets** replace **Apply preset**: balanced, best quality, save usage, split the work, my own models and add fallbacks. They use only agents that are ready, and never add one that is paid per token as a fallback.
 - The first start asks only for a new admin password. The setup token from the log is gone, and `EMBERLINE_SETUP_TOKEN` no longer does anything. The first visitor chooses the password, so open a new install, and one after `make reset-password`, before the internet can reach it.
 - A run's activity lies on a card, and shows the latest steps while the agent works. After half a minute without a new one it says so. **Changes** lies on cards too, with all its buttons in one row.
 - **Settings → General → Updates** shows which `agy` is installed and whether Google has a newer one.

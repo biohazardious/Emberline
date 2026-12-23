@@ -1,6 +1,7 @@
 /** API contracts: autonomous factory orchestrator & agent self-task creation (Factory F6). */
 import { z } from 'zod';
-import { AgentPersona, PermissionMode } from './projects.js';
+import { AgentPersona } from './personas.js';
+import { PermissionMode } from './projects.js';
 import { AgentId, AgentModelId, Run } from './runs.js';
 import { Ticket, TicketPriority } from './tickets.js';
 

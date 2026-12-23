@@ -7,7 +7,6 @@ import {
   type Route,
   type SkillPluginEntry,
 } from '@emberline/protocol';
-import { PERSONA_LIST } from '../PersonaBadge';
 
 export interface McpDraft {
   mcpServers: McpServerEntry[];
@@ -41,7 +40,7 @@ function sameStringSet(a: readonly string[], b: readonly string[]): boolean {
   return true;
 }
 
-function sameRouteChain(a: readonly Route[], b: readonly Route[]): boolean {
+export function sameRouteChain(a: readonly Route[], b: readonly Route[]): boolean {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i += 1) {
     const stepA = a[i];
@@ -54,11 +53,9 @@ function sameRouteChain(a: readonly Route[], b: readonly Route[]): boolean {
   return true;
 }
 
+/** Whether the draft `a` changes nothing; a persona it does not name (added since) is as saved. */
 export function samePersonaRoutes(a: PersonaRouteMap, b: PersonaRouteMap): boolean {
-  for (const meta of PERSONA_LIST) {
-    if (!sameRouteChain(a[meta.id] ?? [], b[meta.id] ?? [])) return false;
-  }
-  return true;
+  return Object.entries(a).every(([id, chain]) => sameRouteChain(chain, b[id] ?? []));
 }
 
 function sameStringRecord(a: Record<string, string>, b: Record<string, string>): boolean {

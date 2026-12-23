@@ -1,10 +1,10 @@
 /** API contracts: unified factory settings, theme, code explorer, checkpoints & browser (F7-F11). */
 import { z } from 'zod';
 import { CommitIdentity, DEFAULT_COMMIT_IDENTITY } from './commit-identity.js';
-import { AgentPersona } from './projects.js';
+import { AgentPersona, Persona } from './personas.js';
 import { TerminalInfo } from './terminals.js';
 import { AgentId } from './runs.js';
-import { PersonaRouteMap, QuotaPolicy } from './routing.js';
+import { PersonaRouteMap, QuotaPolicy, QuotaPolicyPatch } from './routing.js';
 import { DEFAULT_LANGUAGE, Language } from '../i18n/translate.js';
 
 export const ThemeMode = z.enum(['dark', 'light']);
@@ -229,7 +229,9 @@ export const FactorySettings = z.object({
   antigravityTermsAcknowledged: z.boolean().default(false),
   /** Per persona: the route to use first and the fallbacks after it. */
   personaRoutes: PersonaRouteMap,
-  quotaPolicy: QuotaPolicy.default({ newRuns: 'wait', inFlight: 'wait' }),
+  /** Every persona, deleted ones too; changed through `/api/personas`. */
+  personas: z.array(Persona).default([]),
+  quotaPolicy: QuotaPolicy.default({ newRuns: 'wait', inFlight: 'wait', failed: 'wait' }),
   autoPickupReady: z.boolean().default(true),
   autoPickupBacklog: z.boolean().default(false),
   mergeWhenChecksPass: z.boolean().default(true),
@@ -292,8 +294,8 @@ export const UpdateFactorySettingsBody = z
     defaultAgent: AgentId,
     enabledProviders: z.array(AgentId).min(1),
     antigravityTermsAcknowledged: z.boolean(),
-    personaRoutes: PersonaRouteMap.partial(),
-    quotaPolicy: QuotaPolicy.partial(),
+    personaRoutes: PersonaRouteMap,
+    quotaPolicy: QuotaPolicyPatch,
     autoPickupReady: z.boolean(),
     autoPickupBacklog: z.boolean(),
     mergeWhenChecksPass: z.boolean(),

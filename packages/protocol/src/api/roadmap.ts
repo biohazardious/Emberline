@@ -1,6 +1,6 @@
 /** API contracts: Interactive Roadmap, Milestones & AI Brainstorming Studio. */
 import { z } from 'zod';
-import { AgentPersona } from './projects.js';
+import { AgentPersona } from './personas.js';
 import { AgentId, AgentModelId, Run } from './runs.js';
 import { Ticket, TicketPriority } from './tickets.js';
 

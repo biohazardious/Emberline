@@ -10,7 +10,7 @@ import {
   waitingTitle,
 } from '../ticketDeps';
 import { PRIORITY_LABELS } from '../boardFilter';
-import { PERSONA_BY_ID } from './PersonaBadge';
+import { personaMeta } from './PersonaBadge';
 import { StatusLabel } from './RunStatus';
 import './board/board.css';
 import { t } from '../i18n';
@@ -124,7 +124,7 @@ export function TicketCard({
           )}
           <span className="card-key mono">{ticket.key}</span>
           {ticket.persona !== 'coder' && (
-            <span className="card-persona">{PERSONA_BY_ID[ticket.persona].label}</span>
+            <span className="card-persona">{personaMeta(ticket.persona).label}</span>
           )}
           {/* Normal is what a task is; only the others are worth a word. */}
           {ticket.priority !== 1 && <span className="card-prio">{PRIORITY_LABELS[ticket.priority]}</span>}

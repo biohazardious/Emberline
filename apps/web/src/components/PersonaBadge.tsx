@@ -1,4 +1,11 @@
-import type { AgentPersona } from '@emberline/protocol';
+import {
+  activePersonas,
+  type AgentPersona,
+  allPersonas,
+  BUILTIN_PERSONAS,
+  findPersona,
+  type Persona,
+} from '@emberline/protocol';
 import { t } from '../i18n';
 
 export interface PersonaMeta {
@@ -8,54 +15,80 @@ export interface PersonaMeta {
   hint: string;
 }
 
-export const PERSONA_LIST: readonly PersonaMeta[] = [
+/** The predefined personas in the language of the interface; an edited text shows as it was written. */
+const PREDEFINED: readonly PersonaMeta[] = [
   {
     id: 'coder',
     label: t('Coder'),
     shortLabel: 'DEV',
-    hint: t('Full-Stack Software Engineer — implements features and fixes bugs with tests'),
+    hint: t('Implements features and fixes bugs with tests'),
   },
   {
     id: 'product_owner',
     label: t('Product Owner'),
     shortLabel: 'PO',
-    hint: t('Product Owner — refines PROJECT.md, user stories, and acceptance criteria'),
+    hint: t('Refines PROJECT.md, user stories, and acceptance criteria'),
   },
   {
     id: 'architect',
     label: t('Architect'),
     shortLabel: 'ARCH',
-    hint: t('System Architect — designs module boundaries, contracts, and repo structure'),
+    hint: t('Designs module boundaries, contracts, and repo structure'),
   },
   {
     id: 'ui_ux',
     label: 'UI/UX',
     shortLabel: 'UI/UX',
-    hint: t('UI/UX Engineer — polishes layout, design system, accessibility, and interactions'),
+    hint: t('Polishes layout, design system, accessibility, and interactions'),
   },
   {
     id: 'dba',
     label: 'DBA',
     shortLabel: 'DBA',
-    hint: t('Database Architect — designs schemas, migrations, indexes, and queries'),
+    hint: t('Designs schemas, migrations, indexes, and queries'),
   },
   {
     id: 'qa',
     label: 'QA',
     shortLabel: 'QA',
-    hint: t('QA & Test Engineer — writes unit/integration/E2E tests and verifies edge cases'),
+    hint: t('Writes unit/integration/E2E tests and verifies edge cases'),
   },
   {
     id: 'security',
     label: t('Security'),
     shortLabel: 'SEC',
-    hint: t('Security Engineer — audits auth, input validation, permissions, and secrets'),
+    hint: t('Audits auth, input validation, permissions, and secrets'),
   },
 ];
 
-export const PERSONA_BY_ID: Record<AgentPersona, PersonaMeta> = Object.fromEntries(
-  PERSONA_LIST.map((p) => [p.id, p]),
-) as Record<AgentPersona, PersonaMeta>;
+const PREDEFINED_BY_ID = new Map(PREDEFINED.map((p) => [p.id, p]));
+
+function metaOf(persona: Persona): PersonaMeta {
+  const { id, label, shortLabel, hint } = persona;
+  const shipped = persona.builtIn ? BUILTIN_PERSONAS[persona.basedOn] : undefined;
+  const translated = PREDEFINED_BY_ID.get(id);
+  return {
+    id,
+    label: translated && label === shipped?.label ? translated.label : label,
+    shortLabel,
+    hint: translated && hint === shipped?.hint ? translated.hint : hint,
+  };
+}
+
+/** The personas new work can be given to, as people read them. */
+export const personaList = (): PersonaMeta[] => activePersonas().map(metaOf);
+
+/** Deleted personas, for the place that brings them back. */
+export const deletedPersonas = (): PersonaMeta[] =>
+  allPersonas()
+    .filter((p) => p.removed)
+    .map(metaOf);
+
+/** One persona as people read it, a deleted one too; an id nobody knows shows as itself. */
+export function personaMeta(id: AgentPersona): PersonaMeta {
+  const persona = findPersona(id);
+  return persona ? metaOf(persona) : { id, label: id, shortLabel: id.slice(0, 4).toUpperCase(), hint: '' };
+}
 
 export function PersonaBadge({
   persona,
@@ -64,8 +97,7 @@ export function PersonaBadge({
   persona: AgentPersona | undefined;
   showFull?: boolean;
 }) {
-  const id = persona ?? 'coder';
-  const meta = PERSONA_BY_ID[id] ?? PERSONA_BY_ID.coder;
+  const meta = personaMeta(persona ?? 'coder');
   return (
     <span className={`badge persona-badge persona-${meta.id} mono`} title={meta.hint}>
       {showFull ? meta.label : meta.shortLabel}
@@ -84,7 +116,7 @@ export function PersonaPicker({
 }) {
   return (
     <div className="segmented segmented-wrap" role="radiogroup" aria-label={t('Agent Persona')}>
-      {PERSONA_LIST.map((p) => (
+      {personaList().map((p) => (
         <button
           key={p.id}
           type="button"

@@ -1,6 +1,6 @@
 /** API contracts: project status, worktree sync & interactive demo (Factory F5). */
 import { z } from 'zod';
-import { AgentPersona } from './projects.js';
+import { AgentPersona } from './personas.js';
 import { RunState } from './runs.js';
 
 /** A recorded demo build of one target (project settings `demoBuilds`, by target id). */

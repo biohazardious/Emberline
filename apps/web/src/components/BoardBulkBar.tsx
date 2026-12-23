@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 import { api, errorMessage } from '../api';
 import type { BoardSelection } from '../boardSelection';
 import { PRIORITY_LABELS } from '../boardFilter';
-import { PERSONA_LIST } from './PersonaBadge';
+import { personaList } from './PersonaBadge';
 import { t, tServer, tx } from '../i18n';
 
 interface Props {
@@ -125,14 +125,16 @@ export function BoardBulkBar({ projectId, columns, selection, onApplied, onExit 
             value=""
             disabled={disabled}
             onChange={(e) => {
-              const persona: AgentPersona | undefined = PERSONA_LIST.find((p) => p.id === e.target.value)?.id;
+              const persona: AgentPersona | undefined = personaList().find(
+                (p) => p.id === e.target.value,
+              )?.id;
               if (persona) void apply({ action: 'persona', ids, persona });
             }}
           >
             <option value="" disabled>
               {t('Assign…')}
             </option>
-            {PERSONA_LIST.map((p) => (
+            {personaList().map((p) => (
               <option key={p.id} value={p.id}>
                 {p.label}
               </option>

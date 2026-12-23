@@ -1,6 +1,7 @@
 /** API contracts: quota-aware routing (fallback chains, lanes, policy). */
 import { z } from 'zod';
 import { BUILTIN_MODELS } from './model-catalog.js';
+import { AgentPersona } from './personas.js';
 import { ENDPOINT_LANE, parseLocalModel } from './model-endpoints.js';
 import { AgentId, AgentModelId } from './runs.js';
 
@@ -26,23 +27,23 @@ export type Route = z.infer<typeof Route>;
 export const QuotaPolicyChoice = z.enum(['wait', 'fallback']);
 export type QuotaPolicyChoice = z.infer<typeof QuotaPolicyChoice>;
 
-/** What happens when a lane's quota runs out: wait for its reset, or move to the next route. */
+/** When the next route takes over: at a lane's usage limit (else its reset is waited for), or on a failure. */
 export const QuotaPolicy = z.object({
   newRuns: QuotaPolicyChoice.default('wait'),
   inFlight: QuotaPolicyChoice.default('wait'),
+  /** An agent that is not installed or signed in, or that stopped with an error (`wait`: for a person). */
+  failed: QuotaPolicyChoice.default('wait'),
 });
 export type QuotaPolicy = z.infer<typeof QuotaPolicy>;
 
+/** A change to the policy: without defaults, so a choice that is not named stays as it is. */
+export const QuotaPolicyPatch = z
+  .object({ newRuns: QuotaPolicyChoice, inFlight: QuotaPolicyChoice, failed: QuotaPolicyChoice })
+  .partial();
+
 const Chain = z.array(Route).min(1).max(MAX_ROUTES);
-export const PersonaRouteMap = z.object({
-  product_owner: Chain,
-  architect: Chain,
-  ui_ux: Chain,
-  coder: Chain,
-  dba: Chain,
-  qa: Chain,
-  security: Chain,
-});
+/** Per persona id: the route to use first and the fallbacks after it. */
+export const PersonaRouteMap = z.record(AgentPersona, Chain);
 export type PersonaRouteMap = z.infer<typeof PersonaRouteMap>;
 
 export type ResumeMode = 'session' | 'continue_latest' | 'fresh';

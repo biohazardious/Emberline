@@ -1,6 +1,6 @@
 /** API contracts: one action applied to several tickets of a board at once. */
 import { z } from 'zod';
-import { AgentPersona } from './projects.js';
+import { AgentPersona } from './personas.js';
 import { Ticket, TicketPriority, TicketStatus } from './tickets.js';
 
 /** Most tickets one bulk request may name; the board's selection stops at the same number. */

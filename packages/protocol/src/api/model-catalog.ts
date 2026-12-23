@@ -4,7 +4,8 @@
  * here read both, so a model the CLI added last week is selectable without a release.
  */
 import { isLocalModel } from './model-endpoints.js';
-import { PERSONA_CAPABILITY_TARGETS, PROVIDER_REGISTRY } from './provider-registry.js';
+import { personaStrength } from './personas.js';
+import { PROVIDER_REGISTRY } from './provider-registry.js';
 import type { ModelRank, ProviderModelInfo } from './provider-registry.js';
 import type { AgentId, AgentModelId, ModelCapabilityTier } from './runs.js';
 
@@ -302,26 +303,19 @@ export function selectProviderModelByRank(agent: AgentId, targetRank: number): s
 export function selectProviderModelByTier(
   agent: AgentId,
   tier: ModelCapabilityTier,
-  persona?: keyof typeof PERSONA_CAPABILITY_TARGETS,
+  persona?: string,
 ): string {
   const models = rankedModels(agent);
   const tierMatches = models.filter((m) => m.tier === tier);
   if (tierMatches.length > 0) {
     if (tier === 'high' && persona) {
-      const targetRank = PERSONA_CAPABILITY_TARGETS[persona]?.recommendedRank ?? 4;
+      const targetRank = personaStrength(persona);
       const exact = tierMatches.find((m) => m.rank === targetRank);
       if (exact) return exact.id;
     }
     return tierMatches[0]!.id;
   }
-  const fallbackRank =
-    tier === 'high'
-      ? persona
-        ? PERSONA_CAPABILITY_TARGETS[persona].recommendedRank
-        : 4
-      : tier === 'medium'
-        ? 3
-        : 2;
+  const fallbackRank = tier === 'high' ? personaStrength(persona) : tier === 'medium' ? 3 : 2;
   return selectProviderModelByRank(agent, fallbackRank);
 }
 
@@ -332,7 +326,7 @@ export function selectProviderModelByTier(
 export function coerceModelForProvider(
   agent: AgentId,
   currentModel: AgentModelId,
-  persona?: keyof typeof PERSONA_CAPABILITY_TARGETS,
+  persona?: string,
 ): AgentModelId {
   if (currentModel === 'auto') return 'auto';
   if (isModelValidForProvider(agent, currentModel)) return currentModel;
@@ -341,6 +335,6 @@ export function coerceModelForProvider(
   if (isLocalModel(currentModel)) return currentModel;
   // Find the rank of currentModel in whichever provider it came from, or use the persona's recommended rank
   const priorInfo = getModelInfoForProvider(agent, currentModel);
-  const targetRank = priorInfo?.rank ?? (persona ? PERSONA_CAPABILITY_TARGETS[persona].recommendedRank : 4);
+  const targetRank = priorInfo?.rank ?? personaStrength(persona);
   return selectProviderModelByRank(agent, targetRank);
 }

@@ -5,7 +5,7 @@ import { PRIORITY_LABELS } from '../../boardFilter';
 import type { Plan } from '../../hooks/usePlan';
 import { PLAN_STATUS_LABELS } from '../../planFilter';
 import { runPath, taskPath } from '../../projectPaths';
-import { PERSONA_BY_ID } from '../PersonaBadge';
+import { personaMeta } from '../PersonaBadge';
 import { StatusMark } from '../RunStatus';
 import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
 import { AgentChoice, agentChoiceText } from './AgentChoice';
@@ -30,7 +30,7 @@ export function PlanItemRow({
   const busy = plan.busy !== undefined;
   const done = item.status === 'done';
   const details = [
-    PERSONA_BY_ID[item.persona].label,
+    personaMeta(item.persona).label,
     agentChoiceText(item.preferredAgent, item.preferredModel),
     ...(item.priority === 1 ? [] : [t('{priority} priority', { priority: PRIORITY_LABELS[item.priority] })]),
   ].join(', ');

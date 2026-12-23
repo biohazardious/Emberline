@@ -12,7 +12,7 @@ import { addAnswerFiles, answerProblems, type AnswerProblem } from '../../answer
 import { api, errorMessage } from '../../api';
 import { useApi } from '../../hooks/useApi';
 import { loadTaskDraft, saveTaskDraft, type TaskPreset } from '../../newTask';
-import { PERSONA_BY_ID } from '../PersonaBadge';
+import { personaMeta } from '../PersonaBadge';
 import { Disclosure } from '../ui/Disclosure';
 import { Modal } from '../ui/Modal';
 import { MoreMenu } from '../ui/MoreMenu';
@@ -144,7 +144,7 @@ export function NewTask({
   const summary = [
     route && agentName(route.agent),
     route && route.model !== 'auto' && modelLabel(route.agent, route.model),
-    PERSONA_BY_ID[persona].label,
+    personaMeta(persona).label,
   ].filter(Boolean);
 
   return (
@@ -225,7 +225,7 @@ export function NewTask({
               items={templates.data!.map((t) => ({
                 id: t.id,
                 label: t.label,
-                description: PERSONA_BY_ID[t.persona].label,
+                description: personaMeta(t.persona).label,
                 onSelect: () => {
                   setText(text.trim() ? `${text.trimEnd()}\n\n${t.promptTemplate}` : t.promptTemplate);
                   change({ persona: t.persona, permissionMode: t.permissionMode });

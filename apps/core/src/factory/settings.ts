@@ -5,6 +5,7 @@ import {
   AgentId,
   AgentModelId,
   type AgentPersona,
+  type BuiltinPersona,
   coerceModelForProvider,
   CommitIdentity,
   DEFAULT_COMMIT_IDENTITY,
@@ -18,6 +19,7 @@ import {
   keyIsDefault,
   MAX_ROUTES,
   type McpServerEntry,
+  type Persona,
   PROJECT_GATE_KEYS,
   PROVIDER_REGISTRY,
   PROVIDER_RUNTIME,
@@ -34,6 +36,7 @@ import { withLocalModel } from '../endpoints/local-only.js';
 import { localRoute } from '../endpoints/store.js';
 import { HttpError } from '../errors.js';
 import { readProjectSettings } from '../db/project-settings.js';
+import { readPersonas } from './personas.js';
 
 // --- F7 & F10: Unified Factory Settings & Multi-Provider Routing ------------
 
@@ -86,7 +89,7 @@ const PROVIDER_KEY_ACCESS: Record<AgentId, readonly ('anthropic' | 'openai' | 'g
   opencode: [],
 };
 
-export const DEFAULT_PERSONA_MODELS: Record<AgentPersona, AgentModelId> = {
+export const DEFAULT_PERSONA_MODELS: Record<BuiltinPersona, AgentModelId> = {
   product_owner: 'fable',
   architect: 'fable',
   ui_ux: 'opus',
@@ -96,15 +99,10 @@ export const DEFAULT_PERSONA_MODELS: Record<AgentPersona, AgentModelId> = {
   security: 'opus',
 };
 
-const ALL_PERSONA_KEYS: readonly AgentPersona[] = [
-  'product_owner',
-  'architect',
-  'ui_ux',
-  'coder',
-  'dba',
-  'qa',
-  'security',
-];
+/** The Claude model a persona starts on when nobody chose one. */
+const defaultModelOf = (persona: Pick<Persona, 'id' | 'strength'>): AgentModelId =>
+  DEFAULT_PERSONA_MODELS[persona.id as BuiltinPersona] ??
+  selectProviderModelByRank('claude', persona.strength);
 
 /** Keeps a chain usable: enabled providers only, valid model and credential, no duplicates, at most MAX_ROUTES. */
 function normalizeChain(
@@ -152,13 +150,13 @@ function defaultCredential(agent: AgentId, keys: StoredProviderKeys): Credential
 
 /** 0.1.x stored one agent + model per persona (and a Claude auto-downgrade switch). */
 function legacyChain(
-  persona: AgentPersona,
+  persona: Persona,
   raw: StoredFactorySettings,
   keys: StoredProviderKeys,
   defaultAgent: AgentId,
 ): StoredRoute[] {
-  const agent = raw.personaAgents?.[persona] ?? defaultAgent;
-  const model = raw.personaModels?.[persona] ?? DEFAULT_PERSONA_MODELS[persona];
+  const agent = raw.personaAgents?.[persona.id] ?? defaultAgent;
+  const model = raw.personaModels?.[persona.id] ?? defaultModelOf(persona);
   const credential: Credential = PROVIDER_RUNTIME[agent] ? defaultCredential(agent, keys) : 'login';
   const chain: StoredRoute[] = [{ agent, model, credential }];
   if ((raw.quotaAutoDowngrade ?? true) && agent === 'claude' && (model === 'fable' || model === 'opus')) {
@@ -384,7 +382,11 @@ export const ANTIGRAVITY_TERMS_NOTE =
   'Google does not support using an Antigravity consumer login inside third-party tools and has suspended accounts for it. Acknowledge this risk in Settings before enabling Antigravity.';
 
 function quotaPolicyOf(raw: StoredFactorySettings): QuotaPolicy {
-  return { newRuns: raw.quotaPolicy?.newRuns ?? 'wait', inFlight: raw.quotaPolicy?.inFlight ?? 'wait' };
+  return {
+    newRuns: raw.quotaPolicy?.newRuns ?? 'wait',
+    inFlight: raw.quotaPolicy?.inFlight ?? 'wait',
+    failed: raw.quotaPolicy?.failed ?? 'wait',
+  };
 }
 
 /** The stored commit identity, or the default when none (or one that no longer validates) is stored. */
@@ -439,15 +441,16 @@ export function getFactorySettings(db: Db): FactorySettings {
       ? storedDefault.data
       : (enabledProviders[0] ?? 'claude');
 
-  const personaRoutes = {} as Record<AgentPersona, Route[]>;
-  for (const p of ALL_PERSONA_KEYS) {
+  const personas = readPersonas(db);
+  const personaRoutes: Record<AgentPersona, Route[]> = {};
+  for (const p of personas) {
     const fallback: Route = {
       agent: defaultAgent,
-      model: coerceModelForProvider(defaultAgent, DEFAULT_PERSONA_MODELS[p], p),
+      model: coerceModelForProvider(defaultAgent, defaultModelOf(p), p.id),
       credential: defaultCredential(defaultAgent, keys),
     };
-    const stored = raw.personaRoutes?.[p] ?? legacyChain(p, raw, keys, defaultAgent);
-    personaRoutes[p] = normalizeChain(stored, p, enabledSet, fallback);
+    const stored = raw.personaRoutes?.[p.id] ?? legacyChain(p, raw, keys, defaultAgent);
+    personaRoutes[p.id] = normalizeChain(stored, p.id, enabledSet, fallback);
   }
 
   const storedMcpList = Array.isArray(raw.mcpServers) ? raw.mcpServers : [];
@@ -489,6 +492,7 @@ export function getFactorySettings(db: Db): FactorySettings {
     enabledProviders,
     antigravityTermsAcknowledged: raw.antigravityTermsAcknowledged ?? false,
     personaRoutes,
+    personas,
     quotaPolicy: quotaPolicyOf(raw),
     autoPickupReady: raw.autoPickupReady ?? true,
     autoPickupBacklog: raw.autoPickupBacklog ?? false,
@@ -576,13 +580,12 @@ export function refuseUnknownRunModel(
   }
   if ((Object.keys(PROVIDER_REGISTRY) as AgentId[]).some((a) => isModelValidForProvider(a, model))) return;
   const routes = getFactorySettings(db).personaRoutes;
-  const persona = (
-    typeof body.persona === 'string' && body.persona in routes ? body.persona : 'coder'
-  ) as keyof typeof routes;
-  throw unknownModel(routes[persona][0]?.agent ?? 'claude', model);
+  const persona = typeof body.persona === 'string' && body.persona in routes ? body.persona : 'coder';
+  throw unknownModel(routes[persona]?.[0]?.agent ?? 'claude', model);
 }
 
 export function updateFactorySettings(db: Db, input: UpdateFactorySettingsBody): FactorySettings {
+  readPersonas(db); // the body may name an added persona
   const body = UpdateFactorySettingsBody.parse(input);
   refuseUnknownRouteModels(body.personaRoutes);
   const current = getFactorySettings(db);
@@ -619,15 +622,16 @@ export function updateFactorySettings(db: Db, input: UpdateFactorySettingsBody):
   // Picking another default agent moves the personas that followed the old one, not those set to a third.
   if (body.defaultAgent === nextDefaultAgent && nextDefaultAgent !== current.defaultAgent) {
     const keys = readProviderKeys(db);
-    for (const p of ALL_PERSONA_KEYS) {
-      if (nextRoutes[p][0]?.agent !== current.defaultAgent) continue;
-      nextRoutes[p] = [
+    for (const p of current.personas) {
+      const chain = nextRoutes[p.id] ?? [];
+      if (chain[0]?.agent !== current.defaultAgent) continue;
+      nextRoutes[p.id] = [
         {
           agent: nextDefaultAgent,
-          model: coerceModelForProvider(nextDefaultAgent, DEFAULT_PERSONA_MODELS[p], p),
+          model: coerceModelForProvider(nextDefaultAgent, defaultModelOf(p), p.id),
           credential: defaultCredential(nextDefaultAgent, keys),
         },
-        ...nextRoutes[p].slice(1).filter((route) => route.agent !== nextDefaultAgent),
+        ...chain.slice(1).filter((route) => route.agent !== nextDefaultAgent),
       ];
     }
   }
@@ -680,6 +684,14 @@ export function updateFactorySettings(db: Db, input: UpdateFactorySettingsBody):
   return getFactorySettings(db);
 }
 
+const personaOf = (settings: Pick<FactorySettings, 'personas'>, id: AgentPersona) =>
+  settings.personas.find((p) => p.id === id) ?? { id: 'coder', strength: 4 };
+
+/** A persona's chain; `coder`'s for one that is not there (any more). Never empty. */
+export function chainOf(settings: Pick<FactorySettings, 'personaRoutes'>, persona: AgentPersona): Route[] {
+  return settings.personaRoutes[persona] ?? settings.personaRoutes.coder ?? [];
+}
+
 /** The chain a new run follows: an explicit/tagged route first, then the persona's chain. */
 export function resolveRunRoutes(
   db: Db,
@@ -687,7 +699,7 @@ export function resolveRunRoutes(
   preferred?: { agent?: string; model?: string },
 ): Route[] {
   const cfg = getFactorySettings(db);
-  const chain = cfg.personaRoutes[persona];
+  const chain = chainOf(cfg, persona);
   const enabled = new Set<string>(cfg.enabledProviders);
   const keys = readProviderKeys(db);
   const tagged = AgentId.safeParse(preferred?.agent);
@@ -701,7 +713,7 @@ export function resolveRunRoutes(
     const explicitModel = preferredModel;
     const sameAgent = chain.find((r) => r.agent === tagged.data && r.model !== 'auto');
     const personaModel =
-      chain[0] && chain[0].model !== 'auto' ? chain[0].model : DEFAULT_PERSONA_MODELS[persona];
+      chain[0] && chain[0].model !== 'auto' ? chain[0].model : defaultModelOf(personaOf(cfg, persona));
     head = {
       agent: tagged.data,
       model:
@@ -762,10 +774,11 @@ export function getProviderEnvFromSettings(
 
 /** The model a run of `agent` gets when none was recorded: the persona's own, in the agent's terms. */
 export function personaModelFor(db: Db, persona: AgentPersona, agent: AgentId): AgentModelId {
-  const model = getFactorySettings(db).personaRoutes[persona][0]?.model;
+  const cfg = getFactorySettings(db);
+  const model = chainOf(cfg, persona)[0]?.model;
   return coerceModelForProvider(
     agent,
-    model && model !== 'auto' ? model : DEFAULT_PERSONA_MODELS[persona],
+    model && model !== 'auto' ? model : defaultModelOf(personaOf(cfg, persona)),
     persona,
   );
 }

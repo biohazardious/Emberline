@@ -3,10 +3,12 @@ import {
   type AgentPersona,
   offeredModels,
   MAX_ROUTES,
-  PERSONA_CAPABILITY_TARGETS,
+  personaStrength,
   PROVIDER_REGISTRY,
   PROVIDER_RUNTIME,
+  type ReadyAgent,
   type Route,
+  withFallbacks,
 } from '@emberline/protocol';
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import { onOwnServer } from '../localModels';
@@ -24,6 +26,7 @@ export function RouteChainEditor({
   value,
   onChange,
   enabledProviders,
+  readyAgents = [],
   keyConfigured,
 }: {
   /** Decides what the Auto model aims for. */
@@ -31,6 +34,8 @@ export function RouteChainEditor({
   value: Route[];
   onChange: (next: Route[]) => void;
   enabledProviders: AgentId[];
+  /** A new fallback is on the first of these that is not in the chain yet. */
+  readyAgents?: readonly ReadyAgent[];
   keyConfigured: Partial<Record<AgentId, boolean>>;
 }) {
   const set = (index: number, patch: Partial<Route>) => {
@@ -89,7 +94,7 @@ export function RouteChainEditor({
               ))}
               <option value="auto">
                 {t('Automatic, strength {recommendedRank} of 5', {
-                  recommendedRank: PERSONA_CAPABILITY_TARGETS[persona].recommendedRank,
+                  recommendedRank: personaStrength(persona),
                 })}
               </option>
               {route.model !== 'auto' && !models.some((m) => m.id === route.model) && (
@@ -161,6 +166,8 @@ export function RouteChainEditor({
             type="button"
             className="btn btn-ghost btn-sm"
             onClick={() => {
+              const longer = withFallbacks(value, readyAgents, personaStrength(persona));
+              if (longer[value.length]) return onChange(longer.slice(0, value.length + 1));
               const agent = enabledProviders[0] ?? 'claude';
               onChange([
                 ...value,

@@ -11,7 +11,7 @@ import {
   RoadmapCategory,
 } from './roadmap.js';
 import { AgentCreateTicketsPayload } from './orchestrator.js';
-import { AgentPersona } from './projects.js';
+import { AgentPersona } from './personas.js';
 import { AgentId, AgentModelId } from './runs.js';
 import { TicketPriority } from './tickets.js';
 

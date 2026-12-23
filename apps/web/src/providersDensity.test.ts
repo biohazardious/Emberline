@@ -277,8 +277,8 @@ describe('AC-6.5 Providers tab density budget (at most 50% of 0.9.3 words)', () 
       'components/settings/providers/ProviderRow.tsx',
       'components/settings/providers/ProviderRowDetails.tsx',
       'components/settings/RoutingSection.tsx',
-      'components/settings/providers/PersonaRouteRow.tsx',
-      'components/settings/providers/PresetMenu.tsx',
+      'components/settings/personas/PersonaRow.tsx',
+      'components/settings/personas/SetupDialog.tsx',
       'components/SdkToolchainPanel.tsx',
       'components/RouteChainEditor.tsx',
     ];

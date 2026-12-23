@@ -324,6 +324,8 @@ and its old address redirects.
 - **QA & Test Engineer (`qa`):** Owns unit, integration, and E2E test suites and regression verification.
 - **Security Engineer (`security`):** Audits authentication, input validation, permissions, and dependency safety.
 
+These seven are predefined. A person can edit them and put them back, and add personas of their own; an added one works like the predefined persona it is based on wherever the order of tasks, review rules or commit types depend on the role. A deleted persona stays on record with a stand-in: open tasks move to the stand-in, finished ones keep the name, and it can be restored. `coder` and `product_owner` cannot be deleted, because Emberline gives them work itself.
+
 ---
 
 ## 6. Milestones & Delivery Checklist
@@ -434,9 +436,11 @@ and its old address redirects.
       status, the CLI version, an on/off switch and at most one next-step button (Install → Sign in → none when ready).
       Expanding a row shows what the 0.9.3 card showed: description, terms and risk, sign-in and the `make …-login`
       command, the API key field, CLI maintenance (update, run in a terminal, uninstall) and the model list.
-      2. **Routing**: one row per persona with its first route (provider, model, credential), the number of fallbacks
-      and the capability rank; expanding a row opens the route chain editor and the tier quick-match. The five presets
-      are one **Apply preset** menu; the two quota-policy selects sit above the rows with their explanation in a `HelpHint`.
+      2. **Routing** (**Agent per persona**): one row per persona with its whole route chain, an agent that cannot start
+      marked, and the strength of its first model; expanding a row opens the route chain editor, and its menu edits,
+      duplicates, resets or deletes the persona. **Presets** and **Suggest with AI** show what they would change, row by
+      row, and only fill the draft. Two switches below say when the next agent of a chain takes over: at a usage limit,
+      and when an agent fails or is not ready.
       3. **SDKs**: the project SDK toolchain list.
 
       A sticky `SaveBar` appears when the draft differs from the saved settings, with **Discard** and **Save**; the

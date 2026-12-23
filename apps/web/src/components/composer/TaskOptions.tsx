@@ -9,7 +9,7 @@ import {
 import { useApi } from '../../hooks/useApi';
 import { modelAfterAgentChange } from '../../runFormModel';
 import { modeHint, MODES } from '../PermissionModePicker';
-import { PERSONA_BY_ID, PERSONA_LIST } from '../PersonaBadge';
+import { personaList, personaMeta } from '../PersonaBadge';
 import { Switch } from '../ui/Switch';
 import { agentName } from './StartNotice';
 import { t } from '../../i18n';
@@ -78,14 +78,14 @@ export function TaskOptions({
         </select>
       </label>
       {!value.plan && (
-        <label title={PERSONA_BY_ID[value.persona].hint}>
+        <label title={personaMeta(value.persona).hint}>
           {t('Persona')}
           <select
             className="input"
             value={value.persona}
             onChange={(e) => onChange({ persona: e.target.value as AgentPersona })}
           >
-            {PERSONA_LIST.map((p) => (
+            {personaList().map((p) => (
               <option key={p.id} value={p.id}>
                 {p.label}
               </option>

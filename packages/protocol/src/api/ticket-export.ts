@@ -1,6 +1,6 @@
 /** API contracts: board export (`GET /api/projects/:projectId/tickets/export`). */
 import { z } from 'zod';
-import { AgentPersona } from './projects.js';
+import { AgentPersona } from './personas.js';
 import { TicketPriority, TicketStatus } from './tickets.js';
 
 export const TicketExportFormat = z.enum(['csv', 'json']);

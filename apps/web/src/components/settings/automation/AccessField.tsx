@@ -1,13 +1,17 @@
 import type { AgentPersona } from '@emberline/protocol';
-import { PERSONA_LIST } from '../../PersonaBadge';
+import { personaList } from '../../PersonaBadge';
 import { t } from '../../../i18n';
 
 /** Who may use a tool or skill, said in one line. An empty list means everyone. */
 export function accessText(personas: readonly AgentPersona[]): string {
   if (personas.length === 0) return t('Every persona');
-  const names = PERSONA_LIST.filter((p) => personas.includes(p.id)).map((p) => p.label);
+  const names = personaList()
+    .filter((p) => personas.includes(p.id))
+    .map((p) => p.label);
   const [first, second] = names;
   if (names.length === 2 && first && second) return t('{first} and {second}', { first, second });
+  // Only deleted personas are left on the list: an empty list would open it to everyone.
+  if (names.length === 0) return t('Nobody');
   return names.length < 2 ? names.join('') : t('{count} personas', { count: names.length });
 }
 
@@ -33,7 +37,7 @@ export function AccessField({
           <input type="checkbox" checked={everyone} disabled={everyone} onChange={() => onChange([])} />
           {t('Every persona')}
         </label>
-        {PERSONA_LIST.map((p) => (
+        {personaList().map((p) => (
           <label key={p.id}>
             <input type="checkbox" checked={personas.includes(p.id)} onChange={() => toggle(p.id)} />
             {p.label}

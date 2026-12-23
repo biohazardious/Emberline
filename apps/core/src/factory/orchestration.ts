@@ -3,7 +3,13 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { type AgentTicketDraft, type FactoryAttachmentInput, NewTicketsFile } from '@emberline/protocol';
+import {
+  activePersonas,
+  type AgentTicketDraft,
+  BUILTIN_PERSONAS,
+  type FactoryAttachmentInput,
+  NewTicketsFile,
+} from '@emberline/protocol';
 import { execGitFile } from '../git-exec.js';
 import { type AgentFileRejection, keepRejected, parseAgentFile } from './agent-files.js';
 
@@ -62,6 +68,30 @@ export function splitTaskPrompt(
   };
 }
 
+/** What each predefined specialist is for, in the planner's words. */
+const SPECIALISTS: Record<string, string> = {
+  architect:
+    ' (when cross-layer contracts, monorepo packages, or system protocols change): Module boundaries, shared schemas/types, or hardware/IPC contracts.',
+  dba: ' (when persistence/database schemas change): Database tables, migrations, indexes, or storage models.',
+  coder:
+    ': Core business logic, backend services/APIs, CLI/system automation scripts, desktop/native state, build/packaging, or embedded firmware implementation.',
+  ui_ux:
+    ' (when user-facing surfaces exist): Web/Portal pages, forms, dashboards, desktop/mobile GUI views, brand assets, or interactive CLI/TUI output ergonomics.',
+  qa: ": Unit/integration/E2E tests, safety/regression checks, and running the project's build/compile verification pipeline.",
+};
+
+/** The specialists a plan can give work to: the predefined ones that are still there, and added ones. */
+function specialistLines(): string {
+  return activePersonas()
+    .filter((p) => p.id !== 'product_owner')
+    .map((p) =>
+      SPECIALISTS[p.id] !== undefined && p.hint === BUILTIN_PERSONAS[p.basedOn].hint
+        ? `   - \`${p.id}\`${SPECIALISTS[p.id]}`
+        : `   - \`${p.id}\` (${p.label})${p.hint ? `: ${p.hint}` : ''}`,
+    )
+    .join('\n');
+}
+
 /** Title of the `[Factory]` ticket for a request: its first line, cut at 120 chars. */
 export function factoryTicketTitle(prompt: string): string {
   return `[Factory] ${prompt.split('\n')[0]?.trim().slice(0, 120) || 'Feature Request'}`;
@@ -89,11 +119,7 @@ ${attachmentSection}
 2. **Refine Specification:** Translate the user's request (and any attached specs/diagrams/screenshots) into a clear engineering specification and update \`PROJECT.md\` if needed.
 3. **Delegate to Specialist Personas (DO NOT implement the entire feature yourself):**
    Break the work down into concrete, non-overlapping sub-tasks for the relevant specialist personas based on the project's architecture:
-   - \`architect\` (when cross-layer contracts, monorepo packages, or system protocols change): Module boundaries, shared schemas/types, or hardware/IPC contracts.
-   - \`dba\` (when persistence/database schemas change): Database tables, migrations, indexes, or storage models.
-   - \`coder\`: Core business logic, backend services/APIs, CLI/system automation scripts, desktop/native state, build/packaging, or embedded firmware implementation.
-   - \`ui_ux\` (when user-facing surfaces exist): Web/Portal pages, forms, dashboards, desktop/mobile GUI views, brand assets, or interactive CLI/TUI output ergonomics.
-   - \`qa\`: Unit/integration/E2E tests, safety/regression checks, and running the project's build/compile verification pipeline.
+${specialistLines()}
    **Order the work:** give every ticket a short unique \`ref\` and list the refs of the tickets it needs in \`dependsOn\`. Refs are lowercase letters, digits and hyphens, start with a letter or digit, up to 40 characters (e.g. \`brand-assets\`); a ticket has up to 10 \`dependsOn\` entries; an existing ticket is referenced by its key, e.g. \`MPG-12\`.
    - Producers come before consumers: assets, schemas, contracts, and migrations first, then the code that uses them.
    - Builds, packaging, and integration depend on everything they package or wire together.
