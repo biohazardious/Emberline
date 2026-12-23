@@ -189,6 +189,7 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
   const undo = check.data?.undo ?? null;
   const waitsForYou = run.status.kind === 'needs_you';
   const toSend = ctrl.requestable.length;
+  const notKept = check.data?.reasons.some((r) => r.code === 'not_kept') === true;
   const conflict = check.data?.reasons.some((r) => r.code === 'conflict') === true;
   const requestPrimary = toSend > 0 && !waitsForYou;
   const button = (primary: boolean) => `btn${primary ? ' btn-primary' : ''}`;
@@ -204,7 +205,7 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
           {mergeUndoLabel(undo)}
         </button>
       )}
-      {(ready || (state === 'blocked' && undo !== 'restore') || toSend > 0) && (
+      {!notKept && (ready || (state === 'blocked' && undo !== 'restore') || toSend > 0) && (
         <button type="button" className={button(requestPrimary)} onClick={() => ctrl.setRequestOpen(true)}>
           {toSend > 0 ? t('Request changes ({toSend})', { toSend }) : t('Request changes')}
         </button>
@@ -271,7 +272,9 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
   const added = files.reduce((n, f) => n + f.additions, 0);
   const deleted = files.reduce((n, f) => n + f.deletions, 0);
   const reviewedAt = check.data?.reviewedAt;
-  const noRepository = diff.summary !== null && !diff.summary.isGitRepo;
+  const unlisted = diff.summary !== null && !diff.summary.isGitRepo;
+  // A run whose working copy was removed lists nothing either, in a project that is a repository.
+  const removed = unlisted && check.data?.reasons.every((r) => r.code !== 'no_repository') === true;
 
   const moreMenu = <MoreMenu items={more} ariaLabel={t('More for these changes')} className="changes-more" />;
 
@@ -358,7 +361,11 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
           ))}
         </section>
       )}
-      {noRepository ? (
+      {removed && state !== 'merged' ? (
+        <p className="changes-none muted">
+          {t('The files of this run were removed, so its changes cannot be shown.')}
+        </p>
+      ) : unlisted && !removed ? (
         <p className="changes-none">
           {tx(
             'This project is not a git repository, so its changes cannot be listed or merged. Run <code>git init</code> in its folder to turn that on.',

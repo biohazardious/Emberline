@@ -9,7 +9,8 @@ import { useProjects } from '../../hooks/useProjects';
 import { groupOf, useGroupTickets, useProjectGroups } from '../../hooks/useProjectGroups';
 import { dependencyCandidates } from '../../ticketDeps';
 import { timeAgo } from '../../time';
-import { BOARD_COLUMNS, IssueChips } from '../BoardCard';
+import { BOARD_COLUMNS, columnLabel } from '../../boardColumns';
+import { IssueChips } from '../BoardCard';
 import { ico } from '../SectionState';
 import type { DrawerCtx } from './boardMeta';
 import { t } from '../../i18n';
@@ -185,7 +186,7 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
                           <span className="muted"> {projectName(dep.projectId)}</span>
                         )}
                       </span>
-                      <span className="badge badge-soft">{dep.status.replace('_', ' ')}</span>
+                      <span className="badge badge-soft">{columnLabel(dep.status)}</span>
                     </>
                   ) : (
                     <span className="mono muted dep-title">{id}</span>

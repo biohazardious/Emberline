@@ -36,6 +36,7 @@ export const MergeReasonCode = z.enum([
   'failed',
   'stopped',
   'compare',
+  'not_kept',
 ]);
 export type MergeReasonCode = z.infer<typeof MergeReasonCode>;
 

@@ -78,6 +78,10 @@ export function decideMerge(facts: MergeFacts): Pick<RunMergeCheck, 'state' | 'r
 
   const active = activeReason(run);
   if (active) return no('active', [active]);
+  if (run.status.reason === 'not_kept')
+    return no('blocked', [
+      { code: 'not_kept', text: "The other agent's result was kept, so this one was removed." },
+    ]);
   if (run.contender)
     return no('blocked', [
       {

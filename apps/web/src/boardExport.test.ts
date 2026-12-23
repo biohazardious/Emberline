@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiRequestError } from './api';
 import { boardExportUrl, downloadBoardExport, fileNameFromDisposition } from './boardExport';
-import { BOARD_COLUMNS } from './components/BoardCard';
+import { BOARD_COLUMNS } from './boardColumns';
 import { BoardExportMenu } from './components/BoardExportMenu';
 import { cleanup, click, getButton, renderDom, waitFor } from './domRender';
 

@@ -4,7 +4,7 @@ import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
-import { BOARD_COLUMNS } from './components/BoardCard';
+import { BOARD_COLUMNS } from './boardColumns';
 import { BoardBulkBar } from './components/BoardBulkBar';
 import { apiRoutes, cleanup, click, getButton, renderDom, waitFor } from './domRender';
 

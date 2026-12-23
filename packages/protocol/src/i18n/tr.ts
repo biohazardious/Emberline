@@ -728,6 +728,8 @@ const tr: Catalog = {
     '{label} birleştirmesi geri alınmıştı. Önce birleştirmeyi geri getirin ya da görevi yeniden başlatın.',
   'Its merge into {target} was undone, so its work is not there any more.':
     '{target} dalına birleştirmesi geri alındı, bu yüzden işi artık orada değil.',
+  "The other agent's result was kept, so this one was removed.":
+    'Diğer ajanın sonucu tutuldu, bu yüzden bu sonuç kaldırıldı.',
   'The main workspace has no branch checked out.': 'Ana çalışma alanında açık bir dal yok.',
   '{branch} does not have a merge of this run.': '{branch} dalında bu çalıştırmanın birleştirmesi yok.',
   'Nothing of this work is left in {branch}, so there is nothing to undo.':

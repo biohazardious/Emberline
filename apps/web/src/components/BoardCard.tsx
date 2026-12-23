@@ -1,4 +1,4 @@
-import type { Run, Ticket, TicketStatus } from '@emberline/protocol';
+import type { Run, Ticket } from '@emberline/protocol';
 import { Check } from 'lucide-react';
 import { type DragEvent } from 'react';
 import { issueHref } from '../issueImport';
@@ -14,18 +14,6 @@ import { personaMeta } from './PersonaBadge';
 import { StatusLabel } from './RunStatus';
 import './board/board.css';
 import { t } from '../i18n';
-
-export const BOARD_COLUMNS: { status: TicketStatus; label: string; hint: string }[] = [
-  { status: 'backlog', label: t('Backlog'), hint: t('Work that is not ready yet') },
-  { status: 'ready', label: t('Ready'), hint: t('Ready for an agent to start') },
-  {
-    status: 'in_progress',
-    label: t('In progress'),
-    hint: t('Drop a task here to start an agent on it'),
-  },
-  { status: 'review', label: t('Review'), hint: t('Finished runs wait here for your review') },
-  { status: 'done', label: t('Done'), hint: t('Merged or closed tasks') },
-];
 
 function conflictCardLabel(lastEvent: string | null | undefined): string | null {
   if (lastEvent === 'conflict_auto_resolved') return 'auto-resolved';

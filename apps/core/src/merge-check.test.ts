@@ -84,6 +84,10 @@ describe('whether a run can be merged', () => {
     expect(decideMerge(facts({ worktree: false })).canForce).toBe(false);
     expect(codes(facts({ setAside: true }))).toEqual(['set_aside']);
     expect(codes(facts({ repository: false }))).toEqual(['no_repository']);
+    // The result that was not kept still carries the mark of its side.
+    expect(codes(facts({ worktree: false }, { contender: 'a', status: status('done', 'not_kept') }))).toEqual(
+      ['not_kept'],
+    );
   });
 
   it('a merge that failed before but goes through now still says so once, a settled review hold does not', () => {

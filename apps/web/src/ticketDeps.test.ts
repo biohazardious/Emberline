@@ -21,7 +21,7 @@ describe('waitingLabel', () => {
   it('counts several', () =>
     expect(waitingLabel([blocker('A'), blocker('B')])).toBe('⏳ waiting for 2 tickets'));
   it('lists key, title and status', () =>
-    expect(waitingTitle([blocker('A', 'in_progress')])).toBe('A title A (in progress)'));
+    expect(waitingTitle([blocker('A', 'in_progress')])).toBe('A title A (In progress)'));
 });
 
 describe('overlapWaiting', () => {

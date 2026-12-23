@@ -204,7 +204,7 @@ describe('browser daemon keys', () => {
   });
 
   it('the daemon version moved with the script', () => {
-    expect(BROWSER_DAEMON_VERSION).toBe('1.9.0');
+    expect(BROWSER_DAEMON_VERSION).toBe('1.9.1');
   });
 });
 
@@ -537,6 +537,40 @@ describe('browser daemon console and actions per tab', () => {
     expect(capture).toContain('consoleByTab.get(tab.id)');
     expect(capture).toContain('actionsByTab.get(tab.id)');
     expect(BROWSER_DAEMON_SCRIPT).not.toMatch(/const consoleLogs = \[\]|const daemonActions = \[\]/);
+  });
+});
+
+describe('browser daemon work in a tab behind another one', () => {
+  it('has the tab drawn and focused first: else its picture hangs and a click in it never arrives', async () => {
+    const calls: string[] = [];
+    class FakeSocket extends EventTarget {
+      onopen: (() => void) | null = null;
+      constructor() {
+        super();
+        queueMicrotask(() => this.onopen?.());
+      }
+      send(text: string) {
+        const { id, method } = JSON.parse(text) as { id: number; method: string };
+        calls.push(method);
+        const data = JSON.stringify({ id, result: {} });
+        queueMicrotask(() => this.dispatchEvent(new MessageEvent('message', { data })));
+      }
+      close() {
+        calls.push('close');
+      }
+    }
+    const withCdpPage = new Function(
+      'WebSocket',
+      `async ${daemonSource('withCdpPage')}; return withCdpPage;`,
+    )(FakeSocket) as (tab: object, work: (call: (m: string) => Promise<unknown>) => unknown) => Promise<void>;
+    await withCdpPage({ webSocketDebuggerUrl: 'ws://tab' }, (call) => call('Page.captureScreenshot'));
+    expect(calls).toEqual([
+      'Page.enable',
+      'Emulation.setFocusEmulationEnabled',
+      'Page.startScreencast',
+      'Page.captureScreenshot',
+      'close',
+    ]);
   });
 });
 

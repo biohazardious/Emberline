@@ -1552,6 +1552,8 @@ const tr: Catalog = {
   'Nothing changed since your last review.': 'Son incelemenizden beri bir şey değişmedi.',
   'Everything this run changed is merged.': 'Bu çalıştırmanın tüm değişiklikleri birleştirildi.',
   'No files are changed.': 'Değişen dosya yok.',
+  'The files of this run were removed, so its changes cannot be shown.':
+    'Bu çalıştırmanın dosyaları kaldırıldı, bu yüzden değişiklikleri gösterilemiyor.',
   'Build, lint and tests': 'Derleme, lint ve testler',
   Secrets: 'Gizli bilgiler',
   'Code hygiene': 'Kod temizliği',

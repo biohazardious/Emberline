@@ -7,7 +7,7 @@
 import path from 'node:path';
 import { PLAYTEST_HELD_MESSAGE } from '@emberline/protocol';
 
-export const BROWSER_DAEMON_VERSION = '1.9.0';
+export const BROWSER_DAEMON_VERSION = '1.9.1';
 
 /** Where the runner image keeps the daemon's script and the hook (root's, 0644). */
 export const RUNNER_BROWSER_FILES_DIR = '/opt/emberline/browser';
@@ -713,6 +713,12 @@ async function withCdpPage(tab, fn) {
     });
 
   try {
+    // Chromium draws only the tab in front. In one behind it (another project's or an agent's is in front)
+    // a picture hangs and a click never arrives. Both work while a screencast has the tab drawn and it
+    // counts as focused; the screencast's own tiny frames are not used. Both end with this connection.
+    await call('Page.enable').catch(() => {});
+    await call('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {});
+    await call('Page.startScreencast', { format: 'jpeg', quality: 1, maxWidth: 16, maxHeight: 16 }).catch(() => {});
     return await fn(call);
   } finally {
     try { ws.close(); } catch {}

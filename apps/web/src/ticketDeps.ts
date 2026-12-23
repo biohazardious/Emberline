@@ -1,4 +1,5 @@
 import type { Ticket, TicketOverlapWait } from '@emberline/protocol';
+import { columnLabel } from './boardColumns';
 import { t } from './i18n';
 
 type Blocker = Ticket['blockedBy'][number];
@@ -18,7 +19,7 @@ export function waitingLabel(blockedBy: readonly Blocker[]): string | undefined 
 
 /** Hover text listing each blocker with its title and status. */
 export function waitingTitle(blockedBy: readonly Blocker[]): string {
-  return blockedBy.map((b) => `${blockerName(b)} ${b.title} (${b.status.replace('_', ' ')})`).join('\n');
+  return blockedBy.map((b) => `${blockerName(b)} ${b.title} (${columnLabel(b.status)})`).join('\n');
 }
 
 /** Overlap wait shown on a Ready card while a busy run edits overlapping files. */

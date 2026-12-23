@@ -91,6 +91,7 @@ describe('ChangesView', () => {
     await waitFor(() => expect(document.querySelector('.verdict[data-state]')).not.toBeNull());
     return view;
   };
+  let isGitRepo = true;
   let files: DiffFile[];
   let comments: ReviewComment[];
   let fileDiffRequests: string[];
@@ -108,6 +109,7 @@ describe('ChangesView', () => {
 
   beforeEach(() => {
     files = build300FileFixture();
+    isGitRepo = true;
     fileDiffRequests = [];
     check = {};
     posts = [];
@@ -177,7 +179,7 @@ describe('ChangesView', () => {
       const key = `${method} ${url.pathname}`;
 
       if (key === 'GET /api/runs/r-300') return runDetail;
-      if (key === 'GET /api/runs/r-300/diff') return summary;
+      if (key === 'GET /api/runs/r-300/diff') return { ...summary, isGitRepo };
       if (key === 'GET /api/runs/r-300/diff/file') {
         const filePath = url.searchParams.get('path') ?? files[0]!.path;
         fileDiffRequests.push(filePath);
@@ -350,6 +352,21 @@ describe('ChangesView', () => {
     expect(queryButton('Bring merge back')).not.toBeNull();
     expect(queryButton('Merge')).toBeNull();
     expect(queryButton('Request changes')).toBeNull();
+  });
+
+  it('says that a result that was not kept is gone, not that the project has no repository', async () => {
+    comments = [];
+    isGitRepo = false;
+    check = { state: 'blocked', reasons: [{ code: 'not_kept', text: 'The other result was kept.' }] };
+    await open();
+    expect(text()).toContain('Result not kept');
+    expect(text()).toContain('The files of this run were removed');
+    expect(text()).not.toContain('not a git repository');
+    expect(queryButton('Request changes')).toBeNull();
+    await cleanup();
+    check = { state: 'blocked', reasons: [{ code: 'no_repository', text: 'No repository.' }] };
+    await open();
+    expect(text()).toContain('This project is not a git repository');
   });
 
   it('opens a failed check with its output and asks the agent to fix it', async () => {

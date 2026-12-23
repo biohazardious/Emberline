@@ -6,7 +6,7 @@ import { api, errorMessage } from '../../api';
 import { ticketFacts } from '../../boardFilter';
 import { useAutoStart } from '../../hooks/useAutoStart';
 import { useNewTask } from '../../newTask';
-import { BOARD_COLUMNS } from '../BoardCard';
+import { BOARD_COLUMNS } from '../../boardColumns';
 import { BoardExportMenu } from '../BoardExportMenu';
 import { TaskFilterFields } from '../TaskFilterFields';
 import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';

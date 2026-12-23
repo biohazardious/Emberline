@@ -11,7 +11,7 @@ import { useLocation } from 'wouter';
 import { api, errorMessage } from '../api';
 import { filterTickets } from '../boardFilter';
 import { bulkResultSummary, selectionAfter } from '../boardSelection';
-import { BOARD_COLUMNS } from '../components/BoardCard';
+import { BOARD_COLUMNS } from '../boardColumns';
 import { BoardColumnsSection } from '../components/board/BoardColumnsSection';
 import { BoardHeaderSection } from '../components/board/BoardHeaderSection';
 import { type BoardCtx, byPosition, type DropTarget, slotPosition } from '../components/board/boardMeta';

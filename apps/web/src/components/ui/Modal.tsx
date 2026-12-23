@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import './modal.css';
 import { t } from '../../i18n';
 
@@ -16,12 +16,20 @@ export function Modal({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // Read before the content is there: a field with autoFocus has the focus once it is.
+  const [opener] = useState(() => document.activeElement);
   useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
-    return () => opener?.focus();
-  }, []);
+    const field = document.activeElement;
+    if (dialog && !dialog.open) {
+      dialog.showModal();
+      // The browser puts the focus on the first button, which is Close.
+      if (field instanceof HTMLElement && dialog.contains(field)) field.focus();
+    }
+    return () => {
+      if (opener instanceof HTMLElement) opener.focus();
+    };
+  }, [opener]);
   return (
     <dialog ref={ref} id={id} className="modal" aria-labelledby={`${id}-title`} onClose={onClose}>
       <header className="modal-head">
