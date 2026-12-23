@@ -338,3 +338,22 @@ export function coerceModelForProvider(
   const targetRank = priorInfo?.rank ?? personaStrength(persona);
   return selectProviderModelByRank(agent, targetRank);
 }
+
+/** Whether a run of `agent` on `model` gets that model, as far as the agent's own list tells. */
+export function isModelOffered(agent: AgentId, model: AgentModelId): boolean {
+  return model === 'auto' || isLocalModel(model) || offeredModels(agent).some((m) => m.id === model);
+}
+
+/**
+ * `model` in `agent`'s terms for a choice Emberline or an agent makes: one the agent does not offer
+ * gives way to the closest it does. What a person chose goes through {@link coerceModelForProvider},
+ * which keeps it.
+ */
+export function pickModelForProvider(agent: AgentId, model: AgentModelId, persona?: string): AgentModelId {
+  const known = coerceModelForProvider(agent, model, persona);
+  if (isModelOffered(agent, known)) return known;
+  return selectProviderModelByRank(
+    agent,
+    getModelInfoForProvider(agent, known)?.rank ?? personaStrength(persona),
+  );
+}

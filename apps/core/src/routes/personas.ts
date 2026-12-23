@@ -3,6 +3,7 @@ import {
   CreatePersonaBody,
   type FactorySettings,
   isLocalModel,
+  type Language,
   LANGUAGES,
   type Persona,
   type PersonaUse,
@@ -52,7 +53,7 @@ export function registerPersonaRoutes(
   const { db, tickets } = deps;
   readPersonas(db);
   /** The suggestion being made; a second click waits for it instead of paying for another. */
-  let suggesting: { wish: string; answer: Promise<SuggestedSetup> } | null = null;
+  let suggesting: { wish: string; language: Language; answer: Promise<SuggestedSetup> } | null = null;
 
   app.post('/api/personas', async (request, reply): Promise<FactorySettings> => {
     const body = CreatePersonaBody.parse(request.body ?? {});
@@ -110,9 +111,8 @@ export function registerPersonaRoutes(
   );
 
   app.post('/api/personas/suggest-setup', async (request): Promise<SuggestedSetup> => {
-    const { wish } = SuggestSetupBody.parse(request.body ?? {});
-    if (suggesting?.wish === wish) return suggesting.answer;
-    const { language } = getFactorySettings(db);
+    const { wish, language = getFactorySettings(db).language } = SuggestSetupBody.parse(request.body ?? {});
+    if (suggesting?.wish === wish && suggesting.language === language) return suggesting.answer;
     const answer = suggestSetup(db, {
       wish,
       cwd: deps.cwd,
@@ -121,7 +121,7 @@ export function registerPersonaRoutes(
       languageName:
         language === 'en' ? 'English' : (LANGUAGES.find((l) => l.id === language)?.label ?? language),
     });
-    const mine = { wish, answer };
+    const mine = { wish, language, answer };
     suggesting = mine;
     try {
       return await answer;

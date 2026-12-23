@@ -7,6 +7,7 @@ import {
   type AgentPersona,
   type BuiltinPersona,
   coerceModelForProvider,
+  pickModelForProvider,
   CommitIdentity,
   DEFAULT_COMMIT_IDENTITY,
   type Credential,
@@ -156,7 +157,8 @@ function legacyChain(
   defaultAgent: AgentId,
 ): StoredRoute[] {
   const agent = raw.personaAgents?.[persona.id] ?? defaultAgent;
-  const model = raw.personaModels?.[persona.id] ?? defaultModelOf(persona);
+  const model =
+    raw.personaModels?.[persona.id] ?? pickModelForProvider(agent, defaultModelOf(persona), persona.id);
   const credential: Credential = PROVIDER_RUNTIME[agent] ? defaultCredential(agent, keys) : 'login';
   const chain: StoredRoute[] = [{ agent, model, credential }];
   if ((raw.quotaAutoDowngrade ?? true) && agent === 'claude' && (model === 'fable' || model === 'opus')) {
@@ -446,7 +448,7 @@ export function getFactorySettings(db: Db): FactorySettings {
   for (const p of personas) {
     const fallback: Route = {
       agent: defaultAgent,
-      model: coerceModelForProvider(defaultAgent, defaultModelOf(p), p.id),
+      model: pickModelForProvider(defaultAgent, defaultModelOf(p), p.id),
       credential: defaultCredential(defaultAgent, keys),
     };
     const stored = raw.personaRoutes?.[p.id] ?? legacyChain(p, raw, keys, defaultAgent);
@@ -628,7 +630,7 @@ export function updateFactorySettings(db: Db, input: UpdateFactorySettingsBody):
       nextRoutes[p.id] = [
         {
           agent: nextDefaultAgent,
-          model: coerceModelForProvider(nextDefaultAgent, defaultModelOf(p), p.id),
+          model: pickModelForProvider(nextDefaultAgent, defaultModelOf(p), p.id),
           credential: defaultCredential(nextDefaultAgent, keys),
         },
         ...chain.slice(1).filter((route) => route.agent !== nextDefaultAgent),
@@ -719,7 +721,7 @@ export function resolveRunRoutes(
       model:
         explicitModel && explicitModel !== 'auto'
           ? coerceModelForProvider(tagged.data, explicitModel, persona)
-          : (sameAgent?.model ?? coerceModelForProvider(tagged.data, personaModel, persona)),
+          : (sameAgent?.model ?? pickModelForProvider(tagged.data, personaModel, persona)),
       credential:
         chain.find((r) => r.agent === tagged.data)?.credential ?? defaultCredential(tagged.data, keys),
     };
@@ -775,12 +777,13 @@ export function getProviderEnvFromSettings(
 /** The model a run of `agent` gets when none was recorded: the persona's own, in the agent's terms. */
 export function personaModelFor(db: Db, persona: AgentPersona, agent: AgentId): AgentModelId {
   const cfg = getFactorySettings(db);
-  const model = chainOf(cfg, persona)[0]?.model;
-  return coerceModelForProvider(
-    agent,
-    model && model !== 'auto' ? model : defaultModelOf(personaOf(cfg, persona)),
-    persona,
-  );
+  const first = chainOf(cfg, persona)[0];
+  if (!first || first.model === 'auto')
+    return pickModelForProvider(agent, defaultModelOf(personaOf(cfg, persona)), persona);
+  // The model someone gave this very agent stays theirs, also when it is not on the agent's list.
+  return first.agent === agent
+    ? coerceModelForProvider(agent, first.model, persona)
+    : pickModelForProvider(agent, first.model, persona);
 }
 
 export function resolveMcpServersForPersona(

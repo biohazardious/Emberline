@@ -3,6 +3,7 @@
  * Pure functions over the model catalog, so the web app can show a setup before anything is saved.
  */
 import { z } from 'zod';
+import { Language } from '../i18n/translate.js';
 import type { FactorySettings } from './factory-settings.js';
 import { offeredModels, selectProviderModelByRank } from './model-catalog.js';
 import { isLocalModel } from './model-endpoints.js';
@@ -179,6 +180,8 @@ export const SuggestSetupBody = z
   .object({
     /** What the person wants from it, in their own words. */
     wish: z.string().trim().max(500).default(''),
+    /** The language of the page that asks: each browser has its own. Absent: the one in Settings. */
+    language: Language.optional(),
   })
   .strict();
 export type SuggestSetupBody = z.input<typeof SuggestSetupBody>;

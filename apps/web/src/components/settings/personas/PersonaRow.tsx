@@ -1,6 +1,7 @@
 import {
   type FactorySettings,
   getModelInfoForProvider,
+  isModelOffered,
   type Persona,
   personaStrength,
   type ReadyAgent,
@@ -14,7 +15,7 @@ import { personaMeta } from '../../PersonaBadge';
 import { RouteChainEditor } from '../../RouteChainEditor';
 import { ico } from '../../SectionState';
 import { MoreMenu, type MoreMenuItem } from '../../ui/MoreMenu';
-import { ChainSummary } from './ChainSummary';
+import { ChainSummary, unlistedModelText } from './ChainSummary';
 import { PersonaMark, StrengthBars } from './PersonaMark';
 
 export type PersonaAction = 'edit' | 'duplicate' | 'reset' | 'delete';
@@ -122,6 +123,13 @@ export function PersonaRow({
               aider: settings.anthropicKeyStored || settings.openaiKeyStored || settings.geminiKeyStored,
             }}
           />
+          {chain
+            .filter((route) => !isModelOffered(route.agent, route.model))
+            .map((route) => (
+              <p key={`${route.agent} ${route.model} ${route.credential}`} className="persona-row-unlisted">
+                {unlistedModelText(route)}
+              </p>
+            ))}
           {model && <p className="muted persona-row-model">{t(model.description)}</p>}
         </div>
       )}

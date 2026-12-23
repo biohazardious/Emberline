@@ -8,7 +8,9 @@ import {
   getModelCatalog,
   getModelsForProvider,
   isModelValidForProvider,
+  isModelOffered,
   modelLabel,
+  pickModelForProvider,
   offeredModels,
   rankFromName,
   resolveCliModel,
@@ -83,6 +85,19 @@ describe('runtime catalog', () => {
     setModelCatalog({} as never, ['copilot']);
     expect(offeredModels('copilot')).toEqual([]);
     expect(selectProviderModelByRank('copilot', 4)).toBe('auto');
+  });
+  it('picks only offered models itself, and keeps what a person chose', () => {
+    setModelCatalog(
+      { antigravity: [entry('gemini-4-neon-medium', 3), entry('gemini-4-neon-high', 4)] } as never,
+      ['copilot', 'antigravity'],
+    );
+    expect(isModelOffered('antigravity', 'gemini-flash')).toBe(false);
+    expect(coerceModelForProvider('antigravity', 'gemini-flash')).toBe('gemini-flash');
+    expect(pickModelForProvider('antigravity', 'sonnet')).toBe('gemini-4-neon-medium');
+    expect(isModelOffered('antigravity', pickModelForProvider('antigravity', 'gemini-flash'))).toBe(true);
+    expect(pickModelForProvider('copilot', 'opus')).toBe('auto');
+    expect(pickModelForProvider('claude', 'opus')).toBe('opus');
+    expect(isModelOffered('opencode', 'local/llama/gone')).toBe(true);
   });
   it("keeps Claude's aliases and a family the CLI lists", () => {
     setModelCatalog({ antigravity: [entry('gemini-4-argon-high', 4)] } as never, ['claude', 'antigravity']);

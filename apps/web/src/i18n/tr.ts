@@ -3203,6 +3203,9 @@ const tr: Catalog = {
   Nobody: 'Hiç kimse',
   'Turned off, not installed or not signed in': 'Kapalı, kurulu değil ya da oturumu açık değil',
   'Not ready': 'Hazır değil',
+  'Model not offered': 'Model sunulmuyor',
+  '{agent} does not offer {model} on your account, so it uses its default model. Pick another one here.':
+    '{agent}, hesabınızda {model} modelini sunmuyor ve varsayılan modelini kullanıyor. Buradan başka bir model seçin.',
   'No open task uses it. Finished tasks keep its name, and you can restore it later.':
     'Açık hiçbir görev bu rolü kullanmıyor. Biten görevlerde adı kalır, rolü sonra geri getirebilirsiniz.',
   '{count} open task moves to the persona you pick. Finished tasks keep its name, and you can restore it later.':

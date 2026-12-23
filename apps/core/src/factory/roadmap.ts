@@ -16,6 +16,7 @@ import {
   type BrainstormSuggestion,
   BrainstormSuggestionsFile,
   coerceModelForProvider,
+  pickModelForProvider,
   type CreateMilestoneBody,
   type CreateRoadmapItemBody,
   type DispatchRoadmapItemsBody,
@@ -67,7 +68,10 @@ function defaultRoutingForPersona(
     const route = chainOf(fSettings, persona)[0]!;
     const preferredAgent: AgentId = enabled.includes(route.agent) ? route.agent : (enabled[0] ?? 'claude');
     const rawModel = route.model;
-    const preferredModel = coerceModelForProvider(preferredAgent, rawModel, persona);
+    const preferredModel =
+      preferredAgent === route.agent
+        ? coerceModelForProvider(preferredAgent, rawModel, persona)
+        : pickModelForProvider(preferredAgent, rawModel, persona);
     return { preferredAgent, preferredModel };
   }
   switch (personaBase(persona)) {
@@ -1089,7 +1093,7 @@ async function readOrInitRoadmapFile(
         const validAgent = enabledProviders.includes(requestedAgent)
           ? requestedAgent
           : routing.preferredAgent;
-        const validModel = coerceModelForProvider(
+        const validModel = pickModelForProvider(
           validAgent,
           s.preferredModel ?? routing.preferredModel,
           persona,
@@ -1332,11 +1336,12 @@ async function addRoadmapItemUnlocked(
   const fSettings = ticketService.factorySettings();
   const routing = defaultRoutingForPersona(persona, fSettings);
   const chosenAgent = input.preferredAgent ?? routing.preferredAgent;
-  const chosenModel = coerceModelForProvider(
-    chosenAgent,
-    input.preferredModel && input.preferredModel !== 'auto' ? input.preferredModel : routing.preferredModel,
-    persona,
-  );
+  const chosenModel =
+    input.preferredModel && input.preferredModel !== 'auto'
+      ? coerceModelForProvider(chosenAgent, input.preferredModel, persona)
+      : chosenAgent === routing.preferredAgent
+        ? routing.preferredModel
+        : pickModelForProvider(chosenAgent, routing.preferredModel, persona);
   const cleanTitle = input.title.trim();
   const autoDescription =
     input.description?.trim() ||

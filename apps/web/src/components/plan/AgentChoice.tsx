@@ -5,6 +5,7 @@ import {
   coerceModelForProvider,
   getModelInfoForProvider,
   offeredModels,
+  pickModelForProvider,
 } from '@emberline/protocol';
 import { agentName } from '../composer/StartNotice';
 import { t } from '../../i18n';
@@ -47,7 +48,7 @@ export function AgentChoice({
           disabled={disabled}
           onChange={(e) => {
             const next = e.target.value as AgentId;
-            onChange(next, coerceModelForProvider(next, model, persona));
+            onChange(next, pickModelForProvider(next, model, persona));
           }}
         >
           {agents.map((id) => (

@@ -18,7 +18,7 @@ import {
   type CreateTaskResponse,
   type CreateTicketBody,
   CreateTicketBody as CreateTicketBodySchema,
-  coerceModelForProvider,
+  pickModelForProvider,
   type FactorySettings,
   type ForgeIssue,
   type ForgeProvider,
@@ -1206,7 +1206,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       if ((draft.preferredAgent || draft.preferredModel) && !body.includes('[Preferred Agent:')) {
         const agentStr = draft.preferredAgent ?? 'claude';
         const modelStr = draft.preferredModel
-          ? coerceModelForProvider(agentStr, draft.preferredModel, draft.persona)
+          ? pickModelForProvider(agentStr, draft.preferredModel, draft.persona)
           : 'auto';
         body = `${body}\n\n[Preferred Agent: ${agentStr} · Model: ${modelStr}]`.trim();
       }
@@ -1560,7 +1560,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
           if ((draft.preferredAgent || draft.preferredModel) && !body.includes('[Preferred Agent:')) {
             const agentStr = draft.preferredAgent ?? 'claude';
             const modelStr = draft.preferredModel
-              ? coerceModelForProvider(agentStr, draft.preferredModel, draft.persona)
+              ? pickModelForProvider(agentStr, draft.preferredModel, draft.persona)
               : 'auto';
             const routeTag = `[Preferred Agent: ${agentStr} · Model: ${modelStr}]`;
             // Keep the tag inside the body limit even for drafts that already use all of it.

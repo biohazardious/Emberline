@@ -19,6 +19,7 @@ import {
   getFactorySettings,
   getProviderEnvFromSettings,
   getQuotaPolicy,
+  personaModelFor,
   resolveRunRoutes,
   routeUsable,
   updateFactorySettings,
@@ -172,6 +173,30 @@ describe('persona routes', () => {
     expect(head?.agent).toBe('antigravity');
     expect(head?.model).toBe(coerceModelForProvider('antigravity', 'sonnet', 'ui_ux'));
     expect(head?.model).not.toBe('auto');
+  });
+
+  it('gives an agent only models it offers, unless someone chose the model for it', () => {
+    updateFactorySettings(t.db, {
+      enabledProviders: ['claude', 'copilot'],
+      personaRoutes: { coder: [{ agent: 'claude', model: 'opus', credential: 'login' }] },
+    });
+    // A free Copilot account: its list was read and has only automatic model choice.
+    setModelCatalog(null, ['copilot']);
+    expect(resolveRunRoutes(t.db, 'coder', { agent: 'copilot' })[0]?.model).toBe('auto');
+    expect(personaModelFor(t.db, 'coder', 'copilot')).toBe('auto');
+    expect(resolveRunRoutes(t.db, 'coder', { agent: 'copilot', model: 'opus' })[0]?.model).toBe('opus');
+    updateFactorySettings(t.db, {
+      personaRoutes: { coder: [{ agent: 'copilot', model: 'opus', credential: 'login' }] },
+    });
+    expect(getFactorySettings(t.db).personaRoutes.coder?.[0]?.model).toBe('opus');
+    expect(personaModelFor(t.db, 'coder', 'copilot')).toBe('opus');
+  });
+
+  it('starts every persona of a new install on a model its agent offers', () => {
+    storeRaw({ enabledProviders: ['copilot'], defaultAgent: 'copilot' });
+    setModelCatalog(null, ['copilot']);
+    for (const chain of Object.values(getFactorySettings(t.db).personaRoutes))
+      expect(chain[0]).toMatchObject({ agent: 'copilot', model: 'auto' });
   });
 
   it('a persona whose legacy agent was disabled falls back to api_key when the default agent has a stored key', () => {

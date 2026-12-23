@@ -5,6 +5,7 @@ import {
   getModelInfoForProvider,
   type Persona,
   type PersonaRouteMap,
+  setModelCatalog,
   setPersonas,
 } from '@emberline/protocol';
 import { createElement } from 'react';
@@ -62,6 +63,7 @@ afterEach(async () => {
   await cleanup();
   vi.mocked(api).mockReset();
   setPersonas(null);
+  setModelCatalog(null);
 });
 
 async function open(settings: FactorySettings, routes: Record<string, (body: unknown) => unknown> = {}) {
@@ -114,7 +116,7 @@ describe('Settings: agent per persona', () => {
     let fail = true;
     const container = await open(makeSettings(), {
       'POST /api/personas/suggest-setup': (body) => {
-        expect(body).toEqual({ wish: '' });
+        expect(body).toEqual({ wish: '', language: 'en' });
         if (fail) throw new Error('No suggestion came back');
         return {
           by: 'Claude Opus',
@@ -180,6 +182,21 @@ describe('Settings: agent per persona', () => {
     };
     expect(await items('coder')).toEqual(['Edit', 'Duplicate']);
     expect(await items('dba')).toEqual(['Edit', 'Duplicate', 'Delete']);
+  });
+
+  it('marks a saved model its agent does not offer, and leaves the choice alone', async () => {
+    const settings = makeSettings({
+      personaRoutes: {
+        ...makeSettings().personaRoutes,
+        qa: [{ agent: 'codex', model: 'o3', credential: 'login' }],
+      },
+    });
+    const container = await open(settings);
+    setModelCatalog(null, ['codex']);
+    await click(row(container, 'qa')!.querySelector<HTMLElement>('.persona-row-controls > button')!);
+    expect(row(container, 'qa')!.textContent).toContain('Model not offered');
+    expect(row(container, 'qa')!.textContent).toContain('so it uses its default model');
+    expect(row(container, 'coder')!.textContent).not.toContain('Model not offered');
   });
 
   it('turns on taking over after a failure without touching the choice for limits', async () => {
