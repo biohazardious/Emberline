@@ -347,7 +347,7 @@ await scenario(
     const cut = await page.locator('.code-tree-list').evaluate((tree) => {
       const boxes = [];
       for (let el = tree; el && el.tagName !== 'MAIN'; el = el.parentElement)
-        if (el.scrollHeight > el.clientHeight + 1 && window.getComputedStyle(el).overflowY !== 'visible')
+        if (el.scrollHeight > el.clientHeight + 1 && getComputedStyle(el).overflowY !== 'visible')
           boxes.push(`${el.className}: ${el.clientHeight} of ${el.scrollHeight}px`);
       return boxes;
     });
@@ -889,7 +889,7 @@ await scenario("phone: a table in an agent's answer keeps its words whole", asyn
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${origin(page)}/`);
   await page.locator('h1').first().waitFor();
-  /* global document */
+  /* global document, getComputedStyle */
   const { lines, page: extra } = await page.evaluate(() => {
     const words = ['6', 'Paginated, searchable leave lists', 'performance', 'architecture', 'M4'];
     const why = 'The team and own list queries have no limit, so the queue grows without bound.';
@@ -934,7 +934,8 @@ await scenario('qa check: files its agent left merge only once a person was show
   assert.ok(covered <= 0, `the question covers ${covered}px of the activity`);
 
   await page.goto(`${origin(page)}/runs/${run.id}?view=changes`);
-  await page.getByRole('button', { name: 'More', exact: false }).last().click();
+  await page.getByText('Not ready to merge').waitFor();
+  await page.getByRole('button', { name: 'More' }).last().click();
   await page.getByRole('menuitem', { name: 'Merge anyway' }).click();
   await page.getByText('its agent changed e2e-work-qa.txt. Nothing was merged.').waitFor();
   assert.equal(await mainFile(shop.id, 'e2e-work-qa.txt'), null, 'the file was merged unseen');
