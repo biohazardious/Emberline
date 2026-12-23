@@ -183,6 +183,12 @@ export class LinkedPreviews implements PreviewLinks {
     return { ok: true, urls: urlsFor(projectId, kind) };
   }
 
+  stillAllowed(projectId: string, urls: Record<string, string>): Record<string, string> {
+    const plan = this.plan(projectId);
+    const names = new Set(plan?.uses(projectId).map((id) => plan.variables.get(id)));
+    return Object.fromEntries(Object.entries(urls).filter(([name]) => names.has(name)));
+  }
+
   /** The projects a preview uses as they are now, then those a start leaves out. */
   async uses(projectId: string, holder: string, requestHost?: string): Promise<PreviewUse[]> {
     const plan = this.plan(projectId);

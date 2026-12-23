@@ -464,6 +464,33 @@ describe('what a start leaves out', { timeout: 40_000 }, () => {
     expect((await main(web)).uses).toMatchObject([{ name: 'API' }, { name: 'Vault', leftOut: 'local_only' }]);
   });
 
+  it('a restart, or a start that goes on with it, takes back an address the project may not have any more', async () => {
+    const [web, apiProject, vault] = [
+      await createProject('Web'),
+      await createProject('API'),
+      await createProject('Vault'),
+    ];
+    const g = await group([web, apiProject], [apiProject, vault]);
+    await startMain(web);
+    await until(() => main(web), 'running');
+    const port = (await main(web)).port;
+    await page(port, 'Web v1 < API v1 < Vault v1');
+
+    await api('PATCH', `/api/projects/${vault.id}/settings`, { localOnly: true });
+    await restart(apiProject);
+    await until(() => main(apiProject), 'running');
+    await page(port, 'Web v1 < API v1');
+
+    await api('PATCH', `/api/projects/${vault.id}/settings`, { localOnly: false });
+    await startMain(web, { fresh: true });
+    await until(() => main(web), 'running');
+    await page((await main(web)).port, 'Web v1 < API v1 < Vault v1');
+    await setUses(g, apiProject);
+    await startMain(web);
+    await until(() => main(web), 'running');
+    await page((await main(web)).port, 'Web v1 < API v1');
+  });
+
   it('a project outside a group, or linked to none, keeps the static build of main', async () => {
     const [alone, member, other] = [
       await createProject('Alone'),

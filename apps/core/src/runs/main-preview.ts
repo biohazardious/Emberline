@@ -137,6 +137,8 @@ export interface PreviewLinks {
     fresh?: boolean,
   ) => Promise<BringOutcome>;
   uses: (projectId: string, holder: string, requestHost?: string) => Promise<PreviewUse[]>;
+  /** Those of the addresses it was started with that the project may still have. */
+  stillAllowed: (projectId: string, urls: Record<string, string>) => Record<string, string>;
   holderNames: (holders: readonly string[]) => string[];
   /** `holder` starts without the projects it used before, except `keep`. */
   drop: (holder: string, keep?: readonly string[]) => Promise<void>;
@@ -430,7 +432,12 @@ export class MainPreviews {
       if (!isUp(state) && usedBy.length > 0 && !(await this.portIsFree(projectId, port)))
         throw conflict('its address was given to another preview; restart the preview that uses it instead');
       if (!state.linked) return false;
-      await this.startHeld(projectId, { linking: false, urls, usedBy, linked: true });
+      await this.startHeld(projectId, {
+        linking: false,
+        urls: this.deps.links().stillAllowed(projectId, urls),
+        usedBy,
+        linked: true,
+      });
       return true;
     });
     return linked ? this.status(projectId, requestHost) : this.start(projectId, requestHost);
@@ -465,7 +472,11 @@ export class MainPreviews {
           !job.linking
         : isUp(before) && (await this.ownStatus(projectId, undefined, true)).status === 'running';
       const state = this.read(projectId);
-      if (!fresh && up && state && Object.entries(urls).every(([name, url]) => state.urls?.[name] === url)) {
+      const has = state?.urls ?? {};
+      const fits =
+        Object.entries(urls).every(([name, url]) => has[name] === url) &&
+        Object.keys(this.deps.links().stillAllowed(projectId, has)).length === Object.keys(has).length;
+      if (!fresh && up && state && fits) {
         this.write(projectId, { ...state, usedBy });
         return;
       }
@@ -609,7 +620,7 @@ export class MainPreviews {
         const env = await this.deps.envForMain(projectId);
         const again = {
           env,
-          urls: state.urls ?? {},
+          urls: this.deps.links().stillAllowed(projectId, state.urls ?? {}),
           generation: this.nextGeneration(projectId),
           linking: false,
           refresh: true,
