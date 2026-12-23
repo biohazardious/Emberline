@@ -139,7 +139,24 @@ export interface LocalFiles {
 }
 
 /** The tags the preview changes. Stops at the next `<`, so odd input costs no more than its length. */
-const TAG = /<(link|img|source|a|area)(?=[\s/])[^<>]{0,4000}>/gi;
+const TAG = /<(link|img|source)(?=[\s/])[^<>]{0,4000}>/gi;
+
+/**
+ * Set at the start of a tag, where the first of two attributes with one name counts, whatever the
+ * rest of the tag looks like. A link then asks for the new tab the sandbox refuses. A frame has
+ * nothing to open: the policy refuses its address too, but a browser connects to it before it asks.
+ */
+const FIRST_ATTRIBUTE: Record<string, string> = {
+  a: 'target="_blank"',
+  area: 'target="_blank"',
+  iframe: 'srcdoc=""',
+  frame: 'src="about:blank"',
+  embed: 'src="about:blank"',
+  object: 'data="about:blank"',
+};
+const FIRST_ATTRIBUTE_TAG = /<(a|area|iframe|frame|embed|object)(?=[\s/])/gi;
+const inert = (html: string): string =>
+  html.replace(FIRST_ATTRIBUTE_TAG, (tag, name: string) => `${tag} ${FIRST_ATTRIBUTE[name.toLowerCase()]}`);
 
 const attributePattern = (name: string) =>
   new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, 'i');
@@ -169,7 +186,6 @@ export async function htmlPreviewDocument(source: string, path: string, files: L
   };
 
   const change = async (tag: string, name: string): Promise<string> => {
-    if (name === 'a' || name === 'area') return without(tag, 'target');
     // The picture falls back to its `<img>`, which is the one written in.
     if (name === 'source') return without(tag, 'srcset');
     if (name === 'img') {
@@ -196,7 +212,7 @@ export async function htmlPreviewDocument(source: string, path: string, files: L
   const parts: Promise<string>[] = [];
   let from = 0;
   for (const found of source.matchAll(TAG)) {
-    const before = source.slice(from, found.index);
+    const before = inert(source.slice(from, found.index));
     parts.push(change(found[0], found[1]!.toLowerCase()).then((tag) => before + tag));
     from = found.index + found[0].length;
   }
@@ -205,5 +221,5 @@ export async function htmlPreviewDocument(source: string, path: string, files: L
   // tab, which the sandbox refuses. One to a part of the page too, because following it would add a
   // step to the history that Back in Emberline goes through.
   const doctype = /<!doctype\s+html/i.test(source.slice(0, 1_000)) ? '<!doctype html>' : '';
-  return `${doctype}<meta http-equiv="Content-Security-Policy" content="${PREVIEW_CSP}"><base target="_blank">${(await Promise.all(parts)).join('')}${source.slice(from)}`;
+  return `${doctype}<meta http-equiv="Content-Security-Policy" content="${PREVIEW_CSP}"><base target="_blank">${(await Promise.all(parts)).join('')}${inert(source.slice(from))}`;
 }

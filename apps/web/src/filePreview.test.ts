@@ -61,6 +61,22 @@ describe('file previews', () => {
 });
 
 describe('the HTML preview', () => {
+  it('gives no frame an address and every link the refused new tab, whatever else their tags hold', async () => {
+    const none = { text: vi.fn(), picture: vi.fn() };
+    const url = 'https://example.com/';
+    const page = await htmlPreviewDocument(
+      `<a title="a<b" target="_self" href="${url}">x</a><IFRAME title="a>b" src="${url}" srcdoc="y"></IFRAME>` +
+        `<embed src="${url}"><object data="${url}"></object>`,
+      'index.html',
+      none,
+    );
+    const doc = new DOMParser().parseFromString(page, 'text/html');
+    expect(doc.querySelector('a')!.getAttribute('target')).toBe('_blank');
+    expect(doc.querySelector('iframe')!.getAttribute('srcdoc')).toBe('');
+    expect(doc.querySelector('embed')!.getAttribute('src')).toBe('about:blank');
+    expect(doc.querySelector('object')!.getAttribute('data')).toBe('about:blank');
+  });
+
   it('puts its policy first, writes in the files of the project and reaches for nothing else', async () => {
     const asked: string[] = [];
     const files = {
@@ -88,7 +104,9 @@ describe('the HTML preview', () => {
     expect(page).toContain('<style media="print">p{color:red}</style>');
     expect(page).toContain('<img src="data:image/png;base64,AA==">');
     expect(page).toContain('<base target="_blank">');
-    expect(page).toContain('<a href="/api/x">out</a><a href="#in">in</a>');
+    expect(page).toContain(
+      '<a target="_blank" href="/api/x" target="_top">out</a><a target="_blank" href="#in">in</a>',
+    );
   });
 
   it('keeps a stylesheet inside its element and leaves what it cannot read', async () => {
