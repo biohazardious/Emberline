@@ -490,6 +490,12 @@ describe('emberline completion tool', () => {
     );
   });
 
+  it('gives each run a page of its own in the shared browser', () => {
+    expect(buildPlaywrightMcpConfig().mcpServers.playwright).toMatchObject({
+      args: expect.arrayContaining(['--cdp-endpoint', '--isolated']),
+    });
+  });
+
   it('keeps emberline next to Playwright and custom servers', () => {
     const spec = buildLaunchSpec({
       ...base,
