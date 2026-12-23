@@ -17,18 +17,28 @@
   overflow: hidden;
 }
 
+/* Every page is one sheet on the ground that the sidebar lies on. */
 .workbench-stage {
   flex: 1;
   min-height: 0;
   display: flex;
   overflow: hidden;
+  background: var(--sheet);
+}
+
+@media (min-width: 821px) {
+  .workbench-stage {
+    margin: 8px 8px 8px 0;
+    border-radius: 14px;
+    box-shadow: var(--sheet-edge);
+  }
 }
 
 .content {
   flex: 1;
   min-width: 0;
   overflow-y: auto;
-  padding: 24px 32px;
+  padding: 0 var(--sheet-gap) var(--sheet-gap);
   display: flex;
   flex-direction: column;
 }

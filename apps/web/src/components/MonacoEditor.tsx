@@ -42,7 +42,7 @@ export function MonacoEditor({
         automaticLayout: true,
         minimap: { enabled: true },
         fontSize: 13,
-        fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, monospace",
+        fontFamily: "'Geist Mono', ui-monospace, SFMono-Regular, monospace",
         scrollBeyondLastLine: false,
         wordWrap: 'on',
         readOnly: readOnlyRef.current,

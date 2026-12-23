@@ -227,7 +227,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
     <div className="run-page" data-view={view}>
       <PageFrame
         title={title}
-        context={
+        details={
           <span className="run-meta">
             {run.status.reason === 'running' ? (
               <StatusMark kind="working" />

@@ -12,12 +12,12 @@ import { t } from '../i18n';
 type ConnectionState = 'connecting' | 'live' | 'reconnecting' | 'exited';
 
 const THEME = {
-  background: '#090a0d',
+  background: '#0e0d0c',
   foreground: '#e5e9f0',
   cursor: '#f97316',
-  cursorAccent: '#090a0d',
+  cursorAccent: '#0e0d0c',
   selectionBackground: '#f9731638',
-  black: '#111319',
+  black: '#1a1917',
   red: '#f87171',
   green: '#4ade80',
   yellow: '#facc15',
@@ -46,7 +46,7 @@ interface Props {
   watch?: boolean;
 }
 
-const FONT_FAMILY = '"JetBrains Mono", ui-monospace, monospace';
+const FONT_FAMILY = '"Geist Mono", ui-monospace, monospace';
 const FONT_SIZE = 13;
 const MIN_FONT_SIZE = 9;
 

@@ -67,7 +67,7 @@ export function GitPage({ projectId }: { projectId: string }) {
 
   return (
     <div className="page-fill git-page">
-      <PageHeader title={t('Git')} meta={project && <span className="muted">{project.name}</span>} />
+      <PageHeader title={t('Git')} context={project?.name} />
       {data === undefined ? (
         <SectionState
           loading={status.isPending}

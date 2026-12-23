@@ -1,4 +1,39 @@
-/* A page's title, its actions and the links to its views. */
+/* The bar on top of every page: where you are, the links to its views and its actions. */
+
+.page-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+/* The bar stays while the page under it scrolls, from one edge of the sheet to the other. */
+@media (min-width: 821px) {
+  .page-bar {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    min-height: var(--bar-height);
+    margin-inline: calc(-1 * var(--sheet-gap));
+    padding: 10px var(--sheet-gap);
+    border-bottom: 1px solid var(--line);
+    background: var(--sheet);
+  }
+}
+
+.page-context {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-context::after {
+  content: '/' / '';
+  margin-left: 8px;
+  color: var(--control);
+}
 
 .page-frame {
   flex: 1;
@@ -8,20 +43,24 @@
   gap: 16px;
 }
 
-.page-frame-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-}
-
 .page-frame-title {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 12px;
+  gap: 4px 8px;
   min-width: 0;
+}
+
+.page-frame-title .ui-page-title {
+  flex: none;
+}
+
+.page-frame-stacked .page-frame-title {
+  flex-direction: column;
+}
+
+.page-frame-stacked .ui-page-title {
+  flex: initial;
+  font-size: var(--text-xl);
 }
 
 .page-frame-actions {
@@ -38,10 +77,14 @@
 
 .page-views {
   display: flex;
-  gap: 24px;
+  gap: 2px;
+  min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
-  border-bottom: 1px solid var(--border);
+}
+
+.page-frame-head > .page-views {
+  margin-right: auto;
 }
 
 .page-views::-webkit-scrollbar {
@@ -52,25 +95,69 @@
   flex: none;
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
-  border-bottom: 2px solid transparent;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius);
   color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
 }
 
 .page-views a:hover {
+  background: var(--surface-2);
   color: var(--text);
 }
 
 .page-views a[aria-current] {
-  border-color: var(--text);
+  background: var(--surface-hover);
   color: var(--text);
   font-weight: 600;
 }
 
-@media (max-width: 640px) {
-  /* A list to choose from gets the whole row, and the buttons stay beside it. */
+.page-views a:focus-visible {
+  outline: 2px solid var(--ember-2);
+  outline-offset: -2px;
+}
+
+/* On a phone the views are one switch under the title, wide enough for a finger. */
+@media (max-width: 820px) {
+  .page-frame-head {
+    flex-wrap: wrap;
+  }
+
+  .page-frame-title {
+    flex: 1 1 0;
+  }
+
+  .page-frame-head > .page-views {
+    order: 1;
+    flex: 1 0 100%;
+  }
+
+  .page-views {
+    padding: 3px;
+    border-radius: 12px;
+    background: var(--surface-hover);
+  }
+
+  .page-views a {
+    flex: 1 0 auto;
+    justify-content: center;
+    min-height: 44px;
+  }
+
+  .page-views a[aria-current] {
+    background: var(--raised);
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* A list to choose from gives way first, so that the title and the buttons keep their row. */
   .page-frame-actions:has(select) {
-    flex: 1 1 100%;
+    flex: 0 1 auto;
     flex-wrap: nowrap;
+  }
+
+  .page-frame-actions select {
+    max-width: 130px;
   }
 }

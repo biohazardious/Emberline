@@ -1,9 +1,12 @@
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useFrameSlot } from './PageFrame';
+import './page-frame.css';
 
 export interface PageHeaderProps {
   title: ReactNode;
+  /** What the page is part of, shown before its title: the project's name. */
+  context?: string;
   subtitle?: ReactNode;
   meta?: ReactNode;
   actions?: ReactNode;
@@ -12,7 +15,16 @@ export interface PageHeaderProps {
   className?: string;
 }
 
-export function PageHeader({ title, subtitle, meta, actions, icon, children, className }: PageHeaderProps) {
+export function PageHeader({
+  title,
+  context,
+  subtitle,
+  meta,
+  actions,
+  icon,
+  children,
+  className,
+}: PageHeaderProps) {
   const slot = useFrameSlot();
   // Inside a PageFrame the page has its title already: only what this view adds is shown.
   if (slot !== undefined) {
@@ -33,7 +45,7 @@ export function PageHeader({ title, subtitle, meta, actions, icon, children, cla
   }
   return (
     <header className={`ui-page-header${className ? ` ${className}` : ''}`}>
-      <div className="ui-page-header-bar">
+      <div className="page-bar ui-page-header-bar">
         <div className="ui-page-header-main">
           <div className="ui-page-header-title-row">
             {icon && (
@@ -41,6 +53,7 @@ export function PageHeader({ title, subtitle, meta, actions, icon, children, cla
                 {icon}
               </span>
             )}
+            {context && <span className="page-context">{context}</span>}
             <h1 className="ui-page-title">{title}</h1>
             {meta && <div className="ui-page-meta">{meta}</div>}
           </div>

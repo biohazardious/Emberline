@@ -1,16 +1,49 @@
 /* Home: every run by status. Only what needs you has a coloured ground. */
 
 .home {
-  width: 100%;
-  max-width: 1120px;
-  margin-inline: auto;
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 24px;
 }
 
-.home:has(.watch-grid) {
+/* The bar goes from edge to edge; what is under it is centred. */
+.home > :not(.ui-page-header) {
+  width: 100%;
+  max-width: 1120px;
+  margin-inline: auto;
+}
+
+.home > .home-columns {
+  max-width: 1440px;
+}
+
+.home > .home-columns:has(.watch-grid) {
   max-width: none;
+}
+
+.home-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 24px 32px;
+}
+
+.home-main,
+.home-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.home-rail:empty {
+  display: none;
+}
+
+@media (min-width: 1180px) {
+  .home-columns:has(> .home-rail:not(:empty)) {
+    grid-template-columns: minmax(0, 1fr) 336px;
+  }
 }
 
 .input.home-project {

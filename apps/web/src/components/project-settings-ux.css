@@ -1,9 +1,12 @@
 /* Project settings M6 layout and component styles. */
 
-.project-settings-page {
+.project-settings-page > :not(.ui-page-header) {
   width: 100%;
   max-width: 960px;
   margin-inline: auto;
+}
+
+.project-settings-page {
   display: flex;
   flex-direction: column;
   gap: 16px;

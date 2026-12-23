@@ -103,7 +103,7 @@ export function ProjectsPage({
               const rollup = projectRollup(runs, p.id);
               return (
                 <li key={p.id} className="home-row project-row">
-                  <ProjectTile name={p.name} />
+                  <ProjectTile id={p.id} name={p.name} />
                   <div className="home-row-main">
                     <Link href={projectPath(p.id)} className="home-row-title">
                       {p.name}

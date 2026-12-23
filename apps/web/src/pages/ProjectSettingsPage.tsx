@@ -12,10 +12,7 @@ export function ProjectSettingsPage({ projectId }: { projectId: string }) {
   const project = projects.data?.find((p) => p.id === projectId);
   return (
     <div className="page-fill project-settings-page">
-      <PageHeader
-        title={t('Project settings')}
-        meta={project && <span className="muted">{project.name}</span>}
-      />
+      <PageHeader title={t('Project settings')} context={project?.name} />
       {Boolean(projects.error && !projects.data) && (
         <ViewErrorBanner
           label={t('Could not load project settings')}

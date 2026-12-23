@@ -9,7 +9,7 @@
 
 .settings-nav {
   position: sticky;
-  top: 0;
+  top: calc(var(--bar-height) + 20px);
   display: flex;
   flex-direction: column;
   gap: 16px;

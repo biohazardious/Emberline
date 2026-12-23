@@ -35,6 +35,7 @@ import { GroupPage } from './pages/GroupPage';
 import { HomePage } from './pages/HomePage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { RunPage } from './pages/RunPage';
+import { setProjectHues } from './projectHue';
 import { movedPath, projectPath, runPath, taskPath } from './projectPaths';
 import { Toasts } from './toast';
 import { syncLanguage, t } from './i18n';
@@ -81,6 +82,7 @@ function Shell() {
   useModelCatalog();
   // During render, as the model catalog above: what is below reads the new list in the same pass.
   if (factorySettings.data) setPersonas(factorySettings.data.personas);
+  if (projects.data) setProjectHues(projects.data);
   const { scheduler } = useScheduler();
   const [theme, applyTheme] = useShellTheme(factorySettings.data, useQueryClient());
   const serverLanguage = factorySettings.data?.language;
