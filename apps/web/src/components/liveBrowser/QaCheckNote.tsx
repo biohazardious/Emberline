@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Link } from 'wouter';
 import { useApi } from '../../hooks/useApi';
 import { useRuns } from '../../hooks/liveData';
-import { t } from '../../i18n';
+import { t, tServer } from '../../i18n';
 import { runPath } from '../../projectPaths';
 import { browserStateText, CHECK_OUTCOMES, useRunBrowser } from '../../runBrowser';
 import { useNow } from '../../time';
@@ -77,7 +77,7 @@ export function QaCheckNote({ runId, onHide }: { runId: string; onHide: () => vo
             ? {
                 tone: result.outcome === 'passed' ? 'done' : 'off',
                 label: label(CHECK_OUTCOMES[result.outcome]),
-                detail: result.summary,
+                detail: tServer(result.summary),
               }
             : { ...state, label: label(state.label) }
         }

@@ -454,6 +454,8 @@ describe('what the Live Browser shows of an agent or the playtest', () => {
     expect(say('browser_press_key', 'key: Enter')).toBe('Pressed Enter');
     expect(say('playtest_click', 'Clicked "Save"')).toBe('Clicked "Save"');
     expect(say('browser_new_tool', '')).toBe('browser new tool');
+    expect(say('browser_new_tool', '{}')).toBe('browser new tool');
+    expect(say('browser_tabs', '{}')).toBe('Looked at the open tabs');
   });
 
   it('marks the last input for a few seconds only', () => {

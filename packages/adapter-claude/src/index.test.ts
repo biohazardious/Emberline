@@ -56,6 +56,8 @@ describe('run settings', () => {
     expect(buildHookSettings('emberline-hook', 5, true)).toMatchObject({ tui: 'default' });
     const spec = buildLaunchSpec({ runId: 'r1', hookToken: 't', coreUrl: 'http://core:7420' });
     expect(spec.env.CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY).toBe('1');
+    // Claude Code's offer of its fullscreen renderer, too.
+    expect(spec.env.CLAUDE_CODE_NO_FLICKER).toBe('0');
   });
 });
 

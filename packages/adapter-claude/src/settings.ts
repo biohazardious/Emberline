@@ -200,4 +200,7 @@ export const CLAUDE_DIALOG_ENV = {
   CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY: '1',
   // The cost-threshold acknowledgement (API billing) would wait for a keypress after a turn.
   DISABLE_COST_WARNINGS: '1',
+  // Naming a renderer keeps away "Try the new fullscreen renderer?" (Claude Code 2.1.356), which sits
+  // over the prompt and would take the Enter of a pasted answer as "Yes". 0 is the default one.
+  CLAUDE_CODE_NO_FLICKER: '0',
 } as const;

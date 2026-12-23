@@ -308,10 +308,13 @@ export function browserStepText(act: Pick<BrowserAgentAction, 'toolName' | 'summ
       return t('Ran a script in the page');
     case 'browser_resize':
       return t('Resized the page');
+    case 'browser_tabs':
+      return t('Looked at the open tabs');
     case 'playwright_cli':
       return t('Ran a browser script: {summary}', { summary: act.summary });
     default:
-      return tServer(act.summary) || act.toolName.replaceAll('_', ' ');
+      // A call without arguments has `{}` for a summary.
+      return (act.summary !== '{}' && tServer(act.summary)) || act.toolName.replaceAll('_', ' ');
   }
 }
 

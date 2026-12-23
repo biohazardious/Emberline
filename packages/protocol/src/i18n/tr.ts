@@ -2461,6 +2461,8 @@ const tr: Catalog = {
   'Ask the agent to open the app this time.': 'Ajandan bu kez uygulamayı açmasını isteyin.',
   'Ask the agent to check the app and report the result.':
     'Ajandan uygulamayı kontrol etmesini ve sonucu bildirmesini isteyin.',
+  'The agent reported that the check passed, but it never opened the browser.':
+    'Ajan kontrolün başarılı olduğunu bildirdi, ama tarayıcıyı hiç açmadı.',
   'the agent reported that the check passed, but it never opened the browser':
     'ajan kontrolün başarılı olduğunu bildirdi ama tarayıcıyı hiç açmadı',
   'the agent could not test the app: {summary}': 'ajan uygulamayı test edemedi: {summary}',

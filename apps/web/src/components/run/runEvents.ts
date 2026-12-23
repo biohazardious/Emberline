@@ -64,6 +64,10 @@ export function payloadSummary(payload: unknown): { tool?: string; detail?: stri
   return { tool, detail };
 }
 
+/**
+ * Why a run failed, from the events of the turn that failed: those that ended it (state `failed`) and
+ * the exit that followed. Notes and tool calls carry messages too, but none of them is the cause.
+ */
 export function extractFailureDetails(
   events: RunEvent[],
   agent?: string | null,
@@ -76,7 +80,11 @@ export function extractFailureDetails(
   let exitCode: number | undefined;
   for (let i = events.length - 1; i >= 0; i--) {
     const ev = events[i];
-    if (!ev || !ev.payload || typeof ev.payload !== 'object') continue;
+    if (!ev) continue;
+    if (ev.state !== null && ev.state !== 'failed') break;
+    if (ev.state === null && ev.type !== 'process_exited') continue;
+    if (ev.type === 'session_lost' && !reason) reason = 'Its session ended when the runner restarted.';
+    if (!ev.payload || typeof ev.payload !== 'object') continue;
     const rec = ev.payload as Record<string, unknown>;
     if (typeof rec.exitCode === 'number' && exitCode === undefined) {
       exitCode = rec.exitCode;

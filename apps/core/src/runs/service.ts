@@ -2220,6 +2220,9 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const ended = Boolean(row.endedAt) || row.state === 'done' || row.state === 'failed';
     // Retention removed an old run's steps: nothing can be said about them.
     const forgotten = steps.length === 0 && compactionOf(this.db, id) !== undefined;
+    // A pass without one step in the browser is the agent's guess; its ticket is held for it too.
+    const reported = this.latestCheckResult(id);
+    const guessed = reported?.outcome === 'passed' && steps.length === 0 && !forgotten;
     return {
       // Test commands that start a browser of their own are not a look at the app.
       shown:
@@ -2237,7 +2240,13 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       ),
       steps: steps.length,
       recent: steps.slice(0, BROWSER_STEPS_RECENT).map((e) => browserAction(row, e)),
-      result: this.latestCheckResult(id),
+      result: guessed
+        ? {
+            ...reported,
+            outcome: 'not_tested',
+            summary: 'The agent reported that the check passed, but it never opened the browser.',
+          }
+        : reported,
     };
   }
 

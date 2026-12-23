@@ -1318,6 +1318,11 @@ describe('a run that changed nothing', () => {
       const { ticket, run } = await check({ outcome: 'passed' }, { steps: 0 });
       expect(await statusOf(ticket.id)).toBe('review');
       expect((await recovery(run)).why).toContain('never opened the browser');
+      const browser = (await api('GET', `/api/runs/${run.id}/browser`)).json() as RunBrowser;
+      expect(browser.result).toMatchObject({
+        outcome: 'not_tested',
+        summary: 'The agent reported that the check passed, but it never opened the browser.',
+      });
     });
 
     it('without a result says so, not that nothing was changed', async () => {

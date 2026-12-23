@@ -1225,6 +1225,7 @@ const tr: Catalog = {
   'Waited for "{text}"': '"{text}" beklendi',
   'Waited for the page': 'Sayfa beklendi',
   'Ran a script in the page': 'Sayfada bir betik çalıştırıldı',
+  'Looked at the open tabs': 'Açık sekmelere bakıldı',
   'Resized the page': 'Sayfa yeniden boyutlandırıldı',
   'Ran a browser script: {summary}': 'Bir tarayıcı betiği çalıştırıldı: {summary}',
   'Typing: {label}': 'Yazılıyor: {label}',

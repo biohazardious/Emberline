@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { api } from '../../api';
 import { browserStepText, shownPointer } from '../../containerPreview';
-import { t } from '../../i18n';
+import { t, tServer } from '../../i18n';
 import { projectPath } from '../../projectPaths';
 import { type BrowserStateText, browserStateText, CHECK_OUTCOMES, notThisRunsPage } from '../../runBrowser';
 import { timeAgo, useNow } from '../../time';
@@ -101,7 +101,7 @@ function CheckResult({ result }: { result: BrowserCheckResult }) {
   return (
     <section className="check-result" data-outcome={result.outcome} aria-label={t('Result of the check')}>
       <h3>{CHECK_OUTCOMES[result.outcome]}</h3>
-      {result.summary && <p>{result.summary}</p>}
+      {result.summary && <p>{tServer(result.summary)}</p>}
       {result.findings.length > 0 && (
         <ul>
           {result.findings.map((finding, i) => (
