@@ -95,10 +95,9 @@ upgrade-core: ## Rebuild/restart core only (and create a missing Docker engine);
 	@[ -n "$$($(PROD) ps -aq docker)" ] || $(PROD) up -d --no-deps docker
 	$(PROD) up -d --build --no-deps core
 
-reset-password: ## Forgot the admin password: clear it, restart core, then use the setup token from the log
+reset-password: ## Forgot the admin password: clear it, then open Emberline and choose a new one
 	$(PROD) exec -T core node dist/reset-password.js
 	$(PROD) up -d --no-deps --force-recreate core
-	@sleep 5; $(PROD) logs core 2>&1 | grep -o 'First-run setup token: [^ ]*' | tail -1
 
 backup: ## Consistent SQLite snapshot (VACUUM INTO) in the data volume, copied to ./backups/
 	@set -e; file=$$($(PROD) exec -T core node dist/backup.js); \

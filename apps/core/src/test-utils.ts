@@ -105,7 +105,6 @@ export async function createTestApp(
     suggestModel: 'haiku',
     pickerCancelWaitMs: 5,
     timeZone: 'UTC',
-    setupToken: TEST_SETUP_TOKEN,
     allowedHosts: [],
     transcriptsDir: path.join(dir, 'transcripts'),
     eventRetentionDays: 0,
@@ -232,8 +231,6 @@ export const wsProtocols = (cookie: string): string[] => [
 ];
 
 /** Runs first-time setup and returns the session cookie header value. */
-export const TEST_SETUP_TOKEN = 'test-setup-token';
-
 export async function setupAndLogin(
   app: FastifyInstance,
   password = 'correct horse battery',
@@ -242,7 +239,7 @@ export async function setupAndLogin(
     method: 'POST',
     url: '/api/auth/setup',
     headers: CSRF,
-    payload: { password, setupToken: TEST_SETUP_TOKEN },
+    payload: { password },
   });
   if (res.statusCode !== 200) throw new Error(`setup failed: ${res.statusCode} ${res.body}`);
   if (!res.cookies.some((c) => c.name === 'emberline_session')) throw new Error('no session cookie');

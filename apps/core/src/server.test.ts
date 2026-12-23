@@ -12,7 +12,6 @@ import {
   createTestApp,
   sessionFrom,
   setupAndLogin,
-  TEST_SETUP_TOKEN,
   type TestApp,
   wsProtocols,
 } from './test-utils.js';
@@ -71,7 +70,7 @@ describe('host allow-list (DNS rebinding)', () => {
         method: 'POST',
         url: '/api/auth/setup',
         headers: { ...CSRF, host: 'evil.example' },
-        payload: { password: 'long enough password', setupToken: TEST_SETUP_TOKEN },
+        payload: { password: 'long enough password' },
       });
       expect(setup.statusCode).toBe(421);
     } finally {
@@ -384,19 +383,28 @@ describe('auth', () => {
     expect((await t.app.inject({ url: '/api/projects', headers: { cookie } })).statusCode).toBe(200);
   });
 
-  it('requires the one-time setup token printed in the core log', async () => {
+  it('lets only one of two visitors at the same moment choose the password', async () => {
     t = await createTestApp();
-    for (const setupToken of [undefined, 'wrong-token']) {
-      const res = await t.app.inject({
+    const setUp = (password: string) =>
+      t!.app.inject({ method: 'POST', url: '/api/auth/setup', headers: CSRF, payload: { password } });
+    const answers = await Promise.all([setUp('first long password'), setUp('second long password')]);
+    expect(answers.map((a) => a.statusCode).sort()).toEqual([200, 409]);
+  });
+
+  it("does not let Emberline's own containers choose the password", async () => {
+    t = await createTestApp({ containerHosts: ['localhost'] });
+    const setUp = (remoteAddress: string) =>
+      t!.app.inject({
         method: 'POST',
         url: '/api/auth/setup',
+        remoteAddress,
         headers: CSRF,
-        payload: { password: 'long enough password', setupToken },
+        payload: { password: 'long enough password' },
       });
-      expect(res.statusCode).toBeGreaterThanOrEqual(400);
-      expect(res.statusCode).toBeLessThan(404);
-    }
-    expect((await t.app.inject({ url: '/api/auth/state' })).json()).toMatchObject({ setupRequired: true });
+    const refused = await setUp('127.0.0.1');
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json()).toMatchObject({ error: 'setup_from_container' });
+    expect((await setUp('192.168.1.50')).statusCode).toBe(200);
   });
 
   it('rejects a second setup and short passwords', async () => {
@@ -405,7 +413,7 @@ describe('auth', () => {
       method: 'POST',
       url: '/api/auth/setup',
       headers: CSRF,
-      payload: { password: 'short', setupToken: TEST_SETUP_TOKEN },
+      payload: { password: 'short' },
     });
     expect(short.statusCode).toBe(400);
     await setupAndLogin(t.app);
@@ -413,7 +421,7 @@ describe('auth', () => {
       method: 'POST',
       url: '/api/auth/setup',
       headers: CSRF,
-      payload: { password: 'another long password', setupToken: TEST_SETUP_TOKEN },
+      payload: { password: 'another long password' },
     });
     expect(again.statusCode).toBe(409);
   });

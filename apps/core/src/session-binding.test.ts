@@ -25,7 +25,6 @@ import {
   keyOf,
   sessionFrom,
   setupAndLogin,
-  TEST_SETUP_TOKEN,
   type TestApp,
   wsProtocols,
 } from './test-utils.js';
@@ -45,7 +44,7 @@ async function setupFrom(app: TestApp, remoteAddress: string, forwardedFor?: str
     url: '/api/auth/setup',
     remoteAddress,
     headers: { ...CSRF, ...(forwardedFor ? { 'x-forwarded-for': forwardedFor } : {}) },
-    payload: { password: 'correct horse battery', setupToken: TEST_SETUP_TOKEN },
+    payload: { password: 'correct horse battery' },
   });
   expect(res.statusCode).toBe(200);
   return sessionFrom(res);
@@ -208,7 +207,7 @@ describe('a per-login key', () => {
       method: 'POST',
       url: '/api/auth/setup',
       headers: CSRF,
-      payload: { password: 'correct horse battery', setupToken: TEST_SETUP_TOKEN },
+      payload: { password: 'correct horse battery' },
     });
     const cookie = sessionFrom(res);
     const key = (res.json() as SessionIssued).sessionKey;
@@ -332,7 +331,7 @@ describe('a per-login key', () => {
       method: 'POST',
       url: '/api/auth/setup',
       headers: CSRF,
-      payload: { password: 'correct horse battery', setupToken: TEST_SETUP_TOKEN },
+      payload: { password: 'correct horse battery' },
     });
     const cookie = sessionFrom(res);
     const key = (res.json() as SessionIssued).sessionKey;
@@ -359,7 +358,8 @@ describe("session cookies from Emberline's own containers", () => {
   it('are refused with 403, while a browser elsewhere keeps its session', async () => {
     // `localhost` stands in for the runner: it resolves to the inject default 127.0.0.1.
     t = await createTestApp({ containerHosts: ['localhost'] });
-    const cookie = await setupFrom(t, '127.0.0.1');
+    await setupFrom(t, '192.0.2.10');
+    const cookie = await setupFromLogin(t, '127.0.0.1');
     const res = await get(t, '/api/projects', cookie, '127.0.0.1');
     expect(res.statusCode).toBe(403);
     expect(res.json()).toMatchObject({ error: 'session_from_container' });
@@ -393,7 +393,7 @@ describe("session cookies from Emberline's own containers", () => {
 
   it('are refused by the socket address even when a trusted proxy header names another client', async () => {
     t = await createTestApp({ containerHosts: ['localhost'], trustProxy: true });
-    const cookie = await setupFrom(t, '127.0.0.1', '203.0.113.5');
+    const cookie = await setupFrom(t, '192.0.2.10', '203.0.113.5');
     const res = await get(t, '/api/projects', cookie, '127.0.0.1', { 'x-forwarded-for': '203.0.113.5' });
     expect(res.statusCode).toBe(403);
     expect(res.json()).toMatchObject({ error: 'session_from_container' });

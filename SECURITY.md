@@ -56,7 +56,7 @@ Emberline gives AI agents a shell, your git credentials and your provider logins
 
 ### What Emberline protects
 
-- **Who can log in.** A single admin account, hashed with argon2id. A fresh instance can only be claimed with the one-time setup token printed to the server log. Sessions are HTTP-only cookies (`Secure` and `__Host-` over HTTPS). Each sign-in also gets a per-login key that the browser keeps in local storage: changes (non-GET API calls) send it as the CSRF header with a matching `Origin`, and WebSockets send it as a subprotocol, so the cookie alone only allows reads. A new sign-in ends that browser's older session; revoking sessions also closes their WebSockets.
+- **Who can log in.** A single admin account, hashed with argon2id. The first visitor to a fresh instance chooses the password; see [The first start](#the-first-start). Sessions are HTTP-only cookies (`Secure` and `__Host-` over HTTPS). Each sign-in also gets a per-login key that the browser keeps in local storage: changes (non-GET API calls) send it as the CSRF header with a matching `Origin`, and WebSockets send it as a subprotocol, so the cookie alone only allows reads. A new sign-in ends that browser's older session; revoking sessions also closes their WebSockets.
 - **Core from workspace code.** Core holds the database and the provider secrets and never executes anything in a workspace. Agents, installs, builds and tests run in the separate runner container, and Emberline's own git and Docker commands in the `ops` container. Git commands disable repository hooks and command-running config.
 - **Secrets from the browser.** Provider API keys, forge tokens and notification tokens are write-only in the UI and API: they are never sent back to the browser. Of an SSH key, the browser gets only the public key and its fingerprint.
 - **Forge tokens stay in core.** Each forge account's token is sent only to that account's server, by REST calls and by core's git gateway. For Emberline's own git, git in the `ops` container (no credentials) uses a one-time URL that core accepts only from that container. It lives for a few minutes (up to 60 minutes for an import clone), for one repository and one service, and for a push only for the one planned change: a branch moved forward from the commit core read to the planned commit, a new tag, or a branch delete a person asked for. Core adds the token and streams the data through without parsing git objects: of a push it reads only the command list, to check the ref and its old and new values. The runner, ops, ptyd and agents never receive the token. Agents cannot see the one-time URLs either (see [The shared runner](#the-shared-runner)); one that caught one while it lives could use it once, within those limits. An ssh address goes through the same gateway with an SSH key (next item). An https address without an account works for Emberline's own git (import, Refresh, Push main) only if it needs no credentials, such as a public repository: that git runs in the `ops` container, which has none and does not see the runner's home.
@@ -161,6 +161,13 @@ Since 0.3.3 Emberline does two things against a replayed cookie:
 **Full isolation (opt-in).** Set `EMBERLINE_PREVIEW_HOST` (in `.env`) to a host name other than the one you open Emberline by. For example, open Emberline as `http://emberline.lan:7420` and set `EMBERLINE_PREVIEW_HOST=http://previews.lan`, with both names pointing at the same machine. Previews then live on another host name and never receive Emberline's cookie.
 
 Previews may be framed only from the configured preview ports on the preview host; when Emberline is opened on an IPv6 address, the policy allows any http(s) origin (the preview iframe stays sandboxed).
+
+### The first start
+
+While no admin password is set, whoever opens Emberline first chooses it. Once one is set, that page cannot set another. So:
+
+- Choose the password right after the first start, before a reverse proxy, a port forward or `EMBERLINE_BIND=0.0.0.0` on a public server lets anyone else reach Emberline.
+- Do the same after `make reset-password`, which opens that page again. Stop running agents first: Emberline refuses to take a password from its own containers, but a container that connects to the Docker host's published port can arrive from another address (see [Preview ports and the session cookie](#preview-ports-and-the-session-cookie)).
 
 ### Recommended setup
 

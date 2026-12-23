@@ -23,8 +23,6 @@ export const MIN_PASSWORD_LENGTH = 10;
 
 export const SetupBody = z.object({
   password: z.string().min(MIN_PASSWORD_LENGTH).max(1024),
-  /** One-time token from the core log (`make logs`), so only the server's operator can claim it. */
-  setupToken: z.string().trim().min(1).max(256),
 });
 export type SetupBody = z.infer<typeof SetupBody>;
 

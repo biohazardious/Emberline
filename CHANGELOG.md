@@ -12,11 +12,13 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Changed
 
+- The first start asks only for a new admin password. The setup token from the log is gone, and `EMBERLINE_SETUP_TOKEN` no longer does anything. The first visitor chooses the password, so open a new install, and one after `make reset-password`, before the internet can reach it.
 - A run's activity lies on a card, and shows the latest steps while the agent works. After half a minute without a new one it says so. **Changes** lies on cards too, with all its buttons in one row.
 - What the browser tools save goes to `.emberline/browser` in the run's worktree and is never committed. It went to `artifacts`, and from there into the project.
 
 ### Fixed
 
+- Two visitors finishing the first setup at the same moment could both set the password; now only the first one does.
 - A QA check that found nothing to change was held as "Finished without changes".
 
 ## [0.14.0] - 2026-12-23

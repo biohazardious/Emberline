@@ -14,7 +14,8 @@ const tr: Catalog = {
   'cross-origin request rejected': 'başka bir siteden gelen istek reddedildi',
   'login required': 'oturum açmanız gerekiyor',
   'setup already completed': 'kurulum zaten tamamlanmış',
-  'invalid setup token (see the core log)': "geçersiz kurulum token'ı (core günlüğüne bakın)",
+  "the admin password cannot be set from one of Emberline's own containers":
+    "yönetici parolası Emberline'ın kendi konteynerlerinden belirlenemez",
   'too many failed attempts, try again in {minutes} minute':
     'çok fazla başarısız deneme, {minutes} dakika sonra yeniden deneyin',
   'too many failed attempts, try again in {minutes} minutes':

@@ -83,12 +83,9 @@ let project;
 
 await step('core is healthy', waitForHealth);
 
-await step('first-run setup needs the setup token, then login works', async () => {
-  assert.equal((await api('POST', '/api/auth/setup', { password: PASSWORD })).status, 400);
-  assert.equal(
-    (await api('POST', '/api/auth/setup', { password: PASSWORD, setupToken: 'e2e-setup-token' })).status,
-    200,
-  );
+await step('first-run setup takes a password once, then login works', async () => {
+  assert.equal((await api('POST', '/api/auth/setup', { password: PASSWORD })).status, 200);
+  assert.equal((await api('POST', '/api/auth/setup', { password: `${PASSWORD}-2` })).status, 409);
   const login = await api('POST', '/api/auth/login', { password: PASSWORD });
   assert.equal(login.status, 200);
   cookie = login.headers

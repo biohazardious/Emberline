@@ -40,7 +40,6 @@ const MANIFEST = path.join(DATA, 'upgrade-manifest.json');
 const CURRENT_MIGRATIONS = path.resolve('drizzle');
 const SECRET_PLAIN = 'ghp_upgrade-path-secret-token';
 const PASSWORD = 'e2e password long enough';
-const SETUP_TOKEN = 'e2e-setup-token';
 const NOW = 1_760_000_000_000;
 
 const journalOf = (dir) => JSON.parse(readFileSync(path.join(dir, 'meta', '_journal.json'), 'utf8')).entries;
@@ -338,7 +337,7 @@ async function api(base, expect) {
     const text = await res.text();
     return { status: res.status, json: text ? JSON.parse(text) : undefined, headers: res.headers };
   };
-  const setup = await call('POST', '/api/auth/setup', { password: PASSWORD, setupToken: SETUP_TOKEN });
+  const setup = await call('POST', '/api/auth/setup', { password: PASSWORD });
   assert.ok(setup.status < 500, `setup answered ${setup.status}`);
   const login = await call('POST', '/api/auth/login', { password: PASSWORD });
   assert.equal(login.status, 200, 'login');
