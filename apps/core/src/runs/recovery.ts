@@ -435,7 +435,7 @@ function browserCheck(input: RecoveryInput): { why: string; suggestions: Recover
       ? [
           {
             ...openReview(),
-            detail: `The agent changed ${fileList(files)}. Look at them and decide there.`,
+            detail: `The agent changed ${fileList(files)}. Look at the changes and decide there.`,
           },
           discard(input.ticketKey, undefined, 'Mark done without merging'),
         ]

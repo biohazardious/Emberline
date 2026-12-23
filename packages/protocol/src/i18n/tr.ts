@@ -1224,7 +1224,7 @@ const tr: Catalog = {
   'the agent ended without changing anything': 'ajan hiçbir şey değiştirmeden sonlandı',
   'Mark done anyway': 'Yine de bitti say',
   'Mark done without merging': 'Birleştirmeden bitti say',
-  'The agent changed {files}. Look at them and decide there.':
+  'The agent changed {files}. Look at the changes and decide there.':
     'Ajan şunları değiştirdi: {files}. Bunlara bakıp orada karar verin.',
   'the check passed, but the agent changed files, which a check should not do':
     'kontrol başarılı ama ajan dosya değiştirdi; bir kontrol bunu yapmamalı',
