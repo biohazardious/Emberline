@@ -1,7 +1,7 @@
 /**
  * The token limit per task: while an agent works on a task, core counts what all runs of the task
- * used, and pauses the run between two steps, before the one that would pass the project's limit. A person who goes on allows the task
- * as many tokens again.
+ * used, and pauses the run between two steps, before the one that would pass the project's limit. A
+ * person who goes on allows the task as many tokens again.
  */
 import { TokenLimitSettings } from '@emberline/protocol';
 import { and, desc, eq, isNotNull, isNull, or } from 'drizzle-orm';
@@ -115,7 +115,10 @@ export class TokenLimitService {
     }
     if (!known || this.stopped) return;
     const { usedTokens } = known;
-    if (usedTokens + (step?.nextTokens ?? 0) <= this.allowedBefore(run.ticketId!) + limitTokens) {
+    const before = this.allowedBefore(run.ticketId!);
+    // Since a person let it go on it has to take a step first, or one that needs more than the whole
+    // limit would never come.
+    if (usedTokens <= before || usedTokens + (step?.nextTokens ?? 0) <= before + limitTokens) {
       known.overSince = null;
       return;
     }

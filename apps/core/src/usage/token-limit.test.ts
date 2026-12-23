@@ -167,6 +167,24 @@ describe('the token limit per task', () => {
     expect(get(id).status.detail).toBe('1700000/1000000');
   });
 
+  it('takes a step each time a person lets it go on, even when one step needs more than the limit', async () => {
+    await setLimit(100_000);
+    const { id, token } = await started();
+    const file = log('a', [150_000]);
+    await works(id, token, file);
+    await limit.check();
+    expect(get(id).status.reason).toBe('token_limit');
+
+    // Its log still ends where it was paused until its next answer.
+    await works(id, await goOn(id), file);
+    await limit.check();
+    await limit.check();
+    expect(get(id).state).toBe('working');
+    log('a', [150_000, 150_000]);
+    await limit.check();
+    expect(get(id).status.detail).toBe('300000/100000');
+  });
+
   it('leaves a run alone that finishes before it can be paused', async () => {
     await setLimit(MILLION);
     const { id, token } = await started();
