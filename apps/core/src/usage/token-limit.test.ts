@@ -11,6 +11,7 @@ import { TokenLimitService } from './token-limit.js';
 const MILLION = 1_000_000;
 
 let h: AgentHarness;
+let usage: TicketUsageService;
 let limit: TokenLimitService;
 let project: { id: string; path: string };
 
@@ -32,17 +33,14 @@ beforeEach(async () => {
   h.t.config.claudeCommand = file;
   process.env.EMBERLINE_CODEX_COMMAND = file;
   const home = path.resolve(h.t.config.transcriptsDir, '../..');
-  limit = new TokenLimitService(
-    h.t.db,
-    h.t.runs,
-    new TicketUsageService(h.t.db, h.t.runs, home),
-    new StepWatch(home),
-  );
+  usage = new TicketUsageService(h.t.db, h.t.runs, home);
+  limit = new TokenLimitService(h.t.db, h.t.runs, usage, new StepWatch(home));
   project = await h.gitProject();
 });
 afterEach(async () => {
   delete process.env.EMBERLINE_CODEX_COMMAND;
   limit.stop();
+  usage.stop();
   await h.close();
 });
 
