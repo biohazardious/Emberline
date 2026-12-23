@@ -432,6 +432,8 @@ export const BrowserViewportSnapshot = z.object({
    * project's tab.
    */
   following: z.boolean().optional(),
+  /** The shown page is surely that of the run asked for (`?run=`); absent when it can't be told apart. */
+  ofRun: z.boolean().optional(),
   /**
    * The project's agent is using a browser, but the view stays on the project's tab because the
    * person chose it; the `follow_agent` action shows the agent's tab again.

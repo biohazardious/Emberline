@@ -1620,17 +1620,18 @@ export function registerProjectRoutes(
     };
   };
 
-  app.get<{ Params: { id: string }; Querystring: { targetId?: string } }>(
+  app.get<{ Params: { id: string }; Querystring: { targetId?: string; run?: string } }>(
     '/api/projects/:id/browser-viewport',
     async (request): Promise<BrowserViewportSnapshot> => {
       const targetId = request.query.targetId ?? 'main';
       const { project } = resolveProjectTargetPath(request.params.id, targetId);
       const demoUrl = agentDemoUrl(project.id, targetId);
       const { actions: agentActions, agentActive } = runs.listBrowserAgentActions(project.id);
-      const runnerSnap = await browserTabs.state(
-        project.id,
-        browserTabOptions(project.id, targetId, demoUrl),
-      );
+      const runnerSnap = await browserTabs.state(project.id, {
+        ...browserTabOptions(project.id, targetId, demoUrl),
+        // The page of one run, for that run's own page; Code, Browser shows the project's.
+        ...(request.query.run && targetId !== 'main' ? { runUrl: runs.browserUrlOf(targetId) } : {}),
+      });
       if (runnerSnap)
         return withoutPasswords(project.id, withRunActivity(runnerSnap, agentActions, agentActive));
       const fallback = await captureBrowserViewportSnapshot({ targetUrl: demoUrl });

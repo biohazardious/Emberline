@@ -7,7 +7,7 @@
 import path from 'node:path';
 import { PLAYTEST_HELD_MESSAGE } from '@emberline/protocol';
 
-export const BROWSER_DAEMON_VERSION = '1.9.1';
+export const BROWSER_DAEMON_VERSION = '1.10.0';
 
 /** Where the runner image keeps the daemon's script and the hook (root's, 0644). */
 export const RUNNER_BROWSER_FILES_DIR = '/opt/emberline/browser';
@@ -672,6 +672,24 @@ function pickAgentTab(pages, labels, follow, agentUrl, holdNew) {
   return candidates.find((p) => p.id === follow.last) || candidates[0] || null;
 }
 
+/**
+ * The page of one run: the only agent tab at the app its agent opened (\`runUrl\`; the static demos share
+ * an address, so their token counts too). Null when there is none, or several that can't be told apart.
+ */
+function pickRunTab(pages, labels, runUrl) {
+  const app = (u) => {
+    try {
+      const x = new URL(u);
+      return x.origin + (/^\\/api\\/demo\\/[^/]+/.exec(x.pathname) || [''])[0];
+    } catch {
+      return null;
+    }
+  };
+  const at = runUrl ? app(runUrl) : null;
+  const there = at ? pages.filter((p) => !labels.has(p.id) && app(p.url) === at) : [];
+  return there.length > 1 ? null : there[0] || null;
+}
+
 function pickShownTab(pages, labels, follow, q) {
   if (q.follow) {
     const agent = pickAgentTab(pages, labels, follow, q.agentUrl, pendingOpens > 0);
@@ -681,9 +699,11 @@ function pickShownTab(pages, labels, follow, q) {
   return own ? { tab: own, following: false } : null;
 }
 
-/** What a request shows: while following, the agent's own Chromium (:9223) or its tab; else the project's tab; tab null when that tab is gone. */
+/** What a request shows: the page of the run it asks for; else, while following, the agent's own Chromium (:9223) or its tab; else the project's tab; tab null when that tab is gone. */
 async function resolveShown(q) {
   const pages = await sharedPages();
+  const ofRun = pickRunTab(pages, tabProjects, q.runUrl);
+  if (ofRun) return { pages, tab: ofRun, following: true, ephemeral: false, ofRun: true };
   if (q.follow) {
     const eph = await ephemeralPages();
     if (eph) {
@@ -1281,7 +1301,7 @@ async function captureState(q) {
     };
   }
 
-  const { pages, tab, following, ephemeral } = await resolveShown(q);
+  const { pages, tab, following, ephemeral, ofRun } = await resolveShown(q);
   const tabs = pages.map((p) => ({
     id: p.id,
     title: p.title || 'Untitled',
@@ -1344,6 +1364,7 @@ async function captureState(q) {
     pointer: pointerByTab.get(tab.id) || null,
     playtestElsewhere: playtestHeldByOther(playtestRunning, playtestProjectId, q.projectId),
     following,
+    ...(ofRun ? { ofRun } : {}),
     imageDataUrl,
     capturedAt: nowIso,
     message: playtestHere
@@ -1517,6 +1538,7 @@ function browserQuery(u) {
     follow: u.searchParams.get('follow') === '1',
     defaultUrl: u.searchParams.get('defaultUrl') || null,
     agentUrl: u.searchParams.get('agentUrl') || null,
+    runUrl: u.searchParams.get('runUrl') || null,
   };
 }
 

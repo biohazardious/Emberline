@@ -427,6 +427,15 @@ describe('ProjectBrowserTabs', () => {
     expect(d.queries.at(-1)?.agentUrl ?? null).toBeNull();
   });
 
+  it("asks for a run's own page also while the view does not follow", async () => {
+    const d = new FakeDaemon();
+    const tabs = new ProjectBrowserTabs(async () => d);
+    await tabs.state('A', { ...opts(null, false, true), runUrl: 'http://localhost:4403/' });
+    expect(d.queries.at(-1)?.runUrl).toBe('http://localhost:4403/');
+    await tabs.state('A', opts(null, false, true));
+    expect(d.queries.at(-1)?.runUrl).toBeUndefined();
+  });
+
   describe("deleted projects' tabs are cleaned up (B-7)", () => {
     it('a poll closes the tabs of a project that no longer exists', async () => {
       const d = new FakeDaemon();

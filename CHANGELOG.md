@@ -31,7 +31,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 - In Turkish, token counts are written with a decimal comma, such as 4,32M, like the other numbers.
 - The live browser of a project stays quick, and clicks in it arrive, while another project's or an agent's page is open too. Before, every other picture took 3.5 seconds and clicks were lost. This needs the new runner image.
-- Each run has a page and cookies of its own in the browser. Before, two checks at work at the same time drove one page, and a check could find itself signed in from an earlier one. An app you signed in to under **Code → Browser** is not signed in for an agent any more; save a test account for that. While two agents are at the same address, the live view shows the page that was used last. This needs the new runner image.
+- Each run has a page and cookies of its own in the browser. Before, two checks at work at the same time drove one page, and a check could find itself signed in from an earlier one. An app you signed in to under **Code → Browser** is not signed in for an agent any more; save a test account for that. A run's page shows that run's own browser page, also while other agents are at work; while two agents are at the same address, the live view shows the page that was used last. This needs the new runner image.
 - In Turkish, the agent's own result of a check is no longer translated in places.
 - **Code → Browser** no longer says that there is nothing to open while it shows an agent's page.
 

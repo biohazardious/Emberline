@@ -257,6 +257,26 @@ describe('a password an agent used', () => {
   });
 });
 
+describe('two checks at once', () => {
+  it('each know the address their own agent opened last', async () => {
+    const p = await createProject('Shop');
+    const [a, b] = [await agentRun(p), await agentRun(p)];
+    expect(t.runs.browserUrlOf(a.id)).toBeNull();
+    const step = (runId: string, tool: string, tool_input: object) =>
+      asAgent('/api/internal/hooks', {
+        runId,
+        event: 'PreToolUse',
+        receivedAt: new Date().toISOString(),
+        payload: { tool_name: `mcp__playwright__browser_${tool}`, tool_input },
+      });
+    await step(a.id, 'navigate', { url: 'http://localhost:4403/' });
+    await step(b.id, 'navigate', { url: 'http://localhost:4406/' });
+    await step(a.id, 'click', { element: 'Sign in' });
+    expect(t.runs.browserUrlOf(a.id)).toBe('http://localhost:4403/');
+    expect(t.runs.browserUrlOf(b.id)).toBe('http://localhost:4406/');
+  });
+});
+
 describe('a check that could not sign in', () => {
   const report = async (run: Run, body: object) => {
     await asAgent(`/api/internal/runs/${run.id}/check-result`, body);

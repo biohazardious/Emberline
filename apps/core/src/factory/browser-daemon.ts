@@ -243,6 +243,8 @@ export interface RunnerBrowserQuery {
   defaultUrl: string | null;
   /** The URL the project's agent navigated to last; sent only while following. */
   agentUrl?: string | null;
+  /** Show the page of the run whose agent opened this URL last, when it can be told apart. */
+  runUrl?: string | null;
 }
 export type RunnerBrowserTab = BrowserTabInfo & { projectId: string | null };
 export type RunnerBrowserSnapshot = Omit<BrowserViewportSnapshot, 'tabs'> & {
@@ -262,6 +264,7 @@ function browserQueryString(q: RunnerBrowserQuery): string {
   if (q.follow) params.set('follow', '1');
   if (q.defaultUrl) params.set('defaultUrl', q.defaultUrl);
   if (q.follow && q.agentUrl) params.set('agentUrl', q.agentUrl);
+  if (q.runUrl) params.set('runUrl', q.runUrl);
   return `?${params.toString()}`;
 }
 

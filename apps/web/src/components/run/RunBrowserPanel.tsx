@@ -43,7 +43,7 @@ function Picture({ run, browser }: { run: Run; browser: RunBrowser }) {
     queryKey: key,
     queryFn: () =>
       api<BrowserViewportSnapshot>(
-        `/api/projects/${run.projectId}/browser-viewport?targetId=${encodeURIComponent(run.id)}`,
+        `/api/projects/${run.projectId}/browser-viewport?run=1&targetId=${encodeURIComponent(run.id)}`,
       ),
     enabled: onPage,
     refetchInterval: onPage ? PICTURE_MS : false,

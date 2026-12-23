@@ -27,9 +27,11 @@ export interface BrowserAgentActivity {
   lastUrl: string | null;
 }
 
+export const NAVIGATE_TOOL = 'mcp__playwright__browser_navigate';
+
 /** The URL a Playwright MCP `browser_navigate` call opens, from its summary (`url: … · …`). */
-function navigateUrl(c: BrowserToolCall): string | null {
-  if (c.toolName !== 'mcp__playwright__browser_navigate') return null;
+export function navigateUrl(c: Pick<BrowserToolCall, 'toolName' | 'detail'>): string | null {
+  if (c.toolName !== NAVIGATE_TOOL) return null;
   const m = /^url: (.+?)(?: · |$)/.exec(c.detail);
   return m ? browsableHref(m[1]!) : null;
 }

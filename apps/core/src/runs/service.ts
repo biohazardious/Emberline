@@ -164,6 +164,8 @@ import {
   type BrowserAgentActivity,
   browserAgentActivity,
   isBrowserToolCall,
+  NAVIGATE_TOOL,
+  navigateUrl,
   runBrowserMode,
 } from './browser-agents.js';
 import {
@@ -2483,6 +2485,24 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       }),
       now,
     );
+  }
+
+  /** The URL a run's agent navigated to last, null before it did. */
+  browserUrlOf(runId: string): string | null {
+    const last = this.db
+      .select({ payload: runEvents.payload })
+      .from(runEvents)
+      .where(
+        and(
+          eq(runEvents.runId, runId),
+          eq(runEvents.type, 'PreToolUse'),
+          sql`json_extract(${runEvents.payload}, '$.tool_name') = ${NAVIGATE_TOOL}`,
+        ),
+      )
+      .orderBy(desc(runEvents.id))
+      .limit(1)
+      .get();
+    return last ? navigateUrl(toolCallOf(last.payload)) : null;
   }
 
   /** Applies a hook forwarded by `emberline-hook`. The per-run token is the only credential. */

@@ -96,6 +96,7 @@ function loadTabPickers(): {
     follow: Follow,
     q: { projectId: string; tabId: string | null; follow: boolean; agentUrl?: string | null },
   ) => { tab: Page; following: boolean } | null;
+  pickRunTab: (pages: Page[], labels: Map<string, string>, runUrl: string | null) => Page | null;
 } {
   const src = (name: string) => {
     const m = new RegExp(`function ${name}\\(([^)]*)\\) \\{[\\s\\S]*?\\n\\}`).exec(BROWSER_DAEMON_SCRIPT);
@@ -103,7 +104,7 @@ function loadTabPickers(): {
     return m[0];
   };
   return new Function(
-    `let pendingOpens = 0;\n${src('pickAgentTab')}\n${src('pickShownTab')}\nreturn { pickAgentTab, pickShownTab };`,
+    `let pendingOpens = 0;\n${src('pickAgentTab')}\n${src('pickShownTab')}\n${src('pickRunTab')}\nreturn { pickAgentTab, pickShownTab, pickRunTab };`,
   )();
 }
 type Page = { id: string; url: string };
@@ -125,6 +126,27 @@ describe('browser daemon tabs per project', () => {
     urls: new Map(),
     loaded: new Map(),
     input: new Map(),
+  });
+
+  it("finds a run's page by the app it opened, and none when two could be it", () => {
+    const { pickRunTab } = loadTabPickers();
+    const demo = 'http://core:7420/api/demo';
+    const tabs: Page[] = [
+      ...pages,
+      { id: 'r1', url: 'http://localhost:4403/orders?x=1' },
+      { id: 'r2', url: 'http://localhost:4406/login' },
+      { id: 'd1', url: `${demo}/one/index.html` },
+      { id: 'd2', url: `${demo}/two/index.html` },
+    ];
+    const at = (url: string | null) => pickRunTab(tabs, labels, url)?.id;
+    expect(at('http://localhost:4403/')).toBe('r1');
+    expect(at('http://localhost:4406/')).toBe('r2');
+    expect(at(`${demo}/two/a.html`)).toBe('d2');
+    expect([at('http://localhost:4499/'), at('http://core:7420/a'), at(null)]).toEqual(
+      Array(3).fill(undefined),
+    );
+    tabs.push({ id: 'r3', url: 'http://localhost:4403/' });
+    expect(at('http://localhost:4403/')).toBeUndefined();
   });
 
   it('shows the requested tab only to its own project', () => {
@@ -216,7 +238,7 @@ describe('browser daemon keys', () => {
   });
 
   it('the daemon version moved with the script', () => {
-    expect(BROWSER_DAEMON_VERSION).toBe('1.9.1');
+    expect(BROWSER_DAEMON_VERSION).toBe('1.10.0');
   });
 });
 

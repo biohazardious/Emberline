@@ -16,6 +16,8 @@ export interface BrowserTabOptions {
   agentHere: boolean;
   /** The URL this project's agent navigated to last, when known. */
   agentUrl?: string | null;
+  /** For the page of one run: the URL its agent navigated to last. Its tab is shown before any other. */
+  runUrl?: string | null;
 }
 
 /**
@@ -246,6 +248,7 @@ function query(projectId: string, tabId: string | null, opts: BrowserTabOptions)
     follow: opts.follow,
     defaultUrl: opts.defaultUrl,
     ...(opts.follow && opts.agentUrl ? { agentUrl: opts.agentUrl } : {}),
+    ...(opts.runUrl ? { runUrl: opts.runUrl } : {}),
   };
 }
 

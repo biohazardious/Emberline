@@ -15,6 +15,8 @@ import { statusLine } from './runStatus';
 import { timeAgo } from './time';
 
 const LIVE_MS = 2_500;
+/** So long after its last step another run still counts as in the browser. */
+const OTHER_RUN_MS = 60_000;
 
 export const CHECK_OUTCOMES: Record<BrowserCheckResult['outcome'], string> = {
   passed: t('The check passed'),
@@ -135,9 +137,15 @@ export function browserStateText(
  */
 export function notThisRunsPage(
   runId: string,
-  snap: Pick<BrowserViewportSnapshot, 'following' | 'canFollow' | 'agentActions'>,
+  snap: Pick<BrowserViewportSnapshot, 'ofRun' | 'following' | 'canFollow' | 'agentActions' | 'capturedAt'>,
 ): 'own_tab' | 'other_run' | null {
+  if (snap.ofRun) return null;
   if (!snap.following) return snap.canFollow ? 'own_tab' : 'other_run';
-  const newest = snap.agentActions?.[0];
-  return newest && newest.runId !== runId ? 'other_run' : null;
+  const [newest, ...before] = snap.agentActions ?? [];
+  if (!newest) return null;
+  // Another run in the browser as well: the view may be on its page, whoever acted last.
+  const since = Date.parse(snap.capturedAt) - OTHER_RUN_MS;
+  const other =
+    newest.runId !== runId || before.some((a) => a.runId !== runId && Date.parse(a.timestamp) > since);
+  return other ? 'other_run' : null;
 }
