@@ -215,6 +215,11 @@ describe('resolveCliModel', () => {
     // None of the names Emberline ships with is on this list any more.
     for (const { id } of BUILTIN_MODELS.antigravity)
       expect(resolveCliModel('antigravity', id), id).toBeNull();
+    // A saved choice of one is marked as not offered, and stays.
+    for (const id of ['gemini-pro', 'gemini-flash']) {
+      expect(isModelOffered('antigravity', id), id).toBe(false);
+      expect(coerceModelForProvider('antigravity', id), id).toBe(id);
+    }
     const picks = [2, 3, 4, 5].map((rank) => selectProviderModelByRank('antigravity', rank));
     expect(picks).toEqual([
       'gemini-4-neon-low',

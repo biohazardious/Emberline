@@ -107,7 +107,8 @@ export function personaIdFrom(label: string, taken: ReadonlySet<string>): string
     .replace(/_+$/, '');
   const base = words || 'persona';
   let id = base;
-  for (let n = 2; taken.has(id); n += 1) id = `${base}_${n}`;
+  // `constructor` is on every object, so a record keyed by persona would seem to have it already.
+  for (let n = 2; taken.has(id) || id in {}; n += 1) id = `${base}_${n}`;
   return id;
 }
 

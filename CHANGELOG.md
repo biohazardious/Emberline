@@ -4,45 +4,50 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Before you update
+
+- Get both images, core and runner: the browser tools for the other agents and the Antigravity changes need the new runner.
+- Look at **Settings → Agent per persona** afterwards. A model you chose that your account no longer offers stays as it is and is marked there; until you pick another one, its runs use the agent's default model.
+- An installed Emberline keeps its password. Only a new install, or one after `make reset-password`, lets the first visitor choose it, so open it before the internet can reach it. `EMBERLINE_SETUP_TOKEN` no longer does anything.
+
 ### Added
 
-- `EMBERLINE_INSTANCE_NAME` gives an install a short name, such as `Test`, shown beside the logo, on the sign-in page, on a phone's bottom bar and in the browser tab. Two installs on one address no longer sign each other out when one of them has a name.
-- **Home** shows usage: tokens of the last 24 hours and of each of the last 7 days, how fast the model writes, and how much of the 5-hour and weekly limits is used, for each agent. The numbers come from the logs of Claude Code, Antigravity, Codex and models on your own servers. Copilot and Aider report none, and the card says so when they are on.
-- **Project summary**: each task starts with a short summary of the project, up to about 1,000 tokens: your notes, the tasks in progress, and what was finished lately with the handoff its agent left. Emberline writes it from what is stored already, without using a model. **Project settings → Project summary** shows it, takes your notes and turns it off. With **Every other task** it compares the tokens and tool calls of runs with and without it.
 - **Settings → Agent per persona** takes personas of your own: give one a name, instructions and a model strength, or start from a copy. The predefined ones can be edited and reset too. Deleting one asks who takes over its open tasks, and it can be restored.
 - **Suggest with AI** picks the agents of all personas from what you have and what you wish for. Like the presets, it shows each change first, and nothing applies until you save. The reasons are in the language of your page.
 - When an agent fails, or is not installed or signed in, the next agent of the persona can go on with the task. The switch is under **Agent per persona** and is off until you turn it on.
-- Antigravity, Codex, Copilot and OpenCode use the live browser like Claude Code does: they open the run's preview, click and type, and their steps show as they happen. Their role's Playwright switch in Settings counts for them too. Aider can't, because it takes no such tools. This needs the new runner image as well.
+- **Project summary**: each task starts with a short summary of the project, up to about 1,000 tokens: your notes, the tasks in progress, and what was finished lately with the handoff its agent left. Emberline writes it from what is stored already, without using a model. **Project settings → Project summary** shows it, takes your notes and turns it off. With **Every other task** it compares the tokens and tool calls of runs with and without it.
+- **Home** shows usage: tokens of the last 24 hours and of each of the last 7 days, how fast the model writes, and how much of the 5-hour and weekly limits is used, for each agent. The numbers come from the logs of Claude Code, Antigravity, Codex and models on your own servers. Copilot and Aider report none, and the card says so when they are on.
+- Antigravity, Codex, Copilot and OpenCode use the live browser like Claude Code does: they open the run's preview, click and type, and their steps show as they happen. Their persona's Playwright switch in Settings counts for them too. Aider can't, because it takes no such tools.
 - The page of a run that checks the app shows the browser beside its activity: the agent's page as it is now, its latest steps, and whether it is in the browser, thinking, waiting for you, starting the app or at work elsewhere. **Code → Browser** says the same, also for a check that was started somewhere else.
 - A QA check ends with a result. One that passed is Done. One that found problems lists them and offers **Fix the problems**, and one that could not test the app says why.
 - **Settings → Usage limits** shows Antigravity's 5-hour and weekly limits, for Gemini and for its other models, and the tokens it used. It needs `agy` 1.5.22 or later.
-- Antigravity can run on a Gemini API key. Save it under **Settings → Agents → Antigravity** and choose **API key** as the sign-in method of a role under **Agent per persona**. Google bills it per token, and it offers Gemini models only. The Google sign-in stays the default, also when a key is already saved for Aider.
+- Antigravity can run on a Gemini API key. Save it under **Settings → Agents → Antigravity** and choose **API key** as the sign-in method of a persona under **Agent per persona**. Google bills it per token, and it offers Gemini models only. The Google sign-in stays the default, also when a key is already saved for Aider.
+- `EMBERLINE_INSTANCE_NAME` gives an install a short name, such as `Test`, shown beside the logo, on the sign-in page, on a phone's bottom bar and in the browser tab. Two installs on one address no longer sign each other out when one of them has a name.
 
 ### Changed
 
-- Signing in to Antigravity uses `agy login`, which prints an address and takes the code. An `agy` older than 1.5.28 still opens its own screen.
-- Token counts under **Settings → Usage limits** include the work of Claude's subagents, and a finished run's log is read once instead of at every refresh.
+- The first start asks only for a new admin password. The setup token from the log is gone.
 - **Agent per persona** shows every agent of a persona in the order they take over, and marks one that is not ready. **Presets** replace **Apply preset**: balanced, best quality, save usage, split the work, my own models and add fallbacks. They use only agents that are ready, and never add one that is paid per token as a fallback.
-- The first start asks only for a new admin password. The setup token from the log is gone, and `EMBERLINE_SETUP_TOKEN` no longer does anything. The first visitor chooses the password, so open a new install, and one after `make reset-password`, before the internet can reach it.
 - A run's activity lies on a card, and shows the latest steps while the agent works. After half a minute without a new one it says so. **Changes** lies on cards too, with all its buttons in one row.
+- Signing in to Antigravity uses `agy login`, which prints an address and takes the code. An `agy` older than 1.5.28 still opens its own screen.
 - **Settings → General → Updates** shows which `agy` is installed and whether Google has a newer one.
+- Token counts under **Settings → Usage limits** include the work of Claude's subagents, and a finished run's log is read once instead of at every refresh.
 - What the browser tools save goes to `.emberline/browser` in the run's worktree and is never committed. It went to `artifacts`, and from there into the project.
 
 ### Fixed
 
-- Two visitors finishing the first setup at the same moment could both set the password; now only the first one does. The others are taken to the sign-in page.
-- A QA check that found nothing to change was held as "Finished without changes".
 - Antigravity showed as not signed in, and its runs refused to start, after signing in with a newer `agy` (seen with 1.6.2), which keeps its sign-in in a file with another name.
-- After signing in to an agent, its model list stayed the one Emberline ships until the next day or a manual refresh, so Codex offered models such as `o3` that a ChatGPT account can't use, and its runs failed at once. Emberline now reads the list within seconds of a sign-in, or of turning an agent on.
-- Claude Code's new question about its fullscreen renderer stopped Emberline from reading Claude's model list, and could take an answer meant for the agent. Runs and the model reader no longer get it.
-- The model pickers leave out models the agent's own list doesn't have. A Copilot account that only has automatic model choice is offered just that.
-- When Emberline or a planning agent picks a model, it is one the agent's own list has. A choice you saved stays as it is, and **Settings → Agent per persona** marks it when the agent does not offer that model.
-- A short model name no longer runs a different model: `gemini-pro` on Antigravity started the weaker `gemini-pro-orchestrator`.
-- A failed Codex run shows the error itself instead of the lines before it.
-- **Update** did nothing for Antigravity and still said it was done: Google's installer leaves an `agy` that is already there alone. Emberline now runs `agy update`.
-- The message on a failed run could name a note or a tool call as the cause. It now says what ended the run, such as a runner restart.
-- **Code → Browser** and the run's page said "passed" for a QA check whose agent never opened the browser, while its task was held as not tested. They now say it was not tested, and why.
 - The sign-in command shown under **Settings → Agents** works on every install: it is the CLI's own, for an Emberline terminal, instead of a `make` command that only a source checkout has.
+- **Update** did nothing for Antigravity and still said it was done: Google's installer leaves an `agy` that is already there alone. Emberline now runs `agy update`.
+- After signing in to an agent, its model list stayed the one Emberline ships until the next day or a manual refresh, so Codex offered models such as `o3` that a ChatGPT account can't use, and its runs failed at once. Emberline now reads the list within seconds of a sign-in, or of turning an agent on.
+- The model pickers leave out models the agent's own list doesn't have, and when Emberline or a planning agent picks a model, it is one from that list. A Copilot account that only has automatic model choice is offered just that.
+- A model saved for a persona could run as a different one: `gemini-pro` on Antigravity started the weaker `gemini-pro-orchestrator` where the account lists no Gemini Pro. It is now marked as not offered, like `gemini-flash` there, and its runs use the agent's default model until you pick another one.
+- Claude Code's new question about its fullscreen renderer stopped Emberline from reading Claude's model list, and could take an answer meant for the agent. Runs and the model reader no longer get it.
+- The message on a failed run could name a note or a tool call as the cause. It now says what ended the run, such as a runner restart. A failed Codex run shows the error itself instead of the lines before it.
+- When another agent took over a task, the earlier agent's run was listed as "Done". It now says why it ended.
+- **Code → Browser** and the run's page said "passed" for a QA check whose agent never opened the browser, while its task was held as not tested. They now say it was not tested, and why.
+- A QA check that found nothing to change was held as "Finished without changes".
+- Two visitors finishing the first setup at the same moment could both set the password; now only the first one does. The others are taken to the sign-in page.
 
 ## [0.14.0] - 2026-12-23
 

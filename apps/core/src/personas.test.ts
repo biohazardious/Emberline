@@ -34,6 +34,13 @@ describe('persona names', () => {
 });
 
 describe('adding and editing personas', () => {
+  it('keeps one whose name is also a property every object has', async () => {
+    const res = await api('POST', '/api/personas', { ...docs, label: 'Constructor', basedOn: 'coder' });
+    expect(res.statusCode).toBe(201);
+    const added = res.json<FactorySettings>().personas.find((p) => p.label === 'Constructor');
+    expect(added).toMatchObject({ builtIn: false, removed: false, replacedBy: null });
+  });
+
   it('adds one with agents of its strength and the access of the one it starts from', async () => {
     const mcpServers = getFactorySettings(t.db).mcpServers.map((s, i) => ({
       ...s,
