@@ -28,8 +28,12 @@ import {
   normalizeTicketRef,
   type Run,
   RUN_PROMPT_MAX,
+  type Route,
+  sameRoute,
   type StartTicketBody,
   StartTicketBody as StartTicketBodySchema,
+  type StartTwoAgentsBody,
+  StartTwoAgentsBody as StartTwoAgentsBodySchema,
   type Ticket,
   type TicketExport,
   type TicketOverlapWait,
@@ -60,7 +64,7 @@ import {
   ticketDependencies,
   tickets,
 } from '../db/schema.js';
-import { conflict, HttpError, notFound } from '../errors.js';
+import { badRequest, conflict, HttpError, notFound } from '../errors.js';
 import {
   buildFactoryOrchestratorPrompt,
   factoryTicketTitle,
@@ -70,6 +74,7 @@ import {
   ingestAgentTicketsFiles,
   mainWorkspaceBranch,
   persistTaskAttachments,
+  resolveRunRoutes,
   splitTaskPrompt,
   runBranchBase,
   runProducedChanges,
@@ -77,6 +82,7 @@ import {
 } from '../factory/service.js';
 import { applyBulkTicketAction, liveRun } from './bulk.js';
 import { ConflictLadder } from './conflict-ladder.js';
+import { TaskContenders } from './contenders.js';
 import { buildTicketExport } from './export.js';
 import { mapIssueToTicket } from './issue-mapping.js';
 import {
@@ -364,6 +370,9 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
    */
   private readonly upgradeCandidates: UpgradeCandidate[];
 
+  /** Two agents on one task, until a person keeps one result. */
+  readonly contenders: TaskContenders;
+
   /** Layer 3 of M5: who resolves a conflicting merge (the run's session, a resolver run, a person). */
   readonly conflictLadder: ConflictLadder;
 
@@ -384,6 +393,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       completionReminder: (run, separator) => this.completionReminder(run, separator),
     });
     this.upgradeCandidates = this.takeUpgradeCandidates();
+    this.contenders = new TaskContenders(db, runs);
     // A finished ticket's worktree previews are not needed any more: their stacks go, ports freed.
     this.on('moved', (ticket: Ticket) => {
       if (ticket.status === 'done') void runs.teardownTicketPreviews(ticket.id);
@@ -391,7 +401,10 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     runs.on('run', (run, stateChanged) => {
       // A handed-off run stopped for quota and a successor continues its work; it finished nothing.
       if (run.handedOffTo) return;
-      if (run.ticketId && stateChanged) this.followRun(run.ticketId, run.state);
+      if (run.ticketId && stateChanged) {
+        if (run.contender) this.followContender(run, run.ticketId);
+        else this.followRun(run.ticketId, run.state);
+      }
       if (
         stateChanged &&
         run.state === 'waiting_input' &&
@@ -409,10 +422,12 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
           )
           .catch(() => undefined);
       }
-      if (stateChanged && run.state === 'done' && run.projectId) this.completeRunWhenSettled(run);
+      if (stateChanged && run.state === 'done' && run.projectId && !run.contender)
+        this.completeRunWhenSettled(run);
       if (
         stateChanged &&
         run.state === 'failed' &&
+        !run.contender &&
         run.projectId &&
         run.ticketId &&
         !run.cancelled &&
@@ -427,7 +442,9 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     // A prompt typed into the agent's session that it has not answered yet: the ticket is worked on
     // again. One the CLI took and finished before it was recorded changed the state, which decided.
     runs.on('prompted', (run) => {
-      if (!run.handedOffTo && run.ticketId && !run.cancelled) this.followRun(run.ticketId, 'working');
+      if (run.handedOffTo || !run.ticketId || run.cancelled) return;
+      this.followRun(run.ticketId, 'working');
+      if (run.contender) this.contenders.republish(run.ticketId);
     });
     // RunService stored the agent's completion on the ticket: show it on the Board right away.
     runs.on('note', (run, type) => {
@@ -703,6 +720,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
    * the factory carries on without a person starting it.
    */
   async resumeChains(): Promise<void> {
+    this.contenders.resume();
     const known = new Set(
       this.db
         .select({ id: projects.id })
@@ -871,6 +889,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       // A run whose own pipeline is still going (gates, merge) or waiting to settle is not left over.
       if (
         !latestRun ||
+        latestRun.contender ||
         !(wasCutOff || (liftedHolds && reviewHoldLiftedIsCurrent(this.db, latestRun.id))) ||
         latestRun.state !== 'done' ||
         latestRun.handedOffTo ||
@@ -1462,7 +1481,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     { finalizing = false, resumed = false }: PipelineOptions,
     turn: number | undefined,
   ): Promise<void> {
-    if (!run.projectId) return;
+    if (!run.projectId || run.contender) return;
     // Checked right before each step that notes, asks or merges (see handleRunCompleted). A run set
     // aside (Match origin replaced the history its work is based on) has no turn left to finish.
     const stale = () => !this.turnIsCurrent(run.id, turn) || this.runs.wasSetAside(run.id);
@@ -2544,6 +2563,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   update(id: string, input: UpdateTicketBody, { byPerson = false }: ByPerson = {}): Ticket {
     const current = this.row(id);
     const { dependsOn, ...patch } = UpdateTicketBodySchema.parse(input);
+    if (patch.status && patch.status !== current.status) this.contenders.refuseWhileOpen(id);
     const blockedBefore = dependsOn ? this.dependenciesOf([id]) : undefined;
     if (dependsOn) replaceDependencies(this.db, current, dependsOn);
     if (patch.persona) patch.persona = resolvePersona(patch.persona);
@@ -2634,6 +2654,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       .where(and(eq(runs.ticketId, id), liveRun()))
       .get();
     if (live) throw conflict(`an agent is still working on ${row.key}; stop its run first`, 'run_active');
+    this.contenders.refuseWhileOpen(id);
     const waiting = dependentIds(this.db, id);
     const blockedBefore = this.dependenciesOf(waiting);
     // Its runs outlive it (ticketId goes null); a hold they had is nobody's to answer any more.
@@ -2683,6 +2704,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   ): Promise<{ ticket: Ticket; run: Run }> {
     const ticket = this.get(id);
     if (this.startingTickets.has(id)) throw conflict('this ticket already has a running agent');
+    this.contenders.refuseWhileOpen(id);
     const active = this.runs.activeRunForTicket(id);
     if (active) {
       if (!opts.replaceIdleRun?.ids.includes(active.id))
@@ -2720,6 +2742,85 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     } finally {
       this.startingTickets.delete(id);
     }
+  }
+
+  /**
+   * Starts the task with two agents side by side, by a person's choice only. Each gets the same prompt
+   * and a branch of its own, and falls back on the persona's other agents, never on the other one.
+   */
+  async startTwo(id: string, input: StartTwoAgentsBody): Promise<{ ticket: Ticket; runs: Run[] }> {
+    const { agents, ...start } = StartTwoAgentsBodySchema.parse(input);
+    const ticket = this.get(id);
+    this.contenders.refuseWhileOpen(id);
+    if (this.startingTickets.has(id) || this.runs.activeRunForTicket(id))
+      throw conflict('this ticket already has a running agent');
+    const persona = resolvePersona(start.persona ?? ticket.persona);
+    // A plan's result is a list of tasks and a check's is a report: neither has two versions to merge.
+    if (
+      persona === 'product_owner' ||
+      ticket.title.startsWith('[Factory]') ||
+      isBrowserCheck({ title: ticket.title, prompt: ticket.body ?? '' })
+    )
+      throw conflict('Two agents can work only on a task that changes files.', 'two_agents_unsuited');
+    if (!existsSync(path.join(this.project(ticket.projectId).path, '.git')))
+      throw conflict(
+        'Two agents need a git repository, so that each can work on a branch of its own.',
+        'two_agents_unsuited',
+      );
+    for (const choice of agents) this.runs.refuseUnknownModel(choice);
+    const chains = agents.map((choice) => resolveRunRoutes(this.db, persona, choice));
+    const heads = chains.map((chain) => chain[0]!) as [Route, Route];
+    if (sameRoute(...heads)) throw badRequest('Choose two different agents, or two models of one agent.');
+    const summary = projectSummary(this.db, ticket.projectId, [ticket.id, ...ticket.dependsOn]);
+    const memory = includesProjectSummary(this.db, ticket);
+    const { prompt } = this.startPrompt(ticket, '', memory ? summary : '', memory);
+    const requests = (['a', 'b'] as const).map((contender, i) => {
+      const { body, origin } = this.runRequest(ticket, start, false, prompt);
+      const routes = chains[i]!.filter((route) => !sameRoute(route, heads[1 - i]!));
+      return { body, origin: { ...origin, contender, routes, routeIndex: 0 } };
+    });
+    // Both are checked before either starts.
+    for (const { body, origin } of requests) this.runs.assertStartable(body, origin);
+    if (ticket.external?.triage)
+      this.db.update(tickets).set({ externalTriage: false }).where(eq(tickets.id, id)).run();
+    this.startingTickets.add(id);
+    const started: Run[] = [];
+    try {
+      for (const { body, origin } of requests) started.push(await this.scheduler.submit(body, origin));
+    } catch (error) {
+      // One agent alone is not what the person asked for.
+      for (const run of started) this.contenders.drop(run.id);
+      if (this.get(id).status !== ticket.status) this.moveToTop(id, ticket.status);
+      throw error;
+    } finally {
+      this.startingTickets.delete(id);
+    }
+    if (ticket.completion) this.db.update(tickets).set({ completion: null }).where(eq(tickets.id, id)).run();
+    return { ticket: this.moveToTop(id, 'in_progress'), runs: this.contenders.current(id) };
+  }
+
+  /**
+   * A person keeps one of the two results, or neither. The kept run goes on as if it had been the only
+   * one: once it is finished its checks run, and it merges by itself only where that is turned on.
+   */
+  keepResult(id: string, runId: string | null): Ticket {
+    const { status } = this.row(id);
+    const kept = this.contenders.keep(id, runId);
+    if (!kept) return status === 'done' ? this.get(id) : this.moveToTop(id, 'backlog');
+    this.followRun(id, kept.state);
+    if (kept.state === 'done') this.completeRunWhenSettled(kept);
+    return this.publish(this.row(id));
+  }
+
+  /** The task follows both agents: it is in review once neither is at work any more. */
+  private followContender(run: Run, ticketId: string): void {
+    const { status } = this.row(ticketId);
+    const target = this.contenders.columnFor(ticketId, (runId) => this.scheduler.takingOver(runId));
+    if (target && target !== status) this.moveToTop(ticketId, target);
+    this.contenders.republish(ticketId);
+    // Its slot is free, and nothing of it merges now: the other ready tasks go on meanwhile.
+    if ((run.state === 'done' || run.state === 'failed') && this.autoChainProjects.has(run.projectId))
+      void this.dispatchNextReadyTicket(run.projectId).catch(() => undefined);
   }
 
   private async startUnguarded(
@@ -2840,6 +2941,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
    */
   async prompt(id: string, text: string): Promise<{ ticket: Ticket; run: Run }> {
     const ticket = this.get(id);
+    this.contenders.refuseWhileOpen(id);
     const active = this.runs.activeRunForTicket(id);
     let run: Run;
     if (active && !active.endedAt && active.state !== 'queued') {

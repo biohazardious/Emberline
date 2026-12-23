@@ -1,9 +1,16 @@
-import type { AgentPersona, PermissionMode, Ticket } from '@emberline/protocol';
+import {
+  type AgentPersona,
+  isBrowserCheck,
+  type PermissionMode,
+  type Ticket,
+  type TwoAgentsChoice,
+} from '@emberline/protocol';
 import { blockerName, overlapWaitingFor, overlapWaitingLabel } from '../../ticketDeps';
 import { StartNotice, useStartCheck } from '../composer/StartNotice';
 import { modeHint, PermissionModePicker } from '../PermissionModePicker';
 import { PersonaPicker } from '../PersonaBadge';
 import { Disclosure } from '../ui/Disclosure';
+import { TwoAgentsStart } from './TwoAgentsStart';
 import { t } from '../../i18n';
 
 /** Starting the task: who works on it, and what it still waits for. */
@@ -18,6 +25,8 @@ export function DrawerStartSection({
   busy,
   disabled,
   onStart,
+  busyTwo,
+  onStartTwo,
 }: {
   ticket: Ticket;
   /** The task has a run already. */
@@ -31,10 +40,17 @@ export function DrawerStartSection({
   busy: boolean;
   disabled: boolean;
   onStart: () => void;
+  busyTwo: boolean;
+  onStartTwo: (agents: [TwoAgentsChoice, TwoAgentsChoice]) => void;
 }) {
   const check = useStartCheck({ persona, ticketId: ticket.id, projectId: ticket.projectId });
   const blocked = ticket.blockedBy.length > 0;
   const overlap = overlapWaitingFor(ticket);
+  // A plan's result is a list of tasks and a check's is a report: there are no two versions to choose from.
+  const suitsTwo =
+    persona !== 'product_owner' &&
+    !ticket.title.startsWith('[Factory]') &&
+    !isBrowserCheck({ title: ticket.title, prompt: ticket.body });
   return (
     <section className="drawer-section" aria-label={t('Start')}>
       <Disclosure label={t('Options')}>
@@ -46,6 +62,15 @@ export function DrawerStartSection({
           <p className="muted small">{modeHint(permissionMode)}</p>
         </div>
       </Disclosure>
+      {suitsTwo && !blocked && (
+        <TwoAgentsStart
+          ticket={ticket}
+          persona={persona}
+          busy={busyTwo}
+          disabled={disabled}
+          onStart={onStartTwo}
+        />
+      )}
       {check.data && !blocked && <StartNotice check={check.data} onRefresh={check.refresh} />}
       <div className="run-form-foot">
         {blocked ? (

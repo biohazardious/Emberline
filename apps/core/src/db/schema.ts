@@ -1,4 +1,5 @@
 import type {
+  Contender,
   EndpointApi,
   EndpointCheck,
   EndpointKind,
@@ -261,7 +262,7 @@ export const tickets = sqliteTable(
 );
 
 /** How a person closed a finished run. */
-export type RunResolution = 'merged' | 'dismissed' | 'undone';
+export type RunResolution = 'merged' | 'dismissed' | 'undone' | 'not_kept';
 
 /** One agent session working on a project, optionally for a ticket. */
 export const runs = sqliteTable(
@@ -317,7 +318,12 @@ export const runs = sqliteTable(
     seenAt: integer('seen_at', { mode: 'timestamp_ms' }),
     /** When a person merged or dismissed the finished run; counts only from its latest state change on. */
     resolvedAt: integer('resolved_at', { mode: 'timestamp_ms' }),
-    /** `merged` or `dismissed`, with `resolvedAt`. */
+    /**
+     * Which of the two agents on one task this run is, until a person keeps one result. While it is set
+     * the run never merges; the result that was not kept has it for good (tickets/contenders.ts).
+     */
+    contender: text('contender').$type<Contender>(),
+    /** How it was closed, with `resolvedAt`. */
     resolution: text('resolution').$type<RunResolution>(),
     /** The run's work as it was when a person last asked for changes (review/snapshot.ts). */
     reviewedCommit: text('reviewed_commit'),

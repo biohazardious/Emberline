@@ -65,6 +65,7 @@ export const RunAttentionReason = z.enum([
   'question',
   'permission',
   'stalled',
+  'token_limit',
   'held',
   'blocked',
   'failed',
@@ -196,6 +197,10 @@ export const NEEDS_PERSON_INPUT: ReadonlySet<string> = new Set(['answer_blockers
 export const RecoverRequest = z.object({ text: z.string().trim().min(1).max(RUN_PROMPT_MAX) });
 export type RecoverRequest = z.input<typeof RecoverRequest>;
 
+/** One of the two agents on the same task. */
+export const Contender = z.enum(['a', 'b']);
+export type Contender = z.infer<typeof Contender>;
+
 export const Run = z.object({
   id: z.string(),
   projectId: z.string(),
@@ -243,6 +248,8 @@ export const Run = z.object({
   /** Run this one continues after a handoff, and the run that took over from this one. */
   predecessorRunId: z.string().nullable().default(null),
   handedOffTo: z.string().nullable().default(null),
+  /** Which of the two agents on one task it is; set until a person keeps one result (api/two-agents.ts). */
+  contender: Contender.nullable().default(null),
   /** What the run needs from a person, or null; computed by core per read. */
   attention: RunAttention.nullable().default(null),
   /** Done, its ticket waits in Review and nothing holds it. */

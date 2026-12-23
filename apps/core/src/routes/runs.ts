@@ -34,6 +34,7 @@ import type { RecoveryService } from '../runs/recovery-service.js';
 import type { RunService } from '../runs/service.js';
 import type { TimelineService } from '../runs/timeline-service.js';
 import type { Scheduler } from '../scheduler/service.js';
+import type { TokenLimitService } from '../usage/token-limit.js';
 import { contentDisposition, UNTRUSTED_CONTENT_CSP } from '../security-headers.js';
 
 /** Hook payloads can carry large tool inputs; core keeps only a summary. */
@@ -50,6 +51,7 @@ export function registerRunRoutes(
   recovery: RecoveryService,
   questions: QuestionService,
   timelines: TimelineService,
+  tokenLimit: TokenLimitService,
 ): void {
   app.get('/api/runs', async (): Promise<Run[]> => runs.list());
 
@@ -90,6 +92,7 @@ export function registerRunRoutes(
    */
   app.post<{ Params: { id: string } }>('/api/runs/:id/resume', async (request): Promise<Run> => {
     const { text } = ResumeRunBody.parse(request.body ?? {});
+    await tokenLimit.personContinues(request.params.id);
     return runs.resume(
       request.params.id,
       text || (await recovery.holdPrompt(request.params.id)) || undefined,
@@ -99,6 +102,7 @@ export function registerRunRoutes(
   /** Continues a waiting run on another provider/model in the same worktree. */
   app.post<{ Params: { id: string } }>('/api/runs/:id/handoff', async (request, reply): Promise<Run> => {
     const { route } = HandoffBody.parse(request.body ?? {});
+    await tokenLimit.personContinues(request.params.id);
     const run = await scheduler.handOff(request.params.id, route);
     reply.code(201);
     return run;
@@ -119,8 +123,11 @@ export function registerRunRoutes(
   app.post<{ Params: { id: string } }>(
     '/api/runs/:id/answer',
     { bodyLimit: ANSWER_BODY_LIMIT },
-    async (request): Promise<AnswerResponse> =>
-      questions.answer(request.params.id, AnswerRequest.parse(request.body ?? {})),
+    async (request): Promise<AnswerResponse> => {
+      const answer = AnswerRequest.parse(request.body ?? {});
+      await tokenLimit.personContinues(request.params.id);
+      return questions.answer(request.params.id, answer);
+    },
   );
 
   /** Why a held run is held and what can be done about it; null when nothing holds it for a person. */
@@ -132,12 +139,14 @@ export function registerRunRoutes(
   /** Delivers a person's prompt to a held run: its own session, or a successor on the same branch. */
   app.post<{ Params: { id: string } }>('/api/runs/:id/recover', async (request): Promise<RecoverResponse> => {
     const { text } = RecoverRequest.parse(request.body ?? {});
+    await tokenLimit.personContinues(request.params.id);
     return recovery.recover(request.params.id, text);
   });
 
   /** Sends a follow-up prompt into a live run (or resumes an ended session with that prompt). */
   app.post<{ Params: { id: string } }>('/api/runs/:id/prompt', async (request): Promise<Run> => {
     const { text } = TicketPromptBody.parse(request.body);
+    await tokenLimit.personContinues(request.params.id);
     return runs.prompt(request.params.id, text);
   });
 

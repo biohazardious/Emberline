@@ -901,6 +901,8 @@ const tr: Catalog = {
   'device not found': 'cihaz bulunamadı',
   'Run "{label}" showed no activity for {minutesOf} minutes and may be stuck. Have a look at its terminal.':
     '"{label}" çalıştırması {minutesOf} dakikadır etkinlik göstermedi, takılmış olabilir. Terminaline bir bakın.',
+  'Run "{label}" passed the token limit of its task and is paused. Decide whether it goes on.':
+    '"{label}" çalıştırması görevinin token sınırını aştı ve duraklatıldı. Devam edip etmeyeceğine siz karar verin.',
   'Run "{label}" cannot finish its ticket and needs you:{items}':
     '"{label}" çalıştırması görevini bitiremiyor ve sizi bekliyor:{items}',
   'Run "{label}" is held for you: {detail}. The ticket stays in Review until you answer it.':
@@ -1718,8 +1720,8 @@ const tr: Catalog = {
   'Played with Space, the arrow keys and clicks': 'Boşluk, ok tuşları ve tıklamalarla oynandı',
   'Closed the message "{text}"': '"{text}" iletisi kapatıldı',
   'Auto-Interact is running for another project.': 'Otomatik etkileşim başka bir proje için çalışıyor.',
-  'Classic token: repo. Fine-grained token: Contents, Pull requests and Issues read/write, and Administration write to create repositories.':
-    'Klasik token: repo. Ayrıntılı token: Contents, Pull requests ve Issues okuma/yazma; depo oluşturmak için Administration yazma.',
+  'Classic token: repo. Fine-grained token: Contents, Pull requests and Issues read/write, and Administration write to create repositories. Actions and Commit statuses read to see failed checks.':
+    'Klasik token: repo. Ayrıntılı token: Contents, Pull requests ve Issues okuma/yazma; depo oluşturmak için Administration yazma. Başarısız kontrolleri görmek için Actions ve Commit statuses okuma.',
   'Scopes: write:repository, write:issue, and write:user to create repositories under your user.':
     'Kapsamlar: write:repository, write:issue ve kendi kullanıcınız altında depo oluşturmak için write:user.',
   'a label is required when issue sync is enabled': 'issue eşitleme açıkken bir etiket gerekir',
@@ -2622,6 +2624,38 @@ const tr: Catalog = {
   'A suggestion needs Claude, Antigravity or a model on your own server. The ready-made setups work without one.':
     'Öneri için Claude, Antigravity ya da kendi sunucunuzda bir model gerekir. Hazır ayarlar bunlar olmadan da çalışır.',
   'No suggestion came back: {reason}': 'Öneri gelmedi: {reason}',
+
+  // Two agents on one task (tickets/contenders.ts)
+  'Two agents worked on this task. Keep one of the two results first; only that one can be merged.':
+    'Bu görevde iki ajan çalıştı. Önce iki sonuçtan birini tutun; yalnızca o birleştirilebilir.',
+  'Two agents work on this task. Keep one of the two results first.':
+    'Bu görevde iki ajan çalışıyor. Önce iki sonuçtan birini tutun.',
+  'Two agents can work only on a task that changes files.':
+    'İki ajan yalnızca dosya değiştiren bir görevde çalışabilir.',
+  'Two agents need a git repository, so that each can work on a branch of its own.':
+    'Her birinin kendi dalında çalışabilmesi için iki ajana bir git deposu gerekir.',
+  'Choose two different agents, or two models of one agent.':
+    'İki farklı ajan ya da bir ajanın iki modelini seçin.',
+  'There are no two results to choose from.': 'Aralarından seçilecek iki sonuç yok.',
+  'Another agent took over this result. Look at both again.':
+    'Bu sonucu başka bir ajan devraldı. İkisine yeniden bakın.',
+  'Both agents on "{label}" are finished. Compare their results and keep one.':
+    '"{label}" görevindeki iki ajan da bitirdi. Sonuçlarını karşılaştırıp birini tutun.',
+  'the result of this run was not kept': 'bu çalıştırmanın sonucu tutulmadı',
+
+  // Pull request feedback (forge/pr-feedback.ts)
+  'This feedback was sent already, or changed on GitHub. Look at it again.':
+    "Bu geri bildirim zaten gönderildi ya da GitHub'da değişti. Yeniden bakın.",
+  'The pull request is not open any more.': 'Pull request artık açık değil.',
+  'The feedback is too long to send.': 'Geri bildirim gönderilemeyecek kadar uzun.',
+  'The agent is still at work. Push once it is finished.': 'Ajan hâlâ çalışıyor. Bitince push yapın.',
+  'This run has no pull request on GitHub.': "Bu çalıştırmanın GitHub'da pull request'i yok.",
+  'GitHub did not return the pull request: {why}': "GitHub pull request'i döndürmedi: {why}",
+  'GitHub did not return the pull request ({status})': "GitHub pull request'i döndürmedi ({status})",
+  'Pull request #{number} needs you': 'Pull request #{number} sizi bekliyor',
+  'The agent got {rounds} rounds of feedback in a row, and there is more. Emberline stopped sending it.':
+    'Ajan art arda {rounds} tur geri bildirim aldı ve dahası var. Emberline göndermeyi durdurdu.',
+  "The agent's fix could not be pushed: {message}": 'Ajanın düzeltmesi push edilemedi: {message}',
 };
 
 export default tr;

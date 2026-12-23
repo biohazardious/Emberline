@@ -7,11 +7,13 @@ import type {
 import type { FastifyInstance } from 'fastify';
 import type { MergeCheckService } from '../review/merge-check.js';
 import type { ReviewService } from '../review/service.js';
+import type { TokenLimitService } from '../usage/token-limit.js';
 
 export function registerReviewRoutes(
   app: FastifyInstance,
   review: ReviewService,
   mergeChecks: MergeCheckService,
+  tokenLimit: TokenLimitService,
 ): void {
   /** Can this run be merged, and if not, why? */
   app.get<{ Params: { id: string } }>('/api/runs/:id/merge-check', async (request): Promise<RunMergeCheck> =>
@@ -43,8 +45,10 @@ export function registerReviewRoutes(
   );
   app.post<{ Params: { id: string } }>(
     '/api/runs/:id/review/request-changes',
-    async (request): Promise<RequestChangesResponse> =>
-      review.requestChanges(request.params.id, request.body),
+    async (request): Promise<RequestChangesResponse> => {
+      await tokenLimit.personContinues(request.params.id);
+      return review.requestChanges(request.params.id, request.body);
+    },
   );
   app.post<{ Params: { id: string } }>(
     '/api/runs/:id/review/verify-carried',

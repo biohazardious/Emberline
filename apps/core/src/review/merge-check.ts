@@ -26,7 +26,8 @@ import { openBlockingCount, openCarriedBlocking } from './blocking.js';
 
 /** Everything the verdict is made of. */
 export interface MergeFacts {
-  run: Pick<Run, 'state' | 'status' | 'attention' | 'cancelled' | 'predecessorRunId'>;
+  run: Pick<Run, 'state' | 'status' | 'attention' | 'cancelled' | 'predecessorRunId'> &
+    Partial<Pick<Run, 'contender'>>;
   target: string;
   repository: boolean;
   worktree: boolean;
@@ -77,6 +78,13 @@ export function decideMerge(facts: MergeFacts): Pick<RunMergeCheck, 'state' | 'r
 
   const active = activeReason(run);
   if (active) return no('active', [active]);
+  if (run.contender)
+    return no('blocked', [
+      {
+        code: 'compare',
+        text: 'Two agents worked on this task. Keep one of the two results first; only that one can be merged.',
+      },
+    ]);
   if (facts.undone)
     return no('blocked', [
       { code: 'undone', text: `Its merge into ${target} was undone, so its work is not there any more.` },

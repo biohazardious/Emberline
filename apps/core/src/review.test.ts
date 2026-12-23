@@ -379,9 +379,9 @@ describe('M6 review, git commit/push, and artifacts', () => {
         );
         return;
       }
-      if (req.method === 'GET' && req.url === '/repos/acme/widget/commits/abc1234/status') {
+      if (req.method === 'GET' && req.url === '/repos/acme/widget/commits/abc1234/status?per_page=100') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ state: 'success' }));
+        res.end(JSON.stringify({ state: 'success', statuses: [{ context: 'ci', state: 'success' }] }));
         return;
       }
       res.writeHead(404).end();

@@ -11,7 +11,7 @@ import type { ReactNode } from 'react';
 import { formatCountdown } from '../../time';
 import { ProviderMark } from '../ProviderMark';
 import { Disclosure } from '../ui/Disclosure';
-import { dateLocale, t, tx } from '../../i18n';
+import { dateLocale, language, t, tx } from '../../i18n';
 
 export interface ProviderTelemetryItem {
   providerId: AgentId;
@@ -24,9 +24,15 @@ export interface ProviderTelemetryItem {
 }
 
 export function formatTokensCompact(n: number): string {
-  if (n >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(2)}B`;
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+  const short = (value: number, digits: number) =>
+    value.toLocaleString(language, {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+      useGrouping: false,
+    });
+  if (n >= 1_000_000_000) return `${short(n / 1_000_000_000, 2)}B`;
+  if (n >= 1_000_000) return `${short(n / 1_000_000, 2)}M`;
+  if (n >= 1_000) return `${short(n / 1_000, 1)}K`;
   return String(n);
 }
 

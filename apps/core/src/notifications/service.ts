@@ -10,9 +10,9 @@ import {
   type UpdateNotificationSettingsBody,
   UpdateNotificationSettingsBody as UpdateNotificationSettingsBodySchema,
 } from '@emberline/protocol';
-import { and, eq, lt, max } from 'drizzle-orm';
+import { and, eq, isNotNull, lt, max } from 'drizzle-orm';
 import { type Db, getSetting, setSetting } from '../db/index.js';
-import { notificationLog, runEvents } from '../db/schema.js';
+import { notificationLog, runEvents, runs } from '../db/schema.js';
 import { badRequest } from '../errors.js';
 import { speakerOf } from '../i18n.js';
 import { providerAdapter } from '../runs/providers.js';
@@ -78,6 +78,8 @@ function waitingText(label: string, run: Run, attention: NonNullable<Run['attent
   switch (attention.reason) {
     case 'stalled':
       return `Run "${label}" showed no activity for ${minutesOf(STALL_WATCHDOG_MS)} minutes and may be stuck. Have a look at its terminal.`;
+    case 'token_limit':
+      return `Run "${label}" passed the token limit of its task and is paused. Decide whether it goes on.`;
     case 'blocked': {
       const items = (detail ?? '').split('\n').filter(Boolean);
       return `Run "${label}" cannot finish its ticket and needs you:${items.length > 0 ? items.map((b) => `\n- ${b}`).join('') : ' no details given.'}`;
@@ -320,6 +322,8 @@ export class NotificationService {
     const title = `${RUN_STATUS_LABELS[status.kind]}: ${label}`;
     if (status.kind === 'ready') {
       if (!cfg.onRunFinished || status.seen) return;
+      // Two agents on one task finish as one thing to look at: one page for both.
+      if (run.contender && run.ticketId) return this.pageTwoResults(cfg, run, run.ticketId, label);
       this.send(cfg, {
         occurrence: `${run.id}:finished:${this.stateEventId(run.id, 'done', run.stateChangedAt)}`,
         runId: run.id,
@@ -355,6 +359,28 @@ export class NotificationService {
             : waitingBody(label, run, attention, speakerOf(this.db).say),
         priority: 'high',
         tags: [failed ? 'x' : 'hourglass_flowing_sand', 'emberline'],
+        path: `/runs/${run.id}`,
+      },
+    });
+  }
+
+  private pageTwoResults(cfg: NotificationSettings, run: Run, ticketId: string, label: string): void {
+    const last = this.db
+      .select({ at: max(runs.stateChangedAt) })
+      .from(runs)
+      .where(and(eq(runs.ticketId, ticketId), isNotNull(runs.contender)))
+      .get();
+    this.send(cfg, {
+      occurrence: `${ticketId}:two-agents:${last?.at?.getTime() ?? run.stateChangedAt}`,
+      runId: run.id,
+      since: last?.at?.toISOString() ?? run.status.since,
+      on: 'onRunFinished',
+      message: {
+        event: 'run_finished',
+        title: `${RUN_STATUS_LABELS.ready}: ${label}`,
+        body: `Both agents on "${label}" are finished. Compare their results and keep one.`,
+        priority: 'default',
+        tags: ['white_check_mark', 'emberline'],
         path: `/runs/${run.id}`,
       },
     });

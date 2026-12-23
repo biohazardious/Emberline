@@ -45,6 +45,13 @@ const IDLE_STATES: ReadonlySet<string> = new Set<RunState>(['waiting_input', 'do
 /** Whether a run in `state` sits at its CLI's prompt (see IDLE_STATES). */
 export const atPrompt = (state: string): boolean => IDLE_STATES.has(state);
 
+/**
+ * Paused at the token limit (`RunService.pauseAtTokenLimit`): open, but its session was closed. Every
+ * other waiting run has one.
+ */
+export const isPaused = (row: Pick<RunRow, 'state' | 'ptydSessionId' | 'endedAt'>): boolean =>
+  row.state === 'waiting_input' && !row.ptydSessionId && !row.endedAt;
+
 /** How long a finished agent with (or without) a resumable session may idle at its prompt. */
 export const idleTtlMs = (row: Pick<RunRow, 'agentSessionId'>): number =>
   row.agentSessionId ? IDLE_DONE_RESUMABLE_TTL_MS : IDLE_DONE_NON_RESUMABLE_TTL_MS;
@@ -68,6 +75,8 @@ const BOOKKEEPING_EVENT_TYPES = new Set([
   'critic_reviewed',
   'build_gate_checked',
   'build_outputs_archive_shared',
+  // A person let the run's task go on past its token limit.
+  'token_limit_raised',
 ]);
 
 /** One event of a run, with the state it moves the run to and the columns it changes. */
@@ -164,8 +173,8 @@ export function hookTransition(
 }
 
 /**
- * How a stop request ends a run. `cancel`: queued, or waiting out its quota without a session; it
- * fails at once. `ended`: nothing to do. `cancel_setup`: still in its worktree setup, with no agent
+ * How a stop request ends a run. `cancel`: queued, or waiting without a session (for its quota, or
+ * paused at the token limit); it fails at once. `ended`: nothing to do. `cancel_setup`: still in its worktree setup, with no agent
  * yet; the setup command is killed. `kill`: the agent (or its spawn) is stopped and reconcile
  * records the end.
  */
@@ -182,6 +191,7 @@ export function stopTransition(
   const live = Boolean(row.ptydSessionId && !row.endedAt);
   if (row.state === 'queued' || (!live && row.state === 'rate_limited')) return { kind: 'cancel' };
   if (row.endedAt) return { kind: 'ended' };
+  if (isPaused(row)) return { kind: 'cancel' };
   if (settingUp && !row.ptydSessionId) return { kind: 'cancel_setup' };
   return { kind: 'kill', sessionId: row.ptydSessionId };
 }

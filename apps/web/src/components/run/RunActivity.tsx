@@ -59,7 +59,8 @@ export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryRes
     if (el && following.current) el.scrollTop = el.scrollHeight;
   }, [data]);
 
-  const closed = Boolean(run.endedAt) && !run.terminalId;
+  // A pause at the token limit closes the session too.
+  const closed = !run.terminalId && (Boolean(run.endedAt) || run.status.reason === 'token_limit');
   const detail = useQuery({
     queryKey: ['run-last-screen', run.id, run.stateChangedAt],
     queryFn: () => api<RunDetail>(`/api/runs/${run.id}`),

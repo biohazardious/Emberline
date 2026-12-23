@@ -3,6 +3,7 @@ import path from 'node:path';
 import {
   API_VERSION,
   type HealthResponse,
+  PR_FEEDBACK_ROUNDS,
   PTYD_MIN_PROTOCOL_VERSION,
   PTYD_PROTOCOL_VERSION,
   type SystemStatus,
@@ -24,6 +25,7 @@ import { installErrorHandler, RUNNER_NOT_ANSWERING } from './errors.js';
 import { PostMergeJobs } from './factory/post-merge.js';
 import { IssueSyncService } from './forge/issue-sync.js';
 import { requestUrlForLog } from './git-gateway/gateway.js';
+import { PrFeedbackService } from './forge/pr-feedback.js';
 import { ForgeService } from './forge/service.js';
 import { ModelDiscovery } from './models/discovery.js';
 import { AwayService } from './away/service.js';
@@ -82,6 +84,7 @@ import type { TicketService } from './tickets/service.js';
 import { ToolchainService } from './toolchain/service.js';
 import { UpdateService } from './updates/service.js';
 import { TicketUsageService } from './usage/ticket-usage.js';
+import { TokenLimitService } from './usage/token-limit.js';
 
 /** The release this core is, from its own manifest (`scripts/version.ts` keeps every manifest the same). */
 export const VERSION = z
@@ -214,6 +217,9 @@ export async function buildServer(
     path.resolve(deps.config.transcriptsDir, '../..'),
     { log: (message, err) => app.log.warn({ err }, message) },
   );
+  const tokenLimit = new TokenLimitService(deps.db, deps.runs, ticketUsage, {
+    log: (message, err) => app.log.warn({ err }, message),
+  });
   const away = new AwayService(deps.db, () => deps.runs.list());
   deps.runs.on('removed', () => away.runRemoved());
   presence.onActive = () => {
@@ -273,20 +279,36 @@ export async function buildServer(
   // A person's review feedback for a fresh attempt starts the ticket like the Board's Start does.
   const review = new ReviewService(deps.db, deps.runs, {
     log: (message, err) => app.log.warn({ err }, message),
-    startTicketRun: async ({ ticketId, permissionMode, persona, section, replaceIdleRuns }) =>
-      (
-        await deps.tickets.start(
-          ticketId,
-          { permissionMode, persona },
-          {
-            byPerson: true,
-            extraPromptSection: section,
-            replaceIdleRun: { ids: replaceIdleRuns, reason: 'review_new_run' },
-          },
-        )
-      ).run,
+    startTicketRun: async ({ ticketId, permissionMode, persona, section, replaceIdleRuns }) => {
+      const { run } = await deps.tickets.start(
+        ticketId,
+        { permissionMode, persona },
+        {
+          byPerson: true,
+          extraPromptSection: section,
+          replaceIdleRun: { ids: replaceIdleRuns, reason: 'review_new_run' },
+        },
+      );
+      await tokenLimit.personContinues(run.id);
+      return run;
+    },
     // Review feedback asks for more work: a run with the completion tool must signal again.
     completionHint: (run) => deps.tickets.completionReminder(run, '\n\n'),
+  });
+  const prFeedback = new PrFeedbackService(deps.db, deps.runs, forge, {
+    log: (message, err) => app.log.warn({ err }, message),
+    completionHint: (run) => deps.tickets.completionReminder(run, '\n\n'),
+    personContinues: (runId) => tokenLimit.personContinues(runId),
+    notify: (run, number, { reason, message }) =>
+      notifications.notifyProject(run.projectId, `pr-feedback:${run.id}:${Date.now()}`, {
+        event: 'waiting_input',
+        title: `Pull request #${number} needs you`,
+        body:
+          reason === 'rounds'
+            ? `The agent got ${PR_FEEDBACK_ROUNDS} rounds of feedback in a row, and there is more. Emberline stopped sending it.`
+            : `The agent's fix could not be pushed: ${message}`,
+        path: `/runs/${run.id}?view=changes`,
+      }),
   });
   const recovery =
     deps.recovery ??
@@ -305,10 +327,12 @@ export async function buildServer(
   cron.start();
   notifications.start();
   void ticketUsage.start();
+  tokenLimit.start();
   review.start();
   updates.start();
   backups.start();
   issueSync.start();
+  prFeedback.start();
   // After a merge into main, a running main container preview is rebuilt on its port.
   postMerge.registerPostMergeStep('refresh main preview', ({ projectId }) =>
     deps.runs.mainPreviews.refresh(projectId),
@@ -362,11 +386,13 @@ export async function buildServer(
     await gitSync.stop();
     cron.stop();
     notifications.stop();
+    tokenLimit.stop();
     ticketUsage.stop();
     review.stop();
     updates.stop();
     backups.stop();
     await issueSync.stop();
+    await prFeedback.stop();
     await postMerge.stop();
     await mainPush.stop();
   });
@@ -414,7 +440,7 @@ export async function buildServer(
   registerWorktreeConfigRoutes(app, deps);
   registerContainerPreviewRoutes(app, deps);
   registerTerminalRoutes(app, deps);
-  registerRunRoutes(app, deps.runs, deps.scheduler, recovery, questions, timelines);
+  registerRunRoutes(app, deps.runs, deps.scheduler, recovery, questions, timelines, tokenLimit);
   // The runner's git with a forge account (`/api/internal/git/<capability>/…`): core adds the credential.
   deps.runs.gitGateway.register(app);
   registerBuildOutputRoutes(app, deps.db, deps.runs.outputs);
@@ -423,11 +449,12 @@ export async function buildServer(
     app,
     review,
     new MergeCheckService(deps.db, deps.runs, (run) => deps.tickets.completionReminder(run, '\n\n')),
+    tokenLimit,
   );
-  registerTicketRoutes(app, deps.tickets, ticketUsage);
+  registerTicketRoutes(app, deps.db, deps.tickets, ticketUsage, tokenLimit);
   registerSchedulerRoutes(app, deps.scheduler);
   registerNotificationRoutes(app, notifications);
-  registerForgeRoutes(app, forge);
+  registerForgeRoutes(app, deps.db, forge, prFeedback);
   registerForgeAccountRoutes(app, forge.accounts, deps.db);
   registerSshKeyRoutes(app, deps.db);
   registerRepositoryRoutes(app, repository);

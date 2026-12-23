@@ -22,8 +22,8 @@ const time = (run: Run) => Date.parse(run.status.since);
 /** Work that was merged without anyone looking comes first until someone has. */
 const unseenMerge = (run: Run) => run.status.reason === 'merged_automatically' && !run.status.seen;
 
-/** A run another one took over from is that one's history, not a result of its own. */
-const replaced = (run: Run) => run.status.reason === 'handed_off' || run.status.reason === 'superseded';
+/** A run another one took over from is that one's history, and a result nobody kept is gone. */
+const replaced = (run: Run) => ['handed_off', 'superseded', 'not_kept'].includes(run.status.reason);
 
 /**
  * The groups that have runs, most urgent first. What needs you is oldest first, so nothing waits
@@ -67,6 +67,7 @@ export const liveRuns = (runs: readonly Run[]): Run[] =>
 /** The label of a row's button for a run that needs you. A check of the app that found no problem leaves nothing to fix. */
 export function askLabel({ status }: Run): string {
   if (runStatusAction(status) === 'answer') return t('Answer');
+  if (status.reason === 'token_limit') return t('Decide');
   const checked = status.reason === 'held' && BROWSER_CHECK_HOLDS.has(status.detail ?? '');
   return checked && status.detail !== holdLabelOf('browser_check', { outcome: 'problems' })
     ? t('Decide')

@@ -11,6 +11,7 @@ import { LogNotice, RunActivity, useRunTimeline } from '../components/run/RunAct
 import { branchDiffQuery } from '../components/run/branchDiff';
 import { RunBrowserPanel } from '../components/run/RunBrowserPanel';
 import { RunDock } from '../components/run/RunDock';
+import { contendersOf, TwoResults } from '../components/run/TwoResults';
 import { useRunMerge } from '../components/run/useRunMerge';
 import { useRunCleanup } from '../components/run/useRunCleanup';
 import { StatusLabel, StatusMark } from '../components/RunStatus';
@@ -91,6 +92,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
   // A task's message goes to its newest run.
   const onTask =
     ticket !== undefined &&
+    !run.contender &&
     !runs?.some((r) => r.ticketId === ticket.id && Date.parse(r.createdAt) > Date.parse(run.createdAt));
   const timeline = useRunTimeline(run);
   const browser = useRunBrowser(run).data;
@@ -151,7 +153,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
   const stoppable = !run.endedAt && kind !== 'ready' && kind !== 'done';
   const undo = UNDO_FOR[run.status.reason];
   const more: MoreMenuItem[] = [
-    ...(kind === 'ready' && changed > 0
+    ...(kind === 'ready' && changed > 0 && !run.contender
       ? [
           {
             id: 'dismiss',
@@ -206,7 +208,8 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
         {t('Review')}
       </Link>
     ) : (
-      !diff.isLoading && (
+      !diff.isLoading &&
+      !run.contender && (
         <button
           type="button"
           className="btn btn-sm btn-primary"
@@ -260,6 +263,9 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
         )}
         {cleanup.notice}
         {merge.notice}
+        {run.contender && run.ticketId && (
+          <TwoResults ticketId={run.ticketId} runs={contendersOf(runs, run.ticketId)} current={run.id} />
+        )}
         {view !== 'changes' && <LogNotice run={run} timeline={timeline.data} />}
         <div className="run-layout" data-browser={panel !== undefined}>
           {panel && <RunBrowserPanel run={run} browser={panel} />}
@@ -278,7 +284,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
                   </Suspense>
                 ) : (
                   <p className="muted run-activity">
-                    {run.endedAt
+                    {run.endedAt || run.status.reason === 'token_limit'
                       ? t('The terminal of this run is closed. Its last screen is in Activity.')
                       : run.state === 'queued'
                         ? t('The terminal opens when the run starts.')

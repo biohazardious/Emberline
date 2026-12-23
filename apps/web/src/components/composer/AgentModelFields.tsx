@@ -4,32 +4,43 @@ import { t } from '../../i18n';
 import { modelAfterAgentChange } from '../../runFormModel';
 import { agentName } from './StartNotice';
 
-/** Agent and model of new work, as two labelled lists; Automatic leaves the choice to the persona. */
-export function AgentModelFields({
-  agent,
-  model,
-  onChange,
-}: {
+export interface AgentModel {
+  /** Undefined follows the persona's own route from Settings. */
   agent: AgentId | undefined;
   model: AgentModelId;
-  onChange: (choice: { agent: AgentId | undefined; model: AgentModelId }) => void;
-}) {
+}
+
+export function useEnabledAgents(): AgentId[] {
   const settings = useApi<Pick<FactorySettings, 'enabledProviders'>>('/api/factory/settings', 15_000);
-  const enabled = settings.data?.enabledProviders ?? [];
-  const agents = agent && !enabled.includes(agent) ? [...enabled, agent] : enabled;
+  return settings.data?.enabledProviders ?? [];
+}
+
+/** An agent and one of its models. */
+export function AgentModelFields({
+  value,
+  onChange,
+  required = false,
+}: {
+  value: AgentModel;
+  onChange: (change: AgentModel) => void;
+  /** The agent has to be named: no Automatic. */
+  required?: boolean;
+}) {
+  const enabled = useEnabledAgents();
+  const agents = value.agent && !enabled.includes(value.agent) ? [...enabled, value.agent] : enabled;
   return (
     <>
       <label>
         {t('Agent')}
         <select
           className="input"
-          value={agent ?? ''}
+          value={value.agent ?? ''}
           onChange={(e) => {
-            const next = (e.target.value || undefined) as AgentId | undefined;
-            onChange({ agent: next, model: next ? modelAfterAgentChange(next, model) : 'auto' });
+            const agent = (e.target.value || undefined) as AgentId | undefined;
+            onChange({ agent, model: agent ? modelAfterAgentChange(agent, value.model) : 'auto' });
           }}
         >
-          <option value="">{t('Automatic')}</option>
+          {!required && <option value="">{t('Automatic')}</option>}
           {agents.map((a) => (
             <option key={a} value={a}>
               {agentName(a)}
@@ -41,13 +52,13 @@ export function AgentModelFields({
         {t('Model')}
         <select
           className="input"
-          value={model}
-          disabled={!agent}
-          onChange={(e) => onChange({ agent, model: e.target.value as AgentModelId })}
+          value={value.model}
+          disabled={!value.agent}
+          onChange={(e) => onChange({ agent: value.agent, model: e.target.value as AgentModelId })}
         >
           <option value="auto">{t('Automatic')}</option>
-          {agent &&
-            offeredModels(agent, model).map((m) => (
+          {value.agent &&
+            offeredModels(value.agent, value.model).map((m) => (
               <option key={m.id} value={m.id}>
                 {m.label}
               </option>

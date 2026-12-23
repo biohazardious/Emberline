@@ -2822,7 +2822,7 @@ const tr: Catalog = {
     "Anahtar ya da parola içeren birleştirmeyi veya commit'i durdur",
   'Another agent reads each finished run before you do':
     'Biten her çalıştırmayı sizden önce başka bir ajan okur',
-  'Merge finished work into main and close its task, without waiting for you':
+  'Merge finished work and close its task without you':
     'Biten işi sizi beklemeden main ile birleştirir ve görevini kapatır',
   'A run that only stops does not count as done': 'Yalnızca duran bir çalıştırma bitmiş sayılmaz',
   'Default (on)': 'Varsayılan (açık)',
@@ -3206,6 +3206,29 @@ const tr: Catalog = {
     '{agent} canlı tarayıcıyı kullanamaz, bu yüzden kod ve komutlarla çalışır. Kontrolü buradan izlemek için başka bir ajanla çalıştırın.',
   'took {n} browser step': '{n} tarayıcı adımı attı',
   'took {n} browser steps': '{n} tarayıcı adımı attı',
+  // Token limit per task (components/projectSettings/TokenLimitSection.tsx)
+  'Token limit': 'Token sınırı',
+  'Token limit: {tokens}': 'Token sınırı: {tokens}',
+  'Pause a task after': 'Görevi şu kadar tokendan sonra duraklat',
+  'Then it asks whether to go on. Its files stay, and the same run continues.':
+    'Sonra devam edip etmeyeceğini sorar. Dosyaları kalır ve aynı çalıştırma sürer.',
+  'All runs of the task count, with the tokens read from the cache, as its Usage shows them.':
+    'Görevin bütün çalıştırmaları, önbellekten okunan tokenlarla birlikte sayılır; Kullanım bölümünde göründüğü gibi.',
+  'Claude Code, Codex and OpenCode are counted while they work, and pause soon after they pass the limit. Antigravity is counted only when it has finished, so the limit stops what comes after that.':
+    'Claude Code, Codex ve OpenCode çalışırken sayılır ve sınırı aştıktan kısa süre sonra duraklar. Antigravity ancak bitirdiğinde sayılır; sınır bundan sonrasını durdurur.',
+  'Copilot, Aider, and Codex on your own model server have no token counts. The limit does not stop them.':
+    'Copilot, Aider ve kendi model sunucunuzdaki Codex için token sayısı yoktur. Sınır onları durdurmaz.',
+  'No limit': 'Sınır yok',
+  '1 million tokens': '1 milyon token',
+  '{n} million tokens': '{n} milyon token',
+  'Pauses and asks you after {limit} tokens.': '{limit} tokendan sonra duraklar ve size sorar.',
+  'The token limit does not stop them.': 'Token sınırı onları durdurmaz.',
+  'This task has used {used} tokens. Go on, and it asks again after {limit} more.':
+    'Bu görev {used} token kullandı. Devam ederse {limit} token sonra yeniden sorar.',
+  'Paused at its token limit {ago}': 'Token sınırında durakladı, {ago}',
+  'Go on': 'Devam et',
+  'paused at the token limit': 'token sınırında duraklatıldı',
+  'allowed past the token limit': 'token sınırından sonrasına izin verildi',
   // Usage on Home (components/home/UsageCard.tsx)
   Usage: 'Kullanım',
   usage: 'kullanım',
@@ -3432,6 +3455,76 @@ const tr: Catalog = {
   Groups: 'Gruplar',
   'Not in a group': 'Grubu olmayanlar',
   '{key} in {project}': '{project} içindeki {key}',
+
+  // Two agents on one task (components/board/TwoAgentsStart.tsx, components/run/TwoResults.tsx)
+  'Both do the whole task, each on a branch of its own, and you keep the better result. This uses about twice the tokens.':
+    'İkisi de görevin tamamını kendi dalında yapar, siz de daha iyi sonucu tutarsınız. Bu, yaklaşık iki kat token kullanır.',
+  'First agent': 'Birinci ajan',
+  'Second agent': 'İkinci ajan',
+  'Choose two different agents, or two models of one agent.':
+    'İki farklı ajan ya da bir ajanın iki modelini seçin.',
+  'Start both agents': 'İki ajanı da başlat',
+  'Let two agents try it': 'İki ajana denet',
+  'No changes': 'Değişiklik yok',
+  'Keep neither result? Both are removed for good, with their branches, and the task goes back to the Backlog.':
+    "İki sonuç da atılsın mı? İkisi de dallarıyla birlikte kalıcı olarak kaldırılır ve görev Backlog'a döner.",
+  'Keep {kept}? It goes on with the task. The work of {other} is removed for good, with its branch.':
+    '{kept} tutulsun mu? Göreve devam eder. {other} ajanının işi dalıyla birlikte kalıcı olarak kaldırılır.',
+  'Keep the result of {kept}? The work of {other} is removed for good, with its branch.':
+    '{kept} ajanının sonucu tutulsun mu? {other} ajanının işi dalıyla birlikte kalıcı olarak kaldırılır.',
+  'Two agents on this task': 'Bu görevdeki iki ajan',
+  'Two agents work on this task. You can compare them once both are finished.':
+    'Bu görevde iki ajan çalışıyor. İkisi de bitince karşılaştırabilirsiniz.',
+  'Compare the two results and keep one. Only that one can be merged.':
+    'İki sonucu karşılaştırıp birini tutun. Yalnızca o birleştirilebilir.',
+  'Shown here': 'Burada açık',
+  'Keep {agent}': '{agent} sonucunu tut',
+  'Keep this one': 'Bunu tut',
+  'Its own summary': 'Kendi özeti',
+  'Blocked by: {blockers}': 'Engel: {blockers}',
+  'Keep neither': 'İkisini de tutma',
+  'Finished {ago}, ready to compare': '{ago} bitti, karşılaştırmaya hazır',
+  'Finished {ago}, waits for the other agent': '{ago} bitti, diğer ajanı bekliyor',
+  'Result not kept': 'Sonuç tutulmadı',
+
+  // Pull request feedback (components/review/PrFeedbackPanel.tsx, components/projectSettings/PrFeedbackSection.tsx)
+  'Failed check: {name}': 'Başarısız kontrol: {name}',
+  'Comment by {author}': '{author} yorumu',
+  'Comment by {author} on {place}': '{author} yorumu, {place}',
+  'The feedback on the pull request could not be read. {reason}':
+    "Pull request'teki geri bildirim okunamadı. {reason}",
+  'Feedback on the pull request': "Pull request'teki geri bildirim",
+  'Emberline stopped sending feedback by itself after {n} rounds. It goes on when you send or push.':
+    'Emberline {n} turdan sonra geri bildirimi kendiliğinden göndermeyi durdurdu. Siz gönderince ya da push yapınca devam eder.',
+  'The fix could not be pushed, so Emberline stopped. {reason}':
+    'Düzeltme push edilemedi, bu yüzden Emberline durdu. {reason}',
+  'New feedback on pull request #{number}': 'Pull request #{number} için yeni geri bildirim',
+  'Open on GitHub': "GitHub'da aç",
+  'Send to {agent}': '{agent} ajanına gönder',
+  'Pushed to the pull request.': "Pull request'e push edildi.",
+  'Push the changes to the pull request': "Değişiklikleri pull request'e push et",
+  'Other checks are still running.': 'Diğer kontroller hâlâ çalışıyor.',
+  '1 comment is left out: its author may not write to the repository.':
+    '1 yorum dışarıda bırakıldı: yazarının depoya yazma izni yok.',
+  '{n} comments are left out: their authors may not write to the repository.':
+    '{n} yorum dışarıda bırakıldı: yazarlarının depoya yazma izni yok.',
+  'Some checks could not be read. The GitHub token needs to read Actions and Commit statuses.':
+    "Bazı kontroller okunamadı. GitHub token'ının Actions ve Commit statuses okuma iznine ihtiyacı var.",
+  'Pull request feedback': 'Pull request geri bildirimi',
+  'Pull request feedback: automatic': 'Pull request geri bildirimi: otomatik',
+  'Send GitHub feedback to the agent': 'GitHub geri bildirimini ajana gönder',
+  'Failed checks and review comments on a pull request that was created from a run here.':
+    "Buradaki bir çalıştırmadan açılan pull request'in başarısız kontrolleri ve inceleme yorumları.",
+  'When I press Send': "Gönder'e bastığımda",
+  Automatically: 'Otomatik',
+  'Automatically: Emberline asks GitHub every 5 minutes, sends what is new once all checks have ended, and pushes the fix to the pull request. It stops after {n} rounds in a row and tells you.':
+    "Otomatik: Emberline her 5 dakikada bir GitHub'a sorar, tüm kontroller bitince yeni olanı gönderir ve düzeltmeyi pull request'e push eder. Art arda {n} turdan sonra durur ve size haber verir.",
+  'Only comments from people who may write to the repository are sent, and the agent gets them as information. The conversation below a pull request is not read, only its reviews.':
+    "Yalnızca depoya yazma izni olan kişilerin yorumları gönderilir ve ajan onları bilgi olarak alır. Pull request'in altındaki sohbet okunmaz, yalnızca incelemeleri okunur.",
+  'pull request feedback sent': 'pull request geri bildirimi gönderildi',
+  'pushed to the pull request': "pull request'e push edildi",
+  'stopped sending pull request feedback': 'pull request geri bildirimi gönderme durduruldu',
+  'pull request closed': 'pull request kapandı',
 };
 
 export default tr;

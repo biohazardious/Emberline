@@ -67,6 +67,25 @@ beforeEach(() => {
     apiRoutes({
       'GET /api/runs': () => runs,
       'GET /api/tickets/t1/usage': () => usage,
+      'GET /api/factory/settings': () => ({ enabledProviders: ['claude', 'codex'] }),
+      'GET /api/tickets/t1/two-agents': () => ({
+        results: runs
+          .filter((r) => r.contender)
+          .map((run) => ({
+            run,
+            changes: { files: 2, additions: 5, deletions: 1 },
+            summary: null,
+            blockers: [],
+          })),
+      }),
+      'POST /api/tickets/t1/two-agents': (body) => {
+        started.push(body);
+        return { ticket: ticket('in_progress'), runs: [testRun('r8'), testRun('r9')] };
+      },
+      'POST /api/tickets/t1/two-agents/keep': (body) => {
+        started.push(body);
+        return ticket('review');
+      },
       'POST /api/tickets/t1/start': (body) => {
         started.push(body);
         return { ticket: ticket('in_progress'), run: testRun('r9') };
@@ -109,6 +128,58 @@ describe('TicketDrawer', () => {
     expect(document.querySelector('#drawer-start')).toBeNull();
   });
 
+  describe('two agents', () => {
+    const contender = (id: string, side: 'a' | 'b', agent: string) =>
+      testRun(id, {
+        ticketId: 't1',
+        contender: side,
+        agent,
+        state: 'done',
+        status: { kind: 'ready', reason: 'compare' },
+      });
+
+    it('starts two only from its own section, which names the price', async () => {
+      await renderDom(drawer('ready'));
+      expect(document.body.textContent).not.toContain('twice the tokens');
+      await click(getButton('Let two agents try it'));
+      expect(document.body.textContent).toContain('This uses about twice the tokens.');
+      await waitFor(() => expect(getButton('Start both agents').disabled).toBe(false));
+      await click(getButton('Start both agents'));
+      await waitFor(() => expect(location.pathname).toBe('/runs/r8'));
+      expect(started).toEqual([
+        {
+          agents: [
+            { agent: 'claude', model: 'auto' },
+            { agent: 'codex', model: 'auto' },
+          ],
+          permissionMode: 'auto',
+          persona: 'coder',
+        },
+      ]);
+    });
+
+    it('does not offer it for a plan', async () => {
+      await renderDom(drawer('ready', undefined, { persona: 'product_owner' }));
+      expect(queryButton('Let two agents try it')).toBeNull();
+    });
+
+    it('compares both, and keeps one only after a question that names what goes', async () => {
+      runs = [contender('r2', 'b', 'codex'), contender('r1', 'a', 'claude')];
+      const ask = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+      await renderDom(drawer('review', runs[0]));
+      await waitFor(() => expect(document.querySelectorAll('.two-results li')).toHaveLength(2));
+      expect(document.querySelector('#drawer-start')).toBeNull();
+      const keep = () => document.querySelector<HTMLButtonElement>('.two-results li .btn-primary')!;
+      await click(keep());
+      expect(started).toEqual([]);
+      expect(ask.mock.calls[0]![0]).toContain('is removed for good, with its branch.');
+      await click(keep());
+      // The first agent is listed first, whichever run is newer.
+      await waitFor(() => expect(started).toEqual([{ runId: 'r1' }]));
+      ask.mockRestore();
+    });
+  });
+
   describe('usage', () => {
     const used = (patch: Partial<TicketUsage>): TicketUsage => ({
       runs: 2,
@@ -119,6 +190,7 @@ describe('TicketDrawer', () => {
       billing: ['sign_in'],
       costUsd: null,
       unpriced: false,
+      tokenLimit: null,
       ...patch,
     });
     const shown = async (patch: Partial<TicketUsage>) => {
@@ -134,6 +206,12 @@ describe('TicketDrawer', () => {
         "No cost of its own: it is part of the agent's plan.",
         'Not counted: GitHub Copilot (2). Their logs are gone or have no token counts.',
       ]);
+    });
+
+    it('says when the task pauses, and whose runs the limit does not stop', async () => {
+      const lines = await shown({ tokenLimit: 5_000_000, uncounted: [{ agent: 'copilot', runs: 1 }] });
+      expect(lines[1]).toBe('Pauses and asks you after 5.00M tokens.');
+      expect(lines.at(-1)).toContain('The token limit does not stop them.');
     });
 
     it('says that a cost is an estimate, and what it leaves out', async () => {

@@ -1,4 +1,10 @@
-import type { BulkTicketResult, Run, Ticket, TicketStatus } from '@emberline/protocol';
+import {
+  type BulkTicketResult,
+  type Run,
+  RUN_STATUS_KINDS,
+  type Ticket,
+  type TicketStatus,
+} from '@emberline/protocol';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'wouter';
@@ -49,6 +55,8 @@ function byColumn(tickets: readonly Ticket[]): Map<TicketStatus, Ticket[]> {
   for (const list of grouped.values()) list.sort(byPosition);
   return grouped;
 }
+
+const urgency = (run: Run) => RUN_STATUS_KINDS.indexOf(run.status.kind);
 
 export function BoardPage({ projectId }: { projectId: string }) {
   const { project, error: projectError, refresh: refreshProject } = useProject(projectId, 30_000);
@@ -103,13 +111,15 @@ export function BoardPage({ projectId }: { projectId: string }) {
     }
   };
 
-  /** Newest run per ticket (runs arrive newest-first). */
+  /** Newest run per ticket (runs arrive newest-first); of two agents on one, the more urgent one. */
   const latestRun = useMemo(() => {
     const map = new Map<string, Run>();
     for (const run of runs ?? []) {
       if (!run.ticketId) continue;
       const seen = map.get(run.ticketId);
-      if (!seen || Date.parse(run.createdAt) > Date.parse(seen.createdAt)) map.set(run.ticketId, run);
+      const newer = seen && Date.parse(run.createdAt) > Date.parse(seen.createdAt);
+      const both = seen?.contender && run.contender && !run.handedOffTo && !seen.handedOffTo;
+      if (!seen || (both ? urgency(run) < urgency(seen) : newer)) map.set(run.ticketId, run);
     }
     return map;
   }, [runs]);

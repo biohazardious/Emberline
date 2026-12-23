@@ -40,6 +40,7 @@ function makeRun(overrides: Partial<Run> = {}): Run {
     routeIndex: 0,
     predecessorRunId: null,
     handedOffTo: null,
+    contender: null,
     attention: null,
     status: testStatus(),
     reviewReady: true,

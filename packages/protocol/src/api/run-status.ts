@@ -14,11 +14,13 @@ export const RunStatusReason = z.enum([
   'question',
   'permission',
   'stalled',
+  'token_limit',
   'held',
   'blocked',
   'failed',
   // ready
   'finished',
+  'compare',
   // working
   'starting',
   'running',
@@ -31,6 +33,7 @@ export const RunStatusReason = z.enum([
   'retry',
   'dependency',
   'first_message',
+  'other_agent',
   // done
   'merged',
   'merged_automatically',
@@ -39,6 +42,7 @@ export const RunStatusReason = z.enum([
   'stopped',
   'handed_off',
   'superseded',
+  'not_kept',
   'closed',
   'failed_earlier',
 ]);

@@ -71,7 +71,7 @@ export function RunDock({
   const { runs } = useRuns();
   const { kind, reason } = run.status;
   const needsYou = kind === 'needs_you';
-  const waits = kind === 'waiting' && reason !== 'first_message';
+  const waits = kind === 'waiting' && reason !== 'first_message' && reason !== 'other_agent';
   // One box at a time: an answer is written in the question's own.
   const asks = needsYou && (answerOffered(run, recovery.data) || recoveryApplies(run));
   const next =

@@ -417,3 +417,63 @@ p.diff-pane {
     min-width: 0;
   }
 }
+
+/* What the pull request got back on GitHub. */
+.pr-feedback {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.pr-feedback p,
+.pr-feedback h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.pr-feedback h3 {
+  font-size: var(--text-sm);
+}
+
+.pr-feedback ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pr-feedback li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pr-feedback li > :first-child {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pr-feedback pre {
+  max-height: 240px;
+  margin: 0;
+  overflow: auto;
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pr-feedback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pr-feedback-actions:empty {
+  display: none;
+}

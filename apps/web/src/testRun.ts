@@ -33,6 +33,7 @@ export function testRun(
     routeIndex: 0,
     predecessorRunId: null,
     handedOffTo: null,
+    contender: null,
     attention: null,
     reviewReady: false,
     status: testStatus(status),

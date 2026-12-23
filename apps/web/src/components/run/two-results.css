@@ -1,0 +1,66 @@
+/* Two agents on one task: the two results and the choice between them. */
+.two-results {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.two-results-head {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.two-results ul {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.two-results li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.two-results li + li {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.two-results-main p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 0;
+}
+
+.two-results-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.two-results-said {
+  grid-column: 2 / -1;
+  font-size: var(--text-sm);
+}
+
+.two-results-said p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .two-results-actions {
+    grid-column: 2 / -1;
+  }
+}

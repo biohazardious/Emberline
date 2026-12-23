@@ -4,7 +4,7 @@ import { ForgeProvider } from './forge.js';
 /** What each provider's token needs, in one sentence (Settings form hint and the account list). */
 export const FORGE_SCOPE_HINTS: Record<ForgeProvider, string> = {
   github:
-    'Classic token: repo. Fine-grained token: Contents, Pull requests and Issues read/write, and Administration write to create repositories.',
+    'Classic token: repo. Fine-grained token: Contents, Pull requests and Issues read/write, and Administration write to create repositories. Actions and Commit statuses read to see failed checks.',
   gitlab: 'Scope: api.',
   gitea: 'Scopes: write:repository, write:issue, and write:user to create repositories under your user.',
 };

@@ -2,6 +2,7 @@ import type {
   CrossCriticResult,
   GitPushResponse,
   Run,
+  ForgePullRequest,
   RunForgeStatus,
   RunPreviewStatus,
 } from '@emberline/protocol';
@@ -25,7 +26,13 @@ export function useRunTools(
     say: (notice: string) => void;
     fail: (error: string) => void;
   },
-): { items: MoreMenuItem[]; status: ReactNode; dialog: ReactNode; busy: string | null } {
+): {
+  pullRequest: ForgePullRequest | null;
+  items: MoreMenuItem[];
+  status: ReactNode;
+  dialog: ReactNode;
+  busy: string | null;
+} {
   const client = useQueryClient();
   const [, navigate] = useLocation();
   const [open, setOpen] = useState<'commit' | 'pr' | 'preview'>();
@@ -188,5 +195,5 @@ export function useRunTools(
       />
     ) : null;
 
-  return { items, status, dialog, busy };
+  return { pullRequest: pr ?? null, items, status, dialog, busy };
 }

@@ -93,7 +93,7 @@ export function HomePage({
       run={run}
       name={inboxHeading(run, names)}
       projectName={projectId ? undefined : projectName(run.projectId)}
-      agent={running ? runsOn(run) : undefined}
+      agent={running || run.contender ? runsOn(run) : undefined}
       now={now}
       onOpen={() => onOpenRun(run)}
       open={open}

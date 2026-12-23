@@ -532,7 +532,7 @@ describe('ForgeService fetch plumbing', () => {
           body: undefined,
           signal: init?.signal,
         });
-        return json({ state: 'success' });
+        return json({ state: 'success', statuses: [{ context: 'ci', state: 'success' }] });
       }) as typeof fetch;
       const forge = new ForgeService(t.db, t.runs, { fetch: fn });
       const res = await (

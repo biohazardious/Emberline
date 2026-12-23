@@ -9,11 +9,13 @@ import {
   type ForgePullRequest,
   type RunForgeStatus,
 } from '@emberline/protocol';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { projects, runEvents, runs } from '../db/schema.js';
 import { badRequest, conflict, HttpError, notFound } from '../errors.js';
 import { git } from '../runs/git.js';
+import { refuseContender } from '../runs/contender.js';
+import { predecessorChain } from '../runs/handoff-chain.js';
 import type { RunService } from '../runs/service.js';
 import { ForgeAccountsService } from './accounts.js';
 import {
@@ -23,6 +25,7 @@ import {
   usableAccountForRemote,
 } from './account-store.js';
 import { remoteUrlForDisplay, sameForgeServer } from './hosts.js';
+import { PrFeedbackReader } from './pr-feedback-reader.js';
 import { redactGitText } from '../git-gateway/gateway.js';
 import { type FetchLike, type ForgeTarget, forgeFetch, IssuesClient, readJson } from './issues.js';
 
@@ -182,6 +185,8 @@ export class ForgeService extends EventEmitter<ForgeServiceEvents> {
   private readonly fetch: FetchLike;
   /** Issue reads and write-back, sharing this service's fetch. */
   readonly issues: IssuesClient;
+  /** Checks and review comments of GitHub pull requests, sharing this service's fetch. */
+  readonly reader: PrFeedbackReader;
   /** Forge accounts (one per server host), sharing this service's fetch. */
   readonly accounts: ForgeAccountsService;
 
@@ -193,6 +198,7 @@ export class ForgeService extends EventEmitter<ForgeServiceEvents> {
     super();
     this.fetch = options.fetch ?? ((url, init) => globalThis.fetch(url, init));
     this.issues = new IssuesClient({ fetch: this.fetch });
+    this.reader = new PrFeedbackReader(this.fetch);
     this.accounts = new ForgeAccountsService(db, this.fetch);
   }
 
@@ -351,14 +357,18 @@ export class ForgeService extends EventEmitter<ForgeServiceEvents> {
       : { url: data.html_url ?? `${remote.repoWebUrl}/releases/tag/${tag}` };
   }
 
-  private recordedPullRequest(runId: string): ForgePullRequest | null {
+  /** The pull request opened for the run, or for a run it took over from. */
+  recordedPullRequest(runId: string): ForgePullRequest | null {
     const events = this.db
       .select()
       .from(runEvents)
-      .where(eq(runEvents.runId, runId))
+      .where(
+        and(inArray(runEvents.runId, predecessorChain(this.db, runId)), eq(runEvents.type, 'pr_created')),
+      )
       .orderBy(desc(runEvents.id))
+      .limit(1)
       .all();
-    const prEvent = events.find((e) => e.type === 'pr_created');
+    const prEvent = events[0];
     if (!prEvent || typeof prEvent.payload !== 'object' || prEvent.payload === null) return null;
     const p = prEvent.payload as Partial<ForgePullRequest>;
     if (typeof p.number !== 'number' || typeof p.url !== 'string' || typeof p.title !== 'string') return null;
@@ -426,6 +436,7 @@ export class ForgeService extends EventEmitter<ForgeServiceEvents> {
     const body: CreatePullRequestBody = parsedBody.data;
     const run = this.db.select().from(runs).where(eq(runs.id, runId)).get();
     if (!run) throw notFound('no such run');
+    refuseContender(run);
     if (!run.branch) throw conflict('run does not have an isolated git branch');
 
     const project = this.db.select().from(projects).where(eq(projects.id, run.projectId)).get();
@@ -716,23 +727,7 @@ export class ForgeService extends EventEmitter<ForgeServiceEvents> {
     token: string,
     sha: string,
   ): Promise<ForgeCiStatus> {
-    const res = await forgeFetch(
-      this.fetch,
-      `${remote.apiBaseUrl}/repos/${remote.repoPath}/commits/${sha}/status`,
-      {
-        headers: {
-          Accept: 'application/vnd.github+json',
-          Authorization: `Bearer ${token}`,
-          'User-Agent': 'Emberline-Core',
-        },
-      },
-    );
-    if (!res.ok) return 'unknown';
-    const data = await readJson<{ state?: string }>(res);
-    if (data.state === 'success') return 'success';
-    if (data.state === 'failure' || data.state === 'error') return 'failure';
-    if (data.state === 'pending') return 'pending';
-    return 'unknown';
+    return (await this.reader.checks({ remote, token }, sha, { details: false })).status;
   }
 }
 

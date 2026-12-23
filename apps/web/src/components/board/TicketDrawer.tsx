@@ -1,4 +1,11 @@
-import type { AgentPersona, PermissionMode, Run, Ticket, TicketStatus } from '@emberline/protocol';
+import type {
+  AgentPersona,
+  PermissionMode,
+  Run,
+  Ticket,
+  TicketStatus,
+  TwoAgentsChoice,
+} from '@emberline/protocol';
 import { X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useModalFocus } from '../../hooks/useModalFocus';
@@ -8,6 +15,7 @@ import { useRuns } from '../../hooks/liveData';
 import { runPath } from '../../projectPaths';
 import { timeAgo } from '../../time';
 import { RunLink } from '../run/AttemptChain';
+import { contendersOf, TwoResults } from '../run/TwoResults';
 import { StatusLabel } from '../RunStatus';
 import { ico } from '../SectionState';
 import { Disclosure } from '../ui/Disclosure';
@@ -111,6 +119,18 @@ export function TicketDrawer({
     });
   };
 
+  const startTwo = (agents: [TwoAgentsChoice, TwoAgentsChoice]) =>
+    void act('start-two', async () => {
+      if (dirty) await api<Ticket>(`/api/tickets/${ticket.id}`, 'PATCH', { title, body, priority, persona });
+      const res = await api<{ ticket: Ticket; runs: Run[] }>(`/api/tickets/${ticket.id}/two-agents`, 'POST', {
+        agents,
+        permissionMode: mode,
+        persona,
+      });
+      onChanged(res.ticket);
+      navigate(runPath(res.runs[0]!.id));
+    });
+
   const remove = () =>
     act('delete', async () => {
       if (!confirm(t('Delete {key}? Its runs, branch and worktree are kept.', { key: ticket.key }))) return;
@@ -120,16 +140,17 @@ export function TicketDrawer({
 
   const live = Boolean(run && !run.endedAt);
   const stopFirst = live || run?.state === 'rate_limited';
+  const two = useMemo(() => contendersOf(runs, ticket.id), [runs, ticket.id]);
   const earlier = useMemo(
     () =>
       (runs ?? [])
-        .filter((r) => r.ticketId === ticket.id && r.id !== run?.id)
+        .filter((r) => r.ticketId === ticket.id && r.id !== run?.id && !r.contender)
         .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
     [runs, ticket.id, run?.id],
   );
 
   const more: MoreMenuItem[] = [
-    ...(run?.branch && ticket.status !== 'done'
+    ...(run?.branch && ticket.status !== 'done' && two.length === 0
       ? [
           {
             id: 'close-without-merge',
@@ -201,9 +222,10 @@ export function TicketDrawer({
         </header>
 
         <DrawerDetailsSection ctx={ctx} />
+        {two.length > 0 && <TwoResults ticketId={ticket.id} runs={two} />}
         {run && <DrawerUsageSection key={run.state} ticketId={ticket.id} live={live} />}
 
-        {!live && ticket.status !== 'done' && (
+        {!live && ticket.status !== 'done' && two.length === 0 && (
           <DrawerStartSection
             ticket={ticket}
             again={run !== undefined}
@@ -215,6 +237,8 @@ export function TicketDrawer({
             busy={busy === 'start'}
             disabled={Boolean(busy) || !title.trim()}
             onStart={start}
+            busyTwo={busy === 'start-two'}
+            onStartTwo={startTwo}
           />
         )}
 

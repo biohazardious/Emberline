@@ -346,6 +346,8 @@ export class KeptWorktrees {
     project: Pick<WorktreeProject, 'path' | 'defaultBranch'> | undefined,
     opts: { branch?: () => Promise<string>; cached?: boolean } = {},
   ): Promise<KeptWorktreeReason | null> {
+    // A person kept the other agent's result and was told that this one goes.
+    if (row.resolution === 'not_kept') return null;
     if (row.ticketId) {
       const ticket = this.db
         .select({ status: tickets.status })

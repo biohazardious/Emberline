@@ -9,6 +9,7 @@ import { isPermissionNotification, type PermissionPrompt, type RateLimitInfo } f
 import { CONTINUE_PROMPT, personaBrief } from '@emberline/adapter-claude';
 import { withCurrentGroupContext } from '../project-groups/context.js';
 import {
+  type Contender,
   type AgentId,
   isKnownAgent,
   AgentPreviewBody,
@@ -65,6 +66,7 @@ import {
   type ProjectUsageDay,
   TicketCompleteBody,
   type TicketCompletion,
+  type TokenLimitPause,
   isComposeService,
   type WorktreeComposeService,
   DOCKER_ENGINE_NOT_ANSWERED_TEXT,
@@ -131,6 +133,7 @@ import {
 import { composeEngineOffMessage, composePreviewLabel, MainPreviews } from './main-preview.js';
 import { previewUrl } from './preview-url.js';
 import { type AttentionFacts, attachAttention, loadAttentionFacts } from './attention.js';
+import { refuseContender } from './contender.js';
 import { closingLines, computeStatus } from './status.js';
 import type { Db } from '../db/index.js';
 import { projects, removedRuns, runEvents, type RunResolution, runs, tickets } from '../db/schema.js';
@@ -181,6 +184,7 @@ import {
   AUTO_RETRY_DELAYS_MS,
   exitTransition,
   hookTransition,
+  isPaused,
   minutesOf,
   openRunStep,
   type RunEventInput,
@@ -350,6 +354,8 @@ export interface RunOrigin {
   unattended?: 'cron' | 'factory';
   /** The run this one takes over from. */
   predecessor?: { id: string; handoffCount: number };
+  /** One of two agents on the same task; a successor stands for whatever its predecessor does by then. */
+  contender?: Contender;
 }
 
 /** Delay between pasting a prompt and pressing Enter, so the TUI has consumed the paste. */
@@ -399,12 +405,20 @@ export const PRUNE_PROTECTED_EVENT_TYPES = [
   // The ladder counts resolver runs per ticket and main head (conflict-ladder.ts).
   'conflict_resolver_started',
   'pr_created',
+  // What was sent to the agent already, and how many rounds in a row (forge/pr-feedback.ts).
+  'pr_feedback_sent',
+  'pr_feedback_pushed',
+  'pr_feedback_stopped',
+  'pr_feedback_closed',
   // The issue write-back reads these back so a comment or a close never repeats.
   'issue_commented',
   'issue_closed',
   'issue_close_failed',
   'issue_close_skipped',
   'stall_detected',
+  'token_limit_reached',
+  // What a person allowed the task so far (usage/token-limit.ts).
+  'token_limit_raised',
   'waiting_input_timeout',
   // previewStatus reads the latest of these.
   'preview_started',
@@ -585,6 +599,7 @@ const plainRun = (row: RunRow): Omit<Run, 'status'> => ({
   routeIndex: row.routeIndex,
   predecessorRunId: row.predecessorRunId,
   handedOffTo: row.handedOffTo,
+  contender: row.contender,
   attention: null,
   reviewReady: false,
 });
@@ -1091,6 +1106,54 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       .get()?.ts;
   }
 
+  /** What the run's latest respawn was told to do, beyond going on with its task. */
+  private lastInstruction(runId: string): string | undefined {
+    const payload = this.db
+      .select({ payload: runEvents.payload })
+      .from(runEvents)
+      .where(and(eq(runEvents.runId, runId), eq(runEvents.type, 'respawning')))
+      .orderBy(desc(runEvents.id))
+      .limit(1)
+      .get()?.payload as { instruction?: unknown } | null | undefined;
+    return typeof payload?.instruction === 'string' ? payload.instruction : undefined;
+  }
+
+  /** Whether the run's CLI works through one prompt and exits, so that its steps are not all told. */
+  isOneShot(id: string): boolean {
+    return this.exitsAfterTurn(this.row(id));
+  }
+
+  /**
+   * Pauses a working run whose task passed the token limit. Its session is closed, or the agent would
+   * go on; the run stays open with its worktree, and {@link resume} continues it. False when the run
+   * is not at work any more.
+   */
+  async pauseAtTokenLimit(id: string, pause: TokenLimitPause): Promise<boolean> {
+    return this.sessionLock.run(id, async () => {
+      const sessionId = this.row(id).ptydSessionId;
+      if (!sessionId || this.ptyd.status !== 'connected') return false;
+      await this.saveLastScreen(id, sessionId);
+      // The turn may have ended while the screen was read.
+      const row = this.row(id);
+      if (row.state !== 'working' || row.ptydSessionId !== sessionId || row.endedAt || row.cancelledAt)
+        return false;
+      this.stallWatch.delete(id);
+      this.record(id, {
+        source: 'system',
+        type: 'token_limit_reached',
+        state: 'waiting_input',
+        payload: pause,
+        // The closing agent's last hooks (SessionEnd) must not finish the run: they no longer get in.
+        patch: { ptydSessionId: null, hookTokenHash: sha256(randomBytes(32).toString('base64url')) },
+      });
+      await this.ptyd
+        .get()
+        .remove(sessionId)
+        .catch(() => undefined);
+      return true;
+    });
+  }
+
   /** Id of the run's latest state change (an event records `state` only when it changed it). */
   private latestStateEventId(runId: string): number | undefined {
     return this.db
@@ -1255,6 +1318,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
   /** A person is done with a finished run that is not merged: ready to review, or failed. */
   dismiss(id: string): Run {
     const run = this.getRun(id);
+    refuseContender(run);
     if (run.status.kind === 'done') return this.markSeen(id);
     if (run.status.kind !== 'ready' && run.status.reason !== 'failed')
       throw conflict('only a finished or failed run can be dismissed', 'not_dismissable');
@@ -1367,6 +1431,9 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         ...(origin?.worktree ? { shared: origin.worktree } : {}),
       });
 
+      // A person may have chosen between two agents while the worktree was prepared.
+      const before = origin?.predecessor ? this.row(origin.predecessor.id) : undefined;
+      if (before?.resolution === 'not_kept') throw conflict('the result of this run was not kept');
       const now = new Date();
       this.db
         .insert(runs)
@@ -1374,6 +1441,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
           id,
           projectId: project.id,
           ticketId: origin?.ticketId ?? null,
+          contender: before ? before.contender : (origin?.contender ?? null),
           agent: route.agent,
           model: route.model,
           credential: route.credential,
@@ -1544,7 +1612,11 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       if (live) return live;
       row = this.row(id);
     }
-    const mode = PROVIDER_RUNTIME[row.agent as AgentId]?.resumeMode ?? 'session';
+    const paused = isPaused(row);
+    let mode = PROVIDER_RUNTIME[row.agent as AgentId]?.resumeMode ?? 'session';
+    // agy notes a conversation as the folder's latest only when it ends, and a pause cut it off.
+    if (paused && mode === 'continue_latest') mode = 'fresh';
+    let instruction = text === CONTINUE_PROMPT ? undefined : text;
     if (!row.agentSessionId && mode === 'session') {
       if (row.state === 'done') {
         // B19: a finished run's result stands; only this follow-up is impossible.
@@ -1565,13 +1637,17 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     // then the text (a bare "continue" adds nothing to it).
     let respawnPrompt = text;
     if (mode === 'fresh') {
-      const context = buildHandoffPrompt(await this.handoffContext(row, 'the session ended', true));
-      respawnPrompt = text === CONTINUE_PROMPT ? context : `${context}\n\n${text}`;
+      const reason = paused ? 'it was paused at its token limit' : 'the session ended';
+      const context = buildHandoffPrompt(await this.handoffContext(row, reason, true));
+      // The turn that was cut off may have been a follow-up, which the ticket does not tell.
+      if (paused) instruction ??= this.lastInstruction(id);
+      respawnPrompt = instruction ? `${context}\n\n${instruction}` : context;
     }
     const run = await this.spawnAgent(row, {
       prompt: respawnPrompt,
       resumeSessionId: mode === 'fresh' ? undefined : (row.agentSessionId ?? undefined),
       type: 'resumed',
+      instruction,
     });
     if (previous) {
       // The exited terminal is superseded by the new one.
@@ -1794,7 +1870,13 @@ export class RunService extends EventEmitter<RunServiceEvents> {
 
   private async spawnAgent(
     row: RunRow,
-    options: { prompt?: string; resumeSessionId?: string; type: 'spawned' | 'resumed' },
+    options: {
+      prompt?: string;
+      resumeSessionId?: string;
+      type: 'spawned' | 'resumed';
+      /** What the respawned agent is told apart from the context in `prompt`. */
+      instruction?: string;
+    },
   ): Promise<Run> {
     // Every way in checks this first; here it keeps an unknown agent from ever starting as Claude.
     refuseRemovedAgent(row);
@@ -1845,7 +1927,12 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       type: options.type === 'spawned' ? 'launching' : 'respawning',
       state: 'starting',
       ...(options.type === 'resumed' && options.prompt
-        ? { payload: { text: clip(options.prompt, LONG_PAYLOAD_MAX) } }
+        ? {
+            payload: {
+              text: clip(options.prompt, LONG_PAYLOAD_MAX),
+              ...(options.instruction ? { instruction: options.instruction } : {}),
+            },
+          }
         : {}),
       patch: { hookTokenHash: sha256(hookToken), endedAt: null },
     });
@@ -2526,7 +2613,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
   recordCompletion(runId: string, token: string | undefined, input: TicketCompleteBody): void {
     const row = this.liveRunForAgent(runId, token);
     const body = TicketCompleteBody.parse(input);
-    if (row.ticketId) {
+    // Of two agents on one task, only the kept result hands anything over (tickets/contenders.ts).
+    if (row.ticketId && !row.contender) {
       const now = new Date();
       const completion: TicketCompletion = { runId, ...body, at: now.toISOString() };
       this.db.update(tickets).set({ completion, updatedAt: now }).where(eq(tickets.id, row.ticketId)).run();

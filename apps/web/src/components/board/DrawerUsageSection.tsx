@@ -48,6 +48,11 @@ export function DrawerUsageSection({ ticketId, live }: { ticketId: string; live:
     <section className="drawer-section drawer-usage" aria-labelledby="drawer-usage">
       <h2 id="drawer-usage">{t('Usage')}</h2>
       {usage.runs > 0 && <p>{tokensLine(usage)}</p>}
+      {usage.tokenLimit !== null && (
+        <p>
+          {t('Pauses and asks you after {limit} tokens.', { limit: formatTokensCompact(usage.tokenLimit) })}
+        </p>
+      )}
       {cost && (
         <p>
           {cost}
@@ -59,6 +64,7 @@ export function DrawerUsageSection({ ticketId, live }: { ticketId: string; live:
       {agents && (
         <p className="muted">
           {t('Not counted: {agents}. Their logs are gone or have no token counts.', { agents })}
+          {usage.tokenLimit !== null && <> {t('The token limit does not stop them.')}</>}
         </p>
       )}
     </section>

@@ -32,6 +32,16 @@ describe('the language of the interface', () => {
     }
   });
 
+  it('writes short token counts with its own decimal sign', async () => {
+    const counts = async (stored: string | null) => {
+      await pageIn(stored);
+      const { formatTokensCompact } = await import('./components/quota/QuotaUsageDetails');
+      return [999, 1_500, 4_321_000, 1_234_000_000].map(formatTokensCompact);
+    };
+    expect(await counts(null)).toEqual(['999', '1.5K', '4.32M', '1.23B']);
+    expect(await counts('tr')).toEqual(['999', '1,5K', '4,32M', '1,23B']);
+  });
+
   it('translates texts, words with a context, elements and messages of core', async () => {
     const { language, t, tx, tServer, fold } = await pageIn('tr');
     expect(language).toBe('tr');

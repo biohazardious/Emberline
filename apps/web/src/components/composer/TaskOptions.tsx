@@ -1,14 +1,11 @@
-import { type AgentId, type AgentModelId, type AgentPersona, type PermissionMode } from '@emberline/protocol';
+import type { AgentPersona, PermissionMode } from '@emberline/protocol';
 import { modeHint, MODES } from '../PermissionModePicker';
 import { personaList, personaMeta } from '../PersonaBadge';
 import { Switch } from '../ui/Switch';
-import { AgentModelFields } from './AgentModelFields';
+import { type AgentModel, AgentModelFields } from './AgentModelFields';
 import { t } from '../../i18n';
 
-export interface TaskChoices {
-  /** Undefined follows the persona's own route from Settings. */
-  agent: AgentId | undefined;
-  model: AgentModelId;
+export interface TaskChoices extends AgentModel {
   persona: AgentPersona;
   permissionMode: PermissionMode;
   plan: boolean;
@@ -30,7 +27,7 @@ export function TaskOptions({
 }) {
   return (
     <div className="task-options">
-      <AgentModelFields agent={value.agent} model={value.model} onChange={onChange} />
+      <AgentModelFields value={value} onChange={onChange} />
       {!value.plan && (
         <label title={personaMeta(value.persona).hint}>
           {t('Persona')}

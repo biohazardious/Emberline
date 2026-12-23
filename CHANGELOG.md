@@ -37,6 +37,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - A task shows its **Usage**: the tokens of all its runs, those that were cleaned up later included, and what they cost. Runs on an API key get an estimate from the provider's list prices. Runs on an agent's sign-in or your own server have no price of their own, and the task says so, as it does when a price is not known or an agent reports no tokens.
 - A scheduled job can have an agent and a model of its own; without one it uses the agents of the Coder as before. Jobs can be edited now too.
 - Another service can start a scheduled job through a **web address**: a `POST` with the job's own secret in the `Authorization` header. It is off until you turn it on under **Project settings → Scheduled jobs**, the secret is shown once and can be renewed or switched off, and it gives access to nothing else. A job starts once a minute at most and within the daily limit of automatic starts. The agent gets the text a caller sends as information, not as instructions. A job can also go without a schedule and wait for its web address alone.
+- **Project settings → Token limit** pauses a task once it has used the tokens you choose, and asks whether to go on. Its files stay, and **Go on** continues the same run until it has used as many tokens again. It is off until you set it. Copilot and Aider report no tokens, so it does not stop them, and Antigravity is counted only when it has finished.
+- **Let two agents try it**, on a task that has not started or is starting over, gives the same task to two agents or two models. Each works on a branch of its own, and you compare the results and keep one. Only that one can be merged; the other is removed with its branch. It uses about twice the tokens, takes two places among the runs at the same time, and is never on by itself.
+- A run whose pull request is on GitHub shows the **failed checks and review comments** it got, and sends them to the agent with one press. **Push the changes to the pull request** then takes the fix there. **Project settings → Pull request feedback** can do both by itself: Emberline asks GitHub every 5 minutes, so nothing has to reach your server, and stops after 3 rounds in a row. Only comments from people who may write to the repository count. A fine-grained token needs to read Actions and Commit statuses for the checks.
+- The CI state beside a pull request counts GitHub Actions too, and no longer says pending when there are no checks.
 
 ### Changed
 
@@ -50,6 +54,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Fixed
 
+- In Turkish, token counts are written with a decimal comma, such as 4,32M, like the other numbers.
 - The tokens of a Claude run were counted almost three times, because Claude logs one answer on several lines. This also made the comparison under **Project settings → Project summary** too high.
 - Antigravity showed as not signed in, and its runs refused to start, after signing in with a newer `agy` (seen with 1.6.2), which keeps its sign-in in a file with another name.
 - The sign-in command shown under **Settings → Agents** works on every install: it is the CLI's own, for an Emberline terminal, instead of a `make` command that only a source checkout has.

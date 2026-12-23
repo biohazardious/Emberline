@@ -1,6 +1,12 @@
 /** What a run's status says in words; the mark and label beside it are `components/RunStatus`. */
-import { BROWSER_CHECK_HOLDS, RUN_STATUS_LABELS, type RunStatus } from '@emberline/protocol';
+import {
+  BROWSER_CHECK_HOLDS,
+  parseTokenLimitDetail,
+  RUN_STATUS_LABELS,
+  type RunStatus,
+} from '@emberline/protocol';
 import { holdLabel } from './attention';
+import { formatTokensCompact } from './components/quota/QuotaUsageDetails';
 import { timeAgo, timeSince } from './time';
 import { dateLocale, t, tServer } from './i18n';
 
@@ -24,6 +30,15 @@ const HEADLESS_NEEDS_AUTO = t(
 export function statusDetail(status: Pick<RunStatus, 'reason' | 'detail'>): string | null {
   if (status.detail === null) return null;
   if (status.reason === 'failed' && status.detail === 'headless_needs_auto') return HEADLESS_NEEDS_AUTO;
+  if (status.reason === 'token_limit') {
+    const pause = parseTokenLimitDetail(status.detail);
+    return pause
+      ? t('This task has used {used} tokens. Go on, and it asks again after {limit} more.', {
+          used: formatTokensCompact(pause.usedTokens),
+          limit: formatTokensCompact(pause.limitTokens),
+        })
+      : null;
+  }
   return status.reason === 'held' ? holdLabel(status.detail) : tServer(status.detail);
 }
 
@@ -37,6 +52,8 @@ export function statusLine(status: RunStatus, now = Date.now()): string {
       return t('Asked for permission {ago}', { ago });
     case 'stalled':
       return t('No sign of progress since {clockTime}', { clockTime: clockTime(status.since, now) });
+    case 'token_limit':
+      return t('Paused at its token limit {ago}', { ago });
     case 'held':
       return BROWSER_CHECK_HOLDS.has(status.detail ?? '')
         ? t('{result}, {ago}', { result: holdLabel(status.detail!), ago })
@@ -47,6 +64,8 @@ export function statusLine(status: RunStatus, now = Date.now()): string {
       return t('Failed {ago}', { ago });
     case 'finished':
       return t('Finished {ago}', { ago });
+    case 'compare':
+      return t('Finished {ago}, ready to compare', { ago });
     case 'starting':
       return t('Starting');
     case 'running':
@@ -77,6 +96,8 @@ export function statusLine(status: RunStatus, now = Date.now()): string {
         : t('Starts after another task');
     case 'first_message':
       return t('Waits for your first message');
+    case 'other_agent':
+      return t('Finished {ago}, waits for the other agent', { ago });
     case 'merged':
       return t('Merged {ago}', { ago });
     case 'merged_automatically':
@@ -91,6 +112,8 @@ export function statusLine(status: RunStatus, now = Date.now()): string {
       return t('Handed off to another agent');
     case 'superseded':
       return t('Replaced by a newer run');
+    case 'not_kept':
+      return t('Result not kept');
     case 'closed':
       return t('Closed');
     case 'failed_earlier':

@@ -204,8 +204,7 @@ export function ScheduledJobForm({
           </>
         )}
         <AgentModelFields
-          agent={agent}
-          model={model}
+          value={{ agent, model }}
           onChange={(choice) => {
             setAgent(choice.agent);
             setModel(choice.model);

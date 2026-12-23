@@ -105,5 +105,7 @@ export const TicketUsage = z.object({
   costUsd: z.number().nonnegative().nullable(),
   /** Some run was billed per token at a price that is not known. */
   unpriced: z.boolean(),
+  /** The project's token limit per task; null without one. */
+  tokenLimit: z.number().int().positive().nullable(),
 });
 export type TicketUsage = z.infer<typeof TicketUsage>;

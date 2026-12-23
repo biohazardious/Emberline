@@ -28,6 +28,7 @@ import { ReviewFileTree } from './ReviewFileTree';
 import { ReviewShortcutSheet } from './ReviewShortcutSheet';
 import { useReviewCommentsController } from './useReviewCommentsController';
 import { useReviewDiffLoader } from './useReviewDiffLoader';
+import { PrFeedbackPanel } from './PrFeedbackPanel';
 import { useRunTools } from './useRunTools';
 import { Verdict } from './Verdict';
 import './changes.css';
@@ -336,6 +337,9 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
             )}
             {tools.status}
           </div>
+          {tools.pullRequest?.provider === 'github' && tools.pullRequest.state === 'open' && (
+            <PrFeedbackPanel run={run} say={toastInfo} />
+          )}
         </div>
       )}
       {error && (

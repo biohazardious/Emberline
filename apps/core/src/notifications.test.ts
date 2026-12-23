@@ -464,6 +464,16 @@ describe('NotificationService run events', () => {
     expect(h.sent[0]!.body).toMatch(/20 minutes/);
     expect(h.sent[0]!.body).toMatch(/stuck/i);
   });
+
+  it('asks whether a run paused at its token limit goes on', async () => {
+    const h = await harness({ onRunFinished: false });
+    const attention = { ...att('token_limit', 3), detail: '2000000/1000000' };
+    h.runs.emit('run', run('waiting_input', 'token_limit_reached', attention, { title: 'Big job' }), true);
+    await h.flush();
+    expect(h.sent[0]!.body).toBe(
+      'Run "Big job" passed the token limit of its task and is paused. Decide whether it goes on.',
+    );
+  });
 });
 
 describe('quiet hours', () => {

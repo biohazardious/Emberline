@@ -72,9 +72,10 @@ describe('what a row offers', () => {
   });
 
   it('says Answer for a question and Fix for anything that went wrong', () => {
-    const needs = (reason: 'question' | 'failed' | 'held') =>
+    const needs = (reason: 'question' | 'failed' | 'held' | 'token_limit') =>
       askLabel(testRun('a', { status: { kind: 'needs_you', reason } }));
     expect([needs('question'), needs('failed'), needs('held')]).toEqual(['Answer', 'Fix', 'Fix']);
+    expect(needs('token_limit')).toBe('Decide');
   });
 
   it('says Decide for a check of the app that found no problem to fix', () => {

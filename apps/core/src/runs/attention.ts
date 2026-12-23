@@ -9,6 +9,7 @@ import {
   parseLocalModel,
   type Run,
   type RunAttention,
+  tokenLimitDetail,
 } from '@emberline/protocol';
 import { inArray, isNull, sql } from 'drizzle-orm';
 import { type Db, getSetting } from '../db/index.js';
@@ -37,7 +38,7 @@ export interface AttentionEvent {
 export interface AttentionFacts {
   /** Id of the event that moved the run into its current state (the newest one carrying a state). */
   enteredId: number | null;
-  /** Notification / stall_detected / Stop events from that moment on, ascending. */
+  /** Notification / stall_detected / token_limit_reached / Stop events from that moment on, ascending. */
   waiting: AttentionEvent[];
   /** Pipeline notes (holds, merged_to_main) after the run's latest switch to `done`, ascending. */
   pipeline: AttentionEvent[];
@@ -59,7 +60,7 @@ export interface AttentionTicket {
   latest: boolean;
 }
 
-const WAITING_TYPES = ['Notification', 'stall_detected', 'Stop'];
+const WAITING_TYPES = ['Notification', 'stall_detected', 'token_limit_reached', 'Stop'];
 /** States whose attention needs the run's events. */
 const FACT_STATES: ReadonlySet<string> = new Set(['waiting_input', 'rate_limited', 'failed', 'done']);
 /**
@@ -143,6 +144,15 @@ export function computeAttention(
       const stops = waiting.filter((e) => e.type === 'Stop');
       const latest = waiting.filter((e) => e.type !== 'Stop').at(-1);
       // A stall enters its own wait (from working); a later Notification of that wait takes over.
+      if (latest?.type === 'token_limit_reached') {
+        const { usedTokens, limitTokens } = latest.payload ?? {};
+        return at(
+          'token_limit',
+          typeof usedTokens === 'number' && typeof limitTokens === 'number'
+            ? tokenLimitDetail({ usedTokens, limitTokens })
+            : null,
+        );
+      }
       if (latest?.type === 'stall_detected') return at('stalled', message(latest));
       const notifications = waiting.filter((e) => e.type === 'Notification');
       // A permission prompt anywhere in the wait makes it a permission; Claude's open question picker
@@ -396,6 +406,10 @@ export function attachAttention(
     ? getSetting<Record<string, unknown>>(db, PENDING_PIPELINES_KEY)
     : null;
 
+  // Two agents on one task stand side by side: neither replaces the other.
+  const isLatest = (run: Run) =>
+    run.contender ? !run.handedOffTo : latestRun.get(run.ticketId as string) === run.id;
+
   return list.map((plain) => {
     const run = withReview(plain);
     const f = facts.get(run.id);
@@ -409,7 +423,7 @@ export function attachAttention(
           ? {
               ticket: {
                 status: status.get(run.ticketId) as string,
-                latest: latestRun.get(run.ticketId) === run.id,
+                latest: isLatest(run),
               },
             }
           : {}),
@@ -441,13 +455,14 @@ export function attachAttention(
   function withReview(run: Run): Run {
     const f = facts.get(run.id);
     const ticket: AttentionTicket | undefined = run.ticketId
-      ? { inReview: status.get(run.ticketId) === 'review', latest: latestRun.get(run.ticketId) === run.id }
+      ? { inReview: status.get(run.ticketId) === 'review', latest: isLatest(run) }
       : undefined;
     return {
       ...run,
       attention: computeAttention(run, f, now, ticket),
       reviewReady:
         run.state === 'done' &&
+        !run.contender &&
         ticket !== undefined &&
         ticket.inReview &&
         ticket.latest &&

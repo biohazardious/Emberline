@@ -10,6 +10,7 @@ import {
 import { groupContext } from '../project-groups/context.js';
 import { edgesToDrop } from '../project-groups/store.js';
 import { projectIsLocalOnly } from '../endpoints/local-only.js';
+import { refuseContender } from '../runs/contender.js';
 import { routingTag } from '../runs/route.js';
 import { startCheck } from '../tickets/start-check.js';
 import { existsSync } from 'node:fs';
@@ -73,6 +74,7 @@ import {
   ToolchainActionBody,
   type ToolchainActionResponse,
   type ToolchainStatusResponse,
+  TokenLimitSettings,
   UpdateFactorySettingsBody,
   UpdateProjectSettingsBody,
   UpdateProjectSummaryBody,
@@ -130,6 +132,7 @@ import {
 import { hasNonEmptyAntigravitySecrets } from '../factory/settings.js';
 import { AntigravityQuotaReader } from '../usage/antigravity-quota.js';
 import { claudeUsageTelemetry, RUNNER_HOME } from '../usage/claude-usage.js';
+import { readTokenLimit, writeTokenLimit } from '../usage/token-limit.js';
 import { type BrowserTabOptions, ProjectBrowserTabs } from '../factory/project-browser-tabs.js';
 import {
   addRoadmapItem,
@@ -977,6 +980,7 @@ export function registerProjectRoutes(
       const body = SyncWorktreeBody.parse(request.body);
       const run = runs.get(body.runId);
       if (!run || run.projectId !== project.id) throw notFound('no such run for this project');
+      refuseContender(run);
       const ticket = run.ticketId ? tickets.get(run.ticketId) : null;
       // Match origin replaced the history this run's work is based on: the person may still move the
       // ticket on without a merge, or start it again (the merge asks again under the lock).
@@ -1321,6 +1325,25 @@ export function registerProjectRoutes(
       if (!row) throw notFound('no such project');
       writeProjectSummary(db, row.id, UpdateProjectSummaryBody.parse(request.body ?? {}));
       return summaryResponse(row.id);
+    },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    '/api/projects/:id/token-limit',
+    async (request): Promise<TokenLimitSettings> => {
+      const row = db.select().from(projects).where(eq(projects.id, request.params.id)).get();
+      if (!row) throw notFound('no such project');
+      return readTokenLimit(db, row.id);
+    },
+  );
+
+  app.put<{ Params: { id: string } }>(
+    '/api/projects/:id/token-limit',
+    async (request): Promise<TokenLimitSettings> => {
+      const row = db.select().from(projects).where(eq(projects.id, request.params.id)).get();
+      if (!row) throw notFound('no such project');
+      writeTokenLimit(db, row.id, TokenLimitSettings.parse(request.body ?? {}));
+      return readTokenLimit(db, row.id);
     },
   );
 

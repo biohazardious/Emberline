@@ -78,7 +78,10 @@ export class TicketUsageService {
 
   /** Reads the run's log and stores its figures; what was stored stays when the log is gone or shorter. */
   private async measure(run: RunRow): Promise<void> {
-    if (!run.ticketId) return;
+    // A result that was not kept has left its task, and what it used still counts there.
+    const ticketId =
+      run.ticketId ?? this.db.select().from(runUsage).where(eq(runUsage.runId, run.id)).get()?.ticketId;
+    if (!ticketId) return;
     try {
       const turns = await runTurns(this.homeDir, run);
       if (this.stopped) return;
@@ -87,7 +90,7 @@ export class TicketUsageService {
       const billing = billingOf(run);
       const costs = billing === 'api_key' ? turns?.map(turnCost) : undefined;
       const values = {
-        ticketId: run.ticketId,
+        ticketId,
         agent: run.agent,
         billing,
         measured: turns !== null,
@@ -112,7 +115,7 @@ export class TicketUsageService {
     }
   }
 
-  async ofTicket(ticketId: string): Promise<TicketUsage> {
+  async ofTicket(ticketId: string): Promise<Omit<TicketUsage, 'tokenLimit'>> {
     const current = this.db.select().from(runs).where(eq(runs.ticketId, ticketId)).all();
     const known = new Map(this.rows(ticketId).map((row) => [row.runId, row]));
     for (const run of current) {

@@ -32,7 +32,7 @@ export const GATE_LABELS: Record<ProjectGateKey, { label: string; hint: string }
   },
   mergeWhenChecksPass: {
     label: t('Merge when checks pass'),
-    hint: t('Merge finished work into main and close its task, without waiting for you'),
+    hint: t('Merge finished work and close its task without you'),
   },
   requireCompletionSignal: {
     label: t('Agent must say it is finished'),

@@ -1,0 +1,76 @@
+import { PR_FEEDBACK_ROUNDS, type PrFeedbackSettings, type Project } from '@emberline/protocol';
+import { useState } from 'react';
+import { api, errorMessage } from '../../api';
+import { useApi } from '../../hooks/useApi';
+import { t } from '../../i18n';
+import { Disclosure } from '../ui/Disclosure';
+import { SettingRow } from '../ui/SettingRow';
+
+/** Whether GitHub feedback on the project's pull requests goes to the agent without a person's press. */
+export function PrFeedbackSection({ project }: { project: Project }) {
+  const url = `/api/projects/${project.id}/pr-feedback`;
+  const settings = useApi<PrFeedbackSettings>(url, 60_000);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string>();
+  const { data } = settings;
+
+  const save = async (automatic: boolean) => {
+    setSaving(true);
+    setError(undefined);
+    try {
+      settings.setData(await api<PrFeedbackSettings>(url, 'PUT', { automatic }));
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+    setSaving(false);
+  };
+
+  const loadError = settings.error !== undefined && !data ? errorMessage(settings.error) : undefined;
+  return (
+    <section className="project-settings-section" aria-label={t('Pull request feedback')}>
+      {data && (
+        <Disclosure
+          label={data.automatic ? t('Pull request feedback: automatic') : t('Pull request feedback')}
+        >
+          <SettingRow
+            htmlFor="pr-feedback"
+            label={t('Send GitHub feedback to the agent')}
+            summary={t(
+              'Failed checks and review comments on a pull request that was created from a run here.',
+            )}
+            control={
+              <select
+                id="pr-feedback"
+                className="input"
+                value={data.automatic ? 'automatic' : 'ask'}
+                disabled={saving}
+                onChange={(e) => void save(e.target.value === 'automatic')}
+              >
+                <option value="ask">{t('When I press Send')}</option>
+                <option value="automatic">{t('Automatically')}</option>
+              </select>
+            }
+          />
+          <div className="muted small">
+            <p>
+              {t(
+                'Automatically: Emberline asks GitHub every 5 minutes, sends what is new once all checks have ended, and pushes the fix to the pull request. It stops after {n} rounds in a row and tells you.',
+                { n: PR_FEEDBACK_ROUNDS },
+              )}
+            </p>
+            <p>
+              {t(
+                'Only comments from people who may write to the repository are sent, and the agent gets them as information. The conversation below a pull request is not read, only its reviews.',
+              )}
+            </p>
+          </div>
+        </Disclosure>
+      )}
+      {(loadError ?? error) && (
+        <p className="form-error" role="alert">
+          {loadError ?? error}
+        </p>
+      )}
+    </section>
+  );
+}

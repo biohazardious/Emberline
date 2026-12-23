@@ -1,22 +1,29 @@
 import {
   BulkTicketBody,
   type BulkTicketResult,
+  KeepResultBody,
   type Run,
   type Ticket,
   TicketExportQuery,
   TicketPromptBody,
   type TicketUsage,
+  type StartTwoAgentsBody,
+  type TwoAgentsComparison,
 } from '@emberline/protocol';
 import type { FastifyInstance } from 'fastify';
+import type { Db } from '../db/index.js';
 import { contentDisposition } from '../security-headers.js';
 import { ticketExportCsv, ticketExportFileName } from '../tickets/export.js';
 import type { TicketService } from '../tickets/service.js';
 import type { TicketUsageService } from '../usage/ticket-usage.js';
+import { readTokenLimit, type TokenLimitService } from '../usage/token-limit.js';
 
 export function registerTicketRoutes(
   app: FastifyInstance,
+  db: Db,
   tickets: TicketService,
   usage: TicketUsageService,
+  tokenLimit: TokenLimitService,
 ): void {
   app.get<{ Params: { projectId: string } }>(
     '/api/projects/:projectId/tickets',
@@ -65,9 +72,10 @@ export function registerTicketRoutes(
     tickets.get(request.params.id),
   );
 
-  app.get<{ Params: { id: string } }>('/api/tickets/:id/usage', async (request): Promise<TicketUsage> =>
-    usage.ofTicket(tickets.get(request.params.id).id),
-  );
+  app.get<{ Params: { id: string } }>('/api/tickets/:id/usage', async (request): Promise<TicketUsage> => {
+    const { id, projectId } = tickets.get(request.params.id);
+    return { ...(await usage.ofTicket(id)), tokenLimit: readTokenLimit(db, projectId).tokens };
+  });
 
   app.patch<{ Params: { id: string } }>('/api/tickets/:id', async (request): Promise<Ticket> => {
     const ticket = tickets.update(request.params.id, (request.body ?? {}) as never, { byPerson: true });
@@ -86,14 +94,48 @@ export function registerTicketRoutes(
       const result = await tickets.start(request.params.id, (request.body ?? {}) as never, {
         byPerson: true,
       });
+      await tokenLimit.personContinues(result.run.id);
+      reply.code(201);
+      return result;
+    },
+  );
+
+  /** Two agents on one task: the results a person still has to choose from. */
+  app.get<{ Params: { id: string } }>(
+    '/api/tickets/:id/two-agents',
+    async (request): Promise<TwoAgentsComparison> => ({
+      results: await tickets.contenders.results(tickets.get(request.params.id).id),
+    }),
+  );
+
+  app.post<{ Params: { id: string } }>(
+    '/api/tickets/:id/two-agents',
+    async (request, reply): Promise<{ ticket: Ticket; runs: Run[] }> => {
+      const result = await tickets.startTwo(request.params.id, request.body as StartTwoAgentsBody);
+      await tokenLimit.personContinues(result.runs[0]!.id);
       reply.code(201);
       return result;
     },
   );
 
   app.post<{ Params: { id: string } }>(
+    '/api/tickets/:id/two-agents/keep',
+    async (request): Promise<Ticket> => {
+      const { runId } = KeepResultBody.parse(request.body);
+      const { id } = tickets.get(request.params.id);
+      // Counted while both runs are the task's: what the dropped one used stays part of it.
+      await usage.ofTicket(id);
+      return tickets.keepResult(id, runId);
+    },
+  );
+
+  app.post<{ Params: { id: string } }>(
     '/api/tickets/:id/prompt',
-    async (request): Promise<{ ticket: Ticket; run: Run }> =>
-      tickets.prompt(request.params.id, TicketPromptBody.parse(request.body).text),
+    async (request): Promise<{ ticket: Ticket; run: Run }> => {
+      const { text } = TicketPromptBody.parse(request.body);
+      tickets.contenders.refuseWhileOpen(request.params.id);
+      await tokenLimit.personContinuesTask(request.params.id);
+      return tickets.prompt(request.params.id, text);
+    },
   );
 }

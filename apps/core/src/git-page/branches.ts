@@ -72,6 +72,8 @@ interface TicketRun {
   createdAt: number;
   /** Live, or finished and not stopped: what its worktree holds is (still) its work. */
   standsFor: boolean;
+  /** One of two agents on the ticket, until a person keeps one result. */
+  contender: string | null;
 }
 
 /** The runs of each of `ticketIds`. */
@@ -86,6 +88,7 @@ function runsOfTickets(db: Db, projectId: string, ticketIds: string[]): Map<stri
       createdAt: runs.createdAt,
       state: runs.state,
       cancelledAt: runs.cancelledAt,
+      contender: runs.contender,
     })
     .from(runs)
     .where(and(eq(runs.projectId, projectId), inArray(runs.ticketId, [...new Set(ticketIds)])))
@@ -99,6 +102,7 @@ function runsOfTickets(db: Db, projectId: string, ticketIds: string[]): Map<stri
       createdAt: r.createdAt.getTime(),
       standsFor:
         ACTIVE_RUN_STATES.has(r.state as Run['state']) || (r.state === 'done' && r.cancelledAt === null),
+      contender: r.contender,
     });
     byTicket.set(r.ticketId, list);
   }
@@ -111,15 +115,22 @@ function runsOfTickets(db: Db, projectId: string, ticketIds: string[]): Map<stri
  * the same worktree (a handoff, a resolver run) stands for that worktree's work and is listed
  * instead. A successor in the same worktree that failed or was stopped supersedes nothing: the
  * worktree still holds this run's work. Newer is by creation, as RunService.latestRunForTicket
- * orders a ticket's runs; two made in the same millisecond supersede neither.
+ * orders a ticket's runs; two made in the same millisecond supersede neither. Two agents on one task
+ * stand side by side until a person keeps one result.
  */
 function supersededRun(
   list: TicketRun[],
-  run: { id: string; worktreePath: string; createdAt: Date },
+  run: { id: string; worktreePath: string; createdAt: Date; contender: string | null },
 ): boolean {
   const worktree = path.resolve(run.worktreePath);
   const at = run.createdAt.getTime();
-  return list.some((r) => r.id !== run.id && r.createdAt > at && (r.worktree !== worktree || r.standsFor));
+  return list.some(
+    (r) =>
+      r.id !== run.id &&
+      r.createdAt > at &&
+      (r.worktree !== worktree || r.standsFor) &&
+      !(run.contender && r.contender && r.contender !== run.contender),
+  );
 }
 
 async function liveRunRows(db: Db, project: BranchProject): Promise<LiveRun[]> {
@@ -135,6 +146,7 @@ async function liveRunRows(db: Db, project: BranchProject): Promise<LiveRun[]> {
       ticketKey: tickets.key,
       ticketStatus: tickets.status,
       createdAt: runs.createdAt,
+      contender: runs.contender,
     })
     .from(runs)
     .leftJoin(tickets, eq(tickets.id, runs.ticketId))

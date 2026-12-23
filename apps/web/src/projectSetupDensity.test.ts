@@ -195,6 +195,8 @@ function installRoutes(overrides: Record<string, (body?: unknown) => unknown> = 
       'GET /api/projects': () => [project],
       'GET /api/projects/p1/repository': () => repoStatus,
       'GET /api/projects/p1/settings': () => gateSettings,
+      'GET /api/projects/p1/token-limit': () => ({ tokens: null }),
+      'GET /api/projects/p1/pr-feedback': () => ({ automatic: false }),
       'GET /api/projects/p1/summary': () => ({
         mode: 'on',
         notes: '',

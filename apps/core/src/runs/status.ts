@@ -85,7 +85,7 @@ export function failureText(
 type StatusRun = Pick<
   Run,
   'state' | 'stateChangedAt' | 'attention' | 'autoRetry' | 'cancelled' | 'handedOffTo' | 'ticketId'
-> & { model?: Run['model'] };
+> & { model?: Run['model']; contender?: Run['contender'] };
 
 /**
  * The one status people see (docs/DESIGN.md §3.4). Pure. `attention` is computed first and stays the
@@ -103,6 +103,8 @@ export function computeStatus(run: StatusRun, facts: StatusFacts = NO_STATUS_FAC
   ): RunStatus => ({ kind, reason, detail: null, since: run.stateChangedAt, until: null, seen, ...extra });
 
   if (run.handedOffTo) return make('done', 'handed_off');
+  // Of two agents on one task, the other result was kept; this one was stopped and removed.
+  if (facts.resolution === 'not_kept') return make('done', 'not_kept');
   if (run.cancelled && !(run.state === 'done' && facts.stepFinished)) return make('done', 'stopped');
   const finished = run.state === 'done' || run.state === 'failed';
   if (finished && current(facts.resolvedAt) && facts.resolution)
@@ -147,6 +149,8 @@ export function computeStatus(run: StatusRun, facts: StatusFacts = NO_STATUS_FAC
         if (facts.ticket?.status !== 'review' && facts.ticket?.status !== 'in_progress')
           return make('done', 'closed');
       }
+      if (run.contender && run.ticketId)
+        return facts.ticket?.status === 'review' ? make('ready', 'compare') : make('waiting', 'other_agent');
       if (facts.checking) return make('working', 'checks');
       // A prompt was typed into its session; the agent's own report of it is still on the way.
       if (facts.ticket?.status === 'in_progress') return make('working', 'running');

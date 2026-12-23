@@ -281,6 +281,13 @@
       "when": 1798030278234,
       "tag": "0039_green_wasp",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "6",
+      "when": 1798030282266,
+      "tag": "0040_dapper_skrulls",
+      "breakpoints": true
     }
   ]
 }

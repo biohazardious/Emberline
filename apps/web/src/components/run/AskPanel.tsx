@@ -64,11 +64,27 @@ export function AskPanel({
   };
 
   const failed = run.status.reason === 'failed';
+  const paused = run.status.reason === 'token_limit';
   const detail = statusDetail(run.status);
   return (
     <div className="ask">
       {failed && onRunPage ? <RunFailureBanner run={run} /> : detail && <p className="ask-text">{detail}</p>}
       <p className="ask-row">
+        {paused && (
+          <>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              disabled={busy}
+              onClick={() => void act('resume')}
+            >
+              {t('Go on')}
+            </button>
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void act('stop')}>
+              {t('Stop run')}
+            </button>
+          </>
+        )}
         {run.resumable && (
           <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void act('resume')}>
             {t('Try again')}
