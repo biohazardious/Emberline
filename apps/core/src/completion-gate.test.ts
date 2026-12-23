@@ -271,6 +271,9 @@ describe('completion gate', () => {
     // The merge note names the merge commit (the issue write-back quotes it).
     const sha = wgit(project.path, 'rev-parse', '--short', 'HEAD').trim();
     expect(await eventPayload(run, 'merged_to_main')).toMatchObject({ commitSha: sha });
+    // Closing its session, which the pipeline does last, is not a person's stop.
+    await expect.poll(() => t.runs.getRun(run.id).cancelled, { timeout: 10_000 }).toBe(true);
+    expect(t.runs.get(run.id).status).toMatchObject({ kind: 'done', reason: 'merged_automatically' });
   });
 
   it('2. a signal with blockers holds the ticket in Review without merging', async () => {

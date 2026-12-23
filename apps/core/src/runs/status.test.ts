@@ -103,6 +103,21 @@ describe('computeStatus', () => {
     );
   });
 
+  it('is not stopped when the factory closed its session after the work was merged or accepted', () => {
+    const merged = { mergedAutomatically: later, stepFinished: true };
+    expect(status({ cancelled: true }, merged)).toMatchObject({
+      reason: 'merged_automatically',
+      since: later.toISOString(),
+    });
+    expect(brief({ cancelled: true }, { ...merged, resolvedAt: later, resolution: 'undone' })).toBe(
+      'done/undone',
+    );
+    const done = { stepFinished: true, ticket: { status: 'done', latest: true } };
+    expect(brief({ cancelled: true, ticketId: 't1' }, done)).toBe('done/closed');
+    expect(brief({ cancelled: true })).toBe('done/stopped');
+    expect(brief({ cancelled: true, state: 'failed' }, merged)).toBe('done/stopped');
+  });
+
   it('is done when stopped, handed off, or failed long ago', () => {
     expect(brief({ cancelled: true, state: 'failed' })).toBe('done/stopped');
     expect(brief({ handedOffTo: 'r2' })).toBe('done/handed_off');

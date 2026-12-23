@@ -421,6 +421,12 @@ export function attachAttention(
           outcome === 'merged'
             ? (f?.pipeline.findLast((e) => e.type === 'merged_to_main')?.ts ?? null)
             : null,
+        stepFinished:
+          outcome === 'merged' ||
+          (outcome === null &&
+            types.includes('completion_accepted') &&
+            Boolean(run.ticketId) &&
+            status.get(run.ticketId as string) === 'done'),
         ticketRemoved: types.includes('ticket_removed'),
         failure: failureText(providerAdapter(run.agent).displayName, f?.failure),
         window: windowOf(run),

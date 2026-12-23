@@ -8,6 +8,7 @@ import { HOLD_ENDING_EVENTS, HOLD_EVENTS } from './hold-events.js';
 export const PIPELINE_OUTCOME_EVENTS: readonly string[] = [
   ...HOLD_EVENTS,
   'merged_to_main',
+  'completion_accepted',
   'review_unblocked',
   'ticket_removed',
 ];

@@ -9,6 +9,8 @@ export interface StatusFacts {
   checking: boolean;
   /** When the pipeline merged it by itself since it finished; null when it did not. */
   mergedAutomatically: Date | null;
+  /** Its work was merged by itself, or accepted without one: the factory then closes its session. */
+  stepFinished: boolean;
   /** Its ticket was deleted after it finished. */
   ticketRemoved: boolean;
   /** Why it failed, as text for a person; null when nothing but the failure itself is known. */
@@ -25,6 +27,7 @@ export interface StatusFacts {
 export const NO_STATUS_FACTS: StatusFacts = {
   checking: false,
   mergedAutomatically: null,
+  stepFinished: false,
   ticketRemoved: false,
   failure: null,
   window: null,
@@ -100,7 +103,7 @@ export function computeStatus(run: StatusRun, facts: StatusFacts = NO_STATUS_FAC
   ): RunStatus => ({ kind, reason, detail: null, since: run.stateChangedAt, until: null, seen, ...extra });
 
   if (run.handedOffTo) return make('done', 'handed_off');
-  if (run.cancelled) return make('done', 'stopped');
+  if (run.cancelled && !(run.state === 'done' && facts.stepFinished)) return make('done', 'stopped');
   const finished = run.state === 'done' || run.state === 'failed';
   if (finished && current(facts.resolvedAt) && facts.resolution)
     return make('done', facts.resolution, { since: facts.resolvedAt!.toISOString() });
