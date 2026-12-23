@@ -24,6 +24,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - Antigravity can run on a Gemini API key. Save it under **Settings → Agents → Antigravity** and choose **API key** as the sign-in method of a persona under **Agent per persona**. Google bills it per token, and it offers Gemini models only. The Google sign-in stays the default, also when a key is already saved for Aider.
 - **Code → Browser → Send keys** has a small keyboard with Del, Home, End, the arrows, Shift, Ctrl and Alt. Shift, Ctrl and Alt stay down for the next key, so Ctrl and then A selects everything.
 - `EMBERLINE_INSTANCE_NAME` gives an install a short name, such as `Test`, shown beside the logo, on the sign-in page, on a phone's bottom bar and in the browser tab. Two installs on one address no longer sign each other out when one of them has a name.
+- **Code → Files** shows a Markdown file as code or as a **Preview** of the formatted text. Unsaved edits show in the preview and stay when you switch back. Nothing in the file runs: HTML shows as text, and pictures are links.
 
 ### Changed
 
@@ -58,6 +59,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **Home** says how a held QA check ended, such as "The app was not tested", instead of only that it was checked, and its button says **Decide** when there is no problem to fix.
 - The code hygiene and secret checks could blame a run for files it never touched: with only new, uncommitted files, or no changes at all, they read the last commit of `main`. An automatic run was then asked to clean up code that was not its own, or held for a person. They now read only what the run changed.
 - In Turkish, texts with a number or a list of files in them stayed in English or came out half translated: on **Changes**, in the reasons and suggestions of a held run, and in the messages of a pull on the **Git** page.
+- A small text with a very wide table, or with links full of spaces, could freeze the page that showed it as formatted text.
 - **Code → Browser** kept the message about an address it can't open after the next one had opened.
 - Two visitors finishing the first setup at the same moment could both set the password; now only the first one does. The others are taken to the sign-in page.
 

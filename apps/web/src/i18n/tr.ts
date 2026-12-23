@@ -199,6 +199,8 @@ const tr: Catalog = {
   Code: 'Kod',
   'files editor': 'dosyalar düzenleyici',
   Preview: 'Önizleme',
+  'How to show the file': 'Dosyanın gösterimi',
+  'This file is empty.': 'Bu dosya boş.',
   'demo live': 'demo canlı',
   Builds: 'Derlemeler',
   'outputs artifacts': 'çıktılar dosyalar',

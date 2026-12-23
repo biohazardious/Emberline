@@ -17,6 +17,7 @@ export type Block =
   | { type: 'code'; language: string; text: string }
   | { type: 'quote'; children: Block[] }
   | { type: 'list'; ordered: boolean; start: number; items: Block[][] }
+  /** A row can be shorter than the head: filling it here would let a small file grow without bound. */
   | { type: 'table'; head: Inline[][]; rows: Inline[][][] }
   | { type: 'rule' };
 
@@ -26,6 +27,8 @@ const REACH = 2_000;
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})\s*([\w+#.-]*)/;
 const HEADING = /^ {0,3}(#{1,6})\s+(.*)$/;
+/** The line under a title that makes it one. Dashes stay a rule, which agents put right below text. */
+const UNDERLINE = /^ {0,3}=+ *$/;
 const RULE = /^ {0,3}(?:(?:- ?){3,}|(?:\* ?){3,}|(?:_ ?){3,})$/;
 const ITEM = /^( *)([-*+]|\d{1,9}[.)])( +|$)(.*)$/;
 const QUOTE = /^ {0,3}> ?/;
@@ -102,6 +105,12 @@ function blocks(lines: string[], depth: number): Block[] {
       });
       continue;
     }
+    if (paragraph.length > 0 && UNDERLINE.test(line)) {
+      flush();
+      const title = out.pop();
+      if (title?.type === 'paragraph') out.push({ type: 'heading', level: 1, children: title.children });
+      continue;
+    }
     if (RULE.test(line)) {
       flush();
       out.push({ type: 'rule' });
@@ -128,8 +137,8 @@ function blocks(lines: string[], depth: number): Block[] {
       const head = cellsOf(line);
       const rows: Inline[][][] = [];
       for (i += 2; i < lines.length && lines[i]!.includes('|'); i++) {
-        const cells = cellsOf(lines[i]!);
-        rows.push(head.map((_, c) => inline(cells[c] ?? '')));
+        const cells = cellsOf(lines[i]!).slice(0, head.length);
+        rows.push(cells.map((c) => inline(c)));
       }
       i--;
       out.push({ type: 'table', head: head.map((c) => inline(c)), rows });
@@ -290,7 +299,7 @@ function linkAt(source: string, open: number): { label: string; href: string; en
   if (middle < 0) return null;
   const close = ahead.indexOf(')', middle);
   if (close < 0) return null;
-  const href = safeHref(ahead.slice(middle + 2, close).replace(/\s+"[^"]*"$/, ''));
+  const href = safeHref(ahead.slice(middle + 2, close).replace(/(?<!\s)\s+"[^"]*"$/, ''));
   const label = ahead.slice(0, middle);
   return href && !label.includes('[') ? { label, href, end: open + close + 2 } : null;
 }

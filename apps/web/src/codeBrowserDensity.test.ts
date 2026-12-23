@@ -536,6 +536,94 @@ describe('CodeExplorerPage editing, saving and unsaved-change handling', () => {
     expect(agentRequests).toEqual([{ projectId: 'p1', text: 'Change `src/App.tsx`: ' }]);
   });
 
+  it('switches a Markdown file between code and a safe preview, keeping unsaved edits', async () => {
+    const contents: Record<string, string> = {
+      'PROJECT.md': '---\nname: shop\n---\n# Shop\n\nSells **things**.\n',
+      'notes.md': '# Notes\n',
+      'app.ts': 'export {};\n',
+    };
+    const fileRoutes = Object.fromEntries(
+      Object.entries(contents).map(([path, content]) => [
+        `GET /api/projects/p1/files/content?targetId=main&path=${path}`,
+        (): WorkspaceFileContentResponse => ({
+          targetId: 'main',
+          path,
+          content,
+          binary: false,
+          sizeBytes: content.length,
+        }),
+      ]),
+    );
+    const saved: unknown[] = [];
+    vi.mocked(api).mockImplementation(
+      apiRoutes({
+        'GET /api/projects': () => [project],
+        'GET /api/runs': () => [],
+        'GET /api/projects/p1/files?targetId=main': (): WorkspaceFileListResponse => ({
+          ...emptyFileList,
+          entries: Object.entries(contents).map(([path, content]) => ({
+            name: path,
+            path,
+            kind: 'file',
+            sizeBytes: content.length,
+            mtime: '2026-11-12T00:00:00.000Z',
+          })),
+        }),
+        ...fileRoutes,
+        'PUT /api/projects/p1/files/content': (body) => {
+          saved.push(body);
+          return { ...(body as object), binary: false, sizeBytes: 1 };
+        },
+      }),
+    );
+    const { container } = await renderDom(createElement(CodeExplorerPage, { projectId: 'p1' }), {
+      path: '/projects/p1/code',
+    });
+    const editor = () => container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Code editor"]')!;
+    const preview = () => container.querySelector<HTMLElement>('.code-stage-preview');
+    const openFile = (path: string) =>
+      click([...container.querySelectorAll('.code-tree-row')].find((r) => r.textContent?.includes(path))!);
+
+    // Code comes first.
+    await waitFor(() => expect(editor()?.value).toBe(contents['PROJECT.md']));
+    expect(preview()).toBeNull();
+    const first = editor();
+    const edited = '# Shop\n\nSells **books**. <img src=x onerror="alert(1)"><script>alert(1)</script>\n';
+
+    await click(getButton('Preview', container));
+    expect(preview()?.querySelector('pre')?.textContent).toBe('name: shop');
+    expect(preview()?.querySelector('strong')?.textContent).toBe('things');
+    expect(container.querySelector('.code-stage-editor-wrap')?.hasAttribute('hidden')).toBe(true);
+    expect(getButton('Preview', container).getAttribute('aria-checked')).toBe('true');
+
+    // An unsaved edit shows in the preview, runs nothing, and is still there in the same editor.
+    await click(getButton('Code', container));
+    await typeInto(editor(), edited);
+    await click(getButton('Preview', container));
+    expect(preview()?.querySelector('strong')?.textContent).toBe('books');
+    expect(preview()?.querySelector('img, script')).toBeNull();
+    expect(preview()?.textContent).toContain('<script>alert(1)</script>');
+    expect(container.textContent).toContain('Unsaved changes');
+    await click(getButton('Code', container));
+    expect(editor()).toBe(first);
+    expect(editor().value).toBe(edited);
+
+    // The choice holds for the next Markdown file; other files have only code.
+    await click(getButton('Preview', container));
+    await openFile('notes.md');
+    await waitFor(() => expect(preview()?.textContent).toBe('Notes'));
+    await openFile('app.ts');
+    await waitFor(() => expect(editor()?.value).toBe(contents['app.ts']));
+    expect(preview()).toBeNull();
+    expect(queryButton('Preview', container)).toBeNull();
+
+    // It can be saved from the preview.
+    await openFile('PROJECT.md');
+    expect(preview()?.textContent).toContain('books');
+    await click(getButton('Save', container));
+    await waitFor(() => expect(saved).toEqual([{ targetId: 'main', path: 'PROJECT.md', content: edited }]));
+  });
+
   it('enforces token-only colours and >= 0.8rem font sizes in live-browser.css and code-explorer.css', () => {
     for (const rel of [
       'components/liveBrowser/live-browser.css',

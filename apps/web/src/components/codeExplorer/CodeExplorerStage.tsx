@@ -1,6 +1,6 @@
 import { isWorktreeYmlPath } from '@emberline/protocol';
 import { ArrowLeft, Download, Package, Save, Trash2, Undo2, X } from 'lucide-react';
-import { type MouseEvent, useMemo } from 'react';
+import { type MouseEvent, useMemo, useState } from 'react';
 import { Link } from 'wouter';
 import { monacoTheme } from '../../monaco';
 import { WORKTREE_EDIT_PARAM, worktreeYmlExplorerNote } from '../../projectSettings';
@@ -15,6 +15,7 @@ import {
   getFileDownloadUrl,
   type OpenTab,
 } from './fileTypes';
+import { MarkdownPreview } from './MarkdownPreview';
 import { t, tx } from '../../i18n';
 
 export function CodeExplorerStage({
@@ -59,6 +60,12 @@ export function CodeExplorerStage({
     () => (activeTab ? describeFileType(activeTab.path) : null),
     [activeTab],
   );
+  // One choice for every Markdown file, so that reading on from tab to tab stays in the preview.
+  const [markdownView, setMarkdownView] = useState<'code' | 'preview'>('code');
+  const isMarkdown = Boolean(
+    activeTab && !activeTab.binary && !activeTab.error && detectLanguage(activeTab.path) === 'markdown',
+  );
+  const previewing = isMarkdown && markdownView === 'preview';
   const worktreeNote =
     activeTab && isWorktreeYmlPath(activeTab.path) ? worktreeYmlExplorerNote(targetId) : null;
   const activeDirty = Boolean(activeTab && !activeTab.binary && activeTab.content !== activeTab.savedContent);
@@ -132,6 +139,27 @@ export function CodeExplorerStage({
           </div>
 
           <div className="code-stage-actions">
+            {isMarkdown && (
+              <div className="segmented" role="radiogroup" aria-label={t('How to show the file')}>
+                {(
+                  [
+                    ['code', t('Code')],
+                    ['preview', t('Preview')],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={markdownView === id}
+                    className={markdownView === id ? 'active' : undefined}
+                    onClick={() => setMarkdownView(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
             {activeDirty && onRevertActiveFile && (
               <button
                 type="button"
@@ -261,7 +289,9 @@ export function CodeExplorerStage({
                   </Link>
                 </p>
               )}
-              <div className="code-stage-editor-wrap">
+              {previewing && <MarkdownPreview key={activeTab.path} content={activeTab.content} />}
+              {/* Only hidden behind a preview: the editor keeps its undo history, cursor and scroll. */}
+              <div className="code-stage-editor-wrap" hidden={previewing}>
                 <ErrorBoundary resetKey={`${targetId}:${activeTab.path}`} compact>
                   <MonacoEditor
                     filePath={`${targetId}:${activeTab.path}`}

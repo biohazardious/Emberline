@@ -70,6 +70,7 @@ function blockNode(b: Block): ReactNode {
                   {row.map((cell, i) => (
                     <td key={i}>{inlineNodes(cell)}</td>
                   ))}
+                  {row.length < b.head.length && <td colSpan={b.head.length - row.length} />}
                 </tr>
               ))}
             </tbody>

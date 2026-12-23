@@ -18,6 +18,8 @@ describe('Markdown', () => {
       '<p>a <strong>bold</strong> and <em>soft</em> <code>code</code> word</p>',
     ],
     ['## Title #\ntext', '<h4>Title</h4><p>text</p>'],
+    ['Title\n=====\ntext', '<h3>Title</h3><p>text</p>'],
+    ['=====', '<p>=====</p>'],
     [
       '- one\n- two\n  - inner\n- three',
       '<ul><li>one</li><li>two<ul><li>inner</li></ul></li><li>three</li></ul>',
@@ -46,7 +48,7 @@ describe('Markdown', () => {
 
   it('draws a table, filling short rows', async () => {
     expect(await html('| a | b |\n|---|:-:|\n| 1 |\n| `x\\|y` | 2 |')).toContain(
-      '<tbody><tr><td>1</td><td></td></tr><tr><td><code>x|y</code></td><td>2</td></tr></tbody>',
+      '<tbody><tr><td>1</td><td colspan="1"></td></tr><tr><td><code>x|y</code></td><td>2</td></tr></tbody>',
     );
   });
 
@@ -87,6 +89,15 @@ describe('Markdown', () => {
     for (const s of ['[', '*', '**a ', '`', '_a', '> ', '- ', '|', '![', '\\', '[a](', '  - ', '``` '])
       parseMarkdown(s.repeat(Math.ceil(48_000 / s.length)));
     parseMarkdown(Array.from({ length: 2_000 }, (_, i) => `${' '.repeat(i % 40)}- x`).join('\n'));
+    parseMarkdown(`${'['.repeat(900)}](${' '.repeat(1_000)}x)\n`.repeat(10));
     expect(performance.now() - start).toBeLessThan(3_000);
+  });
+
+  it('does not let short rows of a wide table multiply its size', () => {
+    const wide = 1_000;
+    const [table] = parseMarkdown(`${'|a'.repeat(wide)}|\n${'|-'.repeat(wide)}|\n${'|\n'.repeat(wide)}`);
+    if (table?.type !== 'table') throw new Error('not a table');
+    expect(table.rows).toHaveLength(wide);
+    expect(table.rows.reduce((cells, row) => cells + row.length, 0)).toBeLessThanOrEqual(wide);
   });
 });
