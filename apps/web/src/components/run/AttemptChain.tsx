@@ -5,6 +5,7 @@ import { runsOn } from '../../localModels';
 import { runPath } from '../../projectPaths';
 import { StatusLabel } from '../RunStatus';
 import { t } from '../../i18n';
+import { statusLine } from '../../runStatus';
 
 /** One run as a link: who worked and how it stands. */
 export function RunLink({ run }: { run: Run }) {
@@ -15,7 +16,10 @@ export function RunLink({ run }: { run: Run }) {
   );
 }
 
-/** The runs that came before `run` in its handoff chain, oldest first: the same attempt on other agents. */
+/**
+ * The runs that came before `run` in its handoff chain, oldest first: the same attempt on other agents.
+ * They say why they ended, not "Done": the one that failed at the task is done with it too.
+ */
 export function AttemptChain({ run }: { run: Run }) {
   const { runs } = useRuns();
   const chain: { id: string; run?: Run }[] = [];
@@ -33,7 +37,13 @@ export function AttemptChain({ run }: { run: Run }) {
       <ol>
         {chain.map(({ id, run: earlier }) => (
           <li key={id}>
-            {earlier ? <RunLink run={earlier} /> : <Link href={runPath(id)}>{id.slice(0, 8)}</Link>}
+            {earlier ? (
+              <>
+                <Link href={runPath(id)}>{runsOn(earlier)}</Link> {statusLine(earlier.status)}
+              </>
+            ) : (
+              <Link href={runPath(id)}>{id.slice(0, 8)}</Link>
+            )}
           </li>
         ))}
       </ol>
