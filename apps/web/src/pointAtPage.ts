@@ -15,8 +15,8 @@ const lines = (text: string) =>
     .map((l) => l.replace(/\t/g, '  ').replace(UNSEEN, ''))
     .join('\n');
 
-/** A demo address holds the key that opens it, which the agent has no use for. */
-const withoutDemoKey = (url: string) => url.replace(/(\/api\/demo\/)[^/?#]+/, '$1…');
+/** Demo addresses hold the key that opens them, which the agent has no use for. */
+const withoutDemoKey = (text: string) => text.replace(/(\/api\/demo\/)[^/?#"'<>\s]+/g, '$1…');
 
 /** Not guessable by the page, so nothing in it can pass for the end of its own part. */
 export function pageMark(): string {
@@ -132,10 +132,14 @@ export const takesPointedChange = (run: Run): boolean =>
   run.status.reason !== 'superseded' &&
   !run.handedOffTo;
 
-/** A message to a run goes through its task when the run is the task's newest one, as on the run's page. */
+/**
+ * A message to a run goes through its task when the run is the task's newest one, as on the run's page.
+ * One of two agents gets it itself: their task takes none until a result is kept.
+ */
 export function messagePath(run: Run, runs: readonly Run[]): string {
   const newest =
     run.ticketId !== null &&
+    !run.contender &&
     !runs.some((r) => r.ticketId === run.ticketId && Date.parse(r.createdAt) > Date.parse(run.createdAt));
   return newest ? `/api/tickets/${run.ticketId}/prompt` : `/api/runs/${run.id}/prompt`;
 }

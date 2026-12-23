@@ -55,7 +55,10 @@ describe('what the agent gets', () => {
   });
 
   it("leaves the demo address's key out", () => {
-    const file = elementFile({ ...picked, html: '<a href="/api/demo/abc.def/x">x</a>' }, null);
+    const file = elementFile(
+      { ...picked, html: '<a href="/api/demo/abc.def/x">x</a><img src="/api/demo/abc.def">' },
+      null,
+    );
     expect(file).not.toContain('abc.def');
     expect(file).toContain('/api/demo/…/index.html?tab=1');
   });
@@ -116,6 +119,9 @@ describe('which run can take it', () => {
     expect(messagePath(old, [old])).toBe('/api/tickets/t1/prompt');
     expect(messagePath(old, [old, next])).toBe('/api/runs/r1/prompt');
     expect(messagePath(testRun('r3'), [])).toBe('/api/runs/r3/prompt');
+    // The task takes no message until one of its two results is kept.
+    const one = { ...old, contender: 'a' as const };
+    expect(messagePath(one, [one])).toBe('/api/runs/r1/prompt');
   });
 });
 
