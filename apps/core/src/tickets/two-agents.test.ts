@@ -259,16 +259,17 @@ describe('two agents on one task', () => {
       .where(eq(runs.id, b.id))
       .run();
     h.t.tickets.contenders.resume();
-    await expect.poll(() => existsSync(b.worktreePath), { timeout: 15_000 }).toBe(false);
-    expect(existsSync(a.worktreePath)).toBe(true);
-    expect(status(ticket.id)).toBe('review');
-    expect(
+    // Noted once the whole removal ended, a moment after the folder is gone.
+    const pruned = () =>
       h.t.db
         .select()
         .from(runEvents)
         .where(eq(runEvents.runId, b.id))
         .all()
-        .some((e) => e.type === 'worktree_pruned'),
-    ).toBe(true);
+        .some((e) => e.type === 'worktree_pruned');
+    await expect.poll(pruned, { timeout: 15_000 }).toBe(true);
+    expect(existsSync(b.worktreePath)).toBe(false);
+    expect(existsSync(a.worktreePath)).toBe(true);
+    expect(status(ticket.id)).toBe('review');
   });
 });
