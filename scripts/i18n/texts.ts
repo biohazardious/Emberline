@@ -102,52 +102,162 @@ export function messageShapes(): Set<string> {
   return found;
 }
 
-/** The names of the parameters of the function `name` that `node` can call, from the nearest scope out. */
-function parametersOf(name: string, node: ts.Node): string[] {
+/** A text as the source code makes it: `{}` for each value, and whether that value holds words of its own. */
+export interface MadeText {
+  text: string;
+  worded: boolean[];
+}
+
+const unwrap = (node: ts.Expression): ts.Expression =>
+  ts.isParenthesizedExpression(node) ? unwrap(node.expression) : node;
+const LETTERS = /[A-Za-z]/;
+const isFallback = (node: ts.Node): node is ts.BinaryExpression =>
+  ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken;
+
+/** Every text `node` can be; `isWorded` tells of a value whether it brings words of its own. */
+function madeTexts(expression: ts.Expression, isWorded: (value: ts.Expression) => boolean): MadeText[] {
+  const node = unwrap(expression);
+  if (ts.isStringLiteralLike(node)) return [{ text: node.text, worded: [] }];
+  if (ts.isConditionalExpression(node))
+    return [node.whenTrue, node.whenFalse].flatMap((branch) => madeTexts(branch, isWorded));
+  if (isPlus(node))
+    return madeTexts(node.left, isWorded).flatMap((left) =>
+      madeTexts(node.right, isWorded).map((right) => ({
+        text: left.text + right.text,
+        worded: [...left.worded, ...right.worded],
+      })),
+    );
+  if (ts.isTemplateExpression(node))
+    return node.templateSpans.reduce<MadeText[]>(
+      (texts, { expression: value, literal }) => {
+        const values = madeTexts(value, isWorded);
+        return texts.flatMap((left) =>
+          values.map((right) => ({
+            text: left.text + right.text + literal.text,
+            worded: [...left.worded, ...right.worded],
+          })),
+        );
+      },
+      [{ text: node.head.text, worded: [] }],
+    );
+  return [{ text: '{}', worded: [isWorded(node)] }];
+}
+
+/** The function or the value that `name` stands for where `node` uses it; undefined for a parameter. */
+function declarationOf(name: string, node: ts.Node): ts.FunctionDeclaration | ts.Expression | undefined {
   for (let scope = node.parent; scope; scope = scope.parent) {
-    if (!ts.isBlock(scope) && !ts.isSourceFile(scope)) continue;
+    if (ts.isFunctionLike(scope) && scope.parameters.some((p) => p.name.getText() === name)) return undefined;
+    if (!ts.isBlock(scope) && !ts.isSourceFile(scope) && !ts.isCaseClause(scope)) continue;
     for (const statement of scope.statements) {
+      if (ts.isFunctionDeclaration(statement) && statement.name?.text === name) return statement;
       if (!ts.isVariableStatement(statement)) continue;
       for (const { name: own, initializer } of statement.declarationList.declarations)
-        if (own.getText() === name && initializer && ts.isArrowFunction(initializer))
-          return initializer.parameters.map((p) => p.name.getText());
+        if (own.getText() === name) return initializer;
     }
   }
-  return [];
+  return undefined;
+}
+
+/** The names of the parameters of the function `name` that `node` calls. */
+function parametersOf(name: string, node: ts.Node): string[] {
+  const called = declarationOf(name, node);
+  return called && ts.isFunctionLike(called)
+    ? (called as ts.SignatureDeclaration).parameters.map((p) => p.name.getText())
+    : [];
 }
 
 /**
- * Every text the merge check (apps/core/src/review/merge-check.ts) answers: its reasons and the
- * summaries of its checks. A value is `{}`; one that puts words together, such as a call, is kept as
- * it is written, so that no catalog has it: a translation would leave those words in English.
+ * Every text that `file` answers in one of `fields`, set as a property or a constant or given to a
+ * function whose parameter has that name. A value counts as worded when a call makes it: only a
+ * value the interface translates too may be made that way (holdsMessage), or its words stay English.
  */
-export function mergeCheckTexts(): Set<string> {
-  const found = new Set<string>();
+function answersIn(file: string, fields: readonly string[]): MadeText[] {
+  const isCall = (value: ts.Expression) =>
+    ts.isCallExpression(value) &&
+    // Cuts an id short, or lists what an agent said.
+    !(
+      ts.isPropertyAccessExpression(value.expression) &&
+      ['slice', 'join'].includes(value.expression.name.text)
+    ) &&
+    // The labels of holds have a test of their own.
+    value.expression.getText() !== 'holdLabelOf';
+  const found: MadeText[] = [];
   const add = (node: ts.Expression): void => {
-    if (ts.isParenthesizedExpression(node)) add(node.expression);
-    else if (ts.isConditionalExpression(node)) [node.whenTrue, node.whenFalse].forEach(add);
-    else if (ts.isStringLiteralLike(node)) found.add(node.text);
-    else if (ts.isTemplateExpression(node)) {
-      const value = ({ expression: e }: ts.TemplateSpan) =>
-        ts.isIdentifier(e) || ts.isPropertyAccessExpression(e) ? '{}' : `{${e.getText()}}`;
-      found.add(node.head.text + node.templateSpans.map((s) => value(s) + s.literal.text).join(''));
-    } else found.add(`{${node.getText()}}`);
+    if (isFallback(node)) return [node.left, node.right].forEach(add);
+    // A value handed on as it is: its own source is read where it is made.
+    found.push(...madeTexts(node, isCall).filter(({ text, worded }) => text !== '{}' || worded[0]));
   };
   const visit = (node: ts.Node): void => {
-    if (ts.isPropertyAssignment(node) && ['text', 'summary'].includes(node.name.getText()))
-      add(node.initializer);
-    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
-      const summary = node.arguments[parametersOf(node.expression.text, node).indexOf('summary')];
-      if (summary) add(summary);
-    }
+    if ((ts.isPropertyAssignment(node) || ts.isVariableDeclaration(node)) && node.initializer)
+      if (fields.includes(node.name.getText())) add(node.initializer);
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression))
+      parametersOf(node.expression.text, node).forEach((name, i) => {
+        const argument = node.arguments[i];
+        if (argument && fields.includes(name)) add(argument);
+      });
     ts.forEachChild(node, visit);
   };
-  visit(parse(path.join(ROOT, 'apps/core/src/review/merge-check.ts')));
+  visit(parse(path.join(ROOT, file)));
+  return found;
+}
+
+/** What the merge check says: its reasons and the summaries of its checks. */
+export const mergeCheckTexts = (): MadeText[] =>
+  answersIn('apps/core/src/review/merge-check.ts', ['text', 'summary']);
+
+/** Why a run is held, and the ways out of it. */
+export const recoveryTexts = (): MadeText[] =>
+  answersIn('apps/core/src/runs/recovery.ts', ['why', 'label', 'detail', 'button']);
+
+/** Asks whether there is one of something, or tells how many more there are. */
+const COUNTS = /=== 1\s*\?|\} more\b/;
+
+/**
+ * Every text of core that counts something in words (`1 file` or `3 files`, `a, b and 3 more`),
+ * itself or in a value that a function or a constant of its file makes, by the place it is written.
+ */
+export function countedTexts(): (MadeText & { at: string })[] {
+  const counts = (node: ts.Expression): boolean =>
+    (ts.isTemplateExpression(node) || ts.isConditionalExpression(node) || isPlus(node)) &&
+    COUNTS.test(node.getText()) &&
+    madeTexts(node, () => false).some(({ text }) => LETTERS.test(text));
+  /** Whether a value is a counted text that a function or a constant makes. */
+  const isCounted = (value: ts.Expression): boolean => {
+    const name = ts.isCallExpression(value) ? value.expression : value;
+    const made = ts.isIdentifier(name) ? declarationOf(name.text, value) : undefined;
+    if (!made) return false;
+    if (ts.isFunctionDeclaration(made))
+      return Boolean(
+        made.body?.statements.some(
+          (s) => ts.isReturnStatement(s) && s.expression && counts(unwrap(s.expression)),
+        ),
+      );
+    const text = ts.isArrowFunction(made) ? (ts.isBlock(made.body) ? undefined : made.body) : made;
+    return text !== undefined && (counts(unwrap(text)) || isCounted(unwrap(text)));
+  };
+
+  const found: (MadeText & { at: string })[] = [];
+  for (const file of sourceFiles('apps/core/src')) {
+    const source = parse(file);
+    const visit = (node: ts.Node): void => {
+      if (ts.isTemplateExpression(node) || ts.isConditionalExpression(node) || isPlus(node)) {
+        const made = madeTexts(node, isCounted);
+        if (counts(node) || made.some(({ worded }) => worded.includes(true))) {
+          const { line } = source.getLineAndCharacterOfPosition(node.getStart());
+          const at = `${path.relative(ROOT, file)}:${line + 1}`;
+          found.push(...made.filter(({ text }) => LETTERS.test(text)).map((m) => ({ ...m, at })));
+          return;
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
   return found;
 }
 
 /** The messages of the code hygiene and secret audit, which the merge check passes on. */
-export function auditMessages(): Set<string> {
+export function auditMessages(): MadeText[] {
   const found = new Set<string>();
   const visit = (node: ts.Node): void => {
     if (ts.isPropertyAssignment(node) && node.name.getText() === 'message') {
@@ -158,5 +268,5 @@ export function auditMessages(): Set<string> {
     ts.forEachChild(node, visit);
   };
   visit(parse(path.join(ROOT, 'apps/core/src/factory/slop-guard.ts')));
-  return found;
+  return [...found].map((text) => ({ text, worded: [] }));
 }

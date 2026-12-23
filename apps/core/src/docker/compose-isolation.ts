@@ -66,10 +66,10 @@ export function fixedComposeNames(config: z.infer<typeof ResolvedCompose>, proje
 
 /** The refusal: the file, each fixed name (at most {@link MAX_LISTED}, then a count), and what to do. */
 export function fixedNamesError(file: string, fixed: readonly string[], project: string): string {
-  const listed = fixed.slice(0, MAX_LISTED).join('; ');
-  const more = fixed.length > MAX_LISTED ? `; and ${fixed.length - MAX_LISTED} more` : '';
+  const shown = fixed.slice(0, MAX_LISTED).join('; ');
+  const listed = fixed.length > MAX_LISTED ? `${shown}; and ${fixed.length - MAX_LISTED} more` : shown;
   return (
-    `${file} fixes names that every worktree's preview would share: ${listed}${more}. ` +
+    `${file} fixes names that every worktree's preview would share: ${listed}. ` +
     `Remove them so compose names each stack after its own project (${project}).`
   );
 }

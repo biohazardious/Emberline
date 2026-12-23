@@ -53,4 +53,23 @@ describe('messageTranslator', () => {
       'bir ajan hâlâ DEM-4 üzerinde çalışıyor; önce çalıştırmasını durdurun',
     );
   });
+
+  it('translates the counted words inside a message of core', () => {
+    const turkish = messageTranslator(tr, 'tr');
+    expect(
+      turkish(
+        'main moved on (A-1, A-2 and 1 more) and 5 files now conflict: a.ts, b.ts, c.ts and 2 more; the agent is resolving it now',
+      ),
+    ).toBe(
+      'main ilerledi (A-1, A-2 ve 1 tane daha) ve şimdi 5 dosya çakışıyor: a.ts, b.ts, c.ts ve 2 tane daha; ajan şu anda çözüyor',
+    );
+    expect(turkish('the merge into main conflicted: a.ts, b.ts')).toBe(
+      'main ile birleştirme çakıştı: a.ts, b.ts',
+    );
+    const rewritten =
+      "Nothing was pulled into main: 5 of your 8 commits are already on origin with new hashes, so origin was probably rewritten. Match origin takes origin's history and keeps yours as a backup.";
+    expect(
+      turkish(`${rewritten} 3 commits are not on origin; Match origin keeps them only in the backup.`),
+    ).toMatch(/^main dalına hiçbir şey alınmadı: 8 commit.* 3 commit origin'de yok;/);
+  });
 });

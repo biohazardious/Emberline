@@ -1124,7 +1124,9 @@ export async function matchOrigin(deps: SyncDeps, projectId: string, raw: unknow
         if (setAside === 0 || isRunnerUnavailable(error)) throw error;
         const why = error instanceof HttpError ? error.message : gitMessage(error);
         throw conflict(
-          `${setAsideCount(setAside)} set aside; ${branch} stayed as it was (its tip is also kept as ${backup}): ${why}`,
+          setAside === 1
+            ? `${setAside} run was set aside; ${branch} stayed as it was (its tip is also kept as ${backup}): ${why}`
+            : `${setAside} runs were set aside; ${branch} stayed as it was (its tip is also kept as ${backup}): ${why}`,
           error instanceof HttpError ? error.code : 'match_failed',
         );
       }
@@ -1150,14 +1152,16 @@ export async function matchOrigin(deps: SyncDeps, projectId: string, raw: unknow
   if (done.refused !== null) {
     const why = `the main workspace has changes that matching origin would overwrite (its tip is also kept as ${done.backup}). Commit or discard them, then match origin again. (${done.refused})`;
     // The runs stay set aside: a person who confirmed it learns it happened although nothing moved.
-    const runs = setAsideCount(done.setAside);
+    const runs = done.setAside;
     return record(db, projectId, {
       state: 'workspace_dirty',
       branch,
       message:
-        done.setAside > 0
-          ? `${runs} set aside; ${branch} stayed as it was, because ${why}`
-          : `${branch} stayed as it was, because ${why}`,
+        runs === 1
+          ? `${runs} run was set aside; ${branch} stayed as it was, because ${why}`
+          : runs > 0
+            ? `${runs} runs were set aside; ${branch} stayed as it was, because ${why}`
+            : `${branch} stayed as it was, because ${why}`,
     });
   }
   const after = await pull(deps, projectId, { auto: false });
@@ -1189,9 +1193,6 @@ export function pullTicketClosedNote(body: string, branch: string): string {
   const next = body.trimEnd() ? `${body.trimEnd()}\n\n${note}` : note;
   return next.length <= TICKET_BODY_MAX ? next : body;
 }
-
-/** "1 run was" / "N runs were", for a message after Match origin set runs aside. */
-const setAsideCount = (n: number) => (n === 1 ? '1 run was' : `${n} runs were`);
 
 /** The reason on the run events of a run Match origin set aside, and how its ticket's note starts. */
 export const SET_ASIDE_REASON = 'Set aside by Match origin';

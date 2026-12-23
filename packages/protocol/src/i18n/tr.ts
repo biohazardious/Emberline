@@ -49,8 +49,8 @@ const tr: Catalog = {
   'it is not a text file': 'metin dosyası değil',
   'no answer within {COMPOSE_CONFIG_TIMEOUT_MS} s': '{COMPOSE_CONFIG_TIMEOUT_MS} sn içinde yanıt yok',
   '{file} has no services.': '{file} hiç servis içermiyor.',
-  "{file} fixes names that every worktree's preview would share: {listed}{more}. Remove them so compose names each stack after its own project ({project}).":
-    "{file}, her worktree önizlemesinin paylaşacağı sabit adlar kullanıyor: {listed}{more}. Compose'un her projeyi kendi adıyla ({project}) adlandırması için bunları kaldırın.",
+  "{file} fixes names that every worktree's preview would share: {list}. Remove them so compose names each stack after its own project ({project}).":
+    "{file}, her worktree önizlemesinin paylaşacağı sabit adlar kullanıyor: {list}. Compose'un her projeyi kendi adıyla ({project}) adlandırması için bunları kaldırın.",
   'docker compose config failed ({reason})': 'docker compose config başarısız ({reason})',
   '"{service}" is not a service in {file}': '"{service}", {file} içinde bir servis değil',
   'docker compose up failed ({reason}) and no other preview port is free':
@@ -185,6 +185,7 @@ const tr: Catalog = {
     'Kurulum için {manager} {version} yüklenemedi:\n{tail}',
   'Setup stopped after {SETUP_TOTAL_MS} min; not run: {inlineCode}':
     'Kurulum {SETUP_TOTAL_MS} dk sonra durdu; çalıştırılmayanlar: {inlineCode}',
+  'timed out after {n} min': '{n} dk sonra zaman aşımına uğradı',
   'Setup command {inlineCode} failed ({reason}); the checks were not run.\n{tail}':
     'Kurulum komutu {inlineCode} başarısız oldu ({reason}); kontroller çalıştırılmadı.\n{tail}',
   'no such run target for this project': 'bu proje için böyle bir çalıştırma hedefi yok',
@@ -756,10 +757,17 @@ const tr: Catalog = {
     "{main} ile origin'deki {main2} dalının ikisinde de diğerinde olmayan commit'ler var, bu yüzden hiçbir şey alınmadı. Emberline {main3} ile asla kendiliğinden birleştirme yapmaz: origin'deki {main4} dalını bir terminalden alın ya da origin'inkini almak için \"Origin ile eşitle\"yi kullanın.",
   "{main} no longer shares history with {working} (one of them was rewritten), so {main2} was not merged into {working2}. Match origin on {working3} takes origin's history, or merge them in a terminal.":
     '{main} artık {working} ile ortak geçmişe sahip değil (biri yeniden yazılmış), bu yüzden {main2}, {working2} ile birleştirilmedi. {working3} üzerinde "Origin ile eşitle" origin\'in geçmişini alır; ya da ikisini bir terminalde birleştirin.',
-  "{already} of your {total} commit is already on origin with new hashes, so origin was probably rewritten. Match origin takes origin's history and keeps yours as a backup.{onlyInBackup}":
-    "{total} commit'inizden {already} tanesi origin'de yeni hash'lerle zaten var, yani origin büyük olasılıkla yeniden yazılmış. \"Origin ile eşitle\" origin'in geçmişini alır ve sizinkini yedek olarak saklar.{onlyInBackup}",
-  "{already} of your {total} commits are already on origin with new hashes, so origin was probably rewritten. Match origin takes origin's history and keeps yours as a backup.{onlyInBackup}":
-    "{total} commit'inizden {already} tanesi origin'de yeni hash'lerle zaten var, yani origin büyük olasılıkla yeniden yazılmış. \"Origin ile eşitle\" origin'in geçmişini alır ve sizinkini yedek olarak saklar.{onlyInBackup}",
+  "{n} of your {total} commit is already on origin with new hashes, so origin was probably rewritten. Match origin takes origin's history and keeps yours as a backup.{note}":
+    "{total} commit'inizden {n} tanesi origin'de yeni hash'lerle zaten var, yani origin büyük olasılıkla yeniden yazılmış. \"Origin ile eşitle\" origin'in geçmişini alır ve sizinkini yedek olarak saklar.{note}",
+  "{n} of your {total} commits are already on origin with new hashes, so origin was probably rewritten. Match origin takes origin's history and keeps yours as a backup.{note}":
+    "{total} commit'inizden {n} tanesi origin'de yeni hash'lerle zaten var, yani origin büyük olasılıkla yeniden yazılmış. \"Origin ile eşitle\" origin'in geçmişini alır ve sizinkini yedek olarak saklar.{note}",
+  ' 1 commit is not on origin; Match origin keeps it only in the backup.':
+    ' 1 commit origin\'de yok; "Origin ile eşitle" onu yalnızca yedekte saklar.',
+  ' {n} commits are not on origin; Match origin keeps them only in the backup.':
+    ' {n} commit origin\'de yok; "Origin ile eşitle" onları yalnızca yedekte saklar.',
+  '{names} and {n} more file': '{names} ve {n} dosya daha',
+  '{names} and {n} more files': '{names} ve {n} dosya daha',
+  '{names}; and {n} more': '{names}; ve {n} tane daha',
   'Nothing was pulled into {branch}: {message}': '{branch} dalına hiçbir şey alınmadı: {message}',
   "origin's {branch} no longer shares history with {branch2} here (it was rewritten and force-pushed), so nothing was pulled into it. Match origin takes origin's history and keeps the old tip under a backup ref.":
     "origin'deki {branch} artık buradaki {branch2} ile ortak geçmişe sahip değil (yeniden yazılıp zorla push edilmiş), bu yüzden hiçbir şey alınmadı. \"Origin ile eşitle\" origin'in geçmişini alır ve eski ucu bir yedek ref'inde saklar.",
@@ -769,10 +777,10 @@ const tr: Catalog = {
     'Ana çalışma alanında commit edilmemiş değişiklikler var, bu yüzden Emberline {what} içeriğini {working} dalına almadı. Onları commit edin ya da silin, sonra yeniden pull yapın. ({why})',
   'The main workspace has uncommitted changes, so Emberline did not bring {what} into {working}. Commit or discard them, then pull again.':
     'Ana çalışma alanında commit edilmemiş değişiklikler var, bu yüzden Emberline {what} içeriğini {working} dalına almadı. Onları commit edin ya da silin, sonra yeniden pull yapın.',
-  '{label} and {working} changed the same lines in {shown}, so {working2} was left as it was. Resolve it with a ticket, or merge {label2} in a terminal. {detail}':
-    '{label} ile {working} şu dosyalarda aynı satırları değiştirmiş: {shown}; bu yüzden {working2} olduğu gibi bırakıldı. Bir görevle çözün ya da {label2} dalını bir terminalde birleştirin. {detail}',
-  '{label} and {working} changed the same lines in {shown}, so {working2} was left as it was. Resolve it with a ticket, or merge {label2} in a terminal.':
-    '{label} ile {working} şu dosyalarda aynı satırları değiştirmiş: {shown}; bu yüzden {working2} olduğu gibi bırakıldı. Bir görevle çözün ya da {label2} dalını bir terminalde birleştirin.',
+  '{label} and {working} changed the same lines in {list}, so {working2} was left as it was. Resolve it with a ticket, or merge {label2} in a terminal. {detail}':
+    '{label} ile {working} şu dosyalarda aynı satırları değiştirmiş: {list}; bu yüzden {working2} olduğu gibi bırakıldı. Bir görevle çözün ya da {label2} dalını bir terminalde birleştirin. {detail}',
+  '{label} and {working} changed the same lines in {list}, so {working2} was left as it was. Resolve it with a ticket, or merge {label2} in a terminal.':
+    '{label} ile {working} şu dosyalarda aynı satırları değiştirmiş: {list}; bu yüzden {working2} olduğu gibi bırakıldı. Bir görevle çözün ya da {label2} dalını bir terminalde birleştirin.',
   'The main workspace has changes the pull would overwrite, so {working} stayed as it was. Commit or discard them, then pull again. ({why})':
     "Ana çalışma alanında pull'un üzerine yazacağı değişiklikler var, bu yüzden {working} olduğu gibi kaldı. Onları commit edin ya da silin, sonra yeniden pull yapın. ({why})",
   'Could not fast-forward {working}: {why}': '{working} ileri sarılamadı: {why}',
@@ -807,6 +815,17 @@ const tr: Catalog = {
     'Çalışan ya da birleştirilmeyi bekleyen çalıştırmalar varken {branch} olduğu gibi kalır: {names}. İşleri şu anki geçmişine dayanıyor; bitip birleşmelerini bekleyin ya da kenara ayırın, sonra origin ile eşitleyin.',
   '{branch} stays as it is while a run is starting, so nothing was set aside. Match origin again in a moment, once it has started.':
     'Bir çalıştırma başlarken {branch} olduğu gibi kalır, bu yüzden hiçbir şey kenara ayrılmadı. Birazdan, o başlayınca yeniden eşitleyin.',
+  '{n} run was set aside; {branch} stayed as it was (its tip is also kept as {backup}): {reason}':
+    '{n} çalıştırma kenara ayrıldı; {branch} olduğu gibi kaldı (ucu {backup} olarak da saklanıyor): {reason}',
+  '{n} runs were set aside; {branch} stayed as it was (its tip is also kept as {backup}): {reason}':
+    '{n} çalıştırma kenara ayrıldı; {branch} olduğu gibi kaldı (ucu {backup} olarak da saklanıyor): {reason}',
+  '{n} run was set aside; {branch} stayed as it was, because {reason}':
+    '{n} çalıştırma kenara ayrıldı; {branch} olduğu gibi kaldı, çünkü {reason}',
+  '{n} runs were set aside; {branch} stayed as it was, because {reason}':
+    '{n} çalıştırma kenara ayrıldı; {branch} olduğu gibi kaldı, çünkü {reason}',
+  '{branch} stayed as it was, because {reason}': '{branch} olduğu gibi kaldı, çünkü {reason}',
+  'the main workspace has changes that matching origin would overwrite (its tip is also kept as {backup}). Commit or discard them, then match origin again. ({refused})':
+    'ana çalışma alanında origin ile eşitlemenin üzerine yazacağı değişiklikler var (ucu {backup} olarak da saklanıyor). Onları commit edin ya da silin, sonra origin ile yeniden eşitleyin. ({refused})',
   '{branch} now matches origin. Its old tip is kept as {backup}.':
     '{branch} artık origin ile aynı. Eski ucu {backup} olarak saklanıyor.',
   'Set aside by Match origin': '"Origin ile eşitle" ile kenara ayrıldı',
@@ -1189,13 +1208,29 @@ const tr: Catalog = {
   'the branch merges cleanly into {mainBranch} now': 'dal artık {mainBranch} ile sorunsuz birleşiyor',
   'Merge now': 'Şimdi birleştir',
   'Nothing conflicts with {mainBranch} any more.': 'Artık {mainBranch} ile çakışan bir şey yok.',
-  '{mainBranch} moved on ({movers}) and {plural}: {fileList}':
-    '{mainBranch} ilerledi ({movers}) ve {plural}: {fileList}',
-  '{mainBranch} moved on and {plural}: {fileList}': '{mainBranch} ilerledi ve {plural}: {fileList}',
+  '{mainBranch} moved on ({list}) and {n} file now conflicts: {list2}':
+    '{mainBranch} ilerledi ({list}) ve şimdi {n} dosya çakışıyor: {list2}',
+  '{mainBranch} moved on ({list}) and {n} files now conflict: {list2}':
+    '{mainBranch} ilerledi ({list}) ve şimdi {n} dosya çakışıyor: {list2}',
+  '{mainBranch} moved on and {n} file now conflicts: {list}':
+    '{mainBranch} ilerledi ve şimdi {n} dosya çakışıyor: {list}',
+  '{mainBranch} moved on and {n} files now conflict: {list}':
+    '{mainBranch} ilerledi ve şimdi {n} dosya çakışıyor: {list}',
+  '{reason}; resolver run {runId} is resolving it now':
+    '{reason}; {runId} çözüm çalıştırması şu anda çözüyor',
+  '{reason}; the agent is resolving it now': '{reason}; ajan şu anda çözüyor',
+  'Ask the agent to merge {mainBranch} and resolve {n} conflict.':
+    'Ajandan {mainBranch} dalını birleştirip {n} çakışmayı çözmesini isteyin.',
+  'Ask the agent to merge {mainBranch} and resolve {n} conflicts.':
+    'Ajandan {mainBranch} dalını birleştirip {n} çakışmayı çözmesini isteyin.',
+  'the checks could not run: {last}': 'kontroller çalıştırılamadı: {last}',
+  'the checks failed: {last}': 'kontroller başarısız oldu: {last}',
+  '{n} blocking review comment is open': '{n} engelleyici inceleme yorumu açık',
+  '{n} blocking review comments are open': '{n} engelleyici inceleme yorumu açık',
   '{key} already added these files ({files} of {of} conflicts).':
     '{key} bu dosyaları zaten ekledi ({of} çakışmadan {files} dosya).',
-  'could not compare with {mainBranch}: {gitMessage}': '{mainBranch} ile karşılaştırılamadı: {gitMessage}',
-  'the merge into {mainBranch} conflicted: {fileList}': '{mainBranch} ile birleştirme çakıştı: {fileList}',
+  'could not compare with {mainBranch}: {error}': '{mainBranch} ile karşılaştırılamadı: {error}',
+  'the merge into {mainBranch} conflicted: {list}': '{mainBranch} ile birleştirme çakıştı: {list}',
   'the merge into {mainBranch} failed': '{mainBranch} ile birleştirme başarısız oldu',
   'the checks could not run': 'kontroller çalıştırılamadı',
   'the checks failed': 'kontroller başarısız oldu',
@@ -1215,7 +1250,8 @@ const tr: Catalog = {
   'Ask the agent to make .emberline/worktree.yml valid.':
     'Ajandan .emberline/worktree.yml dosyasını geçerli hale getirmesini isteyin.',
   'The file could not be read.': 'Dosya okunamadı.',
-  '{plural} in the diff': 'farkta {plural}',
+  '{n} possible secret in the diff': 'farkta {n} olası gizli bilgi',
+  '{n} possible secrets in the diff': 'farkta {n} olası gizli bilgi',
   'possible secrets in the diff': 'farkta olası gizli bilgiler',
   'Remove the secrets': 'Gizli bilgileri kaldır',
   'Ask the agent to take them out of the branch.': 'Ajandan onları daldan çıkarmasını isteyin.',
@@ -1226,6 +1262,21 @@ const tr: Catalog = {
   'blocking review comments are open': 'engelleyici inceleme yorumları açık',
   'Address the comments': 'Yorumları ele al',
   'Ask the agent to work through them.': 'Ajandan bunları tek tek ele almasını isteyin.',
+  "Apply the audit's request": 'Denetimin isteğini uygula',
+  'Ask the agent to address what the code audit found.':
+    'Ajandan kod denetiminin bulduklarını ele almasını isteyin.',
+  'Fix them': 'Düzelt',
+  'Ask the agent to clean up what the quality guard found.':
+    'Ajandan kalite korumasının bulduklarını temizlemesini isteyin.',
+  'Ask for completion': 'Bitirmesini iste',
+  'Ask the agent to report that it is done, or what blocks it.':
+    'Ajandan işin bittiğini ya da neyin engellediğini bildirmesini isteyin.',
+  'Do the ticket': 'Görevi yap',
+  'Ask the agent to do the work, or to say why none is needed.':
+    'Ajandan işi yapmasını ya da neden gerekmediğini söylemesini isteyin.',
+  'Run the checks again': 'Kontrolleri yeniden çalıştır',
+  "Ask the agent to finish its turn again; the ticket's checks and merge then run as usual.":
+    'Ajandan turunu yeniden bitirmesini isteyin; görevin kontrolleri ve birleştirmesi sonra her zamanki gibi çalışır.',
   'the code audit asked for changes': 'kod denetimi değişiklik istedi',
   'the quality guard found problems': 'kalite koruması sorunlar buldu',
   'the agent stopped without reporting completion': 'ajan tamamlandığını bildirmeden durdu',
@@ -1234,8 +1285,8 @@ const tr: Catalog = {
   'the agent ended without changing anything': 'ajan hiçbir şey değiştirmeden sonlandı',
   'Mark done anyway': 'Yine de bitti say',
   'Mark done without merging': 'Birleştirmeden bitti say',
-  'The agent changed {files}. Look at the changes and decide there.':
-    'Ajan şunları değiştirdi: {files}. Bunlara bakıp orada karar verin.',
+  'The agent changed {list}. Look at the changes and decide there.':
+    'Ajan şunları değiştirdi: {list}. Bunlara bakıp orada karar verin.',
   'the check passed, but the agent changed files, which a check should not do':
     'kontrol başarılı ama ajan dosya değiştirdi; bir kontrol bunu yapmamalı',
   'the check passed': 'kontrol başarılı',

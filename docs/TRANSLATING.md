@@ -41,7 +41,7 @@ Wrap each text a person reads, from `apps/web/src/i18n`:
 - `tc('state', 'Open')` for a word that means different things in different places.
 - `tServer(message)` for a finished message that came from core.
 
-Then add the translation to each catalog. In core, write the message in English as before, and add it to the protocol catalog with a name in braces for each value. A value named `error`, `message`, `reason`, `detail`, `problem`, `hint` or `note` is itself translated if the catalog knows it; every other value stays as it is.
+Then add the translation to each catalog. In core, write the message in English as before, and add it to the protocol catalog with a name in braces for each value. A value named `error`, `message`, `reason`, `detail`, `problem`, `hint`, `note` or `list` is itself translated if the catalog knows it; every other value stays as it is. A value named `n` is a whole number. Write a counted text out in full for one and for many, and give a value that ends in "and 3 more" the name `list`.
 
 Two commands help:
 

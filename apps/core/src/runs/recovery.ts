@@ -64,8 +64,6 @@ const count = (payload: Record<string, unknown> | null, key: string): number | n
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
 };
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
 const lastLine = (output: string): string | null =>
   output
     .split('\n')
@@ -153,9 +151,11 @@ function resolutionInFlight(
           label: 'Wait for the agent',
           detail: `It was asked to merge ${mainBranch} and resolve the conflicts; its next finish merges the work.`,
         });
-  const who = resolving.by === 'resolver' ? `resolver run ${resolving.runId.slice(0, 8)} is` : 'the agent is';
   return {
-    why: `${body.why}; ${who} resolving it now`,
+    why:
+      resolving.by === 'resolver'
+        ? `${body.why}; resolver run ${resolving.runId.slice(0, 8)} is resolving it now`
+        : `${body.why}; the agent is resolving it now`,
     suggestions: [wait, ...body.suggestions.filter((s) => s.id !== 'resolve_conflicts')],
   };
 }
@@ -189,9 +189,11 @@ function mergeFailedBody(input: RecoveryInput): { why: string; suggestions: Reco
       kind: 'prompt',
       label: 'Resolve conflicts',
       detail:
-        files.length > 0
-          ? `Ask the agent to merge ${mainBranch} and resolve ${plural(files.length, 'conflict', 'conflicts')}.`
-          : `Ask the agent to merge ${mainBranch} and resolve the conflicts.`,
+        files.length === 1
+          ? `Ask the agent to merge ${mainBranch} and resolve ${files.length} conflict.`
+          : files.length > 0
+            ? `Ask the agent to merge ${mainBranch} and resolve ${files.length} conflicts.`
+            : `Ask the agent to merge ${mainBranch} and resolve the conflicts.`,
       prompt:
         (files.length > 0
           ? conflictResolutionPrompt(mainBranch, files)
@@ -238,7 +240,10 @@ function mergeFailedBody(input: RecoveryInput): { why: string; suggestions: Reco
   if (probe?.ok) {
     const files = probe.conflicts.map((c) => c.path);
     const movers = movedByList(input.movedBy);
-    const why = `${mainBranch} moved on${movers ? ` (${movers})` : ''} and ${plural(files.length, 'file now conflicts', 'files now conflict')}: ${fileList(files)}`;
+    const why =
+      files.length === 1
+        ? `${mainBranch} moved on${movers ? ` (${movers})` : ''} and ${files.length} file now conflicts: ${fileList(files)}`
+        : `${mainBranch} moved on${movers ? ` (${movers})` : ''} and ${files.length} files now conflict: ${fileList(files)}`;
     const sup = input.superseding;
     if (sup?.done && sup.files * 2 >= sup.of) {
       return {
@@ -270,7 +275,6 @@ function buildGate(
   const payload = input.hold.payload;
   const output = text(payload, couldNotRun ? 'message' : 'output');
   const last = output ? lastLine(output) : null;
-  const head = couldNotRun ? 'the checks could not run' : 'the checks failed';
   const prompt = couldNotRun
     ? output
       ? `The project's checks could not run on your branch (${last}). Find out why, fix it, run the checks until they pass, commit, and finish.`
@@ -279,7 +283,13 @@ function buildGate(
       ? `The project's checks failed on your branch. Their output ended with:\n\n\`\`\`\n${output}\n\`\`\`\n\nFix every failure, run the checks again until they pass, commit, and finish.`
       : "Run the project's checks and fix every failure, then commit and finish.";
   return {
-    why: last ? `${head}: ${last}` : head,
+    why: couldNotRun
+      ? last
+        ? `the checks could not run: ${last}`
+        : 'the checks could not run'
+      : last
+        ? `the checks failed: ${last}`
+        : 'the checks failed',
     suggestions: [
       suggestion({
         id: 'fix_checks',
@@ -346,15 +356,18 @@ function secretGuard(input: RecoveryInput): { why: string; suggestions: Recovery
   const n = count(input.hold.payload, 'secretLeakCount');
   const found = text(input.hold.payload, 'autoFixPrompt');
   const prompt =
-    `The secret guard found ${n ? plural(n, 'possible secret', 'possible secrets') : 'possible secrets'} in your branch's changes. ` +
+    `The secret guard found ${n === 1 ? '1 possible secret' : n ? `${n} possible secrets` : 'possible secrets'} in your branch's changes. ` +
     "Remove them from the branch history of this run, not only from the latest commit (rewrite this run's own commits if needed). " +
     'Read the values from environment variables instead, document placeholders in .env.example, and never commit a .env file. ' +
     "Run the project's checks, commit, and finish." +
     (found ? `\n\nWhat the guard found:\n\n${found}` : '');
   return {
-    why: n
-      ? `${plural(n, 'possible secret', 'possible secrets')} in the diff`
-      : 'possible secrets in the diff',
+    why:
+      n === 1
+        ? `${n} possible secret in the diff`
+        : n
+          ? `${n} possible secrets in the diff`
+          : 'possible secrets in the diff',
     suggestions: [
       suggestion({
         id: 'remove_secrets',
@@ -406,9 +419,12 @@ function reviewBlocked(input: RecoveryInput): { why: string; suggestions: Recove
     ? `These blocking review comments are open on your changes:\n\n${comments}\n\nAddress every one of them, run the project's checks, commit, and finish.`
     : "Address the open blocking review comments on your changes, run the project's checks, commit, and finish.";
   return {
-    why: n
-      ? `${plural(n, 'blocking review comment is', 'blocking review comments are')} open`
-      : 'blocking review comments are open',
+    why:
+      n === 1
+        ? `${n} blocking review comment is open`
+        : n
+          ? `${n} blocking review comments are open`
+          : 'blocking review comments are open',
     suggestions: [
       openReview(),
       suggestion({

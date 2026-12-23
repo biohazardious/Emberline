@@ -66,7 +66,8 @@ function patternsOf(catalog: Catalog): Pattern[] {
       let source = '';
       let from = 0;
       for (const match of key.matchAll(PLACEHOLDER)) {
-        source += `${escapeRegex(key.slice(from, match.index))}([\\s\\S]*?)`;
+        // `n` is a number: a text that starts with one must not take in the words before it.
+        source += `${escapeRegex(key.slice(from, match.index))}(${match[1] === 'n' ? '\\d+' : '[\\s\\S]*?'})`;
         names.push(match[1]!);
         from = match.index + match[0].length;
       }
@@ -74,8 +75,14 @@ function patternsOf(catalog: Catalog): Pattern[] {
     });
 }
 
-/** Values that are themselves messages of Emberline's, not something a person or agent wrote. */
-const MESSAGE_VALUE = /^(error|message|reason|detail|problem|hint|note)\d*$/;
+/**
+ * Values that are themselves messages of Emberline's, not something a person or agent wrote; a `list`
+ * is names that can end in "and 3 more".
+ */
+const MESSAGE_VALUE = /^(error|message|reason|detail|problem|hint|note|list)\d*$/;
+
+/** Whether a message's value with this name is translated too. */
+export const holdsMessage = (name: string): boolean => MESSAGE_VALUE.test(name);
 const SENTENCE_END = /(?<=[.!?]) (?=["'A-Z{])/;
 const REMEMBERED = 500;
 
@@ -97,7 +104,7 @@ export function messageTranslator(catalog: Catalog, language: Language): (messag
       const values: Record<string, string> = {};
       names.forEach((name, i) => {
         const value = match[i + 1]!;
-        values[name] = MESSAGE_VALUE.test(name) ? translate(value) : value;
+        values[name] = holdsMessage(name) ? translate(value) : value;
       });
       return fillIn(lookUp(catalog, language, key, values), values);
     }

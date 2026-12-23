@@ -10,8 +10,22 @@ import {
   VERSION_POLICIES,
 } from '../../packages/protocol/src/index.js';
 import { describe, expect, it } from 'vitest';
-import { fillIn, lookUp, messageTranslator } from '../../packages/protocol/src/i18n/translate.js';
-import { auditMessages, interfaceTexts, mergeCheckTexts, messageShapes, shapeOf } from './texts.ts';
+import {
+  fillIn,
+  holdsMessage,
+  lookUp,
+  messageTranslator,
+} from '../../packages/protocol/src/i18n/translate.js';
+import {
+  auditMessages,
+  countedTexts,
+  interfaceTexts,
+  type MadeText,
+  mergeCheckTexts,
+  messageShapes,
+  recoveryTexts,
+  shapeOf,
+} from './texts.ts';
 
 /** Every language but English has two catalogs: the messages of core and the texts of the web app. */
 const languages = await Promise.all(
@@ -28,6 +42,23 @@ const PUT_TOGETHER = new Set([
   'Ready to review: {label}',
   'Its runs wait until {resumeAt}; other providers keep running.',
 ]);
+
+/** How the counted texts begin that core writes for an agent or into a task, which stay in English. */
+const NOT_TRANSLATED = [
+  'The secret guard found ',
+  'Note: the copied {} ',
+  '…and {} more. The full list is in PROJECT.md',
+  '- … and {} more',
+  '- and {} more file',
+  '({} more ticket',
+  '({} more comment',
+  'Work from ',
+  'Start from the current ',
+  'Do not reuse its branch',
+  "{} {} took origin's history",
+  '{} start from the current ',
+  '{} do not reuse branch',
+];
 
 const marks = (text: string) => [...new Set(text.match(/\{\w+\}|<\/?\w+>/g) ?? [])].sort();
 const names = (text: string) => marks(text).filter((mark) => mark.startsWith('{'));
@@ -56,18 +87,37 @@ describe.each(languages)('the $id catalogs', ({ id, messages, texts }) => {
     ).toEqual([]);
   });
 
-  it('translate every text the merge check can answer, each as its own message', () => {
-    // A hold is its label and a full stop; the interface translates the label (review/Verdict.tsx).
-    const answers = [...mergeCheckTexts(), ...auditMessages()].filter((text) => text !== '{}.');
-    expect(answers.length).toBeGreaterThan(40);
+  /** The texts without a translation of their own, or with words in a value that stays in English. */
+  const untranslated = (made: MadeText[]): MadeText[] => {
     const translate = messageTranslator(all, id);
-    const wrong = answers.filter((text) => {
-      const key = Object.keys(all).find((entry) => shapeOf(entry) === text);
-      if (key === undefined) return true;
-      const values = Object.fromEntries((key.match(/\w+(?=\})/g) ?? []).map((name) => [name, '7']));
-      return translate(fillIn(key, values)) !== fillIn(lookUp(all, id, key, values), values);
+    return made.filter(({ text, worded }) => {
+      const keys = Object.keys(all).filter((entry) => shapeOf(entry) === text);
+      return !keys.some((key) => {
+        const valueNames = (key.match(/\{\w+\}/g) ?? []).map((name) => name.slice(1, -1));
+        const values = Object.fromEntries(valueNames.map((name) => [name, '7']));
+        return (
+          valueNames.every((name, i) => !worded[i] || holdsMessage(name)) &&
+          translate(fillIn(key, values)) === fillIn(lookUp(all, id, key, values), values)
+        );
+      });
     });
-    expect(wrong).toEqual([]);
+  };
+
+  it('translate every text of the merge check and of a held run', () => {
+    // A hold is its label and a full stop; the interface translates the label (review/Verdict.tsx).
+    const checks = [...mergeCheckTexts(), ...auditMessages()].filter(({ text }) => text !== '{}.');
+    const recovery = recoveryTexts();
+    expect(checks.length).toBeGreaterThan(40);
+    expect(recovery.length).toBeGreaterThan(80);
+    expect(untranslated([...checks, ...recovery])).toEqual([]);
+  });
+
+  it('translate every text of core that counts something in words', () => {
+    const counted = countedTexts().filter(
+      ({ text }) => !NOT_TRANSLATED.some((start) => text.startsWith(start)),
+    );
+    expect(counted.length).toBeGreaterThan(30);
+    expect(untranslated(counted)).toEqual([]);
   });
 
   it('translate the fixed labels the interface takes from the protocol package', () => {

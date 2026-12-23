@@ -57,7 +57,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - Files the agent of a QA check had changed went into the project without a word: by themselves when the check passed, and after "There is nothing to merge" when you marked its task done. Emberline now names them and merges them only when you say so, on the run's page, on the board and under **Code**. A fix you asked for with **Fix the problems** is still merged like other work.
 - **Home** says how a held QA check ended, such as "The app was not tested", instead of only that it was checked, and its button says **Decide** when there is no problem to fix.
 - The code hygiene and secret checks could blame a run for files it never touched: with only new, uncommitted files, or no changes at all, they read the last commit of `main`. An automatic run was then asked to clean up code that was not its own, or held for a person. They now read only what the run changed.
-- In Turkish, **Changes** left some of its texts in English or half translated: why a run is held or can't be merged yet, and what the checks found.
+- In Turkish, texts with a number or a list of files in them stayed in English or came out half translated: on **Changes**, in the reasons and suggestions of a held run, and in the messages of a pull on the **Git** page.
 - **Code → Browser** kept the message about an address it can't open after the next one had opened.
 - Two visitors finishing the first setup at the same moment could both set the password; now only the first one does. The others are taken to the sign-in page.
 
