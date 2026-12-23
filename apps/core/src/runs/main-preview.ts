@@ -4,6 +4,10 @@
  * Build & Verify's `emberline-main-<p8>`). Its state lives in project settings `mainPreview`; the
  * engine is the truth for whether it runs, so a core restart reads what the engine has. RunService
  * owns it and shares its preview port allocator, so run and main previews never take the same port.
+ *
+ * A project linked to another one of its group can also have a command preview (main-command.ts), and
+ * its preview can run for others (linked-previews.ts): `usedBy` names them, and one that was started
+ * only for them stops with the last of them.
  */
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -15,6 +19,7 @@ import {
   dockerEngineOffText,
   isComposeService,
   type MainPreviewStatus,
+  type PreviewUse,
   type WorktreeComposeService,
   withHint,
 } from '@emberline/protocol';
@@ -28,6 +33,7 @@ import { projects, projectSettings } from '../db/schema.js';
 import { engineHostName } from '../docker/compose.js';
 import {
   CLEANUP_DOWN,
+  type ComposePreviewOutcome,
   type ComposePreviewTiming,
   composeDown,
   composeProjectGone,
@@ -39,8 +45,11 @@ import {
 import { type DockerEngine, mainPreviewComposeProjectName } from '../docker/engine.js';
 import { conflict, HttpError, notFound } from '../errors.js';
 import { KeyedMutex } from '../keyed-mutex.js';
-import { approvedPreviewService } from '../worktree-config/load.js';
+import type { PtydBridge } from '../ptyd-bridge.js';
+import { approvedPreviewService, loadApprovedWorktreeConfig } from '../worktree-config/load.js';
 import { runnerPreviewUrl } from './browser-url.js';
+import { closeTerminal, runMainCommand, terminalRuns } from './main-command.js';
+import { detectPreviewCommand } from './preview-command.js';
 import type { PreviewFramingCache } from './preview-framing.js';
 import { previewUrl } from './preview-url.js';
 
@@ -48,6 +57,8 @@ import { previewUrl } from './preview-url.js';
 export const MAIN_PREVIEW_KEY = 'mainPreview';
 
 const MainPreviewState = z.object({
+  /** Absent: compose. */
+  kind: z.enum(['compose', 'command']).optional(),
   /** `starting` and `running` hold the port; `failed` and `stopped` do not. */
   status: z.enum(['starting', 'running', 'failed', 'stopped']),
   port: z.number().int().nullable(),
@@ -60,6 +71,14 @@ const MainPreviewState = z.object({
   service: z.string().optional(),
   containerPort: z.number().int().optional(),
   refreshedAt: z.string().optional(),
+  command: z.string().optional(),
+  terminalId: z.string().optional(),
+  /** The addresses of the projects it uses, as it was started with. */
+  urls: z.record(z.string(), z.string()).optional(),
+  /** The previews it runs for: `run:<id>` or `main:<project id>`. */
+  usedBy: z.array(z.string()).optional(),
+  /** Started for those only, by no person. */
+  linked: z.boolean().optional(),
 });
 type MainPreviewState = z.infer<typeof MainPreviewState>;
 
@@ -69,6 +88,9 @@ const RESTARTED = 'Emberline restarted before the preview was ready; start it ag
 /** A stored `running` whose compose project has no container left (an engine reset, or removed outside Emberline). */
 const VANISHED =
   "the preview's containers are gone (the Docker engine was reset or they were removed); start it again";
+
+const ANOTHER_WAY = 'this project is now previewed in another way; start it again';
+const CHANGED = `the refresh after a merge failed: ${ANOTHER_WAY}`;
 
 /** Why main has no container preview service; the start's 409 says the same. */
 const NO_COMPOSE_SERVICE =
@@ -97,16 +119,47 @@ function missingComposeFile(file: string): string {
   return `${file} is not in main yet: merge the work that adds it, then start the preview`;
 }
 
+/** What main's preview runs. */
+type Target = { kind: 'compose'; service: WorktreeComposeService } | { kind: 'command'; command: string };
+
+/** The other projects of the group a preview needs (linked-previews.ts). */
+export interface PreviewLinks {
+  /** Whether the project uses another one, or is used by one. */
+  linked: (projectId: string) => boolean;
+  /** Whether a start has other projects to bring up first. */
+  needsOthers: (projectId: string) => boolean;
+  bring: (
+    projectId: string,
+    holder: string,
+    kind: 'compose' | 'command',
+    cancelled: () => boolean,
+  ) => Promise<BringOutcome>;
+  uses: (projectId: string, holder: string, requestHost?: string) => Promise<PreviewUse[]>;
+  holderNames: (holders: readonly string[]) => string[];
+  /** `holder` starts without the projects it used before, except `keep`. */
+  drop: (holder: string, keep?: readonly string[]) => Promise<void>;
+  /** Stops what no preview needs any more, in the background. */
+  release: () => Promise<void>;
+}
+export type BringOutcome =
+  { ok: true; urls: Record<string, string> } | { ok: false; error: string; logs: string | null };
+
 export interface MainPreviewDeps {
   db: Db;
-  config: Pick<CoreConfig, 'dockerHost' | 'previewLimits'>;
+  config: Pick<CoreConfig, 'dockerHost' | 'previewLimits' | 'workspacesDir'>;
   docker: DockerEngine;
+  ptyd: PtydBridge;
+  links: () => PreviewLinks;
   /** The engine's variables for main (RunService.dockerEnvForMain). */
   envForMain: (projectId: string) => Promise<Record<string, string>>;
   /** Runs `fn` under the preview port lock (allocation and its record happen together). */
   withPorts: <T>(fn: () => Promise<T>) => Promise<T>;
-  /** A free port of the docker range for this project's main preview, never one in `exclude`. Under {@link withPorts}. */
-  allocatePort: (projectId: string, exclude: ReadonlySet<number>) => Promise<number>;
+  /** A free port of the kind's range for this project's main preview, never one in `exclude`. Under {@link withPorts}. */
+  allocatePort: (
+    projectId: string,
+    kind: 'compose' | 'command',
+    exclude: ReadonlySet<number>,
+  ) => Promise<number>;
   timing: () => ComposePreviewTiming;
   /** One framing probe per start of a preview. */
   framing: PreviewFramingCache;
@@ -121,6 +174,8 @@ interface Job {
   abandoned: boolean;
   generation: number;
   done: Promise<void>;
+  /** Still bringing up the projects it uses. */
+  linking: boolean;
 }
 
 type DownResult = Awaited<ReturnType<typeof composeDown>>;
@@ -145,7 +200,16 @@ export class MainPreviews {
    * reconciled first, and a `running` whose containers vanished is released, both under the
    * project's lock (`held`: the caller holds it already); nothing else changes the stored state.
    */
-  async status(projectId: string, requestHost?: string, held = false): Promise<MainPreviewStatus> {
+  async status(projectId: string, requestHost?: string): Promise<MainPreviewStatus> {
+    const own = await this.ownStatus(projectId, requestHost);
+    const links = this.deps.links();
+    const uses = await links.uses(projectId, `main:${projectId}`, requestHost);
+    const usedBy = links.holderNames(this.read(projectId)?.usedBy ?? []);
+    return { ...own, ...(uses.length > 0 ? { uses } : {}), ...(usedBy.length > 0 ? { usedBy } : {}) };
+  }
+
+  /** {@link status} without the projects it uses and the previews it runs for. */
+  async ownStatus(projectId: string, requestHost?: string, held = false): Promise<MainPreviewStatus> {
     const project = this.project(projectId);
     if (this.interrupted(projectId)) {
       // `held`: the caller holds the lock already (KeyedMutex is not re-entrant).
@@ -153,6 +217,10 @@ export class MainPreviews {
         ? this.reconcileHeld(projectId)
         : this.lock.run(projectId, () => this.reconcileHeld(projectId)));
     }
+    const state = this.read(projectId);
+    const target = this.target(projectId, state?.kind === 'command' && isUp(state));
+    if ((isUp(state) ? state?.kind : target?.kind) === 'command')
+      return this.commandStatus(projectId, state, target, requestHost);
     const service = this.composeService(projectId);
     const label = service ? composePreviewLabel(service) : null;
     const unavailable = await this.unavailableReason(project.path, service);
@@ -170,7 +238,6 @@ export class MainPreviews {
       logs: null,
       ...(unavailable ? { unavailable } : {}),
     };
-    const state = this.read(projectId);
     if (!state || state.status === 'stopped') return idle;
     const port = state.port;
     const base: MainPreviewStatus = {
@@ -224,6 +291,57 @@ export class MainPreviews {
     };
   }
 
+  private async commandStatus(
+    projectId: string,
+    state: MainPreviewState | null,
+    target: Target | null,
+    requestHost?: string,
+  ): Promise<MainPreviewStatus> {
+    const detectedCommand = target?.kind === 'command' ? target.command : null;
+    const idle: MainPreviewStatus = {
+      runId: null,
+      targetId: 'main',
+      status: 'stopped',
+      kind: 'command',
+      terminalId: null,
+      command: null,
+      port: null,
+      url: null,
+      detectedCommand,
+      error: null,
+      logs: null,
+    };
+    if (!state || state.status === 'stopped') return idle;
+    const { port } = state;
+    const base: MainPreviewStatus = {
+      ...idle,
+      command: state.command ?? detectedCommand,
+      port,
+      url: port ? previewUrl(port, requestHost) : null,
+      terminalId: state.terminalId ?? null,
+    };
+    if (state.status === 'failed')
+      return {
+        ...base,
+        status: 'failed',
+        terminalId: null,
+        error: state.error ?? 'the preview failed',
+        logs: state.logs ?? null,
+      };
+    // A rebuild after a merge has no server for a while either.
+    if (this.jobs.has(projectId)) return { ...base, status: 'starting' };
+    const runs = state.terminalId ? await terminalRuns(this.deps.ptyd, state.terminalId) : false;
+    if (runs === null) return { ...base, status: 'exited', error: 'the runner is not reachable' };
+    if (!runs) return { ...base, status: 'exited', error: 'the preview command is not running' };
+    if (!port) return { ...base, status: 'running' };
+    const framing = await this.deps.framing.get(
+      `main:${projectId}`,
+      startKeyOf(state),
+      runnerPreviewUrl('command', port, this.deps.config.dockerHost),
+    );
+    return { ...base, status: 'running', framing };
+  }
+
   /** Probes the running preview's headers again (the app may have changed since the last probe). */
   async recheckFraming(projectId: string, requestHost?: string): Promise<MainPreviewStatus> {
     this.deps.framing.forget(`main:${projectId}`);
@@ -252,18 +370,128 @@ export class MainPreviews {
   }
 
   /**
-   * Starts main's preview: 409 without a compose preview service, without the engine or without the
-   * compose file in main. A start while one is starting cancels the first. Returns `starting`.
+   * Starts main's preview: 409 without a preview service, and for a compose one without the engine or
+   * without the compose file in main. A start while one is starting cancels the first. The projects
+   * it uses start first, unless `alone`. Returns `starting`.
    */
-  async start(projectId: string, requestHost?: string): Promise<MainPreviewStatus> {
-    const project = this.project(projectId);
-    const { service, port } = await this.lock.run(projectId, async () => {
-      const service = this.composeService(projectId);
-      if (!service) {
-        throw new HttpError(409, 'no_compose_preview', NO_COMPOSE_SERVICE, {
-          hint: 'add a service with `compose:` and `preview: true` to .emberline/worktree.yml and approve it',
-        });
+  async start(projectId: string, requestHost?: string, alone = false): Promise<MainPreviewStatus> {
+    this.project(projectId);
+    const links = this.deps.links();
+    const linking = !alone && links.needsOthers(projectId);
+    if (!linking) await links.drop(`main:${projectId}`);
+    await this.lock.run(projectId, () =>
+      this.startHeld(projectId, {
+        linking,
+        urls: {},
+        usedBy: this.read(projectId)?.usedBy ?? [],
+        linked: false,
+      }),
+    );
+    const state = this.read(projectId);
+    const label = state?.kind === 'command' ? (state.command ?? null) : state ? labelOf(state) : null;
+    return {
+      runId: null,
+      targetId: 'main',
+      status: 'starting',
+      kind: state?.kind ?? 'compose',
+      terminalId: null,
+      command: label,
+      port: state?.port ?? null,
+      url: state?.port ? previewUrl(state.port, requestHost) : null,
+      detectedCommand: label,
+      error: null,
+      logs: null,
+    };
+  }
+
+  /**
+   * For another preview (`holder`), with the addresses this one needs itself: goes on when it runs or
+   * starts with them already, else starts it. {@link settled} waits for it.
+   */
+  async ensure(projectId: string, holder: string, urls: Record<string, string>): Promise<void> {
+    this.project(projectId);
+    await this.lock.run(projectId, async () => {
+      await this.reconcileHeld(projectId);
+      const before = this.read(projectId);
+      const usedBy = [...new Set([...(before?.usedBy ?? []), holder])];
+      const job = this.jobs.get(projectId);
+      const up = job
+        ? // One that still waits for projects of its own may wait for this very start.
+          !job.linking
+        : isUp(before) && (await this.ownStatus(projectId, undefined, true)).status === 'running';
+      const state = this.read(projectId);
+      if (up && state && Object.entries(urls).every(([name, url]) => state.urls?.[name] === url)) {
+        this.write(projectId, { ...state, usedBy });
+        return;
       }
+      await this.startHeld(projectId, {
+        linking: false,
+        urls,
+        usedBy,
+        linked: !isUp(before) || before?.linked === true,
+      });
+    });
+  }
+
+  /** Resolves when no start or rebuild of the project goes on, or once `cancelled`. */
+  async settled(projectId: string, cancelled: () => boolean): Promise<void> {
+    for (let job = this.jobs.get(projectId); job && !cancelled(); job = this.jobs.get(projectId))
+      await settlesWithin(job.done, 200).then((done) =>
+        // The entry of a cancelled start is the stop's to remove.
+        done && this.jobs.get(projectId) === job
+          ? new Promise((resolve) => setTimeout(resolve, 20))
+          : undefined,
+      );
+  }
+
+  /** What main's preview would run; null when it has none. */
+  kindOf(projectId: string): 'compose' | 'command' | null {
+    return this.target(projectId)?.kind ?? null;
+  }
+
+  /** The projects whose preview is up, with the previews they run for. */
+  held(): { projectId: string; usedBy: string[]; linked: boolean }[] {
+    return this.deps.db
+      .select({ projectId: projectSettings.projectId })
+      .from(projectSettings)
+      .all()
+      .flatMap(({ projectId }) => {
+        const state = this.read(projectId);
+        return state && isUp(state) && (state.linked || state.usedBy?.length)
+          ? [{ projectId, usedBy: state.usedBy ?? [], linked: state.linked === true }]
+          : [];
+      });
+  }
+
+  /** Whether `holder` counts on this project's preview now. */
+  servesHolder(projectId: string, holder: string): boolean {
+    return this.read(projectId)?.usedBy?.includes(holder) ?? false;
+  }
+
+  /** Forgets holders that are gone; what was started only for them stops with the last one. */
+  async releaseHolders(projectId: string, gone: ReadonlySet<string>): Promise<void> {
+    await this.lock.run(projectId, async () => {
+      const state = this.read(projectId);
+      if (!state) return;
+      const usedBy = (state.usedBy ?? []).filter((holder) => !gone.has(holder));
+      if (usedBy.length === 0 && state.linked && isUp(state)) await this.stopHeld(projectId);
+      else this.write(projectId, { ...state, usedBy });
+    });
+  }
+
+  private async startHeld(
+    projectId: string,
+    opts: { linking: boolean; urls: Record<string, string>; usedBy: string[]; linked: boolean },
+  ): Promise<void> {
+    const project = this.project(projectId);
+    const target = this.target(projectId);
+    if (!target) {
+      throw new HttpError(409, 'no_compose_preview', NO_COMPOSE_SERVICE, {
+        hint: 'add a service with `compose:` and `preview: true` to .emberline/worktree.yml and approve it',
+      });
+    }
+    if (target.kind === 'compose') {
+      const { service } = target;
       await this.deps.docker.ready();
       if (!this.deps.docker.status.available || !this.deps.config.dockerHost) {
         throw conflict(composeEngineOffMessage(service.name, this.deps.docker.status));
@@ -271,44 +499,38 @@ export class MainPreviews {
       if (!existsSync(path.join(project.path, service.compose.file))) {
         throw conflict(missingComposeFile(service.compose.file), 'compose_file_missing');
       }
-      const generation = this.nextGeneration(projectId);
-      await this.stopHeld(projectId);
-      const env = await this.deps.envForMain(projectId);
-      const port = await this.deps.withPorts(async () => {
-        const port = await this.deps.allocatePort(projectId, new Set());
-        this.write(projectId, {
-          status: 'starting',
-          port,
-          startedAt: new Date().toISOString(),
-          file: service.compose.file,
-          service: service.compose.service,
-          containerPort: service.compose.port,
-        });
-        return port;
+    }
+    const generation = this.nextGeneration(projectId);
+    await this.stopHeld(projectId);
+    const env = await this.deps.envForMain(projectId);
+    const { linking, urls, usedBy, linked } = opts;
+    const port = await this.deps.withPorts(async () => {
+      const port = await this.deps.allocatePort(projectId, target.kind, new Set());
+      this.write(projectId, {
+        status: 'starting',
+        port,
+        startedAt: new Date().toISOString(),
+        ...(target.kind === 'compose'
+          ? {
+              file: target.service.compose.file,
+              service: target.service.compose.service,
+              containerPort: target.service.compose.port,
+            }
+          : { kind: 'command', command: target.command }),
+        ...(Object.keys(urls).length > 0 ? { urls } : {}),
+        ...(usedBy.length > 0 ? { usedBy } : {}),
+        ...(linked ? { linked } : {}),
       });
-      this.launch(projectId, project.path, service, port, env, generation, false);
-      return { service, port };
+      return port;
     });
-    const label = composePreviewLabel(service);
-    return {
-      runId: null,
-      targetId: 'main',
-      status: 'starting',
-      kind: 'compose',
-      terminalId: null,
-      command: label,
-      port,
-      url: previewUrl(port, requestHost),
-      detectedCommand: label,
-      error: null,
-      logs: null,
-    };
+    this.launch(projectId, project, target, port, { env, urls, generation, linking, refresh: false });
   }
 
   /** A person's Stop: ends a start still going, takes the project down (volumes kept), frees the port. */
   async stop(projectId: string, requestHost?: string): Promise<MainPreviewStatus> {
     this.project(projectId);
     await this.lock.run(projectId, () => this.stopHeld(projectId));
+    void this.deps.links().release();
     return this.status(projectId, requestHost);
   }
 
@@ -323,8 +545,27 @@ export class MainPreviews {
         const state = this.read(projectId);
         if (state?.status !== 'running' || !state.port || this.jobs.has(projectId)) return null;
         // Under the lock already (KeyedMutex is not re-entrant).
-        if ((await this.status(projectId, undefined, true)).status !== 'running') return null;
+        if ((await this.ownStatus(projectId, undefined, true)).status !== 'running') return null;
         const project = this.project(projectId);
+        const env = await this.deps.envForMain(projectId);
+        const again = {
+          env,
+          urls: state.urls ?? {},
+          generation: this.nextGeneration(projectId),
+          linking: false,
+          refresh: true,
+        };
+        if (state.kind === 'command') {
+          const target = this.target(projectId, true);
+          if (target?.kind !== 'command') {
+            await this.stopHeld(projectId);
+            this.write(projectId, { ...state, status: 'failed', error: CHANGED, logs: null });
+            return null;
+          }
+          if (state.terminalId) await closeTerminal(this.deps.ptyd, state.terminalId);
+          this.write(projectId, { ...state, command: target.command });
+          return this.launch(projectId, project, target, state.port, again);
+        }
         const service = this.composeService(projectId);
         if (!service || !existsSync(path.join(project.path, service.compose.file))) {
           await this.stopHeld(projectId);
@@ -336,22 +577,13 @@ export class MainPreviews {
           });
           return null;
         }
-        const env = await this.deps.envForMain(projectId);
         this.write(projectId, {
           ...state,
           file: service.compose.file,
           service: service.compose.service,
           containerPort: service.compose.port,
         });
-        return this.launch(
-          projectId,
-          project.path,
-          service,
-          state.port,
-          env,
-          this.nextGeneration(projectId),
-          true,
-        );
+        return this.launch(projectId, project, { kind: 'compose', service }, state.port, again);
       })
       .catch(() => null);
     await job?.done;
@@ -370,7 +602,7 @@ export class MainPreviews {
     const opts = action === 'remove' ? CLEANUP_DOWN : {};
     return this.lock.run(projectId, async () => {
       const state = this.read(projectId);
-      if ((state && state.status !== 'stopped') || this.jobs.has(projectId)) {
+      if (state?.kind !== 'command' && ((state && state.status !== 'stopped') || this.jobs.has(projectId))) {
         let taken: DownResult | undefined;
         await this.stopHeld(projectId, {
           volumes: action === 'remove',
@@ -393,6 +625,13 @@ export class MainPreviews {
     await this.lock.run(projectId, async () => {
       this.nextGeneration(projectId);
       await this.stopHeld(projectId, { volumes: true });
+    });
+  }
+
+  /** Before a project is deleted: ends its command preview. */
+  async stopCommand(projectId: string): Promise<void> {
+    await this.lock.run(projectId, async () => {
+      if (this.read(projectId)?.kind === 'command') await this.stopHeld(projectId);
     });
   }
 
@@ -421,12 +660,22 @@ export class MainPreviews {
    */
   private launch(
     projectId: string,
-    mainPath: string,
-    service: WorktreeComposeService,
+    main: { id: string; path: string; slug: string },
+    what: Target,
     hostPort: number,
-    env: Record<string, string>,
-    generation: number,
-    refresh: boolean,
+    {
+      env,
+      urls,
+      generation,
+      linking,
+      refresh,
+    }: {
+      env: Record<string, string>;
+      urls: Record<string, string>;
+      generation: number;
+      linking: boolean;
+      refresh: boolean;
+    },
   ): Job {
     const project = mainPreviewComposeProjectName(projectId);
     const job: Job = {
@@ -435,18 +684,9 @@ export class MainPreviews {
       abandoned: false,
       generation,
       done: Promise.resolve(),
+      linking,
     };
-    const target = {
-      worktreePath: mainPath,
-      project,
-      file: service.compose.file,
-      service: service.compose.service,
-      containerPort: service.compose.port,
-      hostPort,
-      engineHost: engineHostName(this.deps.config.dockerHost ?? ''),
-      limits: this.deps.config.previewLimits,
-      env,
-    };
+    const target = { hostPort };
     const current = () => !job.cancelled && this.jobs.get(projectId) === job && this.hasProject(projectId);
     const patch = (fields: Partial<MainPreviewState>) => {
       const state = this.read(projectId);
@@ -455,15 +695,64 @@ export class MainPreviews {
     const reallocate = (taken: ReadonlySet<number>) =>
       this.deps.withPorts(async () => {
         if (!current()) throw new Error('the preview was stopped');
-        const port = await this.deps.allocatePort(projectId, taken);
+        const port = await this.deps.allocatePort(projectId, 'compose', taken);
         patch({ port });
         return port;
       });
-    job.done = runComposePreview(target, this.deps.timing(), {
-      execId: job.execId,
-      cancelled: () => job.cancelled,
-      reallocate,
-    })
+    const run = async (): Promise<ComposePreviewOutcome> => {
+      let addresses = urls;
+      if (linking) {
+        const others = await this.deps
+          .links()
+          .bring(projectId, `main:${projectId}`, what.kind, () => !current());
+        if (!current()) return { ok: false, cancelled: true };
+        if (!others.ok) return others;
+        addresses = others.urls;
+        patch({ urls: addresses });
+        job.linking = false;
+      }
+      if (what.kind === 'command')
+        return runMainCommand(
+          {
+            project: main,
+            workspacesDir: this.deps.config.workspacesDir,
+            config: loadApprovedWorktreeConfig(this.deps.db, projectId)?.config ?? null,
+            command: what.command,
+            port: hostPort,
+            setupEnv: env,
+            urls: addresses,
+          },
+          this.deps.ptyd,
+          this.deps.timing(),
+          {
+            execId: job.execId,
+            cancelled: () => job.cancelled,
+            started: (terminalId) => patch({ terminalId }),
+          },
+        );
+      const { file, service, port } = what.service.compose;
+      return runComposePreview(
+        Object.assign(target, {
+          worktreePath: main.path,
+          project,
+          file,
+          service,
+          containerPort: port,
+          engineHost: engineHostName(this.deps.config.dockerHost ?? ''),
+          limits: this.deps.config.previewLimits,
+          env,
+          urls: addresses,
+        }),
+        this.deps.timing(),
+        { execId: job.execId, cancelled: () => job.cancelled, reallocate },
+      );
+    };
+    this.jobs.set(projectId, job);
+    job.done = run()
+      .catch((error: unknown): ComposePreviewOutcome => {
+        if (what.kind === 'compose') throw error;
+        return { ok: false, error: (error as Error).message, logs: null };
+      })
       .then(async (outcome) => {
         if (!current()) return;
         if (outcome.ok) {
@@ -482,8 +771,9 @@ export class MainPreviews {
         }
         if (outcome.cancelled) return;
         // Take down what it left (a container that exited, a half-built project) and free its port.
-        await composeDown(project, env);
+        if (what.kind === 'compose') await composeDown(project, env);
         if (!current()) return;
+        void this.deps.links().release();
         patch({
           status: 'failed',
           error: refresh ? `the refresh after a merge failed: ${outcome.error}` : outcome.error,
@@ -501,12 +791,12 @@ export class MainPreviews {
         // A cancelled job's entry is the stop's to remove, once its down ran.
         if (this.jobs.get(projectId) === job && !job.cancelled) this.jobs.delete(projectId);
       });
-    this.jobs.set(projectId, job);
     // A start a stop gave up waiting for may still have created containers: take them down when it
     // settles, unless the project started another preview meanwhile (under its lock).
     void job.done
       .then(async () => {
-        if (!job.abandoned) return;
+        // A command closes its own terminal once it sees that it was cancelled.
+        if (!job.abandoned || what.kind === 'command') return;
         await this.lock.run(projectId, async () => {
           const gone = !this.hasProject(projectId) || this.deleting.has(projectId);
           if (!gone && this.generations.get(projectId) !== job.generation) return;
@@ -542,8 +832,10 @@ export class MainPreviews {
       }
       if (!settled) job.abandoned = true;
     }
+    const terminalId = this.read(projectId)?.terminalId;
+    if (terminalId) await closeTerminal(this.deps.ptyd, terminalId);
     const started = Boolean(state && state.status !== 'stopped');
-    if (started || volumes) {
+    if ((started && state?.kind !== 'command') || volumes) {
       const env = this.deps.docker.cliEnv();
       if (env.DOCKER_HOST) {
         const project = mainPreviewComposeProjectName(projectId);
@@ -573,6 +865,11 @@ export class MainPreviews {
   private async reconcileHeld(projectId: string): Promise<void> {
     if (!this.interrupted(projectId)) return;
     const state = this.read(projectId)!;
+    if (state.kind === 'command') {
+      if (state.terminalId) await closeTerminal(this.deps.ptyd, state.terminalId);
+      this.write(projectId, { ...state, status: 'failed', error: RESTARTED, logs: null });
+      return;
+    }
     const project = mainPreviewComposeProjectName(projectId);
     if (!this.deps.docker.host) {
       // No engine at all now: nothing of it can run.
@@ -610,7 +907,7 @@ export class MainPreviews {
     observed?: { gone: boolean | null; startKey: string },
   ): Promise<boolean> {
     const state = this.read(projectId);
-    if (state?.status !== 'running' || this.jobs.has(projectId)) return false;
+    if (state?.status !== 'running' || state.kind === 'command' || this.jobs.has(projectId)) return false;
     await this.deps.docker.ready();
     const env = this.deps.docker.cliEnv();
     if (!env.DOCKER_HOST) return false;
@@ -647,6 +944,25 @@ export class MainPreviews {
     return null;
   }
 
+  /**
+   * What main's preview runs. A plain command counts only for a project linked to another one of its
+   * group (or with `command`, for a preview that runs already); any other project keeps the static
+   * build of main. As for a run, the command stands in while the compose file is not there yet.
+   */
+  private target(projectId: string, command = false): Target | null {
+    const service = this.composeService(projectId);
+    const { path: main } = this.project(projectId);
+    const linked = command || this.deps.links().linked(projectId);
+    if (service && (!linked || existsSync(path.join(main, service.compose.file))))
+      return { kind: 'compose', service };
+    if (!linked) return null;
+    const services = loadApprovedWorktreeConfig(this.deps.db, projectId)?.config.services ?? [];
+    const own = services.find((s) => s.preview && s.command) ?? (service && services.find((s) => s.command));
+    const found = own?.command ?? detectPreviewCommand(main);
+    if (found) return { kind: 'command', command: found };
+    return service ? { kind: 'compose', service } : null;
+  }
+
   private composeService(projectId: string): WorktreeComposeService | null {
     const service = approvedPreviewService(this.deps.db, projectId);
     return service && isComposeService(service) ? service : null;
@@ -658,9 +974,9 @@ export class MainPreviews {
     return generation;
   }
 
-  private project(projectId: string): { id: string; path: string } {
+  private project(projectId: string): { id: string; path: string; slug: string } {
     const row = this.deps.db
-      .select({ id: projects.id, path: projects.path })
+      .select({ id: projects.id, path: projects.path, slug: projects.slug })
       .from(projects)
       .where(eq(projects.id, projectId))
       .get();
@@ -684,6 +1000,11 @@ export class MainPreviews {
     if (!this.hasProject(projectId)) return;
     writeProjectSettings(this.deps.db, projectId, { [MAIN_PREVIEW_KEY]: state });
   }
+}
+
+/** Whether it holds its port: starting or running. */
+function isUp(state: MainPreviewState | null): boolean {
+  return state?.status === 'starting' || state?.status === 'running';
 }
 
 /** What `compose ps` says counts as running: running, starting, or it could not tell. */

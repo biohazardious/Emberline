@@ -705,7 +705,7 @@ describe('after a core restart the engine is the truth (Review Focus 2)', () => 
     engine.upGate = null;
     const restarted = restartedService();
     const read = restarted.mainPreviews.underLock(p.id, () =>
-      restarted.mainPreviews.status(p.id, undefined, true),
+      restarted.mainPreviews.ownStatus(p.id, undefined, true),
     );
     let timer: NodeJS.Timeout | undefined;
     const outcome = await Promise.race([
@@ -1142,5 +1142,78 @@ describe('the demo target helpers shared by the demo routes and browser-url', ()
     writeFileSync(path.join(p.path, 'dist/index.html'), '<!doctype html><title>shared</title>');
     const served = await t.app.inject({ method: 'GET', url: url.slice('http://core:7420'.length) });
     expect(served.body).toContain('<title>shared</title>');
+  });
+});
+
+describe('with the projects of the group it uses', () => {
+  const link = async (user: { id: string }, used: { id: string }) => {
+    const group = (
+      await api('POST', '/api/project-groups', { name: 'Shop', projectIds: [user.id, used.id] })
+    ).json();
+    const patched = await t.app.inject({
+      method: 'PATCH',
+      url: `/api/project-groups/${group.id}/projects/${user.id}`,
+      payload: { uses: [used.id] },
+      headers: authHeaders(cookie),
+    });
+    expect(patched.statusCode).toBe(200);
+  };
+  const upEnv = (project: string) => engine.composeCalls('up', project).at(-1)?.env;
+
+  it('containers get the address of another container preview, also after a merge', async () => {
+    await start();
+    const [web, orders] = [await createProject('Web'), await createProject('Order API')];
+    await link(web, orders);
+    await runningMain(web.id);
+    const { port, usedBy } = await mainPreview(orders.id);
+    expect(usedBy).toEqual(['Web']);
+    const url = { EMBERLINE_URL_ORDER_API: `http://docker:${port}` };
+    expect(upEnv(mainPreviewComposeProjectName(web.id))).toMatchObject(url);
+    await t.runs.mainPreviews.refresh(web.id);
+    expect(engine.composeCalls('up', mainPreviewComposeProjectName(web.id))).toHaveLength(2);
+    expect(upEnv(mainPreviewComposeProjectName(web.id))).toMatchObject(url);
+
+    const run = await t.runs.enqueue({ projectId: web.id, prompt: 'x' });
+    await runningRunPreview(run);
+    expect((await mainPreview(orders.id)).usedBy).toEqual(['Web', 'Web']);
+    expect(engine.composeCalls('up', mainPreviewComposeProjectName(orders.id))).toHaveLength(1);
+    await stopMain(web.id);
+    await api('POST', `/api/runs/${run.id}/preview/stop`);
+    await waitMain(orders.id, 'stopped');
+  });
+
+  it('the engine off refuses the start before anything else starts', async () => {
+    await start();
+    engine.available = false;
+    const web = await createProject('Web');
+    const orders = await createProject('API', { yml: COMMAND_V1 });
+    await link(web, orders);
+    const run = await t.runs.enqueue({ projectId: web.id, prompt: 'x' });
+    expect((await api('POST', `/api/runs/${run.id}/preview/start`)).statusCode).toBe(409);
+    expect((await startMain(web.id)).statusCode).toBe(409);
+    expect((await mainPreview(orders.id)).status).toBe('stopped');
+  });
+
+  it('a container reaches a server in the runner by its name; a restart of core ends one that was starting', async () => {
+    await start('tcp://docker:2376', {
+      previewPorts: { runner: { first: 21_350, last: 21_360 }, docker: { first: 4325, last: 4349 } },
+    });
+    const web = await createProject('Web');
+    const orders = await createProject('API', { yml: COMMAND_V1 });
+    await link(web, orders);
+    // The fake curl answers for published ports only.
+    for (let port = 21_350; port <= 21_360; port++) engine.published.set(port, 'runner');
+    await runningMain(web.id);
+    const { port, kind, terminalId } = await mainPreview(orders.id);
+    expect(kind).toBe('command');
+    expect(upEnv(mainPreviewComposeProjectName(web.id))).toMatchObject({
+      EMBERLINE_URL_API: `http://runner:${port}`,
+    });
+    writeProjectSettings(t.db, orders.id, {
+      mainPreview: { ...stored(orders.id), status: 'starting' },
+    });
+    const restarted = new RunService(t.db, t.config, t.ptyd);
+    expect(await restarted.mainPreviews.ownStatus(orders.id)).toMatchObject({ status: 'failed' });
+    expect((await t.ptyd.get().list()).sessions.map((s) => s.id)).not.toContain(terminalId);
   });
 });

@@ -477,3 +477,19 @@ p.diff-pane {
 .pr-feedback-actions:empty {
   display: none;
 }
+
+.preview-together {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.preview-together input {
+  flex: none;
+}
+
+.preview-together span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

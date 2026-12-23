@@ -181,6 +181,34 @@
   padding: 8px 12px;
 }
 
+.container-preview-alone {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+.container-preview-uses {
+  padding: 8px 12px;
+}
+
+.container-preview-uses ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.container-preview-uses li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-height: 32px;
+}
+
+.container-preview-uses li > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .container-preview-empty {
   padding: 32px 12px;
   text-align: center;

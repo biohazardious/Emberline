@@ -1,8 +1,10 @@
 import type {
   ContainerPreviewOptionsResponse,
   MainPreviewStatus,
+  PreviewUse,
   Project,
   RunPreviewStatus,
+  StartPreviewBody,
   WorkspaceDemoTarget,
 } from '@emberline/protocol';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -15,8 +17,10 @@ import {
   OPEN_IN_NEW_TAB,
   choosePrimaryView,
   framingRefusedText,
+  canStartAlone,
   framingView,
   headerOpenShown,
+  leftOutText,
   recheckFraming,
   previewBadge,
   previewEmptyText,
@@ -142,7 +146,8 @@ export function PreviewAndBuildView({
             className={showStatic ? '' : 'active'}
             onClick={() => setShowStatic(false)}
           >
-            <Box className="icon" aria-hidden /> {t('Container preview')}
+            <Box className="icon" aria-hidden />{' '}
+            {poll.data.kind === 'compose' ? t('Container preview') : t('Dev server preview')}
           </button>
           <button
             type="button"
@@ -198,11 +203,13 @@ function ContainerPreview({
   const unavailable = 'unavailable' in status ? status.unavailable : undefined;
   const frameMode = status.url ? previewFrameMode(window.location.protocol, status.url) : null;
 
-  const act = async (action: 'start' | 'stop') => {
+  const usedBy = 'usedBy' in status ? status.usedBy : undefined;
+
+  const act = async (action: 'start' | 'stop', body: StartPreviewBody = {}) => {
     setBusy(true);
     setActionError(undefined);
     try {
-      await api<PreviewStatus>(`${path}/${action}`, 'POST', {});
+      await api<PreviewStatus>(`${path}/${action}`, 'POST', body);
     } catch (err) {
       setActionError(errorMessage(err));
     } finally {
@@ -292,9 +299,21 @@ function ContainerPreview({
           {problem.hint && <div className="container-preview-hint">{problem.hint}</div>}
           {status.logs && (
             <details>
-              <summary>{t('Container output (untrusted)')}</summary>
+              <summary>
+                {status.kind === 'compose' ? t('Container output (untrusted)') : t('Output (untrusted)')}
+              </summary>
               <pre className="mono container-preview-logs">{status.logs}</pre>
             </details>
+          )}
+          {canStartAlone(status) && (
+            <button
+              type="button"
+              className="btn btn-sm container-preview-alone"
+              disabled={busy}
+              onClick={() => void act('start', { alone: true })}
+            >
+              <Play className="icon" aria-hidden /> {t('Start without the other projects')}
+            </button>
           )}
         </div>
       )}
@@ -305,6 +324,12 @@ function ContainerPreview({
       )}
       {unavailable && status.status !== 'stopped' && (
         <p className="muted small container-preview-note">{unavailable}</p>
+      )}
+      {status.uses && <UsedProjects uses={status.uses} />}
+      {usedBy && active && (
+        <p className="muted small container-preview-note">
+          {t('Also runs for the previews of: {names}', { names: [...new Set(usedBy)].join(', ') })}
+        </p>
       )}
 
       {status.status === 'running' && status.url && frameMode && !frameMode.frame ? (
@@ -324,6 +349,14 @@ function ContainerPreview({
       ) : status.status === 'running' && status.url ? (
         <>
           {frameMode?.note && <p className="muted small container-preview-note">{frameMode.note}</p>}
+          {/* The frame has no origin of its own (sandbox.ts), so the app's requests are cross-origin. */}
+          {status.uses && (
+            <p className="muted small container-preview-note">
+              {t(
+                'To protect your session, an app shown here may not load data from its own server. If data is missing, open it in a new tab.',
+              )}
+            </p>
+          )}
           {framing === 'unknown' && (
             <p className="muted small container-preview-note">{FRAMING_UNKNOWN_NOTE}</p>
           )}
@@ -336,12 +369,50 @@ function ContainerPreview({
             // Cookies ignore ports: without this the preview's server (the agent's code) would get
             // Emberline's session cookie. Chromium honours it; other browsers ignore the attribute.
             {...CREDENTIALLESS}
-            title={t('Container preview - {label}', { label })}
+            title={
+              status.kind === 'compose'
+                ? t('Container preview - {label}', { label })
+                : t('Preview - {label}', { label })
+            }
           />
         </>
       ) : (
         <p className="muted small container-preview-empty">{previewEmptyText(status, label)}</p>
       )}
     </div>
+  );
+}
+
+/** The projects of the group the app uses: whether each runs from main, and how the app finds it. */
+function UsedProjects({ uses }: { uses: readonly PreviewUse[] }) {
+  return (
+    <section className="container-preview-uses" aria-label={t('Projects it uses')}>
+      <span className="muted small">{t('Projects it uses, from main:')}</span>
+      <ul>
+        {uses.map((use) => {
+          const badge = previewBadge({ ...use, port: null });
+          return (
+            <li key={use.projectId}>
+              <strong>{use.name}</strong>
+              {use.leftOut ? (
+                <span className="muted small">{leftOutText(use.leftOut)}</span>
+              ) : (
+                <span className={badge.className}>{badge.text}</span>
+              )}
+              {!use.leftOut && use.variable && (
+                <code className="mono muted small" title={t('The variable that holds its address')}>
+                  {use.variable}
+                </code>
+              )}
+              {use.url && (
+                <a href={use.url} target="_blank" rel="noreferrer" className="small">
+                  {t('Open')}
+                </a>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

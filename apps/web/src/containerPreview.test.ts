@@ -1,4 +1,9 @@
-import { type BrowserUrlResponse, isBrowserCheck, PLAYTEST_HELD_MESSAGE } from '@emberline/protocol';
+import {
+  type BrowserUrlResponse,
+  isBrowserCheck,
+  PLAYTEST_HELD_MESSAGE,
+  type PreviewUse,
+} from '@emberline/protocol';
 import { describe, expect, it } from 'vitest';
 import {
   FRAMING_UNKNOWN_NOTE,
@@ -6,6 +11,7 @@ import {
   LIVE_BROWSER_FOLLOWING_NOTE,
   OPEN_IN_NEW_TAB,
   type PreviewLike,
+  canStartAlone,
   choosePrimaryView,
   framingRefusedText,
   framingView,
@@ -33,6 +39,7 @@ import {
   browserStepText,
   screenshotPoint,
   shownPointer,
+  startsToo,
 } from './containerPreview';
 
 const main = { kind: 'main' as const, exists: true };
@@ -45,6 +52,15 @@ const preview = (over: Partial<PreviewLike> = {}): PreviewLike => ({
   error: null,
   command: null,
   detectedCommand: null,
+  ...over,
+});
+
+const use = (name: string, over: Partial<PreviewUse> = {}): PreviewUse => ({
+  projectId: name,
+  name,
+  status: 'stopped',
+  url: null,
+  variable: null,
   ...over,
 });
 
@@ -81,6 +97,15 @@ describe('primary view', () => {
     );
     expect(choosePrimaryView(run, preview({ kind: 'command', status: 'exited' }), false)).toBe('container');
     expect(choosePrimaryView(run, preview({ kind: 'command' }), true)).toBe('static');
+  });
+
+  it("offers to start a command preview that brings up other projects, and main's for them", () => {
+    const uses = [use('API', { leftOut: 'no_preview' })];
+    expect(choosePrimaryView(run, preview({ kind: 'command', uses }), false)).toBe('container');
+    expect(choosePrimaryView(main, preview({ kind: 'command' }), false)).toBe('container');
+    expect(choosePrimaryView({ ...run, exists: false }, preview({ kind: 'command', uses }), true)).toBe(
+      'static',
+    );
   });
 
   it('keeps a started run preview visible while the engine is away', () => {
@@ -159,6 +184,34 @@ describe('preview problem', () => {
 
   it('has a detail even without an error text', () => {
     expect(previewProblem(preview({ status: 'failed' }))?.detail).toBe('no reason was recorded');
+  });
+});
+
+describe('the projects a preview uses', () => {
+  const uses = [use('API', { status: 'failed' }), use('Docs', { leftOut: 'no_preview' })];
+
+  it('offers a start without them only when one of them is why it failed', () => {
+    expect(startsToo(preview({ uses })).map((u) => u.name)).toEqual(['API']);
+    expect(canStartAlone(preview({ status: 'failed', uses }))).toBe(true);
+    expect(canStartAlone(preview({ status: 'stopped', uses }))).toBe(false);
+    expect(canStartAlone(preview({ status: 'failed', uses: [use('API', { status: 'running' })] }))).toBe(
+      false,
+    );
+    expect(canStartAlone(preview({ status: 'failed', uses: uses.slice(1) }))).toBe(false);
+    expect(canStartAlone(preview({ status: 'failed' }))).toBe(false);
+  });
+
+  it('says what is going on, without a container where there is none', () => {
+    const command = (over: Partial<PreviewLike>) =>
+      preview({ kind: 'command', command: 'npm run dev', ...over });
+    expect(previewEmptyText(command({}), 'main')).toBe('Start runs npm run dev from main.');
+    expect(previewEmptyText(command({ status: 'starting', uses }), 'main')).toBe(
+      'Starting the projects it uses first; this can take a few minutes.',
+    );
+    expect(previewEmptyText(command({ status: 'starting' }), 'main')).toBe(
+      'Starting the server; the first start can take a few minutes.',
+    );
+    expect(previewProblem(command({ status: 'failed', error: 'x' }))?.title).toBe('The preview failed');
   });
 });
 
@@ -364,8 +417,7 @@ describe('runner browser URL', () => {
     const res = await resolveRunnerBrowserUrl(d.deps, { timeoutMs: 10_000, pollMs: 1_000 });
     expect(res).toEqual({
       url: null,
-      message:
-        'The container preview could not start: enable the Docker engine. There is nothing else to open yet.',
+      message: 'The preview could not start: enable the Docker engine. There is nothing else to open yet.',
       problem: true,
     });
   });

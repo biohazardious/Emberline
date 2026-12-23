@@ -2,6 +2,7 @@ import {
   GROUP_CONTRACT_MAX,
   GROUP_ROLE_MAX,
   isContractFile,
+  previewUrlVariables,
   type Project,
   type ProjectGroup,
   type ProjectGroupMember,
@@ -33,6 +34,11 @@ export function GroupProjectDialog({
   const [uses, setUses] = useState(() => new Set(member.uses));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+
+  const names = new Map([project, ...others].map((p) => [p.id, p.name]));
+  const variables = previewUrlVariables(
+    group.projects.map(({ projectId }) => ({ projectId, name: names.get(projectId) ?? '' })),
+  );
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -103,13 +109,21 @@ export function GroupProjectDialog({
                         setUses(next);
                       }}
                     />
-                    <span className="group-pick-name">{p.name}</span>
+                    <span className="group-pick-name">
+                      {p.name}
+                      {uses.has(p.id) && (
+                        <code className="mono muted small group-pick-variable">{variables.get(p.id)}</code>
+                      )}
+                    </span>
                   </label>
                 </li>
               ))}
             </ul>
             <span className="muted small">
-              {t('Its tasks are told what those projects finished lately.')}
+              {t('Its tasks are told what those projects finished lately.')}{' '}
+              {t(
+                'Its previews start them too, from main, and give the app their addresses in the variables shown.',
+              )}
             </span>
           </fieldset>
         )}

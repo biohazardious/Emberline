@@ -164,7 +164,7 @@ export function LiveBrowserStudio({
     if (container && first?.status !== 'running') {
       setBanner({
         kind: 'info',
-        text: t('Starting the container preview; the browser opens it once it answers…'),
+        text: t('Starting the preview; the browser opens it once it answers…'),
       });
     }
     const res = await resolveRunnerBrowserUrl({

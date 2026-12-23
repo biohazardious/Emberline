@@ -153,6 +153,7 @@ describe('what a task is told about its group', () => {
     expect(at('Prices are in cents.')).toBeLessThan(at('- Backend: The API.'));
     expect(text).toContain(`Folder: \`${backend.path}\``);
     expect(text).toContain('`docs/openapi.yaml`');
+    expect(text).toContain('Address: `$EMBERLINE_URL_BACKEND`.');
     expect(text).toContain('Orders endpoint: Added POST /orders\n    Handoff: Send cents');
     expect(at('Handoff: Send cents')).toBeLessThan(at('- Landing: The public page.'));
     // Not used, so only that it exists.

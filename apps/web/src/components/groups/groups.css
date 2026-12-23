@@ -57,6 +57,10 @@
   overflow-wrap: anywhere;
 }
 
+.group-pick-variable {
+  display: block;
+}
+
 .group-pick:has(input:disabled) .group-pick-name {
   color: var(--muted);
 }

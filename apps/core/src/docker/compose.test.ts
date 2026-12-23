@@ -190,6 +190,18 @@ describe('composeOverrideYaml', () => {
       ].join('\n'),
     );
   });
+  it('gives every service the addresses of the projects it uses', () => {
+    const yaml = composeOverrideYaml({
+      service: 'web',
+      port: 80,
+      hostPort: 4331,
+      services: ['db', 'web'],
+      limits,
+      urls: { EMBERLINE_URL_API: 'http://runner:4300' },
+    });
+    const environment = '    environment:\n      EMBERLINE_URL_API: "http://runner:4300"\n';
+    expect(yaml.split(environment)).toHaveLength(3);
+  });
   it('always names the preview service, even if the list missed it', () => {
     expect(
       composeOverrideYaml({ service: 'web', port: 8080, hostPort: 4325, services: [], limits }),

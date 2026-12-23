@@ -130,6 +130,7 @@ import {
   type OwnershipRun,
   resolveDockerOwner,
 } from '../docker/inventory.js';
+import { LinkedPreviews } from './linked-previews.js';
 import { composeEngineOffMessage, composePreviewLabel, MainPreviews } from './main-preview.js';
 import { previewUrl } from './preview-url.js';
 import { type AttentionFacts, attachAttention, loadAttentionFacts } from './attention.js';
@@ -362,6 +363,8 @@ export interface RunOrigin {
 const SUBMIT_DELAY_MS = 150;
 
 const RECONCILE_INTERVAL_MS = 3_000;
+/** How often previews that ran for others are checked for whether one still needs them. */
+const LINKED_RELEASE_INTERVAL_MS = 30_000;
 const AUTO_GC_INTERVAL_MS = 60_000;
 const EVENT_PRUNE_INTERVAL_MS = 5 * 60_000;
 /** Newest `run_events` rows kept per run; older ones are pruned (R11). */
@@ -455,6 +458,19 @@ interface PreviewPayload {
   /** Why this is not the configured preview (a missing compose file). */
   note?: string;
 }
+
+/** A run preview's start while the projects it uses come up; the preview itself starts after them. */
+interface LinkJob {
+  cancelled: boolean;
+  kind: PreviewKind;
+  command: string;
+  done: Promise<void>;
+}
+
+/** What {@link RunService.previewToStart} found for a run. */
+type PreviewToStart =
+  | { kind: 'compose'; service: WorktreeComposeService; label: string }
+  | { kind: 'command'; command: string; note?: string };
 
 /** A compose preview's background start (`up` and the readiness checks). */
 interface ComposeJob {
@@ -765,6 +781,10 @@ export class RunService extends EventEmitter<RunServiceEvents> {
   private readonly agentPreviewStarts = new Map<string, number>();
   /** The container previews of projects' main workspaces; they share the preview port allocator. */
   readonly mainPreviews: MainPreviews;
+  private readonly linkedPreviews: LinkedPreviews;
+  /** Run previews that wait for the projects they use, by run id. */
+  private readonly linkJobs = new Map<string, LinkJob>();
+  private linkedTimer?: NodeJS.Timeout;
   /** Framing probes of the running previews (main and runs), one per start. */
   readonly framing = new PreviewFramingCache();
   /** Emberline's git with a forge account: the runner's git talks to it, core adds the credential. */
@@ -810,9 +830,20 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       docker: this.docker,
       envForMain: (projectId) => this.dockerEnvForMain(projectId),
       withPorts: (fn) => this.previewPortLock.run('ports', fn),
-      allocatePort: (projectId, exclude) => this.allocateMainPreviewPort(projectId, exclude),
+      allocatePort: (projectId, kind, exclude) => this.allocateMainPreviewPort(projectId, kind, exclude),
+      ptyd,
+      links: () => this.linkedPreviews,
       timing: () => this.composePreviewTiming,
       framing: this.framing,
+      log: () => this.log,
+    });
+    this.linkedPreviews = new LinkedPreviews({
+      db,
+      main: this.mainPreviews,
+      engineHost: () => engineHostName(config.dockerHost ?? ''),
+      runStatus: async (id) => (this.hasRun(id) ? this.ownPreviewStatus(id) : null),
+      answers: (kind) =>
+        kind === 'compose' ? this.docker.status.available : this.ptyd.status === 'connected',
       log: () => this.log,
     });
     this.outputs = new BuildOutputArchive(db, config, {
@@ -838,6 +869,9 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     // and those stored running whose containers vanished (an engine reset): down and failed, port free.
     // A pass the engine was down for is left alone, so it runs again whenever the engine turns available.
     void this.mainPreviews.reconcileInterrupted().catch(() => undefined);
+    // A preview can also end by itself, or with its run: what it used stops soon after.
+    this.linkedTimer = setInterval(() => void this.previewsReleased(), LINKED_RELEASE_INTERVAL_MS);
+    this.linkedTimer.unref();
     this.offDockerChange ??= this.docker.addChangeListener((status) => {
       if (status.available) void this.mainPreviews.reconcileInterrupted().catch(() => undefined);
     });
@@ -854,6 +888,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     this.offDockerChange?.();
     this.offDockerChange = undefined;
     clearInterval(this.timer);
+    clearInterval(this.linkedTimer);
     clearTimeout(this.dockerGcFirst);
     clearInterval(this.dockerGcTimer);
   }
@@ -2663,7 +2698,12 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       {
         status: () => this.previewStatus(row.id),
         start: () => this.startPreview(row.id, {}, undefined, 'hook'),
-        pendingStart: () => this.composeJobs.get(row.id)?.done,
+        pendingStart: () => {
+          const linking = this.linkJobs.get(row.id);
+          return linking
+            ? linking.done.then(() => this.composeJobs.get(row.id)?.done)
+            : this.composeJobs.get(row.id)?.done;
+        },
         nothingToPreview: () =>
           approvedPreviewService(this.db, row.projectId) ||
           this.detectPreviewCommand(row.projectId, row.worktreePath)
@@ -3777,6 +3817,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
             .catch(() => undefined);
         }
       }
+      // Main's preview by a command needs no engine to go.
+      await this.mainPreviews.stopCommand(projectId).catch(() => undefined);
       // Then every compose project the project's runs and its main workspace had.
       if (!this.docker.host) {
         composeDownDone = true;
@@ -3834,7 +3876,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     exclude: ReadonlySet<number> = new Set(),
   ): Promise<number> {
     const taken = this.activeComposePreviewPorts(runId);
-    // Main previews hold ports of the docker range too.
+    // Main previews hold ports too.
     for (const port of this.mainPreviews.reservedPorts()) taken.add(port);
     for (const port of exclude) taken.add(port);
     if (kind === 'command') {
@@ -3847,12 +3889,21 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     return this.freePreviewPort(runId, kind, taken);
   }
 
-  /** The same for a project's main preview (docker range), around every run's compose preview and the other main previews. */
-  private async allocateMainPreviewPort(projectId: string, exclude: ReadonlySet<number>): Promise<number> {
+  /** The same for a project's main preview, around every run's preview and the other main previews. */
+  private async allocateMainPreviewPort(
+    projectId: string,
+    kind: PreviewKind,
+    exclude: ReadonlySet<number>,
+  ): Promise<number> {
     const taken = this.activeComposePreviewPorts(null);
     for (const port of this.mainPreviews.reservedPorts(projectId)) taken.add(port);
     for (const port of exclude) taken.add(port);
-    return this.freePreviewPort(`main:${projectId}`, 'compose', taken);
+    if (kind === 'command') {
+      const { sessions } = await this.ptyd.get().list();
+      for (const s of sessions)
+        if (s.status === 'running' && s.meta.previewPort) taken.add(Number(s.meta.previewPort));
+    }
+    return this.freePreviewPort(`main:${projectId}`, kind, taken);
   }
 
   /** The first port of the kind's range from `key`'s stable start that is not `taken`; 409 when none is. */
@@ -3930,6 +3981,13 @@ export class RunService extends EventEmitter<RunServiceEvents> {
    * URL uses it unless EMBERLINE_PREVIEW_HOST is set.
    */
   async previewStatus(id: string, requestHost?: string): Promise<RunPreviewStatus> {
+    const own = await this.ownPreviewStatus(id, requestHost);
+    const uses = await this.linkedPreviews.uses(this.row(id).projectId, `run:${id}`, requestHost);
+    return uses.length > 0 ? { ...own, uses } : own;
+  }
+
+  /** {@link previewStatus} without the projects it uses. */
+  private async ownPreviewStatus(id: string, requestHost?: string): Promise<RunPreviewStatus> {
     const row = this.row(id);
     const service = approvedPreviewService(this.db, row.projectId);
     const detectedCommand = this.detectPreviewCommand(row.projectId, row.worktreePath);
@@ -3948,6 +4006,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       error: null,
       logs: null,
     };
+    const linking = this.linkJobs.get(id);
+    if (linking) return { ...idle, status: 'starting', kind: linking.kind, command: linking.command };
     if (
       !lastPreview ||
       lastPreview.type === 'preview_stopped' ||
@@ -3962,12 +4022,13 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const url = port ? previewUrl(port, requestHost) : typeof p.url === 'string' ? p.url : null;
     const command = typeof p.command === 'string' ? p.command : null;
 
-    if (p.kind === 'compose') {
-      const base: RunPreviewStatus = { ...idle, kind: 'compose', command, port, url };
-      // Outcomes of this start only: events newer than it, newest first.
-      const outcome = events
-        .slice(0, lastIndex)
-        .find((e) => e.type === 'preview_ready' || e.type === 'preview_failed');
+    // Outcomes of this start only: events newer than it, newest first.
+    const outcome = events
+      .slice(0, lastIndex)
+      .find((e) => e.type === 'preview_ready' || e.type === 'preview_failed');
+    // A command preview fails only before it has a terminal: a project it uses did not start.
+    if (p.kind === 'compose' || outcome?.type === 'preview_failed') {
+      const base: RunPreviewStatus = { ...idle, kind: p.kind ?? 'command', command, port, url };
       if (outcome?.type === 'preview_failed') {
         const f = (outcome.payload ?? {}) as { error?: string; logs?: string | null; downOk?: boolean };
         return {
@@ -4071,79 +4132,147 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         throw conflict("this run's worktree is being removed; it cannot start a preview");
       const generation = (this.previewGenerations.get(id) ?? 0) + 1;
       this.previewGenerations.set(id, generation);
-      const service = approvedPreviewService(this.db, row.projectId);
-      let fallback: { command: string; note: string } | undefined;
-      if (service && isComposeService(service)) {
-        if (existsSync(path.join(row.worktreePath, service.compose.file))) {
-          return this.startComposePreview(row, service, generation, requestHost, source);
-        }
-        // A wizard project before its Deploy ticket added the compose file: preview the dev command.
-        const instead = loadApprovedWorktreeConfig(this.db, row.projectId)?.config.services.find(
-          (s) => s.command !== undefined,
-        );
-        const command = instead?.command ?? detectPreviewCommand(row.worktreePath);
-        if (!command) {
-          throw conflict(
-            `${service.compose.file} not found in this worktree, and there is no command to preview instead`,
-          );
-        }
-        fallback = {
-          command,
-          note: `${service.compose.file} not found yet — previewing ${instead?.name ?? 'the detected dev command'}`,
-        };
-      }
-
-      // Stop any existing preview first (a terminal, or a compose project from an earlier approval).
+      const what = this.previewToStart(row, body);
+      // Before anything stops or starts: without the engine the preview that runs stays.
+      if (what.kind === 'compose') await this.assertPreviewEngine(what.service);
+      if (!body.alone && this.linkedPreviews.needsOthers(row.projectId))
+        return this.startAfterOthers(row, body, what, generation, requestHost, source);
+      await this.linkedPreviews.drop(`run:${id}`);
       await this.stopRunningPreview(row);
-
-      const detectedCommand = this.detectPreviewCommand(row.projectId, row.worktreePath);
-      const command = fallback?.command ?? (body.command?.trim() || detectedCommand || 'npm run dev');
-      const { session, port } = await this.previewPortLock.run('ports', async () => {
-        const port = body.port ?? (await this.allocatePreviewPort(id, 'command'));
-        const session = await this.ptyd.get().spawn({
-          file: 'sh',
-          args: ['-c', command],
-          cwd: row.worktreePath,
-          env: {
-            PORT: String(port),
-            HOST: '0.0.0.0',
-          },
-          meta: {
-            kind: 'shell',
-            runId: row.id,
-            projectId: row.projectId,
-            previewPort: String(port),
-            title: `Preview :${port} · ${row.branch ?? row.id.slice(0, 8)}`,
-          },
-        });
-        this.record(id, {
-          source,
-          type: 'preview_started',
-          payload: {
-            kind: 'command',
-            terminalId: session.id,
-            command,
-            port,
-            ...(fallback ? { note: fallback.note } : {}),
-          },
-        });
-        return { session, port };
-      });
-
-      return {
-        runId: id,
-        status: 'running',
-        kind: 'command',
-        terminalId: session.id,
-        command,
-        port,
-        url: previewUrl(port, requestHost),
-        detectedCommand,
-        error: null,
-        logs: null,
-        ...(fallback ? { note: fallback.note } : {}),
-      } satisfies RunPreviewStatus;
+      return this.startPreviewHeld(row, body, what, generation, requestHost, source, {});
     });
+  }
+
+  /** What the run's preview runs: the approved service, or the command that stands in for it. */
+  private previewToStart(row: RunRow, body: StartPreviewBody): PreviewToStart {
+    const service = approvedPreviewService(this.db, row.projectId);
+    if (service && isComposeService(service)) {
+      if (existsSync(path.join(row.worktreePath, service.compose.file)))
+        return { kind: 'compose', service, label: composePreviewLabel(service) };
+      // A wizard project before its Deploy ticket added the compose file: preview the dev command.
+      const instead = loadApprovedWorktreeConfig(this.db, row.projectId)?.config.services.find(
+        (s) => s.command !== undefined,
+      );
+      const command = instead?.command ?? detectPreviewCommand(row.worktreePath);
+      if (!command) {
+        throw conflict(
+          `${service.compose.file} not found in this worktree, and there is no command to preview instead`,
+        );
+      }
+      return {
+        kind: 'command',
+        command,
+        note: `${service.compose.file} not found yet — previewing ${instead?.name ?? 'the detected dev command'}`,
+      };
+    }
+    const detected = this.detectPreviewCommand(row.projectId, row.worktreePath);
+    return { kind: 'command', command: body.command?.trim() || detected || 'npm run dev' };
+  }
+
+  /**
+   * Brings up the projects this one uses in the background, then starts the run's preview with their
+   * addresses. The status says `starting` meanwhile; one that does not come up fails the start.
+   * Callers hold `previewRunLock` for the run.
+   */
+  private async startAfterOthers(
+    row: RunRow,
+    body: StartPreviewBody,
+    what: PreviewToStart,
+    generation: number,
+    requestHost: string | undefined,
+    source: EventSource,
+  ): Promise<RunPreviewStatus> {
+    const { id, projectId } = row;
+    await this.stopRunningPreview(row);
+    const command = what.kind === 'compose' ? what.label : what.command;
+    const job: LinkJob = { cancelled: false, kind: what.kind, command, done: Promise.resolve() };
+    this.linkJobs.set(id, job);
+    const current = () => !job.cancelled && this.linkJobs.get(id) === job && this.hasRun(id);
+    const fail = (error: string, logs: string | null) => {
+      this.record(id, { source, type: 'preview_started', payload: { kind: what.kind, command } });
+      this.record(id, { source: 'system', type: 'preview_failed', payload: { error, logs } });
+    };
+    const run = async () => {
+      const others = await this.linkedPreviews.bring(projectId, `run:${id}`, what.kind, () => !current());
+      await this.previewRunLock.run(id, async () => {
+        if (!current()) return;
+        if (!others.ok) return fail(others.error, others.logs);
+        if (this.teardowns.removing(id, row.worktreePath) || !existsSync(row.worktreePath))
+          return fail("this run's worktree is gone", null);
+        await this.startPreviewHeld(row, body, what, generation, requestHost, source, others.urls);
+      });
+    };
+    job.done = run()
+      .catch((error: unknown) => {
+        if (current()) fail((error as Error).message, null);
+      })
+      .finally(() => {
+        if (this.linkJobs.get(id) === job) this.linkJobs.delete(id);
+        void this.linkedPreviews.release();
+      });
+    return this.previewStatus(id, requestHost);
+  }
+
+  /** Starts it; what ran before is stopped. `urls`: the addresses of the projects it uses. */
+  private async startPreviewHeld(
+    row: RunRow,
+    body: StartPreviewBody,
+    what: PreviewToStart,
+    generation: number,
+    requestHost: string | undefined,
+    source: EventSource,
+    urls: Record<string, string>,
+  ): Promise<RunPreviewStatus> {
+    const { id } = row;
+    if (what.kind === 'compose')
+      return this.startComposePreview(row, what.service, generation, requestHost, source, urls);
+    const { command, note } = what;
+    const { session, port } = await this.previewPortLock.run('ports', async () => {
+      const port = body.port ?? (await this.allocatePreviewPort(id, 'command'));
+      const session = await this.ptyd.get().spawn({
+        file: 'sh',
+        args: ['-c', command],
+        cwd: row.worktreePath,
+        env: {
+          ...urls,
+          PORT: String(port),
+          HOST: '0.0.0.0',
+        },
+        meta: {
+          kind: 'shell',
+          runId: row.id,
+          projectId: row.projectId,
+          previewPort: String(port),
+          title: `Preview :${port} · ${row.branch ?? row.id.slice(0, 8)}`,
+        },
+      });
+      this.record(id, {
+        source,
+        type: 'preview_started',
+        payload: { kind: 'command', terminalId: session.id, command, port, ...(note ? { note } : {}) },
+      });
+      return { session, port };
+    });
+
+    return {
+      runId: id,
+      status: 'running',
+      kind: 'command',
+      terminalId: session.id,
+      command,
+      port,
+      url: previewUrl(port, requestHost),
+      detectedCommand: this.detectPreviewCommand(row.projectId, row.worktreePath),
+      error: null,
+      logs: null,
+      ...(note ? { note } : {}),
+    };
+  }
+
+  private async assertPreviewEngine(service: WorktreeComposeService): Promise<void> {
+    await this.docker.ready();
+    if (!this.docker.status.available || !this.config.dockerHost)
+      throw conflict(composeEngineOffMessage(service.name, this.docker.status));
   }
 
   /**
@@ -4158,12 +4287,9 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     generation: number,
     requestHost?: string,
     source: EventSource = 'user',
+    urls: Record<string, string> = {},
   ): Promise<RunPreviewStatus> {
-    await this.docker.ready();
-    if (!this.docker.status.available || !this.config.dockerHost) {
-      throw conflict(composeEngineOffMessage(service.name, this.docker.status));
-    }
-    await this.stopRunningPreview(row);
+    await this.assertPreviewEngine(service);
     const env = await this.dockerEnvFor(row);
     const project = previewComposeProjectName(row.id);
     const command = composePreviewLabel(service);
@@ -4202,8 +4328,9 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       service: service.compose.service,
       containerPort: service.compose.port,
       hostPort,
-      engineHost: engineHostName(this.config.dockerHost),
+      engineHost: engineHostName(this.config.dockerHost ?? ''),
       env,
+      urls,
       limits: this.config.previewLimits,
     };
     const current = () => !job.cancelled && this.composeJobs.get(row.id) === job && this.hasRun(row.id);
@@ -4277,6 +4404,11 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     };
   }
 
+  /** Stops the previews that ran only for others which have ended; resolves when that is done. */
+  previewsReleased(): Promise<void> {
+    return this.linkedPreviews.release();
+  }
+
   private hasRun(id: string): boolean {
     return Boolean(this.db.select({ id: runs.id }).from(runs).where(eq(runs.id, id)).get());
   }
@@ -4292,7 +4424,12 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     row: RunRow,
     { volumes = false, onDown, skipDown = false }: StopPreviewOptions = {},
   ): Promise<RunPreviewStatus> {
-    const current = await this.previewStatus(row.id);
+    const linking = this.linkJobs.get(row.id);
+    if (linking) {
+      linking.cancelled = true;
+      this.linkJobs.delete(row.id);
+    }
+    const current = await this.ownPreviewStatus(row.id);
     if (current.terminalId) {
       await this.ptyd
         .get()
@@ -4372,6 +4509,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       type: 'preview_stopped',
       payload: { terminalId: current.terminalId },
     });
+    void this.linkedPreviews.release();
     return { ...(await this.previewStatus(row.id, requestHost)), detectedCommand: current.detectedCommand };
   }
 
@@ -4429,7 +4567,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       );
     }
     const main = await this.mainPreviews.status(projectId, requestHost);
-    if (!main.unavailable || main.status !== 'stopped') {
+    if (main.kind === 'compose' && (!main.unavailable || main.status !== 'stopped')) {
       environments.push(
         toComposeEnvironment(main, {
           runId: null,

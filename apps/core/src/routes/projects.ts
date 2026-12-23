@@ -49,6 +49,7 @@ import {
   StartCheckQuery,
   type FactorySettings,
   type MainPreviewStatus,
+  StartMainPreviewBody,
   type Project,
   type ProjectAppType,
   ProjectPreviewBody,
@@ -1108,7 +1109,10 @@ export function registerProjectRoutes(
 
   app.post<{ Params: { id: string } }>(
     '/api/projects/:id/preview/start',
-    async (request): Promise<MainPreviewStatus> => runs.mainPreviews.start(request.params.id, request.host),
+    async (request): Promise<MainPreviewStatus> => {
+      const { alone } = StartMainPreviewBody.parse(request.body ?? {});
+      return runs.mainPreviews.start(request.params.id, request.host, alone);
+    },
   );
 
   app.post<{ Params: { id: string } }>(

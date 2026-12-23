@@ -5,9 +5,11 @@
 import {
   BROWSER_CHECK_TITLE,
   PLAYTEST_HELD_MESSAGE,
+  PREVIEW_USES_MAX,
   type BrowserAgentAction,
   type BrowserUrlResponse,
   type BrowserViewportSnapshot,
+  type PreviewUse,
   type RunPreviewStatus,
   type WorkspaceDemoTarget,
 } from '@emberline/protocol';
@@ -16,14 +18,14 @@ import { t, tServer } from './i18n';
 /** The fields of a run's or main's preview status these helpers read (`unavailable`: main only). */
 export type PreviewLike = Pick<
   RunPreviewStatus,
-  'status' | 'kind' | 'port' | 'url' | 'error' | 'command' | 'detectedCommand' | 'framing'
+  'status' | 'kind' | 'port' | 'url' | 'error' | 'command' | 'detectedCommand' | 'framing' | 'uses'
 > & {
   unavailable?: string;
 };
 
 /**
- * How long Live Browser waits for a container preview to answer before it opens the static build:
- * the readiness timeout of a compose preview (120 s) plus a little.
+ * How long Live Browser waits for a preview to answer before it opens the static build: the
+ * readiness timeout of a preview (120 s) plus a little, for it and for each project it starts first.
  */
 export const PREVIEW_WAIT_MS = 125_000;
 export const PREVIEW_POLL_MS = 2_000;
@@ -36,7 +38,8 @@ const REFRESH_FAILED = 'the refresh after a merge failed: ';
  * compose service and the Docker engine can run it (main: core reports no `unavailable` reason;
  * a run: a compose preview, the engine and its worktree), else the static build. A preview that was
  * started (also a command preview, the fallback) stays the primary view, so its state and Stop stay
- * in reach. Null until the status answered.
+ * in reach. So does a command preview that brings up other projects, or that runs for them (main
+ * has one only then): a static build shows nothing of them. Null until the status answered.
  */
 export function choosePrimaryView(
   target: Pick<WorkspaceDemoTarget, 'kind' | 'exists'>,
@@ -46,13 +49,36 @@ export function choosePrimaryView(
   if (!preview) return null;
   // A started preview (a command preview too: the fallback) stays in view with its state and Stop.
   if (preview.status !== 'stopped') return 'container';
-  if (preview.kind !== 'compose') return 'static';
   if (target.kind === 'main') return preview.unavailable ? 'static' : 'container';
-  return engineAvailable && target.exists ? 'container' : 'static';
+  if (!target.exists) return 'static';
+  if (preview.kind !== 'compose') return preview.uses?.length ? 'container' : 'static';
+  return engineAvailable ? 'container' : 'static';
+}
+
+/** The projects a start brings up too, before the preview itself. */
+export function startsToo(p: Pick<PreviewLike, 'uses'> | null | undefined): PreviewUse[] {
+  return p?.uses?.filter((u) => !u.leftOut) ?? [];
+}
+
+/** The preview failed while a project it uses does not run: it may start without them. */
+export function canStartAlone(p: PreviewLike): boolean {
+  return p.status === 'failed' && startsToo(p).some((u) => u.status !== 'running');
+}
+
+/** Why a start leaves a project out. */
+export function leftOutText(reason: NonNullable<PreviewUse['leftOut']>): string {
+  switch (reason) {
+    case 'no_preview':
+      return t('Not started: its main has nothing to preview.');
+    case 'local_only':
+      return t('Not started: it allows only local models, and this project does not.');
+    case 'limit':
+      return t('Not started: one start brings up at most {max} projects.', { max: PREVIEW_USES_MAX });
+  }
 }
 
 /** The preview's state as a badge. */
-export function previewBadge(p: PreviewLike): { text: string; className: string } {
+export function previewBadge(p: Pick<PreviewLike, 'status' | 'port'>): { text: string; className: string } {
   switch (p.status) {
     case 'running':
       return {
@@ -81,7 +107,12 @@ export function previewProblem(
   const error = p.error?.trim() || t('no reason was recorded');
   const refreshFailed = error.startsWith(REFRESH_FAILED);
   return {
-    title: t('The container preview {status}', { status: p.status }),
+    title:
+      p.kind === 'compose'
+        ? t('The container preview {status}', { status: p.status })
+        : p.status === 'failed'
+          ? t('The preview failed')
+          : t('The preview ended'),
     detail: tServer(refreshFailed ? error.slice(REFRESH_FAILED.length) : error),
     hint: refreshFailed ? t('the refresh after the last merge failed — Start to retry') : null,
   };
@@ -91,6 +122,9 @@ export function previewProblem(
 export function previewEmptyText(p: PreviewLike, label: string): string {
   switch (p.status) {
     case 'starting':
+      if (startsToo(p).some((u) => u.status !== 'running'))
+        return t('Starting the projects it uses first; this can take a few minutes.');
+      if (p.kind === 'command') return t('Starting the server; the first start can take a few minutes.');
       return t('Building and starting the container; the first start can take a few minutes.');
     case 'running':
       return t('The preview runs but has no address yet.');
@@ -98,7 +132,12 @@ export function previewEmptyText(p: PreviewLike, label: string): string {
     case 'exited':
       return t('Nothing is serving. Start to try again.');
     default: {
-      const what = p.command ?? p.detectedCommand ?? t('the compose preview service');
+      const command = p.command ?? p.detectedCommand;
+      if (p.kind === 'command')
+        return command
+          ? t('Start runs {what} from {label}.', { what: command, label })
+          : t('Start runs the dev server from {label}.', { label });
+      const what = command ?? t('the compose preview service');
       return t('Start runs {what} from {label} in the Docker engine.', { what, label });
     }
   }
@@ -218,7 +257,8 @@ export interface RunnerBrowserUrl {
 
 /**
  * Where Live Browser navigates the runner's browser for a target. With a container preview it
- * starts the preview when it is not running, waits for it (up to `timeoutMs`), then asks core for
+ * starts the preview when it is not running, waits for it (up to `timeoutMs`, and as long again for
+ * each project it starts first), then asks core for
  * the runner-side URL; without one it builds the static demo first, as Open Live Demo always did.
  */
 export async function resolveRunnerBrowserUrl(
@@ -232,7 +272,7 @@ export async function resolveRunnerBrowserUrl(
     try {
       let status = await deps.status();
       if (status.status !== 'running' && status.status !== 'starting') status = await deps.start();
-      const deadline = deps.now() + opts.timeoutMs;
+      const deadline = deps.now() + opts.timeoutMs * (1 + startsToo(status).length);
       while (status.status === 'starting' && deps.now() < deadline) {
         await deps.sleep(Math.min(opts.pollMs, Math.max(0, deadline - deps.now())));
         status = await deps.status();
@@ -240,7 +280,7 @@ export async function resolveRunnerBrowserUrl(
       const problem = previewProblem(status);
       if (problem) previewError = `${problem.title}: ${problem.detail}`;
     } catch (err) {
-      previewError = t('The container preview could not start: {describe}', { describe: describe(err) });
+      previewError = t('The preview could not start: {describe}', { describe: describe(err) });
     }
   } else {
     await deps.buildStatic().catch(() => undefined);
@@ -255,7 +295,7 @@ export async function resolveRunnerBrowserUrl(
         });
     return { url: null, message, problem: true };
   }
-  if (previewError && res.kind !== 'compose') {
+  if (previewError && res.kind === 'static') {
     return {
       url: res.url,
       message: t('{previewError}. Opening the static build instead.', { previewError }),

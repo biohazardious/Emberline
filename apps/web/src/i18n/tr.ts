@@ -315,8 +315,8 @@ const tr: Catalog = {
   Import: 'İçe aktar',
   Sync: 'Eşitle',
   Language: 'Dil',
-  'Starting the container preview; the browser opens it once it answers…':
-    'Konteyner önizlemesi başlatılıyor; yanıt verince tarayıcı onu açacak…',
+  'Starting the preview; the browser opens it once it answers…':
+    'Önizleme başlatılıyor; yanıt verince tarayıcı onu açar…',
   'the active page': 'etkin sayfa',
   Table: 'Tablo',
   Before: 'Önce',
@@ -2463,6 +2463,30 @@ const tr: Catalog = {
     "son birleştirmeden sonraki yenileme başarısız oldu — yeniden denemek için Başlat'a basın",
   'Building and starting the container; the first start can take a few minutes.':
     'Konteyner derlenip başlatılıyor; ilk başlatma birkaç dakika sürebilir.',
+  'Starting the projects it uses first; this can take a few minutes.':
+    'Önce kullandığı projeler başlatılıyor; bu birkaç dakika sürebilir.',
+  'Starting the server; the first start can take a few minutes.':
+    'Sunucu başlatılıyor; ilk başlatma birkaç dakika sürebilir.',
+  'Start runs {what} from {label}.': 'Başlat, {label} kaynağından {what} çalıştırır.',
+  'Start runs the dev server from {label}.': 'Başlat, {label} kaynağından geliştirme sunucusunu çalıştırır.',
+  'The preview failed': 'Önizleme başarısız oldu',
+  'The preview ended': 'Önizleme sona erdi',
+  'Output (untrusted)': 'Çıktı (güvenilmez)',
+  'Start without the other projects': 'Diğer projeler olmadan başlat',
+  'Projects it uses, from main:': "Kullandığı projeler, main'den:",
+  'The variable that holds its address': 'Adresini tutan değişken',
+  'Also runs for the previews of: {names}': 'Şu önizlemeler için de çalışıyor: {names}',
+  'Preview - {label}': 'Önizleme - {label}',
+  'To protect your session, an app shown here may not load data from its own server. If data is missing, open it in a new tab.':
+    'Oturumunuzu korumak için burada gösterilen bir uygulama kendi sunucusundan veri yükleyemeyebilir. Veri eksikse yeni sekmede açın.',
+  'Also start the projects it uses, from main: {names}': "Kullandığı projeleri de main'den başlat: {names}",
+  'Its previews start them too, from main, and give the app their addresses in the variables shown.':
+    "Önizlemeleri onları da main'den başlatır ve adreslerini uygulamaya gösterilen değişkenlerle verir.",
+  'Not started: its main has nothing to preview.': "Başlatılmaz: main'inde önizlenecek bir şey yok.",
+  'Not started: it allows only local models, and this project does not.':
+    'Başlatılmaz: yalnızca yerel modellere izin veriyor, bu proje ise vermiyor.',
+  'Not started: one start brings up at most {max} projects.':
+    'Başlatılmaz: bir başlatma en çok {max} projeyi çalıştırır.',
   'The preview runs but has no address yet.': 'Önizleme çalışıyor ama henüz adresi yok.',
   'Nothing is serving. Start to try again.': "Yanıt veren bir şey yok. Yeniden denemek için Başlat'a basın.",
   'the compose preview service': 'compose önizleme servisini',
@@ -2478,7 +2502,7 @@ const tr: Catalog = {
     'Bu uygulama başka bir sayfanın içinde gösterilmeye izin vermiyor ({reason}). Yeni sekmede açın.',
   'This app does not allow being shown inside another page. Open it in a new tab.':
     'Bu uygulama başka bir sayfanın içinde gösterilmeye izin vermiyor. Yeni sekmede açın.',
-  'The container preview could not start: {describe}': 'Konteyner önizlemesi başlatılamadı: {describe}',
+  'The preview could not start: {describe}': 'Önizleme başlatılamadı: {describe}',
   '{previewError}. There is nothing else to open yet.': '{previewError}. Henüz açılacak başka bir şey yok.',
   'Nothing to open yet: {note}.': 'Henüz açılacak bir şey yok: {note}.',
   'build the project or start its preview first': 'projeyi derleyin ya da önce önizlemesini başlatın',

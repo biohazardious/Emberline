@@ -73,6 +73,8 @@ export interface ComposePreviewTarget {
   engineHost: string;
   /** The engine's client variables (DOCKER_HOST, TLS). */
   env: Record<string, string>;
+  /** Addresses of other projects, for the compose file and for every service. */
+  urls?: Record<string, string>;
   /** Caps on every container of the stack (config.previewLimits). */
   limits: ComposePreviewLimits;
 }
@@ -98,10 +100,11 @@ export async function runComposePreview(
   },
 ): Promise<ComposePreviewOutcome> {
   const { project, file, service } = target;
+  const env = { ...target.env, ...target.urls };
   const listed = await run(
     composeStackConfigArgs(project, file),
     target.worktreePath,
-    target.env,
+    env,
     SHORT_TIMEOUT_MS,
     { maxOutputBytes: STACK_CONFIG_MAX_BYTES },
   );
@@ -129,11 +132,12 @@ export async function runComposePreview(
       hostPort: target.hostPort,
       services,
       limits: target.limits,
+      urls: target.urls,
     });
     const up = await run(
       shell.args,
       target.worktreePath,
-      { ...target.env, [COMPOSE_OVERRIDE_ENV]: override },
+      { ...env, [COMPOSE_OVERRIDE_ENV]: override },
       timing.upTimeoutMs,
       {
         file: shell.file,

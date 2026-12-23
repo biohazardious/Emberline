@@ -88,12 +88,24 @@ export async function agentPreview(
     clearTimeout(timer);
     current = await deps.status();
   }
-  const note = [cooling, current.note].filter(Boolean).join('; ');
+  const note = [cooling, current.note, usesNote(current)].filter(Boolean).join('; ');
   return answer(deps, current.status, {
     ...(current.error ? { error: current.error } : {}),
     ...(current.logs ? { logs: current.logs } : {}),
     ...(note ? { note } : {}),
   });
+}
+
+/** The other projects behind the app, so that a check knows what it looked at. */
+function usesNote({ uses = [] }: RunPreviewStatus): string | undefined {
+  const names = (running: boolean) =>
+    uses
+      .filter((u) => (u.status === 'running') === running)
+      .map((u) => u.name)
+      .join(', ');
+  if (!names(true)) return undefined;
+  const missing = names(false);
+  return `the app runs with these projects, from main: ${names(true)}${missing && `; not running: ${missing}`}`;
 }
 
 async function answer(

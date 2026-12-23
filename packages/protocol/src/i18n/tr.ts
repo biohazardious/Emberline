@@ -1209,6 +1209,19 @@ const tr: Catalog = {
     ".emberline/worktree.yml'e `compose:` ve `preview: true` içeren bir servis ekleyip onaylayın",
   'the refresh after a merge failed: {error}': 'birleştirmeden sonraki yenileme başarısız oldu: {error}',
   'the preview was stopped': 'önizleme durduruldu',
+  '{name}, which this project uses, did not start: {error}':
+    'Bu projenin kullandığı {name} başlatılamadı: {error}',
+  'it was stopped': 'durduruldu',
+  'this project is now previewed in another way; start it again':
+    'bu proje artık başka bir yolla önizleniyor; yeniden başlatın',
+  'main could not be checked out: {error}': "main'in kopyası alınamadı: {error}",
+  'the setup command {command} failed': 'kurulum komutu {command} başarısız oldu',
+  'the command {command} stopped': '{command} komutu durdu',
+  'the command {command} did not answer HTTP on port {port} within {seconds} s; it has to listen on the port in $PORT':
+    "{command} komutu {port} portunda {seconds} sn içinde HTTP yanıtı vermedi; $PORT'taki portu dinlemesi gerekir",
+  'the runner is not reachable': "runner'a ulaşılamıyor",
+  'the preview command is not running': 'önizleme komutu çalışmıyor',
+  "this run's worktree is gone": "bu çalıştırmanın worktree'si artık yok",
   'This run is not waiting for an answer.': 'Bu çalıştırma bir yanıt beklemiyor.',
   'An answer is already being sent.': 'Zaten bir yanıt gönderiliyor.',
   'An option is sent on its own. Send your text and files without picking an option.':

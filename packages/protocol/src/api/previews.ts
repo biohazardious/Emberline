@@ -8,6 +8,53 @@ export const PreviewFraming = z.object({
 });
 export type PreviewFraming = z.infer<typeof PreviewFraming>;
 
+/** Most other projects one start of a preview brings up; the ones farthest away are left out. */
+export const PREVIEW_USES_MAX = 5;
+
+/** A project of the group that the previewed one uses, itself or through another one. */
+export const PreviewUse = z.object({
+  projectId: z.string(),
+  name: z.string(),
+  /** Its preview from main, as this preview uses it: `stopped` until a start brings it up. */
+  status: z.enum(['stopped', 'starting', 'running', 'exited', 'failed']),
+  url: z.string().nullable(),
+  /** The variable that tells the previewed app its address; null for one it uses only through another. */
+  variable: z.string().nullable(),
+  /**
+   * Why a start leaves it out: nothing to preview in main, it allows only local models while the
+   * previewed project may use the cloud, or more than {@link PREVIEW_USES_MAX} are needed.
+   */
+  leftOut: z.enum(['no_preview', 'local_only', 'limit']).optional(),
+});
+export type PreviewUse = z.infer<typeof PreviewUse>;
+
+/**
+ * The variable a preview gets the address of each project in: `EMBERLINE_URL_` and the project's
+ * name. `projects` are all of the group, in its order, so that two names that read the same keep
+ * apart in the same way wherever they are shown.
+ */
+export function previewUrlVariables(
+  projects: readonly { projectId: string; name: string }[],
+): Map<string, string> {
+  const taken = new Set<string>();
+  return new Map(
+    projects.map(({ projectId, name }) => {
+      const word =
+        name
+          .replace(/ı/g, 'i')
+          .normalize('NFKD')
+          .replace(/\p{M}/gu, '')
+          .toUpperCase()
+          .replace(/[^A-Z0-9]+/g, '_')
+          .replace(/^_+|_+$/g, '') || 'PROJECT';
+      let variable = `EMBERLINE_URL_${word}`;
+      for (let n = 2; taken.has(variable); n++) variable = `EMBERLINE_URL_${word}_${n}`;
+      taken.add(variable);
+      return [projectId, variable];
+    }),
+  );
+}
+
 /**
  * A run's preview. `command` previews run a dev server in the runner (a terminal); `compose`
  * previews (worktree.yml v2) start a service of the project's compose file in the Docker engine,
@@ -35,18 +82,26 @@ export const RunPreviewStatus = z.object({
    * run and its port stays taken, so Stop is offered again.
    */
   downFailed: z.boolean().optional(),
+  /** The projects of its group it uses, in the order they start; absent when it uses none. */
+  uses: z.array(PreviewUse).optional(),
 });
 export type RunPreviewStatus = z.infer<typeof RunPreviewStatus>;
 
 export const StartPreviewBody = z.object({
   command: z.string().trim().min(1).max(500).optional(),
   port: z.number().int().min(1024).max(65535).optional(),
+  /** Without starting the projects it uses. */
+  alone: z.boolean().optional(),
 });
 export type StartPreviewBody = z.input<typeof StartPreviewBody>;
 
+export const StartMainPreviewBody = StartPreviewBody.pick({ alone: true });
+export type StartMainPreviewBody = z.infer<typeof StartMainPreviewBody>;
+
 /**
- * The container preview of a project's main workspace: always a compose preview (the approved
- * worktree.yml's compose preview service, started from main in project `emberline-main-<p8>-preview`).
+ * The preview of a project's main workspace: the approved worktree.yml's compose preview service,
+ * started from main in project `emberline-main-<p8>-preview`. A project that uses another one of its
+ * group, or is used by one, can also have a `command` preview: a dev server in the runner.
  * The same shape as a run's, with `runId` null and `targetId` 'main'.
  */
 export const MainPreviewStatus = RunPreviewStatus.extend({
@@ -57,6 +112,8 @@ export const MainPreviewStatus = RunPreviewStatus.extend({
    * engine is off or does not answer, the compose file is not in main yet); absent when it can.
    */
   unavailable: z.string().optional(),
+  /** The previews it runs for: the project, and the task when it is a task's. Absent when none. */
+  usedBy: z.array(z.string()).optional(),
 });
 export type MainPreviewStatus = z.infer<typeof MainPreviewStatus>;
 

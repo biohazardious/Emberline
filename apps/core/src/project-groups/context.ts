@@ -8,6 +8,7 @@ import {
   GROUP_CONTEXT_INTRO,
   GROUP_CONTEXT_MAX,
   hasGroupContext,
+  previewUrlVariables,
   RUN_PROMPT_MAX,
   withoutGroupContext,
 } from '@emberline/protocol';
@@ -33,6 +34,9 @@ const NAME_MAX = 60;
 const RULES =
   'Your task comes first. When it needs them, you may read the finished code of these projects in the folders named below. Change files only in your own project: a change that another project needs is a task for that project, so say it in your handoff.';
 
+const ADDRESSES =
+  "A preview of this project runs with theirs, from main, and gets the address of each in the variable named with it. The address works in this project's server, not in a browser, so let the server pass the page's requests on. The variable is not set elsewhere, so keep a default.";
+
 interface Related {
   line: string;
   latest: string[];
@@ -52,7 +56,7 @@ function fitting(lines: readonly string[], room: number): string[] {
 
 /** The projects it uses with their latest work, one task of each in turn while there is room. */
 function usedSection(used: readonly Related[], room: number): string {
-  const heading = '### Projects this one uses\n\n';
+  const heading = `### Projects this one uses\n\n${ADDRESSES}\n\n`;
   const kept = fitting(
     used.map((u) => u.line),
     room - heading.length,
@@ -87,6 +91,9 @@ function memorySection(db: Db, projectId: string, leaveOut: readonly string[], m
       .all()
       .map((p) => [p.id, p]),
   );
+  const variables = previewUrlVariables(
+    group.projects.map((p) => ({ projectId: p.projectId, name: rows.get(p.projectId)!.name })),
+  );
   const mayRead = readable(db, projectId);
   const own = group.projects.find((p) => p.projectId === projectId)!;
   const related = (member: (typeof group.projects)[number], used: boolean): Related => {
@@ -101,8 +108,9 @@ function memorySection(db: Db, projectId: string, leaveOut: readonly string[], m
       used && member.contractFile
         ? ` Read \`${member.contractFile}\` in it before you rely on what it offers.`
         : '';
+    const address = used ? ` Address: \`$${variables.get(id)!}\`.` : '';
     return {
-      line: `${line}${end} Folder: \`${path}\`.${contract}`,
+      line: `${line}${end} Folder: \`${path}\`.${address}${contract}`,
       latest: used
         ? finishedTasks(db, id, leaveOut, LATEST)
             .slice(0, LATEST)
