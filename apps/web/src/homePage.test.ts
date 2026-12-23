@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
-import { apiRoutes, cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
+import { apiRoutes, cleanup, click, getButton, renderDom, settle, typeInto, waitFor } from './domRender';
 import { agentConnected } from './components/home/FirstSteps';
 import { DONE_SHOWN } from './homeGroups';
 import { HomePage } from './pages/HomePage';
@@ -37,6 +37,7 @@ const asks = (id: string, patch: Parameters<typeof testRun>[1] = {}) =>
 let providerAuth = true;
 let question: RunQuestion;
 let away: AwayState;
+let usage: unknown;
 let posts: { path: string; body: unknown }[];
 const record = (path: string, answer: unknown = { ok: true }) => ({
   [`POST ${path}`]: (body: unknown) => {
@@ -50,6 +51,7 @@ beforeEach(() => {
   localStorage.clear();
   posts = [];
   away = { away: null };
+  usage = { authenticated: false };
   question = {
     kind: 'question',
     text: 'Which database?',
@@ -66,9 +68,10 @@ beforeEach(() => {
     apiRoutes({
       'GET /api/model-endpoints': () => [],
       'GET /api/away': () => away,
+      'GET /api/factory/claude-usage': () => usage,
       ...record('/api/away/dismiss', { away: null }),
       'GET /api/factory/settings': () => ({
-        enabledProviders: ['claude'],
+        enabledProviders: ['claude', 'aider'],
         providerAuth: { claude: { authenticated: providerAuth } },
       }),
       'GET /api/runs/a/question': () => question,
@@ -386,5 +389,84 @@ describe('Running', () => {
   it('says so when nothing runs', async () => {
     await renderDom(page([], { running: true }), { path: '/running' });
     expect(textOf()).toContain('No agent is running right now.');
+  });
+});
+
+describe('Home: usage', () => {
+  const bucket = (totalTokens: number, outputTokens = 0) => ({
+    inputTokens: 0,
+    outputTokens,
+    cacheReadTokens: totalTokens / 2,
+    cacheCreationTokens: 0,
+    totalTokens,
+    turnCount: 1,
+  });
+  const tokens = (day: number, week: number, tokensPerSecond: number | null = null) => ({
+    hourlyTokens: bucket(0),
+    dailyTokens: bucket(day, day / 10),
+    weeklyTokens: bucket(week),
+    days: ['2026-12-22', '2026-12-23'].map((date, i) => ({ date, totalTokens: i ? day : week - day })),
+    tokensPerSecond,
+  });
+  const window = (utilizationPercent: number, hours: number) => ({
+    utilizationPercent,
+    resetsAt: new Date(Date.now() + hours * 3_600_000).toISOString(),
+    severity: 'normal',
+  });
+  const full = () => ({
+    authenticated: true,
+    subscriptionType: 'pro',
+    fiveHour: window(42, 2),
+    sevenDay: window(90, -1),
+    providerTokens: {
+      claude: tokens(2_000_000, 6_000_000, 54.2),
+      antigravity: tokens(0, 0),
+      codex: tokens(0, 1_000),
+      local: tokens(0, 0),
+    },
+    codexLimits: null,
+  });
+  const card = () => document.querySelector('[aria-labelledby="home-usage"]');
+
+  it('shows tokens, speed and limits, and only what agents reported', async () => {
+    usage = full();
+    await renderDom(page([testRun('a')]));
+    await waitFor(() => expect(card()?.textContent).toContain('2.00M'));
+    const text = card()!.textContent!;
+    expect(text).toContain('Claude Pro');
+    expect(text).toContain('tokens, 50% from cache');
+    expect(text).toContain('54 tokens/s');
+    expect(text).toContain('42% used');
+    // The weekly window has started again since the report, so its 90% is out of date.
+    expect(text).not.toContain('90%');
+    expect(text).toContain('has reset since');
+    expect(text).toContain('CodexNot used in the last 24 hours');
+    expect(text).not.toContain('Your own models');
+    await waitFor(() => expect(card()!.textContent).toContain('do not report tokens: Aider.'));
+  });
+
+  it('tells a day by agent when its column is chosen', async () => {
+    usage = full();
+    await renderDom(page([testRun('a')]));
+    await waitFor(() => expect(card()?.textContent).toContain('Last 7 days: 6.00M tokens'));
+    await click(card()!.querySelector('button[aria-label*="22"]')!);
+    expect(card()!.textContent).toContain('4.00M tokens (Claude Pro 4.00M, Codex 1.0K)');
+  });
+
+  it("shows Antigravity's limits when agy reports them", async () => {
+    usage = { ...full(), antigravityQuota: { groups: [{ fiveHour: window(17, 1), sevenDay: null }] } };
+    await renderDom(page([testRun('a')]));
+    await waitFor(() => expect(card()?.textContent).toContain('17% used'));
+  });
+
+  it('stays away without figures, for one project and on Running', async () => {
+    await renderDom(page([testRun('a')]));
+    await settle();
+    expect(card()).toBeNull();
+    usage = full();
+    await cleanup();
+    await renderDom(page([testRun('a')], { running: true }));
+    await settle();
+    expect(card()).toBeNull();
   });
 });

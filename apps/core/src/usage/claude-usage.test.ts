@@ -4,7 +4,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { rmTemp } from '../test-rm.js';
-import { MAX_LINE_BYTES, MAX_SMALL_FILE_BYTES, readClaudeUsage } from './claude-usage.js';
+import {
+  claudeUsageTelemetry,
+  MAX_LINE_BYTES,
+  MAX_SMALL_FILE_BYTES,
+  readClaudeUsage,
+} from './claude-usage.js';
 
 let root: string;
 let home: string;
@@ -183,5 +188,110 @@ describe('readClaudeUsage', () => {
     const viaLink = await readClaudeUsage(home, now);
     expect(viaLink).toMatchObject({ authenticated: false });
     expect(viaLink?.weeklyTokens.turnCount).toBe(0);
+  });
+});
+
+describe('claudeUsageTelemetry', () => {
+  const at = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
+  const jsonl = (...lines: unknown[]) => lines.map((l) => JSON.stringify(l)).join('\n') + '\n';
+  const read = () => claudeUsageTelemetry(home, { forceRefresh: true, timeZone: 'Europe/Istanbul' });
+
+  it('measures speed from the prompt or tool result to the end of the answer', async () => {
+    const usage = { input_tokens: 1, output_tokens: 100 };
+    write(
+      '.claude/projects/p1/s.jsonl',
+      jsonl(
+        { type: 'user', timestamp: at(60_000), message: { content: 'go' } },
+        // Two blocks of one message, a subagent's prompt between them.
+        { type: 'assistant', timestamp: at(58_000), message: { id: 'm1', usage } },
+        { type: 'user', isSidechain: true, timestamp: at(57_000), message: { content: 'sub' } },
+        { type: 'assistant', timestamp: at(56_000), message: { id: 'm1', usage } },
+        // The tool ran for 26 seconds, which is not the model's time.
+        { type: 'user', timestamp: at(30_000), message: { content: [{ type: 'tool_result' }] } },
+        { type: 'assistant', timestamp: at(24_000), message: { id: 'm2', usage } },
+        // Nothing was asked in between: no time to measure.
+        { type: 'assistant', timestamp: at(1_000), message: { id: 'm3', usage } },
+      ),
+    );
+    write(
+      '.claude/projects/p1/s/subagents/agent-1.jsonl',
+      jsonl({ type: 'assistant', isSidechain: true, timestamp: at(57_000), message: { id: 'a1', usage } }),
+    );
+    const claude = (await read()).providerTokens?.claude;
+    expect(claude?.tokensPerSecond).toBe(20); // 200 tokens in 4 + 6 seconds
+    expect(claude?.dailyTokens.turnCount).toBe(4);
+    expect(claude?.days).toHaveLength(7);
+    expect(claude?.days?.reduce((sum, d) => sum + d.totalTokens, 0)).toBe(404);
+  });
+
+  it('counts what a transcript gained since the last scan', async () => {
+    const first = jsonl({ timestamp: at(5_000), message: { id: 'm1', usage: { input_tokens: 5 } } });
+    write('.claude/projects/p1/s.jsonl', first);
+    expect((await read()).dailyTokens.totalTokens).toBe(5);
+    write(
+      '.claude/projects/p1/s.jsonl',
+      first + jsonl({ timestamp: at(1_000), message: { id: 'm2', usage: { input_tokens: 7 } } }),
+    );
+    expect((await read()).dailyTokens.totalTokens).toBe(12);
+  });
+
+  it("reads Codex's running totals and its newest limits", async () => {
+    const totals = (input: number, cached: number, output: number, used: number, ago: number) => ({
+      timestamp: at(ago),
+      type: 'event_msg',
+      payload: {
+        type: 'token_count',
+        info: {
+          total_token_usage: { input_tokens: input, cached_input_tokens: cached, output_tokens: output },
+        },
+        rate_limits: {
+          primary: { used_percent: used, window_minutes: 299, resets_at: 1_900_000_000 },
+          secondary: { used_percent: 61, window_minutes: 10_080, resets_in_seconds: 60 },
+        },
+      },
+    });
+    write(
+      '.codex/sessions/2026/12/01/rollout-a.jsonl',
+      // The second record repeats the first one's totals.
+      jsonl(totals(100, 60, 10, 20, 9_000), totals(100, 60, 10, 21, 8_000), totals(300, 200, 30, 25, 5_000)),
+    );
+    const usage = await read();
+    expect(usage.providerTokens?.codex?.dailyTokens).toMatchObject({
+      inputTokens: 100,
+      cacheReadTokens: 200,
+      outputTokens: 30,
+      totalTokens: 330,
+      turnCount: 2,
+    });
+    expect(usage.providerTokens?.codex?.tokensPerSecond).toBeNull();
+    expect(usage.codexLimits).toMatchObject({
+      fiveHour: { utilizationPercent: 25, resetsAt: new Date(1_900_000_000_000).toISOString() },
+      sevenDay: { utilizationPercent: 61 },
+    });
+    // The same answer when the file did not change and is not read again.
+    expect((await read()).codexLimits).toEqual(usage.codexLimits);
+  });
+
+  it("keeps models on the user's own servers apart from Claude's plan", async () => {
+    const start = Date.now() - 10_000;
+    write(
+      '.claude/projects/emberline-opencode/r1.jsonl',
+      jsonl(
+        { type: 'step_start', timestamp: start, part: {} },
+        {
+          type: 'step_finish',
+          timestamp: start + 2_000,
+          part: { tokens: { input: 50, output: 30, reasoning: 10, cache: { read: 5, write: 0 } } },
+        },
+      ),
+    );
+    write(
+      '.claude/projects/emberline-local/projects/p1/s.jsonl',
+      jsonl({ timestamp: at(1_000), message: { id: 'l1', usage: { input_tokens: 5 } } }),
+    );
+    const usage = await read();
+    expect(usage.providerTokens?.local?.dailyTokens.totalTokens).toBe(100);
+    expect(usage.providerTokens?.local?.tokensPerSecond).toBe(20);
+    expect(usage.providerTokens?.claude?.dailyTokens.totalTokens).toBe(0);
   });
 });

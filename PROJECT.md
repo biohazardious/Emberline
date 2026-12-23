@@ -273,7 +273,7 @@ and its old address redirects.
 - **Status.** A run has one status, derived on the server (`packages/protocol/src/api/run-status.ts`) and shown the same way
   everywhere, notifications included: **Needs you**, **Ready to review**, **Working**, **Waiting** (for what, and until
   when), **Done**. It rolls up from run to task to project. `RunState` is internal and is never shown. The number of
-  runs that need you appears once, beside Home; **While you were away** counts only what is new since the last visit and never lists a run a second time. Colour is never the only signal.
+  runs that need you appears once, beside Home; **While you were away** counts only what is new since the last visit and never lists a run a second time. Below what needs you, **Usage** sums up the agents' tokens, speed and limits, with only figures their own logs report. Colour is never the only signal.
 - **One page per run.** Every link to a run leads to `/runs/:id`: Activity, Changes and Terminal under one head with at
   most one primary action, and one message box. Looking at a run never restarts, resizes or types into its agent. What
   an agent wrote is untrusted. What a CLI doesn't report is not made up.

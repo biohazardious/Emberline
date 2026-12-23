@@ -1,13 +1,13 @@
 /**
- * The usage and limits panel's data (Claude's plan, its 5-hour and 7-day limits, and the token counts
- * of Claude's and Antigravity's transcripts), read by core from the runner's home: the runner-home
+ * The usage and limits panel's data (Claude's plan, its 5-hour and 7-day limits, Codex's limits, and
+ * the token counts of the transcripts of Claude, Antigravity, Codex and models on the user's servers), read by core from the runner's home: the runner-home
  * volume, mounted read-only at {@link RUNNER_HOME}.
  *
  * Everything there is the agents' to write, so it is read as untrusted input: a file is opened only
  * through a descriptor that names exactly the expected path below the real home (no link anywhere
  * below it is followed, `.claude` itself included), it must be a regular file (a FIFO or a device
  * is never read), small files are read only up to {@link MAX_SMALL_FILE_BYTES}, transcripts only
- * their newest {@link MAX_TRANSCRIPT_BYTES} within one scan's {@link MAX_SCAN_BYTES}, a line over
+ * their newest {@link MAX_TRANSCRIPT_BYTES} and only when they changed, within one scan's {@link MAX_SCAN_BYTES}, a line over
  * {@link MAX_LINE_BYTES} is skipped, every JSON parse is guarded, and only values of the expected
  * type and shape are kept. The credentials file's tokens are never part of the answer.
  */
@@ -17,6 +17,9 @@ import path from 'node:path';
 import {
   type ClaudeTokenBucket,
   ClaudeUsageTelemetry,
+  type ClaudeUsageWindow,
+  type CodexLimits,
+  LOCAL_MODELS_USAGE,
   type ProviderTokenTelemetry,
 } from '@emberline/protocol';
 import { type OpenedFile, openVerifiedFile } from '../outputs/safe-fs.js';
@@ -158,6 +161,7 @@ const listDir = (dir: string): Promise<Dirent[]> => readdir(dir, { withFileTypes
 interface Candidate {
   rel: string;
   mtimeMs: number;
+  size: number;
 }
 
 /** Regular files (by lstat: a link is none) changed since `cutoff`, newest first, at most {@link MAX_FILES}. */
@@ -165,65 +169,169 @@ async function recentFiles(realHome: string, rels: string[], cutoff: number): Pr
   const found: Candidate[] = [];
   for (const rel of rels) {
     const stats = await lstat(path.join(realHome, rel)).catch(() => null);
-    if (stats?.isFile() && stats.mtimeMs >= cutoff) found.push({ rel, mtimeMs: stats.mtimeMs });
+    if (stats?.isFile() && stats.mtimeMs >= cutoff)
+      found.push({ rel, mtimeMs: stats.mtimeMs, size: stats.size });
   }
   return found.sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, MAX_FILES);
 }
 
-/** Runs `onLine` over each candidate's lines within the scan's byte budget, newest file first. */
-async function scanLines(
-  realHome: string,
-  files: Candidate[],
-  onLine: (line: string, file: Candidate, index: number) => void,
-): Promise<void> {
-  let budget = MAX_SCAN_BYTES;
-  for (const file of files) {
-    if (budget <= 0) break;
-    const opened = await openUnder(realHome, file.rel);
-    if (!opened) continue;
-    try {
-      budget -= await forEachLine(opened, Math.min(MAX_TRANSCRIPT_BYTES, budget), (line, i) =>
-        onLine(line, file, i),
-      );
-    } catch {
-      // A file that cannot be read is left out.
-    } finally {
-      await opened.handle.close().catch(() => undefined);
-    }
-  }
+/** One answer of a model. */
+interface Turn {
+  /** A later turn with the same key replaces this one (Claude logs a message once per block). */
+  key: string;
+  ts: number;
+  tokens: Tokens;
+  /** How long the model took, its wait for the first word included; null when the log cannot say. */
+  ms: number | null;
 }
 
-/** Claude's transcripts (`.claude/projects/<project>/<session>.jsonl`) of the last 7 days, deduplicated by message. */
-async function claudeTokens(realHome: string, now: number): Promise<ProviderTokenTelemetry> {
+/** Reads one transcript, line by line; a new one per file, since it may remember what came before. */
+type LineReader = (line: string, file: Candidate, index: number) => Turn | null;
+
+interface ScannedFile {
+  mtimeMs: number;
+  size: number;
+  turns: Turn[];
+}
+
+/** What each transcript held at its last scan: a finished run's never changes, so it is read once. */
+const scanned = new Map<string, ScannedFile>();
+
+/** The turns of each candidate's lines within the scan's byte budget, newest file first. */
+async function scanTurns(
+  realHome: string,
+  scope: string,
+  files: Candidate[],
+  newReader: () => LineReader,
+): Promise<Turn[]> {
+  let budget = MAX_SCAN_BYTES;
+  const prefix = `${realHome}\0${scope}\0`;
+  const seen = new Set<string>();
+  const byKey = new Map<string, Turn>();
+  for (const file of files) {
+    const id = prefix + file.rel;
+    seen.add(id);
+    let entry = scanned.get(id);
+    if (entry?.mtimeMs !== file.mtimeMs || entry.size !== file.size) {
+      if (budget <= 0) continue;
+      const opened = await openUnder(realHome, file.rel);
+      if (!opened) continue;
+      const turns = new Map<string, Turn>();
+      const read = newReader();
+      try {
+        budget -= await forEachLine(opened, Math.min(MAX_TRANSCRIPT_BYTES, budget), (line, i) => {
+          const turn = read(line, file, i);
+          if (turn) turns.set(turn.key, turn);
+        });
+      } catch {
+        // A file that cannot be read to its end counts as far as it was read.
+      } finally {
+        await opened.handle.close().catch(() => undefined);
+      }
+      entry = { mtimeMs: file.mtimeMs, size: file.size, turns: [...turns.values()] };
+      scanned.set(id, entry);
+    }
+    for (const turn of entry.turns) byKey.set(turn.key, turn);
+  }
+  for (const id of scanned.keys()) if (id.startsWith(prefix) && !seen.has(id)) scanned.delete(id);
+  return [...byKey.values()];
+}
+
+/** A step that took longer than this was interrupted or waited for something else: it has no speed. */
+const MAX_STEP_MS = 10 * 60_000;
+
+/** The local dates of the last 7 days, the oldest first, and the date of a moment. */
+function localDays(now: number, timeZone: string | undefined) {
+  const format = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  // Every time zone's days begin on a quarter of an hour, so one lookup serves all of it.
+  const quarters = new Map<number, string>();
+  const dateOf = (ts: number): string => {
+    const quarter = Math.floor(ts / (HOUR / 4));
+    let date = quarters.get(quarter);
+    if (!date) quarters.set(quarter, (date = format.format(ts)));
+    return date;
+  };
+  // Counted on the calendar: a day on which the clocks change is not 24 hours long.
+  const today = Date.parse(`${dateOf(now)}T00:00:00Z`);
+  const dates = Array.from({ length: 7 }, (_, i) =>
+    new Date(today - (6 - i) * DAY).toISOString().slice(0, 10),
+  );
+  return { dates, dateOf };
+}
+
+/** Totals of the last hour, day and week, each of the last 7 days, and the speed of the last day. */
+function telemetryOf(turns: readonly Turn[], now: number, timeZone?: string): ProviderTokenTelemetry {
   const hourly = emptyBucket();
   const daily = emptyBucket();
   const weekly = emptyBucket();
-  const cutoff = now - 7 * DAY;
-  const rels: string[] = [];
-  for (const dir of await listDir(path.join(realHome, '.claude', 'projects'))) {
-    if (!dir.isDirectory()) continue;
-    for (const file of await listDir(path.join(realHome, '.claude', 'projects', dir.name))) {
-      if (file.isFile() && file.name.endsWith('.jsonl'))
-        rels.push(path.join('.claude', 'projects', dir.name, file.name));
-    }
+  const { dates, dateOf } = localDays(now, timeZone);
+  const perDay = new Map(dates.map((date) => [date, 0]));
+  let timedTokens = 0;
+  let timedMs = 0;
+  for (const { ts, tokens, ms } of turns) {
+    if (ts < now - 7 * DAY) continue;
+    addTokens(weekly, tokens);
+    const date = dateOf(ts);
+    const before = perDay.get(date);
+    if (before !== undefined)
+      perDay.set(date, before + tokens.input + tokens.output + tokens.cacheRead + tokens.cacheCreation);
+    if (ts >= now - HOUR) addTokens(hourly, tokens);
+    if (ts < now - DAY) continue;
+    addTokens(daily, tokens);
+    if (ms === null || ms <= 0 || ms > MAX_STEP_MS || tokens.output === 0) continue;
+    timedTokens += tokens.output;
+    timedMs += ms;
   }
-  const byMessage = new Map<string, { ts: number; tokens: Tokens }>();
-  await scanLines(realHome, await recentFiles(realHome, rels, cutoff), (line, file, i) => {
-    if (!line.includes('"usage"')) return;
-    let obj: unknown;
-    try {
-      obj = JSON.parse(line);
-    } catch {
-      return;
-    }
-    if (!isRecord(obj)) return;
+  return {
+    hourlyTokens: hourly,
+    dailyTokens: daily,
+    weeklyTokens: weekly,
+    days: [...perDay].map(([date, totalTokens]) => ({ date, totalTokens })),
+    tokensPerSecond: timedMs > 0 ? Math.round((timedTokens / timedMs) * 10_000) / 10 : null,
+  };
+}
+
+function parseRecord(line: string): Record<string, unknown> | null {
+  try {
+    const parsed: unknown = JSON.parse(line);
+    return isRecord(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Claude's own transcript lines. The model's time for a message runs from the last line it answers
+ * (a prompt or a tool's result) to the message's last block.
+ */
+function claudeReader(): LineReader {
+  let askedAt: number | null = null;
+  let current: { key: string; from: number | null } | null = null;
+  return (line, file, i) => {
+    const usageLine = line.includes('"usage"');
+    if (!usageLine && !line.includes('"type":"user"')) return null;
+    const obj = parseRecord(line);
+    if (!obj) return null;
+    const ts = typeof obj.timestamp === 'string' && obj.timestamp ? Date.parse(obj.timestamp) : file.mtimeMs;
+    if (!Number.isFinite(ts)) return null;
+    // A subagent's lines may lie between those of the agent that started it.
+    const sidechain = obj.isSidechain === true;
+    if (obj.type === 'user' && !sidechain) askedAt = ts;
     const message = isRecord(obj.message) ? obj.message : null;
     const usage = message && isRecord(message.usage) ? message.usage : obj.usage;
-    if (!isRecord(usage)) return;
-    const ts = typeof obj.timestamp === 'string' && obj.timestamp ? Date.parse(obj.timestamp) : file.mtimeMs;
-    if (!Number.isFinite(ts) || ts < cutoff) return;
+    if (!isRecord(usage)) return null;
     const key = shortString(message?.id) ?? shortString(obj.uuid) ?? `${file.rel}:${i}`;
-    byMessage.set(key, {
+    if (!sidechain && current?.key !== key) {
+      current = { key, from: askedAt };
+      askedAt = null;
+    }
+    return {
+      key,
       ts,
       tokens: {
         input: count(usage.input_tokens),
@@ -231,50 +339,237 @@ async function claudeTokens(realHome: string, now: number): Promise<ProviderToke
         cacheRead: count(usage.cache_read_input_tokens),
         cacheCreation: count(usage.cache_creation_input_tokens),
       },
-    });
-  });
-  for (const { ts, tokens } of byMessage.values()) {
-    addTokens(weekly, tokens);
-    if (ts >= now - DAY) addTokens(daily, tokens);
-    if (ts >= now - HOUR) addTokens(hourly, tokens);
+      ms: !sidechain && current && current.from !== null ? ts - current.from : null,
+    };
+  };
+}
+
+const CLAUDE_PROJECTS = path.join('.claude', 'projects');
+/** Claude Code's settings folder for models on the user's own servers, and OpenCode's logs. */
+const LOCAL_CLAUDE_PROJECTS = path.join(CLAUDE_PROJECTS, 'emberline-local', 'projects');
+const OPENCODE_LOGS = path.join(CLAUDE_PROJECTS, 'emberline-opencode');
+
+/** The `.jsonl` files directly in `dir`. */
+const jsonlIn = async (realHome: string, dir: string): Promise<string[]> =>
+  (await listDir(path.join(realHome, dir)))
+    .filter((file) => file.isFile() && file.name.endsWith('.jsonl'))
+    .map((file) => path.join(dir, file.name));
+
+/** Claude's transcripts in each project folder of `dir`, those of a session's subagents included. */
+async function claudeTranscripts(realHome: string, dir: string): Promise<string[]> {
+  const rels: string[] = [];
+  for (const project of await listDir(path.join(realHome, dir))) {
+    if (!project.isDirectory()) continue;
+    const folder = path.join(dir, project.name);
+    rels.push(...(await jsonlIn(realHome, folder)));
+    for (const session of await listDir(path.join(realHome, folder)))
+      if (session.isDirectory())
+        rels.push(...(await jsonlIn(realHome, path.join(folder, session.name, 'subagents'))));
   }
-  return { hourlyTokens: hourly, dailyTokens: daily, weeklyTokens: weekly };
+  return rels;
+}
+
+/** Claude's transcripts (`.claude/projects/<project>/<session>.jsonl`) of the last 7 days, deduplicated by message. */
+async function claudeTokens(
+  realHome: string,
+  now: number,
+  timeZone?: string,
+): Promise<ProviderTokenTelemetry> {
+  const files = await recentFiles(
+    realHome,
+    await claudeTranscripts(realHome, CLAUDE_PROJECTS),
+    now - 7 * DAY,
+  );
+  return telemetryOf(await scanTurns(realHome, 'claude', files, claudeReader), now, timeZone);
+}
+
+/** OpenCode's log: a step's tokens at its end, and when it began. */
+function openCodeReader(): LineReader {
+  let startedAt: number | null = null;
+  return (line, file, i) => {
+    if (!line.includes('"step_')) return null;
+    const obj = parseRecord(line);
+    if (!obj) return null;
+    const ts = typeof obj.timestamp === 'number' ? obj.timestamp : NaN;
+    if (obj.type === 'step_start') startedAt = Number.isFinite(ts) ? ts : null;
+    if (obj.type !== 'step_finish') return null;
+    const from = startedAt;
+    startedAt = null;
+    const tokens = isRecord(obj.part) && isRecord(obj.part.tokens) ? obj.part.tokens : null;
+    if (!tokens) return null;
+    const cache = isRecord(tokens.cache) ? tokens.cache : {};
+    return {
+      key: `${file.rel}:${i}`,
+      ts: Number.isFinite(ts) ? ts : file.mtimeMs,
+      tokens: {
+        input: count(tokens.input),
+        output: count(tokens.output) + count(tokens.reasoning),
+        cacheRead: count(cache.read),
+        cacheCreation: count(cache.write),
+      },
+      ms: from !== null && Number.isFinite(ts) ? ts - from : null,
+    };
+  };
+}
+
+/** Models on the user's own servers: OpenCode's logs and Claude Code's transcripts of such runs. */
+async function localTokens(
+  realHome: string,
+  now: number,
+  timeZone?: string,
+): Promise<ProviderTokenTelemetry> {
+  const cutoff = now - 7 * DAY;
+  const openCode = await recentFiles(realHome, await jsonlIn(realHome, OPENCODE_LOGS), cutoff);
+  const claude = await recentFiles(
+    realHome,
+    await claudeTranscripts(realHome, LOCAL_CLAUDE_PROJECTS),
+    cutoff,
+  );
+  return telemetryOf(
+    [
+      ...(await scanTurns(realHome, 'opencode', openCode, openCodeReader)),
+      ...(await scanTurns(realHome, 'claude-local', claude, claudeReader)),
+    ],
+    now,
+    timeZone,
+  );
 }
 
 /** Antigravity's transcripts (`.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript.jsonl`) of the last 7 days. */
-async function antigravityTokens(realHome: string, now: number): Promise<ProviderTokenTelemetry> {
-  const hourly = emptyBucket();
-  const daily = emptyBucket();
-  const weekly = emptyBucket();
-  const cutoff = now - 7 * DAY;
+async function antigravityTokens(
+  realHome: string,
+  now: number,
+  timeZone?: string,
+): Promise<ProviderTokenTelemetry> {
   const brain = path.join('.gemini', 'antigravity-cli', 'brain');
   const rels = (await listDir(path.join(realHome, brain)))
     .filter((d) => d.isDirectory())
     .map((d) => path.join(brain, d.name, '.system_generated', 'logs', 'transcript.jsonl'));
-  await scanLines(realHome, await recentFiles(realHome, rels, cutoff), (line, file) => {
-    if (!line.includes('"PLANNER_RESPONSE"')) return;
-    let obj: unknown;
-    try {
-      obj = JSON.parse(line);
-    } catch {
-      return;
-    }
-    if (!isRecord(obj) || obj.type !== 'PLANNER_RESPONSE') return;
+  const files = await recentFiles(realHome, rels, now - 7 * DAY);
+  const reader = (): LineReader => (line, file, i) => {
+    if (!line.includes('"PLANNER_RESPONSE"')) return null;
+    const obj = parseRecord(line);
+    if (obj?.type !== 'PLANNER_RESPONSE') return null;
     const ts =
       typeof obj.created_at === 'string' && obj.created_at ? Date.parse(obj.created_at) : file.mtimeMs;
-    if (!Number.isFinite(ts) || ts < cutoff) return;
     const tokens = {
       input: count(obj.input_tokens),
       output: count(obj.output_tokens),
       cacheRead: count(obj.cache_read_tokens),
       cacheCreation: 0,
     };
-    if (tokens.input + tokens.output + tokens.cacheRead <= 0) return;
-    addTokens(weekly, tokens);
-    if (ts >= now - DAY) addTokens(daily, tokens);
-    if (ts >= now - HOUR) addTokens(hourly, tokens);
-  });
-  return { hourlyTokens: hourly, dailyTokens: daily, weeklyTokens: weekly };
+    if (!Number.isFinite(ts) || tokens.input + tokens.output + tokens.cacheRead <= 0) return null;
+    return { key: `${file.rel}:${i}`, ts, tokens, ms: null };
+  };
+  return telemetryOf(await scanTurns(realHome, 'antigravity', files, reader), now, timeZone);
+}
+
+/** Codex's sessions (`.codex/sessions/<year>/<month>/<day>/rollout-*.jsonl`). */
+async function codexSessions(realHome: string): Promise<string[]> {
+  let dirs = [path.join('.codex', 'sessions')];
+  for (let depth = 0; depth < 3; depth++) {
+    const next: string[] = [];
+    for (const dir of dirs)
+      for (const sub of await listDir(path.join(realHome, dir)))
+        if (sub.isDirectory() && /^\d+$/.test(sub.name)) next.push(path.join(dir, sub.name));
+    dirs = next;
+  }
+  const files: string[] = [];
+  for (const dir of dirs) files.push(...(await jsonlIn(realHome, dir)));
+  return files;
+}
+
+/** One of Codex's limits; null when it is absent or has no usable figure. */
+function codexWindow(value: unknown, reportedAt: number): (ClaudeUsageWindow & { minutes: number }) | null {
+  if (!isRecord(value)) return null;
+  const { used_percent: used, window_minutes: minutes, resets_at: at, resets_in_seconds: within } = value;
+  if (typeof used !== 'number' || !Number.isFinite(used) || typeof minutes !== 'number') return null;
+  const resets =
+    typeof at === 'number' ? at * 1000 : typeof within === 'number' ? reportedAt + within * 1000 : NaN;
+  return {
+    minutes,
+    utilizationPercent: Math.min(100, Math.max(0, used)),
+    // Beyond what a date can hold there is no date.
+    resetsAt: Math.abs(resets) <= 8.64e15 ? new Date(resets).toISOString() : null,
+    severity: 'normal',
+  };
+}
+
+/** The limits in each Codex session's newest record, by file: a file is only read when it changed. */
+interface CodexLimitRecord {
+  ts: number;
+  limits: Record<string, unknown>;
+}
+const codexRecords = new Map<string, CodexLimitRecord>();
+
+/**
+ * Codex's `token_count` records: the session's running totals (cached input is part of the input)
+ * and the account's limits. A record can repeat the totals, so a turn is what they grew by.
+ */
+async function codexUsage(
+  realHome: string,
+  now: number,
+  timeZone?: string,
+): Promise<{ tokens: ProviderTokenTelemetry; limits: CodexLimits | null }> {
+  const files = await recentFiles(realHome, await codexSessions(realHome), now - 7 * DAY);
+  const idOf = (file: Candidate) => `${realHome}\0${file.rel}`;
+  const reader = (): LineReader => {
+    let before = { input: 0, output: 0, cached: 0 };
+    return (line, file, i) => {
+      if (!line.includes('"token_count"')) return null;
+      const obj = parseRecord(line);
+      const payload = isRecord(obj?.payload) ? obj.payload : null;
+      if (!obj || payload?.type !== 'token_count') return null;
+      const ts = typeof obj.timestamp === 'string' ? Date.parse(obj.timestamp) : file.mtimeMs;
+      if (!Number.isFinite(ts)) return null;
+      if (isRecord(payload.rate_limits)) codexRecords.set(idOf(file), { ts, limits: payload.rate_limits });
+      const info = isRecord(payload.info) ? payload.info : null;
+      const total = info && isRecord(info.total_token_usage) ? info.total_token_usage : null;
+      if (!total) return null;
+      const sum = {
+        input: count(total.input_tokens),
+        output: count(total.output_tokens),
+        cached: count(total.cached_input_tokens),
+      };
+      const grew = (key: keyof typeof sum) => Math.max(0, sum[key] - before[key]);
+      const [input, output, cached] = [grew('input'), grew('output'), grew('cached')];
+      before = sum;
+      if (input + output === 0) return null;
+      return {
+        key: `${file.rel}:${i}`,
+        ts,
+        tokens: { input: Math.max(0, input - cached), output, cacheRead: cached, cacheCreation: 0 },
+        ms: null,
+      };
+    };
+  };
+  const turns = await scanTurns(realHome, 'codex', files, reader);
+
+  const current = new Set(files.map(idOf));
+  let newest: CodexLimitRecord | null = null;
+  for (const [id, record] of codexRecords) {
+    if (!id.startsWith(`${realHome}\0`)) continue;
+    if (!current.has(id)) codexRecords.delete(id);
+    else if (!newest || record.ts > newest.ts) newest = record;
+  }
+  const windows = newest
+    ? [codexWindow(newest.limits.primary, newest.ts), codexWindow(newest.limits.secondary, newest.ts)]
+    : [];
+  // Codex names a window by its minutes, some versions a minute short.
+  const near = (minutes: number): ClaudeUsageWindow | null => {
+    const found = windows.find((w) => w && Math.abs(w.minutes - minutes) <= 1);
+    if (!found) return null;
+    const { utilizationPercent, resetsAt, severity } = found;
+    return { utilizationPercent, resetsAt, severity };
+  };
+  const [fiveHour, sevenDay] = [near(300), near(7 * 24 * 60)];
+  return {
+    tokens: telemetryOf(turns, now, timeZone),
+    limits:
+      newest && (fiveHour || sevenDay)
+        ? { fiveHour, sevenDay, updatedAt: new Date(newest.ts).toISOString() }
+        : null,
+  };
 }
 
 const realHomeOf = (homeDir: string): Promise<string | null> => realpath(homeDir).catch(() => null);
@@ -328,12 +623,9 @@ const CACHE_MS = 25_000;
 let cached: { homeDir: string; at: number; value: ClaudeUsageTelemetry } | null = null;
 let pending: { homeDir: string; promise: Promise<ClaudeUsageTelemetry> } | null = null;
 
-async function readTelemetry(homeDir: string): Promise<ClaudeUsageTelemetry> {
+async function readTelemetry(homeDir: string, timeZone?: string): Promise<ClaudeUsageTelemetry> {
   const now = Date.now();
   const realHome = await realHomeOf(homeDir);
-  const agy = realHome
-    ? await antigravityTokens(realHome, now)
-    : { hourlyTokens: emptyBucket(), dailyTokens: emptyBucket(), weeklyTokens: emptyBucket() };
   const claude = await readClaudeUsage(homeDir, now);
   const base: ClaudeUsage = claude ?? {
     available: false,
@@ -349,32 +641,34 @@ async function readTelemetry(homeDir: string): Promise<ClaudeUsageTelemetry> {
     weeklyTokens: emptyBucket(),
     updatedAt: new Date(now).toISOString(),
   };
+  if (!realHome) return base;
+  const codex = await codexUsage(realHome, now, timeZone);
   return {
     ...base,
     providerTokens: {
-      claude: {
-        hourlyTokens: base.hourlyTokens,
-        dailyTokens: base.dailyTokens,
-        weeklyTokens: base.weeklyTokens,
-      },
-      antigravity: agy,
+      // Claude's transcripts were just read, so this comes from what that scan kept.
+      claude: await claudeTokens(realHome, now, timeZone),
+      antigravity: await antigravityTokens(realHome, now, timeZone),
+      codex: codex.tokens,
+      [LOCAL_MODELS_USAGE]: await localTokens(realHome, now, timeZone),
     },
+    codexLimits: codex.limits,
   };
 }
 
 /**
- * The panel's answer (`/api/factory/claude-usage`): {@link readClaudeUsage} plus Antigravity's token
- * counts, kept for 25 s (a scan reads up to {@link MAX_SCAN_BYTES}); `forceRefresh` reads afresh.
+ * The panel's answer (`/api/factory/claude-usage`): {@link readClaudeUsage} plus the other agents' token
+ * counts and Codex's limits, kept for 25 s (a scan reads up to {@link MAX_SCAN_BYTES}); `forceRefresh` reads afresh.
  * Concurrent requests share one scan.
  */
 export async function claudeUsageTelemetry(
   homeDir: string,
-  opts: { forceRefresh?: boolean } = {},
+  opts: { forceRefresh?: boolean; timeZone?: string } = {},
 ): Promise<ClaudeUsageTelemetry> {
   if (!opts.forceRefresh && cached?.homeDir === homeDir && Date.now() - cached.at < CACHE_MS)
     return cached.value;
   if (pending?.homeDir === homeDir) return pending.promise;
-  const promise = readTelemetry(homeDir).then((value) => {
+  const promise = readTelemetry(homeDir, opts.timeZone).then((value) => {
     cached = { homeDir, at: Date.now(), value };
     return value;
   });

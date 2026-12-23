@@ -1,0 +1,221 @@
+/* Home: tokens, speed and limits of the agents (UsageCard.tsx). */
+
+.home-usage-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.home-usage-head h2 {
+  margin: 0;
+}
+
+.home-usage-head > a {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.home-usage-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
+  align-items: center;
+  gap: 20px 40px;
+  padding: 18px 20px;
+}
+
+.home-usage-figures {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 16px;
+  margin: 0;
+}
+
+.home-usage-figure dt {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.home-usage-figure dd {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0 0;
+  font-size: var(--text-xs);
+}
+
+.home-usage-figure strong {
+  font-size: var(--text-xl);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+/* Room for a day with several agents, so that pointing at one moves nothing. */
+.home-usage-week-caption {
+  display: flex;
+  align-items: flex-end;
+  min-height: 2.8em;
+  line-height: 1.4;
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.home-usage-week-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.home-usage-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: default;
+}
+
+.home-usage-day:focus-visible {
+  outline: 2px solid var(--ember-2);
+  outline-offset: 2px;
+}
+
+.home-usage-day-track {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: 64px;
+  border-bottom: 1px solid var(--border);
+}
+
+.home-usage-day-bar {
+  width: min(22px, 60%);
+  border-radius: 4px 4px 0 0;
+  background: color-mix(in srgb, var(--info) 45%, var(--surface));
+}
+
+.home-usage-day:is([data-today], [data-picked]) .home-usage-day-bar {
+  background: var(--info);
+}
+
+.home-usage-day:is([data-today], [data-picked]) .home-usage-day-name {
+  color: var(--text);
+}
+
+.home-usage-agents {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-usage-agents li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px 32px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+  font-size: var(--text-xs);
+}
+
+.home-usage-agent {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.home-usage-agent-name {
+  font-size: var(--text-md);
+  font-weight: 550;
+}
+
+.home-usage-limit {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.home-usage-limit-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.home-usage-limit-head strong {
+  font-weight: 600;
+}
+
+.home-usage-meter {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--info) 16%, var(--surface));
+  overflow: hidden;
+}
+
+/* The drawing is stretched to the row, which would stretch its round end too. */
+.home-usage-meter rect {
+  rx: 0;
+}
+
+/* Ember is for what needs a person; a limit that is far away does not. */
+.home-usage-meter .quota-fill-ok {
+  fill: var(--info);
+}
+
+.home-usage-meter .quota-fill-warn {
+  fill: var(--warn);
+}
+
+.home-usage-meter .quota-fill-bad {
+  fill: var(--bad);
+}
+
+.home-usage-no-limit {
+  grid-column: span 2;
+}
+
+.home-usage-silent {
+  margin: 0;
+  padding: 10px 20px;
+  border-top: 1px solid var(--line);
+  font-size: var(--text-xs);
+}
+
+@media (max-width: 800px) {
+  .home-usage-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-usage-agents li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px 20px;
+  }
+
+  .home-usage-agent {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .home-usage-top,
+  .home-usage-agents li,
+  .home-usage-silent {
+    padding-inline: 16px;
+  }
+
+  .home-usage-figure strong {
+    font-size: var(--text-lg);
+  }
+}

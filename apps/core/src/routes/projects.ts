@@ -1385,7 +1385,7 @@ export function registerProjectRoutes(
     '/api/factory/claude-usage',
     async (request): Promise<ClaudeUsageTelemetry> => {
       // Core reads the runner home itself (the runner-home volume, mounted read-only).
-      const opts = { forceRefresh: request.query.refresh === '1' };
+      const opts = { forceRefresh: request.query.refresh === '1', timeZone: config.timeZone };
       const [usage, quota] = await Promise.all([
         claudeUsageTelemetry(RUNNER_HOME, opts),
         antigravityQuota.read(opts),
