@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react';
-import { NARROW, useMediaQuery } from '../../hooks/mediaQuery';
+import { useMediaQuery } from '../../hooks/mediaQuery';
 import { useOverlayParam } from '../../hooks/navigation';
 import { useScrollTurns } from '../../hooks/scrollTurns';
 import type { GitCommitDetail, GitCommitsPage, GitFileDiff, GitPageStatus } from '@emberline/protocol';
@@ -14,6 +14,9 @@ import { GitDiffView } from './GitDiffView';
 import { MergeUndoDialog, mergeUndoLabel } from './MergeUndoDialog';
 import { RollbackDialog } from './RollbackDialog';
 import { t } from '../../i18n';
+
+/** Where the list and an open commit take turns; the same width as in git-page.css. */
+const ONE_COLUMN = '(max-width: 1080px)';
 
 /** A history the tab can show: `ref` is what core reads (null: the working branch, its default). */
 export interface HistoryChoice {
@@ -105,7 +108,7 @@ export function GitCommitsTab({ projectId, status }: { projectId: string; status
     ...new Map((list.data?.pages ?? []).flatMap((p) => p.commits).map((c) => [c.sha, c])).values(),
   ];
   // On a phone the list and a commit take turns.
-  const narrow = useMediaQuery(NARROW);
+  const narrow = useMediaQuery(ONE_COLUMN);
   const [commitParam, openCommit, closeCommit] = useOverlayParam('commit');
   const commitOpen = narrow && commitParam !== null;
   const turns = useScrollTurns(commitOpen);

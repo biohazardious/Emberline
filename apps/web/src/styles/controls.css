@@ -78,6 +78,30 @@
   color: var(--bad);
 }
 
+/* A button and, behind its arrow, the other ways to do the same. */
+.split-btn {
+  display: inline-flex;
+}
+
+.split-btn > .btn {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.split-btn .ui-more-trigger {
+  width: 30px;
+  height: 100%;
+  border: 1px solid var(--border-strong);
+  border-left: 0;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--raised);
+  box-shadow: var(--shadow-sm);
+}
+
+.split-btn .ui-more-trigger:hover {
+  background: var(--surface-2);
+}
+
 .icon-btn {
   width: 30px;
   height: 30px;

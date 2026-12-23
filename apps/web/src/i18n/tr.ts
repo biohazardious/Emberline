@@ -3657,6 +3657,23 @@ const tr: Catalog = {
   'Delete the test account {name}': '{name} test hesabını sil',
   'The check could not get past the sign-in.': 'Kontrol oturum açma adımını geçemedi.',
   'asked for a test account': 'test hesabı istedi',
+  Filter: 'Filtrele',
+  Undo: 'Geri al',
+  Worked: 'Çalışma süresi',
+  'Dismissed “{title}”.': '“{title}” kapatıldı.',
+  'Other ways to add {title}': '{title} için başka ekleme yolları',
+  'An agent begins as soon as there is room': 'Yer açılır açılmaz bir ajan başlar',
+  'Width of the file list': 'Dosya listesinin genişliği',
+  'Width of the browser': 'Tarayıcının genişliği',
+  '{width} pixels': '{width} piksel',
+  'Drag to resize, double-click to reset': 'Boyutlandırmak için sürükleyin, sıfırlamak için çift tıklayın',
+  'Facts about this run': 'Bu çalıştırmanın özeti',
+  'Show what Emberline added': "Emberline'ın eklediklerini göster",
+  'Hide what Emberline added': "Emberline'ın eklediklerini gizle",
+  'Usage and finished work': 'Kullanım ve biten işler',
+  'One more run waits for you.': 'Sizi bekleyen bir çalıştırma daha var.',
+  '{count} more runs wait for you.': 'Sizi bekleyen {count} çalıştırma daha var.',
+  'Open the next one': 'Sıradakini aç',
 };
 
 export default tr;

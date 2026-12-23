@@ -1,8 +1,11 @@
 import type { AgentId, BrainstormSuggestion } from '@emberline/protocol';
-import { type FormEvent, useState } from 'react';
+import { ChevronDown, Plus } from 'lucide-react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import type { Plan } from '../../hooks/usePlan';
 import { CATEGORY_LABELS } from '../../planFilter';
 import { personaMeta } from '../PersonaBadge';
+import { toastUndo } from '../../toast';
+import { readStorage, writeStorage } from '../sidebar/shellHelpers';
 import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
 import { AgentChoice, agentChoiceText } from './AgentChoice';
 import { t } from '../../i18n';
@@ -13,10 +16,76 @@ const IMPACT_LABELS: Record<BrainstormSuggestion['impact'], string> = {
   low: t('low impact'),
 };
 
+type AddTo = 'plan' | 'board';
+const ADD_TO_KEY = 'emberline.ideaAddTo';
+/** So long a dismissed idea can be taken back; only then it is removed for good. */
+const UNDO_MS = 8_000;
+
+/** Ideas that were dismissed a moment ago: gone from the list, and removed when nobody wants them back. */
+function useDismissed(remove: (id: string) => Promise<boolean>) {
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const waiting = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const messages = useRef(new Map<string, () => void>());
+  const removeNow = useRef(remove);
+  removeNow.current = remove;
+  const show = (id: string) => setHidden((ids) => new Set([...ids].filter((x) => x !== id)));
+
+  useEffect(() => {
+    const timers = waiting.current;
+    const open = messages.current;
+    // Leaving the page is no change of mind; after that there is nothing left to take back.
+    return () => {
+      for (const [id, timer] of timers) {
+        clearTimeout(timer);
+        open.get(id)?.();
+        void removeNow.current(id);
+      }
+      timers.clear();
+    };
+  }, []);
+
+  const dismiss = (idea: BrainstormSuggestion) => {
+    const { id } = idea;
+    const finish = async () => {
+      // Another change to the plan is under way; this one waits for it.
+      if (await removeNow.current(id)) waiting.current.delete(id);
+      else if (waiting.current.has(id))
+        waiting.current.set(
+          id,
+          setTimeout(() => void finish(), 1_000),
+        );
+    };
+    setHidden((ids) => new Set([...ids, id]));
+    waiting.current.set(
+      id,
+      setTimeout(() => void finish(), UNDO_MS),
+    );
+    const close = toastUndo(
+      t('Dismissed “{title}”.', { title: idea.title }),
+      () => {
+        clearTimeout(waiting.current.get(id));
+        waiting.current.delete(id);
+        show(id);
+      },
+      UNDO_MS,
+    );
+    messages.current.set(id, close);
+  };
+  return { hidden, dismiss };
+}
+
 /** What could come next: suggested by Emberline or an agent, kept or dismissed by the person. */
 export function Ideas({ plan, enabled }: { plan: Plan; enabled: readonly AgentId[] }) {
   const [focus, setFocus] = useState('');
-  const ideas = plan.plan?.suggestions ?? [];
+  const { hidden, dismiss } = useDismissed(plan.removeItem);
+  const ideas = (plan.plan?.suggestions ?? []).filter((idea) => !hidden.has(idea.id));
+  // The button does what it did last; the other way is behind its arrow.
+  const [addTo, setAddTo] = useState<AddTo>(() => (readStorage(ADD_TO_KEY) === 'board' ? 'board' : 'plan'));
+  const add = (idea: BrainstormSuggestion, to: AddTo) => {
+    setAddTo(to);
+    writeStorage(ADD_TO_KEY, to);
+    void (to === 'board' ? plan.addIdeaToBoard(idea.id) : plan.addIdea(idea));
+  };
   const busy = plan.busy !== undefined;
 
   const suggest = (e: FormEvent) => {
@@ -75,7 +144,15 @@ export function Ideas({ plan, enabled }: { plan: Plan; enabled: readonly AgentId
       ) : (
         <ul className="plan-items">
           {ideas.map((idea) => (
-            <Idea key={idea.id} idea={idea} plan={plan} enabled={enabled} />
+            <Idea
+              key={idea.id}
+              idea={idea}
+              plan={plan}
+              enabled={enabled}
+              addTo={addTo}
+              onAdd={(to) => add(idea, to)}
+              onDismiss={() => dismiss(idea)}
+            />
           ))}
         </ul>
       )}
@@ -87,55 +164,82 @@ function Idea({
   idea,
   plan,
   enabled,
+  addTo,
+  onAdd,
+  onDismiss,
 }: {
   idea: BrainstormSuggestion;
   plan: Plan;
   enabled: readonly AgentId[];
+  /** Where the button puts it. */
+  addTo: AddTo;
+  onAdd: (to: AddTo) => void;
+  onDismiss: () => void;
 }) {
   const [choosing, setChoosing] = useState(false);
   const busy = plan.busy !== undefined;
-  const details = [
-    CATEGORY_LABELS[idea.category],
-    IMPACT_LABELS[idea.impact],
-    personaMeta(idea.persona).label,
-    agentChoiceText(idea.preferredAgent, idea.preferredModel),
-  ].join(', ');
+  const [whole, setWhole] = useState(false);
+  const labels: Record<AddTo, { text: string; name: string }> = {
+    plan: {
+      text: t('Add to plan'),
+      name: t('Add {title} to the plan', { title: idea.title }),
+    },
+    board: {
+      text: t('Add to plan and board'),
+      name: t('Add {title} to the plan and the board', { title: idea.title }),
+    },
+  };
+  const other: AddTo = addTo === 'plan' ? 'board' : 'plan';
   return (
     <li className="plan-item">
       <div className="plan-item-main">
         <span className="plan-item-title">{idea.title}</span>
-        <p className="plan-idea-why">{idea.rationale}</p>
-        <span className="plan-item-details">{details}</span>
+        <IdeaText text={idea.rationale} whole={whole} onToggle={() => setWhole(!whole)} />
+        <span className="plan-item-details plan-idea-facts">
+          <span>{CATEGORY_LABELS[idea.category]}</span>
+          <span className="plan-idea-impact" data-impact={idea.impact}>
+            {IMPACT_LABELS[idea.impact]}
+          </span>
+          <span>{personaMeta(idea.persona).label}</span>
+          <span>{agentChoiceText(idea.preferredAgent, idea.preferredModel)}</span>
+        </span>
       </div>
       <div className="plan-item-side">
-        <button
-          type="button"
-          className="btn btn-sm"
-          disabled={busy}
-          aria-label={t('Add {title} to the plan', { title: idea.title })}
-          onClick={() => void plan.addIdea(idea)}
-        >
-          {t('Add to plan')}
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm"
-          disabled={busy}
-          aria-label={t('Add {title} to the plan and the board', { title: idea.title })}
-          onClick={() => void plan.addIdeaToBoard(idea.id)}
-        >
-          {t('Add to plan and board')}
-        </button>
+        <span className="split-btn">
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={busy}
+            aria-label={labels[addTo].name}
+            onClick={() => onAdd(addTo)}
+          >
+            <Plus className="icon" aria-hidden /> {labels[addTo].text}
+          </button>
+          <MoreMenu
+            compact
+            icon={ChevronDown}
+            ariaLabel={t('Other ways to add {title}', { title: idea.title })}
+            items={[
+              {
+                id: `idea-add-${idea.id}`,
+                label: labels[other].text,
+                disabled: busy,
+                onSelect: () => onAdd(other),
+              },
+              {
+                id: `idea-start-${idea.id}`,
+                label: t('Start now'),
+                description: t('An agent begins as soon as there is room'),
+                disabled: busy,
+                onSelect: () => void plan.startIdeas(idea.id, [idea.id]),
+              },
+            ]}
+          />
+        </span>
         <MoreMenu
           compact
           ariaLabel={t('More for {title}', { title: idea.title })}
           items={[
-            {
-              id: `idea-start-${idea.id}`,
-              label: t('Start now'),
-              disabled: busy,
-              onSelect: () => void plan.startIdeas(idea.id, [idea.id]),
-            },
             {
               id: `idea-agent-${idea.id}`,
               label: t('Choose agent and model'),
@@ -145,8 +249,7 @@ function Idea({
               id: `idea-dismiss-${idea.id}`,
               label: t('Dismiss'),
               danger: true,
-              disabled: busy,
-              onSelect: () => void plan.removeItem(idea.id),
+              onSelect: onDismiss,
             },
           ]}
         />
@@ -163,5 +266,31 @@ function Idea({
         />
       )}
     </li>
+  );
+}
+
+/** Two lines of why, with what stands in backticks as code; the rest on request. */
+function IdeaText({ text, whole, onToggle }: { text: string; whole: boolean; onToggle: () => void }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [cut, setCut] = useState(false);
+  useEffect(() => {
+    const p = ref.current;
+    if (!p || whole) return;
+    const measure = () => setCut(p.scrollHeight > p.clientHeight + 1);
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [text, whole]);
+  return (
+    <div>
+      <p ref={ref} className={`plan-idea-why${whole ? '' : ' plan-idea-why-short'}`}>
+        {text.split('`').map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part))}
+      </p>
+      {(cut || whole) && (
+        <button type="button" className="link-btn" aria-expanded={whole} onClick={onToggle}>
+          {whole ? t('Show less') : t('Show more')}
+        </button>
+      )}
+    </div>
   );
 }

@@ -2,6 +2,7 @@ import { isWorktreeYmlPath } from '@emberline/protocol';
 import { ArrowLeft, Download, ExternalLink, Package, Save, Trash2, Undo2, X } from 'lucide-react';
 import { type MouseEvent, useMemo, useState } from 'react';
 import { Link } from 'wouter';
+import { tabName } from '../../codeMemory';
 import { isPdf, textPreviewKind } from '../../filePreview';
 import { monacoTheme } from '../../monaco';
 import { WORKTREE_EDIT_PARAM, worktreeYmlExplorerNote } from '../../projectSettings';
@@ -60,6 +61,7 @@ export function CodeExplorerStage({
   themeMode: 'dark' | 'light';
   onAskAgent: () => void;
 }) {
+  const tabPaths = tabs.map((tab) => tab.path);
   const activeFileDescriptor = useMemo(
     () => (activeTab ? describeFileType(activeTab.path) : null),
     [activeTab],
@@ -100,103 +102,102 @@ export function CodeExplorerStage({
         </button>
       )}
       {tabs.length > 0 && (
-        <div className="code-stage-tabs-bar">
-          {tabs.map((tab) => {
-            const isDirty = !tab.binary && tab.content !== tab.savedContent;
-            const active = tab.path === activePath;
-            const desc = describeFileType(tab.path);
-            return (
-              <div
-                key={tab.path}
-                className={`code-stage-tab${active ? ' code-stage-tab-active' : ''}`}
-                onClick={() => onSelectTab(tab.path)}
-              >
-                <span>
-                  <FileTypeIcon icon={desc.icon} />
-                </span>
-                <span className="mono">{tab.path}</span>
-                {isDirty && (
-                  <span className="code-stage-tab-dirty" aria-label={t('Unsaved changes')}>
-                    ●
-                  </span>
-                )}
+        <div className="code-stage-bar">
+          <div className="code-stage-tabs-bar">
+            {tabs.map((tab) => {
+              const isDirty = !tab.binary && tab.content !== tab.savedContent;
+              const active = tab.path === activePath;
+              const desc = describeFileType(tab.path);
+              return (
+                <div
+                  key={tab.path}
+                  className={`code-stage-tab${active ? ' code-stage-tab-active' : ''}`}
+                  onClick={() => onSelectTab(tab.path)}
+                >
+                  {/* The whole tab takes the click; the button is there for the keyboard. */}
+                  <button
+                    type="button"
+                    className="code-stage-tab-name"
+                    title={tab.path}
+                    aria-current={active || undefined}
+                  >
+                    <FileTypeIcon icon={desc.icon} /> {tabName(tab.path, tabPaths)}
+                  </button>
+                  {isDirty && (
+                    <span className="code-stage-tab-dirty" aria-label={t('Unsaved changes')}>
+                      ●
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    className="code-stage-tab-close"
+                    onClick={(e) => onCloseTab(tab.path, e)}
+                    aria-label={t('Close {path}', { path: tab.path })}
+                  >
+                    <X className="icon" aria-hidden />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          {activeTab && (
+            <div className="code-stage-actions">
+              {previewKind && (
+                <div className="segmented" role="radiogroup" aria-label={t('How to show the file')}>
+                  {(
+                    [
+                      ['code', t('Code')],
+                      ['preview', t('Preview')],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="radio"
+                      aria-checked={view === id}
+                      className={view === id ? 'active' : undefined}
+                      onClick={() => setView(id)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {activeDirty && onRevertActiveFile && (
                 <button
                   type="button"
-                  className="code-stage-tab-close"
-                  onClick={(e) => onCloseTab(tab.path, e)}
-                  aria-label={t('Close {path}', { path: tab.path })}
+                  className="btn btn-sm btn-ghost"
+                  disabled={saving}
+                  onClick={onRevertActiveFile}
                 >
-                  <X className="icon" aria-hidden />
+                  <Undo2 className="icon" aria-hidden /> {t('Discard')}
                 </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {activeTab && (
-        <div className="code-stage-header">
-          <div className="code-stage-file-info">
-            <span className="mono code-stage-filepath">{activeTab.path}</span>
-            <span className="muted code-stage-stateline">{activeStateLine}</span>
-          </div>
-
-          <div className="code-stage-actions">
-            {previewKind && (
-              <div className="segmented" role="radiogroup" aria-label={t('How to show the file')}>
-                {(
-                  [
-                    ['code', t('Code')],
-                    ['preview', t('Preview')],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    role="radio"
-                    aria-checked={view === id}
-                    className={view === id ? 'active' : undefined}
-                    onClick={() => setView(id)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
-            {activeDirty && onRevertActiveFile && (
-              <button
-                type="button"
-                className="btn btn-sm btn-ghost"
-                disabled={saving}
-                onClick={onRevertActiveFile}
+              )}
+              <a
+                href={getFileDownloadUrl(projectId, targetId, activeTab.path)}
+                download={activeTab.path.split('/').pop() ?? activeTab.path}
+                className="btn btn-sm btn-ghost code-stage-download-link"
               >
-                <Undo2 className="icon" aria-hidden /> {t('Discard')}
-              </button>
-            )}
-            <a
-              href={getFileDownloadUrl(projectId, targetId, activeTab.path)}
-              download={activeTab.path.split('/').pop() ?? activeTab.path}
-              className="btn btn-sm btn-ghost code-stage-download-link"
-            >
-              <Download className="icon" aria-hidden /> {t('Download')}
-            </a>
-            {!activeTab.binary && !isWorktreeYmlPath(activeTab.path) && (
-              <button
-                type="button"
-                className="btn btn-sm btn-primary"
-                disabled={saving || !activeDirty}
-                onClick={onSaveActiveFile}
-              >
-                {saving ? (
-                  t('Saving…')
-                ) : (
-                  <>
-                    <Save className="icon" aria-hidden /> {t('Save')}
-                  </>
-                )}
-              </button>
-            )}
-          </div>
+                <Download className="icon" aria-hidden /> {t('Download')}
+              </a>
+              {!activeTab.binary && !isWorktreeYmlPath(activeTab.path) && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  disabled={saving || !activeDirty}
+                  onClick={onSaveActiveFile}
+                >
+                  {saving ? (
+                    t('Saving…')
+                  ) : (
+                    <>
+                      <Save className="icon" aria-hidden /> {t('Save')}
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -345,7 +346,9 @@ export function CodeExplorerStage({
 
       {activeTab && (
         <div className="code-stage-footer">
-          <button type="button" className="btn btn-sm" onClick={onAskAgent}>
+          <span className="code-stage-filepath mono">{activeTab.path}</span>
+          <span className="code-stage-stateline">{activeStateLine}</span>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={onAskAgent}>
             {t('Ask an agent about this file')}
           </button>
         </div>

@@ -4,6 +4,7 @@ import { Paperclip } from 'lucide-react';
 import { type DragEvent, useEffect, useRef } from 'react';
 import { Link } from 'wouter';
 import { canSend, pickerNote, refreshAfterAnswer } from '../../answer';
+import { isTyping } from '../../newTask';
 import { runPath } from '../../projectPaths';
 import { statusDetail } from '../../runStatus';
 import { droppedFiles } from '../wizard/materials';
@@ -35,6 +36,21 @@ export function AnswerBox({
     if (prepared) fill.current(prepared.text);
   }, [prepared]);
 
+  // 1, 2 and 3 go to an option and Enter sends it, so that a stray key never answers for you.
+  const options = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || isTyping(e.target)) return;
+      if (!/^[1-9]$/.test(e.key) || document.querySelector('dialog[open]')) return;
+      const option = options.current?.querySelectorAll('button')[Number(e.key) - 1];
+      if (!option) return;
+      e.preventDefault();
+      option.focus();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   const drop = (e: DragEvent) => {
     e.preventDefault();
     state.onFiles(droppedFiles(e.dataTransfer));
@@ -44,7 +60,7 @@ export function AnswerBox({
     <div className="ask">
       {!hasOwnText && <p className={`ask-text${question?.source === 'screen' ? ' mono' : ''}`}>{text}</p>}
       {question && question.options.length > 0 && (
-        <div className="ask-row" role="group" aria-label={t('Options the agent offered')}>
+        <div ref={options} className="ask-row" role="group" aria-label={t('Options the agent offered')}>
           {question.options.map((option, i) => (
             <button
               key={`${i}-${option.label}`}
@@ -53,7 +69,10 @@ export function AnswerBox({
               disabled={state.busy}
               onClick={() => state.onOption(i)}
             >
-              {option.label}
+              <span className="ask-option-label">
+                {option.label}
+                {i < 9 && <kbd className="wide-only" data-key={i + 1} />}
+              </span>
               {option.detail && <span className="muted">{option.detail}</span>}
             </button>
           ))}

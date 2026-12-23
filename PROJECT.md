@@ -269,18 +269,27 @@ and its old address redirects.
 
 - **Navigation.** The sidebar is the only navigation: Home, the projects (the open one with Tasks, Code, Git and
   Project settings) and Settings. A phone gets the same three destinations as a bar at the bottom. The head of a page
-  holds its title, its context and its own actions, never a link to another page.
+  is one bar with its title, its views and its own actions, never a link to another page. It stays in place while the page
+  scrolls, and names the project before the title. A run's head has two lines more, for its status and its views.
 - **Status.** A run has one status, derived on the server (`packages/protocol/src/api/run-status.ts`) and shown the same way
   everywhere, notifications included: **Needs you**, **Ready to review**, **Working**, **Waiting** (for what, and until
   when), **Done**. It rolls up from run to task to project. `RunState` is internal and is never shown. The number of
-  runs that need you appears once, beside Home; **While you were away** counts only what is new since the last visit and never lists a run a second time. Below what needs you, **Usage** sums up the agents' tokens, speed and limits, with only figures their own logs report. Colour is never the only signal.
+  runs that need you appears once, beside Home; **While you were away** counts only what is new since the last visit and never lists a run a second time. Beside the runs, or below them on a narrow screen, **Usage** sums up the agents' tokens, speed and limits, with only figures their own logs report. Colour is never the only signal.
 - **One page per run.** Every link to a run leads to `/runs/:id`: Activity, Changes and Terminal under one head with at
   most one primary action, and one message box. Looking at a run never restarts, resizes or types into its agent. What
-  an agent wrote is untrusted. What a CLI doesn't report is not made up.
+  an agent wrote is untrusted. On a wide screen the changed files, the checks, the agent and the branch stand beside
+  Activity. Of a message, only the person's own words show at first; what Emberline added is a press away. What a CLI doesn't report is not made up.
 - **One way to start work.** The New task box, opened by the button, `N` or the palette; another page that wants an agent
   opens it with a prepared text. A task that can't start says why, next to the fix.
 - **The next step is a button.** Something that asks for a person carries the button that answers it, on the row where
   it is shown. Anything that needs attention is never hidden behind a disclosure.
+- **One button for one thing.** Where a thing can be done in two ways, one button does the way used last and an arrow
+  beside it has the others (`.split-btn`). What is easy to put back, such as a dismissed idea, happens at once and offers
+  **Undo**; what is not, asks first.
+- **It remembers.** This browser keeps what a person arranged: the width of columns (`ColumnResizer`), the open files and
+  folders of a project (`codeMemory.ts`), the folded sidebar.
+- **Keys.** `Ctrl K` finds anything, `N` starts a task, `Ctrl P` finds a file on Code, `J` and `K` go through the runs on
+  Home, and `1` to `9` go to an answer, which `Enter` then sends. A key does nothing while a person types or a dialog is open.
 - **Progressive disclosure.** The default view shows state and the next step. Explanations, rare actions and advanced
   fields go behind a `Disclosure`, a `HelpHint` or a **More** menu (`apps/web/src/components/ui/`).
 - **Words.** One `h1` per page, a plain noun of at most three words. Sentence case everywhere; no eyebrows, no chained
@@ -289,7 +298,10 @@ and its old address redirects.
 - **Before something is lost.** An action that removes work names what goes and how much, and asks. What can be kept as
   a backup is.
 - **Colour and type.** Colours, corners, fonts and the five text sizes come from the tokens in `styles/base.css`; no hex in new CSS, no
-  `style={{…}}`. Ember is for the primary action and for Needs you. Monospace is for code, paths and ids. No box inside a box and no pill unless it carries a status.
+  `style={{…}}`. Ember is for the primary action and for Needs you. Monospace is for code, paths and ids. A project has a colour of its own
+  (`projectHue.ts`, `[data-hue]`), always beside its name and never a sign of a state. No box inside a box and no pill unless it carries a status.
+- **The sheet.** On a wide screen the page is one sheet (`--sheet`) on the ground the sidebar lies on. Code and a run use
+  it to its edges and part their columns with a line. Board columns have a heading and no ground of their own.
 - **Cards.** What belongs together lies on one card: `--surface`, a `--border`, `--radius-lg` and `--shadow-sm` (`.ui-card`).
   Its rows are parted by `--line`, never by boxes of their own. Lists, settings and forms are centred with a width that
   reads well; the board, Git and code take the whole page. Cards and chosen options on a tinted ground use `--raised` on `--well`.

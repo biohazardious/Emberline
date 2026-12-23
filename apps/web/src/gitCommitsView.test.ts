@@ -52,7 +52,15 @@ const file = (path: string) => ({
 const calls: string[] = [];
 const B = '/api/projects/p1/git/commits';
 
+const { matchMedia } = window;
+
 beforeEach(() => {
+  // Wide enough for the list and a commit side by side.
+  window.matchMedia = (() => ({
+    matches: false,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  })) as unknown as typeof window.matchMedia;
   calls.length = 0;
   vi.mocked(api).mockImplementation(
     apiRoutes({
@@ -108,6 +116,7 @@ beforeEach(() => {
   );
 });
 afterEach(async () => {
+  window.matchMedia = matchMedia;
   await cleanup();
   vi.mocked(api).mockReset();
 });

@@ -18,6 +18,7 @@ import {
 } from '../../reviewTree';
 import { toastInfo } from '../../toast';
 import type { RunMerge } from '../run/useRunMerge';
+import { ColumnResizer } from '../ui/ColumnResizer';
 import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
 import { MergeUndoDialog, mergeUndoLabel } from '../git/MergeUndoDialog';
 import { CheckSummary } from './CheckSummary';
@@ -398,6 +399,7 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
               onToggleViewed={ctrl.handleToggleViewed}
             />
           )}
+          {!narrow && <ColumnResizer id="changes-files" label={t('Width of the file list')} initial={300} />}
           {(!narrow || fileOpen) && (
             <ReviewDiffPane
               runId={run.id}

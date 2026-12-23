@@ -452,8 +452,14 @@
   display: none;
 }
 
+/* Beside the sidebar the two only fit in a wide window. */
+@media (max-width: 1080px) {
+  .git-commits {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 820px) {
-  .git-commits,
   .git-diff {
     grid-template-columns: minmax(0, 1fr);
   }

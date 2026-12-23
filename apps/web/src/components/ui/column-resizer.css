@@ -1,0 +1,54 @@
+/* The line between two columns (ColumnResizer.tsx). Its grid is `position: relative` and has `--column`. */
+
+.column-resizer {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  bottom: 0;
+  left: calc(min(var(--column), 100% - 320px) - 4px);
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.column-resizer[data-side='right'] {
+  right: calc(min(var(--column), 100% - 320px) - 4px);
+  left: auto;
+}
+
+.column-resizer::before {
+  content: '';
+  position: absolute;
+  inset: 0 4px;
+  background: var(--border);
+  transition: background 0.12s;
+}
+
+/* The grip says that the line can be moved, also where nothing points at it. */
+.column-resizer::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 3px;
+  height: 32px;
+  margin-top: -16px;
+  border-radius: 999px;
+  background: var(--control);
+}
+
+.column-resizer:is(:hover, :active, :focus-visible)::before,
+.column-resizer:is(:hover, :active, :focus-visible)::after {
+  background: var(--ember-1);
+}
+
+.column-resizer:focus-visible {
+  outline: 2px solid var(--ember-2);
+  outline-offset: -1px;
+}
+
+@media (max-width: 820px) {
+  .column-resizer {
+    display: none;
+  }
+}

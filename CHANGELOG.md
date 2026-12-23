@@ -16,11 +16,25 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 ### Added
 
 - **Plan a feature** across a group, from the group's page or by picking the group in **New task**. The Product Owner reads the projects and splits the request into tasks for those it concerns, in the right order: a task waits for the ones it needs, also in other projects. The plan appears on the group's page, and nothing is on a board or starts before you agree. You can read what each agent will be told, take tasks out, ask for changes, or dismiss the plan. **Add and start** starts the first tasks and each next one when what it waits for is merged; **Add to the boards** puts them in the Backlog. The agent that plans can read the folders of all projects in the group, except those that allow only local models when its own does not.
+- The columns on **Code** and **Changes**, and the browser beside a run, can be dragged to the width you like. The arrow keys move them too, and a double-click puts them back.
+- **Code** opens again with the files and folders you had open. Folders start closed. **Ctrl P** goes to the file search, and Enter opens the best match.
+- On a wide screen a run shows its changed files, checks, agent, working time and branch beside its activity.
+- After an answer or a merge, the run page offers the next run that waits for you.
+- A dismissed idea can be brought back with **Undo** for 8 seconds.
+- Every project has a colour, shown beside its name.
+- On Home, **J** and **K** go through the runs. The keys **1** to **9** go to an answer the agent offered, and Enter sends it.
 
 ### Changed
 
 - **Token limit**: Claude Code, Codex and OpenCode now pause between two steps, before the step that would pass the limit. Before, one long step could take a task far past it. Only a step much larger than the last one still goes over, or several subagents at once.
 - A preview in a group can start as many other projects as it needs; before, 5 was the limit. Projects that don't need each other start at the same time, up to 4. When the server gets short of memory or preview ports, Emberline starts no more, and the preview runs with those that are up. The Preview page says which ones were not started and why.
+- A new look for the whole app: the page is a sheet beside the sidebar, and the title, the views and the actions share one bar that stays in place.
+- Ideas have one **Add to plan** button. Its arrow has **Add to plan and board** and **Start now**, and it remembers which of the first two you used last.
+- **Home** has two columns on a wide screen, with Usage and finished work on the right.
+- The filters on **Tasks** are behind one **Filter** button.
+- A run shows what you wrote. What Emberline added for the agent is behind **Show what Emberline added**.
+- The sidebar stays folded when you fold it.
+- **Git** shows the commits and the open commit in turn on a window up to 1080 pixels wide, where the two had too little room side by side.
 
 ### Fixed
 

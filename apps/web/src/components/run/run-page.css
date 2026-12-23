@@ -64,11 +64,26 @@
   overflow-y: auto;
 }
 
+/* The views stand right under the title they belong to, with the line below both. */
+.run-page .page-frame-head {
+  border-bottom: 0;
+  padding-block: 14px 8px;
+}
+
+@media (min-width: 821px) {
+  .run-page .page-frame > .page-views {
+    margin: -16px calc(-1 * var(--sheet-gap)) 0;
+    padding: 0 calc(var(--sheet-gap) - 4px) 10px;
+    border-bottom: 1px solid var(--line);
+  }
+}
+
 .run-layout {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
-  gap: 16px;
+  gap: 24px;
 }
 
 .run-main {
@@ -80,23 +95,32 @@
   gap: 12px;
 }
 
-/* Activity reads as a conversation: one card, in the middle of a wide screen. */
+/* Activity reads as a conversation, with what it came to beside it. */
 .run-page[data-view='activity'] .run-main {
   gap: 0;
-  max-width: 960px;
-  margin-inline: auto;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
+}
+
+/* A line of text stays readable however wide the window is. */
+.run-page[data-view='activity'] :is(.run-turns, .run-dock > *) {
+  width: 100%;
+  max-width: 880px;
+  margin-inline: auto;
+}
+
+.run-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0;
 }
 
 .run-turns {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 32px;
-  padding: 20px 24px 24px;
+  padding: 4px 0 24px;
 }
 
 .run-turns > .muted {
@@ -125,6 +149,12 @@
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.turn-prompt-added {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: var(--text-xs);
 }
 
 .turn-steps summary {
@@ -301,7 +331,7 @@
 }
 
 .run-page[data-view='activity'] .run-dock {
-  padding: 16px 24px;
+  padding: 14px 0 0;
   border-top: 1px solid var(--line);
 }
 
@@ -368,11 +398,11 @@
 
   .run-turns {
     gap: 24px;
-    padding: 16px;
+    padding: 4px 0 16px;
   }
 
   .run-page[data-view='activity'] .run-dock {
-    padding: 12px 16px;
+    padding: 12px 0 0;
   }
 
   .run-pin {

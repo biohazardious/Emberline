@@ -1,4 +1,5 @@
-import type { TimelineStep, TimelineTurn } from '@emberline/protocol';
+import { PROJECT_SUMMARY_HEADING, type TimelineStep, type TimelineTurn } from '@emberline/protocol';
+import { useState } from 'react';
 import { Link } from 'wouter';
 import { runPath } from '../../projectPaths';
 import { duration, liveSteps, stepWord, turnChecks, turnLine } from '../../runTurns';
@@ -61,6 +62,23 @@ function LiveSteps({ turn, now }: { turn: TimelineTurn; now: number }) {
   );
 }
 
+/** What the person wrote. What Emberline told the agent about the project is a press away. */
+function Prompt({ text }: { text: string }) {
+  const [all, setAll] = useState(false);
+  const at = text.indexOf(`\n${PROJECT_SUMMARY_HEADING}`);
+  const own = at > 0 ? text.slice(0, at).trimEnd() : '';
+  if (!own) return <ExpandableText text={text} className="turn-prompt-text" />;
+  return (
+    <>
+      <ExpandableText text={own} className="turn-prompt-text" />
+      <button type="button" className="link-btn" aria-expanded={all} onClick={() => setAll(!all)}>
+        {all ? t('Hide what Emberline added') : t('Show what Emberline added')}
+      </button>
+      {all && <p className="turn-prompt-text turn-prompt-added">{text.slice(at).trim()}</p>}
+    </>
+  );
+}
+
 /** One message to the agent and everything that came of it. */
 export function TurnCard({
   runId,
@@ -81,7 +99,7 @@ export function TurnCard({
       {turn.prompt && (
         <div className="turn-prompt">
           <span className="sr-only">{t('You:')} </span>
-          <ExpandableText text={turn.prompt} className="turn-prompt-text" />
+          <Prompt text={turn.prompt} />
         </div>
       )}
       {(turn.steps.length > 0 || active) && (

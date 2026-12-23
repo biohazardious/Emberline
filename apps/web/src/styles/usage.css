@@ -15,19 +15,18 @@
 
 .toast {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--ok);
-  border-radius: var(--radius);
-  background: var(--surface-2);
+  padding: 10px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
   font-size: var(--text-sm);
-  box-shadow: 0 6px 24px rgb(0 0 0 / 25%);
+  box-shadow: var(--shadow-md);
 }
 
 .toast-error {
-  border-left-color: var(--bad);
+  border-color: var(--bad);
 }
 
 .toast span {

@@ -204,8 +204,20 @@
   margin: 0;
 }
 
-/* Finished work is one line each, its details in columns. */
-@media (min-width: 1000px) {
+/* Finished work is one line each, its details in columns, where the list is wide enough. */
+.home-rail {
+  container-type: inline-size;
+}
+
+.home-rail .home-row {
+  padding: 10px 16px;
+}
+
+.home-rail .home-card h3 {
+  padding-inline: 16px;
+}
+
+@container (min-width: 800px) {
   .home-row[data-status='done'] {
     padding-block: 10px;
   }

@@ -51,9 +51,8 @@
   flex-direction: column;
   gap: 10px;
   min-height: 240px;
-  padding: 10px;
+  padding: 2px 4px 10px;
   border-radius: var(--radius-lg);
-  background: var(--well);
   overflow-y: auto;
 }
 
@@ -65,8 +64,34 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 28px;
+  min-height: 36px;
   padding: 0 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* The colour of the status its tasks have. */
+.board-col-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--column-mark, var(--control));
+}
+
+.board-col-ready {
+  --column-mark: var(--text);
+}
+
+.board-col-in_progress {
+  --column-mark: var(--info);
+}
+
+.board-col-review {
+  --column-mark: var(--violet);
+}
+
+.board-col-done {
+  --column-mark: var(--ok);
 }
 
 .board-col-head h2 {

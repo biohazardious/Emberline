@@ -1,5 +1,12 @@
 // @vitest-environment happy-dom
-import type { DiffFile, Run, RunQuestion, RunTimeline, Ticket } from '@emberline/protocol';
+import {
+  type DiffFile,
+  PROJECT_SUMMARY_HEADING,
+  type Run,
+  type RunQuestion,
+  type RunTimeline,
+  type Ticket,
+} from '@emberline/protocol';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
@@ -151,6 +158,36 @@ describe('the run page: one action per status', () => {
     await waitFor(() =>
       expect(posts[0]).toMatchObject({ path: '/api/runs/a/answer', body: { text: 'SQLite' } }),
     );
+  });
+
+  it('offers the next run that waits, once this one has its answer', async () => {
+    const waits = { kind: 'needs_you', reason: 'question' } as const;
+    const attention = {
+      reason: 'question',
+      detail: null,
+      since: '2026-12-01T10:00:00.000Z',
+      occurrence: 'a:1',
+    } as const;
+    const other = testRun('b', { status: waits, attention: { ...attention, occurrence: 'b:1' } });
+    const { client } = await open({ state: 'waiting_input', status: waits, attention }, '/runs/a', [other]);
+    await waitFor(() => expect(queryButton('SQLite')).not.toBeNull());
+    expect(document.querySelector('.run-next')).toBeNull();
+    run = testRun('a');
+    runs = [run, other];
+    await client.invalidateQueries();
+    await waitFor(() =>
+      expect(document.querySelector('.run-next')?.textContent ?? '').toContain('One more run'),
+    );
+    expect(document.querySelector('.run-next a')?.getAttribute('href')).toBe('/runs/b?view=activity');
+  });
+
+  it('shows the own words of a message, and what Emberline added on request', async () => {
+    timeline.turns[0]!.prompt = `Fix the login\n\n${PROJECT_SUMMARY_HEADING}\nA shop.`;
+    await open({ status: ready });
+    await waitFor(() => expect(text()).toContain('Fix the login'));
+    expect(text()).not.toContain('A shop.');
+    await click(getButton('Show what Emberline added'));
+    expect(text()).toContain('A shop.');
   });
 
   it('finished work with changes leads to them, and there to the merge', async () => {

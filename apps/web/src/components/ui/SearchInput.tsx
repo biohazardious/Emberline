@@ -8,6 +8,8 @@ export function SearchInput({
   placeholder,
   ariaLabel,
   className,
+  hint,
+  onEnter,
 }: {
   id?: string;
   value: string;
@@ -15,6 +17,9 @@ export function SearchInput({
   placeholder: string;
   ariaLabel: string;
   className?: string;
+  /** The keys that lead here, shown while the field is empty. */
+  hint?: string;
+  onEnter?: () => void;
 }) {
   return (
     <div className={`search-field${className ? ` ${className}` : ''}`}>
@@ -28,6 +33,10 @@ export function SearchInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
+          if (e.key === 'Enter' && onEnter) {
+            e.preventDefault();
+            onEnter();
+          }
           if (e.key === 'Escape' && value) {
             e.preventDefault();
             e.stopPropagation();
@@ -35,6 +44,11 @@ export function SearchInput({
           }
         }}
       />
+      {hint && value.length === 0 && (
+        <kbd className="search-field-hint wide-only" aria-hidden="true">
+          {hint}
+        </kbd>
+      )}
       {value.length > 0 && (
         <button
           type="button"
