@@ -1,6 +1,7 @@
 /** What a run's status says in words; the mark and label beside it are `components/RunStatus`. */
 import {
   BROWSER_CHECK_HOLDS,
+  GROUP_PLAN_HOLDS,
   parseTokenLimitDetail,
   RUN_STATUS_LABELS,
   type RunStatus,
@@ -55,7 +56,7 @@ export function statusLine(status: RunStatus, now = Date.now()): string {
     case 'token_limit':
       return t('Paused at its token limit {ago}', { ago });
     case 'held':
-      return BROWSER_CHECK_HOLDS.has(status.detail ?? '')
+      return BROWSER_CHECK_HOLDS.has(status.detail ?? '') || GROUP_PLAN_HOLDS.has(status.detail ?? '')
         ? t('{result}, {ago}', { result: holdLabel(status.detail!), ago })
         : t('Held before the merge {ago}', { ago });
     case 'blocked':

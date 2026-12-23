@@ -60,7 +60,8 @@ export function isAutoFixHold(payload: unknown): boolean {
  */
 export function currentHold<T extends { type: string; payload?: unknown }>(all: readonly T[]): T | null {
   // The run's ticket was deleted: whatever was held there is no longer anyone's to answer.
-  if (all.some((e) => e.type === 'ticket_removed')) return null;
+  // So is a plan a person decided on.
+  if (all.some((e) => e.type === 'ticket_removed' || e.type === 'group_plan_decided')) return null;
   const events = withoutUnblocked(all, (e) => e.type);
   if (decidePipelineOutcome(events.map((e) => e.type)) !== 'held') return null;
   for (let i = events.length - 1; i >= 0; i--) {
@@ -78,6 +79,17 @@ export function currentHold<T extends { type: string; payload?: unknown }>(all: 
 /** Whether the newest pass outcome before a run's latest `done` (a type among HOLD/ending notes) is a hold. */
 export function isHoldType(newestType: string | undefined): boolean {
   return Boolean(newestType && HOLD_EVENTS.includes(newestType));
+}
+
+/** The run's newest hold note, of whatever turn. */
+export function latestHold(db: Db, runId: string): { type: string; payload: unknown } | undefined {
+  return db
+    .select({ type: runEvents.type, payload: runEvents.payload })
+    .from(runEvents)
+    .where(and(eq(runEvents.runId, runId), inArray(runEvents.type, [...HOLD_EVENTS])))
+    .orderBy(desc(runEvents.id))
+    .limit(1)
+    .get();
 }
 
 /** Id of the event of the run's latest switch to `done`. */

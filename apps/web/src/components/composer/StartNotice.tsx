@@ -20,17 +20,20 @@ export interface StartChoice {
   model?: AgentModelId;
   ticketId?: string;
   projectId?: string;
+  /** Instead of a project: a plan across this group. */
+  groupId?: string;
 }
 
 export const agentName = (agent: AgentId): string => PROVIDER_REGISTRY[agent].shortLabel;
 
 /** What the choice would run on now, asked again while it is on screen. */
-export function useStartCheck({ persona, agent, model, ticketId, projectId }: StartChoice) {
+export function useStartCheck({ persona, agent, model, ticketId, projectId, groupId }: StartChoice) {
   const query = new URLSearchParams({ persona });
   if (agent) query.set('agent', agent);
   if (model && model !== 'auto') query.set('model', model);
   if (ticketId) query.set('ticketId', ticketId);
-  if (projectId) query.set('projectId', projectId);
+  if (groupId) query.set('groupId', groupId);
+  else if (projectId) query.set('projectId', projectId);
   return useApi<StartCheck>(`/api/start-check?${query}`, 5_000);
 }
 

@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 import { addAnswerFiles, answerProblems, type AnswerProblem } from '../../answer';
 import { api, errorMessage } from '../../api';
 import { useApi } from '../../hooks/useApi';
+import { useProjectGroups } from '../../hooks/useProjectGroups';
 import { loadTaskDraft, saveTaskDraft, type TaskPreset } from '../../newTask';
 import { personaMeta } from '../PersonaBadge';
 import { Disclosure } from '../ui/Disclosure';
@@ -31,6 +32,9 @@ import { type TaskChoices, TaskOptions } from './TaskOptions';
 import { TestAccountField } from './TestAccountField';
 import './composer.css';
 import { t, tx } from '../../i18n';
+
+/** Marks a group among the projects of the select. */
+const GROUP = 'group:';
 
 /** The one place where work starts: what to do, with files, in which project, now or later. */
 export function NewTask({
@@ -51,6 +55,10 @@ export function NewTask({
 }) {
   const [projectId, setProjectId] = useState(preset.projectId ?? initialProjectId ?? projects[0]?.id);
   const project = projects.find((p) => p.id === projectId) ?? projects[0];
+  // One project alone has nothing to split across.
+  const groups = (useProjectGroups().data ?? []).filter((g) => g.projects.length > 1);
+  const [groupId, setGroupId] = useState(preset.groupId);
+  const group = groups.find((g) => g.id === groupId);
   // A text another page prepared leaves the person's own draft alone.
   const drafted = preset.text === undefined;
   const [text, setTextState] = useState(() => preset.text ?? loadTaskDraft());
@@ -77,12 +85,13 @@ export function NewTask({
   }, []);
   const [error, setError] = useState<string>();
   const templates = useApi<TaskTemplate[]>('/api/factory/templates', 60_000);
-  const persona = choices.plan ? 'product_owner' : choices.persona;
+  const persona = group || choices.plan ? 'product_owner' : choices.persona;
   const check = useStartCheck({
     persona,
     agent: choices.agent,
     model: choices.model,
     projectId: project?.id,
+    groupId: group?.id,
   });
 
   if (!project) return null;
@@ -112,14 +121,15 @@ export function NewTask({
       sending.current = false;
     }
   };
-  const checksApp = !choices.plan && isBrowserCheck({ title: null, prompt: text });
+  const checksApp = !group && !choices.plan && isBrowserCheck({ title: null, prompt: text });
   const testAccount = account?.projectId === project.id ? account.choice : null;
   const empty = !text.trim() && files.length === 0;
   const submit = (start: boolean) => {
     if (empty) return;
     void post(start ? 'start' : 'save', async () => {
       const { agent, model, permissionMode, plan, autoStart } = choices;
-      const res = await api<CreateTaskResponse>(`/api/projects/${project.id}/tasks`, 'POST', {
+      const url = group ? `/api/project-groups/${group.id}/plans` : `/api/projects/${project.id}/tasks`;
+      const res = await api<CreateTaskResponse>(url, 'POST', {
         prompt: text.trim(),
         attachments: await encodeMaterials(files),
         persona,
@@ -169,22 +179,43 @@ export function NewTask({
           if (!busy) addFiles(droppedFiles(e.dataTransfer));
         }}
       >
-        {projects.length > 1 && (
+        {(projects.length > 1 || group) && (
           <label className="modal-field">
             {t('Project')}
             <select
               id="task-project"
               className="input"
-              value={project.id}
-              onChange={(e) => setProjectId(e.target.value)}
+              value={group ? `${GROUP}${group.id}` : project.id}
+              onChange={(e) => {
+                const { value } = e.target;
+                const picked = value.startsWith(GROUP) ? value.slice(GROUP.length) : undefined;
+                setGroupId(picked);
+                if (!picked) setProjectId(value);
+              }}
             >
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
                 </option>
               ))}
+              {groups.length > 0 && (
+                <optgroup label={t('Plan across a group')}>
+                  {groups.map((g) => (
+                    <option key={g.id} value={`${GROUP}${g.id}`}>
+                      {g.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </select>
           </label>
+        )}
+        {group && (
+          <p className="muted small">
+            {t(
+              'An agent splits it into tasks for the projects it concerns, in the right order. You read the plan on the page of the group, and nothing starts before you agree.',
+            )}
+          </p>
         )}
         <textarea
           id="task-text"
@@ -193,7 +224,7 @@ export function NewTask({
           rows={4}
           aria-label={t('What should be done?')}
           placeholder={
-            choices.plan
+            group || choices.plan
               ? t('Describe the idea. An agent splits it into tasks.')
               : t('What should be done? The first line becomes the title.')
           }
@@ -265,7 +296,13 @@ export function NewTask({
             <>{tx('Options {summary}', { summary: <span className="muted">{summary.join(', ')}</span> })}</>
           }
         >
-          <TaskOptions value={choices} onChange={change} onOpenSession={openSession} busy={Boolean(busy)} />
+          <TaskOptions
+            value={choices}
+            onChange={change}
+            onOpenSession={openSession}
+            busy={Boolean(busy)}
+            acrossGroup={Boolean(group)}
+          />
         </Disclosure>
         {check.data && (
           <StartNotice

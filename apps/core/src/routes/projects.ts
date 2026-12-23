@@ -8,7 +8,8 @@ import {
   writeProjectSummary,
 } from '../tickets/project-summary.js';
 import { groupContext } from '../project-groups/context.js';
-import { edgesToDrop } from '../project-groups/store.js';
+import { planningProject } from '../project-groups/plan.js';
+import { edgesToDrop, getGroup } from '../project-groups/store.js';
 import { projectIsLocalOnly } from '../endpoints/local-only.js';
 import { refuseContender } from '../runs/contender.js';
 import { routingTag } from '../runs/route.js';
@@ -951,6 +952,7 @@ export function registerProjectRoutes(
   app.get('/api/start-check', async (request): Promise<StartCheck> => {
     const query = StartCheckQuery.parse(request.query ?? {});
     const tag = query.ticketId && !query.agent ? routingTag(tickets.get(query.ticketId).body) : undefined;
+    if (query.groupId) query.projectId = planningProject(db, getGroup(db, query.groupId));
     return startCheck(db, scheduler, toolchain, { ...query, ...(tag as Partial<StartCheckQuery>) });
   });
 

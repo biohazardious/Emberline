@@ -20,6 +20,9 @@ export const HOLD_EVENTS: readonly string[] = [
   'no_changes',
   // A check of the app in the browser found problems, could not test it, or ended without a result.
   'browser_check',
+  // The plan for a group of projects waits for a person's yes, or none came out of the agent's work.
+  'group_plan_ready',
+  'group_plan_missing',
   // The first start after an upgrade could not tell whether the run's checks finished (TicketService.holdUpgradeCandidates).
   'pipeline_interrupted',
 ];
@@ -29,7 +32,7 @@ export const HOLD_EVENTS: readonly string[] = [
  * accepted the agent's signal. `review_unblocked` is different: it only lifts an earlier
  * `review_blocked` (hold-outcome's withoutUnblocked), never another hold. Not holds, and not pipeline outcomes: only `merged_to_main` counts
  * as "merged" for a dispatch's Review finalization. `ticket_removed` (a person deleted the run's
- * ticket) ends whatever hold the run had: nothing is left to review. Protected from pruning.
+ * ticket) and `group_plan_decided` (a person added a plan's tasks or dismissed it) end whatever hold the run had: nothing is left to review. Protected from pruning.
  */
 export const HOLD_ENDING_EVENTS: readonly string[] = [
   'merged_to_main',
@@ -37,4 +40,5 @@ export const HOLD_ENDING_EVENTS: readonly string[] = [
   'completion_accepted',
   'review_unblocked',
   'ticket_removed',
+  'group_plan_decided',
 ];

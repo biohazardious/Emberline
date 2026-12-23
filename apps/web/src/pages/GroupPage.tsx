@@ -14,6 +14,7 @@ import { inboxHeading } from '../attention';
 import { GroupDialog } from '../components/groups/GroupDialog';
 import { GroupProjectDialog } from '../components/groups/GroupProjectDialog';
 import '../components/groups/groups.css';
+import { GroupPlanCard } from '../components/groups/GroupPlans';
 import { AskRow } from '../components/home/AskRow';
 import '../components/home/home.css';
 import { ProjectTile } from '../components/ProjectTile';
@@ -22,7 +23,8 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { PageHeader } from '../components/ui/PageHeader';
 import { homeGroups } from '../homeGroups';
 import { useTicketNames } from '../hooks/ticketNames';
-import { useGroupTickets } from '../hooks/useProjectGroups';
+import { useGroupPlans, useGroupTickets } from '../hooks/useProjectGroups';
+import { useNewTask } from '../newTask';
 import { projectPath, taskPath } from '../projectPaths';
 import { projectRollup, rollupText } from '../projectRollup';
 import { useNow } from '../time';
@@ -75,15 +77,24 @@ export function GroupPage({
   });
   const name = (id: string) => projects.find((p) => p.id === id)?.name ?? '';
   const ids = useMemo(() => new Set(group.projects.map((p) => p.projectId)), [group.projects]);
+  const newTask = useNewTask();
+  const plans = useGroupPlans(group.id);
+  const proposed = plans.data?.filter((p) => p.status === 'proposed') ?? [];
+  // A plan is decided on below, with its tasks in view.
+  const planRuns = proposed.map((p) => p.runId).join();
   const open = useMemo(
-    () => homeGroups(runs.filter((r) => ids.has(r.projectId))).filter((g) => g.kind !== 'done'),
-    [runs, ids],
+    () =>
+      homeGroups(runs.filter((r) => ids.has(r.projectId) && !planRuns.split(',').includes(r.id))).filter(
+        (g) => g.kind !== 'done',
+      ),
+    [runs, ids, planRuns],
   );
   const shown = useMemo(() => open.flatMap((g) => g.runs), [open]);
   const names = useTicketNames(shown);
   const asking = open.find((g) => g.kind === 'needs_you')?.runs ?? [];
   const openAsk = asking.find((r) => r.id === expanded) ?? asking[0];
-  const waits = crossProjectWaits(useGroupTickets(group.id) ?? []);
+  const tickets = useGroupTickets(group.id) ?? [];
+  const waits = crossProjectWaits(tickets);
   const edited = members.find((m) => m.project.id === editingProject);
 
   return (
@@ -101,9 +112,21 @@ export function GroupPage({
           </span>
         }
         actions={
-          <button id="edit-group" type="button" className="btn btn-sm" onClick={() => setEditing(true)}>
-            {t('Edit group')}
-          </button>
+          <>
+            <button id="edit-group" type="button" className="btn btn-sm" onClick={() => setEditing(true)}>
+              {t('Edit group')}
+            </button>
+            {members.length > 1 && (
+              <button
+                id="plan-feature"
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={() => newTask({ groupId: group.id, onStarted: () => void plans.refresh() })}
+              >
+                {t('Plan a feature')}
+              </button>
+            )}
+          </>
         }
       />
       {open.map(({ kind, runs: list }) => (
@@ -126,6 +149,16 @@ export function GroupPage({
             ))}
           </ul>
         </section>
+      ))}
+      {proposed.map((plan) => (
+        <GroupPlanCard
+          // A new proposal starts with every task chosen.
+          key={`${plan.ticketId} ${JSON.stringify(plan.tasks)}`}
+          groupId={group.id}
+          plan={plan}
+          tickets={tickets}
+          projectName={name}
+        />
       ))}
       {waits.length > 0 && (
         <section className="home-group" aria-labelledby="group-waits">

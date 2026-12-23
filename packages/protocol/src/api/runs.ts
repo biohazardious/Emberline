@@ -97,6 +97,8 @@ export const HOLD_LABELS: Readonly<Record<string, string>> = {
   review_blocked: 'Blocking review comments',
   no_changes: 'Finished without changes',
   browser_check: 'The check gave no result',
+  group_plan_ready: 'The plan is ready',
+  group_plan_missing: 'No plan came out',
   pipeline_interrupted: 'Checks cut off by an update',
 };
 
@@ -135,6 +137,12 @@ const BROWSER_CHECK_LABELS: Readonly<Record<string, string>> = {
 export const BROWSER_CHECK_HOLDS: ReadonlySet<string> = new Set([
   ...Object.values(BROWSER_CHECK_LABELS),
   HOLD_LABELS.browser_check!,
+]);
+
+/** The labels of the holds of a plan for a group: there is nothing to merge. */
+export const GROUP_PLAN_HOLDS: ReadonlySet<string> = new Set([
+  HOLD_LABELS.group_plan_ready!,
+  HOLD_LABELS.group_plan_missing!,
 ]);
 
 /**

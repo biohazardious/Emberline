@@ -1,6 +1,7 @@
 /** API contracts: groups of projects that belong to one product (`/api/project-groups`). */
 import { z } from 'zod';
-import { TicketStatus } from './tickets.js';
+import { AgentPersona } from './personas.js';
+import { TicketPriority, TicketStatus } from './tickets.js';
 
 export const GROUP_NAME_MAX = 60;
 /** About 250 tokens: every task in the group carries them. */
@@ -100,6 +101,45 @@ export const GroupTicket = z.object({
   dependsOn: z.array(z.string()),
 });
 export type GroupTicket = z.infer<typeof GroupTicket>;
+
+/** A task a plan proposes; it exists on no board yet. */
+export const GroupPlanTask = z.object({
+  /** Its name inside the plan. */
+  id: z.string(),
+  projectId: z.string(),
+  title: z.string(),
+  body: z.string(),
+  persona: AgentPersona,
+  priority: TicketPriority,
+  /** The tasks of the plan it waits for. */
+  after: z.array(z.string()),
+  /** Ids of the tasks on the boards it waits for. */
+  waitsFor: z.array(z.string()),
+});
+export type GroupPlanTask = z.infer<typeof GroupPlanTask>;
+
+/** One feature an agent plans across a group, until the person adds its tasks or dismisses it. */
+export const GroupPlan = z.object({
+  /** The task that makes the plan, and its project. */
+  ticketId: z.string(),
+  projectId: z.string(),
+  key: z.string(),
+  title: z.string(),
+  runId: z.string().nullable(),
+  /** `saved`: not started; `planning`: its agent works; `proposed`: ready to decide on; `empty`: the agent stopped without a plan. */
+  status: z.enum(['saved', 'planning', 'proposed', 'empty']),
+  /** In an order that works: each after those it waits for. */
+  tasks: z.array(GroupPlanTask),
+  /** The tasks on the boards that some of them wait for. */
+  waitsFor: z.array(GroupTicket.omit({ dependsOn: true })),
+});
+export type GroupPlan = z.infer<typeof GroupPlan>;
+
+/** `taskIds`: only these of the plan's tasks; `start`: they start by themselves, in order. */
+export const AddGroupPlanBody = z
+  .object({ taskIds: z.array(z.string()).min(1).optional(), start: z.boolean() })
+  .strict();
+export type AddGroupPlanBody = z.infer<typeof AddGroupPlanBody>;
 
 /** One task that waits for a task of another project. */
 export const CrossProjectWait = z.object({

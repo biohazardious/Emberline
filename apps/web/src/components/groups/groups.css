@@ -137,3 +137,72 @@
     display: none;
   }
 }
+
+/* A feature planned across the group, waiting for the person's yes. */
+.group-plan {
+  display: grid;
+  gap: 14px;
+  padding: 16px 20px;
+}
+
+.group-plan > p,
+.group-plan .home-row-meta {
+  margin: 0;
+}
+
+.group-plan > ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.group-plan > ol > li {
+  min-width: 0;
+  padding: 10px 0;
+}
+
+.group-plan > ol > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.group-plan-task {
+  min-height: 28px;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+.group-plan-task input {
+  flex: none;
+}
+
+.group-plan > ol > li > :not(.group-plan-task) {
+  margin-left: 32px;
+}
+
+.group-plan-out .group-plan-task span {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.group-plan-changes {
+  display: grid;
+  gap: 8px;
+}
+
+.group-plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 820px) {
+  .group-plan-task {
+    min-height: 44px;
+    align-items: center;
+  }
+}

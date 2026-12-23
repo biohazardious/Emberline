@@ -18,17 +18,20 @@ export function TaskOptions({
   onChange,
   onOpenSession,
   busy,
+  acrossGroup = false,
 }: {
   value: TaskChoices;
   onChange: (change: Partial<TaskChoices>) => void;
   /** Starts the picked agent with nothing to do yet. */
   onOpenSession: () => void;
   busy: boolean;
+  /** A plan for a group: who makes it and what comes after are set. */
+  acrossGroup?: boolean;
 }) {
   return (
     <div className="task-options">
       <AgentModelFields value={value} onChange={onChange} />
-      {!value.plan && (
+      {!value.plan && !acrossGroup && (
         <label title={personaMeta(value.persona).hint}>
           {t('Persona')}
           <select
@@ -59,21 +62,25 @@ export function TaskOptions({
         </select>
       </label>
       <p className="muted">{modeHint(value.permissionMode)}.</p>
-      <Switch
-        checked={value.plan}
-        onChange={(plan) => onChange({ plan })}
-        label={t('Plan this as several tasks first')}
-      />
-      {value.plan && (
+      {!acrossGroup && (
+        <Switch
+          checked={value.plan}
+          onChange={(plan) => onChange({ plan })}
+          label={t('Plan this as several tasks first')}
+        />
+      )}
+      {value.plan && !acrossGroup && (
         <Switch
           checked={value.autoStart}
           onChange={(autoStart) => onChange({ autoStart })}
           label={t('Start the planned tasks automatically')}
         />
       )}
-      <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={onOpenSession}>
-        {t('Open an empty session instead')}
-      </button>
+      {!acrossGroup && (
+        <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={onOpenSession}>
+          {t('Open an empty session instead')}
+        </button>
+      )}
     </div>
   );
 }

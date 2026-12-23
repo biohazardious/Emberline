@@ -13,6 +13,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - An agent can only open its own project in the workspaces folder, and read the projects of its group. Before, it was only told to. This holds for every agent and for the terminals, builds, checks and previews of a project. It stops mistakes, not an agent that sets out to get around it: the Docker engine and the runner's home are still shared, see [SECURITY.md](SECURITY.md#kept-inside-the-project). It needs Landlock in the kernel of the Docker host, and the app says so when it is missing.
 - The runner no longer writes the output of terminals to disk. Those logs were never deleted or used by anything, took up to 16 MB per terminal, and could hold a password that was shown there, such as a test account's. The ones already there are deleted when the new runner starts. Open terminals, a run's last screen and its activity work as before.
 
+### Added
+
+- **Plan a feature** across a group, from the group's page or by picking the group in **New task**. The Product Owner reads the projects and splits the request into tasks for those it concerns, in the right order: a task waits for the ones it needs, also in other projects. The plan appears on the group's page, and nothing is on a board or starts before you agree. You can read what each agent will be told, take tasks out, ask for changes, or dismiss the plan. **Add and start** starts the first tasks and each next one when what it waits for is merged; **Add to the boards** puts them in the Backlog. The agent that plans can read the folders of all projects in the group, except those that allow only local models when its own does not.
+
 ### Changed
 
 - **Token limit**: Claude Code, Codex and OpenCode now pause between two steps, before the step that would pass the limit. Before, one long step could take a task far past it. Only a step much larger than the last one still goes over, or several subagents at once.

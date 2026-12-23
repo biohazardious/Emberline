@@ -1,6 +1,7 @@
 /** What Home shows: every run once, in the group of its status. */
 import {
   BROWSER_CHECK_HOLDS,
+  HOLD_LABELS,
   holdLabelOf,
   type Run,
   RUN_STATUS_KINDS,
@@ -68,6 +69,7 @@ export const liveRuns = (runs: readonly Run[]): Run[] =>
 export function askLabel({ status }: Run): string {
   if (runStatusAction(status) === 'answer') return t('Answer');
   if (status.reason === 'token_limit') return t('Decide');
+  if (status.reason === 'held' && status.detail === HOLD_LABELS.group_plan_ready) return t('Decide');
   const checked = status.reason === 'held' && BROWSER_CHECK_HOLDS.has(status.detail ?? '');
   return checked && status.detail !== holdLabelOf('browser_check', { outcome: 'problems' })
     ? t('Decide')

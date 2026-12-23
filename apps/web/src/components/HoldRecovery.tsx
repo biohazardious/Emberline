@@ -1,4 +1,4 @@
-import type { RecoverySuggestion, Run, RunRecovery } from '@emberline/protocol';
+import type { ProjectGroup, RecoverySuggestion, Run, RunRecovery } from '@emberline/protocol';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'wouter';
@@ -13,6 +13,7 @@ import {
   recoveryApplies,
   waitSuggestionHref,
 } from '../holdRecovery';
+import { groupOf } from '../hooks/useProjectGroups';
 import { runPath } from '../projectPaths';
 import { asSentence } from '../sentence';
 import type { SyncResolvingNotice } from '../syncResolution';
@@ -91,6 +92,9 @@ function HoldRecoveryBlock({
   const cachedRuns = client.getQueryData<Run[]>(['runs']);
   const resolverRunId = run.handedOffTo ?? cachedRuns?.find((r) => r.predecessorRunId === run.id)?.id ?? null;
 
+  const group = groupOf(client.getQueryData<ProjectGroup[]>(['api', '/api/project-groups']), run.projectId);
+  const groupHref = group ? `/groups/${group.id}` : '/projects';
+
   const canDeliver = rec.delivery !== 'none';
 
   const guarded = async (action: () => Promise<void> | void) => {
@@ -144,7 +148,12 @@ function HoldRecoveryBlock({
       {!canDeliver && <p className="muted small hold-recovery-none">{recoverErrorText('no_session', '')}</p>}
       <ul className="hold-recovery-list">
         {rec.suggestions.map((s) => {
-          const waitHref = s.kind === 'manual' ? waitSuggestionHref(s, run, resolverRunId) : null;
+          const waitHref =
+            s.id === 'open_group_plan'
+              ? groupHref
+              : s.kind === 'manual'
+                ? waitSuggestionHref(s, run, resolverRunId)
+                : null;
           const isManualSteps = s.kind === 'manual' && !waitHref;
 
           if (isManualSteps) {

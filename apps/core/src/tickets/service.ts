@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { cp, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import {
+  type AddGroupPlanBody,
   type AgentCreateTicketsPayload,
   AgentCreateTicketsPayload as AgentCreateTicketsPayloadSchema,
   type AgentModelId,
@@ -22,7 +23,10 @@ import {
   type FactorySettings,
   type ForgeIssue,
   type ForgeProvider,
+  type GroupPlan,
+  GroupPlanFile,
   type ProjectAutoStart,
+  type ProjectGroup,
   type ProjectMaterial,
   type ProjectNotice,
   isBrowserCheck,
@@ -110,6 +114,19 @@ import {
 import { clipCodeUnits, clipText } from '../text/control-chars.js';
 import { includesProjectSummary, projectSummary } from './project-summary.js';
 import { groupContext } from '../project-groups/context.js';
+import {
+  addPlan,
+  buildGroupPlanPrompt,
+  chosenTasks,
+  decidePlan,
+  groupPlanContext,
+  openPlans,
+  planningProject,
+  planOf,
+  proposePlan,
+  readPlan,
+} from '../project-groups/plan.js';
+import { getGroup } from '../project-groups/store.js';
 import { DEPENDENCY_SECTION_MAX, dependencyContextSection } from './dependency-context.js';
 import { KeyedMutex } from '../keyed-mutex.js';
 import { slugify } from '../routes/projects.js';
@@ -118,6 +135,7 @@ import {
   continuesHeldWork,
   isAutoFixHold,
   latestDoneEventId,
+  latestHold,
   pipelineOutcome,
   reviewHoldLiftedIsCurrent,
   reviewUnblockPending,
@@ -319,6 +337,7 @@ const FIX_REQUEST_HOLDS: readonly string[] = [
   'secret_guard_blocked',
   'slop_guard_blocked',
   'critic_blocked',
+  'group_plan_missing',
 ];
 
 /** A fix request kept with its hold: at most this many characters (about 64 KB), marked when cut. */
@@ -1135,9 +1154,18 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
    * writes `.emberline/new-tickets.json` for the tasks it splits the request into. Saved to the
    * Backlog, or started; a start the settings refuse leaves nothing behind.
    */
-  async createTask(projectId: string, input: CreateTaskBody): Promise<CreateTaskResponse> {
+  async createTask(
+    projectId: string,
+    input: CreateTaskBody,
+    /** Plans the request across this group; its tasks wait for a person's yes. */
+    groupId?: string,
+  ): Promise<CreateTaskResponse> {
     const projectRow = this.project(projectId);
-    const body = CreateTaskBodySchema.parse(input);
+    const body = CreateTaskBodySchema.parse(
+      groupId
+        ? { ...input, plan: true, autoStart: false, persona: 'product_owner', testAccount: null }
+        : input,
+    );
     if (body.agent) this.runs.refuseUnknownModel({ agent: body.agent, model: body.model });
     assertTestAccountChoice(this.db, projectId, body.testAccount);
     const persona = body.persona ?? (body.plan ? 'product_owner' : 'coder');
@@ -1150,14 +1178,16 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
         : raw;
     const ticketBody = (files: string) =>
       routed(
-        body.plan
-          ? buildFactoryOrchestratorPrompt(
-              body.prompt || text,
-              body.autoStart,
-              files,
-              getFactorySettings(this.db).maxParallelTicketsPerProject,
-            )
-          : [text, files].filter(Boolean).join('\n\n'),
+        groupId
+          ? buildGroupPlanPrompt(body.prompt || text, files)
+          : body.plan
+            ? buildFactoryOrchestratorPrompt(
+                body.prompt || text,
+                body.autoStart,
+                files,
+                getFactorySettings(this.db).maxParallelTicketsPerProject,
+              )
+            : [text, files].filter(Boolean).join('\n\n'),
       );
     if (body.start) {
       const tag = routingTag(`${title}\n${ticketBody('')}`);
@@ -1178,6 +1208,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       testAccount: body.testAccount,
       ...(body.plan ? { priority: 3 } : {}),
     });
+    if (groupId) addPlan(this.db, ticket.id, groupId);
     if (!body.start) return { ticket, run: null, startError: null };
     if (body.plan && body.autoStart) this.chainOn(projectId);
     try {
@@ -1191,6 +1222,200 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       // The task is kept: starting it again must not need typing it again.
       return { ticket: this.get(ticket.id), run: null, startError: (error as Error).message };
     }
+  }
+
+  /** One feature planned across a group, by an agent in the project that knows most of it. */
+  createGroupPlan(groupId: string, input: CreateTaskBody): Promise<CreateTaskResponse> {
+    return this.createTask(planningProject(this.db, getGroup(this.db, groupId)), input, groupId);
+  }
+
+  /** The group's plans that wait for their agent or for the person. */
+  groupPlans(groupId: string): GroupPlan[] {
+    return openPlans(this.db, groupId, (ticketId) => this.planState(ticketId));
+  }
+
+  private planState(ticketId: string): { runId: string | null; status: 'saved' | 'planning' | 'stopped' } {
+    const run = this.runs.latestRunForTicket(ticketId);
+    if (!run) return { runId: null, status: this.startingTickets.has(ticketId) ? 'planning' : 'saved' };
+    const working =
+      !['done', 'failed'].includes(run.state) ||
+      this.pipelineRuns.has(run.id) ||
+      this.settlingRuns.has(run.id);
+    return { runId: run.id, status: working ? 'planning' : 'stopped' };
+  }
+
+  private openPlan(groupId: string, ticketId: string): GroupPlan {
+    const plan = this.groupPlans(groupId).find((p) => p.ticketId === ticketId);
+    if (!plan) throw conflict('This plan is not open any more.', 'plan_closed');
+    return plan;
+  }
+
+  /** Ends the planning task: its agent's session closes and it goes to Done. */
+  private async closePlan(plan: GroupPlan, decision: 'added' | 'dismissed'): Promise<void> {
+    decidePlan(this.db, plan.ticketId, decision);
+    if (plan.runId) {
+      this.runs.note(plan.runId, 'group_plan_decided', { decision });
+      await this.runs.closeHeldSession(plan.runId).catch(() => undefined);
+    }
+    if (this.row(plan.ticketId).status !== 'done') this.moveToTop(plan.ticketId, 'done');
+  }
+
+  async dismissGroupPlan(groupId: string, ticketId: string): Promise<void> {
+    const plan = this.openPlan(groupId, ticketId);
+    if (plan.status === 'planning')
+      throw conflict('The agent still works on this plan. Stop its run first.', 'plan_in_progress');
+    await this.closePlan(plan, 'dismissed');
+  }
+
+  /** The person's yes: the plan's tasks go on the boards of their projects, each waiting for the ones it needs. */
+  async addGroupPlan(groupId: string, ticketId: string, input: AddGroupPlanBody): Promise<Ticket[]> {
+    const plan = this.openPlan(groupId, ticketId);
+    if (plan.status !== 'proposed')
+      throw conflict('The agent still works on this plan. Wait until it is done.', 'plan_in_progress');
+    const known = new Set(plan.tasks.map((task) => task.id));
+    const wanted = new Set(input.taskIds ?? known);
+    if ([...wanted].some((id) => !known.has(id)))
+      throw conflict('The plan has changed. Look at it again before you add its tasks.', 'plan_changed');
+    const tasks = chosenTasks(plan.tasks, wanted);
+    const members = new Set(getGroup(this.db, groupId).projects.map((p) => p.projectId));
+    const projectIds = [...new Set(tasks.map((task) => task.projectId))];
+    if (projectIds.some((id) => !members.has(id)))
+      throw conflict(
+        'A project of this plan is not in the group any more. Leave its tasks out, or ask for changes.',
+        'plan_project_left',
+      );
+    const manual = projectIds.filter((id) => !this.autoStart(id).available);
+    if (input.start && manual.length > 0)
+      throw conflict(
+        `Tasks do not start by themselves in ${manual.map((id) => this.project(id).name).join(', ')}. Add the tasks to the boards and start them there.`,
+        'plan_cannot_start',
+      );
+
+    const depth = this.row(ticketId).depth + 1;
+    const made = new Map<string, Ticket>();
+    // All or none: a plan of which half is on the boards could not be added again.
+    this.db.transaction(() => {
+      for (const task of tasks)
+        made.set(
+          task.id,
+          this.create(
+            task.projectId,
+            {
+              title: task.title,
+              body: task.body,
+              persona: task.persona,
+              priority: task.priority,
+              status: input.start ? 'ready' : 'backlog',
+            },
+            depth,
+          ),
+        );
+      const there = new Set(plan.waitsFor.filter((x) => members.has(x.projectId)).map((x) => x.id));
+      for (const task of tasks) {
+        const needs = [
+          ...task.after.map((id) => made.get(id)!.id),
+          ...task.waitsFor.filter((id) => there.has(id)),
+        ];
+        if (needs.length > 0) replaceDependencies(this.db, made.get(task.id)!, needs);
+      }
+      decidePlan(this.db, ticketId, 'added');
+    });
+    const ids = [...made.values()].map((ticket) => ticket.id);
+    this.publishTickets(ids);
+    await this.closePlan(plan, 'added');
+    if (input.start) {
+      for (const projectId of projectIds) this.chainOn(projectId);
+      for (const projectId of projectIds) void this.dispatchNextReadyTicket(projectId).catch(() => undefined);
+    }
+    return ids.map((id) => this.get(id));
+  }
+
+  /**
+   * The end of a turn of an agent that plans across a group: what it wrote is kept as a proposal and
+   * waits for a person. Without a plan it is asked once, with the reason; then it waits for a person.
+   */
+  private async settleGroupPlan(
+    run: Run,
+    plan: NonNullable<ReturnType<typeof planOf>>,
+    stale: () => boolean,
+  ) {
+    const project = this.project(run.projectId);
+    const workspace = run.worktreePath ?? project.path;
+    let problem: string | null = null;
+    const files = await ingestAgentTicketsFiles(
+      workspace,
+      {
+        onRejected: (rejection) => {
+          problem = rejection.issue;
+        },
+        isInherited: async (relPath, raw) =>
+          committedWithContent(
+            workspace,
+            run.worktreePath && run.worktreePath !== project.path
+              ? await runBranchBase(
+                  workspace,
+                  (await mainWorkspaceBranch(project.path)) ?? project.defaultBranch,
+                )
+              : 'HEAD',
+            relPath,
+            raw,
+          ),
+        proceed: () => !stale(),
+      },
+      GroupPlanFile,
+    );
+    if (stale()) return;
+    const ready = async (tasks: number) => {
+      this.runs.note(run.id, 'group_plan_ready', { tasks });
+      await this.closeAndGoOn(run);
+    };
+    const file = files.at(-1);
+    let group: ProjectGroup | undefined;
+    try {
+      if (plan.groupId) group = getGroup(this.db, plan.groupId);
+    } catch {
+      // deleted meanwhile
+    }
+    if (!group) {
+      this.runs.note(run.id, 'group_plan_missing', { groupGone: true });
+      return this.closeAndGoOn(run);
+    }
+    if (file) {
+      const read = readPlan(this.db, group, file.tickets);
+      if (read.tasks.length > 0) {
+        proposePlan(this.db, plan.ticketId, read.tasks);
+        if (read.dropped.length > 0)
+          this.runs.note(run.id, 'group_plan_adjusted', { message: read.dropped.join('; ').slice(0, 2000) });
+        return ready(read.tasks.length);
+      }
+      problem = read.problem ?? 'every task in it exists already';
+    }
+    // Only an answer in words: what it proposed before still stands, and so does the person's decision.
+    if (!problem && plan.decision) return this.closePlanAgain(run, plan.ticketId);
+    if (!problem && plan.tasks?.length) return ready(plan.tasks.length);
+    const why = problem ? { problem } : {};
+    const asked = latestHold(this.db, run.id);
+    if (
+      !(asked?.type === 'group_plan_missing' && isAutoFixHold(asked.payload)) &&
+      (!run.endedAt || run.resumable)
+    ) {
+      await this.requestFix(
+        run,
+        'group_plan_missing',
+        why,
+        `${problem ? `Emberline could not use your plan: ${problem}.` : 'There is no plan yet.'} Do not ask questions: choose the simplest way that fits the projects. Write \`.emberline/new-tickets.json\` now as your task describes, with every task, then stop.`,
+      );
+      return;
+    }
+    this.runs.note(run.id, 'group_plan_missing', why);
+    await this.closeAndGoOn(run);
+  }
+
+  /** The agent of a plan that is decided on answered something: its task is done again. */
+  private async closePlanAgain(run: Run, ticketId: string): Promise<void> {
+    this.runs.note(run.id, 'group_plan_decided', {});
+    await this.closeAndGoOn(run);
+    this.moveToTop(ticketId, 'done');
   }
 
   /**
@@ -1531,6 +1756,9 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       ? this.db.select().from(tickets).where(eq(tickets.id, run.ticketId)).get()
       : undefined;
 
+    const plan = ticketRow && planOf(this.db, ticketRow.id);
+    if (plan) return this.settleGroupPlan(run, plan, stale);
+
     // 1. Check if the agent wrote `.emberline/new-tickets.json` (or `tickets.json`, both are read) in
     //    its worktree or main workspace. A file committed where the run's branch started came from
     //    main, not from this run, and a content imported before is not imported again: either would
@@ -1717,7 +1945,9 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const projectTickets = this.db.select().from(tickets).where(eq(tickets.projectId, run.projectId)).all();
     const hasFactoryPipeline =
       fSettings.autoPickupReady &&
-      projectTickets.some((t) => t.title.startsWith('[Factory]') || t.status === 'ready');
+      (projectTickets.some((t) => t.title.startsWith('[Factory]') || t.status === 'ready') ||
+        // The rest of a plan may be in other projects of the group: they wait for this merge.
+        this.dependentsElsewhere(run).some((id) => this.row(id).status === 'ready'));
 
     // A run an earlier pass left held stays a factory run: its next stop lifts the hold even when
     // the chain ended meanwhile (a dispatch with an empty queue does not count a held, `done` run).
@@ -2889,13 +3119,24 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     summary: string,
     memory: boolean,
   ): { prompt: string; summaryLength: number } {
-    const base = this.promptWithExistingTickets(ticket, ticketPrompt(ticket));
+    const plans = planOf(this.db, ticket.id) !== undefined;
+    const base = plans ? ticketPrompt(ticket) : this.promptWithExistingTickets(ticket, ticketPrompt(ticket));
     const extraRoom = Math.max(0, RUN_PROMPT_MAX - base.length - 2);
     const built = (typeof extra === 'function' ? extra(extraRoom) : extra).trim();
     const section = built && extraRoom > 1 ? clipText(built, extraRoom) : '';
     const reserved = section ? section.length + 2 : 0;
     const withDeps = this.promptWithDependencyContext(ticket, base, RUN_PROMPT_MAX - reserved);
     const task = section ? `${withDeps}\n\n${section}` : withDeps;
+    if (plans) {
+      // The projects and their tasks, instead of what an agent of one project is told of the others.
+      const projects = groupPlanContext(
+        this.db,
+        ticket.projectId,
+        ticket.id,
+        RUN_PROMPT_MAX - task.length - 2,
+      );
+      return { prompt: projects ? `${task}\n\n${projects}` : task, summaryLength: 0 };
+    }
     const group = groupContext(this.db, ticket.projectId, {
       dependsOn: ticket.dependsOn,
       leaveOut: [ticket.id],

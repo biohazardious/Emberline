@@ -10,7 +10,7 @@ import {
   CreateRoadmapItemBody,
   RoadmapCategory,
 } from './roadmap.js';
-import { AgentCreateTicketsPayload } from './orchestrator.js';
+import { AgentCreateTicketsPayload, AgentTicketDraft } from './orchestrator.js';
 import { AgentPersona } from './personas.js';
 import { AgentId, AgentModelId } from './runs.js';
 import { TicketPriority } from './tickets.js';
@@ -70,6 +70,22 @@ export const NewTicketsFile = z.preprocess(
   AgentCreateTicketsPayload,
 );
 export type NewTicketsFile = z.infer<typeof NewTicketsFile>;
+
+/** The same file from an agent that plans across a group: each task names its project. */
+export const GroupPlanFile = z.preprocess(
+  (json) => (Array.isArray(json) ? { tickets: json } : json),
+  z.object({
+    tickets: z
+      .array(
+        AgentTicketDraft.omit({ preferredAgent: true, preferredModel: true }).extend({
+          project: z.string().trim().min(1).max(200),
+        }),
+      )
+      .min(1)
+      .max(60),
+  }),
+);
+export type GroupPlanFile = z.infer<typeof GroupPlanFile>;
 
 /** The first issue of a failed parse, as `path: message` (`(root)` for the file itself). */
 export function firstZodIssue(error: z.ZodError): string {

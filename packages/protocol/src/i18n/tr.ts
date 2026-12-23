@@ -2681,6 +2681,30 @@ const tr: Catalog = {
   'The agent got {rounds} rounds of feedback in a row, and there is more. Emberline stopped sending it.':
     'Ajan art arda {rounds} tur geri bildirim aldı ve dahası var. Emberline göndermeyi durdurdu.',
   "The agent's fix could not be pushed: {message}": 'Ajanın düzeltmesi push edilemedi: {message}',
+
+  // A feature planned across a group (tickets/service.ts, project-groups/plan.ts)
+  'The plan is ready': 'Plan hazır',
+  'No plan came out': 'Plan çıkmadı',
+  'nothing starts before you add its tasks': 'görevlerini ekleyene kadar hiçbir şey başlamaz',
+  'Look at the plan': 'Plana bak',
+  'Ask for the plan': 'Planı iste',
+  'Ask the agent to write the plan again.': 'Ajandan planı yeniden yazmasını isteyin.',
+  'the agent stopped without a plan': 'ajan plan yapmadan durdu',
+  'the plan could not be used: {problem}': 'plan kullanılamadı: {problem}',
+  'every task in it exists already': 'içindeki görevlerin hepsi zaten var',
+  'the group does not exist any more': 'grup artık yok',
+  'This group has no projects yet.': 'Bu grupta henüz proje yok.',
+  'This plan is not open any more.': 'Bu plan artık açık değil.',
+  'The agent still works on this plan. Stop its run first.':
+    'Ajan hâlâ bu plan üzerinde çalışıyor. Önce çalıştırmasını durdurun.',
+  'The agent still works on this plan. Wait until it is done.':
+    'Ajan hâlâ bu plan üzerinde çalışıyor. Bitmesini bekleyin.',
+  'The plan has changed. Look at it again before you add its tasks.':
+    'Plan değişti. Görevlerini eklemeden önce yeniden bakın.',
+  'A project of this plan is not in the group any more. Leave its tasks out, or ask for changes.':
+    'Bu plandaki bir proje artık grupta değil. Görevlerini çıkarın ya da değişiklik isteyin.',
+  'Tasks do not start by themselves in {projects}. Add the tasks to the boards and start them there.':
+    'Görevler {projects} içinde kendiliğinden başlamıyor. Görevleri panolara ekleyip orada başlatın.',
 };
 
 export default tr;

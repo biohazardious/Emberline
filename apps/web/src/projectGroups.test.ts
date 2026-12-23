@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
-import type { GroupTicket, ProjectGroup, Run } from '@emberline/protocol';
+import type { GroupPlan, GroupTicket, ProjectGroup, Run } from '@emberline/protocol';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiRequestError } from './api';
 import type * as ApiModule from './api';
 import { AppSidebar } from './components/AppSidebar';
 import { GroupDialog } from './components/groups/GroupDialog';
+import { NewTask } from './components/composer/NewTask';
 import { GroupProjectDialog } from './components/groups/GroupProjectDialog';
 import { ProjectDeleteConfirm } from './components/ProjectDeleteConfirm';
 import { apiRoutes, choose, cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
@@ -57,15 +58,37 @@ const refusal = () => new ApiRequestError(409, 'tasks_waiting', '1 task still wa
 
 let sent: { path: string; body?: unknown }[];
 let groupTickets: GroupTicket[];
+let groupPlans: GroupPlan[];
 beforeEach(() => {
   installDialog();
   localStorage.clear();
   window.history.replaceState(null, '', '/');
   sent = [];
   groupTickets = [];
+  groupPlans = [];
   vi.mocked(api).mockImplementation(
     apiRoutes({
       'GET /api/project-groups/g1/tickets': () => groupTickets,
+      'GET /api/project-groups/g1/plans': () => groupPlans,
+      'GET /api/project-groups': () => [shop],
+      'GET /api/factory/templates': () => [],
+      'POST /api/project-groups/g1/plans': (body) => {
+        sent.push({ path: 'plan', body });
+        return { ticket: {}, run: testRun('r9'), startError: null };
+      },
+      'POST /api/project-groups/g1/plans/plan/add': (body) => {
+        sent.push({ path: 'add', body });
+        groupPlans = [];
+        return [{}, {}];
+      },
+      'POST /api/project-groups/g1/plans/plan/dismiss': (body) => {
+        sent.push({ path: 'dismiss', body });
+        return { ok: true };
+      },
+      'POST /api/tickets/plan/prompt': (body) => {
+        sent.push({ path: 'prompt', body });
+        return {};
+      },
       'GET /api/away': () => ({ away: null }),
       'GET /api/factory/claude-usage': () => ({ authenticated: false }),
       'POST /api/project-groups': (body) => {
@@ -114,6 +137,95 @@ const groupPage = (runs: Run[] = []) =>
     onChanged: done,
     onOpenRun: noop,
   });
+
+const planned = (): GroupPlan => {
+  const planTask = (id: string, projectId: string, after: string[], waitsFor: string[] = []) => ({
+    id,
+    projectId,
+    title: `Do ${id}`,
+    body: `Body of ${id}`,
+    persona: 'coder' as const,
+    priority: 1 as const,
+    after,
+    waitsFor,
+  });
+  return {
+    ticketId: 'plan',
+    projectId: 'p2',
+    key: 'FRO-1',
+    title: 'Delivery dates',
+    runId: 'r1',
+    status: 'proposed',
+    tasks: [planTask('a', 'p1', [], ['bac-14']), planTask('b', 'p1', ['a']), planTask('c', 'p2', ['b'])],
+    waitsFor: [{ id: 'bac-14', projectId: 'p1', key: 'BAC-14', title: 'Orders', status: 'in_progress' }],
+  };
+};
+
+describe('a feature planned across the group', () => {
+  it('shows the tasks in order and adds the chosen ones', async () => {
+    groupPlans = [planned()];
+    groupTickets = [task('fro-9', 'p2'), task('fro-10', 'p2', { dependsOn: ['fro-9'] })];
+    await renderDom(
+      groupPage([
+        testRun('r1', {
+          projectId: 'p2',
+          title: 'Plan: Delivery dates',
+          status: { kind: 'needs_you', reason: 'held', detail: 'The plan is ready' },
+        }),
+      ]),
+    );
+    await waitFor(() => expect(textOf('.group-plan')).toContain('3. Do c'));
+    // The run itself is not asked about a second time.
+    expect(document.querySelector('.ask')).toBeNull();
+    expect(textOf('.group-plan li:nth-child(1)')).toContain('Waits for BAC-14 in Backend');
+    expect(textOf('.group-plan li:nth-child(3)')).toContain('After task 2');
+    expect(textOf('.group-plan')).toContain('also starts 1 other task');
+    await click(document.querySelectorAll<HTMLInputElement>('.group-plan-task input')[1]!);
+    // What the task left out waited for counts now.
+    expect(textOf('.group-plan li:nth-child(3)')).toContain('After task 1');
+    await click(getButton('Add and start'));
+    expect(sent).toEqual([{ path: 'add', body: { start: true, taskIds: ['a', 'c'] } }]);
+    await waitFor(() => expect(document.querySelector('.group-plan')).toBeNull());
+  });
+
+  it('asks the agent for changes, and dismisses only after a second look', async () => {
+    groupPlans = [planned()];
+    await renderDom(groupPage());
+    await waitFor(() => expect(textOf('.group-plan')).toContain('Do a'));
+    await click(getButton('Dismiss the plan'));
+    expect(sent).toEqual([]);
+    await click(getButton('Dismiss the plan'));
+    expect(sent).toEqual([{ path: 'dismiss', body: {} }]);
+    await click(getButton('Cancel'));
+    await click(getButton('Ask for changes'));
+    await typeInto(document.querySelector<HTMLTextAreaElement>('.group-plan-changes textarea')!, 'No mail');
+    await click(getButton('Send'));
+    expect(sent.at(-1)).toEqual({ path: 'prompt', body: { text: 'No mail' } });
+  });
+
+  it('is asked for in the New task box, which has no choices only one project knows', async () => {
+    await renderDom(
+      createElement(NewTask, {
+        projects,
+        initialProjectId: 'p1',
+        preset: { groupId: 'g1' },
+        onClose: noop,
+        onStarted: noop,
+        onSaved: noop,
+      }),
+    );
+    await waitFor(() =>
+      expect(document.querySelector<HTMLSelectElement>('#task-project')!.value).toBe('group:g1'),
+    );
+    await click(document.querySelector<HTMLButtonElement>('.ui-disclosure-trigger')!);
+    expect(textOf('.task-options')).not.toContain('Persona');
+    expect(textOf('.task-options')).not.toContain('Plan this as several tasks first');
+    await typeInto(document.querySelector<HTMLTextAreaElement>('#task-text')!, 'Delivery dates');
+    await click(document.querySelector<HTMLButtonElement>('#task-start')!);
+    await waitFor(() => expect(sent.map((s) => s.path)).toEqual(['plan']));
+    expect(sent[0]!.body).toMatchObject({ prompt: 'Delivery dates', start: true });
+  });
+});
 
 describe('the group page', () => {
   it('shows what is open in its projects, how they belong together and the notes', async () => {

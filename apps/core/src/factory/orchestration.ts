@@ -5,11 +5,11 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
   activePersonas,
-  type AgentTicketDraft,
   BUILTIN_PERSONAS,
   type FactoryAttachmentInput,
   NewTicketsFile,
 } from '@emberline/protocol';
+import type { z } from 'zod';
 import { execGitFile } from '../git-exec.js';
 import { type AgentFileRejection, keepRejected, parseAgentFile } from './agent-files.js';
 
@@ -81,7 +81,7 @@ const SPECIALISTS: Record<string, string> = {
 };
 
 /** The specialists a plan can give work to: the predefined ones that are still there, and added ones. */
-function specialistLines(): string {
+export function specialistLines(): string {
   return activePersonas()
     .filter((p) => p.id !== 'product_owner')
     .map((p) =>
@@ -171,11 +171,7 @@ export interface TicketsFileHooks {
 }
 
 /** One tickets file's drafts. */
-export interface TicketsFileBatch {
-  autoDispatch: boolean;
-  tickets: AgentTicketDraft[];
-  sha256: string;
-}
+export type TicketsFileBatch<T = NewTicketsFile> = T & { sha256: string };
 
 /**
  * Reads and consumes the drafts files an agent wrote: `new-tickets.json`, then `tickets.json`, so one
@@ -185,12 +181,14 @@ export interface TicketsFileBatch {
  * (inherited from main, or already imported) is removed too. Once `proceed` says no, no file is
  * consumed: the ones left wait for a later pass, which reads them all.
  */
-export async function ingestAgentTicketsFiles(
+export async function ingestAgentTicketsFiles<S extends z.ZodType<object> = typeof NewTicketsFile>(
   workspacePath: string,
   hooks: TicketsFileHooks = {},
-): Promise<TicketsFileBatch[]> {
+  /** What a file must hold. */
+  schema: S = NewTicketsFile as unknown as S,
+): Promise<TicketsFileBatch<z.output<S>>[]> {
   const { onRejected, isInherited, claim, onSkipped, proceed } = hooks;
-  const batches: TicketsFileBatch[] = [];
+  const batches: TicketsFileBatch<z.output<S>>[] = [];
   for (const name of ['new-tickets.json', 'tickets.json']) {
     const relPath = `.emberline/${name}`;
     const filePath = path.join(workspacePath, '.emberline', name);
@@ -212,7 +210,7 @@ export async function ingestAgentTicketsFiles(
       onSkipped?.('inherited', name, sha256);
       continue;
     }
-    const read = parseAgentFile(raw.toString('utf-8'), NewTicketsFile);
+    const read = parseAgentFile(raw.toString('utf-8'), schema);
     if (!read.ok) {
       onRejected?.(await keepRejected(workspacePath, relPath, read.issue));
       continue;

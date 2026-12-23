@@ -626,6 +626,35 @@ export function buildRecovery(input: RecoveryInput): Recovery {
     }
     case 'browser_check':
       return done(browserCheck(input));
+    case 'group_plan_ready':
+      return done({
+        why: 'nothing starts before you add its tasks',
+        suggestions: [suggestion({ id: 'open_group_plan', kind: 'manual', label: 'Look at the plan' })],
+      });
+    case 'group_plan_missing': {
+      const problem = text(payload, 'problem');
+      return done({
+        why:
+          payload?.groupGone === true
+            ? 'the group does not exist any more'
+            : problem
+              ? `the plan could not be used: ${problem}`
+              : 'the agent stopped without a plan',
+        suggestions: [
+          ask(
+            'plan_again',
+            'Ask for the plan',
+            'Ask the agent to write the plan again.',
+            'Write the plan to `.emberline/new-tickets.json` as your task describes, with every task, then stop.',
+          ),
+          discard(
+            input.ticketKey,
+            `Move ${input.ticketKey ?? 'the ticket'} to Done as not needed. Nothing is merged, and the branch is kept until the next cleanup.`,
+            'Close as not needed',
+          ),
+        ],
+      });
+    }
     case 'pipeline_interrupted':
       return done({
         why: "Emberline was updated while this ticket's checks ran, so they did not finish",

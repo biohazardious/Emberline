@@ -34,7 +34,7 @@ const DraftDependsOn = z
       .map((entry) => (typeof entry === 'number' && Number.isFinite(entry) ? String(entry) : entry))
       .filter((entry): entry is string => typeof entry === 'string')
       .map((entry) => entry.trim())
-      .filter((entry) => entry.length > 0 && entry.length <= 60)
+      .filter((entry) => entry.length > 0 && entry.length <= 120)
       .slice(0, 10);
   }, z.array(z.string()).optional())
   .catch(undefined)
@@ -111,6 +111,8 @@ export const StartCheckQuery = z.object({
   ticketId: z.string().optional(),
   /** Its rules count too: a project may use only local models. */
   projectId: z.string().optional(),
+  /** Instead of a project: a plan across this group, in the project that would make it. */
+  groupId: z.string().optional(),
   persona: AgentPersona.default('coder'),
   agent: AgentId.optional(),
   model: AgentModelId.default('auto'),

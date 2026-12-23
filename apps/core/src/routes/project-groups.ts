@@ -1,7 +1,12 @@
 import {
+  AddGroupPlanBody,
   CreateProjectGroupBody,
+  CreateTaskBody,
+  type CreateTaskResponse,
+  type GroupPlan,
   type GroupTicket,
   type ProjectGroup,
+  type Ticket,
   UpdateProjectGroupBody,
   UpdateProjectGroupMemberBody,
 } from '@emberline/protocol';
@@ -16,12 +21,24 @@ import {
   updateGroup,
   updateMember,
 } from '../project-groups/store.js';
+import { UPLOAD_BODY_LIMIT } from '../security-headers.js';
 import type { TicketService } from '../tickets/service.js';
 
 /** Groups of projects that belong to one product. */
 export function registerProjectGroupRoutes(
   app: FastifyInstance,
-  deps: { db: Db; tickets: Pick<TicketService, 'endDependencies' | 'publishTickets'> },
+  deps: {
+    db: Db;
+    tickets: Pick<
+      TicketService,
+      | 'addGroupPlan'
+      | 'createGroupPlan'
+      | 'dismissGroupPlan'
+      | 'endDependencies'
+      | 'groupPlans'
+      | 'publishTickets'
+    >;
+  },
 ): void {
   const { db, tickets } = deps;
 
@@ -73,4 +90,35 @@ export function registerProjectGroupRoutes(
     '/api/project-groups/:id/tickets',
     async (request): Promise<GroupTicket[]> => groupTickets(db, getGroup(db, request.params.id).id),
   );
+
+  /** Features planned across the group that wait for their agent or for the person. */
+  app.get<{ Params: { id: string } }>(
+    '/api/project-groups/:id/plans',
+    async (request): Promise<GroupPlan[]> => tickets.groupPlans(request.params.id),
+  );
+
+  app.post<{ Params: { id: string } }>(
+    '/api/project-groups/:id/plans',
+    { bodyLimit: UPLOAD_BODY_LIMIT },
+    async (request, reply): Promise<CreateTaskResponse> => {
+      const result = await tickets.createGroupPlan(request.params.id, CreateTaskBody.parse(request.body));
+      reply.code(201);
+      return result;
+    },
+  );
+
+  type PlanParams = { Params: { id: string; ticketId: string } };
+
+  app.post<PlanParams>('/api/project-groups/:id/plans/:ticketId/add', async (request): Promise<Ticket[]> =>
+    tickets.addGroupPlan(
+      request.params.id,
+      request.params.ticketId,
+      AddGroupPlanBody.parse(request.body ?? {}),
+    ),
+  );
+
+  app.post<PlanParams>('/api/project-groups/:id/plans/:ticketId/dismiss', async (request) => {
+    await tickets.dismissGroupPlan(request.params.id, request.params.ticketId);
+    return { ok: true };
+  });
 }

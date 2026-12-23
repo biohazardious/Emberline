@@ -4,6 +4,7 @@ import type {
   EndpointCheck,
   EndpointKind,
   EndpointModel,
+  GroupPlanTask,
   PermissionMode,
   Route,
   TicketCompletion,
@@ -647,6 +648,24 @@ export const projectGroupUses = sqliteTable(
     primaryKey({ columns: [t.projectId, t.usesId] }),
     index('project_group_uses_uses_idx').on(t.usesId),
   ],
+);
+
+/** A feature planned across a group: the task that makes the plan, and the tasks it proposes. */
+export const groupPlans = sqliteTable(
+  'group_plans',
+  {
+    ticketId: text('ticket_id')
+      .primaryKey()
+      .references(() => tickets.id, { onDelete: 'cascade' }),
+    /** Null once the group is deleted; the task still makes no tasks by itself. */
+    groupId: text('group_id').references(() => projectGroups.id, { onDelete: 'set null' }),
+    /** Null until the agent proposed something. */
+    tasks: text('tasks', { mode: 'json' }).$type<GroupPlanTask[]>(),
+    /** What the person decided: `added` or `dismissed`; null while it is open. */
+    decision: text('decision').$type<'added' | 'dismissed'>(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [index('group_plans_group_idx').on(t.groupId)],
 );
 
 /** Archived run deliverables (APKs, installers, firmware). Rows outlive their run on purpose, so `runId` has no foreign key. */

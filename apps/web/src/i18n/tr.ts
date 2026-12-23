@@ -3516,6 +3516,34 @@ const tr: Catalog = {
   'Not in a group': 'Grubu olmayanlar',
   '{key} in {project}': '{project} içindeki {key}',
 
+  // A feature planned across a group (components/groups/GroupPlans.tsx)
+  'Plan a feature': 'Bir özellik planla',
+  'Plan across a group': 'Bir grup genelinde planla',
+  'An agent splits it into tasks for the projects it concerns, in the right order. You read the plan on the page of the group, and nothing starts before you agree.':
+    'Bir ajan bunu ilgili projeler için doğru sırada görevlere böler. Planı grubun sayfasında okursunuz ve siz onaylamadan hiçbir şey başlamaz.',
+  'Added {count} task to its board.': '{count} görev panosuna eklendi.',
+  'Added {count} tasks to their boards.': '{count} görev panolarına eklendi.',
+  'Plan: {title}': 'Plan: {title}',
+  'Nothing is on a board yet. Take out what you do not want, then add the rest.':
+    'Henüz hiçbir şey panoda değil. İstemediklerinizi çıkarın, sonra kalanları ekleyin.',
+  'After task {numbers}': '{numbers} numaralı görevden sonra',
+  'What the agent is told': 'Ajana söylenenler',
+  'What should be different?': 'Ne farklı olmalı?',
+  'Dismiss this plan? None of its tasks is added.':
+    'Bu plandan vazgeçilsin mi? Görevlerinin hiçbiri eklenmez.',
+  'Dismiss the plan': 'Plandan vazgeç',
+  'Starting the plan also starts {count} other task that is ready in these projects.':
+    'Planı başlatmak, bu projelerde hazır olan {count} görevi daha başlatır.',
+  'Starting the plan also starts {count} other tasks that are ready in these projects.':
+    'Planı başlatmak, bu projelerde hazır olan {count} görevi daha başlatır.',
+  'Ask for changes': 'Değişiklik iste',
+  'Add to the boards': 'Panolara ekle',
+  'Add and start': 'Ekle ve başlat',
+  'plan for the group is ready': 'grup planı hazır',
+  'held: no plan': 'bekletildi: plan yok',
+  'plan adjusted': 'plan düzeltildi',
+  'plan decided': 'plana karar verildi',
+
   // Two agents on one task (components/board/TwoAgentsStart.tsx, components/run/TwoResults.tsx)
   'Both do the whole task, each on a branch of its own, and you keep the better result. This uses about twice the tokens.':
     'İkisi de görevin tamamını kendi dalında yapar, siz de daha iyi sonucu tutarsınız. Bu, yaklaşık iki kat token kullanır.',
