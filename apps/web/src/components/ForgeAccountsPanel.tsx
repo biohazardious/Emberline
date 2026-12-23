@@ -12,7 +12,6 @@ import { anchorScrollDue } from '../containerPreviewSetup';
 import {
   accountHost,
   accountUserLine,
-  asSentence,
   createAccountBody,
   type Feedback,
   feedbackAfterToggle,
@@ -22,6 +21,7 @@ import {
   replaceTokenBody,
   serverAfterProviderChange,
 } from '../forgeAccounts';
+import { asSentence } from '../sentence';
 import { useApi } from '../hooks/useApi';
 import './settings/settings-panels.css';
 import { HelpHint } from './ui/HelpHint';

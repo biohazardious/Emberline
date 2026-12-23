@@ -59,6 +59,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **Home** says how a held QA check ended, such as "The app was not tested", instead of only that it was checked, and its button says **Decide** when there is no problem to fix.
 - The code hygiene and secret checks could blame a run for files it never touched: with only new, uncommitted files, or no changes at all, they read the last commit of `main`. An automatic run was then asked to clean up code that was not its own, or held for a person. They now read only what the run changed.
 - In Turkish, texts with a number or a list of files in them stayed in English or came out half translated: on **Changes**, in the reasons and suggestions of a held run, and in the messages of a pull on the **Git** page.
+- In Turkish, some other messages had an English part too, such as "Testler passed" in a run's activity, the notifications about a used-up quota or a stopped release, and the refusal of a compose file with fixed names.
+- The reason a run is held changed the first letter of a branch name to a capital, such as "Main moved on". Messages that open with a host or a path keep it as it is too.
 - A small text with a very wide table, or with links full of spaces, could freeze the page that showed it as formatted text.
 - **Code → Browser** kept the message about an address it can't open after the next one had opened.
 - Two visitors finishing the first setup at the same moment could both set the password; now only the first one does. The others are taken to the sign-in page.

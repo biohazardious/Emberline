@@ -187,6 +187,8 @@ export const RunRecovery = z.object({
   label: z.string(),
   /** One plain sentence. */
   why: z.string(),
+  /** The branch a merge goes into, as `why` names it. */
+  mainBranch: z.string().optional(),
   delivery: RecoveryDelivery,
   /** At most three, best first. */
   suggestions: z.array(RecoverySuggestion).max(3),

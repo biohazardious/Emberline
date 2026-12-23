@@ -62,7 +62,11 @@ export function liveSteps(
   return { steps, quietFor: quiet >= QUIET_MS ? quiet : null };
 }
 
-const CHECK_NAMES = { test: t('Tests'), build: t('Build'), lint: t('Lint') } as const;
+const CHECK_TEXTS = {
+  test: { ok: t('Tests passed'), failed: t('Tests failed') },
+  build: { ok: t('Build passed'), failed: t('Build failed') },
+  lint: { ok: t('Lint passed'), failed: t('Lint failed') },
+} as const;
 
 export interface TurnCheck {
   step: TimelineStep;
@@ -77,7 +81,7 @@ export function turnChecks(turn: TimelineTurn): TurnCheck[] {
     if (step.check && (step.state === 'ok' || step.state === 'failed')) last.set(step.check, step);
   return [...last.values()].map((step) => {
     const failed = step.state === 'failed';
-    return { step, failed, text: `${CHECK_NAMES[step.check!]} ${failed ? 'failed' : 'passed'}` };
+    return { step, failed, text: CHECK_TEXTS[step.check!][failed ? 'failed' : 'ok'] };
   });
 }
 

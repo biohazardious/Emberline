@@ -23,6 +23,7 @@ import {
   type MadeText,
   mergeCheckTexts,
   messageShapes,
+  placedMessages,
   recoveryTexts,
   shapeOf,
 } from './texts.ts';
@@ -41,6 +42,8 @@ const PUT_TOGETHER = new Set([
   'Needs you: {label}',
   'Ready to review: {label}',
   'Its runs wait until {resumeAt}; other providers keep running.',
+  // The last part of a list; each part of one is translated by itself.
+  'and {n} more',
 ]);
 
 /** How the counted texts begin that core writes for an agent or into a task, which stay in English. */
@@ -58,6 +61,8 @@ const NOT_TRANSLATED = [
   "{} {} took origin's history",
   '{} start from the current ',
   '{} do not reuse branch',
+  'Merge {} into {} (auto-resolved',
+  '{} CLI {} completed.',
 ];
 
 const marks = (text: string) => [...new Set(text.match(/\{\w+\}|<\/?\w+>/g) ?? [])].sort();
@@ -70,6 +75,9 @@ const edges = (text: string) => [/^\s*/.exec(text)![0], /\s*$/.exec(text)![0]];
 
 describe.each(languages)('the $id catalogs', ({ id, messages, texts }) => {
   const all: Catalog = { ...messages, ...texts };
+  const translate = messageTranslator(all, id);
+  const byShape = new Map<string, string[]>();
+  for (const key of Object.keys(all)) byShape.set(shapeOf(key), [...(byShape.get(shapeOf(key)) ?? []), key]);
 
   it('translate every text of the interface (node scripts/i18n/missing.ts lists what is missing)', () => {
     expect([...interfaceTexts()].filter((text) => !Object.hasOwn(all, text))).toEqual([]);
@@ -89,12 +97,10 @@ describe.each(languages)('the $id catalogs', ({ id, messages, texts }) => {
 
   /** The texts without a translation of their own, or with words in a value that stays in English. */
   const untranslated = (made: MadeText[]): MadeText[] => {
-    const translate = messageTranslator(all, id);
     return made.filter(({ text, worded }) => {
-      const keys = Object.keys(all).filter((entry) => shapeOf(entry) === text);
-      return !keys.some((key) => {
+      return !byShape.get(text)?.some((key) => {
         const valueNames = (key.match(/\{\w+\}/g) ?? []).map((name) => name.slice(1, -1));
-        const values = Object.fromEntries(valueNames.map((name) => [name, '7']));
+        const values = Object.fromEntries(valueNames.map((name) => [name, name === 'n' ? '7' : '-7']));
         return (
           valueNames.every((name, i) => !worded[i] || holdsMessage(name)) &&
           translate(fillIn(key, values)) === fillIn(lookUp(all, id, key, values), values)
@@ -118,6 +124,18 @@ describe.each(languages)('the $id catalogs', ({ id, messages, texts }) => {
     );
     expect(counted.length).toBeGreaterThan(30);
     expect(untranslated(counted)).toEqual([]);
+  });
+
+  it('translate every form of a message, and the words its values bring', () => {
+    const inUse = placedMessages().filter(({ texts }) => texts.some(({ text }) => byShape.has(text)));
+    expect(inUse.length).toBeGreaterThan(400);
+    const missing = inUse.flatMap(({ at, texts, says }) =>
+      untranslated([...texts, ...says.map((text) => ({ text, worded: [] }))]).map((made) => ({
+        at,
+        ...made,
+      })),
+    );
+    expect(missing.filter(({ text }) => !NOT_TRANSLATED.some((start) => text.startsWith(start)))).toEqual([]);
   });
 
   it('translate the fixed labels the interface takes from the protocol package', () => {

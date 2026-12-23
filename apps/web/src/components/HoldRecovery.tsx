@@ -11,10 +11,10 @@ import {
   initialAnswerText,
   recoverErrorText,
   recoveryApplies,
-  sentenceCase,
   waitSuggestionHref,
 } from '../holdRecovery';
 import { runPath } from '../projectPaths';
+import { asSentence } from '../sentence';
 import type { SyncResolvingNotice } from '../syncResolution';
 import { Disclosure } from './ui/Disclosure';
 import './run/run-parts.css';
@@ -139,7 +139,7 @@ function HoldRecoveryBlock({
     <section className="hold-recovery" aria-label={t('Held run')}>
       <div className="hold-recovery-head">
         <strong>{tServer(rec.label)}</strong>
-        <span className="muted small">{sentenceCase(tServer(rec.why))}</span>
+        <span className="muted small">{asSentence(tServer(rec.why), rec.mainBranch)}</span>
       </div>
       {!canDeliver && <p className="muted small hold-recovery-none">{recoverErrorText('no_session', '')}</p>}
       <ul className="hold-recovery-list">

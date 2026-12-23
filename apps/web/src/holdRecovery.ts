@@ -53,14 +53,6 @@ const MESSAGE_CODES: ReadonlySet<string> = new Set([
   'session_closing',
 ]);
 
-/** The API sends a lowercase fragment: first letter up, one final stop. */
-export function sentenceCase(text: string): string {
-  const said = text.trim();
-  if (!said) return said;
-  const up = said[0]!.toLocaleUpperCase(language) + said.slice(1);
-  return /[.!?]$/.test(up) ? up : `${up}.`;
-}
-
 /**
  * The confirm step of a discard suggestion, in its own words ("Close as not needed", "Discard this
  * work"); its detail, shown beside it, says what happens to the ticket and the branch.
@@ -124,6 +116,7 @@ export function buildManualConflictRecovery(
 
   return {
     hold: 'merge_failed',
+    mainBranch,
     label: t('Merge failed'),
     why: t('the merge into {mainBranch} conflicted: {shortFileList}', {
       mainBranch,

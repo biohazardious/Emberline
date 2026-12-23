@@ -699,10 +699,9 @@ async function mergeRunIntoMainWorkspace(params: {
       const checkedOut = (await checkedOutBranch(mainWorkspacePath)) ?? ''; // '': detached
       if (checkedOut !== working) {
         beforeMerge?.();
-        const on = checkedOut ? `is on ${checkedOut}` : 'is not on a branch';
         return result(
           false,
-          `Could not merge ${label}: the main workspace ${on}, but the factory's working branch is ${working}. Switch back on the Git page (or check out ${working}) and merge again.`,
+          `Could not merge ${label}: the main workspace ${checkedOut ? `is on ${checkedOut}` : 'is not on a branch'}, but the factory's working branch is ${working}. Switch back on the Git page (or check out ${working}) and merge again.`,
         );
       }
     }

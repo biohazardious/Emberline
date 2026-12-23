@@ -88,13 +88,11 @@ function waitingText(label: string, run: Run, attention: NonNullable<Run['attent
 
 const laneKey = (w: QuotaWindow) => `${w.agent}|${w.credential}|${w.pool}`;
 
-const CREDENTIAL_LABEL: Record<string, string> = { api_key: ' API key', credits: ' AI credits' };
-
 /** E.g. "Antigravity (all models)", "Claude API key (opus)". */
 function laneLabel(w: QuotaWindow): string {
   const adapter = providerAdapter(w.agent);
   const name = adapter.id === w.agent ? adapter.displayName : w.agent;
-  return `${name}${CREDENTIAL_LABEL[w.credential] ?? ''} (${w.pool === '*' ? 'all models' : w.pool})`;
+  return `${name}${w.credential === 'api_key' ? ' API key' : w.credential === 'credits' ? ' AI credits' : ''} (${w.pool === '*' ? 'all models' : w.pool})`;
 }
 
 /** A failed page is tried once more after this long, then dropped. */

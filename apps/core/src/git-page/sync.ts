@@ -544,11 +544,10 @@ async function advance(ctx: PullContext, healed: { before: string; commit: strin
     });
   const { branch: checkedOut } = await mainBranchState(ws.path);
   if (checkedOut !== working) {
-    const on = checkedOut ? `is on ${checkedOut}` : 'is not on a branch';
     return stop({
       state: 'error',
       branch: working,
-      message: `The main workspace ${on}, but the working branch is ${working}, so nothing was pulled. Switch back on the Git page (or check out ${working}), then pull again.`,
+      message: `The main workspace ${checkedOut ? `is on ${checkedOut}` : 'is not on a branch'}, but the working branch is ${working}, so nothing was pulled. Switch back on the Git page (or check out ${working}), then pull again.`,
     });
   }
   if (healed) {

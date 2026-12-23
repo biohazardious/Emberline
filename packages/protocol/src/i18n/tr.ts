@@ -27,6 +27,7 @@ const tr: Catalog = {
   'timed out after {timeoutMs} ms': '{timeoutMs} ms sonra zaman aşımına uğradı',
   'output exceeded the size limit': 'çıktı boyut sınırını aştı',
   'exited with code {exitCode}': '{exitCode} koduyla sonlandı',
+  'exited with code unknown': 'bilinmeyen bir kodla sonlandı',
   'invalid cron {label} value "{raw}"': 'cron {label} alanında geçersiz değer "{raw}"',
   'invalid cron {label} field "{field}"': 'cron {label} alanı geçersiz: "{field}"',
   'invalid cron step in {label}: "{part}"': 'cron {label} alanında geçersiz adım: "{part}"',
@@ -107,13 +108,14 @@ const tr: Catalog = {
     'Sunucunun sertifikasına ajanların çalıştığı yerde güvenilmiyor. Güvenilen bir sertifika ya da kendi ağınızda http:// kullanın.',
   'The server does not answer. Check that the computer is on, that the address is right and that a firewall lets the port through.':
     'Sunucu yanıt vermiyor. Bilgisayarın açık, adresin doğru ve güvenlik duvarının porta izin verdiğinden emin olun.',
-  '{name} did not call a tool when asked to, so it cannot edit files. Agents are not offered it, except Aider, which needs no tools.{why}':
-    '{name}, istendiğinde araç çağırmadı, bu yüzden dosya düzenleyemez. Araçlara ihtiyaç duymayan Aider dışında ajanlara sunulmaz.{why}',
+  '{name} did not call a tool when asked to, so it cannot edit files. Agents are not offered it, except Aider, which needs no tools.{hint}':
+    '{name}, istendiğinde araç çağırmadı, bu yüzden dosya düzenleyemez. Araçlara ihtiyaç duymayan Aider dışında ajanlara sunulmaz.{hint}',
   ' Set OLLAMA_CONTEXT_LENGTH=65536 on the server and restart it.':
     ' Sunucuda OLLAMA_CONTEXT_LENGTH=65536 ayarlayıp yeniden başlatın.',
   ' Load it with a longer context.': ' Daha uzun bir bağlamla yükleyin.',
-  '{name} works with {round}k tokens of context. Below 64k an agent forgets its task while it works.{how}':
-    "{name}, {round}k token bağlamla çalışıyor. 64k'nın altında bir ajan çalışırken görevini unutur.{how}",
+  '{name} works with {round}k tokens of context. Below 64k an agent forgets its task while it works.{hint}':
+    "{name}, {round}k token bağlamla çalışıyor. 64k'nın altında bir ajan çalışırken görevini unutur.{hint}",
+  ' The server said: {text}': ' Sunucunun yanıtı: {text}',
   'no such model server': 'böyle bir model sunucusu yok',
   'Runs still use this server. Stop them or move them to another agent first.':
     'Bu sunucuyu hâlâ kullanan çalıştırmalar var. Önce onları durdurun ya da başka bir ajana taşıyın.',
@@ -188,6 +190,8 @@ const tr: Catalog = {
   'timed out after {n} min': '{n} dk sonra zaman aşımına uğradı',
   'Setup command {inlineCode} failed ({reason}); the checks were not run.\n{tail}':
     'Kurulum komutu {inlineCode} başarısız oldu ({reason}); kontroller çalıştırılmadı.\n{tail}',
+  'did not finish': 'bitmedi',
+  'exit {exitCode}': 'çıkış kodu {exitCode}',
   'no such run target for this project': 'bu proje için böyle bir çalıştırma hedefi yok',
   'Workspace path not found: {workspacePath}': 'Çalışma alanı yolu bulunamadı: {workspacePath}',
   'Verified workspace structure ({fileCount} files, stack: {detectedStack}).':
@@ -233,8 +237,10 @@ const tr: Catalog = {
   'Cannot merge {label}: the project is not a git repository.':
     '{label} birleştirilemiyor: proje bir git deposu değil.',
   'is not on a branch': 'bir dalda değil',
-  "Could not merge {label}: the main workspace {on}, but the factory's working branch is {working}. Switch back on the Git page (or check out {working2}) and merge again.":
-    '{label} birleştirilemedi: ana çalışma alanı fabrikanın çalışma dalı olan {working} dalında değil ({on}). Git sayfasında geri geçip (ya da {working} dalını checkout edip) yeniden birleştirin.',
+  "Could not merge {label}: the main workspace is on {branch}, but the factory's working branch is {working}. Switch back on the Git page (or check out {working2}) and merge again.":
+    '{label} birleştirilemedi: ana çalışma alanı fabrikanın çalışma dalı olan {working} dalında değil, {branch} dalında. Git sayfasında geri geçip (ya da {working} dalını checkout edip) yeniden birleştirin.',
+  "Could not merge {label}: the main workspace is not on a branch, but the factory's working branch is {working}. Switch back on the Git page (or check out {working2}) and merge again.":
+    '{label} birleştirilemedi: ana çalışma alanı fabrikanın çalışma dalı olan {working} dalında değil, hiçbir dalda da değil. Git sayfasında geri geçip (ya da {working} dalını checkout edip) yeniden birleştirin.',
   'Could not merge {label}: a git merge --autostash in its worktree is not finished. Finish it with git commit (or end it with git merge --abort), then merge again.':
     "{label} birleştirilemedi: worktree'sindeki bir git merge --autostash bitmemiş. git commit ile bitirin (ya da git merge --abort ile sonlandırın), sonra yeniden birleştirin.",
   '{label} is already merged into the main workspace.': '{label} ana çalışma alanıyla zaten birleştirilmiş.',
@@ -408,6 +414,7 @@ const tr: Catalog = {
   'forge sync is paused until {pausedUntil}':
     'git sunucusuyla eşitleme {pausedUntil} zamanına kadar duraklatıldı',
   '{remaining} forge requests left': '{remaining} git sunucusu isteği kaldı',
+  'few forge requests left': 'az sayıda git sunucusu isteği kaldı',
   'issue sync has no repository pinned; turn issue sync off and on again to pin origin':
     "issue eşitlemeye bağlı depo yok; origin'i bağlamak için issue eşitlemeyi kapatıp yeniden açın",
   'origin now names {provider} {repoPath}, but issue sync was enabled for {provider2} {repoPath2}; turn issue sync off and on again to sync the new repository':
@@ -642,12 +649,20 @@ const tr: Catalog = {
   "Couldn't read origin: {error}": 'Origin okunamadı: {error}',
   'origin has a tag {version} already; choose another version.':
     "origin'de {version} etiketi zaten var; başka bir sürüm seçin.",
-  'Emberline stopped before this step: {name}. Retry goes on from there.':
-    'Emberline bu adımdan önce durdu: {name}. Yeniden dene oradan devam eder.',
+  'Emberline stopped before this step: {detail}. Retry goes on from there.':
+    'Emberline bu adımdan önce durdu: {detail}. Yeniden dene oradan devam eder.',
   'the start': 'başlangıç',
   'Released {version}': '{version} yayımlandı',
   'Promoted {working} into {main}': '{working}, {main} dalına aktarıldı',
-  'Release {label} stopped at {at}': '{label} sürümü şurada durdu: {at}',
+  'Release {label} stopped at {detail}': '{label} sürümü şurada durdu: {detail}',
+  promote: 'ana dala taşıma',
+  checks: 'kontroller',
+  changelog: 'değişiklik günlüğü',
+  push_main: "ana dalın push'u",
+  tag: 'etiketleme',
+  push_tag: "etiketin push'u",
+  forge_release: 'git sunucusundaki sürüm',
+  sync_working: 'çalışma dalını güncelleme',
   'The working branch changed to {now} during the release; start the release again.':
     'Çalışma dalı sürüm sırasında {now} oldu; sürümü yeniden başlatın.',
   '{working} moved since you approved the release (a merge landed); look at the release again and start it again.':
@@ -741,8 +756,10 @@ const tr: Catalog = {
   'The pull did not finish; pull again.': 'Pull bitmedi; yeniden pull yapın.',
   'The working branch changed to {nowWorking} during the pull, so nothing more was pulled. Pull again.':
     'Çalışma dalı pull sırasında {nowWorking} oldu, bu yüzden daha fazlası alınmadı. Yeniden pull yapın.',
-  'The main workspace {on}, but the working branch is {working}, so nothing was pulled. Switch back on the Git page (or check out {working2}), then pull again.':
-    'Ana çalışma alanı {on}, ama çalışma dalı {working}, bu yüzden hiçbir şey alınmadı. Git sayfasında geri geçin (ya da {working2} dalını checkout edin), sonra yeniden pull yapın.',
+  'The main workspace is on {branch}, but the working branch is {working}, so nothing was pulled. Switch back on the Git page (or check out {working2}), then pull again.':
+    'Ana çalışma alanı {branch} dalında, ama çalışma dalı {working}, bu yüzden hiçbir şey alınmadı. Git sayfasında geri geçin (ya da {working2} dalını checkout edin), sonra yeniden pull yapın.',
+  'The main workspace is not on a branch, but the working branch is {working}, so nothing was pulled. Switch back on the Git page (or check out {working2}), then pull again.':
+    'Ana çalışma alanı bir dalda değil, ama çalışma dalı {working}, bu yüzden hiçbir şey alınmadı. Git sayfasında geri geçin (ya da {working2} dalını checkout edin), sonra yeniden pull yapın.',
   '{working} moved while Emberline checked the merge, so the merge was not applied. The next pull tries again.':
     '{working} Emberline birleştirmeyi kontrol ederken değişti, bu yüzden birleştirme uygulanmadı. Sonraki pull yeniden dener.',
   '{main} is checked out in another worktree, so Emberline did not move it. Check out another branch there, then pull again.':
@@ -767,7 +784,13 @@ const tr: Catalog = {
     ' {n} commit origin\'de yok; "Origin ile eşitle" onları yalnızca yedekte saklar.',
   '{names} and {n} more file': '{names} ve {n} dosya daha',
   '{names} and {n} more files': '{names} ve {n} dosya daha',
-  '{names}; and {n} more': '{names}; ve {n} tane daha',
+  'and {n} more': 've {n} tane daha',
+  '{list}; and {n} more': '{list}; ve {n} tane daha',
+  'service {service} sets container_name {name}': '{service} servisi container_name için {name} belirliyor',
+  '{note} {key} is external ({name})': '{key} adlı {note} harici ({name})',
+  '{note} {key} has the fixed name {name}': '{key} adlı {note} için sabit ad: {name}',
+  volume: 'volume',
+  network: 'ağ',
   'Nothing was pulled into {branch}: {message}': '{branch} dalına hiçbir şey alınmadı: {message}',
   "origin's {branch} no longer shares history with {branch2} here (it was rewritten and force-pushed), so nothing was pulled into it. Match origin takes origin's history and keeps the old tip under a backup ref.":
     "origin'deki {branch} artık buradaki {branch2} ile ortak geçmişe sahip değil (yeniden yazılıp zorla push edilmiş), bu yüzden hiçbir şey alınmadı. \"Origin ile eşitle\" origin'in geçmişini alır ve eski ucu bir yedek ref'inde saklar.",
@@ -836,6 +859,8 @@ const tr: Catalog = {
     '`{file}` bir model listesinin olabileceğinden fazlasını yazdı',
   '`{file}` exited with {exitCode}: {said}': '`{file}` {exitCode} koduyla sonlandı: {said}',
   '`{file}` exited with {exitCode}': '`{file}` {exitCode} koduyla sonlandı',
+  '`{file}` exited with an error: {said}': '`{file}` bir hatayla sonlandı: {said}',
+  '`{file}` exited with an error': '`{file}` bir hatayla sonlandı',
   '`{file}` listed no models it could read': '`{file}` okunabilen bir model listelemedi',
   'Model discovery · {agent}': 'Model bulma · {agent}',
   'the model picker showed no models it could read': 'model seçici okunabilen bir model göstermedi',
@@ -852,12 +877,15 @@ const tr: Catalog = {
   "Couldn't read {provider}'s model list": '{provider} model listesi okunamadı',
   "Couldn't read {provider}'s model list ({cliVersion}): {reason}. The last list read stays; you can add a model by hand.":
     '{provider} model listesi okunamadı ({cliVersion}): {reason}. Son okunan liste geçerli kalıyor; elle model ekleyebilirsiniz.',
+  "Couldn't read {provider}'s model list (unknown version): {reason}. The last list read stays; you can add a model by hand.":
+    '{provider} model listesi okunamadı (sürüm bilinmiyor): {reason}. Son okunan liste geçerli kalıyor; elle model ekleyebilirsiniz.',
   'Fable now runs as Fable': 'Fable artık Fable olarak çalışıyor',
   'Routes on Fable ran on Opus until now; they run on Fable from now on: {routes}.':
     "Fable'a yönlendirilenler şimdiye kadar Opus'ta çalışıyordu; bundan sonra Fable'da çalışacaklar: {routes}.",
   'Gemini CLI was removed': 'Gemini CLI kaldırıldı',
-  'Emberline no longer runs Gemini CLI; Antigravity stays.{changed} Gemini steps were dropped, not moved; Antigravity can be added to a route by hand in Settings. Old Gemini runs stay in the list, and any still open were ended; hand them off to another agent to carry on. Antigravity now needs its own Google sign-in; a Gemini API key no longer runs it. The Gemini API key stays for Aider.':
-    "Emberline artık Gemini CLI çalıştırmıyor; Antigravity kalıyor.{changed} Gemini adımları taşınmadı, kaldırıldı; Antigravity Ayarlar'dan bir yönlendirmeye elle eklenebilir. Eski Gemini çalıştırmaları listede kalır, açık olanlar sonlandırıldı; devam etmek için başka bir ajana devredin. Antigravity artık kendi Google oturumunu istiyor; Gemini API anahtarı onu çalıştırmıyor. Gemini API anahtarı Aider için kalıyor.",
+  'Emberline no longer runs Gemini CLI; Antigravity stays.{note} Gemini steps were dropped, not moved; Antigravity can be added to a route by hand in Settings. Old Gemini runs stay in the list, and any still open were ended; hand them off to another agent to carry on. Antigravity now needs its own Google sign-in; a Gemini API key no longer runs it. The Gemini API key stays for Aider.':
+    "Emberline artık Gemini CLI çalıştırmıyor; Antigravity kalıyor.{note} Gemini adımları taşınmadı, kaldırıldı; Antigravity Ayarlar'dan bir yönlendirmeye elle eklenebilir. Eski Gemini çalıştırmaları listede kalır, açık olanlar sonlandırıldı; devam etmek için başka bir ajana devredin. Antigravity artık kendi Google oturumunu istiyor; Gemini API anahtarı onu çalıştırmıyor. Gemini API anahtarı Aider için kalıyor.",
+  ' What changed: {list}.': ' Değişenler: {list}.',
   'the subscription key is not valid': 'abonelik anahtarı geçerli değil',
   'the subscription secret is not valid': 'abonelik gizli değeri geçerli değil',
   'at most {MAX_DEVICES} devices; remove one first': 'en çok {MAX_DEVICES} cihaz; önce birini kaldırın',
@@ -874,12 +902,21 @@ const tr: Catalog = {
     '"{label}" çalıştırması ({lastEvent}) yanıtınızı ya da izninizi bekliyor.\n{quoted}',
   'Run "{label}" ({lastEvent}) is waiting for your input or permission.':
     '"{label}" çalıştırması ({lastEvent}) yanıtınızı ya da izninizi bekliyor.',
+  'Run "{label}" (prompt) is waiting for your input or permission.\n{quoted}':
+    '"{label}" çalıştırması (istem) yanıtınızı ya da izninizi bekliyor.\n{quoted}',
+  'Run "{label}" (prompt) is waiting for your input or permission.':
+    '"{label}" çalıştırması (istem) yanıtınızı ya da izninizi bekliyor.',
   'Factory paused: {label}': 'Fabrika duraklatıldı: {label}',
   'Resets at {toLocaleTimeString}.': 'Sıfırlanma saati: {toLocaleTimeString}.',
   'Reset time unknown; probing again at {resumeAt}.':
     'Sıfırlanma zamanı bilinmiyor; {resumeAt} saatinde yeniden yoklanacak.',
-  '{laneLabel} quota reached': '{laneLabel} kotası doldu',
-  '{laneLabel} quota is back': '{laneLabel} kotası geri geldi',
+  '{note} quota reached': '{note} kotası doldu',
+  '{note} quota is back': '{note} kotası geri geldi',
+  '{name} (all models)': '{name} (tüm modeller)',
+  '{name} API key (all models)': '{name} API anahtarı (tüm modeller)',
+  '{name} API key ({pool})': '{name} API anahtarı ({pool})',
+  '{name} AI credits (all models)': '{name} AI kredileri (tüm modeller)',
+  '{name} AI credits ({pool})': '{name} AI kredileri ({pool})',
   'invalid notification settings': 'bildirim ayarları geçersiz',
   'notification URL is required when notifications are enabled':
     'bildirimler açıkken bildirim adresi gerekir',
@@ -1193,6 +1230,8 @@ const tr: Catalog = {
   'Wait for resolver run {runId}': 'Çözüm çalıştırmasını bekle: {runId}',
   'It merges {mainBranch} into the branch and resolves the conflicts; its finish merges {ticketKey} and moves it to Done.':
     "{mainBranch} dalını bu dalla birleştirip çakışmaları çözer; bitince {ticketKey} birleştirilir ve Bitti'ye taşınır.",
+  'It merges {mainBranch} into the branch and resolves the conflicts; its finish merges the ticket and moves it to Done.':
+    "{mainBranch} dalını bu dalla birleştirip çakışmaları çözer; bitince görev birleştirilir ve Bitti'ye taşınır.",
   'Wait for the agent': 'Ajanı bekle',
   'It was asked to merge {mainBranch} and resolve the conflicts; its next finish merges the work.':
     'Ajandan {mainBranch} dalını birleştirip çakışmaları çözmesi istendi; bir sonraki bitişinde iş birleştirilir.',
@@ -1292,8 +1331,14 @@ const tr: Catalog = {
   'the check passed': 'kontrol başarılı',
   'Move {ticketKey} to Done as finished. There is nothing to merge.':
     "{ticketKey} görevini bitmiş olarak Bitti'ye taşır. Birleştirilecek bir şey yok.",
+  'Move the ticket to Done as finished. There is nothing to merge.':
+    "Görevi bitmiş olarak Bitti'ye taşır. Birleştirilecek bir şey yok.",
+  'Move the ticket to Done without merging; the branch is kept until the next cleanup.':
+    "Görevi birleştirmeden Bitti'ye taşır; dal bir sonraki temizliğe kadar kalır.",
   'Move {ticketKey} to Done as not needed. Nothing is merged, and the branch is kept until the next cleanup.':
     "{ticketKey} görevini gerekmiyor diye Bitti'ye taşır. Hiçbir şey birleştirilmez ve dal bir sonraki temizliğe kadar kalır.",
+  'Move the ticket to Done as not needed. Nothing is merged, and the branch is kept until the next cleanup.':
+    "Görevi gerekmiyor diye Bitti'ye taşır. Hiçbir şey birleştirilmez ve dal bir sonraki temizliğe kadar kalır.",
   'Close as not needed': 'Gerekmiyor diye kapat',
   "Emberline was updated while this ticket's checks ran, so they did not finish":
     'bu görevin kontrolleri çalışırken Emberline güncellendi, bu yüzden bitmediler',
@@ -1386,6 +1431,8 @@ const tr: Catalog = {
   '{file} not found in this worktree, and there is no command to preview instead':
     "bu worktree'de {file} bulunamadı ve onun yerine önizlenecek bir komut yok",
   '{file} not found yet — previewing {name}': '{file} henüz bulunamadı — {name} önizleniyor',
+  '{file} not found yet — previewing the detected dev command':
+    '{file} henüz bulunamadı — algılanan geliştirme komutu önizleniyor',
   'Preview :{port} · {branch}': 'Önizleme :{port} · {branch}',
   'docker compose down failed for the preview of {id}':
     '{id} önizlemesi için docker compose down başarısız oldu',
@@ -1507,16 +1554,19 @@ const tr: Catalog = {
   'timed out after {round}s': '{round} sn sonra zaman aşımına uğradı',
   '{label} CLI install is still running; wait for it to finish':
     '{label} CLI hâlâ kuruluyor; bitmesini bekleyin',
-  '{label} {action} is still running; wait for it to finish':
-    '{label} {action} işlemi hâlâ sürüyor; bitmesini bekleyin',
-  '{label} CLI {lastAction} is still running; wait for it to finish':
-    '{label} CLI {lastAction} işlemi hâlâ sürüyor; bitmesini bekleyin',
-  'CLI {action} failed for {label}: {details}': '{label} için CLI {action} işlemi başarısız oldu: {details}',
+  '{label} {note} is still running; wait for it to finish':
+    '{label} {note} işlemi hâlâ sürüyor; bitmesini bekleyin',
+  '{label} CLI {note} is still running; wait for it to finish':
+    '{label} CLI {note} işlemi hâlâ sürüyor; bitmesini bekleyin',
+  'CLI {note} failed for {label}: {details}': '{label} için CLI {note} işlemi başarısız oldu: {details}',
+  install: 'kurulum',
+  update: 'güncelleme',
+  uninstall: 'kaldırma',
   'no MCP server run through npx with that id': 'bu kimlikle npx üzerinden çalışan MCP sunucusu yok',
   'could not clear the npx cache: {stderr}': 'npx önbelleği temizlenemedi: {stderr}',
   ' (a private repository needs a GitHub token)': " (özel depo bir GitHub token'ı ister)",
   ' (check the GitHub token)': " (GitHub token'ını kontrol edin)",
-  'GitHub answered {status}{hint}': 'GitHub {status} yanıtını verdi{hint}',
+  'GitHub answered {n}{hint}': 'GitHub {n} yanıtını verdi{hint}',
   'No releases published yet': 'Henüz yayımlanmış sürüm yok',
   'Could not reach GitHub: {message}': "GitHub'a ulaşılamadı: {message}",
   'Pinned to {spec}': '{spec} sürümüne sabitlenmiş',
@@ -1792,7 +1842,11 @@ const tr: Catalog = {
   'Security Engineer': 'Güvenlik mühendisi',
   'Principal Application Security Engineer': 'Baş uygulama güvenliği mühendisi',
   'rate limit reached': 'hız limitine ulaşıldı',
-  'Codex {windowLabel} limit reached': 'Codex {windowLabel} limitine ulaşıldı',
+  'Codex {note} limit reached': 'Codex {note} limitine ulaşıldı',
+  usage: 'kullanım',
+  weekly: 'haftalık',
+  '{n}-hour': '{n} saatlik',
+  '{n}-minute': '{n} dakikalık',
   'OpenCode runs on a model server of your own; this run names none.':
     'OpenCode kendi sunucunuzdaki bir modelle çalışır; bu çalıştırma bir model belirtmiyor.',
   'OpenCode reported an error': 'OpenCode bir hata bildirdi',

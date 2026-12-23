@@ -27,7 +27,7 @@ import {
 } from 'react';
 import { api, ApiRequestError, errorMessage } from './api';
 import { LanguageChoice } from './components/LanguageChoice';
-import { asSentence } from './forgeAccounts';
+import { asSentence } from './sentence';
 import { turnOffPush } from './push';
 import { BrandLogo } from './components/BrandLogo';
 import { InstanceBadge } from './components/InstanceBadge';

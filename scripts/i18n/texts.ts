@@ -63,6 +63,12 @@ export const shapeOf = (text: string): string => text.replace(/\{\w*\}/g, '{}');
 const isPlus = (node: ts.Node): node is ts.BinaryExpression =>
   ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken;
 
+/** `value ?? 'words for none'` */
+const isFallback = (node: ts.Node): node is ts.BinaryExpression =>
+  ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken;
+
+const isEmpty = (node: ts.Expression) => ts.isStringLiteralLike(node) && node.text === '';
+
 /** Every text an expression can be, with `{}` for each part that is not written out in it. */
 function shapes(node: ts.Expression): string[] {
   const join = (left: string[], right: string[]) =>
@@ -70,6 +76,7 @@ function shapes(node: ts.Expression): string[] {
   if (ts.isStringLiteralLike(node)) return [node.text];
   if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node)) return shapes(node.expression);
   if (ts.isConditionalExpression(node)) return [...shapes(node.whenTrue), ...shapes(node.whenFalse)];
+  if (isFallback(node)) return [node.left, node.right].filter((side) => !isEmpty(side)).flatMap(shapes);
   if (isPlus(node)) return join(shapes(node.left), shapes(node.right));
   if (ts.isTemplateExpression(node)) {
     return node.templateSpans.reduce(
@@ -111,8 +118,6 @@ export interface MadeText {
 const unwrap = (node: ts.Expression): ts.Expression =>
   ts.isParenthesizedExpression(node) ? unwrap(node.expression) : node;
 const LETTERS = /[A-Za-z]/;
-const isFallback = (node: ts.Node): node is ts.BinaryExpression =>
-  ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken;
 
 /** Every text `node` can be; `isWorded` tells of a value whether it brings words of its own. */
 function madeTexts(expression: ts.Expression, isWorded: (value: ts.Expression) => boolean): MadeText[] {
@@ -120,6 +125,10 @@ function madeTexts(expression: ts.Expression, isWorded: (value: ts.Expression) =
   if (ts.isStringLiteralLike(node)) return [{ text: node.text, worded: [] }];
   if (ts.isConditionalExpression(node))
     return [node.whenTrue, node.whenFalse].flatMap((branch) => madeTexts(branch, isWorded));
+  if (isFallback(node))
+    return [node.left, node.right]
+      .filter((side) => !isEmpty(side))
+      .flatMap((side) => madeTexts(side, isWorded));
   if (isPlus(node))
     return madeTexts(node.left, isWorded).flatMap((left) =>
       madeTexts(node.right, isWorded).map((right) => ({
@@ -208,6 +217,66 @@ export const mergeCheckTexts = (): MadeText[] =>
 /** Why a run is held, and the ways out of it. */
 export const recoveryTexts = (): MadeText[] =>
   answersIn('apps/core/src/runs/recovery.ts', ['why', 'label', 'detail', 'button']);
+
+/** A message with the texts it can be, and what its values can say in words, as far as its file tells. */
+export interface PlacedMessage {
+  at: string;
+  texts: MadeText[];
+  says: string[];
+}
+
+/** Values whose words are a name, a size or an id, which read the same in every language. */
+const NAMES = /^(branch|label|short|RUN_PREFIX|sizeText|formatBytes|personaLabel)\b/;
+const WORD = /[A-Za-z]{2}/;
+
+/** The texts a value can be: written out where it stands, or in the constant or function it names. */
+function textsOf(value: ts.Expression, depth = 0): string[] {
+  const node = unwrap(value);
+  if (depth > 5) return [];
+  const next = (expression: ts.Expression) => textsOf(expression, depth + 1);
+  if (isFallback(node)) return [node.left, node.right].flatMap(next);
+  if (ts.isConditionalExpression(node)) return [node.whenTrue, node.whenFalse].flatMap(next);
+  if (ts.isStringLiteralLike(node) || ts.isTemplateExpression(node) || isPlus(node))
+    return madeTexts(node, () => false).map(({ text }) => text);
+  const name = ts.isCallExpression(node) ? node.expression : node;
+  const made = ts.isIdentifier(name) ? declarationOf(name.text, node) : undefined;
+  if (!made) return [];
+  if (!ts.isFunctionLike(made)) return next(made);
+  const { body } = made as ts.FunctionLikeDeclaration;
+  if (!body) return [];
+  if (!ts.isBlock(body)) return next(body);
+  const answers: string[] = [];
+  const visit = (child: ts.Node): void => {
+    if (ts.isReturnStatement(child) && child.expression) answers.push(...next(child.expression));
+    if (!ts.isFunctionLike(child)) ts.forEachChild(child, visit);
+  };
+  visit(body);
+  return answers;
+}
+
+/** Every text of core, the adapters and the protocol package that has values in it. */
+export function placedMessages(): PlacedMessage[] {
+  const found: PlacedMessage[] = [];
+  for (const file of MESSAGE_SOURCES.flatMap(sourceFiles)) {
+    const source = parse(file);
+    const visit = (node: ts.Node): void => {
+      if (ts.isTemplateExpression(node) || isPlus(node)) {
+        const says = new Set<string>();
+        const texts = madeTexts(node, (value) => {
+          if (NAMES.test(value.getText())) return false;
+          const words = textsOf(value).filter((text) => WORD.test(text));
+          for (const text of words) says.add(text);
+          return words.length > 0;
+        }).filter(({ text }) => WORD.test(text));
+        const { line } = source.getLineAndCharacterOfPosition(node.getStart());
+        found.push({ at: `${path.relative(ROOT, file)}:${line + 1}`, texts, says: [...says] });
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  return found;
+}
 
 /** Asks whether there is one of something, or tells how many more there are. */
 const COUNTS = /=== 1\s*\?|\} more\b/;

@@ -104,7 +104,10 @@ export function messageTranslator(catalog: Catalog, language: Language): (messag
       const values: Record<string, string> = {};
       names.forEach((name, i) => {
         const value = match[i + 1]!;
-        values[name] = holdsMessage(name) ? translate(value) : value;
+        if (!holdsMessage(name)) values[name] = value;
+        // Each part of "one; two; and 3 more" by itself, or the first pattern takes in the rest.
+        else if (name.startsWith('list')) values[name] = pieces(value, /; /, '; ', one) ?? translate(value);
+        else values[name] = translate(value);
       });
       return fillIn(lookUp(catalog, language, key, values), values);
     }

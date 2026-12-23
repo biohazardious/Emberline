@@ -6,7 +6,6 @@ import {
   initialAnswerText,
   recoverErrorText,
   recoveryApplies,
-  sentenceCase,
 } from './holdRecovery';
 
 describe('deliveryNote', () => {
@@ -47,14 +46,6 @@ describe('recoverErrorText', () => {
     expect(recoverErrorText('prompt_too_long', tooLong)).toBe(tooLong);
     const closing = 'The agent is finishing its turn; try again in a moment.';
     expect(recoverErrorText('session_closing', closing)).toBe(closing);
-  });
-});
-
-describe('sentenceCase', () => {
-  it('capitalises and ends with a period', () => {
-    expect(sentenceCase('main moved on')).toBe('Main moved on.');
-    expect(sentenceCase('Already done.')).toBe('Already done.');
-    expect(sentenceCase('could not compare?')).toBe('Could not compare?');
   });
 });
 

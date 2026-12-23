@@ -100,7 +100,7 @@ export class RecoveryService {
           ? await runChangedFiles(run.worktreePath, project.path).catch(() => [])
           : [],
     });
-    return { ...recovery, delivery: this.deliveryFor(run) };
+    return { ...recovery, mainBranch, delivery: this.deliveryFor(run) };
   }
 
   /**

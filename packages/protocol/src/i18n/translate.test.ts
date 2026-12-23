@@ -54,6 +54,27 @@ describe('messageTranslator', () => {
     );
   });
 
+  it('translates the words a value brings, each part of a list by itself', () => {
+    const turkish = messageTranslator(tr, 'tr');
+    expect(
+      turkish(
+        'compose.yaml fixes names that every worktree\'s preview would share: service "a" sets container_name "x"; service "b" sets container_name "y"; network "n" is external ("n"); and 2 more. Remove them so compose names each stack after its own project (p1).',
+      ),
+    ).toContain(
+      '"a" servisi container_name için "x" belirliyor; "b" servisi container_name için "y" belirliyor; "n" adlı ağ harici ("n"); ve 2 tane daha.',
+    );
+    expect(turkish('GitHub answered 404 (a private repository needs a GitHub token)')).toBe(
+      "GitHub 404 yanıtını verdi (özel depo bir GitHub token'ı ister)",
+    );
+    expect(turkish('Antigravity API key (all models) quota reached')).toBe(
+      'Antigravity API anahtarı (tüm modeller) kotası doldu',
+    );
+    expect(turkish('Codex 5-hour limit reached')).toBe('Codex 5 saatlik limitine ulaşıldı');
+    expect(turkish('Move the ticket to Done as finished. There is nothing to merge.')).toBe(
+      "Görevi bitmiş olarak Bitti'ye taşır. Birleştirilecek bir şey yok.",
+    );
+  });
+
   it('translates the counted words inside a message of core', () => {
     const turkish = messageTranslator(tr, 'tr');
     expect(
