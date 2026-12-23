@@ -37,6 +37,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - Claude Code's new question about its fullscreen renderer stopped Emberline from reading Claude's model list, and could take an answer meant for the agent. Runs and the model reader no longer get it.
 - The model pickers leave out models the agent's own list doesn't have. A Copilot account that only has automatic model choice is offered just that.
 - When Emberline or a planning agent picks a model, it is one the agent's own list has. A choice you saved stays as it is, and **Settings → Agent per persona** marks it when the agent does not offer that model.
+- A short model name no longer runs a different model: `gemini-pro` on Antigravity started the weaker `gemini-pro-orchestrator`.
 - A failed Codex run shows the error itself instead of the lines before it.
 - **Update** did nothing for Antigravity and still said it was done: Google's installer leaves an `agy` that is already there alone. Emberline now runs `agy update`.
 - The message on a failed run could name a note or a tool call as the cause. It now says what ended the run, such as a runner restart.

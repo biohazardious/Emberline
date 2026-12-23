@@ -139,26 +139,40 @@ export function modelLabel(agent: AgentId, id: string): string {
   return getModelsForProvider(agent).find((m) => m.id === id)?.label ?? id;
 }
 
-/** Index of the last token of `needle` when its tokens appear in `hay` in order (gaps allowed), or -1. */
-function tokenSubsequenceEnd(hay: string[], needle: string[]): number {
-  let at = 0;
-  let last = -1;
-  for (const t of needle) {
-    const i = hay.indexOf(t, at);
-    if (i < 0) return -1;
-    last = i;
-    at = i + 1;
-  }
-  return last;
-}
-
 /** A date stamp such as `20250514`: six or more digits are a release date, never a version number. */
 const DATE_TOKEN = /^\d{6,}$/;
+
+const VERSION_TOKEN = /^\d+(?:\.\d+)*$/;
+
+/**
+ * The words an id may add to a family name and still be that model: its maker, how hard it thinks and
+ * how finished it is. Any other word names another model, often a weaker one: `gpt-4o-mini` is no
+ * `gpt-4o`, and `gemini-pro-orchestrator` no `gemini-pro`.
+ */
+const SAME_MODEL_WORDS: ReadonlySet<string> = new Set([
+  'claude',
+  'gemini',
+  'gpt',
+  'low',
+  'medium',
+  'high',
+  'xhigh',
+  'max',
+  'preview',
+  'latest',
+]);
+
+/** Whether `tokens` name a model of `family`: its words in order, and besides them nothing that names another. */
+function isOfFamily(tokens: string[], family: string[]): boolean {
+  const rest = [...family];
+  const extra = tokens.filter((t) => (t === rest[0] ? (rest.shift(), false) : true));
+  return rest.length === 0 && extra.every((t) => VERSION_TOKEN.test(t) || SAME_MODEL_WORDS.has(t));
+}
 
 /** The numbers of an id's version tokens in order (`gemini-3.8-flash` → [3, 8]; `claude-opus-4-5` → [4, 5]). */
 function versionOf(tokens: string[]): number[] {
   return tokens
-    .filter((t) => /^\d+(?:\.\d+)*$/.test(t) && !DATE_TOKEN.test(t))
+    .filter((t) => VERSION_TOKEN.test(t) && !DATE_TOKEN.test(t))
     .flatMap((t) => t.split('.').map(Number));
 }
 
@@ -224,8 +238,7 @@ export function resolveCliModel(agent: AgentId, id: string, credential?: string)
   const family = id.split('-');
   type Match = {
     m: ProviderModelInfo;
-    tail: number;
-    extra: number;
+    tokens: string[];
     version: number[];
     date: number | null;
   };
@@ -233,12 +246,10 @@ export function resolveCliModel(agent: AgentId, id: string, credential?: string)
     .filter((m) => m.source !== 'manual' && m.source !== 'local')
     .map((m): Match | null => {
       const tokens = m.id.split('-');
-      const end = tokenSubsequenceEnd(tokens, family);
-      if (end < 0) return null;
+      if (!isOfFamily(tokens, family)) return null;
       return {
         m,
-        tail: tokens.length - 1 - end,
-        extra: tokens.length - family.length,
+        tokens,
         version: versionOf(tokens),
         date: dateOf(tokens),
       };
@@ -252,8 +263,7 @@ export function resolveCliModel(agent: AgentId, id: string, credential?: string)
       b.m.rank - a.m.rank ||
       compareVersionsNewestFirst(a.version, b.version) ||
       compareDatesNewestFirst(a.date, b.date) ||
-      a.tail - b.tail ||
-      a.extra - b.extra ||
+      a.tokens.length - b.tokens.length ||
       (a.m.id < b.m.id ? -1 : 1),
   );
   const best = pool[0]!.m;

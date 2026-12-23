@@ -169,15 +169,61 @@ describe('resolveCliModel', () => {
     expect(onKey('gemini-pro')).toBeNull();
     expect(resolveCliModel('antigravity', 'claude-opus-5-5-high', 'login')).toBe('claude-opus-5-5-high');
   });
-  it('on equal rank and version, prefers the id with the shorter tail after the family', () => {
+  it('on equal rank and version, prefers the shorter id', () => {
     setModelCatalog({
-      antigravity: [entry('gemini-4-argon-high', 4), entry('gemini-4-pro-argon', 4)],
+      antigravity: [entry('gemini-4-argon-high-preview', 4), entry('gemini-4-argon-high', 4)],
     } as never);
-    expect(resolveCliModel('antigravity', 'argon')).toBe('gemini-4-pro-argon');
+    expect(resolveCliModel('antigravity', 'argon')).toBe('gemini-4-argon-high');
+  });
+  it('never takes a model with another name for the family', () => {
     setModelCatalog({
-      antigravity: [entry('gemini-pro-orchestrator', 3), entry('gemini-pro-orchestrator-argon', 3)],
+      antigravity: [
+        entry('gemini-pro-orchestrator', 3),
+        entry('gemini-pro-orchestrator-argon', 3),
+        entry('gemini-4-flash-lite-high', 4),
+      ],
+      codex: [entry('o3-mini', 3), entry('gpt-4o-mini', 2)],
+      copilot: [entry('gpt-4o-mini', 2), entry('claude-opus-4.5', 3)],
     } as never);
-    expect(resolveCliModel('antigravity', 'gemini-pro')).toBe('gemini-pro-orchestrator');
+    for (const id of ['gemini-pro', 'argon', 'gemini-flash'])
+      expect(resolveCliModel('antigravity', id), id).toBeNull();
+    expect(resolveCliModel('antigravity', 'gemini-flash-lite')).toBe('gemini-4-flash-lite-high');
+    expect(resolveCliModel('codex', 'o3')).toBeNull();
+    expect(resolveCliModel('codex', 'gpt-4o')).toBeNull();
+    expect(resolveCliModel('copilot', 'gpt-4o')).toBeNull();
+    expect(resolveCliModel('copilot', 'opus')).toBe('claude-opus-4.5');
+  });
+  it('picks a model of the wanted strength from the list agy 1.6.2 gives a Google account', () => {
+    const levels = { low: 2, medium: 3, high: 4, xhigh: 5 } as const;
+    const family = (name: string, ...efforts: (keyof typeof levels)[]) =>
+      efforts.map((e) => entry(`${name}-${e}`, levels[e]));
+    setModelCatalog(
+      {
+        antigravity: [
+          ...family('gemini-4-neon', 'high', 'xhigh', 'medium', 'low'),
+          ...family('gemini-4-carbon', 'medium', 'high', 'low'),
+          ...family('gemini-helium', 'high', 'xhigh', 'medium', 'low'),
+          ...family('gemini-4-hydrogen', 'high', 'xhigh', 'medium', 'low'),
+          entry('gemini-pro-orchestrator-neon', 3),
+          entry('gemini-pro-orchestrator', 3),
+          ...family('claude-opus-5-5', 'low', 'medium', 'high'),
+          ...family('claude-sonnet-5-5', 'low', 'medium', 'high'),
+        ],
+      } as never,
+      ['antigravity'],
+    );
+    // None of the names Emberline ships with is on this list any more.
+    for (const { id } of BUILTIN_MODELS.antigravity)
+      expect(resolveCliModel('antigravity', id), id).toBeNull();
+    const picks = [2, 3, 4, 5].map((rank) => selectProviderModelByRank('antigravity', rank));
+    expect(picks).toEqual([
+      'gemini-4-neon-low',
+      'gemini-4-neon-medium',
+      'gemini-4-neon-high',
+      'gemini-4-neon-xhigh',
+    ]);
+    for (const id of picks) expect(resolveCliModel('antigravity', id)).toBe(id);
+    expect(pickModelForProvider('antigravity', 'opus', 'coder')).toBe('gemini-4-neon-high');
   });
   it('on equal rank, picks the newest version, comparing version numbers as numbers', () => {
     setModelCatalog({
