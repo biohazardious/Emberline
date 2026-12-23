@@ -4,6 +4,12 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Before you update
+
+- Get both images, core and runner: the browser, the previews and the test accounts need the new runner. The compose file and your `.env` stay as they are.
+- An app you signed in to under **Code → Browser** is no longer signed in for agents. If a check has to sign in, save a login made for testing under **Project settings → Test accounts**.
+- What starts work or sends something by itself is off until you turn it on: scheduled jobs through a web address, sending GitHub feedback to the agent and pushing its fix, and the token limit.
+
 ### Added
 
 - **Project groups**: projects that make one product, such as a backend, a frontend and a landing page, can be put into a group under **Projects → New group**. Each keeps its own Git repository, tasks and settings. The group's page shows what needs you in any of them, holds notes that every agent in the group gets, and says what each project is for, which others it uses and which file describes what it offers. A task is told this and what the projects it uses finished lately, up to about 750 tokens beside its project summary, and without using a model.
@@ -31,7 +37,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 - In Turkish, token counts are written with a decimal comma, such as 4,32M, like the other numbers.
 - The live browser of a project stays quick, and clicks in it arrive, while another project's or an agent's page is open too. Before, every other picture took 3.5 seconds and clicks were lost. This needs the new runner image.
-- Each run has a page and cookies of its own in the browser. Before, two checks at work at the same time drove one page, and a check could find itself signed in from an earlier one. An app you signed in to under **Code → Browser** is not signed in for an agent any more; save a test account for that. A run's page shows that run's own browser page, also while other agents are at work; while two agents are at the same address, the live view shows the page that was used last. This needs the new runner image.
+- Each run has a page and cookies of its own in the browser. Before, two checks at work at the same time drove one page, and a check could find itself signed in from an earlier one. A run's page shows that run's own browser page, also while other agents are at work. When two agents check the same address, it says that it can't tell them apart, and **Code → Browser** shows the page that was used last. This needs the new runner image.
 - In Turkish, the agent's own result of a check is no longer translated in places.
 - **Code → Browser** no longer says that there is nothing to open while it shows an agent's page.
 

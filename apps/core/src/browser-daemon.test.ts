@@ -104,7 +104,7 @@ function loadTabPickers(): {
     return m[0];
   };
   return new Function(
-    `let pendingOpens = 0;\n${src('pickAgentTab')}\n${src('pickShownTab')}\n${src('pickRunTab')}\nreturn { pickAgentTab, pickShownTab, pickRunTab };`,
+    `let pendingOpens = 0;\n${src('appAt')}\n${src('pickAgentTab')}\n${src('pickShownTab')}\n${src('pickRunTab')}\nreturn { pickAgentTab, pickShownTab, pickRunTab };`,
   )();
 }
 type Page = { id: string; url: string };
@@ -345,6 +345,15 @@ describe('browser daemon: which agent tab a following view shows (B-10, B-27)', 
     // A window that a click opened is newer than the click.
     follow.loaded.set('popup', 4);
     expect(shown([{ id: 'popup', url: 'http://h/print' }, ...pages])).toBe('popup');
+  });
+
+  it('after a sign-in that led elsewhere, the page at that app is shown', () => {
+    const pages = [
+      { id: 'ben', url: 'http://h:2/orders' },
+      { id: 'anna', url: 'http://h:1/orders' },
+    ];
+    expect(pickAgentTab(pages, none, fresh(), 'http://h:1/login')?.id).toBe('anna');
+    expect(pickAgentTab(pages, none, fresh(), 'http://h:2/login')?.id).toBe('ben');
   });
 
   it("the tab at the agent's last navigation (hash ignored) wins over everything", () => {

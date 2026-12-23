@@ -637,10 +637,20 @@ async function sharedPages() {
   return pages;
 }
 
+/** The app an address belongs to. The static demos share an origin, so their token counts too. */
+function appAt(u) {
+  try {
+    const x = new URL(u);
+    return x.origin + (/^\\/api\\/demo\\/[^/]+/.exec(x.pathname) || [''])[0];
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The agent tab a following view shows. The tab at the agent's last navigation (\`agentUrl\`, hash
- * ignored) wins, of several there the one used last; else the newest tab, or the one whose page changed.
- * A tab that an agent used since then wins over these. Labelled tabs are projects'.
+ * ignored), or else at its app, wins, of several there the one used last; else the newest tab, or the one
+ * whose page changed. A tab that an agent used since then wins over these. Labelled tabs are projects'.
  * With \`holdNew\` (a project tab is being opened and not labelled yet) a tab not seen before is left
  * out and stays unseen, so it is judged once its label is known.
  */
@@ -659,7 +669,9 @@ function pickAgentTab(pages, labels, follow, agentUrl, holdNew) {
   const input = (p) => follow.input.get(p.id) || 0;
   const used = (p) => Math.max(follow.loaded.get(p.id) || 0, input(p));
   const latest = (list, at) => list.reduce((best, p) => (best && at(best) >= at(p) ? best : p), null);
-  const there = agentUrl ? candidates.filter((p) => strip(p.url) === strip(agentUrl)) : [];
+  const exact = agentUrl ? candidates.filter((p) => strip(p.url) === strip(agentUrl)) : [];
+  // A sign-in leads to another address of the same app.
+  const there = exact.length || !agentUrl ? exact : candidates.filter((p) => appAt(p.url) === appAt(agentUrl));
   // Of several that changed at once, the one used last; without a sign of use, the last of the list.
   const changed = candidates.filter((p) => fresh(p) || follow.urls.get(p.id) !== strip(p.url)).reverse();
   let shown = latest(there, used) || latest(changed, used) || candidates.find((p) => p.id === follow.last);
@@ -672,20 +684,11 @@ function pickAgentTab(pages, labels, follow, agentUrl, holdNew) {
 }
 
 /**
- * The page of one run: the only agent tab at the app its agent opened (\`runUrl\`; the static demos share
- * an address, so their token counts too). Null when there is none, or several that can't be told apart.
+ * The page of one run: the only agent tab at the app its agent opened (\`runUrl\`). Null when there is none, or several that can't be told apart.
  */
 function pickRunTab(pages, labels, runUrl) {
-  const app = (u) => {
-    try {
-      const x = new URL(u);
-      return x.origin + (/^\\/api\\/demo\\/[^/]+/.exec(x.pathname) || [''])[0];
-    } catch {
-      return null;
-    }
-  };
-  const at = runUrl ? app(runUrl) : null;
-  const there = at ? pages.filter((p) => !labels.has(p.id) && app(p.url) === at) : [];
+  const at = runUrl ? appAt(runUrl) : null;
+  const there = at ? pages.filter((p) => !labels.has(p.id) && appAt(p.url) === at) : [];
   return there.length > 1 ? null : there[0] || null;
 }
 
