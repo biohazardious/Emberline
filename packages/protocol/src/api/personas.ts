@@ -4,7 +4,6 @@
  * settings, the web app from core's answer), and the helpers here read it.
  */
 import { z } from 'zod';
-import type { ModelCapabilityTier } from './runs.js';
 
 /** The personas Emberline ships. Its own workflows (order of tasks, review rules) know only these. */
 export const BuiltinPersona = z.enum([
@@ -192,9 +191,6 @@ export const AgentPersona = z
   .string()
   .refine((id) => byId.has(id), { error: (issue) => `There is no persona "${String(issue.input)}".` });
 export type AgentPersona = z.infer<typeof AgentPersona>;
-
-export const tierOfStrength = (strength: number): ModelCapabilityTier =>
-  strength >= 4 ? 'high' : strength === 3 ? 'medium' : 'low';
 
 /** The model strength a persona aims for. */
 export const personaStrength = (id: string | null | undefined): number => findPersona(id)?.strength ?? 4;

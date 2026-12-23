@@ -46,12 +46,6 @@ export type AgentModelId = string;
 export const ModelCapabilityTier = z.enum(['high', 'medium', 'low']);
 export type ModelCapabilityTier = z.infer<typeof ModelCapabilityTier>;
 
-/** Formats a star rating string like `★★★★★` for a 1-5 rank. */
-export function formatRankStars(rank: number): string {
-  const filled = Math.max(1, Math.min(5, Math.round(rank)));
-  return '★'.repeat(filled) + '☆'.repeat(5 - filled);
-}
-
 export const RunTelemetry = z.object({
   runId: z.string(),
   inputTokens: z.number().int().nonnegative(),

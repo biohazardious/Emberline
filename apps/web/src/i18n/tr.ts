@@ -11,12 +11,6 @@ const tr: Catalog = {
     'Bu çalıştırma artık yanıt beklemiyor. Taslağınız saklandı.',
   'The agent is working right now. Send your answer once it waits.':
     'Ajan şu anda çalışıyor. Yanıtınızı beklemeye geçtiğinde gönderin.',
-  "From the agent's last message": 'Ajanın son mesajından',
-  "The agent's blockers": 'Ajanı durduran sorunlar',
-  "Claude's question picker": "Claude'un soru seçicisi",
-  'Why it is held': 'Neden bekletildiği',
-  "The agent's notification": 'Ajanın bildirimi',
-  "From the agent's terminal": 'Ajanın terminalinden',
   "Typing an answer cancels Claude's question picker and sends your text instead.":
     "Bir yanıt yazmak Claude'un soru seçicisini iptal eder ve onun yerine metninizi gönderir.",
   '{typed} With nothing typed or attached, an option answers it directly; otherwise the option is added to your answer.':

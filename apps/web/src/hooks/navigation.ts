@@ -1,28 +1,5 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback } from 'react';
 import { useLocation, useSearch } from 'wouter';
-
-/** Pages shown since this tab loaded the app; more than one means there is in-app history to go back to. */
-let pageViews = 0;
-
-/** Counts in-app page views; mounted once, in the app shell. */
-export function useTrackPageViews(): void {
-  const [location] = useLocation();
-  useEffect(() => {
-    pageViews += 1;
-  }, [location]);
-}
-
-/**
- * "Back" that returns to the page the user came from (Settings, a project's tasks, ...) and falls back
- * to `fallback` when the page was opened directly.
- */
-export function useGoBack(fallback = '/'): () => void {
-  const [, navigate] = useLocation();
-  return useCallback(() => {
-    if (pageViews > 1) window.history.back();
-    else navigate(fallback);
-  }, [fallback, navigate]);
-}
 
 /** Updates several address parameters at once (null removes one), replacing the history entry. */
 export function useUpdateQuery(): (patch: Record<string, string | null>) => void {

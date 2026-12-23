@@ -25,7 +25,6 @@ import { useShellShortcuts, useShellTheme } from './components/sidebar/shellHelp
 import { SystemLine } from './components/SystemLine';
 import { ProjectWizard } from './components/wizard/WizardShell';
 import { LiveEvents, useRuns, useScheduler } from './hooks/liveData';
-import { useTrackPageViews } from './hooks/navigation';
 import { useActiveProject } from './hooks/useActiveProject';
 import { useApi } from './hooks/useApi';
 import { useAttention } from './hooks/useAttention';
@@ -71,7 +70,6 @@ function Shell() {
   const { logout, instanceName } = useAuth();
   const [location, navigate] = useLocation();
   const search = useSearch();
-  useTrackPageViews();
   const system = useApi<SystemStatus>('/api/system', 5_000);
   const updates = useApi<UpdatesResponse>('/api/updates', 5 * 60_000);
   const projects = useApi<Project[]>('/api/projects', 10_000);

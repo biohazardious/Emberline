@@ -1,7 +1,6 @@
 import {
   activePersonas,
   type AgentPersona,
-  allPersonas,
   BUILTIN_PERSONAS,
   findPersona,
   type Persona,
@@ -77,12 +76,6 @@ function metaOf(persona: Persona): PersonaMeta {
 
 /** The personas new work can be given to, as people read them. */
 export const personaList = (): PersonaMeta[] => activePersonas().map(metaOf);
-
-/** Deleted personas, for the place that brings them back. */
-export const deletedPersonas = (): PersonaMeta[] =>
-  allPersonas()
-    .filter((p) => p.removed)
-    .map(metaOf);
 
 /** One persona as people read it, a deleted one too; an id nobody knows shows as itself. */
 export function personaMeta(id: AgentPersona): PersonaMeta {

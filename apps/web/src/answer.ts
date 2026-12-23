@@ -134,16 +134,6 @@ export function answerErrorText(code: string, message: string): string {
   }
 }
 
-/** The small print under the question: where its text came from. */
-export const QUESTION_SOURCE_LINES: Record<RunQuestion['source'], string> = {
-  last_message: t("From the agent's last message"),
-  blockers: t("The agent's blockers"),
-  ask_user_question: t("Claude's question picker"),
-  hold: t('Why it is held'),
-  notification: t("The agent's notification"),
-  screen: t("From the agent's terminal"),
-};
-
 /** What the options and the typed answer do while Claude's picker is open; null without one. */
 export function pickerNote(question: Pick<RunQuestion, 'picker' | 'pickerChips'>): string | null {
   if (!question.picker) return null;

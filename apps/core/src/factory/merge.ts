@@ -8,9 +8,6 @@ import { checkedOutBranch, execGitFile, runGit } from '../git-exec.js';
 import { KeyedMutex } from '../keyed-mutex.js';
 import { gitIdentityArgs, runOutputSubject } from './commit-identity.js';
 
-/** The default identity's `-c` options (gitIdentityArgs); a configured one goes through gitIdentityArgs. */
-export const FACTORY_GIT_IDENTITY = gitIdentityArgs();
-
 /**
  * Emberline's scratch files under `.emberline/`: agents write them for core to read (tickets,
  * brainstorm and roadmap output, critic reports, attachments). Everything else there, above all

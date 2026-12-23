@@ -17,21 +17,6 @@ import {
   COMPLETION_INSTRUCTION,
 } from './settings.js';
 
-export type ClaudeModelTier =
-  | 'auto'
-  | 'fable'
-  | 'opus'
-  | 'sonnet'
-  | 'haiku'
-  | 'argon'
-  | 'gemini-pro'
-  | 'gemini-flash'
-  | 'gemini-flash-lite'
-  | 'o3'
-  | 'gpt-4o'
-  | 'o4-mini'
-  | 'gpt-4o-mini';
-
 export interface ClaudeLaunchOptions {
   runId: string;
   /** Per-run secret the hook presents to core. */

@@ -309,26 +309,6 @@ export function selectProviderModelByRank(agent: AgentId, targetRank: number): s
   return best.id;
 }
 
-/** Selects the best model from `agent` matching a capability tier ('high' | 'medium' | 'low') and optional persona. */
-export function selectProviderModelByTier(
-  agent: AgentId,
-  tier: ModelCapabilityTier,
-  persona?: string,
-): string {
-  const models = rankedModels(agent);
-  const tierMatches = models.filter((m) => m.tier === tier);
-  if (tierMatches.length > 0) {
-    if (tier === 'high' && persona) {
-      const targetRank = personaStrength(persona);
-      const exact = tierMatches.find((m) => m.rank === targetRank);
-      if (exact) return exact.id;
-    }
-    return tierMatches[0]!.id;
-  }
-  const fallbackRank = tier === 'high' ? personaStrength(persona) : tier === 'medium' ? 3 : 2;
-  return selectProviderModelByRank(agent, fallbackRank);
-}
-
 /**
  * Ensures `currentModel` is valid for `agent`. If `currentModel` belongs to another provider,
  * automatically maps it to the equivalent rank/tier model on `agent`!

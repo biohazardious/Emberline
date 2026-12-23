@@ -226,15 +226,6 @@ export async function runGit(cwd: string, args: string[], options: RunGitOptions
   return (await execGitFile(['-C', cwd, ...args], options)).stdout;
 }
 
-/** Binary-safe variant of {@link runGit} (e.g. `git show <blob>`). */
-export async function runGitBuffer(
-  cwd: string,
-  args: string[],
-  options: RunGitOptions = {},
-): Promise<Buffer> {
-  return (await execGitFile(['-C', cwd, ...args], { ...options, encoding: 'buffer' })).stdout;
-}
-
 export interface ExecGitOptions {
   /** Repository directory; defaults to the path after a leading `-C` in `args`. */
   cwd?: string;
