@@ -50,6 +50,10 @@ export const BrowserCheckResult = z.object({
 });
 export type BrowserCheckResult = z.infer<typeof BrowserCheckResult>;
 
+/** The summary core gives a check that passed without a look at the app; every other one is the agent's. */
+export const UNSEEN_CHECK_SUMMARY =
+  'The agent reported that the check passed, but it never opened the browser.';
+
 export const RunBrowser = z.object({
   /** The run's page shows the browser: its task is a browser check, or its agent used the browser. */
   shown: z.boolean(),

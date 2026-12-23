@@ -1,5 +1,11 @@
 /** Where a run is with the browser, in words, and whether the live picture is its page. */
-import type { BrowserCheckResult, BrowserViewportSnapshot, Run, RunBrowser } from '@emberline/protocol';
+import {
+  type BrowserCheckResult,
+  type BrowserViewportSnapshot,
+  type Run,
+  type RunBrowser,
+  UNSEEN_CHECK_SUMMARY,
+} from '@emberline/protocol';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { formatAgentDisplayName } from './agentLabel';
 import { api } from './api';
@@ -15,6 +21,10 @@ export const CHECK_OUTCOMES: Record<BrowserCheckResult['outcome'], string> = {
   problems: t('Problems found'),
   not_tested: t('The app was not tested'),
 };
+
+/** What the check says of itself. The agent's own words stay as they are, in whatever language. */
+export const checkSummary = ({ summary }: Pick<BrowserCheckResult, 'summary'>): string =>
+  summary === UNSEEN_CHECK_SUMMARY ? t(summary) : summary;
 
 export function useRunBrowser(run: Run | undefined): UseQueryResult<RunBrowser> {
   return useQuery({

@@ -42,6 +42,16 @@ describe('the language of the interface', () => {
     expect(await counts('tr')).toEqual(['999', '1,5K', '4,32M', '1,23B']);
   });
 
+  it("leaves an agent's own words about a check alone", async () => {
+    const { tServer } = await pageIn('tr');
+    const { checkSummary } = await import('./runBrowser');
+    const { UNSEEN_CHECK_SUMMARY } = await import('@emberline/protocol');
+    const own = 'I signed in with the test account "anna" and saw the orders.';
+    expect(tServer(own)).not.toBe(own); // Why it needs a rule: a text of the catalog fits it.
+    expect(checkSummary({ summary: own })).toBe(own);
+    expect(checkSummary({ summary: UNSEEN_CHECK_SUMMARY })).toContain('tarayıcı');
+  });
+
   it('says the state of a pull request and its checks', async () => {
     const said = async (stored: string | null) => {
       await pageIn(stored);

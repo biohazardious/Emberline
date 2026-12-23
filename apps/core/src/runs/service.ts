@@ -68,6 +68,7 @@ import {
   TicketCompleteBody,
   type TicketCompletion,
   type TokenLimitPause,
+  UNSEEN_CHECK_SUMMARY,
   isComposeService,
   type WorktreeComposeService,
   DOCKER_ENGINE_NOT_ANSWERED_TEXT,
@@ -2402,7 +2403,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         ? {
             ...reported,
             outcome: 'not_tested',
-            summary: 'The agent reported that the check passed, but it never opened the browser.',
+            summary: UNSEEN_CHECK_SUMMARY,
           }
         : reported,
     };
