@@ -3175,6 +3175,30 @@ const tr: Catalog = {
     '{agent} canlı tarayıcıyı kullanamaz, bu yüzden kod ve komutlarla çalışır. Kontrolü buradan izlemek için başka bir ajanla çalıştırın.',
   'took {n} browser step': '{n} tarayıcı adımı attı',
   'took {n} browser steps': '{n} tarayıcı adımı attı',
+  // Usage on Home (components/home/UsageCard.tsx)
+  Usage: 'Kullanım',
+  usage: 'kullanım',
+  "These numbers come from the agents' own logs, for all projects. Tokens include what an agent reads again from its cache. Speed is how fast the model wrote in the last 24 hours, its wait for the first word included.":
+    'Bu sayılar ajanların kendi günlüklerinden gelir ve bütün projeleri kapsar. Token sayısına, ajanın önbellekten yeniden okudukları da dahildir. Hız, modelin son 24 saatte ne kadar hızlı yazdığıdır; ilk kelimeyi bekleme süresi de buna dahildir.',
+  'Your own models': 'Kendi modelleriniz',
+  '{n} tokens/s': '{n} token/sn',
+  '{day}: {tokens} tokens ({parts})': '{day}: {tokens} token ({parts})',
+  '{day}: {tokens} tokens': '{day}: {tokens} token',
+  'Last 7 days: {tokens} tokens': 'Son 7 gün: {tokens} token',
+  '{n}% used': '%{n} kullanıldı',
+  'tokens, {n}% from cache': 'token, %{n} önbellekten',
+  tokens: 'token',
+  Written: 'Yazılan',
+  'tokens in 24 hours': '24 saatte token',
+  Speed: 'Hız',
+  'No usage limit': 'Kullanım limiti yok',
+  'Usage limits not reported': 'Kullanım limiti bildirilmedi',
+  'Not used in the last 24 hours': 'Son 24 saatte kullanılmadı',
+  '{tokens} tokens in 24 hours': '24 saatte {tokens} token',
+  '5 hours': '5 saat',
+  '7 days': '7 gün',
+  'Not counted, because they do not report tokens: {agents}.':
+    'Token bildirmedikleri için sayılmayanlar: {agents}.',
 };
 
 export default tr;

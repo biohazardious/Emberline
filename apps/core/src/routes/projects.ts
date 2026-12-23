@@ -1371,7 +1371,10 @@ export function registerProjectRoutes(
     '/api/factory/claude-usage',
     async (request): Promise<ClaudeUsageTelemetry> => {
       // Core reads the runner home itself (the runner-home volume, mounted read-only).
-      return claudeUsageTelemetry(RUNNER_HOME, { forceRefresh: request.query.refresh === '1' });
+      return claudeUsageTelemetry(RUNNER_HOME, {
+        forceRefresh: request.query.refresh === '1',
+        timeZone: config.timeZone,
+      });
     },
   );
 

@@ -1,7 +1,7 @@
 import { type Project, RUN_STATUS_LABELS, type Run, type Ticket } from '@emberline/protocol';
 import { useQueries } from '@tanstack/react-query';
 import { Activity, Check, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { inboxHeading, type TicketName } from '../attention';
 import { ViewErrorBanner, ViewLoadingState } from '../components/ErrorBoundary';
 import '../components/home/home.css';
@@ -9,6 +9,7 @@ import { AwaySummary, useAwayNews } from '../components/home/AwaySummary';
 import { FirstSteps } from '../components/home/FirstSteps';
 import { useHomeMenu } from '../components/home/HomeMenu';
 import { HomeRow } from '../components/home/HomeRow';
+import { UsageCard } from '../components/home/UsageCard';
 import { WatchPane } from '../components/home/WatchPane';
 import { AskPanel } from '../components/run/AskPanel';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -113,6 +114,9 @@ export function HomePage({
 
   const live = useMemo(() => liveRuns(scoped), [scoped]);
 
+  // The agents' logs do not say which project they worked on, so it shows only where all of them do.
+  const usage = !running && !projectId && !only && (runs?.length ?? 0) > 0 && <UsageCard now={now} />;
+
   return (
     <div className="home">
       <PageHeader
@@ -204,33 +208,38 @@ export function HomePage({
         </section>
       )}
 
+      {asking.length === 0 && usage}
+
       {groups
         .filter((g) => !running || g.kind === 'waiting')
         .map(({ kind, runs: list }) => {
           const shown = kind === 'done' && !allDone && !only ? list.slice(0, DONE_SHOWN) : list;
           return (
-            <section key={kind} className="home-group" aria-labelledby={`home-${kind}`}>
-              <h2 id={`home-${kind}`}>
-                {t(RUN_STATUS_LABELS[kind])} <span className="muted">{list.length}</span>
-              </h2>
-              <div className="home-card ui-card">
-                {kind === 'done' ? (
-                  byDay(shown, now).map(({ day, runs: ofDay }) => (
-                    <section key={ofDay[0]!.id} aria-label={day}>
-                      <h3>{day}</h3>
-                      <ul className="home-rows">{ofDay.map((r) => row(r, false))}</ul>
-                    </section>
-                  ))
-                ) : (
-                  <ul className="home-rows">{shown.map((r) => row(r, r.id === openAsk?.id))}</ul>
-                )}
-                {shown.length < list.length && (
-                  <button type="button" className="home-all" onClick={() => setAllDone(true)}>
-                    {t('Show all {count}', { count: list.length })}
-                  </button>
-                )}
-              </div>
-            </section>
+            <Fragment key={kind}>
+              <section className="home-group" aria-labelledby={`home-${kind}`}>
+                <h2 id={`home-${kind}`}>
+                  {t(RUN_STATUS_LABELS[kind])} <span className="muted">{list.length}</span>
+                </h2>
+                <div className="home-card ui-card">
+                  {kind === 'done' ? (
+                    byDay(shown, now).map(({ day, runs: ofDay }) => (
+                      <section key={ofDay[0]!.id} aria-label={day}>
+                        <h3>{day}</h3>
+                        <ul className="home-rows">{ofDay.map((r) => row(r, false))}</ul>
+                      </section>
+                    ))
+                  ) : (
+                    <ul className="home-rows">{shown.map((r) => row(r, r.id === openAsk?.id))}</ul>
+                  )}
+                  {shown.length < list.length && (
+                    <button type="button" className="home-all" onClick={() => setAllDone(true)}>
+                      {t('Show all {count}', { count: list.length })}
+                    </button>
+                  )}
+                </div>
+              </section>
+              {kind === 'needs_you' && usage}
+            </Fragment>
           );
         })}
     </div>

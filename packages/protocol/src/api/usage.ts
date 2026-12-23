@@ -1,6 +1,9 @@
 /** API contracts: Claude usage telemetry (5h / 7d windows from the CLI's status line + token counts). */
 import { z } from 'zod';
 
+/** The key in `providerTokens` of models on the user's own servers, whichever agent used them. */
+export const LOCAL_MODELS_USAGE = 'local';
+
 export const ClaudeTokenBucket = z.object({
   inputTokens: z.number().int().nonnegative(),
   outputTokens: z.number().int().nonnegative(),
@@ -18,10 +21,24 @@ export const ClaudeUsageWindow = z.object({
 });
 export type ClaudeUsageWindow = z.infer<typeof ClaudeUsageWindow>;
 
+export const CodexLimits = z.object({
+  fiveHour: ClaudeUsageWindow.nullable(),
+  sevenDay: ClaudeUsageWindow.nullable(),
+  updatedAt: z.string(),
+});
+export type CodexLimits = z.infer<typeof CodexLimits>;
+
 export const ProviderTokenTelemetry = z.object({
   hourlyTokens: ClaudeTokenBucket,
   dailyTokens: ClaudeTokenBucket,
   weeklyTokens: ClaudeTokenBucket,
+  /** Tokens on each of the last 7 local days (core's time zone, YYYY-MM-DD), the oldest first. */
+  days: z.array(z.object({ date: z.string(), totalTokens: z.number().int().nonnegative() })).optional(),
+  /**
+   * Tokens written per second of the model's own time in the last 24 hours, its wait for the first
+   * word included; null when the agent's log does not say how long the model took.
+   */
+  tokensPerSecond: z.number().nonnegative().nullable().optional(),
 });
 export type ProviderTokenTelemetry = z.infer<typeof ProviderTokenTelemetry>;
 
@@ -46,6 +63,8 @@ export const ClaudeUsageTelemetry = z.object({
   dailyTokens: ClaudeTokenBucket,
   weeklyTokens: ClaudeTokenBucket,
   providerTokens: z.record(z.string(), ProviderTokenTelemetry).optional(),
+  /** As Codex's newest session of the last 7 days reported them; null when none did. */
+  codexLimits: CodexLimits.nullable().optional(),
   /** When Claude Code last reported fiveHour/sevenDay/extraUsage to its status line; null before any report. */
   limitsUpdatedAt: z.string().nullable().optional(),
   updatedAt: z.string(),
