@@ -11,11 +11,10 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { createInterface } from 'node:readline';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
-import { BrowserCallWatch, savedAside } from './browser-proxy.js';
+import { BrowserCallWatch, eachLine, savedAside } from './browser-proxy.js';
 import { toolReporter } from './report.js';
 import { findRunEnv } from './run-env.js';
 
@@ -46,13 +45,15 @@ function serveBrowser(): void {
     { stdio: ['pipe', 'pipe', 'inherit'] },
   );
   child.stdin.on('error', () => undefined);
-  createInterface({ input: process.stdin })
-    .on('line', (line) => {
+  eachLine(
+    process.stdin,
+    (line) => {
       watch?.fromClient(line);
       child.stdin.write(`${savedAside(line, saved)}\n`);
-    })
-    .on('close', () => child.stdin.end());
-  createInterface({ input: child.stdout }).on('line', (line) => {
+    },
+    () => child.stdin.end(),
+  );
+  eachLine(child.stdout, (line) => {
     watch?.fromServer(line);
     process.stdout.write(`${line}\n`);
   });

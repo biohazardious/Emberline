@@ -1,9 +1,12 @@
 /**
  * What `emberline-browser-mcp` does with the messages between a CLI and `playwright-mcp`: it passes
- * them on, unchanged but for where a page is saved (`savedAside`), and reports each tool call to core under Claude Code's name for it. So the live
- * browser and the run's page see every agent's steps alike, whatever its CLI prints about them.
+ * them on, unchanged but for where a page is saved (`savedAside`), and reports each tool call to core
+ * under Claude Code's name for it. So the live browser and the run's page see every agent's steps
+ * alike, whatever its CLI prints about them.
  */
 import path from 'node:path';
+import type { Readable } from 'node:stream';
+import { StringDecoder } from 'node:string_decoder';
 import type { ToolReporter } from './report.js';
 
 const PREFIX = 'mcp__playwright__';
@@ -28,6 +31,29 @@ function parse(line: string): Message | null {
 function told(args: unknown): Record<string, unknown> {
   if (!args || typeof args !== 'object') return {};
   return Object.fromEntries(Object.entries(args).filter(([key]) => TOLD.includes(key)));
+}
+
+/**
+ * The messages of a stream, one a line. Not `readline`: since Node 24 it also ends a line at U+2028 and
+ * U+2029, which JSON holds as they are, so a page with one in its text would break the message.
+ */
+export function eachLine(input: Readable, onLine: (line: string) => void, onEnd?: () => void): void {
+  const decoder = new StringDecoder('utf8');
+  const emit = (line: string) => onLine(line.endsWith('\r') ? line.slice(0, -1) : line);
+  let parts: string[] = [];
+  input.on('data', (chunk: Buffer) => {
+    const [first = '', ...rest] = decoder.write(chunk).split('\n');
+    parts.push(first);
+    for (const next of rest) {
+      emit(parts.join(''));
+      parts = [next];
+    }
+  });
+  input.on('end', () => {
+    const left = parts.join('') + decoder.end();
+    if (left) emit(left);
+    onEnd?.();
+  });
 }
 
 /**

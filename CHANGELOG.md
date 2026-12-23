@@ -11,6 +11,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 ### Fixed
 
 - A page or screenshot an agent saves from the browser under a plain name, such as `login-page.yml`, no longer lands among the project's files. A check that changed nothing could look as if it had, and what the page showed could be merged. This needs the new runner image.
+- An agent's browser step no longer fails on a page whose text holds a Unicode line or paragraph separator. This needs the new runner image too.
 
 ## [0.16.0] - 2026-12-23
 

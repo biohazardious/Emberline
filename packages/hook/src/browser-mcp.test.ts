@@ -1,5 +1,6 @@
+import { PassThrough } from 'node:stream';
 import { describe, expect, it } from 'vitest';
-import { BrowserCallWatch, savedAside } from './browser-proxy.js';
+import { BrowserCallWatch, eachLine, savedAside } from './browser-proxy.js';
 import { findRunEnv, type ProcReader } from './run-env.js';
 
 describe('BrowserCallWatch', () => {
@@ -37,6 +38,20 @@ describe('BrowserCallWatch', () => {
     client({ id: 'a', method: 'tools/call', params: { name: 'browser_wait_for' } });
     client({ method: 'notifications/cancelled', params: { requestId: 'a' } });
     expect(reports).toHaveLength(2);
+  });
+});
+
+describe('eachLine', () => {
+  it('ends a line at a newline only, however the bytes arrive', async () => {
+    // JSON may hold these separators as they are, and Node 24's readline ends a line at them.
+    const message = JSON.stringify({ text: 'a\u2028b\u2029c\u0085d çğ' });
+    const lines: string[] = [];
+    const input = new PassThrough();
+    const ended = new Promise<void>((resolve) => eachLine(input, (line) => lines.push(line), resolve));
+    for (const byte of Buffer.from(`${message}\n\n${message}\r\nlast`)) input.write(Buffer.from([byte]));
+    input.end();
+    await ended;
+    expect(lines).toEqual([message, '', message, 'last']);
   });
 });
 
