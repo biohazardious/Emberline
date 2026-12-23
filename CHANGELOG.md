@@ -4,6 +4,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-23
+
 ### Before you update
 
 - Get both images, core and runner: the browser, the previews and the test accounts need the new runner. The compose file and your `.env` stay as they are.
@@ -1051,7 +1053,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/biohazardious/emberline/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/biohazardious/emberline/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/biohazardious/emberline/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/biohazardious/emberline/compare/v0.12.0...v0.13.0
