@@ -49,4 +49,14 @@ describe('transcript usage', () => {
     appendFileSync(file, line(5, 1).slice(20));
     expect(readTranscriptUsage(file, root)).toEqual({ inputTokens: 15, outputTokens: 3, cachedTokens: 2 });
   });
+
+  it('counts a message once that Claude logged on several lines, also across two reads', () => {
+    const file = path.join(root, 'proj', 'blocks.jsonl');
+    const block = (id: string, output: number) =>
+      `${JSON.stringify({ message: { id, usage: { input_tokens: 10, output_tokens: output, cache_read_input_tokens: 100 } } })}\n`;
+    writeFileSync(file, block('m1', 1) + block('m1', 1));
+    expect(readTranscriptUsage(file, root)).toEqual({ inputTokens: 10, outputTokens: 1, cachedTokens: 100 });
+    appendFileSync(file, block('m1', 7) + block('m2', 2));
+    expect(readTranscriptUsage(file, root)).toEqual({ inputTokens: 20, outputTokens: 9, cachedTokens: 200 });
+  });
 });

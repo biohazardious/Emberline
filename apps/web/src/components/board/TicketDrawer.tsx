@@ -15,6 +15,7 @@ import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
 import type { DrawerCtx } from './boardMeta';
 import { DrawerDetailsSection } from './DrawerDetailsSection';
 import { DrawerStartSection } from './DrawerStartSection';
+import { DrawerUsageSection } from './DrawerUsageSection';
 import './board-ux.css';
 import { t } from '../../i18n';
 
@@ -200,6 +201,7 @@ export function TicketDrawer({
         </header>
 
         <DrawerDetailsSection ctx={ctx} />
+        {run && <DrawerUsageSection key={run.state} ticketId={ticket.id} live={live} />}
 
         {!live && ticket.status !== 'done' && (
           <DrawerStartSection

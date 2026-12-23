@@ -152,6 +152,15 @@
   color: var(--text);
 }
 
+.drawer-usage {
+  gap: 4px;
+}
+
+.drawer-usage p {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
 .drawer-label {
   margin-bottom: 0;
   font-size: var(--text-xs);

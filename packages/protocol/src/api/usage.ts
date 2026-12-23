@@ -85,3 +85,25 @@ export const ClaudeUsageTelemetry = z.object({
   updatedAt: z.string(),
 });
 export type ClaudeUsageTelemetry = z.infer<typeof ClaudeUsageTelemetry>;
+
+/** Who a run's tokens are billed by: a plan the CLI is signed in to, a key or credits, or nobody. */
+export const RunBilling = z.enum(['sign_in', 'api_key', 'credits', 'own_server']);
+export type RunBilling = z.infer<typeof RunBilling>;
+
+/** What a task's runs used together, those that were cleaned up included. */
+export const TicketUsage = z.object({
+  /** Runs the token counts are of. */
+  runs: z.number().int().nonnegative(),
+  /** Input, output, and what was read from and written to the cache. */
+  totalTokens: z.number().int().nonnegative(),
+  cacheReadTokens: z.number().int().nonnegative(),
+  outputTokens: z.number().int().nonnegative(),
+  /** Runs without counts, by agent. */
+  uncounted: z.array(z.object({ agent: z.string(), runs: z.number().int().positive() })),
+  billing: z.array(RunBilling),
+  /** Estimated from list prices, for the runs on an API key whose models have one; null when none has. */
+  costUsd: z.number().nonnegative().nullable(),
+  /** Some run was billed per token at a price that is not known. */
+  unpriced: z.boolean(),
+});
+export type TicketUsage = z.infer<typeof TicketUsage>;

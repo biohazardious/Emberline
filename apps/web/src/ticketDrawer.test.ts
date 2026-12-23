@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { Run, Ticket, TicketStatus } from '@emberline/protocol';
+import type { Run, Ticket, TicketStatus, TicketUsage } from '@emberline/protocol';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
@@ -58,12 +58,15 @@ const drawer = (status: TicketStatus, run?: Run, patch: Partial<Ticket> = {}) =>
 
 let runs: Run[];
 let started: unknown[];
+let usage: TicketUsage | undefined;
 beforeEach(() => {
+  usage = undefined;
   runs = [];
   started = [];
   vi.mocked(api).mockImplementation(
     apiRoutes({
       'GET /api/runs': () => runs,
+      'GET /api/tickets/t1/usage': () => usage,
       'POST /api/tickets/t1/start': (body) => {
         started.push(body);
         return { ticket: ticket('in_progress'), run: testRun('r9') };
@@ -104,5 +107,52 @@ describe('TicketDrawer', () => {
   it('offers no start while the agent works', async () => {
     await renderDom(drawer('in_progress', testRun('r1')));
     expect(document.querySelector('#drawer-start')).toBeNull();
+  });
+
+  describe('usage', () => {
+    const used = (patch: Partial<TicketUsage>): TicketUsage => ({
+      runs: 2,
+      totalTokens: 1_250_000,
+      cacheReadTokens: 1_000_000,
+      outputTokens: 9_000,
+      uncounted: [],
+      billing: ['sign_in'],
+      costUsd: null,
+      unpriced: false,
+      ...patch,
+    });
+    const shown = async (patch: Partial<TicketUsage>) => {
+      usage = used(patch);
+      await renderDom(drawer('review', finished));
+      await waitFor(() => expect(document.querySelector('.drawer-usage')).not.toBeNull());
+      return [...document.querySelectorAll('.drawer-usage p')].map((p) => p.textContent);
+    };
+
+    it('shows no price for runs on a sign-in, and names what was not counted', async () => {
+      expect(await shown({ uncounted: [{ agent: 'copilot', runs: 2 }] })).toEqual([
+        '1.25M tokens in 2 runs, 1.00M of them read from the cache.',
+        "No cost of its own: it is part of the agent's plan.",
+        'Not counted: GitHub Copilot (2). Their logs are gone or have no token counts.',
+      ]);
+    });
+
+    it('says that a cost is an estimate, and what it leaves out', async () => {
+      const [, cost] = await shown({ billing: ['api_key', 'sign_in'], costUsd: 0.421, unpriced: true });
+      expect(cost).toBe(
+        'Estimated cost of the runs on an API key: $0.42, from list prices. Other runs were paid per use too, at a cost that is not known.',
+      );
+    });
+
+    it('never shows an unknown cost as nothing', async () => {
+      expect((await shown({ billing: ['api_key'], unpriced: true }))[1]).toBe(
+        'Paid per use, but the cost is not known.',
+      );
+    });
+
+    it('never shows a tiny cost as nothing', async () => {
+      expect((await shown({ billing: ['api_key'], costUsd: 0.0004 }))[1]).toBe(
+        'Estimated cost: less than $0.01, from list prices.',
+      );
+    });
   });
 });

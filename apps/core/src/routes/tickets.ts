@@ -5,13 +5,19 @@ import {
   type Ticket,
   TicketExportQuery,
   TicketPromptBody,
+  type TicketUsage,
 } from '@emberline/protocol';
 import type { FastifyInstance } from 'fastify';
 import { contentDisposition } from '../security-headers.js';
 import { ticketExportCsv, ticketExportFileName } from '../tickets/export.js';
 import type { TicketService } from '../tickets/service.js';
+import type { TicketUsageService } from '../usage/ticket-usage.js';
 
-export function registerTicketRoutes(app: FastifyInstance, tickets: TicketService): void {
+export function registerTicketRoutes(
+  app: FastifyInstance,
+  tickets: TicketService,
+  usage: TicketUsageService,
+): void {
   app.get<{ Params: { projectId: string } }>(
     '/api/projects/:projectId/tickets',
     async (request): Promise<Ticket[]> => tickets.list(request.params.projectId),
@@ -57,6 +63,10 @@ export function registerTicketRoutes(app: FastifyInstance, tickets: TicketServic
 
   app.get<{ Params: { id: string } }>('/api/tickets/:id', async (request): Promise<Ticket> =>
     tickets.get(request.params.id),
+  );
+
+  app.get<{ Params: { id: string } }>('/api/tickets/:id/usage', async (request): Promise<TicketUsage> =>
+    usage.ofTicket(tickets.get(request.params.id).id),
   );
 
   app.patch<{ Params: { id: string } }>('/api/tickets/:id', async (request): Promise<Ticket> => {

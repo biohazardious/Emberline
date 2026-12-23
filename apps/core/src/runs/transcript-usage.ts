@@ -30,6 +30,8 @@ interface CacheEntry {
   /** Bytes after the last newline, completed by the next read. */
   carry: string;
   usage: TranscriptUsage;
+  /** The message counted last: Claude logs a message once per block, each time with its usage. */
+  last: { id: string; usage: TranscriptUsage } | null;
   /** When OpenCode's open step began, and the time its finished steps took. */
   stepAt: number | null;
   stepsMs: number;
@@ -68,14 +70,21 @@ function addLine(entry: CacheEntry, line: string): void {
   if (!line.includes('"usage"')) return;
   try {
     const parsed = JSON.parse(line) as {
-      message?: { usage?: Record<string, number> };
+      message?: { id?: unknown; usage?: Record<string, number> };
       usage?: Record<string, number>;
     };
     const u = parsed.message?.usage ?? parsed.usage;
     if (!u) return;
-    usage.inputTokens += Number(u.input_tokens ?? 0);
-    usage.outputTokens += Number(u.output_tokens ?? 0);
-    usage.cachedTokens += Number(u.cache_read_input_tokens ?? 0) + Number(u.cache_creation_input_tokens ?? 0);
+    const own: TranscriptUsage = {
+      inputTokens: Number(u.input_tokens ?? 0),
+      outputTokens: Number(u.output_tokens ?? 0),
+      cachedTokens: Number(u.cache_read_input_tokens ?? 0) + Number(u.cache_creation_input_tokens ?? 0),
+    };
+    const id = typeof parsed.message?.id === 'string' ? parsed.message.id : null;
+    const before = id !== null && entry.last?.id === id ? entry.last.usage : null;
+    for (const key of ['inputTokens', 'outputTokens', 'cachedTokens'] as const)
+      usage[key] += own[key] - (before?.[key] ?? 0);
+    entry.last = id === null ? null : { id, usage: own };
   } catch {
     // Partial or malformed line.
   }
@@ -103,6 +112,7 @@ export function readTranscriptUsage(filePath: string, root = TRANSCRIPTS_ROOT): 
         offset: 0,
         carry: '',
         usage: { inputTokens: 0, outputTokens: 0, cachedTokens: 0 },
+        last: null,
         stepAt: null,
         stepsMs: 0,
       };

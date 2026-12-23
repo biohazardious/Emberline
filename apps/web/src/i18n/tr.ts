@@ -3340,6 +3340,24 @@ const tr: Catalog = {
   '{tokens} tokens, {tools} tool calls (runs: {runs})':
     '{tokens} token, {tools} araç çağrısı (çalıştırma: {runs})',
   'project summary': 'proje özeti',
+  // Usage of one task (components/board/DrawerUsageSection.tsx)
+  '{tokens} tokens in 1 run, {cached} of them read from the cache.':
+    '1 çalıştırmada {tokens} token; {cached} kadarı önbellekten okundu.',
+  '{tokens} tokens in {n} runs, {cached} of them read from the cache.':
+    '{n} çalıştırmada {tokens} token; {cached} kadarı önbellekten okundu.',
+  'Not counted: {agents}. Their logs are gone or have no token counts.':
+    'Sayılmayanlar: {agents}. Günlükleri artık yok ya da token sayısı içermiyor.',
+  'Estimated cost: {cost}, from list prices.': 'Tahmini maliyet: {cost} (liste fiyatlarına göre).',
+  'Estimated cost of the runs on an API key: {cost}, from list prices.':
+    'API anahtarıyla yapılan çalıştırmaların tahmini maliyeti: {cost} (liste fiyatlarına göre).',
+  'Other runs were paid per use too, at a cost that is not known.':
+    'Kullanım başına ücretli başka çalıştırmalar da var; onların maliyeti bilinmiyor.',
+  'Paid per use, but the cost is not known.': 'Kullanım başına ücretli, ama maliyeti bilinmiyor.',
+  "No cost of its own: it is part of the agent's plan.": 'Ayrı bir maliyeti yok: ajanın planına dahil.',
+  'No cost: it ran on your own server.': 'Maliyeti yok: kendi sunucunuzda çalıştı.',
+  "No cost of its own: it is part of the agent's plan or ran on your own server.":
+    'Ayrı bir maliyeti yok: ajanın planına dahil ya da kendi sunucunuzda çalıştı.',
+  'less than {cost}': '{cost} altında',
 };
 
 export default tr;

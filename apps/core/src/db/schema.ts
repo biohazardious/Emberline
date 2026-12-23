@@ -7,6 +7,7 @@ import type {
   Route,
   TicketCompletion,
   RemovedOutcome,
+  RunBilling,
 } from '@emberline/protocol';
 import { sql } from 'drizzle-orm';
 import {
@@ -415,6 +416,30 @@ export const removedRuns = sqliteTable(
     index('removed_runs_project_created_idx').on(t.projectId, t.createdAt),
     index('removed_runs_outcome_idx').on(t.outcomeAt),
   ],
+);
+
+/** Tokens and cost of a task's run, kept after the run and its log are gone (usage/ticket-usage.ts). */
+export const runUsage = sqliteTable(
+  'run_usage',
+  {
+    /** No foreign key: the row outlives its run on purpose. */
+    runId: text('run_id').primaryKey(),
+    ticketId: text('ticket_id')
+      .notNull()
+      .references(() => tickets.id, { onDelete: 'cascade' }),
+    agent: text('agent').notNull(),
+    billing: text('billing').$type<RunBilling>().notNull(),
+    /** False when its agent's log has no token counts. */
+    measured: integer('measured', { mode: 'boolean' }).notNull(),
+    inputTokens: integer('input_tokens').notNull(),
+    outputTokens: integer('output_tokens').notNull(),
+    cacheReadTokens: integer('cache_read_tokens').notNull(),
+    cacheWriteTokens: integer('cache_write_tokens').notNull(),
+    /** Estimated from list prices; null when it is not billed per token or a price is not known. */
+    costUsd: real('cost_usd'),
+    measuredAt: integer('measured_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [index('run_usage_ticket_idx').on(t.ticketId)],
 );
 
 /**

@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import {
   API_VERSION,
   type HealthResponse,
@@ -77,6 +78,7 @@ import { IssueImportService } from './tickets/issue-import.js';
 import type { TicketService } from './tickets/service.js';
 import { ToolchainService } from './toolchain/service.js';
 import { UpdateService } from './updates/service.js';
+import { TicketUsageService } from './usage/ticket-usage.js';
 
 /** The release this core is, from its own manifest (`scripts/version.ts` keeps every manifest the same). */
 export const VERSION = z
@@ -202,6 +204,13 @@ export async function buildServer(
     }
   };
   presence.onWatched = markSeen;
+  // The transcripts are at `.claude/projects` in the runner's home.
+  const ticketUsage = new TicketUsageService(
+    deps.db,
+    deps.runs,
+    path.resolve(deps.config.transcriptsDir, '../..'),
+    { log: (message, err) => app.log.warn({ err }, message) },
+  );
   const away = new AwayService(deps.db, () => deps.runs.list());
   deps.runs.on('removed', () => away.runRemoved());
   presence.onActive = () => {
@@ -292,6 +301,7 @@ export async function buildServer(
   });
   cron.start();
   notifications.start();
+  void ticketUsage.start();
   review.start();
   updates.start();
   backups.start();
@@ -349,6 +359,7 @@ export async function buildServer(
     await gitSync.stop();
     cron.stop();
     notifications.stop();
+    ticketUsage.stop();
     review.stop();
     updates.stop();
     backups.stop();
@@ -410,7 +421,7 @@ export async function buildServer(
     review,
     new MergeCheckService(deps.db, deps.runs, (run) => deps.tickets.completionReminder(run, '\n\n')),
   );
-  registerTicketRoutes(app, deps.tickets);
+  registerTicketRoutes(app, deps.tickets, ticketUsage);
   registerSchedulerRoutes(app, deps.scheduler);
   registerNotificationRoutes(app, notifications);
   registerForgeRoutes(app, forge);
