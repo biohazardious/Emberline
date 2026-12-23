@@ -1,5 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { localReviewer } from '../factory/rival-critic.js';
+import {
+  compareProjectSummary,
+  projectSummary,
+  readProjectSummary,
+  writeProjectSummary,
+} from '../tickets/project-summary.js';
 import { projectIsLocalOnly } from '../endpoints/local-only.js';
 import { routingTag } from '../runs/route.js';
 import { startCheck } from '../tickets/start-check.js';
@@ -65,7 +71,9 @@ import {
   type ToolchainStatusResponse,
   UpdateFactorySettingsBody,
   UpdateProjectSettingsBody,
+  UpdateProjectSummaryBody,
   type ProjectSettingsResponse,
+  type ProjectSummaryResponse,
   UpdateProjectBlueprintBody,
   UpdateRoadmapItemBody,
   UploadWorkspaceFilesBody,
@@ -1260,6 +1268,35 @@ export function registerProjectRoutes(
         maxTicketDepth: fSettings.maxTicketDepth,
         budgetExhausted: tickets.dailyBudgetExhausted(row.id, fSettings.maxAutoRunsPerProjectPerDay),
       };
+    },
+  );
+
+  const summaryResponse = (projectId: string): ProjectSummaryResponse => {
+    const text = projectSummary(db, projectId);
+    return {
+      ...readProjectSummary(db, projectId),
+      text,
+      estimatedTokens: Math.ceil(text.length / 4),
+      comparison: compareProjectSummary(db, projectId, (id) => runs.getTelemetry(id)),
+    };
+  };
+
+  app.get<{ Params: { id: string } }>(
+    '/api/projects/:id/summary',
+    async (request): Promise<ProjectSummaryResponse> => {
+      const row = db.select().from(projects).where(eq(projects.id, request.params.id)).get();
+      if (!row) throw notFound('no such project');
+      return summaryResponse(row.id);
+    },
+  );
+
+  app.patch<{ Params: { id: string } }>(
+    '/api/projects/:id/summary',
+    async (request): Promise<ProjectSummaryResponse> => {
+      const row = db.select().from(projects).where(eq(projects.id, request.params.id)).get();
+      if (!row) throw notFound('no such project');
+      writeProjectSummary(db, row.id, UpdateProjectSummaryBody.parse(request.body ?? {}));
+      return summaryResponse(row.id);
     },
   );
 

@@ -8,7 +8,7 @@ import { SettingRow } from '../ui/SettingRow';
 import { t } from '../../i18n';
 
 /** Native radios styled as segments: one tab stop, arrow keys move and select. */
-export function GateRadios({
+export function GateRadios<T extends string = GateChoice>({
   name,
   labelledBy,
   options,
@@ -18,10 +18,10 @@ export function GateRadios({
 }: {
   name: string;
   labelledBy: string;
-  options: { value: GateChoice; label: string }[];
-  value: GateChoice;
+  options: { value: T; label: string }[];
+  value: T;
   disabled: boolean;
-  onChange: (choice: GateChoice) => void;
+  onChange: (choice: T) => void;
 }) {
   return (
     <div className="segmented segmented-radios" role="radiogroup" aria-labelledby={labelledBy}>

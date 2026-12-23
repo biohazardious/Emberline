@@ -5,6 +5,7 @@ import './project-settings-ux.css';
 import { LocalOnlySection } from './projectSettings/LocalOnlySection';
 import { ProjectDangerSection } from './projectSettings/ProjectDangerSection';
 import { GateRadios, ProjectGatesSection } from './projectSettings/ProjectGatesSection';
+import { ProjectSummarySection } from './projectSettings/ProjectSummarySection';
 import { WorktreeConfigBanner, WorktreeConfigSection } from './projectSettings/WorktreeConfigSection';
 import { RepositoryPanel } from './RepositoryPanel';
 import { ScheduledJobsPanel } from './ScheduledJobsPanel';
@@ -18,6 +19,7 @@ export function ProjectSettingsPanel({ project }: { project: Project }) {
     <div className="project-settings-stack" aria-label={t('Project settings')}>
       <RepositoryPanel project={project} />
       <ProjectGatesSection project={project} />
+      <ProjectSummarySection key={project.id} project={project} />
       <LocalOnlySection project={project} />
       <WorktreeConfigSection project={project} />
       <ContainerPreviewBox project={project} />

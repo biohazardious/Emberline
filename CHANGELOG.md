@@ -6,6 +6,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- **Project summary**: each task starts with a short summary of the project, up to about 1,000 tokens: your notes, the tasks in progress, and what was finished lately with the handoff its agent left. Emberline writes it from what is stored already, without using a model. **Project settings → Project summary** shows it, takes your notes and turns it off. With **Every other task** it compares the tokens and tool calls of runs with and without it.
 - **Settings → Agent per persona** takes personas of your own: give one a name, instructions and a model strength, or start from a copy. The predefined ones can be edited and reset too. Deleting one asks who takes over its open tasks, and it can be restored.
 - **Suggest with AI** picks the agents of all personas from what you have and what you wish for. Like the presets, it shows each change first, and nothing applies until you save.
 - When an agent fails, or is not installed or signed in, the next agent of the persona can go on with the task. The switch is under **Agent per persona** and is off until you turn it on.

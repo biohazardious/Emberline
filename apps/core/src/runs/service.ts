@@ -388,6 +388,8 @@ export const PRUNE_PROTECTED_EVENT_TYPES = [
   'review_carried_blocking',
   // ...and the person's check that ends it.
   'review_carried_verified',
+  // Which runs had the project summary (tickets/project-summary.ts compares them).
+  'project_summary',
   'conflict_resolution_requested',
   // The ladder counts resolver runs per ticket and main head (conflict-ladder.ts).
   'conflict_resolver_started',

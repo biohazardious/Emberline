@@ -1318,8 +1318,8 @@ const tr: Catalog = {
   'Remove from the plan': 'Plandan kaldır',
   Models: 'Modeller',
   'Use only local models': 'Yalnızca yerel modelleri kullan',
-  'No agent, review, suggested answer or plan in this project uses a model in the cloud.':
-    'Bu projede hiçbir ajan, inceleme, önerilen yanıt ya da plan buluttaki bir modeli kullanmaz.',
+  'Nothing in this project uses a model in the cloud.':
+    'Bu projede hiçbir şey buluttaki bir modeli kullanmaz.',
   'This chooses the model and is not a network block. Commands an agent runs, such as an install, can still reach the internet.':
     'Bu yalnızca modeli belirler, ağı engellemez. Bir ajanın çalıştırdığı komutlar (örneğin bir kurulum) yine internete ulaşabilir.',
   'No local model is ready, so tasks in this project wait to be started. ':
@@ -3246,6 +3246,34 @@ const tr: Catalog = {
   'role custom instructions edit delete': 'persona özel talimat düzenle sil',
   'fallback agent takes over usage limit not signed in':
     'yedek ajan devralır kullanım limiti oturum açık değil',
+  // Project settings: the project summary
+  'Project summary': 'Proje özeti',
+  'Give it to tasks': 'Görevlere ver',
+  'Your notes, open tasks and recent work, gathered without a model.':
+    'Notlarınız, süren görevler ve son yapılanlar; model kullanmadan derlenir.',
+  'Every task': 'Her görev',
+  'Every other task': 'İki görevden biri',
+  'Your notes for the agents': 'Ajanlara notlarınız',
+  'Decisions, things to avoid, or a correction to the summary':
+    'Kararlar, kaçınılacak şeyler veya özete bir düzeltme',
+  'Save notes': 'Notları kaydet',
+  '{mode}: ~{n} tokens': '{mode}: ~{n} token',
+  'Nothing to tell yet. It fills up as tasks are merged.':
+    'Henüz anlatacak bir şey yok. Görevler birleştirildikçe dolar.',
+  'To see whether it saves tokens, choose Every other task. The comparison shows here once tasks have finished.':
+    'Token kazandırıp kazandırmadığını görmek için İki görevden biri seçeneğini kullanın. Görevler bitince karşılaştırma burada görünür.',
+  'Does it help?': 'İşe yarıyor mu?',
+  'Average per run': 'Çalıştırma başına ortalama',
+  'With the summary': 'Özetle',
+  'Without it': 'Özetsiz',
+  'Tokens include the ones read from the cache, and count only runs whose agent logged them. Tasks differ in size, so wait for about 20 runs on each side.':
+    'Token sayısı önbellekten okunanları da içerir ve yalnızca ajanın kaydettiği çalıştırmalardan hesaplanır. Görevlerin boyutu farklıdır; her iki taraf için de yaklaşık 20 çalıştırma bekleyin.',
+  'No runs yet': 'Henüz çalıştırma yok',
+  '{tools} tool calls, tokens not logged (runs: {runs})':
+    '{tools} araç çağrısı, token kaydı yok (çalıştırma: {runs})',
+  '{tokens} tokens, {tools} tool calls (runs: {runs})':
+    '{tokens} token, {tools} araç çağrısı (çalıştırma: {runs})',
+  'project summary': 'proje özeti',
 };
 
 export default tr;

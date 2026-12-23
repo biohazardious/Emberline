@@ -188,3 +188,73 @@
     margin-left: 0;
   }
 }
+
+.project-summary-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.project-summary-question {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.project-summary-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.project-summary-form textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.project-summary-text {
+  max-height: 420px;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.project-summary-scroll {
+  overflow-x: auto;
+}
+
+.project-summary-comparison {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.project-summary-comparison :is(th, td) {
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  font-weight: 400;
+}
+
+.project-summary-comparison thead th {
+  color: var(--muted);
+}
+
+.project-summary-comparison + p {
+  margin: 8px 0 0;
+}
+
+@media (max-width: 640px) {
+  .project-summary-body .ui-setting-main {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
