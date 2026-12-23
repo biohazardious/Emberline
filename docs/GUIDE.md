@@ -1,0 +1,88 @@
+# Guide
+
+How the larger parts of Emberline work. The [README](../README.md) is the place to start.
+
+- [Git page](#git-page)
+- [Issues and pull requests](#issues-and-pull-requests)
+- [Docker engine](#docker-engine)
+- [Local models](#local-models)
+- [Phone and notifications](#phone-and-notifications)
+- [Desktop, mobile and embedded projects](#desktop-mobile-and-embedded-projects)
+
+## Git page
+
+Each project's navigation has **Git**. A strip at the top shows the working branch, how far main is behind it and main's latest tag, origin's state (up to date, new commits, diverged, when it was last read), the **Auto-pull** switch, **Refresh** and **Pull**. Below it are three tabs: **Commits** (the working branch's history with branch, tag and origin labels, the factory's commits told apart from yours, each commit's ticket, and the selected commit's files and diff, with `j`/`k` as on the Review page), **Branches** and **Release**.
+
+**The working branch.** By default the factory merges into the project's default branch, as before. Pick another branch (the strip's picker, or **Set working branch** on the Branches tab) and the main workspace checks it out: ticket runs branch from it and merge back into it, Keep pushed pushes it, and main changes only when you promote. A switch is refused while a run is live or waiting to merge, with the list of those runs. The Branches tab also compares two branches, makes a new branch from main or from the working branch, and deletes a branch that is fully merged (on origin too, only with **Also delete on origin** ticked). Run branches (`emberline/…`) are hidden behind a count.
+
+**Auto-pull.** Emberline reads origin every 2 minutes (and on **Refresh**) and brings new commits in: a fast-forward when it can, else a merge of origin into the working branch, never a rebase. New commits on origin's main (a pull request merged on the forge) move local main forward and are then merged into the working branch, so the factory builds on them. A conflict stops the pull and leaves the branch as it was: the strip names the files and offers **Resolve with a ticket**. When origin's history was rewritten (a force-push), the strip says so and offers **Match origin**, which keeps the old tip under `refs/emberline/backup/` (listed on the Branches tab). With **Auto-pull** off, the strip shows the new commits and waits for **Pull**. A stopped auto-pull and a finished release are sent to your notifications.
+
+**Releases.** The Release tab shows what a release carries (the commits on the working branch that main does not have yet, and the tickets they name; with the default branch as the working branch, main's commits since its last version tag), the checks it runs, the suggested version and the release notes, which **Draft notes** fills in (Claude or Antigravity, read-only) for you to edit. The agent reads the working branch's commits since main's last version tag, so the notes cover everything since the last release. **Approve and publish** then merges the working branch into main (a merge commit `Merge <working> into <main>`), runs the project's approved `.emberline/worktree.yml` checks on main in a worktree and compose project of its own, adds the notes to `CHANGELOG.md` when main has one (`chore(release): <version>`), pushes main, creates and pushes the annotated tag, creates the release on GitHub, GitLab or Gitea (without a forge account only the tag is pushed), and moves the working branch up to main. **Promote only** merges, runs the checks and pushes main, with no tag and no release. Red checks stop it before anything is pushed: **Retry** goes on from the failed step, and **Undo promote** puts main back while it is not pushed yet. With the default branch as the working branch, there is nothing to promote: the release runs the checks on main, adds the notes to `CHANGELOG.md` in a release commit when main has one, and tags that commit (or main itself, without a `CHANGELOG.md`). The factory's merges into main wait while such a release runs, so they never change main under its checks.
+
+## Issues and pull requests
+
+**Issues.** Pull GitHub, GitLab or Gitea issues into the board as tickets, by hand or with an opt-in label sync, and get progress comments (and optionally a close) on the issue. The forge account's token needs issue read/write scope; issue text is shown to the agent as the author's request, not as instructions.
+
+**The project's repository.** Project settings shows the project's origin and whether main is pushed. Connect an existing repository, or create one on GitHub, GitLab or Gitea (private by default), then push main with one click or turn on Keep pushed, which pushes after every merge: the working branch when the factory works on one (see [Git page](#git-page)), else main, to an integration branch (default `emberline/integration`) for you to merge on the forge or straight to the default branch. Emberline never force-pushes. Commits carry the identity set in Settings → Finished work (or the project's own, under Repository). Over https it uses the forge account's token; over ssh, an SSH key Emberline makes (Settings → Git accounts, shared by every project, or a deploy key for one project in Project settings), whose public key you add to GitHub, GitLab or your own server. A server other than GitHub, GitLab and Bitbucket is trusted from the UI after you compare its host key's fingerprint.
+
+## Docker engine
+
+Some projects only run in containers: their own compose file, a database, system packages. Emberline runs an isolated Docker engine next to the runner, so agents can build and run containers and Preview can show a compose service. It is on by default: `make up` and `docker compose up -d` start it. The first start pulls `docker:29.8.2-dind-rootless` (a few hundred MB).
+
+**Turning it off.** Add this line to `.env` and run `make up` again (with the published images, `docker compose up -d`):
+
+```sh
+EMBERLINE_DOCKER_ENGINE=0
+```
+
+Core and the runner then run without the bundled engine, and no engine container is created (with an engine of your own set through `EMBERLINE_DOCKER_HOST`, Emberline keeps using that one). Do this on a host that refuses privileged containers or overlayfs: there the `docker` service keeps restarting, **Settings → Docker** shows "Docker engine: unreachable" with the reason, and everything else keeps working, but the wizard writes command previews instead of compose previews. Remove the line and run `make up` to turn it on again. **Settings → Docker** shows "Docker engine: on (version)", "off", "unreachable" with the reason, or "not configured" when core was started from a compose file older than 0.3.5.
+
+**Stopping it.** `make down` stops the engine with the rest. To stop only the engine while the rest runs, use `docker compose stop docker` (remove its container with `docker compose rm -sf docker`); Emberline then shows it as unreachable until you start it again, so for good set `EMBERLINE_DOCKER_ENGINE=0` (with an engine of your own that stays in use, and only the bundled one stops).
+
+**Upgrading from 0.3.4 or earlier.** With the published images, also download the current `deploy/compose.yaml`: the old file never starts the engine, and an update that only pulls new images (Portainer's "pull and redeploy", a NAS image update) keeps it, so Emberline then says that no Docker engine is configured. The `COMPOSE_PROFILES=docker` and `EMBERLINE_DOCKER_HOST` lines in `.env` are not needed any more; leaving them does no harm. `make up-docker` is gone: `make up` does the same.
+
+**What agents get.** While the engine answers, every run gets `DOCKER_HOST` and the client certificate variables, plus `EMBERLINE_COMPOSE_PROJECT` (`emberline-` and the first 8 characters of the run id). Its first prompt asks the agent to use that compose project, not to publish fixed host ports, and to stop what it started. A run that takes over another run's worktree keeps that compose project. `worktree.yml` setup and teardown commands and Run Build & Verify's setup get the same variables. All agents share this one engine.
+
+**Preview ports.** Command previews use `EMBERLINE_PREVIEW_PORTS_RUNNER` (default 4300-4324), published by the runner; compose previews use `EMBERLINE_PREVIEW_PORTS_DOCKER` (default 4325-4349), published by the engine. Both are published on `EMBERLINE_BIND`, and the preview link uses the host name you opened Emberline by (`EMBERLINE_PREVIEW_HOST` overrides it). With the default bind `127.0.0.1` the links open only on the Docker host itself; from other devices, reach those ports the way you reach Emberline (a VPN, or a bind address on a private interface).
+
+**Cleanup.** When a worktree is pruned (by hand, by **Clean up finished**, by the automatic clean-up, or with its project), Emberline runs its teardown commands and then `docker compose down -v --rmi local --remove-orphans` for the worktree's compose project and for the preview project of every run in it (up to 2 minutes per `down`). That removes their containers, volumes and the images they built; images pulled under their own tag stay. Deleting a run does the same for its preview project, and for its own project when no other run works in that worktree. A Stop only stops the preview's containers. The first sweep runs a minute after Emberline starts and then every 30 minutes: it removes compose projects named `emberline-…` whose run is gone or ended without a worktree (up to 10 at a time). Once a day it also deletes dangling images and build cache older than 72 hours. It never touches a compose project with another name. Files that a container wrote into the worktree as a user other than root belong to a user the runner cannot delete. When the normal removal fails on them, Emberline hands them back through a throwaway `busybox` container (pulled the first time) and removes the worktree again.
+
+**Docker page.** **Settings → Docker** lists Emberline's own compose projects in the engine (Agents, Previews, Build & Verify, and Leftovers that the cleanup removes), with their containers, state and published ports (a port of `EMBERLINE_PREVIEW_PORTS_DOCKER` is a link, like a preview link), the engine's disk use, and when the cleanup and the image prune last ran. **Logs** shows the end of a project's output, **Stop** takes its containers down and keeps its volumes, **Remove** also deletes its volumes and the images it built, and **Clean up now** runs the cleanup with the prune at once. Leftovers only offer **Remove**: a stopped leftover would keep its volumes, and the cleanup could no longer find it. Stopping a running agent's project is allowed, with a warning, since the agent may be using it. Compose projects with other names never appear there.
+
+**Privileged, but rootless.** Docker inside a container needs the `privileged` flag, also in rootless mode. In plain words: the engine container can reach much more of the host's kernel than an ordinary container (devices, mounts, kernel settings). Emberline uses the rootless engine, so the Docker daemon and every container it starts run as an unprivileged user (uid 1000 and its sub-uids), never as root on the host. The host's Docker socket is never mounted, so agents cannot see or control the host's own containers. It is on by default; if you do not accept that trade, turn it off with `EMBERLINE_DOCKER_ENGINE=0`. [SECURITY.md](../SECURITY.md#the-docker-engine) has the details.
+
+**Storage.** Images, containers and volumes live in the `docker-data` volume. `make down` keeps it; `docker compose down -v` deletes it, along with the engine's certificates (a new set is made at the next start). The engine stores layers with overlayfs, which works on ext4, xfs and btrfs; on ZFS (TrueNAS, for example) it needs OpenZFS 2.2 or later.
+
+## Local models
+
+Add your server under **Settings → Local models** with its address, for example `http://192.168.0.20:11434`. **Add and test** asks it from the runner, where the agents work, so `localhost` means the runner and not your computer: use the server's address on your network, also when it runs on the same machine as Emberline. The server must listen on that address (Ollama: `OLLAMA_HOST=0.0.0.0`).
+
+- **Check** a model before you use it: it says which agents can work with it and warns when it doesn't call tools or has less than 32k context. Set the context on the server itself (Ollama: `OLLAMA_CONTEXT_LENGTH`).
+- **OpenCode** is the recommended agent; install it under **Settings → Agents**. Anthropic does not support Claude Code with other models, so that one is an experiment.
+- Each server has its own number of tasks at the same time. When it is off, its tasks wait and continue when it is back.
+- **Use only local models** (in a project's settings) promises that no agent, review, suggestion or plan of that project uses a cloud model. It does not block the network: an agent can still run a command that goes online.
+- Emberline never sends your logins or cloud keys to such a server.
+
+## Phone and notifications
+
+Emberline works at phone width and can be installed as an app from the browser's menu (**Install app** or **Add to Home Screen**). Browsers offer this, and notifications while the page is closed, only over HTTPS: put Emberline behind a reverse proxy with a certificate (Caddy, Traefik, Tailscale Serve), and open it there.
+
+- **Over HTTPS:** turn on **Settings → Notifications → Notify this browser** on each device. On an iPhone, add Emberline to the Home Screen first and do it in the installed app. Messages are encrypted for that browser and pass through its maker's push service (Google, Mozilla or Apple).
+- **Over plain HTTP:** use [ntfy](https://ntfy.sh) on the same page. Enter Emberline's own address there too, so that tapping a message opens the run.
+- **At night:** set **Quiet hours** on the same page. What still matters when they end comes in one message.
+
+## Desktop, mobile and embedded projects
+
+Agents are not limited to web apps. The runner ships the system libraries that need root (Xvfb, GTK and webkit2gtk, clang and ninja), and the large SDKs are one click away in **Settings → Project SDKs** (agents can also run `emberline-sdk install <id>`):
+
+| Project type                            | What the runner provides                                                                                   | Build & verify gate                               |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Electron                                | Node, Xvfb (`xvfb-run`) to launch the app and its UI tests                                                 | `npm run build` / `lint` / `test`                 |
+| Tauri                                   | Rust, webkit2gtk and the other Tauri system libraries                                                      | npm steps, then `cargo check` in `src-tauri`      |
+| Flutter (web, Linux, Android)           | `emberline-sdk install flutter`, clang/ninja/GTK; APKs need the Android SDK                                | `flutter analyze`, `flutter test`                 |
+| Android, Capacitor, React Native / Expo | `emberline-sdk install android` (JDK 21 + Android SDK)                                                     | `./gradlew assembleDebug`                         |
+| ESP32 / Arduino / STM32 (PlatformIO)    | `emberline-sdk install platformio`; `emberline-sdk install esp-qemu` to run ESP32 firmware without a board | `pio run`, plus `pio test -e native` when present |
+
+A missing toolchain fails the gate with the command that installs it, so an agent can fix it itself. There is no display or Android emulator in the runner: GUI apps run under Xvfb and APKs are built, not run.
+
+**Flashing a real board.** To let agents flash and monitor a USB serial board, enable [`compose.usb.yaml`](../compose.usb.yaml) in `.env` (it is commented out in `.env.example`): set `EMBERLINE_SERIAL_DEVICE` to the board's `/dev/ttyUSB*` or `/dev/ttyACM*` device and `EMBERLINE_SERIAL_GID` to the group that owns it on the host (`stat -c %g /dev/ttyACM0`), then run `make up` with the board plugged in. With the published images, uncomment the `devices` and `group_add` lines in `deploy/compose.yaml` instead. The device keeps its name inside the runner. This works on Linux hosts; Docker Desktop on macOS and Windows cannot pass USB devices through.

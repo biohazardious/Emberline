@@ -38,7 +38,7 @@ The PTY daemon (`ptyd`) runs in a separate container from the API. Upgrading or 
 
 ### 2.4 Core runs nothing in a workspace
 
-Core is the only process with the database and the provider secrets, so it never executes workspace code. Git, package installs, builds, tests and CLI installs all run in the runner through `ptyd`, and the core image ships without git, ssh or build toolchains. Git calls also disable repository hooks and command-running config, so a repository cannot run code with the runner's credentials.
+Core is the only process with the database and the provider secrets, so it never executes workspace code. Package installs, builds, tests and CLI installs run in the runner through `ptyd`. Emberline's own git and Docker commands run in `ops`, a second container from the runner's image that agents can neither see nor reach. The core image ships without git, ssh or build toolchains. Git calls also disable repository hooks and command-running config, so a repository cannot run code with the runner's credentials.
 
 ### 2.5 Docker only
 
@@ -59,10 +59,15 @@ flowchart LR
     CLI -- "hooks" --> Hook["emberline-hook"]
     CLI --> Browser2["headless Chromium (Playwright MCP)"]
   end
+  subgraph OpsC["container: ops"]
+    OPS["Emberline's own git and Docker CLI"]
+  end
   Core -- "Unix socket RPC" --> PTYD
+  Core -- "Unix socket RPC" --> OPS
   Hook -- "HTTP" --> Core
   CoreC --- WS[("volume: workspaces")]
   RunnerC --- WS
+  OpsC --- WS
   RunnerC --- Home[("volume: runner home (logins)")]
   RunnerC --- Tools[("volume: runner tools (CLIs)")]
 ```

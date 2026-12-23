@@ -27,9 +27,9 @@ Docker creates empty, root-owned `node_modules/` mount points in the repository.
 
 ## How the code is organized
 
-See the layout in the [README](README.md#architecture) and the reasoning in [docs/DESIGN.md](docs/DESIGN.md). A few rules hold everywhere:
+The [layout](docs/DESIGN.md#39-repository-layout) and the reasoning behind it are in [docs/DESIGN.md](docs/DESIGN.md). A few rules hold everywhere:
 
-- **Core runs nothing in a workspace.** Anything that executes in a project (git, installs, builds, tests, agents) goes through `ptyd` in the runner, via `apps/core/src/command-exec.ts` or `apps/core/src/git-exec.ts`. Never spawn a workspace process from core.
+- **Core runs nothing in a workspace.** Anything that executes in a project (git, installs, builds, tests, agents) goes through `ptyd` in the runner or `ops`, via `apps/core/src/command-exec.ts` or `apps/core/src/git-exec.ts`. Never spawn a workspace process from core.
 - **Every wire contract is a zod schema** in `packages/protocol`. Change the schema first, then core and web.
 - **Secrets are write-only.** API responses expose `…Configured` booleans, never the secret itself.
 - **Database changes are migrations.** Edit `apps/core/src/db/schema.ts`, then `make db-generate`, and commit the generated migration.

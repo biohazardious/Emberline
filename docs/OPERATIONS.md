@@ -1,0 +1,67 @@
+# Running an install
+
+Updating, backups, a forgotten password, and how to watch an install.
+
+- [Updating](#updating)
+- [Backups](#backups)
+- [A forgotten password](#a-forgotten-password)
+- [Health, metrics and logs](#health-metrics-and-logs)
+
+## Updating
+
+Restarting the runner stops running agents, so update when none is working. Read the [changelog](../CHANGELOG.md) first: a release that needs more than new images says so.
+
+**Published images:**
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/biohazardious/Emberline/main/deploy/compose.yaml
+docker compose pull
+docker compose up -d
+```
+
+The first line fetches the current compose file, because a release may change it; put your own changes to that file back afterwards. With `EMBERLINE_VERSION` pinned in `.env`, change it before you pull.
+
+**From source:**
+
+```bash
+git pull
+make up
+```
+
+`make upgrade-core` rebuilds and restarts core only, and running agents go on. It is enough only for a release that does not need a new runner image.
+
+Core copies the database before it applies a migration. It also refuses a runner image older than its own: it then starts no agent and says "Security update required", so always update both images together.
+
+**From an old version:** 0.7.0 added the `ops` service, and 0.3.5 the Docker engine, to the compose file. With an older file, every page says "Update the compose file: the `ops` service is missing" and Emberline starts nothing until it is there.
+
+## Backups
+
+**Settings → Backups** makes, schedules, downloads and restores backups of the database. Restoring makes a backup of the present state, then restarts core on the chosen one (the container's restart policy starts it again). Projects' code and git history live in the workspaces folder and are not in a backup.
+
+To restore a backup from elsewhere, copy it into the data volume under its own name (`docker compose cp emberline-20261222T100000Z.db core:/data/backups/`).
+
+On the command line, `make backup` takes a consistent snapshot (`VACUUM INTO`, safe while running), keeps the newest `EMBERLINE_BACKUP_KEEP` in the data volume and copies it to `./backups/`.
+
+Core also snapshots the database before applying migrations. `make backup` copies the database only; its secrets are encrypted with `/data/secrets.key` (or `EMBERLINE_SECRETS_KEY`). Keep a copy of that key somewhere else, such as a password manager, not next to the backups. Restoring needs the same key.
+
+Snapshots taken before 0.5.0 (`emberline.db.pre-migration-*.bak` and older backups) still hold plaintext secrets; delete them once you no longer need to roll back.
+
+If core stops at start (and keeps restarting) with "Emberline can't read its stored secrets: the secrets key changed or is missing.", put the original `/data/secrets.key` back or set the original `EMBERLINE_SECRETS_KEY`; to move the key into the environment, set `EMBERLINE_SECRETS_KEY` to the contents of `/data/secrets.key`. If the key is lost, start core once with `EMBERLINE_FORGET_SECRETS=1` (add it to the `core` service's `environment`), enter the cleared secrets again, then remove it.
+
+## A forgotten password
+
+Stop running agents first. From source, run `make reset-password`. With the published images, run these two in the folder of your compose file:
+
+```bash
+docker compose exec -T core node dist/reset-password.js
+docker compose up -d --no-deps --force-recreate core
+```
+
+Then open Emberline at once and choose a new password: until you do, the first visitor can. See [The first start](../SECURITY.md#the-first-start).
+
+## Health, metrics and logs
+
+- **Health:** `GET /api/health` is the liveness check Docker uses. `GET /api/health/deep` also checks the database, the runner connection, its protocol version and whether its service runs apart from the agents (`runnerSecured`), the ops service (`checks.ops`, and `ops` with its connection, protocol and whether it is secured), the workspaces volume and free disk space, and answers 503 with the failing check.
+- **Metrics:** with `EMBERLINE_METRICS_TOKEN` set, `GET /metrics` exposes runs by state, tickets by column, scheduler queue and quota pause, runner connection, database size and HTTP responses.
+- **Logs:** structured JSON on stdout: `docker compose logs -f`, or `make logs` from source.
+- **Shell:** the runner starts as root, only to make its services' directories. Use `docker compose exec -u node runner bash` to work as the agents' user; files made by root can't be changed by agents or Emberline.
