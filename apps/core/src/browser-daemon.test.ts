@@ -75,7 +75,13 @@ describe('browser daemon navigation (S17)', () => {
   });
 });
 
-type Follow = { seen: Set<string>; last: string | null; urls: Map<string, string> };
+type Follow = {
+  seen: Set<string>;
+  last: string | null;
+  urls: Map<string, string>;
+  loaded: Map<string, number>;
+  input: Map<string, number>;
+};
 function loadTabPickers(): {
   pickAgentTab: (
     pages: Page[],
@@ -113,7 +119,13 @@ describe('browser daemon tabs per project', () => {
     ['ta', 'A'],
     ['tb', 'B'],
   ]);
-  const fresh = (): Follow => ({ seen: new Set<string>(), last: null, urls: new Map() });
+  const fresh = (): Follow => ({
+    seen: new Set<string>(),
+    last: null,
+    urls: new Map(),
+    loaded: new Map(),
+    input: new Map(),
+  });
 
   it('shows the requested tab only to its own project', () => {
     expect(pickShownTab(pages, labels, fresh(), { projectId: 'A', tabId: 'ta', follow: false })).toEqual({
@@ -210,7 +222,13 @@ describe('browser daemon keys', () => {
 
 describe('browser daemon: which agent tab a following view shows (B-10, B-27)', () => {
   const { pickAgentTab, pickShownTab } = loadTabPickers();
-  const fresh = (): Follow => ({ seen: new Set<string>(), last: null, urls: new Map() });
+  const fresh = (): Follow => ({
+    seen: new Set<string>(),
+    last: null,
+    urls: new Map(),
+    loaded: new Map(),
+    input: new Map(),
+  });
   const none = new Map<string, string>();
 
   it('an old unlabelled tab whose URL changes wins over a newer static one', () => {
@@ -268,6 +286,27 @@ describe('browser daemon: which agent tab a following view shows (B-10, B-27)', 
         follow,
       )?.id,
     ).toBe('game');
+  });
+
+  it('of two agents at one address, the one that loaded or used its page last is shown', () => {
+    const follow = fresh();
+    // The newest tab comes first, as Chromium lists them.
+    const pages = [
+      { id: 'ben', url: 'http://h/orders' },
+      { id: 'anna', url: 'http://h/orders' },
+    ];
+    const shown = (list = pages) => pickAgentTab(list, none, follow, 'http://h/orders')?.id;
+    follow.loaded.set('anna', 1).set('ben', 2);
+    expect(shown()).toBe('ben');
+    follow.loaded.set('anna', 3);
+    expect(shown()).toBe('anna');
+    follow.input.set('ben', 4);
+    expect(shown()).toBe('ben');
+    // A click that led to another page: the address of the last navigation is only the other one's.
+    follow.input.set('anna', 5);
+    expect(shown([pages[0]!, { id: 'anna', url: 'http://h/orders/7' }])).toBe('anna');
+    follow.loaded.set('ben', 6);
+    expect(shown([pages[0]!, { id: 'anna', url: 'http://h/orders/7' }])).toBe('ben');
   });
 
   it("the tab at the agent's last navigation (hash ignored) wins over everything", () => {

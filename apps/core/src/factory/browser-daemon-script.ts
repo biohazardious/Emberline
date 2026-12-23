@@ -147,8 +147,10 @@ const tabProjects = new Map(loadTabProjects());
 /**
  * Which agent tab a following view shows: the one at the agent's last navigation, else the newest
  * one seen with a page loaded, or the one whose page changed last (\`urls\`: each tab's URL last round).
+ * Each run has a tab of its own, so two can be at one address: \`loaded\` and \`input\` say when a tab last
+ * loaded a page and when an agent last clicked or typed in it.
  */
-const agentFollow = { seen: new Set(), last: null, urls: new Map() };
+const agentFollow = { seen: new Set(), last: null, urls: new Map(), loaded: new Map(), input: new Map() };
 /** Project tabs being opened (\`/json/new\` answered, label not set yet): a following view holds new tabs. */
 let pendingOpens = 0;
 let playtestTabId = null;
@@ -491,6 +493,12 @@ function setPointer(tabId, kind, label, x, y) {
 function attachConsoleListener(tab) {
   if (!tab || !tab.webSocketDebuggerUrl || attachedTabs.has(tab.id)) return;
   attachedTabs.add(tab.id);
+  agentFollow.loaded.set(tab.id, Date.now());
+  const detached = () => {
+    attachedTabs.delete(tab.id);
+    agentFollow.loaded.delete(tab.id);
+    agentFollow.input.delete(tab.id);
+  };
   try {
     const ws = new WebSocket(tab.webSocketDebuggerUrl);
     ws.onopen = () => {
@@ -522,7 +530,10 @@ function attachConsoleListener(tab) {
         if (msg.method === 'Runtime.bindingCalled' && msg.params?.name === '__emberlineInput') {
           if (Date.now() < (ownInputUntil.get(tab.id) || 0)) return;
           const input = JSON.parse(msg.params.payload);
+          agentFollow.input.set(tab.id, Date.now());
           setPointer(tab.id, input.kind, input.label, input.x, input.y);
+        } else if (msg.method === 'Page.frameNavigated') {
+          if (!msg.params?.frame?.parentId) agentFollow.loaded.set(tab.id, Date.now());
         } else if (msg.method === 'Page.javascriptDialogOpening') {
           // A dialog would hold the playtest up. An agent's or a person's page keeps its dialogs.
           if (tab.id !== playtestTabId) return;
@@ -555,10 +566,10 @@ function attachConsoleListener(tab) {
         }
       } catch {}
     };
-    ws.onclose = () => attachedTabs.delete(tab.id);
-    ws.onerror = () => attachedTabs.delete(tab.id);
+    ws.onclose = detached;
+    ws.onerror = detached;
   } catch {
-    attachedTabs.delete(tab.id);
+    detached();
   }
 }
 
@@ -628,7 +639,8 @@ async function sharedPages() {
 
 /**
  * The agent tab a following view shows. The tab at the agent's last navigation (\`agentUrl\`, hash
- * ignored) wins; else the newest tab, or the one whose page changed. Labelled tabs are projects'.
+ * ignored) wins, of several there the one used last, unless an agent used another tab since; else the
+ * newest tab, or the one whose page changed. Labelled tabs are projects'.
  * With \`holdNew\` (a project tab is being opened and not labelled yet) a tab not seen before is left
  * out and stays unseen, so it is judged once its label is known.
  */
@@ -644,7 +656,15 @@ function pickAgentTab(pages, labels, follow, agentUrl, holdNew) {
       return u;
     }
   };
-  const hit = agentUrl ? candidates.find((p) => strip(p.url) === strip(agentUrl)) : null;
+  const input = (p) => follow.input.get(p.id) || 0;
+  const used = (p) => Math.max(follow.loaded.get(p.id) || 0, input(p));
+  const latest = (list, at) => list.reduce((best, p) => (best && at(best) >= at(p) ? best : p), null);
+  const there = agentUrl ? candidates.filter((p) => strip(p.url) === strip(agentUrl)) : [];
+  let hit = latest(there, used);
+  if (hit) {
+    const typedIn = latest(candidates, input);
+    if (input(typedIn) > used(hit)) hit = typedIn;
+  }
   if (hit) follow.last = hit.id;
   else for (const p of candidates) if (fresh(p) || follow.urls.get(p.id) !== strip(p.url)) follow.last = p.id;
   follow.seen = new Set(pages.filter((p) => !(holdNew && fresh(p))).map((p) => p.id));
