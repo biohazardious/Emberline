@@ -229,6 +229,19 @@ describe('tokens and cost of a task', () => {
     t.db.delete(tickets).where(eq(tickets.id, 't1')).run();
     expect(t.db.select().from(runUsage).all()).toEqual([]);
   });
+
+  it('leaves the database alone when a run ends after the stop', async () => {
+    addRun('late');
+    let ended: (run: { id: string; ticketId: string; state: string }) => void = () => undefined;
+    const source = { on: (_event: string, listener: typeof ended) => (ended = listener) };
+    const stopping = new TicketUsageService(t.db, source as never, home, { settleMs: 0 });
+    stopping.stop();
+    const select = vi.spyOn(t.db, 'select');
+    ended({ id: 'late', ticketId: 't1', state: 'done' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(select).not.toHaveBeenCalled();
+    select.mockRestore();
+  });
 });
 
 describe('turnCost', () => {

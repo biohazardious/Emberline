@@ -43,7 +43,8 @@ export class TicketUsageService {
     this.settleMs = options.settleMs ?? SETTLE_MS;
     this.log = options.log ?? (() => undefined);
     source.on('run', ({ id, ticketId, state }) => {
-      if (!ticketId || (state !== 'done' && state !== 'failed')) return;
+      // Runs still end while core shuts down, and the database closes before a timer would fire.
+      if (this.stopped || !ticketId || (state !== 'done' && state !== 'failed')) return;
       clearTimeout(this.timers.get(id));
       const timer = setTimeout(() => {
         this.timers.delete(id);
