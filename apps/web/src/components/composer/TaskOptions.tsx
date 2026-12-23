@@ -1,17 +1,8 @@
-import {
-  type AgentId,
-  type AgentModelId,
-  type AgentPersona,
-  type FactorySettings,
-  offeredModels,
-  type PermissionMode,
-} from '@emberline/protocol';
-import { useApi } from '../../hooks/useApi';
-import { modelAfterAgentChange } from '../../runFormModel';
+import { type AgentId, type AgentModelId, type AgentPersona, type PermissionMode } from '@emberline/protocol';
 import { modeHint, MODES } from '../PermissionModePicker';
 import { personaList, personaMeta } from '../PersonaBadge';
 import { Switch } from '../ui/Switch';
-import { agentName } from './StartNotice';
+import { AgentModelFields } from './AgentModelFields';
 import { t } from '../../i18n';
 
 export interface TaskChoices {
@@ -37,46 +28,9 @@ export function TaskOptions({
   onOpenSession: () => void;
   busy: boolean;
 }) {
-  const settings = useApi<Pick<FactorySettings, 'enabledProviders'>>('/api/factory/settings', 15_000);
-  const enabled = settings.data?.enabledProviders ?? [];
-  const agents = value.agent && !enabled.includes(value.agent) ? [...enabled, value.agent] : enabled;
   return (
     <div className="task-options">
-      <label>
-        {t('Agent')}
-        <select
-          className="input"
-          value={value.agent ?? ''}
-          onChange={(e) => {
-            const agent = (e.target.value || undefined) as AgentId | undefined;
-            onChange({ agent, model: agent ? modelAfterAgentChange(agent, value.model) : 'auto' });
-          }}
-        >
-          <option value="">{t('Automatic')}</option>
-          {agents.map((a) => (
-            <option key={a} value={a}>
-              {agentName(a)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        {t('Model')}
-        <select
-          className="input"
-          value={value.model}
-          disabled={!value.agent}
-          onChange={(e) => onChange({ model: e.target.value as AgentModelId })}
-        >
-          <option value="auto">{t('Automatic')}</option>
-          {value.agent &&
-            offeredModels(value.agent, value.model).map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-              </option>
-            ))}
-        </select>
-      </label>
+      <AgentModelFields agent={value.agent} model={value.model} onChange={onChange} />
       {!value.plan && (
         <label title={personaMeta(value.persona).hint}>
           {t('Persona')}

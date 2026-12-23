@@ -61,7 +61,7 @@ function oneLine(text: string, max: number): string {
  * or spacing) would pick the agent and model. The bracket of anything that starts like one becomes
  * a parenthesis, so the parser never matches while the text stays readable.
  */
-function neutraliseRouteTags(text: string): string {
+export function neutraliseRouteTags(text: string): string {
   return text.replace(/\[(?=[\s\p{Cf}]*preferred)/giu, '(');
 }
 

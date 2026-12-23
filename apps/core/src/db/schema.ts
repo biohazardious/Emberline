@@ -491,6 +491,15 @@ export const scheduledJobs = sqliteTable(
     /** IANA zone; null means core's configured zone. */
     timeZone: text('time_zone'),
     overlapPolicy: text('overlap_policy').notNull().default('skip'),
+    /** The agent its runs use; null follows the persona's routes. */
+    agent: text('agent'),
+    model: text('model').notNull().default('auto'),
+    /** False: only its web address or a person starts it. */
+    onSchedule: integer('on_schedule', { mode: 'boolean' }).notNull().default(true),
+    /** SHA-256 of the web address's secret; null: the web address is off. */
+    hookSecretHash: text('hook_secret_hash'),
+    /** The last start through the web address was accepted then (also one that failed afterwards). */
+    hookLastUsedAt: integer('hook_last_used_at', { mode: 'timestamp_ms' }),
     lastRunId: text('last_run_id').references(() => runs.id, { onDelete: 'set null' }),
     lastRunAt: integer('last_run_at', { mode: 'timestamp_ms' }),
     nextRunAt: integer('next_run_at', { mode: 'timestamp_ms' }).notNull(),

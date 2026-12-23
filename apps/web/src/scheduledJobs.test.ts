@@ -1,0 +1,134 @@
+// @vitest-environment happy-dom
+import type { Project, ScheduledJob } from '@emberline/protocol';
+import { createElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { api } from './api';
+import type * as ApiModule from './api';
+import { ScheduledJobsPanel } from './components/ScheduledJobsPanel';
+import { apiRoutes, choose, cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
+
+vi.mock('./api', async (original) => ({ ...(await original<typeof ApiModule>()), api: vi.fn() }));
+
+const SECRET = 'emberline_job_example';
+let jobs: ScheduledJob[];
+let sent: { route: string; body?: unknown }[];
+
+const JOB: ScheduledJob = {
+  id: 'j1',
+  projectId: 'p1',
+  name: 'nightly',
+  cronExpr: '0 2 * * *',
+  prompt: 'Check it.',
+  permissionMode: 'auto',
+  enabled: true,
+  timeZone: 'UTC',
+  overlapPolicy: 'skip',
+  agent: null,
+  model: 'auto',
+  onSchedule: true,
+  hookEnabled: false,
+  hookLastUsedAt: null,
+  lastRunId: null,
+  lastRunAt: null,
+  nextRunAt: '2026-12-24T02:00:00.000Z',
+  createdAt: '2026-12-22T10:00:00.000Z',
+  pausedReason: null,
+};
+
+beforeEach(() => {
+  jobs = [JOB];
+  sent = [];
+  const change = (patch: Partial<ScheduledJob>) => (jobs = [{ ...jobs[0]!, ...patch }])[0]!;
+  vi.mocked(api).mockImplementation(
+    apiRoutes({
+      'GET /api/cron': () => jobs,
+      'GET /api/factory/settings': () => ({ enabledProviders: ['claude', 'codex'] }),
+      'POST /api/cron/preview': () => ({ timeZone: 'UTC', nextRuns: ['2026-12-24T02:00:00.000Z'] }),
+      'POST /api/cron': (body) => {
+        sent.push({ route: 'create', body });
+        const job = { ...JOB, ...(body as object), id: 'j2' };
+        jobs = [...jobs, job];
+        return job;
+      },
+      'PATCH /api/cron/j1': (body) => {
+        sent.push({ route: 'edit', body });
+        return change(body as Partial<ScheduledJob>);
+      },
+      'POST /api/cron/j1/hook': () => {
+        sent.push({ route: 'secret' });
+        return { job: change({ hookEnabled: true }), secret: SECRET };
+      },
+      'DELETE /api/cron/j1/hook': () => {
+        sent.push({ route: 'off' });
+        return change({ hookEnabled: false });
+      },
+    }),
+  );
+});
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await cleanup();
+});
+
+const open = async () => {
+  const project = { id: 'p1', name: 'Alpha' } as Project;
+  const view = await renderDom(createElement(ScheduledJobsPanel, { projects: [project] }));
+  await waitFor(() => expect(view.container.textContent).toContain('nightly'));
+  return view.container;
+};
+const field = <T extends HTMLElement>(page: ParentNode, label: string): T =>
+  [...page.querySelectorAll('label')]
+    .find((l) => l.firstChild?.textContent === label)!
+    .querySelector<T>('input, select')!;
+const dialog = () => document.querySelector<HTMLElement>('#job-hook');
+
+describe('Project settings → Scheduled jobs', () => {
+  it('changes the agent of a job that exists', async () => {
+    const page = await open();
+    await click(getButton('Edit', page));
+    await waitFor(() => expect(field<HTMLSelectElement>(page, 'Agent').options.length).toBe(3));
+    expect(field<HTMLInputElement>(page, 'Job name').value).toBe('nightly');
+    await choose(field(page, 'Agent'), 'codex');
+    await click(getButton('Save', page));
+    await waitFor(() => expect(page.textContent).toContain('Saved "nightly".'));
+    expect(sent).toMatchObject([
+      { route: 'edit', body: { agent: 'codex', model: 'auto', onSchedule: true } },
+    ]);
+    expect(page.querySelector('.scheduled-job-row')!.textContent).toContain('Codex');
+  });
+
+  it('shows the secret once, and can renew it or turn the address off', async () => {
+    const page = await open();
+    await click(getButton('Web address', page));
+    expect(dialog()!.textContent).not.toContain('/api/hooks/jobs/');
+    await click(getButton('Turn on', dialog()!));
+    await waitFor(() => expect(dialog()!.textContent).toContain(SECRET));
+    expect(dialog()!.textContent).toContain('/api/hooks/jobs/j1');
+    await click(dialog()!.querySelector('.modal-head button')!);
+    await waitFor(() => expect(dialog()).toBeNull());
+    expect(page.textContent).toContain('web address on');
+
+    await click(getButton('Web address', page));
+    expect(dialog()!.textContent).not.toContain(SECRET);
+    await click(getButton('Renew secret', dialog()!));
+    await waitFor(() => expect(dialog()!.textContent).toContain(SECRET));
+    await click(getButton('Turn off', dialog()!));
+    await waitFor(() => expect(getButton('Turn on', dialog()!)).toBeTruthy());
+    expect(sent.map((s) => s.route)).toEqual(['secret', 'secret', 'off']);
+  });
+
+  it('adds a job without a schedule and leads to its web address', async () => {
+    const page = await open();
+    await click(getButton('Add job', page));
+    await typeInto(field(page, 'Job name'), 'alert');
+    await choose(field(page, 'Starts'), 'hook');
+    expect(page.textContent).not.toContain('Time zone');
+    await typeInto(page.querySelector('textarea')!, 'Look into it.');
+    await click(getButton('Create job', page));
+    await waitFor(() => expect(dialog()?.textContent).toContain('Web address of "alert"'));
+    expect(sent).toMatchObject([
+      { route: 'create', body: { name: 'alert', onSchedule: false, agent: null } },
+    ]);
+    expect(page.textContent).toContain('Nothing starts it yet');
+  });
+});

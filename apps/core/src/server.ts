@@ -17,6 +17,7 @@ import { registerAuth } from './auth/plugin.js';
 import type { CoreConfig } from './config.js';
 import { manualKeep } from './backups/files.js';
 import { BackupService } from './backups/service.js';
+import { JobHookService, redactJobSecrets } from './cron/job-hook.js';
 import { CronService } from './cron/service.js';
 import type { Db } from './db/index.js';
 import { installErrorHandler, RUNNER_NOT_ANSWERING } from './errors.js';
@@ -36,6 +37,7 @@ import { RepositoryService } from './repository/service.js';
 import { registerBackupRoutes } from './routes/backups.js';
 import { registerContainerPreviewRoutes } from './routes/container-preview.js';
 import { registerCronRoutes } from './routes/cron.js';
+import { registerJobHookRoutes } from './routes/job-hooks.js';
 import { registerDockerRoutes } from './routes/docker.js';
 import { registerEventRoutes } from './routes/events.js';
 import { registerForgeRoutes } from './routes/forge.js';
@@ -130,10 +132,10 @@ export interface CoreDeps {
   restart?: () => void;
 }
 
-/** Fastify's request serializer, with a git gateway capability in the URL redacted (see `requestUrlForLog`). */
+/** Fastify's request serializer, with a git gateway capability or a job's secret in the URL redacted. */
 const requestLogSerializer = (req: FastifyRequest) => ({
   method: req.method,
-  url: requestUrlForLog(req.url),
+  url: redactJobSecrets(requestUrlForLog(req.url)),
   host: req.host,
   remoteAddress: req.ip,
   remotePort: req.socket?.remotePort,
@@ -431,7 +433,9 @@ export async function buildServer(
   registerRepositoryRoutes(app, repository);
   registerGitRoutes(app, gitPage);
   registerIssueRoutes(app, new IssueImportService(deps.db, deps.tickets, forge, issueSync), issueSync);
-  registerCronRoutes(app, cron);
+  const jobHooks = new JobHookService(deps.db, cron, deps.tickets);
+  registerCronRoutes(app, cron, jobHooks);
+  await app.register(async (scope) => registerJobHookRoutes(scope, jobHooks));
   registerUpdateRoutes(app, updates);
   registerBackupRoutes(app, backups);
   registerNoticeRoutes(app, notices);

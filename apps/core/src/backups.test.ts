@@ -262,6 +262,37 @@ describe('restoring', () => {
     expect(live.db.select().from(scheduledJobs).get()!.nextRunAt.getTime()).toBeGreaterThan(Date.now());
   });
 
+  it("does not bring back a job's web address that was renewed or switched off since", async () => {
+    addProject('p');
+    const job = (id: string, hookSecretHash: string | null) => ({
+      id,
+      projectId: 'p',
+      name: id,
+      cronExpr: '0 2 * * *',
+      prompt: 'x',
+      nextRunAt: new Date(Date.now() + 60_000),
+      createdAt: new Date(),
+      hookSecretHash,
+    });
+    const jobs = ['kept', 'renewed', 'off', 'deleted'].map((id) => job(id, `${id} then`));
+    live.db.insert(scheduledJobs).values(jobs).run();
+    await service.create();
+    const now = (id: string, hookSecretHash: string | null) =>
+      live.db.update(scheduledJobs).set({ hookSecretHash }).where(eq(scheduledJobs.id, id)).run();
+    now('renewed', 'renewed now');
+    now('off', null);
+    live.db.delete(scheduledJobs).where(eq(scheduledJobs.id, 'deleted')).run();
+    await service.restore(service.get().backups[0]!.name);
+    reopen();
+    const hashes = live.db.select().from(scheduledJobs).all();
+    expect(Object.fromEntries(hashes.map((j) => [j.id, j.hookSecretHash]))).toEqual({
+      kept: 'kept then',
+      renewed: null,
+      off: null,
+      deleted: null,
+    });
+  });
+
   it('waits until no task is worked on', async () => {
     addProject('p');
     await service.create();

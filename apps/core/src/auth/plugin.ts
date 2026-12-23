@@ -2,6 +2,7 @@ import {
   type AuthState,
   ChangePasswordBody,
   CSRF_HEADER,
+  JOB_HOOK_PATH,
   LoginBody,
   SESSION_KEY_MISSING_MESSAGE,
   SESSION_KEY_PROTOCOL_PREFIX,
@@ -45,6 +46,12 @@ const INTERNAL_PREFIX = '/api/internal/';
  * which carries a session.
  */
 const DEMO_ASSET_ROUTES = new Set(['/api/demo/:token', '/api/demo/:token/*']);
+
+/**
+ * A scheduled job's web address, called by other services: its handler accepts only that job's own
+ * secret, in the Authorization header (no page on another site can send that without a preflight).
+ */
+export const JOB_HOOK_ROUTE = `${JOB_HOOK_PATH}:id`;
 
 const MAX_FAILURES = 5;
 const FAILURE_WINDOW_MS = 15 * 60_000;
@@ -189,6 +196,7 @@ export function registerAuth(
     if (!route?.startsWith('/api/')) return;
     if (route.startsWith(INTERNAL_PREFIX)) return;
     if (SAFE_METHODS.has(request.method) && DEMO_ASSET_ROUTES.has(route)) return;
+    if (request.method === 'POST' && route === JOB_HOOK_ROUTE) return;
 
     const origin = request.headers.origin;
     if (origin && !sameHost(origin, request.host)) {

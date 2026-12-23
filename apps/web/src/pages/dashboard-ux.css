@@ -41,6 +41,24 @@
   gap: 8px;
 }
 
+.scheduled-job-fields > label {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  font-size: var(--text-xs);
+}
+
+.job-hook-part {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.job-hook-part h3 {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
 .scheduled-job-preview {
   margin: 0;
   font-size: var(--text-xs);
@@ -55,7 +73,13 @@
 }
 
 .scheduled-job-row {
+  flex-wrap: wrap;
   font-variant-numeric: tabular-nums;
+}
+
+/* The buttons move under the job where both do not fit. */
+.scheduled-job-row > .row-main {
+  flex: 1 1 280px;
 }
 
 .scheduled-job-actions {

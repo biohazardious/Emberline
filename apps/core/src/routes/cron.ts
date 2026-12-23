@@ -1,14 +1,16 @@
 import type {
   CreateScheduledJobBody,
   CronPreviewResponse,
+  JobHookSecret,
   Run,
   ScheduledJob,
   UpdateScheduledJobBody,
 } from '@emberline/protocol';
 import type { FastifyInstance } from 'fastify';
+import type { JobHookService } from '../cron/job-hook.js';
 import type { CronService } from '../cron/service.js';
 
-export function registerCronRoutes(app: FastifyInstance, cron: CronService): void {
+export function registerCronRoutes(app: FastifyInstance, cron: CronService, hooks: JobHookService): void {
   app.get<{ Querystring: { projectId?: string } }>('/api/cron', async (request): Promise<ScheduledJob[]> =>
     cron.list(request.query.projectId),
   );
@@ -31,6 +33,19 @@ export function registerCronRoutes(app: FastifyInstance, cron: CronService): voi
     cron.remove(request.params.id);
     return reply.code(204).send();
   });
+
+  /** Turns the job's web address on, or renews its secret when it is on. */
+  app.post<{ Params: { id: string } }>(
+    '/api/cron/:id/hook',
+    async (request, reply): Promise<JobHookSecret> => {
+      reply.header('cache-control', 'no-store');
+      return hooks.issueSecret(request.params.id);
+    },
+  );
+
+  app.delete<{ Params: { id: string } }>('/api/cron/:id/hook', async (request): Promise<ScheduledJob> =>
+    hooks.turnOff(request.params.id),
+  );
 
   app.post<{ Params: { id: string } }>(
     '/api/cron/:id/trigger',

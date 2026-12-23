@@ -1,6 +1,7 @@
 /** API contracts: scheduled / cron agent jobs (Phase 2.2). */
 import { z } from 'zod';
 import { PermissionMode } from './projects.js';
+import { AgentId, AgentModelId } from './runs.js';
 
 /**
  * What a due job does while its previous run is still going: `skip` this occurrence (default) or
@@ -26,6 +27,16 @@ export const ScheduledJob = z.object({
   /** IANA zone the expression is evaluated in. */
   timeZone: z.string(),
   overlapPolicy: CronOverlapPolicy,
+  /** The agent its runs use, and no other; null follows Settings → Agent per persona. */
+  agent: AgentId.nullable(),
+  /** `auto` unless `agent` is set. */
+  model: AgentModelId,
+  /** False: only its web address (or a person) starts it; `cronExpr` and `nextRunAt` then mean nothing. */
+  onSchedule: z.boolean(),
+  /** Its web address starts it (`POST /api/hooks/jobs/:id` with the secret). */
+  hookEnabled: z.boolean(),
+  /** When the web address last started it. */
+  hookLastUsedAt: z.string().nullable(),
   lastRunId: z.string().nullable(),
   lastRunAt: z.string().nullable(),
   nextRunAt: z.string(),
@@ -48,6 +59,9 @@ export const CreateScheduledJobBody = z.object({
   /** Defaults to core's zone (`EMBERLINE_TIMEZONE` / `TZ`). */
   timeZone: TimeZoneName.optional(),
   overlapPolicy: CronOverlapPolicy.default('skip'),
+  agent: AgentId.nullable().default(null),
+  model: AgentModelId.default('auto'),
+  onSchedule: z.boolean().default(true),
 });
 export type CreateScheduledJobBody = z.input<typeof CreateScheduledJobBody>;
 
@@ -60,6 +74,10 @@ export const UpdateScheduledJobBody = z
     enabled: z.boolean(),
     timeZone: TimeZoneName,
     overlapPolicy: CronOverlapPolicy,
+    /** Without a `model` beside it, the model goes back to `auto`. */
+    agent: AgentId.nullable(),
+    model: AgentModelId,
+    onSchedule: z.boolean(),
   })
   .partial();
 export type UpdateScheduledJobBody = z.input<typeof UpdateScheduledJobBody>;
@@ -75,3 +93,10 @@ export const CronPreviewResponse = z.object({
   nextRuns: z.array(z.string()),
 });
 export type CronPreviewResponse = z.infer<typeof CronPreviewResponse>;
+
+/** Path of a job's web address; the job's id follows. */
+export const JOB_HOOK_PATH = '/api/hooks/jobs/';
+
+/** Answer to turning a job's web address on or renewing its secret: the only time the secret is shown. */
+export const JobHookSecret = z.object({ job: ScheduledJob, secret: z.string() });
+export type JobHookSecret = z.infer<typeof JobHookSecret>;

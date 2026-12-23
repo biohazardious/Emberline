@@ -67,7 +67,8 @@ describe('every API route demands a signed-in session', () => {
     );
     const accepted: string[] = [];
     for (const { method, path } of writes) {
-      if (path.startsWith('/api/demo/')) continue;
+      // A job's web address is for other services: its own secret counts, not a session (job-hook.test.ts).
+      if (path.startsWith('/api/demo/') || path === '/api/hooks/jobs/x') continue;
       const res = await t.app.inject({ method: method as 'POST', url: path, payload: {} });
       if (res.statusCode !== 403) accepted.push(`${method} ${path} -> ${res.statusCode}`);
     }

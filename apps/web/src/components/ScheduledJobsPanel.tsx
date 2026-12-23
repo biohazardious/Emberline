@@ -1,42 +1,27 @@
-import type {
-  CronOverlapPolicy,
-  CronPermissionMode,
-  CronPreviewResponse,
-  Project,
-  Run,
-  ScheduledJob,
+import {
+  type CronPermissionMode,
+  modelLabel,
+  type Project,
+  type Run,
+  type ScheduledJob,
 } from '@emberline/protocol';
 import { X } from 'lucide-react';
-import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../api';
+import { agentName } from './composer/StartNotice';
+import { JobHookDialog } from './JobHookDialog';
+import { formatInZone, ScheduledJobForm } from './ScheduledJobForm';
 import { HelpHint } from './ui/HelpHint';
 import { Switch } from './ui/Switch';
 import '../pages/dashboard-ux.css';
 import { runPath } from '../projectPaths';
-import { dateLocale, t } from '../i18n';
+import { t } from '../i18n';
 
 interface Props {
   projects: Project[];
   onRunCreated?: (run: Run) => void;
 }
-
-const PRESETS = [
-  {
-    label: t('Use nightly check'),
-    name: 'Nightly test and lint maintenance',
-    cronExpr: '0 2 * * *',
-    prompt:
-      'Run the test suite and linter. If any tests or lint checks fail, investigate the root cause and commit a minimal fix.',
-  },
-  {
-    label: t('Use weekly audit'),
-    name: 'Weekly security and dependency audit',
-    cronExpr: '0 4 * * 1',
-    prompt:
-      'Audit project dependencies and recent changes for security vulnerabilities or outdated packages, and summarize findings.',
-  },
-];
 
 const MODE_LABELS: Record<ScheduledJob['permissionMode'], string> = {
   auto: t('Autonomous'),
@@ -46,29 +31,13 @@ const MODE_LABELS: Record<ScheduledJob['permissionMode'], string> = {
   plan: t('Plan only'),
 };
 
-const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-
-const formatInZone = (iso: string, timeZone: string) => {
-  try {
-    return new Date(iso).toLocaleString(dateLocale, { timeZone, dateStyle: 'medium', timeStyle: 'short' });
-  } catch {
-    return new Date(iso).toLocaleString(dateLocale);
-  }
-};
-
 export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
   const [jobs, setJobs] = useState<ScheduledJob[]>([]);
-  const [formOpen, setFormOpen] = useState(false);
-  const [projectId, setProjectId] = useState<string>(projects[0]?.id ?? '');
-  const [name, setName] = useState('');
-  const [cronExpr, setCronExpr] = useState('0 2 * * *');
-  const [prompt, setPrompt] = useState('');
-  const [permissionMode, setPermissionMode] = useState<CronPermissionMode>('auto');
-  const [timeZone, setTimeZone] = useState(browserTimeZone);
-  const [overlapPolicy, setOverlapPolicy] = useState<CronOverlapPolicy>('skip');
-  const [preview, setPreview] = useState<{ runs: string[]; error: string | null }>({ runs: [], error: null });
+  /** The job being edited, or `new`. */
+  const [editing, setEditing] = useState<ScheduledJob | 'new' | null>(null);
+  /** The job whose web address is open. */
+  const [hookId, setHookId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -85,61 +54,26 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
     void loadJobs();
   }, [loadJobs]);
 
-  useEffect(() => {
-    if (projects[0] && !projects.some((p) => p.id === projectId)) {
-      setProjectId(projects[0].id);
-    }
-  }, [projects, projectId]);
-
-  useEffect(() => {
-    if (!formOpen || !cronExpr.trim()) return;
-    let stale = false;
-    const timer = setTimeout(() => {
-      api<CronPreviewResponse>('/api/cron/preview', 'POST', {
-        cronExpr: cronExpr.trim(),
-        timeZone: timeZone.trim(),
-      })
-        .then((res) => {
-          if (!stale) setPreview({ runs: Array.isArray(res?.nextRuns) ? res.nextRuns : [], error: null });
-        })
-        .catch((err: unknown) => {
-          if (!stale) setPreview({ runs: [], error: errorMessage(err) });
-        });
-    }, 350);
-    return () => {
-      stale = true;
-      clearTimeout(timer);
-    };
-  }, [formOpen, cronExpr, timeZone]);
-
   const visibleJobs = jobs.filter((j) => projects.some((p) => p.id === j.projectId));
 
-  const handleCreate = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!projectId || !name.trim() || !cronExpr.trim() || !prompt.trim()) return;
-    setCreating(true);
+  const hookJob = jobs.find((j) => j.id === hookId);
+  const replaceJob = (job: ScheduledJob) => setJobs((prev) => prev.map((j) => (j.id === job.id ? job : j)));
+
+  const handleSaved = (job: ScheduledJob) => {
+    setEditing(null);
     setError(null);
-    setNotice(null);
-    try {
-      const created = await api<ScheduledJob>('/api/cron', 'POST', {
-        projectId,
-        name: name.trim(),
-        cronExpr: cronExpr.trim(),
-        prompt: prompt.trim(),
-        permissionMode,
-        enabled: true,
-        timeZone: timeZone.trim() || undefined,
-        overlapPolicy,
-      });
-      setJobs((prev) => [...prev, created]);
-      setName('');
-      setPrompt('');
-      setFormOpen(false);
-      setNotice(t('Scheduled "{name}" ({cronExpr}).', { name: created.name, cronExpr: created.cronExpr }));
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setCreating(false);
+    if (editing !== 'new') {
+      replaceJob(job);
+      setNotice(t('Saved "{name}".', { name: job.name }));
+      return;
+    }
+    setJobs((prev) => [...prev, job]);
+    if (job.onSchedule) {
+      setNotice(t('Scheduled "{name}" ({cronExpr}).', { name: job.name, cronExpr: job.cronExpr }));
+    } else {
+      // Nothing starts it before its web address is on.
+      setNotice(null);
+      setHookId(job.id);
     }
   };
 
@@ -151,7 +85,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
         enabled: !job.enabled,
         ...(mode ? { permissionMode: mode } : {}),
       });
-      setJobs((prev) => prev.map((j) => (j.id === job.id ? updated : j)));
+      replaceJob(updated);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -165,7 +99,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
     setNotice(null);
     try {
       const res = await api<{ job: ScheduledJob; run: Run }>(`/api/cron/${job.id}/trigger`, 'POST', {});
-      setJobs((prev) => prev.map((j) => (j.id === job.id ? res.job : j)));
+      replaceJob(res.job);
       setNotice(t('Triggered "{name}" → run {id} started.', { name: job.name, id: res.run.id.slice(0, 8) }));
       onRunCreated?.(res.run);
     } catch (err) {
@@ -210,120 +144,21 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
           <button
             type="button"
             className="btn btn-sm"
-            onClick={() => setFormOpen((v) => !v)}
+            onClick={() => setEditing((v) => (v ? null : 'new'))}
             disabled={projects.length === 0}
           >
-            {formOpen ? t('Cancel') : t('Add job')}
+            {editing ? t('Cancel') : t('Add job')}
           </button>
         </div>
       </header>
 
-      {formOpen && (
-        <form className="scheduled-job-form" onSubmit={(e) => void handleCreate(e)}>
-          <div className="scheduled-job-presets">
-            <span className="muted">{t('Templates:')}</span>
-            {PRESETS.map((preset) => (
-              <button
-                key={preset.label}
-                type="button"
-                className="btn btn-sm btn-ghost"
-                onClick={() => {
-                  setName(preset.name);
-                  setCronExpr(preset.cronExpr);
-                  setPrompt(preset.prompt);
-                }}
-              >
-                {preset.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="scheduled-job-fields">
-            <select
-              className="input"
-              aria-label={t('Project')}
-              value={projectId}
-              onChange={(e) => setProjectId(e.target.value)}
-              required
-            >
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-            <input
-              type="text"
-              className="input"
-              aria-label={t('Job name')}
-              placeholder={t('Job name (e.g. Nightly test and lint)')}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-            />
-            <input
-              type="text"
-              className="input mono"
-              aria-label={t('Schedule')}
-              placeholder={t('Cron (e.g. 0 2 * * * or @daily)')}
-              value={cronExpr}
-              onChange={(e) => setCronExpr(e.target.value)}
-              required
-            />
-            <input
-              type="text"
-              className="input mono"
-              aria-label={t('Time zone')}
-              placeholder={t('Time zone (e.g. UTC)')}
-              value={timeZone}
-              onChange={(e) => setTimeZone(e.target.value)}
-            />
-            <select
-              className="input"
-              aria-label={t('Overlap policy')}
-              value={overlapPolicy}
-              onChange={(e) => setOverlapPolicy(e.target.value as CronOverlapPolicy)}
-            >
-              <option value="skip">{t('Skip if still running')}</option>
-              <option value="queue">{t('Queue another run')}</option>
-            </select>
-            <select
-              className="input"
-              aria-label={t('Permission mode')}
-              value={permissionMode}
-              onChange={(e) => setPermissionMode(e.target.value as CronPermissionMode)}
-            >
-              <option value="auto">{t('Autonomous')}</option>
-              <option value="bypassPermissions">{t('Bypass permissions')}</option>
-            </select>
-          </div>
-
-          <p className="muted mono scheduled-job-preview" aria-live="polite">
-            {preview.error
-              ? t('Invalid schedule: {error}', { error: preview.error })
-              : preview.runs.length > 0
-                ? t('Next runs: {runs}', {
-                    runs: preview.runs.map((iso) => formatInZone(iso, timeZone)).join(', '),
-                  })
-                : ' '}
-          </p>
-
-          <textarea
-            className="input textarea"
-            rows={2}
-            aria-label={t('Scheduled prompt')}
-            placeholder={t('Prompt to execute on each scheduled run…')}
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            required
-          />
-
-          <div className="actions">
-            <button type="submit" className="btn btn-sm" disabled={creating}>
-              {creating ? t('Saving…') : t('Create job')}
-            </button>
-          </div>
-        </form>
+      {editing && (
+        <ScheduledJobForm
+          key={editing === 'new' ? 'new' : editing.id}
+          projects={projects}
+          job={editing === 'new' ? undefined : editing}
+          onSaved={handleSaved}
+        />
       )}
 
       {notice && <p className="muted mono scheduled-job-notice">{notice}</p>}
@@ -345,14 +180,27 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
                 <span className={`dot ${job.enabled ? 'dot-running' : 'dot-exited'}`} />
                 <span className="row-title">{job.name}</span>
                 <span className="badge badge-soft">{projectName(job.projectId)}</span>
-                <span className="badge mono">{job.cronExpr}</span>
+                {job.onSchedule && <span className="badge mono">{job.cronExpr}</span>}
+                {job.agent && (
+                  <span className="badge badge-soft">
+                    {agentName(job.agent)}
+                    {job.model !== 'auto' && ` · ${modelLabel(job.agent, job.model)}`}
+                  </span>
+                )}
                 <span className="badge badge-soft">{MODE_LABELS[job.permissionMode]}</span>
                 {job.overlapPolicy === 'queue' && (
                   <span className="badge badge-soft">{t('queues overlaps')}</span>
                 )}
-                <span className="row-meta mono">
-                  {t('Next: {inZone}', { inZone: formatInZone(job.nextRunAt, job.timeZone) })}
-                </span>
+                {job.hookEnabled && <span className="badge badge-soft">{t('web address on')}</span>}
+                {job.onSchedule ? (
+                  <span className="row-meta mono">
+                    {t('Next: {inZone}', { inZone: formatInZone(job.nextRunAt, job.timeZone) })}
+                  </span>
+                ) : (
+                  !job.hookEnabled && (
+                    <span className="row-meta">{t('Nothing starts it yet: turn on its web address.')}</span>
+                  )
+                )}
                 {job.lastRunId && (
                   <Link href={runPath(job.lastRunId)} className="badge mono">
                     {t('last run')}
@@ -372,6 +220,27 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
                   onClick={() => void handleTriggerNow(job)}
                 >
                   {t('Run now')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  aria-label={t('Edit the job {name}', { name: job.name })}
+                  disabled={busyId === job.id}
+                  onClick={() => {
+                    setNotice(null);
+                    setEditing(job);
+                  }}
+                >
+                  {t('Edit')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  aria-label={t('Web address of "{name}"', { name: job.name })}
+                  disabled={busyId === job.id}
+                  onClick={() => setHookId(job.id)}
+                >
+                  {t('Web address')}
                 </button>
                 {job.pausedReason ? (
                   <select
@@ -408,6 +277,18 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
             </li>
           ))}
         </ul>
+      )}
+      {hookJob && (
+        <JobHookDialog
+          key={hookJob.id}
+          job={hookJob}
+          onChange={replaceJob}
+          onClose={() => {
+            setHookId(null);
+            // It may have been called meanwhile.
+            void loadJobs();
+          }}
+        />
       )}
     </section>
   );

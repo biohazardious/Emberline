@@ -8,7 +8,7 @@ import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, renameSync, rmSy
 import { copyFile } from 'node:fs/promises';
 import path from 'node:path';
 import Database from 'better-sqlite3';
-import { eq, notInArray } from 'drizzle-orm';
+import { eq, isNotNull, notInArray } from 'drizzle-orm';
 import { AWAY_KEY } from '../away/service.js';
 import { computeNextCronDate } from '../cron/schedule.js';
 import { type Db, newestMigration, lastAppliedMigration, openDb, setSetting } from '../db/index.js';
@@ -98,7 +98,11 @@ export function settleRestored(db: Db, now: Date, defaultTimeZone: string): void
   }
 }
 
-/** The password, the sign-ins and the backup schedule stay those of the live database. */
+/**
+ * The password, the sign-ins and the backup schedule stay those of the live database. A job's web
+ * address stays on only with the secret it has now: one renewed or switched off since the backup
+ * must not work again.
+ */
 function keepFromLive(db: Db, live: Db): void {
   const read = live.$client.prepare('select value from settings where key = ?');
   const remove = db.$client.prepare('delete from settings where key = ?');
@@ -109,6 +113,17 @@ function keepFromLive(db: Db, live: Db): void {
       remove.run(key);
       const row = read.get(key) as { value: string } | undefined;
       if (row) insert.run(key, row.value);
+    }
+    const hooks = new Map(
+      live
+        .select()
+        .from(scheduledJobs)
+        .all()
+        .map((job) => [job.id, job.hookSecretHash]),
+    );
+    for (const job of db.select().from(scheduledJobs).where(isNotNull(scheduledJobs.hookSecretHash)).all()) {
+      if (hooks.get(job.id) === job.hookSecretHash) continue;
+      db.update(scheduledJobs).set({ hookSecretHash: null }).where(eq(scheduledJobs.id, job.id)).run();
     }
     db.delete(sessions).run();
     for (const row of signedIn) db.insert(sessions).values(row).run();

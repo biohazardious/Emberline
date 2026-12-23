@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import {
+  type AgentId,
   type CreateScheduledJobBody,
   CreateScheduledJobBody as CreateScheduledJobBodySchema,
   type CronOverlapPolicy,
   CronPreviewBody,
   type CronPreviewResponse,
+  isKnownAgent,
   type PermissionMode,
   type Run,
   type ScheduledJob,
@@ -15,21 +17,28 @@ import { and, asc, eq, notInArray } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { projects, runs as runsTable, scheduledJobs } from '../db/schema.js';
 import { badRequest, notFound } from '../errors.js';
+import { refuseUnknownRunModel } from '../factory/settings.js';
 import { assertTimeZone, computeNextCronDate, previewCronRuns } from './schedule.js';
 import type { RunService } from '../runs/service.js';
 import type { Scheduler } from '../scheduler/service.js';
 
-type ScheduledJobRow = typeof scheduledJobs.$inferSelect;
+export type ScheduledJobRow = typeof scheduledJobs.$inferSelect;
 
 export { computeNextCronDate, parseCronExpression } from './schedule.js';
 
 /** Nobody watches a scheduled run, so it may only use a mode that never stops on a permission prompt (R5). */
-const isUnattendedMode = (mode: string) => mode === 'auto' || mode === 'bypassPermissions';
+export const isUnattendedMode = (mode: string) => mode === 'auto' || mode === 'bypassPermissions';
 
 export const UNATTENDED_MODE_REQUIRED =
   'Scheduled runs need Autonomous or Bypass permissions; re-enable the job with one of them';
 
+/** The job's own agent and model; one stored for an agent that is gone follows the persona again. */
+function jobRoute(row: Pick<ScheduledJobRow, 'agent' | 'model'>): { agent: AgentId; model: string } | null {
+  return row.agent && isKnownAgent(row.agent) ? { agent: row.agent, model: row.model } : null;
+}
+
 function toScheduledJob(row: ScheduledJobRow, defaultTimeZone: string): ScheduledJob {
+  const route = jobRoute(row);
   return {
     id: row.id,
     projectId: row.projectId,
@@ -40,6 +49,11 @@ function toScheduledJob(row: ScheduledJobRow, defaultTimeZone: string): Schedule
     enabled: row.enabled,
     timeZone: row.timeZone ?? defaultTimeZone,
     overlapPolicy: row.overlapPolicy as CronOverlapPolicy,
+    agent: route?.agent ?? null,
+    model: route?.model ?? 'auto',
+    onSchedule: row.onSchedule,
+    hookEnabled: row.hookSecretHash !== null,
+    hookLastUsedAt: row.hookLastUsedAt?.toISOString() ?? null,
     lastRunId: row.lastRunId,
     lastRunAt: row.lastRunAt?.toISOString() ?? null,
     nextRunAt: row.nextRunAt.toISOString(),
@@ -51,6 +65,8 @@ function toScheduledJob(row: ScheduledJobRow, defaultTimeZone: string): Schedule
 export class CronService {
   private timer?: NodeJS.Timeout;
   private ticking = false;
+  /** Jobs whose run is being created, each with its project: their `lastRunId` is still the run before. */
+  private readonly starting = new Map<string, string>();
 
   constructor(
     private readonly db: Db,
@@ -155,6 +171,9 @@ export class CronService {
 
     if (body.timeZone) assertTimeZone(body.timeZone);
     const timeZone = body.timeZone ?? null;
+    const agent = body.agent ?? null;
+    const model = agent ? (body.model ?? 'auto') : 'auto';
+    if (agent) refuseUnknownRunModel(this.db, { agent, model });
     const nextRunAt = computeNextCronDate(body.cronExpr, now, timeZone ?? this.defaultTimeZone);
     const id = randomUUID();
     const row: ScheduledJobRow = {
@@ -167,6 +186,11 @@ export class CronService {
       enabled: body.enabled ?? true,
       timeZone,
       overlapPolicy: body.overlapPolicy ?? 'skip',
+      agent,
+      model,
+      onSchedule: body.onSchedule ?? true,
+      hookSecretHash: null,
+      hookLastUsedAt: null,
       lastRunId: null,
       lastRunAt: null,
       nextRunAt,
@@ -195,12 +219,20 @@ export class CronService {
     }
     if (body.timeZone) assertTimeZone(body.timeZone);
     const timeZone = body.timeZone ?? existing.timeZone;
+    const agent = body.agent === undefined ? existing.agent : body.agent;
+    const keptModel = agent === existing.agent ? existing.model : 'auto';
+    const model = agent ? (body.model ?? keptModel) : 'auto';
+    if (agent && (agent !== existing.agent || model !== existing.model)) {
+      refuseUnknownRunModel(this.db, { agent, model });
+    }
+    const onSchedule = body.onSchedule ?? existing.onSchedule;
 
     let nextRunAt = existing.nextRunAt;
     if (
       body.cronExpr !== undefined ||
       body.timeZone !== undefined ||
-      (body.enabled === true && !existing.enabled)
+      (body.enabled === true && !existing.enabled) ||
+      (onSchedule && !existing.onSchedule)
     ) {
       nextRunAt = this.next({ cronExpr: nextCron, timeZone }, now);
     }
@@ -213,6 +245,9 @@ export class CronService {
       enabled: nextEnabled,
       timeZone,
       overlapPolicy: body.overlapPolicy ?? existing.overlapPolicy,
+      agent,
+      model,
+      onSchedule,
       nextRunAt,
     };
 
@@ -225,6 +260,26 @@ export class CronService {
     const existing = this.db.select().from(scheduledJobs).where(eq(scheduledJobs.id, id)).get();
     if (!existing) throw notFound('no such scheduled job');
     this.db.delete(scheduledJobs).where(eq(scheduledJobs.id, id)).run();
+  }
+
+  /** The stored job, or undefined. */
+  find(id: string): ScheduledJobRow | undefined {
+    return this.db.select().from(scheduledJobs).where(eq(scheduledJobs.id, id)).get();
+  }
+
+  /** Stores what a job's web address needs (see JobHookService). */
+  setHook(
+    id: string,
+    patch: Partial<Pick<ScheduledJobRow, 'hookSecretHash' | 'hookLastUsedAt'>>,
+  ): ScheduledJob {
+    if (!this.find(id)) throw notFound('no such scheduled job');
+    this.db.update(scheduledJobs).set(patch).where(eq(scheduledJobs.id, id)).run();
+    return toScheduledJob(this.find(id)!, this.defaultTimeZone);
+  }
+
+  /** Runs of the project's jobs that are being created and may not count as runs yet. */
+  startingIn(projectId: string): number {
+    return [...this.starting.values()].filter((p) => p === projectId).length;
   }
 
   async triggerNow(id: string, now: Date = new Date()): Promise<{ job: ScheduledJob; run: Run }> {
@@ -252,7 +307,7 @@ export class CronService {
       const rows = this.db
         .select()
         .from(scheduledJobs)
-        .where(eq(scheduledJobs.enabled, true))
+        .where(and(eq(scheduledJobs.enabled, true), eq(scheduledJobs.onSchedule, true)))
         .orderBy(asc(scheduledJobs.nextRunAt))
         .all();
 
@@ -287,7 +342,8 @@ export class CronService {
   }
 
   /** The job's last run is queued or its agent is still working (not ended, not finished). */
-  private previousRunStillGoing(row: ScheduledJobRow): boolean {
+  previousRunStillGoing(row: ScheduledJobRow): boolean {
+    if (this.starting.has(row.id)) return true;
     if (!row.lastRunId) return false;
     const last = this.db.select().from(runsTable).where(eq(runsTable.id, row.lastRunId)).get();
     return Boolean(last && !last.endedAt && last.state !== 'done' && last.state !== 'failed');
@@ -297,10 +353,21 @@ export class CronService {
     this.db.update(scheduledJobs).set({ enabled: false }).where(eq(scheduledJobs.id, id)).run();
   }
 
-  private async dispatchJobRun(row: ScheduledJobRow, now: Date): Promise<Run> {
+  /** Submits the job's run; `prompt` replaces the job's own when a caller's text goes with it. */
+  async dispatchJobRun(row: ScheduledJobRow, now: Date, prompt = row.prompt): Promise<Run> {
+    this.starting.set(row.id, row.projectId);
+    try {
+      return await this.submitJobRun(row, now, prompt);
+    } finally {
+      this.starting.delete(row.id);
+    }
+  }
+
+  private async submitJobRun(row: ScheduledJobRow, now: Date, prompt: string): Promise<Run> {
     const input = {
       projectId: row.projectId,
-      prompt: row.prompt,
+      prompt,
+      ...jobRoute(row),
       permissionMode: row.permissionMode as PermissionMode,
     };
     const origin = { unattended: 'cron' } as const;
