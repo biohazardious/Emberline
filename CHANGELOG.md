@@ -4,6 +4,14 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Before you update
+
+- Get both images, core and runner: the new runner is what deletes the old terminal logs. They are gone for good once it starts.
+
+### Security
+
+- The runner no longer writes the output of terminals to disk. Those logs were never deleted or used by anything, took up to 16 MB per terminal, and could hold a password that was shown there, such as a test account's. The ones already there are deleted when the new runner starts. Open terminals, a run's last screen and its activity work as before.
+
 ### Changed
 
 - **Token limit**: Claude Code, Codex and OpenCode now pause between two steps, before the step that would pass the limit. Before, one long step could take a task far past it. Only a step much larger than the last one still goes over, or several subagents at once.

@@ -80,7 +80,7 @@ flowchart LR
 
 - RPC over a Unix socket (length-prefixed JSON, validated with zod): `spawn`, `list`, `attach` (stream), `write`, `resize`, `snapshot`, `kill`.
 - Each session keeps an `@xterm/headless` instance as the source of truth for the screen; `snapshot` returns the serialized screen so a reconnecting client restores instantly.
-- Raw output is appended to a bounded per-session log.
+- A session's output is kept in memory only and goes with the session: it can show a password, so nothing of it is written to disk.
 - It knows nothing about tickets or agents: a generic, simple process host.
 
 ### 3.3 Agent adapters

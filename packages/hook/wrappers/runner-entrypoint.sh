@@ -62,9 +62,12 @@ if [ -e /run/emberline-ops ] || [ -L /run/emberline-ops ]; then
     fail "/run/emberline-ops is mounted in the runner: only core and ops may mount the ops-socket volume"
 fi
 
-# ptyd's session logs (the runner-logs volume), the runner user's before 0.7.0: ptyd's only. Links in
-# it are re-owned themselves, never what they point at.
+# The runner-logs volume. ptyd kept the raw output of every terminal in it until 0.16.0, where a password
+# could stay for good; nothing ever read it. Nothing is written there any more, and what is left is
+# deleted: links themselves, never what they point at. A file that cannot be deleted stops no runner.
 [ -d "$LOG_DIR" ] && [ ! -L "$LOG_DIR" ] || fail "${LOG_DIR} is not a directory"
+/usr/bin/find "$LOG_DIR" -xdev -mindepth 1 -delete ||
+  echo "runner: could not delete every old terminal log in ${LOG_DIR}" >&2
 /usr/bin/chown -hR ptyd:ptyd -- "$LOG_DIR"
 /usr/bin/chmod 0700 -- "$LOG_DIR"
 
@@ -72,7 +75,6 @@ fi
 HOME=/home/node \
   EMBERLINE_PTYD_MODE=runner \
   EMBERLINE_PTYD_SOCKET="$SOCKET" \
-  EMBERLINE_PTYD_LOG_DIR="$LOG_DIR" \
   EMBERLINE_PTYD_DROP_TO=node \
   EMBERLINE_PTYD_SERVICE_USERS=browser \
   EMBERLINE_PTYD_REQUIRE_ISOLATION=1 \

@@ -131,5 +131,16 @@ preview_limits() {
 }
 check 'SR-21 compose accepts the preview limits, and they reach every service' preview_limits
 
+# SR-22: by now many terminals ran, and e2e/seed-0.6-volumes.sh left an old log and a link in the volume.
+no_terminal_logs() {
+  left="$(docker run --rm --user root --entrypoint /usr/bin/find -v "${project}_runner-logs:/logs:ro" \
+    "$runner_image" /logs -mindepth 1)" || return 1
+  [ -z "$left" ] || {
+    echo "$left"
+    return 1
+  }
+}
+check 'SR-22 the runner keeps no terminal output on disk, and deleted the old logs' no_terminal_logs
+
 [ "$failed" -eq 0 ] && echo "isolation suite passed" || echo "isolation suite FAILED"
 exit "$failed"

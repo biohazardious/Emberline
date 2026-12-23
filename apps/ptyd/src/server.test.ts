@@ -69,7 +69,7 @@ const MARK = 'ember-42';
 beforeEach(async () => {
   dir = mkdtempSync(path.join(tmpdir(), 'ptyd-'));
   socketPath = path.join(dir, 'ptyd.sock');
-  server = new PtydServer({ socketPath, logDir: path.join(dir, 'logs') });
+  server = new PtydServer({ socketPath });
   await server.listen();
 });
 
@@ -625,28 +625,18 @@ describe('ptyd', () => {
     await outB.waitFor(MARK);
   });
 
-  it('keeps no on-disk log for a session marked noLog, but still streams it', async () => {
+  it('writes no output of a session to disk', async () => {
     const a = await connect();
-    const normal = await spawnShell(a);
-    const quiet = await a.spawn({
-      file: '/bin/sh',
-      args: [],
-      cwd: dir,
-      env: { PS1: '$ ' },
-      cols: 80,
-      rows: 24,
-      meta: { noLog: '1' },
-    });
-    const out = collect(a, () => quiet.id);
-    await a.attach(quiet.id);
-    await a.write(quiet.id, MARK_CMD);
-    await out.waitFor(MARK); // the live stream still works
-    await a.write(normal.id, MARK_CMD);
-    await expect
-      .poll(() => readdirSync(path.join(dir, 'logs')), { timeout: 5_000 })
-      .toContain(`${normal.id}.log`);
-    // The marked session is never written to the log directory.
-    expect(existsSync(path.join(dir, 'logs', `${quiet.id}.log`))).toBe(false);
+    const session = await spawnShell(a);
+    const out = collect(a, () => session.id);
+    await a.attach(session.id);
+    await a.write(session.id, MARK_CMD);
+    await out.waitFor(MARK);
+    await a.remove(session.id);
+    const files = readdirSync(dir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile());
+    expect(files.filter((f) => readFileSync(path.join(f.parentPath, f.name), 'utf8').includes(MARK))).toEqual(
+      [],
+    );
   });
 
   it('restores the screen from a snapshot after a client reconnects', async () => {

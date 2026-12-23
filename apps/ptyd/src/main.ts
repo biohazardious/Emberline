@@ -4,7 +4,6 @@
  *
  * Env:
  *   EMBERLINE_PTYD_SOCKET   socket path (default $XDG_RUNTIME_DIR/emberline/ptyd.sock or <tmp>/emberline/ptyd.sock)
- *   EMBERLINE_PTYD_LOG_DIR  directory for raw session logs (disabled when unset)
  *   EMBERLINE_PTYD_MODE     `runner` (default) or `ops`
  *   EMBERLINE_PTYD_DROP_TO  runner mode: the user sessions and commands run as (unset in the dev stack)
  *   EMBERLINE_PTYD_SERVICE_USERS  runner mode: comma-separated users a `spawn` or `exec` may name as `runAs`
@@ -31,7 +30,6 @@ if (!mode.success) {
 
 const server = new PtydServer({
   socketPath: process.env.EMBERLINE_PTYD_SOCKET ?? defaultSocketPath(),
-  logDir: process.env.EMBERLINE_PTYD_LOG_DIR || undefined,
   log,
   mode: mode.data,
   dropTo: process.env.EMBERLINE_PTYD_DROP_TO || undefined,

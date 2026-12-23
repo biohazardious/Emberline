@@ -1,5 +1,4 @@
-import { chownSync, createWriteStream, existsSync, renameSync, statSync, type WriteStream } from 'node:fs';
-import path from 'node:path';
+import { chownSync } from 'node:fs';
 import type { PtydParsedParams, ScreenSnapshot, SessionInfo } from '@emberline/protocol';
 import serializePkg from '@xterm/addon-serialize';
 import headlessPkg from '@xterm/headless';
@@ -38,9 +37,6 @@ const BASE_ENV_KEYS = [
 ];
 
 export interface SessionConfig {
-  /** Directory for raw output logs; logging is disabled when omitted. */
-  logDir?: string;
-  maxLogBytes?: number;
   /** Scrollback lines kept by the headless terminal. */
   scrollback?: number;
   /** Where ptyd's log lines go. */
@@ -55,7 +51,8 @@ export interface SessionListener {
 export const DEFAULT_SNAPSHOT_SCROLLBACK = 1000;
 
 /**
- * One PTY process plus a headless terminal mirroring its screen.
+ * One PTY process plus a headless terminal mirroring its screen. Its output is kept in memory only,
+ * for as long as the session exists: it can show a password, so it is never written to disk.
  *
  * Output is fanned out to listeners only after the headless terminal has parsed it, so a
  * snapshot taken at subscription time and the events that follow never overlap or leave gaps.
@@ -67,7 +64,6 @@ export class PtySession {
   private readonly term: HeadlessTerminal;
   private readonly serializer: Serializer;
   private readonly listeners = new Set<SessionListener>();
-  private readonly log?: RotatingLog;
   private readonly spawnParams: PtydParsedParams<'spawn'>;
   private status: SessionInfo['status'] = 'running';
   private exitCode: number | null = null;
@@ -90,13 +86,6 @@ export class PtySession {
     // The addon is typed against @xterm/xterm but works with the headless terminal.
     this.term.loadAddon(this.serializer as unknown as Parameters<HeadlessTerminal['loadAddon']>[0]);
 
-    if (config.logDir) {
-      this.log = new RotatingLog(
-        path.join(config.logDir, `${id}.log`),
-        config.maxLogBytes ?? 8 * 1024 * 1024,
-      );
-    }
-
     const command = wrapForUser(params.file, params.args, user, params.cwd, {
       ...(params.inheritEnv ? pickBaseEnv() : {}),
       ...params.env,
@@ -114,7 +103,6 @@ export class PtySession {
     if (user !== undefined) this.giveTerminalTo(user, config);
 
     this.proc.onData((data) => {
-      this.log?.write(data);
       if (this.disposed) return;
       this.term.write(data, () => {
         for (const listener of this.listeners) listener.onOutput(data);
@@ -226,7 +214,6 @@ export class PtySession {
     this.flushWaiters.clear();
     this.listeners.clear();
     this.term.dispose();
-    this.log?.close();
   }
 
   private serialize(scrollback: number): ScreenSnapshot {
@@ -245,44 +232,4 @@ export function pickBaseEnv(): Record<string, string> {
     if (value !== undefined) env[key] = value;
   }
   return env;
-}
-
-/** Append-only log with a single rotation (`<file>.1`) once it exceeds `maxBytes`. */
-class RotatingLog {
-  private stream: WriteStream;
-  private bytes: number;
-
-  constructor(
-    private readonly file: string,
-    private readonly maxBytes: number,
-  ) {
-    this.bytes = existsSync(file) ? statSync(file).size : 0;
-    this.stream = createWriteStream(file, { flags: 'a' });
-    this.stream.on('error', () => {
-      // Logging is best-effort and must never take a session down.
-    });
-  }
-
-  write(data: string): void {
-    const size = Buffer.byteLength(data);
-    if (this.bytes + size > this.maxBytes) this.rotate();
-    this.stream.write(data);
-    this.bytes += size;
-  }
-
-  close(): void {
-    this.stream.end();
-  }
-
-  private rotate(): void {
-    this.stream.end();
-    try {
-      renameSync(this.file, `${this.file}.1`);
-    } catch {
-      // Ignore: worst case we keep appending to the current file.
-    }
-    this.stream = createWriteStream(this.file, { flags: 'a' });
-    this.stream.on('error', () => {});
-    this.bytes = 0;
-  }
 }

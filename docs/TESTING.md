@@ -76,6 +76,7 @@ root and checks the mounts. Every check reports, so one run lists every broken g
 | SR-19 | No private SSH key in any volume the runner or ops mounts (read as root)                                   | host               |
 | SR-20 | Only core and ops mount `ops-socket`; ops mounts none of the runner's home, AI tools, logs or ptyd socket  | host               |
 | SR-21 | Compose accepts the preview limits core writes, and they reach every service                               | host               |
+| SR-22 | The runner keeps no terminal output on disk, and deleted what an older one kept                            | host               |
 
 ## Adding tests
 

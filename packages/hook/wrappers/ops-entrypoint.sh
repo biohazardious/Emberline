@@ -8,7 +8,7 @@
 # Only the image's own binaries, by path (see runner-entrypoint.sh).
 set -e
 
-unset EMBERLINE_PTYD_LOG_DIR EMBERLINE_PTYD_DROP_TO EMBERLINE_PTYD_SERVICE_USERS EMBERLINE_PTYD_REQUIRE_ISOLATION
+unset EMBERLINE_PTYD_DROP_TO EMBERLINE_PTYD_SERVICE_USERS EMBERLINE_PTYD_REQUIRE_ISOLATION
 export EMBERLINE_PTYD_MODE=ops EMBERLINE_PTYD_SOCKET=/run/emberline-ops/ptyd.sock
 PTYD=(/usr/local/bin/node /opt/emberline/ptyd/dist/main.js)
 

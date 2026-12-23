@@ -417,8 +417,8 @@ export function registerProjectRoutes(
         cwd: config.workspacesDir,
         env: cloneGitEnv(Boolean(branch)),
         inheritEnv: false,
-        // `noLog`: ptyd keeps no on-disk log of the clone, so a token a server echoes into the
-        // terminal is never stored where agents can read it. The live view stays raw, unstored.
+        // `noLog`: a runner of 0.16.0 or older, which logs terminals to disk, keeps no log of the clone,
+        // so a token a server echoes into the terminal is never stored. The live view stays raw, unstored.
         meta: { kind: 'clone', noLog: '1', projectId: id, title: `git clone · ${clone.name}` },
       });
       return session.id;

@@ -182,9 +182,8 @@ export class PtydServer {
   }
 
   async listen(): Promise<void> {
-    const { socketPath, logDir } = this.options;
+    const { socketPath } = this.options;
     await prepareSocketPath(socketPath);
-    if (logDir) await mkdir(logDir, { recursive: true, mode: 0o700 });
 
     const server = net.createServer((socket) => this.onConnection(socket));
     await new Promise<void>((resolve, reject) => {
@@ -284,10 +283,7 @@ export class PtydServer {
       if (this.sessions.has(id)) throw new PtydError('conflict', `session ${id} already exists`);
       const problem = cwdProblem(params.cwd);
       if (problem) throw new PtydError('bad_request', problem);
-      // `meta.noLog`: keep no on-disk log of this session (an import clone may show a token a server
-      // echoes). The live terminal still streams; nothing is written to the log directory.
-      const config = params.meta.noLog ? { ...this.options, logDir: undefined } : this.options;
-      const session = new PtySession(id, params, config, params.runAs ?? this.dropTo);
+      const session = new PtySession(id, params, this.options, params.runAs ?? this.dropTo);
       this.sessions.set(id, session);
       this.options.log?.(`spawned ${id} (pid ${session.info().pid}): ${params.file}`);
       return session.info();
