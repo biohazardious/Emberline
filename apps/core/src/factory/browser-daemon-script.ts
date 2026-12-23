@@ -639,8 +639,8 @@ async function sharedPages() {
 
 /**
  * The agent tab a following view shows. The tab at the agent's last navigation (\`agentUrl\`, hash
- * ignored) wins, of several there the one used last, unless an agent used another tab since; else the
- * newest tab, or the one whose page changed. Labelled tabs are projects'.
+ * ignored) wins, of several there the one used last; else the newest tab, or the one whose page changed.
+ * A tab that an agent used since then wins over these. Labelled tabs are projects'.
  * With \`holdNew\` (a project tab is being opened and not labelled yet) a tab not seen before is left
  * out and stays unseen, so it is judged once its label is known.
  */
@@ -660,13 +660,12 @@ function pickAgentTab(pages, labels, follow, agentUrl, holdNew) {
   const used = (p) => Math.max(follow.loaded.get(p.id) || 0, input(p));
   const latest = (list, at) => list.reduce((best, p) => (best && at(best) >= at(p) ? best : p), null);
   const there = agentUrl ? candidates.filter((p) => strip(p.url) === strip(agentUrl)) : [];
-  let hit = latest(there, used);
-  if (hit) {
-    const typedIn = latest(candidates, input);
-    if (input(typedIn) > used(hit)) hit = typedIn;
-  }
-  if (hit) follow.last = hit.id;
-  else for (const p of candidates) if (fresh(p) || follow.urls.get(p.id) !== strip(p.url)) follow.last = p.id;
+  // Of several that changed at once, the one used last; without a sign of use, the last of the list.
+  const changed = candidates.filter((p) => fresh(p) || follow.urls.get(p.id) !== strip(p.url)).reverse();
+  let shown = latest(there, used) || latest(changed, used) || candidates.find((p) => p.id === follow.last);
+  const typedIn = latest(candidates, input);
+  if (typedIn && input(typedIn) > (shown ? used(shown) : 0)) shown = typedIn;
+  if (shown) follow.last = shown.id;
   follow.seen = new Set(pages.filter((p) => !(holdNew && fresh(p))).map((p) => p.id));
   follow.urls = new Map(pages.map((p) => [p.id, strip(p.url)]));
   return candidates.find((p) => p.id === follow.last) || candidates[0] || null;

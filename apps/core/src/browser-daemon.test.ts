@@ -331,6 +331,22 @@ describe('browser daemon: which agent tab a following view shows (B-10, B-27)', 
     expect(shown([pages[0]!, { id: 'anna', url: 'http://h/orders/7' }])).toBe('ben');
   });
 
+  it('after a sign-in that led elsewhere, the page used last is shown too', () => {
+    const follow = fresh();
+    const pages = [
+      { id: 'ben', url: 'http://h/orders' },
+      { id: 'anna', url: 'http://h/orders' },
+    ];
+    const shown = (list = pages) => pickAgentTab(list, none, follow, 'http://h/login')?.id;
+    follow.loaded.set('anna', 1).set('ben', 2);
+    expect(shown()).toBe('ben');
+    follow.input.set('anna', 3);
+    expect(shown()).toBe('anna');
+    // A window that a click opened is newer than the click.
+    follow.loaded.set('popup', 4);
+    expect(shown([{ id: 'popup', url: 'http://h/print' }, ...pages])).toBe('popup');
+  });
+
   it("the tab at the agent's last navigation (hash ignored) wins over everything", () => {
     const follow = fresh();
     pickAgentTab([{ id: 'old', url: 'http://h/app#start' }], none, follow);
