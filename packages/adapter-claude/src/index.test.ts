@@ -490,9 +490,10 @@ describe('emberline completion tool', () => {
     );
   });
 
-  it('gives each run a page of its own in the shared browser', () => {
+  it("starts Emberline's browser tools without reports, which its hooks send", () => {
     expect(buildPlaywrightMcpConfig().mcpServers.playwright).toMatchObject({
-      args: expect.arrayContaining(['--cdp-endpoint', '--isolated']),
+      command: 'emberline-browser-mcp',
+      args: ['--no-report'],
     });
   });
 

@@ -159,19 +159,15 @@ export interface ClaudeMcpConfig {
 /**
  * Builds the `--mcp-config` payload wiring `@playwright/mcp` to the shared CDP Chromium
  * instance (`http://127.0.0.1:9222`) inside the runner so the user can watch and interact
- * with the agent's browser in real time from the Emberline Live Browser view. `--isolated` gives each
- * run a page and cookies of its own there: without it, runs at work at the same time drive one page and
- * share its sign-in. What it saves goes to a folder that is never committed.
+ * with the agent's browser in real time from the Emberline Live Browser view. It goes through
+ * `emberline-browser-mcp`, as for every agent; Claude Code's own hooks report the steps.
  */
-export function buildPlaywrightMcpConfig(
-  outputDir = './.emberline/browser',
-  cdpEndpoint = 'http://127.0.0.1:9222',
-): ClaudeMcpConfig {
+export function buildPlaywrightMcpConfig(): ClaudeMcpConfig {
   return {
     mcpServers: {
       playwright: {
-        command: 'playwright-mcp',
-        args: ['--cdp-endpoint', cdpEndpoint, '--isolated', '--output-dir', outputDir],
+        command: 'emberline-browser-mcp',
+        args: ['--no-report'],
       },
     },
   };

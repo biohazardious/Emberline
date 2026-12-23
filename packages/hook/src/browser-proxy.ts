@@ -1,8 +1,9 @@
 /**
  * What `emberline-browser-mcp` does with the messages between a CLI and `playwright-mcp`: it passes
- * them on unchanged and reports each tool call to core under Claude Code's name for it. So the live
+ * them on, unchanged but for where a page is saved (`savedAside`), and reports each tool call to core under Claude Code's name for it. So the live
  * browser and the run's page see every agent's steps alike, whatever its CLI prints about them.
  */
+import path from 'node:path';
 import type { ToolReporter } from './report.js';
 
 const PREFIX = 'mcp__playwright__';
@@ -27,6 +28,28 @@ function parse(line: string): Message | null {
 function told(args: unknown): Record<string, unknown> {
   if (!args || typeof args !== 'object') return {};
   return Object.fromEntries(Object.entries(args).filter(([key]) => TOLD.includes(key)));
+}
+
+/**
+ * A call that saves what it shows under a plain name (`login-page.yml`) saves it in `dir` instead.
+ * Playwright puts such a file among the project's own, so a check that changed nothing seems to have,
+ * and what the page showed, a typed password too, could be merged. A name with a folder is meant for
+ * the project and stays, and so does the script `browser_run_code` reads.
+ */
+export function savedAside(line: string, dir: string): string {
+  const message = parse(line);
+  if (message?.method !== 'tools/call') return line;
+  const { name, arguments: args } = message.params ?? {};
+  if (typeof name !== 'string' || name.startsWith('browser_run_code')) return line;
+  if (!args || typeof args !== 'object' || !('filename' in args)) return line;
+  const { filename } = args;
+  if (typeof filename !== 'string' || !filename) return line;
+  const plain = path.normalize(filename);
+  if (plain !== path.basename(plain) || plain === '.' || plain === '..') return line;
+  return JSON.stringify({
+    ...message,
+    params: { ...message.params, arguments: { ...args, filename: path.join(dir, plain) } },
+  });
 }
 
 export class BrowserCallWatch {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BrowserCallWatch } from './browser-proxy.js';
+import { BrowserCallWatch, savedAside } from './browser-proxy.js';
 import { findRunEnv, type ProcReader } from './run-env.js';
 
 describe('BrowserCallWatch', () => {
@@ -37,6 +37,29 @@ describe('BrowserCallWatch', () => {
     client({ id: 'a', method: 'tools/call', params: { name: 'browser_wait_for' } });
     client({ method: 'notifications/cancelled', params: { requestId: 'a' } });
     expect(reports).toHaveLength(2);
+  });
+});
+
+describe('savedAside', () => {
+  const call = (name: string, args: object) =>
+    JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name, arguments: args } });
+  const file = (name: string, filename: string) =>
+    (JSON.parse(savedAside(call(name, { filename, depth: 2 }), '/w/.emberline/browser')) as Call).params
+      .arguments;
+  type Call = { params: { arguments: { filename: string; depth: number } } };
+
+  it('saves a plain name out of the project', () => {
+    const aside = { filename: '/w/.emberline/browser/login.yml', depth: 2 };
+    expect(file('browser_snapshot', 'login.yml')).toEqual(aside);
+    expect(file('browser_take_screenshot', './login.yml')).toEqual(aside);
+  });
+
+  it('leaves a chosen folder, a script to read and every other message alone', () => {
+    for (const name of ['docs/login.png', '../login.png', '/tmp/login.png', '..', ''])
+      expect(file('browser_take_screenshot', name).filename).toBe(name);
+    expect(file('browser_run_code_unsafe', 'steps.js').filename).toBe('steps.js');
+    for (const line of ['not json', '{"id":1,"method":"tools/list"}', call('browser_snapshot', {})])
+      expect(savedAside(line, '/w')).toBe(line);
   });
 });
 

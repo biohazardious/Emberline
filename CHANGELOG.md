@@ -8,6 +8,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 - **Token limit**: Claude Code, Codex and OpenCode now pause between two steps, before the step that would pass the limit. Before, one long step could take a task far past it. Only a step much larger than the last one still goes over, or several subagents at once.
 
+### Fixed
+
+- A page or screenshot an agent saves from the browser under a plain name, such as `login-page.yml`, no longer lands among the project's files. A check that changed nothing could look as if it had, and what the page showed could be merged. This needs the new runner image.
+
 ## [0.16.0] - 2026-12-23
 
 ### Before you update
