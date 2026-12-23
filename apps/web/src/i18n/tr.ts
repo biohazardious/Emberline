@@ -3538,6 +3538,8 @@ const tr: Catalog = {
     'Planı başlatmak, bu projelerde hazır olan {count} görevi daha başlatır.',
   'Ask for changes': 'Değişiklik iste',
   'Add to the boards': 'Panolara ekle',
+  'Other ways to add the plan': 'Planı eklemenin diğer yolları',
+  'More for this plan': 'Bu plan için diğer seçenekler',
   'Add and start': 'Ekle ve başlat',
   'plan for the group is ready': 'grup planı hazır',
   'held: no plan': 'bekletildi: plan yok',

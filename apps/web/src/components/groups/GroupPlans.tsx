@@ -1,13 +1,16 @@
 import type { GroupPlan, GroupPlanTask, GroupTicket, Ticket } from '@emberline/protocol';
 import { useQueryClient } from '@tanstack/react-query';
+import { ChevronDown } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../../api';
 import { runPath, taskPath } from '../../projectPaths';
+import { projectHue } from '../../projectHue';
 import { toastInfo } from '../../toast';
 import { Markdown } from '../Markdown';
 import { personaMeta } from '../PersonaBadge';
 import { Disclosure } from '../ui/Disclosure';
+import { MoreMenu } from '../ui/MoreMenu';
 import { t } from '../../i18n';
 
 /** What a task needs first, by its number in the plan; a task left out hands on what it waited for. */
@@ -120,7 +123,9 @@ export function GroupPlanCard({
                   </span>
                 </label>
                 <p className="home-row-meta">
-                  <span>{projectName(task.projectId)}</span>
+                  <span className="project-name" data-hue={projectHue(task.projectId)}>
+                    {projectName(task.projectId)}
+                  </span>
                   <span>{personaMeta(task.persona).label}</span>
                   {!leftOut.has(task.id) && after.length > 0 && (
                     <span>{t('After task {numbers}', { numbers: after.join(', ') })}</span>
@@ -208,36 +213,48 @@ export function GroupPlanCard({
             <div className="group-plan-actions">
               <button
                 type="button"
-                className="btn btn-sm btn-ghost"
-                disabled={Boolean(busy)}
-                onClick={() => setDismissing(true)}
-              >
-                {t('Dismiss the plan')}
-              </button>
-              <button
-                type="button"
                 className="btn btn-sm"
                 disabled={Boolean(busy)}
                 onClick={() => setAsking(true)}
               >
                 {t('Ask for changes')}
               </button>
-              <button
-                type="button"
-                className="btn btn-sm"
-                disabled={Boolean(busy) || chosen.length === 0}
-                onClick={() => add(false)}
-              >
-                {busy === 'add' ? t('Adding…') : t('Add to the boards')}
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm btn-primary"
-                disabled={Boolean(busy) || chosen.length === 0}
-                onClick={() => add(true)}
-              >
-                {busy === 'start' ? t('Starting…') : t('Add and start')}
-              </button>
+              <span className="split-btn">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  disabled={Boolean(busy) || chosen.length === 0}
+                  onClick={() => add(true)}
+                >
+                  {busy === 'start' ? t('Starting…') : busy === 'add' ? t('Adding…') : t('Add and start')}
+                </button>
+                <MoreMenu
+                  compact
+                  icon={ChevronDown}
+                  ariaLabel={t('Other ways to add the plan')}
+                  items={[
+                    {
+                      id: 'plan-to-boards',
+                      label: t('Add to the boards'),
+                      disabled: Boolean(busy) || chosen.length === 0,
+                      onSelect: () => add(false),
+                    },
+                  ]}
+                />
+              </span>
+              <MoreMenu
+                compact
+                ariaLabel={t('More for this plan')}
+                items={[
+                  {
+                    id: 'plan-dismiss',
+                    label: t('Dismiss the plan'),
+                    danger: true,
+                    disabled: Boolean(busy),
+                    onSelect: () => setDismissing(true),
+                  },
+                ]}
+              />
             </div>
           </>
         )}

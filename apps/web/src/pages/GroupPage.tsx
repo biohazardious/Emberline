@@ -25,6 +25,7 @@ import { homeGroups } from '../homeGroups';
 import { useTicketNames } from '../hooks/ticketNames';
 import { useGroupPlans, useGroupTickets } from '../hooks/useProjectGroups';
 import { useNewTask } from '../newTask';
+import { projectHue } from '../projectHue';
 import { projectPath, taskPath } from '../projectPaths';
 import { projectRollup, rollupText } from '../projectRollup';
 import { useNow } from '../time';
@@ -113,22 +114,33 @@ export function GroupPage({
         }
         actions={
           <>
-            <button id="edit-group" type="button" className="btn btn-sm" onClick={() => setEditing(true)}>
-              {t('Edit group')}
-            </button>
             {members.length > 1 && (
               <button
                 id="plan-feature"
                 type="button"
-                className="btn btn-sm btn-primary"
+                // Ember is for what waits for an answer below, when anything does.
+                className={`btn btn-sm${asking.length + proposed.length > 0 ? '' : ' btn-primary'}`}
                 onClick={() => newTask({ groupId: group.id, onStarted: () => void plans.refresh() })}
               >
                 {t('Plan a feature')}
               </button>
             )}
+            <button id="edit-group" type="button" className="btn btn-sm" onClick={() => setEditing(true)}>
+              {t('Edit group')}
+            </button>
           </>
         }
       />
+      {proposed.map((plan) => (
+        <GroupPlanCard
+          // A new proposal starts with every task chosen.
+          key={`${plan.ticketId} ${JSON.stringify(plan.tasks)}`}
+          groupId={group.id}
+          plan={plan}
+          tickets={tickets}
+          projectName={name}
+        />
+      ))}
       {open.map(({ kind, runs: list }) => (
         <section key={kind} className="home-group" aria-labelledby={`group-${kind}`}>
           <h2 id={`group-${kind}`}>
@@ -150,16 +162,6 @@ export function GroupPage({
           </ul>
         </section>
       ))}
-      {proposed.map((plan) => (
-        <GroupPlanCard
-          // A new proposal starts with every task chosen.
-          key={`${plan.ticketId} ${JSON.stringify(plan.tasks)}`}
-          groupId={group.id}
-          plan={plan}
-          tickets={tickets}
-          projectName={name}
-        />
-      ))}
       {waits.length > 0 && (
         <section className="home-group" aria-labelledby="group-waits">
           <h2 id="group-waits">
@@ -175,7 +177,9 @@ export function GroupPage({
                   </Link>
                   <p className="home-row-meta">
                     <span>{task.key}</span>
-                    <span>{name(task.projectId)}</span>
+                    <span className="project-name" data-hue={projectHue(task.projectId)}>
+                      {name(task.projectId)}
+                    </span>
                     {blockers.map((b) => (
                       <span key={b.id}>
                         {t('Waits for {key} in {project}', { key: b.key, project: name(b.projectId) })}
