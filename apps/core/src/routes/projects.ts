@@ -179,7 +179,6 @@ import { DemoTokens, demoBasePath, UI_DEMO_TOKEN_TTL_MS } from '../demo-token.js
 import {
   contentDisposition,
   EDITOR_BODY_LIMIT,
-  INLINE_PDF_CSP,
   PROJECT_CREATE_BODY_LIMIT,
   UNTRUSTED_CONTENT_CSP,
   UPLOAD_BODY_LIMIT,
@@ -1536,12 +1535,11 @@ export function registerProjectRoutes(
       try {
         const raw = await readWorkspaceFileRaw(workspacePath, relPath);
         const disposition = request.query.inline === '1' ? 'inline' : 'attachment';
-        const inlinePdf = disposition === 'inline' && raw.contentType === 'application/pdf';
         return reply
           .header('content-type', raw.contentType)
           .header('content-length', String(raw.sizeBytes))
           .header('content-disposition', contentDisposition(disposition, raw.fileName))
-          .header('content-security-policy', inlinePdf ? INLINE_PDF_CSP : UNTRUSTED_CONTENT_CSP)
+          .header('content-security-policy', UNTRUSTED_CONTENT_CSP)
           .send(raw.buffer);
       } catch (err) {
         throw badRequest((err as Error).message);

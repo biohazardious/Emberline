@@ -171,15 +171,3 @@ function TablePreview({ path, content }: FilePreviewProps) {
     </div>
   );
 }
-
-/** A PDF in the browser's own reader, which keeps the file apart from the page around it. */
-export function PdfPreview({ projectId, targetId, path }: Omit<FilePreviewProps, 'content'>) {
-  return (
-    <iframe
-      className="code-stage-preview-frame"
-      referrerPolicy="no-referrer"
-      src={getFileDownloadUrl(projectId, targetId, path, true)}
-      title={t('Preview of {path}', { path })}
-    />
-  );
-}

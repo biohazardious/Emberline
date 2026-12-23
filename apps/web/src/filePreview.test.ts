@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CodeExplorerStage } from './components/codeExplorer/CodeExplorerStage';
 import { FilePreview } from './components/codeExplorer/FilePreview';
 import { cleanup, click, getButton, renderDom, waitFor } from './domRender';
 import {
@@ -14,6 +15,8 @@ import {
   textPreviewKind,
 } from './filePreview';
 
+vi.mock('./components/MonacoEditor', () => ({ MonacoEditor: () => null }));
+vi.mock('./monaco', () => ({ monacoTheme: () => 'vs' }));
 afterEach(cleanup);
 
 const show = async (path: string, content: string, onOpenFile = vi.fn()) => {
@@ -210,5 +213,49 @@ describe('the other previews', () => {
     await click(getButton('top', container));
     expect(heading.scrollIntoView).toHaveBeenCalled();
     expect(onOpenFile).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a PDF', () => {
+  const showBinary = async (path: string, pdfViewerEnabled: boolean) => {
+    Object.defineProperty(navigator, 'pdfViewerEnabled', { configurable: true, value: pdfViewerEnabled });
+    const tab = { path, content: '', savedContent: '', loading: false, binary: true, sizeBytes: 9 };
+    const { container } = await renderDom(
+      createElement(CodeExplorerStage, {
+        projectId: 'p1',
+        projectSlug: 'p1',
+        targetId: 'main',
+        tabs: [tab],
+        activePath: path,
+        activeTab: tab,
+        onSelectTab: vi.fn(),
+        onCloseTab: vi.fn(),
+        onOpenLinkedFile: vi.fn(),
+        onChangeActiveContent: vi.fn(),
+        saving: false,
+        onSaveActiveFile: vi.fn(),
+        onDeleteFile: vi.fn(),
+        themeMode: 'dark',
+        onAskAgent: vi.fn(),
+      }),
+    );
+    return container;
+  };
+
+  it('opens only in a tab of its own that cannot reach this one', async () => {
+    const container = await showBinary('docs/a.pdf', true);
+    expect(container.querySelector('iframe, embed, object')).toBeNull();
+    const links = container.querySelectorAll('a[target="_blank"]');
+    expect(links).toHaveLength(1);
+    expect(links[0]!.textContent?.trim()).toBe('Open in new tab');
+    expect(links[0]!.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(links[0]!.getAttribute('href')).toBe(
+      '/api/projects/p1/files/download?targetId=main&path=docs%2Fa.pdf&inline=1',
+    );
+  });
+
+  it('is only downloaded where the browser has no reader, like other binary files', async () => {
+    expect((await showBinary('a.pdf', false)).querySelector('a[target="_blank"]')).toBeNull();
+    expect((await showBinary('a.zip', true)).querySelector('a[target="_blank"]')).toBeNull();
   });
 });

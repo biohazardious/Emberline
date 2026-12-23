@@ -1,5 +1,5 @@
 import { isWorktreeYmlPath } from '@emberline/protocol';
-import { ArrowLeft, Download, Package, Save, Trash2, Undo2, X } from 'lucide-react';
+import { ArrowLeft, Download, ExternalLink, Package, Save, Trash2, Undo2, X } from 'lucide-react';
 import { type MouseEvent, useMemo, useState } from 'react';
 import { Link } from 'wouter';
 import { isPdf, textPreviewKind } from '../../filePreview';
@@ -16,7 +16,7 @@ import {
   getFileDownloadUrl,
   type OpenTab,
 } from './fileTypes';
-import { FilePreview, PdfPreview } from './FilePreview';
+import { FilePreview } from './FilePreview';
 import { t, tx } from '../../i18n';
 
 export function CodeExplorerStage({
@@ -212,13 +212,6 @@ export function CodeExplorerStage({
                 onRetry={onRetryActiveFile ? () => onRetryActiveFile(activeTab.path) : undefined}
               />
             </div>
-          ) : activeTab.binary && isPdf(activeTab.path) && navigator.pdfViewerEnabled ? (
-            <PdfPreview
-              key={`${targetId}:${activeTab.path}`}
-              projectId={projectId}
-              targetId={targetId}
-              path={activeTab.path}
-            />
           ) : activeTab.binary ? (
             <div className="code-stage-binary-wrap">
               <div className="panel code-stage-binary-card">
@@ -278,6 +271,17 @@ export function CodeExplorerStage({
                   >
                     <Download className="icon" aria-hidden /> {t('Download file')}
                   </a>
+                  {/* Never in a frame here: a link in a PDF would take the whole Emberline tab along. */}
+                  {isPdf(activeTab.path) && navigator.pdfViewerEnabled && (
+                    <a
+                      href={getFileDownloadUrl(projectId, targetId, activeTab.path, true)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn code-stage-download-link"
+                    >
+                      <ExternalLink className="icon" aria-hidden /> {t('Open in new tab')}
+                    </a>
+                  )}
                   {!isWorktreeYmlPath(activeTab.path) && (
                     <button
                       type="button"

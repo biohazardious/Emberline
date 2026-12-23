@@ -39,7 +39,7 @@ describe('project file download', () => {
 });
 
 describe('inline files', () => {
-  it('leaves only a PDF outside the sandbox, for the browser to read it', async () => {
+  it('are served in the sandbox, whatever their type', async () => {
     const dir = path.join(t.dir, 'p1');
     mkdirSync(dir, { recursive: true });
     t.db
@@ -56,11 +56,9 @@ describe('inline files', () => {
       expect(res.headers['x-content-type-options']).toBe('nosniff');
       return res.headers;
     };
-    const pdf = await get('a.pdf', true);
-    expect(pdf['content-type']).toBe('application/pdf');
-    expect(pdf['content-security-policy']).toBe("frame-ancestors 'self'");
+    expect((await get('a.pdf', true))['content-type']).toBe('application/pdf');
     expect((await get('a.pdf', false))['content-security-policy']).toMatch(/^sandbox /);
-    for (const name of ['a.html', 'a.svg', 'a.pdf.html', 'a.bin'])
+    for (const name of ['a.pdf', 'a.html', 'a.svg', 'a.pdf.html', 'a.bin'])
       expect((await get(name, true))['content-security-policy'], name).toMatch(/^sandbox /);
   });
 });
