@@ -1372,6 +1372,7 @@ const tr: Catalog = {
   'Add to board': 'Panoya ekle',
   'Add {title} to the board': '{title} görevini panoya ekle',
   'Add to plan and board': 'Plana ve panoya ekle',
+  'Add {title} to the plan and the board': '{title} fikrini plana ve panoya ekle',
   Reopen: 'Yeniden aç',
   'Remove from the plan': 'Plandan kaldır',
   Models: 'Modeller',

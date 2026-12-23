@@ -243,6 +243,11 @@ a.plan-item-title:hover {
     padding-left: 28px;
   }
 
+  /* An idea has no ring to line up with. */
+  .plan-ideas .plan-item-side {
+    padding-left: 0;
+  }
+
   /* Its own line, so the buttons and the menu stay on one. */
   .plan-item-off {
     flex-basis: 100%;

@@ -117,16 +117,19 @@ function Idea({
         >
           {t('Add to plan')}
         </button>
+        <button
+          type="button"
+          className="btn btn-sm"
+          disabled={busy}
+          aria-label={t('Add {title} to the plan and the board', { title: idea.title })}
+          onClick={() => void plan.addIdeaToBoard(idea.id)}
+        >
+          {t('Add to plan and board')}
+        </button>
         <MoreMenu
           compact
           ariaLabel={t('More for {title}', { title: idea.title })}
           items={[
-            {
-              id: `idea-board-${idea.id}`,
-              label: t('Add to plan and board'),
-              disabled: busy,
-              onSelect: () => void plan.addIdeaToBoard(idea.id),
-            },
             {
               id: `idea-start-${idea.id}`,
               label: t('Start now'),

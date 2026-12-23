@@ -387,7 +387,7 @@ describe('the Plan', () => {
       },
     });
     const container = await open();
-    await pick(container, 'More for Add offline leaderboard cache', 'Add to plan and board');
+    await click(labelled(container, 'Add Add offline leaderboard cache to the plan and the board'));
     expect(sent).toEqual([{ suggestionIds: ['s1'], autoStart: false }]);
   });
 });
