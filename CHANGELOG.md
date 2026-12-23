@@ -18,7 +18,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Fixed
 
-- Two visitors finishing the first setup at the same moment could both set the password; now only the first one does.
+- Two visitors finishing the first setup at the same moment could both set the password; now only the first one does. The others are taken to the sign-in page.
 - A QA check that found nothing to change was held as "Finished without changes".
 
 ## [0.14.0] - 2026-12-23

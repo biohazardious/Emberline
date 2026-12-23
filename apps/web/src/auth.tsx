@@ -53,6 +53,8 @@ export const useAuth = () => useContext(AuthContext);
 export function AuthGate({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>();
   const [error, setError] = useState<string>();
+  // Another visitor chose the password while this browser had the first-start page open.
+  const [setupTaken, setSetupTaken] = useState(false);
   // Probed once per mount, and only for a sign-in notice.
   const [storageBlocked] = useState(() => storageProbe());
 
@@ -97,9 +99,25 @@ export function AuthGate({ children }: { children: ReactNode }) {
     );
   }
   if (!state) return <div className="splash" aria-busy="true" />;
-  if (state.setupRequired) return <SetupForm onDone={refresh} />;
+  if (state.setupRequired) {
+    const onTaken = () => {
+      setSetupTaken(true);
+      return refresh();
+    };
+    return <SetupForm onDone={refresh} onTaken={onTaken} />;
+  }
   const gate = authGateState(state, getSessionKey(), storageBlocked);
-  if (!gate.signedIn) return <LoginForm onDone={refresh} notice={gate.notice} />;
+  if (!gate.signedIn)
+    return (
+      <LoginForm
+        onDone={async () => {
+          await refresh();
+          setSetupTaken(false);
+        }}
+        notice={gate.notice}
+        setupTaken={setupTaken}
+      />
+    );
   return <AuthContext.Provider value={{ logout }}>{children}</AuthContext.Provider>;
 }
 
@@ -309,7 +327,14 @@ function CopyButton({ text, label }: { text: string; label: string }) {
   );
 }
 
-function SetupForm({ onDone }: { onDone: () => Promise<void> }) {
+function SetupForm({
+  onDone,
+  onTaken,
+}: {
+  onDone: () => Promise<void>;
+  /** The password was already chosen elsewhere: shows the sign-in page. */
+  onTaken: () => Promise<void>;
+}) {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [generated, setGenerated] = useState<string>();
@@ -334,6 +359,7 @@ function SetupForm({ onDone }: { onDone: () => Promise<void> }) {
       setSessionKey(issued.sessionKey);
       await onDone();
     } catch (e) {
+      if (e instanceof ApiRequestError && e.status === 409) return onTaken();
       setError(errorMessage(e));
       setBusy(false);
     }
@@ -411,7 +437,15 @@ function SetupForm({ onDone }: { onDone: () => Promise<void> }) {
   );
 }
 
-function LoginForm({ onDone, notice }: { onDone: () => Promise<void>; notice?: string }) {
+function LoginForm({
+  onDone,
+  notice,
+  setupTaken,
+}: {
+  onDone: () => Promise<void>;
+  notice?: string;
+  setupTaken: boolean;
+}) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -449,7 +483,12 @@ function LoginForm({ onDone, notice }: { onDone: () => Promise<void>; notice?: s
           autoComplete="current-password"
           autoFocus
         />
-        {notice && !error && (
+        {setupTaken && !error && (
+          <p className="auth-notice" role="status">
+            {t('The admin password was already set in another browser. Sign in with it.')}
+          </p>
+        )}
+        {notice && !setupTaken && !error && (
           <p className="auth-notice" role="status">
             {/* "signed out: …" from core; shown as a sentence. */}
             {t('{notice} Sign in again.', { notice: asSentence(tServer(notice)) })}
