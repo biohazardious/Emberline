@@ -70,13 +70,32 @@ Emberline gives AI agents a shell, your git credentials and your provider logins
 ### What it does not protect
 
 - **Test account passwords from agents.** A project's test accounts exist so that an agent can sign in to your app, so the agent of a check gets the password, and with a cloud model so does its provider. Save only logins made for testing. Emberline encrypts the passwords in its database, never sends them back to the browser and hides them in the activity it shows, but the agent's terminal holds them while it is open, and the CLI's own session log in the runner's home holds them for as long as that file exists, and activity from that log can show a password again once you changed it or deleted its account.
-- **Agents from each other.** All agents and terminals in the runner run as the same user. Any agent can read and change every workspace and every provider login in the runner's home directory. See [The shared runner](#the-shared-runner). Don't run agents on untrusted code next to projects you care about.
+- **Agents from each other, when one means harm.** Each session is kept inside its own project, which stops mistakes and an agent that wanders off. But all of them run as the same user, share the runner's home with every provider login in it, and share the Docker engine, so an agent that sets out to reach another project can. See [Kept inside the project](#kept-inside-the-project) and [The shared runner](#the-shared-runner). Don't run agents on untrusted code next to projects you care about.
 - **Secrets at rest, from someone with the key.** Secrets in the database, SSH private keys included, are encrypted with AES-256-GCM under `EMBERLINE_SECRETS_KEY` or `/data/secrets.key`, which sits in the same data volume unless you set the variable, so anyone with access to that volume or to the Docker host can still read them, and snapshots from before 0.5.0 hold them in plaintext.
 - **Traffic on the network.** Emberline does not terminate TLS. It listens on `127.0.0.1` by default. If you set `EMBERLINE_BIND=0.0.0.0` without a TLS reverse proxy or VPN, passwords and session cookies travel in plaintext on your network.
 - **Attached hardware.** With `compose.usb.yaml` enabled, every agent can read and flash the attached serial device.
 - **The host from the Docker engine.** The engine is on by default and is a privileged container; see [The Docker engine](#the-docker-engine). `EMBERLINE_DOCKER_ENGINE=0` turns it off.
 - **A project set to use only local models, from its agents' commands.** The switch makes sure that no agent, review, suggested answer or plan in that project uses a cloud model; when no local model is ready the work waits or fails, and never falls back to the cloud. It is not a network block: a command an agent runs can still reach the internet.
 - **What agents do with their access.** Agents can run arbitrary commands in the runner, reach the network and push branches with the credentials you gave them. Review their changes before merging.
+
+### Kept inside the project
+
+Every agent, project terminal, setup, build, check and preview command runs in a sandbox of the Linux kernel (Landlock) that ptyd puts on it before it starts, and that it and everything it starts can't take off. It is the same for every agent. In the workspaces folder such a session can:
+
+- change its own project's folder, `.git` included, and that project's worktrees;
+- read, but not change, the folders of the projects in its group that its agents are told about. A project that allows only local models is not among them for a project that also uses the cloud. The group's settings count at the moment the session starts: a change reaches the sessions started after it;
+- open nothing else: not another project's files, worktrees or git data, and not the list of projects.
+
+A session also can't read the environment or memory of processes outside its sandbox, such as another agent's provider key.
+
+What it does not stop:
+
+- **The Docker engine.** Every agent may use it, and the workspaces folder is mounted in it, so a container can mount another project's folder. `EMBERLINE_DOCKER_ENGINE=0` turns the engine off for all projects.
+- **Programs left for others.** Agents share the runner's home and the AI tools folder, because logins, settings and caches are there. An agent can change a shell start-up file, a CLI's settings or a CLI itself, and another project's session then runs that with its own access. We tried this, and it works.
+- **Small things.** The mode and dates of another project's files can be changed and their size read, by an agent that knows their path. Agents can also read each other's command lines and stop each other's processes.
+- **Terminals outside a project.** A terminal opened for all workspaces, the sign-in terminals and tool installs are not confined. An agent you start by hand in such a terminal is not either.
+
+It needs Landlock in the Docker host's kernel (Linux 6.2 or newer, with Landlock turned on, as most distributions and TrueNAS SCALE have it). Without it, sessions start all the same, not confined, and the app says "Agents are not kept inside their own project". It says "Update the runner image" while the runner is too old to do it. `/api/health/deep` shows it too (`runnerConfines`).
 
 ### The shared runner
 
@@ -90,8 +109,8 @@ Core starts nothing anywhere while the `ops` service is missing or does not answ
 
 A coding agent that wants to do harm can still:
 
-- **Change any project.** It can read and change every project's files, git config and history, not only its own worktree. That includes moving `main` in a project's repository directly: **Push main to origin** and **Keep pushed** then push what it put there, without the checks, the merge or a review, and a release on the Git page carries it along with what you approved. Branch protection at your forge is the control for what reaches it.
-- **Read other agents' processes.** Agents share one user, so an agent can read the command lines and environments of the other agents and terminals (their provider API keys), and with the host's ptrace setting at `0` trace them; see below.
+- **Change all of its own project, and others in a roundabout way.** It can change its project's files, git config and history, not only its own worktree, and other projects' by the ways named in [Kept inside the project](#kept-inside-the-project). That includes moving `main` in a project's repository directly: **Push main to origin** and **Keep pushed** then push what it put there, without the checks, the merge or a review, and a release on the Git page carries it along with what you approved. Branch protection at your forge is the control for what reaches it.
+- **Read other agents' processes.** Agents share one user, so an agent can read the command lines of the other agents and terminals. Their environments (their provider API keys) and memory are closed to a session kept inside its project; without that, an agent can read them, and with the host's ptrace setting at `0` trace them; see below.
 - **Open other sessions' terminal devices.** Every session's terminal (`/dev/pts/N`) belongs to `node`, so an agent can open another session's by name: read what is typed into it, racing that session's own program for the keystrokes (the provider Login terminal and your shells included), and write to its screen. It cannot reach the other end that ptyd holds, so it cannot read that session's output.
 - **Fake the shared browser.** It can start a browser of its own on `127.0.0.1:9222` before the daemon does, or drive the daemon's `/action` and `/state` as core does, so screenshots and the Live Browser can show what it wants.
 - **Change ssh keys.** It can read and replace the runner's `~/.ssh` keys and `known_hosts`, which only the agents' own git in their terminals uses. Emberline's own git does not: it runs in the `ops` container, without the runner's home, and reaches ssh servers through core with Emberline's keys and host key list.
@@ -109,13 +128,13 @@ What does hold:
 - **Terminal output is not written to disk.** ptyd keeps a terminal's output in memory only, for as long as the terminal exists. Up to 0.16.0 it also wrote it to the `runner-logs` volume; the runner deletes those files when it starts. The CLIs' own session logs are separate: they stay in the runner's home, where every agent can read them, because continuing a session needs them.
 - **Core refuses an older runner or ops.** A runner image older than core gets no agent, terminal or command from core until it is updated; every page then says "Security update required: update the runner image". An `ops` service on an older image counts as missing.
 
-`make e2e` checks these guarantees from an agent terminal and from the other containers; each one has a named test (SR-01 to SR-22, listed in [docs/TESTING.md](docs/TESTING.md#isolation-suite-securitymd-the-shared-runner)).
+`make e2e` checks these guarantees from an agent terminal and from the other containers; each one has a named test (SR-01 to SR-23, listed in [docs/TESTING.md](docs/TESTING.md#isolation-suite-securitymd-the-shared-runner)).
 
-Still shared: agents with each other (one user, one runner for every project), the projects' repositories, and the Docker engine.
+Still shared: one user, the runner's home and the AI tools for every project, and the Docker engine.
 
 ### The host's ptrace setting
 
-Linux's Yama setting `kernel.yama.ptrace_scope` decides which processes may trace (debug) another process of the same user. With `1`, the default on Ubuntu and many other distributions, a process may trace only its own children. With `0`, or on a kernel without Yama, any agent may attach to another agent or terminal and make it do anything. ptyd and Emberline's own commands are out of reach either way: ptyd runs as another user, and the commands in another container. Docker's default seccomp profile allows tracing, and tracing a process of the same user needs no capability, so the container does not stop it.
+Linux's Yama setting `kernel.yama.ptrace_scope` decides which processes may trace (debug) another process of the same user. With `1`, the default on Ubuntu and many other distributions, a process may trace only its own children. With `0`, or on a kernel without Yama, any agent that is not [kept inside its project](#kept-inside-the-project) may attach to another agent or terminal and make it do anything. ptyd and Emberline's own commands are out of reach either way: ptyd runs as another user, and the commands in another container. Docker's default seccomp profile allows tracing, and tracing a process of the same user needs no capability, so the container does not stop it.
 
 It is a setting of the Docker host's kernel, shared by every container. To check it, run on the Docker host:
 

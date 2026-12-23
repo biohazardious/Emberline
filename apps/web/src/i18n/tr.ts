@@ -661,8 +661,10 @@ const tr: Catalog = {
   'Emberline was updated. Reload this page to use the new version.':
     'Emberline güncellendi. Yeni sürümü kullanmak için bu sayfayı yenileyin.',
   'Open Docker': "Docker'ı aç",
-  'Runner update available: stopping a run during setup waits for its current command. <code>make up</code> when convenient (restarts agents).':
-    'Runner güncellemesi var: kurulum sırasında bir çalıştırmayı durdurmak, geçerli komutunun bitmesini bekler. Uygun olduğunuzda <code>make up</code> çalıştırın (ajanları yeniden başlatır).',
+  '<strong>Update the runner image.</strong> Until then nothing keeps an agent from changing the files of other projects. From source, run <code>make up</code>; with the published images, <code>docker compose pull && docker compose up -d</code>. This restarts the agents.':
+    '<strong>Runner imajını güncelleyin.</strong> O zamana kadar bir ajanın başka projelerin dosyalarını değiştirmesini hiçbir şey engellemez. Kaynaktan kurduysanız <code>make up</code>, yayımlanan imajlarla <code>docker compose pull && docker compose up -d</code> çalıştırın. Bu, ajanları yeniden başlatır.',
+  "<strong>Agents are not kept inside their own project.</strong> This machine's Linux kernel has no Landlock, or one that is too old, so nothing keeps an agent from changing the files of other projects. Everything else works. Landlock comes with Linux 6.2 and newer; it may have to be turned on with the <code>lsm=</code> kernel option.":
+    '<strong>Ajanlar kendi projeleriyle sınırlı değil.</strong> Bu makinenin Linux çekirdeğinde Landlock yok veya sürümü çok eski; bu yüzden bir ajanın başka projelerin dosyalarını değiştirmesini hiçbir şey engellemez. Diğer her şey çalışır. Landlock, Linux 6.2 ve sonrasında gelir; <code>lsm=</code> çekirdek seçeneğiyle açılması gerekebilir.',
   'Open settings': 'Ayarları aç',
   'Messages about Emberline': 'Emberline ile ilgili mesajlar',
   'Show only the first': 'Yalnızca ilkini göster',

@@ -77,12 +77,32 @@ describe('ops endpoints', () => {
     }
 
     it('a current runner is ok, with nothing to update', async () => {
-      expect(PTYD_PROTOCOL_VERSION).toBe(5);
+      expect(PTYD_PROTOCOL_VERSION).toBe(6);
       expect(PTYD_MIN_PROTOCOL_VERSION).toBe(5);
-      const { deep, system } = await withRunner(5);
+      const { deep, system } = await withRunner(6);
       expect(deep.statusCode).toBe(200);
       expect(deep.json().checks.runnerProtocol).toMatchObject({ ok: true });
       expect(system).toMatchObject({ runnerOutdated: false, runnerUpdateAvailable: false });
+      // The dev stack and the tests have no other user to start sessions as: no warning.
+      expect(system).toMatchObject({ runnerCannotConfine: false });
+      expect(deep.json().checks.runnerConfines).toMatchObject({ ok: true });
+    });
+
+    it('a protocol-5 runner works on, with an update to offer: it cannot keep agents inside their project', async () => {
+      const { deep, system } = await withRunner(5);
+      expect(deep.statusCode).toBe(200);
+      expect(system).toMatchObject({ runnerOutdated: false, runnerUpdateAvailable: true });
+    });
+
+    it('a runner on a kernel without Landlock is said in the app, and refused nothing', async () => {
+      t = await createTestApp({ requireSecuredRunner: true });
+      server = new PtydServer({ socketPath: t.config.ptydSocket });
+      await server.listen();
+      t.ptyd.start();
+      await t.ptyd.waitUntilConnected();
+      const system = async (cookie: string) =>
+        (await t!.app.inject({ url: '/api/system', headers: authHeaders(cookie) })).json();
+      expect(await system(await setupAndLogin(t.app))).toMatchObject({ runnerCannotConfine: true });
     });
 
     for (const version of [2, 3, 4])

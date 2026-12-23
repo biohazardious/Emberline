@@ -71,8 +71,17 @@ export class PtySession {
   private disposed = false;
   private readonly flushWaiters = new Set<{ reject: (error: Error) => void }>();
 
-  /** `user`: who the process runs as ({@link wrapForUser}); ptyd's own user when undefined. */
-  constructor(id: string, params: PtydParsedParams<'spawn'>, config: SessionConfig = {}, user?: string) {
+  /**
+   * `user`: who the process runs as ({@link wrapForUser}); ptyd's own user when undefined. `lock`:
+   * setpriv options that confine it (confineOptions); only with a `user`.
+   */
+  constructor(
+    id: string,
+    params: PtydParsedParams<'spawn'>,
+    config: SessionConfig = {},
+    user?: string,
+    lock?: string[],
+  ) {
     this.id = id;
     this.spawnParams = params;
 
@@ -86,12 +95,13 @@ export class PtySession {
     // The addon is typed against @xterm/xterm but works with the headless terminal.
     this.term.loadAddon(this.serializer as unknown as Parameters<HeadlessTerminal['loadAddon']>[0]);
 
-    const command = wrapForUser(params.file, params.args, user, params.cwd, {
+    const env = {
       ...(params.inheritEnv ? pickBaseEnv() : {}),
       ...params.env,
       TERM: 'xterm-256color',
       COLORTERM: 'truecolor',
-    });
+    };
+    const command = wrapForUser(params.file, params.args, user, params.cwd, env, lock);
     this.proc = nodePty.spawn(command.file, command.args, {
       name: 'xterm-256color',
       cols: params.cols,

@@ -50,6 +50,7 @@ const system = {
   runnerOutdated: false,
   runnerUpdateAvailable: false,
   runnerNotSecured: false,
+  runnerCannotConfine: false,
   runnerProblem: null,
   opsMissing: false,
   sshKeyMissing: [],

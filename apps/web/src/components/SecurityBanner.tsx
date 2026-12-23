@@ -104,6 +104,24 @@ export function OpsMissingBanner({ missing }: { missing: boolean | undefined }) 
   );
 }
 
+/**
+ * Shown while the runner cannot keep agents inside their project (`runnerCannotConfine`): the kernel
+ * of its host has no Landlock. Nothing is refused.
+ */
+export function RunnerCannotConfineBanner({ cannot }: { cannot: boolean | undefined }) {
+  if (!cannot) return null;
+  return (
+    <div className="banner banner-warn" role="status">
+      <span>
+        {tx(
+          "<strong>Agents are not kept inside their own project.</strong> This machine's Linux kernel has no Landlock, or one that is too old, so nothing keeps an agent from changing the files of other projects. Everything else works. Landlock comes with Linux 6.2 and newer; it may have to be turned on with the <code>lsm=</code> kernel option.",
+          { strong: <strong />, code: <code /> },
+        )}
+      </span>
+    </div>
+  );
+}
+
 /** Shown while core has not reached the runner for longer than a restart takes (`runnerProblem`). */
 export function RunnerNotAnsweringBanner({ problem }: { problem: string | null | undefined }) {
   if (problem !== 'not_answering') return null;

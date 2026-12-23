@@ -144,7 +144,7 @@ describe('modes and isolation', () => {
     });
     // Runner is the default mode.
     expect(await (await connect()).hello()).toMatchObject({ mode: 'runner', secured: false });
-    expect(PTYD_PROTOCOL_VERSION).toBe(5);
+    expect(PTYD_PROTOCOL_VERSION).toBe(6);
   });
 
   it("a runner's socket is for its directory's group too (core); an ops ptyd's only for its user", async () => {
@@ -596,6 +596,7 @@ describe("the host's Yama ptrace setting", () => {
       const client = await PtydClient.connect(path.join(dir, `yama-${scope}.sock`));
       expect(await client.hello()).toEqual({
         protocolVersion: PTYD_PROTOCOL_VERSION,
+        confines: false,
         ptraceScope: scope,
         mode: 'runner',
         secured: false,
@@ -820,6 +821,7 @@ describe('ptyd', () => {
     });
     expect(await client.hello()).toEqual({
       protocolVersion: PTYD_PROTOCOL_VERSION,
+      confines: false,
       ptraceScope: readPtraceScope(),
       mode: 'runner',
       secured: false,

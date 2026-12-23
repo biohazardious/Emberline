@@ -8,6 +8,7 @@ import { toastError } from '../toast';
 import {
   OpsMissingBanner,
   PlainHttpBanner,
+  RunnerCannotConfineBanner,
   RunnerNotAnsweringBanner,
   RunnerNotSecuredBanner,
   RunnerSecurityUpdateBanner,
@@ -62,6 +63,7 @@ export function systemMessages(
         </button>
       </div>,
     );
+    add('runner-cannot-confine', system.runnerCannotConfine, <RunnerCannotConfineBanner cannot />);
     add(
       'docker',
       dockerDown(system.docker),
@@ -82,8 +84,8 @@ export function systemMessages(
       <div className="banner banner-info" role="status">
         <span>
           {tx(
-            'Runner update available: stopping a run during setup waits for its current command. <code>make up</code> when convenient (restarts agents).',
-            { code: <code /> },
+            '<strong>Update the runner image.</strong> Until then nothing keeps an agent from changing the files of other projects. From source, run <code>make up</code>; with the published images, <code>docker compose pull && docker compose up -d</code>. This restarts the agents.',
+            { strong: <strong />, code: <code /> },
           )}
         </span>
       </div>,

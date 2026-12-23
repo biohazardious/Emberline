@@ -13,12 +13,14 @@ export function runExec(
   onCancellable?: (cancel: (() => void) | null) => void,
   /** Who the command runs as ({@link wrapForUser}); ptyd's own user when undefined. */
   user?: string,
+  /** setpriv options that confine it (confineOptions); only with a `user`. */
+  lock?: string[],
 ): Promise<PtydResult<'exec'>> {
   const problem = cwdProblem(params.cwd);
   if (problem) return Promise.reject(new ExecCwdError(problem));
   return new Promise((resolve) => {
     const env = params.inheritEnv ? { ...baseEnv, ...params.env } : { ...params.env };
-    const command = wrapForUser(params.file, params.args, user, params.cwd, env);
+    const command = wrapForUser(params.file, params.args, user, params.cwd, env, lock);
     const child = spawn(command.file, command.args, {
       cwd: command.cwd,
       env: command.env,

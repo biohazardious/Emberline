@@ -19,6 +19,7 @@ const healthy = {
   runnerOutdated: false,
   runnerUpdateAvailable: false,
   runnerNotSecured: false,
+  runnerCannotConfine: false,
   runnerProblem: null,
   opsMissing: false,
   sshKeyMissing: [],
@@ -72,6 +73,10 @@ describe('systemMessages', () => {
         docker: { enabled: true, checked: true, available: false } as never,
       }),
     ).toEqual(['ops', 'runner', 'reload', 'docker', 'runner-update']);
+  });
+
+  it('says that agents are not kept inside their project where the kernel cannot do it', () => {
+    expect(ids({ runnerCannotConfine: true })).toEqual(['runner-cannot-confine']);
   });
 });
 

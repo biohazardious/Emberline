@@ -63,7 +63,8 @@ function isLoaderVariable(name: string): boolean {
  * agent's directory may be one only the agents' user can enter. The loader's variables
  * ({@link isLoaderVariable}) are kept from setpriv and env and set by env after the drop, so the
  * command still gets them. `file` must not contain `=` then (env would take it for a variable):
- * {@link droppableFile}.
+ * {@link droppableFile}. `lock`: options for a second setpriv, run as the user already, so that the
+ * folders its rules name are opened as that user and not as ptyd, which may not enter them.
  */
 export function wrapForUser(
   file: string,
@@ -71,6 +72,7 @@ export function wrapForUser(
   user: string | undefined,
   cwd: string,
   env: Record<string, string> = {},
+  lock: string[] = [],
 ): { file: string; args: string[]; cwd: string; env: Record<string, string> } {
   if (user === undefined) return { file, args, cwd, env };
   const [setpriv = SETPRIV, ...options] = dropArgs(user);
@@ -82,7 +84,16 @@ export function wrapForUser(
   }
   return {
     file: setpriv,
-    args: [...options, ENV, `--chdir=${cwd}`, '--', ...afterDrop, file, ...args],
+    args: [
+      ...options,
+      ...(lock.length > 0 ? [SETPRIV, ...lock, '--'] : []),
+      ENV,
+      `--chdir=${cwd}`,
+      '--',
+      ...afterDrop,
+      file,
+      ...args,
+    ],
     cwd: '/',
     env: kept,
   };

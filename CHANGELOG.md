@@ -6,10 +6,11 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Before you update
 
-- Get both images, core and runner: the new runner is what deletes the old terminal logs. They are gone for good once it starts.
+- Get both images, core and runner: the new runner is what deletes the old terminal logs and keeps agents inside their project. The logs are gone for good once it starts. The compose file and your `.env` stay as they are.
 
 ### Security
 
+- An agent can only open its own project in the workspaces folder, and read the projects of its group. Before, it was only told to. This holds for every agent and for the terminals, builds, checks and previews of a project. It stops mistakes, not an agent that sets out to get around it: the Docker engine and the runner's home are still shared, see [SECURITY.md](SECURITY.md#kept-inside-the-project). It needs Landlock in the kernel of the Docker host, and the app says so when it is missing.
 - The runner no longer writes the output of terminals to disk. Those logs were never deleted or used by anything, took up to 16 MB per terminal, and could hold a password that was shown there, such as a test account's. The ones already there are deleted when the new runner starts. Open terminals, a run's last screen and its activity work as before.
 
 ### Changed

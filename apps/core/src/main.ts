@@ -12,6 +12,7 @@ import { applyPendingRestore } from './backups/restore.js';
 import { loadConfig } from './config.js';
 import { DockerEngine } from './docker/engine.js';
 import { openDb } from './db/index.js';
+import { confineForProjects } from './project-confine.js';
 import { PtydBridge } from './ptyd-bridge.js';
 import { RunService } from './runs/service.js';
 import { exitOnSecretsKeyError, forgetLogLine, startSecrets } from './secrets/startup.js';
@@ -61,6 +62,7 @@ const ptyd = new PtydBridge(config.ptydSocket, {
   mode: 'runner',
   requireSecured: config.requireSecuredRunner,
   ops,
+  confineFor: confineForProjects(db, config.workspacesDir),
 });
 // git, builds and tests for workspaces run in the ops and runner containers, never here.
 setCommandExecutor(ptydCommandExecutor({ runner: ptyd, ops }));

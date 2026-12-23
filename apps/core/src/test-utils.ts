@@ -23,6 +23,7 @@ import type { FetchLike } from './forge/issues.js';
 import { ForgeService } from './forge/service.js';
 import { NoticeService } from './notices/service.js';
 import { PresenceRegistry } from './notifications/presence.js';
+import { confineForProjects } from './project-confine.js';
 import { PtydBridge } from './ptyd-bridge.js';
 import { KeepMainPushed } from './repository/keep-pushed.js';
 import { RepositoryService } from './repository/service.js';
@@ -120,7 +121,11 @@ export async function createTestApp(
   const ops = config.opsSocket
     ? new PtydBridge(config.opsSocket, { mode: 'ops', requireSecured: config.requireSecuredRunner })
     : null;
-  const ptyd = new PtydBridge(config.ptydSocket, { requireSecured: config.requireSecuredRunner, ops });
+  const ptyd = new PtydBridge(config.ptydSocket, {
+    requireSecured: config.requireSecuredRunner,
+    ops,
+    confineFor: confineForProjects(opened.db, config.workspacesDir),
+  });
   const runs = new RunService(opened.db, config, ptyd);
   // No periodic ticks in tests: event-driven kicks plus explicit tick() calls.
   const scheduler = new Scheduler(opened.db, runs, ptyd, config, {

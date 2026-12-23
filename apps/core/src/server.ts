@@ -430,6 +430,7 @@ export async function buildServer(
       (deps.ptyd.protocolVersion ?? 0) >= PTYD_MIN_PROTOCOL_VERSION &&
       (deps.ptyd.protocolVersion ?? 0) < PTYD_PROTOCOL_VERSION,
     runnerNotSecured: deps.ptyd.status === 'connected' && deps.ptyd.unsecured,
+    runnerCannotConfine: deps.ptyd.cannotConfine,
     runnerProblem: deps.ptyd.startProblem,
     opsMissing: opsShownMissing(deps),
     sshKeyMissing: sshKeyMissingProjects(deps.db),

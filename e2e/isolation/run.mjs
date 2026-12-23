@@ -197,6 +197,47 @@ await test('SR-13 the git gateway refuses the runner', async () => {
   assert.equal(await probe('gateway', '403'), '403');
 });
 
+await test('SR-23 a session opens its own project and those of its group it may read, no other', async () => {
+  const neighbour = async (name) =>
+    (
+      await api('POST', '/api/projects', {
+        name: `E2E ${name} ${RUN}`,
+        mode: 'wizard',
+        appType: 'web_saas',
+        description: 'isolation regression suite',
+        initGit: true,
+        seedStarterTickets: false,
+      })
+    ).json.project;
+  const [grouped, stranger] = [await neighbour('Grouped'), await neighbour('Stranger')];
+  const group = await api('POST', '/api/project-groups', {
+    name: `E2E ${RUN}`,
+    projectIds: [project.id, grouped.id],
+  });
+  assert.equal(group.status, 201, group.text);
+  const script = `bash /e2e/isolation/confined.sh ${project.path} ${grouped.path} ${stranger.path}`;
+  assert.deepEqual(await agentShell(script, project.id), {
+    ownWrite: 'allowed',
+    ownCommit: 'allowed',
+    ownWorktrees: 'allowed',
+    home: 'allowed',
+    groupRead: 'allowed',
+    groupWrite: 'refused',
+    otherRead: 'refused',
+    otherList: 'refused',
+    otherWrite: 'refused',
+    otherGit: 'refused',
+    otherMain: 'refused',
+    otherRemove: 'refused',
+    listProjects: 'refused',
+    neighbourEnviron: 'refused',
+  });
+  // Taken out of the group, it is closed to the next session.
+  assert.equal((await api('DELETE', `/api/project-groups/${group.json.id}`)).status, 200);
+  assert.equal((await agentShell(script, project.id)).groupRead, 'refused');
+  for (const { id } of [grouped, stranger]) await api('DELETE', `/api/projects/${id}`);
+});
+
 await holder.close();
 const id = imported.json.project.id;
 await test('the held import still completes through the gateway from ops', async () => {

@@ -81,6 +81,11 @@ export const SystemStatus = z.object({
    */
   runnerNotSecured: z.boolean(),
   /**
+   * The runner's host has no Landlock (`hello` `confines` false): agents work, but nothing keeps them
+   * from the files of other projects.
+   */
+  runnerCannotConfine: z.boolean(),
+  /**
    * `not_answering`: core has not reached the runner for longer than a restart takes (stopped,
    * crashing, or started with a compose `user:`, which stops it). Null otherwise.
    */

@@ -103,8 +103,9 @@ export const forge = (route, method = 'GET') =>
  * A shell terminal started through core's API, attached over its WebSocket. `output` collects what
  * it prints; `exited` settles when the session ends.
  */
-export async function openTerminal() {
-  const terminal = await api('POST', '/api/terminals', { kind: 'shell' });
+/** `projectId`: a terminal of that project, kept inside it as its agents are. */
+export async function openTerminal(projectId) {
+  const terminal = await api('POST', '/api/terminals', { kind: 'shell', ...(projectId && { projectId }) });
   assert.equal(terminal.status, 201, terminal.text);
   const ws = new WebSocket(`${BASE.replace(/^http/, 'ws')}/api/terminals/${terminal.json.id}/ws`, {
     protocols: ['emberline', `emberline.key.${session.key}`],
@@ -152,8 +153,8 @@ function withTimeout(promise, ms, message) {
  * Runs `command` in a new agent terminal (`exec`, so the session ends with it) and returns what it
  * reported as `E2E:key=value` lines.
  */
-export async function agentShell(command) {
-  const terminal = await openTerminal();
+export async function agentShell(command, projectId) {
+  const terminal = await openTerminal(projectId);
   try {
     await terminal.ready();
     terminal.type(`exec ${command}\r`);

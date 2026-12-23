@@ -149,6 +149,12 @@ function readable(db: Db, projectId: string): (other: string) => boolean {
   return (other) => local || !projectIsLocalOnly(db, other);
 }
 
+/** The other projects of its group whose folders an agent of `projectId` may read now. */
+export function readableProjects(db: Db, projectId: string): string[] {
+  const others = groupOf(db, projectId)?.projects.map((p) => p.projectId) ?? [];
+  return others.filter((id) => id !== projectId).filter(readable(db, projectId));
+}
+
 /** What the finished tasks of other projects handed over to the task that waited for them. */
 function handedOver(db: Db, projectId: string, dependsOn: readonly string[], max: number): string {
   if (dependsOn.length === 0) return '';

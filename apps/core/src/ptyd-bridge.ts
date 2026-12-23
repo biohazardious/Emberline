@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { PTYD_MIN_PROTOCOL_VERSION, type PtydMode } from '@emberline/protocol';
+import { type Confine, PTYD_MIN_PROTOCOL_VERSION, type PtydMode } from '@emberline/protocol';
 import { PtydClient } from '@emberline/ptyd/client';
 import {
   type HttpError,
@@ -44,6 +44,25 @@ function refusingStarts(client: PtydClient, refusal: () => HttpError): PtydClien
   });
 }
 
+/** What a process started in `cwd` is kept to; undefined: not confined. */
+export type ConfineFor = (cwd: string) => Confine | undefined;
+
+/**
+ * The client with every `spawn` and `exec` confined by the folder it starts in, so no caller has to
+ * think of it. A service user's process is core's own and is left alone.
+ */
+function confining(client: PtydClient, confineFor: ConfineFor): PtydClient {
+  const confined = <P extends { cwd: string; runAs?: string }>(params: P): P => {
+    const confine = params.runAs === undefined ? confineFor(params.cwd) : undefined;
+    return confine ? { ...params, confine } : params;
+  };
+  const spawn = client.spawn.bind(client);
+  const exec = client.exec.bind(client);
+  client.spawn = async (params) => spawn(confined(params));
+  client.exec = async (params) => exec(confined(params));
+  return client;
+}
+
 interface BridgeEvents {
   status: [status: PtydStatus];
 }
@@ -64,6 +83,8 @@ export interface PtydBridgeOptions {
    * ({@link PtydBridge.available} false), nothing starts in the runner either: core starts nothing anywhere.
    */
   ops?: PtydBridge | null;
+  /** The runner's bridge: which folders each process may open ({@link confining}). */
+  confineFor?: ConfineFor;
 }
 
 /**
@@ -86,6 +107,8 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
   readonly mode: PtydMode;
   private readonly requireSecured: boolean;
   private readonly ops: PtydBridge | null;
+  private readonly confineFor: ConfineFor | undefined;
+  private _confines: boolean | undefined;
   /** What the connected ptyd's `hello` says of itself (`secured`); undefined before it has said. */
   private _reportsSecured: boolean | undefined;
   /** The mode the socket last answered with when it was not {@link mode}; null once it answers right. */
@@ -95,12 +118,13 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
 
   constructor(
     private readonly socketPath: string,
-    { mode = 'runner', requireSecured = false, ops = null }: PtydBridgeOptions = {},
+    { mode = 'runner', requireSecured = false, ops = null, confineFor }: PtydBridgeOptions = {},
   ) {
     super();
     this.mode = mode;
     this.requireSecured = requireSecured;
     this.ops = ops;
+    this.confineFor = confineFor;
   }
 
   get status(): PtydStatus {
@@ -120,6 +144,19 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
   /** What the connected ptyd says of itself (`hello` `secured`); undefined when not connected or it does not say. */
   get secured(): boolean | undefined {
     return this.client ? this._reportsSecured : undefined;
+  }
+
+  /** What the connected runner says of confining sessions (`hello` `confines`); undefined when it does not. */
+  get confines(): boolean | undefined {
+    return this.client ? this._confines : undefined;
+  }
+
+  /**
+   * The runner can keep no session inside its project: the host's kernel has no Landlock (`hello`
+   * `confines`). A runner too old to say is one to update, and the dev stack's never can.
+   */
+  get cannotConfine(): boolean {
+    return this.client !== undefined && this.requireSecured && this._confines === false;
   }
 
   /**
@@ -299,7 +336,8 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
         this._protocolVersion = version;
         this._ptraceScope = hello?.ptraceScope;
         this._reportsSecured = hello?.secured;
-        this.client = client;
+        this._confines = hello?.confines;
+        this.client = this.confineFor ? confining(client, this.confineFor) : client;
         this.setStatus('connected');
         await new Promise<void>((resolve) => client.once('close', resolve));
       } catch {

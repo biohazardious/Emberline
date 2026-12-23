@@ -1,0 +1,72 @@
+/**
+ * Keeping a session inside its project. All agents run as one user, so file permissions cannot keep
+ * them apart; Landlock can. It is a sandbox of the Linux kernel that a process puts on itself without
+ * any privilege, that everything it starts inherits, and that nothing can take off again. `setpriv`
+ * puts it on right before the command starts.
+ *
+ * Landlock only knows what is allowed. So everything beside the workspaces folder is (the usual file
+ * permissions still decide there), and in it only the folders of the session's own project, plus
+ * those it may read. A session is also kept from the memory, environment and open files of processes
+ * outside its sandbox.
+ *
+ * What it does not cover (SECURITY.md, "Kept inside the project"): the mode, dates and size of a
+ * file, signals, the Docker engine, and programs one session leaves in the shared home for another.
+ */
+import { spawnSync } from 'node:child_process';
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
+import type { Confine } from '@emberline/protocol';
+import { wrapForUser } from './drop.js';
+
+const READ = 'execute,read-file,read-dir';
+/** Every right of `--landlock-access fs`: one left out would be refused in the project's own folder too. */
+const ALL = `${READ},write-file,remove-dir,remove-file,make-char,make-dir,make-reg,make-sock,make-fifo,make-block,make-sym,refer,truncate`;
+
+const rule = (rights: string, folder: string) => ['--landlock-rule', `path-beneath:${rights}:${folder}`];
+
+/**
+ * The folders beside `root` and beside each folder above it. Links are left out: what they point at is
+ * there itself. One that goes away before setpriv opens it would stop the session from starting; beside
+ * the runner's /workspaces are only the system's own folders, which stay.
+ */
+function foldersBeside(root: string): string[] {
+  const beside: string[] = [];
+  for (let below = path.resolve(root); below !== '/'; below = path.dirname(below)) {
+    const parent = path.dirname(below);
+    for (const entry of readdirSync(parent, { withFileTypes: true })) {
+      const folder = path.join(parent, entry.name);
+      if (entry.isDirectory() && folder !== below) beside.push(folder);
+    }
+  }
+  return beside;
+}
+
+/** setpriv's options that keep what it starts inside `confine`. */
+export function confineOptions({ root, write, read }: Confine): string[] {
+  return [
+    '--no-new-privs',
+    '--landlock-access',
+    'fs',
+    ...foldersBeside(root).flatMap((folder) => rule(ALL, folder)),
+    ...write.flatMap((folder) => rule(ALL, folder)),
+    ...read.flatMap((folder) => rule(READ, folder)),
+  ];
+}
+
+/**
+ * Whether a session of `user` can be confined here, tried for real: a command that may read only
+ * /usr must run, and must be refused another file every user can read. False without Landlock in the
+ * kernel, or with one too old for what {@link confineOptions} asks.
+ */
+export function probeConfine(user: string): boolean {
+  const { file, args, cwd, env } = wrapForUser(
+    '/usr/bin/sh',
+    ['-c', '/usr/bin/true && ! /usr/bin/cat /etc/passwd'],
+    user,
+    '/',
+    {},
+    ['--no-new-privs', '--landlock-access', 'fs', ...rule(ALL, '/usr')],
+  );
+  const run = spawnSync(file, args, { cwd, env, stdio: 'ignore', timeout: 10_000 });
+  return run.status === 0;
+}

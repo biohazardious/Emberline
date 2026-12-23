@@ -49,9 +49,10 @@ export type ScreenSnapshot = z.infer<typeof ScreenSnapshot>;
  * features the runner does not have yet, instead of failing with an unknown-method error.
  * 1: sessions only · 2: `exec` + `hello` · 3: `exec` with `execId` + `execCancel` · 4: `inheritEnv`
  * on `spawn` and `exec`, and `hello` reports `ptraceScope` · 5: `hello` reports `mode` and `secured`
- * instead of `lock`, `runAs` on `spawn` and `exec`.
+ * instead of `lock`, `runAs` on `spawn` and `exec` · 6: `confine` on `spawn` and `exec`, and `hello`
+ * reports `confines`.
  */
-export const PTYD_PROTOCOL_VERSION = 5;
+export const PTYD_PROTOCOL_VERSION = 6;
 /**
  * The oldest runner protocol core works with. A runner below it is refused, fail closed: core starts
  * no agent and runs no command in it, only reads `hello` and what already runs. Runners before 5 run
@@ -71,6 +72,20 @@ export type PtydMode = z.infer<typeof PtydMode>;
  * browser daemon's). Runner mode only, and only the users the runner names.
  */
 const RunAs = z.enum(['browser']);
+
+const AbsolutePath = z.string().startsWith('/');
+
+/**
+ * Keeps a process, and all it starts, to some folders of `root` (the workspaces folder): it may change
+ * what is in `write`, read what is in `read`, and open nothing else in `root`. The rest of the file
+ * system stays as it is. Every folder must exist.
+ */
+export const Confine = z.object({
+  root: AbsolutePath,
+  write: z.array(AbsolutePath),
+  read: z.array(AbsolutePath),
+});
+export type Confine = z.infer<typeof Confine>;
 
 /** Per stream; keeps a base64 stdout plus stderr inside one 16 MiB frame. */
 export const MAX_EXEC_OUTPUT_BYTES = 8 * 1024 * 1024;
@@ -94,6 +109,8 @@ export const ptydMethods = {
       meta: StringMap.default({}),
       /** Absent: the agents' user. */
       runAs: RunAs.optional(),
+      /** Runner mode only. Absent: not confined. */
+      confine: Confine.optional(),
     }),
     result: SessionInfo,
   },
@@ -117,6 +134,12 @@ export const ptydMethods = {
        * agents' user. Absent from a ptyd before protocol 5.
        */
       secured: z.boolean().optional(),
+      /**
+       * Runner mode: whether `confine` takes effect. False when the host's kernel has no Landlock, or
+       * one too old: such a process starts all the same, not confined. Absent from a ptyd before
+       * protocol 6, which ignores `confine`, and from an `ops` one.
+       */
+      confines: z.boolean().optional(),
     }),
   },
   list: { params: Empty, result: z.object({ sessions: z.array(SessionInfo) }) },
@@ -161,6 +184,8 @@ export const ptydMethods = {
       execId: z.string().min(1).max(128).optional(),
       /** Absent: the agents' user. */
       runAs: RunAs.optional(),
+      /** Runner mode only. Absent: not confined. */
+      confine: Confine.optional(),
     }),
     result: z.object({
       exitCode: z.number().int().nullable(),

@@ -5,6 +5,7 @@ import { chmod, mkdir, unlink } from 'node:fs/promises';
 import net from 'node:net';
 import path from 'node:path';
 import {
+  type Confine,
   type PtydErrorCode,
   type PtydEvent,
   type PtydMethod,
@@ -17,6 +18,7 @@ import {
   ptydMethods,
 } from '@emberline/protocol';
 import { z } from 'zod';
+import { confineOptions, probeConfine } from './confine.js';
 import { cwdProblem, droppableFile, lookupUid, wrapForUser } from './drop.js';
 import { encodeFrame, FrameDecoder } from './framing.js';
 import { ExecCwdError, runExec } from './exec.js';
@@ -47,6 +49,8 @@ export interface PtydServerOptions extends SessionConfig {
   passwdFile?: string;
   /** Whether a process can be started as `user` ({@link probeDrop}; tests replace it). */
   probeDrop?: (user: string) => boolean;
+  /** Whether a process can be confined ({@link probeConfine}; tests replace it). */
+  probeConfine?: (user: string) => boolean;
 }
 
 /**
@@ -120,6 +124,8 @@ export class PtydServer {
   private readonly dropTo: string | undefined;
   /** The probe's answer, asked once: whether a user can be dropped to does not change. */
   private dropWorks?: boolean;
+  /** Asked once too: the kernel stays the same for the container's life. */
+  private confineWorks?: boolean;
 
   constructor(private readonly options: PtydServerOptions) {
     this.ptraceScope = readPtraceScope(options.ptraceScopeFile);
@@ -164,6 +170,18 @@ export class PtydServer {
     return null;
   }
 
+  /** Whether `confine` takes effect: only for what runs as the agents' user, on a kernel that can. */
+  private get confines(): boolean {
+    if (this.dropTo === undefined) return false;
+    this.confineWorks ??= (this.options.probeConfine ?? probeConfine)(this.dropTo);
+    return this.confineWorks;
+  }
+
+  /** setpriv's options for a `spawn` or `exec` that asks to be confined, where that works. */
+  private lockFor({ confine }: { confine?: Confine }): string[] | undefined {
+    return confine && this.confines ? confineOptions(confine) : undefined;
+  }
+
   /**
    * Before a `spawn` or `exec`: refused in a runner that must be isolated and is not, or for a `runAs`
    * that is not one of the runner's service users.
@@ -206,6 +224,10 @@ export class PtydServer {
     if (problem)
       this.options.log?.(
         `not isolated from the agents: ${problem}${this.options.requireIsolation ? '; refusing to start sessions and commands' : ''}`,
+      );
+    if (this.dropTo !== undefined && !this.confines)
+      this.options.log?.(
+        'agents are not kept inside their own project: the kernel of this host has no Landlock, or one too old',
       );
   }
 
@@ -283,7 +305,13 @@ export class PtydServer {
       if (this.sessions.has(id)) throw new PtydError('conflict', `session ${id} already exists`);
       const problem = cwdProblem(params.cwd);
       if (problem) throw new PtydError('bad_request', problem);
-      const session = new PtySession(id, params, this.options, params.runAs ?? this.dropTo);
+      const session = new PtySession(
+        id,
+        params,
+        this.options,
+        params.runAs ?? this.dropTo,
+        this.lockFor(params),
+      );
       this.sessions.set(id, session);
       this.options.log?.(`spawned ${id} (pid ${session.info().pid}): ${params.file}`);
       return session.info();
@@ -293,6 +321,7 @@ export class PtydServer {
       ptraceScope: this.ptraceScope,
       mode: this.mode,
       secured: this.secured,
+      ...(this.mode === 'runner' ? { confines: this.confines } : {}),
     }),
     list: () => ({ sessions: [...this.sessions.values()].map((s) => s.info()) }),
     exec: async (_conn, params) => {
@@ -310,6 +339,7 @@ export class PtydServer {
             else this.execs.delete(execId);
           },
           params.runAs ?? this.dropTo,
+          this.lockFor(params),
         );
         this.options.log?.(
           `exec ${params.file} ${params.args.slice(0, 3).join(' ')} -> ${result.timedOut ? 'timeout' : (result.exitCode ?? result.signal)}`,

@@ -64,6 +64,20 @@ export const PTRACE_SCOPE_HINT =
  * Information only: ptyd and core's own commands share neither the agents' user nor their pid
  * namespace, so with 0 agents can trace each other, and nothing of Emberline's.
  */
+/** Whether agents are kept inside their project: information, since nothing is refused without it. */
+function confineCheck(connected: boolean, confines: boolean | undefined): CheckResult {
+  if (!connected) return { ok: true, detail: 'not connected' };
+  if (confines) return { ok: true, detail: 'agents are kept inside their own project (Landlock)' };
+  return {
+    ok: true,
+    detail: `agents are not kept inside their own project: ${
+      confines === undefined
+        ? 'an older runner image'
+        : "the host's kernel has no Landlock, or one too old, or this is the dev stack"
+    }`,
+  };
+}
+
 function ptraceCheck(connected: boolean, scope: number | null | undefined): CheckResult {
   if (!connected) return { ok: true, detail: 'not connected' };
   if (scope === undefined)
@@ -150,6 +164,7 @@ export function registerOpsRoutes(app: FastifyInstance, deps: CoreDeps, startedA
     };
     result.ops = opsCheck(deps);
     result.runnerPtrace = ptraceCheck(connected, deps.ptyd.ptraceScope);
+    result.runnerConfines = confineCheck(connected, deps.ptyd.confines);
     result.workspaces = await access(deps.config.workspacesDir, fsConstants.W_OK).then(
       () => ({ ok: true, detail: 'writable' }),
       (error: Error) => ({ ok: false, detail: error.message }),

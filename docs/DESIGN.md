@@ -81,6 +81,7 @@ flowchart LR
 - RPC over a Unix socket (length-prefixed JSON, validated with zod): `spawn`, `list`, `attach` (stream), `write`, `resize`, `snapshot`, `kill`.
 - Each session keeps an `@xterm/headless` instance as the source of truth for the screen; `snapshot` returns the serialized screen so a reconnecting client restores instantly.
 - A session's output is kept in memory only and goes with the session: it can show a password, so nothing of it is written to disk.
+- It keeps a process to the folders its caller names (`confine`), with Landlock through `setpriv`. Core names them in one place for every session and command (`project-confine.ts`, from the folder it starts in), so no caller has to think of it.
 - It knows nothing about tickets or agents: a generic, simple process host.
 
 ### 3.3 Agent adapters
