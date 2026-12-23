@@ -3525,6 +3525,23 @@ const tr: Catalog = {
   'pushed to the pull request': "pull request'e push edildi",
   'stopped sending pull request feedback': 'pull request geri bildirimi gönderme durduruldu',
   'pull request closed': 'pull request kapandı',
+  'Nothing could be selected there. Try another place, or reload the page.':
+    'Orada seçilecek bir şey bulunamadı. Başka bir yeri deneyin ya da sayfayı yenileyin.',
+  'Selecting an element needs a newer runner. Update the runner image, then try again.':
+    'Öğe seçmek için daha yeni bir runner gerekir. Runner imajını güncelleyip yeniden deneyin.',
+  'Select a part of the page and say what should change':
+    'Sayfanın bir bölümünü seçin ve neyin değişeceğini yazın',
+  'Select element': 'Öğe seç',
+  'Click the part of the page you want to change. The page itself is not clicked.':
+    'Sayfada değiştirmek istediğiniz yere tıklayın. Bu tıklama sayfaya gönderilmez.',
+  'Sent to the agent of this task.': 'Bu görevin ajanına gönderildi.',
+  'Selected: {name}': 'Seçilen: {name}',
+  'Select larger': 'Daha büyüğünü seç',
+  'What should change? For example: make this bigger': 'Ne değişsin? Örneğin: bunu büyüt',
+  "This task can't take a message now. Open it to see why, or start a new task.":
+    'Bu görev şu anda mesaj alamıyor. Nedenini görmek için görevi açın ya da yeni bir görev başlatın.',
+  'Send to this task': 'Bu göreve gönder',
+  'New task…': 'Yeni görev…',
 };
 
 export default tr;

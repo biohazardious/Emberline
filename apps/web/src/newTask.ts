@@ -1,10 +1,13 @@
 import type { AgentPersona, Run } from '@emberline/protocol';
 import { createContext, useContext } from 'react';
+import type { MaterialCandidate } from './components/wizard/materials';
 
 /** What a page fills in before it opens the New task box. */
 export interface TaskPreset {
   projectId?: string;
   text?: string;
+  /** Attached from the start; the person can take them out. */
+  files?: readonly MaterialCandidate[];
   persona?: AgentPersona;
   /** Told the started run instead of opening it: the page that asked shows the work itself. */
   onStarted?: (run: Run) => void;

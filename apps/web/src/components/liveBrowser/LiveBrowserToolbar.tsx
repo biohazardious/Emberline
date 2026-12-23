@@ -8,6 +8,7 @@ import {
   Maximize2,
   Minimize2,
   Monitor,
+  MousePointerClick,
   Pause,
   Play,
   RotateCw,
@@ -46,6 +47,9 @@ export interface LiveBrowserToolbarProps {
   onNewTab: () => void;
   onToggleLiveFollow: () => void;
   onTogglePlaytest: () => void;
+  /** Clicks on the picture select an element instead of clicking the page. */
+  pointing: boolean;
+  onTogglePointing: () => void;
   onOpenProjectDemo: () => void;
   onRunQaCheck: () => void;
   onRefreshSnapshot: () => void;
@@ -77,6 +81,8 @@ export function LiveBrowserToolbar({
   onNewTab,
   onToggleLiveFollow,
   onTogglePlaytest,
+  pointing,
+  onTogglePointing,
   onOpenProjectDemo,
   onRunQaCheck,
   onRefreshSnapshot,
@@ -289,6 +295,17 @@ export function LiveBrowserToolbar({
 
         <button type="submit" className="btn btn-sm btn-primary" disabled={acting}>
           {t('Go')}
+        </button>
+
+        <button
+          type="button"
+          className="btn btn-sm live-browser-point-toggle"
+          aria-pressed={pointing}
+          disabled={!snap?.imageDataUrl}
+          onClick={onTogglePointing}
+          title={t('Select a part of the page and say what should change')}
+        >
+          <MousePointerClick className="icon" aria-hidden /> {t('Select element')}
         </button>
 
         {snap?.playtestActive && (

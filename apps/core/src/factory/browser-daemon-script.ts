@@ -7,7 +7,7 @@
 import path from 'node:path';
 import { PLAYTEST_HELD_MESSAGE } from '@emberline/protocol';
 
-export const BROWSER_DAEMON_VERSION = '1.8.0';
+export const BROWSER_DAEMON_VERSION = '1.9.0';
 
 /** Where the runner image keeps the daemon's script and the hook (root's, 0644). */
 export const RUNNER_BROWSER_FILES_DIR = '/opt/emberline/browser';
@@ -123,7 +123,8 @@ try {
  *    the controls of the page it is on, or plays it with keys and clicks when the page is a game.
  * 4. Notes where a page was last clicked or typed into (`pointer`), so a view of an agent's tab shows
  *    what the agent does.
- * 5. Exposes `/health`, `/state` and `/action` over `/run/emberline/browser/browser.sock` (0666:
+ * 5. Describes the element a person points at (`inspect`), without clicking it.
+ * 6. Exposes `/health`, `/state` and `/action` over `/run/emberline/browser/browser.sock` (0666:
  *    core and the agents' tools; only `browser` can write its directory).
  */
 export const BROWSER_DAEMON_SCRIPT = `#!/usr/bin/env node
@@ -982,6 +983,139 @@ async function viewportOf(call) {
   return res.result.value;
 }
 
+/**
+ * Runs inside the page, in a world of its own: describes the element at a place of the picture, or the
+ * \`up\`th larger one around it. It clicks nothing and changes nothing. Null when nothing is there.
+ */
+function describeElement(px, py, up, labelOf) {
+  const ratio = window.devicePixelRatio || 1;
+  const x = Math.min(window.innerWidth - 1, Math.max(0, px / ratio));
+  const y = Math.min(window.innerHeight - 1, Math.max(0, py / ratio));
+  const line = (v, max) => String(v || '').replace(/\\s+/g, ' ').trim().slice(0, max);
+  const parentOf = (e) => e.parentElement || (e.getRootNode() instanceof ShadowRoot ? e.getRootNode().host : null);
+  /** The next element around it that is not just as large. */
+  const larger = (e) => {
+    const box = e.getBoundingClientRect();
+    let next = parentOf(e);
+    for (let i = 0; next && i < 200; i++) {
+      if (next === document.documentElement) return null;
+      const around = next.getBoundingClientRect();
+      if (Math.abs(around.width - box.width) > 1 || Math.abs(around.height - box.height) > 1) return next;
+      next = parentOf(next);
+    }
+    return null;
+  };
+
+  let el = document.elementFromPoint(x, y);
+  for (let i = 0; el && el.shadowRoot && i < 50; i++) {
+    const inner = el.shadowRoot.elementFromPoint(x, y);
+    if (!inner || inner === el) break;
+    el = inner;
+  }
+  if (!el) return null;
+  // A drawing's own shapes say nothing about it.
+  while (el.ownerSVGElement) el = el.ownerSVGElement;
+  let went = 0;
+  while (went < up) {
+    const next = larger(el);
+    if (!next) break;
+    el = next;
+    went++;
+  }
+
+  const root = el.getRootNode();
+  const only = (selector) => {
+    try {
+      return root.querySelectorAll(selector).length === 1;
+    } catch {
+      return false;
+    }
+  };
+  const parts = [];
+  for (let e = el; e && parts.length < 40; e = e.parentElement) {
+    const id = e.getAttribute('id');
+    const test = e.getAttribute('data-testid');
+    const named = [id && '#' + CSS.escape(id), test && '[data-testid="' + CSS.escape(test) + '"]'].find((s) => s && only(s));
+    if (named) {
+      parts.unshift(named);
+      break;
+    }
+    const same = e.parentElement ? [...e.parentElement.children].filter((c) => c.localName === e.localName) : [];
+    parts.unshift(CSS.escape(e.localName) + (same.length > 1 ? ':nth-of-type(' + (same.indexOf(e) + 1) + ')' : ''));
+    if (only(parts.join(' > '))) break;
+  }
+
+  const nameOf = (e) => {
+    const id = e.getAttribute('id');
+    return line(e.localName + (id ? '#' + id : '') + [...e.classList].slice(0, 4).map((c) => '.' + c).join(''), 120);
+  };
+  const inside = [];
+  for (let e = parentOf(el); e && e !== document.documentElement && inside.length < 6; e = parentOf(e)) inside.unshift(nameOf(e));
+
+  const copy = el.cloneNode(true);
+  for (const e of copy.querySelectorAll('script, style, noscript, template')) e.remove();
+  const comments = document.createTreeWalker(copy, NodeFilter.SHOW_COMMENT);
+  const drop = [];
+  while (comments.nextNode()) drop.push(comments.currentNode);
+  for (const node of drop) node.remove();
+  for (const e of [copy, ...copy.querySelectorAll('*')]) {
+    if (e.localName === 'svg') e.replaceChildren();
+    if (e.localName === 'input' && /^(password|hidden)$/i.test(e.getAttribute('type') || '')) e.removeAttribute('value');
+    for (const a of [...e.attributes]) if (a.value.length > 200) e.setAttribute(a.name, a.value.slice(0, 80) + '…');
+  }
+
+  const style = getComputedStyle(el);
+  const always = ['display', 'color', 'background-color', 'font-family', 'font-size', 'font-weight', 'line-height'];
+  const others = [
+    'position', 'margin', 'padding', 'border', 'border-radius', 'box-shadow', 'opacity', 'text-align', 'text-transform',
+    'letter-spacing', 'gap', 'flex-direction', 'flex-wrap', 'justify-content', 'align-items', 'grid-template-columns',
+    'overflow', 'z-index', 'transform',
+  ];
+  const plain = /^(|none|normal|auto|static|visible|0px|1|start|row|nowrap|0px none .*)$/;
+  const styles = [...always, ...others]
+    .map((name) => [name, line(style.getPropertyValue(name), 200)])
+    .filter(([name, value]) => always.includes(name) || !plain.test(value));
+
+  const box = el.getBoundingClientRect();
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  const part = (from, to, all) => [Math.max(0, from) / all, Math.max(0, Math.min(all, to) - Math.max(0, from)) / all];
+  const [left, wide] = part(box.left, box.right, width);
+  const [top, high] = part(box.top, box.bottom, height);
+  return {
+    tag: el.localName,
+    label: labelOf(el),
+    selector: parts.join(' > ').slice(0, 400),
+    inShadowRoot: root instanceof ShadowRoot,
+    inside,
+    text: line(el.innerText, 500),
+    html: copy.outerHTML.slice(0, 2000),
+    styles,
+    box: { x: left, y: top, width: wide, height: high },
+    width: Math.round(box.width),
+    height: Math.round(box.height),
+    viewport: { width, height },
+    url: location.href.slice(0, 500),
+    title: line(document.title, 150),
+    up: went,
+    canGoUp: Boolean(larger(el)),
+  };
+}
+
+/** Reads the page from outside its own scripts' reach, and for one second at most. */
+async function inspectAt(call, x, y, up) {
+  const { frameTree } = await call('Page.getFrameTree');
+  const world = await call('Page.createIsolatedWorld', { frameId: frameTree.frame.id, worldName: 'emberline-inspect' });
+  const args = [x, y, up].map((v) => Number(v) || 0).join(', ');
+  const res = await call('Runtime.evaluate', {
+    expression: '(' + describeElement + ')(' + args + ', ' + elementLabel + ')',
+    contextId: world.executionContextId,
+    returnByValue: true,
+    timeout: 1000,
+  });
+  return res.exceptionDetails ? null : (res.result.value ?? null);
+}
+
 /** Between two steps: long enough on a page to be followed by eye, short in a game. */
 const PLAYTEST_PAGE_MS = 1300;
 const PLAYTEST_GAME_MS = 80;
@@ -1265,6 +1399,7 @@ async function handleAction(body, q) {
   if (!tab) {
     // Nothing to start Auto-Interact on: the answer says why it did not start.
     if (action === 'start_playtest') return { ...(await captureState(q)), playtestNotStarted: 'no_tab' };
+    if (action === 'inspect') return { ...(await captureState(q)), picked: null };
     return captureState(q);
   }
 
@@ -1276,6 +1411,11 @@ async function handleAction(body, q) {
     if (ephemeral) return { ...(await captureState(q)), playtestNotStarted: 'agent_browser' };
     await startPlaytestLoop(tab, body.url || q.defaultUrl, q.projectId);
     return captureState(q);
+  }
+
+  if (action === 'inspect') {
+    const picked = await withCdpPage(tab, (call) => inspectAt(call, body.x, body.y, body.up)).catch(() => null);
+    return { ...(await captureState(q)), picked };
   }
 
   if (action === 'click' || action === 'type' || action === 'key') {

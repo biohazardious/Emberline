@@ -30,6 +30,7 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { badRequest } from '../errors.js';
 import type { QuestionService } from '../runs/question-service.js';
+import { sendWithFiles } from '../runs/prompt-files.js';
 import type { RecoveryService } from '../runs/recovery-service.js';
 import type { RunService } from '../runs/service.js';
 import type { TimelineService } from '../runs/timeline-service.js';
@@ -40,7 +41,7 @@ import { contentDisposition, UNTRUSTED_CONTENT_CSP } from '../security-headers.j
 /** Hook payloads can carry large tool inputs; core keeps only a summary. */
 const HOOK_BODY_LIMIT = 8 * 1024 * 1024;
 /** 25 MB of files as base64 (x4/3) plus the text and JSON overhead. */
-const ANSWER_BODY_LIMIT = 36 * 1024 * 1024;
+export const ANSWER_BODY_LIMIT = 36 * 1024 * 1024;
 /** The `preview` tool sends `{}` or `{"restart":true}`. */
 const PREVIEW_TOOL_BODY_LIMIT = 1024;
 
@@ -144,11 +145,18 @@ export function registerRunRoutes(
   });
 
   /** Sends a follow-up prompt into a live run (or resumes an ended session with that prompt). */
-  app.post<{ Params: { id: string } }>('/api/runs/:id/prompt', async (request): Promise<Run> => {
-    const { text } = TicketPromptBody.parse(request.body);
-    await tokenLimit.personContinues(request.params.id);
-    return runs.prompt(request.params.id, text);
-  });
+  app.post<{ Params: { id: string } }>(
+    '/api/runs/:id/prompt',
+    { bodyLimit: ANSWER_BODY_LIMIT },
+    async (request): Promise<Run> => {
+      const { text, attachments } = TicketPromptBody.parse(request.body);
+      const { id, worktreePath } = runs.getRun(request.params.id);
+      return sendWithFiles(worktreePath, text, attachments, async (message) => {
+        await tokenLimit.personContinues(id);
+        return runs.prompt(id, message);
+      });
+    },
+  );
 
   /** Per-run git diff summary against base branch (`branch`), `unstaged`, or `staged`. */
   app.get<{ Params: { id: string }; Querystring: { scope?: string } }>(

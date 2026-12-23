@@ -204,7 +204,7 @@ describe('browser daemon keys', () => {
   });
 
   it('the daemon version moved with the script', () => {
-    expect(BROWSER_DAEMON_VERSION).toBe('1.8.0');
+    expect(BROWSER_DAEMON_VERSION).toBe('1.9.0');
   });
 });
 

@@ -1,5 +1,6 @@
 /** API contracts: unified factory settings, theme, code explorer, checkpoints & browser (F7-F11). */
 import { z } from 'zod';
+import { BROWSER_PICK_UP_MAX, BrowserPickedElement } from './browser-pick.js';
 import { CommitIdentity, DEFAULT_COMMIT_IDENTITY } from './commit-identity.js';
 import { AgentPersona, Persona } from './personas.js';
 import { TerminalInfo } from './terminals.js';
@@ -450,6 +451,11 @@ export const BrowserViewportSnapshot = z.object({
     })
     .nullable()
     .optional(),
+  /**
+   * The answer to `inspect`: the element at that place, null when there is none. Absent from a daemon
+   * older than this action.
+   */
+  picked: BrowserPickedElement.nullable().optional(),
   imageDataUrl: z.string().nullable(),
   capturedAt: z.string(),
   message: z.string().nullable(),
@@ -480,12 +486,16 @@ export const BrowserActionBody = z.object({
     'start_playtest',
     'stop_playtest',
     'follow_agent',
+    // Describes the element at x and y without clicking it.
+    'inspect',
   ]),
   url: z.string().optional(),
   tabId: z.string().optional(),
-  /** A click's place, in pixels of the screenshot. */
+  /** A click's or an inspected element's place, in pixels of the screenshot. */
   x: z.number().optional(),
   y: z.number().optional(),
+  /** With `inspect`: this many larger elements around the one at that place. */
+  up: z.number().int().min(0).max(BROWSER_PICK_UP_MAX).optional(),
   button: z.enum(['left', 'right']).optional(),
   text: z.string().optional(),
   submit: z.boolean().optional(),

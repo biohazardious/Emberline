@@ -14,6 +14,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Db } from '../db/index.js';
 import { contentDisposition } from '../security-headers.js';
 import { ticketExportCsv, ticketExportFileName } from '../tickets/export.js';
+import { ANSWER_BODY_LIMIT } from './runs.js';
 import type { TicketService } from '../tickets/service.js';
 import type { TicketUsageService } from '../usage/ticket-usage.js';
 import { readTokenLimit, type TokenLimitService } from '../usage/token-limit.js';
@@ -131,11 +132,12 @@ export function registerTicketRoutes(
 
   app.post<{ Params: { id: string } }>(
     '/api/tickets/:id/prompt',
+    { bodyLimit: ANSWER_BODY_LIMIT },
     async (request): Promise<{ ticket: Ticket; run: Run }> => {
-      const { text } = TicketPromptBody.parse(request.body);
+      const { text, attachments } = TicketPromptBody.parse(request.body);
       tickets.contenders.refuseWhileOpen(request.params.id);
       await tokenLimit.personContinuesTask(request.params.id);
-      return tickets.prompt(request.params.id, text);
+      return tickets.prompt(request.params.id, text, attachments);
     },
   );
 }

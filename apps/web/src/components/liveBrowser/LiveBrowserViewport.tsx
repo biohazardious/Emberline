@@ -1,4 +1,4 @@
-import type { BrowserKeyPress, BrowserViewportSnapshot } from '@emberline/protocol';
+import type { BrowserKeyPress, BrowserPickedElement, BrowserViewportSnapshot } from '@emberline/protocol';
 import type { FormEvent, MouseEvent } from 'react';
 import { shownPointer } from '../../containerPreview';
 import { Disclosure } from '../ui/Disclosure';
@@ -8,6 +8,8 @@ import { t } from '../../i18n';
 
 export interface LiveBrowserViewportProps {
   snap: BrowserViewportSnapshot | null;
+  /** The part of the picture that is outlined as selected. */
+  selected: BrowserPickedElement['box'] | null;
   loading: boolean;
   acting: boolean;
   deviceSize: BrowserDeviceSize;
@@ -21,6 +23,7 @@ export interface LiveBrowserViewportProps {
 
 export function LiveBrowserViewport({
   snap,
+  selected,
   loading,
   acting,
   deviceSize,
@@ -38,7 +41,8 @@ export function LiveBrowserViewport({
         ? ' live-browser-frame-mobile'
         : '';
 
-  const pointer = shownPointer(snap);
+  const pointer = selected ? null : shownPointer(snap);
+  const pct = (part: number) => `${part * 100}%`;
 
   return (
     <div className="live-browser-stage-col">
@@ -56,6 +60,17 @@ export function LiveBrowserViewport({
                 <span className="live-browser-click-marker" />
                 <span className="live-browser-pointer-label">{pointer.text}</span>
               </span>
+            )}
+            {selected && (
+              <span
+                className="live-browser-selected"
+                style={{
+                  left: pct(selected.x),
+                  top: pct(selected.y),
+                  width: pct(selected.width),
+                  height: pct(selected.height),
+                }}
+              />
             )}
             {clickMarker && !pointer && (
               <span

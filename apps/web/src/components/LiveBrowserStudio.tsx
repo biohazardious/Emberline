@@ -31,6 +31,7 @@ import { useNewTask } from '../newTask';
 import { LiveBrowserSidePanel } from './liveBrowser/LiveBrowserSidePanel';
 import { type BrowserDeviceSize, LiveBrowserToolbar } from './liveBrowser/LiveBrowserToolbar';
 import { LiveBrowserViewport } from './liveBrowser/LiveBrowserViewport';
+import { type PointedElement, PointPanel } from './liveBrowser/PointPanel';
 import { QaCheckNote, useQaCheck } from './liveBrowser/QaCheckNote';
 import { previewApiPath } from './PreviewAndBuildView';
 import './liveBrowser/live-browser.css';
@@ -59,6 +60,11 @@ export function LiveBrowserStudio({
   const [typeInput, setTypeInput] = useState('');
   const [clickMarker, setClickMarker] = useState<{ xPct: number; yPct: number; id: number } | null>(null);
   const [banner, setBanner] = useState<LiveBanner>();
+  // Pointing at an element: a click on the picture then selects, and the picture stands still.
+  const [pointing, setPointing] = useState(false);
+  const [pointed, setPointed] = useState<PointedElement | null>(null);
+  /** Grows with every stop: an answer still on its way then selects nothing any more. */
+  const pointingStops = useRef(0);
   const systemPoll = useApi<SystemStatus>('/api/system', 5_000);
   const newTask = useNewTask();
 
@@ -114,6 +120,8 @@ export function LiveBrowserStudio({
 
   const sendAction = async (body: BrowserActionBody): Promise<BrowserViewportSnapshot | null> => {
     setActing(true);
+    // Anything else leads to another picture than the one the element was chosen on.
+    if (body.action !== 'inspect') setPointed(null);
     try {
       const res = await api<BrowserViewportSnapshot>(`/api/projects/${project.id}/browser-action`, 'POST', {
         ...body,
@@ -219,11 +227,36 @@ export function LiveBrowserStudio({
     if (res) setBanner(playtestStartBanner(res));
   };
 
+  const stopPointing = useCallback(() => {
+    pointingStops.current++;
+    setPointing(false);
+    setPointed(null);
+  }, []);
+  // Another target's app is another page.
+  useEffect(() => stopPointing, [targetId, stopPointing]);
+
+  const inspect = async (x: number, y: number, up = 0) => {
+    setBanner(undefined);
+    const stops = pointingStops.current;
+    const res = await sendAction({ action: 'inspect', x, y, up });
+    if (!res || stops !== pointingStops.current) return;
+    if (res.picked) setPointed({ element: res.picked, snap: res, x, y });
+    else
+      setBanner({
+        kind: 'err',
+        text:
+          res.picked === null
+            ? t('Nothing could be selected there. Try another place, or reload the page.')
+            : t('Selecting an element needs a newer runner. Update the runner image, then try again.'),
+      });
+  };
+
   const handleCanvasClick = async (e: MouseEvent<HTMLImageElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
     const at = { x: e.clientX - rect.left, y: e.clientY - rect.top };
     const { x, y } = screenshotPoint(at, rect, e.currentTarget);
+    if (pointing) return inspect(x, y);
     setClickMarker({
       xPct: (at.x / rect.width) * 100,
       yPct: (at.y / rect.height) * 100,
@@ -314,6 +347,8 @@ export function LiveBrowserStudio({
         onNewTab={() => void sendAction({ action: 'new_tab', url: 'about:blank' })}
         onToggleLiveFollow={() => setLiveFollow((v) => !v)}
         onTogglePlaytest={() => void handleTogglePlaytest()}
+        pointing={pointing}
+        onTogglePointing={() => (pointing ? stopPointing() : setPointing(true))}
         onOpenProjectDemo={() => void handleOpenProjectDemo()}
         onRunQaCheck={() => void handleRunQaBrowserCheck()}
         onRefreshSnapshot={() => void fetchSnapshot(false)}
@@ -358,13 +393,25 @@ export function LiveBrowserStudio({
         </div>
       )}
 
+      {pointing && (
+        <PointPanel
+          project={project}
+          targetId={targetId}
+          pointed={pointed}
+          acting={acting}
+          onLarger={() => pointed && void inspect(pointed.x, pointed.y, pointed.element.up + 1)}
+          onClose={stopPointing}
+        />
+      )}
+
       <div className={`browser-studio-grid${panelOpen ? ' browser-studio-grid-with-panel' : ''}`}>
         <LiveBrowserViewport
-          snap={snap}
+          snap={pointed?.snap ?? snap}
+          selected={pointed?.element.box ?? null}
           loading={loading}
           acting={acting}
           deviceSize={deviceSize}
-          clickMarker={clickMarker}
+          clickMarker={pointing ? null : clickMarker}
           typeInput={typeInput}
           onTypeInputChange={setTypeInput}
           onCanvasClick={(e) => void handleCanvasClick(e)}

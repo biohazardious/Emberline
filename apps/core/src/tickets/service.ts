@@ -23,6 +23,7 @@ import {
   type ForgeIssue,
   type ForgeProvider,
   type ProjectAutoStart,
+  type ProjectMaterial,
   type ProjectNotice,
   isBrowserCheck,
   normalizeTicketRef,
@@ -136,6 +137,7 @@ import {
   worktreeYmlGate,
 } from '../runs/gates.js';
 import { type MergeHeal, mergeRunBranch, mergeTarget } from '../runs/worktree.js';
+import { sendWithFiles } from '../runs/prompt-files.js';
 import { providerAdapter } from '../runs/providers.js';
 import { ROUTE_TAG, routingTag } from '../runs/route.js';
 import type { RunOrigin, RunService } from '../runs/service.js';
@@ -2937,25 +2939,32 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
 
   /**
    * Sends a follow-up prompt (Review -> In progress): typed into the live session, or, when the
-   * latest run's process has ended, delivered by resuming its Claude session.
+   * latest run's process has ended, delivered by resuming its Claude session. Files go to the
+   * worktree of the run that gets it.
    */
-  async prompt(id: string, text: string): Promise<{ ticket: Ticket; run: Run }> {
+  async prompt(
+    id: string,
+    message: string,
+    attachments: readonly ProjectMaterial[] = [],
+  ): Promise<{ ticket: Ticket; run: Run }> {
     const ticket = this.get(id);
     this.contenders.refuseWhileOpen(id);
     const active = this.runs.activeRunForTicket(id);
+    const send = (to: Run, deliver: (text: string) => Promise<Run>) =>
+      sendWithFiles(to.worktreePath, message, attachments, deliver);
     let run: Run;
     if (active && !active.endedAt && active.state !== 'queued') {
       // Typed into the live session, or a one-shot CLI that has exited is respawned with it.
-      run = await this.runs.prompt(active.id, text);
+      run = await send(active, (text) => this.runs.prompt(active.id, text));
     } else if (active?.state === 'queued') {
       throw conflict('the agent has not started yet; it is queued');
     } else if (active) {
       // Rate limited with its process gone: continue it now with this prompt.
-      run = await this.runs.resume(active.id, text);
+      run = await send(active, (text) => this.runs.resume(active.id, text));
     } else {
       const latest = this.runs.latestRunForTicket(id);
       if (!latest?.resumable) throw conflict('no agent session to continue for this ticket; start a new run');
-      run = await this.runs.resume(latest.id, text);
+      run = await send(latest, (text) => this.runs.resume(latest.id, text));
     }
     return { ticket: ticket.status === 'in_progress' ? ticket : this.moveToTop(id, 'in_progress'), run };
   }

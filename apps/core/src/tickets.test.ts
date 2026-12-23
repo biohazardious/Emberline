@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { coerceModelForProvider, type Run, type RunDetail, type Ticket } from '@emberline/protocol';
 import { PtydServer } from '@emberline/ptyd/server';
@@ -464,6 +464,42 @@ describe('tickets', () => {
     expect(promptRes.statusCode).toBe(200);
     expect((promptRes.json() as Run).lastEvent).toBe('prompt_sent');
     expect((await getTicket(ticket.id)).status).toBe('in_progress');
+  });
+
+  it('stores files sent with a message in the worktree and names them in it', async () => {
+    // An agent that stays: the usual stand-in exits at the first line of a message.
+    const agent = readFileSync(t.config.claudeCommand, 'utf8').replace('read line', 'exec cat');
+    writeFileSync(t.config.claudeCommand, agent);
+    const project = await createProject();
+    const ticket = await createTicket(project.id, { title: 'Files' });
+    const { run } = (await api('POST', `/api/tickets/${ticket.id}/start`, {})).json() as { run: Run };
+    const token = await waitFile(`token-${run.id}`);
+    const attachments = [
+      { name: '../../page-element.md', mimeType: 'text/markdown', dataBase64: btoa('the element') },
+    ];
+    const dir = path.join(run.worktreePath!, '.emberline/attachments/answers');
+    const stored = () => (existsSync(dir) ? readdirSync(dir) : []);
+
+    // Still starting: refused, and nothing is left behind.
+    const early = await api('POST', `/api/tickets/${ticket.id}/prompt`, { text: 'Bigger', attachments });
+    expect(early.statusCode).toBe(409);
+    expect(stored()).toEqual([]);
+
+    await hook(run.id, 'Stop', token);
+    const res = await api('POST', `/api/tickets/${ticket.id}/prompt`, { text: 'Bigger', attachments });
+    expect(res.statusCode, res.body).toBe(200);
+    const [file, ...more] = stored();
+    expect(more).toEqual([]);
+    expect(file).toMatch(/-1-page-element\.md$/);
+    expect(readFileSync(path.join(dir, file!), 'utf8')).toBe('the element');
+    const prompt = t.runs.get(run.id).events.findLast((e) => e.type === 'prompt_sent');
+    expect(prompt?.payload).toMatchObject({
+      text: `Bigger\n\nAttached files (in your worktree):\n- .emberline/attachments/answers/${file} (text/markdown, 11 bytes)`,
+    });
+
+    const fake = [{ name: 'a.png', mimeType: 'image/png', dataBase64: btoa('not a picture') }];
+    const refused = await api('POST', `/api/runs/${run.id}/prompt`, { text: 'Bigger', attachments: fake });
+    expect(refused.statusCode).toBe(400);
   });
 
   it('marks factory-dispatched runs unattended and nudges a stalled one once, across restarts (R5, R9)', async () => {

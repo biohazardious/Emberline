@@ -40,6 +40,7 @@ export * from './api/previews.js';
 export * from './api/events.js';
 export * from './api/project-status.js';
 export * from './api/orchestrator.js';
+export * from './api/browser-pick.js';
 export * from './api/factory-settings.js';
 export * from './api/usage.js';
 export * from './api/roadmap.js';

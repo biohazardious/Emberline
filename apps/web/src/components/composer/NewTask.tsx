@@ -51,7 +51,7 @@ export function NewTask({
   // A text another page prepared leaves the person's own draft alone.
   const drafted = preset.text === undefined;
   const [text, setTextState] = useState(() => preset.text ?? loadTaskDraft());
-  const [files, setFiles] = useState<WizardMaterial[]>([]);
+  const [files, setFiles] = useState<WizardMaterial[]>(() => addAnswerFiles([], preset.files ?? []).added);
   const [problems, setProblems] = useState<AnswerProblem[]>([]);
   const [choices, setChoices] = useState<TaskChoices>({
     agent: undefined,

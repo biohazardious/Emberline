@@ -1,7 +1,9 @@
 /** API contracts: tickets / board. */
 import { z } from 'zod';
+import { ANSWER_LIMITS } from './answers.js';
 import { ForgeProvider } from './forge.js';
 import { AgentPersona } from './personas.js';
+import { ProjectMaterialInput } from './project-materials.js';
 import { PermissionMode } from './projects.js';
 
 /**
@@ -131,5 +133,9 @@ export const StartTicketBody = z.object({
 export type StartTicketBody = z.input<typeof StartTicketBody>;
 
 /** Follow-up prompt typed into the ticket's live run. */
-export const TicketPromptBody = z.object({ text: z.string().trim().min(1).max(20_000) });
+export const TicketPromptBody = z.object({
+  text: z.string().trim().min(1).max(20_000),
+  /** Stored in the run's worktree; the message names them. */
+  attachments: z.array(ProjectMaterialInput).max(ANSWER_LIMITS.maxFiles).default([]),
+});
 export type TicketPromptBody = z.input<typeof TicketPromptBody>;

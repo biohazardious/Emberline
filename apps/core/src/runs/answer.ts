@@ -17,7 +17,7 @@ export function answerAttachmentPaths(names: string[], now: Date): string[] {
   );
 }
 
-function filesBlock(files: StoredAttachment[]): string {
+export function filesBlock(files: StoredAttachment[]): string {
   if (files.length === 0) return '';
   return [
     'Attached files (in your worktree):',

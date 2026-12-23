@@ -530,6 +530,47 @@ describe('ProjectBrowserTabs', () => {
     });
   });
 
+  it('passes a picked element on cut to size, and nothing that is not one', async () => {
+    const element = {
+      tag: 'button',
+      label: 'Save',
+      selector: '#save',
+      inShadowRoot: false,
+      inside: [],
+      text: 'x'.repeat(50_000),
+      html: '<button></button>',
+      styles: [],
+      box: { x: 0, y: 0, width: 1, height: 1 },
+      width: 1,
+      height: 1,
+      viewport: { width: 1280, height: 720 },
+      url: 'http://core:7420/',
+      title: '',
+      up: 0,
+      canGoUp: false,
+    };
+    const d = new FakeDaemon();
+    const tabs = new ProjectBrowserTabs(async () => d);
+    await tabs.state('A', opts(null));
+    const answer = async (picked: unknown) => {
+      const real = d.action.bind(d);
+      d.action = async (body, q) => ({ ...(await real(body, q)), picked }) as RunnerBrowserSnapshot;
+      const snap = await tabs.action('A', { action: 'inspect', x: 1, y: 1 }, opts(null));
+      d.action = real;
+      return snap;
+    };
+    expect((await answer(element))?.picked).toMatchObject({ label: 'Save', text: 'x'.repeat(500) });
+    expect((await answer({ label: 'Save' }))?.picked).toBeNull();
+    expect((await answer(null))?.picked).toBeNull();
+    // A runner that does not know the action says nothing of it.
+    expect(await tabs.action('A', { action: 'inspect', x: 1, y: 1 }, opts(null))).not.toHaveProperty(
+      'picked',
+    );
+    // On a tab that was gone nothing was inspected, whatever page is shown instead.
+    d.pages = d.pages.filter((p) => p.projectId === null);
+    expect((await answer(null))?.picked).toBeNull();
+  });
+
   it('null while the runner browser is unavailable; a failing state call is null too', async () => {
     expect(await new ProjectBrowserTabs(async () => null).state('A', opts(null))).toBeNull();
     const broken = new FakeDaemon();

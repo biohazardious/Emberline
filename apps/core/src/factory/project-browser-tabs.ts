@@ -1,4 +1,8 @@
-import type { BrowserActionBody, BrowserViewportSnapshot } from '@emberline/protocol';
+import {
+  type BrowserActionBody,
+  BrowserPickedElement,
+  type BrowserViewportSnapshot,
+} from '@emberline/protocol';
 import { KeyedMutex } from '../keyed-mutex.js';
 import type { RunnerBrowserDaemon, RunnerBrowserQuery, RunnerBrowserSnapshot } from './browser-daemon.js';
 
@@ -196,7 +200,11 @@ export class ProjectBrowserTabs {
     this.selected.delete(projectId);
     // A start that found no tab says so in the answer, also once the tab is back: the project's tab
     // was only not shown when it is found again, else it was not open.
-    const reason = snap.playtestNotStarted ? { playtestNotStarted: snap.playtestNotStarted } : {};
+    const reason = {
+      ...(snap.playtestNotStarted ? { playtestNotStarted: snap.playtestNotStarted } : {}),
+      // Nothing was inspected on the gone page.
+      ...('picked' in snap ? { picked: null } : {}),
+    };
     const own = snap.tabs?.find((t) => t.projectId === projectId);
     if (own) {
       const again = await d.state(query(projectId, own.id, opts));
@@ -250,9 +258,11 @@ function projectView(
   snap: RunnerBrowserSnapshot,
   canFollow: boolean,
 ): BrowserViewportSnapshot {
-  const { tabs, tabMissing: _gone, ...rest } = snap;
+  const { tabs, tabMissing: _gone, picked, ...rest } = snap;
   return {
     ...rest,
+    // The runner's words: cut to size here, and dropped when they are not what was asked for.
+    ...(picked === undefined ? {} : { picked: BrowserPickedElement.nullable().catch(null).parse(picked) }),
     tabs: (tabs ?? []).filter((t) => t.projectId === projectId).map(({ projectId: _p, ...t }) => t),
     ...(canFollow ? { canFollow: true } : {}),
   };

@@ -246,6 +246,51 @@
   pointer-events: none;
 }
 
+/* A dark line on both sides of the bright one keeps it visible on any page. */
+.live-browser-selected {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--ember-2);
+  outline: 1px solid var(--bg);
+  box-shadow: inset 0 0 0 1px var(--bg);
+  pointer-events: none;
+}
+
+.live-browser-point-toggle[aria-pressed='true'] {
+  border-color: var(--ember-1);
+  background: color-mix(in srgb, var(--ember-1) 18%, var(--surface));
+}
+
+.browser-point {
+  background: var(--surface);
+}
+
+.browser-point-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.browser-point-head,
+.browser-point-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.browser-point-actions {
+  flex-wrap: wrap;
+}
+
+.browser-point-name {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .live-browser-pointer {
   position: absolute;
   pointer-events: none;
