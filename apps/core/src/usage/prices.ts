@@ -17,6 +17,8 @@ interface Rates {
 interface Price extends Rates {
   /** The rates of a request whose whole prompt is longer than `tokens`. */
   over?: { tokens: number; rates: Rates };
+  /** What the provider announced to charge from a day on (UTC): it holds for the turns since then. */
+  from?: { at: number; price: Rates };
 }
 
 const claude = (input: number, output: number, cacheRead: number): Rates => ({
@@ -44,10 +46,16 @@ const gemini = (input: number, output: number, cacheRead: number): Rates => ({
   cacheWrite: input,
   cacheWriteHour: input,
 });
+/** Gemini 4: writing to the cache costs 1.25 times the input price from 12 January 2027. */
+const gemini4 = (input: number, output: number, cacheRead: number): Price => {
+  const now = gemini(input, output, cacheRead);
+  const price = { ...now, cacheWrite: input * 1.25, cacheWriteHour: input * 1.25 };
+  return { ...now, from: { at: Date.UTC(2027, 0, 12), price } };
+};
 
 /**
- * Read on 2026-12-23 from platform.claude.com/docs/en/about-claude/pricing,
- * developers.openai.com/api/docs/pricing and ai.google.dev/gemini-api/docs/pricing (standard tier).
+ * Read on 2026-12-24 from platform.claude.com/docs/en/about-claude/pricing,
+ * developers.openai.com/api/docs/pricing and aistudio.google.com/docs/pricing (standard tier).
  */
 const PRICES: Readonly<Record<string, Price>> = {
   'claude-fable-5-2': claude(8, 40, 0.2),
@@ -73,10 +81,14 @@ const PRICES: Readonly<Record<string, Price>> = {
   'gpt-6.2-sol': openai(2, 10, 0.1),
   'gpt-6.1-terra': openai(1, 5, 0.05),
   'gpt-6-luna': openai(0.1, 0.5, 0.01),
-  'gemini-4-carbon': gemini(4, 20, 0.2),
-  'gemini-4-neon': gemini(3, 15, 0.15),
+  'gemini-4-carbon': gemini4(4, 20, 0.2),
+  'gemini-4-neon': gemini4(3, 15, 0.15),
   'gemini-helium': gemini(1.5, 7.5, 0.075),
-  'gemini-4-hydrogen': gemini(1.5, 7.5, 0.075),
+  'gemini-4-hydrogen': gemini4(1.5, 7.5, 0.075),
+  'gemini-3.8-flash': {
+    ...gemini(0.75, 3.75, 0.075),
+    from: { at: Date.UTC(2027, 0, 1), price: gemini(1.5, 7.5, 0.15) },
+  },
 };
 
 /** A release date, the context size, and how hard agy lets the model think are not part of the name. */
@@ -87,10 +99,11 @@ const baseName = (model: string): string =>
     .replace(/^(gemini-.+)-(?:minimal|low|medium|high|xhigh|max)$/, '$1');
 
 /** US dollars for the turn; null when its model has no known price. */
-export function turnCost({ model, tokens, cacheHour = 0, fast }: Turn): number | null {
+export function turnCost({ model, tokens, ts, cacheHour = 0, fast }: Turn): number | null {
   const name = model === null ? '' : baseName(model);
-  const price = Object.hasOwn(PRICES, name) ? PRICES[name] : undefined;
-  if (!price) return null;
+  const listed = Object.hasOwn(PRICES, name) ? PRICES[name] : undefined;
+  if (!listed) return null;
+  const price: Price = listed.from && ts >= listed.from.at ? listed.from.price : listed;
   const prompt = tokens.input + tokens.cacheRead + tokens.cacheCreation;
   const rates = price.over && prompt > price.over.tokens ? price.over.rates : price;
   const hour = Math.min(cacheHour, tokens.cacheCreation);

@@ -266,6 +266,16 @@ describe('turnCost', () => {
     expect(turnCost(turn('gpt-6.2-sol', { input: 300_000 }))).toBeCloseTo(1.2);
     expect(turnCost(turn('claude-haiku-4-5-20251001', { input: 1_000_000 }))).toBeCloseTo(1);
   });
+  it('charges a price that was announced from its day on', () => {
+    const at = (model: string, day: string, tokens: Parameters<typeof turn>[1]) =>
+      turnCost({ ...turn(model, tokens), ts: Date.parse(day) });
+    const written = { cacheCreation: 1_000_000 };
+    expect(at('gemini-4-neon-high', '2027-01-11T23:59:59Z', written)).toBeCloseTo(3);
+    expect(at('gemini-4-neon-high', '2027-01-12T00:00:00Z', written)).toBeCloseTo(3.75);
+    const flash = { input: 1_000_000, output: 1_000_000 };
+    expect(at('gemini-3.8-flash-medium', '2026-12-31T23:59:59Z', flash)).toBeCloseTo(4.5);
+    expect(at('gemini-3.8-flash-medium', '2027-01-01T00:00:00Z', flash)).toBeCloseTo(9);
+  });
   it('has no price for a name it does not list', () => {
     expect(turnCost(turn('constructor', { input: 1 }))).toBeNull();
     expect(turnCost({ ...turn('', { input: 1 }), model: null })).toBeNull();
