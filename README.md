@@ -102,9 +102,9 @@ You install and update the agents you want under **Settings → Agents**. Claude
 **Check each provider's terms.** Emberline runs the official programs with your own sign-in, but whether a subscription may be used this way is up to the provider. An API key is the safest choice.
 
 - **Claude Code:** Anthropic allows running the unmodified program with your own subscription. The plans are made for ordinary personal use, so keep the number of automatic runs reasonable.
-- **Antigravity:** Google does not support using a consumer sign-in inside other tools and has suspended accounts for it. Emberline asks you to accept that risk before you can turn it on.
+- **Antigravity:** Google's terms allow other programs to run its unmodified command-line tool, which is what Emberline does. They forbid using its sign-in in other software, and Google has suspended accounts for that, so Emberline asks you to accept the risk before you can turn it on.
 
-These notes were last checked on 2026-10-16, and terms change without notice.
+The note on Claude Code was last checked on 2026-10-16, the one on Antigravity on 2026-12-24. Terms change without notice.
 
 ## Update
 
