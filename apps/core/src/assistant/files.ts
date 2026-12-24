@@ -58,6 +58,7 @@ const EXTRACT_BYTES_MAX = 1024 * 1024;
 const EXTRACT_TIMEOUT_MS = 30_000;
 /** Pictures in one question. */
 const PICTURES_MAX = ASSISTANT_FILE_LIMITS.maxFiles;
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const VIEW_TYPES: readonly string[] = ['image/png', 'image/jpeg', 'image/webp'];
 /** The parts of an Office file that hold its words. */
 const OFFICE_PARTS: Record<string, string> = {
@@ -99,12 +100,15 @@ export function decodeFiles(
   });
 }
 
-/** The words of an Office file's XML: a line for each paragraph. */
+/**
+ * The words of an Office file's XML: a line for each paragraph. No tag holds a `<`, and a search that
+ * went on past one would take minutes on a file full of them.
+ */
 export function officeText(xml: string): string {
   return xml
-    .replaceAll(/<(w:tab|text:tab)\b[^>]*>/g, '\t')
-    .replaceAll(/<(w:br|w:cr|a:br|text:line-break)\b[^>]*>|<\/(w:p|a:p|text:p|text:h)>/g, '\n')
-    .replaceAll(/<[^>]*>/g, '')
+    .replaceAll(/<(w:tab|text:tab)\b[^<>]*>/g, '\t')
+    .replaceAll(/<(w:br|w:cr|a:br|text:line-break)\b[^<>]*>|<\/(w:p|a:p|text:p|text:h)>/g, '\n')
+    .replaceAll(/<[^<>]*>/g, '')
     .replaceAll(/&#(?:x([0-9a-f]{1,6})|(\d{1,7}));/gi, (all, hex?: string, dec?: string) => {
       const code = hex ? parseInt(hex, 16) : Number(dec);
       return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : all;
@@ -163,6 +167,13 @@ export class AssistantFiles {
     if (!existsSync(this.root)) return;
     for (const name of readdirSync(this.root))
       if (!kept.has(Number(name))) rmSync(path.join(this.root, name), { recursive: true, force: true });
+  }
+
+  /** Removes the copies for the runner that stayed when core stopped while they were in use. */
+  clearShared(): void {
+    if (!existsSync(this.shared)) return;
+    for (const name of readdirSync(this.shared))
+      if (UUID.test(name)) rmSync(path.join(this.shared, name), { recursive: true, force: true });
   }
 
   /** Null when it is gone, as after a restored backup. */
