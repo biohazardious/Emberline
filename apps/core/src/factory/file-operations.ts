@@ -10,6 +10,7 @@
  * halfway is taken back.
  */
 import { randomUUID } from 'node:crypto';
+import type { Stats } from 'node:fs';
 import {
   lstat,
   mkdir,
@@ -46,6 +47,7 @@ import { withMainWorkspaceLock } from './merge.js';
 export const TRASH_DIR_NAME = '.emberline-trash';
 /** How long deleted files are kept, and how long an operation can be undone. */
 export const TRASH_KEPT_MS = 24 * 60 * 60_000;
+const SWEEP_EVERY_MS = 60 * 60_000;
 /** A copy holds the workspace's lock, so merges wait for it: it must not take long. */
 export const COPY_LIMITS = { bytes: 1024 ** 3, entries: 20_000 };
 
@@ -62,8 +64,8 @@ type Step =
   | { kind: 'moved'; from: string; to: string }
   | { kind: 'trashed'; path: string; stored: string }
   | { kind: 'folder'; path: string }
-  /** `stamp` tells whether a new file was written to since; null for a folder. */
-  | { kind: 'created'; path: string; stamp: string | null };
+  /** `stamp` tells whether something was written to it since, or into it. */
+  | { kind: 'created'; path: string; stamp: string };
 
 interface Done {
   target: FileTarget;
@@ -114,6 +116,24 @@ const entryAt = (abs: string) =>
 
 const stampOf = (info: { size: number; mtimeMs: number; ino: number }) =>
   `${info.ino}:${info.size}:${info.mtimeMs}`;
+
+/** A folder's stamp: how much is in it, and when something in it changed last. */
+async function treeStamp(abs: string): Promise<string> {
+  let count = 0;
+  let newest = 0;
+  const visit = async (at: string): Promise<void> => {
+    const info = await lstat(at);
+    count += 1;
+    newest = Math.max(newest, info.mtimeMs);
+    // More than a copy can have: it changed.
+    if (!info.isDirectory() || count > COPY_LIMITS.entries) return;
+    for (const name of await readdir(at)) await visit(path.join(at, name));
+  };
+  await visit(abs);
+  return `${count}:${newest}`;
+}
+
+const stampAt = async (abs: string, info: Stats) => (info.isDirectory() ? treeStamp(abs) : stampOf(info));
 
 /** Copies a file or a folder. Links are copied as links; git's data and special files are left out. */
 async function copyTree(from: string, to: string, budget: CopyBudget): Promise<void> {
@@ -235,8 +255,9 @@ class Work {
     }
     const info = await entryAt(staged);
     if (!info) throw badRequest(`${from} is not a file or a folder`);
+    const stamp = await stampAt(staged, info);
     await rename(staged, await this.free(to));
-    this.steps.push({ kind: 'created', path: to, stamp: info.isDirectory() ? null : stampOf(info) });
+    this.steps.push({ kind: 'created', path: to, stamp });
   }
 
   async discard(rel: string): Promise<void> {
@@ -256,8 +277,9 @@ class Work {
       case 'created': {
         const info = await this.find(step.path);
         if (!info) return true;
-        if (step.stamp !== null && stampOf(info) !== step.stamp) return false;
-        await rename(await this.place(step.path), await this.trashPlace(`undone-${randomUUID()}`));
+        const abs = await this.place(step.path);
+        if ((await stampAt(abs, info)) !== step.stamp) return false;
+        await rename(abs, await this.trashPlace(`undone-${randomUUID()}`));
         return true;
       }
       case 'moved': {
@@ -287,9 +309,22 @@ export class FileOperations {
   private readonly trash: SafeRoot;
   /** What can be undone, by operation; the newest last. */
   private readonly done = new Map<string, Done>();
+  private timer: NodeJS.Timeout | undefined;
 
   constructor(private readonly workspacesDir: string) {
     this.trash = new SafeRoot(workspacesDir, TRASH_DIR_NAME);
+  }
+
+  /** Keeps the trash to a day, also when nobody works on files any more. */
+  start(): void {
+    const sweep = () => void this.sweep().catch(() => undefined);
+    sweep();
+    this.timer = setInterval(sweep, SWEEP_EVERY_MS);
+    this.timer.unref();
+  }
+
+  stop(): void {
+    clearInterval(this.timer);
   }
 
   async apply(

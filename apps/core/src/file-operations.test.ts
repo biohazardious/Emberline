@@ -13,7 +13,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { WorkspaceFileOperation } from '@emberline/protocol';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { projects } from './db/schema.js';
 import { COPY_LIMITS, FileOperations, TRASH_DIR_NAME, TRASH_KEPT_MS } from './factory/file-operations.js';
 import { writeWorkspaceFileContent } from './factory/files.js';
@@ -158,6 +158,18 @@ describe('file operations', () => {
     expect(each.changes.map((c) => c.to)).toEqual(['src/a-copy.md', 'src/lib/b-copy.ts']);
   });
 
+  it('an undo leaves a copied folder that something was changed in since', async () => {
+    const { undoId } = await run({ action: 'copy', paths: ['src'], to: 'docs' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    write('docs/src/lib/new.ts');
+    expect(await undo(undoId)).toMatchObject({ changes: [], left: ['docs/src'], undoId });
+    expect(there('docs/src/lib/new.ts')).toBe(true);
+
+    const untouched = await run({ action: 'copy', paths: ['src'], to: null });
+    expect(await undo(untouched.undoId)).toMatchObject({ left: [], undoId: null });
+    expect(there('src-copy')).toBe(false);
+  });
+
   it('takes back what it did when it fails halfway, a half copy included', async () => {
     write('src/big.bin', 'x'.repeat(100));
     const before = all();
@@ -264,6 +276,18 @@ describe('file operations', () => {
     await run({ action: 'delete', paths: ['src'] });
     await files.removeProject('p1');
     expect(readdirSync(trash)).toEqual([]);
+  });
+
+  it('empties the trash on its own, at the start and then every hour', async () => {
+    const old = path.join(base, TRASH_DIR_NAME, 'p1', `${Date.now() - TRASH_KEPT_MS - 60_000}-x`);
+    mkdirSync(old, { recursive: true });
+    writeFileSync(path.join(old, '0'), 'secret');
+    files.start();
+    try {
+      await vi.waitFor(() => expect(existsSync(old)).toBe(false));
+    } finally {
+      files.stop();
+    }
   });
 
   it('goes through the API, and one project cannot undo the change of another', async () => {

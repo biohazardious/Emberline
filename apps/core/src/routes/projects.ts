@@ -1490,6 +1490,8 @@ export function registerProjectRoutes(
   );
 
   const fileOperations = new FileOperations(config.workspacesDir);
+  app.addHook('onListen', async () => fileOperations.start());
+  app.addHook('onClose', async () => fileOperations.stop());
 
   const resolveProjectTargetPath = (
     projectId: string,
