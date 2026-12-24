@@ -10,7 +10,7 @@ E2E  := docker compose -p $(E2E_PROJECT) -f compose.yaml -f e2e/compose.e2e.yaml
 RUN  := $(DEV) run --rm tools
 
 .DEFAULT_GOAL := help
-.PHONY: help dev dev-down install lock shell test lint typecheck build format check attach db-generate ci supply-chain e2e backup reset-password e2e-upgrade up upgrade down logs upgrade-core claude-login clean
+.PHONY: help dev dev-down install lock shell test lint typecheck build format check attach db-generate ci supply-chain tools tools-update e2e backup reset-password e2e-upgrade up upgrade down logs upgrade-core claude-login clean
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*## "}{printf "  \033[36m%-14s\033[0m %s\n",$$1,$$2}'
@@ -49,6 +49,12 @@ ci: ## CI gate: lint/typecheck/test inside an image build
 
 supply-chain: ## Release gate: allowed install scripts + pnpm audit --prod (high) and --dev (critical) against scripts/supply-chain/audit-allowlist.json
 	$(RUN) pnpm supply-chain
+
+tools: ## Before a release: list the pinned tools that have a newer stable version
+	$(RUN) pnpm tools
+
+tools-update: ## Write those versions, with the sha256 of each download
+	$(RUN) pnpm tools update
 
 e2e: ## End-to-end smoke test, the Playwright ticket-to-merge suite (traces in $(E2E_OUT)/ on failure), then the isolation suite (e2e/isolation.sh, last: its probes come and go on the network), on an isolated core + runner + ops stack (port 7498, removed afterwards)
 	@set -e; ws=$$(mktemp -d); chmod 777 $$ws; \

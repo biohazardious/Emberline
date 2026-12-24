@@ -287,9 +287,9 @@ RUN npm install -g --prefix /usr/local --no-fund --no-audit @playwright/mcp@${PL
   && test -x /usr/local/bin/playwright-mcp
 # Docker CLI with the compose and buildx plugins, for the isolated engine (compose service
 # `docker`, on by default). The runner has no daemon and never sees the host's socket: core sets
-# DOCKER_HOST per run while the sidecar answers. Static binaries at exact versions; change a
-# version together with its checksums (docker/compose and docker/buildx publish theirs; the CLI
-# tarball's were taken at pin time).
+# DOCKER_HOST per run while the sidecar answers. Static binaries at exact versions, each
+# with its checksums; `pnpm tools update` changes both (docker/compose and docker/buildx publish
+# theirs; the CLI tarball's are taken at that moment).
 # Compose >= 2.24 is required for `!override` (compose previews); compose v5 builds through buildx.
 ARG DOCKER_CLI_VERSION=29.10.2
 ARG DOCKER_COMPOSE_VERSION=5.8.1
