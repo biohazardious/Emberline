@@ -17,6 +17,7 @@ import type { Db } from '../db/index.js';
 import { askLocalModel, projectIsLocalOnly } from '../endpoints/local-only.js';
 import { execGitFile } from '../git-exec.js';
 import { languageName } from '../i18n.js';
+import { SCRATCH_EXCLUDES } from './merge.js';
 import { type Copies, inOwnFolder } from './own-folder.js';
 import { branchBase } from './slop-guard.js';
 
@@ -185,7 +186,9 @@ export async function collectReviewDiff(workspacePath: string): Promise<DiffPart
     .filter(Boolean)
     .map((text) => ({ file: /^diff --git .* "?b\/(.*?)"?$/m.exec(text)?.[1] ?? 'a file', text }));
   let size = parts.reduce((sum, part) => sum + bytes(part.text), 0);
-  const untracked = (await git(['ls-files', '--others', '--exclude-standard']).catch(() => ''))
+  const untracked = (
+    await git(['ls-files', '--others', '--exclude-standard', '--', '.', ...SCRATCH_EXCLUDES]).catch(() => '')
+  )
     .split('\n')
     .filter(Boolean);
   for (const file of untracked) {
@@ -198,14 +201,19 @@ export async function collectReviewDiff(workspacePath: string): Promise<DiffPart
     const text = await execCommand(
       runnerSystemCommand({
         file: RUNNER_BIN.head,
-        args: ['-n', String(MAX_UNTRACKED_FILE_LINES), '--', file],
+        args: ['-n', String(MAX_UNTRACKED_FILE_LINES + 1), '--', file],
         cwd: workspacePath,
       }),
     )
       .then((r) => (r.exitCode === 0 ? r.stdout : ''))
       .catch(() => '');
-    size += bytes(text);
-    parts.push({ file, text: `${head}${text}${text.endsWith('\n') ? '' : '\n'}` });
+    const lines = text.split(/(?<=\n)/);
+    const shown =
+      lines.length > MAX_UNTRACKED_FILE_LINES
+        ? `${lines.slice(0, MAX_UNTRACKED_FILE_LINES).join('')}(only its first ${MAX_UNTRACKED_FILE_LINES} lines are shown here: read the rest in the file)\n`
+        : `${text}${text.endsWith('\n') ? '' : '\n'}`;
+    size += bytes(shown);
+    parts.push({ file, text: `${head}${shown}` });
   }
   return parts;
 }
