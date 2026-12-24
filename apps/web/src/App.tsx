@@ -20,6 +20,7 @@ import { toastError, toastInfo } from './toast';
 import { NewTask } from './components/composer/NewTask';
 import { PhoneProjectNav, PhoneTabBar } from './components/PhoneNav';
 import { liveRuns } from './homeGroups';
+import { usePageScroll } from './hooks/pageScroll';
 import { usePageProjectId } from './hooks/pageProject';
 import {
   readStorage,
@@ -81,6 +82,7 @@ function Shell() {
   const { logout, instanceName } = useAuth();
   const [location, navigate] = useLocation();
   const search = useSearch();
+  const content = usePageScroll(location);
   const system = useApi<SystemStatus>('/api/system', 5_000);
   const updates = useApi<UpdatesResponse>('/api/updates', 5 * 60_000);
   const projects = useApi<Project[]>('/api/projects', 10_000);
@@ -167,7 +169,7 @@ function Shell() {
           <SystemLine system={system.data} />
 
           <div className="workbench-stage">
-            <main className="content">
+            <main ref={content} className="content">
               <ErrorBoundary resetKey={location}>
                 <Switch>
                   {['/', '/running'].map((path) => (

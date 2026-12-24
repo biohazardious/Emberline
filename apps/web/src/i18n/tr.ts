@@ -391,6 +391,11 @@ const tr: Catalog = {
   'Update {name}': '{name} güncelleme',
   'Install {name}': '{name} kurulumu',
   'Sign in to {name}': '{name} oturumu açma',
+  'resets in {hours}h': '{hours} sa sonra sıfırlanır',
+  'resets in {minutes}m': '{minutes} dk sonra sıfırlanır',
+  Shell: 'Kabuk',
+  'Shell · {project}': 'Kabuk · {project}',
+  'This terminal has ended.': 'Bu terminal bitti.',
   'resets in {days}d': '{days} gün sonra sıfırlanır',
   'Shells run beside the agents and survive reloads and restarts. Open Claude to sign in with your subscription.':
     "Kabuklar ajanların yanında çalışır; sayfa yenilense ya da sunucu yeniden başlasa da açık kalır. Aboneliğinizle oturum açmak için Claude'u açın.",

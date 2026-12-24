@@ -72,6 +72,15 @@ describe('a terminal page', () => {
     await waitFor(() => expect(deleted()).toBe(true));
   });
 
+  it('says when it was ended in another window', async () => {
+    await open();
+    expect(document.querySelector('.terminal-ended')).toBeNull();
+    vi.mocked(api).mockImplementation((async () => []) as typeof api);
+    await waitFor(() => expect(document.querySelector('.terminal-ended')).not.toBeNull(), 8_000);
+    expect(document.querySelector('#end-terminal')).toBeNull();
+    expect(button('#terminal-back')).not.toBeNull();
+  }, 10_000);
+
   it('knows a way back without a page before it', () => {
     expect(pageBefore({ projectId: 'p1' })).toBe('/projects/p1/code?view=shells');
     expect(pageBefore({ projectId: null })).toBe('/settings?tab=providers');
@@ -81,6 +90,7 @@ describe('a terminal page', () => {
     expect(terminalTitle('📦 Update · Claude')).toBe('Update Claude');
     expect(terminalTitle('🔑 Login · Codex')).toBe('Sign in to Codex');
     expect(terminalTitle('Shell · shop')).toBe('Shell · shop');
+    expect(terminalTitle('Shell · workspaces')).toBe('Shell');
   });
 });
 

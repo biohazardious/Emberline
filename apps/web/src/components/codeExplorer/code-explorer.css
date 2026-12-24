@@ -605,3 +605,10 @@
     max-width: 92px;
   }
 }
+
+/* Beside the sidebar the project, the views and this share one row. */
+@media (min-width: 821px) and (max-width: 1700px) {
+  .page-frame-slot .code-target-select {
+    max-width: 170px;
+  }
+}
