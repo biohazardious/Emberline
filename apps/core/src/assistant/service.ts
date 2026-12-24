@@ -153,6 +153,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       .where(eq(assistantMessages.state, 'thinking'))
       .run();
     this.sweepFiles();
+    this.files.clearShared();
   }
 
   /** Removes the files of messages that are gone, also with their project. */
@@ -355,7 +356,8 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         decision: said.proposal ? 'open' : null,
         localOnly: said.localOnly,
       });
-      if (!next.proposal || !readAssistantSettings(this.deps.db).startWithoutAsking) return;
+      // Words in a file could ask for work: only the person says yes after one.
+      if (!next.proposal || said.readFiles || !readAssistantSettings(this.deps.db).startWithoutAsking) return;
       try {
         await this.start(row.id);
       } catch (error) {
@@ -390,7 +392,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
 
   private async ask(
     row: Row,
-  ): Promise<AssistantAnswer & { by: string; unseen: string[]; localOnly: boolean }> {
+  ): Promise<AssistantAnswer & { by: string; unseen: string[]; readFiles: boolean; localOnly: boolean }> {
     const { db, windows } = this.deps;
     const routes = this.routes(row.projectId);
     if (routes.length === 0)
@@ -463,7 +465,8 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       const localOnly =
         !cloud && row.projectId === null && scope.projects.some((p) => projectIsLocalOnly(db, p.id));
       const unseen = contents.filter((f) => fresh.includes(f.id) && f.text === undefined && !f.picture);
-      return { ...answer, by: name, unseen: unseen.map((f) => f.name), localOnly };
+      const readFiles = contents.some((f) => f.text !== undefined || f.picture);
+      return { ...answer, by: name, unseen: unseen.map((f) => f.name), readFiles, localOnly };
     }
     throw conflict(`No answer came: ${[...new Set(failures)].join('; ')}.`);
   }
