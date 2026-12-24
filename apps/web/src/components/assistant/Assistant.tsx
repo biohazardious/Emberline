@@ -25,6 +25,9 @@ import { t, tServer } from '../../i18n';
 
 /** Pages whose lower edge is taken: a message box, a terminal, an editor. */
 const FULL_PAGE = /^\/(runs|terminals)\/|^\/projects\/[^/]+\/code/;
+/** Git too, once its commits and the open one stand side by side; the same width as in git-page.css. */
+const GIT_PAGE = /^\/projects\/[^/]+\/git/;
+const GIT_COLUMNS = '(min-width: 1081px)';
 
 /**
  * The assistant's round button on every page, and its chat. It follows the project of the page until
@@ -50,7 +53,9 @@ export function Assistant({
   const [seen, setSeen] = useState<Record<string, number>>({});
   const button = useRef<HTMLButtonElement>(null);
   // Where a page needs its lower edge, the button stands in the sidebar, on a phone in the project's bar.
-  const place = !FULL_PAGE.test(location) ? 'corner' : narrow ? 'bar' : 'side';
+  const gitColumns = useMediaQuery(GIT_COLUMNS);
+  const fullPage = FULL_PAGE.test(location) || (gitColumns && GIT_PAGE.test(location));
+  const place = !fullPage ? 'corner' : narrow ? 'bar' : 'side';
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
     setSlot(place === 'corner' ? null : document.getElementById(`assistant-${place}`));

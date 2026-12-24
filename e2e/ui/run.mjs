@@ -755,6 +755,12 @@ await scenario('git page: commits, then release', async (page) => {
   await page.locator('.git-diff-pane .monaco-diff-editor').waitFor();
   // The comparison itself ran: the added lines are marked.
   await page.locator('.git-diff-pane .line-insert').first().waitFor();
+  // The list and the open commit end at the same height, inside the window.
+  const [list, commit] = await Promise.all(
+    ['.git-commit-list', '.git-commit-detail'].map((pane) => page.locator(pane).boundingBox()),
+  );
+  assert.equal(Math.round(list.y + list.height), Math.round(commit.y + commit.height));
+  assert.ok(commit.y + commit.height <= page.viewportSize().height, 'the panes fit the window');
 
   // The working branch is main here: the release tags main as it is, with the person's notes.
   await page.getByRole('tab', { name: 'Release' }).click();

@@ -1,7 +1,7 @@
 import type { GitBranch, GitCompare, GitFileDiff, GitPageStatus } from '@emberline/protocol';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, X } from 'lucide-react';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../api';
 import { useModalFocus } from '../../hooks/useModalFocus';
 import { isRunBranch, remoteStateText, splitBranches } from '../../gitPage';
@@ -142,8 +142,14 @@ function ComparePanel({ projectId, pair, onClose }: { projectId: string; pair: P
     (path: string) => api<GitFileDiff>(`${base}/file?${query}&path=${encodeURIComponent(path)}`),
     [base, query],
   );
+  // It opens below every branch, which can be far down.
+  const ref = useRef<HTMLElement>(null);
+  const read = compare.data !== undefined;
+  useEffect(() => {
+    ref.current?.scrollIntoView?.({ block: 'start' });
+  }, [query, read]);
   return (
-    <section className="panel git-compare" aria-label={t('Comparison')}>
+    <section ref={ref} className="panel git-compare" aria-label={t('Comparison')}>
       <div className="git-compare-head">
         <strong>
           {tx('{head} compared with {base}', {
