@@ -28,7 +28,13 @@ const CODEX_OFF = [
 const CODEX_KEY =
   'if [ -n "${OPENAI_API_KEY:-}" ] && [ -z "${CODEX_API_KEY:-}" ]; then export CODEX_API_KEY="$OPENAI_API_KEY"; fi; exec "$0" "$@"';
 /** What Codex reports when it did use a tool. */
-const CODEX_WORK = new Set(['command_execution', 'file_change', 'mcp_tool_call', 'web_search']);
+const CODEX_WORK = new Set([
+  'command_execution',
+  'file_change',
+  'mcp_tool_call',
+  'web_search',
+  'collab_tool_call',
+]);
 
 const env = (name: string, fallback: string): string => process.env[name]?.trim() || fallback;
 
@@ -62,6 +68,8 @@ export function wordsCommand(agent: AgentId, prompt: string, model?: string): Qu
           'approval_policy="never"',
           'web_search="disabled"',
           'check_for_update_on_startup=false',
+          // Its newest models start helper agents whatever `features.multi_agent` says.
+          'agents.enabled=false',
           ...CODEX_OFF.map((feature) => `features.${feature}=false`),
         ].flatMap((setting) => ['-c', setting]),
         ...pick,
