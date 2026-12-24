@@ -3,7 +3,7 @@ import { isPlainHttpOnNetwork } from './plainHttp';
 
 describe('isPlainHttpOnNetwork', () => {
   it.each([
-    ['http:', '192.168.1.16', true],
+    ['http:', '192.168.1.20', true],
     ['http:', 'truenas.local', true],
     ['https:', 'truenas.local', false],
     ['http:', 'localhost', false],

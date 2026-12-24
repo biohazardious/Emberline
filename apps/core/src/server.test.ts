@@ -80,7 +80,7 @@ describe('host allow-list (DNS rebinding)', () => {
   });
 
   it.each([
-    '192.168.1.16:7420',
+    '192.168.1.20:7420',
     '[::1]:7420',
     '[fe80::1]',
     'localhost:7420',
@@ -193,7 +193,7 @@ describe('hardening', () => {
         const page = await t!.app.inject({ url: '/', headers: { host } });
         return /frame-src ([^;]*)/.exec(String(page.headers['content-security-policy']))?.[1];
       };
-      expect(await frameSrc('192.168.1.16:7420')).toBe(`'self' ${portSources('192.168.1.16')}`);
+      expect(await frameSrc('192.168.1.20:7420')).toBe(`'self' ${portSources('192.168.1.20')}`);
       expect(await frameSrc('localhost:7497')).toBe(`'self' ${portSources('localhost')}`);
       // CSP host sources cannot name an IPv6 literal: the scheme source instead (the panel says so).
       expect(await frameSrc('[::1]:7420')).toBe("'self' http:");
@@ -203,9 +203,9 @@ describe('hardening', () => {
       );
       expect(appCsp(undefined, DEFAULT_PREVIEW_PORTS)).toContain("frame-src 'self';");
       process.env.EMBERLINE_PREVIEW_HOST = 'http://previews.lan/';
-      expect(await frameSrc('192.168.1.16:7420')).toBe(`'self' ${portSources('previews.lan')}`);
+      expect(await frameSrc('192.168.1.20:7420')).toBe(`'self' ${portSources('previews.lan')}`);
       process.env.EMBERLINE_PREVIEW_HOST = 'javascript:alert(1)';
-      expect(await frameSrc('192.168.1.16:7420')).toBe("'self'");
+      expect(await frameSrc('192.168.1.20:7420')).toBe("'self'");
     } finally {
       if (saved === undefined) delete process.env.EMBERLINE_PREVIEW_HOST;
       else process.env.EMBERLINE_PREVIEW_HOST = saved;

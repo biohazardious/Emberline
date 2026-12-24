@@ -912,10 +912,10 @@ describe('compose previews (worktree.yml v2)', () => {
       await start('tcp://docker:2376');
       const p = await project();
       const run = await t.runs.enqueue({ projectId: p.id, prompt: 'x' });
-      const res = await startPreview(run, {}, '192.168.1.16:7420');
+      const res = await startPreview(run, {}, '192.168.1.20:7420');
       const port = (res.json() as RunPreviewStatus).port;
-      expect((res.json() as RunPreviewStatus).url).toBe(`http://192.168.1.16:${port}`);
-      expect((await waitStatus(run, 'running', '192.168.1.16:7420')).url).toBe(`http://192.168.1.16:${port}`);
+      expect((res.json() as RunPreviewStatus).url).toBe(`http://192.168.1.20:${port}`);
+      expect((await waitStatus(run, 'running', '192.168.1.20:7420')).url).toBe(`http://192.168.1.20:${port}`);
       // Another device asking later gets its own host.
       expect((await preview(run, '10.0.0.7:7420')).url).toBe(`http://10.0.0.7:${port}`);
       expect((await preview(run, '[::1]:7420')).url).toBe(`http://[::1]:${port}`);
@@ -928,7 +928,7 @@ describe('compose previews (worktree.yml v2)', () => {
         'version: 1\nservices:\n  - name: web\n    command: sleep 30\n    preview: true\n',
       );
       const run = await t.runs.enqueue({ projectId: p.id, prompt: 'x' });
-      const status = (await startPreview(run, {}, '192.168.1.16:7420')).json() as RunPreviewStatus;
+      const status = (await startPreview(run, {}, '192.168.1.20:7420')).json() as RunPreviewStatus;
       expect(status.url).toBe(`https://preview.example.test:${status.port}`);
       await api('POST', `/api/runs/${run.id}/preview/stop`, {});
     });

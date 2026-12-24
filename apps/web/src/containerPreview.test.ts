@@ -244,7 +244,7 @@ describe('empty preview text', () => {
 
 describe('preview frame', () => {
   it('frames an http preview in an http page', () => {
-    expect(previewFrameMode('http:', 'http://192.168.1.16:4325')).toEqual({ frame: true, note: null });
+    expect(previewFrameMode('http:', 'http://192.168.1.20:4325')).toEqual({ frame: true, note: null });
   });
 
   it('opens a plain-http preview in a new tab from an https page (the browser would block it as mixed content)', () => {
