@@ -208,6 +208,9 @@ describe('the chat', () => {
     expect(h.t.db.select().from(ticketDependencies).all()).toMatchObject([
       { ticketId: check!.id, dependsOnId: theme!.id },
     ]);
+    answers({ reply: 'They run.', tasks: [] });
+    await say('How far is it?');
+    expect(asked()).toContain(`${check!.key} (ready, waits for ${theme!.key}): `);
     // Only the first one has a run.
     expect(
       h.t.db
