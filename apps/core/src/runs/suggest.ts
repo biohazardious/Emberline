@@ -71,8 +71,15 @@ export async function runSuggestion(params: {
     'json',
     '--json-schema',
     SCHEMA,
+    // Not plan mode, where Claude Code answers with Sonnet when it is asked for Haiku. It can only
+    // read, and only in this folder; the folder's own settings, hooks and MCP servers stay off.
     '--permission-mode',
-    'plan',
+    'dontAsk',
+    '--tools',
+    'Read,Glob,Grep',
+    '--strict-mcp-config',
+    '--setting-sources',
+    'user',
     '--no-session-persistence',
     '--model',
     model,
