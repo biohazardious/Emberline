@@ -410,6 +410,7 @@ describe('the assistant', () => {
     // Who does it is there before the yes.
     expect(document.querySelector('.assistant-card li')!.textContent).toContain('· Claude Opus');
     expect(document.body.textContent).toContain('Finished work is merged into main when its checks pass.');
+    expect(document.body.textContent).toContain('A task that waits starts after that.');
     expect(sent()).toEqual([]);
     await click(getButton('Start'));
     expect(sent()).toEqual([['/api/assistant/messages/2/start', 'POST', {}]]);
@@ -417,6 +418,16 @@ describe('the assistant', () => {
       expect(document.querySelector('.assistant-made a')?.textContent).toBe('SHO-1 Add a theme'),
     );
     expect(queryButton('Start')).toBeNull();
+  });
+
+  it('says nothing of tasks that wait when none does', async () => {
+    const steps = proposal.proposal as { tasks: { after: string[] }[] };
+    const apart = { ...steps, tasks: steps.tasks.map((task) => ({ ...task, after: [] })) };
+    answer({ [CHAT]: [{ ...proposal, proposal: apart }] });
+    await show();
+    await open();
+    await waitFor(() => expect(document.body.textContent).toContain('Finished work is merged'));
+    expect(document.body.textContent).not.toContain('that waits');
   });
 
   it("starts what the person kept, in the person's words", async () => {
