@@ -1929,6 +1929,65 @@ describe('factory chain robustness', () => {
     await settle(project.id);
   });
 
+  describe('a task a person started by hand', () => {
+    /** Started by the person, with nothing else on the board; its agent added a package to build. */
+    async function startedByHand() {
+      const sent = recordPrompts();
+      const project = await createProject();
+      const a = await createTicket(project.id, { title: 'A', status: 'ready' });
+      const passes = trackPipelines();
+      const { run } = (await api('POST', `/api/tickets/${a.id}/start`, {})).json() as { run: Run };
+      writeFileSync(
+        path.join(run.worktreePath, 'package.json'),
+        JSON.stringify({ scripts: { build: 'true' } }),
+      );
+      wgit(run.worktreePath, 'add', '-A');
+      wgit(run.worktreePath, 'commit', '-q', '-m', 'build');
+      await finish(run);
+      await expect.poll(() => passes.length, { timeout: 10_000 }).toBe(1);
+      await Promise.all(passes);
+      return { sent, project, a, run, passes };
+    }
+
+    it('is built and tested, and its merge stays with the person', async () => {
+      build.result = { ok: true, output: '' };
+      const { sent, project, a, run } = await startedByHand();
+      expect(build.calls).toBe(1);
+      expect(sent).toEqual([]);
+      expect(await noteOf(run, 'build_gate_checked')).toEqual([{ ran: true }]);
+      expect(await eventTypes(run)).not.toContain('merged_to_main');
+      expect(await statusOf(a.id)).toBe('review');
+      await settle(project.id);
+    });
+
+    it('goes back to its agent when the build fails, and is not merged once that is fixed', async () => {
+      build.result = { ok: false, output: 'boom' };
+      const { sent, project, a, run, passes } = await startedByHand();
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toContain('boom');
+
+      build.result = { ok: true, output: '' };
+      await stopAgain(run);
+      await expect.poll(() => passes.length, { timeout: 10_000 }).toBe(2);
+      await Promise.all(passes);
+      expect(build.calls).toBe(2);
+      expect(await eventTypes(run)).toContain('completion_accepted');
+      expect(await eventTypes(run)).not.toContain('merged_to_main');
+      expect(await statusOf(a.id)).toBe('review');
+      await settle(project.id);
+    });
+
+    it('is not built when the project does not ask for it', async () => {
+      await api('PATCH', '/api/factory/settings', { selfHealingBuildGate: false });
+      build.result = { ok: false, output: 'boom' };
+      const { sent, project, a } = await startedByHand();
+      expect(build.calls).toBe(0);
+      expect(sent).toEqual([]);
+      expect(await statusOf(a.id)).toBe('review');
+      await settle(project.id);
+    });
+  });
+
   it('the critic reviews the fix turn; once it passes, the ticket is merged', async () => {
     await api('PATCH', '/api/factory/settings', { crossProviderCritic: true });
     critic.result = { verdict: 'NEEDS_FIX', followUpPrompt: 'Fix the findings of the review.' };
@@ -2653,7 +2712,7 @@ describe('factory chain robustness', () => {
     await expect.poll(() => passes.length, { timeout: 10_000 }).toBe(1);
     await Promise.all(passes);
 
-    // Its pass decides as the cut-off one would have: no factory step, so no gates and no merge.
+    // Its pass decides as the cut-off one would have: no factory step, so no merge.
     expect(await eventTypes(run)).not.toContain('merged_to_main');
     expect(await statusOf(a.id)).toBe('review');
     await settle(project.id);

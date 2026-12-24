@@ -203,6 +203,22 @@ function newestReviewNote(db: Db, runId: string): string | undefined {
 /** The run and the runs it took over from by handoff, the run first (see handoff-chain.ts). */
 export const handoffChain = predecessorChain;
 
+/** The run's checks ran for a person who started the task by hand: its merge is theirs. */
+export const STARTED_BY_HAND_EVENT = 'started_by_hand';
+
+/** Whether this run, or one whose work it carries on, was checked as a task started by hand. */
+export function startedByHand(db: Db, runId: string): boolean {
+  return Boolean(
+    db
+      .select({ id: runEvents.id })
+      .from(runEvents)
+      .where(
+        and(inArray(runEvents.runId, handoffChain(db, runId)), eq(runEvents.type, STARTED_BY_HAND_EVENT)),
+      )
+      .get(),
+  );
+}
+
 /**
  * Whether the run carries on held work: the nearest run it took over from (by handoff, any number
  * of steps back) whose pipeline decided anything decided `held`. Runs between them that never got

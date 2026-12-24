@@ -3073,6 +3073,7 @@ const tr: Catalog = {
   'held: slop check': 'bekletildi: slop kontrolü',
   'held: code audit': 'bekletildi: kod denetimi',
   'code audit run': 'kod denetimi çalıştırması',
+  'you merge this task': 'bu görevi siz birleştirirsiniz',
   'build checks done': 'derleme kontrolleri bitti',
   'held: nothing was checked': 'bekletildi: hiçbir şey kontrol edilmedi',
   'Wait when nothing was checked': 'Hiçbir şey kontrol edilmediyse beklet',

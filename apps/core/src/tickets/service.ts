@@ -142,6 +142,8 @@ import {
   pipelineOutcome,
   reviewHoldLiftedIsCurrent,
   reviewUnblockPending,
+  STARTED_BY_HAND_EVENT,
+  startedByHand,
   stillHeld,
 } from '../runs/hold-outcome.js';
 import { PENDING_PIPELINES_KEY } from '../runs/attention.js';
@@ -2066,6 +2068,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     // So does one whose review hold a person lifted since, until another outcome decides it, and any
     // successor of a held run (a `continued after a hold` one or any other handoff, also several
     // handoffs on): it carries that run's work on.
+    // Not a run whose hold came from its own check below: the fix of its build does not merge it.
     const isFactoryRun =
       finalizing ||
       agreed ||
@@ -2074,10 +2077,15 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       isFactoryOrchestratorTicket ||
       hasFactoryPipeline ||
       (ticketRow?.status !== 'done' &&
+        !startedByHand(this.db, run.id) &&
         (this.stillHeld(run.id) ||
           reviewUnblockPending(this.db, run.id) ||
           continuesHeldWork(this.db, run.id)));
-    if (!isFactoryRun) return;
+    if (!isFactoryRun) {
+      if (ticketRow && ticketRow.status !== 'done' && !browserCheck)
+        await this.checkByHandRun(run, projectRow.path, ticketRow, fSettings, stale);
+      return;
+    }
 
     // The gates, the merge and Done apply to every factory-looking run, but only the factory itself
     // turns the chain on: its orchestrator ticket (unless its tickets file asked not to dispatch) or
@@ -2272,6 +2280,46 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     } else if (movedToDone && run.ticketId) {
       this.dispatchUnblocked(dependentIds(this.db, run.ticketId));
     }
+  }
+
+  /**
+   * Builds and tests the finished work of a task a person started outside the factory, when the
+   * project's settings ask for it. The agent gets a failure to fix, like in a factory step; the merge
+   * and Done stay with the person. A stop in the middle of a conversation (an agent that can say it is
+   * done, and did not) and a turn without changes are not checked.
+   */
+  private async checkByHandRun(
+    run: Run,
+    projectPath: string,
+    ticket: typeof tickets.$inferSelect,
+    settings: FactorySettings,
+    stale: () => boolean,
+  ): Promise<void> {
+    if (!settings.selfHealingBuildGate || !run.worktreePath || run.worktreePath === projectPath) return;
+    if (settings.requireCompletionSignal && this.hasCompletionTool(run)) {
+      const signal = this.runs.latestCompletion(run.id);
+      if (!signal || signal.blockers.length > 0) return;
+    }
+    if (!(await runProducedChanges(run.worktreePath, projectPath)) || stale()) return;
+    if (!this.runs.hasEvent(run.id, STARTED_BY_HAND_EVENT)) this.runs.note(run.id, STARTED_BY_HAND_EVENT, {});
+    const gate = await buildGate({
+      db: this.db,
+      run,
+      projectPath,
+      // Nothing merges by itself here, so code that nothing could check needs no hold either.
+      settings: { ...settings, mergeWhenChecksPass: false },
+      ticket,
+      orchestrator: false,
+      stale,
+      note: (type, payload) => this.runs.note(run.id, type, payload),
+      requestFix: (type, note, request) => this.requestFix(run, type, note, request),
+      closeAndGoOn: () => this.closeAndGoOn(run),
+      completionReminder: (separator) => this.completionReminder(run, separator),
+      dockerEnv: () => this.runs.dockerEnvFor(run),
+    });
+    // Ends the hold of an earlier build that failed; no merge does it here.
+    if (gate.kind === 'pass' && !stale() && this.stillHeld(run.id))
+      this.runs.note(run.id, 'completion_accepted', {});
   }
 
   /**

@@ -248,7 +248,7 @@ import {
   successorPrompt,
   summarizeRecentTools,
 } from './handoff.js';
-import { latestDoneEventId } from './hold-outcome.js';
+import { latestDoneEventId, STARTED_BY_HAND_EVENT } from './hold-outcome.js';
 import { HOLD_ENDING_EVENTS, HOLD_EVENTS } from './hold-events.js';
 import { providerAdapter, runAdapter } from './providers.js';
 import { routeName } from './route.js';
@@ -409,6 +409,8 @@ export const PRUNE_PROTECTED_EVENT_TYPES = [
   'session_lost',
   // Tickets the run's tickets file created: a later pass of a run without changes is not empty.
   'tickets_imported',
+  // Its checks do not merge it, also after a hold (tickets/service.ts).
+  STARTED_BY_HAND_EVENT,
   ...HOLD_EVENTS,
   ...HOLD_ENDING_EVENTS,
   // What is left of the run's merges in main is told from these (git-page/merge-line.ts).
