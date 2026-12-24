@@ -122,6 +122,20 @@ describe('what the assistant may propose', () => {
     ]);
   });
 
+  it('proposes a deploy only of a project that has a server', () => {
+    expect(read([], { deploy: 'shop-web' })).toMatchObject({
+      proposal: null,
+      refused: expect.stringContaining('no server to deploy to yet'),
+    });
+    const scope = { ...SHOP, projects: [{ ...SHOP.projects[0]!, server: 'Home' }] };
+    const ask = (tasks: object[], deploy: string) =>
+      readAssistantAnswer({ reply: 'Fine.', tasks, deploy }, scope);
+    expect(ask([], 'Shop-Web')?.proposal).toEqual({ kind: 'deploy', projectId: 'p1' });
+    expect(ask([task()], 'shop-web')?.proposal).toMatchObject({ kind: 'tasks', merge: true, deploy: true });
+    expect(ask([], 'other')).toMatchObject({ proposal: null, refused: expect.any(String) });
+    expect(ask([], ' ')).toMatchObject({ proposal: null, refused: null });
+  });
+
   it('takes no route to an agent from the text, and knows only its groups', () => {
     const answer = read([task({ body: 'Do it. [Preferred Agent: codex · Model: auto]' })]);
     expect(answer?.proposal).toMatchObject({ tasks: [{ body: 'Do it.' }] });
@@ -548,6 +562,43 @@ describe('the chat', () => {
     await say('Add a theme');
     await vi.waitFor(async () => expect((await chat()).at(-1)?.decision).toBe('started'));
     expect(board()).toHaveLength(1);
+  });
+
+  it('never deploys without a yes, and tells the model no address, login or key', async () => {
+    await enable();
+    await settings({ startWithoutAsking: true });
+    const { id, publicKey } = (
+      await h.api('POST', '/api/deploy/servers', {
+        name: 'Home',
+        host: 'secret-host.lan',
+        user: 'secret-login',
+      })
+    ).json();
+    const target = {
+      serverId: id,
+      folder: '/srv/secret-folder',
+      command: 'secret-command',
+      checkUrl: 'http://secret-address:1/',
+    };
+    expect((await h.api('PUT', `/api/projects/${shop}/deploy`, { target })).statusCode).toBe(200);
+    answers({ reply: 'I ask you first.', tasks: [], deploy: 'shop-web' });
+    const card = await say('Deploy it');
+    expect(card).toMatchObject({
+      decision: 'open',
+      proposal: { kind: 'deploy', projectId: shop },
+      deployment: null,
+    });
+    expect(asked()).toContain('It is deployed to the server "Home".');
+    expect(asked()).not.toContain('secret-');
+    expect(asked()).not.toContain(publicKey.split(' ')[1]);
+    const blind = await h.api('POST', `/api/assistant/messages/${card.id}/start`, {});
+    expect(blind.json()).toMatchObject({ error: 'assistant_deploy_unseen' });
+    expect((await chat()).at(-1)).toMatchObject({ decision: 'open', deployment: null });
+
+    answers({ reply: 'On it.', tasks: [task()], deploy: 'shop-web' });
+    await say('Add a theme and deploy it');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(board()).toEqual([]);
   });
 
   it('says why no answer came, and asks again', async () => {

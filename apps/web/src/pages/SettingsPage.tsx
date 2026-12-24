@@ -6,6 +6,7 @@ import { SectionState } from '../components/SectionState';
 import { AgentsSection } from '../components/settings/AgentsSection';
 import { AssistantSection } from '../components/settings/AssistantSection';
 import { BackupsSection } from '../components/settings/BackupsSection';
+import { ServersSection } from '../components/settings/ServersSection';
 import { UploadsSection } from '../components/settings/UploadsSection';
 import { ChecksSection } from '../components/settings/ChecksSection';
 import { FinishedWorkSection } from '../components/settings/FinishedWorkSection';
@@ -136,6 +137,7 @@ export function SettingsPage({
           {active === 'local-models' && <LocalModelsSection />}
           {active === 'assistant' && <AssistantSection />}
           {active === 'git' && <GitSection />}
+          {active === 'servers' && <ServersSection />}
           {active === 'notifications' && <NotificationsSection />}
           {active === 'backups' && <BackupsSection />}
           {active === 'uploads' && <UploadsSection />}

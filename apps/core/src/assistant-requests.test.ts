@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { AssistantMessage, AssistantTask, Run } from '@emberline/protocol';
 import { eq } from 'drizzle-orm';
@@ -8,6 +8,7 @@ import { assistantMessages, assistantRequests, projects, tickets } from './db/sc
 import { updateFactorySettings } from './factory/settings.js';
 import { type AgentHarness, startAgentHarness, wgit } from './test-agent-harness.js';
 import { type FakeForge, startFakeForge } from './test-fake-forge.js';
+import { startSshServer } from './test-ssh-server.js';
 import { seedForgeAccount, startGitGateway } from './test-utils.js';
 
 const TIMEOUT = 15_000;
@@ -105,6 +106,7 @@ describe('a request the assistant follows', () => {
       tickets: h.t.tickets,
       runs: h.t.runs,
       repository: h.t.repository,
+      deploy: { serverName: () => null },
       takingOver: () => false,
       runnerReady: () => true,
       say: () => {
@@ -136,6 +138,7 @@ describe('a request the assistant follows', () => {
         merges: false,
         pushes: false,
         pushTo: { url: `${forge.url}/alice/app.git`, branch: 'main' },
+        deployTo: null,
       });
       const { tickets: made, request } = await yes(id, { merge: true, push: true });
       expect(request).toMatchObject({ open: true, merge: true, pushTo: { branch: 'main' } });
@@ -187,6 +190,55 @@ describe('a request the assistant follows', () => {
     expect(await reports()).toHaveLength(1);
     await h.api('PATCH', `/api/tickets/${a}`, { status: 'done' });
     await expect.poll(() => runOf(b)?.id, { timeout: TIMEOUT }).toBeTruthy();
+  }, 60_000);
+
+  it('asks for the deploy once the work is merged, and deploys exactly what the card showed', async () => {
+    const ssh = await startSshServer();
+    try {
+      const server = (
+        await h.api('POST', '/api/deploy/servers', {
+          name: 'Home',
+          host: '127.0.0.1',
+          port: ssh.port,
+          user: 'me',
+        })
+      ).json();
+      ssh.authorize(server.publicKey);
+      const { hostKey } = (await h.api('POST', `/api/deploy/servers/${server.id}/check`)).json();
+      const { keyType, key } = hostKey;
+      await h.api('POST', `/api/deploy/servers/${server.id}/trust`, { keyType, key });
+      const folder = '~/shop';
+      const target = { serverId: server.id, folder, command: 'cp theme.txt live.txt', checkUrl: null };
+      await h.api('PUT', `/api/projects/${shop.id}/deploy`, { target });
+
+      const { tickets: made, request } = await yes(card([step('theme')]), { merge: true, deploy: true });
+      expect(request).toMatchObject({ open: true, deploy: true });
+      await work(made[0]!.id, 'theme.txt');
+      await done(made[0]!.id);
+      await expect.poll(async () => (await chat()).length, { timeout: TIMEOUT }).toBe(2);
+      const news = (await chat()).at(-1)!;
+      expect(news).toMatchObject({
+        report: { kind: 'done', merged: true, deploy: 'ask' },
+        proposal: { kind: 'deploy', projectId: shop.id },
+        decision: 'open',
+        deployment: null,
+      });
+      expect(ssh.commands).toHaveLength(1);
+
+      const old = { commit: 'a'.repeat(40), serverId: server.id, folder };
+      const moved = await h.api('POST', `/api/assistant/messages/${news.id}/start`, { seen: old });
+      expect(moved.json()).toMatchObject({ error: 'deploy_moved' });
+      expect((await chat()).at(-1)).toMatchObject({ decision: 'open' });
+      const commit = wgit(shop.path, 'rev-parse', 'HEAD').trim();
+      const started = await yes(news.id, { seen: { commit, serverId: server.id, folder } });
+      expect(started).toMatchObject({ decision: 'started', deployment: { commit, serverName: 'Home' } });
+      await expect
+        .poll(async () => (await chat()).at(-1)?.deployment?.state, { timeout: TIMEOUT })
+        .toBe('live');
+      expect(readFileSync(path.join(ssh.home, 'shop', 'live.txt'), 'utf8')).toBe('theme.txt\n');
+    } finally {
+      await ssh.close();
+    }
   }, 60_000);
 
   it('starts a task that waits for one the project had already', async () => {

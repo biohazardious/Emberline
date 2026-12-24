@@ -330,6 +330,13 @@
       "when": 1798126267015,
       "tag": "0046_assistant_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "6",
+      "when": 1798128704884,
+      "tag": "0047_deploy",
+      "breakpoints": true
     }
   ]
 }

@@ -129,7 +129,7 @@ describe('Git page', () => {
     expect(text).toContain('v0.8.0');
     expect(text).toContain('Up to date with origin');
     const tabs = [...view.container.querySelectorAll('[role="tab"]')].map((t) => t.textContent);
-    expect(tabs).toEqual(['Commits', 'Branches', 'Release']);
+    expect(tabs).toEqual(['Commits', 'Branches', 'Release', 'Deploy']);
     // Run branches stay out of the picker; a branch only on origin is offered (picking it checks it out).
     const branches = view.container.querySelector<HTMLButtonElement>('.git-strip .ui-select')!;
     await settle();

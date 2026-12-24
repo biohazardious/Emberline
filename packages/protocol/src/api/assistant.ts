@@ -1,5 +1,6 @@
 /** API contracts: the built-in assistant (`/api/assistant`), a chat that starts tasks. */
 import { z } from 'zod';
+import { DeployBody, Deployment } from './deploy.js';
 import { AgentPersona } from './personas.js';
 import { type MaterialLimits, ProjectMaterialInput } from './project-materials.js';
 import { RunStatus } from './run-status.js';
@@ -111,7 +112,11 @@ export const AssistantProposal = z.discriminatedUnion('kind', [
     /** The person asked for the merge into main, or for the push: it is ticked on the card. */
     merge: z.boolean().optional(),
     push: z.boolean().optional(),
+    /** The person is asked to deploy once all of it is merged. */
+    deploy: z.boolean().optional(),
   }),
+  /** What is merged already, on the person's server. It needs a yes to exactly the commit shown. */
+  z.object({ kind: z.literal('deploy'), projectId: z.string() }),
   /** One feature planned across a group by an agent, whose tasks wait for a yes of their own. */
   z.object({
     kind: z.literal('group_plan'),
@@ -147,6 +152,8 @@ export const AssistantAftermath = z.object({
   pushes: z.boolean(),
   /** Where a push would go; null without a connected repository. */
   pushTo: AssistantPushTarget.nullable(),
+  /** The name of the server it is deployed to; null when it has none. */
+  deployTo: z.string().nullable(),
 });
 export type AssistantAftermath = z.infer<typeof AssistantAftermath>;
 
@@ -180,6 +187,11 @@ export const AssistantReport = z.object({
   tasks: z.number().int(),
   merged: z.boolean(),
   pushedTo: AssistantPushTarget.nullable(),
+  /**
+   * With `done`, when a deploy was asked for: `ask`: the card asks now; `release`: the work is on
+   * another branch than the one that is deployed; `no_target`: the project has no server any more.
+   */
+  deploy: z.enum(['ask', 'release', 'no_target']).nullable().default(null),
 });
 export type AssistantReport = z.infer<typeof AssistantReport>;
 
@@ -225,8 +237,11 @@ export const AssistantMessage = z.object({
       stopped: z.boolean(),
       merge: z.boolean(),
       pushTo: AssistantPushTarget.nullable(),
+      deploy: z.boolean(),
     })
     .nullable(),
+  /** What was deployed because of the yes to it. */
+  deployment: Deployment.nullable(),
   report: AssistantReport.nullable(),
   /** The tasks were made, but one could not start. */
   startError: z.string().nullable(),
@@ -281,6 +296,10 @@ export const StartAssistantProposalBody = z
     /** The yes covers merging what passes its checks, and pushing once all of it is merged. */
     merge: z.boolean().optional(),
     push: z.boolean().optional(),
+    /** For tasks: ask to deploy once all of it is merged. */
+    deploy: z.boolean().optional(),
+    /** For a deploy: the commit and the place the person has seen. */
+    seen: DeployBody.optional(),
   })
   .strict();
 export type StartAssistantProposalBody = z.input<typeof StartAssistantProposalBody>;

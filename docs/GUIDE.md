@@ -74,8 +74,35 @@ The round button on every page opens a chat about the project you are in, or abo
 - **What your yes covers** stands on the card. Where the project doesn't merge or push by itself, tick **Merge into main when the checks pass** and **Push**; they are ticked already when you asked for them. Without the tick, finished work waits for your review.
 - **What happens next:** Emberline follows the request. A task that waits for another, also for one the project has already, starts once that one is done. The chat tells you when a task needs you, when one fails, and when everything is done and pushed. If the check in the browser finds problems, press **Start** under them to have them fixed and checked again. **Stop here** on the card ends it: a running agent goes on, but nothing more starts, is merged or is pushed because of that request.
 - **Your files** are listed under **Settings → Uploads**, together with those of your tasks. Delete there what you no longer need.
-- **What it can't do:** publish, delete, change settings, or merge and push work that isn't part of its request. It says so and tells you where to do it.
+- **Deploying:** once a project has its server, ask for it, as in "merge it, then deploy it". When the work is merged, the assistant shows what would go where and waits for your yes, each time. See [Deploy to your own server](#deploy-to-your-own-server).
+- **What it can't do:** publish releases, delete, change settings, or merge and push work that isn't part of its request. It says so and tells you where to do it.
 - **Projects with only local models** are left out of the chat about all projects when a cloud model answers, and their own chat uses a local model.
+
+## Deploy to your own server
+
+Emberline can put a project on a server of yours over SSH, such as a TrueNAS, a home server or a rented Linux machine.
+
+**Add the server** once, under **Settings → Servers**:
+
+1. Give it a name, the user to sign in as, its address and its SSH port. Take a user that may do only what the deploy needs. For Docker it must be able to run `docker` without a password; a user who can do that has, in effect, full control of that server.
+2. Copy the line Emberline shows into `~/.ssh/authorized_keys` of that user. On TrueNAS it goes into the user's **Authorized Keys**, and the SSH service must be on. The key is made for this one server, and its private half never leaves Emberline.
+3. Press **Check**. The first time, compare the fingerprint with the one the server prints, then press **Yes, trust it**. If the server ever shows another one, Emberline stops and asks again.
+
+The server needs `sh`, GNU `tar`, `gzip`, `awk`, `find` and `sort`, and `curl` or `wget` if it should ask an address. **Check** names what is missing.
+
+**Set the project's place** on **Git → Deploy**: the server, a folder there (`/srv/shop` or `~/shop`), the command that starts a new version, and, if you like, an address that must answer afterwards. The server itself asks that address, so `http://localhost:3000` is right for an app that runs there.
+
+**Deploy** sends the newest commit of the working branch and runs the command in that folder. The page shows how far it is and what the server printed. Good to know:
+
+- Only committed files are sent. Files in Git LFS and submodules are not.
+- What earlier deploys brought and the new commit no longer has is removed. Everything else in the folder stays, so keep `.env`, uploads and databases there, and not in the repository. The first deploy replaces files of the same name.
+- **When it fails**, the files from before come back and their command runs again. The page says whether that worked, or that nothing had changed yet. Changes your command made elsewhere, such as in a database, are not undone.
+- The command may take up to 30 minutes.
+- **If the connection breaks** or Emberline restarts, the server finishes by itself and Emberline reads the result later.
+- **Go back to it** beside an earlier deploy puts that version there again.
+- Emberline keeps its own notes and the files from before in `.emberline-deploy` in that folder. Leave it there, and add it to `.dockerignore` if the command builds an image.
+
+Agents don't see the server's address, user or key. They do write the files you deploy, and the command may run those on your server, so look at the changes before you say yes.
 
 ## Phone and notifications
 

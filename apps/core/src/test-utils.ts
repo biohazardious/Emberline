@@ -165,6 +165,7 @@ export async function createTestApp(
       repository,
       mainPush,
       assistantFollowMs: { settleMs: 20, graceMs: 0 },
+      deploy: { pollMs: 50, limits: { commandSeconds: 5, checkSeconds: 1 } },
     },
     fastifyOptions,
   );

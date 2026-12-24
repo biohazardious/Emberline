@@ -157,7 +157,7 @@ export function splitBranches(branches: GitBranch[]): { shown: GitBranch[]; runB
   };
 }
 
-export const GIT_TABS = ['commits', 'branches', 'release'] as const;
+export const GIT_TABS = ['commits', 'branches', 'release', 'deploy'] as const;
 export type GitTab = (typeof GIT_TABS)[number];
 
 /** The tab a URL hash names (`#branches`); the Commits tab for anything else. */

@@ -513,8 +513,8 @@ These seven are predefined. A person can edit them and put them back, and add pe
       starts the tasks of a request in a project or a group.
       2. **Follow a request** (built, not released): build, browser check, merge and push run in order after one yes. Fixed rules, not a model, report a
       step that failed or needs an answer.
-      3. **Publish to Vercel:** an access token kept in core like a forge token, a preview, the live site and the way back, from
-      the Git page and from a request. Only committed files are sent.
+      3. **Deploy to an own server** (built, not released): committed files over SSH into a folder, a command that starts them, and the way back when it
+      fails, from the Git page and from a request. Hosting services such as Vercel may follow later.
 
       | AC     | Given / when / then                                                                                                                                   | Guard   |
       | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
@@ -522,5 +522,5 @@ These seven are predefined. A person can edit them and put them back, and add pe
       | AC-8.2 | A step that is not on the fixed list, or names a project or task that does not exist, is refused, whatever the model or a text it read says.            | `core/src/assistant.test.ts` |
       | AC-8.3 | No password, token or key is in a prompt of the assistant, and a project that allows only local models is never told to a cloud model.                | `core/src/assistant.test.ts` |
       | AC-8.4 | A request goes on after a restart of core, and no step of it runs twice.                                                                               | `core/src/assistant-requests.test.ts` |
-      | AC-8.5 | The live site changes only after a yes to that publish, also for the first deployment and when Vercel follows the repository by itself.                 | planned |
-      | AC-8.6 | The Vercel token never reaches the runner, ops, an agent or the browser.                                                                               | planned |
+      | AC-8.5 | A server changes only after a yes to that commit, server and folder; when the new version does not start, the one from before comes back.          | `core/src/deploy.test.ts`, `core/src/assistant-requests.test.ts` |
+      | AC-8.6 | A server's address, user and key never reach the runner, ops, an agent or a model, and its private key never the browser.                            | `core/src/deploy.test.ts`, `core/src/assistant.test.ts` |

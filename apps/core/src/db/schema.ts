@@ -7,6 +7,7 @@ import type {
   EndpointApi,
   EndpointCheck,
   EndpointKind,
+  Deployment,
   EndpointModel,
   GroupPlanTask,
   PermissionMode,
@@ -707,6 +708,49 @@ export const groupPlans = sqliteTable(
   (t) => [index('group_plans_group_idx').on(t.groupId)],
 );
 
+/** The person's own servers that projects are deployed to, each with a key of its own (deploy/servers.ts). */
+export const deployServers = sqliteTable('deploy_servers', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  host: text('host').notNull(),
+  port: integer('port').notNull(),
+  user: text('user').notNull(),
+  publicKey: text('public_key').notNull(),
+  /** Sealed at rest and never returned by the API. */
+  privateKey: secretText('private_key').notNull(),
+  /** The key the person trusts the server by; null until then. */
+  hostKeyType: text('host_key_type'),
+  hostKey: text('host_key'),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+/** Each time a project was deployed, with the place and the command of that time. */
+export const deployments = sqliteTable(
+  'deployments',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** Its folder on the server while it runs. */
+    job: text('job').notNull(),
+    serverId: text('server_id').references(() => deployServers.id, { onDelete: 'set null' }),
+    serverName: text('server_name').notNull(),
+    folder: text('folder').notNull(),
+    commit: text('commit').notNull(),
+    subject: text('subject').notNull(),
+    state: text('state').$type<Deployment['state']>().notNull(),
+    phase: text('phase').$type<Deployment['phase']>(),
+    left: text('left').$type<Deployment['left']>(),
+    error: text('error'),
+    /** The end of what the server printed, with secrets hidden. */
+    log: text('log').notNull().default(''),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    finishedAt: integer('finished_at', { mode: 'timestamp_ms' }),
+  },
+  (t) => [index('deployments_project_idx').on(t.projectId)],
+);
+
 /**
  * What a person said yes to on one card of the assistant, followed until all of it is done. Apart from
  * the messages, so that emptying the chat ends nothing.
@@ -724,6 +768,8 @@ export const assistantRequests = sqliteTable(
     merge: integer('merge', { mode: 'boolean' }).notNull().default(false),
     /** The yes covers this push, once everything is merged. */
     pushTo: text('push_to', { mode: 'json' }).$type<AssistantPushTarget>(),
+    /** The person is asked to deploy it once everything is merged. */
+    deploy: integer('deploy', { mode: 'boolean' }).notNull().default(false),
     state: text('state').$type<'open' | 'done' | 'stopped'>().notNull().default('open'),
     /** What was told last of each task (by its id), so that nothing is told twice, also after a restart. */
     told: text('told', { mode: 'json' }).$type<Record<string, string>>().notNull(),
@@ -755,6 +801,8 @@ export const assistantMessages = sqliteTable(
     startError: text('start_error'),
     /** What became of the person's yes to it, or for a report, what it tells of. */
     requestId: integer('request_id').references(() => assistantRequests.id, { onDelete: 'set null' }),
+    /** What was deployed because of the person's yes to it. */
+    deploymentId: integer('deployment_id').references(() => deployments.id, { onDelete: 'set null' }),
     /** News of a request, written by Emberline itself. */
     report: text('report', { mode: 'json' }).$type<AssistantReport>(),
     /** It may tell of a project that uses only local models, so no cloud model gets it as history. */

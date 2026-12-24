@@ -12,6 +12,7 @@ import type { FastifyInstance } from 'fastify';
 import type { AssistantService } from '../assistant/service.js';
 import type { AwayService } from '../away/service.js';
 import { catalogEvents } from '../models/catalog.js';
+import type { DeployService } from '../deploy/service.js';
 import type { NoticeService } from '../notices/service.js';
 import type { PresenceRegistry } from '../notifications/presence.js';
 import type { RunService } from '../runs/service.js';
@@ -25,10 +26,19 @@ export function registerEventRoutes(
   runs: RunService,
   tickets: TicketService,
   scheduler: Scheduler,
-  presence?: PresenceRegistry,
-  notices?: NoticeService,
-  away?: AwayService,
-  assistant?: AssistantService,
+  {
+    presence,
+    notices,
+    away,
+    assistant,
+    deploy,
+  }: {
+    presence?: PresenceRegistry;
+    notices?: NoticeService;
+    away?: AwayService;
+    assistant?: AssistantService;
+    deploy?: DeployService;
+  } = {},
 ): void {
   app.get('/api/events', { websocket: true }, (socket) => {
     const id = Symbol('events-socket');
@@ -53,12 +63,14 @@ export function registerEventRoutes(
     const onNotices = (list: Notice[]) => send({ type: 'notices', notices: list });
     const onAway = (state: AwayState) => send({ type: 'away', ...state });
     const onAssistant = (projectId: string | null) => send({ type: 'assistant', projectId });
+    const onDeploy = (projectId: string) => send({ type: 'deploy', projectId });
     const onModels = () => send({ type: 'models' });
 
     runs.on('run', onRun);
     notices?.on('change', onNotices);
     away?.on('change', onAway);
     assistant?.on('change', onAssistant);
+    deploy?.on('change', onDeploy);
     catalogEvents.on('change', onModels);
     runs.on('removed', onRunRemoved);
     tickets.on('ticket', onTicket);
@@ -83,6 +95,7 @@ export function registerEventRoutes(
       notices?.off('change', onNotices);
       away?.off('change', onAway);
       assistant?.off('change', onAssistant);
+      deploy?.off('change', onDeploy);
       catalogEvents.off('change', onModels);
       runs.off('removed', onRunRemoved);
       tickets.off('ticket', onTicket);

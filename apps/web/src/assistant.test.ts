@@ -65,12 +65,13 @@ const message = (patch: Partial<AssistantMessage> = {}): AssistantMessage => ({
   startError: null,
   request: null,
   report: null,
+  deployment: null,
   createdAt: '2026-12-24T08:00:00.000Z',
   ...patch,
 });
 const proposal = message({
   decision: 'open',
-  aftermath: { merges: true, pushes: false, pushTo: null },
+  aftermath: { merges: true, pushes: false, pushTo: null, deployTo: null },
   doneBy: ['Claude Opus', null],
   proposal: {
     kind: 'tasks',
@@ -402,19 +403,69 @@ describe('the assistant', () => {
     const pushTo = { url: 'https://github.com/me/shop.git', branch: 'main' };
     const asked = message({
       ...proposal,
-      aftermath: { merges: false, pushes: false, pushTo },
+      aftermath: { merges: false, pushes: false, pushTo, deployTo: 'Home' },
       proposal: { ...proposal.proposal!, merge: true } as AssistantMessage['proposal'],
     });
     answer({ [CHAT]: [asked], 'POST /api/assistant/messages/2/start': asked });
     await show();
     await open();
-    await waitFor(() => expect(document.querySelectorAll('.assistant-yes input')).toHaveLength(2));
-    const [merge, push] = document.querySelectorAll<HTMLInputElement>('.assistant-yes input');
+    await waitFor(() => expect(document.querySelectorAll('.assistant-yes input')).toHaveLength(3));
+    const [merge, push, deploy] = document.querySelectorAll<HTMLInputElement>('.assistant-yes input');
     expect([merge!.checked, push!.checked]).toEqual([true, false]);
     expect(document.body.textContent).toContain('Push main to github.com/me/shop once everything is merged');
+    expect(document.body.textContent).toContain('Then ask me to deploy it to Home');
     await click(push!);
+    await click(deploy!);
     await click(getButton('Start'));
-    expect(sent()).toEqual([['/api/assistant/messages/2/start', 'POST', { merge: true, push: true }]]);
+    expect(sent()).toEqual([
+      ['/api/assistant/messages/2/start', 'POST', { merge: true, push: true, deploy: true }],
+    ]);
+  });
+
+  it('deploys exactly the version and the place that the card shows, and says how it ends', async () => {
+    const commit = 'a1b2c3d4'.repeat(5);
+    const asked = message({ decision: 'open', proposal: { kind: 'deploy', projectId: 'p1' } });
+    const deployment = {
+      id: 7,
+      projectId: 'p1',
+      serverName: 'Home',
+      commit,
+      subject: 'Add a theme',
+      state: 'failed' as const,
+      phase: null,
+      left: 'restored' as const,
+      error: 'The address did not answer.',
+      hasLog: true,
+      createdAt: '2026-12-24T08:00:00.000Z',
+      finishedAt: '2026-12-24T08:01:00.000Z',
+    };
+    const target = { serverId: 's1', folder: '/srv/shop', command: '', checkUrl: null };
+    answer({
+      [CHAT]: [asked],
+      'GET /api/projects/p1/deploy': {
+        servers: [{ id: 's1', name: 'Home' }],
+        target,
+        suggestedCommand: '',
+        branch: 'main',
+        next: { commit, subject: 'Add a theme' },
+        live: null,
+        deployments: [],
+      },
+      'POST /api/assistant/messages/2/start': { ...asked, decision: 'started', deployment },
+    });
+    await show();
+    await open();
+    await waitFor(() => expect(document.body.textContent).toContain('Goes to Home, into /srv/shop.'));
+    expect(document.querySelector('.assistant-card')!.textContent).toContain('a1b2c3d4 Add a theme');
+    expect(sent()).toEqual([]);
+    await click(getButton('Deploy'));
+    expect(sent()).toEqual([
+      ['/api/assistant/messages/2/start', 'POST', { seen: { commit, serverId: 's1', folder: '/srv/shop' } }],
+    ]);
+    await waitFor(() =>
+      expect(document.body.textContent).toContain('The version from before is back and runs.'),
+    );
+    expect(document.querySelector('.assistant-card a')!.getAttribute('href')).toBe('/projects/p1/git#deploy');
   });
 
   it('shows how far a request is, tells what needs the person, and lets them stop it', async () => {
@@ -424,7 +475,7 @@ describe('the assistant', () => {
       ...proposal,
       decision: 'started',
       aftermath: null,
-      request: { open: true, stopped: false, merge: true, pushTo: null },
+      request: { open: true, stopped: false, merge: true, pushTo: null, deploy: false },
       tickets: [
         made({ status: 'done' }),
         made({ id: 't2', key: 'SHO-2', title: 'Check the app in the browser', waitsFor: ['SHO-1'] }),
@@ -441,6 +492,7 @@ describe('the assistant', () => {
       tasks: 0,
       merged: false,
       pushedTo: null,
+      deploy: null,
     };
     const ended = { ...report, kind: 'done' as const, ticket: null, runId: null, reason: null, detail: null };
     const pushedTo = { url: 'https://github.com/me/shop.git', branch: 'main' };
@@ -452,7 +504,7 @@ describe('the assistant', () => {
       ],
       'POST /api/assistant/messages/2/stop': {
         ...started,
-        request: { open: false, stopped: true, merge: true, pushTo: null },
+        request: { open: false, stopped: true, merge: true, pushTo: null, deploy: false },
       },
     });
     await show();

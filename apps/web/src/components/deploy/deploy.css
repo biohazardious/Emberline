@@ -1,0 +1,82 @@
+/* Servers in Settings, the Deploy tab of the Git page, and a deploy on the assistant's card. */
+.server-list,
+.deploy-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.server-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+.server-row:first-child {
+  border-top: 0;
+}
+.server-row p {
+  margin: 0;
+}
+.server-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.server-head > div:first-child {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.server-key {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.server-row .banner {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.server-row .banner p,
+.server-key .mono,
+.deploy-commit {
+  overflow-wrap: anywhere;
+}
+
+.deploy-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.deploy-row p {
+  margin: 0;
+}
+.deploy-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.deploy-row-head > .deploy-commit {
+  flex: 1 1 200px;
+}
+.deploy-log {
+  max-height: 320px;
+  overflow: auto;
+  margin: 8px 0 0;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.deploy-command {
+  font-family: var(--font-mono);
+}

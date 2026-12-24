@@ -6,6 +6,7 @@ import { groupPath, projectPath } from '../../projectPaths';
 import { Markdown } from '../Markdown';
 import { personaMeta } from '../PersonaBadge';
 import { Disclosure } from '../ui/Disclosure';
+import { DeployProgress, DeployStep, useDeployStep } from './DeployStep';
 import { FileChips } from './FileChips';
 import { MadeTasks, serverName, titleOf } from './RequestNews';
 import { t, tServer } from '../../i18n';
@@ -29,16 +30,77 @@ function aftermathText(
   return parts.join(' ');
 }
 
-/** The steps the assistant proposes. Nothing exists before the person presses Start. */
-export function ProposalCard({
-  message,
-  groups,
-  onChanged,
-}: {
+interface CardProps {
   message: AssistantMessage;
   groups: readonly ProjectGroup[];
   onChanged: (message: AssistantMessage) => void;
-}) {
+}
+
+/** A deploy, which needs a yes to exactly the version and the place that the card shows. */
+function DeployCard({ message, projectId, onChanged }: Omit<CardProps, 'groups'> & { projectId: string }) {
+  const id = useId();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const { view, error: unread, seen } = useDeployStep(projectId);
+  const { decision, deployment } = message;
+  const send = async (what: 'start' | 'dismiss', body: object = {}) => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      onChanged(await api<AssistantMessage>(`/api/assistant/messages/${message.id}/${what}`, 'POST', body));
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+    setBusy(false);
+  };
+  return (
+    <section className="assistant-card" data-decision={decision} aria-labelledby={id}>
+      <h3 id={id}>{decision === 'dismissed' ? t('Turned down') : t('Deploy')}</h3>
+      {decision === 'started' ? (
+        <DeployProgress deployment={deployment} />
+      ) : (
+        decision === 'open' && <DeployStep view={view} error={unread} projectId={projectId} />
+      )}
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      {decision === 'open' && (
+        <div className="assistant-card-actions">
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost"
+            disabled={busy}
+            onClick={() => void send('dismiss')}
+          >
+            {t('No, thanks')}
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm btn-primary"
+            disabled={busy || !seen}
+            onClick={() => void send('start', { seen })}
+          >
+            {busy ? t('Starting…') : t('Deploy')}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** What the assistant proposes. Nothing exists or changes before the person's yes. */
+export function ProposalCard(props: CardProps) {
+  const { proposal } = props.message;
+  return proposal?.kind === 'deploy' ? (
+    <DeployCard {...props} projectId={proposal.projectId} />
+  ) : (
+    <StepsCard {...props} />
+  );
+}
+
+function StepsCard({ message, groups, onChanged }: CardProps) {
   const id = useId();
   const [busy, setBusy] = useState<'start' | 'dismiss' | 'stop'>();
   const [error, setError] = useState<string>();
@@ -47,7 +109,8 @@ export function ProposalCard({
   const wanted = proposal?.kind === 'tasks' ? proposal : null;
   const [merge, setMerge] = useState(wanted?.merge === true);
   const [push, setPush] = useState(wanted?.push === true);
-  if (!proposal) return null;
+  const [deploy, setDeploy] = useState(wanted?.deploy === true);
+  if (!proposal || proposal.kind === 'deploy') return null;
   const original = wanted?.tasks ?? [];
   const tasks = draft ?? original;
   const group = proposal.kind === 'group_plan' ? groups.find((g) => g.id === proposal.groupId) : undefined;
@@ -68,6 +131,7 @@ export function ProposalCard({
       ...(draft ? { tasks: draft.map(({ id, title, body }) => ({ id, title, body })) } : {}),
       ...(merge ? { merge } : {}),
       ...(push && aftermath?.pushTo && !aftermath.pushes ? { push } : {}),
+      ...(deploy && aftermath?.deployTo ? { deploy } : {}),
     });
   const change = (taskId: string, patch: Partial<AssistantTask>) =>
     setDraft(tasks.map((task) => (task.id === taskId ? { ...task, ...patch } : task)));
@@ -184,6 +248,12 @@ export function ProposalCard({
                   server: serverName(aftermath.pushTo.url),
                 })}
               </span>
+            </label>
+          )}
+          {aftermath.deployTo && (
+            <label className="assistant-yes">
+              <input type="checkbox" checked={deploy} onChange={(e) => setDeploy(e.target.checked)} />
+              <span>{t('Then ask me to deploy it to {server}', { server: aftermath.deployTo })}</span>
             </label>
           )}
           {wanted.push && !aftermath.pushTo && (
