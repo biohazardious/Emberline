@@ -7,7 +7,7 @@
 #   emberline-sdk install|update <id>   (re)installs the pinned version
 #   emberline-sdk uninstall <id>
 #
-# Downloads are pinned and checked against their sha256; `pnpm tools` finds and writes newer ones. Core runs this through ptyd; agents may
+# Downloads are pinned and checked against their checksum; `pnpm tools` finds and writes newer ones. Core runs this through ptyd; agents may
 # run it themselves.
 set -euo pipefail
 
@@ -21,6 +21,14 @@ PLATFORMIO_VERSION="6.2.0"
 JDK_VERSION="21.0.13.1+2"
 JDK_URL="https://github.com/adoptium/temurin21-binaries/releases/download/jdk-${JDK_VERSION/+/%2B}/OpenJDK21U-jdk_x64_linux_hotspot_${JDK_VERSION/+/_}.tar.gz"
 JDK_SHA256="bb8a93f9ae6e7a693b2b721e85dbeff26ae1a77447985a8d7afcdd9c7cf6222e"
+MAVEN_VERSION="3.9.16"
+MAVEN_URL="https://repo1.maven.org/maven2/org/apache/maven/apache-maven/${MAVEN_VERSION}/apache-maven-${MAVEN_VERSION}-bin.tar.gz"
+MAVEN_SHA512="831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6"
+
+DOTNET_VERSION="10.0.405"
+DOTNET_URL="https://builds.dotnet.microsoft.com/dotnet/Sdk/${DOTNET_VERSION}/dotnet-sdk-${DOTNET_VERSION}-linux-x64.tar.gz"
+DOTNET_SHA512="04194d97c08e371b9a91fa0617ad23dc6b228d3f7c776201c01af1433d569f95f3f30c88c6617c3bbc70f54eb8b4c4333a8b02bdb3ec80fb684dce54e2a37da5"
+
 ANDROID_CMDLINE_TOOLS_VERSION="17093898"
 ANDROID_CMDLINE_TOOLS_URL="https://dl.google.com/android/repository/commandlinetools-linux-${ANDROID_CMDLINE_TOOLS_VERSION}_latest.zip"
 ANDROID_CMDLINE_TOOLS_SHA256="c71a5ad028f8cd0ed744b0876beb0007f93d082a7ba3e215685bb2b6420da9d3"
@@ -37,12 +45,14 @@ QEMU_RISCV_X64_SHA256="afa59465495295b8aa4f804768983fa30b0bbf33d0f68a047f9caa436
 QEMU_XTENSA_ARM64_SHA256="dad4a8f44b5649b1f110963d479a77edb0ad2484cde79403e3a19c50efdd5281"
 QEMU_RISCV_ARM64_SHA256="4038e03d6e312b2372106516855a2c72eda02b49f6480917c55e56e04d958781"
 
-SDK_IDS=(platformio android flutter esp-qemu)
+SDK_IDS=(java dotnet platformio android flutter esp-qemu)
 
 die() { echo "emberline-sdk: $*" >&2; exit 1; }
 
 pinned_version() {
   case "$1" in
+    java) echo "JDK ${JDK_VERSION}, Maven ${MAVEN_VERSION}" ;;
+    dotnet) echo "$DOTNET_VERSION" ;;
     platformio) echo "$PLATFORMIO_VERSION" ;;
     android) echo "JDK ${JDK_VERSION}, ${ANDROID_PACKAGES[*]}" ;;
     flutter) echo "$FLUTTER_VERSION" ;;
@@ -57,17 +67,71 @@ require_x86_64() {
   [ "$(uname -m)" = "x86_64" ] || die "$1 is only available for x86_64 runners"
 }
 
-# download <url> <sha256> <dest>
+# download <url> <sha256 or sha512> <dest>
 download() {
   echo "Downloading $1"
   curl -fL --retry 3 --progress-bar -o "$3" "$1"
-  echo "$2  $3" | sha256sum -c --quiet - || die "checksum mismatch for $1"
+  local sum=sha256sum
+  [ "${#2}" -eq 64 ] || sum=sha512sum
+  echo "$2  $3" | "$sum" -c --quiet - || die "checksum mismatch for $1"
 }
 
 fresh_tmp() {
   rm -rf "${SDK_DIR}/.tmp"
   mkdir -p "${SDK_DIR}/.tmp"
   echo "${SDK_DIR}/.tmp"
+}
+
+# The JDK that Java and the Android SDK share, at the path JAVA_HOME names.
+install_jdk() {
+  local tmp
+  tmp="$(fresh_tmp)"
+  download "$JDK_URL" "$JDK_SHA256" "${tmp}/jdk.tar.gz"
+  rm -rf "${SDK_DIR}/jdk"
+  mkdir -p "${SDK_DIR}/jdk"
+  tar -xzf "${tmp}/jdk.tar.gz" -C "${SDK_DIR}/jdk" --strip-components=1
+  rm -rf "$tmp"
+}
+
+# uninstall_jdk <the other SDK that uses it>
+uninstall_jdk() {
+  if [ -e "${MARKERS}/$1" ]; then echo "The JDK was kept: $1 uses it."; else rm -rf "${SDK_DIR}/jdk"; fi
+}
+
+install_java() {
+  require_x86_64 "Java"
+  local tmp
+  install_jdk
+  tmp="$(fresh_tmp)"
+  download "$MAVEN_URL" "$MAVEN_SHA512" "${tmp}/maven.tar.gz"
+  rm -rf "${SDK_DIR}/maven"
+  mkdir -p "${SDK_DIR}/maven"
+  tar -xzf "${tmp}/maven.tar.gz" -C "${SDK_DIR}/maven" --strip-components=1
+  rm -rf "$tmp"
+  JAVA_HOME="${SDK_DIR}/jdk" "${SDK_DIR}/maven/bin/mvn" --version
+}
+
+uninstall_java() {
+  rm -rf "${SDK_DIR}/maven"
+  uninstall_jdk android
+  echo "The Maven and Gradle caches in ~/.m2 and ~/.gradle were kept; delete them to free their space."
+}
+
+install_dotnet() {
+  require_x86_64 "The .NET SDK"
+  local tmp
+  tmp="$(fresh_tmp)"
+  download "$DOTNET_URL" "$DOTNET_SHA512" "${tmp}/dotnet.tar.gz"
+  rm -rf "${SDK_DIR}/dotnet"
+  mkdir -p "${SDK_DIR}/dotnet"
+  tar -xzf "${tmp}/dotnet.tar.gz" -C "${SDK_DIR}/dotnet"
+  rm -rf "$tmp"
+  "${SDK_DIR}/dotnet/dotnet" --version
+}
+
+uninstall_dotnet() {
+  rm -rf "${SDK_DIR}/dotnet"
+  echo "The NuGet packages in ~/.nuget were kept; delete that directory to free their space."
 }
 
 install_platformio() {
@@ -83,11 +147,8 @@ uninstall_platformio() {
 install_android() {
   require_x86_64 "The Android SDK"
   local tmp
+  install_jdk
   tmp="$(fresh_tmp)"
-  download "$JDK_URL" "$JDK_SHA256" "${tmp}/jdk.tar.gz"
-  rm -rf "${SDK_DIR}/jdk"
-  mkdir -p "${SDK_DIR}/jdk"
-  tar -xzf "${tmp}/jdk.tar.gz" -C "${SDK_DIR}/jdk" --strip-components=1
   download "$ANDROID_CMDLINE_TOOLS_URL" "$ANDROID_CMDLINE_TOOLS_SHA256" "${tmp}/cmdline-tools.zip"
   rm -rf "${SDK_DIR}/android/cmdline-tools"
   mkdir -p "${SDK_DIR}/android/cmdline-tools"
@@ -103,7 +164,8 @@ install_android() {
 }
 
 uninstall_android() {
-  rm -rf "${SDK_DIR}/android" "${SDK_DIR}/jdk"
+  rm -rf "${SDK_DIR}/android"
+  uninstall_jdk java
   echo "The Gradle cache in ~/.gradle was kept; delete it to free its space."
 }
 

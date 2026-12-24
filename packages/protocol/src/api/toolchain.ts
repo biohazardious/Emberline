@@ -25,7 +25,7 @@ export const CliToolStatus = z.object({
 export type CliToolStatus = z.infer<typeof CliToolStatus>;
 
 /** Large SDKs for non-web projects, installed by `emberline-sdk` into the runner-tools volume. */
-export const SdkId = z.enum(['platformio', 'android', 'flutter', 'esp-qemu']);
+export const SdkId = z.enum(['java', 'dotnet', 'platformio', 'android', 'flutter', 'esp-qemu']);
 export type SdkId = z.infer<typeof SdkId>;
 
 export const SdkStatus = z.object({

@@ -116,16 +116,16 @@ Emberline works at phone width and can be installed as an app from the browser's
 
 Agents are not limited to web apps. The runner ships the system libraries that need root (Xvfb, GTK and webkit2gtk, clang and ninja), and the large SDKs are one click away in **Settings → Project SDKs** (agents can also run `emberline-sdk install <id>`):
 
-| Project type                            | What the runner provides                                                                                   | Build & verify gate                                  |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| Electron                                | Node, Xvfb (`xvfb-run`) to launch the app and its UI tests                                                 | `npm run build` / `lint` / `test`                    |
-| Tauri                                   | Rust, webkit2gtk and the other Tauri system libraries                                                      | npm steps, then `cargo check` in `src-tauri`         |
-| Flutter (web, Linux, Android)           | `emberline-sdk install flutter`, clang/ninja/GTK; APKs need the Android SDK                                | `flutter analyze`, `flutter test`                    |
-| Android, Capacitor, React Native / Expo | `emberline-sdk install android` (JDK 21 + Android SDK)                                                     | `./gradlew assembleDebug`                            |
-| ESP32 / Arduino / STM32 (PlatformIO)    | `emberline-sdk install platformio`; `emberline-sdk install esp-qemu` to run ESP32 firmware without a board | `pio run`, plus `pio test -e native` when present    |
-| Java, Kotlin (Maven, Gradle)            | `emberline-sdk install java` (JDK 21 + Maven)                                                              | `./mvnw verify` or `mvn verify`; `./gradlew build`   |
-| .NET                                    | `emberline-sdk install dotnet`. WPF and Windows Forms compile, but only Windows runs them                  | `dotnet build`, then `dotnet test`                   |
-| Python                                  | Python 3; the packages go into the project's own `.venv`                                                   | compiles every file, then `pytest` or Django's tests |
+| Project type                            | What the runner provides                                                                                                                      | Build & verify gate                                  |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Electron                                | Node, Xvfb (`xvfb-run`) to launch the app and its UI tests                                                                                    | `npm run build` / `lint` / `test`                    |
+| Tauri                                   | Rust, webkit2gtk and the other Tauri system libraries                                                                                         | npm steps, then `cargo check` in `src-tauri`         |
+| Flutter (web, Linux, Android)           | `emberline-sdk install flutter`, clang/ninja/GTK; APKs need the Android SDK                                                                   | `flutter analyze`, `flutter test`                    |
+| Android, Capacitor, React Native / Expo | `emberline-sdk install android` (JDK 21 + Android SDK)                                                                                        | `./gradlew assembleDebug`                            |
+| ESP32 / Arduino / STM32 (PlatformIO)    | `emberline-sdk install platformio`; `emberline-sdk install esp-qemu` to run ESP32 firmware without a board                                    | `pio run`, plus `pio test -e native` when present    |
+| Java, Kotlin (Maven, Gradle)            | `emberline-sdk install java` (JDK 21 + Maven)                                                                                                 | `./mvnw verify` or `mvn verify`; `./gradlew build`   |
+| .NET                                    | `emberline-sdk install dotnet`. Tests of projects for an older .NET run on .NET 10. WPF and Windows Forms compile, but only Windows runs them | `dotnet build`, then `dotnet test`                   |
+| Python                                  | Python 3; the packages go into the project's own `.venv`                                                                                      | compiles every file, then `pytest` or Django's tests |
 
 A missing toolchain fails the gate with the command that installs it, so an agent can fix it itself. Projects of other kinds, such as Terraform or Helm, need their own commands under `checks` in [`.emberline/worktree.yml`](CONFIGURATION.md#project-setup-emberlineworktreeyml). There is no display or Android emulator in the runner: GUI apps run under Xvfb and APKs are built, not run.
 

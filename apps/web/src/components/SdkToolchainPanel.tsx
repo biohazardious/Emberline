@@ -2,6 +2,8 @@ import type { SdkActionResponse, SdkId, SdkStatus } from '@emberline/protocol';
 import {
   Check,
   CircuitBoard,
+  Coffee,
+  Hash,
   CircleOff,
   Download,
   LoaderCircle,
@@ -20,6 +22,8 @@ import { HelpHint } from './ui/HelpHint';
 import { t, tServer, tx } from '../i18n';
 
 const SDK_ICONS: Record<SdkId, typeof CircuitBoard> = {
+  java: Coffee,
+  dotnet: Hash,
   platformio: CircuitBoard,
   android: Smartphone,
   flutter: Smartphone,
@@ -67,7 +71,7 @@ export function SdkToolchainPanel({
             <div className="providers-hint-body">
               <p>
                 {tx(
-                  "Installed into the persistent tools volume at pinned versions and already on the agents' <code>PATH</code> (<code>JAVA_HOME</code> and <code>ANDROID_HOME</code> included).",
+                  "Installed into the persistent tools volume at pinned versions and already on the agents' <code>PATH</code> (<code>JAVA_HOME</code>, <code>DOTNET_ROOT</code> and <code>ANDROID_HOME</code> included).",
                   { code: <code /> },
                 )}
               </p>
@@ -80,7 +84,7 @@ export function SdkToolchainPanel({
           </HelpHint>
         </div>
         <p className="muted providers-view-summary">
-          {t('Optional toolchains for desktop, mobile and embedded projects.')}
+          {t('Optional toolchains for Java, .NET, desktop, mobile and embedded projects.')}
         </p>
       </header>
 
