@@ -57,6 +57,23 @@ describe('presence over the events socket', () => {
     return ws;
   };
 
+  it('takes any number of open pages without a warning about listeners', async () => {
+    const warnings: string[] = [];
+    const onWarning = (w: Error) => warnings.push(w.message);
+    process.on('warning', onWarning);
+    const first = await open();
+    const { url } = first;
+    const pages = Array.from({ length: 11 }, () => {
+      const origin = new URL(url).origin.replace('ws', 'http');
+      return new WebSocket(url, wsProtocols(cookie), { headers: { cookie, origin } });
+    });
+    await Promise.all(pages.map((ws) => new Promise((resolve) => ws.once('open', resolve))));
+    await new Promise((resolve) => setImmediate(resolve));
+    process.off('warning', onWarning);
+    for (const ws of [first, ...pages]) ws.close();
+    expect(warnings).toEqual([]);
+  });
+
   it('keeps presence per socket, ignores bad messages without closing, and drops it on close', async () => {
     const ws = await open();
     ws.send(JSON.stringify({ type: 'presence', visible: true, runId: 'r1' }));

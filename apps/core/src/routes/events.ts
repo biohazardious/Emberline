@@ -40,6 +40,8 @@ export function registerEventRoutes(
     deploy?: DeployService;
   } = {},
 ): void {
+  // One listener per open page; the other services lift their limit themselves.
+  for (const service of [notices, away, assistant, deploy]) service?.setMaxListeners(0);
   app.get('/api/events', { websocket: true }, (socket) => {
     const id = Symbol('events-socket');
     const send = (event: ServerEvent) => void sendBounded(socket, event, EVENTS_SEND_CAP);
