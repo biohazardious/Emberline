@@ -39,8 +39,8 @@ export function registerAssistantRoutes(app: FastifyInstance, assistant: Assista
     },
   );
 
-  /** The original to download, or the small copy of a picture to show. */
-  app.get<{ Params: { id: string; n: string }; Querystring: { view?: string } }>(
+  /** The original to download, or with `inline` a PDF for the browser's own viewer, or the small copy of a picture to show. */
+  app.get<{ Params: { id: string; n: string }; Querystring: { view?: string; inline?: string } }>(
     '/api/assistant/messages/:id/files/:n',
     async (request, reply) => {
       const view = request.query.view !== undefined;
@@ -49,8 +49,15 @@ export function registerAssistantRoutes(app: FastifyInstance, assistant: Assista
         MessageId.parse(request.params.n) - 1,
         view ? 'view' : 'original',
       );
-      reply.header('Content-Type', view && file.view ? file.view : 'application/octet-stream');
-      reply.header('Content-Disposition', contentDisposition(view ? 'inline' : 'attachment', file.name));
+      const pdf = request.query.inline !== undefined && bytes.subarray(0, 1024).includes('%PDF-');
+      reply.header(
+        'Content-Type',
+        view && file.view ? file.view : pdf ? 'application/pdf' : 'application/octet-stream',
+      );
+      reply.header(
+        'Content-Disposition',
+        contentDisposition(view || pdf ? 'inline' : 'attachment', file.name),
+      );
       reply.header('Content-Security-Policy', UNTRUSTED_CONTENT_CSP);
       reply.header('X-Content-Type-Options', 'nosniff');
       return reply.send(bytes);

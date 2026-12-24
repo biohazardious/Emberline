@@ -19,6 +19,7 @@ export function MaterialList({
   materials,
   paths,
   notes,
+  onOpen,
   onRemove,
 }: {
   materials: readonly WizardMaterial[];
@@ -26,6 +27,8 @@ export function MaterialList({
   paths?: readonly (string | undefined)[];
   /** More about each file. */
   notes?: readonly (string | undefined)[];
+  /** Shows a file, where it can be shown. */
+  onOpen?: (material: WizardMaterial) => (() => void) | undefined;
   onRemove?: (id: string) => void;
 }) {
   const thumbnails = useThumbnailUrls(materials);
@@ -34,6 +37,7 @@ export function MaterialList({
     <ul className="wizard-materials">
       {materials.map((m, i) => {
         const url = thumbnails.get(m.id);
+        const open = onOpen?.(m);
         const Icon = m.kind === 'pdf' ? FileText : m.kind === 'image' ? ImageIcon : FileIcon;
         return (
           <li key={m.id} className="wizard-material">
@@ -45,7 +49,13 @@ export function MaterialList({
               </span>
             )}
             <span className="wizard-material-text">
-              <span className="wizard-material-name">{m.name}</span>
+              {open ? (
+                <button type="button" className="wizard-material-name wizard-material-open" onClick={open}>
+                  {m.name}
+                </button>
+              ) : (
+                <span className="wizard-material-name">{m.name}</span>
+              )}
               <span className="muted small">
                 {materialDetail(m)}
                 {notes?.[i] && `, ${notes[i]}`}

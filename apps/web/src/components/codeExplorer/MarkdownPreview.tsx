@@ -18,7 +18,8 @@ export function MarkdownPreview({
 }: {
   path: string;
   content: string;
-  onOpenFile: (path: string) => void;
+  /** Without it a link to another file leads nowhere. */
+  onOpenFile?: (path: string) => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const open = useCallback(
@@ -33,7 +34,7 @@ export function MarkdownPreview({
         return;
       }
       const file = localPath(address, path);
-      if (file) onOpenFile(file);
+      if (file) onOpenFile?.(file);
     },
     [path, onOpenFile],
   );

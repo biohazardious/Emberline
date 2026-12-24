@@ -15,7 +15,8 @@ import { Select } from '../ui/Select';
 import { formatTokensCompact } from '../quota/QuotaUsageDetails';
 import { droppedFiles } from '../wizard/materials';
 import { MaterialList } from '../wizard/MaterialList';
-import { FileChips } from './FileChips';
+import { FileChips, useFileViewer } from './FileChips';
+import { opensIn } from './viewable';
 import { type ChatFiles, useChatFiles } from './files';
 import { panelBeside, useMovable } from './movable';
 import { PanelResizer, usePanelSize } from './PanelResizer';
@@ -262,6 +263,8 @@ function Panel({
       aria-label={t('Assistant')}
       onKeyDown={(e) => {
         if (e.key !== 'Escape' || e.defaultPrevented) return;
+        // A file that is open over the chat closes first.
+        if ((e.target as Element).closest('dialog')) return;
         e.preventDefault();
         onClose();
       }}
@@ -361,6 +364,7 @@ function Chat({
   const log = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const [busy, setBusy] = useState(false);
+  const { open, viewer } = useFileViewer();
   const [error, setError] = useState<string>();
   const last = messages?.at(-1);
   const thinking = last?.state === 'thinking';
@@ -502,8 +506,14 @@ function Chat({
           notes={files.files.map((file) =>
             file.tokens ? t('about {n} tokens', { n: formatTokensCompact(file.tokens) }) : undefined,
           )}
+          onOpen={(m) =>
+            opensIn({ name: m.name, mimeType: m.mimeType }) === 'here'
+              ? () => open({ name: m.name, mimeType: m.mimeType, load: () => Promise.resolve(m.file) })
+              : undefined
+          }
           onRemove={busy ? undefined : files.remove}
         />
+        {viewer}
         <div className="assistant-ask">
           <label className="icon-btn wizard-file" title={t('Attach files')}>
             <Paperclip className="icon" aria-hidden />

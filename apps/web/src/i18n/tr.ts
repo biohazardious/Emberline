@@ -3741,6 +3741,10 @@ const tr: Catalog = {
   'Width of the chat': 'Sohbetin genişliği',
   'about {n} tokens': 'yaklaşık {n} token',
   'Attached files': 'Ekli dosyalar',
+  'This file cannot be shown here.': 'Bu dosya burada gösterilemiyor.',
+  'This file does not exist any more.': 'Bu dosya artık yok.',
+  'Scripts and anything from the internet are left out.':
+    'Betikler ve internetten gelen her şey dışarıda bırakılır.',
   'The model': 'Model',
   '{name} could not look into {files}. Agents that work on a task still get the originals.':
     '{name} şu dosyaların içine bakamadı: {files}. Görevde çalışan ajanlar yine de asıllarını alır.',

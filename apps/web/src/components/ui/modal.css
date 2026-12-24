@@ -24,6 +24,17 @@
   margin: 0;
 }
 
+.modal-wide {
+  width: min(1200px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+}
+
+.modal-wide .modal-head h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .modal-head {
   display: flex;
   align-items: center;
