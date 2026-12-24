@@ -54,6 +54,7 @@ describe('instruction files of a group', () => {
       ['api.md', true],
     ]);
     const text = told();
+    expect(text).toContain('Each is here in full; the project has no such file to open.');
     expect(text).toContain('### style.md\n\nTabs, not spaces.\n\n### api.md\n\n# API\n\nPrices in cents.');
     expect(withoutProjectSummary(`My task\n\n${text}\n\nWrite in Turkish.`)).toBe('My task');
 
@@ -113,6 +114,9 @@ describe('skills of a group', () => {
       '- `.emberline/group/skills/pdf/SKILL.md`: Fill in: PDF forms\n- `.emberline/group/skills/release-notes/SKILL.md`: Write release notes',
     );
     expect(told()).not.toContain('Steps of pdf');
+    // Agents looked for a skill's other files in the project, and git keeps their search from finding them.
+    expect(told()).toContain('`x/y.txt` in the first one is `.emberline/group/skills/pdf/x/y.txt`');
+    expect(told()).toContain('A search does not list them');
     expect((await guide('GET', `/skills/${skills[0]!.id}`)).json()).toMatchObject({
       text: skill('pdf', '"Fill in: PDF forms"'),
     });

@@ -252,11 +252,11 @@ export function currentGuidance(db: Db, projectId: string): Guidance {
 export function guidanceText({ files, skills }: Guidance, worktree: string): string {
   if (files.length === 0 && skills.length === 0) return '';
   return [
-    `${GROUP_GUIDANCE_HEADING}\n\n${GROUP_GUIDANCE_INTRO} Follow them. Where they differ from your task or from this project's own instructions, such as its AGENTS.md or CLAUDE.md, those come first.`,
+    `${GROUP_GUIDANCE_HEADING}\n\n${GROUP_GUIDANCE_INTRO} Follow them. Where they differ from your task or from this project's own instructions, such as its AGENTS.md or CLAUDE.md, those come first.${files.length > 0 ? ' Each is here in full; the project has no such file to open.' : ''}`,
     ...files.map((f) => `### ${f.name}\n\n${clean(f.content)}`),
     ...(skills.length > 0
       ? [
-          `### Skills of the group\n\nThese files in \`${worktree}\` hold instructions for one kind of work each. Below is only what each one is for, not what it says. A skill tool of your own does not know them: when any part of your task fits one, open that file and read it before you do that part, then follow it. Read other files it names only when you need them; their paths start in its folder. A skill of this project with the same name comes first. Leave these folders as they are and never commit them.\n\n${skills.map(skillLine).join('\n')}`,
+          `### Skills of the group\n\nThese files in \`${worktree}\` hold instructions for one kind of work each. Below is only what each one is for, not what it says. A skill tool of your own does not know them: when any part of your task fits one, open that file and read it before you do that part, then follow it. Other files it names are in its own folder, not in the project's: \`x/y.txt\` in the first one is \`${PLACE}/skills/${skills[0]!.name}/x/y.txt\`. A search does not list them, because git ignores these folders, so open them by that path when you need them. A skill of this project with the same name comes first. Leave these folders as they are and never commit them.\n\n${skills.map(skillLine).join('\n')}`,
         ]
       : []),
   ].join('\n\n');
