@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
 import { apiRoutes, cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
+import { keep } from './keptDrafts';
 import { SettingsPage } from './pages/SettingsPage';
 
 vi.mock('./api', async (importOriginal) => ({
@@ -34,6 +35,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await cleanup();
+  keep('settings', null);
   vi.mocked(api).mockReset();
 });
 
@@ -169,5 +171,29 @@ describe('Settings, Tools and skills', () => {
     )!;
     await click(removeHexBtn);
     expect(view.container.textContent).not.toContain('Hexagonal Domain Rules');
+  });
+
+  it('still has what was not saved after another page was open, until it is discarded', async () => {
+    vi.mocked(api).mockImplementation(apiRoutes({ 'GET /api/factory/settings': () => makeSettings() }));
+    const open = async () => {
+      const { container } = await renderDom(
+        createElement(SettingsPage, { theme: 'dark', onChangeTheme: () => undefined }),
+        { path: '/settings?tab=mcp_plugins' },
+      );
+      await waitFor(() => expect(container.textContent).toContain('of 6 on'));
+      return container;
+    };
+    const asks = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+
+    await click((await open()).querySelector('button[aria-label="Enable Context7 Live Library Docs"]')!);
+    await cleanup();
+    expect(asks()).toBe(true);
+    const again = await open();
+    expect(again.textContent).toContain('2 of 6 on');
+    await click(getButton('Discard', again));
+    expect(again.textContent).toContain('1 of 6 on');
+    expect(asks()).toBe(false);
+    await cleanup();
+    expect((await open()).textContent).toContain('1 of 6 on');
   });
 });

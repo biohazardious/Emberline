@@ -48,3 +48,31 @@ it('shows the summary, saves notes and the choice, and compares runs', async () 
   await click(view.querySelector<HTMLInputElement>('input[value="half"]')!);
   await waitFor(() => expect(patches).toEqual([{ notes: 'Use SQLite.' }, { mode: 'half' }]));
 });
+
+it('still has notes that were not saved after another page was open', async () => {
+  const data: ProjectSummaryResponse = {
+    mode: 'on',
+    notes: 'Stored.',
+    text: '',
+    estimatedTokens: 9,
+    comparison: [],
+  };
+  vi.mocked(api).mockImplementation(async () => data as never);
+  const open = async () => {
+    const { container } = await renderDom(
+      createElement(ProjectSummarySection, { project: { id: 'p2' } as Project }),
+    );
+    await waitFor(() => expect(container.textContent).toContain('~9 tokens'));
+    await click(getButton('Every task: ~9 tokens', container));
+    return container.querySelector('textarea')!;
+  };
+  const asks = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+
+  await typeInto(await open(), 'Not saved yet.');
+  await cleanup();
+  expect(asks()).toBe(true);
+  const notes = await open();
+  expect(notes.value).toBe('Not saved yet.');
+  await typeInto(notes, 'Stored.');
+  expect(asks()).toBe(false);
+});

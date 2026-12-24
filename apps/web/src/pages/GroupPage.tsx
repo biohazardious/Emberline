@@ -30,6 +30,7 @@ import { projectPath, taskPath } from '../projectPaths';
 import { projectRollup, rollupText } from '../projectRollup';
 import { useNow } from '../time';
 import { t } from '../i18n';
+import { useKeptText } from '../keptDrafts';
 
 interface Wait {
   task: GroupTicket;
@@ -272,7 +273,7 @@ export function GroupPage({
 
 function GroupNotes({ group, onChanged }: { group: ProjectGroup; onChanged: () => Promise<void> }) {
   /** Null while the stored notes are shown unchanged. */
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraft] = useKeptText(`group-notes\n${group.id}`);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
   const save = async (e: FormEvent) => {
@@ -300,7 +301,7 @@ function GroupNotes({ group, onChanged }: { group: ProjectGroup; onChanged: () =
           maxLength={GROUP_NOTES_MAX}
           value={draft ?? group.notes}
           placeholder={t('What all of them must know, such as: prices are in cents')}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => setDraft(e.target.value, group.notes)}
         />
         <p className="muted small">
           {t('Each new task gets them with its project summary, where that is on.')}

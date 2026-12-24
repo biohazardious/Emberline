@@ -261,9 +261,12 @@ describe('the group page', () => {
     expect(document.querySelector<HTMLTextAreaElement>('#group-notes')?.value).toBe('Prices are in cents.');
   });
 
-  it('saves the notes', async () => {
+  it('keeps notes that are not saved while another page is open, and saves them', async () => {
     await renderDom(groupPage());
     await typeInto(document.querySelector<HTMLTextAreaElement>('#group-notes')!, 'Dates are UTC.');
+    await cleanup();
+    await renderDom(groupPage());
+    expect(document.querySelector<HTMLTextAreaElement>('#group-notes')?.value).toBe('Dates are UTC.');
     await click(getButton('Save notes'));
     await waitFor(() => expect(sent).toEqual([{ path: 'update', body: { notes: 'Dates are UTC.' } }]));
   });

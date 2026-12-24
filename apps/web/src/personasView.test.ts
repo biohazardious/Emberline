@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
 import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, typeInto, waitFor } from './domRender';
+import { keep } from './keptDrafts';
 import { SettingsPage } from './pages/SettingsPage';
 
 vi.mock('./api', async (importOriginal) => ({
@@ -61,6 +62,7 @@ const docs: Persona = {
 beforeEach(() => localStorage.clear());
 afterEach(async () => {
   await cleanup();
+  keep('settings', null);
   vi.mocked(api).mockReset();
   setPersonas(null);
   setModelCatalog(null);

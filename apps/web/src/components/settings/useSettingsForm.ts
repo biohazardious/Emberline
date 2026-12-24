@@ -7,6 +7,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, errorMessage } from '../../api';
 import { useFactorySettings } from '../../hooks/useFactorySettings';
+import { keep, readKept } from '../../keptDrafts';
 import type { SettingsTab } from './sections';
 import { isMcpDraftDirty, type McpDraft, samePersonaRoutes } from './settingsDraft';
 import { t } from '../../i18n';
@@ -28,9 +29,12 @@ export interface SettingsForm {
   setDraft: (patch: Partial<SettingsDrafts>) => void;
 }
 
+const DRAFTS = 'settings';
+const NO_DRAFTS: SettingsDrafts = { routes: null, tools: null };
+
 /**
  * The settings with one way to change them: a control saves its own field at once. Persona routes and tools
- * are kept as drafts here, so they are still there after a look at another section.
+ * are kept as drafts, so they are still there after a look at another section or page.
  */
 export function useSettingsForm() {
   const query = useFactorySettings(10_000);
@@ -38,7 +42,7 @@ export function useSettingsForm() {
   if (settings) setPersonas(settings.personas);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [drafts, setDrafts] = useState<SettingsDrafts>({ routes: null, tools: null });
+  const [drafts, setDrafts] = useState<SettingsDrafts>(() => readKept(DRAFTS) ?? NO_DRAFTS);
 
   const lastSave = useRef(0);
 
@@ -70,23 +74,24 @@ export function useSettingsForm() {
   const setDraft = useCallback((patch: Partial<SettingsDrafts>) => {
     setNotice(null);
     setDrafts((prev) => ({ ...prev, ...patch }));
+    // Also when the answer to a save comes after another page was opened.
+    const left = { ...(readKept<SettingsDrafts>(DRAFTS) ?? NO_DRAFTS), ...patch };
+    keep(DRAFTS, left.routes || left.tools ? left : null);
   }, []);
 
-  const unsaved: SettingsTab[] = [];
-  if (settings && drafts.routes && !samePersonaRoutes(drafts.routes, settings.personaRoutes)) {
-    unsaved.push('routing');
-  }
-  if (settings && drafts.tools && isMcpDraftDirty(drafts.tools, settings)) unsaved.push('mcp_plugins');
-  const anyUnsaved = unsaved.length > 0;
+  const { routes, tools } = drafts;
+  const routesUnsaved = !!settings && !!routes && !samePersonaRoutes(routes, settings.personaRoutes);
+  const toolsUnsaved = !!settings && !!tools && isMcpDraftDirty(tools, settings);
+  const loaded = !!settings;
+  // A draft that says what is saved anyway is none.
   useEffect(() => {
-    if (!anyUnsaved) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [anyUnsaved]);
+    if (!loaded) return;
+    const left = { routes: routesUnsaved ? routes : null, tools: toolsUnsaved ? tools : null };
+    keep(DRAFTS, left.routes || left.tools ? left : null);
+  }, [loaded, routes, tools, routesUnsaved, toolsUnsaved]);
+  const unsaved: SettingsTab[] = [];
+  if (routesUnsaved) unsaved.push('routing');
+  if (toolsUnsaved) unsaved.push('mcp_plugins');
 
   const form: SettingsForm | null = settings
     ? { settings, save, setSettings: setData, setNotice, setError, drafts, setDraft }

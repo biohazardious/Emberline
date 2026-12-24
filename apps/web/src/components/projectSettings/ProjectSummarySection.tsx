@@ -11,6 +11,7 @@ import { api, errorMessage } from '../../api';
 import { formatAgentDisplayName } from '../../agentLabel';
 import { useApi } from '../../hooks/useApi';
 import { t } from '../../i18n';
+import { useKeptText } from '../../keptDrafts';
 import { formatTokensCompact } from '../quota/QuotaUsageDetails';
 import { Disclosure } from '../ui/Disclosure';
 import { SettingRow } from '../ui/SettingRow';
@@ -21,7 +22,7 @@ export function ProjectSummarySection({ project }: { project: Project }) {
   const url = `/api/projects/${project.id}/summary`;
   const summary = useApi<ProjectSummaryResponse>(url, 60_000);
   /** Null while the stored notes are shown unchanged. */
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraft] = useKeptText(`project-notes\n${project.id}`);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
   const { data } = summary;
@@ -91,7 +92,7 @@ export function ProjectSummarySection({ project }: { project: Project }) {
                 maxLength={PROJECT_NOTES_MAX}
                 value={draft ?? data.notes}
                 placeholder={t('Decisions, things to avoid, or a correction to the summary')}
-                onChange={(e) => setDraft(e.target.value)}
+                onChange={(e) => setDraft(e.target.value, data.notes)}
               />
               <button
                 type="submit"
