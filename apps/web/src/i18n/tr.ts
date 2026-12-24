@@ -1788,6 +1788,8 @@ const tr: Catalog = {
   'See what went wrong': 'Neyin ters gittiğini gör',
   'Earlier on this attempt': 'Bu denemede daha önce',
   'Write the first message': 'İlk mesajı yazın',
+  'Write a message now and send it when the agent has finished':
+    'Mesajınızı şimdi yazın, ajan bitirince gönderin',
   'Send a message; the agent reads it after this step': 'Mesaj gönderin; ajan bu adımdan sonra okur',
   'Continue this task': 'Bu göreve devam et',
   'Ask for a change or a follow-up': 'Bir değişiklik ya da ek iş isteyin',

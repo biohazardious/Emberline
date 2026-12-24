@@ -92,6 +92,10 @@ const BROWSER_FLAGS = Object.entries(CLI_BROWSER_SERVERS)
   )
   .join('');
 
+/** Codex has no planning mode for `exec`, and would only learn of the lock from its failing commands. */
+const PLAN_ONLY =
+  "Plan only: the project's folder is locked against changes in this session. Read what you need, change nothing, and end with the plan.";
+
 export function buildCodexLaunchSpec(options: CodexLaunchOptions): LaunchSpec {
   const bin = options.command ?? (process.env.EMBERLINE_CODEX_COMMAND?.trim() || 'codex');
   const autoApprove = isAutonomousPermissionMode(options.permissionMode);
@@ -122,7 +126,10 @@ export function buildCodexLaunchSpec(options: CodexLaunchOptions): LaunchSpec {
     hookToken: options.hookToken,
     coreUrl: options.coreUrl,
     hookCommand: options.hookCommand,
-    prompt: options.prompt,
+    prompt:
+      options.prompt && options.permissionMode === 'plan'
+        ? `${PLAN_ONLY}\n\n${options.prompt}`
+        : options.prompt,
     command,
     autoApprove,
     browserTools: options.browserTools,
@@ -162,6 +169,8 @@ export const codexAdapter: ProviderAdapter = {
       browserTools: ctx.browserTools,
     }),
   decoratePrompt: decorateWithPersona,
+  // Its read-only sandbox is bubblewrap too, which cannot run inside the runner.
+  planNeedsLock: true,
   // `codex exec` never stops to ask: its approval policy is `never` without a terminal.
   headlessProblem: () => null,
   nextState: (current, event, payload, options) =>

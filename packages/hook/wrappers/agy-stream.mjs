@@ -48,6 +48,8 @@ rl.on('line', (line) => {
   if (!s) return;
   if (!s.startsWith('{')) {
     if (/^error:/i.test(s)) failure = s;
+    // It was not allowed to do something, gave up without an answer, and still exits 0.
+    if (/^agy: no output produced/i.test(s)) process.exitCode = 1;
     console.log(line);
     return;
   }

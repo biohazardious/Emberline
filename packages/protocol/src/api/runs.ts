@@ -233,6 +233,11 @@ export const Run = z.object({
   endedAt: z.string().nullable(),
   /** True when an ended run can be continued with `claude --resume` (a session id is known). */
   resumable: z.boolean(),
+  /**
+   * Set while its CLI works through one prompt, after which it exits: a message reaches it only once
+   * the run has ended.
+   */
+  oneShot: z.literal(true).optional(),
   /** The user stopped this run; it ended as `failed` (or `done` if its work was finished) and never resumes. */
   cancelled: z.boolean(),
   /**

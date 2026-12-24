@@ -20,6 +20,12 @@ describe('what agy prints', () => {
     expect(read([...refused, ended('ERROR')]).at(-1)).toBe(refused[0]);
   });
 
+  it('fails when agy gave up without an answer, which agy itself does not', () => {
+    const status = (line: string) => spawnSync(process.execPath, [stream], { input: `${line}\n` }).status;
+    expect(status('agy: no output produced — a tool required the "command" permission')).toBe(1);
+    expect(status(ended('SUCCESS'))).toBe(0);
+  });
+
   it('does not repeat an error the agent went on from', () => {
     const step = JSON.stringify({ event: 'step_update', step_update: { step_type: 'agent_response' } });
     expect(read([...refused, step, ended('ERROR')]).at(-1)).toContain('Turn ERROR');

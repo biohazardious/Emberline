@@ -10,9 +10,13 @@ import { t } from '../../i18n';
 
 /** Whether the run takes a message: its agent is up, or its session can be continued. */
 export const takesMessage = (run: Run): boolean =>
-  (!run.endedAt && run.state !== 'queued' && run.state !== 'starting') || run.resumable;
+  (!run.endedAt && !run.oneShot && run.state !== 'queued' && run.state !== 'starting') || run.resumable;
+
+/** Its agent takes a message once it has finished; until then one can be written, but not sent. */
+export const takesMessageLater = (run: Run): boolean => Boolean(run.oneShot) && run.status.kind === 'working';
 
 function placeholder(run: Run): string {
+  if (takesMessageLater(run)) return t('Write a message now and send it when the agent has finished');
   if (run.status.reason === 'first_message') return t('Write the first message');
   if (run.status.kind === 'working') return t('Send a message; the agent reads it after this step');
   if (run.status.kind === 'done') return t('Continue this task');
@@ -36,6 +40,7 @@ export function MessageBox({
   const boxRef = useRef<HTMLTextAreaElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const later = takesMessageLater(run);
   // A session that ended can also just go on, without a word.
   const canContinue = Boolean(run.endedAt) && run.resumable && run.status.kind !== 'ready';
   const setText = (value: string) => {
@@ -54,7 +59,7 @@ export function MessageBox({
 
   const send = async () => {
     const message = text.trim();
-    if (busy || (!message && !canContinue)) return;
+    if (busy || later || (!message && !canContinue)) return;
     setBusy(true);
     setError(undefined);
     try {
@@ -98,7 +103,11 @@ export function MessageBox({
             }
           }}
         />
-        <button type="submit" className="btn btn-sm" disabled={busy || (!text.trim() && !canContinue)}>
+        <button
+          type="submit"
+          className="btn btn-sm"
+          disabled={busy || later || (!text.trim() && !canContinue)}
+        >
           {busy ? t('Sending…') : text.trim() || !canContinue ? t('Send') : t('Continue')}
         </button>
         <MoreMenu

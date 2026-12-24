@@ -120,7 +120,9 @@ export function buildSecondaryCliLaunchSpec(options: SecondaryCliLaunchOptions):
   let cliCmd: string;
   if (options.agent === 'antigravity') {
     const bin = process.env.EMBERLINE_ANTIGRAVITY_COMMAND?.trim() || 'agy';
-    const continueFlag = options.resumeSessionId ? '-c ' : '';
+    // The wrapper refuses what would change something, so that agy goes on without it.
+    const planFlag = options.permissionMode === 'plan' ? '--mode plan ' : '';
+    const continueFlag = `${options.resumeSessionId ? '-c ' : ''}${planFlag}`;
     cliCmd = options.prompt
       ? `if command -v ${bin} >/dev/null 2>&1; then ${bin} ${continueFlag}${modelFlag}-p "$EMBERLINE_PROMPT"; elif command -v antigravity >/dev/null 2>&1; then antigravity ${continueFlag}${modelFlag}-p "$EMBERLINE_PROMPT"; else ${notInstalled('Antigravity')}; fi`
       : `if command -v ${bin} >/dev/null 2>&1; then ${bin} ${continueFlag}; else ${notInstalled('Antigravity')}; fi`;
@@ -147,7 +149,9 @@ export function buildSecondaryCliLaunchSpec(options: SecondaryCliLaunchOptions):
       '--no-attribute-commit-message-committer --no-attribute-co-authored-by ';
     const { endpoint } = options;
     if (endpoint) Object.assign(extraEnv, aiderLocalEnv(endpoint));
-    const flags = `${autoApprove ? '--yes-always ' : ''}${quiet}${noAttribution}${endpoint ? AIDER_LOCAL_FLAGS : modelFlag}`;
+    // Without `ask` Aider edits files whatever the mode, as it only asks about commands.
+    const plan = options.permissionMode === 'plan' ? '--chat-mode ask ' : '';
+    const flags = `${autoApprove ? '--yes-always ' : ''}${plan}${quiet}${noAttribution}${endpoint ? AIDER_LOCAL_FLAGS : modelFlag}`;
     const start = `${endpoint ? AIDER_LOCAL_SETUP : ''}${bin} ${flags}`;
     cliCmd = options.prompt ? `${start}--message "$EMBERLINE_PROMPT"` : start.trim();
   }

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { PtydServer } from '@emberline/ptyd/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { pnpmStoreEnv } from './pnpm-store.js';
+import { confineToReading } from './plan-confine.js';
 import { confineForProjects } from './project-confine.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
 
@@ -75,6 +76,24 @@ describe('what a process may open', () => {
   });
 });
 
+describe('a session that only plans', () => {
+  it("reads all it otherwise may, and writes only a local model's files beside the worktree", async () => {
+    const shop = await createProject('Shop');
+    const worktree = path.join(worktreesOf(shop.slug), 'abcd1234');
+    const gitDir = path.join(shop.path, '.git/worktrees/abcd1234');
+    for (const dir of [worktree, gitDir]) mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(worktree, '.git'), `gitdir: ${gitDir}\n`);
+    const read = [shop.path, worktreesOf(shop.slug), store()];
+    expect(confineToReading(confine(worktree)!, worktree)).toEqual({
+      root: root(),
+      write: [path.join(gitDir, 'emberline-local')],
+      read,
+    });
+    // In the project's own folder, whose .git is a folder.
+    expect(confineToReading(confine(shop.path)!, shop.path)).toEqual({ root: root(), write: [], read });
+  });
+});
+
 describe("pnpm's store", () => {
   it('stays where it was before sessions were confined, for every version of pnpm', async () => {
     const shop = await createProject('Shop');
@@ -122,7 +141,9 @@ describe('the runner bridge', () => {
     const { id } = await t.ptyd.get().spawn({ file: '/bin/true', cwd: shop.path });
     await t.ptyd.get().remove(id);
     await t.ptyd.get().exec({ file: '/bin/true', cwd: '/' });
-    expect(seen).toEqual([own, own, undefined]);
+    const narrower = t.ptyd.confineToReading(shop.path);
+    await t.ptyd.get().exec({ file: '/bin/true', cwd: shop.path, confine: narrower });
+    expect(seen).toEqual([own, own, undefined, { ...own, write: [], read: own.write }]);
   });
 
   it("names pnpm's store only where the runner confines, and lets the caller's own setting win", async () => {

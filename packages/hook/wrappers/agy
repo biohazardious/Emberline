@@ -41,6 +41,7 @@ case "$1" in update | --version) exec "$AGY_BIN" "$@" ;; esac
 ARGS=()
 PROMPT=""
 CONTINUE_FLAG=""
+PLAN=0
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -52,6 +53,11 @@ while [ "$#" -gt 0 ]; do
         gemini-flash-lite) ARGS+=("--effort" "low") ;;
         *) ARGS+=("--model" "$1") ;;
       esac
+      shift ;;
+    --mode)
+      shift
+      [ "$1" = "plan" ] && PLAN=1
+      ARGS+=("--mode" "$1")
       shift ;;
     -c|--continue)
       CONTINUE_FLAG="-c"
@@ -87,6 +93,7 @@ signed_in() {
   done
   [ -s "${RUNNER_HOME}/.config/antigravity/plugin-secrets.json" ]
 }
+SETTINGS=()
 if [ "${EMBERLINE_AGY_API_KEY:-0}" = "1" ]; then
   # The route chose the Gemini API key. agy uses GEMINI_API_KEY only with this setting, given for this
   # session alone, so runs on the Google sign-in beside it are not touched.
@@ -94,7 +101,15 @@ if [ "${EMBERLINE_AGY_API_KEY:-0}" = "1" ]; then
     echo "❌ This run uses the Gemini API key, and none is saved in Emberline under Settings -> Agents." >&2
     exit 41
   fi
-  ARGS+=("--settings" '{"modelProvider":"gemini"}')
+  SETTINGS+=('"modelProvider":"gemini"')
+fi
+if [ "$PLAN" = "1" ]; then
+  # Without a terminal agy ends at the first thing it would have to ask for, and with no answer. What a
+  # rule refuses it works around, so a plan reads files, uses Emberline's own tools and changes nothing.
+  SETTINGS+=('"permissions":{"allow":["mcp(emberline/*)","mcp(emberline_browser/*)"],"deny":["write_file(*)","command(*)","unsandboxed(*)","execute_url(*)"]}')
+fi
+if [ "${#SETTINGS[@]}" -gt 0 ]; then
+  ARGS+=("--settings" "{$(IFS=,; echo "${SETTINGS[*]}")}")
 fi
 if [ "${EMBERLINE_AGY_API_KEY:-0}" = "1" ] || signed_in; then
   if [ -n "$PROMPT" ]; then

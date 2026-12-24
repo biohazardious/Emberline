@@ -10,6 +10,7 @@ import {
   unavailable,
 } from './errors.js';
 import { pnpmStoreEnv } from './pnpm-store.js';
+import { confineToReading } from './plan-confine.js';
 
 /** How long core may go without reaching a ptyd before it says so (longer than a restart takes). */
 export const NOT_ANSWERING_AFTER_MS = 10_000;
@@ -53,10 +54,13 @@ type ConfineFor = (cwd: string) => Confine | undefined;
  * think of it. A service user's process is core's own and is left alone.
  */
 function confining(client: PtydClient, confineFor: ConfineFor, takesEffect: () => boolean): PtydClient {
-  const confined = <P extends { cwd: string; runAs?: string; env?: Record<string, string> }>(
+  const confined = <
+    P extends { cwd: string; runAs?: string; env?: Record<string, string>; confine?: Confine },
+  >(
     params: P,
   ): P => {
-    const confine = params.runAs === undefined ? confineFor(params.cwd) : undefined;
+    // The caller may ask for a narrower one ({@link PtydBridge.confineToReading}).
+    const confine = params.runAs === undefined ? (params.confine ?? confineFor(params.cwd)) : undefined;
     if (!confine) return params;
     // Without the sandbox pnpm finds its store by itself.
     const env = takesEffect() ? { ...pnpmStoreEnv(confine, params.cwd), ...params.env } : params.env;
@@ -163,6 +167,12 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
    */
   get cannotConfine(): boolean {
     return this.client !== undefined && this.requireSecured && this._confines === false;
+  }
+
+  /** The `confine` of a session that may change nothing in the project of its worktree. */
+  confineToReading(worktree: string): Confine | undefined {
+    const confine = this.confineFor?.(worktree);
+    return confine && confineToReading(confine, worktree);
   }
 
   /**

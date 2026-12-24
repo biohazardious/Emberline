@@ -317,6 +317,15 @@ describe('secondary CLIs start without first-run questions', () => {
     expect(script(buildSecondaryCliLaunchSpec({ ...base, agent: 'copilot' }))).not.toContain('--allow-all');
   });
 
+  it('antigravity and aider are started in their own planning mode for Plan only', () => {
+    const start = (agent: 'antigravity' | 'aider', permissionMode: 'plan' | 'auto') =>
+      script(buildSecondaryCliLaunchSpec({ ...base, agent, permissionMode }));
+    expect(start('antigravity', 'plan')).toContain('agy --mode plan -p "$EMBERLINE_PROMPT"');
+    expect(start('aider', 'plan')).toContain('--chat-mode ask');
+    expect(start('antigravity', 'auto')).not.toContain('--mode');
+    expect(start('aider', 'auto')).not.toContain('--chat-mode');
+  });
+
   it('aider: first-run questions are switched off', () => {
     const spec = buildSecondaryCliLaunchSpec({ ...base, agent: 'aider' });
     for (const flag of [

@@ -18,6 +18,7 @@ import {
   waitFor,
 } from './domRender';
 import { NewTaskContext, type TaskPreset } from './newTask';
+import { takesMessageLater } from './components/run/MessageBox';
 import { cropOf, elementFile, messagePath, pointPrompt, takesPointedChange } from './pointAtPage';
 import { testProject, testRun } from './testRun';
 
@@ -111,6 +112,10 @@ describe('which run can take it', () => {
     expect(takesPointedChange(testRun('r1', { status: { kind: 'needs_you' } }))).toBe(false);
     expect(takesPointedChange(testRun('r1', { handedOffTo: 'r2' }))).toBe(false);
     expect(takesPointedChange(testRun('r1', { endedAt: '2026-12-01T10:00:00.000Z' }))).toBe(false);
+    // Its message box takes one too, but only to be sent once the agent has finished.
+    const oneShot = testRun('r1', { oneShot: true });
+    expect([takesPointedChange(oneShot), takesMessageLater(oneShot)]).toEqual([false, true]);
+    expect(takesMessageLater(testRun('r1'))).toBe(false);
   });
 
   it("goes through the task for the task's newest run", () => {

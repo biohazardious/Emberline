@@ -8,12 +8,19 @@ import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, renameSync, rmSy
 import { copyFile } from 'node:fs/promises';
 import path from 'node:path';
 import Database from 'better-sqlite3';
-import { eq, isNotNull, notInArray } from 'drizzle-orm';
+import { eq, inArray, isNotNull, notInArray } from 'drizzle-orm';
 import { AWAY_KEY } from '../away/service.js';
 import { computeNextCronDate } from '../cron/schedule.js';
 import { type Db, newestMigration, lastAppliedMigration, openDb, setSetting } from '../db/index.js';
 import { readRepositorySettings, writeRepositorySettings } from '../db/project-settings.js';
-import { projects, runs, scheduledJobs, sessions } from '../db/schema.js';
+import {
+  assistantRequests,
+  deployments,
+  projects,
+  runs,
+  scheduledJobs,
+  sessions,
+} from '../db/schema.js';
 import { conflict } from '../errors.js';
 import { PENDING_PIPELINES_KEY } from '../runs/attention.js';
 import { applyRunEvent } from '../runs/lifecycle.js';
@@ -61,7 +68,8 @@ function assertRestorable(file: string): void {
 /**
  * What was under way when the backup was made is over: its agents are gone, and the work may have
  * been merged since. Without this the start after the restore would run old tasks again, merge what
- * waited for its checks and catch up on every scheduled job at once.
+ * waited for its checks, go on with old requests to the assistant and with old deploys, and catch up
+ * on every scheduled job at once.
  */
 export function settleRestored(db: Db, now: Date, defaultTimeZone: string): void {
   const open = db
@@ -78,6 +86,17 @@ export function settleRestored(db: Db, now: Date, defaultTimeZone: string): void
       patch: { endedAt: run.endedAt ?? now, cancelledAt: now, ptydSessionId: null, autoRetryAt: null },
     });
   }
+  db.update(assistantRequests).set({ state: 'stopped' }).where(eq(assistantRequests.state, 'open')).run();
+  db.update(deployments)
+    .set({
+      state: 'failed',
+      phase: null,
+      left: 'unknown',
+      error: 'A backup made during this deploy was restored.',
+      finishedAt: now,
+    })
+    .where(inArray(deployments.state, ['sending', 'running']))
+    .run();
   setSetting(db, ACTIVE_CHAINS_KEY, []);
   setSetting(db, AUTO_START_KEY, []);
   setSetting(db, PENDING_PIPELINES_KEY, {});

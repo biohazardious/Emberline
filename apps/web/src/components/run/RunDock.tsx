@@ -13,7 +13,7 @@ import { useNow } from '../../time';
 import { useRunRecovery } from '../HoldRecovery';
 import { HandoffMenu } from '../QuotaLanes';
 import { AskPanel } from './AskPanel';
-import { MessageBox, takesMessage } from './MessageBox';
+import { MessageBox, takesMessage, takesMessageLater } from './MessageBox';
 import { t } from '../../i18n';
 
 /** What a waiting run waits for, with the way to not wait. */
@@ -78,7 +78,7 @@ export function RunDock({
     reason === 'handed_off' || reason === 'superseded'
       ? (run.handedOffTo ?? runs?.find((r) => r.predecessorRunId === run.id)?.id)
       : undefined;
-  const message = !asks && !next && takesMessage(run);
+  const message = !asks && !next && (takesMessage(run) || takesMessageLater(run));
   if (!needsYou && !waits && !next && !message && !handoff) return null;
 
   return (

@@ -1103,6 +1103,20 @@ describe('headless agents refuse modes that would need to ask', () => {
     expect(plan.json().run.agent).toBe('antigravity');
   });
 
+  it('starts Codex in Plan only locked against changes, and not where nothing can lock it', async () => {
+    const start = () =>
+      api('POST', '/api/runs', { projectId, agent: 'codex', prompt: 'plan it', permissionMode: 'plan' });
+    const spawn = vi.spyOn(t.ptyd.get(), 'spawn');
+    const run = (await start()).json<Run>();
+    await expect.poll(() => spawn.mock.calls.length).toBe(1);
+    expect(spawn.mock.calls[0]![0].confine).toEqual(t.ptyd.confineToReading(run.worktreePath));
+    expect((await getRun(run.id)).oneShot).toBe(true);
+    vi.spyOn(t.ptyd, 'cannotConfine', 'get').mockReturnValue(true);
+    const refused = await start();
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().message).toContain("Codex can't be kept from changing files on this server");
+  });
+
   it('a direct run in Accept edits on an Antigravity lane gets a 409 and leaves no run or worktree', async () => {
     const res = await api('POST', '/api/runs', {
       projectId,

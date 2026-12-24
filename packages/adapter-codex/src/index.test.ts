@@ -22,6 +22,13 @@ describe('buildCodexLaunchSpec', () => {
     expect(ask.env.EMBERLINE_AUTO_APPROVE).toBe('0');
   });
 
+  it('is told to only plan, and leaves it to the lock around it that nothing changes', () => {
+    const plan = buildCodexLaunchSpec({ ...base, permissionMode: 'plan' });
+    expect(plan.env.EMBERLINE_PROMPT).toMatch(/^Plan only: .+\n\ndo it$/);
+    expect(codexAdapter.planNeedsLock).toBe(true);
+    expect(buildCodexLaunchSpec({ ...base, permissionMode: 'auto' }).env.EMBERLINE_PROMPT).toBe('do it');
+  });
+
   it('passes a chosen model through and carries no Claude-only settings', () => {
     const spec = buildCodexLaunchSpec({ ...base, model: 'o3', extraEnv: { OPENAI_API_KEY: 'sk-x' } });
     expect(script(spec)).toContain('--model o3 "$EMBERLINE_PROMPT"');

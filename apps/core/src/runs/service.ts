@@ -1019,9 +1019,11 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     return loadAttentionFacts(this.db, ids);
   }
 
-  /** `attention` and `reviewReady` of the given runs, from one batched load of their events. */
+  /** `attention`, `reviewReady` and `oneShot` of the given runs, the first two from one batched load of their events. */
   withAttention(list: Run[]): Run[] {
-    return attachAttention(this.db, list, (ids) => this.loadAttentionFacts(ids));
+    return attachAttention(this.db, list, (ids) => this.loadAttentionFacts(ids)).map((run) =>
+      !run.endedAt && this.exitsAfterTurn(run) ? { ...run, oneShot: true } : run,
+    );
   }
 
   private readonly attentionMemo = new WeakMap<Run, Run>();
@@ -1247,7 +1249,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
    * Whether the run's CLI exits once its turn is done: a headless CLI (not Claude Code) started with
    * a prompt (`-p`, `exec`, `--message`), as every respawn is. Text typed into it is lost.
    */
-  private exitsAfterTurn(row: RunRow): boolean {
+  private exitsAfterTurn(row: Pick<RunRow, 'id' | 'agent' | 'prompt'>): boolean {
     if (providerAdapter(row.agent).hooks === 'native') return false;
     return row.prompt.trim() !== '' || this.hasEvent(row.id, 'respawning');
   }
@@ -1430,8 +1432,16 @@ export class RunService extends EventEmitter<RunServiceEvents> {
   }
 
   private refuseHeadlessAsk(agent: string, mode: PermissionMode, prompt: string): void {
-    const problem = providerAdapter(agent).headlessProblem(mode, prompt.length > 0);
+    const problem = this.modeProblem(agent, mode, prompt.length > 0);
     if (problem) throw conflict(problem, 'headless_needs_auto');
+  }
+
+  /** Why `agent` cannot run in `mode`, or null. */
+  private modeProblem(agent: string, mode: PermissionMode, hasPrompt: boolean): string | null {
+    const provider = providerAdapter(agent);
+    if (mode === 'plan' && provider.planNeedsLock && this.ptyd.cannotConfine)
+      return `${provider.displayName} can't be kept from changing files on this server, so it can't start in Plan only. Start it in Autonomous mode, or pick another agent.`;
+    return provider.headlessProblem(mode, hasPrompt);
   }
 
   /** A new run's persona, lane chain, starting lane and prompt (without its route tag). */
@@ -1982,7 +1992,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     }
     // Enqueue refuses this for the first lane; a lane picked later (a fallback, a handoff) or a run
     // from before that check would deny every command that needs approval, without telling anyone.
-    const headless = providerAdapter(row.agent).headlessProblem(
+    const headless = this.modeProblem(
+      row.agent,
       row.permissionMode as PermissionMode,
       Boolean(options.prompt),
     );
@@ -2304,6 +2315,9 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         file: spec.file,
         args: spec.args,
         cwd: row.worktreePath,
+        ...(provider.planNeedsLock && row.permissionMode === 'plan'
+          ? { confine: this.ptyd.confineToReading(row.worktreePath) }
+          : {}),
         env: {
           ...spec.env,
           ...extraEnv,

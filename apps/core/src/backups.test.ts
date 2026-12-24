@@ -8,6 +8,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { randomBytes } from 'node:crypto';
+import { EventEmitter } from 'node:events';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { BackupsResponse } from '@emberline/protocol';
@@ -15,10 +16,19 @@ import Database from 'better-sqlite3';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AWAY_KEY } from './away/service.js';
+import { Requests } from './assistant/requests.js';
 import { applyPendingRestore, PENDING_FILE } from './backups/restore.js';
 import { BackupService } from './backups/service.js';
 import { getSetting, openDb, type OpenedDb, setSetting } from './db/index.js';
-import { projects, runEvents, runs, scheduledJobs, sessions } from './db/schema.js';
+import {
+  assistantRequests,
+  deployments,
+  projects,
+  runEvents,
+  runs,
+  scheduledJobs,
+  sessions,
+} from './db/schema.js';
 import { PtydBridge } from './ptyd-bridge.js';
 import { PENDING_PIPELINES_KEY } from './runs/attention.js';
 import { installedSecretsKey, installSecretsKey } from './secrets/box.js';
@@ -260,6 +270,62 @@ describe('restoring', () => {
     expect(getSetting(live.db, AUTO_START_KEY)).toEqual([]);
     expect(getSetting(live.db, PENDING_PIPELINES_KEY)).toEqual({});
     expect(live.db.select().from(scheduledJobs).get()!.nextRunAt.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it('goes on with no request and no deploy that was under way when the backup was made', async () => {
+    addProject('p');
+    const request = (ticketId: string, state: 'open' | 'done') => ({
+      projectId: 'p',
+      ticketIds: [ticketId],
+      merge: true,
+      pushTo: { url: 'https://git.example/p.git', branch: 'main' },
+      state,
+      told: {},
+      createdAt: new Date(),
+    });
+    live.db
+      .insert(assistantRequests)
+      .values([request('waiting', 'open'), request('finished', 'done')])
+      .run();
+    const deploy = (job: string, state: 'sending' | 'running' | 'live') => ({
+      projectId: 'p',
+      job,
+      serverName: 'Home',
+      folder: '/srv/p',
+      commit: 'c',
+      subject: 's',
+      state,
+      createdAt: new Date(),
+    });
+    live.db
+      .insert(deployments)
+      .values([deploy('sent', 'sending'), deploy('begun', 'running'), deploy('over', 'live')])
+      .run();
+    await service.create();
+    await service.restore(service.get().backups[0]!.name);
+    reopen();
+
+    const startWhenDue = vi.fn(() => Promise.resolve(null));
+    const requests = new Requests({
+      db: live.db,
+      tickets: Object.assign(new EventEmitter(), {
+        get: (id: string) => ({ id, status: 'ready', blockedBy: [] }),
+        startWhenDue,
+      }),
+      runs: Object.assign(new EventEmitter(), { latestRunForTicket: () => undefined }),
+      runnerReady: () => true,
+      changed: () => undefined,
+      settleMs: 1,
+    } as never);
+    requests.start();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    requests.stop();
+    expect(startWhenDue).not.toHaveBeenCalled();
+    const states = (rows: { state: string }[]) => rows.map((row) => row.state);
+    expect(states(live.db.select().from(assistantRequests).all())).toEqual(['stopped', 'done']);
+    const deploys = live.db.select().from(deployments).all();
+    expect(states(deploys)).toEqual(['failed', 'failed', 'live']);
+    expect(deploys[1]).toMatchObject({ left: 'unknown', phase: null, finishedAt: expect.any(Date) });
   });
 
   it("does not bring back a job's web address that was renewed or switched off since", async () => {

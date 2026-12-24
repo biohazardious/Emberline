@@ -96,6 +96,21 @@ describe('agy wrapper', () => {
     expect(noKey.called).toEqual([]);
   });
 
+  it('refuses what would change something in a plan, and lets the plan use the tools of Emberline', () => {
+    const token = { '.gemini/antigravity-cli/antigravity-oauth-token-unified': 'x' };
+    const settings = (env: Record<string, string> = {}) => {
+      const [call] = runWrapper(token, ['--mode', 'plan', '-p', 'do it'], '1.6.2', env).called;
+      expect(call).toContain('--mode plan --settings {');
+      return JSON.parse(/--settings (\{.*\}) -p do it$/.exec(call!)![1]!);
+    };
+    const permissions = {
+      allow: ['mcp(emberline/*)', 'mcp(emberline_browser/*)'],
+      deny: ['write_file(*)', 'command(*)', 'unsandboxed(*)', 'execute_url(*)'],
+    };
+    expect(settings()).toEqual({ permissions });
+    expect(settings({ EMBERLINE_AGY_API_KEY: '1' })).toEqual({ modelProvider: 'gemini', permissions });
+  });
+
   it.each([
     // `agy login` came with 1.5.28; an older one signs in from its own screen.
     { version: '1.6.2', args: ['login'], called: 'agy login --no-browser' },

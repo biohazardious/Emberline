@@ -104,6 +104,11 @@ export interface ProviderAdapter {
   readonly completionSignal: 'tool' | 'exit';
   /** The CLI takes MCP servers, so its runs can use the live browser. */
   readonly browserTools: boolean;
+  /**
+   * The CLI cannot be kept from changing files itself, so in Plan only the project's folder is locked
+   * against changes around it.
+   */
+  readonly planNeedsLock?: true;
   /** The API the CLI needs to work with a model server of the user's own; none: it cannot. */
   readonly endpointApi?: 'chat' | 'responses' | 'messages';
   /** Command line and environment for ptyd, including the CLI's hook and settings installation. */

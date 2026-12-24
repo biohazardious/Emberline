@@ -1945,6 +1945,8 @@ const tr: Catalog = {
   'OpenCode reported an error': 'OpenCode bir hata bildirdi',
   'The model server stopped answering': 'Model sunucusu yanıt vermeyi bıraktı',
   'The model server is busy': 'Model sunucusu meşgul',
+  "{displayName} can't be kept from changing files on this server, so it can't start in Plan only. Start it in Autonomous mode, or pick another agent.":
+    '{displayName} bu sunucuda dosya değiştirmekten alıkonamıyor, bu yüzden Yalnızca plan modunda başlatılamıyor. Otonom modda başlatın ya da başka bir ajan seçin.',
   '{displayName} runs without a terminal to answer in, so in {label} mode it would refuse every command without telling anyone. Start it in Autonomous mode, or pick another agent.':
     '{displayName}, yanıt verilebilecek bir terminal olmadan çalışır; bu yüzden {label} kipinde her komutu kimseye haber vermeden reddederdi. Otonom kipte başlatın ya da başka bir ajan seçin.',
   'ptyd connection is closed': 'ptyd bağlantısı kapalı',
@@ -2818,6 +2820,7 @@ const tr: Catalog = {
   'The command failed (exit code {code}).': 'Komut başarısız oldu (çıkış kodu {code}).',
   'The address did not answer.': 'Adres yanıt vermedi.',
   'The deploy failed on the server.': 'Yayın sunucuda başarısız oldu.',
+  'A backup made during this deploy was restored.': 'Bu yayın sırasında alınmış bir yedek geri yüklendi.',
   'Emberline restarted before everything was sent.': 'Her şey gönderilmeden Emberline yeniden başladı.',
   'Wait until the deploy to this server is over.': 'Bu sunucudaki yayın bitene kadar bekleyin.',
   'This folder belongs to another project: {project}': 'Bu klasör başka bir projeye ait: {project}',

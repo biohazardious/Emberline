@@ -116,6 +116,29 @@ describe.skipIf(!isRoot)('a confined session', () => {
     },
   );
 
+  it.skipIf(!probeConfine('node'))(
+    'changes nothing in a folder to read but what is named in it',
+    async () => {
+      await start();
+      mkdirSync(at('work/own/kept'));
+      chownSync(at('work/own/kept'), lookupUid('node')!, -1);
+      const plan = (script: string) =>
+        client.exec({
+          file: '/bin/sh',
+          args: ['-c', script],
+          cwd: at('work/own'),
+          confine: { root: at('work'), write: [at('work/own/kept')], read: [at('work/own')] },
+        });
+      expect(await plan('cat file && echo x > kept/state')).toMatchObject({
+        exitCode: 0,
+        stdout: 'work/own',
+      });
+      for (const refused of ['echo x > file', 'echo x > new', 'rm file', 'mv file kept/file', 'mkdir d'])
+        expect((await plan(refused)).exitCode, refused).not.toBe(0);
+      expect(readFileSync(at('work/own/file'), 'utf8')).toBe('work/own');
+    },
+  );
+
   it.skipIf(!probeConfine('node'))('confines a terminal as it does a command', async () => {
     await start();
     const { id } = await client.spawn({
