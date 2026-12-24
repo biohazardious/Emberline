@@ -77,6 +77,8 @@ export interface ComposePreviewTarget {
   urls?: Record<string, string>;
   /** Caps on every container of the stack (config.previewLimits). */
   limits: ComposePreviewLimits;
+  /** Memory in MB for single services of the stack, from the approved worktree.yml. */
+  memory?: Record<string, number>;
 }
 
 export type ComposePreviewOutcome =
@@ -123,6 +125,21 @@ export async function runComposePreview(
   if (!services.includes(service))
     return { ok: false, error: `"${service}" is not a service in ${file}`, logs: null };
 
+  for (const [name, mb] of Object.entries(target.memory ?? {})) {
+    if (!services.includes(name))
+      return {
+        ok: false,
+        error: `memory names "${name}", which is not a service in ${file}`,
+        logs: null,
+      };
+    if (mb > target.limits.memoryMaxMb)
+      return {
+        ok: false,
+        error: `"${name}" asks for ${mb} MB of memory, and this Emberline allows ${target.limits.memoryMaxMb} MB (EMBERLINE_PREVIEW_MEMORY_MAX_MB)`,
+        logs: null,
+      };
+  }
+
   const shell = composeShell(composeUpArgs(project, file, service));
   const tried = new Set<number>();
   for (let attempt = 1; ; attempt++) {
@@ -132,6 +149,7 @@ export async function runComposePreview(
       hostPort: target.hostPort,
       services,
       limits: target.limits,
+      memory: target.memory,
       urls: target.urls,
     });
     const up = await run(

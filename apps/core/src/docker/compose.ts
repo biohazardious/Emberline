@@ -102,6 +102,7 @@ export function composeShell(args: string[]): { file: string; args: string[] } {
  * projects never claim the same port in the engine. Every service gets the preview limits, whatever
  * the file sets: `cpus` and `mem_limit` plus the same values under `deploy.resources.limits` (compose
  * refuses the two when they differ, and a `memory` there that is not a string), and `memswap_limit` equal to the memory (no swap on top).
+ * `memory` (MB, by service) replaces the memory limit for the services it names.
  * `urls` go into every service's environment: the addresses of the other projects the stack uses.
  * Fixed `container_name`s and volume or network names are refused before this runs
  * (compose-isolation.ts). Names are JSON-quoted (valid YAML keys).
@@ -111,14 +112,15 @@ export function composeOverrideYaml(opts: {
   port: number;
   hostPort: number;
   services: readonly string[];
-  limits: ComposePreviewLimits;
+  limits: Pick<ComposePreviewLimits, 'cpus' | 'memoryMb'>;
+  memory?: Readonly<Record<string, number>>;
   urls?: Readonly<Record<string, string>>;
 }): string {
-  const memory = opts.limits.memoryMb * 1024 * 1024;
   const cpus = String(opts.limits.cpus);
   const urls = Object.entries(opts.urls ?? {});
   const lines = ['services:'];
   for (const name of new Set([...opts.services, opts.service])) {
+    const memory = (opts.memory?.[name] ?? opts.limits.memoryMb) * 1024 * 1024;
     lines.push(`  ${JSON.stringify(name)}:`);
     lines.push(
       name === opts.service

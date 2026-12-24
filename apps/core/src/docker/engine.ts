@@ -71,6 +71,14 @@ export function mainPreviewComposeProjectName(projectId: string): string {
   return `${mainComposeProjectName(projectId)}-preview`;
 }
 
+/** The address of the compose file's own engine, as opposed to one the person brought. */
+const BUNDLED_DOCKER_HOST = 'tcp://docker:2376';
+/**
+ * Where that engine (rootless, uid 1000) has its socket. Testcontainers mounts it into the container
+ * that removes a test's containers, and would look for it at /var/run/docker.sock.
+ */
+const BUNDLED_DOCKER_SOCKET = '/run/user/1000/docker.sock';
+
 export interface DockerEngineOptions {
   /** Client certificate directory in the runner (`DOCKER_CERT_PATH`). */
   certPath?: string;
@@ -163,12 +171,18 @@ export class DockerEngine {
   }
 
   /**
-   * `DOCKER_HOST` and `EMBERLINE_COMPOSE_PROJECT` for an agent or a worktree.yml command while the
+   * The Docker variables and `EMBERLINE_COMPOSE_PROJECT` for an agent or a worktree.yml command while the
    * engine is available; nothing otherwise.
    */
   runEnv(composeProject: string): Record<string, string> {
     if (!this.host || !this.current.available) return {};
-    return { ...this.clientEnv(this.host), EMBERLINE_COMPOSE_PROJECT: composeProject };
+    return {
+      ...this.clientEnv(this.host),
+      ...(this.host === BUNDLED_DOCKER_HOST
+        ? { TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE: BUNDLED_DOCKER_SOCKET }
+        : {}),
+      EMBERLINE_COMPOSE_PROJECT: composeProject,
+    };
   }
 
   /** The client variables alone (no compose project) while the engine is available; nothing otherwise. */

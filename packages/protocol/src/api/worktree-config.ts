@@ -34,9 +34,13 @@ export type WorktreeCopyEntry = z.output<typeof WorktreeCopyEntry>;
 /** A compose service name: letters, digits, ".", "-" and "_", at most 63, not starting with a sign. */
 export const COMPOSE_SERVICE_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/;
 
+/** Memory in MB one container of a compose preview may be given. */
+export const PREVIEW_MEMORY_MB_RANGE = { min: 64, max: 262_144 } as const;
+
 /**
  * A version 2 service from the project's compose file: `file` (relative to the worktree, default
- * `compose.yaml`), the compose `service` and the container `port` its preview publishes.
+ * `compose.yaml`), the compose `service` and the container `port` its preview publishes. `memory`
+ * gives services of the stack their own memory in MB, up to the install's limit.
  */
 export const WorktreeComposeRef = z
   .object({
@@ -45,6 +49,13 @@ export const WorktreeComposeRef = z
       .string()
       .regex(COMPOSE_SERVICE_NAME, 'a compose service name: letters, digits, ".", "-" and "_" (max 63)'),
     port: z.number().int().min(1).max(65535),
+    memory: z
+      .record(
+        z.string().regex(COMPOSE_SERVICE_NAME, 'the name of a compose service'),
+        z.number().int().min(PREVIEW_MEMORY_MB_RANGE.min).max(PREVIEW_MEMORY_MB_RANGE.max),
+      )
+      .refine((m) => Object.keys(m).length <= WORKTREE_CONFIG_LIMITS.maxEntries, 'too many services')
+      .optional(),
   })
   .strict();
 export type WorktreeComposeRef = z.output<typeof WorktreeComposeRef>;

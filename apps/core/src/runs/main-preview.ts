@@ -803,7 +803,7 @@ export class MainPreviews {
             started: (terminalId) => patch({ terminalId }),
           },
         );
-      const { file, service, port } = what.service.compose;
+      const { file, service, port, memory } = what.service.compose;
       return runComposePreview(
         Object.assign(target, {
           worktreePath: main.path,
@@ -813,6 +813,7 @@ export class MainPreviews {
           containerPort: port,
           engineHost: engineHostName(this.deps.config.dockerHost ?? ''),
           limits: this.deps.config.previewLimits,
+          memory,
           env,
           urls: addresses,
         }),

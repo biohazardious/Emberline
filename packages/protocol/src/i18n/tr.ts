@@ -98,6 +98,10 @@ const tr: Catalog = {
     "{file}, her worktree önizlemesinin paylaşacağı sabit adlar kullanıyor: {list}. Compose'un her projeyi kendi adıyla ({project}) adlandırması için bunları kaldırın.",
   'docker compose config failed ({reason})': 'docker compose config başarısız ({reason})',
   '"{service}" is not a service in {file}': '"{service}", {file} içinde bir servis değil',
+  'memory names "{name}", which is not a service in {file}':
+    'memory altındaki "{name}", {file} içinde bir servis değil',
+  '"{name}" asks for {mb} MB of memory, and this Emberline allows {memoryMaxMb} MB (EMBERLINE_PREVIEW_MEMORY_MAX_MB)':
+    '"{name}" {mb} MB bellek istiyor; bu Emberline en çok {memoryMaxMb} MB\'a izin veriyor (EMBERLINE_PREVIEW_MEMORY_MAX_MB)',
   'docker compose up failed ({reason}) and no other preview port is free':
     'docker compose up başarısız ({reason}) ve başka boş önizleme portu yok',
   'docker compose up failed ({reason})': 'docker compose up başarısız ({reason})',

@@ -53,6 +53,8 @@ services:
       # Caps on every container of a compose preview stack (empty: 1 cpu, 1024 MB).
       EMBERLINE_PREVIEW_CPUS: ${EMBERLINE_PREVIEW_CPUS:-}
       EMBERLINE_PREVIEW_MEMORY_MB: ${EMBERLINE_PREVIEW_MEMORY_MB:-}
+      # The most a project's worktree.yml may give one container (empty: 4096 MB).
+      EMBERLINE_PREVIEW_MEMORY_MAX_MB: ${EMBERLINE_PREVIEW_MEMORY_MAX_MB:-}
     volumes:
       - ptyd-socket:/run/emberline
       # The ops service's ptyd socket: only core and ops mount it.

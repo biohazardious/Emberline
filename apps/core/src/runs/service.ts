@@ -4544,6 +4544,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       env,
       urls,
       limits: this.config.previewLimits,
+      memory: service.compose.memory,
     };
     const current = () => !job.cancelled && this.composeJobs.get(row.id) === job && this.hasRun(row.id);
     const reallocate = (taken: ReadonlySet<number>) =>
