@@ -266,6 +266,17 @@ describe('the assistant', () => {
     expect(panel.style.getPropertyValue('--chat-width')).toBe('430px');
   });
 
+  it('keeps an open card right while the settings of its project change', async () => {
+    answer({ [CHAT]: [proposal] });
+    await show();
+    await open();
+    const text = () => document.querySelector('.assistant-card')?.textContent;
+    await waitFor(() => expect(text()).toContain('merged into main'));
+    expect(text()).not.toContain('Merge into main when the checks pass');
+    answer({ [CHAT]: [{ ...proposal, aftermath: { merges: false, pushes: false, pushTo: null } }] });
+    await waitFor(() => expect(text()).toContain('Merge into main when the checks pass'), 5_000);
+  });
+
   it('sends what is written about the project of the page', async () => {
     answer({ [CHAT]: [], 'POST /api/assistant/messages': [message({ state: 'thinking', text: '' })] });
     await show();

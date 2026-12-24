@@ -66,8 +66,9 @@ export function Assistant({
 
   const chosen = picked && picked.page === pageProject ? picked.projectId : pageProject;
   const projectId = projects.some((p) => p.id === chosen) ? chosen : null;
+  // An open card says what a yes covers, and that depends on settings which can change meanwhile.
   const chat = useApi<AssistantMessage[]>(assistantChatUrl(projectId), (list) =>
-    list?.some((m) => m.state === 'thinking') ? 3_000 : false,
+    list?.some((m) => m.state === 'thinking' || (open && m.decision === 'open')) ? 3_000 : false,
   );
   const last = chat.data?.at(-1);
   const answered = last?.role === 'assistant' && last.state !== 'thinking' ? last.id : 0;
