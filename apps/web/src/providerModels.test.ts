@@ -120,6 +120,15 @@ describe('a provider row lists its models', () => {
     expect(container.textContent).toContain('the picker did not open');
   });
 
+  it('says of a model on your own server where it is, not since when: Emberline does not keep that', async () => {
+    const at = new Date(0).toISOString();
+    catalog.copilot.models = [model('local/box/qwen', { source: 'local', firstSeen: at, lastSeen: at })];
+    const { container } = await renderDom(createElement(Harness));
+    await waitFor(() => expect(container.textContent).toContain('local/box/qwen'));
+    expect(container.textContent).toContain('On your server');
+    expect(container.textContent).not.toContain('first seen');
+  });
+
   it('Refresh models posts for this provider', async () => {
     const { container } = await renderDom(createElement(Harness));
     await waitFor(() => expect(container.textContent).toContain('GPT 9 Preview'));

@@ -20,6 +20,7 @@ const SOURCE_LABEL: Record<string, string> = {
   cli: 'CLI',
   picker: t('Model picker'),
   manual: t('Added by you'),
+  local: t('On your server'),
 };
 
 /** What `POST /api/models/refresh` answers: the reads made, and why the others were skipped. */
@@ -104,7 +105,8 @@ function mergeProviderModels(providerId: AgentId, stored: StoredModel[]): Merged
       rank: m.rank,
       tier: m.tier,
       source: m.source,
-      firstSeen: m.firstSeen ?? null,
+      // A model of your own server comes from the server each time, without a date.
+      firstSeen: m.source === 'local' ? null : (m.firstSeen ?? null),
       missingSince: m.missingSince ?? null,
     });
   }
