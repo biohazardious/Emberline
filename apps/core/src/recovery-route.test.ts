@@ -8,6 +8,7 @@ import { desc, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { projects, reviewComments, runEvents, runs, tickets } from './db/schema.js';
 import * as gitExec from './git-exec.js';
+import { setSetting } from './db/index.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
 
 let t: TestApp;
@@ -30,6 +31,8 @@ const write = (dir: string, name: string, body: string) => writeFileSync(path.jo
 beforeEach(async () => {
   t = await createTestApp();
   cookie = await setupAndLogin(t.app);
+  // These projects have no build, lint or test; that such work is held is completion-gate.test.ts's.
+  setSetting(t.db, 'factory.settings', { holdUncheckedWork: false });
   main = path.join(t.dir, 'p1');
   mkdirSync(main, { recursive: true });
   git(main, 'init', '-q', '-b', 'main');
