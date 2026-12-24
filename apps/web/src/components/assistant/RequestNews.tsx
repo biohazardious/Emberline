@@ -65,7 +65,7 @@ export function MadeTasks({ message: { tickets, request } }: { message: Assistan
 
 /** News of a request: what happened, and the way to the page where the person goes on. */
 export function ReportText({ report, projectId }: { report: AssistantReport; projectId: string | null }) {
-  const { kind, ticket, runId, reason, findings, groupId, merged, pushedTo } = report;
+  const { kind, ticket, runId, reason, findings, groupId, merged, pushedTo, deploy } = report;
   const task = ticket ? `${ticket.key} ${titleOf(ticket.title)}` : '';
   const plan = groupId !== null && GROUP_PLAN_HOLDS.has(report.detail ?? '');
   const detail =
@@ -91,13 +91,25 @@ export function ReportText({ report, projectId }: { report: AssistantReport; pro
             }),
           ]
         : []),
+      ...(deploy
+        ? [
+            {
+              ask: t('Now it can be deployed.'),
+              release: t('The branch that is deployed does not have it yet: make a release on the Git page.'),
+              no_target: t('It was not deployed, because the project has no server any more.'),
+            }[deploy],
+          ]
+        : []),
     ].join(' '),
   }[kind];
   const gitProject = ticket?.projectId ?? projectId;
   const link = plan
     ? { href: groupPath(groupId), text: t('Open the group') }
-    : kind === 'push_failed'
-      ? gitProject !== null && { href: projectPath(gitProject, 'git'), text: t('Open the Git page') }
+    : kind === 'push_failed' || deploy === 'release' || deploy === 'no_target'
+      ? gitProject !== null && {
+          href: `${projectPath(gitProject, 'git')}${deploy === 'release' ? '#release' : deploy ? '#deploy' : ''}`,
+          text: t('Open the Git page'),
+        }
       : runId !== null
         ? {
             href: runPath(runId, kind === 'ready' ? 'changes' : undefined),

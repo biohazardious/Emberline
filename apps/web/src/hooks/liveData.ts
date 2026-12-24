@@ -74,6 +74,9 @@ export function LiveEvents(): null {
           void client.invalidateQueries({ queryKey: ['api', assistantChatUrl(event.projectId)] });
           void client.invalidateQueries({ queryKey: ['api', '/api/assistant'] });
           break;
+        case 'deploy':
+          void client.invalidateQueries({ queryKey: ['api', `/api/projects/${event.projectId}/deploy`] });
+          break;
         case 'models':
           // A read in the background found other models: every picker and the provider cards list them.
           void invalidateModelCatalog(client);
@@ -97,7 +100,8 @@ export function LiveEvents(): null {
       void client.invalidateQueries({ queryKey: ['api', '/api/notices'] });
       void client.invalidateQueries({ queryKey: ['api', '/api/away'] });
       void client.invalidateQueries({
-        predicate: ({ queryKey: [, url] }) => typeof url === 'string' && url.startsWith('/api/assistant'),
+        predicate: ({ queryKey: [, url] }) =>
+          typeof url === 'string' && (url.startsWith('/api/assistant') || url.endsWith('/deploy')),
       });
       void invalidateModelCatalog(client);
     },

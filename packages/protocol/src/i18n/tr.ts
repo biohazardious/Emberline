@@ -2799,6 +2799,70 @@ const tr: Catalog = {
   'It proposed a step that Emberline does not know.': "Emberline'ın bilmediği bir adım önerdi.",
   'It named a persona that does not exist.': 'Var olmayan bir personayı adlandırdı.',
   'Its tasks wait for each other in a circle.': 'Görevleri birbirini döngü hâlinde bekliyor.',
+  'The commit has no files to deploy.': "Commit'te yayınlanacak dosya yok.",
+  'A file of the commit could not be read. Try again.': "Commit'in bir dosyası okunamadı. Yeniden deneyin.",
+  'The project is too large to send: at most 100,000 files, 1 GB together and 256 MB each.':
+    'Proje gönderilemeyecek kadar büyük: en fazla 100.000 dosya, toplam 1 GB ve dosya başına 256 MB.',
+  'The name of this file cannot be sent: {file}': 'Bu dosyanın adı gönderilemiyor: {file}',
+  'The project has a folder .emberline-deploy, which Emberline uses on the server.':
+    "Projede, Emberline'ın sunucuda kullandığı .emberline-deploy klasörü var.",
+  'Another deploy to this folder is going on.': 'Bu klasöre başka bir yayın sürüyor.',
+  'The server stopped in the middle of it.': 'Sunucu işin ortasında durdu.',
+  'The files did not arrive whole.': 'Dosyalar eksiksiz ulaşmadı.',
+  'On the server this is a folder, but in the project it is a file: {path}':
+    'Bu, sunucuda bir klasör ama projede bir dosya: {path}',
+  'The files that are there could not be saved first, so nothing was replaced.':
+    'Oradaki dosyalar önce saklanamadı, bu yüzden hiçbir şey değiştirilmedi.',
+  'The files could not be put in place.': 'Dosyalar yerine konamadı.',
+  'The command took too long and was stopped.': 'Komut çok uzun sürdü ve durduruldu.',
+  'The command failed (exit code {code}).': 'Komut başarısız oldu (çıkış kodu {code}).',
+  'The address did not answer.': 'Adres yanıt vermedi.',
+  'The deploy failed on the server.': 'Yayın sunucuda başarısız oldu.',
+  'Emberline restarted before everything was sent.': 'Her şey gönderilmeden Emberline yeniden başladı.',
+  'Wait until the deploy to this server is over.': 'Bu sunucudaki yayın bitene kadar bekleyin.',
+  'This folder belongs to another project: {project}': 'Bu klasör başka bir projeye ait: {project}',
+  'This project is being deployed already.': 'Bu proje zaten yayınlanıyor.',
+  'Choose a server for this project first.': 'Önce bu proje için bir sunucu seçin.',
+  'The place has changed since you looked. Look at it again.':
+    'Siz baktıktan sonra yer değişti. Yeniden bakın.',
+  '{branch} has changed since you looked. Look at it again.':
+    'Siz baktıktan sonra {branch} değişti. Yeniden bakın.',
+  'The files could not be written to the server. Check that this login may write to the folder, and that there is space.':
+    'Dosyalar sunucuya yazılamadı. Bu kullanıcının klasöre yazabildiğini ve yeterli yer olduğunu kontrol edin.',
+  'The deploy could not start on the server.': 'Yayın sunucuda başlatılamadı.',
+  'Emberline cannot see how it ended: {reason}': 'Emberline nasıl bittiğini göremiyor: {reason}',
+  'Its folder on the server is not there any more.': 'Sunucudaki klasörü artık yok.',
+  'It did not come to an end on the server.': 'Sunucuda bir sonuca ulaşmadı.',
+  'There is a server with this name already.': 'Bu adda bir sunucu zaten var.',
+  'There can be up to {max} servers.': 'En fazla {max} sunucu olabilir.',
+  'The server shows another key than the one you trusted, so Emberline did not sign in.':
+    'Sunucu, güvendiğinizden farklı bir anahtar gösteriyor, bu yüzden Emberline bağlanmadı.',
+  'Compare the server’s key first, in Settings under Servers.':
+    "Önce Ayarlar'da, Sunucular altında sunucunun anahtarını karşılaştırın.",
+  'The server did not take Emberline’s key. Add the line shown in Settings, under Servers, to its authorized_keys.':
+    "Sunucu Emberline'ın anahtarını kabul etmedi. Ayarlar'da, Sunucular altında gösterilen satırı sunucunun authorized_keys dosyasına ekleyin.",
+  '{server} did not answer in time.': '{server} zamanında yanıt vermedi.',
+  'There is no server named {host}.': '{host} adında bir sunucu yok.',
+  '{server} could not be reached ({code}).': '{server} sunucusuna ulaşılamadı ({code}).',
+  '{server} closed the connection.': '{server} bağlantıyı kapattı.',
+  'Emberline could not read its key for this server.': 'Emberline bu sunucu için anahtarını okuyamadı.',
+  'The connection to {server} broke off.': '{server} ile bağlantı koptu.',
+  'The server lets this login run no commands.': 'Sunucu bu kullanıcının komut çalıştırmasına izin vermiyor.',
+  'Look at what is deployed first, then say yes to it.': 'Önce neyin yayınlanacağına bakın, sonra onaylayın.',
+  'This project has no server to deploy to yet. Choose one on its Git page, under Deploy.':
+    'Bu projenin henüz yayınlanacağı bir sunucu yok. Git sayfasında, Yayınla altında bir sunucu seçin.',
+  'Deployed: {name}': 'Yayınlandı: {name}',
+  'Could not deploy: {name}': 'Yayınlanamadı: {name}',
+  'The new version runs on {server}.': 'Yeni sürüm {server} üzerinde çalışıyor.',
+  'All of its tasks are done. The deploy waits for your yes.':
+    'Tüm görevleri bitti. Yayın onayınızı bekliyor.',
+  'Write the folder with its full path, such as /srv/shop or ~/shop.':
+    'Klasörü tam yoluyla yazın, örneğin /srv/shop ya da ~/shop.',
+  'Write an address that begins with http:// or https://.':
+    'http:// ya da https:// ile başlayan bir adres yazın.',
+  'Write a name or an IPv4 address, such as 192.168.1.20.':
+    'Bir ad ya da IPv4 adresi yazın, örneğin 192.168.1.20.',
+  'Write the name you sign in to the server with.': 'Sunucuya girdiğiniz kullanıcı adını yazın.',
 };
 
 export default tr;

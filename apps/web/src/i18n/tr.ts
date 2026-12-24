@@ -3891,12 +3891,110 @@ const tr: Catalog = {
   '0 for no limit. Used today: about {tokens}.': 'Sınırsız için 0. Bugün harcanan: yaklaşık {tokens}.',
   '0 for no limit. Used today: {tokens}.': 'Sınırsız için 0. Bugün harcanan: {tokens}.',
   'Start without asking': 'Sormadan başlat',
-  'Its tasks start at once, without your yes. It still asks after it read a file of yours, and for a merge or a push that the project does not do by itself.':
-    'Görevleri onayınız olmadan hemen başlar. Eklediğiniz bir dosyayı okuduysa ve projenin kendiliğinden yapmadığı bir birleştirme ya da push için yine sorar.',
+  'Its tasks start at once, without your yes. It still asks after it read a file of yours, for a merge or a push that the project does not do by itself, and for every deploy.':
+    'Görevleri onayınız olmadan hemen başlar. Eklediğiniz bir dosyayı okuduysa, projenin kendiliğinden yapmadığı bir birleştirme ya da push için ve her yayında yine sorar.',
   'chat button talk suggestions': 'sohbet düğme konuş öneri',
   'model fallback claude antigravity local': 'model yedek claude antigravity yerel',
   'limit budget usage': 'limit bütçe kullanım',
   'card approve automatic': 'kart onay otomatik',
+  'There is no commit on {branch} yet.': '{branch} üzerinde henüz commit yok.',
+  'This project has no server to deploy to yet.': 'Bu projenin henüz yayınlanacağı bir sunucu yok.',
+  'Open the Deploy page': 'Yayınla sayfasını aç',
+  'Goes to {server}, into {folder}.': '{server} sunucusuna, {folder} klasörüne gider.',
+  'This version runs there already.': 'Bu sürüm orada zaten çalışıyor.',
+  'If it fails, the version from before comes back.': 'Başarısız olursa önceki sürüm geri gelir.',
+  'This deploy is not known any more.': 'Bu yayın artık bilinmiyor.',
+  Deploy: 'Yayınla',
+  'Then ask me to deploy it to {server}': 'Sonra {server} sunucusunda yayınlamayı bana sor',
+  'Now it can be deployed.': 'Artık yayınlanabilir.',
+  'The branch that is deployed does not have it yet: make a release on the Git page.':
+    'Yayınlanan dalda henüz yok: Git sayfasında bir sürüm çıkarın.',
+  'It was not deployed, because the project has no server any more.':
+    'Projenin artık bir sunucusu olmadığı için yayınlanmadı.',
+  Server: 'Sunucu',
+  'Folder on the server': 'Sunucudaki klasör',
+  'The committed files go there. Files of the server itself, such as .env or data, stay as they are.':
+    'Commit edilmiş dosyalar oraya gider. .env ya da veriler gibi sunucunun kendi dosyaları olduğu gibi kalır.',
+  'Command after that': 'Ardından çalışacak komut',
+  'It runs in the folder. When it fails, the version from before comes back.':
+    'Klasörün içinde çalışır. Başarısız olursa önceki sürüm geri gelir.',
+  'Address that must answer (optional)': 'Yanıt vermesi gereken adres (isteğe bağlı)',
+  'The server asks it for up to a minute. Without an answer, the version from before comes back.':
+    'Sunucu bu adresi bir dakikaya kadar dener. Yanıt gelmezse önceki sürüm geri gelir.',
+  'Forget this place? What runs on the server goes on.':
+    'Bu yer unutulsun mu? Sunucuda çalışan şey çalışmaya devam eder.',
+  'Do not deploy this project': 'Bu projeyi yayınlama',
+  'Go back to this version on {server}?': '{server} sunucusunda bu sürüme dönülsün mü?',
+  'Deploy to {server}?': '{server} sunucusunda yayınlansın mı?',
+  'Into {folder}.': '{folder} klasörüne.',
+  'Then this runs:': 'Ardından şu çalışır:',
+  'No command runs after that.': 'Ardından bir komut çalışmaz.',
+  'This changes the files and restarts the app. A database stays as it is now.':
+    'Bu, dosyaları değiştirir ve uygulamayı yeniden başlatır. Veritabanı şimdiki hâliyle kalır.',
+  'Go back': 'Geri dön',
+  'Could not load the deploys': 'Yayınlar yüklenemedi',
+  'Emberline can bring this project to a server of your own and start it there. Add one first.':
+    'Emberline bu projeyi kendi sunucunuza götürüp orada başlatabilir. Önce bir sunucu ekleyin.',
+  'Where this project runs': 'Bu projenin çalıştığı yer',
+  'Runs now': 'Şu an çalışan',
+  'Nothing was deployed there yet.': 'Oraya henüz bir şey yayınlanmadı.',
+  'Newest on {branch}': '{branch} üzerindeki en yeni',
+  'Deploying…': 'Yayınlanıyor…',
+  'Deploy again': 'Yeniden yayınla',
+  Deploys: 'Yayınlar',
+  'Go back to it': 'Buna dön',
+  'Deployed to {server}.': '{server} sunucusunda yayınlandı.',
+  'What the server printed': 'Sunucunun yazdıkları',
+  'Home server': 'Ev sunucusu',
+  User: 'Kullanıcı',
+  'SSH port': 'SSH portu',
+  'Ready to deploy.': 'Yayınlamaya hazır.',
+  'Docker Compose works for this user.': 'Docker Compose bu kullanıcı için çalışıyor.',
+  'Docker Compose does not work for this user. You only need it when your command uses it.':
+    'Docker Compose bu kullanıcı için çalışmıyor. Yalnızca komutunuz kullanıyorsa gerekir.',
+  'The server shows another key than the one you trusted. That is normal after a new installation. Otherwise another machine may stand in its place.':
+    'Sunucu, güvendiğinizden farklı bir anahtar gösteriyor. Yeniden kurulumdan sonra bu normaldir. Aksi hâlde yerinde başka bir makine olabilir.',
+  'Is this your server? Emberline sends nothing to it until you say so.':
+    'Bu sizin sunucunuz mu? Siz söyleyene kadar Emberline ona hiçbir şey göndermez.',
+  'Before:': 'Önceki:',
+  'To compare it, run this on the server:': 'Karşılaştırmak için sunucuda şunu çalıştırın:',
+  'Trust the new key': 'Yeni anahtara güven',
+  'Yes, trust it': 'Evet, güven',
+  'These programs are missing on the server: {programs}': 'Sunucuda şu programlar eksik: {programs}',
+  'Make a new key for {name}? The old one stops working at once: add the new line on the server.':
+    '{name} için yeni anahtar yapılsın mı? Eskisi hemen çalışmaz olur: yeni satırı sunucuya ekleyin.',
+  'New key made. Replace the old line on the server with this one.':
+    'Yeni anahtar yapıldı. Sunucudaki eski satırı bununla değiştirin.',
+  'These projects are deployed there: {projects}': 'Şu projeler orada yayınlanıyor: {projects}',
+  'Remove {name}? What runs on it goes on.':
+    '{name} kaldırılsın mı? Üzerinde çalışan şey çalışmaya devam eder.',
+  'Projects: {projects}': 'Projeler: {projects}',
+  Key: 'Anahtar',
+  'Add this line to ~/.ssh/authorized_keys of {user} on the server (on TrueNAS: Credentials, Users, Authorized Keys). Then press Check.':
+    "Bu satırı sunucuda {user} kullanıcısının ~/.ssh/authorized_keys dosyasına ekleyin (TrueNAS'ta: Credentials, Users, Authorized Keys). Sonra Kontrol et'e basın.",
+  'Make a new key': 'Yeni anahtar yap',
+  'The key for this server was lost.': 'Bu sunucunun anahtarı kayboldu.',
+  'Could not load the servers': 'Sunucular yüklenemedi',
+  'Loading the servers…': 'Sunucular yükleniyor…',
+  'Your servers': 'Sunucularınız',
+  'Emberline signs in over SSH with a key of its own for each server. Addresses, users and keys stay in Emberline: agents and the assistant never see them.':
+    "Emberline her sunucuya kendi anahtarıyla SSH üzerinden bağlanır. Adresler, kullanıcılar ve anahtarlar Emberline'da kalır: ajanlar ve asistan bunları asla görmez.",
+  Servers: 'Sunucular',
+  'deploy publish live ssh key host production own server nas':
+    'yayınla yayına al canlı ssh anahtar kendi sunucu nas deploy',
+  'Sending the files…': 'Dosyalar gönderiliyor…',
+  'Putting the files in place…': 'Dosyalar yerleştiriliyor…',
+  'Running the command…': 'Komut çalışıyor…',
+  'Waiting for the address to answer…': 'Adresin yanıt vermesi bekleniyor…',
+  'It failed. The version from before is coming back…': 'Başarısız oldu. Önceki sürüm geri geliyor…',
+  'It runs on {server}.': '{server} sunucusunda çalışıyor.',
+  'Nothing was changed on the server.': 'Sunucuda hiçbir şey değişmedi.',
+  'The version from before is back and runs.': 'Önceki sürüm geri geldi ve çalışıyor.',
+  'The version from before could not be started again. Look at the server.':
+    'Önceki sürüm yeniden başlatılamadı. Sunucuya bakın.',
+  'There was no version before it to go back to.': 'Geri dönülecek önceki bir sürüm yoktu.',
+  'What runs there now is not known. Look at the server.':
+    'Orada şu an neyin çalıştığı bilinmiyor. Sunucuya bakın.',
 };
 
 export default tr;

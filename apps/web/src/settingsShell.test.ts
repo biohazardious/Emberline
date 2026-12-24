@@ -137,6 +137,7 @@ describe('the settings page', () => {
         'Usage limits',
         'Finished work',
         'Git accounts',
+        'Servers',
         'Notifications',
         'Backups',
         'Uploads',

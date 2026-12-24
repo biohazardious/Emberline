@@ -55,6 +55,7 @@ import { registerPersonaRoutes } from './routes/personas.js';
 import { registerProjectGroupRoutes } from './routes/project-groups.js';
 import { registerModelEndpointRoutes } from './routes/model-endpoints.js';
 import { registerAssistantRoutes } from './routes/assistant.js';
+import { registerDeployRoutes } from './routes/deploy.js';
 import { registerUploadRoutes } from './routes/uploads.js';
 import { UploadService } from './uploads/service.js';
 import { registerAwayRoutes } from './routes/away.js';
@@ -87,6 +88,7 @@ import { DEFAULT_BODY_LIMIT, installSecurityHeaders } from './security-headers.j
 import { IssueImportService } from './tickets/issue-import.js';
 import type { TicketService } from './tickets/service.js';
 import { ToolchainService } from './toolchain/service.js';
+import { type DeployDeps, DeployService } from './deploy/service.js';
 import { UpdateService } from './updates/service.js';
 import { TicketUsageService } from './usage/ticket-usage.js';
 import { StepWatch } from './usage/step-watch.js';
@@ -125,6 +127,8 @@ export interface CoreDeps {
   discovery?: ModelDiscovery;
   /** How soon the assistant looks at a request it follows; tests do not wait. */
   assistantFollowMs?: { settleMs: number; graceMs: number };
+  /** How soon a deploy looks at the server again; tests do not wait. */
+  deploy?: Pick<DeployDeps, 'pollMs' | 'limits'>;
   /** The forge service; built from `db` and `runs` when omitted. */
   forge?: ForgeService;
   /** Issue label sync and write-back; built from the other services when omitted. */
@@ -490,11 +494,19 @@ export async function buildServer(
     installed: (agent) => toolchain.presence(agent).installed,
     cwd: deps.config.workspacesDir,
   });
+  const deploy = new DeployService({
+    db: deps.db,
+    log: (message, err) => app.log.error({ err }, message),
+    ...deps.deploy,
+  });
+  app.addHook('onReady', () => deploy.start());
+  app.addHook('onClose', () => deploy.stop());
   const assistant = new AssistantService({
     db: deps.db,
     tickets: deps.tickets,
     runs: deps.runs,
     repository,
+    deploy,
     takingOver: (runId) => deps.scheduler.takingOver(runId),
     notify: (occurrence, message) => notifications.notifyRequest(occurrence, message),
     runnerReady: () => deps.ptyd.status === 'connected' && ops.status === 'connected',
@@ -506,6 +518,7 @@ export async function buildServer(
     dataDir: deps.config.dataDir,
   });
   registerAssistantRoutes(app, assistant);
+  registerDeployRoutes(app, deploy);
   app.addHook('onReady', () => assistant.follow());
   app.addHook('onClose', () => assistant.stop());
   registerUploadRoutes(
@@ -517,7 +530,13 @@ export async function buildServer(
       workspacesDir: deps.config.workspacesDir,
     }),
   );
-  registerEventRoutes(app, deps.runs, deps.tickets, deps.scheduler, presence, notices, away, assistant);
+  registerEventRoutes(app, deps.runs, deps.tickets, deps.scheduler, {
+    presence,
+    notices,
+    away,
+    assistant,
+    deploy,
+  });
 
   const { webDir } = deps.config;
   if (webDir && existsSync(webDir)) {

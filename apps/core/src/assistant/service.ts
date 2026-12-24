@@ -32,7 +32,8 @@ import {
 import { asc, desc, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { readRepositorySettings } from '../db/project-settings.js';
-import { assistantMessages, projects } from '../db/schema.js';
+import { assistantMessages, deployments, projects } from '../db/schema.js';
+import type { DeploymentRow, DeployService } from '../deploy/service.js';
 import { askLocalModel, projectIsLocalOnly } from '../endpoints/local-only.js';
 import { answeringModels, answeringRoute } from '../endpoints/store.js';
 import { languageName } from '../i18n.js';
@@ -67,7 +68,7 @@ import {
   existingTask,
   readAssistantAnswer,
 } from './prompt.js';
-import { CHECK_HEADING, type FixProposal, pushTargetOf, type RequestRow, Requests } from './requests.js';
+import { CHECK_HEADING, type NextProposal, pushTargetOf, type RequestRow, Requests } from './requests.js';
 import {
   addUsage,
   assistantView,
@@ -134,6 +135,7 @@ export interface AssistantServiceDeps {
   tickets: TicketService;
   runs: RunService;
   repository: Pick<RepositoryService, 'pushMainQuietly'>;
+  deploy: DeployService;
   takingOver: (runId: string) => boolean;
   runnerReady: () => boolean;
   /** Pages the person about the end of a request, unless they turned that off. */
@@ -163,17 +165,18 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
 
   constructor(private readonly deps: AssistantServiceDeps) {
     super();
-    const { db, tickets, runs, repository, takingOver, runnerReady, log, followMs } = deps;
+    const { db, tickets, runs, repository, deploy, takingOver, runnerReady, log, followMs } = deps;
     this.requests = new Requests({
       db,
       tickets,
       runs,
       repository,
+      deploy,
       takingOver,
       runnerReady,
       log,
       ...followMs,
-      say: (request, report, fix) => this.report(request, report, fix),
+      say: (request, report, next) => this.report(request, report, next),
       changed: (chatId) => void this.emit('change', chatId),
     });
     this.files = new AssistantFiles(deps.dataDir, path.join(deps.workspacesDir, FOLDER));
@@ -190,16 +193,52 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   /** Follows the requests that were started, also those from before a restart. */
   follow(): void {
     this.requests.start();
+    this.deps.deploy.on('change', this.onDeploy);
+    this.deps.deploy.on('ended', this.onDeployed);
   }
 
   stop(): void {
     this.requests.stop();
+    this.deps.deploy.off('change', this.onDeploy);
+    this.deps.deploy.off('ended', this.onDeployed);
   }
 
-  /** News of a request, as a message of its chat. */
-  private report(request: RequestRow, report: AssistantReport, fix: FixProposal | null): void {
+  /** The cards of what is being deployed show how far it is. */
+  private readonly onDeploy = (projectId: string): void => {
+    const chats = this.deps.db
+      .selectDistinct({ chatId: assistantMessages.projectId })
+      .from(assistantMessages)
+      .innerJoin(deployments, eq(deployments.id, assistantMessages.deploymentId))
+      .where(eq(deployments.projectId, projectId))
+      .all();
+    for (const { chatId } of chats) this.emit('change', chatId);
+  };
+
+  /** It takes minutes, so the person who started it here is told when it is over. */
+  private readonly onDeployed = ({ id, projectId, state, error, serverName }: DeploymentRow): void => {
     const { db } = this.deps;
-    const { chatId, projectId, merge, pushTo } = request;
+    const asked = db
+      .select({ id: assistantMessages.id })
+      .from(assistantMessages)
+      .where(eq(assistantMessages.deploymentId, id))
+      .get();
+    const name = asked && db.select().from(projects).where(eq(projects.id, projectId)).get()?.name;
+    if (!name) return;
+    const live = state === 'live';
+    this.deps.notify?.(`deployment:${id}`, {
+      event: live ? 'run_finished' : 'waiting_input',
+      title: live ? `Deployed: ${name}` : `Could not deploy: ${name}`,
+      body: error ?? `The new version runs on ${serverName}.`,
+      priority: live ? 'default' : 'high',
+      tags: [live ? 'white_check_mark' : 'x', 'emberline'],
+      path: `/projects/${encodeURIComponent(projectId)}/git#deploy`,
+    });
+  };
+
+  /** News of a request, as a message of its chat. */
+  private report(request: RequestRow, report: AssistantReport, next: NextProposal | null): void {
+    const { db } = this.deps;
+    const { chatId, projectId, merge, pushTo, deploy } = request;
     const about = report.ticket?.projectId ?? projectId;
     db.insert(assistantMessages)
       .values({
@@ -209,15 +248,19 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         text: reportText(report),
         report,
         requestId: request.id,
-        ...(fix && projectId !== null
+        ...(next && projectId !== null
           ? {
-              proposal: {
-                kind: 'tasks' as const,
-                projectId,
-                tasks: fix.tasks,
-                ...(merge ? { merge } : {}),
-                ...(pushTo ? { push: true } : {}),
-              },
+              proposal:
+                next === 'deploy'
+                  ? { kind: 'deploy' as const, projectId }
+                  : {
+                      kind: 'tasks' as const,
+                      projectId,
+                      tasks: next.tasks,
+                      ...(merge ? { merge } : {}),
+                      ...(pushTo ? { push: true } : {}),
+                      ...(deploy ? { deploy } : {}),
+                    },
               decision: 'open' as const,
             }
           : {}),
@@ -236,7 +279,11 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     this.deps.notify?.(`assistant-request:${request.id}:${report.kind}:${request.ticketIds.length}`, {
       event: report.kind === 'done' ? 'run_finished' : 'waiting_input',
       title,
-      body: report.detail ?? 'All of its tasks are done.',
+      body:
+        report.detail ??
+        (report.deploy === 'ask'
+          ? 'All of its tasks are done. The deploy waits for your yes.'
+          : 'All of its tasks are done.'),
       priority: report.kind === 'done' ? 'default' : 'high',
       tags: [report.kind === 'done' ? 'white_check_mark' : 'x', 'emberline'],
       path: projectId ? `/projects/${encodeURIComponent(projectId)}/tasks` : '/',
@@ -368,6 +415,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
           ticketIds: [ticket.id],
           merge: false,
           pushTo: null,
+          deploy: false,
         });
         return this.shown(
           this.change(row, {
@@ -377,6 +425,14 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
             requestId: request.id,
           }),
         );
+      }
+      if (proposal.kind === 'deploy') {
+        if (!body.seen)
+          throw conflict('Look at what is deployed first, then say yes to it.', 'assistant_deploy_unseen');
+        await this.deps.deploy.deploy(proposal.projectId, body.seen, (deploymentId) => {
+          this.change(row, { decision: 'started', deploymentId, startError: null });
+        });
+        return this.shown(this.row(id));
       }
       const tasks = body.tasks ? this.edited(proposal.tasks, body.tasks) : proposal.tasks;
       for (const { persona, route: named } of tasks) {
@@ -392,7 +448,9 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       const pushTo = body.push ? pushTargetOf(this.deps.db, proposal.projectId) : null;
       if (body.push && !pushTo)
         throw conflict('Connect a repository first, or start without the push.', 'no_remote');
-      const yes = { merge: body.merge === true, pushTo };
+      if (body.deploy && this.deps.deploy.serverName(proposal.projectId) === null)
+        throw conflict('Choose a server for this project first.', 'deploy_no_target');
+      const yes = { merge: body.merge === true, pushTo, deploy: body.deploy === true };
       let requestId = 0;
       const { language } = getFactorySettings(this.deps.db);
       const { ticketIds, startError } = await this.deps.tickets.startInOrder(
@@ -523,11 +581,12 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       });
       // Words in a file could ask for work: only the person says yes after one.
       if (!next.proposal || said.readFiles || !readAssistantSettings(this.deps.db).startWithoutAsking) return;
-      // A merge or a push that the project does not do by itself has its yes on the card.
+      // A merge or a push that the project does not do by itself, and each deploy, has its yes on the card.
+      if (next.proposal.kind === 'deploy') return;
       if (next.proposal.kind === 'tasks') {
         const { merges, pushes, pushTo } = this.aftermath(next.proposal.projectId);
-        const { merge, push } = next.proposal;
-        if ((merge && !merges) || (push && !pushes && pushTo)) return;
+        const { merge, push, deploy } = next.proposal;
+        if (deploy || (merge && !merges) || (push && !pushes && pushTo)) return;
       }
       try {
         await this.start(row.id);
@@ -603,7 +662,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         failures.push(`${name} is at its usage limit or not ready`);
         continue;
       }
-      const scope = assistantScope(db, row.projectId, cloud);
+      const scope = assistantScope(db, row.projectId, cloud, (id) => this.deps.deploy.serverName(id));
       const told = this.told(row, cloud);
       const known = this.filesOf(told);
       const contents = await this.files.contents(known, seesPictures(db, route));
@@ -806,7 +865,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   }
 
   private shown(row: Row): AssistantMessage {
-    const { ticketIds, requestId, localOnly: _, createdAt, ...rest } = row;
+    const { ticketIds, requestId, deploymentId, localOnly: _, createdAt, ...rest } = row;
     const { proposal } = row;
     const request = row.decision === 'started' && requestId !== null ? this.requests.row(requestId) : null;
     return {
@@ -829,8 +888,10 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
             stopped: request.state === 'stopped',
             merge: request.merge,
             pushTo: request.pushTo,
+            deploy: request.deploy,
           }
         : null,
+      deployment: deploymentId === null ? null : this.deps.deploy.result(deploymentId),
       createdAt: createdAt.toISOString(),
     };
   }
@@ -852,6 +913,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       merges: mergeWhenChecksPass,
       pushes: readRepositorySettings(this.deps.db, projectId).keepMainPushed,
       pushTo: pushTargetOf(this.deps.db, projectId),
+      deployTo: this.deps.deploy.serverName(projectId),
     };
   }
 }
@@ -861,14 +923,22 @@ const inChat = (projectId: string | null) =>
 
 /** The files a proposal hands on, by id. */
 const handedOn = ({ proposal }: Row): string[] =>
-  (proposal?.kind === 'tasks' ? proposal.tasks.flatMap((task) => task.files ?? []) : proposal?.files) ?? [];
+  (proposal?.kind === 'tasks'
+    ? proposal.tasks.flatMap((task) => task.files ?? [])
+    : proposal?.kind === 'group_plan'
+      ? proposal.files
+      : undefined) ?? [];
 
 /** What came of a proposal, so a later answer knows; the assistant never sees the card itself. */
 function outcome({ proposal, decision, refused, report }: Row): string {
   if (refused) return '\n(Emberline refused what you proposed here.)';
   if (!proposal) return '';
   const what =
-    proposal.kind === 'tasks' ? proposal.tasks.map((task) => task.title).join('; ') : 'a plan for the group';
+    proposal.kind === 'tasks'
+      ? proposal.tasks.map((task) => task.title).join('; ')
+      : proposal.kind === 'group_plan'
+        ? 'a plan for the group'
+        : 'the deploy';
   const became = { open: 'not decided yet', started: 'started by the person', dismissed: 'turned down' };
   return `\n(${report ? 'Emberline' : 'You'} proposed: ${what}. ${became[decision ?? 'open']}.)`;
 }
@@ -878,7 +948,7 @@ const checkBody = (what: string): string =>
   what ? `${BROWSER_CHECK_BODY}\n\n${CHECK_HEADING}\n\n${what}` : BROWSER_CHECK_BODY;
 
 /** What a later answer is told of a report. The words of agents stay out: only the state is told. */
-function reportText({ kind, ticket, reason, tasks, pushedTo }: AssistantReport): string {
+function reportText({ kind, ticket, reason, tasks, pushedTo, deploy }: AssistantReport): string {
   const task = ticket ? `${ticket.key} (${ticket.title})` : '';
   const news = {
     needs_you: `${task}: ${RUN_STATUS_LABELS.needs_you} (${reason})`,
@@ -886,7 +956,7 @@ function reportText({ kind, ticket, reason, tasks, pushedTo }: AssistantReport):
     problems: `${task}: the check in the browser found problems`,
     not_started: `${task} could not start`,
     push_failed: 'the request is done and merged, but the push failed',
-    done: `the request is done (tasks: ${tasks})${pushedTo ? ` and pushed to ${pushedTo.branch}` : ''}`,
+    done: `the request is done (tasks: ${tasks})${pushedTo ? ` and pushed to ${pushedTo.branch}` : ''}${deploy === 'ask' ? '; the deploy waits for their yes' : ''}`,
   }[kind];
   return `Emberline told the person: ${news}.`;
 }

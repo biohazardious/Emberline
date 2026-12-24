@@ -15,8 +15,9 @@ import {
 } from '@emberline/protocol';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
-import { readRepositorySettings } from '../db/project-settings.js';
+import { readRepositorySettings, workingBranchOf } from '../db/project-settings.js';
 import { assistantRequests, groupPlans, projects, runEvents, runs } from '../db/schema.js';
+import type { DeployService } from '../deploy/service.js';
 import { MERGE_NOTES, MERGE_UNDO_NOTES } from '../factory/post-merge.js';
 import { speakerOf } from '../i18n.js';
 import { remoteUrlForDisplay } from '../repository/git.js';
@@ -66,21 +67,20 @@ export function pushTargetOf(db: Db, projectId: string): AssistantPushTarget | n
 }
 
 /** A proposal that comes with a report: only the person starts it. */
-export interface FixProposal {
-  tasks: AssistantTask[];
-}
+export type NextProposal = { tasks: AssistantTask[] } | 'deploy';
 
 export interface RequestsDeps {
   db: Db;
   tickets: TicketService;
   runs: RunService;
   repository: Pick<RepositoryService, 'pushMainQuietly'>;
+  deploy: Pick<DeployService, 'serverName'>;
   /** Another agent goes on with this failed run. */
   takingOver: (runId: string) => boolean;
   /** Tasks start and Git runs in the runner. */
   runnerReady: () => boolean;
   /** Writes a report into the request's chat, in the transaction that stores what was told. */
-  say: (request: RequestRow, report: AssistantReport, fix: FixProposal | null) => void;
+  say: (request: RequestRow, report: AssistantReport, next: NextProposal | null) => void;
   /** What a card of this chat shows has changed. */
   changed: (chatId: string | null) => void;
   log?: (message: string, error: unknown) => void;
@@ -100,6 +100,7 @@ const NOTHING: Omit<AssistantReport, 'kind'> = {
   tasks: 0,
   merged: false,
   pushedTo: null,
+  deploy: null,
 };
 
 export class Requests {
@@ -144,7 +145,9 @@ export class Requests {
   }
 
   /** The person's yes: stored together with the tasks it made. */
-  add(row: Pick<RequestRow, 'chatId' | 'projectId' | 'ticketIds' | 'merge' | 'pushTo'>): RequestRow {
+  add(
+    row: Pick<RequestRow, 'chatId' | 'projectId' | 'ticketIds' | 'merge' | 'pushTo' | 'deploy'>,
+  ): RequestRow {
     const request = this.deps.db
       .insert(assistantRequests)
       .values({ ...row, told: {}, createdAt: new Date() })
@@ -155,7 +158,7 @@ export class Requests {
   }
 
   /** More tasks for a request that is still followed, with the yes that started them. */
-  extend(id: number, ticketIds: string[], yes: Pick<RequestRow, 'merge' | 'pushTo'>): RequestRow {
+  extend(id: number, ticketIds: string[], yes: Pick<RequestRow, 'merge' | 'pushTo' | 'deploy'>): RequestRow {
     const request = this.deps.db
       .update(assistantRequests)
       .set({ ...yes, ticketIds: [...new Set([...this.row(id)!.ticketIds, ...ticketIds])] })
@@ -197,7 +200,10 @@ export class Requests {
 
   private readonly onPlanAdded = (planId: string, made: string[]): void => {
     for (const request of this.open())
-      if (request.ticketIds.includes(planId)) this.extend(request.id, made, request);
+      if (request.ticketIds.includes(planId)) {
+        const { merge, pushTo, deploy } = request;
+        this.extend(request.id, made, { merge, pushTo, deploy });
+      }
   };
 
   private touched(ticketId: string): void {
@@ -351,7 +357,7 @@ export class Requests {
   }
 
   /** A task for whoever built it, and the same check once more. */
-  private fix(request: RequestRow, check: Ticket, findings: readonly string[]): FixProposal {
+  private fix(request: RequestRow, check: Ticket, findings: readonly string[]): NextProposal {
     const { say } = speakerOf(this.deps.db);
     const built = request.ticketIds
       .flatMap((id) => this.ticket(id) ?? [])
@@ -424,13 +430,22 @@ export class Requests {
     if (projectId === null && tasks.length === 1 && this.groupOf(tasks[0]!.id) !== null)
       return this.save(request.id, { state: 'done' });
     const plan = projectId === null ? 1 : 0;
-    this.report(now, 'end', 'done', {
-      ...NOTHING,
-      kind: 'done',
-      tasks: tasks.length - plan,
-      merged,
-      pushedTo,
-    });
+    const deploy = projectId !== null && now.deploy && merged ? this.deployNext(projectId) : null;
+    this.report(
+      now,
+      'end',
+      'done',
+      { ...NOTHING, kind: 'done', tasks: tasks.length - plan, merged, pushedTo, deploy },
+      deploy === 'ask' ? 'deploy' : null,
+    );
+  }
+
+  /** What stands between the merged work and the server: always the person's yes to that commit. */
+  private deployNext(projectId: string): NonNullable<AssistantReport['deploy']> {
+    const project = this.deps.db.select().from(projects).where(eq(projects.id, projectId)).get();
+    if (!project || this.deps.deploy.serverName(projectId) === null) return 'no_target';
+    const working = workingBranchOf(readRepositorySettings(this.deps.db, projectId), project.defaultBranch);
+    return working === project.defaultBranch ? 'ask' : 'release';
   }
 
   private merged(ticketIds: string[]): boolean {
@@ -488,14 +503,14 @@ export class Requests {
     key: string,
     told: string,
     report: AssistantReport,
-    fix: FixProposal | null = null,
+    next: NextProposal | null = null,
   ): void {
     this.deps.db.transaction(() => {
       this.save(request.id, {
         told: { ...request.told, [key]: told },
         ...(key === 'end' ? { state: 'done' } : {}),
       });
-      this.deps.say(request, report, fix);
+      this.deps.say(request, report, next);
     });
   }
 }

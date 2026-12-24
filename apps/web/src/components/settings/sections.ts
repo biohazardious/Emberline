@@ -3,6 +3,7 @@ import {
   Archive,
   Bell,
   Bot,
+  Rocket,
   Container,
   GitMerge,
   KeySquare,
@@ -26,6 +27,7 @@ export type SettingsTab =
   | 'quota'
   | 'autopilot'
   | 'git'
+  | 'servers'
   | 'notifications'
   | 'backups'
   | 'uploads'
@@ -127,6 +129,15 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
       { label: t('Git accounts'), also: t('forge github gitlab gitea token pull request push') },
       { label: t('SSH key'), also: t('deploy key public') },
       { label: t('Trusted host keys'), also: t('known hosts fingerprint ssh') },
+    ],
+  },
+  {
+    id: 'servers',
+    label: t('Servers'),
+    icon: Rocket,
+    level: 'basic',
+    settings: [
+      { label: t('Your servers'), also: t('deploy publish live ssh key host production own server nas') },
     ],
   },
   {

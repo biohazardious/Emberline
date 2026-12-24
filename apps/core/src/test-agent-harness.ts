@@ -43,7 +43,7 @@ export interface AgentHarness {
   t: TestApp;
   cookie: string;
   api: (
-    method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+    method: 'GET' | 'POST' | 'PATCH' | 'DELETE' | 'PUT',
     url: string,
     payload?: object,
   ) => Promise<InjectResponse>;

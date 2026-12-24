@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { SectionState } from '../components/SectionState';
+import { DeployTab } from '../components/deploy/DeployTab';
 import { GitBranchesTab } from '../components/git/GitBranchesTab';
 import { GitCommitsTab } from '../components/git/GitCommitsTab';
 import { GitReleaseTab } from '../components/git/GitReleaseTab';
@@ -17,6 +18,7 @@ const TAB_LABEL: Record<GitTab, string> = {
   commits: t('Commits'),
   branches: t('Branches'),
   release: t('Release'),
+  deploy: t('Deploy'),
 };
 
 /** The tab named by the URL hash; changing it rewrites the hash without adding history entries. */
@@ -114,8 +116,10 @@ export function GitPage({ projectId }: { projectId: string }) {
                   <GitCommitsTab projectId={projectId} status={data} />
                 ) : tab === 'branches' ? (
                   <GitBranchesTab projectId={projectId} status={data} />
-                ) : (
+                ) : tab === 'release' ? (
                   <GitReleaseTab projectId={projectId} status={data} />
+                ) : (
+                  <DeployTab projectId={projectId} />
                 )}
               </div>
             </div>
