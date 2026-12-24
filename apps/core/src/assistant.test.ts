@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
@@ -7,6 +7,7 @@ import {
   BROWSER_CHECK_TITLE,
   chosenAssistantTasks,
   isBrowserCheck,
+  setModelCatalog,
 } from '@emberline/protocol';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -23,6 +24,7 @@ import { updateFactorySettings } from './factory/settings.js';
 import { type AgentHarness, startAgentHarness } from './test-agent-harness.js';
 
 const KEY = 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789';
+const PASSWORD = 'plain words 42';
 const SHOP: AssistantScope = {
   projects: [{ id: 'p1', slug: 'shop-web', name: 'Shop web' }],
   groups: [{ id: 'g1', name: 'Shop' }],
@@ -275,6 +277,51 @@ describe('the chat', () => {
     expect(await chat()).toHaveLength(2);
   });
 
+  it('counts what a failed answer used', async () => {
+    await enable();
+    writeFileSync(
+      path.join(h.t.dir, 'answer.json'),
+      JSON.stringify({ is_error: true, usage: { input_tokens: 900, output_tokens: 100 } }),
+    );
+    expect((await say('Hello')).state).toBe('failed');
+    expect((await settings({})).today).toEqual({ messages: 1, tokens: 1_000, estimated: false });
+  });
+
+  it('asks the chosen model of Antigravity, and refuses it every tool', async () => {
+    const cli = process.env.EMBERLINE_CLAUDE_COMMAND!;
+    vi.stubEnv('EMBERLINE_AGY_COMMAND', cli);
+    const home = path.join(h.t.dir, 'home');
+    mkdirSync(path.join(home, '.gemini', 'antigravity-cli'), { recursive: true });
+    writeFileSync(path.join(home, '.gemini', 'antigravity-cli', 'antigravity-oauth-token'), 'signed in');
+    vi.stubEnv('EMBERLINE_RUNNER_HOME', home);
+    copyFileSync(cli, path.join(path.dirname(cli), 'agy'));
+    const listed = {
+      id: 'gemini-4-neon-low',
+      label: 'Gemini Neon (Low)',
+      tier: 'low',
+      rank: 2,
+      description: '',
+      source: 'discovered',
+    };
+    updateFactorySettings(h.t.db, {
+      enabledProviders: ['claude', 'antigravity'],
+      antigravityTermsAcknowledged: true,
+    });
+    answers({ reply: 'Here.', tasks: [] }, { input_tokens: 900, output_tokens: 100, cache_read_tokens: 500 });
+    setModelCatalog({ antigravity: [listed] } as never, ['antigravity']);
+    onTestFinished(() => setModelCatalog(null));
+    await settings({ enabled: true, route: { agent: 'antigravity', model: 'gemini-4-neon-low' } });
+    expect((await say('Hello')).text).toBe('Here.');
+    const args = asked().split('\n');
+    expect(args[args.indexOf('--model') + 1]).toBe('gemini-4-neon-low');
+    expect(args).not.toContain('--effort');
+    const { permissions } = JSON.parse(args[args.indexOf('--settings') + 1]!);
+    expect(permissions.deny).toEqual(
+      expect.arrayContaining(['read_file(*)', 'write_file(*)', 'command(*)', 'mcp(*)', 'read_url(*)']),
+    );
+    expect((await settings({})).today.tokens).toBe(1_500);
+  });
+
   it('stops at the token limit of the day', async () => {
     await enable();
     await settings({ dailyTokenLimit: 10_000 });
@@ -320,6 +367,21 @@ describe('the chat', () => {
     });
     expect(prompt).not.toMatch(/ghp_abc|sk-ant-api03|hunter2/);
     expect(prompt).toContain('Use ');
+  });
+
+  it('hides the passwords of test accounts, whatever they look like', async () => {
+    const saved = await h.api('POST', `/api/projects/${shop}/test-accounts`, {
+      name: 'Admin',
+      username: 'admin@shop.test',
+      password: PASSWORD,
+    });
+    expect(saved.statusCode, saved.body).toBeLessThan(300);
+    await h.api('POST', `/api/projects/${shop}/tickets`, { title: `Sign in with ${PASSWORD}` });
+    await enable();
+    answers({ reply: 'Here.', tasks: [] });
+    await say(`It is ${PASSWORD}`);
+    expect(asked()).toContain('Sign in with ');
+    expect(asked()).not.toContain(PASSWORD);
   });
 
   it('keeps chats apart, empties one, and forgets that of a deleted project', async () => {

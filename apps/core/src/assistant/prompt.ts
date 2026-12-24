@@ -22,7 +22,9 @@ import { projectIsLocalOnly } from '../endpoints/local-only.js';
 import { specialistLines } from '../factory/orchestration.js';
 import { effectiveFactorySettings } from '../factory/settings.js';
 import { listGroups } from '../project-groups/store.js';
+import { knownSecrets } from '../secrets/known.js';
 import { maskSecrets } from '../secrets/patterns.js';
+import { passwordMask, projectPasswords } from '../test-accounts/store.js';
 import { clipText } from '../text/control-chars.js';
 import { clean, oneLine, projectSummary } from '../tickets/project-summary.js';
 
@@ -207,7 +209,8 @@ export function buildAssistantPrompt(
     ...facts.filter(Boolean),
     `# The chat so far; answer the last message\n\n${chat.join('\n\n')}`,
   ].join('\n\n');
-  return maskSecrets(prompt);
+  const passwords = scope.projects.flatMap((p) => projectPasswords(db, p.id));
+  return maskSecrets(passwordMask(passwords)(prompt), knownSecrets(db));
 }
 
 const Answer = z.object({

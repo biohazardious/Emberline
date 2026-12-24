@@ -1,10 +1,9 @@
 import type { RunTimeline } from '@emberline/protocol';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
-import { forgeAccounts, runEvents, runs } from '../db/schema.js';
-import { endpointSecrets } from '../endpoints/store.js';
+import { runEvents, runs } from '../db/schema.js';
 import { notFound } from '../errors.js';
-import { providerKeySecrets } from '../factory/settings.js';
+import { knownSecrets } from '../secrets/known.js';
 import { maskSecrets } from '../secrets/patterns.js';
 import { passwordMask, projectPasswords } from '../test-accounts/store.js';
 import { providerAdapter } from './providers.js';
@@ -40,7 +39,7 @@ export class TimelineService {
     if (!run) throw notFound('no such run');
     const passwords = projectPasswords(this.db, run.projectId);
     const maskPasswords = passwordMask(passwords);
-    const known = this.knownSecrets();
+    const known = knownSecrets(this.db);
     const clean = (text: string) => maskSecrets(maskPasswords(text), known);
     const secrets = [...known, ...passwords];
     const shown = {
@@ -83,12 +82,4 @@ export class TimelineService {
   }
 
   /** The credentials Emberline itself holds; everything else goes by its shape. */
-  private knownSecrets(): string[] {
-    const tokens = this.db.select({ token: forgeAccounts.token }).from(forgeAccounts).all();
-    return [
-      ...providerKeySecrets(this.db),
-      ...endpointSecrets(this.db),
-      ...tokens.map((t) => t.token),
-    ].filter(Boolean);
-  }
 }
