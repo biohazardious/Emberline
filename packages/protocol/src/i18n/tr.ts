@@ -2754,6 +2754,12 @@ const tr: Catalog = {
   'It proposed a step without saying what to do.': 'Ne yapılacağını söylemeden bir adım önerdi.',
   'It proposed too many tasks at once.': 'Bir seferde çok fazla görev önerdi.',
   'It named a project that this chat is not about.': 'Bu sohbetin konusu olmayan bir projeyi adlandırdı.',
+  'There is no agent named {agent}.': '{agent} adında bir ajan yok.',
+  '{agent} is not ready for this project. Set it up in Settings, under Agents, or ask for another agent.':
+    "{agent} bu proje için hazır değil. Ayarlar'da, Ajanlar altında kurun ya da başka bir ajan isteyin.",
+  'No agent that is ready offers the model {model}.': 'Hazır olan hiçbir ajan {model} modelini sunmuyor.',
+  '{agent} is at its usage limit. Ask for another agent, or try again later.':
+    '{agent} kullanım limitinde. Başka bir ajan isteyin ya da daha sonra yeniden deneyin.',
   'It named a task that does not exist.': 'Var olmayan bir görevi adlandırdı.',
   'It proposed a step that Emberline does not know.': "Emberline'ın bilmediği bir adım önerdi.",
   'It named a persona that does not exist.': 'Var olmayan bir personayı adlandırdı.',

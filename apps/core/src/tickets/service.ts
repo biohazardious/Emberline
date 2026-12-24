@@ -9,6 +9,7 @@ import {
   AgentCreateTicketsPayload as AgentCreateTicketsPayloadSchema,
   type AgentModelId,
   type AgentPersona,
+  type AssistantRoute,
   type FactoryAttachmentInput,
   resolvePersona,
   type BrowserCheckHold,
@@ -159,7 +160,7 @@ import {
 import { type MergeHeal, mergeRunBranch, mergeTarget } from '../runs/worktree.js';
 import { sendWithFiles } from '../runs/prompt-files.js';
 import { providerAdapter } from '../runs/providers.js';
-import { ROUTE_TAG, routingTag } from '../runs/route.js';
+import { routingTag, withRouteTag } from '../runs/route.js';
 import type { RunOrigin, RunService } from '../runs/service.js';
 import type { Scheduler } from '../scheduler/service.js';
 
@@ -1174,9 +1175,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const { title, text } = splitTaskPrompt(body.prompt, names);
     // A picked agent is the ticket's route tag, so a later start follows it too; it replaces a tag in the text.
     const routed = (raw: string) =>
-      body.agent
-        ? `${raw.replaceAll(new RegExp(ROUTE_TAG.source, 'gi'), '').trim()}\n\n[Preferred Agent: ${body.agent} · Model: ${body.model}]`.trim()
-        : raw;
+      body.agent ? withRouteTag(raw, { agent: body.agent, model: body.model }) : raw;
     const ticketBody = (files: string) =>
       routed(
         groupId
@@ -1238,20 +1237,29 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       body: string;
       persona: AgentPersona;
       after: string[];
+      /** The agent and model the person named; without one, the persona's. */
+      route?: AssistantRoute;
       attachments: readonly FactoryAttachmentInput[];
     }[],
     made: (ticketIds: string[]) => void,
   ): Promise<{ ticketIds: string[]; startError: string | null }> {
-    for (const { title, body, persona } of tasks)
-      this.runs.assertStartable({ projectId, prompt: `${title}\n${body}`, permissionMode: 'auto', persona });
+    for (const { title, body, persona, route } of tasks)
+      this.runs.assertStartable({
+        projectId,
+        prompt: `${title}\n${body}`,
+        permissionMode: 'auto',
+        persona,
+        ...route,
+      });
     const { path: workspace } = this.project(projectId);
     const files = new Map<string, string>();
     for (const { id, attachments } of tasks)
       files.set(id, await persistTaskAttachments(workspace, attachments));
     const ids = new Map<string, string>();
     this.db.transaction(() => {
-      for (const { id, title, body: words, persona, after } of tasks) {
-        const body = [words, files.get(id)].filter(Boolean).join('\n\n');
+      for (const { id, title, body: words, persona, after, route } of tasks) {
+        const text = [words, files.get(id)].filter(Boolean).join('\n\n');
+        const body = route ? withRouteTag(text, route) : text;
         const ticket = this.create(projectId, { title, body, persona, status: 'ready' });
         ids.set(id, ticket.id);
         if (after.length > 0)

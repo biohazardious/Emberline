@@ -462,6 +462,50 @@ describe('the chat', () => {
     expect(h.t.db.select().from(runs).all()).toHaveLength(1);
   });
 
+  it('gives the work to the agent the person names, says who does it, and takes nobody else instead', async () => {
+    await enable();
+    updateFactorySettings(h.t.db, {
+      personaRoutes: { coder: [{ agent: 'claude', model: 'sonnet', credential: 'login' }] },
+    });
+    const named = (agent: string, model = '') =>
+      answers({ reply: 'Ok.', tasks: [task({ agent, model }), task({ id: 'b', title: 'Other' })] });
+
+    named('Claude', 'Opus');
+    const answer = await say('Claude should do it, with Opus');
+    expect(asked()).toMatch(/Agents that can work now, with their models:\n- claude \(Claude\): .*opus/);
+    expect(asked()).toMatch(/Not ready: .*Codex/);
+    expect(answer.proposal).toMatchObject({ tasks: [{ route: { agent: 'claude', model: 'opus' } }, {}] });
+    expect(answer.doneBy[0]).toMatch(/^Claude Opus/);
+    // Without a name it is the persona's own.
+    expect(answer.doneBy[1]).toMatch(/^Claude Sonnet/);
+    const res = await h.api('POST', `/api/assistant/messages/${answer.id}/start`, {});
+    expect(res.statusCode, res.body).toBe(200);
+    expect(board()[0]!.body).toContain('[Preferred Agent: claude · Model: opus]');
+    expect(board()[1]!.body).not.toContain('Preferred Agent');
+    const [first] = h.t.db.select().from(runs).all();
+    expect(first).toMatchObject({ agent: 'claude', model: 'opus' });
+
+    named('codex');
+    expect(await say('Codex should do it')).toMatchObject({
+      proposal: null,
+      refused: expect.stringMatching(/^Codex is not ready/),
+    });
+    named('claude', 'gpt-9');
+    expect((await say('With GPT-9')).refused).toContain('gpt-9');
+    named('Devin');
+    expect((await say('Devin should do it')).refused).toContain('Devin');
+  });
+
+  it('does not start a task when the agent named for it is not ready any more', async () => {
+    await enable();
+    answers({ reply: 'Ok.', tasks: [task({ agent: 'claude' })] });
+    const { id } = await say('Claude should do it');
+    updateFactorySettings(h.t.db, { enabledProviders: ['codex'], defaultAgent: 'codex' });
+    const res = await h.api('POST', `/api/assistant/messages/${id}/start`, {});
+    expect([res.statusCode, res.json().error]).toEqual([409, 'assistant_agent_not_ready']);
+    expect(board()).toEqual([]);
+  });
+
   it('makes nothing when the person turns it down, and tells the next answer', async () => {
     await enable();
     answers({ reply: 'This one?', tasks: [task()] });
@@ -790,6 +834,24 @@ describe('the chat', () => {
       expect(content[1].text).toContain('Café & bar\nSecond');
       expect(content[1].text).not.toContain(KEY);
       expect(answer.unseen).toEqual(['data.bin']);
+    });
+
+    it('tries to read a broken file once, and tells the model what it did not see', async () => {
+      let tries = 0;
+      setCommandExecutor(async (request) => {
+        if (request.file !== RUNNER_BIN.pdftotext) return localCommandExecutor(request);
+        tries += 1;
+        return { exitCode: 1, stdout: '', stderr: 'broken', signal: null, timedOut: false, truncated: false };
+      });
+      onTestFinished(() => setCommandExecutor(localCommandExecutor));
+      await enable();
+      answers({ reply: 'Ok.', tasks: [] });
+      const answer = await say('Read this', shop, [file('broken.pdf', 'application/pdf', '%PDF-1.7')]);
+      expect(answer.unseen).toEqual(['broken.pdf']);
+      expect(asked()).toMatch(/You were not shown what is in "broken\.pdf"\. Say that first/);
+      await say('And now?');
+      expect(asked()).not.toContain('You were not shown');
+      expect(tries).toBe(1);
     });
 
     it('shows a picture to a local model only when its server says that it can look', async () => {

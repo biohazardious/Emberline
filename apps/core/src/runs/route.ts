@@ -52,6 +52,10 @@ export function routingTag(text: string): { agent: AgentId; model: string } | un
   return tag && isKnownAgent(tag.agent) ? { agent: tag.agent, model: tag.model } : undefined;
 }
 
+/** The text of a task for this agent and model, in place of any other it named. */
+export const withRouteTag = (text: string, { agent, model }: { agent: AgentId; model: string }): string =>
+  `${text.replaceAll(new RegExp(ROUTE_TAG.source, 'gi'), '').trim()}\n\n[Preferred Agent: ${agent} · Model: ${model}]`.trim();
+
 /** The run's model; legacy rows keep it only in the prompt's route tag. */
 export function runModel(row: Pick<RunRow, 'model' | 'prompt'>): string | null {
   return row.model ?? parseRouteTag(row.prompt)?.model ?? null;
