@@ -1,4 +1,6 @@
 /** Cross-provider review: a different AI CLI reviews a run's diff, read-only, in the runner. */
+import { randomUUID } from 'node:crypto';
+import { chmod, lstat, mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { type AgentId, type AgentModelId, CrossCriticIssue, type Language } from '@emberline/protocol';
 import { resolveClaudeCliModelFlag } from '@emberline/adapter-claude';
@@ -17,8 +19,8 @@ import { execGitFile } from '../git-exec.js';
 import { languageName } from '../i18n.js';
 import { branchBase } from './slop-guard.js';
 
-/** Total diff text handed to the reviewer; it can read more files itself (read-only tools). */
-const MAX_DIFF_CHARS = 60_000;
+/** Total diff text in the reviewer's prompt; what does not fit it reads itself ({@link withReviewDiff}). */
+const MAX_DIFF_BYTES = 60_000;
 const MAX_UNTRACKED_FILE_LINES = 200;
 const REVIEW_TIMEOUT_MS = 5 * 60_000;
 /** A local model reads a diff more slowly, and may have to be loaded first. */
@@ -68,6 +70,18 @@ export interface ReviewerCommand {
   ifEmpty?: string[];
 }
 
+/**
+ * Claude Code with its reading tools and nothing else, in the folder it starts in and with only the
+ * user's own settings. Not plan mode: that one leaves it all its tools, and answers with Sonnet when it
+ * is asked for Haiku.
+ */
+export const CLAUDE_READ_ONLY: readonly string[] = [
+  ...['--permission-mode', 'dontAsk'],
+  ...['--tools', 'Read,Glob,Grep'],
+  '--strict-mcp-config',
+  ...['--setting-sources', 'user'],
+];
+
 /** Antigravity cannot be started without its tools, so each use of one is refused. */
 const AGY_NO_TOOLS = JSON.stringify({
   permissions: {
@@ -85,7 +99,7 @@ const AGY_NO_TOOLS = JSON.stringify({
 
 /**
  * The non-interactive command of a CLI that answers with structured output under `schema`, read-only
- * (plan mode: it may read files but never edit or run commands). Both CLIs print a JSON envelope
+ * (it may read files but never edit or run commands). Both CLIs print a JSON envelope
  * whose `structured_output` holds the schema-checked answer. `cliModel` names
  * the model as the CLI does, in place of `model`; without it Antigravity uses its default.
  */
@@ -107,9 +121,7 @@ export function structuredCommand(
         'json',
         '--json-schema',
         schema,
-        '--permission-mode',
-        // In plan mode Claude Code answers with Sonnet when it is asked for Haiku.
-        noTools ? 'dontAsk' : 'plan',
+        ...(noTools ? ['--permission-mode', 'dontAsk'] : CLAUDE_READ_ONLY),
         '--no-session-persistence',
         ...(flag ? ['--model', flag] : []),
       ],
@@ -146,19 +158,32 @@ export function supportsRivalReview(agent: AgentId): boolean {
   return agent === 'claude' || agent === 'antigravity';
 }
 
-/** The run's changes against the branch it started from, plus untracked files, capped in size. */
-export async function collectReviewDiff(
-  workspacePath: string,
-): Promise<{ diff: string; truncated: boolean }> {
+interface DiffPart {
+  file: string;
+  text: string;
+}
+
+const bytes = (text: string) => Buffer.byteLength(text);
+
+/** The run's changes against the branch it started from, plus untracked files, one part for each file. */
+export async function collectReviewDiff(workspacePath: string): Promise<DiffPart[]> {
   const git = (args: string[]) =>
     execGitFile(['-C', workspacePath, ...args], { timeout: 30_000 }).then((r) => r.stdout);
   const base = (await branchBase(workspacePath)) ?? 'HEAD';
-  let diff = await git(['diff', '--no-color', base]).catch(() => '');
+  const parts = (await git(['diff', '--no-color', base]).catch(() => ''))
+    .split(/^(?=diff --git )/m)
+    .filter(Boolean)
+    .map((text) => ({ file: /^diff --git .* "?b\/(.*?)"?$/m.exec(text)?.[1] ?? 'a file', text }));
+  let size = parts.reduce((sum, part) => sum + bytes(part.text), 0);
   const untracked = (await git(['ls-files', '--others', '--exclude-standard']).catch(() => ''))
     .split('\n')
     .filter(Boolean);
   for (const file of untracked) {
-    if (diff.length > MAX_DIFF_CHARS) break;
+    const head = `--- /dev/null\n+++ b/${file} (new, untracked)\n`;
+    if (size > MAX_DIFF_BYTES) {
+      parts.push({ file, text: `${head}(not shown here: read the file itself)\n` });
+      continue;
+    }
     // Read beside the agents, as they see the file (a link of theirs resolves in the runner, never in ops).
     const text = await execCommand(
       runnerSystemCommand({
@@ -169,10 +194,81 @@ export async function collectReviewDiff(
     )
       .then((r) => (r.exitCode === 0 ? r.stdout : ''))
       .catch(() => '');
-    diff += `\n--- /dev/null\n+++ b/${file} (new, untracked)\n${text}`;
+    size += bytes(text);
+    parts.push({ file, text: `${head}${text}${text.endsWith('\n') ? '' : '\n'}` });
   }
-  const truncated = diff.length > MAX_DIFF_CHARS;
-  return { diff: truncated ? `${diff.slice(0, MAX_DIFF_CHARS)}\n… (diff truncated)` : diff, truncated };
+  return parts;
+}
+
+/** As much of `text` as fits in `room` bytes, in whole lines. */
+function firstLines(text: string, room: number): string {
+  const cut = Buffer.from(text).subarray(0, room).toString('utf8');
+  return cut.slice(0, cut.lastIndexOf('\n') + 1);
+}
+
+/**
+ * Hands `use` the changes as they go into the reviewer's prompt. When they are too long, as many files
+ * as possible are in it whole, and all of the diff is in a file of the worktree for as long as `use`
+ * takes: the reviewer is told where each of the others starts.
+ */
+export async function withReviewDiff<T>(
+  workspacePath: string,
+  use: (diff: string) => Promise<T>,
+): Promise<T> {
+  const parts = await collectReviewDiff(workspacePath);
+  let room = MAX_DIFF_BYTES;
+  const shown = new Set<DiffPart>();
+  for (const part of [...parts].sort((a, b) => bytes(a.text) - bytes(b.text))) {
+    if (bytes(part.text) > room) break;
+    room -= bytes(part.text);
+    shown.add(part);
+  }
+  if (shown.size === parts.length) return use(parts.map((p) => p.text).join(''));
+
+  let line = 1;
+  let index = '';
+  let begun = '';
+  for (const part of parts) {
+    if (!shown.has(part)) {
+      if (!begun) begun = `${firstLines(part.text, room)}… (${part.file} goes on)\n`;
+      // A list that is itself too long ends in the file too.
+      if (index.length < MAX_DIFF_BYTES / 4) index += `- ${part.file}: line ${line}\n`;
+      else if (!index.endsWith('…\n')) index += '…\n';
+    }
+    line += part.text.split('\n').length - 1;
+  }
+  const most = parts
+    .filter((p) => shown.has(p))
+    .map((p) => p.text)
+    .join('');
+  const name = `.emberline/review-${randomUUID()}.diff`;
+  const file = path.join(workspacePath, name);
+  const written = await writeBeside(file, parts.map((p) => p.text).join(''));
+  try {
+    return await use(
+      `${most}${begun}… (diff truncated)\n\n` +
+        (written
+          ? `Not all of it fits here. The whole diff is in ${name}: read these files' changes there too, before you judge:\n${index}`
+          : `Not all of it fits here. Read these files in the repository too, before you judge:\n${index.replaceAll(/: line \d+$/gm, '')}`),
+    );
+  } finally {
+    if (written) await rm(file, { force: true }).catch(() => undefined);
+  }
+}
+
+/** Writes a new file into the worktree's `.emberline`, unless an agent put a link in that place. */
+async function writeBeside(file: string, text: string): Promise<boolean> {
+  const dir = path.dirname(file);
+  try {
+    await mkdir(dir, { recursive: true });
+    if (!(await lstat(dir)).isDirectory()) return false;
+    await writeFile(file, text, { flag: 'wx' });
+    // Agents run as another user than core.
+    await chmod(file, 0o644);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function buildRivalPrompt(params: {
@@ -185,7 +281,7 @@ export function buildRivalPrompt(params: {
   return [
     `You are a strict senior code reviewer. Another AI coding agent (${params.authorAgent}) made the changes below in this repository.`,
     'Review them for correctness bugs, security problems, missing error handling, missing or weak tests, and changes that do not fit the task.',
-    'Do NOT modify any files or run commands; you may read files in the repository for context.',
+    'Do NOT modify any files or run commands; you may read files in the repository for context, and its rules in CLAUDE.md or AGENTS.md if it has them.',
     params.language === 'en'
       ? ''
       : `Write the summary, descriptions and recommendations in ${languageName(params.language)}: a person reads them.`,

@@ -19,9 +19,9 @@ import { SECRET_PATTERNS } from '../secrets/patterns.js';
 import { maskNonCode } from './code-mask.js';
 import {
   buildRivalPrompt,
-  collectReviewDiff,
   type LocalReviewer,
   runRivalReview,
+  withReviewDiff,
   supportsRivalReview,
 } from './rival-critic.js';
 
@@ -835,19 +835,19 @@ export async function runCrossProviderCritic(params: {
   // The rival CLI reviews the diff read-only in the runner. Without a usable rival (author reviewing
   // itself, CLI missing or not logged in, timeout) only the deterministic audit counts, and the
   // summary says so.
-  const review = async () => {
-    const { diff } = await collectReviewDiff(workspacePath);
-    const prompt = buildRivalPrompt({
-      authorAgent,
-      ticketTitle: params.ticketTitle,
-      ticketBody: params.ticketBody,
-      diff,
-      language: settings.language ?? 'en',
+  const review = () =>
+    withReviewDiff(workspacePath, async (diff) => {
+      const prompt = buildRivalPrompt({
+        authorAgent,
+        ticketTitle: params.ticketTitle,
+        ticketBody: params.ticketBody,
+        diff,
+        language: settings.language ?? 'en',
+      });
+      return local
+        ? local(workspacePath, prompt)
+        : runRivalReview({ reviewer: reviewerAgent, model: reviewerModel, workspacePath, prompt });
     });
-    return local
-      ? local(workspacePath, prompt)
-      : runRivalReview({ reviewer: reviewerAgent, model: reviewerModel, workspacePath, prompt });
-  };
   const rival =
     !local && reviewerAgent === authorAgent
       ? ({ ok: false, reason: 'no other provider is available' } as const)

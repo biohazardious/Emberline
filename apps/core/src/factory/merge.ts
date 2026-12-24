@@ -21,6 +21,7 @@ export const EMBERLINE_SCRATCH_PATHS = [
   '.emberline/roadmap*.json',
   '.emberline/*.rejected.json',
   '.emberline/cross-critic-*.json',
+  '.emberline/review-*.diff',
   '.emberline/attachments/**',
   // What the browser tools save while an agent looks at the app: snapshots, screenshots, console logs.
   '.emberline/browser/**',
