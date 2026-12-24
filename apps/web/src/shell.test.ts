@@ -398,6 +398,12 @@ describe('the app', () => {
 });
 
 describe('the files of the shell and Home', () => {
+  it('keeps the hidden labels of a long project list inside the sidebar', () => {
+    // They are placed absolutely: without this, the ones out of view make the whole page scroll.
+    const css = readFileSync(resolve(HERE, 'components/sidebar/sidebar.css'), 'utf8');
+    expect(/^\.sidebar \{([^}]*)\}/m.exec(css)?.[1]).toMatch(/position: relative/);
+  });
+
   it.each([
     'components/sidebar/sidebar.css',
     'components/composer/composer.css',

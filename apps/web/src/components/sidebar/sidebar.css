@@ -8,6 +8,8 @@
   gap: 20px;
   padding: 16px 12px;
   overflow: hidden auto;
+  /* Holds the hidden labels in it, which would make the whole page scroll otherwise. */
+  position: relative;
 }
 
 .sidebar-top {

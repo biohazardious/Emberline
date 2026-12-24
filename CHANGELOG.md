@@ -33,6 +33,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Fixed
 
+- The check of a Go project no longer leaves the program it built in the project's folder, where a commit could pick it up.
+- With many projects in the sidebar, the page no longer scrolls as a whole and moves its header out of view.
 - With **Merge when checks pass** off, a finished task of Claude Code waits for your review and can go on. Before, it said that it was stopped.
 - What Codex answers is shown under **Activity**, and the search finds it. Before, it was only on its last screen.
 - **Plan only** keeps every agent from changing files. Codex works behind a lock on the project's folder, and Antigravity and Aider in their own planning modes; on a server whose kernel can't lock, Codex says so and does not start. Antigravity no longer ends without an answer at the first command it may not run, and if it ever gives up without one, the run counts as failed.
