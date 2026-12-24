@@ -311,6 +311,74 @@
   white-space: pre-wrap;
 }
 
+.assistant-panel[data-drop] {
+  outline: 2px solid var(--ember-1);
+  outline-offset: -2px;
+}
+
+.assistant-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.assistant-message[data-role='person'] .assistant-files {
+  justify-content: flex-end;
+}
+
+.assistant-files li {
+  min-width: 0;
+}
+
+.assistant-files a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 260px;
+  min-height: 44px;
+  padding: 5px 10px 5px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: var(--text-xs);
+  text-decoration: none;
+}
+
+.assistant-files a:hover {
+  background: var(--surface-hover);
+}
+
+.assistant-files img {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.assistant-files :is(.icon, .small) {
+  flex: none;
+}
+
+.assistant-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assistant-form .wizard-materials {
+  max-height: 24dvh;
+  overflow-y: auto;
+}
+
+.assistant-ask .wizard-file {
+  flex: none;
+  cursor: pointer;
+}
+
 .assistant-card {
   width: 100%;
   display: grid;

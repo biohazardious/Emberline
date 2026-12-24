@@ -115,6 +115,8 @@ export async function askLocalModel(
     preferred?: string | null;
     /** It may not even read files. Then any model will do, but only the one that was asked for. */
     noTools?: boolean;
+    /** Files with pictures, where the runner can read them. */
+    pictures?: readonly string[];
   },
 ): Promise<LocalAnswer> {
   const route = question.noTools
@@ -129,7 +131,7 @@ export async function askLocalModel(
       adapterEndpoint(route),
       inJson(question.prompt, question.schema),
       question.noTools ? 'none' : 'read',
-      lowEffort,
+      { lowEffort, pictures: question.pictures },
     );
     const timeoutMs = Math.max(1, until - Date.now());
     return execCommand({ target: 'runner', file, args, env, cwd: question.cwd, timeoutMs });

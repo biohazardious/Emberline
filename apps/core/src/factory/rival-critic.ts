@@ -3,7 +3,14 @@ import path from 'node:path';
 import { type AgentId, type AgentModelId, CrossCriticIssue, type Language } from '@emberline/protocol';
 import { resolveClaudeCliModelFlag } from '@emberline/adapter-claude';
 import { z } from 'zod';
-import { execCommand, lastWords, RUNNER_BIN, runnerSystemCommand, withInput } from '../command-exec.js';
+import {
+  execCommand,
+  lastWords,
+  RUNNER_BIN,
+  runnerSystemCommand,
+  withInput,
+  withInputFile,
+} from '../command-exec.js';
 import type { Db } from '../db/index.js';
 import { askLocalModel, projectIsLocalOnly } from '../endpoints/local-only.js';
 import { execGitFile } from '../git-exec.js';
@@ -55,6 +62,8 @@ export interface ReviewerCommand {
   args: string[];
   /** What it reads on its standard input: the prompt, unless that is among its arguments. */
   input?: string;
+  /** The file it reads there instead, for input with pictures in it. */
+  inputFile?: string;
   /** Put before the arguments to ask again, in place of `input`, when it answered nothing. */
   ifEmpty?: string[];
 }
@@ -240,10 +249,14 @@ export async function runStructuredCommand(
 ): Promise<
   { ok: true; output: unknown; tokens: number | null } | { ok: false; reason: string; tokens?: number | null }
 > {
-  const run = ({ file, args, input }: ReviewerCommand) =>
+  const run = ({ file, args, input, inputFile }: ReviewerCommand) =>
     execCommand({
       target: 'runner',
-      ...(input === undefined ? { file, args, env } : withInput({ file, args, env }, input)),
+      ...(inputFile !== undefined
+        ? withInputFile({ file, args, env }, inputFile)
+        : input === undefined
+          ? { file, args, env }
+          : withInput({ file, args, env }, input)),
       cwd,
       timeoutMs,
     });
@@ -264,7 +277,11 @@ export async function runStructuredCommand(
     usage?: unknown;
   };
   try {
-    envelope = JSON.parse(result.stdout.trim()) as typeof envelope;
+    const lines = result.stdout.trim();
+    // As a stream it prints a line for each step, and the envelope last.
+    envelope = JSON.parse(
+      command.inputFile === undefined ? lines : lines.slice(lines.lastIndexOf('\n') + 1),
+    ) as typeof envelope;
   } catch {
     const detail = lastWords(result);
     return { ok: false, reason: `${agent} exited ${result.exitCode}${detail ? `: ${detail}` : ''}` };

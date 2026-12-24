@@ -57,6 +57,8 @@ export const EndpointModel = z.object({
    * calls none cannot edit files, so agents are not offered it.
    */
   toolApis: z.array(EndpointApi).nullable(),
+  /** The server says that it can look at pictures. */
+  vision: z.boolean().optional(),
 });
 export type EndpointModel = z.infer<typeof EndpointModel>;
 

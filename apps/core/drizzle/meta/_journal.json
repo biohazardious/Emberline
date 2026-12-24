@@ -309,6 +309,13 @@
       "when": 1798094942489,
       "tag": "0043_assistant",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "6",
+      "when": 1798111052065,
+      "tag": "0044_assistant_files",
+      "breakpoints": true
     }
   ]
 }

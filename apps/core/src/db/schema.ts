@@ -25,6 +25,7 @@ import {
   text,
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
+import type { StoredFile } from '../assistant/files.js';
 import { openSecret, sealSecret } from '../secrets/box.js';
 
 /** Free-form key/value settings (JSON values). */
@@ -680,7 +681,11 @@ export const assistantMessages = sqliteTable(
     role: text('role').$type<AssistantMessage['role']>().notNull(),
     state: text('state').$type<AssistantMessage['state']>().notNull(),
     text: text('text').notNull(),
+    /** The person's files, kept in core's data folder (assistant/files.ts). */
+    files: text('files', { mode: 'json' }).$type<StoredFile[]>(),
     by: text('by'),
+    /** The names of the files the model that answered could not look into. */
+    unseen: text('unseen', { mode: 'json' }).$type<string[]>(),
     proposal: text('proposal', { mode: 'json' }).$type<AssistantProposal>(),
     refused: text('refused'),
     decision: text('decision').$type<NonNullable<AssistantMessage['decision']>>(),

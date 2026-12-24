@@ -18,11 +18,14 @@ export function useThumbnailUrls(materials: readonly WizardMaterial[]): Readonly
 export function MaterialList({
   materials,
   paths,
+  notes,
   onRemove,
 }: {
   materials: readonly WizardMaterial[];
   /** Where each file is committed (Summary, from the preview). */
   paths?: readonly (string | undefined)[];
+  /** More about each file. */
+  notes?: readonly (string | undefined)[];
   onRemove?: (id: string) => void;
 }) {
   const thumbnails = useThumbnailUrls(materials);
@@ -45,6 +48,7 @@ export function MaterialList({
               <span className="wizard-material-name">{m.name}</span>
               <span className="muted small">
                 {materialDetail(m)}
+                {notes?.[i] && `, ${notes[i]}`}
                 {paths?.[i] && (
                   <>
                     {', '}

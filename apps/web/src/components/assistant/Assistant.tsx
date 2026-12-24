@@ -1,5 +1,5 @@
 import type { AssistantMessage, AssistantView, Project, ProjectGroup } from '@emberline/protocol';
-import { MessageCircle, X } from 'lucide-react';
+import { MessageCircle, Paperclip, X } from 'lucide-react';
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'wouter';
@@ -12,6 +12,11 @@ import { Markdown } from '../Markdown';
 import { settingsPath } from '../settings/sections';
 import { MoreMenu } from '../ui/MoreMenu';
 import { Select } from '../ui/Select';
+import { formatTokensCompact } from '../quota/QuotaUsageDetails';
+import { droppedFiles } from '../wizard/materials';
+import { MaterialList } from '../wizard/MaterialList';
+import { FileChips } from './FileChips';
+import { type ChatFiles, useChatFiles } from './files';
 import { panelBeside, useMovable } from './movable';
 import { PanelResizer, usePanelSize } from './PanelResizer';
 import { ProposalCard } from './ProposalCard';
@@ -41,6 +46,7 @@ export function Assistant({
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<{ page: string | null; projectId: string | null }>();
   const [draft, setDraft] = useState('');
+  const files = useChatFiles();
   const [seen, setSeen] = useState<Record<string, number>>({});
   const button = useRef<HTMLButtonElement>(null);
   // Where a page needs its lower edge, the button stands in the sidebar, on a phone in the project's bar.
@@ -146,6 +152,7 @@ export function Assistant({
           modal={narrow}
           place={place}
           style={beside as CSSProperties}
+          files={files}
           onClose={() => {
             setOpen(false);
             button.current?.focus();
@@ -197,6 +204,7 @@ export function Assistant({
             groups={groups}
             draft={draft}
             setDraft={setDraft}
+            files={files}
             setMessages={chat.setData}
             refresh={chat.refresh}
             ready={view.data.ready.length > 0}
@@ -211,15 +219,18 @@ function Panel({
   modal,
   place,
   style,
+  files,
   onClose,
   children,
 }: {
   modal: boolean;
   place: string;
   style: CSSProperties;
+  files: ChatFiles;
   onClose: () => void;
   children: ReactNode;
 }) {
+  const [over, setOver] = useState(false);
   return modal ? (
     <Sheet onClose={onClose}>{children}</Sheet>
   ) : (
@@ -227,6 +238,21 @@ function Panel({
       className="assistant-panel"
       data-place={place}
       style={style}
+      data-drop={over || undefined}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes('Files')) return;
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
+      }}
+      onDrop={(e) => {
+        setOver(false);
+        if (e.dataTransfer.files.length === 0) return;
+        e.preventDefault();
+        files.add(droppedFiles(e.dataTransfer));
+      }}
       role="dialog"
       aria-label={t('Assistant')}
       onKeyDown={(e) => {
@@ -308,6 +334,7 @@ function Chat({
   groups,
   draft,
   setDraft,
+  files,
   setMessages,
   refresh,
   ready,
@@ -318,6 +345,7 @@ function Chat({
   groups: readonly ProjectGroup[];
   draft: string;
   setDraft: (text: string) => void;
+  files: ChatFiles;
   setMessages: (
     next: AssistantMessage[] | ((before: AssistantMessage[] | undefined) => AssistantMessage[] | undefined),
   ) => void;
@@ -342,12 +370,23 @@ function Chat({
   }, [messages?.length, last?.state]);
 
   const send = async (text: string) => {
-    if (busy || thinking || !text.trim()) return;
+    const own = text === draft;
+    const attached = own && files.files.length > 0;
+    if (busy || thinking || !(text.trim() || attached)) return;
     setBusy(true);
     setError(undefined);
     try {
-      setMessages(await api<AssistantMessage[]>('/api/assistant/messages', 'POST', { projectId, text }));
-      if (text === draft) setDraft('');
+      setMessages(
+        await api<AssistantMessage[]>('/api/assistant/messages', 'POST', {
+          projectId,
+          text,
+          ...(attached ? { files: await files.encode() } : {}),
+        }),
+      );
+      if (own) {
+        setDraft('');
+        files.clear();
+      }
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -400,10 +439,24 @@ function Chat({
                 )}
               </>
             ) : message.role === 'person' ? (
-              <p className="assistant-said">{message.text}</p>
+              <>
+                {message.text && <p className="assistant-said">{message.text}</p>}
+                <FileChips files={message.files} />
+              </>
             ) : (
               <>
                 <Markdown text={message.text} />
+                {message.unseen.length > 0 && (
+                  <p className="muted small">
+                    {t(
+                      '{name} could not look into {files}. Agents that work on a task still get the originals.',
+                      {
+                        name: message.by ?? t('The model'),
+                        files: message.unseen.join(', '),
+                      },
+                    )}
+                  </p>
+                )}
                 {message.refused && (
                   <p className="muted small">
                     {t('Emberline left out what it proposed: {reason}', {
@@ -434,7 +487,33 @@ function Chat({
             {error}
           </p>
         )}
+        {files.problems.map((problem) => (
+          <p key={problem} className="form-error" role="alert">
+            {problem}
+          </p>
+        ))}
+        <MaterialList
+          materials={files.files}
+          notes={files.files.map((file) =>
+            file.tokens ? t('about {n} tokens', { n: formatTokensCompact(file.tokens) }) : undefined,
+          )}
+          onRemove={busy ? undefined : files.remove}
+        />
         <div className="assistant-ask">
+          <label className="icon-btn wizard-file" title={t('Attach files')}>
+            <Paperclip className="icon" aria-hidden />
+            <span className="sr-only">{t('Attach files')}</span>
+            <input
+              type="file"
+              className="wizard-file-input"
+              multiple
+              disabled={busy}
+              onChange={(e) => {
+                files.add([...(e.target.files ?? [])].map((file) => ({ file, name: file.name })));
+                e.target.value = '';
+              }}
+            />
+          </label>
           <textarea
             ref={box}
             className="input"
@@ -444,13 +523,19 @@ function Chat({
             placeholder={t('Write a message')}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
+            onPaste={(e) => {
+              // Copied from a document there is a picture of the words beside the words.
+              if (e.clipboardData.files.length === 0 || e.clipboardData.types.includes('text/plain')) return;
+              e.preventDefault();
+              files.add(droppedFiles(e.clipboardData));
+            }}
             onKeyDown={(e) => {
               if (e.key !== 'Enter' || e.shiftKey || touch || e.nativeEvent.isComposing) return;
               e.preventDefault();
               void send(draft);
             }}
           />
-          {draft.trim() ? (
+          {draft.trim() || files.files.length > 0 ? (
             <button type="submit" className="btn btn-primary" disabled={busy || thinking}>
               {t('Send')}
             </button>

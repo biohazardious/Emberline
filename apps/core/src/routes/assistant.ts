@@ -8,6 +8,8 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AssistantService } from '../assistant/service.js';
+import { contentDisposition, UNTRUSTED_CONTENT_CSP } from '../security-headers.js';
+import { ANSWER_BODY_LIMIT } from './runs.js';
 
 const MessageId = z.coerce.number().int().positive();
 
@@ -27,11 +29,33 @@ export function registerAssistantRoutes(app: FastifyInstance, assistant: Assista
     assistant.messages(request.query.projectId ?? null),
   );
 
-  app.post('/api/assistant/messages', async (request, reply): Promise<AssistantMessage[]> => {
-    const messages = assistant.send(SendAssistantMessageBody.parse(request.body ?? {}));
-    reply.code(201);
-    return messages;
-  });
+  app.post(
+    '/api/assistant/messages',
+    { bodyLimit: ANSWER_BODY_LIMIT },
+    async (request, reply): Promise<AssistantMessage[]> => {
+      const messages = assistant.send(SendAssistantMessageBody.parse(request.body ?? {}));
+      reply.code(201);
+      return messages;
+    },
+  );
+
+  /** The original to download, or the small copy of a picture to show. */
+  app.get<{ Params: { id: string; n: string }; Querystring: { view?: string } }>(
+    '/api/assistant/messages/:id/files/:n',
+    async (request, reply) => {
+      const view = request.query.view !== undefined;
+      const { file, bytes } = assistant.file(
+        MessageId.parse(request.params.id),
+        MessageId.parse(request.params.n) - 1,
+        view ? 'view' : 'original',
+      );
+      reply.header('Content-Type', view && file.view ? file.view : 'application/octet-stream');
+      reply.header('Content-Disposition', contentDisposition(view ? 'inline' : 'attachment', file.name));
+      reply.header('Content-Security-Policy', UNTRUSTED_CONTENT_CSP);
+      reply.header('X-Content-Type-Options', 'nosniff');
+      return reply.send(bytes);
+    },
+  );
 
   app.delete<Chat>('/api/assistant/messages', async (request) => {
     assistant.clear(request.query.projectId ?? null);

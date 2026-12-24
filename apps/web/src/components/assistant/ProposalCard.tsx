@@ -11,6 +11,7 @@ import { groupPath, taskPath } from '../../projectPaths';
 import { Markdown } from '../Markdown';
 import { personaMeta } from '../PersonaBadge';
 import { Disclosure } from '../ui/Disclosure';
+import { FileChips } from './FileChips';
 import { t, tServer } from '../../i18n';
 
 /** Emberline names a check of the app itself; every other title is the assistant's or the person's. */
@@ -49,7 +50,7 @@ export function ProposalCard({
   const [busy, setBusy] = useState<'start' | 'dismiss'>();
   const [error, setError] = useState<string>();
   const [draft, setDraft] = useState<AssistantTask[]>();
-  const { proposal, decision, tickets } = message;
+  const { proposal, decision, tickets, given } = message;
   if (!proposal) return null;
   const original = proposal.kind === 'tasks' ? proposal.tasks : [];
   const tasks = draft ?? original;
@@ -100,6 +101,7 @@ export function ProposalCard({
       ) : proposal.kind === 'group_plan' ? (
         <>
           <Markdown text={proposal.request} />
+          <FileChips files={given} />
           {decision === 'open' && (
             <p className="muted small">
               {t("An agent plans the tasks for its projects. You decide on that plan on the group's page.")}
@@ -159,6 +161,7 @@ export function ProposalCard({
                     )}
                   </>
                 )}
+                <FileChips files={given.filter((file) => task.files?.includes(file.id))} />
               </div>
             </li>
           ))}

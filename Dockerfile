@@ -194,7 +194,7 @@ RUN apt-get update \
     build-essential pkg-config cmake \
     golang-go rustc cargo \
     python3-pip python3-venv python3-pytest pipx \
-    ripgrep fd-find sqlite3 wget jq zip unzip xz-utils \
+    ripgrep fd-find sqlite3 wget jq zip unzip xz-utils poppler-utils \
     xvfb xauth \
     libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libssl-dev libdbus-1-dev libxdo-dev file \
     clang ninja-build libgtk-3-dev \

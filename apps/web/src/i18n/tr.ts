@@ -3734,6 +3734,11 @@ const tr: Catalog = {
   'Width of the browser': 'Tarayıcının genişliği',
   '{width} pixels': '{width} piksel',
   'Width of the chat': 'Sohbetin genişliği',
+  'about {n} tokens': 'yaklaşık {n} token',
+  'Attached files': 'Ekli dosyalar',
+  'The model': 'Model',
+  '{name} could not look into {files}. Agents that work on a task still get the originals.':
+    '{name} şu dosyaların içine bakamadı: {files}. Görevde çalışan ajanlar yine de asıllarını alır.',
   'Height of the chat': 'Sohbetin yüksekliği',
   'Drag to resize, double-click to reset': 'Boyutlandırmak için sürükleyin, sıfırlamak için çift tıklayın',
   'Facts about this run': 'Bu çalıştırmanın özeti',

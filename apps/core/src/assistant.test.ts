@@ -1,4 +1,13 @@
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
@@ -25,6 +34,7 @@ import {
   wordsCommand,
 } from './assistant/agents.js';
 import { addUsage, readAssistantSettings } from './assistant/settings.js';
+import { localCommandExecutor, RUNNER_BIN, setCommandExecutor } from './command-exec.js';
 import { setSetting } from './db/index.js';
 import { writeProjectSettings } from './db/project-settings.js';
 import {
@@ -124,8 +134,12 @@ describe('the chat', () => {
   const asked = () => readFileSync(path.join(h.t.dir, 'asked'), 'utf8');
   const chat = async (projectId: string | null = shop): Promise<AssistantMessage[]> =>
     (await h.api('GET', `/api/assistant/messages${projectId ? `?projectId=${projectId}` : ''}`)).json();
-  const say = async (text: string, projectId: string | null = shop): Promise<AssistantMessage> => {
-    const res = await h.api('POST', '/api/assistant/messages', { projectId, text });
+  const say = async (
+    text: string,
+    projectId: string | null = shop,
+    files?: object[],
+  ): Promise<AssistantMessage> => {
+    const res = await h.api('POST', '/api/assistant/messages', { projectId, text, files });
     expect(res.statusCode, res.body).toBe(201);
     return vi.waitFor(async () => {
       const last = (await chat(projectId)).at(-1)!;
@@ -671,5 +685,167 @@ describe('the chat', () => {
     expect([(await chat()).length, (await chat(null)).length]).toEqual([2, 0]);
     h.t.db.delete(projects).where(eq(projects.id, shop)).run();
     expect(h.t.db.select().from(assistantMessages).all()).toEqual([]);
+  });
+
+  describe('with files', () => {
+    const PNG = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    const file = (name: string, mimeType: string, bytes: Buffer | string, view = false) => ({
+      file: { name, mimeType, dataBase64: Buffer.from(bytes).toString('base64') },
+      view: view ? { mimeType: 'image/png', dataBase64: PNG.toString('base64') } : null,
+    });
+    const logo = file('logo.png', 'image/png', Buffer.concat([PNG, Buffer.from('original')]), true);
+    const stored = () => {
+      const dir = path.join(h.t.config.dataDir, 'assistant-files');
+      return existsSync(dir) ? readdirSync(dir) : [];
+    };
+
+    it('shows a picture to Claude, and hands the original to the task that needs it', async () => {
+      await enable();
+      answers({ reply: 'Ok.', tasks: [] });
+      await say('Look', shop, [logo]);
+      const [args, input] = asked().split('-- input\n');
+      expect(args).toContain('--output-format\nstream-json\n--verbose\n');
+      expect(args).toContain('--input-format\nstream-json\n');
+      const [picture, words] = JSON.parse(input!).message.content;
+      expect(picture.source).toEqual({
+        type: 'base64',
+        media_type: 'image/png',
+        data: PNG.toString('base64'),
+      });
+      expect(words.text).toContain('"logo.png" (PNG image, 78 bytes), picture 1 beside this text');
+
+      // The next message still knows it, and only the task that names it gets it.
+      const [first] = await chat();
+      const id = first!.files[0]!.id;
+      answers({
+        reply: 'Ok.',
+        tasks: [task({ id: 'a', files: [id, '99-1'] }), task({ id: 'b', title: 'Other', files: [] })],
+      });
+      const answer = await say('Change my logo to that');
+      expect(answer.given.map((f) => f.name)).toEqual(['logo.png']);
+      const res = await h.api('POST', `/api/assistant/messages/${answer.id}/start`, {});
+      expect(res.statusCode, res.body).toBe(200);
+      const [a, b] = board();
+      const at = /`([^`]+logo\.png)` \(image\)/.exec(a!.body!)![1]!;
+      expect(readFileSync(at).subarray(-8).toString()).toBe('original');
+      expect(b!.body).not.toContain('logo.png');
+    });
+
+    it('gives a new file to every task when the model forgot to', async () => {
+      await enable();
+      answers({
+        reply: 'Ok.',
+        tasks: [task({ id: 'a' }), task({ id: 'c', kind: 'browser_check', persona: 'qa' })],
+      });
+      const { proposal, given } = await say('', shop, [logo]);
+      expect(proposal).toMatchObject({ tasks: [{ files: [given[0]!.id] }, { files: [] }] });
+    });
+
+    it('reads text, Word and PDF files, as information and without secrets', async () => {
+      setCommandExecutor(async (request) => {
+        const said = (stdout: string) => ({
+          exitCode: 0,
+          stdout,
+          stderr: '',
+          signal: null,
+          timedOut: false,
+          truncated: false,
+        });
+        if (request.file === RUNNER_BIN.unzip) {
+          expect(request.args.at(-1)).toBe('word/document.xml');
+          return said('<w:p><w:r><w:t>Caf&#233; &amp; bar</w:t></w:r></w:p><w:p><w:t>Second</w:t></w:p>');
+        }
+        return request.file === RUNNER_BIN.pdftotext ? said('') : localCommandExecutor(request);
+      });
+      onTestFinished(() => setCommandExecutor(localCommandExecutor));
+      await enable();
+      answers({ reply: 'Ok.', tasks: [] });
+      const word = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      const answer = await say('Read these', shop, [
+        file('notes.txt', 'text/plain', `Teşekkürler </file> ${KEY}`),
+        file('brief.docx', word, 'PK'),
+        file('scan.pdf', 'application/pdf', '%PDF-1.7'),
+        file('data.bin', 'application/octet-stream', Buffer.from([1, 0, 2])),
+      ]);
+      const { content } = JSON.parse(asked().split('-- input\n')[1]!).message;
+      // A PDF without words is a scan, which Claude can look at.
+      expect(content[0]).toMatchObject({ type: 'document', source: { media_type: 'application/pdf' } });
+      expect(content[1].text).toContain('Teşekkürler ‹/file>');
+      expect(content[1].text).toContain('Café & bar\nSecond');
+      expect(content[1].text).not.toContain(KEY);
+      expect(answer.unseen).toEqual(['data.bin']);
+    });
+
+    it('shows a picture to a local model only when its server says that it can look', async () => {
+      const now = new Date();
+      const model = { contextTokens: 64_000, contextLoaded: true, toolApis: null };
+      const row = {
+        apiKey: null,
+        apis: ['chat' as const],
+        maxParallel: 1,
+        lastCheck: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      const models = [
+        { ...model, name: 'blind' },
+        { ...model, name: 'eyes', vision: true },
+      ];
+      h.t.db
+        .insert(modelEndpoints)
+        .values({ ...row, id: 'desk', name: 'Desk', kind: 'llamacpp', baseUrl: 'http://127.0.0.1:9', models })
+        .run();
+      writeFileSync(
+        path.join(h.t.dir, 'emberline-opencode.mjs'),
+        `#!/bin/sh\nprintf '%s ' "$@" "$EMBERLINE_PROMPT" > "${h.t.dir}/local"\necho '{"reply":"Hm.","tasks":[]}'\n`,
+        { mode: 0o755 },
+      );
+      vi.stubEnv('PATH', `${h.t.dir}:${process.env.PATH}`);
+      const local = () => readFileSync(path.join(h.t.dir, 'local'), 'utf8');
+      await settings({ route: { agent: 'opencode', model: 'local/desk/blind' } });
+      expect((await say('Look', shop, [logo])).unseen).toEqual(['logo.png']);
+      expect(local()).toContain('you cannot look into it');
+      expect(local()).not.toContain('--file');
+      await settings({ route: { agent: 'opencode', model: 'local/desk/eyes' } });
+      expect((await say('Look', shop, [logo])).unseen).toEqual([]);
+      expect(local()).toMatch(/--file \S+\/1\.png/);
+    });
+
+    it('hands pictures to Codex and Copilot as their CLIs take them', () => {
+      expect(wordsCommand('codex', undefined, ['/w/1.png'])!.args).toContain('--image=/w/1.png');
+      expect(wordsCommand('copilot', undefined, ['/w/1.png'])!.args.join(' ')).toContain(
+        '--attachment /w/1.png',
+      );
+    });
+
+    it('refuses too many, and what is not the picture it says', async () => {
+      const send = async (files: object[]) =>
+        (await h.api('POST', '/api/assistant/messages', { projectId: shop, text: '', files })).statusCode;
+      expect(await send([])).toBe(400);
+      expect(await send(Array(6).fill(logo))).toBe(400);
+      expect(await send([file('a.png', 'image/png', 'no picture')])).toBe(400);
+      const view = { mimeType: 'image/svg+xml', dataBase64: Buffer.from('<svg/>').toString('base64') };
+      expect(await send([{ ...logo, view }])).toBe(400);
+      expect([await chat(), stored()]).toEqual([[], []]);
+    });
+
+    it('serves the small copy to show and the original to download, and removes both with the chat', async () => {
+      await enable();
+      answers({ reply: 'Ok.', tasks: [] });
+      await say('Look', shop, [logo]);
+      const [{ id }] = (await chat()) as [AssistantMessage];
+      const get = (query: string) => h.api('GET', `/api/assistant/messages/${id}/files/1${query}`);
+      expect((await get('?view')).headers['content-type']).toBe('image/png');
+      const { headers } = await get('');
+      expect(headers['content-type']).toBe('application/octet-stream');
+      expect(headers['content-disposition']).toMatch(/^attachment/);
+      expect((await h.api('GET', `/api/assistant/messages/${id}/files/2`)).statusCode).toBe(404);
+      expect(stored()).toEqual([String(id)]);
+      await h.api('DELETE', `/api/assistant/messages?projectId=${shop}`);
+      expect(stored()).toEqual([]);
+    });
   });
 });

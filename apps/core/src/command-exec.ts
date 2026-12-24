@@ -63,6 +63,8 @@ export const RUNNER_BIN = {
   dd: '/usr/bin/dd',
   head: '/usr/bin/head',
   curl: '/usr/bin/curl',
+  unzip: '/usr/bin/unzip',
+  pdftotext: '/usr/bin/pdftotext',
   node: '/usr/local/bin/node',
   docker: '/usr/local/bin/docker',
 } as const;
@@ -162,6 +164,15 @@ export function withInput<T extends { file: string; args: string[]; env?: Record
       ...command.args,
     ],
     env: { ...command.env, EMBERLINE_INPUT: input },
+  };
+}
+
+/** As {@link withInput}, for input that is too long for a variable: from a file that the command's user can read. */
+export function withInputFile<T extends { file: string; args: string[] }>(command: T, inputPath: string): T {
+  return {
+    ...command,
+    file: '/bin/sh',
+    args: ['-c', 'exec < "$1"; shift; exec "$0" "$@"', command.file, inputPath, ...command.args],
   };
 }
 
