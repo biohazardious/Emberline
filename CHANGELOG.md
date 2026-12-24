@@ -4,6 +4,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-24
+
 ### Before you update
 
 - Make a backup under **Settings → Backups** and download it. The notes of project groups move into files, and an older version can't use the database afterwards: to go back, you need this backup together with the older images.
@@ -1155,7 +1157,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/biohazardious/emberline/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/biohazardious/emberline/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/biohazardious/emberline/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/biohazardious/emberline/compare/v0.14.0...v0.15.0
