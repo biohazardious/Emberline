@@ -25,6 +25,9 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Changed
 
+- **Tasks you start by hand are built and tested too**, when the project's settings ask for it, and a failure goes back to the agent. Merging them stays with you. Before, they came to Review unchecked when no other task was Ready.
+- An import recognises .NET and Java projects, projects made of several packages, and more databases and test tools. Its summary names all it found, not only how the project is deployed.
+- **Settings → Docker** says when the Docker engine does not enforce the memory and CPU limits of previews, as the bundled one does not.
 - **Each agent has its sign-in to itself.** Claude, Codex, Copilot and Antigravity each keep their sign-in, settings and saved conversations in a folder of their own, and a run can open only the folder of its own agent. Builds, previews, checks and setup commands can open none. Terminals you open yourself still reach all of them. As with the rest of the sandbox, this needs Landlock on the Docker host; [SECURITY.md](SECURITY.md#kept-inside-the-project) says what it does not stop.
 - An agent no longer picks up another agent's personal files by itself, such as OpenCode reading `~/.claude/CLAUDE.md`. Instructions for all agents belong in the project or its group.
 - A Python project whose tests fail no longer passes the checks: before, its files were only compiled.
@@ -34,6 +37,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 ### Fixed
 
 - The check of a Go project no longer leaves the program it built in the project's folder, where a commit could pick it up.
+- Right after an import, a project no longer says that its `worktree.yml` changed: it says that the file is not approved yet.
 - With many projects in the sidebar, the page no longer scrolls as a whole and moves its header out of view.
 - With **Merge when checks pass** off, a finished task of Claude Code waits for your review and can go on. Before, it said that it was stopped.
 - What Codex answers is shown under **Activity**, and the search finds it. Before, it was only on its last screen.

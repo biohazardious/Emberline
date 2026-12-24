@@ -3,6 +3,7 @@
 How the larger parts of Emberline work. The [README](../README.md) is the place to start.
 
 - [Git page](#git-page)
+- [Checks before a merge](#checks-before-a-merge)
 - [Issues and pull requests](#issues-and-pull-requests)
 - [Docker engine](#docker-engine)
 - [Local models](#local-models)
@@ -18,6 +19,15 @@ Each project's navigation has **Git**. A strip at the top shows the working bran
 **Auto-pull.** Emberline reads origin every 2 minutes (and on **Refresh**) and brings new commits in: a fast-forward when it can, else a merge of origin into the working branch, never a rebase. New commits on origin's main (a pull request merged on the forge) move local main forward and are then merged into the working branch, so the factory builds on them. A conflict stops the pull and leaves the branch as it was: the strip names the files and offers **Resolve with a ticket**. When origin's history was rewritten (a force-push), the strip says so and offers **Match origin**, which keeps the old tip under `refs/emberline/backup/` (listed on the Branches tab). With **Auto-pull** off, the strip shows the new commits and waits for **Pull**. A stopped auto-pull and a finished release are sent to your notifications.
 
 **Releases.** The Release tab shows what a release carries (the commits on the working branch that main does not have yet, and the tickets they name; with the default branch as the working branch, main's commits since its last version tag), the checks it runs, the suggested version and the release notes, which **Draft notes** fills in (Claude or Antigravity, read-only) for you to edit. The agent reads the working branch's commits since main's last version tag, so the notes cover everything since the last release. **Approve and publish** then merges the working branch into main (a merge commit `Merge <working> into <main>`), runs the project's approved `.emberline/worktree.yml` checks on main in a worktree and compose project of its own, adds the notes to `CHANGELOG.md` when main has one (`chore(release): <version>`), pushes main, creates and pushes the annotated tag, creates the release on GitHub, GitLab or Gitea (without a forge account only the tag is pushed), and moves the working branch up to main. **Promote only** merges, runs the checks and pushes main, with no tag and no release. Red checks stop it before anything is pushed: **Retry** goes on from the failed step, and **Undo promote** puts main back while it is not pushed yet. With the default branch as the working branch, there is nothing to promote: the release runs the checks on main, adds the notes to `CHANGELOG.md` in a release commit when main has one, and tags that commit (or main itself, without a `CHANGELOG.md`). The factory's merges into main wait while such a release runs, so they never change main under its checks.
+
+## Checks before a merge
+
+With **Build and test before a merge** on (the default), Emberline builds and tests a task's work in its own folder when its agent says it is done. A failure goes back to the agent once; if it fails again, the task waits for you.
+
+What happens after that depends on who started the task:
+
+- **Automatic start.** With **Start ready tasks automatically** on and more Ready tasks on the board, or after the assistant or a plan started the work, a task whose checks pass is merged by itself if **Merge when checks pass** is on.
+- **You started it.** The task is built and tested in the same way, and a failure goes back to its agent, but it is never merged by itself: it waits in Review until you press **Merge**. A stop in the middle of a conversation, where the agent has not said that it is done, is not checked.
 
 ## Issues and pull requests
 
