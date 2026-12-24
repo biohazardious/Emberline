@@ -53,6 +53,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - An update, an install or a sign-in in a terminal no longer marks **Code** of the last project as open.
 - A page and a Settings section open at their top, not where the one before was scrolled to. The browser's Back returns to where you were.
 - A terminal's title is no longer cut on a phone, and the page says when the terminal was ended in another window.
+- **Activity** no longer calls a finished step stopped when an agent used several tools at once.
 
 ## [0.16.0] - 2026-12-23
 

@@ -99,6 +99,29 @@ describe('a timeline from hooks', () => {
     expect(turns).toHaveLength(2);
   });
 
+  it('finishes the step a hook names when several run at once and the hooks arrive out of order', () => {
+    const read = (type: string, file: string, id = 0) =>
+      event(type, { tool_name: 'read_file', message: `read_file: {"Path":"${file}"}` }, id);
+    const { turns } = timelineFromHooks({ agent: 'antigravity', prompt: 'Plan it' }, [
+      event('launching'),
+      read('PreToolUse', 'a.md', 1),
+      read('PreToolUse', 'b.md', 2),
+      read('PostToolUse', 'b.md'),
+      read('PreToolUse', 'c.md', 3),
+      read('PostToolUse', 'a.md'),
+      read('PostToolUse', 'd.md'),
+      read('PreToolUse', 'd.md', 4),
+      read('PreToolUse', 'd.md', 5),
+    ]);
+    expect(turns[0]?.steps.map((step) => [step.text, step.state])).toEqual([
+      ['a.md', 'ok'],
+      ['b.md', 'ok'],
+      ['c.md', 'running'],
+      ['d.md', 'ok'],
+      ['d.md', 'running'],
+    ]);
+  });
+
   it('makes one turn of a prompt and its hook, and one of a prompt typed in the terminal', () => {
     const { turns } = timelineFromHooks({ agent: 'claude', prompt: 'A' }, [
       event('launching'),

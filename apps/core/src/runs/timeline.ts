@@ -206,7 +206,21 @@ export function timelineFromHooks(
   options: TimelineReaderOptions = {},
 ): Pick<TimelineReader, 'turns' | 'turnsOmitted'> {
   const builder = new TimelineBuilder(options);
-  let openStep: string | null = null;
+  /** Steps not finished yet, oldest first: an agent may use several tools at once. */
+  let openSteps: { id: string; tool: string; message: string }[] = [];
+  /** Ends that arrived before their start; the CLI sends each hook on its own. */
+  let endedEarly: string[] = [];
+  const finish = (tool: string, message: string) => {
+    const exact = openSteps.find((step) => step.tool === tool && step.message === message);
+    if (!exact && message.startsWith(`${tool}: `)) {
+      endedEarly.push(message);
+      return;
+    }
+    const step = exact ?? openSteps.findLast((open) => open.tool === tool) ?? openSteps.at(-1);
+    if (!step) return;
+    openSteps = openSteps.filter((open) => open !== step);
+    builder.result(step.id, true, '');
+  };
   const text = (payload: HookPayloadLike, key: string) => {
     const value = payload[key];
     return typeof value === 'string' ? value : '';
@@ -219,6 +233,8 @@ export function timelineFromHooks(
     const untouched = last && last.endedAt === null && last.steps.length === 0 && last.answer === null;
     if (untouched && (!prompt || (last.prompt !== null && words(last.prompt) === words(prompt)))) return;
     builder.start(prompt || null, at);
+    openSteps = [];
+    endedEarly = [];
   };
   for (const event of events) {
     const payload = (event.payload ?? {}) as HookPayloadLike;
@@ -248,10 +264,10 @@ export function timelineFromHooks(
         const detail = text(payload, 'tool_input_summary');
         const changed = message.startsWith(CHANGED) ? message.slice(CHANGED.length) : '';
         const kind = toolKind(tool);
-        openStep = String(event.id);
+        const id = String(event.id);
         builder.step(
           {
-            id: openStep,
+            id,
             kind,
             text:
               kind === 'browser'
@@ -263,11 +279,15 @@ export function timelineFromHooks(
           },
           at,
         );
+        const early = endedEarly.indexOf(message);
+        if (early >= 0) {
+          endedEarly.splice(early, 1);
+          builder.result(id, true, '');
+        } else openSteps.push({ id, tool, message });
         break;
       }
       case 'PostToolUse':
-        if (openStep) builder.result(openStep, true, '');
-        openStep = null;
+        finish(text(payload, 'tool_name'), text(payload, 'message'));
         break;
       case 'Stop':
         builder.say(text(payload, 'last_assistant_message'), at);
