@@ -13,11 +13,11 @@ import {
   type QuotaWindow,
   type Run,
 } from '@emberline/protocol';
-import { asc, inArray, ne, and } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../db/index.js';
 import { readRepositorySettings } from '../db/project-settings.js';
-import { projects, tickets } from '../db/schema.js';
+import { projects, ticketDependencies, tickets } from '../db/schema.js';
 import { projectIsLocalOnly } from '../endpoints/local-only.js';
 import { specialistLines } from '../factory/orchestration.js';
 import { effectiveFactorySettings } from '../factory/settings.js';
@@ -103,7 +103,7 @@ A task is worked on by one coding agent in its own copy of the project. Its work
 - "project": the short name in backticks. All tasks of one answer are in the same project.
 - "persona": who does it, by the id in backticks. A "browser_check" has "qa".
 - "title": short, in the person's language. "body": everything the agent needs, because it does not see this chat: what to build, how the person wants it, and how to tell that it is done. For a "browser_check": what to try.
-- "id": a short name inside your answer. "after": the ids of the tasks that must be merged first.
+- "id": a short name inside your answer. "after": the ids of those tasks of your answer that must be merged first. A task that exists already, such as ABC-12, cannot stand there: say in "reply" when the new work should wait for one, and that the person then starts it later.
 - Few tasks: one is right for most requests, at most ${ASSISTANT_TASKS_MAX}. Split only what different personas do, or what is too large for one agent.
 - "group_plan": only for a feature that needs changes in several projects of one group: its name and the request, complete, in the person's words. An agent then plans it and the person decides on that plan. Leave "tasks" empty with it.
 
@@ -117,6 +117,7 @@ function openTasks(db: Db, scope: AssistantScope) {
     ? []
     : db
         .select({
+          id: tickets.id,
           projectId: tickets.projectId,
           key: tickets.key,
           title: tickets.title,
@@ -175,11 +176,23 @@ export function buildAssistantPrompt(
       );
     facts.push(`Projects:\n${list(lines, 'none')}`);
   }
+  const keyOf = new Map(open.map((x) => [x.id, x.key]));
+  const waitsFor = (id: string) =>
+    db
+      .select({ id: ticketDependencies.dependsOnId })
+      .from(ticketDependencies)
+      .where(eq(ticketDependencies.ticketId, id))
+      .all()
+      .flatMap((d) => keyOf.get(d.id) ?? []);
+  const state = ({ id, status }: (typeof open)[number]) => {
+    const keys = waitsFor(id);
+    return keys.length > 0 ? `${status}, waits for ${keys.join(', ')}` : status;
+  };
   const tasks = open
     .slice(0, OPEN_TASKS_MAX)
     .map(
       (x) =>
-        `- ${input.projectId === null ? `\`${slugOf.get(x.projectId)}\` ` : ''}${x.key} (${x.status}): ${oneLine(x.title, 120)}`,
+        `- ${input.projectId === null ? `\`${slugOf.get(x.projectId)}\` ` : ''}${x.key} (${state(x)}): ${oneLine(x.title, 120)}`,
     );
   facts.push(
     `Open tasks${open.length > tasks.length ? ` (${tasks.length} of ${open.length})` : ''}:\n${list(tasks, 'none')}`,

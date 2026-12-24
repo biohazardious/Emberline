@@ -217,4 +217,13 @@ describe('its settings', () => {
     await click(document.querySelector('[aria-label="Start without asking"]')!);
     expect(sent()).toEqual([['/api/assistant', 'PATCH', { startWithoutAsking: true }]]);
   });
+
+  it("offer Antigravity's own default and its models", async () => {
+    answer({ 'GET /api/assistant': view({ route: { agent: 'antigravity', model: 'auto' } }) });
+    await renderDom(createElement(AssistantSection));
+    await waitFor(() => expect(document.querySelectorAll('.settings-pair button')[1]).toBeTruthy());
+    const model = document.querySelectorAll<HTMLButtonElement>('.settings-pair button')[1]!;
+    expect(model.textContent).toBe('Automatic');
+    expect((await choices(model)).length).toBeGreaterThan(1);
+  });
 });

@@ -60,13 +60,14 @@ function RouteFields({
           </option>
         ))}
       </Select>
-      {value && value.agent !== 'antigravity' && (
+      {value && (
         <Select
           className="input"
           aria-label={t('Model')}
           value={value.model}
           onChange={(model) => onChange({ ...value, model })}
         >
+          {value.agent === 'antigravity' && <option value="auto">{t('Automatic')}</option>}
           {offeredModels(value.agent, value.model).map((m) => (
             <option key={m.id} value={m.id}>
               {m.label}
