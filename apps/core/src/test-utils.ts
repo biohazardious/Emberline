@@ -15,6 +15,7 @@ import {
   DEFAULT_PREVIEW_LIMITS,
   DEFAULT_PREVIEW_PORTS,
 } from './config.js';
+import { certificatesPem } from './certificates/service.js';
 import { type OpenedDb, openDb } from './db/index.js';
 import { PostMergeJobs } from './factory/post-merge.js';
 import { deriveApiUrl, insertAccount, normalizeServerUrl } from './forge/account-store.js';
@@ -118,13 +119,19 @@ export async function createTestApp(
   beforeStart?.(opened.db);
   // What core's start does with what an older version left: seal it with the installed key.
   encryptStoredSecrets(opened.db.$client, installedSecretsKey());
+  const certificates = () => certificatesPem(opened.db);
   const ops = config.opsSocket
-    ? new PtydBridge(config.opsSocket, { mode: 'ops', requireSecured: config.requireSecuredRunner })
+    ? new PtydBridge(config.opsSocket, {
+        mode: 'ops',
+        requireSecured: config.requireSecuredRunner,
+        certificates,
+      })
     : null;
   const ptyd = new PtydBridge(config.ptydSocket, {
     requireSecured: config.requireSecuredRunner,
     ops,
     confineFor: confineForProjects(opened.db, config.workspacesDir),
+    certificates,
   });
   const runs = new RunService(opened.db, config, ptyd);
   // No periodic ticks in tests: event-driven kicks plus explicit tick() calls.

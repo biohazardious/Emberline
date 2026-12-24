@@ -127,6 +127,9 @@ export class PtydClient extends EventEmitter<ClientEvents> {
   hello() {
     return this.request('hello', {});
   }
+  setCertificates(pem: string) {
+    return this.request('setCertificates', { pem });
+  }
   list() {
     return this.request('list', {});
   }

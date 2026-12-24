@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
   chmodSync,
@@ -144,7 +144,7 @@ describe('modes and isolation', () => {
     });
     // Runner is the default mode.
     expect(await (await connect()).hello()).toMatchObject({ mode: 'runner', secured: false });
-    expect(PTYD_PROTOCOL_VERSION).toBe(6);
+    expect(PTYD_PROTOCOL_VERSION).toBe(7);
   });
 
   it("a runner's socket is for its directory's group too (core); an ops ptyd's only for its user", async () => {
@@ -933,3 +933,62 @@ describe('ptyd', () => {
 function spawnShellWithId(client: PtydClient, id: string) {
   return client.spawn({ id, file: '/bin/sh', cwd: dir });
 }
+
+describe('added certificates', () => {
+  /** An authority made for this test; its key is not needed. */
+  const authority = () =>
+    execFileSync(
+      'openssl',
+      ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', '/dev/null', '-subj', '/CN=Test CA'],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    );
+  const variables = async (client: PtydClient, inheritEnv = true) => {
+    const { stdout } = await client.exec({ file: '/usr/bin/env', cwd: dir, inheritEnv, env: { OWN: '1' } });
+    return Object.fromEntries(stdout.split('\n').map((line) => line.split(/=(.*)/s).slice(0, 2)));
+  };
+
+  it('reach every command and session, also one that inherits nothing', async () => {
+    const client = await connect();
+    expect(await variables(client)).not.toHaveProperty('SSL_CERT_FILE');
+    const pem = authority().trim();
+    await client.setCertificates(pem);
+    for (const env of [await variables(client), await variables(client, false)]) {
+      expect(readFileSync(env.NODE_EXTRA_CA_CERTS!, 'utf8').trim()).toBe(pem);
+      const all = readFileSync(env.SSL_CERT_FILE!, 'utf8');
+      expect(all).toContain(pem);
+      // The public authorities stay trusted.
+      expect(all.split('BEGIN CERTIFICATE').length).toBeGreaterThan(50);
+      expect(env.GIT_SSL_CAINFO).toBe(env.SSL_CERT_FILE);
+      expect(env.OWN).toBe('1');
+    }
+    const output = collect(client, () => session.id);
+    const session = await client.spawn({ file: '/bin/sh', args: [], cwd: dir, inheritEnv: false });
+    await client.attach(session.id);
+    await client.write(session.id, 'echo "file:$SSL_CERT_FILE"\r');
+    await output.waitFor(`file:${dir}`);
+  });
+
+  it('leave with the last one, and a running session keeps the public authorities', async () => {
+    const client = await connect();
+    const pem = authority().trim();
+    await client.setCertificates(pem);
+    const { SSL_CERT_FILE: file } = await variables(client);
+    await client.setCertificates('');
+    expect(await variables(client)).not.toHaveProperty('SSL_CERT_FILE');
+    const left = readFileSync(file!, 'utf8');
+    expect(left).not.toContain(pem);
+    expect(left).toContain('BEGIN CERTIFICATE');
+  });
+
+  it('do not replace what the caller sets itself', async () => {
+    const client = await connect();
+    await client.setCertificates(authority());
+    const { stdout } = await client.exec({
+      file: '/bin/sh',
+      args: ['-c', 'echo $SSL_CERT_FILE'],
+      cwd: dir,
+      env: { SSL_CERT_FILE: '/own.pem' },
+    });
+    expect(stdout.trim()).toBe('/own.pem');
+  });
+});

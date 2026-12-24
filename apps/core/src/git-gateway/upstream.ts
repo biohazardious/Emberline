@@ -5,6 +5,7 @@
  * agents are core's own (Node's global agents may use an environment proxy, NODE_USE_ENV_PROXY);
  * an idle limit and the operation's signal bound every request. Bodies are streamed, never parsed.
  */
+import { untrustedCertificate } from '../certificates/untrusted.js';
 import http from 'node:http';
 import https from 'node:https';
 import type { Readable } from 'node:stream';
@@ -57,7 +58,9 @@ export class GitGatewayError extends Error {
 }
 
 export function authorizationFor(url: URL, credential: GitHttpCredential): string | null {
-  return urlUnderServer(url, credential.serverUrl, credential.anyCase) ? `Basic ${basicAuthValue(credential)}` : null;
+  return urlUnderServer(url, credential.serverUrl, credential.anyCase)
+    ? `Basic ${basicAuthValue(credential)}`
+    : null;
 }
 
 export function redirectTarget(from: URL, location: string, credential: GitHttpCredential): URL | null {
@@ -121,7 +124,8 @@ function send(url: URL, r: UpstreamRequest, authorization: string): Promise<http
         reject(
           new GitGatewayError(
             'network',
-            `Couldn't reach ${url.host} (${(error as NodeJS.ErrnoException).code ?? 'network error'}).`,
+            untrustedCertificate(error, url.host) ??
+              `Couldn't reach ${url.host} (${(error as NodeJS.ErrnoException).code ?? 'network error'}).`,
           ),
         );
     });

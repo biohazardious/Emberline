@@ -91,6 +91,8 @@ export interface PtydBridgeOptions {
   ops?: PtydBridge | null;
   /** The runner's bridge: which folders each process may open ({@link confining}). */
   confineFor?: ConfineFor;
+  /** The certificates a person added, as PEM: ptyd gets them before it is used, on every connection. */
+  certificates?: () => string;
 }
 
 /**
@@ -114,6 +116,9 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
   private readonly requireSecured: boolean;
   private readonly ops: PtydBridge | null;
   private readonly confineFor: ConfineFor | undefined;
+  private readonly certificates: (() => string) | undefined;
+  /** The connected ptyd has the latest {@link PtydBridgeOptions.certificates}. */
+  private _hasCertificates = false;
   private _confines: boolean | undefined;
   /** What the connected ptyd's `hello` says of itself (`secured`); undefined before it has said. */
   private _reportsSecured: boolean | undefined;
@@ -124,13 +129,14 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
 
   constructor(
     private readonly socketPath: string,
-    { mode = 'runner', requireSecured = false, ops = null, confineFor }: PtydBridgeOptions = {},
+    { mode = 'runner', requireSecured = false, ops = null, confineFor, certificates }: PtydBridgeOptions = {},
   ) {
     super();
     this.mode = mode;
     this.requireSecured = requireSecured;
     this.ops = ops;
     this.confineFor = confineFor;
+    this.certificates = certificates;
   }
 
   get status(): PtydStatus {
@@ -155,6 +161,24 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
   /** What the connected runner says of confining sessions (`hello` `confines`); undefined when it does not. */
   get confines(): boolean | undefined {
     return this.client ? this._confines : undefined;
+  }
+
+  /** What starts there now trusts the certificates a person added; false while it is not connected. */
+  get hasCertificates(): boolean {
+    return this.client !== undefined && this._hasCertificates;
+  }
+
+  /** Tells the connected ptyd which certificates to trust; without one, the next connection does. */
+  async sendCertificates(): Promise<void> {
+    if (this.client) await this.giveCertificates(this.client);
+  }
+
+  /** A ptyd that cannot take them (before protocol 7) is used all the same: {@link hasCertificates} says so. */
+  private async giveCertificates(client: PtydClient): Promise<void> {
+    this._hasCertificates = await client.setCertificates(this.certificates?.() ?? '').then(
+      () => true,
+      () => false,
+    );
   }
 
   /**
@@ -343,6 +367,7 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
         this._ptraceScope = hello?.ptraceScope;
         this._reportsSecured = hello?.secured;
         this._confines = hello?.confines;
+        await this.giveCertificates(client);
         this.client = this.confineFor
           ? confining(client, this.confineFor, () => this._confines === true)
           : client;

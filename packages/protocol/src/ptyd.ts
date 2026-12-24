@@ -50,9 +50,9 @@ export type ScreenSnapshot = z.infer<typeof ScreenSnapshot>;
  * 1: sessions only · 2: `exec` + `hello` · 3: `exec` with `execId` + `execCancel` · 4: `inheritEnv`
  * on `spawn` and `exec`, and `hello` reports `ptraceScope` · 5: `hello` reports `mode` and `secured`
  * instead of `lock`, `runAs` on `spawn` and `exec` · 6: `confine` on `spawn` and `exec`, and `hello`
- * reports `confines`.
+ * reports `confines` · 7: `setCertificates`.
  */
-export const PTYD_PROTOCOL_VERSION = 6;
+export const PTYD_PROTOCOL_VERSION = 7;
 /**
  * The oldest runner protocol core works with. A runner below it is refused, fail closed: core starts
  * no agent and runs no command in it, only reads `hello` and what already runs. Runners before 5 run
@@ -102,7 +102,10 @@ export const ptydMethods = {
       cwd: z.string().min(1),
       /** Merged over a minimal base environment; ptyd does not leak its own environment. */
       env: StringMap.default({}),
-      /** false: the process gets only `env` (and TERM/COLORTERM), none of ptyd's base environment. */
+      /**
+       * false: the process gets only `env` (and TERM/COLORTERM), none of ptyd's base environment but the
+       * variables that name the certificates of `setCertificates`.
+       */
       inheritEnv: z.boolean().default(true),
       cols: Cols.default(120),
       rows: Rows.default(32),
@@ -169,7 +172,10 @@ export const ptydMethods = {
       cwd: z.string().min(1),
       /** Merged over the same minimal base environment as `spawn`. */
       env: StringMap.default({}),
-      /** false: the process gets only `env`, none of ptyd's base environment (core's own commands). */
+      /**
+       * false: the process gets only `env` (core's own commands), none of ptyd's base environment but
+       * the variables that name the certificates of `setCertificates`.
+       */
       inheritEnv: z.boolean().default(true),
       timeoutMs: z
         .number()
@@ -203,6 +209,12 @@ export const ptydMethods = {
     params: z.object({ execId: z.string().min(1).max(128) }),
     result: z.object({ cancelled: z.boolean() }),
   },
+  /**
+   * The certificate authorities a person added, as PEM one after the other (empty: none): everything
+   * started from now on trusts them besides the system's. Kept until ptyd ends, so core sends them on
+   * every connection.
+   */
+  setCertificates: { params: z.object({ pem: z.string() }), result: Empty },
 } as const;
 
 export type PtydMethod = keyof typeof ptydMethods;

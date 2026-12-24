@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   Archive,
+  BadgeCheck,
   Bell,
   Bot,
   Rocket,
@@ -35,6 +36,7 @@ export type SettingsTab =
   | 'routing'
   | 'mcp_plugins'
   | 'sdks'
+  | 'certificates'
   | 'docker';
 
 export interface SettingsSection {
@@ -219,6 +221,15 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     icon: Package,
     level: 'advanced',
     settings: [{ label: t('Project SDKs'), also: t('android flutter java rust go toolchain install') }],
+  },
+  {
+    id: 'certificates',
+    label: t('Certificates'),
+    icon: BadgeCheck,
+    level: 'advanced',
+    settings: [
+      { label: t('Certificates'), also: t('ca tls ssl https root authority self signed trust company') },
+    ],
   },
   {
     id: 'docker',

@@ -152,8 +152,16 @@ const tr: Catalog = {
     'Bu ad ajanların çalıştığı yerde bilinmiyor. Bunun yerine bilgisayarın IP adresini kullanın.',
   'The computer answers, but nothing listens on that port. Start the server, check the port, and let it listen on the network, not only on its own localhost.':
     "Bilgisayar yanıt veriyor ama o portu dinleyen bir şey yok. Sunucuyu başlatın, portu kontrol edin ve yalnızca kendi localhost'unu değil ağı dinlemesini sağlayın.",
-  'The certificate of the server is not trusted where the agents run. Use a trusted certificate, or http:// on your own network.':
-    'Sunucunun sertifikasına ajanların çalıştığı yerde güvenilmiyor. Güvenilen bir sertifika ya da kendi ağınızda http:// kullanın.',
+  'The certificate of the server is not trusted where the agents run. Add the authority that signed it in Settings, under Certificates.':
+    "Sunucunun sertifikasına ajanların çalıştığı yerde güvenilmiyor. Onu imzalayan kurumun sertifikasını Ayarlar'da, Sertifikalar altında ekleyin.",
+  'The certificate of {host} is not trusted. Add the authority that signed it in Settings, under Certificates.':
+    "{host} sunucusunun sertifikasına güvenilmiyor. Onu imzalayan kurumun sertifikasını Ayarlar'da, Sertifikalar altında ekleyin.",
+  'This holds a private key. Add only the certificate.':
+    'Bunun içinde özel bir anahtar var. Yalnızca sertifikayı ekleyin.',
+  'There is no certificate in this text.': 'Bu metinde sertifika yok.',
+  'Emberline cannot read this certificate.': 'Emberline bu sertifikayı okuyamıyor.',
+  "{name} is a server's certificate. Add the certificate of the authority that signed it: {issuer}":
+    '{name} bir sunucunun sertifikası. Onu imzalayan kurumun sertifikasını ekleyin: {issuer}',
   'The server does not answer. Check that the computer is on, that the address is right and that a firewall lets the port through.':
     'Sunucu yanıt vermiyor. Bilgisayarın açık, adresin doğru ve güvenlik duvarının porta izin verdiğinden emin olun.',
   '{name} did not call a tool when asked to, so it cannot edit files. Agents are not offered it, except Aider, which needs no tools.{hint}':

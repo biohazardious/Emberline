@@ -81,7 +81,7 @@ export function unreachableReason(
   if (probe.code === 'ECONNREFUSED')
     return 'The computer answers, but nothing listens on that port. Start the server, check the port, and let it listen on the network, not only on its own localhost.';
   if (probe.code?.startsWith('ERR_TLS') || /CERT|SELF_SIGNED/.test(probe.code ?? ''))
-    return 'The certificate of the server is not trusted where the agents run. Use a trusted certificate, or http:// on your own network.';
+    return 'The certificate of the server is not trusted where the agents run. Add the authority that signed it in Settings, under Certificates.';
   return 'The server does not answer. Check that the computer is on, that the address is right and that a firewall lets the port through.';
 }
 
