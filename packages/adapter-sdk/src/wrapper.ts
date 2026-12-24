@@ -31,6 +31,8 @@ export interface WrappedCliOptions {
    * run's own session instead of whatever another run on the runner wrote last.
    */
   transcriptProbe?: string;
+  /** `command` writes the agent's last answer to `"$EMBERLINE_ANSWER_FILE"`; it goes out with `Stop`. */
+  writesAnswer?: boolean;
   /** The session log core reads for the run's Activity, as a shell word (`$HOME` is expanded). */
   transcriptPath?: string;
   /** Provider credentials and settings for the run; merged first. */
@@ -42,6 +44,12 @@ export interface WrappedCliOptions {
 /** Upper bound of the transcript excerpt carried by a failure hook, in bytes before encoding. */
 export const TRANSCRIPT_TAIL_BYTES = 4000;
 
+/** The longest answer sent; core keeps no more of it. */
+const ANSWER_MAX = 20_000;
+
+/** Prints the `Stop` payload with the answer in the file named by its argument; without one, an empty payload. */
+const ANSWER_PAYLOAD = `let t = ""; try { t = require("node:fs").readFileSync(process.argv[1], "utf8").trim().slice(0, ${ANSWER_MAX}) } catch {} process.stdout.write(JSON.stringify(t ? { last_assistant_message: t } : {}))`;
+
 export function buildWrappedCliLaunchSpec(options: WrappedCliOptions): LaunchSpec {
   const hook = options.hookCommand ?? 'emberline-hook';
   const { agent, prompt } = options;
@@ -52,6 +60,9 @@ export function buildWrappedCliLaunchSpec(options: WrappedCliOptions): LaunchSpe
 
   const logFile = `/tmp/emberline-cli-${options.runId}.log`;
   const statusFile = `/tmp/emberline-cli-${options.runId}.status`;
+  const answerFile = `/tmp/emberline-cli-${options.runId}.answer`;
+  const answer = prompt && options.writesAnswer;
+  const stopPayload = answer ? `node -e '${ANSWER_PAYLOAD}' "${answerFile}"` : `echo '{}'`;
   const statusCheck = prompt && options.statusCheck ? `; ${options.statusCheck(logFile)}` : '';
   const wrappedExec = prompt
     ? `rm -f "${logFile}" "${statusFile}"; { { ${options.command}; echo $? > "${statusFile}"; } 2>&1 | tee "${logFile}"; }; STATUS=$(cat "${statusFile}" 2>/dev/null || echo 1); rm -f "${statusFile}"${statusCheck}`
@@ -76,13 +87,15 @@ export function buildWrappedCliLaunchSpec(options: WrappedCliOptions): LaunchSpe
       : '',
     watcherSnippet,
     options.transcriptProbe ? `RUN_STARTED="${runStarted}"; : > "$RUN_STARTED"` : '',
+    answer ? `rm -f "${answerFile}"` : '',
     wrappedExec,
     prompt ? `kill "$EMBERLINE_WATCH_PID" >/dev/null 2>&1 || true` : '',
     // On failure the hook gets the end of the output: the error (e.g. a quota message with its reset
     // time) is the last line, after whatever the CLI printed while it worked. An `error:` line among
     // the last ones starts it.
-    `if [ "$STATUS" -eq 0 ]; then rm -f "${logFile}"; echo '{"tool_name":"${agent}","message":"Completed ${agent} CLI task"}' | ${hook} PostToolUse >/dev/null 2>&1 || true; echo '{}' | ${hook} Stop >/dev/null 2>&1 || true; else ERR_DETAIL=$(sed 's/\\x1b\\[[0-9;?]*[a-zA-Z]//g' "${logFile}" 2>/dev/null | tr '\\r' '\\n' | sed '/^[[:space:]]*$/d' | tail -n 6 | awk '/^[[:space:]]*([Ee]rror|ERROR):/{n=0}{l[n++]=$0}END{for(i=0;i<n;i++)print l[i]}' | tr '\\n' ' ' | sed 's/["\\\\]/ /g' | tail -c 420); rm -f "${logFile}"; if [ -z "$ERR_DETAIL" ]; then ERR_DETAIL="${agent} exited with code $STATUS"; fi; ${transcript}printf "\\n\\033[1;31m=== ❌ ${agent} exited with code %s ===\\033[0m\\n%s\\n" "$STATUS" "$ERR_DETAIL"; echo "{\\"error\\":\\"cli_exit\\",\\"reason\\":\\"$ERR_DETAIL\\",\\"message\\":\\"$ERR_DETAIL\\"${transcriptField}}" | ${hook} StopFailure >/dev/null 2>&1 || true; [ "$STATUS" -eq 127 ] || sleep 4; fi`,
+    `if [ "$STATUS" -eq 0 ]; then rm -f "${logFile}"; echo '{"tool_name":"${agent}","message":"Completed ${agent} CLI task"}' | ${hook} PostToolUse >/dev/null 2>&1 || true; ${stopPayload} | ${hook} Stop >/dev/null 2>&1 || true; else ERR_DETAIL=$(sed 's/\\x1b\\[[0-9;?]*[a-zA-Z]//g' "${logFile}" 2>/dev/null | tr '\\r' '\\n' | sed '/^[[:space:]]*$/d' | tail -n 6 | awk '/^[[:space:]]*([Ee]rror|ERROR):/{n=0}{l[n++]=$0}END{for(i=0;i<n;i++)print l[i]}' | tr '\\n' ' ' | sed 's/["\\\\]/ /g' | tail -c 420); rm -f "${logFile}"; if [ -z "$ERR_DETAIL" ]; then ERR_DETAIL="${agent} exited with code $STATUS"; fi; ${transcript}printf "\\n\\033[1;31m=== ❌ ${agent} exited with code %s ===\\033[0m\\n%s\\n" "$STATUS" "$ERR_DETAIL"; echo "{\\"error\\":\\"cli_exit\\",\\"reason\\":\\"$ERR_DETAIL\\",\\"message\\":\\"$ERR_DETAIL\\"${transcriptField}}" | ${hook} StopFailure >/dev/null 2>&1 || true; [ "$STATUS" -eq 127 ] || sleep 4; fi`,
     options.transcriptProbe ? `rm -f "$RUN_STARTED"` : '',
+    answer ? `rm -f "${answerFile}"` : '',
     `exit $STATUS`,
   ]
     .filter(Boolean)
@@ -97,6 +110,7 @@ export function buildWrappedCliLaunchSpec(options: WrappedCliOptions): LaunchSpe
       EMBERLINE_HOOK_TOKEN: options.hookToken,
       EMBERLINE_CORE_URL: options.coreUrl,
       EMBERLINE_PROMPT: prompt ?? '',
+      ...(answer ? { EMBERLINE_ANSWER_FILE: answerFile } : {}),
       // Read by the runner's CLI wrappers (e.g. `agy`) to decide whether to skip approval prompts.
       EMBERLINE_AUTO_APPROVE: options.autoApprove ? '1' : '0',
       EMBERLINE_BROWSER_TOOLS: options.browserTools ? '1' : '0',

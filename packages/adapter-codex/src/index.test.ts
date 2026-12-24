@@ -171,5 +171,17 @@ describe('the wrapped codex run', () => {
       'PostToolUse',
       'Stop',
     ]);
+    expect(hooks.at(-1)).toBe('Stop {}');
+  }, 20_000);
+
+  it('hands over what it answered last', () => {
+    const answer = 'Done: it\'s "quoted", $HOME and `code`\nWhat is next?';
+    const fake = `while [ "$1" != -o ]; do shift; done; printf '%s\\n' "$SAID" > "$2"`;
+    const { status, hooks } = run(
+      `SAID=$(printf %s ${Buffer.from(answer).toString('base64')} | base64 -d); ${fake}`,
+      'go',
+    );
+    expect(status).toBe(0);
+    expect(hooks.at(-1)).toBe(`Stop ${JSON.stringify({ last_assistant_message: answer })}`);
   }, 20_000);
 });
