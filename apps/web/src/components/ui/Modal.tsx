@@ -7,11 +7,14 @@ import { t } from '../../i18n';
 export function Modal({
   id,
   title,
+  wide = false,
   onClose,
   children,
 }: {
   id: string;
   title: string;
+  /** As large as the page allows, for something to look at. */
+  wide?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -31,7 +34,13 @@ export function Modal({
     };
   }, [opener]);
   return (
-    <dialog ref={ref} id={id} className="modal" aria-labelledby={`${id}-title`} onClose={onClose}>
+    <dialog
+      ref={ref}
+      id={id}
+      className={wide ? 'modal modal-wide' : 'modal'}
+      aria-labelledby={`${id}-title`}
+      onClose={onClose}
+    >
       <header className="modal-head">
         <h2 id={`${id}-title`}>{title}</h2>
         <button type="button" className="icon-btn" aria-label={t('Close')} onClick={onClose}>

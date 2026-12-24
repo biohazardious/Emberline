@@ -301,7 +301,7 @@ describe('the assistant', () => {
       ['text/plain', 'Files'],
     );
     expect(names()).toHaveLength(2);
-    await click(document.querySelectorAll('.wizard-material button')[1]!);
+    await click(document.querySelectorAll('.wizard-material button[aria-label^="Remove"]')[1]!);
     await click(getButton('Send'));
     await waitFor(() => expect(sent()).toHaveLength(1));
     const dataBase64 = btoa('Bring back the old logo.');
@@ -327,11 +327,71 @@ describe('the assistant', () => {
     await show();
     await open();
     await waitFor(() => expect(document.querySelectorAll('.assistant-files')).toHaveLength(2));
-    const [own, task] = document.querySelectorAll('.assistant-files a');
-    expect(own!.getAttribute('href')).toBe('/api/assistant/messages/1/files/1');
+    const [own, task] = document.querySelectorAll('.assistant-files button');
+    expect(own!.getAttribute('title')).toBe('Open logo.png');
     expect(own!.querySelector('img')!.getAttribute('src')).toBe('/api/assistant/messages/1/files/1?view');
     expect(task!.closest('.assistant-card ol > li')!.textContent).toContain('Add a theme');
     expect(document.body.textContent).toContain('Haiku could not look into logo.png.');
+  });
+
+  it('opens a file over the chat, and Escape closes only that', async () => {
+    const file = (n: number, name: string, mimeType: string) => ({
+      id: `1-${n}`,
+      name,
+      mimeType,
+      sizeBytes: 20,
+      picture: false,
+    });
+    answer({
+      [CHAT]: [
+        message({
+          id: 1,
+          role: 'person',
+          text: '',
+          files: [
+            file(1, 'notes.md', 'text/markdown'),
+            file(2, 'data.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
+            file(3, 'page.html', 'text/html'),
+            file(4, 'eski.txt', 'text/plain'),
+          ],
+        }),
+      ],
+    });
+    const contents: Record<string, BlobPart> = {
+      '/api/assistant/messages/1/files/1': '# The plan',
+      '/api/assistant/messages/1/files/3': '<script>alert(1)</script><p>Hello</p>',
+      // "ağaç" as an older Windows program saves it.
+      '/api/assistant/messages/1/files/4': new Uint8Array([0x61, 0xf0, 0x61, 0xe7]),
+    };
+    vi.stubGlobal('fetch', async (url: string) => new Response(contents[url]));
+    await show();
+    await open();
+    await waitFor(() => expect(document.querySelectorAll('.assistant-files li')).toHaveLength(4));
+    const [notes, sheet, page, old] = [...document.querySelectorAll('.assistant-files li > *')];
+    expect(sheet!.getAttribute('download')).toBe('data.xlsx');
+
+    await click(notes!);
+    await waitFor(() =>
+      expect(document.querySelector('dialog .markdown')!.textContent).toContain('The plan'),
+    );
+    const download = document.querySelector('dialog a[download]')!;
+    expect(download.getAttribute('href')).toBe('/api/assistant/messages/1/files/1');
+    await act(async () => {
+      document
+        .querySelector('dialog button')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    });
+    expect(document.querySelector('.assistant-panel')).toBeTruthy();
+    await click(document.querySelector('dialog button')!);
+    expect(document.querySelector('dialog')).toBeNull();
+
+    await click(page!);
+    await waitFor(() => expect(document.querySelector('dialog iframe')).toBeTruthy());
+    expect(document.querySelector('dialog iframe')!.getAttribute('sandbox')).toBe('');
+    await click(document.querySelector('dialog button')!);
+
+    await click(old!);
+    await waitFor(() => expect(document.querySelector('dialog pre')!.textContent).toBe('ağaç'));
   });
 
   it('shows the steps, and starts them with one press', async () => {

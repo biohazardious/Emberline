@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactElement, useEffect, useMemo, useState } from 'react';
 import { Link } from 'wouter';
 import {
   htmlPreviewDocument,
@@ -15,9 +15,17 @@ import { ViewLoadingState } from '../ErrorBoundary';
 import { blobAsDataUrl, getFileDownloadUrl } from './fileTypes';
 import { MarkdownPreview } from './MarkdownPreview';
 
-interface FilePreviewProps {
+interface WorkspaceFile {
   projectId: string;
   targetId: string;
+  path: string;
+  content: string;
+}
+
+interface FilePreviewProps {
+  /** Where the file is, for what a page has beside it. A file on its own has nothing there. */
+  projectId?: string;
+  targetId?: string;
   path: string;
   content: string;
 }
@@ -27,7 +35,7 @@ export function FilePreview({
   kind,
   onOpenFile,
   ...file
-}: FilePreviewProps & { kind: TextPreviewKind; onOpenFile: (path: string) => void }) {
+}: FilePreviewProps & { kind: TextPreviewKind; onOpenFile?: (path: string) => void }) {
   const tooLong = file.content.length > maxPreviewChars(kind);
   if (tooLong || !file.content.trim())
     return (
@@ -39,7 +47,14 @@ export function FilePreview({
     );
   if (kind === 'markdown')
     return <MarkdownPreview path={file.path} content={file.content} onOpenFile={onOpenFile} />;
-  if (kind === 'html') return <HtmlPreview {...file} />;
+  if (kind === 'html') {
+    const { projectId, targetId, path, content } = file;
+    return projectId !== undefined && targetId !== undefined ? (
+      <HtmlPreview projectId={projectId} targetId={targetId} path={path} content={content} />
+    ) : (
+      <HtmlPage path={path} content={content} files={NOTHING_BESIDE} />
+    );
+  }
   if (kind === 'svg') return <SvgPreview {...file} />;
   return <TablePreview {...file} />;
 }
@@ -64,12 +79,13 @@ function PreviewFrame({ page, path }: { page: string; path: string }) {
 
 const MAX_PICTURE_BYTES = 5 * 1024 * 1024;
 
-function HtmlPreview({ projectId, targetId, path, content }: FilePreviewProps) {
+const nothing = () => Promise.reject(new Error('there is no file beside it'));
+const NOTHING_BESIDE: LocalFiles = { text: nothing, picture: nothing };
+
+function HtmlPreview({ projectId, targetId, path, content }: WorkspaceFile) {
   const loadFile = useWorkspaceFileLoader(projectId, targetId);
-  const [page, setPage] = useState<string | null>(null);
-  useEffect(() => {
-    let current = true;
-    const files: LocalFiles = {
+  const files = useMemo<LocalFiles>(
+    () => ({
       text: async (file) => {
         const read = await loadFile(file);
         if (read.binary) throw new Error('not a text file');
@@ -82,21 +98,50 @@ function HtmlPreview({ projectId, targetId, path, content }: FilePreviewProps) {
           throw new Error('not a picture to show');
         return blobAsDataUrl(blob);
       },
-    };
+    }),
+    [projectId, targetId, loadFile],
+  );
+  return (
+    <HtmlPage path={path} content={content} files={files}>
+      <Link href={`/projects/${projectId}/code?view=preview`} />
+    </HtmlPage>
+  );
+}
+
+/** `children`: the link to the preview that runs the whole app, where there is one. */
+function HtmlPage({
+  path,
+  content,
+  files,
+  children,
+}: {
+  path: string;
+  content: string;
+  files: LocalFiles;
+  children?: ReactElement;
+}) {
+  const [page, setPage] = useState<string | null>(null);
+  useEffect(() => {
+    let current = true;
     void htmlPreviewDocument(content, path, files).then((built) => {
       if (current) setPage(built);
     });
     return () => {
       current = false;
     };
-  }, [content, path, projectId, targetId, loadFile]);
+  }, [content, path, files]);
 
   return (
     <>
       <p className="muted small code-stage-preview-note">
-        {tx('Scripts and anything from the internet are left out. <link>Preview</link> runs the whole app.', {
-          link: <Link href={`/projects/${projectId}/code?view=preview`} />,
-        })}
+        {children
+          ? tx(
+              'Scripts and anything from the internet are left out. <link>Preview</link> runs the whole app.',
+              {
+                link: children,
+              },
+            )
+          : t('Scripts and anything from the internet are left out.')}
       </p>
       {page === null ? (
         <ViewLoadingState label={t('Loading {path}…', { path })} />

@@ -338,7 +338,7 @@
   min-width: 0;
 }
 
-.assistant-files a {
+.assistant-files :is(a, button) {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -347,12 +347,16 @@
   padding: 5px 10px 5px 6px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
+  background: none;
   color: var(--text);
+  font: inherit;
   font-size: var(--text-xs);
+  text-align: start;
   text-decoration: none;
+  cursor: pointer;
 }
 
-.assistant-files a:hover {
+.assistant-files :is(a, button):hover {
   background: var(--surface-hover);
 }
 
@@ -372,6 +376,46 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A file over the page. */
+.file-viewer-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: calc(100dvh - 180px);
+  overflow: auto;
+}
+
+.file-viewer-body > img {
+  max-width: 100%;
+  max-height: calc(100dvh - 180px);
+  margin: auto;
+  object-fit: contain;
+}
+
+.file-viewer-body > pre {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+}
+
+/* A page or a drawing has no height of its own. */
+.file-viewer-body > iframe {
+  flex: none;
+  height: calc(100dvh - 230px);
+}
+
+.assistant-form .wizard-material-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: start;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .assistant-form .wizard-materials {

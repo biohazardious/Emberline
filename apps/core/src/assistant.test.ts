@@ -855,6 +855,8 @@ describe('the chat', () => {
       const { headers } = await get('');
       expect(headers['content-type']).toBe('application/octet-stream');
       expect(headers['content-disposition']).toMatch(/^attachment/);
+      // Only a PDF opens in the browser, whatever its name says.
+      expect((await get('?inline')).headers['content-type']).toBe('application/octet-stream');
       expect((await h.api('GET', `/api/assistant/messages/${id}/files/2`)).statusCode).toBe(404);
       expect(stored()).toEqual([String(id)]);
       await h.api('DELETE', `/api/assistant/messages?projectId=${shop}`);
