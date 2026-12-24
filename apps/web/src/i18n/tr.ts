@@ -613,12 +613,12 @@ const tr: Catalog = {
   'Delete {name}': 'Sil: {name}',
   'Project SDKs': "Proje SDK'ları",
   'project SDKs': "proje SDK'ları",
-  "Installed into the persistent tools volume at pinned versions and already on the agents' <code>PATH</code> (<code>JAVA_HOME</code> and <code>ANDROID_HOME</code> included).":
-    'Kalıcı araç birimine sabit sürümlerle kurulur ve ajanların <code>PATH</code> değişkeninde hazırdır (<code>JAVA_HOME</code> ve <code>ANDROID_HOME</code> dahil).',
+  "Installed into the persistent tools volume at pinned versions and already on the agents' <code>PATH</code> (<code>JAVA_HOME</code>, <code>DOTNET_ROOT</code> and <code>ANDROID_HOME</code> included).":
+    'Kalıcı araç birimine sabit sürümlerle kurulur ve ajanların <code>PATH</code> değişkeninde hazırdır (<code>JAVA_HOME</code>, <code>DOTNET_ROOT</code> ve <code>ANDROID_HOME</code> dahil).',
   'Agents can also install them from a run with <code>emberline-sdk install <id></code>.':
     'Ajanlar da bir çalıştırmadan <code>emberline-sdk install <id></code> ile kurabilir.',
-  'Optional toolchains for desktop, mobile and embedded projects.':
-    'Masaüstü, mobil ve gömülü projeler için isteğe bağlı araç zincirleri.',
+  'Optional toolchains for Java, .NET, desktop, mobile and embedded projects.':
+    'Java, .NET, masaüstü, mobil ve gömülü projeler için isteğe bağlı araç zincirleri.',
   'No project SDKs registered.': "Kayıtlı proje SDK'sı yok.",
   Installed: 'Kurulu',
   'Not installed': 'Kurulu değil',

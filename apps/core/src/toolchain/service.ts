@@ -96,6 +96,16 @@ const TOOL_SPECS: Record<AgentId, ToolSpec> = {
 };
 
 const SDK_SPECS: Record<SdkId, Pick<SdkStatus, 'label' | 'description' | 'sizeHint'>> = {
+  java: {
+    label: 'Java 21 + Maven',
+    description: 'Java and Kotlin projects with Maven or Gradle, such as Spring Boot services (java, mvn).',
+    sizeHint: '~350 MB, plus the packages of each project',
+  },
+  dotnet: {
+    label: '.NET 10 SDK',
+    description: 'C#, F# and Visual Basic: services, libraries and tests (dotnet).',
+    sizeHint: '~650 MB, plus the packages of each project',
+  },
   platformio: {
     label: 'PlatformIO',
     description: 'Firmware builds, uploads and serial monitor for ESP32, Arduino, STM32 and RP2040 (pio).',

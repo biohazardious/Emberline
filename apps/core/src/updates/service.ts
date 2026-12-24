@@ -33,6 +33,8 @@ const CHECK_INTERVAL_MS = 12 * 60 * 60_000;
 const FIRST_CHECK_DELAY_MS = 60_000;
 const REQUEST_TIMEOUT_MS = 10_000;
 const SDK_LABELS: Record<string, string> = {
+  java: 'Java 21 + Maven',
+  dotnet: '.NET 10 SDK',
   platformio: 'PlatformIO',
   android: 'Android SDK + JDK 21',
   flutter: 'Flutter',

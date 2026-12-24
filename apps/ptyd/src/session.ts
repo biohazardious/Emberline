@@ -34,6 +34,13 @@ const BASE_ENV_KEYS = [
   'JAVA_HOME',
   'ANDROID_HOME',
   'ANDROID_SDK_ROOT',
+  'GRADLE_OPTS',
+  'DOTNET_ROOT',
+  'DOTNET_CLI_TELEMETRY_OPTOUT',
+  'DOTNET_NOLOGO',
+  'DOTNET_ROLL_FORWARD',
+  'MSBUILDDISABLENODEREUSE',
+  'UseSharedCompilation',
 ];
 
 export interface SessionConfig {

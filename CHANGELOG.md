@@ -7,6 +7,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 ### Added
 
 - **Checks for Java, .NET and Python.** Before a merge, Emberline builds and tests Maven projects (`verify`), Gradle projects (`build`) and .NET solutions (`dotnet build` and `dotnet test`), and runs the tests of Python projects in a virtual environment of their own. Commands under `checks` in `.emberline/worktree.yml` still replace them.
+- **Java and .NET** under **Settings → Project SDKs**: Java 21 with Maven, and the .NET 10 SDK. Tests of projects made for an older .NET run on .NET 10.
 - **Work that nothing checked waits for you.** When a task changed code and the project has no build, lint or test for it, such as a Terraform or Helm project without `checks`, it no longer merges by itself: it says **Nothing was checked**, and you merge it or ask the agent to add checks. Changes to texts, styles, data and pictures merge as before. Turn it off for everything under **Settings → Checks**, or for one project in its settings.
 
 ### Changed
@@ -17,6 +18,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Fixed
 
+- Gradle builds of two projects no longer get in each other's way. Gradle keeps a build server running that the next build uses, and since 0.17.0 that server can only read the project it was started in, so the build of a second project failed. Every build now has its own, .NET's too.
 - A Gradle project that is no Android app, such as Spring Boot, is built with `gradlew build`. Before, it was taken for an Android app and its checks always failed.
 
 ## [0.18.0] - 2026-12-24

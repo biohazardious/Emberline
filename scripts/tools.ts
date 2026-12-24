@@ -1,7 +1,7 @@
 /**
- * The tools Emberline pins to one version, most of them with a sha256 against tampered downloads.
+ * The tools Emberline pins to one version, most of them with a checksum against tampered downloads.
  * Run before every release: `check` lists the ones with a newer stable version (exit 1), `update`
- * writes the new versions, downloading each file to take its sha256.
+ * writes the new versions, downloading each file to take its checksum.
  *
  *   node scripts/tools.ts [check]
  *   node scripts/tools.ts update [name...]
@@ -18,9 +18,11 @@ import { gunzipSync } from 'node:zlib';
 
 interface Download {
   url: string;
-  /** Finds the file's sha256: its first group is what comes before the checksum. */
+  /** sha256 unless the publisher names only a sha512. */
+  algorithm?: 'sha256' | 'sha512';
+  /** Finds the file's checksum: its first group is what comes before the checksum. */
   sha: RegExp;
-  /** A page of the publisher that must name the sha256, where there is one. */
+  /** A page of the publisher that must name the checksum, where there is one. */
   proof?: string;
 }
 
@@ -110,6 +112,8 @@ async function playwrightChromium(): Promise<string> {
 }
 
 const ANDROID_REPOSITORY = 'https://dl.google.com/android/repository/repository2-3.xml';
+const MAVEN = 'https://repo1.maven.org/maven2/org/apache/maven/apache-maven';
+const DOTNET_RELEASES = 'https://raw.githubusercontent.com/dotnet/core/main/release-notes/10.0/releases.json';
 const FLUTTER_RELEASES = 'https://storage.googleapis.com/flutter_infra_release/releases';
 
 /** The newest stable version of an Android SDK package: previews have a suffix, or are not numbers. */
@@ -118,6 +122,7 @@ const androidPackage = async (name: string) =>
 
 const variable = (name: string) => new RegExp(`^((?:ARG )?${name}="?)([^"\\s]+)`, 'm');
 const shaVariable = (name: string) => new RegExp(`^((?:ARG )?${name}="?)${SHA}`, 'm');
+const sha512Variable = (name: string) => new RegExp(`^(${name}=")[0-9a-f]{128}`, 'm');
 /** A checksum in the Docker CLI's `case`, which has one block for each architecture. */
 const shaInCase = (arch: string, name: string) =>
   new RegExp(`(\\b${arch}\\) arch=(?:(?!;;)[^])*?\\b${name}=)${SHA}`);
@@ -214,6 +219,32 @@ export const TOOLS: Tool[] = [
     },
   },
   {
+    // Stays on Maven 3; 4 is a decision.
+    name: 'maven',
+    file: SDK,
+    version: variable('MAVEN_VERSION'),
+    latest: async () => newest(await text(`${MAVEN}/maven-metadata.xml`), /<version>(3\.\d+\.\d+)</g),
+    downloads: (v) => {
+      const url = `${MAVEN}/${v}/apache-maven-${v}-bin.tar.gz`;
+      return [{ url, algorithm: 'sha512', sha: sha512Variable('MAVEN_SHA512'), proof: `${url}.sha512` }];
+    },
+  },
+  {
+    // Stays on .NET 10, the line with long support; a new line is a decision.
+    name: 'dotnet',
+    file: SDK,
+    version: variable('DOTNET_VERSION'),
+    latest: async () => (await json<{ 'latest-sdk': string }>(DOTNET_RELEASES))['latest-sdk'],
+    downloads: (v) => [
+      {
+        url: `https://builds.dotnet.microsoft.com/dotnet/Sdk/${v}/dotnet-sdk-${v}-linux-x64.tar.gz`,
+        algorithm: 'sha512',
+        sha: sha512Variable('DOTNET_SHA512'),
+        proof: DOTNET_RELEASES,
+      },
+    ],
+  },
+  {
     name: 'android-cmdline-tools',
     file: SDK,
     version: variable('ANDROID_CMDLINE_TOOLS_VERSION'),
@@ -286,10 +317,10 @@ export function currentVersion(root: string, tool: Tool): string {
   return version;
 }
 
-async function sha256(url: string): Promise<string> {
+async function checksum(url: string, algorithm: string): Promise<string> {
   const { body } = await get(url);
   if (!body) throw new Error(`${url} is empty`);
-  const hash = createHash('sha256');
+  const hash = createHash(algorithm);
   for await (const chunk of body) hash.update(chunk);
   return hash.digest('hex');
 }
@@ -297,10 +328,10 @@ async function sha256(url: string): Promise<string> {
 /** Writes a version and its checksums, or nothing when a download or its proof fails. */
 export async function updateTool(root: string, tool: Tool, version: string): Promise<void> {
   const changes: [RegExp, string][] = [[tool.version, version]];
-  for (const { url, sha, proof } of tool.downloads?.(version) ?? []) {
-    const sum = await sha256(url);
+  for (const { url, algorithm = 'sha256', sha, proof } of tool.downloads?.(version) ?? []) {
+    const sum = await checksum(url, algorithm);
     if (proof && !(await text(proof)).includes(sum))
-      throw new Error(`${proof} does not name the sha256 of ${url} (${sum})`);
+      throw new Error(`${proof} does not name the ${algorithm} of ${url} (${sum})`);
     changes.push([sha, sum]);
   }
   const file = path.join(root, tool.file);

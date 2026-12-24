@@ -143,6 +143,10 @@ ENV EMBERLINE_TOOLS_DIR=/opt/ai-tools \
     NPM_CONFIG_PREFIX=/opt/ai-tools/npm \
     PIPX_HOME=/opt/ai-tools/pipx \
     PIPX_BIN_DIR=/opt/ai-tools/bin \
+    DOTNET_ROOT=/opt/ai-tools/sdk/dotnet \
+    DOTNET_CLI_TELEMETRY_OPTOUT=1 \
+    DOTNET_NOLOGO=1 \
+    DOTNET_ROLL_FORWARD=Major \
     PATH="/opt/emberline/wrappers:/opt/ai-tools/bin:/opt/ai-tools/npm/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 # ---------------------------------------------------------------------------
@@ -317,11 +321,17 @@ RUN set -eu; \
   install -m 0755 "$tmp/docker-compose" "$tmp/docker-buildx" /usr/local/lib/docker/cli-plugins/; \
   rm -rf "$tmp"; \
   docker --version; docker compose version; docker buildx version
-# SDKs that `emberline-sdk` installs into the runner-tools volume, at fixed paths.
+# SDKs that `emberline-sdk` installs into the runner-tools volume, at fixed paths. Tests of a project
+# made for an older .NET run on the installed one (DOTNET_ROLL_FORWARD).
 ENV JAVA_HOME=/opt/ai-tools/sdk/jdk \
     ANDROID_HOME=/opt/ai-tools/sdk/android \
     ANDROID_SDK_ROOT=/opt/ai-tools/sdk/android \
-    PATH="/opt/emberline/wrappers:/opt/ai-tools/bin:/opt/ai-tools/npm/bin:/opt/ai-tools/sdk/jdk/bin:/opt/ai-tools/sdk/android/cmdline-tools/latest/bin:/opt/ai-tools/sdk/android/platform-tools:/opt/ai-tools/sdk/flutter/bin:/opt/ai-tools/sdk/esp-qemu/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    PATH="/opt/emberline/wrappers:/opt/ai-tools/bin:/opt/ai-tools/npm/bin:/opt/ai-tools/sdk/jdk/bin:/opt/ai-tools/sdk/maven/bin:/opt/ai-tools/sdk/dotnet:/opt/ai-tools/sdk/android/cmdline-tools/latest/bin:/opt/ai-tools/sdk/android/platform-tools:/opt/ai-tools/sdk/flutter/bin:/opt/ai-tools/sdk/esp-qemu/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+# Gradle and .NET keep build servers running that the next build of any project uses. Here such a server
+# is kept inside the project it was started in, so it could not read another one: every build has its own.
+ENV GRADLE_OPTS=-Dorg.gradle.daemon=false \
+    MSBUILDDISABLENODEREUSE=1 \
+    UseSharedCompilation=false
 ENV SHELL=/bin/bash \
     PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium \
     EMBERLINE_PTYD_SOCKET=/run/emberline/ptyd/ptyd.sock
