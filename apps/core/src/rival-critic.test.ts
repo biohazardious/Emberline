@@ -38,7 +38,7 @@ function fakeReviewer(name: string, envelope: object | null, exitCode = 0): stri
   const out = envelope ? JSON.stringify(envelope).replace(/'/g, `'"'"'`) : '';
   writeFileSync(
     file,
-    `#!/bin/sh\nprintf '%s\\n' "$@" > "${dir}/${name}.args"\n${out ? `printf '%s' '${out}'\n` : 'echo "not logged in" >&2\n'}exit ${exitCode}\n`,
+    `#!/bin/sh\nprintf '%s\\n' "$@" > "${dir}/${name}.args"\ncat > "${dir}/${name}.input"\n${out ? `printf '%s' '${out}'\n` : 'echo "not logged in" >&2\n'}exit ${exitCode}\n`,
     { mode: 0o755 },
   );
   return file;
@@ -178,6 +178,8 @@ describe('cross-provider critic', () => {
     });
     expect(res).toMatchObject({ reviewerAgent: 'claude', reviewSource: 'rival', verdict: 'PASS' });
     expect(readFileSync(path.join(dir, 'claude.args'), 'utf8')).toMatch(/--permission-mode\nplan/);
+    expect(readFileSync(path.join(dir, 'claude.input'), 'utf8')).toContain('+export const add');
+    expect(readFileSync(path.join(dir, 'claude.args'), 'utf8')).not.toContain('+export const add');
   });
 });
 

@@ -1,7 +1,7 @@
 /** Suggest an answer: Claude drafts the person's reply, read-only, in the run's worktree. */
 import { resolveClaudeCliModelFlag } from '@emberline/adapter-claude';
 import type { AgentModelId, RunQuestion } from '@emberline/protocol';
-import { execCommand } from '../command-exec.js';
+import { execCommand, withInput } from '../command-exec.js';
 import type { Db } from '../db/index.js';
 import { askLocalModel } from '../endpoints/local-only.js';
 import { HttpError } from '../errors.js';
@@ -65,22 +65,21 @@ export async function runSuggestion(params: {
   prompt: string;
 }): Promise<string> {
   const model = resolveClaudeCliModelFlag(params.model as AgentModelId) ?? params.model;
+  const args = [
+    '-p',
+    '--output-format',
+    'json',
+    '--json-schema',
+    SCHEMA,
+    '--permission-mode',
+    'plan',
+    '--no-session-persistence',
+    '--model',
+    model,
+  ];
   const result = await execCommand({
     target: 'runner',
-    file: params.command,
-    args: [
-      '-p',
-      params.prompt,
-      '--output-format',
-      'json',
-      '--json-schema',
-      SCHEMA,
-      '--permission-mode',
-      'plan',
-      '--no-session-persistence',
-      '--model',
-      model,
-    ],
+    ...withInput({ file: params.command, args }, params.prompt),
     cwd: params.cwd,
     timeoutMs: SUGGEST_TIMEOUT_MS,
   });

@@ -97,7 +97,9 @@ export function jsonIn(text: string): unknown {
 export const inJson = (prompt: string, schema: string): string =>
   `${prompt}\n\nAnswer with one JSON object and nothing else. It must match this JSON schema:\n${schema}`;
 
-export type LocalAnswer = { ok: true; output: unknown; model: string } | { ok: false; reason: string };
+export type LocalAnswer =
+  | { ok: true; output: unknown; model: string }
+  | { ok: false; reason: string; /** It answered, but not with JSON. */ wrongForm?: boolean };
 
 /**
  * Asks a local model one question in the runner, read-only. `preferred` is the model of the run it is
@@ -141,7 +143,7 @@ export async function askLocalModel(
     }
     const output = jsonIn(result.stdout);
     return output === undefined
-      ? { ok: false, reason: `${model} did not answer in the form asked for` }
+      ? { ok: false, reason: `${model} did not answer in the form asked for`, wrongForm: true }
       : { ok: true, output, model };
   } catch (error) {
     return { ok: false, reason: (error as Error).message };

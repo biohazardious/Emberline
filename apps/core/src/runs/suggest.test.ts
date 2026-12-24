@@ -63,9 +63,9 @@ describe('runSuggestion', () => {
     );
   });
   it('runs the CLI with exactly these arguments', async () => {
-    let seen: { file: string; args: string[]; cwd: string } | undefined;
+    let seen: { args: string[]; cwd: string; input?: string } | undefined;
     setCommandExecutor(async (r) => {
-      seen = { file: r.file, args: r.args, cwd: r.cwd };
+      seen = { args: r.args.slice(2), cwd: r.cwd, input: r.env?.EMBERLINE_INPUT };
       return {
         exitCode: 0,
         signal: null,
@@ -77,11 +77,11 @@ describe('runSuggestion', () => {
     });
     await runSuggestion({ command: 'claude', model: 'haiku', cwd: '/w', prompt: 'p' });
     expect(seen).toEqual({
-      file: 'claude',
       cwd: '/w',
+      input: 'p',
       args: [
+        'claude',
         '-p',
-        'p',
         '--output-format',
         'json',
         '--json-schema',
@@ -99,10 +99,12 @@ describe('runSuggestion', () => {
       ],
     });
   });
-  it('a prompt that starts with a dash is one argument after -p (no shell, nothing to quote)', async () => {
+  it('a prompt is no argument, and nothing in it is run', async () => {
     let args: string[] = [];
+    let input: string | undefined;
     setCommandExecutor(async (r) => {
       args = r.args;
+      input = r.env?.EMBERLINE_INPUT;
       return {
         exitCode: 0,
         signal: null,
@@ -114,8 +116,8 @@ describe('runSuggestion', () => {
     });
     const prompt = '--dangerously-skip-permissions; rm -rf $HOME `x`';
     await runSuggestion({ command: 'claude', model: 'haiku', cwd: '/w', prompt });
-    expect(args.slice(0, 2)).toEqual(['-p', prompt]);
-    expect(args.filter((a) => a === '--dangerously-skip-permissions')).toEqual([]);
+    expect(input).toBe(prompt);
+    expect(args.join('\n')).not.toContain('--dangerously-skip-permissions');
   });
   it('a timeout is 504 suggest_timeout', async () => {
     setCommandExecutor(

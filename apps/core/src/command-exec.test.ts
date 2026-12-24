@@ -23,6 +23,7 @@ import {
   SYSTEM_PATH,
   setCommandCanceller,
   setCommandExecutor,
+  withInput,
 } from './command-exec.js';
 import { buildWorkspaceDemo } from './factory/service.js';
 import { runGit } from './git-exec.js';
@@ -216,5 +217,25 @@ describe('lastWords', () => {
     expect(lastWords({ stdout: '', stderr })).toBe("Error: ENOENT, open 'x'");
     expect(lastWords({ stdout: 'one\ntwo\n', stderr: '' })).toBe('two');
     expect(lastWords({ stdout: '', stderr: '' })).toBe('');
+  });
+});
+
+describe('a command with input', () => {
+  it('reads it as it is, whatever is in it, and keeps its own exit code', async () => {
+    const input = `It's "$HOME" \`id\`\nINPUT\n${'x'.repeat(100_000)}`;
+    const script =
+      'const fs = require("fs"); const said = fs.readFileSync(0, "utf8");' +
+      'const line = fs.existsSync("/proc/self/cmdline") ? fs.readFileSync("/proc/self/cmdline", "utf8") : "";' +
+      'console.log(JSON.stringify({ said, line, env: process.env.EMBERLINE_INPUT ?? null })); process.exit(3)';
+    const result = await execCommand({
+      target: 'runner',
+      ...withInput({ file: process.execPath, args: ['-e', script, 'one two'] }, input),
+      cwd: tmpdir(),
+    });
+    expect(result.exitCode).toBe(3);
+    const { said, line, env } = JSON.parse(result.stdout);
+    expect(said).toBe(`${input}\n`);
+    expect(line).not.toContain('xxxx');
+    expect(env).toBeNull();
   });
 });

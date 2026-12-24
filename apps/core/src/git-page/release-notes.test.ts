@@ -40,7 +40,7 @@ const stored = () => readRepositorySettings(t.db, projectId).releaseDraft;
 /** Git still runs for real; only the agent CLI (claude) is answered by `agent`. */
 const stubAgent = (agent: (request: ExecRequest) => Promise<never>) =>
   setCommandExecutor((request) =>
-    request.file === 'claude' ? agent(request) : localCommandExecutor(request),
+    request.args.includes('claude') ? agent(request) : localCommandExecutor(request),
   );
 const answer = (structured: object) =>
   ({
@@ -138,7 +138,8 @@ describe('release notes draft', () => {
     });
     expect(seen).toHaveLength(1);
     expect(seen[0]).toMatchObject({ target: 'runner', cwd: projectPath, timeoutMs: 5 * 60_000 });
-    const prompt = seen[0]!.args!.join('\n');
+    const prompt = seen[0]!.env!.EMBERLINE_INPUT!;
+    expect(seen[0]!.args.join('\n')).not.toContain('shiny');
     expect(prompt).toContain('feat(EMB-7): shiny thing');
     expect(prompt).toContain('EMB-7: Make it shiny');
     expect(prompt).toContain('fix: a crash');

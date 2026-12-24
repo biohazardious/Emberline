@@ -142,6 +142,29 @@ export function dockerCommand(request: UntargetedRequest): ExecRequest {
   return systemCommand({ ...request, env: { ...request.env, ...DOCKER_CLI_ENV } });
 }
 
+/**
+ * The command with `input` on its standard input, which ptyd's `exec` leaves empty. A shell reads it
+ * from a variable that the command itself does not get, then becomes the command: the process, its
+ * exit code and a timeout stay the command's own. `run`: how the shell ends, where that is not enough.
+ */
+export function withInput<T extends { file: string; args: string[]; env?: Record<string, string> }>(
+  command: T,
+  input: string,
+  run = 'exec "$0" "$@"',
+): T {
+  return {
+    ...command,
+    file: '/bin/sh',
+    args: [
+      '-c',
+      `exec <<INPUT\n$EMBERLINE_INPUT\nINPUT\nunset EMBERLINE_INPUT\n${run}`,
+      command.file,
+      ...command.args,
+    ],
+    env: { ...command.env, EMBERLINE_INPUT: input },
+  };
+}
+
 export type ExecResult = PtydResult<'exec'>;
 export type CommandExecutor = (request: ExecRequest) => Promise<ExecResult>;
 

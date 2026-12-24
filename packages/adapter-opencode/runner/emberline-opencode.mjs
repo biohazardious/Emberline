@@ -46,11 +46,14 @@ keep({ type: 'prompt', timestamp: Date.now(), text: prompt });
 
 const child = spawn(
   command,
-  ['run', '--standalone', '--auto', '--format', 'json', ...process.argv.slice(2), '--', prompt],
+  ['run', '--standalone', '--auto', '--format', 'json', ...process.argv.slice(2)],
   {
-    stdio: ['ignore', 'pipe', 'inherit'],
+    stdio: ['pipe', 'pipe', 'inherit'],
   },
 );
+// It reads the prompt there. One that ends before it has says why itself.
+child.stdin.on('error', () => {});
+child.stdin.end(prompt);
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => child.kill(signal));
 
 let failure = null;

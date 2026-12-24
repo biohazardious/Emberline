@@ -3,7 +3,7 @@ import path from 'node:path';
 import { type AgentId, type AgentModelId, CrossCriticIssue } from '@emberline/protocol';
 import { resolveClaudeCliModelFlag } from '@emberline/adapter-claude';
 import { z } from 'zod';
-import { execCommand, lastWords, RUNNER_BIN, runnerSystemCommand } from '../command-exec.js';
+import { execCommand, lastWords, RUNNER_BIN, runnerSystemCommand, withInput } from '../command-exec.js';
 import type { Db } from '../db/index.js';
 import { askLocalModel, projectIsLocalOnly } from '../endpoints/local-only.js';
 import { execGitFile } from '../git-exec.js';
@@ -52,6 +52,8 @@ export const RIVAL_REVIEW_JSON_SCHEMA = JSON.stringify({
 export interface ReviewerCommand {
   file: string;
   args: string[];
+  /** What it reads on its standard input: the prompt, unless its CLI takes that as an argument only. */
+  input?: string;
 }
 
 /**
@@ -73,7 +75,6 @@ export function structuredCommand(
       file: process.env.EMBERLINE_CLAUDE_COMMAND?.trim() || 'claude',
       args: [
         '-p',
-        prompt,
         '--output-format',
         'json',
         '--json-schema',
@@ -83,6 +84,7 @@ export function structuredCommand(
         '--no-session-persistence',
         ...(cliModel ? ['--model', cliModel] : []),
       ],
+      input: prompt,
     };
   }
   if (agent === 'antigravity') {
@@ -206,10 +208,10 @@ export async function runStructuredCommand(
   try {
     result = await execCommand({
       target: 'runner',
-      file: command.file,
-      args: command.args,
+      ...(command.input === undefined
+        ? { file: command.file, args: command.args, env }
+        : withInput({ file: command.file, args: command.args, env }, command.input)),
       cwd,
-      env,
       timeoutMs,
     });
   } catch (error) {
