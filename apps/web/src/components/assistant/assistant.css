@@ -276,6 +276,11 @@
   overscroll-behavior: contain;
 }
 
+/* The strip that resizes the chat on this side stands beside the scroll bar, not on it. */
+.assistant-panel:has(> [data-side='right']) .assistant-log {
+  margin-right: 7px;
+}
+
 .assistant-welcome {
   margin-block: auto;
   display: grid;

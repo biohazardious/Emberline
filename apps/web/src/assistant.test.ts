@@ -1,4 +1,7 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   type AssistantMessage,
   type AssistantView,
@@ -405,4 +408,13 @@ describe('its settings', () => {
     expect(model.textContent).toBe('Automatic');
     expect((await choices(model)).length).toBeGreaterThan(1);
   });
+});
+
+it('the strip that resizes the chat leaves its scroll bar free', () => {
+  const file = resolve(dirname(fileURLToPath(import.meta.url)), 'components/assistant/assistant.css');
+  const css = readFileSync(file, 'utf8');
+  const strip = /\.assistant-resizer:is\(\[data-side='left'\][^{]*\{[^}]*\bwidth: (\d+px)/.exec(css)?.[1];
+  const free = /:has\(> \[data-side='right'\]\) \.assistant-log \{\s*margin-right: (\d+px)/.exec(css)?.[1];
+  expect(strip).toBeTruthy();
+  expect(free).toBe(strip);
 });
