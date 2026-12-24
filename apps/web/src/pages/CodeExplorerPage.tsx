@@ -10,8 +10,9 @@ import type {
 } from '@emberline/protocol';
 import { X } from 'lucide-react';
 import { isWorktreeYmlPath } from '@emberline/protocol';
-import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, errorMessage } from '../api';
+import { CloseDialog } from '../components/codeExplorer/CloseDialog';
 import { CodeExplorerStage } from '../components/codeExplorer/CodeExplorerStage';
 import { ColumnResizer } from '../components/ui/ColumnResizer';
 import { isDirty, keepCodeDrafts, readCodeDrafts } from '../codeDrafts';
@@ -95,11 +96,15 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pickedPaths, setPicked] = useState<ReadonlySet<string> | null>(null);
+  /** Files to close of which some have unsaved changes: asked about first. */
+  const [closing, setClosing] = useState<string[] | null>(null);
   const [dialog, setDialog] = useState<FileDialog | null>(null);
   const [operating, setOperating] = useState(false);
   const [notice, setNotice] = useState<{ text: string; undoId: string | null } | null>(null);
 
   const restored = useRef(false);
+  /** The person closed the last open file: none opens by itself then. */
+  const closedAll = useRef(false);
   const fileList = useWorkspaceFiles(projectId, targetId);
   const loadWorkspaceFile = useWorkspaceFileLoader(projectId, targetId);
 
@@ -178,7 +183,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
   }, [fileOpen, fileParam, activePath, openFile]);
 
   useEffect(() => {
-    if (activePath || fileOpen) return;
+    if (activePath || fileOpen || closedAll.current) return;
     const files = (fileList.data?.entries ?? []).filter((f: WorkspaceFileEntry) => f.kind === 'file');
     if (files.length === 0) return;
     if (!restored.current && targetId === 'main') {
@@ -240,24 +245,29 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
   const activeTab = useMemo(() => tabs.find((t) => t.path === activePath) ?? null, [tabs, activePath]);
   useEffect(() => keepCodeDrafts(projectId, targetId, tabs), [projectId, targetId, tabs]);
 
+  const saveTab = useCallback(
+    async ({ path, content }: OpenTab) => {
+      const res = await api<WorkspaceFileContentResponse>(`/api/projects/${projectId}/files/content`, 'PUT', {
+        targetId,
+        path,
+        content,
+      });
+      const saved = (all: OpenTab[]) =>
+        all.map((t) => (t.path === path ? { ...t, savedContent: res.content, sizeBytes: res.sizeBytes } : t));
+      setTabs(saved);
+      // Also when another page was opened before the answer came.
+      keepCodeDrafts(projectId, targetId, saved(readCodeDrafts(projectId, targetId)));
+    },
+    [projectId, targetId],
+  );
+
   const saveActiveFile = useCallback(async () => {
     if (!activeTab || activeTab.binary || isWorktreeYmlPath(activeTab.path)) return;
     setSaving(true);
     setError(null);
     setStatusMessage(null);
     try {
-      const res = await api<WorkspaceFileContentResponse>(`/api/projects/${projectId}/files/content`, 'PUT', {
-        targetId,
-        path: activeTab.path,
-        content: activeTab.content,
-      });
-      const saved = (all: OpenTab[]) =>
-        all.map((t) =>
-          t.path === activeTab.path ? { ...t, savedContent: res.content, sizeBytes: res.sizeBytes } : t,
-        );
-      setTabs(saved);
-      // Also when another page was opened before the answer came.
-      keepCodeDrafts(projectId, targetId, saved(readCodeDrafts(projectId, targetId)));
+      await saveTab(activeTab);
       setStatusMessage(t('Saved {path}', { path: activeTab.path }));
       await fileList.refresh();
     } catch (err) {
@@ -265,7 +275,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
     } finally {
       setSaving(false);
     }
-  }, [activeTab, projectId, targetId, fileList]);
+  }, [activeTab, saveTab, fileList]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -442,14 +452,18 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
     (run) => run.status.kind === 'working' && run.worktreePath === fileList.data?.workspacePath,
   );
 
-  const closeTab = (pathToClose: string, e: MouseEvent) => {
-    e.stopPropagation();
-    const nextTabs = tabs.filter((t) => t.path !== pathToClose);
-    setTabs(nextTabs);
-    if (activePath === pathToClose) {
+  const closeNow = (paths: readonly string[]) => {
+    const left = tabs.filter((tab) => !paths.includes(tab.path));
+    setTabs((prev) => prev.filter((tab) => !paths.includes(tab.path)));
+    closedAll.current = left.length === 0;
+    if (activePath !== null && paths.includes(activePath)) {
       leaveFile();
-      showNext(nextTabs.at(-1));
+      showNext(left.at(-1));
     }
+  };
+  const closeTabs = (paths: string[]) => {
+    if (tabs.some((tab) => paths.includes(tab.path) && isDirty(tab))) setClosing(paths);
+    else closeNow(paths);
   };
 
   // Whoever wrote the text chose the address, so a file that is not there leaves the open one in place.
@@ -496,6 +510,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
           setActivePath(null);
           setPicked(null);
           setNotice(null);
+          closedAll.current = false;
         }}
         projectRuns={projectRuns}
         fileListError={fileList.error}
@@ -572,7 +587,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
             void openFile(path);
             if (fileOpen) openFileParam(path);
           }}
-          onCloseTab={closeTab}
+          onCloseTabs={closeTabs}
           onOpenLinkedFile={openLinkedFile}
           onChangeActiveContent={(nextVal) => {
             if (!activeTab) return;
@@ -594,6 +609,20 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
           }}
         />
       </div>
+      {closing && (
+        <CloseDialog
+          paths={tabs.filter((tab) => closing.includes(tab.path) && isDirty(tab)).map((tab) => tab.path)}
+          onSave={async () => {
+            for (const tab of tabs) if (closing.includes(tab.path) && isDirty(tab)) await saveTab(tab);
+            void fileList.refresh();
+          }}
+          onLeave={() => {
+            closeNow(closing);
+            setClosing(null);
+          }}
+          onCancel={() => setClosing(null)}
+        />
+      )}
       {dialog && (
         <FileDialogs
           key={JSON.stringify(dialog)}

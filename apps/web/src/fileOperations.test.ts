@@ -59,6 +59,8 @@ let sent: WorkspaceFileOperation[];
 let undone: unknown[];
 let respond: (operation: WorkspaceFileOperation) => WorkspaceFileOperationResponse;
 let working: boolean;
+let saved: string[];
+let saveFails: boolean;
 
 beforeEach(() => {
   installDialog();
@@ -66,6 +68,8 @@ beforeEach(() => {
   sent = [];
   undone = [];
   working = false;
+  saved = [];
+  saveFails = false;
   respond = () => answer({});
   localStorage.clear();
   const content = (path: string) => ({ targetId: 'main', path, content: path, binary: false, sizeBytes: 10 });
@@ -85,6 +89,12 @@ beforeEach(() => {
           () => content(path),
         ]),
       ),
+      'PUT /api/projects/p1/files/content': (body) => {
+        const { path, content } = body as { path: string; content: string };
+        if (saveFails) throw new Error('The disk is full');
+        saved.push(`${path}: ${content}`);
+        return { targetId: 'main', path, content, binary: false, sizeBytes: content.length };
+      },
       'POST /api/projects/p1/files/operations': (body) => {
         const { operation } = body as { operation: WorkspaceFileOperation };
         sent.push(operation);
@@ -343,5 +353,75 @@ describe('unsaved edits', () => {
     await open();
     await waitFor(() => expect(editor().value).toBe('a.md'));
     expect(queryButton('Discard')).toBeNull();
+  });
+});
+
+describe('closing files', () => {
+  const tabs = () => [...document.querySelectorAll('.code-stage-tab-name')].map((n) => n.textContent?.trim());
+  const editor = () => document.querySelector('textarea');
+  const question = () => document.querySelector<HTMLElement>('#close-dialog');
+  const openAll = async () => {
+    await open();
+    for (const path of ['a.md', 'b.md', 'c.md']) {
+      await click(row(path));
+      await waitFor(() => expect(editor()?.value).toBe(path));
+    }
+  };
+  const close = async (what: string) => {
+    await click(labelled('Close files'));
+    await click(
+      [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.trim() === what)!,
+    );
+  };
+
+  it('closes the others or all, and nothing opens by itself afterwards', async () => {
+    await openAll();
+    await click(row('b.md'));
+    await close('Close others');
+    expect(tabs()).toEqual(['b.md']);
+    // One file has its own button.
+    expect(labelled('Close files')).toBeNull();
+    await click(row('a.md'));
+    await waitFor(() => expect(tabs()).toEqual(['b.md', 'a.md']));
+    await close('Close all');
+    await act(async () => void (await new Promise((done) => setTimeout(done, 20))));
+    expect(tabs()).toEqual([]);
+    expect(question()).toBeNull();
+  });
+
+  it('asks about unsaved changes, and saves them before it closes', async () => {
+    await openAll();
+    await typeInto(editor()!, 'edited');
+    await close('Close all');
+    expect(question()?.textContent).toContain('Save changes to c.md?');
+    await click(getButton('Cancel'));
+    expect(tabs()).toHaveLength(3);
+
+    await close('Close all');
+    saveFails = true;
+    await click(getButton('Save and close'));
+    await waitFor(() => expect(question()?.textContent).toContain('The disk is full'));
+    expect(tabs()).toHaveLength(3);
+    saveFails = false;
+    await click(getButton('Save and close'));
+    await waitFor(() => expect(tabs()).toEqual([]));
+    expect(saved).toEqual(['c.md: edited']);
+  });
+
+  it('asks for a single file too, and leaves the changes behind when told so', async () => {
+    await openAll();
+    await typeInto(editor()!, 'edited');
+    await click(labelled('Close c.md'));
+    expect(tabs()).toHaveLength(3);
+    await click(getButton('Close without saving'));
+    expect(tabs()).toEqual(['a.md', 'b.md']);
+    expect(saved).toEqual([]);
+    await click(row('c.md'));
+    await waitFor(() => expect(editor()?.value).toBe('c.md'));
+  });
+
+  it('shows the size of small files', async () => {
+    await open();
+    expect(row('a.md').querySelector('.code-tree-row-size')?.textContent).toBe('10 B');
   });
 });
