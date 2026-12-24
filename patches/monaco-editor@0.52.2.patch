@@ -1,0 +1,25 @@
+diff --git a/esm/vs/editor/browser/widget/diffEditor/diffProviderFactoryService.js b/esm/vs/editor/browser/widget/diffEditor/diffProviderFactoryService.js
+index ed54a358226406a60a407324d501f9d8c327d9ca..4bbf298089134cf7daf213853eccf1c30029cb3d 100644
+--- a/esm/vs/editor/browser/widget/diffEditor/diffProviderFactoryService.js
++++ b/esm/vs/editor/browser/widget/diffEditor/diffProviderFactoryService.js
+@@ -62,6 +62,20 @@ let WorkerBasedDocumentDiffProvider = class WorkerBasedDocumentDiffProvider {
+                 moves: [],
+             };
+         }
++        // Emberline: a file that is new or gone has all its lines added or removed. The one empty line
++        // Monaco sees in the missing version is the end of the other, not a line that changed.
++        const isEmpty = (model) => model.getLineCount() === 1 && model.getLineMaxColumn(1) === 1;
++        const endsWithNewline = (model) => model.getLineCount() > 1 && model.getLineMaxColumn(model.getLineCount()) === 1;
++        if ((isEmpty(original) && endsWithNewline(modified)) || (isEmpty(modified) && endsWithNewline(original))) {
++            return {
++                changes: [
++                    new DetailedLineRangeMapping(new LineRange(1, original.getLineCount()), new LineRange(1, modified.getLineCount()), undefined)
++                ],
++                identical: false,
++                quitEarly: false,
++                moves: [],
++            };
++        }
+         // This significantly speeds up the case when the original file is empty
+         if (original.getLineCount() === 1 && original.getLineMaxColumn(1) === 1) {
+             if (modified.getLineCount() === 1 && modified.getLineMaxColumn(1) === 1) {
