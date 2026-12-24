@@ -81,6 +81,17 @@
   font-weight: 650;
 }
 
+/* The first title and its card start on one line with those of Usage. */
+@media (min-width: 1180px) {
+  .home-main > .home-group:first-child > h2 {
+    line-height: 24px;
+  }
+}
+
+.home-quiet + .home-away {
+  margin-top: 12px;
+}
+
 .home-away {
   display: flex;
   flex-wrap: wrap;
@@ -94,7 +105,7 @@
   box-shadow: var(--shadow-sm);
 }
 
-.home-away h2 {
+.home-away h3 {
   margin: 0 0 4px;
   font-size: var(--text-md);
   font-weight: 650;

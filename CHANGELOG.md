@@ -20,6 +20,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - A new look for the whole app: the page is a sheet beside the sidebar, and the title, the views and the actions share one bar that stays in place.
 - Ideas have one **Add to plan** button. Its arrow has **Add to plan and board** and **Start now**, and it remembers which of the first two you used last.
 - **Home** has two columns on a wide screen: the runs, open ones first and finished ones under them, and Usage on the right.
+- On **Home**, the title **Notifications** stands over what happened while you were away and the line that nothing needs you.
 - Every dropdown opens as a list in the page, right at its field, on phones too, where the system's popup opened before. Typing the first letters finds an entry, and a group's projects stand under it.
 - A run that was stopped, failed or closed without a merge says so. Only merged work is **Done** with a check mark.
 - The content of a page starts at the edge of its title instead of in the middle of a wide screen.

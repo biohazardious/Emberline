@@ -163,6 +163,9 @@ describe('Home: what needs you', () => {
     await typeInto(box()!, 'Use the');
     await view.rerender(page([testRun('b')]));
     expect(textOf()).toContain('Nothing needs you right now.');
+    expect(document.querySelector('.home-quiet')?.closest('section')?.querySelector('h2')?.textContent).toBe(
+      'Notifications',
+    );
     await view.rerender(page([asks('a')]));
     expect(box()!.value).toBe('Use the');
   });
