@@ -75,7 +75,7 @@ export function AwaySummary({
   return (
     <section className="home-away" aria-labelledby="home-away">
       <div>
-        <h2 id="home-away">{t('While you were away')}</h2>
+        <h3 id="home-away">{t('While you were away')}</h3>
         <ul>
           {AWAY_OUTCOMES.map((outcome) => {
             const n = outcomes.filter((o) => o === outcome).length;

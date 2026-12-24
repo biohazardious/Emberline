@@ -38,6 +38,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - The sidebar stays folded when you fold it.
 - **Git** shows the commits and the open commit in turn on a window up to 1080 pixels wide, where the two had too little room side by side.
 - **Home** has two columns on a wide screen: the runs, open ones first and finished ones under them, and Usage on the right.
+- On **Home**, the title **Notifications** stands over what happened while you were away and the line that nothing needs you.
 - Every dropdown opens as a list in the page, right at its field, on phones too, where the system's popup opened before. Typing the first letters finds an entry, and a group's projects stand under it.
 - A run that was stopped, failed or closed without a merge says so. Only merged work is **Done** with a check mark.
 - The content of a page starts at the edge of its title instead of in the middle of a wide screen.

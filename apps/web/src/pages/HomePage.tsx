@@ -158,6 +158,8 @@ export function HomePage({
   const open = groups.filter((g) => (running ? g.kind === 'waiting' : g.kind !== 'done'));
   const done = running ? undefined : groups.find((g) => g.kind === 'done');
 
+  const quiet = !running && !only && asking.length === 0;
+
   return (
     <div className="home">
       <PageHeader
@@ -218,9 +220,8 @@ export function HomePage({
             <FirstSteps hasProject={projects.length > 0} onNewProject={onNewProject} onNewTask={onNewTask} />
           ) : (
             runs &&
-            !only &&
-            (running ? live : asking).length === 0 &&
-            (running ? (
+            running &&
+            live.length === 0 && (
               <EmptyState
                 icon={Activity}
                 title={t('No agent is running right now.')}
@@ -232,18 +233,29 @@ export function HomePage({
               >
                 {t('Start a task and watch its agent work here.')}
               </EmptyState>
-            ) : (
-              <p className="home-quiet ui-card">
-                <span className="home-quiet-mark" aria-hidden>
-                  <Check className="icon" />
-                </span>
-                {t('Nothing needs you right now.')}
-              </p>
-            ))
+            )
           )}
 
-          {report && (
-            <AwaySummary {...report} now={now} only={only} onOnly={(on) => setOnlyParam(on ? '1' : null)} />
+          {(report || (quiet && (runs?.length ?? 0) > 0)) && (
+            <section className="home-group home-notifications" aria-labelledby="home-notifications">
+              <h2 id="home-notifications">{t('Notifications')}</h2>
+              {quiet && (
+                <p className="home-quiet ui-card">
+                  <span className="home-quiet-mark" aria-hidden>
+                    <Check className="icon" />
+                  </span>
+                  {t('Nothing needs you right now.')}
+                </p>
+              )}
+              {report && (
+                <AwaySummary
+                  {...report}
+                  now={now}
+                  only={only}
+                  onOnly={(on) => setOnlyParam(on ? '1' : null)}
+                />
+              )}
+            </section>
           )}
 
           {running && live.length > 0 && (
