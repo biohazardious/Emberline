@@ -213,6 +213,16 @@ describe('ChangesView: switching files keeps one Monaco diff editor', () => {
   });
 });
 
+describe('ChangesView: a new file', () => {
+  it('ends in the empty line that its missing version is, so that line does not count as changed', async () => {
+    await openReview();
+    held.set('b.ts', deferred<RunFileDiff>());
+    await press('j');
+    await act(async () => held.get('b.ts')!.resolve({ ...fileDiff('b.ts'), original: '' }));
+    await waitFor(() => expect(fake.shownText()).toBe('new b.ts\n'));
+  });
+});
+
 describe('ChangesView: a late diff for a file already left', () => {
   it('A → B (slow) → back to A: B arriving afterwards does not replace A', async () => {
     await openReview();

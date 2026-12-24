@@ -39,11 +39,20 @@ interface Props {
   hint?: ReactNode;
 }
 
+/**
+ * A file that is new or gone always ends in a newline here, whose empty last line is the one line both
+ * versions have. Without it Monaco marks an empty line as removed above a new file, or as added.
+ */
+function endedAlike(before: string, after: string): [string, string] {
+  const end = (text: string) => (text === '' || text.endsWith('\n') ? text : `${text}\n`);
+  return before === '' || after === '' ? [end(before), end(after)] : [before, after];
+}
+
 export function MonacoDiff({
   filePath,
   language,
-  original,
-  modified,
+  original: before,
+  modified: after,
   patch,
   renderSideBySide,
   comments,
@@ -55,6 +64,7 @@ export function MonacoDiff({
   hidden = false,
   hint,
 }: Props) {
+  const [original, modified] = endedAlike(before, after);
   const containerRef = useRef<HTMLDivElement>(null);
   const diffEditorRef = useRef<Monaco.editor.IStandaloneDiffEditor | null>(null);
   const poolRef = useRef<LazyMonacoModelPool<Monaco.editor.ITextModel> | null>(null);
