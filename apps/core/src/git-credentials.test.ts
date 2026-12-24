@@ -44,6 +44,16 @@ describe('which URLs get an account credential (prefix confusion)', () => {
   });
 });
 
+it('reads paths in any case for Azure DevOps only', () => {
+  const server = 'https://tfs.example.com/tfs/Main';
+  const url = new URL('https://tfs.example.com/TFS/main/Shop/_git/app');
+  const credential = { serverUrl: server, username: 'u', token: 'T' };
+  expect(authorizationFor(url, credential)).toBeNull();
+  expect(authorizationFor(url, { ...credential, anyCase: true })).not.toBeNull();
+  const other = new URL('https://tfs.example.com/tfs/main-other/_git/app');
+  expect(authorizationFor(other, { ...credential, anyCase: true })).toBeNull();
+});
+
 describe('redirectTarget', () => {
   const c: GitHttpCredential = { serverUrl: 'https://git.example.com/gitea', username: 'u', token: 'T' };
   const from = new URL('https://git.example.com/gitea/al/b.git/info/refs?service=git-upload-pack');

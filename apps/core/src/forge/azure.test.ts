@@ -109,7 +109,7 @@ describe('an Azure DevOps account', () => {
     expect(res.statusCode).toBe(201);
     expect(res.json()).toMatchObject({ provider: 'azure', serverUrl: SERVER, username: 'dana@example.com' });
     expect(calls).toMatchObject([{ path: '/_apis/connectionData', authorization: BASIC }]);
-    const credential = { serverUrl: SERVER, username: 'emberline', token: TOKEN };
+    const credential = { serverUrl: SERVER, username: 'emberline', token: TOKEN, anyCase: true };
     expect(gitCredentialForRemote(t.db, `${SERVER}/My%20Shop/_git/api`, {})).toEqual(credential);
     // The server takes its paths in any case.
     const other = 'https://tfs.example.com/tfs/defaultcollection/Shop/_git/api';
