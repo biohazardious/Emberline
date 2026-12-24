@@ -424,6 +424,67 @@ describe('GET /api/projects/:id/detect', () => {
     expect(detected.commands.test).toBe('.venv/bin/python -m pytest || [ $? -eq 5 ]');
   });
 
+  it('a .NET project, by its project files', async () => {
+    fixture('desk', {
+      'OrderDesk.slnx': '<Solution><Project Path="Desk/Desk.csproj" /></Solution>\n',
+      'Desk/Desk.csproj':
+        '<Project Sdk="Microsoft.NET.Sdk.Web"><ItemGroup><PackageReference Include="Npgsql" Version="9.0.0" /></ItemGroup></Project>\n',
+      'Desk.Tests/Desk.Tests.csproj':
+        '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="xunit" Version="2.9.0" /></ItemGroup></Project>\n',
+      // Its web page in a folder of its own: the project stays a C# one.
+      'web/package.json': JSON.stringify({ dependencies: { react: '^19' }, devDependencies: { vite: '^7' } }),
+    });
+    const { detected } = await detect((await imported('desk')).id);
+    expect(detected.appType).toBe('fullstack');
+    expect(detected.choices).toMatchObject({
+      frontend: 'react-vite',
+      backend: 'aspnet',
+      database: { other: 'PostgreSQL' },
+      language: 'csharp-dotnet',
+      testing: { other: 'xUnit' },
+    });
+  });
+
+  it('a Spring Boot project, by its Maven file', async () => {
+    fixture('catalog', {
+      'pom.xml':
+        '<project><parent><groupId>org.springframework.boot</groupId></parent><dependencies><dependency><groupId>org.postgresql</groupId></dependency><dependency><artifactId>spring-boot-starter-test</artifactId></dependency></dependencies></project>\n',
+    });
+    const { detected } = await detect((await imported('catalog')).id);
+    expect(detected.appType).toBe('api_service');
+    expect(detected.choices).toMatchObject({
+      backend: 'spring-boot',
+      database: { other: 'PostgreSQL' },
+      language: 'java-kotlin',
+      testing: { other: 'JUnit' },
+    });
+  });
+
+  it('a project of several packages, by what those packages use', async () => {
+    fixture('mono', {
+      'package.json': JSON.stringify({ private: true, devDependencies: { vitest: '^3', typescript: '^5' } }),
+      'pnpm-workspace.yaml': 'packages:\n  - apps/*\n',
+      'apps/web/package.json': JSON.stringify({
+        dependencies: { react: '^19', tailwindcss: '^4' },
+        devDependencies: { vite: '^7' },
+      }),
+      'apps/core/package.json': JSON.stringify({ dependencies: { fastify: '^5', 'drizzle-orm': '^1' } }),
+      // What the documentation is made with is not the project's stack.
+      'docs/package.json': JSON.stringify({ dependencies: { next: '^16' } }),
+      'apps/broken/package.json': '{ nonsense',
+    });
+    const { detected } = await detect((await imported('mono')).id);
+    expect(detected.appType).toBe('fullstack');
+    expect(detected.choices).toMatchObject({
+      frontend: 'react-vite',
+      backend: 'fastify',
+      database: 'sqlite-drizzle',
+      auth: 'agent',
+      language: 'typescript-node',
+      styling: 'tailwind',
+    });
+  });
+
   it('file names in a detected command are shell-quoted: a crafted name never runs', async () => {
     const dir = fixture('scripts', {
       '$(touch PWNED).sh': 'echo hi\n',

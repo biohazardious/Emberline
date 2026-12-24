@@ -19,6 +19,7 @@ import {
   buildAdoptBody,
   buildPreviewBody,
   choiceLabel,
+  stackLine,
   isImport,
   type StepId,
   type WizardAction,
@@ -105,11 +106,7 @@ export function StepSummary({
   const preset = state.presetId ? getPreset(state.presetId) : undefined;
   const data = preview.preview;
 
-  const primaryStack = STACK_DIMENSIONS.filter((d) => !d.advanced)
-    .map((d) => choiceLabel(d.id, state.choices[d.id]))
-    .filter((v) => ![t('None'), t('Let the agent decide'), t('Not set')].includes(v))
-    .slice(0, 4);
-  const stackSummary = primaryStack.length > 0 ? primaryStack.join(', ') : t('Agent decides stack');
+  const stackSummary = stackLine(state.choices, imported);
 
   const overrideCount = PROJECT_GATE_KEYS.filter((k) => state.gates[k] !== undefined).length;
   const gateSummary =

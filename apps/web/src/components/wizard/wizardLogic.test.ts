@@ -33,6 +33,7 @@ import {
   type WizardState,
   wizardReducer,
   worktreeYmlImportNote,
+  stackLine,
 } from './wizardLogic';
 
 const run = (actions: WizardAction[], from: WizardState = initialWizardState()) =>
@@ -1057,5 +1058,23 @@ describe('the import step while its own key is awaited (Ruling 23)', () => {
     expect(importWaitHint(s, true)).toBe('Add the key to the repository, then select Clone now.');
     expect(importWaitHint(s, false)).toBeNull();
     expect(importWaitHint({ ...s, step: 'stack' }, true)).toBeNull();
+  });
+});
+
+describe('stackLine', () => {
+  const found = {
+    frontend: 'agent',
+    deploy: 'docker-compose',
+    language: 'typescript-node',
+    testing: { other: 'Vitest' },
+  } as const;
+
+  it('names all an import found, its language first', () => {
+    expect(stackLine(found, true)).toMatch(/^TypeScript.*, Docker Compose.*, Vitest$/);
+  });
+
+  it('names only the main choices of a new project', () => {
+    expect(stackLine(found, false)).toMatch(/^Docker Compose[^,]*$/);
+    expect(stackLine({ frontend: 'agent' }, true)).toBe('Agent decides stack');
   });
 });

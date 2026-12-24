@@ -134,7 +134,8 @@ export function worktreeBanner(s: WorktreeConfigStatusResponse | undefined): Wor
   const truncated = s.diff.endsWith(DIFF_TRUNCATED);
   return {
     kind: 'changed',
-    title: t('worktree.yml changed — review'),
+    // Never approved (right after an import): nothing changed, its commands only wait for a yes.
+    title: s.approved ? t('worktree.yml changed — review') : t('worktree.yml is not approved yet — review'),
     canApprove,
     approveBody: canApprove && s.head ? { sha256: s.head.sha256 } : null,
     errors: s.errors,

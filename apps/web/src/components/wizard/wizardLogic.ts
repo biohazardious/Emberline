@@ -21,6 +21,7 @@ import {
   type SshKeyChoice,
   type SshKeyResponse,
   STACK_DIMENSION_IDS,
+  STACK_DIMENSIONS,
   StackChoice,
   type StackDimensionId,
   VERSION_POLICIES,
@@ -403,6 +404,26 @@ export function choiceHint(dimension: StackDimensionId, choice: StackChoice | un
   if (choice === 'none') return t("This project won't have one.");
   if (typeof choice !== 'string') return t('Your own choice: the agent sets it up as you describe it.');
   return t(findOption(dimension, choice)?.bestFor ?? '');
+}
+
+/**
+ * The summary's line of technologies. An import names all that was found, its language first; a new
+ * project the main ones the person chose.
+ */
+export function stackLine(choices: ProjectChoices, imported: boolean): string {
+  const unsaid = [t('None'), t('Let the agent decide'), t('Not set')];
+  const dimensions = imported
+    ? [...STACK_DIMENSIONS].sort((a, b) => Number(b.id === 'language') - Number(a.id === 'language'))
+    : STACK_DIMENSIONS.filter((d) => !d.advanced);
+  const named = dimensions
+    .map((d) => {
+      const choice = choices[d.id];
+      return imported && choice && typeof choice !== 'string'
+        ? choice.other.trim()
+        : choiceLabel(d.id, choice);
+    })
+    .filter((label) => label && !unsaid.includes(label));
+  return named.length > 0 ? named.slice(0, imported ? 8 : 4).join(', ') : t('Agent decides stack');
 }
 
 /** The label of a choice for the summary. */

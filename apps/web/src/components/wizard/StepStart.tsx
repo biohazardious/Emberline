@@ -169,7 +169,7 @@ export function StepRepo({
           inputMode="url"
           autoComplete="off"
           spellCheck={false}
-          placeholder="https://github.com/owner/repo.git or git@github.com:owner/repo.git"
+          placeholder={t('https://github.com/owner/repo.git or git@github.com:owner/repo.git')}
           value={state.repoUrl}
           aria-invalid={url ? true : undefined}
           aria-describedby="wizard-repo-url-hint"

@@ -2990,6 +2990,9 @@ const tr: Catalog = {
   'worktree.yml was removed — approve removal': 'worktree.yml kaldırılmış — kaldırmayı onaylayın',
   "worktree.yml in the repository can't be used — runs keep the approved version":
     'depodaki worktree.yml kullanılamıyor — çalıştırmalar onaylı sürümde kalıyor',
+  'worktree.yml is not approved yet — review': 'worktree.yml henüz onaylanmadı — gözden geçirin',
+  'https://github.com/owner/repo.git or git@github.com:owner/repo.git':
+    'https://github.com/owner/repo.git ya da git@github.com:owner/repo.git',
   'worktree.yml changed — review': 'worktree.yml değişti — gözden geçirin',
   'Save and approve': 'Kaydet ve onayla',
   'Saving commits the file to main and approves it. Runs use it from their next start.':

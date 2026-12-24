@@ -41,10 +41,22 @@ describe('worktreeBanner', () => {
 
   it('asks for a review of a changed file and approves HEAD by its sha256', () => {
     const b = worktreeBanner(
-      status({ changed: true, head: { content: 'x', sha256: 'a'.repeat(64) }, diff: '+x' }),
+      status({
+        approved: { content: 'y', sha256: 'c'.repeat(64), approvedAt: '', approvedBy: 'person' },
+        changed: true,
+        head: { content: 'x', sha256: 'a'.repeat(64) },
+        diff: '+x',
+      }),
     );
     expect(b).toMatchObject({ kind: 'changed', title: 'worktree.yml changed — review', canApprove: true });
     expect(b?.approveBody).toEqual({ sha256: 'a'.repeat(64) });
+  });
+
+  it('says a file nobody approved yet waits for a yes, not that it changed', () => {
+    const b = worktreeBanner(
+      status({ changed: true, head: { content: 'x', sha256: 'a'.repeat(64) }, diff: '+x' }),
+    );
+    expect(b).toMatchObject({ title: 'worktree.yml is not approved yet — review', canApprove: true });
   });
 
   it('disables Approve while the schema reports errors', () => {

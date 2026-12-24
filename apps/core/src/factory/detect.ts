@@ -9,7 +9,7 @@
  * `planGateSteps`, `detectPreviewCommand`) only run when the manifests they read are plain files.
  */
 import { createHash } from 'node:crypto';
-import { lstat } from 'node:fs/promises';
+import { lstat, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import {
   ADOPT_FILE_PATHS,
@@ -213,8 +213,52 @@ export async function readHeadWorktreeYml(
   return yml ? { kind: 'present', yml } : { kind: 'absent' };
 }
 
+/** Folders whose manifests say nothing about the project's own stack. */
+const SIDE_FOLDERS =
+  /^(?:\..*|node_modules|vendor|dist|build|out|bin|obj|target|docs?|website|examples?|samples?|fixtures|testdata|e2e|templates?)$/i;
+const NESTED_MANIFEST = /^(?:package\.json|pom\.xml|build\.gradle(?:\.kts)?|.+\.csproj)$/i;
+const NESTED_LIMITS = { depth: 2, dirs: 200, files: 40 };
+
+/**
+ * The manifests of the project's own packages and modules, its root's included, as paths from the
+ * root: two folders down at most, nearest first. Links are not followed.
+ */
+async function projectManifests(dir: string): Promise<string[]> {
+  const found: string[] = [];
+  let level = [''];
+  let seen = 0;
+  for (let depth = 0; depth <= NESTED_LIMITS.depth && level.length > 0; depth++) {
+    const next: string[] = [];
+    for (const at of level) {
+      if (++seen > NESTED_LIMITS.dirs) return found;
+      const entries = await readdir(path.join(dir, at), { withFileTypes: true }).catch(() => []);
+      for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+        const rel = path.posix.join(at, entry.name);
+        if (entry.isDirectory() && !SIDE_FOLDERS.test(entry.name)) next.push(rel);
+        else if (entry.isFile() && NESTED_MANIFEST.test(entry.name)) found.push(rel);
+        if (found.length >= NESTED_LIMITS.files) return found;
+      }
+    }
+    level = next;
+  }
+  return found;
+}
+
+/** Dependency names of a package.json; none when it is not valid. */
+function packageDeps(text: string): string[] {
+  try {
+    const pkg = JSON.parse(text) as Record<string, unknown> | null;
+    return ['dependencies', 'devDependencies', 'peerDependencies'].flatMap((key) => {
+      const block = pkg?.[key];
+      return block && typeof block === 'object' ? Object.keys(block) : [];
+    });
+  } catch {
+    return [];
+  }
+}
+
 interface Signals {
-  /** Dependency names from package.json (empty when there is none or it is unsafe). */
+  /** Dependency names from the project's package.json files (none from one that is unsafe). */
   deps: Set<string>;
   hasPackageJson: boolean;
   /** `inspectWorkspaceProject` layers (empty when the manifests were not safe to read). */
@@ -223,12 +267,45 @@ interface Signals {
   py: Set<string>;
   hasPython: boolean;
   cargo: string;
+  /** The text of all C# project files, and of all Maven and Gradle build files. */
+  dotnet: string;
+  jvm: string;
   has: (rel: string) => boolean;
 }
 
 const anyDep = (s: Signals, ...names: string[]) => names.some((n) => s.deps.has(n));
 const GAME_LIBS = ['phaser', 'pixi.js', 'three', '@babylonjs/core', 'kaplay'];
 const NATIVE_LIBS = ['electron', 'expo', 'react-native', '@capacitor/core', '@tauri-apps/api'];
+
+/** The database whose driver the project names, by its own name; undefined when there is none or several. */
+function databaseByDriver(s: Signals): string | undefined {
+  const text = `${s.dotnet}\n${s.jvm}`;
+  const found = [
+    anyDep(s, 'pg', 'postgres') || /\bnpgsql\b|org\.postgresql/i.test(text) ? 'PostgreSQL' : null,
+    /Microsoft\.Data\.SqlClient|EntityFrameworkCore\.SqlServer|com\.microsoft\.sqlserver/i.test(text)
+      ? 'SQL Server'
+      : null,
+    /Oracle\.ManagedDataAccess|Oracle\.EntityFrameworkCore|com\.oracle\.database/i.test(text)
+      ? 'Oracle'
+      : null,
+    /MySqlConnector|MySql\.Data|com\.mysql/i.test(text) ? 'MySQL' : null,
+    anyDep(s, 'better-sqlite3', 'sqlite3') ||
+    /Microsoft\.Data\.Sqlite|EntityFrameworkCore\.Sqlite|sqlite-jdbc/i.test(text)
+      ? 'SQLite'
+      : null,
+  ].filter((name) => name !== null);
+  return found.length === 1 ? found[0] : undefined;
+}
+
+/** The .NET or Java test library the project names. */
+function testsByLibrary(s: Signals): string | undefined {
+  if (/"xunit/i.test(s.dotnet)) return 'xUnit';
+  if (/"NUnit/i.test(s.dotnet)) return 'NUnit';
+  if (/"MSTest/i.test(s.dotnet)) return 'MSTest';
+  return /org\.junit|spring-boot-starter-[\w-]*test|spring-boot-starter-test/.test(s.jvm)
+    ? 'JUnit'
+    : undefined;
+}
 
 /** Best-effort option ids per dimension; anything not listed is left to the agent. */
 function detectStack(s: Signals): Partial<Record<StackDimensionId, string>> {
@@ -300,7 +377,11 @@ function detectStack(s: Signals): Partial<Record<StackDimensionId, string>> {
                           ? 'rust-axum'
                           : s.has('platformio.ini')
                             ? 'platformio-arduino'
-                            : undefined;
+                            : /Sdk\s*=\s*"Microsoft\.NET\.Sdk\.Web"/i.test(s.dotnet)
+                              ? 'aspnet'
+                              : /org\.springframework\.boot/.test(s.jvm)
+                                ? 'spring-boot'
+                                : undefined;
 
   out.database =
     anyDep(s, 'drizzle-orm') && anyDep(s, 'pg', 'postgres', '@neondatabase/serverless')
@@ -317,7 +398,7 @@ function detectStack(s: Signals): Partial<Record<StackDimensionId, string>> {
                 ? 'redis'
                 : s.py.has('sqlalchemy')
                   ? 'postgres-sqlalchemy'
-                  : undefined;
+                  : databaseByDriver(s);
 
   out.auth = anyDep(s, '@clerk/nextjs', '@clerk/clerk-react', '@clerk/express')
     ? 'clerk'
@@ -340,25 +421,31 @@ function detectStack(s: Signals): Partial<Record<StackDimensionId, string>> {
           ? 'docker-compose'
           : undefined;
 
-  out.language = s.hasPackageJson
-    ? s.hasPython
-      ? 'typescript-python'
-      : anyDep(s, 'typescript') || s.has('tsconfig.json')
-        ? 'typescript-node'
-        : 'javascript'
-    : s.hasPython
-      ? 'python'
-      : s.has('go.mod')
-        ? 'go'
-        : s.has('Cargo.toml')
-          ? 'rust'
-          : s.has('pubspec.yaml')
-            ? 'dart'
-            : s.has('platformio.ini') || s.has('CMakeLists.txt') || s.has('Makefile')
-              ? 'c-cpp'
-              : staticOnly
-                ? 'javascript'
-                : undefined;
+  // A web page in a folder of its own does not make a .NET or Java project a TypeScript one.
+  out.language =
+    s.dotnet && !s.has('package.json')
+      ? 'csharp-dotnet'
+      : s.jvm && !s.has('package.json') && !s.has('pubspec.yaml')
+        ? 'java-kotlin'
+        : s.hasPackageJson
+          ? s.hasPython
+            ? 'typescript-python'
+            : anyDep(s, 'typescript') || s.has('tsconfig.json')
+              ? 'typescript-node'
+              : 'javascript'
+          : s.hasPython
+            ? 'python'
+            : s.has('go.mod')
+              ? 'go'
+              : s.has('Cargo.toml')
+                ? 'rust'
+                : s.has('pubspec.yaml')
+                  ? 'dart'
+                  : s.has('platformio.ini') || s.has('CMakeLists.txt') || s.has('Makefile')
+                    ? 'c-cpp'
+                    : staticOnly
+                      ? 'javascript'
+                      : undefined;
 
   out.styling = anyDep(s, 'tailwindcss')
     ? 'tailwind'
@@ -385,7 +472,7 @@ function detectStack(s: Signals): Partial<Record<StackDimensionId, string>> {
                   ? 'go-test'
                   : s.has('Cargo.toml')
                     ? 'cargo-test'
-                    : undefined;
+                    : testsByLibrary(s);
   return out;
 }
 
@@ -441,7 +528,7 @@ function toChoices(
         ? option.types.includes(appType)
           ? id
           : { other: option.label }
-        : { other: id[0]!.toUpperCase() + id.slice(1) };
+        : { other: id === id.toLowerCase() ? id[0]!.toUpperCase() + id.slice(1) : id };
     }
     choices[dim] = choice;
   }
@@ -534,20 +621,20 @@ export async function inspectImportedProject(
   const manifestsSafe = manifestReads.every((r) => r.kind !== 'unsafe');
   const pkgRead = manifestReads[0]!;
 
-  const deps = new Set<string>();
-  if (pkgRead.kind === 'ok') {
-    try {
-      const pkg = JSON.parse(pkgRead.text) as {
-        dependencies?: object;
-        devDependencies?: object;
-        peerDependencies?: object;
-      };
-      for (const block of [pkg.dependencies, pkg.devDependencies, pkg.peerDependencies]) {
-        if (block && typeof block === 'object') for (const name of Object.keys(block)) deps.add(name);
-      }
-    } catch {
-      // invalid package.json: no dependency signals
-    }
+  const deps = new Set<string>(pkgRead.kind === 'ok' ? packageDeps(pkgRead.text) : []);
+  // A project of several packages names its stack in theirs; .NET and Java name it in their modules.
+  let hasPackages = has('package.json');
+  let dotnet = '';
+  let jvm = '';
+  for (const rel of await projectManifests(dir)) {
+    if (rel === 'package.json') continue;
+    const manifest = await read(rel, MAX_MANIFEST_BYTES);
+    if (manifest.kind !== 'ok') continue;
+    if (rel.endsWith('package.json')) {
+      hasPackages = true;
+      for (const name of packageDeps(manifest.text)) deps.add(name);
+    } else if (/\.csproj$/i.test(rel)) dotnet += `${manifest.text}\n`;
+    else jvm += `${manifest.text}\n`;
   }
 
   const py = new Set<string>();
@@ -568,10 +655,12 @@ export async function inspectImportedProject(
 
   const signals: Signals = {
     deps,
-    hasPackageJson: has('package.json'),
+    hasPackageJson: hasPackages,
     py,
     hasPython,
     cargo: cargoRead.kind === 'ok' ? cargoRead.text : '',
+    dotnet,
+    jvm,
     has,
     layers: inspection?.detectedLayers ?? [],
   };
