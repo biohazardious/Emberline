@@ -201,31 +201,162 @@
   font-weight: 600;
 }
 
-.code-tree-row-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
-}
-
 .code-tree-row-size {
   font-size: var(--text-xs);
   margin-right: 2px;
 }
 
-.code-tree-row-icon-btn {
-  min-height: 24px;
-  padding: 0 5px;
-  font-size: var(--text-xs);
-  text-decoration: none;
+.code-tree-row-menu {
+  flex: none;
+}
+
+.code-tree-row-menu .ui-more-trigger {
+  width: 28px;
+  height: 24px;
 }
 
 /* With a mouse, what can be done with a file shows on the row it points at. */
 @media (hover: hover) and (min-width: 821px) {
-  .code-tree-row:not(:hover, :focus-within) .code-tree-row-icon-btn {
+  .code-tree-row:not(:hover, :focus-within) .code-tree-row-menu {
     opacity: 0;
   }
+}
+
+/* A long press picks a row, not its text. */
+.code-tree-row {
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.code-tree-row[data-picked],
+.code-tree-row[data-picked]:hover {
+  background: color-mix(in srgb, var(--ember-1) 12%, transparent);
+}
+
+.code-tree-check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--bg);
+  color: var(--on-accent);
+}
+
+.code-tree-check[data-off] {
+  visibility: hidden;
+}
+
+.code-tree-row[data-picked] .code-tree-check {
+  border-color: var(--ember-1);
+  background: var(--ember-1);
+}
+
+.code-tree-check .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.code-tree-chevron {
+  width: 24px;
+  height: 24px;
+}
+
+.code-select-bar {
+  display: grid;
+  gap: 4px;
+}
+
+.code-select-head,
+.code-select-actions,
+.code-tree-notice {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.code-select-head > span {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-xs);
+}
+
+.code-select-actions {
+  justify-content: space-between;
+}
+
+.code-select-action {
+  flex: 1;
+  justify-content: center;
+  padding-inline: 4px;
+}
+
+/* Beside the editor there is only room for the pictures; each button has its name as a label. */
+.code-select-action > span {
+  display: none;
+}
+
+.code-tree-notice {
+  padding: 6px 6px 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  font-size: var(--text-xs);
+}
+
+.code-tree-notice > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.code-file-form {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.code-file-paths {
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.code-file-warning {
+  color: var(--warn);
+}
+
+.code-file-error {
+  color: var(--bad);
+}
+
+.code-folder-list {
+  height: min(320px, 40dvh);
+  overflow-y: auto;
+  border-block: 1px solid var(--line);
+}
+
+.code-folder-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.code-folder-choice:hover {
+  background: var(--surface-2);
+}
+
+.code-folder-choice > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .code-tree-empty {
@@ -547,6 +678,36 @@
     flex-shrink: 0;
   }
 
+  /* The page scrolls, and what can be done with the picked files stays above the bottom bar. */
+  .code-select-bar,
+  .code-tree-notice {
+    position: sticky;
+    bottom: 8px;
+    z-index: 5;
+    order: 1;
+    padding: 6px 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-md);
+  }
+
+  .code-select-action {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: flex-start;
+    white-space: normal;
+    gap: 2px;
+    min-height: 48px;
+    padding: 4px 2px;
+    font-size: var(--text-xs);
+  }
+
+  .code-select-action > span {
+    display: block;
+  }
+
   /* The files and an open one take turns. */
   .code-explorer-grid[data-turn='files'] .code-stage-panel,
   .code-explorer-grid[data-turn='file'] > :not(.code-stage-panel) {
@@ -565,8 +726,27 @@
     font-size: var(--text-sm);
   }
 
-  .code-tree-row-icon-btn {
-    min-width: 40px;
+  .code-tree-row-menu .ui-more-trigger,
+  .code-tree-chevron {
+    width: 44px;
+    height: 44px;
+  }
+
+  .code-tree-header .icon-btn,
+  .code-select-head .icon-btn,
+  .code-tree-notice .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .code-tree-check {
+    width: 20px;
+    height: 20px;
+    margin-right: 6px;
+  }
+
+  .code-folder-choice {
+    min-height: 44px;
   }
 
   /* The switch has a row of its own, so that Discard, Download and Save share the next one. */

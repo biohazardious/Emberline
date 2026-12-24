@@ -1,0 +1,311 @@
+// @vitest-environment happy-dom
+import type {
+  WorkspaceFileEntry,
+  WorkspaceFileOperation,
+  WorkspaceFileOperationResponse,
+} from '@emberline/protocol';
+import { act, createElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { api } from './api';
+import type * as ApiModule from './api';
+import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, typeInto, waitFor } from './domRender';
+import { pathAfter, rangeBetween, targetFolders, topmost } from './fileSelection';
+import { CodeExplorerPage } from './pages/CodeExplorerPage';
+import { installDialog, testProject, testRun } from './testRun';
+
+vi.mock('./api', async (importOriginal) => ({
+  ...(await importOriginal<typeof ApiModule>()),
+  api: vi.fn(),
+}));
+vi.mock('./components/MonacoEditor', () => ({
+  MonacoEditor: ({ value, onChange }: { value: string; onChange: (next: string) => void }) =>
+    createElement('textarea', {
+      'aria-label': 'Code editor',
+      value,
+      onChange: (e: Event) => onChange((e.target as HTMLTextAreaElement).value),
+    }),
+}));
+vi.mock('./monaco', () => ({ monacoTheme: () => 'vs' }));
+
+const entry = (path: string, kind: 'file' | 'directory' = 'file'): WorkspaceFileEntry => ({
+  path,
+  name: path.split('/').at(-1)!,
+  kind,
+  sizeBytes: 10,
+  mtime: '2026-12-01T00:00:00.000Z',
+});
+const START = [
+  entry('.emberline', 'directory'),
+  entry('.emberline/worktree.yml'),
+  entry('docs', 'directory'),
+  entry('src', 'directory'),
+  entry('src/lib', 'directory'),
+  entry('a.md'),
+  entry('b.md'),
+  entry('c.md'),
+];
+const answer = (patch: Partial<WorkspaceFileOperationResponse>): WorkspaceFileOperationResponse => ({
+  targetId: 'main',
+  changes: [],
+  conflicts: [],
+  left: [],
+  undoId: 'u1',
+  ...patch,
+});
+
+let entries: WorkspaceFileEntry[];
+let sent: WorkspaceFileOperation[];
+let undone: unknown[];
+let respond: (operation: WorkspaceFileOperation) => WorkspaceFileOperationResponse;
+let working: boolean;
+
+beforeEach(() => {
+  installDialog();
+  entries = START;
+  sent = [];
+  undone = [];
+  working = false;
+  respond = () => answer({});
+  localStorage.clear();
+  const content = (path: string) => ({ targetId: 'main', path, content: path, binary: false, sizeBytes: 10 });
+  vi.mocked(api).mockImplementation(
+    apiRoutes({
+      'GET /api/projects': () => [testProject('p1', 'Alpha')],
+      'GET /api/runs': () =>
+        working ? [testRun('r1', { worktreePath: '/workspaces/alpha', status: { kind: 'working' } })] : [],
+      'GET /api/projects/p1/files?targetId=main': () => ({
+        targetId: 'main',
+        workspacePath: '/workspaces/alpha',
+        entries,
+      }),
+      ...Object.fromEntries(
+        ['a.md', 'b.md', 'c.md', 'docs/a.md', 'docs/new.md'].map((path) => [
+          `GET /api/projects/p1/files/content?targetId=main&path=${encodeURIComponent(path)}`,
+          () => content(path),
+        ]),
+      ),
+      'POST /api/projects/p1/files/operations': (body) => {
+        const { operation } = body as { operation: WorkspaceFileOperation };
+        sent.push(operation);
+        return respond(operation);
+      },
+      'POST /api/projects/p1/files/operations/undo': (body) => {
+        undone.push(body);
+        entries = START;
+        return answer({ changes: [{ from: null, to: 'a.md' }], undoId: null });
+      },
+    }),
+  );
+});
+afterEach(async () => {
+  await cleanup();
+  vi.mocked(api).mockReset();
+});
+
+const row = (path: string) => document.querySelectorAll<HTMLElement>('.code-tree-row')[rowIndex(path)]!;
+const names = () =>
+  [...document.querySelectorAll('.code-tree-row-name')].map((n) => n.textContent?.trim() ?? '');
+const rowIndex = (name: string) => {
+  const at = names().indexOf(name);
+  if (at < 0) throw new Error(`no row ${name} in ${names().join(', ')}`);
+  return at;
+};
+const press = (el: Element, init: MouseEventInit) =>
+  act(
+    async () => void el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...init })),
+  );
+const key = (el: Element, name: string, init: KeyboardEventInit = {}) =>
+  act(
+    async () =>
+      void el.dispatchEvent(
+        new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init }),
+      ),
+  );
+const pickedNames = () =>
+  [...document.querySelectorAll('.code-tree-row[data-picked] .code-tree-row-name')].map((n) =>
+    n.textContent?.trim(),
+  );
+const labelled = (label: string) =>
+  document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+const dialog = () => document.querySelector<HTMLElement>('#file-dialog')!;
+
+async function open() {
+  await renderDom(createElement(CodeExplorerPage, { projectId: 'p1' }), { path: '/projects/p1/code' });
+  await waitFor(() => expect(names()).toContain('c.md'));
+}
+
+describe('picking files', () => {
+  it('works with Ctrl, Shift and plain presses, and Escape ends it', async () => {
+    await open();
+    await press(row('a.md'), { ctrlKey: true });
+    await press(row('c.md'), { shiftKey: true });
+    expect(pickedNames()).toEqual(['a.md', 'b.md', 'c.md']);
+    await click(row('b.md'));
+    expect(pickedNames()).toEqual(['a.md', 'c.md']);
+    // Emberline's own folder cannot be picked.
+    await click(row('.emberline'));
+    expect(pickedNames()).toEqual(['a.md', 'c.md']);
+    await click(getButton('Select all'));
+    expect(pickedNames()).toEqual(['docs', 'src', 'a.md', 'b.md', 'c.md']);
+    await key(document.body, 'Escape');
+    expect(document.querySelector('.code-select-bar')).toBeNull();
+  });
+
+  it('works by touch: resting on a row picks it, and a folder still opens', async () => {
+    await open();
+    const touch = (type: string) =>
+      act(
+        async () =>
+          void row('a.md').dispatchEvent(new PointerEvent(type, { pointerType: 'touch', bubbles: true })),
+      );
+    await touch('pointerdown');
+    await waitFor(() => expect(pickedNames()).toEqual(['a.md']));
+    await touch('pointerup');
+    // The click that may follow is part of the same press, also on the bar that came up under the finger.
+    await click(labelled('Delete'));
+    expect(dialog()).toBeNull();
+    expect(pickedNames()).toEqual(['a.md']);
+    await click(labelled('Open src'));
+    expect(names()).toContain('lib');
+    expect(pickedNames()).toEqual(['a.md']);
+  });
+
+  it('works with the keyboard alone', async () => {
+    await open();
+    const name = (path: string) => row(path).querySelector('.code-tree-row-name')!;
+    await key(name('a.md'), 'ArrowDown', { shiftKey: true });
+    expect(document.activeElement).toBe(name('b.md'));
+    expect(pickedNames()).toEqual(['a.md', 'b.md']);
+    await key(name('b.md'), ' ');
+    expect(pickedNames()).toEqual(['a.md']);
+    await key(name('b.md'), 'F2');
+    expect(dialog().textContent).toContain('Rename a.md');
+  });
+});
+
+describe('file operations', () => {
+  it('deletes the picked files after a question, closes them, and Undo brings them back', async () => {
+    working = true;
+    respond = () => {
+      entries = START.filter((e) => e.path !== 'a.md' && e.path !== 'b.md');
+      return answer({
+        changes: [
+          { from: 'a.md', to: null },
+          { from: 'b.md', to: null },
+        ],
+      });
+    };
+    await open();
+    await click(row('a.md'));
+    await waitFor(() => expect(document.querySelector('textarea')?.value).toBe('a.md'));
+    await typeInto(document.querySelector('textarea')!, 'edited');
+    await press(row('a.md'), { ctrlKey: true });
+    await click(row('b.md'));
+    await click(labelled('Delete'));
+    expect(sent).toEqual([]);
+    expect(dialog().textContent).toContain('Delete 2 items?');
+    expect(dialog().textContent).toContain('Unsaved changes are lost: a.md');
+    expect(dialog().textContent).toContain('An agent is working in these files right now.');
+    await click(getButton('Delete', dialog()));
+    await waitFor(() => expect(names()).not.toContain('a.md'));
+    expect(sent).toEqual([{ action: 'delete', paths: ['a.md', 'b.md'] }]);
+    expect(dialog()).toBeNull();
+    expect(document.querySelector('.code-stage-tab-name[title="a.md"]')).toBeNull();
+    expect(document.querySelector('.code-tree-notice')?.textContent).toContain('Deleted 2 items');
+    await click(getButton('Undo'));
+    await waitFor(() => expect(names()).toContain('a.md'));
+    expect(undone).toEqual([{ targetId: 'main', undoId: 'u1' }]);
+    expect(queryButton('Undo')).toBeNull();
+  });
+
+  it('moves to a folder, asks when a name is taken, and the open file goes along with its edits', async () => {
+    respond = (operation) => {
+      if (!('onConflict' in operation) || operation.onConflict === 'ask')
+        return answer({ conflicts: ['docs/a.md'], undoId: null });
+      entries = [...START.filter((e) => e.path !== 'a.md'), entry('docs/a.md')];
+      return answer({
+        changes: [
+          { from: 'docs/a.md', to: null },
+          { from: 'a.md', to: 'docs/a.md' },
+        ],
+      });
+    };
+    await open();
+    await click(row('a.md'));
+    await waitFor(() => expect(document.querySelector('textarea')?.value).toBe('a.md'));
+    await typeInto(document.querySelector('textarea')!, 'edited');
+    await click(labelled('Actions for a.md'));
+    await click(getButton('Move to…'));
+    const folders = () => [...dialog().querySelectorAll('.code-folder-choice')].map((x) => x.textContent);
+    // Not where it is already, and not Emberline's folder.
+    expect(folders()).toEqual(['docs', 'src', 'src/lib']);
+    expect(getButton('Move here').disabled).toBe(true);
+    await typeInto(dialog().querySelector('input[type=search]')!, 'doc');
+    expect(folders()).toEqual(['docs', 'New folder doc']);
+    await click(dialog().querySelector('input[type=radio]')!);
+    await click(getButton('Move here'));
+    await waitFor(() => expect(dialog().textContent).toContain('a.md is already there'));
+    await click(getButton('Replace'));
+    await waitFor(() => expect(dialog()).toBeNull());
+    expect(sent).toEqual([
+      { action: 'move', paths: ['a.md'], to: 'docs', onConflict: 'ask' },
+      { action: 'move', paths: ['a.md'], to: 'docs', onConflict: 'replace' },
+    ]);
+    expect(document.querySelector('.code-stage-tab-active .code-stage-tab-name')?.getAttribute('title')).toBe(
+      'docs/a.md',
+    );
+    expect(document.querySelector('textarea')?.value).toBe('edited');
+    expect(document.querySelector('.code-tree-notice')?.textContent).toContain('Moved to docs: a.md');
+  });
+
+  it('says in the dialog what went wrong, and keeps it open', async () => {
+    respond = () => {
+      throw new Error('b.md is already there');
+    };
+    await open();
+    await click(labelled('Actions for a.md'));
+    await click(getButton('Rename'));
+    await typeInto(dialog().querySelector('input')!, 'b.md');
+    await click(getButton('Rename', dialog()));
+    await waitFor(() =>
+      expect(dialog().querySelector('[role=alert]')?.textContent).toContain('already there'),
+    );
+    expect(sent).toEqual([{ action: 'rename', path: 'a.md', name: 'b.md' }]);
+  });
+
+  it('creates a file in a folder, and duplicates what was picked beside itself', async () => {
+    await open();
+    await click(labelled('Actions for docs'));
+    await click(getButton('New file'));
+    const input = document.querySelector<HTMLInputElement>('[aria-label="New file path"]')!;
+    expect(input.value).toBe('docs/');
+    await typeInto(input, 'docs/new.md');
+    await click(getButton('Add file'));
+    await waitFor(() => expect(sent).toEqual([{ action: 'create', kind: 'file', path: 'docs/new.md' }]));
+    await waitFor(() => expect(document.querySelector('[aria-label="New file path"]')).toBeNull());
+    await press(row('b.md'), { ctrlKey: true });
+    await click(row('src'));
+    await click(labelled('Duplicate'));
+    await waitFor(() => expect(sent.at(-1)).toEqual({ action: 'copy', paths: ['b.md', 'src'], to: null }));
+  });
+});
+
+describe('fileSelection', () => {
+  it('follows paths through changes, in their order', () => {
+    const swap = [
+      { from: 'a', to: null },
+      { from: 'src/a', to: 'a' },
+    ];
+    expect(pathAfter('a/x.ts', swap)).toBeNull();
+    expect(pathAfter('src/a/x.ts', swap)).toBe('a/x.ts');
+    expect(pathAfter('ab', swap)).toBe('ab');
+  });
+
+  it('knows ranges, topmost paths and where things can go', () => {
+    expect(rangeBetween(['a', 'b', 'c'], 'c', 'b')).toEqual(['b', 'c']);
+    expect(rangeBetween(['a', 'b'], 'gone', 'b')).toEqual(['b']);
+    expect(topmost(['src/lib/x', 'src', 'srcs'])).toEqual(['src', 'srcs']);
+    expect(targetFolders(START, ['src'], 'copy')).toEqual(['', 'docs']);
+    expect(targetFolders(START, ['src/lib'], 'move')).toEqual(['', 'docs']);
+  });
+});

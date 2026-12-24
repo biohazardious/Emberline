@@ -290,7 +290,8 @@ and its old address redirects.
 - **It remembers.** This browser keeps what a person arranged: the width of columns (`ColumnResizer`), the open files and
   folders of a project (`codeMemory.ts`), the folded sidebar.
 - **Keys.** `Ctrl K` finds anything, `N` starts a task, `Ctrl P` finds a file on Code, `J` and `K` go through the runs on
-  Home, and `1` to `9` go to an answer, which `Enter` then sends. A key does nothing while a person types or a dialog is open.
+  Home, and `1` to `9` go to an answer, which `Enter` then sends. In the files on Code, `Space`, or `Shift` with
+  an arrow, picks, `F2` renames and `Delete` deletes. A key does nothing while a person types or a dialog is open.
 - **Progressive disclosure.** The default view shows state and the next step. Explanations, rare actions and advanced
   fields go behind a `Disclosure`, a `HelpHint` or a **More** menu (`apps/web/src/components/ui/`).
 - **Words.** One `h1` per page, a plain noun of at most three words. Sentence case everywhere; no eyebrows, no chained

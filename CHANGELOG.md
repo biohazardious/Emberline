@@ -24,6 +24,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - Every project has a colour, shown beside its name.
 - On Home, **J** and **K** go through the runs. The keys **1** to **9** go to an answer the agent offered, and Enter sends it.
 - A terminal that fills the page has **Back**, which leaves it running, and **End terminal**, which asks first while something still runs in it.
+- **Code → Files** picks several files and folders at once: with Ctrl or Shift and a click, with **Select files**, with a long press on a phone, or with the arrow keys and Space. Picked files can be copied, moved, duplicated, renamed and deleted. A row's menu has the same actions, and **New folder** joins **New file** and **Upload files** under the plus.
+- After each of these actions **Undo** takes it back. None of them writes over a file without a question, and an open file goes along with its unsaved edits when it is moved. What was deleted or replaced waits for a day in `.emberline-trash` in the workspaces folder, outside the repositories.
 
 ### Changed
 
@@ -54,6 +56,9 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - A page and a Settings section open at their top, not where the one before was scrolled to. The browser's Back returns to where you were.
 - A terminal's title is no longer cut on a phone, and the page says when the terminal was ended in another window.
 - **Activity** no longer calls a finished step stopped when an agent used several tools at once.
+- A new file on **Code** no longer empties a file that has the same name.
+- Files under `.git` can no longer be written from **Code**.
+- On a phone, deleting the open file on **Code** no longer reports it as missing.
 
 ## [0.16.0] - 2026-12-23
 

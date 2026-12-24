@@ -5,8 +5,11 @@ import type {
   UploadWorkspaceFilesResponse,
   WorkspaceFileContentResponse,
   WorkspaceFileEntry,
+  WorkspaceFileOperation,
+  WorkspaceFileOperationResponse,
 } from '@emberline/protocol';
-import { isEmberlineDirPath, isWorktreeYmlPath } from '@emberline/protocol';
+import { X } from 'lucide-react';
+import { isWorktreeYmlPath } from '@emberline/protocol';
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, errorMessage } from '../api';
 import { CodeExplorerStage } from '../components/codeExplorer/CodeExplorerStage';
@@ -15,6 +18,8 @@ import { foldersOf, rankFiles, readCodeMemory, writeCodeMemory } from '../codeMe
 import { useNewTask } from '../newTask';
 import { CodeExplorerToolbar } from '../components/codeExplorer/CodeExplorerToolbar';
 import { CodeExplorerTree, FILE_SEARCH_ID } from '../components/codeExplorer/CodeExplorerTree';
+import { type FileDialog, FileDialogs } from '../components/codeExplorer/FileDialogs';
+import { type FileChanges, fileName, folderOf, pathAfter, topmost } from '../fileSelection';
 import { type OpenTab, readFileAsBase64 } from '../components/codeExplorer/fileTypes';
 import { useRuns } from '../hooks/liveData';
 import { useProject } from '../hooks/useProjects';
@@ -32,6 +37,36 @@ const unloadedTab = (path: string): OpenTab => ({
   sizeBytes: 0,
   unloaded: true,
 });
+
+/** What was done, in one line. */
+function operationText(operation: WorkspaceFileOperation, changes: FileChanges): string {
+  if (operation.action === 'create') return t('Created {name}', { name: fileName(operation.path) });
+  if (operation.action === 'rename')
+    return t('Renamed {name} to {newName}', { name: fileName(operation.path), newName: operation.name });
+  if (operation.action === 'delete')
+    return operation.paths.length === 1
+      ? t('Deleted {name}', { name: fileName(operation.paths[0]!) })
+      : t('Deleted {count} items', { count: operation.paths.length });
+  // Without the folder that was made for them.
+  const arrived = changes.flatMap(({ to }) =>
+    to !== null && (operation.to === null || folderOf(to) === operation.to) ? [to] : [],
+  );
+  if (arrived.length === 0) return t('Nothing was changed');
+  if (operation.to === null)
+    return arrived.length === 1
+      ? t('Created {name}', { name: fileName(arrived[0]!) })
+      : t('Duplicated {count} items', { count: arrived.length });
+  const folder = operation.to || t('Project root');
+  const count = arrived.length;
+  const name = fileName(arrived[0]!);
+  if (operation.action === 'copy')
+    return count === 1
+      ? t('Copied to {folder}: {name}', { name, folder })
+      : t('Copied {count} items to {folder}', { count, folder });
+  return count === 1
+    ? t('Moved to {folder}: {name}', { name, folder })
+    : t('Moved {count} items to {folder}', { count, folder });
+}
 
 export function CodeExplorerPage({ projectId }: { projectId: string }) {
   const {
@@ -57,10 +92,42 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
   const [uploadTargetDir, setUploadTargetDir] = useState('');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pickedPaths, setPicked] = useState<ReadonlySet<string> | null>(null);
+  const [dialog, setDialog] = useState<FileDialog | null>(null);
+  const [operating, setOperating] = useState(false);
+  const [notice, setNotice] = useState<{ text: string; undoId: string | null } | null>(null);
 
   const restored = useRef(false);
   const fileList = useWorkspaceFiles(projectId, targetId);
   const loadWorkspaceFile = useWorkspaceFileLoader(projectId, targetId);
+
+  const loadTab = useCallback(
+    async (relPath: string) => {
+      try {
+        const res = await loadWorkspaceFile(relPath);
+        setTabs((prev) =>
+          prev.map((t) =>
+            t.path === relPath
+              ? {
+                  ...t,
+                  content: res.content,
+                  savedContent: res.content,
+                  loading: false,
+                  unloaded: false,
+                  binary: res.binary,
+                  sizeBytes: res.sizeBytes,
+                  error: undefined,
+                }
+              : t,
+          ),
+        );
+      } catch (err) {
+        setError(errorMessage(err));
+        setTabs((prev) => prev.filter((t) => t.path !== relPath));
+      }
+    },
+    [loadWorkspaceFile],
+  );
 
   const openFile = useCallback(
     async (relPath: string, forceReload = false) => {
@@ -82,29 +149,9 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
           ? prev.map((t) => (t.path === relPath ? nextTab : t))
           : [...prev, nextTab];
       });
-      try {
-        const res = await loadWorkspaceFile(relPath);
-        setTabs((prev) =>
-          prev.map((t) =>
-            t.path === relPath
-              ? {
-                  ...t,
-                  content: res.content,
-                  savedContent: res.content,
-                  loading: false,
-                  binary: res.binary,
-                  sizeBytes: res.sizeBytes,
-                  error: undefined,
-                }
-              : t,
-          ),
-        );
-      } catch (err) {
-        setError(errorMessage(err));
-        setTabs((prev) => prev.filter((t) => t.path !== relPath));
-      }
+      await loadTab(relPath);
     },
-    [tabs, loadWorkspaceFile],
+    [tabs, loadTab],
   );
 
   // On a phone the files and an open one take turns, so the open one is in the address and Back works.
@@ -116,8 +163,16 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
     void openFile(path);
     if (narrow) openFileParam(path);
   };
+  /** The file whose page is being left: its address goes a moment later, and must not open it again. */
+  const leaving = useRef<string | null>(null);
+  const leaveFile = () => {
+    if (!fileOpen) return;
+    leaving.current = fileParam;
+    closeFileParam();
+  };
   useEffect(() => {
-    if (fileOpen && activePath !== fileParam) void openFile(fileParam);
+    if (leaving.current !== fileParam) leaving.current = null;
+    if (fileOpen && activePath !== fileParam && !leaving.current) void openFile(fileParam);
   }, [fileOpen, fileParam, activePath, openFile]);
 
   useEffect(() => {
@@ -272,52 +327,128 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
     [projectId, targetId, uploadTargetDir, fileList, openFile],
   );
 
-  const handleCreateFile = async (cleaned: string): Promise<boolean> => {
-    setError(null);
-    try {
-      await api<WorkspaceFileContentResponse>(`/api/projects/${projectId}/files/content`, 'PUT', {
-        targetId,
-        path: cleaned,
-        content: '',
-      });
-      await fileList.refresh();
-      await openFile(cleaned, true);
-      return true;
-    } catch (err) {
-      setError(errorMessage(err));
-      return false;
-    }
-  };
-
   const showNext = (tab: OpenTab | undefined) => {
     if (tab) void openFile(tab.path);
     else setActivePath(null);
   };
 
-  const handleDeleteFile = async (relPath: string) => {
-    if (isWorktreeYmlPath(relPath) || isEmberlineDirPath(relPath)) return;
-    if (!window.confirm(t('Delete "{relPath}" from workspace?', { relPath }))) return;
+  // An operation takes a moment, in which the person may open or edit something.
+  const latest = useRef({ tabs, activePath });
+  useEffect(() => {
+    latest.current = { tabs, activePath };
+  });
+
+  /** Open files, folders and the picked ones go along with what was moved, and close with what is gone. */
+  const follow = (changes: FileChanges) => {
+    const after = (path: string) => pathAfter(path, changes);
+    const keep = (all: OpenTab[]) =>
+      all.flatMap((tab) => {
+        const path = after(tab.path);
+        // An answer still under way is for the path from before.
+        return path === null ? [] : [{ ...tab, path, unloaded: tab.unloaded || tab.loading }];
+      });
+    setTabs(keep);
+    setOpenDirs((prev) => new Set([...prev].flatMap((dir) => after(dir) ?? [])));
+    setUploadTargetDir((prev) => after(prev) ?? '');
+    const { tabs: opened, activePath: shown } = latest.current;
+    if (shown === null) return;
+    const active = after(shown);
+    if (active === shown) return;
+    leaveFile();
+    const kept = keep(opened);
+    const next = active === null ? kept.at(-1) : kept.find((tab) => tab.path === active);
+    setActivePath(next?.path ?? null);
+    // Not through openFile, which knows the tabs from before.
+    if (next?.unloaded) void loadTab(next.path);
+  };
+
+  const operate = async (
+    url: string,
+    body: Record<string, unknown>,
+  ): Promise<WorkspaceFileOperationResponse> => {
+    setOperating(true);
+    try {
+      const res = await api<WorkspaceFileOperationResponse>(
+        `/api/projects/${projectId}/files/operations${url}`,
+        'POST',
+        { targetId, ...body },
+      );
+      if (res.changes.length > 0) follow(res.changes);
+      return res;
+    } finally {
+      setOperating(false);
+      // After a failure too: an agent may have changed what the list shows.
+      await fileList.refresh();
+    }
+  };
+
+  const runOperation = async (operation: WorkspaceFileOperation): Promise<WorkspaceFileOperationResponse> => {
+    setError(null);
+    setStatusMessage(null);
+    const res = await operate('', { operation });
+    if (res.conflicts.length === 0) {
+      setPicked(null);
+      setNotice({ text: operationText(operation, res.changes), undoId: res.undoId });
+    }
+    return res;
+  };
+
+  const undoOperation = async (undoId: string) => {
     setError(null);
     try {
-      await api(`/api/projects/${projectId}/files`, 'DELETE', { targetId, path: relPath });
-      setTabs((prev) => prev.filter((t) => t.path !== relPath));
-      if (fileOpen) closeFileParam();
-      if (activePath === relPath) {
-        const remaining = tabs.filter((t) => t.path !== relPath);
-        showNext(remaining[0]);
-      }
-      await fileList.refresh();
+      const res = await operate('/undo', { undoId });
+      setNotice(
+        res.left.length === 0
+          ? { text: t('Undone'), undoId: null }
+          : {
+              text: t('Not undone, because something changed there since: {list}', {
+                list: res.left.map(fileName).join(', '),
+              }),
+              undoId: res.undoId,
+            },
+      );
+    } catch (err) {
+      setNotice(null);
+      setError(errorMessage(err));
+    }
+  };
+
+  const createEntry = async (kind: 'file' | 'directory', path: string): Promise<boolean> => {
+    try {
+      await runOperation({ action: 'create', kind, path });
+    } catch (err) {
+      setError(errorMessage(err));
+      return false;
+    }
+    setOpenDirs((prev) => new Set([...prev, ...foldersOf(path), ...(kind === 'directory' ? [path] : [])]));
+    if (kind === 'file') showFile(path);
+    return true;
+  };
+
+  const duplicate = async (paths: readonly string[]) => {
+    try {
+      await runOperation({ action: 'copy', paths: topmost(paths), to: null });
     } catch (err) {
       setError(errorMessage(err));
     }
   };
+
+  // What an agent took away meanwhile is not picked any more.
+  const picked = useMemo(() => {
+    if (!pickedPaths || !fileList.data) return pickedPaths;
+    const there = new Set(fileList.data.entries.map((entry) => entry.path));
+    return new Set([...pickedPaths].filter((path) => there.has(path)));
+  }, [pickedPaths, fileList.data]);
+  const agentWorking = projectRuns.some(
+    (run) => run.status.kind === 'working' && run.worktreePath === fileList.data?.workspacePath,
+  );
 
   const closeTab = (pathToClose: string, e: MouseEvent) => {
     e.stopPropagation();
     const nextTabs = tabs.filter((t) => t.path !== pathToClose);
     setTabs(nextTabs);
     if (activePath === pathToClose) {
-      if (fileOpen) closeFileParam();
+      leaveFile();
       showNext(nextTabs.at(-1));
     }
   };
@@ -364,6 +495,8 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
           setTargetId(next);
           setTabs([]);
           setActivePath(null);
+          setPicked(null);
+          setNotice(null);
         }}
         projectRuns={projectRuns}
         fileListError={fileList.error}
@@ -389,13 +522,42 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
           onToggleDir={toggleDir}
           activePath={activePath}
           onOpenFile={showFile}
-          onDeleteFile={(p) => void handleDeleteFile(p)}
+          picked={picked}
+          onPick={setPicked}
+          busy={operating}
+          onAsk={(ask) => setDialog('paths' in ask ? { ...ask, paths: topmost(ask.paths) } : ask)}
+          onDuplicate={(paths) => void duplicate(paths)}
+          notice={
+            notice && (
+              <div className="code-tree-notice" role="status">
+                <span>{notice.text}</span>
+                {notice.undoId && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={operating}
+                    onClick={() => void undoOperation(notice.undoId!)}
+                  >
+                    {t('Undo')}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label={t('Dismiss')}
+                  onClick={() => setNotice(null)}
+                >
+                  <X className="icon" aria-hidden />
+                </button>
+              </div>
+            )
+          }
           onRefresh={() => void fileList.refresh()}
           uploading={uploading}
           uploadTargetDir={uploadTargetDir}
           onUploadTargetDirChange={setUploadTargetDir}
           onUploadFiles={handleUploadFiles}
-          onCreateFile={handleCreateFile}
+          onCreate={createEntry}
         />
 
         <ColumnResizer id="code-files" label={t('Width of the file list')} initial={270} />
@@ -426,13 +588,26 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
           saving={saving}
           onSaveActiveFile={() => void saveActiveFile()}
           onRetryActiveFile={(relPath) => void openFile(relPath, true)}
-          onDeleteFile={(p) => void handleDeleteFile(p)}
+          onDeleteFile={(p) => setDialog({ kind: 'delete', paths: [p] })}
           themeMode={themeMode}
           onAskAgent={() => {
             if (activeTab) newTask({ projectId, text: t('Change `{path}`: ', { path: activeTab.path }) });
           }}
         />
       </div>
+      {dialog && (
+        <FileDialogs
+          key={JSON.stringify(dialog)}
+          dialog={dialog}
+          entries={fileList.data?.entries ?? []}
+          unsaved={tabs
+            .filter((tab) => !tab.binary && tab.content !== tab.savedContent)
+            .map((tab) => tab.path)}
+          agentWorking={agentWorking}
+          run={runOperation}
+          onClose={() => setDialog(null)}
+        />
+      )}
     </div>
   );
 }
