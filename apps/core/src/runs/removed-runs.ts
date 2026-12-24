@@ -4,31 +4,15 @@
  * further than that.
  */
 import { awayOutcome, type Run, type RunTelemetry } from '@emberline/protocol';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
-import { removedRuns, runEvents, runs } from '../db/schema.js';
+import { removedRuns, runs } from '../db/schema.js';
 import { MERGE_NOTES, MERGE_UNDO_NOTES } from '../factory/post-merge.js';
+import { lastAgentMessage, newestEvent } from './newest-event.js';
 
 export const SUMMARY_MERGE_NOTES: readonly string[] = [...MERGE_NOTES, ...MERGE_UNDO_NOTES];
 /** Longer than any reader shows. */
 const LAST_MESSAGE_MAX = 500;
-
-function newestEvent(db: Pick<Db, 'select'>, runId: string, types: readonly string[]) {
-  return db
-    .select()
-    .from(runEvents)
-    .where(and(eq(runEvents.runId, runId), inArray(runEvents.type, [...types])))
-    .orderBy(desc(runEvents.id))
-    .limit(1)
-    .get();
-}
-
-/** The run's last message, from its newest `Stop`. */
-export function lastAgentMessage(db: Pick<Db, 'select'>, runId: string): string | null {
-  const payload = newestEvent(db, runId, ['Stop'])?.payload as { last_assistant_message?: unknown } | null;
-  const said = payload?.last_assistant_message;
-  return typeof said === 'string' && said.trim() ? said : null;
-}
 
 /** Its news for the away report: work that waits for a person is never cleaned up. */
 function newsOf({ status }: Pick<Run, 'status'>): { outcome: 'merged' | 'failed'; outcomeAt: Date } | null {

@@ -17,7 +17,8 @@ import { and, asc, desc, eq, inArray, isNotNull, ne } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { readProjectSettings, writeProjectSettings } from '../db/project-settings.js';
 import { removedRuns, runEvents, runs, tickets } from '../db/schema.js';
-import { lastAgentMessage, SUMMARY_MERGE_NOTES } from '../runs/removed-runs.js';
+import { lastAgentMessage } from '../runs/newest-event.js';
+import { SUMMARY_MERGE_NOTES } from '../runs/removed-runs.js';
 import { ROUTE_TAG } from '../runs/route.js';
 import { clipText, stripControlChars } from '../text/control-chars.js';
 

@@ -122,21 +122,23 @@ export async function askLocalModel(
     : (localRoute(db, 'opencode', question.preferred) ??
       localRoute(db, 'opencode', firstLocalRoute(db, ['opencode'])?.model));
   if (!route) return { ok: false, reason: 'no local model is ready for it' };
-  const spec = openCodeQuestion(
-    adapterEndpoint(route),
-    inJson(question.prompt, question.schema),
-    question.noTools ? 'none' : 'read',
-  );
   const model = route.model.name;
+  const until = Date.now() + question.timeoutMs;
+  const ask = (lowEffort: boolean) => {
+    const { file, args, env } = openCodeQuestion(
+      adapterEndpoint(route),
+      inJson(question.prompt, question.schema),
+      question.noTools ? 'none' : 'read',
+      lowEffort,
+    );
+    const timeoutMs = Math.max(1, until - Date.now());
+    return execCommand({ target: 'runner', file, args, env, cwd: question.cwd, timeoutMs });
+  };
   try {
-    const result = await execCommand({
-      target: 'runner',
-      file: spec.file,
-      args: spec.args,
-      env: spec.env,
-      cwd: question.cwd,
-      timeoutMs: question.timeoutMs,
-    });
+    // In a chat a person waits, so the model is asked to think little.
+    let result = await ask(question.noTools === true);
+    // Some servers refuse that for a model that cannot think.
+    if (question.noTools && !result.timedOut && result.exitCode !== 0) result = await ask(false);
     if (result.timedOut) return { ok: false, reason: `${model} took too long` };
     if (result.exitCode !== 0) {
       const said = lastWords(result);

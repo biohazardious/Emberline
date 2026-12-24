@@ -97,11 +97,30 @@ describe('cross-provider critic', () => {
     });
     expect(res.issues[0]).toMatchObject({ file: 'math.js:1', severity: 'critical' });
     expect(res.followUpPrompt).toContain('[Cross-Provider Review · ANTIGRAVITY');
-    const args = readFileSync(path.join(dir, 'agy.args'), 'utf8');
-    expect(args).toMatch(/--mode\nplan/);
-    expect(args).toContain('-export const add = (a, b) => a + b;');
-    expect(args).toContain('+export const add = (a, b) => a - b;');
-    expect(args).toContain('new-file.js (new, untracked)');
+    expect(readFileSync(path.join(dir, 'agy.args'), 'utf8')).toMatch(/^--mode\nplan/);
+    const input = readFileSync(path.join(dir, 'agy.input'), 'utf8');
+    expect(input).toContain('-export const add = (a, b) => a + b;');
+    expect(input).toContain('+export const add = (a, b) => a - b;');
+    expect(input).toContain('new-file.js (new, untracked)');
+  });
+
+  it('asks Antigravity again with the prompt as an argument when it answered nothing', async () => {
+    const file = path.join(dir, 'agy');
+    const answer = { structured_output: { verdict: 'PASS', score: 90, summary: 'Fine.', issues: [] } };
+    writeFileSync(
+      file,
+      `#!/bin/sh\necho "$1" >> "${dir}/tries"\n[ "$1" = -p ] && echo '${JSON.stringify(answer)}'\nexit 0\n`,
+      { mode: 0o755 },
+    );
+    process.env.EMBERLINE_AGY_COMMAND = file;
+    const res = await runCrossProviderCritic({
+      run: run('claude'),
+      workspacePath: repo,
+      settings,
+      local: null,
+    });
+    expect(res).toMatchObject({ reviewSource: 'rival', verdict: 'PASS' });
+    expect(readFileSync(path.join(dir, 'tries'), 'utf8')).toBe('--mode\n-p\n');
   });
 
   it('reviews an old Gemini CLI run without throwing, naming its author as it ran', async () => {

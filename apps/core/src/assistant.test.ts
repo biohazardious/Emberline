@@ -571,6 +571,15 @@ describe('the chat', () => {
     await settings({ route: { agent: 'opencode', model: 'local/desk/untested' } });
     expect(await say('Hello')).toMatchObject({ text: 'From home.', by: 'untested' });
     expect(readFileSync(path.join(h.t.dir, 'local'), 'utf8')).toContain('untested');
+    // It is asked to think little, unless its server refuses that.
+    writeFileSync(
+      opencode,
+      `#!/bin/sh\ncase "$OPENCODE_CONFIG_CONTENT" in *'"reasoningEffort":"low"'*) echo low >> "${h.t.dir}/effort"; exit 1;; esac\n` +
+        `echo as-is >> "${h.t.dir}/effort"\necho '{"reply":"Anyway.","tasks":[]}'\n`,
+      { mode: 0o755 },
+    );
+    expect((await say('Hello')).text).toBe('Anyway.');
+    expect(readFileSync(path.join(h.t.dir, 'effort'), 'utf8')).toBe('low\nas-is\n');
   });
 
   it("names a check in the person's language, and still knows it as one", async () => {

@@ -13,6 +13,9 @@ const CATALOGS: Record<Exclude<Language, 'en'>, Catalog> = { tr };
 export const languageName = (language: Language): string =>
   LANGUAGES.find((l) => l.id === language)?.label ?? language;
 
+/** Starts the line in which an agent names its commit, where the task's title is in another language. */
+export const COMMIT_LINE = 'Commit: ';
+
 /**
  * What an agent is told where the interface is not in English, so that a person reads one language:
  * its answers stand among Emberline's own texts. Null for English, which agents write anyway.
@@ -20,7 +23,7 @@ export const languageName = (language: Language): string =>
 export const writingInstruction = (language: Language): string | null =>
   language === 'en'
     ? null
-    : `The person reads Emberline in ${languageName(language)}. Write what they read in that language: your answers, questions, summaries, blockers and findings, and the titles and descriptions of tasks you propose. Code, comments, commit messages and documentation stay in the language the project uses, English when it has none yet. Names, ids and headings you are asked for stay exactly as given.`;
+    : `The person reads Emberline in ${languageName(language)}. Write what they read in that language: your answers, questions, summaries, blockers and findings, and the titles and descriptions of tasks you propose. Code, comments, commit messages and documentation stay in the language the project uses, English when it has none yet. When you finish a change to the code, say in one line of its own what it does, as a commit subject in the project's language, of at most 60 characters and without a type or a task key: \`${COMMIT_LINE}Add a reset button\`. It belongs at the end of your last message, or of the handoff note if you hand one over. Names, ids and headings you are asked for stay exactly as given.`;
 
 /** All of them, to tell what Emberline added to a prompt. */
 export const WRITING_INSTRUCTIONS: readonly string[] = LANGUAGES.flatMap(

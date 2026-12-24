@@ -2,7 +2,7 @@ import { DEFAULT_COMMIT_IDENTITY } from '@emberline/protocol';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Db, openDb } from '../db/index.js';
 import { writeRepositorySettings } from '../db/project-settings.js';
-import { projects } from '../db/schema.js';
+import { projects, runEvents, runs } from '../db/schema.js';
 import {
   commitIdentityFor,
   gitIdentityArgs,
@@ -150,5 +150,35 @@ describe('commitIdentityFor', () => {
     expect(runCommit(db, { ...run, persona: 'coder', title: 'Quick fix' }, null).subject).toBe(
       'feat: Quick fix',
     );
+  });
+
+  it("takes the agent's own words for the commit where it gave some, in the project's language", () => {
+    const run = { id: 'r1', projectId: 'p1', persona: 'coder' as const, title: 'Sayaca bir düğme ekle' };
+    const at = new Date();
+    db.insert(runs)
+      .values({
+        ...run,
+        agent: 'codex',
+        state: 'completed',
+        worktreePath: '/w/r1',
+        hookTokenHash: 'x',
+        stateChangedAt: at,
+        createdAt: at,
+      } as never)
+      .run();
+    const note = (type: string, payload: object) =>
+      db
+        .insert(runEvents)
+        .values({ runId: 'r1', type, source: 'hook', payload, ts: at } as never)
+        .run();
+    const ticket = { key: 'ACT-32', title: 'Sayaca bir düğme ekle' };
+    note('Stop', { last_assistant_message: 'Düğme eklendi.' });
+    expect(runCommit(db, run, ticket).subject).toBe('feat(ACT-32): Sayaca bir düğme ekle');
+    note('Stop', { last_assistant_message: 'Düğme eklendi.\n\n`Commit: feat(ui): Add a reset button`' });
+    expect(runCommit(db, run, ticket).subject).toBe('feat(ACT-32): Add a reset button');
+    note('ticket_complete', {
+      handoff: 'Counter.tsx değişti.\n\n**Commit:** Add a reset button to the counter',
+    });
+    expect(runCommit(db, run, ticket).subject).toBe('feat(ACT-32): Add a reset button to the counter');
   });
 });
