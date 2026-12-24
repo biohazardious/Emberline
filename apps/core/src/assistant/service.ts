@@ -18,6 +18,7 @@ import {
   PROVIDER_REGISTRY,
   type QuotaWindow,
   readyAgents,
+  resolveCliModel,
   type Route,
   type Run,
   type SendAssistantMessageBody,
@@ -62,6 +63,20 @@ const HISTORY = 8;
 const KEPT = 200;
 /** An empty folder in the workspaces: an agent that starts there may read no project (project-confine.ts). */
 const FOLDER = '.emberline-assistant';
+
+const AGY_NO_TOOLS = JSON.stringify({
+  permissions: {
+    deny: [
+      'read_file(*)',
+      'write_file(*)',
+      'command(*)',
+      'unsandboxed(*)',
+      'mcp(*)',
+      'read_url(*)',
+      'execute_url(*)',
+    ],
+  },
+});
 
 type Row = typeof assistantMessages.$inferSelect;
 
@@ -343,7 +358,16 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         timeoutMs: LOCAL_TIMEOUT_MS,
         preferred: route.model,
       });
-    const command = structuredCommand(route.agent, prompt, route.model, ANSWER_SCHEMA);
+    const agyModel =
+      route.agent === 'antigravity' && route.model !== 'auto'
+        ? resolveCliModel(route.agent, route.model, route.credential)
+        : undefined;
+    if (agyModel === null)
+      return {
+        ok: false,
+        reason: `Antigravity does not offer ${modelLabel(route.agent, route.model)} any more`,
+      };
+    const command = structuredCommand(route.agent, prompt, route.model, ANSWER_SCHEMA, agyModel);
     if (!command)
       return { ok: false, reason: `${PROVIDER_REGISTRY[route.agent].shortLabel} cannot answer here` };
     // Nothing to work with, and none of the person's own hooks, servers and skills: only the answer.
@@ -358,6 +382,8 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         '--system-prompt',
         'You answer one message in the form asked for.',
       );
+    // It cannot be started without its tools, so each use of one is refused.
+    if (route.agent === 'antigravity') command.args.push('--settings', AGY_NO_TOOLS);
     const said = await runStructuredCommand(
       route.agent,
       command,
@@ -365,10 +391,10 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       ANSWER_TIMEOUT_MS,
       getProviderEnvFromSettings(db, route.agent, route.credential),
     );
-    // One that failed may have used some too, but does not say how much.
-    if (said.ok)
+    if (said.ok || said.tokens)
       addUsage(db, {
-        tokens: said.tokens ?? estimate(prompt, ANSWER_SCHEMA, JSON.stringify(said.output ?? '')),
+        tokens:
+          said.tokens ?? estimate(prompt, ANSWER_SCHEMA, said.ok ? JSON.stringify(said.output ?? '') : ''),
         estimated: said.tokens === null,
       });
     return said;

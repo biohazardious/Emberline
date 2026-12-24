@@ -57,13 +57,15 @@ export interface ReviewerCommand {
 /**
  * The non-interactive command of a CLI that answers with structured output under `schema`, read-only
  * (plan mode: it may read files but never edit or run commands). Both CLIs print a JSON envelope
- * whose `structured_output` holds the schema-checked answer.
+ * whose `structured_output` holds the schema-checked answer. Antigravity uses
+ * its default model unless `agyModel` names one as its CLI does.
  */
 export function structuredCommand(
   agent: AgentId,
   prompt: string,
   model: AgentModelId,
   schema: string,
+  agyModel?: string,
 ): ReviewerCommand | null {
   if (agent === 'claude') {
     const cliModel = resolveClaudeCliModelFlag(model);
@@ -98,8 +100,7 @@ export function structuredCommand(
         'json',
         '--json-schema',
         schema,
-        '--effort',
-        'high',
+        ...(agyModel ? ['--model', agyModel] : ['--effort', 'high']),
         '--print-timeout',
         `${Math.floor(REVIEW_TIMEOUT_MS / 1000) - 20}s`,
       ],
@@ -170,13 +171,19 @@ const Usage = z.object({
   output_tokens: z.number(),
   cache_creation_input_tokens: z.number().default(0),
   cache_read_input_tokens: z.number().default(0),
+  /** Antigravity's name for them. */
+  cache_read_tokens: z.number().default(0),
 });
 
 function usedTokens(usage: unknown): number | null {
   const { data } = Usage.safeParse(usage);
   if (!data) return null;
   return (
-    data.input_tokens + data.output_tokens + data.cache_creation_input_tokens + data.cache_read_input_tokens
+    data.input_tokens +
+    data.output_tokens +
+    data.cache_creation_input_tokens +
+    data.cache_read_input_tokens +
+    data.cache_read_tokens
   );
 }
 
@@ -192,7 +199,9 @@ export async function runStructuredCommand(
   cwd: string,
   timeoutMs: number,
   env: Record<string, string> = {},
-): Promise<{ ok: true; output: unknown; tokens: number | null } | { ok: false; reason: string }> {
+): Promise<
+  { ok: true; output: unknown; tokens: number | null } | { ok: false; reason: string; tokens?: number | null }
+> {
   let result;
   try {
     result = await execCommand({
@@ -222,7 +231,11 @@ export async function runStructuredCommand(
   }
   if (envelope.is_error) {
     const said = typeof envelope.result === 'string' ? envelope.result.trim().slice(0, 300) : '';
-    return { ok: false, reason: `${agent} reported an error${said ? `: ${said}` : ''}` };
+    return {
+      ok: false,
+      reason: `${agent} reported an error${said ? `: ${said}` : ''}`,
+      tokens: usedTokens(envelope.usage),
+    };
   }
   return { ok: true, output: envelope.structured_output, tokens: usedTokens(envelope.usage) };
 }
