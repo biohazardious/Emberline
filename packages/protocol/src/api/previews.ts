@@ -159,10 +159,14 @@ export const AgentPreviewResponse = z.object({
 });
 export type AgentPreviewResponse = z.infer<typeof AgentPreviewResponse>;
 
-/** Per-service cpu and memory caps every compose preview container runs with (EMBERLINE_PREVIEW_CPUS / _MEMORY_MB). */
+/**
+ * Per-service cpu and memory caps every compose preview container runs with (EMBERLINE_PREVIEW_CPUS /
+ * _MEMORY_MB), and the most a project's worktree.yml may give one service (_MEMORY_MAX_MB).
+ */
 export const ComposePreviewLimits = z.object({
   cpus: z.number().positive(),
   memoryMb: z.number().int().positive(),
+  memoryMaxMb: z.number().int().positive(),
 });
 export type ComposePreviewLimits = z.infer<typeof ComposePreviewLimits>;
 

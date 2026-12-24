@@ -170,6 +170,9 @@ describe('WorktreeConfig v2: compose services', () => {
     for (const service of ['', '-web', 'a b', 'web;rm', 'x'.repeat(64)])
       expect(entry({ service }), service).toBe(false);
     for (const port of [0, 65536, 80.5, '80', -1]) expect(entry({ port }), String(port)).toBe(false);
+    for (const memory of [{ db: 32 }, { db: '3g' }, { 'a b': 512 }, { db: 300_000 }, 512])
+      expect(entry({ memory }), JSON.stringify(memory)).toBe(false);
+    expect(entry({ memory: { db: 3072, 'mq.1': 64 } })).toBe(true);
     expect(entry({ port: 1 })).toBe(true);
     expect(entry({ port: 65535 })).toBe(true);
     expect(entry({ file: 'docker/compose.yml', service: 'web_1.a-b' })).toBe(true);

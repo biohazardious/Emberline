@@ -37,7 +37,7 @@ describe('parseWorktreeYml unrecognized keys name the allowed ones', () => {
       errorsOf(
         'version: 2\nservices:\n  - name: web\n    compose:\n      service: web\n      port: 80\n      image: nginx\n',
       ),
-    ).toEqual(['services.0.compose: Unrecognized key: "image" (allowed: file, service, port)']);
+    ).toEqual(['services.0.compose: Unrecognized key: "image" (allowed: file, service, port, memory)']);
   });
 
   it('in a copy entry written as an object', () => {

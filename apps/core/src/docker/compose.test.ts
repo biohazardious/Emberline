@@ -190,6 +190,20 @@ describe('composeOverrideYaml', () => {
       ].join('\n'),
     );
   });
+  it('gives a service the memory of its own', () => {
+    const yaml = composeOverrideYaml({
+      service: 'web',
+      port: 80,
+      hostPort: 4331,
+      services: ['db', 'web'],
+      limits,
+      memory: { db: 2048 },
+    });
+    const [db, web] = yaml.split('  "web":');
+    expect(db).toContain('    mem_limit: 2147483648\n    memswap_limit: 2147483648\n');
+    expect(db).toContain('memory: "2147483648"');
+    expect(web).toContain('mem_limit: 536870912');
+  });
   it('gives every service the addresses of the projects it uses', () => {
     const yaml = composeOverrideYaml({
       service: 'web',

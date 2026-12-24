@@ -95,8 +95,8 @@ describe('compose previews (worktree.yml v2)', () => {
     t.app.inject({ method, url, payload, headers: { ...authHeaders(cookie), ...(host ? { host } : {}) } });
 
   /** A git project with `compose.yaml`, a `.env` naming a compose project, and an approved worktree.yml. */
-  async function project(worktreeYml = COMPOSE_V2): Promise<{ id: string; path: string }> {
-    const { project } = (await api('POST', '/api/projects', { name: 'Shop', initGit: false })).json();
+  async function project(worktreeYml = COMPOSE_V2, name = 'Shop'): Promise<{ id: string; path: string }> {
+    const { project } = (await api('POST', '/api/projects', { name, initGit: false })).json();
     const git = (...args: string[]) => execFileSync('git', ['-C', project.path, ...args]);
     git('init', '-q', '-b', 'main');
     mkdirSync(path.join(project.path, '.emberline'), { recursive: true });
@@ -598,7 +598,7 @@ describe('compose previews (worktree.yml v2)', () => {
       });
 
       it('the configured cpu and memory limits reach every service of the stack', async () => {
-        await start('tcp://docker:2376', { previewLimits: { cpus: 0.5, memoryMb: 256 } });
+        await start('tcp://docker:2376', { previewLimits: { cpus: 0.5, memoryMb: 256, memoryMaxMb: 4096 } });
         const p = await project();
         const run = await t.runs.enqueue({ projectId: p.id, prompt: 'x' });
         await startPreview(run);
@@ -613,6 +613,30 @@ describe('compose previews (worktree.yml v2)', () => {
         expect(stdin.match(/^ {4}mem_limit: 268435456$/gm)).toHaveLength(2);
         // Compose refuses a number here (e2e SR-21 asks the real one).
         expect(stdin.match(/^ {10}memory: "268435456"$/gm)).toHaveLength(2);
+      });
+
+      it('a service gets the memory worktree.yml gives it, up to the limit of the install', async () => {
+        await start('tcp://docker:2376', { previewLimits: { cpus: 1, memoryMb: 256, memoryMaxMb: 2048 } });
+        const withMemory = async (name: string, memory: string) => {
+          const yml = COMPOSE_V2.replace(/port: 80\b/, `port: 80, memory: ${memory}`);
+          const p = await project(yml, name);
+          const run = await t.runs.enqueue({ projectId: p.id, prompt: 'x' });
+          await startPreview(run);
+          return run;
+        };
+        await waitStatus(await withMemory('Fits', '{ db: 2048 }'), 'running');
+        const [db, web] = [/"db":[^"]*?mem_limit: (\d+)/, /"web":[^]*?mem_limit: (\d+)/].map(
+          (limit) => limit.exec(engine.composeCalls('up')[0]!.stdin ?? '')?.[1],
+        );
+        expect([db, web]).toEqual([String(2048 * 1024 * 1024), String(256 * 1024 * 1024)]);
+
+        expect((await waitStatus(await withMemory('Too much', '{ db: 3072 }'), 'failed')).error).toBe(
+          '"db" asks for 3072 MB of memory, and this Emberline allows 2048 MB (EMBERLINE_PREVIEW_MEMORY_MAX_MB)',
+        );
+        expect((await waitStatus(await withMemory('Typo', '{ oracle: 512 }'), 'failed')).error).toBe(
+          'memory names "oracle", which is not a service in compose.yaml',
+        );
+        expect(engine.composeCalls('up')).toHaveLength(1);
       });
 
       it('moving the ticket to Done tears its stack down with its volumes and frees the port', async () => {

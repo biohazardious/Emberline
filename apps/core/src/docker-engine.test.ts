@@ -249,8 +249,14 @@ describe('DockerEngine probe', () => {
     expect(request.inheritEnv).toBe(false);
     expect(engine.runEnv('emberline-ab12cd34')).toEqual({
       ...CLIENT_ENV,
+      // Testcontainers' clean-up container needs the socket's place in the rootless engine.
+      TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE: '/run/user/1000/docker.sock',
       EMBERLINE_COMPOSE_PROJECT: 'emberline-ab12cd34',
     });
+    // An engine of one's own keeps its socket where that engine has it.
+    const own = new DockerEngine('tcp://docker.lan:2376', { exec: async () => ok('"29.0.0"') });
+    await own.probe();
+    expect(own.runEnv('emberline-ab12cd34')).not.toHaveProperty('TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE');
   });
 
   it('an unreachable engine is unavailable with the CLI error, sanitised and short', async () => {

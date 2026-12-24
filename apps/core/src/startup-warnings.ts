@@ -64,7 +64,7 @@ export function startupWarnings(
     out.push({
       data: { variables: invalidLimits },
       message:
-        'compose preview limits: EMBERLINE_PREVIEW_CPUS takes 0.1-64 and EMBERLINE_PREVIEW_MEMORY_MB 64-262144; using the default',
+        'compose preview limits: EMBERLINE_PREVIEW_CPUS takes 0.1-64, EMBERLINE_PREVIEW_MEMORY_MB and EMBERLINE_PREVIEW_MEMORY_MAX_MB 64-262144; using the default',
     });
   }
   const { runner, docker } = config.previewPorts;

@@ -1,6 +1,6 @@
 import { isIP } from 'node:net';
 import path from 'node:path';
-import type { ComposePreviewLimits } from '@emberline/protocol';
+import { type ComposePreviewLimits, PREVIEW_MEMORY_MB_RANGE } from '@emberline/protocol';
 import { parseCidrList } from './auth/cidr.js';
 import { engineHostName } from './docker/compose.js';
 
@@ -105,7 +105,8 @@ export interface CoreConfig {
   previewPorts: { runner: PortRange; docker: PortRange };
   /**
    * Caps on every container of a compose preview stack (`EMBERLINE_PREVIEW_CPUS`,
-   * `EMBERLINE_PREVIEW_MEMORY_MB`), injected by the override whatever the project's file sets.
+   * `EMBERLINE_PREVIEW_MEMORY_MB`), injected by the override whatever the project's file sets, and the
+   * most the approved worktree.yml may give one service (`EMBERLINE_PREVIEW_MEMORY_MAX_MB`).
    */
   previewLimits: ComposePreviewLimits;
 }
@@ -123,9 +124,8 @@ export const DEFAULT_PREVIEW_PORTS: CoreConfig['previewPorts'] = {
   docker: { first: 4325, last: 4349 },
 };
 
-export const DEFAULT_PREVIEW_LIMITS: ComposePreviewLimits = { cpus: 1, memoryMb: 1024 };
+export const DEFAULT_PREVIEW_LIMITS: ComposePreviewLimits = { cpus: 1, memoryMb: 1024, memoryMaxMb: 4096 };
 const PREVIEW_CPUS_RANGE = { min: 0.1, max: 64 };
-const PREVIEW_MEMORY_MB_RANGE = { min: 64, max: 262_144 };
 
 /** A decimal in `range`, else null (blank, junk or out of range). */
 function parseBounded(raw: string | undefined, range: { min: number; max: number }, integer: boolean) {
@@ -136,13 +136,22 @@ function parseBounded(raw: string | undefined, range: { min: number; max: number
   return value >= range.min && value <= range.max ? value : null;
 }
 
-/** `EMBERLINE_PREVIEW_CPUS` (0.1-64) and `EMBERLINE_PREVIEW_MEMORY_MB` (64-262144); each falls back to its default. */
+/**
+ * `EMBERLINE_PREVIEW_CPUS` (0.1-64), `EMBERLINE_PREVIEW_MEMORY_MB` and `EMBERLINE_PREVIEW_MEMORY_MAX_MB`
+ * (64-262144); each falls back to its default. The maximum is never below what every service gets.
+ */
 export function parsePreviewLimits(env: NodeJS.ProcessEnv): ComposePreviewLimits {
+  const memoryMb =
+    parseBounded(env.EMBERLINE_PREVIEW_MEMORY_MB, PREVIEW_MEMORY_MB_RANGE, true) ??
+    DEFAULT_PREVIEW_LIMITS.memoryMb;
   return {
     cpus: parseBounded(env.EMBERLINE_PREVIEW_CPUS, PREVIEW_CPUS_RANGE, false) ?? DEFAULT_PREVIEW_LIMITS.cpus,
-    memoryMb:
-      parseBounded(env.EMBERLINE_PREVIEW_MEMORY_MB, PREVIEW_MEMORY_MB_RANGE, true) ??
-      DEFAULT_PREVIEW_LIMITS.memoryMb,
+    memoryMb,
+    memoryMaxMb: Math.max(
+      memoryMb,
+      parseBounded(env.EMBERLINE_PREVIEW_MEMORY_MAX_MB, PREVIEW_MEMORY_MB_RANGE, true) ??
+        DEFAULT_PREVIEW_LIMITS.memoryMaxMb,
+    ),
   };
 }
 
@@ -151,6 +160,7 @@ export function invalidPreviewLimitVars(env: NodeJS.ProcessEnv): string[] {
   const checks = [
     ['EMBERLINE_PREVIEW_CPUS', PREVIEW_CPUS_RANGE, false],
     ['EMBERLINE_PREVIEW_MEMORY_MB', PREVIEW_MEMORY_MB_RANGE, true],
+    ['EMBERLINE_PREVIEW_MEMORY_MAX_MB', PREVIEW_MEMORY_MB_RANGE, true],
   ] as const;
   return checks
     .filter(
