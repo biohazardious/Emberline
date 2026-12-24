@@ -96,10 +96,28 @@ export function GroupPlanCard({
     <section className="home-group" aria-labelledby={`plan-${plan.ticketId}`}>
       <h2 id={`plan-${plan.ticketId}`}>{t('Plan: {title}', { title: plan.title })}</h2>
       <div className="home-card ui-card group-plan">
-        <p className="muted small">
-          {t('Nothing is on a board yet. Take out what you do not want, then add the rest.')}{' '}
-          {plan.runId && <Link href={runPath(plan.runId)}>{t('Open run')}</Link>}
-        </p>
+        <div className="group-plan-head">
+          <p className="muted small">
+            {t('Nothing is on a board yet. Take out what you do not want, then add the rest.')}{' '}
+            {plan.runId && <Link href={runPath(plan.runId)}>{t('Open run')}</Link>}
+          </p>
+          <MoreMenu
+            compact
+            ariaLabel={t('More for this plan')}
+            items={[
+              {
+                id: 'plan-dismiss',
+                label: t('Dismiss the plan'),
+                danger: true,
+                disabled: Boolean(busy),
+                onSelect: () => {
+                  setAsking(false);
+                  setDismissing(true);
+                },
+              },
+            ]}
+          />
+        </div>
         <ol>
           {plan.tasks.map((task, i) => {
             const { after, waitsFor } = waitsInPlan(plan, task, leftOut);
@@ -242,19 +260,6 @@ export function GroupPlanCard({
                   ]}
                 />
               </span>
-              <MoreMenu
-                compact
-                ariaLabel={t('More for this plan')}
-                items={[
-                  {
-                    id: 'plan-dismiss',
-                    label: t('Dismiss the plan'),
-                    danger: true,
-                    disabled: Boolean(busy),
-                    onSelect: () => setDismissing(true),
-                  },
-                ]}
-              />
             </div>
           </>
         )}
