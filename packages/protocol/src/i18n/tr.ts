@@ -222,6 +222,22 @@ const tr: Catalog = {
   'the project folder cannot be read safely: {message}': 'proje klasörü güvenle okunamıyor: {message}',
   'the project folder does not exist (yet): wait for the clone to finish':
     'proje klasörü (henüz) yok: klonlamanın bitmesini bekleyin',
+  'The folder {folder} is not there any more': '{folder} klasörü artık yok',
+  '{name} is not there any more': '{name} artık yok',
+  '{name} is already there': '{name} orada zaten var',
+  '{name} is not a folder': '{name} bir klasör değil',
+  '{name} is not a file or a folder': '{name} bir dosya ya da klasör değil',
+  '{name} cannot be replaced by something inside it': '{name}, kendi içindeki bir şeyle değiştirilemez',
+  'This name is too long': 'Bu ad çok uzun',
+  'A name cannot contain a slash': 'Ad, eğik çizgi içeremez',
+  "Git's own files (.git) can't be changed here": "Git'in kendi dosyaları (.git) burada değiştirilemez",
+  'This is too much to copy here. Copy it in a terminal instead.':
+    'Burada kopyalamak için çok büyük. Bunun yerine terminalde kopyalayın.',
+  'The disk is almost full, so nothing was copied': 'Disk neredeyse dolu, bu yüzden hiçbir şey kopyalanmadı',
+  'This change can no longer be undone': 'Bu değişiklik artık geri alınamaz',
+  'These files are not there any more': 'Bu dosyalar artık yok',
+  'A folder cannot go into itself': 'Bir klasör kendi içine konamaz',
+  'They are already in this folder': 'Zaten bu klasördeler',
   'File path cannot be empty': 'Dosya yolu boş olamaz',
   'Path traversal outside workspace is forbidden': 'Çalışma alanının dışına çıkan yola izin verilmiyor',
   'Path resolves outside the workspace through a symlink':

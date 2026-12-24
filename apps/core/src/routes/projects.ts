@@ -40,7 +40,6 @@ import {
   type ImportCloneResponse,
   CreateRoadmapItemBody,
   type CrossCriticResult,
-  DeleteWorkspaceFileBody,
   DispatchRoadmapItemsBody,
   type DispatchRoadmapItemsResponse,
   type DockerEngineStatus,
@@ -77,6 +76,7 @@ import {
   type ToolchainActionResponse,
   type ToolchainStatusResponse,
   TokenLimitSettings,
+  UndoWorkspaceFileOperationBody,
   UpdateFactorySettingsBody,
   UpdateProjectSettingsBody,
   UpdateProjectSummaryBody,
@@ -88,9 +88,10 @@ import {
   type UploadWorkspaceFilesResponse,
   type WorkspaceFileContentResponse,
   type WorkspaceFileListResponse,
+  WorkspaceFileOperationBody,
+  type WorkspaceFileOperationResponse,
   WriteWorkspaceFileBody,
   type ProjectUsageResponse,
-  isEmberlineDirPath,
   isWorktreeYmlPath,
   WORKTREE_CONFIG_CODES,
   WORKTREE_YML_EDIT_IN_SETTINGS,
@@ -154,7 +155,6 @@ import {
   isDemoBuildRunning,
   captureBrowserViewportSnapshot,
   computeProjectStatusSummary,
-  deleteWorkspaceFileEntry,
   exportProjectTarGz,
   generateClaudeInstructions,
   generateProjectBlueprint,
@@ -179,6 +179,7 @@ import {
   writeProjectBlueprint,
   writeWorkspaceFileContent,
 } from '../factory/service.js';
+import { FileOperations } from '../factory/file-operations.js';
 import { importStatus, inspectImportFolder, resolveWorkspaceFolder } from '../factory/project-import.js';
 import { opsBridgeOf } from '../ptyd-bridge.js';
 import { decodeMaterials, writeMaterials } from '../factory/materials.js';
@@ -1488,6 +1489,8 @@ export function registerProjectRoutes(
     },
   );
 
+  const fileOperations = new FileOperations(config.workspacesDir);
+
   const resolveProjectTargetPath = (
     projectId: string,
     targetId = 'main',
@@ -1549,20 +1552,24 @@ export function registerProjectRoutes(
     },
   );
 
-  app.delete<{ Params: { id: string } }>('/api/projects/:id/files', async (request) => {
-    const body = DeleteWorkspaceFileBody.parse(request.body);
-    const { workspacePath } = resolveProjectTargetPath(request.params.id, body.targetId);
-    // Deleting .emberline would delete worktree.yml with it.
-    if (isWorktreeYmlPath(body.path) || isEmberlineDirPath(body.path)) {
-      throw conflict(WORKTREE_YML_EDIT_IN_SETTINGS, WORKTREE_CONFIG_CODES.editInSettings);
-    }
-    try {
-      await deleteWorkspaceFileEntry(workspacePath, body.path);
-      return { ok: true };
-    } catch (err) {
-      throw badRequest((err as Error).message);
-    }
-  });
+  app.post<{ Params: { id: string } }>(
+    '/api/projects/:id/files/operations',
+    { bodyLimit: EDITOR_BODY_LIMIT },
+    async (request): Promise<WorkspaceFileOperationResponse> => {
+      const { targetId, operation } = WorkspaceFileOperationBody.parse(request.body);
+      const { project, workspacePath } = resolveProjectTargetPath(request.params.id, targetId);
+      return fileOperations.apply({ projectId: project.id, targetId, workspacePath }, operation);
+    },
+  );
+
+  app.post<{ Params: { id: string } }>(
+    '/api/projects/:id/files/operations/undo',
+    async (request): Promise<WorkspaceFileOperationResponse> => {
+      const { targetId, undoId } = UndoWorkspaceFileOperationBody.parse(request.body);
+      const { project, workspacePath } = resolveProjectTargetPath(request.params.id, targetId);
+      return fileOperations.undo({ projectId: project.id, targetId, workspacePath }, undoId);
+    },
+  );
 
   app.get<{ Params: { id: string }; Querystring: { targetId?: string; path?: string; inline?: string } }>(
     '/api/projects/:id/files/download',
@@ -1856,6 +1863,9 @@ export function registerProjectRoutes(
             { err, projectId },
             'removing the archived build outputs of a deleted project failed',
           );
+        });
+        await fileOperations.removeProject(projectId).catch((err: unknown) => {
+          request.log.warn({ err, projectId }, 'removing the deleted files of a deleted project failed');
         });
         const waited = edgesToDrop(db, [projectId], { agreed: true, deleted: true }).map((e) => e.ticketId);
         db.delete(projects).where(eq(projects.id, projectId)).run();

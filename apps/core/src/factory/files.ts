@@ -146,6 +146,11 @@ function resolveSafeWorkspaceFile(workspacePath: string, relPath: string): strin
   return resolved;
 }
 
+/** Git's own data, of the project or of a repository inside it. */
+export const isGitPath = (relPath: string) =>
+  relPath.split('/').some((part) => part.toLowerCase() === '.git');
+export const GIT_IS_PROTECTED = "Git's own files (.git) can't be changed here";
+
 const isInside = (root: string, candidate: string) =>
   candidate === root || candidate.startsWith(root + path.sep);
 
@@ -158,14 +163,24 @@ const isInside = (root: string, candidate: string) =>
 async function resolveContainedWorkspaceFile(
   workspacePath: string,
   relPath: string,
-  { allowLinkTarget = false }: { allowLinkTarget?: boolean } = {},
+  { allowLinkTarget = false, write = false }: { allowLinkTarget?: boolean; write?: boolean } = {},
 ): Promise<string> {
   const resolved = resolveSafeWorkspaceFile(workspacePath, relPath);
   const realRoot = await realpath(path.resolve(workspacePath));
   let ancestor = path.dirname(resolved);
   while (!existsSync(ancestor) && ancestor !== path.dirname(ancestor)) ancestor = path.dirname(ancestor);
-  if (!isInside(realRoot, await realpath(ancestor))) {
+  const realAncestor = await realpath(ancestor);
+  if (!isInside(realRoot, realAncestor)) {
     throw new Error('Path resolves outside the workspace through a symlink');
+  }
+  // Both the path as given and where links inside the workspace lead it.
+  if (
+    write &&
+    [path.relative(path.resolve(workspacePath), resolved), path.relative(realRoot, realAncestor)].some(
+      isGitPath,
+    )
+  ) {
+    throw new Error(GIT_IS_PROTECTED);
   }
   const entry = await lstat(resolved).catch(() => null);
   if (entry?.isSymbolicLink() && !allowLinkTarget) {
@@ -334,7 +349,7 @@ export async function uploadWorkspaceFiles(
   const uploadedPaths: string[] = [];
   for (const item of files) {
     const cleanRel = item.path.replace(/\\/g, '/').replace(/^\/+/, '');
-    const absFile = await resolveContainedWorkspaceFile(workspacePath, cleanRel);
+    const absFile = await resolveContainedWorkspaceFile(workspacePath, cleanRel, { write: true });
     await mkdir(path.dirname(absFile), { recursive: true });
     const rawBase64 = item.dataBase64.includes(',') ? (item.dataBase64.split(',')[1] ?? '') : item.dataBase64;
     const buf = Buffer.from(rawBase64, 'base64');
@@ -353,7 +368,7 @@ export async function writeWorkspaceFileContent(
   relPath: string,
   content: string,
 ): Promise<WorkspaceFileContentResponse> {
-  const absFile = await resolveContainedWorkspaceFile(workspacePath, relPath);
+  const absFile = await resolveContainedWorkspaceFile(workspacePath, relPath, { write: true });
   await mkdir(path.dirname(absFile), { recursive: true });
   await writeFile(absFile, content, { encoding: 'utf-8', flag: WRITE_NO_FOLLOW });
   const st = await stat(absFile);

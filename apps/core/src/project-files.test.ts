@@ -87,7 +87,7 @@ describe('the explorer never writes .emberline/worktree.yml', () => {
       expect(put.json()).toEqual(REFUSED);
     }
     for (const rel of ['.emberline/worktree.yml', '.emberline', './.emberline/']) {
-      const del = await send('DELETE', '/files', { path: rel });
+      const del = await send('POST', '/files/operations', { operation: { action: 'delete', paths: [rel] } });
       expect(del.statusCode, rel).toBe(409);
       expect(del.json()).toEqual(REFUSED);
     }

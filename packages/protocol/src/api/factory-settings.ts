@@ -353,11 +353,50 @@ export const WriteWorkspaceFileBody = z.object({
 });
 export type WriteWorkspaceFileBody = z.input<typeof WriteWorkspaceFileBody>;
 
-export const DeleteWorkspaceFileBody = z.object({
+const WorkspacePath = z.string().min(1).max(1024);
+/** As many entries as the explorer lists at most. */
+const WorkspacePaths = z.array(WorkspacePath).min(1).max(2500);
+
+/** What the explorer does with files and folders, besides writing a file's content. */
+export const WorkspaceFileOperation = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('create'), kind: z.enum(['file', 'directory']), path: WorkspacePath }),
+  z.object({ action: z.literal('rename'), path: WorkspacePath, name: z.string().min(1).max(255) }),
+  z.object({
+    action: z.enum(['copy', 'move']),
+    paths: WorkspacePaths,
+    /** The folder they go to, made when it is missing; empty for the top of the project, null for each one's own. */
+    to: z.string().max(1024).nullable(),
+    /** For names that are taken there. `ask` changes nothing and answers with them. */
+    onConflict: z.enum(['ask', 'replace', 'keep_both', 'skip']).default('ask'),
+  }),
+  z.object({ action: z.literal('delete'), paths: WorkspacePaths }),
+]);
+export type WorkspaceFileOperation = z.input<typeof WorkspaceFileOperation>;
+
+export const WorkspaceFileOperationBody = z.object({
   targetId: z.string().default('main'),
-  path: z.string().trim().min(1).max(1024),
+  operation: WorkspaceFileOperation,
 });
-export type DeleteWorkspaceFileBody = z.input<typeof DeleteWorkspaceFileBody>;
+export type WorkspaceFileOperationBody = z.input<typeof WorkspaceFileOperationBody>;
+
+export const UndoWorkspaceFileOperationBody = z.object({
+  targetId: z.string().default('main'),
+  undoId: z.string().min(1).max(100),
+});
+export type UndoWorkspaceFileOperationBody = z.input<typeof UndoWorkspaceFileOperationBody>;
+
+export const WorkspaceFileOperationResponse = z.object({
+  targetId: z.string(),
+  /** In the order they happened. Without `from` the path is new; without `to` it is gone. */
+  changes: z.array(z.object({ from: z.string().nullable(), to: z.string().nullable() })),
+  /** Paths that are taken: nothing was changed, and the request needs another `onConflict`. */
+  conflicts: z.array(z.string()),
+  /** Paths an undo had to leave as they are. */
+  left: z.array(z.string()),
+  /** Takes the change back, for a day or until core restarts. */
+  undoId: z.string().nullable(),
+});
+export type WorkspaceFileOperationResponse = z.infer<typeof WorkspaceFileOperationResponse>;
 
 export const UploadWorkspaceFileItem = z.object({
   path: z.string().trim().min(1).max(1024),

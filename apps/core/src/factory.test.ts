@@ -317,10 +317,10 @@ describe('AI Coding Factory (F1–F4)', () => {
     expect(fileList.entries.some((f) => f.path === 'src/scoreCounter.ts')).toBe(true);
 
     const deleteFileRes = await t.app.inject({
-      method: 'DELETE',
-      url: `/api/projects/${p1.id}/files`,
+      method: 'POST',
+      url: `/api/projects/${p1.id}/files/operations`,
       headers,
-      payload: { targetId: 'main', path: 'src/scoreCounter.ts' },
+      payload: { operation: { action: 'delete', paths: ['src/scoreCounter.ts'] } },
     });
     expect(deleteFileRes.statusCode).toBe(200);
 
