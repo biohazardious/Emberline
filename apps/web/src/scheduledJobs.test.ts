@@ -5,7 +5,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
 import { ScheduledJobsPanel } from './components/ScheduledJobsPanel';
-import { apiRoutes, choose, cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
+import {
+  apiRoutes,
+  choices,
+  choose,
+  cleanup,
+  click,
+  getButton,
+  renderDom,
+  settle,
+  typeInto,
+  waitFor,
+} from './domRender';
 
 vi.mock('./api', async (original) => ({ ...(await original<typeof ApiModule>()), api: vi.fn() }));
 
@@ -79,14 +90,15 @@ const open = async () => {
 const field = <T extends HTMLElement>(page: ParentNode, label: string): T =>
   [...page.querySelectorAll('label')]
     .find((l) => l.firstChild?.textContent === label)!
-    .querySelector<T>('input, select')!;
+    .querySelector<T>('input, .ui-select')!;
 const dialog = () => document.querySelector<HTMLElement>('#job-hook');
 
 describe('Project settings → Scheduled jobs', () => {
   it('changes the agent of a job that exists', async () => {
     const page = await open();
     await click(getButton('Edit', page));
-    await waitFor(() => expect(field<HTMLSelectElement>(page, 'Agent').options.length).toBe(3));
+    await settle();
+    expect(await choices(field(page, 'Agent'))).toHaveLength(3);
     expect(field<HTMLInputElement>(page, 'Job name').value).toBe('nightly');
     await choose(field(page, 'Agent'), 'codex');
     await click(getButton('Save', page));

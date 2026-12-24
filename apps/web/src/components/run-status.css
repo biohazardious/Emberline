@@ -48,6 +48,22 @@
   transform: rotate(45deg);
 }
 
+/* Over, without a merge. */
+.status-mark-ended {
+  border-radius: 50%;
+  background: var(--surface-hover);
+}
+
+.status-mark-ended::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 4px;
+  width: 6px;
+  height: 2px;
+  background: var(--muted);
+}
+
 @keyframes status-turn {
   to {
     transform: rotate(1turn);

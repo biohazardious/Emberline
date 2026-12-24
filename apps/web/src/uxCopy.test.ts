@@ -146,6 +146,13 @@ describe('AC-6.7 & AC-6.6 source guards (uxCopy)', () => {
     expect(violations).toEqual([]);
   });
 
+  it('uses Select instead of the native one, which opens as a system popup on a phone', () => {
+    const native = tsxFiles.filter(
+      (file) => !file.includes('.test.') && /<select\b/.test(readFileSync(file, 'utf8')),
+    );
+    expect(native.map((file) => relative(SRC_ROOT, file))).toEqual([]);
+  });
+
   it('ensures no heading, PageHeader title or nav/tab label uses banned marketing words', () => {
     const violations: string[] = [];
 

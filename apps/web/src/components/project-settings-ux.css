@@ -2,8 +2,7 @@
 
 .project-settings-page > :not(.ui-page-header) {
   width: 100%;
-  max-width: 960px;
-  margin-inline: auto;
+  max-width: var(--page-width);
 }
 
 .project-settings-page {

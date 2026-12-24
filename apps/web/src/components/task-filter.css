@@ -17,7 +17,7 @@
   background: var(--surface-hover);
 }
 
-.task-filter-choices select {
+.task-filter-choices .ui-select {
   width: auto;
   max-width: 200px;
 }
@@ -36,7 +36,7 @@
     flex: 1 1 100%;
   }
 
-  .task-filter-choices select {
+  .task-filter-choices .ui-select {
     flex: 1 1 calc(50% - 4px);
     min-width: 0;
     max-width: none;

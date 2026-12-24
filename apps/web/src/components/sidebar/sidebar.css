@@ -22,14 +22,6 @@
   margin-left: auto;
 }
 
-.update-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--warn);
-}
-
 .sidebar-actions,
 .sidebar-group {
   display: grid;
@@ -199,7 +191,6 @@
 
 .sidebar-collapsed .brand-name,
 .sidebar-collapsed .brand-version,
-.sidebar-collapsed .update-dot,
 .sidebar-collapsed .sidebar .nav-label,
 .sidebar-collapsed .nav-heading,
 .sidebar-collapsed .nav-fold,
@@ -301,19 +292,20 @@
     flex: none;
     display: grid;
     grid-template-columns: repeat(4, auto);
-    justify-content: space-around;
+    justify-content: stretch;
     border-top: 1px solid var(--border);
     background: var(--sheet);
   }
 
-  /* On the bar's top edge, where it takes no room from the page or the bar. */
+  /* A line of its own over the bar, so that it covers nothing of the page. */
   .phone-tabs .instance-badge {
-    position: absolute;
-    left: 50%;
-    bottom: calc(100% - 4px);
-    transform: translateX(-50%);
-    max-width: 60%;
-    pointer-events: none;
+    grid-column: 1 / -1;
+    max-width: none;
+    border-radius: 0;
+    padding: 1px 12px;
+    background: color-mix(in srgb, var(--info) 14%, var(--sheet));
+    color: var(--text);
+    text-align: center;
   }
 
   /* One row, icon beside its name: as low as a finger still hits well. */

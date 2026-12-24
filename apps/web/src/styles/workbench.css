@@ -38,6 +38,8 @@
   flex: 1;
   min-width: 0;
   overflow-y: auto;
+  /* What is placed inside, such as a text for screen readers, scrolls with it instead of the window. */
+  position: relative;
   padding: 0 var(--sheet-gap) var(--sheet-gap);
   display: flex;
   flex-direction: column;
@@ -82,7 +84,7 @@
   color: var(--muted);
 }
 
-.route-step > select {
+.route-step > .ui-select {
   flex: 1 1 110px;
   min-width: 0;
   width: auto;

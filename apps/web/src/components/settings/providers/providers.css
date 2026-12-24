@@ -361,3 +361,14 @@
     width: 100%;
   }
 }
+
+@media (max-width: 640px) {
+  /* The switch and the arrow stay beside the name, unless there is something to do first. */
+  .provider-row-main:not(:has(.provider-row-controls .btn)) {
+    flex-wrap: nowrap;
+  }
+
+  .provider-row-main:not(:has(.provider-row-controls .btn)) .provider-row-identity {
+    flex: 1 1 0;
+  }
+}

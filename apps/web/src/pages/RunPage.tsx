@@ -15,7 +15,7 @@ import { RunDock } from '../components/run/RunDock';
 import { contendersOf, TwoResults } from '../components/run/TwoResults';
 import { useRunMerge } from '../components/run/useRunMerge';
 import { useRunCleanup } from '../components/run/useRunCleanup';
-import { StatusLabel, StatusMark } from '../components/RunStatus';
+import { StatusLabel, StatusMark, markOf } from '../components/RunStatus';
 import { ColumnResizer } from '../components/ui/ColumnResizer';
 import { MoreMenu, type MoreMenuItem } from '../components/ui/MoreMenu';
 import { PageFrame } from '../components/ui/PageFrame';
@@ -265,8 +265,9 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
         title={title}
         details={
           <span className="run-meta">
-            {run.status.reason === 'running' ? (
-              <StatusMark kind="working" />
+            {run.status.reason === 'running' || run.status.kind === 'done' ? (
+              // The line beside it says the rest.
+              <StatusMark kind={markOf(run.status)} />
             ) : (
               <StatusLabel status={run.status} />
             )}

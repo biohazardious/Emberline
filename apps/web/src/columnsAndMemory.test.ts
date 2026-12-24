@@ -39,7 +39,7 @@ describe('a column that can be resized', () => {
 
   it('leaves room for both columns', () => {
     expect(clampWidth(50, 180, 1000)).toBe(180);
-    expect(clampWidth(900, 180, 1000)).toBe(680);
+    expect(clampWidth(900, 180, 1000)).toBe(560);
     expect(clampWidth(900, 180, 300)).toBe(180);
   });
 });

@@ -5,14 +5,14 @@
   z-index: 4;
   top: 0;
   bottom: 0;
-  left: calc(min(var(--column), 100% - 320px) - 4px);
+  left: calc(min(var(--column), 100% - 440px) - 4px);
   width: 9px;
   cursor: col-resize;
   touch-action: none;
 }
 
 .column-resizer[data-side='right'] {
-  right: calc(min(var(--column), 100% - 320px) - 4px);
+  right: calc(min(var(--column), 100% - 440px) - 4px);
   left: auto;
 }
 

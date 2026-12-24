@@ -21,7 +21,17 @@ import { NotificationsSection } from './components/settings/NotificationsSection
 import { SshKeyPanel } from './components/SshKeyPanel';
 import { QuotaPanel } from './components/QuotaPanel';
 import { UpdatesSection } from './components/settings/UpdatesSection';
-import { apiRoutes, choose, cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
+import {
+  apiRoutes,
+  choices,
+  choose,
+  cleanup,
+  click,
+  getButton,
+  renderDom,
+  typeInto,
+  waitFor,
+} from './domRender';
 import { visibleWordCount } from './uxDensity';
 
 vi.mock('./api', async (importOriginal) => ({
@@ -363,8 +373,8 @@ describe('Settings panels interactive actions and disclosures', () => {
     await waitFor(() => expect(view.container.textContent).toContain('Available'));
 
     // Change parallel runs
-    const places = view.container.querySelector<HTMLSelectElement>('.quota-slots select')!;
-    expect([...places.options].map((o) => o.value)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
+    const places = view.container.querySelector<HTMLButtonElement>('.quota-slots .ui-select')!;
+    expect((await choices(places)).map((o) => o.value)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
     await choose(places, '6');
     await waitFor(() => expect(concurrencyCalls).toEqual([{ maxConcurrentRuns: 6 }]));
 

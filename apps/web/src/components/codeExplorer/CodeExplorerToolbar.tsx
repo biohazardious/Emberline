@@ -5,6 +5,7 @@ import { SectionState } from '../SectionState';
 import { HelpHint } from '../ui/HelpHint';
 import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
 import { PageHeader } from '../ui/PageHeader';
+import { Select } from '../ui/Select';
 import { t, tx } from '../../i18n';
 
 export function CodeExplorerToolbar({
@@ -80,12 +81,12 @@ export function CodeExplorerToolbar({
         }
         actions={
           <>
-            <select
+            <Select
               id="code-target-select"
               className="input code-target-select"
               aria-label={t('Workspace target')}
               value={targetId}
-              onChange={(e) => onChangeTargetId(e.target.value)}
+              onChange={(chosen) => onChangeTargetId(chosen)}
             >
               <option value="main">{project?.defaultBranch ?? t('main')}</option>
               {projectRuns.map((r) => (
@@ -93,7 +94,7 @@ export function CodeExplorerToolbar({
                   {r.title ?? r.branch} ({r.state})
                 </option>
               ))}
-            </select>
+            </Select>
             <MoreMenu items={menuItems} ariaLabel={t('Workspace actions')} />
           </>
         }

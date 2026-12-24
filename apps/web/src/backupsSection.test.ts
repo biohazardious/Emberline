@@ -86,16 +86,16 @@ describe('Settings → Backups', () => {
   it('shows the time and the number to keep only with a schedule, and the day only for a weekly one', async () => {
     const page = await open();
     expect(page.querySelector('input[type="time"]')).toBeNull();
-    const every = page.querySelector('select')!;
+    const every = page.querySelector<HTMLButtonElement>('.ui-select')!;
     await choose(every, 'day');
     await waitFor(() => expect(page.querySelector('input[type="time"]')).not.toBeNull());
     expect(sent).toEqual(['{"every":"day"}']);
     // The server's time zone, not the browser's.
     expect(page.textContent).toMatch(/Next: Dec 23, 2026, 3:00\sAM \(Europe\/Istanbul\)/);
-    expect(page.querySelectorAll('select')).toHaveLength(1);
+    expect(page.querySelectorAll('.ui-select')).toHaveLength(1);
     await choose(every, 'week');
-    await waitFor(() => expect(page.querySelectorAll('select')).toHaveLength(2));
-    expect(page.querySelectorAll('select')[1]!.selectedOptions[0]!.textContent).toBe('Sunday');
+    await waitFor(() => expect(page.querySelectorAll('.ui-select')).toHaveLength(2));
+    expect(page.querySelectorAll('.ui-select')[1]!.textContent).toBe('Sunday');
   });
 
   it('says that the last scheduled backup failed', async () => {

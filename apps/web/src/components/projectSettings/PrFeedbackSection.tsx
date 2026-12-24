@@ -4,6 +4,7 @@ import { api, errorMessage } from '../../api';
 import { useApi } from '../../hooks/useApi';
 import { t } from '../../i18n';
 import { Disclosure } from '../ui/Disclosure';
+import { Select } from '../ui/Select';
 import { SettingRow } from '../ui/SettingRow';
 
 /** Whether GitHub feedback on the project's pull requests goes to the agent without a person's press. */
@@ -39,16 +40,16 @@ export function PrFeedbackSection({ project }: { project: Project }) {
               'Failed checks and review comments on a pull request that was created from a run here.',
             )}
             control={
-              <select
+              <Select
                 id="pr-feedback"
                 className="input"
                 value={data.automatic ? 'automatic' : 'ask'}
                 disabled={saving}
-                onChange={(e) => void save(e.target.value === 'automatic')}
+                onChange={(chosen) => void save(chosen === 'automatic')}
               >
                 <option value="ask">{t('When I press Send')}</option>
                 <option value="automatic">{t('Automatically')}</option>
-              </select>
+              </Select>
             }
           />
           <div className="muted small">

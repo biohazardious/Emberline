@@ -137,3 +137,8 @@
     display: none;
   }
 }
+
+#group-dialog,
+#delete-group {
+  width: min(480px, calc(100vw - 24px));
+}

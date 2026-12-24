@@ -14,6 +14,7 @@ import {
   type ReviewTreeNode,
 } from '../../reviewTree';
 import { viewedState } from '../../reviewComments';
+import { Select } from '../ui/Select';
 import { t, tc } from '../../i18n';
 
 const ROW_HEIGHT_PX = 30;
@@ -217,16 +218,16 @@ export function ReviewFileTree({
             value={filterQuery}
             onChange={(e) => onFilterQueryChange(e.target.value)}
           />
-          <select
+          <Select
             className="input"
             aria-label={t('Which files to list')}
             value={filterMode}
-            onChange={(e) => onFilterModeChange(e.target.value as ReviewTreeFilterMode)}
+            onChange={(chosen) => onFilterModeChange(chosen as ReviewTreeFilterMode)}
           >
             <option value="all">{t('All')}</option>
             <option value="commented">{t('With comments')}</option>
             <option value="unviewed">{t('Not viewed')}</option>
-          </select>
+          </Select>
         </div>
       )}
       <div

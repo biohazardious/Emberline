@@ -1,13 +1,13 @@
-import { RUN_STATUS_LABELS, type Run } from '@emberline/protocol';
+import type { Run } from '@emberline/protocol';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../../api';
 import { canResumeNow } from '../../homeGroups';
 import { liveKeys } from '../../hooks/liveData';
-import { statusLine } from '../../runStatus';
+import { statusLine, statusName } from '../../runStatus';
 import { toastError } from '../../toast';
-import { StatusMark } from '../RunStatus';
+import { StatusMark, markOf } from '../RunStatus';
 import { projectHue } from '../../projectHue';
 import { runPath } from '../../projectPaths';
 import { t } from '../../i18n';
@@ -83,13 +83,13 @@ export function HomeRow({
 }) {
   return (
     <li className="home-row" data-status={run.status.kind} data-reason={run.status.reason}>
-      <StatusMark kind={run.status.kind} />
+      <StatusMark kind={markOf(run.status)} />
       <div className="home-row-main">
         <button type="button" className="home-row-title" onClick={onOpen}>
           {name.title}
         </button>
         <p className="home-row-meta">
-          <span className="sr-only">{t(RUN_STATUS_LABELS[run.status.kind])}. </span>
+          <span className="sr-only">{statusName(run.status)}. </span>
           {name.key && <span className="home-row-key">{name.key}</span>}
           {projectName && (
             <span className="home-row-project project-name" data-hue={projectHue(run.projectId)}>

@@ -1,6 +1,5 @@
 import {
   type Project,
-  RUN_STATUS_LABELS,
   type Run,
   type SchedulerState,
   SEARCH_MIN_LENGTH,
@@ -14,6 +13,7 @@ import { api, errorMessage } from '../api';
 import { inboxHeading } from '../attention';
 import { needsYouRuns } from '../homeGroups';
 import { projectPath, runPath, taskPath } from '../projectPaths';
+import { statusName } from '../runStatus';
 import { toastError } from '../toast';
 import './command-palette.css';
 import { searchSettings, settingsPath } from './settings/sections';
@@ -146,7 +146,7 @@ export function CommandPalette({
       group,
       label: inboxHeading(r, new Map()).title,
       meta: projectName.get(r.projectId),
-      badge: t(RUN_STATUS_LABELS[r.status.kind]),
+      badge: statusName(r.status),
       keywords: t('run agent {branch}', { branch: r.branch ?? '' }),
       run: () => onOpenRun(r),
     });

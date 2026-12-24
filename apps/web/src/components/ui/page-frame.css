@@ -119,6 +119,51 @@
   outline-offset: -2px;
 }
 
+/* Views that go on past an edge fade out there. */
+@supports (animation-timeline: scroll()) {
+  @property --fade-start {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+  }
+
+  @property --fade-end {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+  }
+
+  .page-views {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      black var(--fade-start),
+      black calc(100% - var(--fade-end)),
+      transparent
+    );
+    animation: page-views-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
+
+  @keyframes page-views-fade {
+    0% {
+      --fade-start: 0px;
+      --fade-end: 40px;
+    }
+
+    12%,
+    88% {
+      --fade-start: 40px;
+      --fade-end: 40px;
+    }
+
+    100% {
+      --fade-start: 40px;
+      --fade-end: 0px;
+    }
+  }
+}
+
 /* On a phone the views are one switch under the title, wide enough for a finger. */
 @media (max-width: 820px) {
   .page-frame-head {
@@ -127,6 +172,25 @@
 
   .page-frame-title {
     flex: 1 1 0;
+  }
+
+  /* The tabs above say which page it is; the project's name takes the room of both. */
+  .page-context {
+    color: var(--text);
+    font-size: var(--text-lg);
+    font-weight: 650;
+  }
+
+  .page-context::after {
+    content: none;
+  }
+
+  .page-context + .ui-page-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   .page-frame-head > .page-views {
@@ -152,12 +216,12 @@
   }
 
   /* A list to choose from gives way first, so that the title and the buttons keep their row. */
-  .page-frame-actions:has(select) {
+  .page-frame-actions:has(.ui-select) {
     flex: 0 1 auto;
     flex-wrap: nowrap;
   }
 
-  .page-frame-actions select {
+  .page-frame-actions .ui-select {
     max-width: 130px;
   }
 }

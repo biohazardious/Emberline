@@ -1,10 +1,21 @@
 // @vitest-environment happy-dom
 import type { GitBranch, GitPageStatus, GitSync } from '@emberline/protocol';
-import { act, createElement } from 'react';
+import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiRequestError } from './api';
 import type * as ApiModule from './api';
-import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, waitFor } from './domRender';
+import {
+  apiRoutes,
+  choices,
+  choose,
+  cleanup,
+  click,
+  getButton,
+  queryButton,
+  renderDom,
+  settle,
+  waitFor,
+} from './domRender';
 import { GitPage } from './pages/GitPage';
 import { setAsideNoteText } from './components/git/GitStatusStrip';
 
@@ -120,14 +131,11 @@ describe('Git page', () => {
     const tabs = [...view.container.querySelectorAll('[role="tab"]')].map((t) => t.textContent);
     expect(tabs).toEqual(['Commits', 'Branches', 'Release']);
     // Run branches stay out of the picker; a branch only on origin is offered (picking it checks it out).
-    await waitFor(() =>
-      expect(
-        [...view.container.querySelectorAll<HTMLOptionElement>('.git-strip option')].map((o) => o.value),
-      ).toEqual(['develop', 'main', '12112026_backup']),
-    );
-    expect(view.container.querySelector('option[value="12112026_backup"]')?.textContent).toBe(
-      '12112026_backup (on origin)',
-    );
+    const branches = view.container.querySelector<HTMLButtonElement>('.git-strip .ui-select')!;
+    await settle();
+    const offered = await choices(branches);
+    expect(offered.map((o) => o.value)).toEqual(['develop', 'main', '12112026_backup']);
+    expect(offered[2]!.label).toBe('12112026_backup (on origin)');
   });
 
   it("says when some of origin's branches could not be read", async () => {
@@ -209,10 +217,10 @@ describe('Git page', () => {
       },
     });
     const view = await open();
-    await waitFor(() => expect(view.container.querySelectorAll('.git-strip option')).toHaveLength(3));
-    const select = view.container.querySelector('.git-strip select') as HTMLSelectElement;
-    select.value = 'main';
-    await act(async () => select.dispatchEvent(new Event('change', { bubbles: true })));
+    await waitFor(() => expect(view.container.querySelector('.git-strip .ui-select')).not.toBeNull());
+    await settle();
+    const select = view.container.querySelector('.git-strip .ui-select') as HTMLButtonElement;
+    await choose(select, 'main');
     await waitFor(() => expect(view.container.querySelector('.git-strip > [role="alert"]')).not.toBeNull());
     const alert = view.container.querySelector('.git-strip > [role="alert"]')!;
     const items = [...alert.querySelectorAll('li')].map((li) => li.textContent);

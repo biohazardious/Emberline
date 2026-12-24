@@ -9,7 +9,7 @@ describe('resetText', () => {
   });
 
   it('does not count down to a reset that is over', () => {
-    expect(resetText('2026-12-22T11:59:00Z', now)).toBe('has reset since');
-    expect(resetText('2026-12-22T12:00:00Z', now)).toBe('has reset since');
+    expect(resetText('2026-12-22T11:59:00Z', now)).toBe('has reset');
+    expect(resetText('2026-12-22T12:00:00Z', now)).toBe('has reset');
   });
 });

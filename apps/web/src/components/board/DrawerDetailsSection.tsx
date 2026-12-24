@@ -13,6 +13,7 @@ import { BOARD_COLUMNS, columnLabel } from '../../boardColumns';
 import { IssueChips } from '../BoardCard';
 import { ico } from '../SectionState';
 import type { DrawerCtx } from './boardMeta';
+import { Select } from '../ui/Select';
 import { t } from '../../i18n';
 
 export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
@@ -134,34 +135,34 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
       <div className="drawer-grid-row">
         <label className="drawer-field" htmlFor="drawer-status">
           <span>{t('Column')}</span>
-          <select
+          <Select
             id="drawer-status"
             className="input"
             value={ticket.status}
-            onChange={(e) => onMove(e.target.value as TicketStatus)}
+            onChange={(chosen) => onMove(chosen as TicketStatus)}
           >
             {BOARD_COLUMNS.map((c) => (
               <option key={c.status} value={c.status}>
                 {c.label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
 
         <label className="drawer-field" htmlFor="drawer-priority">
           <span>{t('Priority')}</span>
-          <select
+          <Select
             id="drawer-priority"
             className="input"
             value={priority}
-            onChange={(e) => setPriority(Number(e.target.value))}
+            onChange={(chosen) => setPriority(Number(chosen))}
           >
             {PRIORITY_LABELS.map((label, value) => (
               <option key={label} value={value}>
                 {label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       </div>
 
@@ -205,12 +206,12 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
             })}
           </ul>
         )}
-        <select
+        <Select
           id="drawer-dep-add"
           className="input"
           value=""
           disabled={!!busyAction || none}
-          onChange={(e) => e.target.value && void setDependsOn([...ticket.dependsOn, e.target.value])}
+          onChange={(chosen) => chosen && void setDependsOn([...ticket.dependsOn, chosen])}
         >
           <option value="">{none ? t('None available') : t('Add dependency…')}</option>
           {own.map(option)}
@@ -219,7 +220,7 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
               {tasks.map(option)}
             </optgroup>
           ))}
-        </select>
+        </Select>
         {depError && (
           <p className="form-error" role="alert">
             {depError}

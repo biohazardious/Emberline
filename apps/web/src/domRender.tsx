@@ -98,12 +98,29 @@ export async function typeInto(el: HTMLInputElement | HTMLTextAreaElement, value
   });
 }
 
-/** Picks an option of a select, as a person does. */
-export async function choose(el: HTMLSelectElement, value: string): Promise<void> {
-  await act(async () => {
-    el.value = value;
-    el.dispatchEvent(new Event('change', { bubbles: true }));
-  });
+/** Picks a choice of a Select, as a person does: opens its list and presses the one with `value`. */
+export async function choose(field: HTMLButtonElement, value: string): Promise<void> {
+  await click(field);
+  const option = choicesOf(field).find((el) => el.dataset.value === value);
+  if (!option) throw new Error(`no choice ${value} in ${field.getAttribute('aria-label') ?? field.id}`);
+  await click(option);
+}
+
+const choicesOf = (field: HTMLButtonElement): HTMLElement[] => [
+  ...(document
+    .getElementById(field.getAttribute('aria-controls') ?? '')
+    ?.querySelectorAll<HTMLElement>('[role="option"]') ?? []),
+];
+
+/** What a Select offers; opens its list and closes it again. */
+export async function choices(field: HTMLButtonElement): Promise<{ value: string; label: string }[]> {
+  await click(field);
+  const all = choicesOf(field).map((el) => ({
+    value: el.dataset.value ?? '',
+    label: el.textContent ?? '',
+  }));
+  await click(field);
+  return all;
 }
 
 /** Picks `files` in a file input, as the file chooser does. */

@@ -1,5 +1,5 @@
 import type { TerminalInfo } from '@emberline/protocol';
-import { X } from 'lucide-react';
+import { SquareTerminal, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { api, errorMessage } from '../api';
@@ -8,6 +8,7 @@ import { timeAgo } from '../time';
 import { ViewErrorBanner, ViewLoadingState } from './ErrorBoundary';
 import { HelpHint } from './ui/HelpHint';
 import { PageHeader } from './ui/PageHeader';
+import { EmptyState } from './ui/EmptyState';
 import { t, tc } from '../i18n';
 
 const endedText = (shell: TerminalInfo): string =>
@@ -78,7 +79,7 @@ export function ProjectShells({ projectId }: { projectId: string }) {
           <ViewLoadingState label={t('Loading shells…')} />
         )
       ) : shells.length === 0 ? (
-        <p className="muted">{t('No shells are open.')}</p>
+        <EmptyState icon={SquareTerminal} title={t('No shells are open.')} />
       ) : (
         <ul className="list">
           {shells.map((shell) => (

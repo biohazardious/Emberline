@@ -9,6 +9,7 @@ import { SectionState } from '../SectionState';
 import { HelpHint } from '../ui';
 import { GitDiffView } from './GitDiffView';
 import { GitProblemBanner, type Problem, problemOf } from './GitStatusStrip';
+import { Select } from '../ui/Select';
 import { t, tc, tx } from '../../i18n';
 
 const KIND_LABEL: Record<GitBranch['kind'], string> = {
@@ -195,11 +196,11 @@ function CompareSelect({
   onPick: (base: string) => void;
 }) {
   return (
-    <select
+    <Select
       className="input mono git-compare-select"
       aria-label={t('Compare {name} with…', { name })}
       value=""
-      onChange={(e) => e.target.value && onPick(e.target.value)}
+      onChange={(chosen) => chosen && onPick(chosen)}
     >
       <option value="">{t('Compare with…')}</option>
       {options
@@ -209,7 +210,7 @@ function CompareSelect({
             {o}
           </option>
         ))}
-    </select>
+    </Select>
   );
 }
 

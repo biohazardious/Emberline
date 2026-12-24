@@ -5,8 +5,7 @@
   flex-direction: column;
   gap: 16px;
   width: 100%;
-  max-width: 1120px;
-  margin-inline: auto;
+  max-width: var(--page-width);
 }
 
 .plan-notice {
@@ -22,12 +21,12 @@
   gap: 8px;
 }
 
-.plan-add-any select {
+.plan-add-any .ui-select {
   width: auto;
   flex: none;
 }
 
-.plan-add-any .input:not(select),
+.plan-add-any .input:not(.ui-select),
 .plan-ideas-form .input,
 .plan-add .input {
   flex: 1 1 auto;
@@ -282,6 +281,40 @@ a.plan-item-title:hover {
 }
 
 @media (max-width: 640px) {
+  /* The menu keeps its place beside the title. */
+  .plan-milestone-head {
+    position: relative;
+    padding: 10px 16px;
+  }
+
+  .plan-milestone-head h2 {
+    flex: 1 1 100%;
+  }
+
+  .plan-milestone-head:has(> .ui-more) h2 {
+    padding-right: 40px;
+  }
+
+  .plan-milestone-head > .ui-more {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+  }
+
+  /* What to write in the field takes a line of its own. */
+  .plan-add-any {
+    flex-wrap: wrap;
+  }
+
+  .plan-add-any .input:not(.ui-select) {
+    order: -1;
+    flex-basis: 100%;
+  }
+
+  .plan-add-any > button:last-child {
+    margin-left: auto;
+  }
+
   .plan-item {
     align-items: flex-start;
   }

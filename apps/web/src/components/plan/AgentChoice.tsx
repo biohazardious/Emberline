@@ -8,6 +8,7 @@ import {
   pickModelForProvider,
 } from '@emberline/protocol';
 import { agentName } from '../composer/StartNotice';
+import { Select } from '../ui/Select';
 import { t } from '../../i18n';
 
 /** "Claude Opus": who a planned task goes to. */
@@ -42,12 +43,12 @@ export function AgentChoice({
     <div className="plan-agent">
       <label>
         {t('Agent')}
-        <select
+        <Select
           className="input"
           value={agent}
           disabled={disabled}
-          onChange={(e) => {
-            const next = e.target.value as AgentId;
+          onChange={(chosen) => {
+            const next = chosen as AgentId;
             onChange(next, pickModelForProvider(next, model, persona));
           }}
         >
@@ -56,15 +57,15 @@ export function AgentChoice({
               {agentName(id)}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <label>
         {t('Model')}
-        <select
+        <Select
           className="input"
           value={coerceModelForProvider(agent, model, persona)}
           disabled={disabled}
-          onChange={(e) => onChange(agent, e.target.value as AgentModelId)}
+          onChange={(chosen) => onChange(agent, chosen as AgentModelId)}
         >
           <option value="auto">{t('Automatic')}</option>
           {offeredModels(agent, model)
@@ -74,7 +75,7 @@ export function AgentChoice({
                 {m.label}
               </option>
             ))}
-        </select>
+        </Select>
       </label>
       <button type="button" className="btn btn-sm" onClick={onClose}>
         {t('Done')}

@@ -23,6 +23,7 @@ import {
   projectStatusTone,
 } from '../../dockerPage';
 import { DockerAlert, type ErrorDetails } from './DockerAlert';
+import { Select } from '../ui/Select';
 import { t } from '../../i18n';
 
 const projectPath = (name: string) => `/api/docker/projects/${encodeURIComponent(name)}`;
@@ -94,12 +95,12 @@ function LogsPanel({ project }: { project: DockerProject }) {
         {services.length > 1 && (
           <label className="docker-ux-logs-service">
             <span className="muted">{t('Service')}</span>
-            <select
+            <Select
               className="input"
               value={service}
-              onChange={(e) => {
+              onChange={(chosen) => {
                 setLogs(null);
-                setService(e.target.value);
+                setService(chosen);
               }}
             >
               <option value="">{t('All services')}</option>
@@ -108,7 +109,7 @@ function LogsPanel({ project }: { project: DockerProject }) {
                   {s}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
         <span className="muted small">{t('Last 200 lines (max 2000 chars)')}</span>

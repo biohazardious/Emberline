@@ -16,6 +16,7 @@ import { HelpHint } from './ui/HelpHint';
 import { Switch } from './ui/Switch';
 import '../pages/dashboard-ux.css';
 import { runPath } from '../projectPaths';
+import { Select } from './ui/Select';
 import { t } from '../i18n';
 
 interface Props {
@@ -243,19 +244,19 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
                   {t('Web address')}
                 </button>
                 {job.pausedReason ? (
-                  <select
+                  <Select
                     className="input scheduled-job-mode-select"
                     aria-label={t('Re-enable {name} with a permission mode', { name: job.name })}
                     value=""
                     disabled={busyId === job.id}
-                    onChange={(e) => void handleToggleEnabled(job, e.target.value as CronPermissionMode)}
+                    onChange={(chosen) => void handleToggleEnabled(job, chosen as CronPermissionMode)}
                   >
                     <option value="" disabled>
                       {t('Enable as…')}
                     </option>
                     <option value="auto">{t('Autonomous')}</option>
                     <option value="bypassPermissions">{t('Bypass permissions')}</option>
-                  </select>
+                  </Select>
                 ) : (
                   <Switch
                     checked={job.enabled}

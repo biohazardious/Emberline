@@ -7,6 +7,7 @@ import {
 } from '@emberline/protocol';
 import { type FormEvent, useState } from 'react';
 import { api, errorMessage } from '../../../api';
+import { Select } from '../../ui/Select';
 import { t } from '../../../i18n';
 
 const KINDS = Object.entries(ENDPOINT_KINDS) as [EndpointKind, (typeof ENDPOINT_KINDS)[EndpointKind]][];
@@ -76,13 +77,13 @@ export function EndpointForm({
       {!endpoint && (
         <label className="field">
           {t('Server software')}
-          <select className="input" value={kind} onChange={(e) => setKind(e.target.value as EndpointKind)}>
+          <Select className="input" value={kind} onChange={(chosen) => setKind(chosen as EndpointKind)}>
             {KINDS.map(([id, { label }]) => (
               <option key={id} value={id}>
                 {label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       )}
       <label className="field">

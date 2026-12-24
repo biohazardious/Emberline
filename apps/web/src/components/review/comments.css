@@ -40,7 +40,7 @@
   gap: 8px;
 }
 
-.comment-composer-controls select.input {
+.comment-composer-controls .input.ui-select {
   width: auto;
 }
 

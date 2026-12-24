@@ -14,6 +14,7 @@ import { SettingRow } from '../ui/SettingRow';
 import { SettingsGroup } from './fields';
 import { AgentsView } from './providers/AgentsView';
 import type { SettingsForm } from './useSettingsForm';
+import { Select } from '../ui/Select';
 import { t } from '../../i18n';
 
 /** Which agents work here: on or off, installed, signed in, and which one takes new tasks. */
@@ -124,18 +125,18 @@ export function AgentsSection({ form }: { form: SettingsForm }) {
           htmlFor="setting-default-agent"
           summary={t('You can pick another one on each task.')}
           control={
-            <select
+            <Select
               id="setting-default-agent"
               className="input"
               value={settings.defaultAgent}
-              onChange={(e) => void save({ defaultAgent: e.target.value as AgentId })}
+              onChange={(chosen) => void save({ defaultAgent: chosen as AgentId })}
             >
               {enabledProviders.map((id) => (
                 <option key={id} value={id}>
                   {PROVIDER_REGISTRY[id].shortLabel}
                 </option>
               ))}
-            </select>
+            </Select>
           }
         />
       </SettingsGroup>

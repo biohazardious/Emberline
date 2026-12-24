@@ -1,6 +1,7 @@
 import type { TestAccountChoice } from '@emberline/protocol';
 import { Link } from 'wouter';
 import { t, tx } from '../../i18n';
+import { Select } from '../ui/Select';
 import { testAccountOptions, testAccountsPath, useTestAccounts } from '../../testAccounts';
 
 /** Which test account a check of the app signs in with, or the way to save one. */
@@ -35,13 +36,13 @@ export function TestAccountField({
   return (
     <label className="test-account-field">
       <span>{t('Signs in as')}</span>
-      <select className="input" value={stands} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
+      <Select className="input" value={stands} disabled={disabled} onChange={(chosen) => onChange(chosen)}>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
           </option>
         ))}
-      </select>
+      </Select>
     </label>
   );
 }

@@ -1,4 +1,9 @@
-import { PROJECT_SUMMARY_HEADING, type TimelineStep, type TimelineTurn } from '@emberline/protocol';
+import {
+  GROUP_CONTEXT_HEADING,
+  PROJECT_SUMMARY_HEADING,
+  type TimelineStep,
+  type TimelineTurn,
+} from '@emberline/protocol';
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { runPath } from '../../projectPaths';
@@ -65,8 +70,12 @@ function LiveSteps({ turn, now }: { turn: TimelineTurn; now: number }) {
 /** What the person wrote. What Emberline told the agent about the project is a press away. */
 function Prompt({ text }: { text: string }) {
   const [all, setAll] = useState(false);
-  const at = text.indexOf(`\n${PROJECT_SUMMARY_HEADING}`);
-  const own = at > 0 ? text.slice(0, at).trimEnd() : '';
+  const at = Math.min(
+    ...[PROJECT_SUMMARY_HEADING, GROUP_CONTEXT_HEADING]
+      .map((heading) => text.indexOf(`\n${heading}`))
+      .filter((i) => i > 0),
+  );
+  const own = Number.isFinite(at) ? text.slice(0, at).trimEnd() : '';
   if (!own) return <ExpandableText text={text} className="turn-prompt-text" />;
   return (
     <>

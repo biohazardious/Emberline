@@ -19,6 +19,7 @@ import {
   type WizardAction,
   type WizardState,
 } from './wizardLogic';
+import { Select } from '../ui/Select';
 import { language, t } from '../../i18n';
 
 const OTHER = '__other';
@@ -60,14 +61,14 @@ function DimensionRow({
         </label>
       </div>
       <div className="wizard-dim-control">
-        <select
+        <Select
           id={id}
           className="input"
           value={selectValue}
           aria-describedby={hint ? `${id}-hint` : undefined}
           data-autofocus={autoFocus ? '' : undefined}
-          onChange={(e) => {
-            const v = e.target.value;
+          onChange={(chosen) => {
+            const v = chosen;
             onChange(v === OTHER ? { other: other ?? '' } : v);
           }}
         >
@@ -89,7 +90,7 @@ function DimensionRow({
             <option value="agent">{t('Let the agent decide')}</option>
             <option value={OTHER}>{t('Other…')}</option>
           </optgroup>
-        </select>
+        </Select>
         {hint && (
           <p id={`${id}-hint`} className="wizard-dim-hint">
             {hint}
@@ -150,19 +151,19 @@ export function StepStack({ state, dispatch }: { state: WizardState; dispatch: D
       {imported && (
         <div className="field">
           <label htmlFor="wizard-import-type">{t('Project type')}</label>
-          <select
+          <Select
             id="wizard-import-type"
             className="input"
             value={type}
             data-autofocus=""
-            onChange={(e) => dispatch({ type: 'appType', appType: e.target.value as ProjectTypeId })}
+            onChange={(chosen) => dispatch({ type: 'appType', appType: chosen as ProjectTypeId })}
           >
             {PROJECT_TYPES.map((type) => (
               <option key={type.id} value={type.id}>
                 {t(type.label)}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       )}
 
@@ -207,21 +208,19 @@ export function StepStack({ state, dispatch }: { state: WizardState; dispatch: D
                   {t('Version policy')}
                 </label>
                 <div className="wizard-dim-control">
-                  <select
+                  <Select
                     id="wizard-version-policy"
                     className="input"
                     value={state.versionPolicy}
                     aria-describedby="wizard-version-policy-hint"
-                    onChange={(e) =>
-                      dispatch({ type: 'field', field: 'versionPolicy', value: e.target.value })
-                    }
+                    onChange={(chosen) => dispatch({ type: 'field', field: 'versionPolicy', value: chosen })}
                   >
                     {VERSION_POLICIES.map((p) => (
                       <option key={p.id} value={p.id}>
                         {t(p.label)}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                   <p id="wizard-version-policy-hint" className="muted small">
                     {t(VERSION_POLICIES.find((p) => p.id === state.versionPolicy)?.hint ?? '')}
                   </p>

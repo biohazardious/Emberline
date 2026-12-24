@@ -31,6 +31,7 @@ import { useApi } from '../hooks/useApi';
 import { refreshWorktreeConfigViews, WORKTREE_EDIT_HINT, worktreeSaveFailure } from '../projectSettings';
 import './project-settings-ux.css';
 import { Disclosure } from './ui/Disclosure';
+import { Select } from './ui/Select';
 import { t, tServer } from '../i18n';
 
 /** Spec §2: pick a compose service and port, see the worktree.yml diff, then commit + approve it. */
@@ -188,12 +189,12 @@ export function ContainerPreviewBox({ project }: { project: Project }) {
             <div className="container-preview-controls">
               <label className="container-preview-field">
                 {t('Service')}
-                <select
+                <Select
                   className="input"
                   value={service ?? ''}
                   disabled={busy}
-                  onChange={(e) => {
-                    const next = choiceForService(data.services, e.target.value);
+                  onChange={(chosen) => {
+                    const next = choiceForService(data.services, chosen);
                     setDraft(next);
                     setPortText(next.port != null ? String(next.port) : '');
                   }}
@@ -203,7 +204,7 @@ export function ContainerPreviewBox({ project }: { project: Project }) {
                       {s.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label className="container-preview-field">
                 {t('Container port')}

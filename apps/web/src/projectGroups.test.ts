@@ -294,7 +294,7 @@ describe('where groups show', () => {
       }),
     );
     expect(textOf('.home')).toContain('Elsewhere');
-    await choose(document.querySelector<HTMLSelectElement>('.home-project')!, 'group:g1');
+    await choose(document.querySelector<HTMLButtonElement>('.home-project')!, 'group:g1');
     await waitFor(() => expect(textOf('.home')).not.toContain('Elsewhere'));
     expect(textOf('.home')).toContain('In the shop');
   });

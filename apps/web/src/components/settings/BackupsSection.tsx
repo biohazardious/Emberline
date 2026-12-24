@@ -16,6 +16,7 @@ import { MoreMenu } from '../ui/MoreMenu';
 import { SettingRow } from '../ui/SettingRow';
 import { RestoreDialog } from './backups/RestoreDialog';
 import { NumberRow, SettingsGroup, useCommitted } from './fields';
+import { Select } from '../ui/Select';
 import { useAct } from './notifications/useAct';
 
 const KINDS: Record<BackupKind, string> = {
@@ -63,29 +64,29 @@ function ScheduleGroup({
         }
         control={
           <div className="backup-schedule">
-            <select
+            <Select
               id={id}
               className="input"
               value={schedule.every}
-              onChange={(e) => void save({ every: e.target.value as typeof schedule.every })}
+              onChange={(chosen) => void save({ every: chosen as typeof schedule.every })}
             >
               <option value="off">{t('Off')}</option>
               <option value="day">{t('Every day')}</option>
               <option value="week">{t('Every week')}</option>
-            </select>
+            </Select>
             {schedule.every === 'week' && (
-              <select
+              <Select
                 className="input"
                 aria-label={t('Day of the backup')}
                 value={schedule.weekday}
-                onChange={(e) => void save({ weekday: Number(e.target.value) })}
+                onChange={(chosen) => void save({ weekday: Number(chosen) })}
               >
                 {weekdays().map((name, day) => (
                   <option key={name} value={day}>
                     {name}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
             {schedule.every !== 'off' && (
               <TimeField value={schedule.time} onSave={(time) => save({ time })} />

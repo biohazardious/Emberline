@@ -17,6 +17,7 @@ import {
   visibleIssueKeys,
 } from '../../issueImport';
 import { timeAgo } from '../../time';
+import { Select } from '../ui/Select';
 import { t, tServer } from '../../i18n';
 
 export type StateFilter = 'open' | 'closed' | 'all';
@@ -103,19 +104,19 @@ export function IssueImportTab({
           value={draftLabels}
           onChange={(e) => setDraftLabels(e.target.value)}
         />
-        <select
+        <Select
           className="input"
           aria-label={t('Issue state')}
           value={filters.state}
-          onChange={(e) => {
+          onChange={(chosen) => {
             setPage(1);
-            setFilters((f) => ({ ...f, state: e.target.value as StateFilter }));
+            setFilters((f) => ({ ...f, state: chosen as StateFilter }));
           }}
         >
           <option value="open">{t('Open')}</option>
           <option value="closed">{t('Closed')}</option>
           <option value="all">{t('All')}</option>
-        </select>
+        </Select>
         <button type="submit" className="btn btn-sm">
           {t('Search')}
         </button>

@@ -142,7 +142,7 @@
   font-size: var(--text-sm);
 }
 
-.quota-slots select {
+.quota-slots .ui-select {
   width: auto;
 }
 
@@ -264,13 +264,23 @@
     min-height: 44px;
   }
 
-  /* A section that opens with its own name needs no second title above it. */
-  .settings-page:has(.settings-own-title) .settings-head h1 {
+  /* The page's title already names the section: the card starts with what it says, its help is beside the title. */
+  .settings-content .settings-own-title {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+
+  .settings-content :is(.settings-panel, .providers-view, .sdk-panel):has(.settings-own-title) {
+    position: relative;
+  }
+
+  .settings-own-title + .ui-help-hint {
+    position: absolute;
+    top: -52px;
+    right: 0;
   }
 
   .settings-saved {

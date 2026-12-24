@@ -10,6 +10,7 @@ import type {
 import { type FormEvent, useEffect, useState } from 'react';
 import { api, errorMessage } from '../api';
 import { dateLocale, t } from '../i18n';
+import { Select } from './ui/Select';
 import { AgentModelFields } from './composer/AgentModelFields';
 
 const PRESETS = [
@@ -141,18 +142,13 @@ export function ScheduledJobForm({
         {!job && projects.length > 1 && (
           <label>
             {t('Project')}
-            <select
-              className="input"
-              value={projectId}
-              onChange={(e) => setProjectId(e.target.value)}
-              required
-            >
+            <Select className="input" value={projectId} onChange={(chosen) => setProjectId(chosen)} required>
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
         <label>
@@ -169,14 +165,14 @@ export function ScheduledJobForm({
         </label>
         <label>
           {t('Starts')}
-          <select
+          <Select
             className="input"
             value={onSchedule ? 'schedule' : 'hook'}
-            onChange={(e) => setOnSchedule(e.target.value === 'schedule')}
+            onChange={(chosen) => setOnSchedule(chosen === 'schedule')}
           >
             <option value="schedule">{t('On a schedule')}</option>
             <option value="hook">{t('Only through its web address')}</option>
-          </select>
+          </Select>
         </label>
         {onSchedule && (
           <>
@@ -212,25 +208,25 @@ export function ScheduledJobForm({
         />
         <label>
           {t('Overlap policy')}
-          <select
+          <Select
             className="input"
             value={overlapPolicy}
-            onChange={(e) => setOverlapPolicy(e.target.value as CronOverlapPolicy)}
+            onChange={(chosen) => setOverlapPolicy(chosen as CronOverlapPolicy)}
           >
             <option value="skip">{t('Skip if still running')}</option>
             <option value="queue">{t('Queue another run')}</option>
-          </select>
+          </Select>
         </label>
         <label>
           {t('Permissions')}
-          <select
+          <Select
             className="input"
             value={permissionMode}
-            onChange={(e) => setPermissionMode(e.target.value as CronPermissionMode)}
+            onChange={(chosen) => setPermissionMode(chosen as CronPermissionMode)}
           >
             <option value="auto">{t('Autonomous')}</option>
             <option value="bypassPermissions">{t('Bypass permissions')}</option>
-          </select>
+          </Select>
         </label>
       </div>
       <p className="muted scheduled-job-preview">

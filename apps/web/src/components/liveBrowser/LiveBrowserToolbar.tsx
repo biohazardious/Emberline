@@ -305,7 +305,8 @@ export function LiveBrowserToolbar({
           onClick={onTogglePointing}
           title={t('Select a part of the page and say what should change')}
         >
-          <MousePointerClick className="icon" aria-hidden /> {t('Select element')}
+          <MousePointerClick className="icon" aria-hidden />
+          <span>{t('Select element')}</span>
         </button>
 
         {snap?.playtestActive && (

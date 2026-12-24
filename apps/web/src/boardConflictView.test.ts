@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
 import { TicketCard } from './components/BoardCard';
-import { apiRoutes, cleanup, renderDom, waitFor } from './domRender';
+import { apiRoutes, choose, cleanup, renderDom, waitFor } from './domRender';
 import { BoardPage } from './pages/BoardPage';
 import { Toasts } from './toast';
 import { testStatus } from './testStatus';
@@ -121,11 +121,7 @@ function baseBoardRoutes(ticket: Ticket, run: Run) {
 /** Picks Done in the open task's Column list, which merges what its run did. */
 async function columnToDone() {
   await waitFor(() => expect(document.querySelector('#drawer-status')).not.toBeNull());
-  const column = document.querySelector<HTMLSelectElement>('#drawer-status')!;
-  await act(async () => {
-    column.value = 'done';
-    column.dispatchEvent(new Event('change', { bubbles: true }));
-  });
+  await choose(document.querySelector<HTMLButtonElement>('#drawer-status')!, 'done');
 }
 
 beforeEach(() => {

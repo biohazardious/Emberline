@@ -1,6 +1,6 @@
 import { type Project, type ProjectGroup, RUN_STATUS_LABELS, type Run } from '@emberline/protocol';
 import { Activity, Check, Search } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { inboxHeading } from '../attention';
 import { ViewErrorBanner, ViewLoadingState } from '../components/ErrorBoundary';
 import '../components/home/home.css';
@@ -16,9 +16,11 @@ import { byDay, DONE_SHOWN, type HomeGroup, homeGroups, liveRuns } from '../home
 import { useTicketNames } from '../hooks/ticketNames';
 import { NARROW, useMediaQuery } from '../hooks/mediaQuery';
 import { useQueryParam } from '../hooks/navigation';
+import { groupOf } from '../hooks/useProjectGroups';
 import { isTyping } from '../newTask';
 import { runsOn } from '../localModels';
 import { useNow } from '../time';
+import { Select } from '../components/ui/Select';
 import { t } from '../i18n';
 
 /** A group in the project filter's address, beside the ids of projects. */
@@ -152,7 +154,7 @@ export function HomePage({
       </section>
     );
   };
-  // What asks for you or still goes on is in the middle; what is over stands beside it.
+  // What asks for you or still goes on comes first, what is over follows; Usage stands beside both.
   const open = groups.filter((g) => (running ? g.kind === 'waiting' : g.kind !== 'done'));
   const done = running ? undefined : groups.find((g) => g.kind === 'done');
 
@@ -163,28 +165,33 @@ export function HomePage({
         actions={
           <>
             {(projects?.length ?? 0) > 1 && (
-              <select
+              <Select
                 className="input home-project"
                 aria-label={t('Show runs of')}
                 value={project || group ? projectParam! : ''}
-                onChange={(e) => setProjectParam(e.target.value || null)}
+                onChange={(chosen) => setProjectParam(chosen || null)}
               >
                 <option value="">{t('All projects')}</option>
-                {projectGroups.length > 0 && (
-                  <optgroup label={t('Groups')}>
-                    {projectGroups.map((g) => (
-                      <option key={g.id} value={`${GROUP}${g.id}`}>
-                        {g.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-                {projects?.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
+                {projectGroups.map((g) => (
+                  <Fragment key={g.id}>
+                    <option value={`${GROUP}${g.id}`}>{g.name}</option>
+                    {(projects ?? [])
+                      .filter((p) => groupOf(projectGroups, p.id)?.id === g.id)
+                      .map((p) => (
+                        <option key={p.id} value={p.id} data-inside>
+                          {p.name}
+                        </option>
+                      ))}
+                  </Fragment>
                 ))}
-              </select>
+                {(projects ?? [])
+                  .filter((p) => !groupOf(projectGroups, p.id))
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+              </Select>
             )}
             <button type="button" className="icon-btn phone-only" aria-label={t('Search')} onClick={onSearch}>
               <Search className="icon" aria-hidden />
@@ -262,12 +269,8 @@ export function HomePage({
 
           {open.map(section)}
         </div>
-        {(usage || done) && (
-          <aside className="home-rail" aria-label={t('Usage and finished work')}>
-            {usage}
-            {done && section(done)}
-          </aside>
-        )}
+        {usage && <div className="home-rail">{usage}</div>}
+        {done && <div className="home-done">{section(done)}</div>}
       </div>
     </div>
   );

@@ -40,7 +40,7 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: min(var(--column, 270px), 100% - 320px) minmax(0, 1fr);
+  grid-template-columns: min(var(--column, 270px), 100% - 440px) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
 }
 
@@ -57,6 +57,7 @@
 }
 
 .code-tree-panel {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -80,6 +81,7 @@
 }
 
 .code-tree-heading {
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
@@ -588,5 +590,18 @@
 
   .code-stage-preview {
     padding: 16px;
+  }
+}
+
+/* The text to filter by has no room beside the hint in a narrow list. */
+@container (max-width: 230px) {
+  .code-explorer-search .search-field-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .page-frame-slot .code-target-select {
+    max-width: 92px;
   }
 }

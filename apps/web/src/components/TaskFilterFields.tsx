@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { t } from '../i18n';
 import { filterOptions, NO_FILTER, type TaskFacts, type TaskFilter } from '../taskFilter';
 import { SearchInput } from './ui/SearchInput';
+import { Select } from './ui/Select';
 import './task-filter.css';
 
 /** The search and the choices that narrow the tasks of the board or the plan. */
@@ -54,12 +55,12 @@ export function TaskFilterFields({
       </button>
       <div id={`${id}-choices`} className="task-filter-choices" hidden={!shown}>
         {fields.map(({ name, any, label }) => (
-          <select
+          <Select
             key={name}
             className={`input${filter[name] ? ' task-filter-chosen' : ''}`}
             aria-label={label}
             value={filter[name]}
-            onChange={(e) => onChange({ ...filter, [name]: e.target.value })}
+            onChange={(chosen) => onChange({ ...filter, [name]: chosen })}
           >
             <option value="">{any}</option>
             {options[name].map(({ value, label: text }) => (
@@ -67,7 +68,7 @@ export function TaskFilterFields({
                 {text}
               </option>
             ))}
-          </select>
+          </Select>
         ))}
         {chosen > 0 && (
           <button type="button" className="link-btn" onClick={() => onChange(NO_FILTER)}>

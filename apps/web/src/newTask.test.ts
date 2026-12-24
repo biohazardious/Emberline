@@ -1,12 +1,24 @@
 // @vitest-environment happy-dom
 import { BROWSER_CHECK_TITLE, type StartCheck, type TestAccount } from '@emberline/protocol';
-import { act, createElement } from 'react';
+import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiRequestError } from './api';
 import type * as ApiModule from './api';
 import { NewTask } from './components/composer/NewTask';
 import { startProblemText } from './components/composer/StartNotice';
-import { apiRoutes, cleanup, click, getButton, pickFiles, renderDom, typeInto, waitFor } from './domRender';
+import {
+  apiRoutes,
+  choices,
+  choose,
+  cleanup,
+  click,
+  getButton,
+  pickFiles,
+  renderDom,
+  typeInto,
+  waitFor,
+  settle,
+} from './domRender';
 import { isTyping, type TaskPreset } from './newTask';
 import { installDialog, testProject, testRun } from './testRun';
 
@@ -85,13 +97,10 @@ const open = (preset?: TaskPreset, list = projects) =>
     }),
   );
 const box = () => document.querySelector<HTMLTextAreaElement>('#task-text')!;
-const pick = (label: string, value: string) =>
-  act(async () => {
-    const field = [...document.querySelectorAll('label')].find((l) => l.textContent?.startsWith(label))!;
-    const select = field.querySelector('select')!;
-    select.value = value;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-  });
+const pick = (label: string, value: string) => {
+  const field = [...document.querySelectorAll('label')].find((l) => l.textContent?.startsWith(label))!;
+  return choose(field.querySelector<HTMLButtonElement>('.ui-select')!, value);
+};
 
 describe('New task', () => {
   it('starts one agent in the open project and leads to its run', async () => {
@@ -134,7 +143,7 @@ describe('New task', () => {
     await waitFor(() => expect(container.textContent).toContain('Options Claude, '));
     expect(container.textContent).toContain('Coder');
     await click(container.querySelector<HTMLButtonElement>('.ui-disclosure-trigger')!);
-    await waitFor(() => expect(container.querySelector('option[value="codex"]')).not.toBeNull());
+    await settle();
     await pick('Agent', 'codex');
     await pick('Persona', 'qa');
     await pick('Permissions', 'default');
@@ -217,16 +226,18 @@ describe('a check of the app in the browser', () => {
     hasPassword: true,
   });
   const text = `${BROWSER_CHECK_TITLE}\nCheck the app`;
-  const options = () =>
-    [...document.querySelectorAll('.test-account-field option')].map((o) => o.textContent);
+  const field = () => document.querySelector<HTMLButtonElement>('.test-account-field .ui-select');
 
   it('says which test account it signs in as, and takes another', async () => {
     accounts = [account('a1', 'Admin'), account('a2', 'Employee')];
     await open({ text });
-    await waitFor(() =>
-      expect(options()).toEqual(['Admin', 'Employee', 'Each account in turn', 'No account']),
-    );
-    expect(document.querySelector<HTMLSelectElement>('.test-account-field select')?.value).toBe('a1');
+    await waitFor(() => expect(field()?.value).toBe('a1'));
+    expect((await choices(field()!)).map((o) => o.label)).toEqual([
+      'Admin',
+      'Employee',
+      'Each account in turn',
+      'No account',
+    ]);
     await pick('Signs in as', 'a2');
     await click(getButton('Start'));
     expect(sent[0]?.body).toMatchObject({ testAccount: 'a2' });

@@ -4,6 +4,7 @@ import { api, errorMessage } from '../../../api';
 import { useApi } from '../../../hooks/useApi';
 import { t } from '../../../i18n';
 import { personaList, personaMeta } from '../../PersonaBadge';
+import { Select } from '../../ui/Select';
 import { Modal } from '../../ui/Modal';
 
 /** Asks who takes over before a persona goes; it can be brought back from the page. */
@@ -55,13 +56,13 @@ export function DeletePersona({
       </p>
       <label className="persona-field">
         <span>{t('Who takes over')}</span>
-        <select className="input" value={replacement} onChange={(e) => setReplacement(e.target.value)}>
+        <Select className="input" value={replacement} onChange={(chosen) => setReplacement(chosen)}>
           {others.map((p) => (
             <option key={p.id} value={p.id}>
               {p.label}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       {error && (
         <p className="form-error" role="alert">

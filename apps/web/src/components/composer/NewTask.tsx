@@ -30,6 +30,7 @@ import { agentName, StartNotice, useStartCheck } from './StartNotice';
 import { type TaskChoices, TaskOptions } from './TaskOptions';
 import { TestAccountField } from './TestAccountField';
 import './composer.css';
+import { Select } from '../ui/Select';
 import { t, tx } from '../../i18n';
 
 /** The one place where work starts: what to do, with files, in which project, now or later. */
@@ -172,18 +173,18 @@ export function NewTask({
         {projects.length > 1 && (
           <label className="modal-field">
             {t('Project')}
-            <select
+            <Select
               id="task-project"
               className="input"
               value={project.id}
-              onChange={(e) => setProjectId(e.target.value)}
+              onChange={(chosen) => setProjectId(chosen)}
             >
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
         <textarea

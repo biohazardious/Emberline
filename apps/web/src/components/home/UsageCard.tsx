@@ -159,7 +159,7 @@ function Limit({ label, window, now }: { label: string; window: ClaudeUsageWindo
     <div className="home-usage-limit">
       <span className="home-usage-limit-head">
         <span>{label}</span>
-        {!over && <strong>{t('{n}% used', { n })}</strong>}
+        <strong>{over ? '–' : t('{n}% used', { n })}</strong>
       </span>
       <QuotaMeterBar percent={over ? 0 : n} className="home-usage-meter" />
       {window.resetsAt && <span className="muted">{resetText(window.resetsAt, now)}</span>}

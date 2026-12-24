@@ -2,6 +2,7 @@ import { type AgentId, type AgentModelId, type FactorySettings, offeredModels } 
 import { useApi } from '../../hooks/useApi';
 import { t } from '../../i18n';
 import { modelAfterAgentChange } from '../../runFormModel';
+import { Select } from '../ui/Select';
 import { agentName } from './StartNotice';
 
 export interface AgentModel {
@@ -32,11 +33,11 @@ export function AgentModelFields({
     <>
       <label>
         {t('Agent')}
-        <select
+        <Select
           className="input"
           value={value.agent ?? ''}
-          onChange={(e) => {
-            const agent = (e.target.value || undefined) as AgentId | undefined;
+          onChange={(chosen) => {
+            const agent = (chosen || undefined) as AgentId | undefined;
             onChange({ agent, model: agent ? modelAfterAgentChange(agent, value.model) : 'auto' });
           }}
         >
@@ -46,15 +47,15 @@ export function AgentModelFields({
               {agentName(a)}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <label>
         {t('Model')}
-        <select
+        <Select
           className="input"
           value={value.model}
           disabled={!value.agent}
-          onChange={(e) => onChange({ agent: value.agent, model: e.target.value as AgentModelId })}
+          onChange={(chosen) => onChange({ agent: value.agent, model: chosen as AgentModelId })}
         >
           <option value="auto">{t('Automatic')}</option>
           {value.agent &&
@@ -63,7 +64,7 @@ export function AgentModelFields({
                 {m.label}
               </option>
             ))}
-        </select>
+        </Select>
       </label>
     </>
   );

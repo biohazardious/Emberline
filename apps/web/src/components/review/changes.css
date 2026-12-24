@@ -195,7 +195,7 @@
   flex: 1 0 440px;
   position: relative;
   display: grid;
-  grid-template-columns: min(var(--column, 300px), 100% - 320px) minmax(0, 1fr);
+  grid-template-columns: min(var(--column, 300px), 100% - 440px) minmax(0, 1fr);
   overflow: hidden;
 }
 
@@ -221,7 +221,7 @@
   flex: 1;
 }
 
-.files-filter select.input {
+.files-filter .input.ui-select {
   flex: none;
   width: auto;
 }

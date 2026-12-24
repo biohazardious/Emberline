@@ -7,21 +7,16 @@
   gap: 24px;
 }
 
-/* The bar goes from edge to edge; what is under it is centred. */
 .home > :not(.ui-page-header) {
   width: 100%;
-  max-width: 1120px;
-  margin-inline: auto;
+  max-width: var(--page-width);
 }
 
 .home > .home-columns {
-  max-width: 1440px;
-}
-
-.home > .home-columns:has(.watch-grid) {
   max-width: none;
 }
 
+/* A narrow page shows what is open, Usage and what is done, in this order. */
 .home-columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -29,20 +24,32 @@
   gap: 24px 32px;
 }
 
-.home-main,
-.home-rail {
+.home-main {
   display: flex;
   flex-direction: column;
   gap: 24px;
 }
 
+.home-main:empty,
 .home-rail:empty {
   display: none;
 }
 
+/* A wide one has Usage beside both, so that finished work follows right after what is open. */
 @media (min-width: 1180px) {
   .home-columns:has(> .home-rail:not(:empty)) {
     grid-template-columns: minmax(0, 1fr) 336px;
+    grid-template-rows: auto 1fr;
+  }
+
+  .home-rail {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .home-main,
+  .home-done {
+    grid-column: 1;
   }
 }
 
@@ -144,18 +151,6 @@
   margin-top: 5px;
 }
 
-/* A check mark is for work that came to something. */
-.home-row:is([data-reason='stopped'], [data-reason='dismissed']) .status-mark-done {
-  background: var(--surface-hover);
-}
-
-.home-row:is([data-reason='stopped'], [data-reason='dismissed']) .status-mark-done::after {
-  border-color: var(--muted);
-  border-width: 0 0 1.5px;
-  top: 1px;
-  transform: none;
-}
-
 .home-row[data-status='needs_you'] {
   background: var(--ember-wash);
 }
@@ -205,16 +200,8 @@
 }
 
 /* Finished work is one line each, its details in columns, where the list is wide enough. */
-.home-rail {
+.home-done {
   container-type: inline-size;
-}
-
-.home-rail .home-row {
-  padding: 10px 16px;
-}
-
-.home-rail .home-card h3 {
-  padding-inline: 16px;
 }
 
 @container (min-width: 800px) {

@@ -254,3 +254,15 @@
     flex: 1 1 100%;
   }
 }
+
+@media (max-width: 640px) {
+  /* Search and filter on one line, how many and the switch on the next. */
+  .board-bar > .task-filter-search {
+    flex: 1 1 calc(100% - 130px);
+  }
+
+  .board-bar > .board-total {
+    flex: 1 1 0;
+    white-space: nowrap;
+  }
+}
