@@ -12,6 +12,7 @@ import { api, errorMessage } from '../api';
 import type { BoardSelection } from '../boardSelection';
 import { PRIORITY_LABELS } from '../taskFilter';
 import { personaList } from './PersonaBadge';
+import { Select } from './ui/Select';
 import { t, tServer, tx } from '../i18n';
 
 interface Props {
@@ -76,12 +77,12 @@ export function BoardBulkBar({ projectId, columns, selection, onApplied, onExit 
 
         <label className="bulk-bar-field">
           <span>{t('Move to')}</span>
-          <select
+          <Select
             className="input"
             value=""
             disabled={disabled}
-            onChange={(e) => {
-              const status = columns.find((c) => c.status === e.target.value)?.status;
+            onChange={(chosen) => {
+              const status = columns.find((c) => c.status === chosen)?.status;
               if (status) void apply({ action: 'move', ids, status });
             }}
           >
@@ -93,17 +94,17 @@ export function BoardBulkBar({ projectId, columns, selection, onApplied, onExit 
                 {c.label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
 
         <label className="bulk-bar-field">
           <span>{t('Priority')}</span>
-          <select
+          <Select
             className="input"
             value=""
             disabled={disabled}
-            onChange={(e) => {
-              const priority = PRIORITY_LABELS.findIndex((p) => p === e.target.value);
+            onChange={(chosen) => {
+              const priority = PRIORITY_LABELS.findIndex((p) => p === chosen);
               if (priority !== -1) void apply({ action: 'priority', ids, priority });
             }}
           >
@@ -115,19 +116,17 @@ export function BoardBulkBar({ projectId, columns, selection, onApplied, onExit 
                 {p}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
 
         <label className="bulk-bar-field">
           <span>{t('Persona')}</span>
-          <select
+          <Select
             className="input"
             value=""
             disabled={disabled}
-            onChange={(e) => {
-              const persona: AgentPersona | undefined = personaList().find(
-                (p) => p.id === e.target.value,
-              )?.id;
+            onChange={(chosen) => {
+              const persona: AgentPersona | undefined = personaList().find((p) => p.id === chosen)?.id;
               if (persona) void apply({ action: 'persona', ids, persona });
             }}
           >
@@ -139,7 +138,7 @@ export function BoardBulkBar({ projectId, columns, selection, onApplied, onExit 
                 {p.label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
 
         {state.kind === 'confirm_delete' ? (

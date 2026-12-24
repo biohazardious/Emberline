@@ -14,6 +14,7 @@ import { filterPlan, planItemFacts } from '../planFilter';
 import { runPath } from '../projectPaths';
 import { isFiltering, NO_FILTER } from '../taskFilter';
 import '../components/plan/plan.css';
+import { Select } from '../components/ui/Select';
 import { t } from '../i18n';
 
 const NEW_MILESTONE = 'new';
@@ -154,15 +155,15 @@ function AddToPlan({ plan }: { plan: Plan }) {
   };
   return (
     <form className="plan-add-any" onSubmit={(e) => void submit(e)}>
-      <select
+      <Select
         className="input"
         aria-label={t('What to add')}
         value={what}
-        onChange={(e) => setWhat(e.target.value)}
+        onChange={(chosen) => setWhat(chosen)}
       >
         <option value="auto">{t('Task')}</option>
         <option value={NEW_MILESTONE}>{t('Milestone')}</option>
-      </select>
+      </Select>
       <input
         id="plan-add"
         className="input"

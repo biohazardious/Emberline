@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { FactorySettings, type ProjectRoadmapState } from '@emberline/protocol';
-import { act, createElement } from 'react';
+import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
-import { apiRoutes, cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
+import { apiRoutes, choose, cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
 import { PlanPage } from './pages/PlanPage';
 import { testRun } from './testRun';
 import { Toasts } from './toast';
@@ -202,22 +202,18 @@ describe('the Plan', () => {
   it('filters by status, persona and priority and by words, and hides milestones without a match', async () => {
     mock();
     const container = await open();
-    const choose = (label: string, value: string) =>
-      act(async () => {
-        const select = container.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
-        select.value = value;
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-      });
+    const filter = (label: string, value: string) =>
+      choose(container.querySelector<HTMLButtonElement>(`.ui-select[aria-label="${label}"]`)!, value);
     const titles = () => [...container.querySelectorAll('.plan-item-title')].map((el) => el.textContent);
     const idea = 'Add offline leaderboard cache';
-    await choose('Filter by priority', '3');
-    await choose('Filter by persona', 'qa');
+    await filter('Filter by priority', '3');
+    await filter('Filter by persona', 'qa');
     expect(titles()).toEqual(['Clean APK build', idea]);
     expect(container.textContent).not.toContain('Core gameplay');
     await click(getButton('Clear filter', container));
-    await choose('Filter by status', 'off_board');
+    await filter('Filter by status', 'off_board');
     expect(titles()).toEqual(['Score counter', idea]);
-    await choose('Filter by status', '');
+    await filter('Filter by status', '');
     const field = container.querySelector<HTMLInputElement>('input[type="search"]')!;
     await typeInto(field, 'best score');
     expect(titles()).toEqual(['Score counter', idea]);
@@ -265,11 +261,7 @@ describe('the Plan', () => {
     const form = container.querySelector('.plan-add-any')!;
     await typeInto(form.querySelector<HTMLInputElement>('#plan-add')!, 'Fix the menu');
     await click(getButton('Add', form));
-    await act(async () => {
-      const select = form.querySelector('select')!;
-      select.value = 'new';
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    });
+    await choose(form.querySelector<HTMLButtonElement>('.ui-select')!, 'new');
     await typeInto(form.querySelector<HTMLInputElement>('#plan-add')!, 'Store release');
     await click(getButton('Add', form));
     expect(added).toEqual([
@@ -313,11 +305,7 @@ describe('the Plan', () => {
     await click(toggle);
 
     await pick(container, 'More for Score counter', 'Choose agent and model');
-    await act(async () => {
-      const agent = container.querySelector<HTMLSelectElement>('.plan-agent select')!;
-      agent.value = 'codex';
-      agent.dispatchEvent(new Event('change', { bubbles: true }));
-    });
+    await choose(container.querySelector<HTMLButtonElement>('.plan-agent .ui-select')!, 'codex');
     await pick(container, 'More for Score counter', 'Mark done');
     await pick(container, 'More for Score counter', 'Remove from the plan');
     expect(calls).toEqual([

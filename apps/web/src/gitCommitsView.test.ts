@@ -4,7 +4,7 @@ import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
-import { apiRoutes, cleanup, click, deferred, renderDom, waitFor } from './domRender';
+import { apiRoutes, choose, cleanup, click, deferred, renderDom, waitFor } from './domRender';
 import { GitCommitsTab, historyChoices, originHint } from './components/git/GitCommitsTab';
 import { GitDiffView } from './components/git/GitDiffView';
 
@@ -246,12 +246,9 @@ describe('the histories the Commits tab offers', () => {
     expect(calls).toEqual(['ref=origin/main']);
     // The hint is about the working branch's history, so it goes while origin's is shown.
     expect(container.textContent).not.toContain('has a different history');
-    const select = container.querySelector('select')!;
+    const select = container.querySelector<HTMLButtonElement>('.ui-select')!;
     expect(select.value).toBe('refs/remotes/origin/main');
-    select.value = '';
-    await act(async () => {
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    });
+    await choose(select, '');
     await waitFor(() => expect(container.textContent).toContain('subject 2'));
   });
 });

@@ -2,6 +2,7 @@ import type { ReviewCommentIntent, ReviewCommentPriority } from '@emberline/prot
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { INTENT_OPTIONS, PRIORITY_OPTIONS } from '../../reviewComments';
 import { type CommentDraft, type DraftPlace, loadCommentDraft, saveCommentDraft } from '../../reviewDrafts';
+import { Select } from '../ui/Select';
 import { t } from '../../i18n';
 
 interface Props {
@@ -69,30 +70,30 @@ export function CommentComposer({ runId, place, busy, onSubmit, onClose }: Props
         onChange={(e) => setDraft({ body: e.target.value })}
       />
       <div className="comment-composer-controls">
-        <select
+        <Select
           className="input"
           aria-label={t('Kind')}
           value={draft.intent}
-          onChange={(e) => setDraft({ intent: e.target.value as ReviewCommentIntent })}
+          onChange={(chosen) => setDraft({ intent: chosen as ReviewCommentIntent })}
         >
           {INTENT_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
             </option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
           className="input"
           aria-label={t('Priority')}
           value={draft.priority}
-          onChange={(e) => setDraft({ priority: e.target.value as ReviewCommentPriority })}
+          onChange={(chosen) => setDraft({ priority: chosen as ReviewCommentPriority })}
         >
           {PRIORITY_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
             </option>
           ))}
-        </select>
+        </Select>
         <button type="submit" className="btn btn-sm btn-primary" disabled={!written || busy}>
           {t('Add comment')}
         </button>

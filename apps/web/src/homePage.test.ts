@@ -478,7 +478,7 @@ describe('Home: usage', () => {
     expect(text).toContain('42% used');
     // The weekly window has started again since the report, so its 90% is out of date.
     expect(text).not.toContain('90%');
-    expect(text).toContain('has reset since');
+    expect(text).toContain('has reset');
     expect(text).toContain('CodexNot used in the last 24 hours');
     expect(text).not.toContain('Your own models');
     await waitFor(() => expect(card()!.textContent).toContain('do not report tokens: Aider.'));

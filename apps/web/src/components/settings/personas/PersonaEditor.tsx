@@ -10,6 +10,7 @@ import { type FormEvent, useState } from 'react';
 import { api, errorMessage } from '../../../api';
 import { t } from '../../../i18n';
 import { personaMeta } from '../../PersonaBadge';
+import { Select } from '../../ui/Select';
 import { Modal } from '../../ui/Modal';
 
 interface Fields {
@@ -123,14 +124,14 @@ export function PersonaEditor({
         {!persona && (
           <label className="persona-field">
             <span>{t('Start from')}</span>
-            <select className="input" value={source} onChange={(e) => startFrom(e.target.value)}>
+            <Select className="input" value={source} onChange={(chosen) => startFrom(chosen)}>
               <option value="">{t('An empty persona')}</option>
               {sources.map((p) => (
                 <option key={p.id} value={p.id}>
                   {personaMeta(p.id).label}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
         <div className="persona-form-names">
@@ -210,17 +211,17 @@ export function PersonaEditor({
         {!persona?.builtIn && (
           <label className="persona-field">
             <span>{t('Works like')}</span>
-            <select
+            <Select
               className="input"
               value={fields.basedOn}
-              onChange={(e) => set({ basedOn: PersonaBase.parse(e.target.value) })}
+              onChange={(chosen) => set({ basedOn: PersonaBase.parse(chosen) })}
             >
               {PersonaBase.options.map((id) => (
                 <option key={id} value={id}>
                   {personaMeta(id).label}
                 </option>
               ))}
-            </select>
+            </Select>
             <small className="muted">
               {t('Decides when its tasks come in a plan and how they are checked.')}
             </small>

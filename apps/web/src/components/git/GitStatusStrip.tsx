@@ -24,6 +24,7 @@ import {
   problemOf,
   setAsideNoteText,
 } from './MatchOriginDialog';
+import { Select } from '../ui/Select';
 import { t, tx } from '../../i18n';
 
 export { BlockingRuns, type BlockingRun, GitProblemBanner, type Problem, problemOf, setAsideNoteText };
@@ -128,13 +129,13 @@ export function GitStatusStrip({
         <label className="git-strip-item">
           <BranchIcon className="icon" aria-hidden="true" />
           <span className="sr-only">{t('Working branch')}</span>
-          <select
+          <Select
             className="input mono git-branch-select"
             aria-label={t('Working branch')}
             value={status.workingBranch}
             disabled={anyBusy}
-            onChange={(e) =>
-              void run('branch', () => api(`${base}/working-branch`, 'POST', { branch: e.target.value }))
+            onChange={(chosen) =>
+              void run('branch', () => api(`${base}/working-branch`, 'POST', { branch: chosen }))
             }
           >
             {names.map((n) => (
@@ -142,7 +143,7 @@ export function GitStatusStrip({
                 {onOrigin.has(n) ? t('{n} (on origin)', { n }) : n}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         {((status.workingBranch !== status.defaultBranch && status.mainBehindWorking > 0) ||
           status.latestTag) && (

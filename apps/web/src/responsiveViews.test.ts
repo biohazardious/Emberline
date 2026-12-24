@@ -1,10 +1,20 @@
 // @vitest-environment happy-dom
 import type { Project, Ticket } from '@emberline/protocol';
-import { act, createElement } from 'react';
+import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
-import { apiRoutes, cleanup, click, deferred, getButton, renderDom, typeInto, waitFor } from './domRender';
+import {
+  apiRoutes,
+  choose,
+  cleanup,
+  click,
+  deferred,
+  getButton,
+  renderDom,
+  typeInto,
+  waitFor,
+} from './domRender';
 import { BoardPage } from './pages/BoardPage';
 import { BrowserView } from './components/code/BrowserView';
 
@@ -117,11 +127,8 @@ describe('BoardPage filtering, loading, and error recovery', () => {
     await click(document.querySelector('button[aria-label="Clear task search"]')!);
     await waitFor(() => expect(document.body.textContent).toContain('Responsive Kanban Filter'));
 
-    const persona = document.querySelector<HTMLSelectElement>('select[aria-label="Filter by persona"]')!;
-    await act(async () => {
-      persona.value = 'dba';
-      persona.dispatchEvent(new Event('change', { bubbles: true }));
-    });
+    const persona = document.querySelector<HTMLButtonElement>('.ui-select[aria-label="Filter by persona"]')!;
+    await choose(persona, 'dba');
     expect(document.body.textContent).not.toContain('Responsive Kanban Filter');
     expect(JSON.parse(localStorage.getItem('emberline.board.filter.p1')!)).toMatchObject({ persona: 'dba' });
     await click(getButton('Clear filter'));

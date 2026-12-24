@@ -388,7 +388,7 @@ header.ui-page-header {
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   text-align: left;
   text-decoration: none;
   cursor: pointer;
@@ -482,11 +482,9 @@ header.ui-page-header {
   gap: 20px;
 }
 
-/* The bar goes from edge to edge; what is under it is centred. */
 .settings-page > :not(.settings-head) {
   width: 100%;
-  max-width: 1120px;
-  margin-inline: auto;
+  max-width: var(--page-width);
 }
 
 /* Back to the list a page was opened from. */
@@ -505,6 +503,17 @@ header.ui-page-header {
   /* Beside a wide control the text would be a column of single words: the control goes below. */
   .ui-setting-copy {
     min-width: min(10rem, 100%);
+  }
+
+  /* One plain button always fits beside the text. */
+  .ui-setting-main:has(> .ui-setting-control > .btn:only-child) {
+    flex-wrap: nowrap;
+    gap: 12px;
+  }
+
+  .ui-setting-main:has(> .ui-setting-control > .btn:only-child) .ui-setting-copy {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .ui-setting-control {

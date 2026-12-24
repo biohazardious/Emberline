@@ -60,7 +60,7 @@ export function SdkToolchainPanel({
     <section className="sdk-panel" aria-labelledby="providers-sdks-heading">
       <header className="providers-view-head">
         <div className="providers-view-title-group">
-          <h2 id="providers-sdks-heading" className="providers-view-title">
+          <h2 id="providers-sdks-heading" className="settings-own-title">
             {t('Project SDKs')}
           </h2>
           <HelpHint topic={t('project SDKs')}>

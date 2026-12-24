@@ -192,7 +192,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.git-commit-message::first-line {
+.git-commit-message strong {
   color: var(--text);
   font-size: var(--text-lg);
   font-weight: 650;
@@ -361,7 +361,6 @@
   gap: 16px;
   width: 100%;
   max-width: 820px;
-  margin-inline: auto;
   padding: 24px;
 }
 .git-release section p {
@@ -502,5 +501,32 @@
     padding: 2px 0;
     border-bottom: 0;
     text-align: left;
+  }
+}
+
+@media (max-width: 640px) {
+  /* The branch, the switch and the actions in two rows. */
+  .git-strip-row {
+    gap: 8px 12px;
+  }
+
+  .git-strip-item:has(.git-branch-select) {
+    flex: 1 1 0;
+  }
+
+  .git-strip-item > .git-branch-select {
+    max-width: none;
+  }
+
+  /* One row of names; the open commit shows them all. */
+  .commit-chips {
+    flex-wrap: nowrap;
+    overflow: hidden;
+    mask-image: linear-gradient(to right, black calc(100% - 32px), transparent);
+  }
+
+  .commit-chips > * {
+    flex: none;
+    white-space: nowrap;
   }
 }

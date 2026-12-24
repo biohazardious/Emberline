@@ -373,4 +373,30 @@
   .quota-lane-actions {
     margin-left: 0;
   }
+
+  .quota-side .btn-ghost {
+    align-self: flex-start;
+    margin-left: -10px;
+  }
+
+  /* The name and its state on one line, then the bar with a line for each limit. */
+  .quota-lane-row {
+    position: relative;
+  }
+
+  .quota-lane-metrics > .badge {
+    position: absolute;
+    top: 10px;
+    right: 0;
+  }
+
+  .quota-lane-meter {
+    display: grid;
+    gap: 4px;
+    width: 100%;
+  }
+
+  .quota-lane-meter .quota-meter-svg {
+    width: 100%;
+  }
 }

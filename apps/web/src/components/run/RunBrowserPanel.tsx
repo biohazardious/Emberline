@@ -130,7 +130,11 @@ function CheckResult({ result, projectId }: { result: BrowserCheckResult; projec
 export function RunBrowserPanel({ run, browser }: { run: Run; browser: RunBrowser }) {
   const now = useNow(1_000);
   return (
-    <aside className="run-browser ui-card" aria-label={t('Browser')}>
+    <aside
+      className="run-browser ui-card"
+      data-ended={browser.mode === 'finished' ? true : undefined}
+      aria-label={t('Browser')}
+    >
       <header className="run-browser-head">
         <h2>
           <Globe className="icon" aria-hidden /> {t('Browser')}

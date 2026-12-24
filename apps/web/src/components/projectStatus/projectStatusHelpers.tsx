@@ -108,7 +108,7 @@ export async function executeBuildDemo({
         }),
       });
     } else if (res.ok) {
-      onBanner({ kind: 'ok', text: t('Build succeeded for {label}.', { label: target.label }) });
+      onBanner({ kind: 'ok', text: t('Build succeeded for {label}.', { label: tServer(target.label) }) });
     } else {
       onBanner({ kind: 'err', text: t('Build failed: {output}', { output: res.output.slice(-240) }) });
     }

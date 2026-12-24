@@ -27,6 +27,8 @@
   /* The bar on top of a page, and the room between the sheet's edge and what is on it. */
   --bar-height: 57px;
   --sheet-gap: 24px;
+  /* The widest a page of lists, settings or forms gets; it begins at the title's edge. */
+  --page-width: 1200px;
   /* The page itself: one sheet on the ground, with its outline. */
   --sheet: #181715;
   --sheet-edge: 0 0 0 1px #2a2825;

@@ -590,3 +590,42 @@
     max-width: none;
   }
 }
+
+@media (max-width: 640px) {
+  /* The state and the buttons on one line, the address on the next. */
+  .live-browser-status-pill {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .live-browser-status-pill {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  /* Its icon says it here; the name stays for screen readers. */
+  .browser-address-row > .live-browser-point-toggle {
+    order: 3;
+    width: 40px;
+    justify-content: center;
+    gap: 0;
+  }
+
+  .live-browser-point-toggle > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .browser-address-row > .browser-address-input {
+    order: 1;
+    flex-basis: calc(100% - 130px);
+  }
+
+  .browser-address-row > button[type='submit'] {
+    order: 2;
+  }
+}

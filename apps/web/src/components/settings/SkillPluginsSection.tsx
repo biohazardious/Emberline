@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { HelpHint } from '../ui/HelpHint';
 import { SkillPluginRow } from './automation/SkillPluginRow';
 import './settings-sections.css';
+import { Select } from '../ui/Select';
 import { t } from '../../i18n';
 
 export function SkillPluginsSection({
@@ -100,10 +101,10 @@ export function SkillPluginsSection({
             </label>
             <label className="field">
               <span>{t('Category')}</span>
-              <select
+              <Select
                 className="input"
                 value={skillCategory}
-                onChange={(e) => setSkillCategory(e.target.value as SkillPluginCategory)}
+                onChange={(chosen) => setSkillCategory(chosen as SkillPluginCategory)}
               >
                 <option value="custom">{t('Custom')}</option>
                 <option value="ui_ux">{t('UI and design')}</option>
@@ -111,7 +112,7 @@ export function SkillPluginsSection({
                 <option value="security">{t('Security')}</option>
                 <option value="qa">{t('QA and testing')}</option>
                 <option value="workflow">{t('Workflow')}</option>
-              </select>
+              </Select>
             </label>
             <label className="field">
               <span>{t('Description')}</span>

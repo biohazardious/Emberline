@@ -30,16 +30,23 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - A preview in a group can start as many other projects as it needs; before, 5 was the limit. Projects that don't need each other start at the same time, up to 4. When the server gets short of memory or preview ports, Emberline starts no more, and the preview runs with those that are up. The Preview page says which ones were not started and why.
 - A new look for the whole app: the page is a sheet beside the sidebar, and the title, the views and the actions share one bar that stays in place.
 - Ideas have one **Add to plan** button. Its arrow has **Add to plan and board** and **Start now**, and it remembers which of the first two you used last.
-- **Home** has two columns on a wide screen, with Usage and finished work on the right.
 - The filters on **Tasks** are behind one **Filter** button.
 - A run shows what you wrote. What Emberline added for the agent is behind **Show what Emberline added**.
 - The sidebar stays folded when you fold it.
 - **Git** shows the commits and the open commit in turn on a window up to 1080 pixels wide, where the two had too little room side by side.
+- **Home** has two columns on a wide screen: the runs, open ones first and finished ones under them, and Usage on the right.
+- Every dropdown opens as a list in the page, right at its field, on phones too, where the system's popup opened before. Typing the first letters finds an entry, and a group's projects stand under it.
+- A run that was stopped, failed or closed without a merge says so. Only merged work is **Done** with a check mark.
+- The content of a page starts at the edge of its title instead of in the middle of a wide screen.
+- On a phone the project's name heads its pages, Settings pages start with one title, and rows of buttons and fields break where they should.
 
 ### Fixed
 
 - A page or screenshot an agent saves from the browser under a plain name, such as `login-page.yml`, no longer lands among the project's files. A check that changed nothing could look as if it had, and what the page showed could be merged. This needs the new runner image.
 - An agent's browser step no longer fails on a page whose text holds a Unicode line or paragraph separator. This needs the new runner image too.
+- **Home** and other long pages no longer scroll past their end, with a second scroll bar.
+- More texts are in Turkish, such as the kinds of project on **Code → Preview** and **Worktrees**.
+- **Settings → Updates** no longer shows an older release as the next version of a newer one.
 
 ## [0.16.0] - 2026-12-23
 

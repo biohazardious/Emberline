@@ -27,6 +27,7 @@ import {
 } from './quota/QuotaUsageDetails';
 import './settings/settings-panels.css';
 import { HelpHint } from './ui/HelpHint';
+import { Select } from './ui/Select';
 import { t, tServer } from '../i18n';
 
 export { formatClaudePlanLabel, formatTokensCompact };
@@ -268,14 +269,14 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
         <div className="quota-side">
           <label className="quota-slots">
             {t('Tasks at the same time')}
-            <select
+            <Select
               className="input"
               value={scheduler.maxConcurrentRuns}
               disabled={busy}
-              onChange={(e) =>
+              onChange={(chosen) =>
                 void call(() =>
                   api<SchedulerState>('/api/scheduler', 'PATCH', {
-                    maxConcurrentRuns: Number(e.target.value),
+                    maxConcurrentRuns: Number(chosen),
                   }),
                 )
               }
@@ -285,7 +286,7 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
                   {n}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <button
             type="button"

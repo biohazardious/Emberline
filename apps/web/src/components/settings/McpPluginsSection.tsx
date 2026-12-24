@@ -7,6 +7,7 @@ import './settings-sections.css';
 import { isMcpDraftDirty, mcpDraftFrom } from './settingsDraft';
 import { SkillPluginsSection } from './SkillPluginsSection';
 import type { SettingsForm } from './useSettingsForm';
+import { Select } from '../ui/Select';
 import { t, tx } from '../../i18n';
 
 /** The tools and instructions agents get. Edited as a whole, then saved. */
@@ -133,15 +134,15 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
               </label>
               <label className="field">
                 <span>{t('Transport')}</span>
-                <select
+                <Select
                   className="input"
                   value={mcpTransport}
-                  onChange={(e) => setMcpTransport(e.target.value as McpServerTransport)}
+                  onChange={(chosen) => setMcpTransport(chosen as McpServerTransport)}
                 >
                   <option value="stdio">{t('stdio')}</option>
                   <option value="sse">{t('sse')}</option>
                   <option value="http">{t('http')}</option>
-                </select>
+                </Select>
               </label>
             </div>
 

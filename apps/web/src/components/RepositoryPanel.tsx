@@ -112,7 +112,8 @@ export function RepositoryPanel({ project }: { project: Project }) {
               label={t('Remote')}
               summary={
                 <>
-                  {s.isGitRepo && <span className="mono">{s.originUrl ?? t('No remote yet')}</span>}
+                  {s.isGitRepo &&
+                    (s.originUrl ? <span className="mono">{s.originUrl}</span> : t('No remote yet'))}
                   {account && (
                     <>
                       {', '}
@@ -138,7 +139,7 @@ export function RepositoryPanel({ project }: { project: Project }) {
               }
               control={
                 <>
-                  {s.isGitRepo && !separate && (
+                  {s.isGitRepo && s.originUrl && !separate && (
                     <button
                       type="button"
                       className="btn btn-sm btn-primary"
@@ -151,11 +152,11 @@ export function RepositoryPanel({ project }: { project: Project }) {
                       {busy === 'push' ? t('Pushing…') : t('Push main')}
                     </button>
                   )}
-                  {s.isGitRepo && (
+                  {s.isGitRepo && s.originUrl && (
                     <button
                       type="button"
                       className="btn btn-sm btn-ghost"
-                      disabled={busy !== null || !s.originUrl}
+                      disabled={busy !== null}
                       onClick={() =>
                         void act('refresh', () => api<RepositoryStatus>(`${base}/refresh`, 'POST'))
                       }

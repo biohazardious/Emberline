@@ -4,7 +4,7 @@ import { readStorage, writeStorage } from '../sidebar/shellHelpers';
 import './column-resizer.css';
 
 /** What the other side of the line keeps, however far it is dragged. */
-const REST_PX = 320;
+const REST_PX = 440;
 const STEP_PX = 16;
 
 export const clampWidth = (width: number, min: number, room: number): number =>
@@ -19,7 +19,7 @@ export function ColumnResizer({
   id,
   label,
   initial,
-  min = 180,
+  min = 210,
   side = 'left',
 }: {
   /** Names the width in the browser's storage. */

@@ -19,6 +19,7 @@ import {
   Plus,
   Search,
   Settings,
+  CircleArrowUp,
   SlidersHorizontal,
   SquareKanban,
 } from 'lucide-react';
@@ -184,20 +185,12 @@ export function AppSidebar({
           <BrandLogo size={24} />
           <span className="brand-name">{t('Emberline')}</span>
           <InstanceBadge name={instanceName} />
-          {system?.version && (
+          {system?.version && !instanceName && (
             <span className="brand-version" title={`v${system.version}`}>
               v{system.version}
             </span>
           )}
         </span>
-        {updatesAvailable > 0 && (
-          <Link
-            href="/settings?tab=general&setting=Updates"
-            className="update-dot"
-            aria-label={updatesLabel}
-            title={updatesLabel}
-          />
-        )}
         <button
           type="button"
           className="icon-btn sidebar-collapse-btn"
@@ -314,6 +307,14 @@ export function AppSidebar({
       </div>
 
       <div className="sidebar-group sidebar-end">
+        {updatesAvailable > 0 && (
+          <NavLink
+            href="/settings?tab=general&setting=Updates"
+            label={updatesLabel}
+            icon={<CircleArrowUp className="icon" aria-hidden />}
+            current={false}
+          />
+        )}
         <NavLink
           href="/settings"
           label={t('Settings')}

@@ -3,6 +3,7 @@ import { modeHint, MODES } from '../PermissionModePicker';
 import { personaList, personaMeta } from '../PersonaBadge';
 import { Switch } from '../ui/Switch';
 import { type AgentModel, AgentModelFields } from './AgentModelFields';
+import { Select } from '../ui/Select';
 import { t } from '../../i18n';
 
 export interface TaskChoices extends AgentModel {
@@ -34,32 +35,32 @@ export function TaskOptions({
       {!value.plan && !acrossGroup && (
         <label title={personaMeta(value.persona).hint}>
           {t('Persona')}
-          <select
+          <Select
             className="input"
             value={value.persona}
-            onChange={(e) => onChange({ persona: e.target.value as AgentPersona })}
+            onChange={(chosen) => onChange({ persona: chosen as AgentPersona })}
           >
             {personaList().map((p) => (
               <option key={p.id} value={p.id}>
                 {p.label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       )}
       <label>
         {t('Permissions')}
-        <select
+        <Select
           className="input"
           value={value.permissionMode}
-          onChange={(e) => onChange({ permissionMode: e.target.value as PermissionMode })}
+          onChange={(chosen) => onChange({ permissionMode: chosen as PermissionMode })}
         >
           {MODES.map((m) => (
             <option key={m.value} value={m.value}>
               {m.label}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <p className="muted">{modeHint(value.permissionMode)}.</p>
       {!acrossGroup && (

@@ -1,4 +1,4 @@
-import { RUN_STATUS_KINDS, RunStatusReason } from '@emberline/protocol';
+import { RUN_STATUS_KINDS, type RunStatus, RunStatusReason } from '@emberline/protocol';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -44,9 +44,28 @@ describe('status text', () => {
 });
 
 describe('StatusLabel', () => {
+  it('keeps Done and its check mark for merged work, and says what else ended a run', () => {
+    const label = (reason: RunStatus['reason']) => {
+      const html = renderToStaticMarkup(
+        createElement(StatusLabel, { status: testStatus({ kind: 'done', reason }) }),
+      );
+      return [html.replace(/<[^>]*>/g, ''), html.includes('status-mark-done')];
+    };
+    expect(label('merged')).toEqual(['Done', true]);
+    expect(label('merged_automatically')).toEqual(['Done', true]);
+    expect(label('stopped')).toEqual(['Stopped', false]);
+    expect(label('failed_earlier')).toEqual(['Failed', false]);
+    expect(label('dismissed')).toEqual(['Closed', false]);
+    expect(label('not_kept')).toEqual(['Closed', false]);
+  });
+
   it('shows the same words and its own mark for each status', () => {
     const html = RUN_STATUS_KINDS.map((kind) =>
-      renderToStaticMarkup(createElement(StatusLabel, { status: testStatus({ kind }) })),
+      renderToStaticMarkup(
+        createElement(StatusLabel, {
+          status: testStatus({ kind, reason: kind === 'done' ? 'merged' : 'running' }),
+        }),
+      ),
     );
     expect(html.map((h) => h.replace(/<[^>]*>/g, ''))).toEqual([
       'Needs you',

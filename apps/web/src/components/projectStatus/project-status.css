@@ -30,7 +30,7 @@
 /* --- Live Demo & Build View ------------------------------------------------ */
 
 .live-demo-shell {
-  border: 1px solid var(--ember-1);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   overflow: hidden;
   background: var(--bg);
@@ -311,7 +311,7 @@
 .container-preview {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--ember-1);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   overflow: hidden;
   background: var(--bg);

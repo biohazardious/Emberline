@@ -2,7 +2,7 @@
 
 .run-browser {
   order: 1;
-  flex: 0 0 min(var(--column, 560px), 100% - 320px);
+  flex: 0 0 min(var(--column, 560px), 100% - 440px);
   align-self: start;
   min-width: 0;
   padding-left: 12px;
@@ -249,6 +249,11 @@
     max-width: none;
     max-height: none;
     overflow: visible;
+  }
+
+  /* A check that is over comes after what was said; one that goes on is what the page is open for. */
+  .run-browser[data-ended] {
+    order: 1;
   }
 
   .run-browser-page img {

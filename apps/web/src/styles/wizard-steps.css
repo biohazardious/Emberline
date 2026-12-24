@@ -43,9 +43,9 @@
   min-width: 0;
 }
 
-.wizard-dim-control select.input,
-.wizard-dim select.input,
-.wizard-step select.input {
+.wizard-dim-control .input.ui-select,
+.wizard-dim .input.ui-select,
+.wizard-step .input.ui-select {
   min-height: 36px;
 }
 

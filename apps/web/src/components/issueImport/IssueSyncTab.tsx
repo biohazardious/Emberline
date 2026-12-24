@@ -5,6 +5,7 @@ import { api, errorMessage } from '../../api';
 import { describeSyncNow, parseTrustedAuthors, syncSettingsProblem } from '../../issueImport';
 import { timeAgo } from '../../time';
 import { HelpHint } from '../ui/HelpHint';
+import { Select } from '../ui/Select';
 import { dateLocale, t, tServer } from '../../i18n';
 
 export function IssueSyncTab({ projectId }: { projectId: string }) {
@@ -118,14 +119,14 @@ export function IssueSyncTab({ projectId }: { projectId: string }) {
       </label>
       <label className="field">
         <span className="drawer-label">{t('Target column')}</span>
-        <select
+        <Select
           className="input"
           value={form.status}
-          onChange={(e) => set({ status: e.target.value as 'backlog' | 'ready' })}
+          onChange={(chosen) => set({ status: chosen as 'backlog' | 'ready' })}
         >
           <option value="backlog">{t('Backlog')}</option>
           <option value="ready">{t('Ready')}</option>
-        </select>
+        </Select>
         <span className="muted small">{t('Untrusted authors always land in Backlog.')}</span>
       </label>
       <label className="field">

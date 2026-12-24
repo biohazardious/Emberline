@@ -49,8 +49,8 @@ describe('ContainerPreviewBox', () => {
       ],
       commandPreview: true,
     });
-    expect(html).toContain('<option value="web">web</option>');
-    expect(html).toContain('<option value="db">db</option>');
+    expect(html).toContain('role="combobox"');
+    expect(html).toContain('value="web"');
   });
 });
 

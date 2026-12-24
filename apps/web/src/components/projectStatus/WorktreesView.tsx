@@ -5,7 +5,7 @@ import { PersonaBadge } from '../PersonaBadge';
 import { Switch } from '../ui/Switch';
 import { DemoFreshness } from './projectStatusHelpers';
 import { runPath } from '../../projectPaths';
-import { t, tx } from '../../i18n';
+import { t, tServer, tx } from '../../i18n';
 
 export function WorktreesSectionView({
   targets,
@@ -70,15 +70,17 @@ export function WorktreesSectionView({
                   </span>
                 </div>
 
-                <div className="worktree-card-title">{target.label}</div>
+                <div className="worktree-card-title">{tServer(target.label)}</div>
                 <div className="mono muted worktree-card-path">{target.workspacePath}</div>
 
                 {(target.detectedStack || (target.detectedLayers && target.detectedLayers.length > 0)) && (
                   <div className="worktree-card-layers">
-                    {target.detectedStack && <span className="badge mono">{target.detectedStack}</span>}
+                    {target.detectedStack && (
+                      <span className="badge mono">{tServer(target.detectedStack)}</span>
+                    )}
                     {target.detectedLayers?.map((layer) => (
                       <span key={layer} className="badge badge-soft">
-                        {layer}
+                        {tServer(layer)}
                       </span>
                     ))}
                   </div>

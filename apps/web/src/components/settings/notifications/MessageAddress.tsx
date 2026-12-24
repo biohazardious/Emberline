@@ -10,6 +10,7 @@ import { SettingRow } from '../../ui/SettingRow';
 import { Switch } from '../../ui/Switch';
 import { SettingsGroup } from '../fields';
 import { useAct } from './useAct';
+import { Select } from '../../ui/Select';
 import { t } from '../../../i18n';
 
 const NAMES: Record<NotificationProvider, string> = { ntfy: 'ntfy', webhook: t('Webhook') };
@@ -127,15 +128,15 @@ function AddressForm({
   return (
     <form className="form notify-form" onSubmit={submit}>
       <label htmlFor={`${id}-kind`}>{t('Service')}</label>
-      <select
+      <Select
         id={`${id}-kind`}
         className="input"
         value={provider}
-        onChange={(e) => setProvider(e.target.value as NotificationProvider)}
+        onChange={(chosen) => setProvider(chosen as NotificationProvider)}
       >
         <option value="ntfy">{t('ntfy')}</option>
         <option value="webhook">{t('Webhook (Discord, Slack or your own)')}</option>
-      </select>
+      </Select>
       <label htmlFor={`${id}-url`}>{provider === 'ntfy' ? t('Topic address') : t('Webhook address')}</label>
       <input
         id={`${id}-url`}

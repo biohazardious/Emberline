@@ -69,3 +69,18 @@
   max-height: 30vh;
   resize: none;
 }
+
+@media (max-width: 640px) {
+  .ask-form textarea {
+    flex-basis: 100%;
+  }
+
+  .ask-form:has(.ui-more) .ui-more {
+    order: 1;
+  }
+
+  .ask-form:has(.ui-more) > button[type='submit'] {
+    order: 2;
+    margin-left: auto;
+  }
+}

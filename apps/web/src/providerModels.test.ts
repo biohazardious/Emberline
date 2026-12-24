@@ -164,7 +164,9 @@ describe('a provider row lists its models', () => {
   it('Add model posts the typed id, and the id shows up in a route picker', async () => {
     const { container } = await renderDom(createElement(Harness));
     await waitFor(() => expect(container.textContent).toContain('GPT 9 Preview'));
-    const picker = () => container.querySelector('select[aria-label="Model"]')!.textContent ?? '';
+    // Its list is open all the time, so what it offers can be read.
+    await click(container.querySelector('.ui-select[aria-label="Model"]')!);
+    const picker = () => container.querySelector('[role="listbox"]')!.textContent ?? '';
     expect(picker()).not.toContain('mine-1');
 
     const input = container.querySelector('input[aria-label="Model id"]') as HTMLInputElement;
@@ -181,10 +183,9 @@ describe('a provider row lists its models', () => {
   it('lists the models a read in the background found, once core says the catalog changed', async () => {
     const { container } = await renderDom(createElement(Harness));
     await waitFor(() => expect(container.textContent).toContain('GPT 9 Preview'));
+    await click(container.querySelector('.ui-select[aria-label="Model"]')!);
     const picker = () =>
-      [...container.querySelector<HTMLSelectElement>('select[aria-label="Model"]')!.options].map(
-        (o) => o.value,
-      );
+      [...container.querySelectorAll<HTMLElement>('[role="option"]')].map((o) => o.dataset.value);
     catalog.copilot.models.push(model('gpt-10-luna', { label: 'GPT 10 Luna' }));
     expect(container.textContent).not.toContain('GPT 10 Luna');
 

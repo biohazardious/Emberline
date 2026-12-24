@@ -11,7 +11,7 @@ import { runsOn } from '../../localModels';
 import { runPath, taskPath } from '../../projectPaths';
 import { statusLine } from '../../runStatus';
 import { useNow } from '../../time';
-import { StatusMark } from '../RunStatus';
+import { StatusMark, markOf } from '../RunStatus';
 import { Disclosure } from '../ui/Disclosure';
 import './two-results.css';
 
@@ -113,7 +113,7 @@ export function TwoResults({
       <ul>
         {results.map(({ run, changes, summary, blockers }) => (
           <li key={run.id} aria-current={run.id === current ? 'true' : undefined}>
-            <StatusMark kind={run.status.kind} />
+            <StatusMark kind={markOf(run.status)} />
             <div className="two-results-main">
               <strong>{name(run)}</strong>
               <p className="muted small">

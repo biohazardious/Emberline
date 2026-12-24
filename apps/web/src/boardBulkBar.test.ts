@@ -6,7 +6,7 @@ import { api } from './api';
 import type * as ApiModule from './api';
 import { BOARD_COLUMNS } from './boardColumns';
 import { BoardBulkBar } from './components/BoardBulkBar';
-import { apiRoutes, cleanup, click, getButton, renderDom, waitFor } from './domRender';
+import { apiRoutes, choose, cleanup, click, getButton, renderDom, waitFor } from './domRender';
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiModule>()),
@@ -38,12 +38,9 @@ function answer(result: (body: BulkTicketBody) => BulkTicketResult): void {
 
 async function pick(label: string, value: string): Promise<void> {
   const field = [...document.querySelectorAll('label')].find((l) => l.textContent?.startsWith(label));
-  const select = field?.querySelector('select');
+  const select = field?.querySelector<HTMLButtonElement>('.ui-select');
   if (!select) throw new Error(`no ${label} select`);
-  await act(async () => {
-    select.value = value;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-  });
+  await choose(select, value);
 }
 
 async function mount(selection: string[], onApplied = vi.fn(), onExit = vi.fn()) {
@@ -107,7 +104,9 @@ describe('BoardBulkBar', () => {
   it('disables the actions with nothing picked, and Escape leaves selection mode', async () => {
     const { onExit } = await mount([]);
     expect(getButton('Delete').disabled).toBe(true);
-    expect([...document.querySelectorAll('select')].every((s) => s.disabled)).toBe(true);
+    expect([...document.querySelectorAll<HTMLButtonElement>('.ui-select')].every((s) => s.disabled)).toBe(
+      true,
+    );
     await act(async () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     });

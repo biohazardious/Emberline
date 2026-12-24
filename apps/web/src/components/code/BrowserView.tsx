@@ -7,7 +7,8 @@ import { PageHeader } from '../ui/PageHeader';
 import { useQueryParam } from '../../hooks/navigation';
 import { useApi } from '../../hooks/useApi';
 import '../liveBrowser/live-browser.css';
-import { t } from '../../i18n';
+import { Select } from '../ui/Select';
+import { t, tServer } from '../../i18n';
 
 export function BrowserView({ projectId }: { projectId: string }) {
   const projectsPoll = useApi<Project[]>('/api/projects', 10_000);
@@ -68,18 +69,18 @@ export function BrowserView({ projectId }: { projectId: string }) {
         subtitle={t('A Chromium in the runner that agents and you share')}
         actions={
           targets.length > 1 ? (
-            <select
+            <Select
               className="input live-browser-target-select"
               aria-label={t('Show the app of')}
               value={targetId}
-              onChange={(e) => setTarget(e.target.value)}
+              onChange={(chosen) => setTarget(chosen)}
             >
-              {targets.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.label}
+              {targets.map((target) => (
+                <option key={target.id} value={target.id}>
+                  {tServer(target.label)}
                 </option>
               ))}
-            </select>
+            </Select>
           ) : undefined
         }
       />

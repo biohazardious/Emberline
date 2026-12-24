@@ -629,7 +629,8 @@ await scenario('review: a blocking comment closes the merge gate until it is res
   await page.locator('[data-file-path]', { hasText: 'e2e-review.txt' }).click();
   for (const name of ['Before', 'After']) await page.getByRole('textbox', { name, exact: true }).waitFor();
   await page.getByRole('button', { name: 'Comment on file' }).click();
-  await page.getByRole('combobox', { name: 'Priority' }).selectOption('blocking');
+  await page.getByRole('combobox', { name: 'Priority' }).click();
+  await page.locator('[role="option"][data-value="blocking"]').click();
   await page.locator('#comment-body').fill('This must change before it merges');
   await page.getByRole('button', { name: 'Add comment' }).click();
   await page.locator('.comment-chip-body', { hasText: 'This must change before it merges' }).waitFor();

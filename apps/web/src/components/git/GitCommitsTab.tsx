@@ -13,7 +13,19 @@ import { SectionState } from '../SectionState';
 import { GitDiffView } from './GitDiffView';
 import { MergeUndoDialog, mergeUndoLabel } from './MergeUndoDialog';
 import { RollbackDialog } from './RollbackDialog';
+import { Select } from '../ui/Select';
 import { t } from '../../i18n';
+
+/** The first line of a commit's message is its title, however many lines it takes on the screen. */
+function CommitMessage({ text }: { text: string }) {
+  const end = text.indexOf('\n');
+  return (
+    <pre className="git-commit-message">
+      <strong>{end < 0 ? text : text.slice(0, end)}</strong>
+      {end >= 0 && text.slice(end)}
+    </pre>
+  );
+}
 
 /** Where the list and an open commit take turns; the same width as in git-page.css. */
 const ONE_COLUMN = '(max-width: 1080px)';
@@ -134,17 +146,17 @@ export function GitCommitsTab({ projectId, status }: { projectId: string; status
         {choices.length > 1 && (
           <label className="git-strip-item small">
             <span className="muted">{t('History of')}</span>
-            <select
+            <Select
               className="input mono git-branch-select"
               value={ref ?? ''}
-              onChange={(e) => show(e.target.value === '' ? null : e.target.value)}
+              onChange={(chosen) => show(chosen === '' ? null : chosen)}
             >
               {choices.map((c) => (
                 <option key={c.ref ?? ''} value={c.ref ?? ''}>
                   {c.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
         {hint !== null && (
@@ -277,7 +289,7 @@ export function GitCommitsTab({ projectId, status }: { projectId: string; status
                   )}
                 </p>
               )}
-              <pre className="git-commit-message">{detail.data.message}</pre>
+              <CommitMessage text={detail.data.message} />
               <GitDiffView files={detail.data.files} loadFile={loadFile} />
             </>
           )}

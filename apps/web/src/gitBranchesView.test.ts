@@ -4,7 +4,7 @@ import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiRequestError } from './api';
 import type * as ApiModule from './api';
-import { apiRoutes, cleanup, click, getButton, renderDom, waitFor } from './domRender';
+import { apiRoutes, choose, cleanup, click, getButton, renderDom, waitFor } from './domRender';
 import { GitBranchesTab } from './components/git/GitBranchesTab';
 
 vi.mock('./api', async (importOriginal) => ({
@@ -190,9 +190,8 @@ describe('GitBranchesTab', () => {
     await click(getButton('Set working branch', rowOf(container, '12112026_backup')));
     await waitFor(() => expect(calls).toContain('working {"branch":"12112026_backup"}'));
 
-    const select = rowOf(container, '12112026_backup')!.querySelector('select') as HTMLSelectElement;
-    select.value = 'main';
-    await act(async () => select.dispatchEvent(new Event('change', { bubbles: true })));
+    const select = rowOf(container, '12112026_backup')!.querySelector('.ui-select') as HTMLButtonElement;
+    await choose(select, 'main');
     await waitFor(() => expect(container.textContent).toContain('4 ahead, 0 behind'));
   });
 

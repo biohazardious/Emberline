@@ -18,6 +18,7 @@ import { withHandoff } from '../runHandoff';
 import { formatCountdown, useNow } from '../time';
 import { clockShort } from './quota/QuotaUsageDetails';
 import { CREDENTIAL_LABEL } from './RouteChainEditor';
+import { Select } from './ui/Select';
 import { t, tServer } from '../i18n';
 
 const providerLabel = (agent: string) => PROVIDER_REGISTRY[agent as AgentId]?.shortLabel ?? agent;
@@ -126,15 +127,15 @@ export function HandoffMenu({ run }: { run: Run }) {
   return (
     <div className="handoff-menu" role="group" aria-label={t('Continue with')}>
       <label htmlFor={id}>{t('Continue with')}</label>
-      <select
+      <Select
         id={id}
         className="input"
         value={routeKey(selected.route)}
         disabled={busy}
-        onChange={(e) => {
+        onChange={(chosen) => {
           setError(null);
           setConfirming(false);
-          setPicked(e.target.value);
+          setPicked(chosen);
         }}
       >
         {groups.map(([source, list]) => (
@@ -147,7 +148,7 @@ export function HandoffMenu({ run }: { run: Run }) {
             ))}
           </optgroup>
         ))}
-      </select>
+      </Select>
       <button
         type="button"
         className="btn btn-ghost btn-sm"

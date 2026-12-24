@@ -31,6 +31,7 @@ import { agentName, StartNotice, useStartCheck } from './StartNotice';
 import { type TaskChoices, TaskOptions } from './TaskOptions';
 import { TestAccountField } from './TestAccountField';
 import './composer.css';
+import { Select } from '../ui/Select';
 import { t, tx } from '../../i18n';
 
 /** Marks a group among the projects of the select. */
@@ -182,12 +183,11 @@ export function NewTask({
         {(projects.length > 1 || group) && (
           <label className="modal-field">
             {t('Project')}
-            <select
+            <Select
               id="task-project"
               className="input"
               value={group ? `${GROUP}${group.id}` : project.id}
-              onChange={(e) => {
-                const { value } = e.target;
+              onChange={(value) => {
                 const picked = value.startsWith(GROUP) ? value.slice(GROUP.length) : undefined;
                 setGroupId(picked);
                 if (!picked) setProjectId(value);
@@ -207,7 +207,7 @@ export function NewTask({
                   ))}
                 </optgroup>
               )}
-            </select>
+            </Select>
           </label>
         )}
         {group && (

@@ -56,7 +56,7 @@ export function useNow(ms: number): number {
 export const resetText = (target: string, now: number): string =>
   Date.parse(target) > now
     ? t('resets in {countdown}', { countdown: formatCountdown(target, now) })
-    : t('has reset since');
+    : t('has reset');
 
 export function formatCountdown(target: string, now: number): string {
   const seconds = Math.max(0, Math.round((Date.parse(target) - now) / 1000));

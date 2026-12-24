@@ -12,6 +12,7 @@ import {
 } from '@emberline/protocol';
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import { onOwnServer } from '../localModels';
+import { Select } from './ui/Select';
 import { t } from '../i18n';
 
 export const CREDENTIAL_LABEL = {
@@ -69,10 +70,10 @@ export function RouteChainEditor({
             <span className="route-step-index mono">
               {index === 0 ? t('First') : t('Fallback {index}', { index })}
             </span>
-            <select
+            <Select
               className="input"
               value={route.agent}
-              onChange={(e) => set(index, { agent: e.target.value as AgentId })}
+              onChange={(chosen) => set(index, { agent: chosen as AgentId })}
               aria-label={t('Agent')}
             >
               {providers.map((agent) => (
@@ -80,11 +81,11 @@ export function RouteChainEditor({
                   {PROVIDER_REGISTRY[agent].shortLabel}
                 </option>
               ))}
-            </select>
-            <select
+            </Select>
+            <Select
               className="input"
               value={route.model}
-              onChange={(e) => set(index, { model: e.target.value as Route['model'] })}
+              onChange={(chosen) => set(index, { model: chosen as Route['model'] })}
               aria-label={t('Model')}
             >
               {models.map((m) => (
@@ -100,14 +101,14 @@ export function RouteChainEditor({
               {route.model !== 'auto' && !models.some((m) => m.id === route.model) && (
                 <option value={route.model}>{route.model}</option>
               )}
-            </select>
+            </Select>
             {onOwnServer(route) ? (
               <span className="muted">{t('On your server')}</span>
             ) : (
-              <select
+              <Select
                 className="input"
                 value={route.credential}
-                onChange={(e) => set(index, { credential: e.target.value as Route['credential'] })}
+                onChange={(chosen) => set(index, { credential: chosen as Route['credential'] })}
                 aria-label={t('Sign-in method')}
                 disabled={PROVIDER_RUNTIME[route.agent].credentials.length === 1}
               >
@@ -121,7 +122,7 @@ export function RouteChainEditor({
                     {c === 'api_key' && !keyConfigured[route.agent] ? t(' (no key saved)') : ''}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
             {route.credential === 'api_key' && <span className="badge badge-warn">{t('paid')}</span>}
             {route.credential === 'credits' && <span className="badge badge-warn">{t('paid')}</span>}

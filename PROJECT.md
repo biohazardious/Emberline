@@ -273,8 +273,9 @@ and its old address redirects.
   scrolls, and names the project before the title. A run's head has two lines more, for its status and its views.
 - **Status.** A run has one status, derived on the server (`packages/protocol/src/api/run-status.ts`) and shown the same way
   everywhere, notifications included: **Needs you**, **Ready to review**, **Working**, **Waiting** (for what, and until
-  when), **Done**. It rolls up from run to task to project. `RunState` is internal and is never shown. The number of
-  runs that need you appears once, beside Home; **While you were away** counts only what is new since the last visit and never lists a run a second time. Beside the runs, or below them on a narrow screen, **Usage** sums up the agents' tokens, speed and limits, with only figures their own logs report. Colour is never the only signal.
+  when), **Done**. Done with its check mark is for merged work only; a run that was stopped, failed or closed says that instead
+  (`statusName`, `markOf`). It rolls up from run to task to project. `RunState` is internal and is never shown. The number of
+  runs that need you appears once, beside Home; **While you were away** counts only what is new since the last visit and never lists a run a second time. Home lists open work first and finished work under it. Beside them, or between the two on a narrow screen, **Usage** sums up the agents' tokens, speed and limits, with only figures their own logs report. Colour is never the only signal.
 - **One page per run.** Every link to a run leads to `/runs/:id`: Activity, Changes and Terminal under one head with at
   most one primary action, and one message box. Looking at a run never restarts, resizes or types into its agent. What
   an agent wrote is untrusted. On a wide screen the changed files, the checks, the agent and the branch stand beside
@@ -303,9 +304,9 @@ and its old address redirects.
 - **The sheet.** On a wide screen the page is one sheet (`--sheet`) on the ground the sidebar lies on. Code and a run use
   it to its edges and part their columns with a line. Board columns have a heading and no ground of their own.
 - **Cards.** What belongs together lies on one card: `--surface`, a `--border`, `--radius-lg` and `--shadow-sm` (`.ui-card`).
-  Its rows are parted by `--line`, never by boxes of their own. Lists, settings and forms are centred with a width that
-  reads well; the board, Git and code take the whole page. Cards and chosen options on a tinted ground use `--raised` on `--well`.
-  Buttons and fields in a row are equally high. A page or column with nothing in it says what goes there (`EmptyState`).
+  Its rows are parted by `--line`, never by boxes of their own. Lists, settings and forms begin at the edge of the title and are at most `--page-width` wide; the board, Git and code take the whole page. Cards and chosen options on a tinted ground use `--raised` on `--well`.
+  Buttons and fields in a row are equally high. A choice from a list is a `Select` (`components/ui/Select.tsx`), never the native
+  `<select>`, which opens as a system popup on a phone. A page or column with nothing in it says what goes there (`EmptyState`).
 - **Everyone can use it.** WCAG 2.2 AA in both themes, `prefers-reduced-motion`, visible focus, everything by keyboard.
   At 390 px no page scrolls sideways and a finger gets 44 px, around a small control rather than by stretching it.
 - **Settings have two levels.** Basic is what a person needs in the first week; Advanced is the rest. Every setting has one

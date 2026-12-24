@@ -122,6 +122,18 @@ export function statusLine(status: RunStatus, now = Date.now()): string {
   }
 }
 
+/** Done, but not with a merge: it was stopped, closed or replaced. */
+export const endedWithoutMerge = ({ kind, reason }: Pick<RunStatus, 'kind' | 'reason'>): boolean =>
+  kind === 'done' && reason !== 'merged' && reason !== 'merged_automatically';
+
+/** The status in one or two words. Only work that was merged is called done. */
+export function statusName(status: Pick<RunStatus, 'kind' | 'reason'>): string {
+  if (!endedWithoutMerge(status)) return t(RUN_STATUS_LABELS[status.kind]);
+  if (status.reason === 'stopped') return t('Stopped');
+  if (status.reason === 'failed_earlier') return t('Failed');
+  return t('Closed');
+}
+
 /** The label with its line, for a tooltip or a screen reader where only the mark is shown. */
 export const statusSummary = (status: RunStatus, now = Date.now()): string =>
-  `${t(RUN_STATUS_LABELS[status.kind])}: ${statusLine(status, now)}`;
+  `${statusName(status)}: ${statusLine(status, now)}`;

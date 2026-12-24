@@ -221,8 +221,10 @@ export function UpdatesPanel() {
                   {item.note && <span className="muted small">{tServer(item.note)}</span>}
                 </div>
                 <span className="update-versions">
-                  {item.installed ?? '—'}
-                  {item.latest && item.latest !== item.installed ? ` → ${item.latest}` : ''}
+                  {item.installed === 'installed' ? '' : (item.installed ?? '—')}
+                  {item.latest && item.latest !== item.installed && item.state === 'update_available'
+                    ? ` → ${item.latest}`
+                    : ''}
                 </span>
                 <span className={`badge update-state-${item.state}`}>{STATE_LABELS[item.state]}</span>
                 <div className="update-action">

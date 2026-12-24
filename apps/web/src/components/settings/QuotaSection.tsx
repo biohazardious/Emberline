@@ -7,6 +7,7 @@ import { SettingRow } from '../ui/SettingRow';
 import { SettingsGroup } from './fields';
 import './settings-panels.css';
 import type { SettingsForm } from './useSettingsForm';
+import { Select } from '../ui/Select';
 import { t, tx } from '../../i18n';
 
 const choiceOf = ({ newRuns, inFlight }: QuotaPolicy) => (newRuns === inFlight ? newRuns : 'mixed');
@@ -22,12 +23,12 @@ function LimitPolicy({ form: { settings, save } }: { form: SettingsForm }) {
         htmlFor="setting-limit-policy"
         summary={t('Which agent takes over is under Agent per persona.')}
         control={
-          <select
+          <Select
             id="setting-limit-policy"
             className="input"
             value={choice}
-            onChange={(e) => {
-              const next = e.target.value as QuotaPolicy['newRuns'];
+            onChange={(chosen) => {
+              const next = chosen as QuotaPolicy['newRuns'];
               void save({ quotaPolicy: { newRuns: next, inFlight: next } });
             }}
           >
@@ -40,7 +41,7 @@ function LimitPolicy({ form: { settings, save } }: { form: SettingsForm }) {
                   : t('New tasks wait, running ones switch')}
               </option>
             )}
-          </select>
+          </Select>
         }
       />
       {extra && (

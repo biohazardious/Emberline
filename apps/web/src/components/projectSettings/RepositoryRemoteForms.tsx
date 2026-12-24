@@ -14,6 +14,7 @@ import { useApi } from '../../hooks/useApi';
 import { connectPrefill, createRepoEnabled, ownerAfterLoad } from '../../repository';
 import { SSH_KEY_HREF } from '../../sshKeys';
 import { HostKeyChangedNote, HostKeyTrust } from '../HostKeyTrust';
+import { Select } from '../ui/Select';
 import { t, tx } from '../../i18n';
 
 export type RepoForm = 'connect' | 'create' | 'actions';
@@ -175,30 +176,30 @@ export function RepositoryRemoteForms({
             )}
             <label>
               {t('Account')}
-              <select
+              <Select
                 className="input"
                 value={accountId}
                 aria-invalid={error?.form === 'create' || undefined}
                 aria-describedby={error?.form === 'create' ? 'repo-create-error' : undefined}
-                onChange={(e) => setAccountId(e.target.value)}
+                onChange={(chosen) => setAccountId(chosen)}
               >
                 {accounts.data?.accounts.map((a) => (
                   <option key={a.id} value={a.id}>
                     {PROVIDER_LABEL[a.provider]}, {accountHost(a)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label>
               {t('Owner')}
-              <select className="input" value={owner} onChange={(e) => setOwner(e.target.value)}>
+              <Select className="input" value={owner} onChange={(chosen) => setOwner(chosen)}>
                 {owners.map((o) => (
                   <option key={o.id} value={o.id}>
                     {o.name}
                     {o.kind === 'organization' ? t(' (organisation)') : ''}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label>
               {t('Name')}

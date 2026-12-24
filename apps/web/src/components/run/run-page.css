@@ -104,8 +104,7 @@
 /* A line of text stays readable however wide the window is. */
 .run-page[data-view='activity'] :is(.run-turns, .run-dock > *) {
   width: 100%;
-  max-width: 880px;
-  margin-inline: auto;
+  max-width: 960px;
 }
 
 .run-next {

@@ -5,7 +5,8 @@ import { DEMO_IFRAME_SANDBOX } from '../../sandbox';
 import { PreviewAndBuildView } from '../PreviewAndBuildView';
 import { Disclosure } from '../ui/Disclosure';
 import { DemoFreshness, type DemoRuntimeError } from './projectStatusHelpers';
-import { t } from '../../i18n';
+import { Select } from '../ui/Select';
+import { t, tServer } from '../../i18n';
 
 export function LiveDemoView({
   project,
@@ -53,18 +54,18 @@ export function LiveDemoView({
       engineAvailable={engineAvailable}
       freshness={<DemoFreshness target={activeTarget} />}
       targetSelect={
-        <select
+        <Select
           className="input preview-target-select"
           aria-label={t('Preview target')}
           value={activeTarget.id}
-          onChange={(e) => onSelectTarget(e.target.value)}
+          onChange={(chosen) => onSelectTarget(chosen)}
         >
           {targets.map((target) => (
             <option key={target.id} value={target.id}>
-              {target.label}
+              {tServer(target.label)}
             </option>
           ))}
-        </select>
+        </Select>
       }
     >
       <div>
@@ -73,24 +74,24 @@ export function LiveDemoView({
             <div className="live-demo-head">
               <div className="live-demo-title-group">
                 <span className="live-demo-live-label">{t('Live preview')}</span>
-                <select
+                <Select
                   className="input live-demo-target-select"
                   aria-label={t('Static preview target')}
                   value={activeTarget.id}
-                  onChange={(e) => {
-                    onSelectTarget(e.target.value);
+                  onChange={(chosen) => {
+                    onSelectTarget(chosen);
                     onBumpIframeNonce();
                   }}
                 >
                   {targets.map((target) => (
                     <option key={target.id} value={target.id}>
-                      {target.label}{' '}
+                      {tServer(target.label)}{' '}
                       {target.demoEntryRelPath
                         ? `(${target.demoEntryRelPath})`
-                        : `(${target.detectedStack ?? t('no bundle')})`}
+                        : `(${target.detectedStack ? tServer(target.detectedStack) : t('no bundle')})`}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <span className="mono muted small">{activeTarget.demoEntryRelPath}</span>
                 <DemoFreshness target={activeTarget} />
               </div>
@@ -166,19 +167,22 @@ export function LiveDemoView({
                 <span className="build-console-title">
                   <Wrench className="icon" aria-hidden /> {t('Build and verify')}
                 </span>
-                <select
+                <Select
                   className="input live-demo-target-select"
                   aria-label={t('Build target')}
                   value={activeTarget.id}
-                  onChange={(e) => onSelectTarget(e.target.value)}
+                  onChange={(chosen) => onSelectTarget(chosen)}
                 >
                   {targets.map((target) => (
                     <option key={target.id} value={target.id}>
-                      {target.label} (
-                      {target.detectedStack ?? t('{fileCount} files', { fileCount: target.fileCount })})
+                      {tServer(target.label)} (
+                      {target.detectedStack
+                        ? tServer(target.detectedStack)
+                        : t('{fileCount} files', { fileCount: target.fileCount })}
+                      )
                     </option>
                   ))}
-                </select>
+                </Select>
                 <DemoFreshness target={activeTarget} />
               </div>
 
@@ -204,7 +208,9 @@ export function LiveDemoView({
 
             <div className="build-console-stack-bar">
               <span className="muted">{t('Stack:')}</span>
-              <span className="badge mono">{activeTarget.detectedStack ?? t('Custom')}</span>
+              <span className="badge mono">
+                {activeTarget.detectedStack ? tServer(activeTarget.detectedStack) : t('Custom')}
+              </span>
               {activeTarget.buildCommand && (
                 <>
                   <span className="muted">{t('Command:')}</span>
@@ -216,7 +222,7 @@ export function LiveDemoView({
                   <span className="muted">{t('Layers:')}</span>
                   {activeTarget.detectedLayers.map((layer) => (
                     <span key={layer} className="badge">
-                      {layer}
+                      {tServer(layer)}
                     </span>
                   ))}
                 </>

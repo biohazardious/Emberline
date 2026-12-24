@@ -4,6 +4,7 @@ import { api, errorMessage } from '../../api';
 import { useApi } from '../../hooks/useApi';
 import { t } from '../../i18n';
 import { Disclosure } from '../ui/Disclosure';
+import { Select } from '../ui/Select';
 import { SettingRow } from '../ui/SettingRow';
 
 const MILLION = 1_000_000;
@@ -52,12 +53,12 @@ export function TokenLimitSection({ project }: { project: Project }) {
             label={t('Pause a task after')}
             summary={t('Then it asks whether to go on. Its files stay, and the same run continues.')}
             control={
-              <select
+              <Select
                 id="token-limit"
                 className="input"
                 value={current ?? ''}
                 disabled={saving}
-                onChange={(e) => void save(e.target.value ? Number(e.target.value) : null)}
+                onChange={(chosen) => void save(chosen ? Number(chosen) : null)}
               >
                 <option value="">{t('No limit')}</option>
                 {choices.map((tokens) => (
@@ -65,7 +66,7 @@ export function TokenLimitSection({ project }: { project: Project }) {
                     {choiceLabel(tokens)}
                   </option>
                 ))}
-              </select>
+              </Select>
             }
           />
           <div className="muted small">

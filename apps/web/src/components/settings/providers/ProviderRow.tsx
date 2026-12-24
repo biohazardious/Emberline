@@ -183,7 +183,7 @@ export function ProviderRow({
         <div className="provider-row-identity">
           <ProviderMark id={entry.id} />
           <strong className="provider-row-name">{entry.label}</strong>
-          {toolStatus?.installed && toolStatus.version && (
+          {toolStatus?.installed && toolStatus.version && toolStatus.version !== 'installed' && (
             <span className="provider-row-version muted">{toolStatus.version}</span>
           )}
           <span
