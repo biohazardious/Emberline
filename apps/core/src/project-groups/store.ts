@@ -43,7 +43,6 @@ export function listGroups(db: Db): ProjectGroup[] {
     .map((group) => ({
       id: group.id,
       name: group.name,
-      notes: group.notes,
       createdAt: group.createdAt.toISOString(),
       projects: members
         .filter((m) => m.groupId === group.id)
@@ -179,19 +178,16 @@ export function updateGroup(
   input: UpdateProjectGroupBody,
   drop: (edges: Edge[]) => void,
 ): ProjectGroup {
-  const { name, notes, projectIds, dropWaits } = UpdateProjectGroupBody.parse(input);
+  const { name, projectIds, dropWaits } = UpdateProjectGroupBody.parse(input);
   const group = getGroup(db, id);
   const now = group.projects.map((p) => p.projectId);
   const wanted = projectIds && new Set(projectIds);
   const leaving = wanted ? now.filter((p) => !wanted.has(p)) : [];
   const edges = edgesToDrop(db, leaving, { agreed: dropWaits ?? false });
   db.transaction(() => {
-    if (name !== undefined || notes !== undefined)
+    if (name !== undefined)
       db.update(projectGroups)
-        .set({
-          ...(name === undefined ? {} : { name: oneLine(name) }),
-          ...(notes === undefined ? {} : { notes: stripControlChars(notes) }),
-        })
+        .set({ name: oneLine(name) })
         .where(eq(projectGroups.id, id))
         .run();
     if (leaving.length > 0) {

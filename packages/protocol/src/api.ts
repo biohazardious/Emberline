@@ -20,6 +20,7 @@ export * from './api/scheduler.js';
 export * from './api/search.js';
 export * from './api/test-accounts.js';
 export * from './api/tickets.js';
+export * from './api/group-guidance.js';
 export * from './api/project-groups.js';
 export * from './api/ticket-export.js';
 export * from './api/ticket-bulk.js';

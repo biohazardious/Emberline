@@ -9,6 +9,7 @@ import { stripVTControlCharacters } from 'node:util';
 import { isPermissionNotification, type PermissionPrompt, type RateLimitInfo } from '@emberline/adapter-sdk';
 import { CONTINUE_PROMPT, personaBrief } from '@emberline/adapter-claude';
 import { withCurrentGroupContext } from '../project-groups/context.js';
+import { currentGuidance, guidanceText, placeSkills } from '../project-groups/guidance.js';
 import {
   type Contender,
   type AgentId,
@@ -2202,11 +2203,12 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       this.db.update(runs).set({ prompt: task }).where(eq(runs.id, row.id)).run();
     const personaPrompt =
       options.type === 'spawned' && task ? provider.decoratePrompt(task, personaBrief(persona)) : task;
-    // A fresh start with a task learns once in which language to write and about the Docker engine; a
-    // resumed session already knows.
+    // A fresh start with a task learns once what its project's group asks of every agent, in which
+    // language to write and about the Docker engine; a resumed session already knows.
     const told =
       options.type === 'spawned'
         ? [
+            task && (await this.groupGuidance(row)),
             writingInstruction(getFactorySettings(this.db).language),
             dockerEnv.DOCKER_HOST ? DOCKER_PROMPT_PARAGRAPH : null,
           ]
@@ -2345,6 +2347,20 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       });
       throw error;
     }
+  }
+
+  /** What the project's group gives every agent, with its skills put into the worktree. */
+  private async groupGuidance(row: RunRow): Promise<string> {
+    const guidance = currentGuidance(this.db, row.projectId);
+    try {
+      await placeSkills(row.worktreePath, guidance.skills);
+    } catch (error) {
+      this.note(row.id, 'group_skills_failed', {
+        message: `The skills of the group could not be put into the worktree: ${(error as Error).message}`,
+      });
+      return guidanceText({ ...guidance, skills: [] }, row.worktreePath);
+    }
+    return guidanceText(guidance, row.worktreePath);
   }
 
   private isRealClaude(): boolean {

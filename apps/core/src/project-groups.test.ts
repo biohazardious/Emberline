@@ -71,19 +71,17 @@ function finish(ticket: Ticket, summary: string, handoff: string): void {
 const told = (project: TestProject) => groupContext(t.db, project.id, { memory: true });
 
 describe('project groups', () => {
-  it('keeps a name, notes, and for each project what it is for, its contract file and what it uses', async () => {
+  it('keeps a name, and for each project what it is for, its contract file and what it uses', async () => {
     const backend = await createProject('Backend', 'The API\nand its data');
     const frontend = await createProject('Frontend');
     const group = await createGroup('Shop', backend, frontend);
     expect(group.projects.find((p) => p.projectId === backend.id)?.role).toBe('The API and its data');
 
-    expect((await patchGroup(group, { name: 'Web shop', notes: 'Prices are in cents.' })).statusCode).toBe(
-      200,
-    );
+    expect((await patchGroup(group, { name: 'Web shop' })).statusCode).toBe(200);
     await patchMember(group, backend, { contractFile: 'docs/openapi.yaml' });
     await patchMember(group, frontend, { role: 'The web client', uses: [backend.id] });
     const [stored] = (await api('GET', '/api/project-groups')).json() as ProjectGroup[];
-    expect(stored).toMatchObject({ name: 'Web shop', notes: 'Prices are in cents.' });
+    expect(stored).toMatchObject({ name: 'Web shop' });
     expect(stored!.projects).toEqual(
       expect.arrayContaining([
         { projectId: backend.id, role: 'The API and its data', contractFile: 'docs/openapi.yaml', uses: [] },
@@ -131,7 +129,7 @@ describe('project groups', () => {
 });
 
 describe('what a task is told about its group', () => {
-  it('has the notes, the projects it uses with their contract and latest work, then the others', async () => {
+  it('has the projects it uses with their contract and latest work, then the others', async () => {
     const [backend, frontend, landing, outside] = [
       await createProject('Backend', 'The API'),
       await createProject('Frontend'),
@@ -139,7 +137,6 @@ describe('what a task is told about its group', () => {
       await createProject('Outside', 'Not related'),
     ] as [TestProject, TestProject, TestProject, TestProject];
     const group = await createGroup('Shop', backend, frontend, landing);
-    await patchGroup(group, { notes: 'Prices are in cents.' });
     await patchMember(group, backend, { contractFile: 'docs/openapi.yaml' });
     await patchMember(group, frontend, { uses: [backend.id] });
     finish(await createTicket(backend.id, 'Orders endpoint'), 'Added POST /orders', 'Send cents');
@@ -150,7 +147,7 @@ describe('what a task is told about its group', () => {
       expect(text).toContain(part);
       return text.indexOf(part);
     };
-    expect(at('Prices are in cents.')).toBeLessThan(at('- Backend: The API.'));
+    expect(text).toContain('- Backend: The API.');
     expect(text).toContain(`Folder: \`${backend.path}\``);
     expect(text).toContain('`docs/openapi.yaml`');
     expect(text).toContain('Address: `$EMBERLINE_URL_BACKEND`.');
@@ -166,17 +163,15 @@ describe('what a task is told about its group', () => {
     expect(shown.text).toBe(text);
   });
 
-  it('stays within its limit with many projects and long texts, notes first', async () => {
+  it('stays within its limit with many projects and long texts', async () => {
     const all: TestProject[] = [];
     for (let i = 0; i < 20; i += 1) all.push(await createProject(`Service ${i}`, 'd'.repeat(150)));
     const group = await createGroup('Many', ...all);
-    await patchGroup(group, { notes: 'n'.repeat(1000) });
     await patchMember(group, all[0]!, { uses: all.slice(1, 4).map((p) => p.id) });
     for (const used of all.slice(1, 4))
       finish(await createTicket(used.id, 'Big'), 's'.repeat(4000), 'h'.repeat(4000));
     const text = told(all[0]!);
     expect(text.length).toBeLessThanOrEqual(GROUP_CONTEXT_MAX);
-    expect(text).toContain('n'.repeat(1000));
     for (const used of all.slice(1, 4)) expect(text).toContain(`- ${used.name}:`);
   });
 
@@ -312,17 +307,39 @@ describe('tasks that wait for another project', () => {
     });
 
     it('gives a task its group, which is no part of the task itself', async () => {
-      const { group, page } = await pair();
-      await patchGroup(group, { notes: 'Prices are in cents.' });
+      const { page } = await pair();
       const run = await start(page);
-      expect(await given(run)).toContain('Prices are in cents.');
+      expect(await given(run)).toContain(GROUP_CONTEXT_HEADING);
       expect(withoutProjectSummary(t.runs.get(run.id).prompt)).not.toContain(GROUP_CONTEXT_HEADING);
+    });
+
+    it('gives a task the instructions and skills of its group, kept out of the task and its commits', async () => {
+      const { group, frontend, page } = await pair();
+      const guidance = `/api/project-groups/${group.id}/guidance`;
+      await api('POST', `${guidance}/files`, { files: [{ name: 'rules.md', content: 'Prices in cents.' }] });
+      const text = '---\nname: pdf\ndescription: For PDF files\n---\nSteps.';
+      const dataBase64 = Buffer.from(text).toString('base64');
+      await api('POST', `${guidance}/skills`, { files: [{ path: 'pdf/SKILL.md', dataBase64 }] });
+      await api('PATCH', `/api/projects/${frontend.id}/summary`, { mode: 'off' });
+      const run = await start(page);
+      const prompt = await given(run);
+      expect(prompt).toContain('### rules.md\n\nPrices in cents.');
+      expect(prompt).toContain('- `.emberline/group/skills/pdf/SKILL.md`: For PDF files');
+      expect(prompt).not.toContain('Steps.');
+      const { worktreePath, prompt: stored } = t.runs.get(run.id);
+      expect(stored).not.toContain('Prices in cents.');
+      const folder = path.join(worktreePath, '.emberline/group/skills');
+      expect(prompt).toContain(worktreePath);
+      expect(readFileSync(path.join(folder, 'pdf/SKILL.md'), 'utf8')).toBe(text);
+      expect(execFileSync('git', ['-C', worktreePath, 'status', '--porcelain'], { encoding: 'utf8' })).toBe(
+        '',
+      );
     });
 
     it('takes the group out of runs that were queued before their project left', async () => {
       const { backend, frontend, group, api14, page } = await pair();
       const staying = await createProject('Landing');
-      await patchGroup(group, { projectIds: [backend.id, frontend.id, staying.id], notes: 'Group secret.' });
+      await patchGroup(group, { projectIds: [backend.id, frontend.id, staying.id] });
       await patchMember(group, staying, { uses: [backend.id] });
       await patchMember(group, frontend, { uses: [backend.id] });
       await waitFor(page, api14);
@@ -342,7 +359,7 @@ describe('tasks that wait for another project', () => {
       await api('PATCH', '/api/scheduler', { maxConcurrentRuns: 3 });
       const prompt = await given(left);
       expect(prompt).toContain('Order page');
-      for (const secret of ['Group secret.', 'Backend', backend.path]) expect(prompt).not.toContain(secret);
+      for (const secret of ['Backend', backend.path]) expect(prompt).not.toContain(secret);
       expect(t.runs.get(left.id).prompt).not.toContain('Backend');
       const other = await given(kept);
       expect(other).toContain('Backend summary');

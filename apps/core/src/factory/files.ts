@@ -394,6 +394,7 @@ export async function writeNewWorkspaceFile(
   workspacePath: string,
   relPath: string,
   data: Uint8Array,
+  { executable = false }: { executable?: boolean } = {},
 ): Promise<void> {
   const absFile = await resolveContainedWorkspaceFile(workspacePath, relPath);
   await mkdir(path.dirname(absFile), { recursive: true });
@@ -406,6 +407,7 @@ export async function writeNewWorkspaceFile(
   const handle = await createExclusiveFile(realDir, name);
   try {
     await handle.writeFile(data);
+    if (executable) await handle.chmod(0o755);
   } catch (error) {
     // A half-written file is of no use: it goes again while the entry there is still this very file.
     const target = path.join(realDir, name);

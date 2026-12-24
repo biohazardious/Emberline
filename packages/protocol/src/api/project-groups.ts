@@ -4,8 +4,6 @@ import { AgentPersona } from './personas.js';
 import { TicketPriority, TicketStatus } from './tickets.js';
 
 export const GROUP_NAME_MAX = 60;
-/** About 250 tokens: every task in the group carries them. */
-export const GROUP_NOTES_MAX = 1_000;
 export const GROUP_ROLE_MAX = 160;
 export const GROUP_CONTRACT_MAX = 200;
 /** The longest text about the group that a prompt carries, in characters; beside the project summary's own. */
@@ -50,8 +48,6 @@ export type ProjectGroupMember = z.infer<typeof ProjectGroupMember>;
 export const ProjectGroup = z.object({
   id: z.string(),
   name: z.string(),
-  /** The person's notes, given to every task in the group. */
-  notes: z.string(),
   projects: z.array(ProjectGroupMember),
   createdAt: z.string(),
 });
@@ -67,7 +63,6 @@ export type CreateProjectGroupBody = z.input<typeof CreateProjectGroupBody>;
 export const UpdateProjectGroupBody = z
   .object({
     name: GroupName.optional(),
-    notes: z.string().trim().max(GROUP_NOTES_MAX).optional(),
     projectIds: ProjectIds.optional(),
     dropWaits: z.boolean().optional(),
   })

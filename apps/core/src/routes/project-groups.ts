@@ -1,17 +1,33 @@
 import {
+  AddGroupInstructionsBody,
   AddGroupPlanBody,
+  AddGroupSkillsBody,
   CreateProjectGroupBody,
   CreateTaskBody,
   type CreateTaskResponse,
+  type GroupGuidance,
   type GroupPlan,
+  type GroupSkillText,
   type GroupTicket,
   type ProjectGroup,
   type Ticket,
+  UpdateGroupInstructionBody,
+  UpdateGroupSkillBody,
   UpdateProjectGroupBody,
   UpdateProjectGroupMemberBody,
 } from '@emberline/protocol';
 import type { FastifyInstance } from 'fastify';
 import type { Db } from '../db/index.js';
+import {
+  addInstructions,
+  addSkills,
+  deleteInstruction,
+  deleteSkill,
+  groupGuidance,
+  skillText,
+  updateInstruction,
+  updateSkill,
+} from '../project-groups/guidance.js';
 import {
   createGroup,
   deleteGroup,
@@ -121,4 +137,41 @@ export function registerProjectGroupRoutes(
     await tickets.dismissGroupPlan(request.params.id, request.params.ticketId);
     return { ok: true };
   });
+
+  /** What every agent in the group gets to follow; each change answers with all of it. */
+  const guidance = '/api/project-groups/:id/guidance';
+  type Group = { Params: { id: string } };
+  type Item = { Params: { id: string; itemId: string } };
+
+  app.get<Group>(guidance, async (request): Promise<GroupGuidance> => groupGuidance(db, request.params.id));
+
+  app.post<Group>(`${guidance}/files`, { bodyLimit: UPLOAD_BODY_LIMIT }, async (request) =>
+    addInstructions(db, request.params.id, AddGroupInstructionsBody.parse(request.body)),
+  );
+
+  app.patch<Item>(`${guidance}/files/:itemId`, async (request) => {
+    const { id, itemId } = request.params;
+    return updateInstruction(db, id, itemId, UpdateGroupInstructionBody.parse(request.body ?? {}));
+  });
+
+  app.delete<Item>(`${guidance}/files/:itemId`, async (request) =>
+    deleteInstruction(db, request.params.id, request.params.itemId),
+  );
+
+  app.post<Group>(`${guidance}/skills`, { bodyLimit: UPLOAD_BODY_LIMIT }, async (request) =>
+    addSkills(db, request.params.id, AddGroupSkillsBody.parse(request.body)),
+  );
+
+  app.get<Item>(`${guidance}/skills/:itemId`, async (request): Promise<GroupSkillText> => ({
+    text: skillText(db, request.params.id, request.params.itemId),
+  }));
+
+  app.patch<Item>(`${guidance}/skills/:itemId`, async (request) => {
+    const { id, itemId } = request.params;
+    return updateSkill(db, id, itemId, UpdateGroupSkillBody.parse(request.body).enabled);
+  });
+
+  app.delete<Item>(`${guidance}/skills/:itemId`, async (request) =>
+    deleteSkill(db, request.params.id, request.params.itemId),
+  );
 }

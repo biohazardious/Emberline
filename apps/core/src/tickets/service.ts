@@ -3190,7 +3190,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
    * feedback for a fresh attempt), then the project summary. Kept within the run prompt limit: `extra`
    * is a person's direct feedback, so it gets its room before the dependency context. A string is
    * clipped (never refused); a function builds its section for the room it is given. Last comes what
-   * the group tells (`memory`: also its notes and related work). The summary goes in whole or, when
+   * the group tells (`memory`: also its projects and their work). The summary goes in whole or, when
    * the rest leaves no room for it, not at all.
    */
   private startPrompt(

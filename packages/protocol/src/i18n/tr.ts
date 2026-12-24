@@ -45,6 +45,23 @@ const tr: Catalog = {
   '{name} is already in the group {group}.': '{name} zaten {group} grubunda.',
   'A project can only use another project of its group.':
     'Bir proje yalnızca kendi grubundaki başka bir projeyi kullanabilir.',
+  'no such file in this group': 'bu grupta böyle bir dosya yok',
+  'no such skill in this group': 'bu grupta böyle bir beceri yok',
+  'A group can have {max} instruction files.': 'Bir grubun en fazla {max} talimat dosyası olabilir.',
+  'A group can have {max} skills.': 'Bir grubun en fazla {max} becerisi olabilir.',
+  'There is already a file named {name}.': '{name} adında bir dosya zaten var.',
+  'The files that are on would be too long together. Switch another one off or shorten it.':
+    'Açık olan dosyalar birlikte fazla uzun olur. Birini kapatın ya da bunu kısaltın.',
+  '{file} must start with a name and a description between two lines of ---.':
+    '{file}, iki --- satırı arasında bir ad (name) ve bir açıklama (description) ile başlamalı.',
+  'There is no {file} in this folder.': 'Bu klasörde {file} yok.',
+  'The skill {name} is too large: at most {files} files and {max} MB.':
+    '{name} becerisi çok büyük: en fazla {files} dosya ve {max} MB.',
+  'Two of these folders hold a skill named {name}.': 'Bu klasörlerin ikisinde {name} adında bir beceri var.',
+  'A file name cannot have this character.': 'Dosya adında bu karakter olamaz.',
+  'This is not a path inside a folder.': 'Bu, klasörün içinde bir yol değil.',
+  'The skills of the group could not be put into the worktree: {reason}':
+    'Grubun becerileri çalışma ağacına konulamadı: {reason}',
   '1 task still waits for a task in another project.':
     '1 görev hâlâ başka bir projedeki bir görevi bekliyor.',
   '{n} tasks still wait for a task in another project.':

@@ -612,8 +612,6 @@ export const ticketDependencies = sqliteTable(
 export const projectGroups = sqliteTable('project_groups', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
-  /** The person's notes for every agent in the group. */
-  notes: text('notes').notNull().default(''),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 });
 
@@ -634,6 +632,42 @@ export const projectGroupMembers = sqliteTable(
     addedAt: integer('added_at', { mode: 'timestamp_ms' }).notNull(),
   },
   (t) => [index('project_group_members_group_idx').on(t.groupId)],
+);
+
+/** Rules every agent in the group gets, as Markdown files. */
+export const groupInstructions = sqliteTable(
+  'group_instructions',
+  {
+    id: text('id').primaryKey(),
+    groupId: text('group_id')
+      .notNull()
+      .references(() => projectGroups.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    content: text('content').notNull(),
+    enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [uniqueIndex('group_instructions_name_idx').on(t.groupId, t.name)],
+);
+
+/** Skills every agent in the group can open: folders with a SKILL.md. */
+export const groupSkills = sqliteTable(
+  'group_skills',
+  {
+    id: text('id').primaryKey(),
+    groupId: text('group_id')
+      .notNull()
+      .references(() => projectGroups.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    description: text('description').notNull(),
+    enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+    /** What is in `files`, so that a list need not read them. */
+    listing: text('listing', { mode: 'json' }).$type<{ path: string; sizeBytes: number }[]>().notNull(),
+    /** Base64, by path inside the folder. */
+    files: text('files', { mode: 'json' }).$type<Record<string, string>>().notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [uniqueIndex('group_skills_name_idx').on(t.groupId, t.name)],
 );
 
 /** `projectId` uses `usesId`, both in the same group. A project that leaves takes its rows with it. */

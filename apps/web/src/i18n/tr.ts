@@ -3564,8 +3564,8 @@ const tr: Catalog = {
   'This group does not exist any more.': 'Bu grup artık yok.',
   'Show the projects of {name}': '{name} projelerini göster',
   'Hide the projects of {name}': '{name} projelerini gizle',
-  'Its projects stay as they are. The notes of the group are deleted.':
-    'Projeleri olduğu gibi kalır. Grubun notları silinir.',
+  'Its projects stay as they are. Its instructions and skills are deleted.':
+    'Projeleri olduğu gibi kalır. Talimatları ve becerileri silinir.',
   'Delete anyway': 'Yine de sil',
   'Delete group': 'Grubu sil',
   'Edit group': 'Grubu düzenle',
@@ -3597,14 +3597,36 @@ const tr: Catalog = {
   'Offers {file}': 'Sunduğu: {file}',
   'Uses {projects}': 'Kullandığı: {projects}',
   'Used by {projects}': 'Kullanan: {projects}',
-  'Notes for every agent in this group': 'Bu gruptaki her ajan için notlar',
-  'What all of them must know, such as: prices are in cents':
-    'Hepsinin bilmesi gerekenler, örneğin: fiyatlar kuruş cinsindendir',
-  'Each new task gets them with its project summary, where that is on.':
-    'Her yeni görev bunları, açıksa proje özetiyle birlikte alır.',
   Groups: 'Gruplar',
   'Not in a group': 'Grubu olmayanlar',
   '{key} in {project}': '{project} içindeki {key}',
+
+  // Instruction files and skills of a group (components/groups/GroupGuidance.tsx)
+  '~{n} tokens': '~{n} token',
+  '~{n} tokens per task': 'görev başına ~{n} token',
+  '{name} is longer than {max} characters. Shorten it, or make it a skill.':
+    '{name}, {max} karakterden uzun. Kısaltın ya da bir beceriye dönüştürün.',
+  'Switched off, because all files together would be too long: {names}':
+    'Tüm dosyalar birlikte fazla uzun olacağı için kapatıldı: {names}',
+  'Replace {name}?': '{name} değiştirilsin mi?',
+  'The text in the group is replaced by the one you chose.':
+    'Gruptaki metnin yerini seçtiğiniz dosyanın metni alır.',
+  'There is no {file} in this folder.': 'Bu klasörde {file} yok.',
+  'A skill can have at most {max} MB.': 'Bir beceri en fazla {max} MB olabilir.',
+  'Instructions for every agent': 'Her ajan için talimatlar',
+  'Give {name} to the agents': '{name} ajanlara verilsin',
+  'New tasks no longer get it.': 'Yeni görevler artık bunu almaz.',
+  "Markdown files with rules, such as: prices are in cents. Every new task in the group gets those that are on. The task and the project's own rules, such as its CLAUDE.md, come first.":
+    'Kural içeren Markdown dosyaları, örneğin: fiyatlar kuruş cinsindendir. Gruptaki her yeni görev açık olanları alır. Görevin kendisi ve projenin CLAUDE.md gibi kendi kuralları önce gelir.',
+  'Upload {file}': '{file} yükle',
+  'Upload a folder': 'Klasör yükle',
+  '{count} file': '{count} dosya',
+  'Folders with a {file}. An agent knows only the name and the description, and reads the rest when its task needs it. A skill with the same name is replaced. Skills can hold scripts that agents may run, so add only those you trust.':
+    'İçinde {file} olan klasörler. Ajan yalnızca adı ve açıklamayı bilir, gerisini görevi gerektirdiğinde okur. Aynı addaki beceri değiştirilir. Becerilerde ajanların çalıştırabileceği betikler olabilir; yalnızca güvendiklerinizi ekleyin.',
+  'There is already a file named {name}.': '{name} adında bir dosya zaten var.',
+  View: 'Görünüm',
+  Text: 'Metin',
+  'skills of the group missing': 'grubun becerileri eksik',
 
   // A feature planned across a group (components/groups/GroupPlans.tsx)
   'Plan a feature': 'Bir özellik planla',
