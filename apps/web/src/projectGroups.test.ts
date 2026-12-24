@@ -192,6 +192,7 @@ describe('a feature planned across the group', () => {
     groupPlans = [planned()];
     await renderDom(groupPage());
     await waitFor(() => expect(textOf('.group-plan')).toContain('Do a'));
+    await click(document.querySelector<HTMLButtonElement>('[aria-label="More for this plan"]')!);
     await click(getButton('Dismiss the plan'));
     expect(sent).toEqual([]);
     await click(getButton('Dismiss the plan'));
@@ -201,6 +202,16 @@ describe('a feature planned across the group', () => {
     await typeInto(document.querySelector<HTMLTextAreaElement>('.group-plan-changes textarea')!, 'No mail');
     await click(getButton('Send'));
     expect(sent.at(-1)).toEqual({ path: 'prompt', body: { text: 'No mail' } });
+  });
+
+  it('can go on the boards without starting, behind the arrow of Add and start', async () => {
+    groupPlans = [planned()];
+    await renderDom(groupPage());
+    await waitFor(() => expect(textOf('.group-plan')).toContain('Do a'));
+    await click(document.querySelector<HTMLButtonElement>('[aria-label="Other ways to add the plan"]')!);
+    await click(getButton('Add to the boards'));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ path: 'add', body: { start: false } });
   });
 
   it('is asked for in the New task box, which has no choices only one project knows', async () => {
