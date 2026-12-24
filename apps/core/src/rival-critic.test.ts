@@ -1,5 +1,14 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { FactorySettings, Run } from '@emberline/protocol';
@@ -9,6 +18,7 @@ import {
   runCrossProviderCritic,
   selectRivalCriticAgent,
 } from './factory/slop-guard.js';
+import { withReviewDiff } from './factory/rival-critic.js';
 import { rmTemp } from './test-rm.js';
 
 let dir: string;
@@ -183,7 +193,7 @@ describe('cross-provider critic', () => {
     expect(res.summary).toContain('returned no valid structured review');
   });
 
-  it('uses Claude in plan mode to review an Antigravity run', async () => {
+  it('uses Claude with reading tools only to review an Antigravity run', async () => {
     process.env.EMBERLINE_CLAUDE_COMMAND = fakeReviewer('claude', {
       type: 'result',
       is_error: false,
@@ -196,9 +206,46 @@ describe('cross-provider critic', () => {
       local: null,
     });
     expect(res).toMatchObject({ reviewerAgent: 'claude', reviewSource: 'rival', verdict: 'PASS' });
-    expect(readFileSync(path.join(dir, 'claude.args'), 'utf8')).toMatch(/--permission-mode\nplan/);
+    expect(readFileSync(path.join(dir, 'claude.args'), 'utf8')).toContain(
+      '--permission-mode\ndontAsk\n--tools\nRead,Glob,Grep\n--strict-mcp-config\n--setting-sources\nuser\n',
+    );
     expect(readFileSync(path.join(dir, 'claude.input'), 'utf8')).toContain('+export const add');
     expect(readFileSync(path.join(dir, 'claude.args'), 'utf8')).not.toContain('+export const add');
+  });
+});
+
+describe('a diff that is too long for the prompt', () => {
+  const long = Array.from({ length: 9_000 }, (_, i) => `line ${i} ğ`).join('\n');
+
+  it('shows the small files whole, and the whole diff in a file while the review takes', async () => {
+    writeFileSync(path.join(repo, 'big.txt'), `${long}\n`);
+    execFileSync('git', ['-C', repo, 'add', 'big.txt']);
+    let file = '';
+    await withReviewDiff(repo, async (diff) => {
+      expect(Buffer.byteLength(diff)).toBeLessThan(62_000);
+      expect(diff).toContain('+export const add = (a, b) => a - b;');
+      expect(diff).toContain('+line 0 ğ');
+      expect(diff).toContain('new-file.js (new, untracked)');
+      const [, name, at] = /The whole diff is in (\S+):[^]*- big\.txt: line (\d+)\n/.exec(diff)!;
+      file = path.join(repo, name!);
+      const lines = readFileSync(file, 'utf8').split('\n');
+      expect(lines[Number(at) - 1]).toBe('diff --git a/big.txt b/big.txt');
+      expect(lines).toContain('+line 8999 ğ');
+      expect(lines).toContain('+export const add = (a, b) => a - b;');
+    });
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it('writes nothing through a link in place of the folder', async () => {
+    writeFileSync(path.join(repo, 'big.txt'), `${long}\n`);
+    execFileSync('git', ['-C', repo, 'add', 'big.txt']);
+    const elsewhere = path.join(dir, 'elsewhere');
+    mkdirSync(elsewhere);
+    symlinkSync(elsewhere, path.join(repo, '.emberline'));
+    await withReviewDiff(repo, async (diff) => {
+      expect(readdirSync(elsewhere)).toEqual([]);
+      expect(diff).toContain('Read these files in the repository too, before you judge:\n- big.txt\n');
+    });
   });
 });
 

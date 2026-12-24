@@ -5,6 +5,7 @@ import { execCommand, withInput } from '../command-exec.js';
 import type { Db } from '../db/index.js';
 import { askLocalModel } from '../endpoints/local-only.js';
 import { HttpError } from '../errors.js';
+import { CLAUDE_READ_ONLY } from '../factory/rival-critic.js';
 import { clipCodeUnits } from '../text/control-chars.js';
 
 export const SUGGEST_TIMEOUT_MS = 60_000;
@@ -71,15 +72,7 @@ export async function runSuggestion(params: {
     'json',
     '--json-schema',
     SCHEMA,
-    // Not plan mode, where Claude Code answers with Sonnet when it is asked for Haiku. It can only
-    // read, and only in this folder; the folder's own settings, hooks and MCP servers stay off.
-    '--permission-mode',
-    'dontAsk',
-    '--tools',
-    'Read,Glob,Grep',
-    '--strict-mcp-config',
-    '--setting-sources',
-    'user',
+    ...CLAUDE_READ_ONLY,
     '--no-session-persistence',
     '--model',
     model,
