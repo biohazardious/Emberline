@@ -1,11 +1,12 @@
 import type { RunTimeline } from '@emberline/protocol';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
-import { runEvents, runs } from '../db/schema.js';
+import { runEvents, runPoints, runs } from '../db/schema.js';
 import { notFound } from '../errors.js';
 import { knownSecrets } from '../secrets/known.js';
 import { maskSecrets } from '../secrets/patterns.js';
 import { passwordMask, projectPasswords } from '../test-accounts/store.js';
+import { branchKind, canBranch } from './branching.js';
 import { providerAdapter } from './providers.js';
 import { presentTurns, secretsKeyOf, SessionLogs, stoppedAt, timelineFromHooks } from './timeline.js';
 
@@ -53,7 +54,7 @@ export class TimelineService {
         ? await this.logs.read(run.transcriptPath, format, { clean, secretsKey: secretsKeyOf(secrets) })
         : ({ problem: 'missing' } as const);
       if (!('problem' in read) && read.turns.length > 0)
-        return { source: 'log', logUnreadable: null, ...presentTurns(read, shown) };
+        return this.withPoints(run, { source: 'log', logUnreadable: null, ...presentTurns(read, shown) });
       problem = 'problem' in read ? read.problem : 'failed';
     }
     const events = this.hookEvents(id);
@@ -63,11 +64,30 @@ export class TimelineService {
     const didSomething =
       events.some((event) => event.type === 'Stop') ||
       fromHooks.turns.some((turn) => turn.steps.length > 0 || turn.answer !== null);
-    return {
+    return this.withPoints(run, {
       source: 'hooks',
       logUnreadable: didSomething ? problem : null,
       ...presentTurns(fromHooks, shown),
-    };
+    });
+  }
+
+  /** Tells for each turn the point a branch can start from: the files saved last before the next one began. */
+  private withPoints(run: typeof runs.$inferSelect, timeline: Omit<RunTimeline, 'branch'>): RunTimeline {
+    const branch = branchKind(run.agent);
+    // Going back needs the log itself; the hooks do not have the conversation.
+    if (!canBranch(this.db, run) || (branch === 'conversation' && timeline.source !== 'log'))
+      return { ...timeline, branch };
+    const points = this.db.select().from(runPoints).where(eq(runPoints.runId, run.id)).all();
+    const idle = run.state === 'done' || run.state === 'waiting_input' || run.endedAt !== null;
+    const turns = timeline.turns.map((turn, i) => {
+      if (!turn.endedAt || !turn.answer || !turn.startedAt) return turn;
+      const from = Date.parse(turn.startedAt);
+      const next = timeline.turns[i + 1];
+      const to = next?.startedAt ? Date.parse(next.startedAt) : Infinity;
+      const saved = points.findLast((p) => p.at.getTime() >= from && p.at.getTime() < to);
+      return { ...turn, point: saved?.id ?? (!next && idle ? ('latest' as const) : null) };
+    });
+    return { ...timeline, turns, branch };
   }
 
   private hookEvents(runId: string) {

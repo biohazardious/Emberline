@@ -3,6 +3,7 @@ import {
   type AgentTestAccounts,
   AnswerRequest,
   type AnswerResponse,
+  type BranchRunBody,
   DiffScope,
   GitCommitBody,
   type GitCommitResponse,
@@ -34,6 +35,7 @@ import type { QuestionService } from '../runs/question-service.js';
 import { sendWithFiles } from '../runs/prompt-files.js';
 import type { RecoveryService } from '../runs/recovery-service.js';
 import type { RunService } from '../runs/service.js';
+import type { RunBranches } from '../tickets/branches.js';
 import type { TimelineService } from '../runs/timeline-service.js';
 import type { Scheduler } from '../scheduler/service.js';
 import type { TokenLimitService } from '../usage/token-limit.js';
@@ -43,6 +45,8 @@ import { contentDisposition, UNTRUSTED_CONTENT_CSP } from '../security-headers.j
 const HOOK_BODY_LIMIT = 8 * 1024 * 1024;
 /** 25 MB of files as base64 (x4/3) plus the text and JSON overhead. */
 export const ANSWER_BODY_LIMIT = 36 * 1024 * 1024;
+/** Less than the hook itself waits for its answer (packages/hook). */
+const HOOK_SETTLE_MS = 1_200;
 /** The `preview` tool sends `{}` or `{"restart":true}`. */
 const PREVIEW_TOOL_BODY_LIMIT = 1024;
 
@@ -54,6 +58,7 @@ export function registerRunRoutes(
   questions: QuestionService,
   timelines: TimelineService,
   tokenLimit: TokenLimitService,
+  branches: RunBranches,
 ): void {
   app.get('/api/runs', async (): Promise<Run[]> => runs.list());
 
@@ -70,6 +75,14 @@ export function registerRunRoutes(
   app.get<{ Params: { id: string } }>('/api/runs/:id/browser', async (request): Promise<RunBrowser> =>
     runs.browserOf(request.params.id),
   );
+
+  /** A copy of the agent goes on from one of its answers; a person keeps one of the two. */
+  app.post<{ Params: { id: string } }>('/api/runs/:id/branch', async (request, reply): Promise<Run> => {
+    const run = await branches.start(request.params.id, request.body as BranchRunBody);
+    await tokenLimit.personContinues(run.id);
+    reply.code(201);
+    return run;
+  });
 
   /** Queues the run; it starts right away when a slot and quota are available. */
   app.post('/api/runs', async (request, reply): Promise<Run> => {
@@ -285,6 +298,8 @@ export function registerRunRoutes(
     const header = request.headers.authorization;
     const token = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
     const run = runs.ingestHook(envelope, token);
+    // The agent goes on once its hook is answered: its files are saved first when that is quick.
+    if (envelope.event === 'Stop') await runs.points.settled(run.id, HOOK_SETTLE_MS);
     return { ok: true, state: run.state };
   });
 

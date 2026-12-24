@@ -11,6 +11,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - From now on, deleting the `runner-tools` volume also deletes the sign-ins and the saved conversations. Include it in your backups.
 - Going back to 0.18.0 works without signing in again. The usage card can stay empty there, and the activity of runs made with this version can be missing.
 
+### Added
+
+- **Branch from here.** Under each finished answer of a task's run you can start another try from that point: a copy of the agent goes on in a folder and branch of its own, with the files as they were then and your new message. The original stays as it is. Both stand side by side on the task, and you keep one, as with two agents on one task. Claude Code goes on in the conversation itself, and the box says about how many tokens it reads again; the other agents get the files and a summary of the conversation. It works until the run is merged. Files git ignores, databases and containers are not part of a point, and a run from before this version can only be branched from its last answer.
+
 ### Changed
 
 - **Each agent has its sign-in to itself.** Claude, Codex, Copilot and Antigravity each keep their sign-in, settings and saved conversations in a folder of their own, and a run can open only the folder of its own agent. Builds, previews, checks and setup commands can open none. Terminals you open yourself still reach all of them. As with the rest of the sandbox, this needs Landlock on the Docker host; [SECURITY.md](SECURITY.md#kept-inside-the-project) says what it does not stop.

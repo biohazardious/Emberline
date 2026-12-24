@@ -1,4 +1,5 @@
 import { type TimelineStep, type TimelineTurn, withoutProjectSummary } from '@emberline/protocol';
+import { GitBranch } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { runPath } from '../../projectPaths';
@@ -84,12 +85,15 @@ export function TurnCard({
   turn,
   active,
   now,
+  onBranch,
 }: {
   runId: string;
   turn: TimelineTurn;
   /** The agent is on it now. */
   active: boolean;
   now: number;
+  /** Another try from this answer; left out where there can be none. */
+  onBranch?: () => void;
 }) {
   const checks = turnChecks(turn);
   const more = turn.files.length - FILES_NAMED;
@@ -136,7 +140,7 @@ export function TurnCard({
           {turn.error}
         </p>
       )}
-      {(checks.some((c) => !c.failed) || turn.files.length > 0) && (
+      {(checks.some((c) => !c.failed) || turn.files.length > 0 || onBranch) && (
         <p className="turn-made">
           {checks
             .filter((c) => !c.failed)
@@ -157,6 +161,12 @@ export function TurnCard({
               {turn.files.slice(0, FILES_NAMED).join(', ')}
               {more > 0 && t(' and {more} more', { more })}
             </span>
+          )}
+          {onBranch && (
+            <button type="button" className="link-btn turn-branch" onClick={onBranch}>
+              <GitBranch className="icon" aria-hidden />
+              {t('Branch from here')}
+            </button>
           )}
         </p>
       )}

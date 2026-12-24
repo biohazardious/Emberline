@@ -65,6 +65,8 @@ export async function prepareWorkspace(
   projectPath: string,
   worktreePath: string,
   branch: string,
+  /** The commit to start from; what is checked out in the project without it. */
+  from = 'HEAD',
 ): Promise<Workspace> {
   if (!existsSync(projectPath)) {
     throw conflict('project directory does not exist (is the clone still running, or did it fail?)');
@@ -86,7 +88,7 @@ export async function prepareWorkspace(
     const unique = await uniqueBranch(projectPath, branch);
     markStarting(projectPath, worktreePath, unique);
     try {
-      await git(projectPath, ['worktree', 'add', '-b', unique, worktreePath, 'HEAD']);
+      await git(projectPath, ['worktree', 'add', '-b', unique, worktreePath, from]);
     } catch (error) {
       doneStarting(projectPath, worktreePath);
       const stderr = (error as { stderr?: string }).stderr?.trim();

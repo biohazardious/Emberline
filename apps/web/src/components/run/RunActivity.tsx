@@ -1,6 +1,12 @@
-import { isLocalModel, type Run, type RunDetail, type RunTimeline } from '@emberline/protocol';
+import {
+  isLocalModel,
+  type Run,
+  type RunDetail,
+  type RunTimeline,
+  type TimelineTurn,
+} from '@emberline/protocol';
 import { type UseQueryResult, useQuery } from '@tanstack/react-query';
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { formatAgentDisplayName } from '../../agentLabel';
 import { api } from '../../api';
@@ -12,6 +18,7 @@ import { ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
 import { LastScreen } from '../RunOutcome';
 import { Disclosure } from '../ui/Disclosure';
 import { AttemptChain } from './AttemptChain';
+import { BranchDialog } from './BranchDialog';
 import { RunEventTimeline } from './RunEventTimeline';
 import { RunFiles } from './RunFiles';
 import { TurnCard } from './TurnCard';
@@ -49,6 +56,7 @@ export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryRes
   const now = useNow(1_000);
   const scroller = useRef<HTMLDivElement>(null);
   const following = useRef(true);
+  const [branching, setBranching] = useState<TimelineTurn>();
   const { data } = timeline;
   const working = run.status.kind === 'working';
   const switched = switchedFrom(run);
@@ -115,8 +123,17 @@ export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryRes
                 turn={turn}
                 active={working && i === data.turns.length - 1 && !turn.endedAt}
                 now={now}
+                {...(turn.point !== null ? { onBranch: () => setBranching(turn) } : {})}
               />
             ))}
+            {branching && (
+              <BranchDialog
+                run={run}
+                turn={branching}
+                kind={data.branch}
+                onClose={() => setBranching(undefined)}
+              />
+            )}
             {data.turns.length === 0 && (
               <p className="muted">
                 {run.status.reason === 'first_message'

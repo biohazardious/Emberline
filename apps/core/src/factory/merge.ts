@@ -271,7 +271,7 @@ async function runOutputTree(
 }
 
 /** Who a snapshot is by, and when: fixed, so the same work always gives the same commit. */
-const SNAPSHOT_ENV = {
+export const SNAPSHOT_ENV = {
   GIT_AUTHOR_NAME: 'Emberline',
   GIT_AUTHOR_EMAIL: 'emberline@localhost',
   GIT_AUTHOR_DATE: '1000000000 +0000',

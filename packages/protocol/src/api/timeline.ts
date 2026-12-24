@@ -13,6 +13,12 @@ export const TimelineStep = z.object({
 });
 export type TimelineStep = z.infer<typeof TimelineStep>;
 
+export const BRANCH_PROMPT_MAX = 20_000;
+
+/** `latest`: the files as they are now, for the last answer of a run from before points were saved. */
+export const RunPointId = z.union([z.number().int().positive(), z.literal('latest')]);
+export type RunPointId = z.infer<typeof RunPointId>;
+
 export const TimelineTurn = z.object({
   id: z.string(),
   prompt: z.string().nullable(),
@@ -26,6 +32,10 @@ export const TimelineTurn = z.object({
   error: z.string().nullable(),
   /** Files the turn edited, relative to the worktree. */
   files: z.array(z.string()),
+  /** What the model had read when it answered last, in tokens; null when the log does not say. */
+  contextTokens: z.number().int().nullable(),
+  /** The saved point at its end, where a branch can start (`POST /api/runs/:id/branch`). */
+  point: RunPointId.nullable(),
 });
 export type TimelineTurn = z.infer<typeof TimelineTurn>;
 
@@ -36,5 +46,13 @@ export const RunTimeline = z.object({
   logUnreadable: z.enum(['missing', 'too_large', 'failed']).nullable(),
   turns: z.array(TimelineTurn),
   turnsOmitted: z.number().int(),
+  /** Whether a branch goes on in the conversation itself, or with a summary of it. */
+  branch: z.enum(['conversation', 'summary']),
 });
 export type RunTimeline = z.infer<typeof RunTimeline>;
+
+/** Starts a copy of the agent from one of its answers. It stands beside the original until a person keeps one. */
+export const BranchRunBody = z
+  .object({ point: RunPointId, prompt: z.string().trim().min(1).max(BRANCH_PROMPT_MAX) })
+  .strict();
+export type BranchRunBody = z.input<typeof BranchRunBody>;

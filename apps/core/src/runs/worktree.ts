@@ -11,7 +11,9 @@ import { syncWorktreeToMainWorkspace } from '../factory/service.js';
 import { KeyedMutex } from '../keyed-mutex.js';
 import { copyIntoWorktree, type CopyOutcome, notIgnoredPaths } from '../worktree-config/lifecycle.js';
 import { type ApprovedConfig, loadApprovedWorktreeConfig } from '../worktree-config/load.js';
+import { restorePoint, type RunPoint } from './points.js';
 import {
+  git,
   prepareWorkspace,
   pruneWorktree,
   type Workspace,
@@ -84,6 +86,8 @@ export async function prepareRunWorkspace(params: {
   runShort: string;
   branch?: string;
   shared?: Workspace;
+  /** Start with the files of this point of another run. */
+  point?: Pick<RunPoint, 'head' | 'commit'>;
 }): Promise<PreparedRunWorkspace> {
   const { db, workspacesDir, project, runShort } = params;
   const workspace =
@@ -92,7 +96,9 @@ export async function prepareRunWorkspace(params: {
       project.path,
       runWorktreePath(workspacesDir, project.slug, runShort),
       params.branch ?? `emberline/run-${runShort}`,
+      params.point?.head,
     ));
+  if (params.point) await restoreOrRemove(project.path, workspace, params.point);
   const lifecycle =
     !params.shared && workspace.path !== project.path ? loadApprovedWorktreeConfig(db, project.id) : null;
   const copied =
@@ -116,6 +122,20 @@ export async function prepareRunWorkspace(params: {
       ).catch(() => null)
     : null;
   return { workspace, lifecycle, copied, notIgnored };
+}
+
+async function restoreOrRemove(
+  projectPath: string,
+  workspace: Workspace,
+  point: Pick<RunPoint, 'head' | 'commit'>,
+): Promise<void> {
+  try {
+    await restorePoint(workspace.path, point);
+  } catch (error) {
+    await pruneWorktree(projectPath, workspace.path).catch(() => undefined);
+    if (workspace.branch) await git(projectPath, ['branch', '-D', workspace.branch]).catch(() => undefined);
+    throw error;
+  }
 }
 
 /** The branch runs merge into: the main workspace's current branch, else the project's `defaultBranch`. */

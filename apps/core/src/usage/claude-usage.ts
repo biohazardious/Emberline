@@ -337,6 +337,8 @@ export function claudeReader(): LineReader {
   let askedAt: number | null = null;
   let current: { key: string; from: number | null } | null = null;
   return (line, file, i) => {
+    // Copied into a branch: the run it comes from counts it.
+    if (line.includes('"forkedFrom":{')) return null;
     const usageLine = line.includes('"usage"');
     if (!usageLine && !line.includes('"type":"user"')) return null;
     const obj = parseRecord(line);

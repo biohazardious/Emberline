@@ -70,6 +70,7 @@ beforeEach(() => {
   timeline = {
     source: 'log',
     logUnreadable: null,
+    branch: 'conversation',
     turnsOmitted: 0,
     turns: [
       {
@@ -93,6 +94,8 @@ beforeEach(() => {
         answer: 'Done with **care**.',
         error: null,
         files: ['src/login.ts'],
+        contextTokens: 24_000,
+        point: null,
       },
     ],
   };
@@ -118,6 +121,7 @@ async function open(patch: Parameters<typeof testRun>[1], path = '/runs/a', othe
         { id: 't1', projectId: 'p1', key: 'EL-1', title: 'Login', status: 'review' } as Ticket,
       ],
       'GET /api/terminals': () => [{ id: 'term-a', title: 'Run a', runId: 'a' }],
+      ...record('POST', '/api/runs/a/branch', () => testRun('b')),
       ...record('POST', '/api/runs/a/answer', () => ({ delivery: 'session' })),
       ...record('POST', '/api/runs/a/dismiss'),
       ...record('POST', '/api/runs/a/prompt'),
@@ -262,11 +266,44 @@ describe('the run page: Activity', () => {
   });
 
   it("opens the terminal, and says why, when the agent's log can't be read", async () => {
-    timeline = { source: 'hooks', logUnreadable: 'failed', turnsOmitted: 0, turns: [] };
+    timeline = { source: 'hooks', logUnreadable: 'failed', turnsOmitted: 0, turns: [], branch: 'summary' };
     await open({});
     await waitFor(() => expect(document.querySelector('.test-terminal')).not.toBeNull());
     expect(text()).toContain("can't be shown");
     expect(document.querySelector('[aria-current="page"]')?.textContent).toBe('Terminal');
+  });
+});
+
+describe('the run page: branching', () => {
+  const branchable = (branch: RunTimeline['branch']): RunTimeline => ({
+    ...timeline,
+    branch,
+    turns: [{ ...timeline.turns[0]!, point: 7 }],
+  });
+
+  it('starts another try from an answer, and says what that reads again', async () => {
+    timeline = branchable('conversation');
+    await open({ status: ready });
+    await waitFor(() => expect(queryButton('Branch from here')).not.toBeNull());
+    await click(getButton('Branch from here'));
+    expect(text()).toContain('about 24.0K tokens');
+    await typeInto(document.querySelector<HTMLTextAreaElement>('#branch textarea')!, ' Use chips ');
+    await click(getButton('Start branch'));
+    await waitFor(() =>
+      expect(posts).toEqual([{ path: '/api/runs/a/branch', body: { point: 7, prompt: 'Use chips' } }]),
+    );
+  });
+
+  it('says when the agent gets a summary, and offers nothing where there is no saved point', async () => {
+    await open({ status: ready });
+    await waitFor(() => expect(text()).toContain('Fix the login'));
+    expect(queryButton('Branch from here')).toBeNull();
+    await cleanup();
+    timeline = branchable('summary');
+    await open({ status: ready });
+    await waitFor(() => expect(queryButton('Branch from here')).not.toBeNull());
+    await click(getButton('Branch from here'));
+    expect(text()).toContain("can't go back to an earlier point");
   });
 });
 

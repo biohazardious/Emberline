@@ -2710,6 +2710,16 @@ const tr: Catalog = {
     'Öneri için Claude, Antigravity ya da kendi sunucunuzda bir model gerekir. Hazır ayarlar bunlar olmadan da çalışır.',
   'No suggestion came back: {reason}': 'Öneri gelmedi: {reason}',
 
+  // Branches of a run (tickets/branches.ts)
+  'This run cannot be branched any more. Only the agent now at an open task can be, before its work is merged.':
+    'Bu çalıştırmadan artık dal açılamaz. Yalnızca açık bir görevdeki güncel ajandan, işi birleştirilmeden önce açılabilir.',
+  'The checks of this run are going. Branch it once they are through.':
+    'Bu çalıştırmanın kontrolleri sürüyor. Bitince dal açın.',
+  'This point is no longer there. Look at the run again.': 'Bu nokta artık yok. Çalıştırmaya yeniden bakın.',
+  'The files of this point could not be saved.': 'Bu noktanın dosyaları kaydedilemedi.',
+  'The conversation could not be copied up to this point: {why}':
+    'Konuşma bu noktaya kadar kopyalanamadı: {why}',
+
   // Two agents on one task (tickets/contenders.ts)
   'Two agents worked on this task. Keep one of the two results first; only that one can be merged.':
     'Bu görevde iki ajan çalıştı. Önce iki sonuçtan birini tutun; yalnızca o birleştirilebilir.',
