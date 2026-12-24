@@ -4,6 +4,12 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Before you update
+
+- Make a backup under **Settings → Backups** and download it. The notes of project groups move into files, and an older version can't use the database afterwards: to go back, you need this backup together with the older images.
+- Get both images, core and runner.
+- The compose file's Docker engine is now `docker:dind-rootless`. Put that in place of `docker:29.8.2-dind-rootless` in your own file to get Docker's fixes; with the old line everything still works. Your `.env` stays as it is.
+
 ### Added
 
 - Agents write to you in the language of the interface: answers, questions, findings, reviews and the titles of tasks they propose. Code, comments and commits keep the project's language. That goes for the commit Emberline makes of a task too: its subject is the agent's, and the task's title where the agent gave none.
@@ -22,7 +28,6 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - The file list on **Code** shows the size of every file, not only from 100 KB.
 - Codex and Copilot get a model that fits the work where Emberline chooses it: strong ones for planning and code, light ones for light work. Before, every automatic choice on Codex was the first model on its list. Models you picked yourself stay as they are.
 - OpenAI's withdrawn models (o3, o4-mini, GPT-4o and GPT-4o mini) are no longer offered. Codex and Copilot offer OpenAI's families instead (Astra, Sol, Terra and Luna), each as its newest version. A saved choice of a withdrawn model stays, and a run on it uses the agent's default model and says so.
-
 - The Docker engine follows Docker's latest stable release (`docker:dind-rootless`) instead of a fixed version. It updates when you pull the images again; [Running an install](docs/OPERATIONS.md#the-docker-engine) says how, and how to go back.
 - The images are built on Node.js's current LTS line, now Node.js 26 with npm 11, and follow it from here on. Agents' projects run on it too, unless they bring a Node.js of their own; if one with native modules then fails to load them, install its packages again.
 - New versions of the tools in the runner: Docker CLI 29.10.2, Compose 5.8.1, Buildx 0.39.1 and the browser tools for agents (Playwright MCP 0.0.88). Reinstall the SDKs under **Settings** to get Java 21.0.13.1, the Android 37 tools, Flutter 3.50.4 and Espressif's QEMU of November 2026.
