@@ -19,7 +19,7 @@ const titleOf = (title: string): string =>
   title === BROWSER_CHECK_TITLE ? t('Check the app in the browser') : title;
 
 /** What becomes of the work after Start, in the words of this project's settings. */
-function aftermathText({ aftermath }: AssistantMessage, tasks: number): string | null {
+function aftermathText({ aftermath }: AssistantMessage, someWait: boolean): string | null {
   if (!aftermath) return null;
   const parts = [
     aftermath.merges
@@ -27,7 +27,7 @@ function aftermathText({ aftermath }: AssistantMessage, tasks: number): string |
       : t('Finished work waits for your review before it is merged.'),
   ];
   if (aftermath.pushes) parts.push(t('Then main is pushed.'));
-  if (tasks > 1)
+  if (someWait)
     parts.push(
       aftermath.startsNext
         ? t('A task that waits starts after that.')
@@ -170,7 +170,12 @@ export function ProposalCard({
         </ol>
       )}
       {decision === 'open' && proposal.kind === 'tasks' && (
-        <p className="muted small">{aftermathText(message, tasks.length)}</p>
+        <p className="muted small">
+          {aftermathText(
+            message,
+            tasks.some((task) => waits(task).length > 0),
+          )}
+        </p>
       )}
       {(error ?? message.startError) && (
         <p className="form-error" role="alert">
