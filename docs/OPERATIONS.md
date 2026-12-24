@@ -25,12 +25,27 @@ The first line fetches the current compose file, because a release may change it
 
 ```bash
 git pull
-make up
+make upgrade
 ```
+
+`make upgrade` also fetches the newest Node.js LTS, Ubuntu and Docker engine images. `make up` builds and starts with the ones already on the machine.
 
 `make upgrade-core` rebuilds and restarts core only, and running agents go on. It is enough only for a release that does not need a new runner image.
 
 Core copies the database before it applies a migration. It also refuses a runner image older than its own: it then starts no agent and says "Security update required", so always update both images together.
+
+### The Docker engine
+
+The engine runs `docker:dind-rootless`, the latest stable Docker. The tag alone updates nothing: a newer engine comes only when the image is pulled again and the container is made anew. Do that with every Emberline update, and between releases when Docker has a security fix:
+
+```bash
+docker compose pull docker
+docker compose up -d docker
+```
+
+In a tool such as Dockhand, Portainer or Dockge, redeploy the stack with its option to pull the images again. This restarts the engine: running container previews stop, and agents lose Docker for a moment. Images, containers and volumes stay in the `docker-data` volume.
+
+**Settings → Docker** shows the running version. If a new engine does not start or answer, the page says so with the error, and agents and previews go on without Docker until it is back; `docker compose logs docker` has the reason. To go back, put the last version that worked in place of the tag, for example `image: docker:29.8.2-dind-rootless`, and run `docker compose up -d docker`. After a new major version, read [Docker's release notes](https://docs.docker.com/engine/release-notes/) first: an older engine may not read data a newer one has changed. If it does not, remove the `docker-data` volume; Emberline builds the previews again, but what projects kept in containers' volumes there is lost.
 
 **From an old version:** 0.7.0 added the `ops` service, and 0.3.5 the Docker engine, to the compose file. With an older file, every page says "Update the compose file: the `ops` service is missing" and Emberline starts nothing until it is there.
 

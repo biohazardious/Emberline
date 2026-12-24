@@ -20,6 +20,11 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - Codex and Copilot get a model that fits the work where Emberline chooses it: strong ones for planning and code, light ones for light work. Before, every automatic choice on Codex was the first model on its list. Models you picked yourself stay as they are.
 - OpenAI's withdrawn models (o3, o4-mini, GPT-4o and GPT-4o mini) are no longer offered. Codex and Copilot offer OpenAI's families instead (Astra, Sol, Terra and Luna), each as its newest version. A saved choice of a withdrawn model stays, and a run on it uses the agent's default model and says so.
 
+- The Docker engine follows Docker's latest stable release (`docker:dind-rootless`) instead of a fixed version. It updates when you pull the images again; [Running an install](docs/OPERATIONS.md#the-docker-engine) says how, and how to go back.
+- The images are built on Node.js's current LTS line, now Node.js 26 with npm 11, and follow it from here on. Agents' projects run on it too, unless they bring a Node.js of their own; if one with native modules then fails to load them, install its packages again.
+- New versions of the tools in the runner: Docker CLI 29.10.2, Compose 5.8.1, Buildx 0.39.1 and the browser tools for agents (Playwright MCP 0.0.88). Reinstall the SDKs under **Settings** to get Java 21.0.13.1, the Android 37 tools, Flutter 3.50.4 and Espressif's QEMU of November 2026.
+- From source, `make upgrade` updates Emberline together with its base images and the Docker engine.
+
 ### Fixed
 
 - Changed lines are marked wherever Emberline compares two versions: commits and branches on **Git**, and **Changes** of a run. Before, both versions were shown without saying what differed. Long unchanged parts are folded, so a small change in a long file is on screen at once; click a folded part to open it.
