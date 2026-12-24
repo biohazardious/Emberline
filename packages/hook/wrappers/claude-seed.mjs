@@ -54,6 +54,8 @@ ensure('lspRecommendationDisabled', true);
 ensure('hasSeenEffortMediumNudge', true);
 ensure('hasSeenAutoDefaultNudge', true);
 ensure('hasSeenAutoModeOutsideReadPrompt', true);
+// Claude Code itself had this question for these two models only (read in 2.1.280 and 2.1.325), and it is
+// gone from 2.1.345 on: a newer model needs no entry here.
 const byModel =
   config.hasSeenEffortMediumNudgeByModel && typeof config.hasSeenEffortMediumNudgeByModel === 'object'
     ? config.hasSeenEffortMediumNudgeByModel
