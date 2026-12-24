@@ -382,8 +382,16 @@
   border-bottom: 1px solid var(--line);
 }
 
-.code-stage-tabs-bar {
+.code-stage-tabs {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.code-stage-tabs-bar {
+  flex: 0 1 auto;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -403,9 +411,14 @@
   cursor: pointer;
   font-size: var(--text-xs);
   flex-shrink: 0;
+  max-width: 100%;
 }
 
 .code-stage-tab-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   align-self: stretch;
   padding: 0;
   border: 0;
@@ -666,8 +679,13 @@
     flex-wrap: wrap;
   }
 
-  .code-stage-tabs-bar {
+  .code-stage-tabs {
     flex: 1 0 100%;
+  }
+
+  .code-stage-tabs .ui-more-trigger {
+    width: 44px;
+    height: 44px;
   }
 
   .code-stage-panel {

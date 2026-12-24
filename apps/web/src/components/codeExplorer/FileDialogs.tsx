@@ -21,7 +21,7 @@ type Conflict = Extract<WorkspaceFileOperation, { action: 'copy' | 'move' }>['on
 const LISTED = 8;
 const FOLDER_SEARCH_ID = 'folder-search';
 
-function PathList({ paths }: { paths: readonly string[] }) {
+export function PathList({ paths }: { paths: readonly string[] }) {
   return (
     <ul className="modal-list mono code-file-paths">
       {paths.slice(0, LISTED).map((path) => (

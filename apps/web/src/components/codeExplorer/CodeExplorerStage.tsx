@@ -1,6 +1,6 @@
 import { isWorktreeYmlPath } from '@emberline/protocol';
-import { ArrowLeft, Download, ExternalLink, Package, Save, Trash2, Undo2, X } from 'lucide-react';
-import { type MouseEvent, useMemo, useState } from 'react';
+import { ArrowLeft, CopyX, Download, ExternalLink, Package, Save, Trash2, Undo2, X } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { tabName } from '../../codeMemory';
 import { isPdf, textPreviewKind } from '../../filePreview';
@@ -8,7 +8,9 @@ import { monacoTheme } from '../../monaco';
 import { WORKTREE_EDIT_PARAM, worktreeYmlExplorerNote } from '../../projectSettings';
 import { ErrorBoundary, ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
 import { MonacoEditor } from '../MonacoEditor';
+import { useSelectedInView } from '../../hooks/useSelectedInView';
 import { HelpHint } from '../ui/HelpHint';
+import { MoreMenu } from '../ui/MoreMenu';
 import {
   describeFileType,
   detectLanguage,
@@ -29,7 +31,7 @@ export function CodeExplorerStage({
   activeTab,
   onBack,
   onSelectTab,
-  onCloseTab,
+  onCloseTabs,
   onOpenLinkedFile,
   onChangeActiveContent,
   onRevertActiveFile,
@@ -49,7 +51,7 @@ export function CodeExplorerStage({
   /** On a phone, where the file took the place of the list. */
   onBack?: () => void;
   onSelectTab: (path: string) => void;
-  onCloseTab: (path: string, e: MouseEvent) => void;
+  onCloseTabs: (paths: string[]) => void;
   /** A preview links to this file of the workspace. */
   onOpenLinkedFile: (path: string) => void;
   onChangeActiveContent: (nextVal: string) => void;
@@ -74,6 +76,10 @@ export function CodeExplorerStage({
   const worktreeNote =
     activeTab && isWorktreeYmlPath(activeTab.path) ? worktreeYmlExplorerNote(targetId) : null;
   const activeDirty = Boolean(activeTab && !activeTab.binary && activeTab.content !== activeTab.savedContent);
+  // What stands beside the tabs differs from file to file, and takes room from them.
+  const strip = useRef<HTMLDivElement>(null);
+  const beside = `${activeTab?.loading}/${activeTab?.binary}/${previewKind}/${activeDirty}`;
+  useSelectedInView(strip, `${activePath}/${tabs.length}/${beside}`, true);
   const activeStateLine = activeTab
     ? activeTab.binary
       ? `${activeFileDescriptor?.label ?? t('Binary file')}, ${formatBytes(activeTab.sizeBytes)}`
@@ -103,42 +109,63 @@ export function CodeExplorerStage({
       )}
       {tabs.length > 0 && (
         <div className="code-stage-bar">
-          <div className="code-stage-tabs-bar">
-            {tabs.map((tab) => {
-              const isDirty = !tab.binary && tab.content !== tab.savedContent;
-              const active = tab.path === activePath;
-              const desc = describeFileType(tab.path);
-              return (
-                <div
-                  key={tab.path}
-                  className={`code-stage-tab${active ? ' code-stage-tab-active' : ''}`}
-                  onClick={() => onSelectTab(tab.path)}
-                >
-                  {/* The whole tab takes the click; the button is there for the keyboard. */}
-                  <button
-                    type="button"
-                    className="code-stage-tab-name"
-                    title={tab.path}
-                    aria-current={active || undefined}
+          <div className="code-stage-tabs">
+            <div ref={strip} className="code-stage-tabs-bar">
+              {tabs.map((tab) => {
+                const isDirty = !tab.binary && tab.content !== tab.savedContent;
+                const active = tab.path === activePath;
+                const desc = describeFileType(tab.path);
+                return (
+                  <div
+                    key={tab.path}
+                    data-selected={active || undefined}
+                    className={`code-stage-tab${active ? ' code-stage-tab-active' : ''}`}
+                    onClick={() => onSelectTab(tab.path)}
                   >
-                    <FileTypeIcon icon={desc.icon} /> {tabName(tab.path, tabPaths)}
-                  </button>
-                  {isDirty && (
-                    <span className="code-stage-tab-dirty" aria-label={t('Unsaved changes')}>
-                      ●
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    className="code-stage-tab-close"
-                    onClick={(e) => onCloseTab(tab.path, e)}
-                    aria-label={t('Close {path}', { path: tab.path })}
-                  >
-                    <X className="icon" aria-hidden />
-                  </button>
-                </div>
-              );
-            })}
+                    {/* The whole tab takes the click; the button is there for the keyboard. */}
+                    <button
+                      type="button"
+                      className="code-stage-tab-name"
+                      title={tab.path}
+                      aria-current={active || undefined}
+                    >
+                      <FileTypeIcon icon={desc.icon} /> {tabName(tab.path, tabPaths)}
+                    </button>
+                    {isDirty && (
+                      <span className="code-stage-tab-dirty" aria-label={t('Unsaved changes')}>
+                        ●
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      className="code-stage-tab-close"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onCloseTabs([tab.path]);
+                      }}
+                      aria-label={t('Close {path}', { path: tab.path })}
+                    >
+                      <X className="icon" aria-hidden />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            {tabs.length > 1 && (
+              <MoreMenu
+                compact
+                icon={CopyX}
+                ariaLabel={t('Close files')}
+                items={[
+                  { label: t('Close all'), onSelect: () => onCloseTabs(tabPaths) },
+                  {
+                    label: t('Close others'),
+                    disabled: activePath === null,
+                    onSelect: () => onCloseTabs(tabPaths.filter((path) => path !== activePath)),
+                  },
+                ]}
+              />
+            )}
           </div>
           {activeTab && (
             <div className="code-stage-actions">

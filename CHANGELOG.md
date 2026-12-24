@@ -10,14 +10,17 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **An assistant** behind a round button on every page. Say in your own words what you want, for one project or for all of them, and it answers, suggests what to do next, or proposes tasks on a card: who does what, in which order, and what each agent will be told. You can change the words or leave tasks out. **Start** starts them, and a check of the app in the browser waits until the work it checks is merged. In a group it can have a feature planned across the projects. Drag the button where you like: it goes to the nearest edge and stays there on that device. Where a page needs its lower edge, such as a run, a terminal or the code, the button is in the sidebar, and on a phone in the bar at the top. On a wide screen, drag the sides or the corner of the chat that face away from the button to resize it; each browser remembers the size.
 - One of your own agents answers: Claude, Codex, Copilot, Antigravity, Aider or a model on your own server. **Automatic** for Claude takes its small, fast model from what Claude offers at that moment, so it moves on when that model gets a new name or a successor. The first agent that is ready answers until you choose under **Settings → Assistant**, where up to three others, also other models of the same agent, answer when it fails, and a day has a limit of tokens. It uses nothing while you don't write, and has no tools: Emberline checks each step it proposes and makes the tasks itself. **Start without asking** skips the card and is off. It can't publish, push, delete or change settings.
 - Messages and answers appear at once in every window and on every device where Emberline is open, and a message in another chat is announced.
+- **Close all** and **Close others** for the open files on **Code**.
 
 ### Changed
 
+- The file list on **Code** shows the size of every file, not only from 100 KB.
 - Codex and Copilot get a model that fits the work where Emberline chooses it: strong ones for planning and code, light ones for light work. Before, every automatic choice on Codex was the first model on its list. Models you picked yourself stay as they are.
 - OpenAI's withdrawn models (o3, o4-mini, GPT-4o and GPT-4o mini) are no longer offered. Codex and Copilot offer OpenAI's families instead (Astra, Sol, Terra and Luna), each as its newest version. A saved choice of a withdrawn model stays, and a run on it uses the agent's default model and says so.
 
 ### Fixed
 
+- Closing a file with unsaved changes on **Code** asks first; before, the changes were lost. The tab of the open file scrolls into view, and closing the last file no longer opens another.
 - The estimated cost of a task knows Gemini 3.8 Flash, and the prices Google announced for January 2027 count from their day on.
 
 ## [0.17.0] - 2026-12-24

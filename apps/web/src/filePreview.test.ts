@@ -229,7 +229,7 @@ describe('a PDF', () => {
         activePath: path,
         activeTab: tab,
         onSelectTab: vi.fn(),
-        onCloseTab: vi.fn(),
+        onCloseTabs: vi.fn(),
         onOpenLinkedFile: vi.fn(),
         onChangeActiveContent: vi.fn(),
         saving: false,

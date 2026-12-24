@@ -582,7 +582,7 @@ export function CodeExplorerTree({
                   <span className="muted"> {folderOf(entry.path)}</span>
                 )}
               </button>
-              {!isDir && entry.sizeBytes >= 100 * 1024 && (
+              {!isDir && (
                 <span className="muted mono code-tree-row-size">{formatBytes(entry.sizeBytes)}</span>
               )}
               {!selecting && (!isDir || pickable) && (
