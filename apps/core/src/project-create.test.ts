@@ -308,7 +308,9 @@ describe('worktree.yml hints', () => {
   it('guards setup commands on their manifest and leaves checks bare', () => {
     const yml = generateWorktreeYml({ frontend: 'react-vite', backend: 'fastapi' }, undefined);
     expect(yml).toContain('"[ ! -f package.json ] || pnpm install --frozen-lockfile"');
-    expect(yml).toContain('"[ ! -f requirements.txt ] || pip install -r requirements.txt"');
+    expect(yml).toContain(
+      '"[ ! -f requirements.txt ] || { python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt; }"',
+    );
     expect(yml).toContain('build: "pnpm build"');
     const go = generateWorktreeYml({ backend: 'go-http' }, undefined);
     expect(go).toContain('"[ ! -f go.mod ] || go mod download"');

@@ -3071,6 +3071,13 @@ const tr: Catalog = {
   'held: code audit': 'bekletildi: kod denetimi',
   'code audit run': 'kod denetimi çalıştırması',
   'build checks done': 'derleme kontrolleri bitti',
+  'held: nothing was checked': 'bekletildi: hiçbir şey kontrol edilmedi',
+  'Wait when nothing was checked': 'Hiçbir şey kontrol edilmediyse beklet',
+  'Code without a build or a test waits for you': 'Derlemesi ya da testi olmayan kod sizi bekler',
+  'A task that changed code waits for you when the project has no build, lint or test for it.':
+    'Kod değiştiren bir görev, projede onun için derleme, lint ya da test yoksa sizi bekler.',
+  'Changes to texts, styles, data and pictures merge as before. To have code checked, name the commands under <code>checks</code> in <code>.emberline/worktree.yml</code>.':
+    'Metin, stil, veri ve resim değişiklikleri eskisi gibi birleştirilir. Kodun kontrol edilmesi için komutları <code>.emberline/worktree.yml</code> içinde <code>checks</code> altına yazın.',
   'held: build failed': 'bekletildi: derleme başarısız',
   'held: build gate error': 'bekletildi: derleme kapısı hatası',
   'held: merge failed': 'bekletildi: birleştirme başarısız',

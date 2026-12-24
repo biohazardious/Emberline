@@ -12,6 +12,7 @@ import {
 } from '@emberline/protocol';
 import { workspaceHeadSha } from '../runs/git.js';
 import { isDemoStale } from './demo-builds.js';
+import { dotnetCommand, dotnetTargets, isAndroidGradle, mavenCommand, PYTHON_COMPILE } from './toolchains.js';
 
 const IGNORED_WALK_DIRS = new Set([
   '.git',
@@ -102,9 +103,13 @@ export async function inspectWorkspaceProject(
     existsSync(path.join(workspacePath, 'src-tauri', 'Cargo.toml'));
   const hasPlatformIo = existsSync(path.join(workspacePath, 'platformio.ini'));
   const hasFlutter = existsSync(path.join(workspacePath, 'pubspec.yaml'));
-  const hasGradle =
-    existsSync(path.join(workspacePath, 'gradlew')) ||
-    existsSync(path.join(workspacePath, 'android', 'gradlew'));
+  const hasGradlew = existsSync(path.join(workspacePath, 'gradlew'));
+  const hasAndroid =
+    existsSync(path.join(workspacePath, 'android', 'gradlew')) ||
+    (hasGradlew && (await isAndroidGradle(workspacePath)));
+  const hasMaven = existsSync(path.join(workspacePath, 'pom.xml'));
+  const hasJvm = hasMaven || (hasGradlew && !hasAndroid);
+  const dotnet = await dotnetTargets(workspacePath);
   const hasCMake = existsSync(path.join(workspacePath, 'CMakeLists.txt'));
   const hasMakefile = existsSync(path.join(workspacePath, 'Makefile'));
   const hasIno = topFiles.some(
@@ -140,7 +145,9 @@ export async function inspectWorkspaceProject(
     existsSync(path.join(workspacePath, 'server')) ||
     existsSync(path.join(workspacePath, 'api')) ||
     hasGoMod ||
-    hasPyproject
+    hasPyproject ||
+    hasJvm ||
+    dotnet.length > 0
   ) {
     layers.add('Backend / Service');
   }
@@ -158,7 +165,7 @@ export async function inspectWorkspaceProject(
     existsSync(path.join(workspacePath, 'android')) ||
     existsSync(path.join(workspacePath, 'ios')) ||
     hasFlutter ||
-    hasGradle
+    hasAndroid
   ) {
     layers.add('Desktop / Mobile Native');
   }
@@ -245,10 +252,18 @@ export async function inspectWorkspaceProject(
       : 'Rust / Cargo';
     hasBuildScript = true;
     buildCommand = buildCommand ?? 'cargo check';
-  } else if (hasGradle && !hasPackageJson) {
+  } else if (hasAndroid && !hasPackageJson) {
     detectedStack = 'Android (Gradle)';
     hasBuildScript = true;
     buildCommand = './gradlew assembleDebug';
+  } else if (hasJvm && !hasPackageJson) {
+    detectedStack = hasMaven ? 'Java / Kotlin (Maven)' : 'Java / Kotlin (Gradle)';
+    hasBuildScript = true;
+    buildCommand = hasMaven ? mavenCommand(workspacePath) : 'bash ./gradlew build';
+  } else if (dotnet.length > 0 && !hasPackageJson) {
+    detectedStack = '.NET';
+    hasBuildScript = true;
+    buildCommand = dotnetCommand(dotnet[0]!);
   } else if (hasGoMod) {
     detectedStack = 'Go Module';
     hasBuildScript = true;
@@ -256,7 +271,7 @@ export async function inspectWorkspaceProject(
   } else if (hasPyproject || hasPyFiles) {
     detectedStack = hasShFiles ? 'Python + Shell Automation' : 'Python';
     hasBuildScript = true;
-    buildCommand = buildCommand ?? 'python3 -m compileall -q .';
+    buildCommand = buildCommand ?? PYTHON_COMPILE;
   } else if (hasCMake || hasIno) {
     detectedStack = hasIno ? 'Embedded C/C++ / Arduino Firmware' : 'C/C++ (CMake)';
     hasBuildScript = Boolean(hasMakefile || hasCMake);

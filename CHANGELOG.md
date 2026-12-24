@@ -4,6 +4,21 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **Checks for Java, .NET and Python.** Before a merge, Emberline builds and tests Maven projects (`verify`), Gradle projects (`build`) and .NET solutions (`dotnet build` and `dotnet test`), and runs the tests of Python projects in a virtual environment of their own. Commands under `checks` in `.emberline/worktree.yml` still replace them.
+- **Work that nothing checked waits for you.** When a task changed code and the project has no build, lint or test for it, such as a Terraform or Helm project without `checks`, it no longer merges by itself: it says **Nothing was checked**, and you merge it or ask the agent to add checks. Changes to texts, styles, data and pictures merge as before. Turn it off for everything under **Settings → Checks**, or for one project in its settings.
+
+### Changed
+
+- A Python project whose tests fail no longer passes the checks: before, its files were only compiled.
+- Imported and new Python projects install their packages into `.venv`. The runner's own Python refuses `pip install`.
+- Tests that the automatic checks run can use the Docker engine, as those named in `worktree.yml` could already.
+
+### Fixed
+
+- A Gradle project that is no Android app, such as Spring Boot, is built with `gradlew build`. Before, it was taken for an Android app and its checks always failed.
+
 ## [0.18.0] - 2026-12-24
 
 ### Before you update

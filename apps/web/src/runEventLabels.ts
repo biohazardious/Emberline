@@ -34,6 +34,7 @@ export const EVENT_LABEL: Record<string, string> = {
   critic_reviewed: t('code audit run'),
   build_gate_checked: t('build checks done'),
   build_gate_failed: t('held: build failed'),
+  build_unchecked: t('held: nothing was checked'),
   build_gate_error: t('held: build gate error'),
   merge_failed: t('held: merge failed'),
   merge_undone: t('merge undone'),

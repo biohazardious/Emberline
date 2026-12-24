@@ -202,7 +202,7 @@ function buildCheck(on: boolean, last: BuildOutcome | null): MergeCheckResult {
   }
   if (last.type === 'build_gate_error') return make('failed', 'Could not run', text(payload.message));
   return payload.ran === false
-    ? make('off', 'This project has no build, lint or test command')
+    ? make('off', 'Nothing was checked: this project has no build, lint or test command')
     : make('passed', 'Passed');
 }
 

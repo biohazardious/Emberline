@@ -177,6 +177,7 @@ const dockerStatus = {
 
 const gateValues: ProjectSettingsResponse['global'] = {
   selfHealingBuildGate: true,
+  holdUncheckedWork: true,
   antiSlopGate: true,
   secretGuardGate: true,
   crossProviderCritic: false,

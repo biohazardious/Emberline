@@ -7,7 +7,7 @@ How the larger parts of Emberline work. The [README](../README.md) is the place 
 - [Docker engine](#docker-engine)
 - [Local models](#local-models)
 - [Phone and notifications](#phone-and-notifications)
-- [Desktop, mobile and embedded projects](#desktop-mobile-and-embedded-projects)
+- [Desktop, mobile, embedded, Java, .NET and Python projects](#desktop-mobile-embedded-java-net-and-python-projects)
 
 ## Git page
 
@@ -112,18 +112,23 @@ Emberline works at phone width and can be installed as an app from the browser's
 - **Over plain HTTP:** use [ntfy](https://ntfy.sh) on the same page. Enter Emberline's own address there too, so that tapping a message opens the run.
 - **At night:** set **Quiet hours** on the same page. What still matters when they end comes in one message.
 
-## Desktop, mobile and embedded projects
+## Desktop, mobile, embedded, Java, .NET and Python projects
 
 Agents are not limited to web apps. The runner ships the system libraries that need root (Xvfb, GTK and webkit2gtk, clang and ninja), and the large SDKs are one click away in **Settings → Project SDKs** (agents can also run `emberline-sdk install <id>`):
 
-| Project type                            | What the runner provides                                                                                   | Build & verify gate                               |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| Electron                                | Node, Xvfb (`xvfb-run`) to launch the app and its UI tests                                                 | `npm run build` / `lint` / `test`                 |
-| Tauri                                   | Rust, webkit2gtk and the other Tauri system libraries                                                      | npm steps, then `cargo check` in `src-tauri`      |
-| Flutter (web, Linux, Android)           | `emberline-sdk install flutter`, clang/ninja/GTK; APKs need the Android SDK                                | `flutter analyze`, `flutter test`                 |
-| Android, Capacitor, React Native / Expo | `emberline-sdk install android` (JDK 21 + Android SDK)                                                     | `./gradlew assembleDebug`                         |
-| ESP32 / Arduino / STM32 (PlatformIO)    | `emberline-sdk install platformio`; `emberline-sdk install esp-qemu` to run ESP32 firmware without a board | `pio run`, plus `pio test -e native` when present |
+| Project type                            | What the runner provides                                                                                   | Build & verify gate                                  |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Electron                                | Node, Xvfb (`xvfb-run`) to launch the app and its UI tests                                                 | `npm run build` / `lint` / `test`                    |
+| Tauri                                   | Rust, webkit2gtk and the other Tauri system libraries                                                      | npm steps, then `cargo check` in `src-tauri`         |
+| Flutter (web, Linux, Android)           | `emberline-sdk install flutter`, clang/ninja/GTK; APKs need the Android SDK                                | `flutter analyze`, `flutter test`                    |
+| Android, Capacitor, React Native / Expo | `emberline-sdk install android` (JDK 21 + Android SDK)                                                     | `./gradlew assembleDebug`                            |
+| ESP32 / Arduino / STM32 (PlatformIO)    | `emberline-sdk install platformio`; `emberline-sdk install esp-qemu` to run ESP32 firmware without a board | `pio run`, plus `pio test -e native` when present    |
+| Java, Kotlin (Maven, Gradle)            | `emberline-sdk install java` (JDK 21 + Maven)                                                              | `./mvnw verify` or `mvn verify`; `./gradlew build`   |
+| .NET                                    | `emberline-sdk install dotnet`. WPF and Windows Forms compile, but only Windows runs them                  | `dotnet build`, then `dotnet test`                   |
+| Python                                  | Python 3; the packages go into the project's own `.venv`                                                   | compiles every file, then `pytest` or Django's tests |
 
-A missing toolchain fails the gate with the command that installs it, so an agent can fix it itself. There is no display or Android emulator in the runner: GUI apps run under Xvfb and APKs are built, not run.
+A missing toolchain fails the gate with the command that installs it, so an agent can fix it itself. Projects of other kinds, such as Terraform or Helm, need their own commands under `checks` in [`.emberline/worktree.yml`](CONFIGURATION.md#project-setup-emberlineworktreeyml). There is no display or Android emulator in the runner: GUI apps run under Xvfb and APKs are built, not run.
+
+**Nothing was checked.** When a task changed code and the project has nothing to check it with, it does not merge by itself. Its page says **Nothing was checked**: read the changes and merge it, or let the agent add checks. Changes to texts, styles, data and pictures merge as before. Turn this off for all projects under **Settings → Checks**, or for one in its settings.
 
 **Flashing a real board.** To let agents flash and monitor a USB serial board, enable [`compose.usb.yaml`](../compose.usb.yaml) in `.env` (it is commented out in `.env.example`): set `EMBERLINE_SERIAL_DEVICE` to the board's `/dev/ttyUSB*` or `/dev/ttyACM*` device and `EMBERLINE_SERIAL_GID` to the group that owns it on the host (`stat -c %g /dev/ttyACM0`), then run `make up` with the board plugged in. With the published images, uncomment the `devices` and `group_add` lines in `deploy/compose.yaml` instead. The device keeps its name inside the runner. This works on Linux hosts; Docker Desktop on macOS and Windows cannot pass USB devices through.

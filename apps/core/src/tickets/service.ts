@@ -2156,8 +2156,8 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     //     must write its worktree commands, then the build/lint/test gate, the secret and anti-slop
     //     guard, the cross-provider critic and open blocking review feedback (runs/gates.ts). A gate
     //     that asked the agent for a fix or handed the hold to a person ends this pass: the agent's
-    //     next stop runs the pipeline again (see HOLD_EVENTS). The secret guard and review feedback
-    //     only block the merge; the rest of the pass (and the queue) goes on.
+    //     next stop runs the pipeline again (see HOLD_EVENTS). The secret guard, review feedback and
+    //     code that nothing could check only block the merge; the rest of the pass (and the queue) goes on.
     const gatePass: GatePass = {
       db: this.db,
       run,
@@ -2172,7 +2172,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       completionReminder: (separator) => this.completionReminder(run, separator),
       dockerEnv: () => this.runs.dockerEnvFor(run),
     };
-    const blockedBy = new Set<'secret_guard' | 'review'>();
+    const blockedBy = new Set<'secret_guard' | 'review' | 'unchecked'>();
     for (const gate of [worktreeYmlGate, worktreeCommandsGate, buildGate, slopGate, criticGate]) {
       const outcome = await gate(gatePass);
       if (outcome.kind === 'halt') return;

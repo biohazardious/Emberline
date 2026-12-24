@@ -417,9 +417,11 @@ describe('GET /api/projects/:id/detect', () => {
     expect(parseWorktreeYml(suggestions.worktreeYml ?? '').ok).toBe(true);
     expect(detected.appType).toBe('api_service');
     expect(detected.choices).toMatchObject({ backend: 'fastapi', language: 'python', testing: 'pytest' });
-    expect(detected.commands.setup).toEqual(['pip install -r requirements.txt']);
-    expect(detected.commands.build).toBe('python3 -m compileall -q .');
-    expect(detected.commands.test).toBe('pytest');
+    expect(detected.commands.setup).toEqual([
+      'python3 -m venv .venv && .venv/bin/python -m pip install -q -r requirements.txt pytest',
+    ]);
+    expect(detected.commands.build).toContain('python3 -m compileall -q');
+    expect(detected.commands.test).toBe('.venv/bin/python -m pytest || [ $? -eq 5 ]');
   });
 
   it('file names in a detected command are shell-quoted: a crafted name never runs', async () => {

@@ -45,6 +45,8 @@ export const PROJECT_SETUP_093_BASELINE_WORDS = {
 export const PROJECT_SETUP_WORD_BUDGET_RATIO = 0.75;
 /** Test accounts, a section 0.9.3 did not have: its title, its button and one sentence. */
 const TEST_ACCOUNTS_WORDS = 15;
+/** The choice to wait for a person when nothing was checked, a later gate: its name, hint and options. */
+const UNCHECKED_GATE_WORDS = 18;
 
 const project: Project = {
   id: 'p1',
@@ -92,6 +94,7 @@ const gateSettings: ProjectSettingsResponse = {
   gates: { secretGuardGate: false, antiSlopGate: true },
   effective: {
     selfHealingBuildGate: true,
+    holdUncheckedWork: true,
     antiSlopGate: true,
     secretGuardGate: false,
     crossProviderCritic: false,
@@ -100,6 +103,7 @@ const gateSettings: ProjectSettingsResponse = {
   },
   global: {
     selfHealingBuildGate: true,
+    holdUncheckedWork: true,
     antiSlopGate: false,
     secretGuardGate: true,
     crossProviderCritic: false,
@@ -220,6 +224,7 @@ function installRoutes(overrides: Record<string, (body?: unknown) => unknown> = 
       'GET /api/workspaces/folders': () => ({ folders: [] }),
       'GET /api/factory/settings': () => ({
         selfHealingBuildGate: true,
+        holdUncheckedWork: true,
         antiSlopGate: true,
         secretGuardGate: true,
         crossProviderCritic: false,
@@ -257,7 +262,7 @@ describe('AC-6.5 Project settings and Wizard summary density budget (at most 75%
     const budget = Math.floor(
       PROJECT_SETUP_093_BASELINE_WORDS.projectSettingsPage * PROJECT_SETUP_WORD_BUDGET_RATIO,
     );
-    expect(words).toBeLessThanOrEqual(budget + TEST_ACCOUNTS_WORDS);
+    expect(words).toBeLessThanOrEqual(budget + TEST_ACCOUNTS_WORDS + UNCHECKED_GATE_WORDS);
   });
 
   it('keeps the wizard StepSummary default view at or below 75% of 0.9.3 words', async () => {

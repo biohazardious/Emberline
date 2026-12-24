@@ -23,6 +23,22 @@ export function ChecksSection({ form: { settings, save } }: { form: SettingsForm
           onChange={(selfHealingBuildGate) => void save({ selfHealingBuildGate })}
         />
         <SwitchRow
+          label={t('Wait when nothing was checked')}
+          summary={t(
+            'A task that changed code waits for you when the project has no build, lint or test for it.',
+          )}
+          details={
+            <>
+              {tx(
+                'Changes to texts, styles, data and pictures merge as before. To have code checked, name the commands under <code>checks</code> in <code>.emberline/worktree.yml</code>.',
+                { code: <code /> },
+              )}
+            </>
+          }
+          checked={settings.holdUncheckedWork}
+          onChange={(holdUncheckedWork) => void save({ holdUncheckedWork })}
+        />
+        <SwitchRow
           label={t('Look for unfinished code')}
           summary={t(
             'Finds placeholders, skipped tests and debug output in the changes and asks the agent once to clean up.',

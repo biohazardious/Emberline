@@ -110,6 +110,7 @@ describe('gate controls', () => {
     gates: { secretGuardGate: false, antiSlopGate: true },
     effective: {
       selfHealingBuildGate: true,
+      holdUncheckedWork: true,
       antiSlopGate: true,
       secretGuardGate: false,
       crossProviderCritic: false,
@@ -118,6 +119,7 @@ describe('gate controls', () => {
     },
     global: {
       selfHealingBuildGate: true,
+      holdUncheckedWork: true,
       antiSlopGate: false,
       secretGuardGate: true,
       crossProviderCritic: false,
@@ -137,7 +139,7 @@ describe('gate controls', () => {
     const secret = rows.find((r) => r.key === 'secretGuardGate')!;
     expect(secret.options.map((o) => o.label)).toEqual(['Default (on)', 'On', 'Off']);
     expect(rows.find((r) => r.key === 'antiSlopGate')!.options[0]!.label).toBe('Default (off)');
-    expect(rows).toHaveLength(6);
+    expect(rows).toHaveLength(7);
   });
 
   it('builds the PATCH body: inherit sends null', () => {

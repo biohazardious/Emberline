@@ -90,6 +90,7 @@ export type ProjectSource = z.infer<typeof ProjectSource>;
 export const ProjectGateOverrides = z
   .object({
     selfHealingBuildGate: z.boolean().optional(),
+    holdUncheckedWork: z.boolean().optional(),
     antiSlopGate: z.boolean().optional(),
     secretGuardGate: z.boolean().optional(),
     crossProviderCritic: z.boolean().optional(),
@@ -377,6 +378,7 @@ export type WorkspaceFoldersResponse = z.infer<typeof WorkspaceFoldersResponse>;
 /** The gates a project may override, in display order. */
 export const PROJECT_GATE_KEYS = [
   'selfHealingBuildGate',
+  'holdUncheckedWork',
   'antiSlopGate',
   'secretGuardGate',
   'crossProviderCritic',
@@ -389,6 +391,7 @@ export type ProjectGateKey = (typeof PROJECT_GATE_KEYS)[number];
 export const ProjectGateUpdates = z
   .object({
     selfHealingBuildGate: z.boolean().nullable().optional(),
+    holdUncheckedWork: z.boolean().nullable().optional(),
     antiSlopGate: z.boolean().nullable().optional(),
     secretGuardGate: z.boolean().nullable().optional(),
     crossProviderCritic: z.boolean().nullable().optional(),
@@ -409,6 +412,7 @@ export type UpdateProjectSettingsBody = z.input<typeof UpdateProjectSettingsBody
 
 const GateValues = z.object({
   selfHealingBuildGate: z.boolean(),
+  holdUncheckedWork: z.boolean(),
   antiSlopGate: z.boolean(),
   secretGuardGate: z.boolean(),
   crossProviderCritic: z.boolean(),
