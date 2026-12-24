@@ -7,6 +7,7 @@ import { runsOn } from '../../localModels';
 import { runPath } from '../../projectPaths';
 import { duration } from '../../runTurns';
 import { useNow } from '../../time';
+import { personaMeta } from '../PersonaBadge';
 import { CHECK_NAMES, CHECK_WORDS } from '../review/CheckSummary';
 import './run-facts.css';
 import { t } from '../../i18n';
@@ -47,6 +48,7 @@ export function RunFacts({
   const check = useQuery({ ...mergeCheckQuery(run), enabled: over && files.length > 0, retry: false });
   const checks = (check.data?.checks ?? []).filter((c) => c.state === 'passed' || c.state === 'failed');
   const worked = workedFor(timeline, now);
+  const persona = personaMeta(run.persona);
   return (
     <aside className="run-facts" aria-label={t('Facts about this run')}>
       {files.length > 0 && (
@@ -101,6 +103,8 @@ export function RunFacts({
       <section aria-labelledby="run-facts-run">
         <h2 id="run-facts-run">{t('Details')}</h2>
         <dl>
+          <dt>{t('Persona')}</dt>
+          <dd title={persona.hint}>{persona.label}</dd>
           <dt>{t('Agent')}</dt>
           <dd>{runsOn(run)}</dd>
           {worked > 0 && (

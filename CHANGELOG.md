@@ -4,6 +4,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- A task's details and the page of its run say which persona does the work, next to the agent and its model.
+
 ## [0.18.0] - 2026-12-24
 
 ### Before you update

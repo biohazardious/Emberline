@@ -1,4 +1,4 @@
-import type { BulkTicketResult, Project, Run, Ticket, TicketStatus } from '@emberline/protocol';
+import type { AgentPersona, BulkTicketResult, Project, Run, Ticket, TicketStatus } from '@emberline/protocol';
 import type { BoardSelectionState } from '../../hooks/useBoardSelection';
 import type { Unmergeable } from '../../reviewComments';
 import type { MergeConsent } from '../../runMerge';
@@ -67,6 +67,10 @@ export interface BoardCtx {
 export interface DrawerCtx {
   ticket: Ticket;
   allTickets: Ticket[];
+  /** The run that says how far the task is; absent before its first start. */
+  run: Run | undefined;
+  /** Who a new run is for. */
+  persona: AgentPersona;
   title: string;
   setTitle: (value: string) => void;
   body: string;
