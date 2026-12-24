@@ -842,6 +842,7 @@ export async function runCrossProviderCritic(params: {
       ticketTitle: params.ticketTitle,
       ticketBody: params.ticketBody,
       diff,
+      language: settings.language ?? 'en',
     });
     return local
       ? local(workspacePath, prompt)

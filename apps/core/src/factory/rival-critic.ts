@@ -1,12 +1,13 @@
 /** Cross-provider review: a different AI CLI reviews a run's diff, read-only, in the runner. */
 import path from 'node:path';
-import { type AgentId, type AgentModelId, CrossCriticIssue } from '@emberline/protocol';
+import { type AgentId, type AgentModelId, CrossCriticIssue, type Language } from '@emberline/protocol';
 import { resolveClaudeCliModelFlag } from '@emberline/adapter-claude';
 import { z } from 'zod';
 import { execCommand, lastWords, RUNNER_BIN, runnerSystemCommand, withInput } from '../command-exec.js';
 import type { Db } from '../db/index.js';
 import { askLocalModel, projectIsLocalOnly } from '../endpoints/local-only.js';
 import { execGitFile } from '../git-exec.js';
+import { languageName } from '../i18n.js';
 import { branchBase } from './slop-guard.js';
 
 /** Total diff text handed to the reviewer; it can read more files itself (read-only tools). */
@@ -52,9 +53,24 @@ export const RIVAL_REVIEW_JSON_SCHEMA = JSON.stringify({
 export interface ReviewerCommand {
   file: string;
   args: string[];
-  /** What it reads on its standard input: the prompt, unless its CLI takes that as an argument only. */
+  /** What it reads on its standard input: the prompt, unless that is among its arguments. */
   input?: string;
 }
+
+/** Antigravity cannot be started without its tools, so each use of one is refused. */
+const AGY_NO_TOOLS = JSON.stringify({
+  permissions: {
+    deny: [
+      'read_file(*)',
+      'write_file(*)',
+      'command(*)',
+      'unsandboxed(*)',
+      'mcp(*)',
+      'read_url(*)',
+      'execute_url(*)',
+    ],
+  },
+});
 
 /**
  * The non-interactive command of a CLI that answers with structured output under `schema`, read-only
@@ -68,6 +84,7 @@ export function structuredCommand(
   model: AgentModelId,
   schema: string,
   agyModel?: string,
+  noTools = false,
 ): ReviewerCommand | null {
   if (agent === 'claude') {
     const cliModel = resolveClaudeCliModelFlag(model);
@@ -94,8 +111,8 @@ export function structuredCommand(
         process.env.EMBERLINE_AGY_COMMAND?.trim() ||
         path.join(process.env.EMBERLINE_TOOLS_DIR ?? '/opt/ai-tools', 'bin', 'agy'),
       args: [
-        '-p',
-        prompt,
+        // Without -p it reads the prompt on its standard input. Tried only with every tool refused.
+        ...(noTools ? ['--settings', AGY_NO_TOOLS] : ['-p', prompt]),
         '--mode',
         'plan',
         '--output-format',
@@ -106,6 +123,7 @@ export function structuredCommand(
         '--print-timeout',
         `${Math.floor(REVIEW_TIMEOUT_MS / 1000) - 20}s`,
       ],
+      ...(noTools ? { input: prompt } : {}),
     };
   }
   return null;
@@ -149,11 +167,15 @@ export function buildRivalPrompt(params: {
   ticketTitle?: string | null;
   ticketBody?: string | null;
   diff: string;
+  language: Language;
 }): string {
   return [
     `You are a strict senior code reviewer. Another AI coding agent (${params.authorAgent}) made the changes below in this repository.`,
     'Review them for correctness bugs, security problems, missing error handling, missing or weak tests, and changes that do not fit the task.',
     'Do NOT modify any files or run commands; you may read files in the repository for context.',
+    params.language === 'en'
+      ? ''
+      : `Write the summary, descriptions and recommendations in ${languageName(params.language)}: a person reads them.`,
     'Return PASS only if nothing blocks merging. List every problem as an issue (severity critical|warning|nit, file as path:line when known) with a concrete fix recommendation. Score 0-100 for overall quality.',
     '',
     `Task: ${params.ticketTitle ?? '(no ticket)'}`,

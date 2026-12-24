@@ -36,7 +36,8 @@
 .ui-select-list {
   /* useMenuPlace.ts places it. */
   position: fixed;
-  inset: auto;
+  /* Never wider than the screen, not even before it is placed: a phone would widen the whole page. */
+  inset: 0 auto auto 0;
   z-index: 40;
   overflow-y: auto;
   overscroll-behavior: contain;

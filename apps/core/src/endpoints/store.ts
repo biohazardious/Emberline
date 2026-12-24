@@ -195,12 +195,33 @@ export function localModelsFor(db: Db, agent: AgentId): { id: string; label: str
       .filter((m) => agentCanUse(agent, row.apis, m))
       .map((m) => ({
         id: localModelId(row.id, m.name),
-        label: `${m.name} on ${row.name}`,
+        label: `${m.name} (${row.name})`,
         description: 'Runs on your own server.',
       }))
       // An id is passed to CLIs as one safe word; a name that is not one cannot be used.
       .filter((m) => MODEL_ID_RE.test(m.id)),
   );
+}
+
+/**
+ * The models that can answer a question without tools: every one on a server that OpenCode can talk to,
+ * also one that was never asked to call a tool. Those that can come first.
+ */
+export function answeringModels(db: Db): { id: string; label: string }[] {
+  const all = endpointRows(db)
+    .filter((row) => row.apis.includes('chat'))
+    .flatMap((row) =>
+      row.models.map((m) => ({
+        id: localModelId(row.id, m.name),
+        label: `${m.name} (${row.name})`,
+        tools: agentCanUse('opencode', row.apis, m),
+      })),
+    )
+    .filter((m) => MODEL_ID_RE.test(m.id));
+  return [...all.filter((m) => m.tools), ...all.filter((m) => !m.tools)].map(({ id, label }) => ({
+    id,
+    label,
+  }));
 }
 
 /** What a CLI needs to work with the local model a run names; undefined when it no longer can. */
@@ -220,4 +241,12 @@ export function localRoute(
   return endpoint && model && agentCanUse(agent as AgentId, endpoint.apis, model)
     ? { endpoint, model }
     : undefined;
+}
+
+/** The same for a question without tools; undefined when the model or its server is gone. */
+export function answeringRoute(db: Db, modelId: string | null | undefined): LocalRoute | undefined {
+  const parsed = parseLocalModel(modelId);
+  const endpoint = parsed && endpointRow(db, parsed.endpointId);
+  const model = endpoint?.models.find((m) => m.name === parsed?.model);
+  return endpoint?.apis.includes('chat') && model ? { endpoint, model } : undefined;
 }

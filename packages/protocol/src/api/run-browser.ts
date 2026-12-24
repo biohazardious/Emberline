@@ -1,10 +1,18 @@
 /** API contracts: what a run does in the browser (`GET /api/runs/:id/browser`). */
 import { z } from 'zod';
 import { BrowserAgentAction } from './factory-settings.js';
+import type { Language } from '../i18n/translate.js';
 import { withoutProjectSummary } from './project-summary.js';
 
 /** The first line of the task that checks an app in the browser. */
 export const BROWSER_CHECK_TITLE = 'Check the app in the browser';
+/** The same in the person's language: a task's title is theirs to read. */
+const BROWSER_CHECK_TITLES: Readonly<Record<Language, string>> = {
+  en: BROWSER_CHECK_TITLE,
+  tr: 'Uygulamayı tarayıcıda dene',
+};
+export const browserCheckTitle = (language: Language): string => BROWSER_CHECK_TITLES[language];
+
 /** How that task began before 0.15.0. */
 const OLD_BROWSER_CHECK = '[Live Browser QA Verification]';
 
@@ -22,12 +30,20 @@ export const BROWSER_CHECK_BODY = `Use the app the way a person would and report
 If you have no browser tools, don't guess from the code: report \`not_tested\`, or say so in your answer.`;
 
 /** That task as a person writes one: its title on the first line. */
-export const qaRequestPrompt = (): string => `${BROWSER_CHECK_TITLE}\n\n${BROWSER_CHECK_BODY}`;
+export const qaRequestPrompt = (language: Language = 'en'): string =>
+  `${browserCheckTitle(language)}\n\n${BROWSER_CHECK_BODY}`;
+
+/** In another language the title counts only as the whole first line: people write such words in any task. */
+function startsAsCheck(text: string): boolean {
+  const [line = ''] = text.trimStart().split('\n', 1);
+  const title = line.replace(/^[A-Z][A-Z0-9]*-\d+:? /, '').trim();
+  return Object.values(BROWSER_CHECK_TITLES).includes(title);
+}
 
 /** Whether a run's task is a check of the app in the browser. */
 export const isBrowserCheck = (run: { title: string | null; prompt: string }): boolean =>
   [run.title ?? '', withoutProjectSummary(run.prompt)].some(
-    (text) => text.includes(OLD_BROWSER_CHECK) || text.includes(BROWSER_CHECK_TITLE),
+    (text) => text.includes(OLD_BROWSER_CHECK) || text.includes(BROWSER_CHECK_TITLE) || startsAsCheck(text),
   );
 
 /**

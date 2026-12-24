@@ -11,7 +11,7 @@ import {
   type UpdateAssistantSettingsBody,
 } from '@emberline/protocol';
 import { type Db, getSetting, setSetting } from '../db/index.js';
-import { firstLocalRoute } from '../endpoints/local-only.js';
+import { answeringModels } from '../endpoints/store.js';
 import { badRequest } from '../errors.js';
 import { getFactorySettings } from '../factory/settings.js';
 
@@ -28,24 +28,28 @@ export function readAssistantSettings(db: Db): AssistantSettings {
     enabled: stored?.enabled ?? true,
     fallbacks: stored?.fallbacks ?? (stored?.fallback ? [stored.fallback] : []),
   });
-  return parsed.success ? eachOnce(parsed.data) : AssistantSettings.parse({});
+  return parsed.success ? tidy(parsed.data) : AssistantSettings.parse({});
 }
 
+/** A local model always answers through OpenCode, whichever agent it was picked under. */
+const own = (r: AssistantRoute): AssistantRoute => (isLocalModel(r.model) ? { ...r, agent: 'opencode' } : r);
+
 /** Nobody is asked twice: a fallback that is asked before already is left out. */
-function eachOnce(settings: AssistantSettings): AssistantSettings {
-  const asked = settings.route ? [settings.route] : [];
-  const fallbacks = settings.fallbacks.filter((f) => {
+function tidy(settings: AssistantSettings): AssistantSettings {
+  const route = settings.route && own(settings.route);
+  const asked = route ? [route] : [];
+  const fallbacks = settings.fallbacks.map(own).filter((f) => {
     const repeated = asked.some((r) => r.agent === f.agent && r.model === f.model);
     asked.push(f);
     return !repeated;
   });
-  return { ...settings, fallbacks };
+  return { ...settings, route, fallbacks };
 }
 
 /** The agents that can answer now, the suggested one first. */
 export function assistantAgents(db: Db, installed: Installed): AgentId[] {
   const ready = new Set<AgentId>(readyAgents(getFactorySettings(db), installed).map((r) => r.agent));
-  const local = firstLocalRoute(db, ['opencode']) !== null;
+  const local = answeringModels(db).length > 0;
   return ASSISTANT_AGENTS.filter((agent) => (agent === 'opencode' ? local : ready.has(agent)));
 }
 
@@ -55,7 +59,7 @@ export function firstRoute(db: Db, installed: Installed): AssistantRoute | null 
   if (route) return route;
   const [agent] = assistantAgents(db, installed);
   if (!agent) return null;
-  if (agent === 'opencode') return { agent, model: firstLocalRoute(db, ['opencode'])!.model };
+  if (agent === 'opencode') return { agent, model: answeringModels(db)[0]!.id };
   return { agent, model: agent === 'claude' ? 'haiku' : 'auto' };
 }
 
@@ -67,9 +71,9 @@ function assertRoute({ agent, model }: AssistantRoute): void {
 }
 
 export function updateAssistantSettings(db: Db, patch: UpdateAssistantSettingsBody): AssistantSettings {
-  if (patch.route) assertRoute(patch.route);
-  patch.fallbacks?.forEach(assertRoute);
-  const next = eachOnce({ ...readAssistantSettings(db), ...patch });
+  if (patch.route) assertRoute(own(patch.route));
+  patch.fallbacks?.map(own).forEach(assertRoute);
+  const next = tidy({ ...readAssistantSettings(db), ...patch });
   setSetting(db, SETTINGS_KEY, next);
   return next;
 }
@@ -108,6 +112,7 @@ export function assistantView(db: Db, installed: Installed, latest: AssistantVie
     route: firstRoute(db, installed),
     latest,
     ready: assistantAgents(db, installed),
+    localModels: answeringModels(db),
     today: { messages, tokens, estimated },
   };
 }

@@ -8,7 +8,7 @@ import { execCommand, lastWords } from '../command-exec.js';
 import type { Db } from '../db/index.js';
 import { projectSettings } from '../db/schema.js';
 import { conflict } from '../errors.js';
-import { type LocalRoute, localModelsFor, localRoute } from './store.js';
+import { answeringRoute, type LocalRoute, localModelsFor, localRoute } from './store.js';
 
 /** In the order Emberline recommends them for a local model. */
 const LOCAL_AGENTS = Object.keys(LOCAL_AGENT_API) as AgentId[];
@@ -113,13 +113,14 @@ export async function askLocalModel(
     cwd: string;
     timeoutMs: number;
     preferred?: string | null;
-    /** It may not even read files. */
+    /** It may not even read files. Then any model will do, but only the one that was asked for. */
     noTools?: boolean;
   },
 ): Promise<LocalAnswer> {
-  const route =
-    localRoute(db, 'opencode', question.preferred) ??
-    localRoute(db, 'opencode', firstLocalRoute(db, ['opencode'])?.model);
+  const route = question.noTools
+    ? answeringRoute(db, question.preferred)
+    : (localRoute(db, 'opencode', question.preferred) ??
+      localRoute(db, 'opencode', firstLocalRoute(db, ['opencode'])?.model));
   if (!route) return { ok: false, reason: 'no local model is ready for it' };
   const spec = openCodeQuestion(
     adapterEndpoint(route),

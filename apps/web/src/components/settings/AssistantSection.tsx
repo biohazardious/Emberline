@@ -3,6 +3,8 @@ import {
   ASSISTANT_FALLBACKS_MAX,
   type AssistantRoute,
   type AssistantView,
+  isLocalModel,
+  localModelName,
   offeredModels,
   type UpdateAssistantSettingsBody,
 } from '@emberline/protocol';
@@ -18,15 +20,32 @@ import { NumberRow, SettingsGroup, SwitchRow } from './fields';
 import { t } from '../../i18n';
 
 /** The model an agent answers with until another is chosen: small ones answer fast. */
-const firstModel = (agent: AgentId): string =>
-  agent === 'claude' ? 'haiku' : agent === 'opencode' ? (offeredModels(agent)[0]?.id ?? 'auto') : 'auto';
+const firstModel = (agent: AgentId, local: LocalModels): string =>
+  agent === 'claude' ? 'haiku' : agent === 'opencode' ? (local[0]?.id ?? 'auto') : 'auto';
+
+/** The models to choose from. Those on the person's own servers stand under Local model only. */
+function modelsOf(
+  agent: AgentId,
+  local: LocalModels,
+  keep?: string,
+): { id: string; label: string; rank: number }[] {
+  if (agent !== 'opencode') return offeredModels(agent, keep).filter((m) => !isLocalModel(m.id));
+  const gone = keep && !local.some((m) => m.id === keep) ? [{ id: keep, label: localModelName(keep) }] : [];
+  return [...local, ...gone].map((m) => ({ ...m, rank: 3 }));
+}
+
+type LocalModels = AssistantView['localModels'];
 
 const same = (a: AssistantRoute, b: AssistantRoute): boolean => a.agent === b.agent && a.model === b.model;
 
 /** The agent with the model it starts on, or its next one where that is asked already. Null: all are. */
-function newRoute(agent: AgentId, asked: readonly AssistantRoute[]): AssistantRoute | null {
-  const first = firstModel(agent);
-  const offered = offeredModels(agent);
+function newRoute(
+  agent: AgentId,
+  asked: readonly AssistantRoute[],
+  local: LocalModels,
+): AssistantRoute | null {
+  const first = firstModel(agent, local);
+  const offered = modelsOf(agent, local);
   // The next one is a model of about the same size.
   const size = offered.find((m) => m.id === first)?.rank ?? 3;
   const near = offered.toSorted((a, b) => Math.abs(a.rank - size) - Math.abs(b.rank - size));
@@ -38,19 +57,21 @@ function newRoute(agent: AgentId, asked: readonly AssistantRoute[]): AssistantRo
 function RouteFields({
   value,
   ready,
+  local,
   none,
   asked = [],
   onChange,
 }: {
   value: AssistantRoute | null;
   ready: readonly AgentId[];
+  local: LocalModels;
   /** The choice of nobody, where that is allowed. */
   none?: string;
   /** All that are asked: nobody is offered twice. */
   asked?: readonly AssistantRoute[];
   onChange: (route: AssistantRoute | null) => void;
 }) {
-  const free = ready.filter((agent) => agent === value?.agent || newRoute(agent, asked));
+  const free = ready.filter((agent) => agent === value?.agent || newRoute(agent, asked, local));
   const agents = value && !free.includes(value.agent) ? [...free, value.agent] : free;
   const taken = (model: string) =>
     value !== null && model !== value.model && asked.some((r) => same(r, { ...value, model }));
@@ -62,7 +83,7 @@ function RouteFields({
         value={value?.agent ?? ''}
         onChange={(chosen) => {
           const agent = agents.find((a) => a === chosen);
-          onChange(agent ? newRoute(agent, asked) : null);
+          onChange(agent ? newRoute(agent, asked, local) : null);
         }}
       >
         {none ? (
@@ -90,7 +111,7 @@ function RouteFields({
           {value.agent !== 'claude' && value.agent !== 'opencode' && !taken('auto') && (
             <option value="auto">{t('Automatic')}</option>
           )}
-          {offeredModels(value.agent, value.model)
+          {modelsOf(value.agent, local, value.model)
             .filter((m) => !taken(m.id))
             .map((m) => (
               <option key={m.id} value={m.id}>
@@ -132,7 +153,8 @@ export function AssistantSection() {
 
   const { today } = view;
   const asked = [view.route, ...view.fallbacks].filter((r) => r !== null);
-  const more = view.fallbacks.length === 0 || view.ready.some((agent) => newRoute(agent, asked));
+  const more =
+    view.fallbacks.length === 0 || view.ready.some((agent) => newRoute(agent, asked, view.localModels));
   return (
     <>
       <SettingsGroup title={t('Assistant')}>
@@ -151,6 +173,7 @@ export function AssistantSection() {
                 <RouteFields
                   value={view.route}
                   ready={view.ready}
+                  local={view.localModels}
                   onChange={(route) => route && void save({ route })}
                 />
               }
@@ -168,6 +191,7 @@ export function AssistantSection() {
                         key={i}
                         value={fallback}
                         ready={view.ready}
+                        local={view.localModels}
                         none={fallback ? t('Remove') : i === 0 ? t('Nobody') : t('Add another')}
                         asked={asked}
                         onChange={(route) =>

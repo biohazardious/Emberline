@@ -38,9 +38,11 @@ const view = (patch: Partial<AssistantView> = {}): AssistantView => ({
   dailyTokenLimit: 300_000,
   startWithoutAsking: false,
   ready: ['claude', 'antigravity'],
+  localModels: [],
   today: { messages: 1, tokens: 2_600, estimated: false },
   ...patch,
 });
+const local = { rank: 3, tier: 'medium', description: '', source: 'local' };
 const message = (patch: Partial<AssistantMessage> = {}): AssistantMessage => ({
   id: 2,
   projectId: 'p1',
@@ -299,6 +301,24 @@ describe('its settings', () => {
     const [, , patch] = sent()[0]! as [string, string, { fallbacks: { agent: string; model: string }[] }];
     expect(patch.fallbacks[0]).toEqual({ agent: 'codex', model: 'auto' });
     expect(patch.fallbacks[1]).toEqual({ agent: 'claude', model: 'sonnet' });
+  });
+
+  it("offer the models of the person's own server under Local model only, all of them", async () => {
+    const id = 'local/desk/qwen';
+    setModelCatalog({ claude: [{ ...local, id, label: 'qwen (Desk)' }] } as never);
+    onTestFinished(() => setModelCatalog(null));
+    const localModels = [
+      { id, label: 'qwen (Desk)' },
+      { id: 'local/desk/untested', label: 'untested (Desk)' },
+    ];
+    const fallbacks = [{ agent: 'opencode' as const, model: id }];
+    answer({ 'GET /api/assistant': view({ ready: ['claude', 'opencode'], localModels, fallbacks }) });
+    await renderDom(createElement(AssistantSection));
+    await waitFor(() => expect(document.querySelectorAll('.settings-pair button')[3]).toBeTruthy());
+    const [, cloud, , own] = document.querySelectorAll<HTMLButtonElement>('.settings-pair button');
+    expect((await choices(cloud!)).map((x) => x.value)).not.toContain(id);
+    await click(cloud!);
+    expect((await choices(own!)).map((x) => x.value)).toEqual(localModels.map((m) => m.id));
   });
 
   it('offer no choice twice', async () => {

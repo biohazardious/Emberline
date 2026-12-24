@@ -27,7 +27,14 @@ import {
 import { addUsage, readAssistantSettings } from './assistant/settings.js';
 import { setSetting } from './db/index.js';
 import { writeProjectSettings } from './db/project-settings.js';
-import { assistantMessages, projects, runs, ticketDependencies, tickets } from './db/schema.js';
+import {
+  modelEndpoints,
+  assistantMessages,
+  projects,
+  runs,
+  ticketDependencies,
+  tickets,
+} from './db/schema.js';
 import { updateFactorySettings } from './factory/settings.js';
 import { type AgentHarness, startAgentHarness } from './test-agent-harness.js';
 
@@ -491,11 +498,69 @@ describe('the chat', () => {
     const args = asked().split('\n');
     expect(args[args.indexOf('--model') + 1]).toBe('gemini-4-neon-low');
     expect(args).not.toContain('--effort');
+    expect(args).not.toContain('-p');
+    expect(asked().split('-- input\n')[1]).toContain('Person: Hello');
     const { permissions } = JSON.parse(args[args.indexOf('--settings') + 1]!);
     expect(permissions.deny).toEqual(
       expect.arrayContaining(['read_file(*)', 'write_file(*)', 'command(*)', 'mcp(*)', 'read_url(*)']),
     );
     expect((await settings({})).today.tokens).toBe(1_500);
+  });
+
+  it('offers every local model, also one that never called a tool, and asks it through OpenCode', async () => {
+    const model = { contextTokens: 64_000, contextLoaded: true };
+    const now = new Date();
+    h.t.db
+      .insert(modelEndpoints)
+      .values({
+        id: 'desk',
+        name: 'Desk',
+        kind: 'llamacpp',
+        baseUrl: 'http://127.0.0.1:9',
+        apiKey: null,
+        apis: ['chat', 'messages'],
+        models: [
+          { ...model, name: 'untested', toolApis: null },
+          { ...model, name: 'coder', toolApis: ['chat', 'messages'] },
+        ],
+        maxParallel: 1,
+        lastCheck: null,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .run();
+    const opencode = path.join(h.t.dir, 'emberline-opencode.mjs');
+    writeFileSync(
+      opencode,
+      `#!/bin/sh\nprintf '%s ' "$@" > "${h.t.dir}/local"\necho '{"reply":"From home.","tasks":[]}'\n`,
+      { mode: 0o755 },
+    );
+    vi.stubEnv('PATH', `${h.t.dir}:${process.env.PATH}`);
+    // Picked under Claude, as the page allowed at first.
+    const saved = await settings({
+      route: { agent: 'claude', model: 'local/desk/coder' },
+      fallbacks: [{ agent: 'opencode', model: 'local/desk/untested' }],
+    });
+    expect(saved.route).toEqual({ agent: 'opencode', model: 'local/desk/coder' });
+    expect(saved.localModels.map((m) => m.label)).toEqual(['coder (Desk)', 'untested (Desk)']);
+    await settings({ route: { agent: 'opencode', model: 'local/desk/untested' } });
+    expect(await say('Hello')).toMatchObject({ text: 'From home.', by: 'untested' });
+    expect(readFileSync(path.join(h.t.dir, 'local'), 'utf8')).toContain('untested');
+  });
+
+  it("names a check in the person's language, and still knows it as one", async () => {
+    await enable();
+    updateFactorySettings(h.t.db, { language: 'tr' });
+    answers({ reply: 'Olur.', tasks: [task({ kind: 'browser_check', persona: 'qa' })] });
+    const { id } = await say('Uygulamayı dene');
+    await h.api('POST', `/api/assistant/messages/${id}/start`, {});
+    const [check] = board();
+    expect(check!.title).toBe('Uygulamayı tarayıcıda dene');
+    const [run] = h.t.db.select().from(runs).all();
+    expect(isBrowserCheck({ title: run!.title, prompt: '' })).toBe(true);
+    expect(isBrowserCheck({ title: null, prompt: run!.prompt })).toBe(true);
+    const asked = 'Tema ekle\n\nSonra uygulamayı aç. Uygulamayı tarayıcıda dene';
+    expect(isBrowserCheck({ title: null, prompt: asked })).toBe(false);
   });
 
   it('stops at the token limit of the day', async () => {

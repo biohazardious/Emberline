@@ -9,7 +9,7 @@ People choose the language under **Settings → General** or on the sign-in page
 - The whole interface, and the messages core sends to it: errors, holds, notices and statuses.
 - Notifications.
 
-What agents read stays in English: prompts, the project files Emberline writes, commit messages and the notes in tickets. Logs, the command line and the output of agents and tools stay as they are as well.
+Agents are told to write what a person reads (answers, questions, summaries, findings, task titles) in the language chosen in Settings; code, comments, commit messages and documentation keep the project's own. What agents read stays in English: prompts, the project files Emberline writes, commit messages and the notes in tickets. Logs, the command line and the output of tools stay as they are as well.
 
 ## The two catalogs of a language
 

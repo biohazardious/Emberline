@@ -56,6 +56,8 @@ export const AssistantView = AssistantSettings.extend({
   latest: z.object({ projectId: z.string().nullable(), id: z.number().int() }).nullable(),
   /** The agents that could answer now: installed and signed in, or with a model on the person's own server. */
   ready: z.array(AgentId),
+  /** The models on the person's own servers. It uses no tools, so also those that agents cannot work with. */
+  localModels: z.array(z.object({ id: z.string(), label: z.string() })),
   /** What the assistant used since midnight, on the server's clock. */
   today: z.object({
     messages: z.number().int(),
