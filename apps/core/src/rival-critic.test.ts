@@ -18,6 +18,7 @@ import {
   runCrossProviderCritic,
   selectRivalCriticAgent,
 } from './factory/slop-guard.js';
+import { inOwnFolder } from './factory/own-folder.js';
 import { withReviewDiff } from './factory/rival-critic.js';
 import { rmTemp } from './test-rm.js';
 
@@ -246,6 +247,71 @@ describe('a diff that is too long for the prompt', () => {
       expect(readdirSync(elsewhere)).toEqual([]);
       expect(diff).toContain('Read these files in the repository too, before you judge:\n- big.txt\n');
     });
+  });
+});
+
+describe('the folder Antigravity reviews in', () => {
+  it('holds plain copies of the changed files, without links and settings, and goes again', async () => {
+    writeFileSync(path.join(dir, 'secret.txt'), 'SECRET');
+    mkdirSync(path.join(dir, 'outside'));
+    writeFileSync(path.join(dir, 'outside', 'inner.txt'), 'SECRET');
+    symlinkSync(path.join(dir, 'secret.txt'), path.join(repo, 'link.txt'));
+    symlinkSync(path.join(dir, 'outside'), path.join(repo, 'linked'));
+    for (const file of [
+      '.agents/hooks.json',
+      'src/.gemini/settings.json',
+      'src/AGENTS.md',
+      'src/ağaç 1.js',
+    ]) {
+      mkdirSync(path.join(repo, path.dirname(file)), { recursive: true });
+      writeFileSync(path.join(repo, file), '{}\n');
+    }
+    writeFileSync(path.join(repo, 'big.txt'), 'long line\n'.repeat(9_000));
+    execFileSync('git', ['-C', repo, 'add', '-A']);
+    const file = path.join(dir, 'agy');
+    writeFileSync(
+      file,
+      `#!/bin/sh\npwd > "${dir}/cwd"\nfind . ! -type d | sort > "${dir}/found"\ncat > "${dir}/input"\necho '{"structured_output":{"verdict":"PASS","score":90,"summary":"Fine.","issues":[]}}'\n`,
+      { mode: 0o755 },
+    );
+    process.env.EMBERLINE_AGY_COMMAND = file;
+    const res = await runCrossProviderCritic({
+      run: run('claude'),
+      workspacePath: repo,
+      settings,
+      local: null,
+    });
+    expect(res.reviewSource).toBe('rival');
+    const found = readFileSync(path.join(dir, 'found'), 'utf8').trim().split('\n');
+    const [diff] = found.filter((f) => f.startsWith('./.'));
+    expect(diff).toMatch(/^\.\/\.emberline\/review-[\w-]+\.diff$/);
+    expect(found.filter((f) => f !== diff).sort()).toEqual(
+      ['./big.txt', './math.js', './new-file.js', './src/ağaç 1.js'].sort(),
+    );
+    expect(readFileSync(path.join(dir, 'input'), 'utf8')).toContain(
+      `The whole diff is in ${diff!.slice(2)}:`,
+    );
+    const cwd = readFileSync(path.join(dir, 'cwd'), 'utf8').trim();
+    expect(cwd).toMatch(/\/emberline-[\w-]+$/);
+    expect(existsSync(cwd)).toBe(false);
+  });
+
+  it('copies nothing through a name that leads out, and goes when the work in it fails', async () => {
+    writeFileSync(path.join(dir, 'secret.txt'), 'SECRET');
+    symlinkSync(dir, path.join(repo, 'up'));
+    let folder = '';
+    const work = inOwnFolder(
+      repo,
+      { files: ['../secret.txt', 'up/secret.txt', path.join(dir, 'secret.txt'), 'math.js'] },
+      async (at) => {
+        folder = at;
+        expect(readdirSync(at)).toEqual(['math.js']);
+        throw new Error('stopped');
+      },
+    );
+    await expect(work).rejects.toThrow('stopped');
+    expect(folder).not.toBe('');
+    expect(existsSync(folder)).toBe(false);
   });
 });
 

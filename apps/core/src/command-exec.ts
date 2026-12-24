@@ -108,6 +108,7 @@ export function systemCommand(request: UntargetedRequest): ExecRequest {
  *
  * runner ({@link runnerSystemCommand}, or a workspace command with `target: 'runner'`):
  * - factory/rival-critic.ts: `head` of untracked files (read as the agents see them) and the reviewer's CLI
+ * - factory/own-folder.ts: the reviewer's own folder (the image's node, `rm`)
  * - factory/demo.ts: the build gate's workspace commands and the headless Chromium screenshot of a preview
  * - runs/preview-framing.ts: curl to a preview (a command preview listens on the runner's localhost)
  * - runs/suggest.ts: the answer suggestion (agent CLI)

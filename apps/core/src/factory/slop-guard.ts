@@ -836,7 +836,7 @@ export async function runCrossProviderCritic(params: {
   // itself, CLI missing or not logged in, timeout) only the deterministic audit counts, and the
   // summary says so.
   const review = () =>
-    withReviewDiff(workspacePath, async (diff) => {
+    withReviewDiff(workspacePath, async (diff, copies) => {
       const prompt = buildRivalPrompt({
         authorAgent,
         ticketTitle: params.ticketTitle,
@@ -846,7 +846,7 @@ export async function runCrossProviderCritic(params: {
       });
       return local
         ? local(workspacePath, prompt)
-        : runRivalReview({ reviewer: reviewerAgent, model: reviewerModel, workspacePath, prompt });
+        : runRivalReview({ reviewer: reviewerAgent, model: reviewerModel, workspacePath, prompt, copies });
     });
   const rival =
     !local && reviewerAgent === authorAgent
