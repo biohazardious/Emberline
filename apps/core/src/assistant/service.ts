@@ -316,14 +316,18 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         continue;
       }
       const scope = assistantScope(db, row.projectId, cloud);
-      const said = await this.askRoute(route, this.promptFor(row, scope, cloud));
-      if (!said.ok) {
-        failures.push(said.reason);
-        continue;
-      }
-      const answer = readAssistantAnswer(said.output, scope);
+      const prompt = this.promptFor(row, scope, cloud);
+      const ask = async () => {
+        const said = await this.askRoute(route, prompt);
+        const answer = said.ok ? readAssistantAnswer(said.output, scope) : null;
+        return { said, answer, wrongForm: said.ok ? !answer : said.wrongForm };
+      };
+      let { said, answer, wrongForm } = await ask();
+      // A model that missed the form once often finds it the second time.
+      if (wrongForm && !(cloud && limit !== null && usageToday(db).tokens >= limit))
+        ({ said, answer, wrongForm } = await ask());
       if (!answer) {
-        failures.push(`${name} did not answer in the form asked for`);
+        failures.push(said.ok ? `${name} did not answer in the form asked for` : said.reason);
         continue;
       }
       const localOnly =
@@ -355,7 +359,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   private async askRoute(
     route: Route,
     prompt: string,
-  ): Promise<{ ok: true; output: unknown } | { ok: false; reason: string }> {
+  ): Promise<{ ok: true; output: unknown } | { ok: false; reason: string; wrongForm?: boolean }> {
     const { db } = this.deps;
     const cwd = path.join(this.deps.workspacesDir, FOLDER);
     if (!existsSync(cwd)) mkdirSync(cwd, { recursive: true });
@@ -394,7 +398,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     // It cannot be started without its tools, so each use of one is refused.
     if (route.agent === 'antigravity') command?.args.push('--settings', AGY_NO_TOOLS);
     const env = getProviderEnvFromSettings(db, route.agent, route.credential);
-    const said = command
+    const said: Awaited<ReturnType<typeof askInWords>> = command
       ? await runStructuredCommand(route.agent, command, cwd, ANSWER_TIMEOUT_MS, env)
       : await askInWords(route.agent, name, {
           prompt,
@@ -404,11 +408,11 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
           env,
           timeoutMs: ANSWER_TIMEOUT_MS,
         });
-    if (said.ok || said.tokens)
+    if (said.ok || said.tokens || said.wrongForm)
       addUsage(db, {
         tokens:
           said.tokens ?? estimate(prompt, ANSWER_SCHEMA, said.ok ? JSON.stringify(said.output ?? '') : ''),
-        estimated: said.tokens === null,
+        estimated: !said.tokens,
       });
     return said;
   }

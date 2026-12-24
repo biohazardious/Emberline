@@ -28,7 +28,18 @@ export function readAssistantSettings(db: Db): AssistantSettings {
     enabled: stored?.enabled ?? true,
     fallbacks: stored?.fallbacks ?? (stored?.fallback ? [stored.fallback] : []),
   });
-  return parsed.success ? parsed.data : AssistantSettings.parse({});
+  return parsed.success ? eachOnce(parsed.data) : AssistantSettings.parse({});
+}
+
+/** Nobody is asked twice: a fallback that is asked before already is left out. */
+function eachOnce(settings: AssistantSettings): AssistantSettings {
+  const asked = settings.route ? [settings.route] : [];
+  const fallbacks = settings.fallbacks.filter((f) => {
+    const repeated = asked.some((r) => r.agent === f.agent && r.model === f.model);
+    asked.push(f);
+    return !repeated;
+  });
+  return { ...settings, fallbacks };
 }
 
 /** The agents that can answer now, the suggested one first. */
@@ -58,7 +69,7 @@ function assertRoute({ agent, model }: AssistantRoute): void {
 export function updateAssistantSettings(db: Db, patch: UpdateAssistantSettingsBody): AssistantSettings {
   if (patch.route) assertRoute(patch.route);
   patch.fallbacks?.forEach(assertRoute);
-  const next = { ...readAssistantSettings(db), ...patch };
+  const next = eachOnce({ ...readAssistantSettings(db), ...patch });
   setSetting(db, SETTINGS_KEY, next);
   return next;
 }

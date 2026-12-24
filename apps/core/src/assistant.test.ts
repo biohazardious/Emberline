@@ -17,7 +17,13 @@ import {
   buildAssistantPrompt,
   readAssistantAnswer,
 } from './assistant/prompt.js';
-import { readCodexEvents, wordsCommand } from './assistant/agents.js';
+import {
+  askInWords,
+  readAiderUsage,
+  readCodexEvents,
+  readCopilotUsage,
+  wordsCommand,
+} from './assistant/agents.js';
 import { addUsage, readAssistantSettings } from './assistant/settings.js';
 import { setSetting } from './db/index.js';
 import { writeProjectSettings } from './db/project-settings.js';
@@ -138,7 +144,8 @@ describe('the chat', () => {
     h = await startAgentHarness();
     writeFileSync(
       cli,
-      `#!/bin/sh\npwd > "${h.t.dir}/asked"\nprintf '%s\\n' "$@" >> "${h.t.dir}/asked"\ncat "${h.t.dir}/answer.json"\n`,
+      `#!/bin/sh\npwd > "${h.t.dir}/asked"\nprintf '%s\\n' "$@" >> "${h.t.dir}/asked"\n` +
+        `echo "-- input" >> "${h.t.dir}/asked"\ncat >> "${h.t.dir}/asked"\nenv >> "${h.t.dir}/env"\ncat "${h.t.dir}/answer.json"\n`,
       { mode: 0o755 },
     );
     vi.stubEnv('EMBERLINE_CLAUDE_COMMAND', cli);
@@ -216,7 +223,79 @@ describe('the chat', () => {
     expect((await settings({ route: { agent, model: 'auto' } })).ready).toContain(agent);
     expect(await say('Hello')).toMatchObject({ state: 'answered', text: 'Here.' });
     expect(asked().split('\n')[0]).toMatch(/\.emberline-assistant$/);
-    expect(asked()).toContain('It must match this JSON schema');
+    const [args, input] = asked().split('-- input\n');
+    expect(input).toContain('It must match this JSON schema');
+    expect(args).not.toContain('It must match this JSON schema');
+    expect(readFileSync(path.join(h.t.dir, 'env'), 'utf8')).not.toContain('EMBERLINE_INPUT');
+  });
+
+  it('asks once more when the form is wrong, then the next one, and counts each answer', async () => {
+    const tried = path.join(h.t.dir, 'tried');
+    const cli = (haiku: string) =>
+      writeFileSync(
+        process.env.EMBERLINE_CLAUDE_COMMAND!,
+        `#!/bin/sh\ncase "$*" in *"--model haiku"*) echo haiku >> "${tried}"; ${haiku};; ` +
+          `*) echo other >> "${tried}"; echo '{"structured_output":{"reply":"From Sonnet.","tasks":[]}}';; esac\n`,
+        { mode: 0o755 },
+      );
+    const usage = '"usage":{"input_tokens":900,"output_tokens":100}';
+    const wrong = `echo '{"structured_output":{"answer":"Hi"},${usage}}'`;
+    const right = `echo '{"structured_output":{"reply":"From Haiku.","tasks":[]},${usage}}'`;
+    await settings({
+      route: { agent: 'claude', model: 'haiku' },
+      fallbacks: [{ agent: 'claude', model: 'sonnet' }],
+    });
+    cli(`if [ "$(grep -c haiku "${tried}")" = 1 ]; then ${wrong}; else ${right}; fi`);
+    expect((await say('Hi')).text).toBe('From Haiku.');
+    expect((await settings({})).today.tokens).toBe(2_000);
+    writeFileSync(tried, '');
+    cli(wrong);
+    expect((await say('Hi')).text).toBe('From Sonnet.');
+    expect(readFileSync(tried, 'utf8')).toBe('haiku\nhaiku\nother\n');
+  });
+
+  it('counts an answer in the wrong form that does not say what it used', async () => {
+    await enable();
+    answers({ answer: 'Hi' }, null);
+    expect((await say('Hello')).text).toContain('did not answer in the form asked for');
+    const { today } = await settings({ dailyTokenLimit: 10_000 });
+    expect(today).toMatchObject({ messages: 1, estimated: true });
+    expect(today.tokens).toBeGreaterThan(0);
+  });
+
+  it('reads what Copilot and Aider used', () => {
+    const usage = { inputTokens: 100, outputTokens: 7, cacheReadTokens: 40 };
+    const file = JSON.stringify({ modelMetrics: { a: { usage }, b: { usage } } }, null, 2);
+    expect(readCopilotUsage(file)).toBe(214);
+    expect(readCopilotUsage('no file')).toBeNull();
+    expect(readAiderUsage('Hi\nTokens: 1.2k sent, 340 received.')).toBe(1_540);
+    expect(readAiderUsage('Tokens: 12k sent, 3 cache hit, 7 received. Cost: $0.01')).toBe(12_007);
+    expect(readAiderUsage('Hi')).toBeNull();
+  });
+
+  it('says why Copilot failed, and counts what it used', async () => {
+    const cli = path.join(h.t.dir, 'copilot');
+    writeFileSync(
+      cli,
+      `#!/bin/sh\ncat > /dev/null\nfor last; do :; done\necho 'No quota left' >&2\n` +
+        `echo '{"modelMetrics":{"m":{"usage":{"inputTokens":90,"outputTokens":0}}}}' > "$last"\nexit 1\n`,
+      { mode: 0o755 },
+    );
+    vi.stubEnv('EMBERLINE_COPILOT_COMMAND', cli);
+    const question = { prompt: 'Hi', schema: '{}', cwd: h.t.dir, env: {}, timeoutMs: 10_000 };
+    expect(await askInWords('copilot', 'Copilot', question)).toEqual({
+      ok: false,
+      reason: 'Copilot exited 1: No quota left',
+      tokens: 90,
+    });
+  });
+
+  it('asks nobody twice', async () => {
+    const haiku = { agent: 'claude', model: 'haiku' };
+    const sonnet = { agent: 'claude', model: 'sonnet' };
+    const saved = await settings({ route: haiku, fallbacks: [haiku, sonnet, sonnet] });
+    expect(saved.fallbacks).toEqual([sonnet]);
+    expect((await settings({ route: sonnet })).fallbacks).toEqual([]);
   });
 
   it('leaves out an answer for which Codex used a tool', () => {
@@ -240,7 +319,7 @@ describe('the chat', () => {
   });
 
   it('starts each agent with the flags that take its tools away', () => {
-    const args = (agent: 'codex' | 'copilot' | 'aider') => wordsCommand(agent, 'Hi', 'm')!.args;
+    const args = (agent: 'codex' | 'copilot' | 'aider') => wordsCommand(agent, 'm')!.args;
     expect(args('codex')).toEqual(
       expect.arrayContaining([
         'read-only',

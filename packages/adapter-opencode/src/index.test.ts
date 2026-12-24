@@ -64,7 +64,7 @@ function run(events: object[], { hangs = false, question = false } = {}) {
   const fake = path.join(dir, 'opencode');
   writeFileSync(
     fake,
-    `#!/bin/sh\nfor a in "$@"; do echo "$a"; done > "${dir}/args"\nenv > "${dir}/env"\ncat "${dir}/events"\n${hangs ? 'exec sleep 30' : ''}\n`,
+    `#!/bin/sh\nfor a in "$@"; do echo "$a"; done > "${dir}/args"\ncat > "${dir}/input"\nenv > "${dir}/env"\ncat "${dir}/events"\n${hangs ? 'exec sleep 30' : ''}\n`,
     { mode: 0o755 },
   );
   const hook = path.join(dir, 'hook');
@@ -106,7 +106,7 @@ function run(events: object[], { hangs = false, question = false } = {}) {
         payload: JSON.parse(line.slice(space + 1)) as Record<string, string>,
       };
     });
-  return { dir, result, hooks, env: read('env'), args: read('args').split('\n') };
+  return { dir, result, hooks, env: read('env'), args: read('args').split('\n'), input: read('input') };
 }
 
 describe('the live browser for OpenCode', () => {
@@ -126,10 +126,11 @@ describe('the live browser for OpenCode', () => {
 
 describe('an OpenCode run', () => {
   it('works on the server alone, with settings of its own', () => {
-    const { env, args, result } = run(EVENTS);
+    const { env, args, input, result } = run(EVENTS);
     expect(result.status).toBe(0);
     expect(args[args.indexOf('--model') + 1]).toBe('emberline/qwen3-coder:30b');
-    expect(args).toContain('create hello.txt');
+    expect(input).toBe('create hello.txt');
+    expect(args).not.toContain('create hello.txt');
     expect(env).toMatch(/^OPENCODE_CONFIG_DIR=.*\/\.git\/emberline-local\/opencode$/m);
     expect(env).toMatch(/^EMBERLINE_LOCAL_KEY=the-servers-key$/m);
     expect(env).not.toContain('cloud-key');

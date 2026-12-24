@@ -4,7 +4,8 @@
  * a version that could not be held to that gives no answer.
  */
 import type { AgentId } from '@emberline/protocol';
-import { execCommand, lastWords } from '../command-exec.js';
+import { z } from 'zod';
+import { execCommand, lastWords, withInput } from '../command-exec.js';
 import { inJson, jsonIn } from '../endpoints/local-only.js';
 
 /** Codex's tools. Its newest models reach all of them through the code mode host. */
@@ -27,6 +28,11 @@ const CODEX_OFF = [
 /** `codex exec` reads CODEX_API_KEY, not OPENAI_API_KEY. */
 const CODEX_KEY =
   'if [ -n "${OPENAI_API_KEY:-}" ] && [ -z "${CODEX_API_KEY:-}" ]; then export CODEX_API_KEY="$OPENAI_API_KEY"; fi; exec "$0" "$@"';
+/** Copilot writes what it used to a file, which is handed on after its error output, below this line. */
+const USAGE_LINE = 'emberline-usage';
+const COPILOT_USAGE =
+  'used=$(mktemp) || exit 1; "$0" "$@" --usage-output-file "$used"; code=$?; ' +
+  `{ printf '\\n${USAGE_LINE}\\n'; cat "$used"; } >&2; rm -f "$used"; exit $code`;
 /** What Codex reports when it did use a tool. */
 const CODEX_WORK = new Set([
   'command_execution',
@@ -41,19 +47,19 @@ const env = (name: string, fallback: string): string => process.env[name]?.trim(
 interface Question {
   file: string;
   args: string[];
+  /** How the shell that hands it the prompt starts it, where that takes more than its name. */
+  run?: string;
   env?: Record<string, string>;
 }
 
-/** `model`: as the CLI names it; without one it uses its own default. */
-export function wordsCommand(agent: AgentId, prompt: string, model?: string): Question | null {
+/** The command reads the prompt on its standard input. `model`: as the CLI names it; without one it uses its own default. */
+export function wordsCommand(agent: AgentId, model?: string): Question | null {
   const pick = model ? ['--model', model] : [];
   if (agent === 'codex')
     return {
-      file: 'sh',
+      file: env('EMBERLINE_CODEX_COMMAND', 'codex'),
+      run: CODEX_KEY,
       args: [
-        '-c',
-        CODEX_KEY,
-        env('EMBERLINE_CODEX_COMMAND', 'codex'),
         'exec',
         '--json',
         '--ephemeral',
@@ -73,7 +79,7 @@ export function wordsCommand(agent: AgentId, prompt: string, model?: string): Qu
           ...CODEX_OFF.map((feature) => `features.${feature}=false`),
         ].flatMap((setting) => ['-c', setting]),
         ...pick,
-        prompt,
+        '-',
       ],
     };
   if (agent === 'copilot')
@@ -87,9 +93,8 @@ export function wordsCommand(agent: AgentId, prompt: string, model?: string): Qu
         '--no-ask-user',
         '--silent',
         ...pick,
-        '-p',
-        prompt,
       ],
+      run: COPILOT_USAGE,
       env: { COPILOT_AUTO_UPDATE: 'false', COPILOT_ALLOW_ALL: '' },
     };
   if (agent === 'aider')
@@ -103,8 +108,8 @@ export function wordsCommand(agent: AgentId, prompt: string, model?: string): Qu
         ...['--no-show-release-notes', '--no-show-model-warnings', '--no-restore-chat-history'],
         ...['--chat-history-file', '/dev/null', '--input-history-file', '/dev/null'],
         ...pick,
-        '--message',
-        prompt,
+        '--message-file',
+        '/dev/stdin',
       ],
     };
   return null;
@@ -145,6 +150,29 @@ export function readCodexEvents(stdout: string): {
   return said;
 }
 
+const CopilotUsage = z.object({
+  modelMetrics: z.record(
+    z.string(),
+    z.object({ usage: z.object({ inputTokens: z.number(), outputTokens: z.number() }) }),
+  ),
+});
+
+/** What Copilot's usage file says. */
+export function readCopilotUsage(file: string): number | null {
+  const { data } = CopilotUsage.safeParse(jsonIn(file));
+  const used = Object.values(data?.modelMetrics ?? {}).map((m) => m.usage.inputTokens + m.usage.outputTokens);
+  // Cached tokens are among the input tokens.
+  return used.reduce((a, b) => a + b, 0) || null;
+}
+
+/** Aider's last lines say "Tokens: 1.2k sent, 340 received." */
+export function readAiderUsage(stdout: string): number | null {
+  const line = stdout.match(/^Tokens: ([\d.]+)(k?) sent, (?:.*, )?([\d.]+)(k?) received/m);
+  if (!line) return null;
+  const count = (n: string, k: string) => Math.round(Number(n) * (k ? 1_000 : 1));
+  return count(line[1]!, line[2]!) + count(line[3]!, line[4]!) || null;
+}
+
 /** One question to such an agent. The answer is JSON, unchecked against `schema`. */
 export async function askInWords(
   agent: AgentId,
@@ -158,16 +186,20 @@ export async function askInWords(
     timeoutMs: number;
   },
 ): Promise<
-  { ok: true; output: unknown; tokens: number | null } | { ok: false; reason: string; tokens?: number | null }
+  | { ok: true; output: unknown; tokens: number | null }
+  | { ok: false; reason: string; tokens?: number | null; wrongForm?: boolean }
 > {
-  const command = wordsCommand(agent, inJson(question.prompt, question.schema), question.model);
+  const command = wordsCommand(agent, question.model);
   if (!command) return { ok: false, reason: `${name} cannot answer here` };
   let result;
   try {
     result = await execCommand({
       target: 'runner',
-      ...command,
-      env: { ...question.env, ...command.env },
+      ...withInput(
+        { file: command.file, args: command.args, env: { ...question.env, ...command.env } },
+        inJson(question.prompt, question.schema),
+        command.run,
+      ),
       cwd: question.cwd,
       timeoutMs: question.timeoutMs,
     });
@@ -176,14 +208,20 @@ export async function askInWords(
   }
   if (result.timedOut) return { ok: false, reason: `${name} timed out` };
   const codex = agent === 'codex' ? readCodexEvents(result.stdout) : null;
-  const tokens = codex?.tokens ?? null;
+  const [stderr = '', usage = ''] = result.stderr.split(`\n${USAGE_LINE}\n`);
+  const tokens =
+    agent === 'copilot'
+      ? readCopilotUsage(usage)
+      : agent === 'aider'
+        ? readAiderUsage(result.stdout)
+        : (codex?.tokens ?? null);
   if (codex?.worked) return { ok: false, reason: `${name} used a tool, so its answer was left out`, tokens };
   if (result.exitCode !== 0 || codex?.error) {
-    const why = (codex?.error ?? lastWords(result))?.slice(0, 300);
+    const why = (codex?.error ?? lastWords({ ...result, stderr }))?.slice(0, 300);
     return { ok: false, reason: `${name} exited ${result.exitCode}${why ? `: ${why}` : ''}`, tokens };
   }
   const output = jsonIn(codex ? codex.text : result.stdout);
   return output === undefined
-    ? { ok: false, reason: `${name} did not answer in the form asked for`, tokens }
+    ? { ok: false, reason: `${name} did not answer in the form asked for`, tokens, wrongForm: true }
     : { ok: true, output, tokens };
 }

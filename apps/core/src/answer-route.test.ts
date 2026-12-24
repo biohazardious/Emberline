@@ -1028,16 +1028,16 @@ describe('POST /api/runs/:id/question/suggest', () => {
   it('200 with the drafted answer, run in the worktree', async () => {
     signedIn();
     seedRun({ id: 'g1', hold: blocked });
-    let seen: { cwd: string; args: string[] } | undefined;
+    let seen: { cwd: string; input?: string } | undefined;
     setCommandExecutor(async (r) => {
-      seen = { cwd: r.cwd, args: r.args };
+      seen = { cwd: r.cwd, input: r.env?.EMBERLINE_INPUT };
       return reply('Use the test key.');
     });
     const res = await post('/api/runs/g1/question/suggest');
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ answer: 'Use the test key.' });
     expect(seen?.cwd).toBe(path.join(t.dir, '.worktrees', 'g1'));
-    expect(seen?.args.join(' ')).toContain('no key');
+    expect(seen?.input).toContain('no key');
   });
 
   it('a second suggestion while one is running is 409 suggest_busy', async () => {

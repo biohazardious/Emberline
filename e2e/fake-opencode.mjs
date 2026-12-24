@@ -6,7 +6,7 @@
  * the configuration names, and nothing else, as the real one does.
  */
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 if (process.argv.includes('--version')) {
   console.log('2.6.6');
@@ -14,7 +14,7 @@ if (process.argv.includes('--version')) {
 }
 const config = JSON.parse(process.env.OPENCODE_CONFIG_CONTENT ?? '{}');
 const args = process.argv.slice(2);
-const prompt = args[args.indexOf('--') + 1] ?? '';
+const prompt = readFileSync(0, 'utf8');
 const [providerId, ...rest] = (args[args.indexOf('--model') + 1] ?? '').split('/');
 const provider = config.providers[providerId];
 const key = provider.settings.apiKey.replace(/^\{env:(.+)\}$/, (_, name) => process.env[name] ?? '');

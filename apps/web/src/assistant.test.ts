@@ -1,7 +1,12 @@
 // @vitest-environment happy-dom
-import type { AssistantMessage, AssistantView, Project } from '@emberline/protocol';
+import {
+  type AssistantMessage,
+  type AssistantView,
+  type Project,
+  setModelCatalog,
+} from '@emberline/protocol';
 import { act, createElement } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
 import { Assistant } from './components/assistant/Assistant';
@@ -294,6 +299,18 @@ describe('its settings', () => {
     const [, , patch] = sent()[0]! as [string, string, { fallbacks: { agent: string; model: string }[] }];
     expect(patch.fallbacks[0]).toEqual({ agent: 'codex', model: 'auto' });
     expect(patch.fallbacks[1]).toEqual({ agent: 'claude', model: 'sonnet' });
+  });
+
+  it('offer no choice twice', async () => {
+    // Its CLI listed no models.
+    setModelCatalog(null, ['copilot']);
+    onTestFinished(() => setModelCatalog(null));
+    const auto = { agent: 'copilot' as const, model: 'auto' };
+    answer({ 'GET /api/assistant': view({ ready: ['copilot'], route: auto }) });
+    await renderDom(createElement(AssistantSection));
+    await waitFor(() => expect(document.querySelectorAll('.settings-routes .settings-pair')).toHaveLength(1));
+    const add = document.querySelector<HTMLButtonElement>('.settings-routes .settings-pair button')!;
+    expect((await choices(add)).map((x) => x.value)).toEqual(['']);
   });
 
   it("offer Antigravity's own default and its models", async () => {
