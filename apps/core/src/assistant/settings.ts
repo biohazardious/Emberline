@@ -12,29 +12,36 @@ import {
 } from '@emberline/protocol';
 import { type Db, getSetting, setSetting } from '../db/index.js';
 import { firstLocalRoute } from '../endpoints/local-only.js';
-import { badRequest, conflict } from '../errors.js';
+import { badRequest } from '../errors.js';
 import { getFactorySettings } from '../factory/settings.js';
 
 const SETTINGS_KEY = 'assistant.settings';
 const USAGE_KEY = 'assistant.usage';
 
-type AssistantAgent = AssistantRoute['agent'];
 type Installed = (agent: AgentId) => boolean;
 
 export function readAssistantSettings(db: Db): AssistantSettings {
-  const parsed = AssistantSettings.safeParse(getSetting(db, SETTINGS_KEY) ?? {});
+  // Written before it was on from the start and could have more than one to fall back on.
+  const stored = getSetting<{ enabled?: unknown; fallback?: unknown; fallbacks?: unknown }>(db, SETTINGS_KEY);
+  const parsed = AssistantSettings.safeParse({
+    ...stored,
+    enabled: stored?.enabled ?? true,
+    fallbacks: stored?.fallbacks ?? (stored?.fallback ? [stored.fallback] : []),
+  });
   return parsed.success ? parsed.data : AssistantSettings.parse({});
 }
 
 /** The agents that can answer now, the suggested one first. */
-export function assistantAgents(db: Db, installed: Installed): AssistantAgent[] {
+export function assistantAgents(db: Db, installed: Installed): AgentId[] {
   const ready = new Set<AgentId>(readyAgents(getFactorySettings(db), installed).map((r) => r.agent));
   const local = firstLocalRoute(db, ['opencode']) !== null;
   return ASSISTANT_AGENTS.filter((agent) => (agent === 'opencode' ? local : ready.has(agent)));
 }
 
-/** A small model: it answers fast and uses little of a subscription. */
-function suggestedRoute(db: Db, installed: Installed): AssistantRoute | null {
+/** Who is asked first. Until a person chooses, a small model: it is fast and uses little of a subscription. */
+export function firstRoute(db: Db, installed: Installed): AssistantRoute | null {
+  const { route } = readAssistantSettings(db);
+  if (route) return route;
   const [agent] = assistantAgents(db, installed);
   if (!agent) return null;
   if (agent === 'opencode') return { agent, model: firstLocalRoute(db, ['opencode'])!.model };
@@ -48,20 +55,10 @@ function assertRoute({ agent, model }: AssistantRoute): void {
     throw badRequest('Pick a model of this agent.');
 }
 
-export function updateAssistantSettings(
-  db: Db,
-  patch: UpdateAssistantSettingsBody,
-  installed: Installed,
-): AssistantSettings {
+export function updateAssistantSettings(db: Db, patch: UpdateAssistantSettingsBody): AssistantSettings {
   if (patch.route) assertRoute(patch.route);
-  if (patch.fallback) assertRoute(patch.fallback);
+  patch.fallbacks?.forEach(assertRoute);
   const next = { ...readAssistantSettings(db), ...patch };
-  if (next.enabled && !next.route) next.route = suggestedRoute(db, installed);
-  if (next.enabled && !next.route)
-    throw conflict(
-      'The assistant needs Claude, Antigravity or a model on your own server. Set one up in Settings first.',
-      'no_agent_ready',
-    );
   setSetting(db, SETTINGS_KEY, next);
   return next;
 }
@@ -93,10 +90,12 @@ export function addUsage(db: Db, used: { messages?: number; tokens?: number; est
   } satisfies DayUsage);
 }
 
-export function assistantView(db: Db, installed: Installed): AssistantView {
+export function assistantView(db: Db, installed: Installed, latest: AssistantView['latest']): AssistantView {
   const { messages, tokens, estimated } = usageToday(db);
   return {
     ...readAssistantSettings(db),
+    route: firstRoute(db, installed),
+    latest,
     ready: assistantAgents(db, installed),
     today: { messages, tokens, estimated },
   };

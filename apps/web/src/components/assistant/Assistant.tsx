@@ -1,6 +1,6 @@
 import type { AssistantMessage, AssistantView, Project, ProjectGroup } from '@emberline/protocol';
 import { MessageCircle, X } from 'lucide-react';
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'wouter';
 import { api, errorMessage } from '../../api';
@@ -12,6 +12,7 @@ import { Markdown } from '../Markdown';
 import { settingsPath } from '../settings/sections';
 import { MoreMenu } from '../ui/MoreMenu';
 import { Select } from '../ui/Select';
+import { panelBeside, useMovable } from './movable';
 import { ProposalCard } from './ProposalCard';
 import './assistant.css';
 import { t, tServer } from '../../i18n';
@@ -50,7 +51,6 @@ export function Assistant({
 
   const chosen = picked && picked.page === pageProject ? picked.projectId : pageProject;
   const projectId = projects.some((p) => p.id === chosen) ? chosen : null;
-  const on = view.data?.enabled === true;
   const chat = useApi<AssistantMessage[]>(assistantChatUrl(projectId), (list) =>
     list?.at(-1)?.state === 'thinking' ? 3_000 : false,
   );
@@ -65,24 +65,51 @@ export function Assistant({
   }, [open, key, answered, chat.data]);
   const unread = !open && answered > (seen[key] ?? answered);
 
+  // Someone wrote in another chat, here or on another device.
+  const latest = view.data?.latest ?? null;
+  const [known, setKnown] = useState<number>();
+  const loaded = view.data !== undefined;
+  const lastId = latest?.id ?? 0;
+  const lastHere = latest?.projectId === projectId;
+  const elsewhere = latest !== null && latest.projectId !== projectId ? latest : null;
+  useEffect(() => {
+    // What was there when the page opened is no news here either.
+    if (loaded) setKnown((before) => (before === undefined || (open && lastHere) ? lastId : before));
+  }, [loaded, open, lastHere, lastId]);
+  const other =
+    elsewhere && elsewhere.id > (known ?? Infinity)
+      ? { ...elsewhere, name: projects.find((p) => p.id === elsewhere.projectId)?.name ?? t('All projects') }
+      : null;
+  const movable = useMovable(place === 'corner', narrow);
+
   // On a phone the chat covers the page, so a link in it leads out.
   useEffect(() => {
     if (narrow) setOpen(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location]);
 
-  if (!view.data || view.data.enabled === false) return null;
+  if (!view.data || !view.data.enabled) return null;
+  const news = unread || (!open && other !== null);
   const opener = (
     <button
       ref={button}
       type="button"
       className={place === 'side' ? 'nav-item assistant-row' : 'assistant-button'}
       data-place={place}
-      data-unread={unread || undefined}
+      data-unread={news || undefined}
       aria-expanded={open}
-      aria-label={unread ? t('Assistant, new answer') : t('Assistant')}
+      aria-label={news ? t('Assistant, new answer') : t('Assistant')}
       title={t('Assistant')}
-      onClick={() => setOpen(!open)}
+      data-dragging={movable.dragging || undefined}
+      style={
+        movable.place
+          ? { left: movable.place.x, top: movable.place.y, right: 'auto', bottom: 'auto' }
+          : undefined
+      }
+      {...movable.handlers}
+      onClick={() => {
+        if (!movable.wasDragged()) setOpen(!open);
+      }}
     >
       {place === 'side' ? (
         <>
@@ -103,6 +130,15 @@ export function Assistant({
         <Panel
           modal={narrow}
           place={place}
+          style={
+            movable.place && !narrow
+              ? {
+                  ...panelBeside(movable.place, { width: innerWidth, height: innerHeight }),
+                  right: 'auto',
+                  bottom: 'auto',
+                }
+              : undefined
+          }
           onClose={() => {
             setOpen(false);
             button.current?.focus();
@@ -136,21 +172,27 @@ export function Assistant({
               <X className="icon" aria-hidden />
             </button>
           </header>
-          {on ? (
-            <Chat
-              key={key}
-              projectId={projectId}
-              messages={chat.data}
-              error={chat.error}
-              groups={groups}
-              draft={draft}
-              setDraft={setDraft}
-              setMessages={chat.setData}
-              refresh={chat.refresh}
-            />
-          ) : (
-            <TurnOn view={view.data} onChanged={view.setData} />
+          {other && (
+            <button
+              type="button"
+              className="assistant-other"
+              onClick={() => setPicked({ page: pageProject, projectId: other.projectId })}
+            >
+              {t('New message in {chat}', { chat: other.name })}
+            </button>
           )}
+          <Chat
+            key={key}
+            projectId={projectId}
+            messages={chat.data}
+            error={chat.error}
+            groups={groups}
+            draft={draft}
+            setDraft={setDraft}
+            setMessages={chat.setData}
+            refresh={chat.refresh}
+            ready={view.data.ready.length > 0}
+          />
         </Panel>
       )}
     </>
@@ -160,11 +202,13 @@ export function Assistant({
 function Panel({
   modal,
   place,
+  style,
   onClose,
   children,
 }: {
   modal: boolean;
   place: string;
+  style: CSSProperties | undefined;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -174,6 +218,7 @@ function Panel({
     <section
       className="assistant-panel"
       data-place={place}
+      style={style}
       role="dialog"
       aria-label={t('Assistant')}
       onKeyDown={(e) => {
@@ -248,68 +293,6 @@ function ChatMenu({
   );
 }
 
-function TurnOn({ view, onChanged }: { view: AssistantView; onChanged: (view: AssistantView) => void }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const decide = async (enabled: boolean) => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      onChanged(await api<AssistantView>('/api/assistant', 'PATCH', { enabled }));
-    } catch (e) {
-      setError(errorMessage(e));
-    }
-    setBusy(false);
-  };
-  return (
-    <div className="assistant-log">
-      <div className="assistant-welcome">
-        <p>
-          {t(
-            'Say what you want in your own words. The assistant proposes the tasks, and they start when you agree.',
-          )}
-        </p>
-        {view.ready.length > 0 ? (
-          <p className="muted small">
-            {t(
-              'One of your agents answers with a small model. It counts toward your usage limit, only while you write.',
-            )}{' '}
-            <Link href={settingsPath('assistant')}>{t('Choose who answers')}</Link>
-          </p>
-        ) : (
-          <p className="muted small">
-            {t('It needs Claude, Antigravity or a model on your own server.')}{' '}
-            <Link href={settingsPath('providers')}>{t('Set up an agent')}</Link>
-          </p>
-        )}
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="assistant-card-actions">
-          <button
-            type="button"
-            className="btn btn-sm btn-ghost"
-            disabled={busy}
-            onClick={() => void decide(false)}
-          >
-            {t('Hide the button')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm btn-primary"
-            disabled={busy || view.ready.length === 0}
-            onClick={() => void decide(true)}
-          >
-            {t('Turn on')}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function Chat({
   projectId,
   messages,
@@ -319,6 +302,7 @@ function Chat({
   setDraft,
   setMessages,
   refresh,
+  ready,
 }: {
   projectId: string | null;
   messages: AssistantMessage[] | undefined;
@@ -330,6 +314,8 @@ function Chat({
     next: AssistantMessage[] | ((before: AssistantMessage[] | undefined) => AssistantMessage[] | undefined),
   ) => void;
   refresh: () => Promise<void>;
+  /** An agent can answer. */
+  ready: boolean;
 }) {
   const log = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -380,6 +366,14 @@ function Chat({
             <p>{t('What do you want to do?')}</p>
             <p className="muted small">
               {t('For example: add a theme with a background color, and test it.')}
+            </p>
+            <p className="muted small">
+              {ready
+                ? t('One of your agents answers. It counts toward your usage limit, only while you write.')
+                : t('No agent is ready to answer yet.')}{' '}
+              <Link href={settingsPath(ready ? 'assistant' : 'providers')}>
+                {ready ? t('Choose who answers') : t('Set up an agent')}
+              </Link>
             </p>
           </div>
         )}

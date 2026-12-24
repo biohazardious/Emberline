@@ -1,14 +1,16 @@
 // @vitest-environment happy-dom
 import type { AssistantMessage, AssistantView, Project } from '@emberline/protocol';
-import { createElement } from 'react';
+import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
 import { Assistant } from './components/assistant/Assistant';
+import { panelBeside, placeOf, snap } from './components/assistant/movable';
 import { AssistantSection } from './components/settings/AssistantSection';
 import {
   apiRoutes,
   choices,
+  choose,
   cleanup,
   click,
   getButton,
@@ -26,7 +28,8 @@ vi.mock('./api', async (importOriginal) => ({
 const view = (patch: Partial<AssistantView> = {}): AssistantView => ({
   enabled: true,
   route: { agent: 'claude', model: 'haiku' },
-  fallback: null,
+  fallbacks: [],
+  latest: null,
   dailyTokenLimit: 300_000,
   startWithoutAsking: false,
   ready: ['claude', 'antigravity'],
@@ -111,17 +114,75 @@ describe('the assistant', () => {
     expect(opener()).toBeNull();
   });
 
-  it('asks before it is turned on', async () => {
-    answer({
-      'GET /api/assistant': view({ enabled: null, route: null }),
-      [CHAT]: [],
-      'PATCH /api/assistant': view(),
-    });
+  it('is there without being turned on, and says when no agent is ready', async () => {
+    answer({ 'GET /api/assistant': view({ route: null, ready: [] }), [CHAT]: [] });
     await show();
     await open();
-    await click(getButton('Turn on'));
-    expect(sent()).toEqual([['/api/assistant', 'PATCH', { enabled: true }]]);
-    await waitFor(() => expect(document.body.textContent).toContain('What do you want to do?'));
+    await waitFor(() => expect(document.body.textContent).toContain('No agent is ready to answer yet.'));
+    expect(document.querySelector('.assistant-welcome a')?.textContent).toBe('Set up an agent');
+  });
+
+  it('tells of a message that another device sent in another chat, and goes there', async () => {
+    answer({ [CHAT]: [], 'GET /api/assistant/messages?projectId=p2': [message({ id: 9, text: 'Hello.' })] });
+    const shown = await show();
+    await open();
+    expect(document.querySelector('.assistant-other')).toBeNull();
+    answer({
+      'GET /api/assistant': view({ latest: { projectId: 'p2', id: 9 } }),
+      'GET /api/assistant/messages?projectId=p2': [message({ id: 9, text: 'Hello.' })],
+      [CHAT]: [],
+    });
+    await shown.client.invalidateQueries();
+    await waitFor(() => expect(queryButton('New message in Bank')).toBeTruthy());
+    await click(getButton('New message in Bank'));
+    await waitFor(() => expect(document.body.textContent).toContain('Hello.'));
+    expect(document.querySelector('.assistant-other')).toBeNull();
+  });
+
+  it('can be dragged, goes to the nearest edge, stays there and still opens with a click', async () => {
+    localStorage.clear();
+    answer({ [CHAT]: [] });
+    await show();
+    await waitFor(() => expect(opener()).toBeTruthy());
+    const button = opener() as HTMLElement;
+    button.setPointerCapture = () => {};
+    const point = (type: string, x: number, y: number) =>
+      act(async () => {
+        button.dispatchEvent(
+          new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX: x, clientY: y }),
+        );
+      });
+    await point('pointerdown', 5, 5);
+    await point('pointermove', 60, 300);
+    await point('pointerup', 60, 300);
+    await click(button);
+    expect(document.querySelector('.assistant-panel')).toBeNull();
+    expect(JSON.parse(localStorage.getItem('emberline.assistant.spot')!)).toMatchObject({ edge: 'left' });
+    expect(button.style.left).toBe('16px');
+    await click(button);
+    expect(document.querySelector('.assistant-panel')).toBeTruthy();
+    await act(async () => {
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    });
+    expect(JSON.parse(localStorage.getItem('emberline.assistant.spot')!)).toMatchObject({ edge: 'right' });
+    localStorage.clear();
+  });
+
+  it('finds the nearest edge, and keeps the chat inside the window', () => {
+    const room = { left: 100, top: 50, right: 1000, bottom: 800 };
+    expect(snap(120, 400, room).edge).toBe('left');
+    expect(snap(900, 300, room).edge).toBe('right');
+    expect(snap(500, 60, room).edge).toBe('top');
+    expect(snap(500, 700, room).edge).toBe('bottom');
+    for (const edge of ['left', 'right', 'top', 'bottom'] as const)
+      for (const at of [0, 0.5, 1]) {
+        const button = placeOf({ edge, at }, room);
+        expect(placeOf(snap(button.x, button.y, room), room)).toEqual(button);
+        const p = panelBeside(button, { width: 1016, height: 816 }) as Record<string, number>;
+        expect(Math.min(p.left!, p.top!)).toBeGreaterThanOrEqual(16);
+        expect(p.left! + p.width!).toBeLessThanOrEqual(1000);
+        expect(p.top! + p.height!).toBeLessThanOrEqual(800);
+      }
   });
 
   it('sends what is written about the project of the page', async () => {
@@ -216,6 +277,23 @@ describe('its settings', () => {
     expect((await choices(agent!)).map((x) => x.value)).toEqual(['claude', 'antigravity']);
     await click(document.querySelector('[aria-label="Start without asking"]')!);
     expect(sent()).toEqual([['/api/assistant', 'PATCH', { startWithoutAsking: true }]]);
+  });
+
+  it('ask another model of the same agent when the first fails', async () => {
+    answer({
+      'GET /api/assistant': view({ fallbacks: [{ agent: 'codex', model: 'auto' }] }),
+      'PATCH /api/assistant': view(),
+    });
+    await renderDom(createElement(AssistantSection));
+    await waitFor(() => expect(document.querySelectorAll('.settings-routes .settings-pair')).toHaveLength(2));
+    const add = document.querySelector<HTMLButtonElement>(
+      '.settings-routes .settings-pair:last-child button',
+    )!;
+    expect(add.textContent).toBe('Add another');
+    await choose(add, 'claude');
+    const [, , patch] = sent()[0]! as [string, string, { fallbacks: { agent: string; model: string }[] }];
+    expect(patch.fallbacks[0]).toEqual({ agent: 'codex', model: 'auto' });
+    expect(patch.fallbacks[1]).toEqual({ agent: 'claude', model: 'sonnet' });
   });
 
   it("offer Antigravity's own default and its models", async () => {

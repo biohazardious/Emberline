@@ -2732,8 +2732,6 @@ const tr: Catalog = {
     'Görevler {projects} içinde kendiliğinden başlamıyor. Görevleri panolara ekleyip orada başlatın.',
   '{agent} reported an error: {reason}': '{agent} bir hata bildirdi: {reason}',
   'Pick a model of this agent.': 'Bu ajanın bir modelini seçin.',
-  'The assistant needs Claude, Antigravity or a model on your own server. Set one up in Settings first.':
-    "Asistana Claude, Antigravity ya da kendi sunucunuzda bir model gerekir. Önce Ayarlar'da birini kurun.",
   'The assistant is off. Turn it on in Settings.': "Asistan kapalı. Ayarlar'dan açın.",
   'The assistant still answers your last message.': 'Asistan hâlâ son mesajınızı yanıtlıyor.',
   'Only the last answer can be asked for again.': 'Yalnızca son yanıt yeniden istenebilir.',
@@ -2747,6 +2745,7 @@ const tr: Catalog = {
   'the assistant reached its token limit for today': 'asistan bugünkü token limitine ulaştı',
   '{model} is at its usage limit or not ready': '{model} kullanım limitinde ya da hazır değil',
   '{agent} cannot answer here': '{agent} burada yanıt veremez',
+  '{agent} used a tool, so its answer was left out': '{agent} bir araç kullandı, bu yüzden yanıtı alınmadı',
   'It named a group that does not exist.': 'Var olmayan bir grubu adlandırdı.',
   'It proposed a step without saying what to do.': 'Ne yapılacağını söylemeden bir adım önerdi.',
   'It proposed too many tasks at once.': 'Bir seferde çok fazla görev önerdi.',

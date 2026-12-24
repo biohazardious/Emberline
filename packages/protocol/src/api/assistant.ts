@@ -1,7 +1,7 @@
 /** API contracts: the built-in assistant (`/api/assistant`), a chat that starts tasks. */
 import { z } from 'zod';
 import { AgentPersona } from './personas.js';
-import { type AgentId, AgentModelId } from './runs.js';
+import { AgentId, AgentModelId } from './runs.js';
 
 export const ASSISTANT_TEXT_MAX = 4_000;
 export const ASSISTANT_TASKS_MAX = 8;
@@ -10,19 +10,28 @@ export const ASSISTANT_BODY_MAX = 8_000;
 /** Tokens a day until a person chooses another limit. */
 export const ASSISTANT_DAILY_TOKENS = 300_000;
 
-/** The agents that can answer in a fixed form; OpenCode only with a model on the person's own server. */
-export const ASSISTANT_AGENTS = ['claude', 'antigravity', 'opencode'] as const satisfies readonly AgentId[];
+/** Who answers until a person chooses: the first of these that is ready. OpenCode needs a model on the person's own server. */
+export const ASSISTANT_AGENTS: readonly AgentId[] = [
+  'claude',
+  'codex',
+  'copilot',
+  'antigravity',
+  'aider',
+  'opencode',
+];
+export const ASSISTANT_FALLBACKS_MAX = 3;
 
 /** Who answers. OpenCode names a local model. */
-export const AssistantRoute = z.object({ agent: z.enum(ASSISTANT_AGENTS), model: AgentModelId }).strict();
+export const AssistantRoute = z.object({ agent: AgentId, model: AgentModelId }).strict();
 export type AssistantRoute = z.infer<typeof AssistantRoute>;
 
 export const AssistantSettings = z.object({
-  /** Null until a person decides; off hides the button. */
-  enabled: z.boolean().nullable().default(null),
+  /** Off hides the button. */
+  enabled: z.boolean().default(true),
+  /** Null until a person chooses: Emberline picks an agent that is ready. */
   route: AssistantRoute.nullable().default(null),
-  /** Answers when the first one is at its limit or fails. */
-  fallback: AssistantRoute.nullable().default(null),
+  /** Asked in this order when the first one is at its limit or fails: other models, other agents. */
+  fallbacks: z.array(AssistantRoute).max(ASSISTANT_FALLBACKS_MAX).default([]),
   /** Null: no limit. */
   dailyTokenLimit: z.number().int().min(10_000).max(100_000_000).nullable().default(ASSISTANT_DAILY_TOKENS),
   /** What it proposes starts at once, without a look at the card. */
@@ -34,7 +43,7 @@ export const UpdateAssistantSettingsBody = z
   .object({
     enabled: z.boolean(),
     route: AssistantRoute,
-    fallback: AssistantRoute.nullable(),
+    fallbacks: AssistantSettings.shape.fallbacks.unwrap(),
     dailyTokenLimit: AssistantSettings.shape.dailyTokenLimit.unwrap(),
     startWithoutAsking: z.boolean(),
   })
@@ -43,8 +52,10 @@ export const UpdateAssistantSettingsBody = z
 export type UpdateAssistantSettingsBody = z.input<typeof UpdateAssistantSettingsBody>;
 
 export const AssistantView = AssistantSettings.extend({
+  /** The newest message of all chats, so that a page showing another chat can say so. */
+  latest: z.object({ projectId: z.string().nullable(), id: z.number().int() }).nullable(),
   /** The agents that could answer now: installed and signed in, or with a model on the person's own server. */
-  ready: z.array(z.enum(ASSISTANT_AGENTS)),
+  ready: z.array(AgentId),
   /** What the assistant used since midnight, on the server's clock. */
   today: z.object({
     messages: z.number().int(),

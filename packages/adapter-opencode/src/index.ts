@@ -26,6 +26,8 @@ import { openCodeTimeline } from './timeline.js';
 export { openCodeTimeline } from './timeline.js';
 
 export const OPENCODE_ADAPTER_ID = 'opencode';
+/** What a run may do; `none`: only answer. */
+type Access = 'edit' | 'read' | 'none';
 /** The one provider OpenCode may use in an Emberline run. */
 const PROVIDER = 'emberline';
 /** The runner's script around `opencode run`; it logs, shows and ends a run. */
@@ -46,7 +48,7 @@ const BROWSER_SERVERS = Object.fromEntries(
  */
 export function openCodeConfig(
   endpoint: LocalEndpoint,
-  access: 'edit' | 'read',
+  access: Access,
   browserTools = false,
 ): Record<string, unknown> {
   const context = endpoint.contextTokens ?? DEFAULT_CONTEXT_TOKENS;
@@ -77,17 +79,19 @@ export function openCodeConfig(
       { action: 'provider.use', resource: PROVIDER, effect: 'allow' },
     ],
     permissions:
-      access === 'read'
-        ? // Reading alone: OpenCode also has tools that make worktrees, sessions and automations.
-          [deny('*'), ...['read', 'glob', 'grep'].map(rule('allow'))]
-        : // Nobody is there to answer, and a web search would send the task to a search service.
-          [deny('question'), deny('websearch')],
+      access === 'none'
+        ? [deny('*')]
+        : access === 'read'
+          ? // Reading alone: OpenCode also has tools that make worktrees, sessions and automations.
+            [deny('*'), ...['read', 'glob', 'grep'].map(rule('allow'))]
+          : // Nobody is there to answer, and a web search would send the task to a search service.
+            [deny('question'), deny('websearch')],
   };
 }
 
 const environment = (
   endpoint: LocalEndpoint,
-  access: 'edit' | 'read',
+  access: Access,
   browserTools = false,
 ): Record<string, string> => ({
   ...NO_CLOUD_KEYS,
@@ -139,7 +143,11 @@ export function buildOpenCodeLaunchSpec(ctx: ProviderLaunchContext): LaunchSpec 
  * One question to the server without tools that change anything: the script prints only the answer.
  * Its state is a folder that is gone afterwards.
  */
-export function openCodeQuestion(endpoint: LocalEndpoint, prompt: string): LaunchSpec {
+export function openCodeQuestion(
+  endpoint: LocalEndpoint,
+  prompt: string,
+  access: 'read' | 'none' = 'read',
+): LaunchSpec {
   const script =
     'D=$(mktemp -d); trap \'rm -rf "$D"\' EXIT; export OPENCODE_CONFIG_DIR="$D" OPENCODE_DB="$D/opencode.db"; ' +
     `${RUNNER_SCRIPT} --model "$EMBERLINE_LOCAL_MODEL"`;
@@ -147,7 +155,7 @@ export function openCodeQuestion(endpoint: LocalEndpoint, prompt: string): Launc
     file: 'sh',
     args: ['-c', script],
     env: {
-      ...environment(endpoint, 'read'),
+      ...environment(endpoint, access),
       EMBERLINE_LOCAL_MODEL: `${PROVIDER}/${endpoint.model}`,
       EMBERLINE_OPENCODE_COMMAND: process.env.EMBERLINE_OPENCODE_COMMAND?.trim() || 'opencode',
       EMBERLINE_OPENCODE_ANSWER_ONLY: '1',

@@ -67,7 +67,9 @@ Add your server under **Settings → Local models** with its address, for exampl
 
 The round button on every page opens a chat about the project you are in, or about all of them. Ask what is going on, press **What next?**, or say what you want done. It proposes tasks on a card; read what each agent is told, **Edit** what you like, and press **Start**. Nothing exists before that.
 
-- **Who answers** is under **Settings → Assistant**: Claude, Antigravity or a model on your own server. A small model is enough. Without a message it uses nothing, and **Tokens a day** is its limit.
+- **Who answers** is under **Settings → Assistant**: any of your agents, or a model on your own server. A small model is enough. Under **If that fails** you can add up to three others, also another model of the same agent. Without a message it uses nothing, and **Tokens a day** is its limit. **Show the assistant** turns it off.
+- **The button** can be dragged. It goes to the nearest edge and stays there on that device; with the keyboard, an arrow key sends it to that edge.
+- **On all devices:** a chat is the same everywhere, and new messages appear at once.
 - **What happens next** follows the project's settings: work is merged when its checks pass, or waits for your review, and a task that waits for another starts after that merge.
 - **What it can't do:** publish, push, merge, delete or change settings. It says so and tells you where to do it.
 - **Projects with only local models** are left out of the chat about all projects when a cloud model answers, and their own chat uses a local model.

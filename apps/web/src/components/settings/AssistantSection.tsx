@@ -1,4 +1,6 @@
 import {
+  type AgentId,
+  ASSISTANT_FALLBACKS_MAX,
   type AssistantRoute,
   type AssistantView,
   offeredModels,
@@ -15,22 +17,37 @@ import { SettingRow } from '../ui/SettingRow';
 import { NumberRow, SettingsGroup, SwitchRow } from './fields';
 import { t } from '../../i18n';
 
-type Agent = AssistantRoute['agent'];
-
 /** The model an agent answers with until another is chosen: small ones answer fast. */
-const firstModel = (agent: Agent): string =>
-  agent === 'claude' ? 'haiku' : agent === 'antigravity' ? 'auto' : (offeredModels(agent)[0]?.id ?? 'auto');
+const firstModel = (agent: AgentId): string =>
+  agent === 'claude' ? 'haiku' : agent === 'opencode' ? (offeredModels(agent)[0]?.id ?? 'auto') : 'auto';
+
+const same = (a: AssistantRoute, b: AssistantRoute): boolean => a.agent === b.agent && a.model === b.model;
+
+/** The agent with the model it starts on, or its next one where that is asked already. */
+function newRoute(agent: AgentId, asked: readonly AssistantRoute[]): AssistantRoute {
+  const first = firstModel(agent);
+  const offered = offeredModels(agent);
+  // The next one is a model of about the same size.
+  const size = offered.find((m) => m.id === first)?.rank ?? 3;
+  const near = offered.toSorted((a, b) => Math.abs(a.rank - size) - Math.abs(b.rank - size));
+  const models = [first, ...near.map((m) => m.id)];
+  const free = models.find((model) => !asked.some((r) => same(r, { agent, model })));
+  return { agent, model: free ?? first };
+}
 
 function RouteFields({
   value,
   ready,
   none,
+  asked = [],
   onChange,
 }: {
   value: AssistantRoute | null;
-  ready: readonly Agent[];
+  ready: readonly AgentId[];
   /** The choice of nobody, where that is allowed. */
   none?: string;
+  /** The others that are asked: a new choice is none of these. */
+  asked?: readonly AssistantRoute[];
   onChange: (route: AssistantRoute | null) => void;
 }) {
   const agents = value && !ready.includes(value.agent) ? [...ready, value.agent] : ready;
@@ -42,7 +59,7 @@ function RouteFields({
         value={value?.agent ?? ''}
         onChange={(chosen) => {
           const agent = agents.find((a) => a === chosen);
-          onChange(agent ? { agent, model: firstModel(agent) } : null);
+          onChange(agent ? newRoute(agent, asked) : null);
         }}
       >
         {none ? (
@@ -67,7 +84,9 @@ function RouteFields({
           value={value.model}
           onChange={(model) => onChange({ ...value, model })}
         >
-          {value.agent === 'antigravity' && <option value="auto">{t('Automatic')}</option>}
+          {value.agent !== 'claude' && value.agent !== 'opencode' && (
+            <option value="auto">{t('Automatic')}</option>
+          )}
           {offeredModels(value.agent, value.model).map((m) => (
             <option key={m.id} value={m.id}>
               {m.label}
@@ -113,7 +132,7 @@ export function AssistantSection() {
         <SwitchRow
           label={t('Show the assistant')}
           summary={t('A button on every page to ask about your projects and start tasks.')}
-          checked={view.enabled === true}
+          checked={view.enabled}
           onChange={(enabled) => void save({ enabled })}
         />
         {view.enabled && (
@@ -131,14 +150,29 @@ export function AssistantSection() {
             />
             <SettingRow
               label={t('If that fails')}
-              summary={t('Answers at a usage limit or after an error.')}
+              summary={t('Another model or another agent, asked in this order.')}
               control={
-                <RouteFields
-                  value={view.fallback}
-                  ready={view.ready}
-                  none={t('Nobody')}
-                  onChange={(fallback) => void save({ fallback })}
-                />
+                <div className="settings-routes">
+                  {[...view.fallbacks, null].slice(0, ASSISTANT_FALLBACKS_MAX).map((fallback, i) => (
+                    // Index keys keep focus in the field being changed.
+                    <RouteFields
+                      key={i}
+                      value={fallback}
+                      ready={view.ready}
+                      none={fallback ? t('Remove') : i === 0 ? t('Nobody') : t('Add another')}
+                      asked={[view.route, ...view.fallbacks].filter((r) => r !== null)}
+                      onChange={(route) =>
+                        void save({
+                          fallbacks: [
+                            ...view.fallbacks.slice(0, i),
+                            ...(route ? [route] : []),
+                            ...view.fallbacks.slice(i + 1),
+                          ],
+                        })
+                      }
+                    />
+                  ))}
+                </div>
               }
             />
             <NumberRow

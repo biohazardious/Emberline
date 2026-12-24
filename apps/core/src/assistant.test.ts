@@ -17,7 +17,9 @@ import {
   buildAssistantPrompt,
   readAssistantAnswer,
 } from './assistant/prompt.js';
-import { addUsage } from './assistant/settings.js';
+import { readCodexEvents, wordsCommand } from './assistant/agents.js';
+import { addUsage, readAssistantSettings } from './assistant/settings.js';
+import { setSetting } from './db/index.js';
 import { writeProjectSettings } from './db/project-settings.js';
 import { assistantMessages, projects, runs, ticketDependencies, tickets } from './db/schema.js';
 import { updateFactorySettings } from './factory/settings.js';
@@ -151,16 +153,101 @@ describe('the chat', () => {
 
   const enable = () => settings({ enabled: true, route: { agent: 'claude', model: 'haiku' } });
 
-  it('is off until a person turns it on', async () => {
-    expect((await h.api('GET', '/api/assistant')).json()).toMatchObject({ enabled: null, route: null });
+  it('is on from the start with an agent that is ready, until a person turns it off', async () => {
+    expect((await h.api('GET', '/api/assistant')).json()).toMatchObject({
+      enabled: true,
+      route: { agent: 'claude', model: 'haiku' },
+      latest: null,
+    });
+    answers({ reply: 'Hello.', tasks: [] });
+    const { id } = await say('Hi');
+    expect((await settings({ enabled: false })).latest).toEqual({ projectId: shop, id });
     const res = await h.api('POST', '/api/assistant/messages', { projectId: shop, text: 'Hi' });
     expect([res.statusCode, res.json().error]).toEqual([409, 'assistant_off']);
     expect(
-      (await h.api('PATCH', '/api/assistant', { route: { agent: 'codex', model: 'auto' } })).statusCode,
-    ).toBe(400);
-    expect(
       (await h.api('PATCH', '/api/assistant', { route: { agent: 'opencode', model: 'haiku' } })).statusCode,
     ).toBe(400);
+  });
+
+  it('keeps what was chosen when there was one to fall back on, and it was off until turned on', () => {
+    const fallback = { agent: 'antigravity', model: 'auto' };
+    setSetting(h.t.db, 'assistant.settings', { enabled: null, fallback });
+    expect(readAssistantSettings(h.t.db)).toMatchObject({ enabled: true, fallbacks: [fallback] });
+    setSetting(h.t.db, 'assistant.settings', { enabled: false, fallback: null });
+    expect(readAssistantSettings(h.t.db)).toMatchObject({ enabled: false, fallbacks: [] });
+  });
+
+  it('asks the next model, then the next agent, when one fails', async () => {
+    const tried = path.join(h.t.dir, 'tried');
+    writeFileSync(
+      process.env.EMBERLINE_CLAUDE_COMMAND!,
+      `#!/bin/sh\nfor last; do :; done\ncase "$*" in *"--model haiku"*) echo haiku >> "${tried}"; echo '{"is_error":true}';; ` +
+        `*) echo other >> "${tried}"; echo '{"structured_output":{"reply":"From Sonnet.","tasks":[]}}';; esac\n`,
+      { mode: 0o755 },
+    );
+    await settings({
+      route: { agent: 'claude', model: 'haiku' },
+      fallbacks: [{ agent: 'claude', model: 'sonnet' }],
+    });
+    expect((await say('Hi')).text).toBe('From Sonnet.');
+    expect(readFileSync(tried, 'utf8')).toBe('haiku\nother\n');
+  });
+
+  it.each([
+    [
+      'codex',
+      '{"type":"item.completed","item":{"type":"agent_message","text":"{\\"reply\\":\\"Here.\\",\\"tasks\\":[]}"}}',
+    ],
+    ['copilot', '{"reply":"Here.","tasks":[]}'],
+    ['aider', 'Aider v0.86.2\n{"reply":"Here.","tasks":[]}\n\nTokens: 100 sent, 7 received.'],
+  ] as const)('is answered by %s, started without its tools', async (agent, printed) => {
+    const cli = process.env.EMBERLINE_CLAUDE_COMMAND!;
+    copyFileSync(cli, path.join(path.dirname(cli), agent));
+    vi.stubEnv(`EMBERLINE_${agent.toUpperCase()}_COMMAND`, cli);
+    const home = path.join(h.t.dir, 'home');
+    vi.stubEnv('EMBERLINE_RUNNER_HOME', home);
+    mkdirSync(path.join(home, '.copilot'), { recursive: true });
+    writeFileSync(path.join(home, '.copilot', 'config.json'), '{"loggedInUsers":[{"login":"someone"}]}');
+    updateFactorySettings(h.t.db, {
+      enabledProviders: ['claude', agent],
+      openaiApiKey: 'sk-proj-abcdefghijklmnopqrstuvwxyz0123456789',
+    });
+    writeFileSync(path.join(h.t.dir, 'answer.json'), printed);
+    expect((await settings({ route: { agent, model: 'auto' } })).ready).toContain(agent);
+    expect(await say('Hello')).toMatchObject({ state: 'answered', text: 'Here.' });
+    expect(asked().split('\n')[0]).toMatch(/\.emberline-assistant$/);
+    expect(asked()).toContain('It must match this JSON schema');
+  });
+
+  it('leaves out an answer for which Codex used a tool', () => {
+    const line = (event: object) => JSON.stringify(event);
+    const said = { type: 'item.completed', item: { type: 'agent_message', text: '{}' } };
+    const usage = {
+      type: 'turn.completed',
+      usage: { input_tokens: 200, cached_input_tokens: 50, output_tokens: 14 },
+    };
+    expect(readCodexEvents(['a notice', line(said), line(usage)].join('\n'))).toEqual({
+      text: '{}',
+      tokens: 214,
+      error: null,
+      worked: false,
+    });
+    const ran = { type: 'item.completed', item: { type: 'command_execution' } };
+    expect(readCodexEvents([line(ran), line(said)].join('\n')).worked).toBe(true);
+    expect(readCodexEvents(line({ type: 'turn.failed', error: { message: 'No' } })).error).toBe('No');
+  });
+
+  it('starts each agent with the flags that take its tools away', () => {
+    const args = (agent: 'codex' | 'copilot' | 'aider') => wordsCommand(agent, 'Hi', 'm')!.args;
+    expect(args('codex')).toEqual(
+      expect.arrayContaining(['read-only', 'features.shell_tool=false', 'features.code_mode_host=false']),
+    );
+    expect(args('copilot')).toEqual(expect.arrayContaining(['--available-tools=', '--deny-tool=shell']));
+    expect(args('aider')).toEqual(
+      expect.arrayContaining(['ask', '--dry-run', '--no-suggest-shell-commands']),
+    );
+    for (const agent of ['codex', 'copilot', 'aider'] as const)
+      expect(args(agent)[args(agent).indexOf('--model') + 1]).toBe('m');
   });
 
   it('answers without tools, in an empty folder, and counts what it used', async () => {
