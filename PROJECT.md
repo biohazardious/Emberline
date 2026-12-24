@@ -306,6 +306,7 @@ and its old address redirects.
   (`projectHue.ts`, `[data-hue]`), always beside its name and never a sign of a state. No box inside a box and no pill unless it carries a status.
 - **The sheet.** On a wide screen the page is one sheet (`--sheet`) on the ground the sidebar lies on. Code and a run use
   it to its edges and part their columns with a line. Board columns have a heading and no ground of their own.
+  A list beside what is open from it fills the window: both end at its lower edge and scroll on their own.
 - **Cards.** What belongs together lies on one card: `--surface`, a `--border`, `--radius-lg` and `--shadow-sm` (`.ui-card`).
   Its rows are parted by `--line`, never by boxes of their own. Lists, settings and forms begin at the edge of the title and are at most `--page-width` wide; the board, Git and code take the whole page. Cards and chosen options on a tinted ground use `--raised` on `--well`.
   Buttons and fields in a row are equally high. A choice from a list is a `Select` (`components/ui/Select.tsx`), never the native
