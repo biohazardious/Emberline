@@ -5,6 +5,9 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
+  monaco-editor@0.52.2:
+    hash: cfcfd1deb62f0de9f9e05cfdc90f9141927b42523001ce8f3322f027d5eba150
+    path: patches/monaco-editor@0.52.2.patch
   node-pty@1.1.0:
     hash: 469c281bc169657a8a58404acffdcd53962a908145378a635f741863d6b73db8
     path: patches/node-pty@1.1.0.patch
@@ -155,7 +158,7 @@ importers:
         version: 1.48.0(react@19.3.0)
       monaco-editor:
         specifier: ^0.52.2
-        version: 0.52.2
+        version: 0.52.2(patch_hash=cfcfd1deb62f0de9f9e05cfdc90f9141927b42523001ce8f3322f027d5eba150)
       react:
         specifier: ^19.1.1
         version: 19.3.0
@@ -4352,7 +4355,7 @@ snapshots:
 
   mkdirp-classic@0.5.3: {}
 
-  monaco-editor@0.52.2: {}
+  monaco-editor@0.52.2(patch_hash=cfcfd1deb62f0de9f9e05cfdc90f9141927b42523001ce8f3322f027d5eba150): {}
 
   ms@2.1.3: {}
 

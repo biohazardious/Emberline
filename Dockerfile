@@ -91,7 +91,8 @@ ENV CI=true
 WORKDIR /src
 # Manifests first for better layer caching.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-# node-pty is patched (patches/): a session's terminal never reaches another process ptyd starts.
+# node-pty is patched (patches/): a session's terminal never reaches another process ptyd starts. Monaco too: a new or
+# deleted file has no changed empty line.
 COPY patches/ patches/
 COPY apps/core/package.json apps/core/
 COPY apps/web/package.json apps/web/
