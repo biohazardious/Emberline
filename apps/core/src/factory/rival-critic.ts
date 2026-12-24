@@ -17,6 +17,7 @@ import type { Db } from '../db/index.js';
 import { askLocalModel, projectIsLocalOnly } from '../endpoints/local-only.js';
 import { execGitFile } from '../git-exec.js';
 import { languageName } from '../i18n.js';
+import { type Copies, inOwnFolder } from './own-folder.js';
 import { branchBase } from './slop-guard.js';
 
 /** Total diff text in the reviewer's prompt; what does not fit it reads itself ({@link withReviewDiff}). */
@@ -68,6 +69,8 @@ export interface ReviewerCommand {
   inputFile?: string;
   /** Put before the arguments to ask again, in place of `input`, when it answered nothing. */
   ifEmpty?: string[];
+  /** Set for a CLI that starts in a folder of its own, with these copies from the project. */
+  copies?: Copies;
 }
 
 /**
@@ -81,6 +84,10 @@ export const CLAUDE_READ_ONLY: readonly string[] = [
   '--strict-mcp-config',
   ...['--setting-sources', 'user'],
 ];
+
+/** Antigravity takes hooks, servers and plugins from any folder it works in, so it gets one of its own. */
+const AGY_FOLDER =
+  'You are in a folder with copies of the changed files, if there are any. The rest of the repository is not here, so do not report it as missing.';
 
 /** Antigravity cannot be started without its tools, so each use of one is refused. */
 const AGY_NO_TOOLS = JSON.stringify({
@@ -129,6 +136,7 @@ export function structuredCommand(
     };
   }
   if (agent === 'antigravity') {
+    const input = noTools ? prompt : `${prompt}\n\n${AGY_FOLDER}`;
     return {
       // The raw binary: the runner's `agy` wrapper rewrites -p for interactive runs.
       file:
@@ -147,8 +155,8 @@ export function structuredCommand(
         '--print-timeout',
         `${Math.floor(REVIEW_TIMEOUT_MS / 1000) - 20}s`,
       ],
-      input: prompt,
-      ...(noTools ? {} : { ifEmpty: ['-p', prompt] }),
+      input,
+      ...(noTools ? {} : { ifEmpty: ['-p', input], copies: { files: [] } }),
     };
   }
   return null;
@@ -168,7 +176,9 @@ const bytes = (text: string) => Buffer.byteLength(text);
 /** The run's changes against the branch it started from, plus untracked files, one part for each file. */
 export async function collectReviewDiff(workspacePath: string): Promise<DiffPart[]> {
   const git = (args: string[]) =>
-    execGitFile(['-C', workspacePath, ...args], { timeout: 30_000 }).then((r) => r.stdout);
+    execGitFile(['-C', workspacePath, '-c', 'core.quotePath=false', ...args], { timeout: 30_000 }).then(
+      (r) => r.stdout,
+    );
   const base = (await branchBase(workspacePath)) ?? 'HEAD';
   const parts = (await git(['diff', '--no-color', base]).catch(() => ''))
     .split(/^(?=diff --git )/m)
@@ -209,11 +219,12 @@ function firstLines(text: string, room: number): string {
 /**
  * Hands `use` the changes as they go into the reviewer's prompt. When they are too long, as many files
  * as possible are in it whole, and all of the diff is in a file of the worktree for as long as `use`
- * takes: the reviewer is told where each of the others starts.
+ * takes: the reviewer is told where each of the others starts. `copies` are what it needs of the
+ * worktree when it does not work there itself.
  */
 export async function withReviewDiff<T>(
   workspacePath: string,
-  use: (diff: string) => Promise<T>,
+  use: (diff: string, copies: Copies) => Promise<T>,
 ): Promise<T> {
   const parts = await collectReviewDiff(workspacePath);
   let room = MAX_DIFF_BYTES;
@@ -223,7 +234,8 @@ export async function withReviewDiff<T>(
     room -= bytes(part.text);
     shown.add(part);
   }
-  if (shown.size === parts.length) return use(parts.map((p) => p.text).join(''));
+  const files = [...new Set(parts.map((p) => p.file))];
+  if (shown.size === parts.length) return use(parts.map((p) => p.text).join(''), { files });
 
   let line = 1;
   let index = '';
@@ -250,6 +262,7 @@ export async function withReviewDiff<T>(
         (written
           ? `Not all of it fits here. The whole diff is in ${name}: read these files' changes there too, before you judge:\n${index}`
           : `Not all of it fits here. Read these files in the repository too, before you judge:\n${index.replaceAll(/: line \d+$/gm, '')}`),
+      { files, ...(written ? { extra: name } : {}) },
     );
   } finally {
     if (written) await rm(file, { force: true }).catch(() => undefined);
@@ -332,6 +345,10 @@ function answeredNothing(stdout: string): boolean {
   }
 }
 
+type StructuredAnswer =
+  | { ok: true; output: unknown; tokens: number | null }
+  | { ok: false; reason: string; tokens?: number | null };
+
 /**
  * Runs a structured command once in the runner (via ptyd exec) and returns the envelope's
  * `structured_output`, unchecked, or why there is none. `tokens`: what the CLI says it used, if it does.
@@ -342,9 +359,20 @@ export async function runStructuredCommand(
   cwd: string,
   timeoutMs: number,
   env: Record<string, string> = {},
-): Promise<
-  { ok: true; output: unknown; tokens: number | null } | { ok: false; reason: string; tokens?: number | null }
-> {
+): Promise<StructuredAnswer> {
+  if (!command.copies) return runIn(agent, command, cwd, timeoutMs, env);
+  return inOwnFolder(cwd, command.copies, (folder) => runIn(agent, command, folder, timeoutMs, env)).catch(
+    (error: Error) => ({ ok: false, reason: error.message }),
+  );
+}
+
+async function runIn(
+  agent: AgentId,
+  command: ReviewerCommand,
+  cwd: string,
+  timeoutMs: number,
+  env: Record<string, string>,
+): Promise<StructuredAnswer> {
   const run = ({ file, args, input, inputFile }: ReviewerCommand) =>
     execCommand({
       target: 'runner',
@@ -435,9 +463,12 @@ export async function runRivalReview(params: {
   model: AgentModelId;
   workspacePath: string;
   prompt: string;
+  /** What a reviewer that does not work in the worktree gets of it. */
+  copies?: Copies;
 }): Promise<RivalReviewOutcome> {
   const command = structuredCommand(params.reviewer, params.prompt, params.model, RIVAL_REVIEW_JSON_SCHEMA);
   if (!command) return { ok: false, reason: `${params.reviewer} has no non-interactive review mode` };
+  if (command.copies && params.copies) command.copies = params.copies;
   const run = await runStructuredCommand(params.reviewer, command, params.workspacePath, REVIEW_TIMEOUT_MS);
   if (!run.ok) return run;
   const parsed = RivalReview.safeParse(run.output);
