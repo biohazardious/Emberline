@@ -72,6 +72,7 @@ The round button on every page opens a chat about the project you are in, or abo
 - **On all devices:** a chat is the same everywhere, and new messages appear at once.
 - **Who does the work** stands on the card. It is the agent of the persona, unless you name an agent or a model in your message.
 - **What happens next** follows the project's settings: work is merged when its checks pass, or waits for your review, and a task that waits for another starts after that merge.
+- **Your files** are listed under **Settings → Uploads**, together with those of your tasks. Delete there what you no longer need.
 - **What it can't do:** publish, push, merge, delete or change settings. It says so and tells you where to do it.
 - **Projects with only local models** are left out of the chat about all projects when a cloud model answers, and their own chat uses a local model.
 

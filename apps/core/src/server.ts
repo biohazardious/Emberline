@@ -55,6 +55,8 @@ import { registerPersonaRoutes } from './routes/personas.js';
 import { registerProjectGroupRoutes } from './routes/project-groups.js';
 import { registerModelEndpointRoutes } from './routes/model-endpoints.js';
 import { registerAssistantRoutes } from './routes/assistant.js';
+import { registerUploadRoutes } from './routes/uploads.js';
+import { UploadService } from './uploads/service.js';
 import { registerAwayRoutes } from './routes/away.js';
 import { registerNoticeRoutes } from './routes/notices.js';
 import { registerNotificationRoutes } from './routes/notifications.js';
@@ -496,6 +498,15 @@ export async function buildServer(
     dataDir: deps.config.dataDir,
   });
   registerAssistantRoutes(app, assistant);
+  registerUploadRoutes(
+    app,
+    new UploadService({
+      db: deps.db,
+      tickets: deps.tickets,
+      assistant,
+      workspacesDir: deps.config.workspacesDir,
+    }),
+  );
   registerEventRoutes(app, deps.runs, deps.tickets, deps.scheduler, presence, notices, away, assistant);
 
   const { webDir } = deps.config;

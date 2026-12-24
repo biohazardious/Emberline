@@ -1,0 +1,38 @@
+/** API contracts: the files a person gave Emberline (`/api/uploads`), in the assistant's chats and with tasks. */
+import { z } from 'zod';
+
+export const Upload = z.object({
+  /** Where it is served and deleted; also what tells it from the others. */
+  url: z.string(),
+  name: z.string(),
+  mimeType: z.string(),
+  sizeBytes: z.number().int(),
+  createdAt: z.string(),
+  /** There is a picture of it at `<url>?view`. */
+  picture: z.boolean(),
+  /** Null: the chat about all projects. */
+  project: z.object({ id: z.string(), name: z.string() }).nullable(),
+  /** `chat`: with a message to the assistant. `task`: a copy that belongs to these tasks, of which there may be none any more. */
+  from: z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('chat') }),
+    z.object({
+      kind: z.literal('task'),
+      tickets: z.array(
+        z.object({ id: z.string(), projectId: z.string(), key: z.string(), title: z.string() }),
+      ),
+    }),
+  ]),
+  /** The keys of the tasks that are not finished and use it. */
+  neededBy: z.array(z.string()),
+  /** A proposal of the assistant that waits for a yes hands it on. */
+  proposed: z.boolean(),
+});
+export type Upload = z.infer<typeof Upload>;
+
+export const UploadsResponse = z.object({
+  /** The newest first. */
+  uploads: z.array(Upload),
+  /** The assistant is on, so its chats can be opened. */
+  chats: z.boolean(),
+});
+export type UploadsResponse = z.infer<typeof UploadsResponse>;

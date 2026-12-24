@@ -81,7 +81,7 @@ export const ANSWER_SCHEMA = JSON.stringify({
           agent: { type: 'string' },
           model: { type: 'string' },
         },
-        required: ['id', 'kind', 'project', 'persona', 'title', 'body', 'after', 'files', 'agent', 'model'],
+        required: ['id', 'kind', 'project', 'persona', 'title', 'body', 'after', 'files'],
         additionalProperties: false,
       },
     },
@@ -110,7 +110,7 @@ A task is worked on by one coding agent in its own copy of the project. Its work
 - "title": short, in the person's language. "body": everything the agent needs, because it does not see this chat: what to build, how the person wants it, and how to tell that it is done. For a "browser_check": what to try.
 - "id": a short name inside your answer. "after": the ids of those tasks of your answer that must be merged first. A task that exists already, such as ABC-12, cannot stand there: say in "reply" when the new work should wait for one, and that the person then starts it later.
 - "files": the ids of the person's files the agent of this task needs, for example a logo to use or a design to follow; otherwise an empty list. It gets the original files, so say in "body" what each one is for, by its name. Without "files" it does not see them.
-- "agent" and "model": only when the person says which agent or model does the work, for example "Claude should do it": its id from the list of agents that can work, and the model if they named one. Otherwise both are empty, and Emberline takes the agent of the persona. When the one they named is not on that list or at its usage limit, propose no task: say so and ask who should do it instead. Never take another one without saying it.
+- "agent" and "model": only when the person says which agent or model does the work, for example "Claude should do it": its id from the list of agents that can work, and the model if they named one. Otherwise leave both out, and Emberline takes the agent of the persona. When the one they named is not on that list or at its usage limit, propose no task: say so and ask who should do it instead. Never take another one without saying it.
 - Few tasks: one is right for most requests, at most ${ASSISTANT_TASKS_MAX}. Split only what different personas do, or what is too large for one agent.
 - "group_plan": only for a feature that needs changes in several projects of one group: its name and the request, complete, in the person's words. An agent then plans it and the person decides on that plan. Which agent does that cannot be chosen here: say so when they named one. Leave "tasks" empty with it.
 

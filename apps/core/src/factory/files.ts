@@ -102,6 +102,10 @@ const KNOWN_BINARY_EXTENSIONS = new Set([
   '.lib',
 ]);
 
+/** What a file is, by its name. */
+export const mimeTypeOf = (name: string): string =>
+  DOWNLOAD_MIME_BY_EXT[path.extname(name).toLowerCase()] ?? 'application/octet-stream';
+
 const DOWNLOAD_MIME_BY_EXT: Record<string, string> = {
   '.apk': 'application/vnd.android.package-archive',
   '.aab': 'application/octet-stream',
@@ -329,8 +333,7 @@ export async function readWorkspaceFileRaw(
   if (st.isDirectory()) {
     throw new Error(`Cannot download a directory directly: ${relPath}`);
   }
-  const ext = path.extname(absFile).toLowerCase();
-  const contentType = DOWNLOAD_MIME_BY_EXT[ext] ?? 'application/octet-stream';
+  const contentType = mimeTypeOf(absFile);
   const buffer = await readFile(absFile);
   return {
     absFile,

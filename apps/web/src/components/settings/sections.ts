@@ -8,6 +8,7 @@ import {
   KeySquare,
   MessageCircle,
   Package,
+  Paperclip,
   Plug,
   Route,
   Server,
@@ -27,6 +28,7 @@ export type SettingsTab =
   | 'git'
   | 'notifications'
   | 'backups'
+  | 'uploads'
   | 'checks'
   | 'routing'
   | 'mcp_plugins'
@@ -148,6 +150,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
       { label: t('Back up automatically'), also: t('schedule daily weekly snapshot') },
       { label: t('Back up now'), also: t('restore download database export') },
     ],
+  },
+  {
+    id: 'uploads',
+    label: t('Uploads'),
+    icon: Paperclip,
+    level: 'basic',
+    settings: [{ label: t('Uploads'), also: t('files attachments pictures images documents delete space') }],
   },
   {
     id: 'checks',

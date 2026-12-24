@@ -6,6 +6,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -17,6 +18,7 @@ import {
   chosenAssistantTasks,
   isBrowserCheck,
   setModelCatalog,
+  type UploadsResponse,
 } from '@emberline/protocol';
 import { eq, ne } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -923,6 +925,80 @@ describe('the chat', () => {
       expect(stored()).toEqual([String(id)]);
       await h.api('DELETE', `/api/assistant/messages?projectId=${shop}`);
       expect(stored()).toEqual([]);
+    });
+
+    it('lists every upload with where it came from, and deletes one without breaking its chat or task', async () => {
+      await enable();
+      answers({ reply: 'Ok.', tasks: [] });
+      await say('Look', shop, [logo, file('notes.txt', 'text/plain', 'Hi')]);
+      const [first] = await chat();
+      answers({ reply: 'Ok.', tasks: [task({ files: [first!.files[0]!.id] })] });
+      const proposed = await say('Use the logo');
+      const uploads = async () => (await h.api('GET', '/api/uploads')).json<UploadsResponse>().uploads;
+      expect(await uploads()).toMatchObject([
+        {
+          name: 'logo.png',
+          project: { name: 'Shop web' },
+          from: { kind: 'chat' },
+          picture: true,
+          proposed: true,
+        },
+        { name: 'notes.txt', proposed: false },
+      ]);
+      await h.api('POST', `/api/assistant/messages/${proposed.id}/start`, {});
+      const [made] = board();
+      const ofTask = (await uploads()).find((x) => x.from.kind === 'task')!;
+      expect(ofTask).toMatchObject({
+        name: 'logo.png',
+        from: { tickets: [{ id: made!.id }] },
+        neededBy: [made!.key],
+        proposed: false,
+      });
+      const shown = await h.api('GET', `${ofTask.url}?view`);
+      expect([shown.statusCode, shown.headers['content-type']]).toEqual([200, 'image/png']);
+      expect((await h.api('GET', ofTask.url)).headers['content-disposition']).toMatch(/^attachment/);
+
+      expect((await h.api('DELETE', ofTask.url)).statusCode).toBe(200);
+      expect((await h.api('GET', ofTask.url)).statusCode).toBe(404);
+      expect((await h.api('DELETE', ofTask.url)).statusCode).toBe(404);
+      expect(board()[0]!.body).toContain('- logo.png: deleted by the person.');
+      expect(board()[0]!.body).not.toContain('.emberline/attachments');
+
+      const picture = `/api/assistant/messages/${first!.id}/files/1`;
+      expect((await h.api('DELETE', picture)).statusCode).toBe(200);
+      expect((await h.api('GET', `${picture}?view`)).statusCode).toBe(404);
+      expect((await chat())[0]!.files).toMatchObject([
+        { name: 'logo.png', gone: true, picture: false },
+        { name: 'notes.txt' },
+      ]);
+      expect((await uploads()).map((x) => x.name)).toEqual(['notes.txt']);
+      answers({ reply: 'Ok.', tasks: [task({ files: [first!.files[0]!.id] })] });
+      // A model that names it all the same gets nothing for the task.
+      expect((await say('And now?')).proposal).toMatchObject({ tasks: [{ files: [] }] });
+      expect(asked()).toContain('"logo.png" (deleted by the person)');
+    });
+
+    it('follows no link that stands in the place of an upload', async () => {
+      const { path: at } = h.t.db.select().from(projects).where(eq(projects.id, shop)).get()!;
+      const dir = path.join(at, '.emberline', 'attachments');
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(path.join(h.t.dir, 'secret.txt'), 'secret');
+      const name = '1766500000000-1-notes.txt';
+      symlinkSync(path.join(h.t.dir, 'secret.txt'), path.join(dir, name));
+      expect((await h.api('GET', '/api/uploads')).json().uploads).toEqual([]);
+      expect((await h.api('GET', `/api/uploads/tasks/${shop}/${name}`)).statusCode).toBe(404);
+      expect(
+        (await h.api('GET', `/api/uploads/tasks/${shop}/${encodeURIComponent('../../x')}`)).statusCode,
+      ).toBe(404);
+      rmSync(path.join(at, '.emberline'), { recursive: true });
+      const other = path.join(h.t.dir, 'other', 'attachments');
+      mkdirSync(other, { recursive: true });
+      writeFileSync(path.join(other, name), 'secret');
+      symlinkSync(path.join(h.t.dir, 'other'), path.join(at, '.emberline'));
+      expect((await h.api('GET', '/api/uploads')).json().uploads).toEqual([]);
+      expect((await h.api('GET', `/api/uploads/tasks/${shop}/${name}`)).statusCode).toBe(404);
+      expect((await h.api('DELETE', `/api/uploads/tasks/${shop}/${name}`)).statusCode).toBe(404);
+      expect(existsSync(path.join(other, name))).toBe(true);
     });
 
     it('never starts by itself what it proposes after it read a file', async () => {

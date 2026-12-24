@@ -119,6 +119,8 @@ export const AssistantFile = z.object({
   sizeBytes: z.number().int(),
   /** There is a small copy to show. */
   picture: z.boolean(),
+  /** The person deleted it; its name stays with the message. */
+  gone: z.boolean().optional(),
 });
 export type AssistantFile = z.infer<typeof AssistantFile>;
 

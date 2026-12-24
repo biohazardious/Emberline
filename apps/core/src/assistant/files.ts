@@ -27,6 +27,8 @@ export interface StoredFile {
   sizeBytes: number;
   /** The type of its small copy, when it is a picture. */
   view: string | null;
+  /** The person deleted it. The entry stays, because a file's id counts its place. */
+  gone?: boolean;
 }
 
 export interface NewFile extends StoredFile {
@@ -74,12 +76,13 @@ export const fileId = (messageId: number, index: number): string => `${messageId
 export const knownFiles = (messageId: number, files: readonly StoredFile[] | null): KnownFile[] =>
   (files ?? []).map((file, index) => ({ ...file, id: fileId(messageId, index), messageId, index }));
 
-export const shownFile = ({ id, name, mimeType, sizeBytes, view }: KnownFile): AssistantFile => ({
+export const shownFile = ({ id, name, mimeType, sizeBytes, view, gone }: KnownFile): AssistantFile => ({
   id,
   name,
   mimeType,
   sizeBytes,
-  picture: view !== null,
+  picture: view !== null && !gone,
+  ...(gone ? { gone } : {}),
 });
 
 /** Decodes the files of a message and checks them again. */
@@ -160,6 +163,12 @@ export class AssistantFiles {
       writeFileSync(this.place(messageId, i, 'original'), file.bytes, { mode: 0o600 });
       if (file.viewBytes) writeFileSync(this.place(messageId, i, 'view'), file.viewBytes, { mode: 0o600 });
     }
+  }
+
+  /** Removes one file, with everything made from it. */
+  remove(messageId: number, index: number): void {
+    for (const part of ['original', 'view', 'text', 'unreadable'] as const)
+      rmSync(this.place(messageId, index, part), { force: true });
   }
 
   /** Removes what no message has any more. */
@@ -256,7 +265,7 @@ export class AssistantFiles {
       };
       const bytes = this.read(file);
       if (!bytes) {
-        out.push({ ...base, about: `${about}, no longer there` });
+        out.push({ ...base, about: file.gone ? 'deleted by the person' : `${about}, no longer there` });
         continue;
       }
       if (file.view) {

@@ -1,6 +1,6 @@
 import { type AssistantFile, formatMaterialSize } from '@emberline/protocol';
-import { FileText } from 'lucide-react';
-import { lazy, Suspense, useState } from 'react';
+import { FileText, FileX } from 'lucide-react';
+import { lazy, type ReactNode, Suspense, useState } from 'react';
 import { t } from '../../i18n';
 import type { ViewedFile } from './FileViewer';
 import { opensIn } from './viewable';
@@ -26,48 +26,68 @@ async function fetchFile(url: string): Promise<Blob> {
   return answer.blob();
 }
 
-/** Files of a message; pictures show their small copy. One that can be shown opens, the others are downloaded. */
+/** What a person presses to see a file: one that can be shown opens over the page or in a tab, any other is downloaded. */
+export function FileLink({
+  file,
+  open,
+  children,
+}: {
+  file: Pick<ViewedFile, 'name' | 'mimeType' | 'small'> & { url: string };
+  open: (file: ViewedFile) => void;
+  children: ReactNode;
+}) {
+  const { name, url } = file;
+  const way = opensIn(file);
+  if (way === 'here')
+    return (
+      <button
+        type="button"
+        title={t('Open {name}', { name })}
+        onClick={() => open({ ...file, load: () => fetchFile(url) })}
+      >
+        {children}
+      </button>
+    );
+  return way === 'tab' ? (
+    <a href={`${url}?inline`} target="_blank" rel="noopener noreferrer" title={t('Open {name}', { name })}>
+      {children}
+    </a>
+  ) : (
+    <a href={url} download={name} title={t('Download {name}', { name })}>
+      {children}
+    </a>
+  );
+}
+
+/** Files of a message; pictures show their small copy. */
 export function FileChips({ files }: { files: readonly AssistantFile[] }) {
   const { open, viewer } = useFileViewer();
   if (files.length === 0) return null;
   return (
     <>
       <ul className="assistant-files" aria-label={t('Attached files')}>
-        {files.map((file) => {
+        {files.map(({ id, name, mimeType, sizeBytes, picture, gone }) => {
           // Its id names the message and its place there.
-          const url = `/api/assistant/messages/${file.id.replace('-', '/files/')}`;
-          const small = file.picture ? `${url}?view` : undefined;
-          const way = opensIn(file);
-          const chip = (
-            <>
-              {small ? <img src={small} alt="" loading="lazy" /> : <FileText className="icon" aria-hidden />}
-              <span className="assistant-file-name">{file.name}</span>
-              <span className="muted small">{formatMaterialSize(file.sizeBytes)}</span>
-            </>
-          );
+          const url = `/api/assistant/messages/${id.replace('-', '/files/')}`;
+          const small = picture ? `${url}?view` : undefined;
           return (
-            <li key={file.id}>
-              {way === 'here' ? (
-                <button
-                  type="button"
-                  title={t('Open {name}', { name: file.name })}
-                  onClick={() => open({ ...file, small, url, load: () => fetchFile(url) })}
-                >
-                  {chip}
-                </button>
-              ) : way === 'tab' ? (
-                <a
-                  href={`${url}?inline`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title={t('Open {name}', { name: file.name })}
-                >
-                  {chip}
-                </a>
+            <li key={id}>
+              {gone ? (
+                <span className="assistant-file-gone muted">
+                  <FileX className="icon" aria-hidden />
+                  <span className="assistant-file-name">{name}</span>
+                  <span className="small">{t('Deleted')}</span>
+                </span>
               ) : (
-                <a href={url} download={file.name} title={t('Download {name}', { name: file.name })}>
-                  {chip}
-                </a>
+                <FileLink file={{ name, mimeType, small, url }} open={open}>
+                  {small ? (
+                    <img src={small} alt="" loading="lazy" />
+                  ) : (
+                    <FileText className="icon" aria-hidden />
+                  )}
+                  <span className="assistant-file-name">{name}</span>
+                  <span className="muted small">{formatMaterialSize(sizeBytes)}</span>
+                </FileLink>
               )}
             </li>
           );

@@ -4,6 +4,7 @@ import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef,
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'wouter';
 import { api, errorMessage } from '../../api';
+import { onOpenAssistantChat } from '../../assistantChat';
 import { NARROW, useMediaQuery } from '../../hooks/mediaQuery';
 import { assistantChatUrl } from '../../hooks/liveData';
 import { useApi } from '../../hooks/useApi';
@@ -95,6 +96,15 @@ export function Assistant({
       : null;
   const movable = useMovable(place === 'corner', narrow);
   const panelSize = usePanelSize();
+
+  useEffect(
+    () =>
+      onOpenAssistantChat((id) => {
+        setPicked({ page: pageProject, projectId: id });
+        setOpen(true);
+      }),
+    [pageProject],
+  );
 
   // On a phone the chat covers the page, so a link in it leads out.
   useEffect(() => {

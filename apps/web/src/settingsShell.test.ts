@@ -139,6 +139,7 @@ describe('the settings page', () => {
         'Git accounts',
         'Notifications',
         'Backups',
+        'Uploads',
       ],
       ['Advanced', 'Checks and limits', 'Agent per persona', 'Tools and skills', 'Project SDKs', 'Docker'],
     ]);
