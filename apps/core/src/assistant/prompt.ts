@@ -13,7 +13,7 @@ import {
   type QuotaWindow,
   type Run,
 } from '@emberline/protocol';
-import { and, asc, eq, inArray, ne } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../db/index.js';
 import { readRepositorySettings } from '../db/project-settings.js';
@@ -132,6 +132,14 @@ function openTasks(db: Db, scope: AssistantScope) {
         .all();
 }
 
+/** How many tasks of a project are finished: the list below holds only the open ones. */
+const finishedTasks = (db: Db, projectId: string): number =>
+  db
+    .select({ n: count() })
+    .from(tickets)
+    .where(and(eq(tickets.projectId, projectId), eq(tickets.status, 'done')))
+    .get()?.n ?? 0;
+
 function projectFacts(db: Db, project: AssistantScope['projects'][number]): string {
   const { mergeWhenChecksPass, autoPickupReady } = effectiveFactorySettings(db, project.id);
   return [
@@ -145,6 +153,7 @@ function projectFacts(db: Db, project: AssistantScope['projects'][number]): stri
     readRepositorySettings(db, project.id).keepMainPushed
       ? 'Main is pushed to its Git server after each merge.'
       : 'Main is not pushed by itself: the person does that on the Git page.',
+    `Finished tasks: ${finishedTasks(db, project.id)}`,
   ].join('\n');
 }
 
@@ -194,13 +203,13 @@ export function buildAssistantPrompt(
     const [project] = scope.projects;
     if (project) facts.push(projectFacts(db, project), projectSummary(db, project.id));
   } else {
-    const count = (id: string, status: string) =>
+    const inState = (id: string, status: string) =>
       open.filter((x) => x.projectId === id && x.status === status).length;
     const lines = scope.projects
       .slice(0, PROJECTS_MAX)
       .map(
         (p) =>
-          `- \`${p.slug}\` (${oneLine(p.name, 80)}): ${count(p.id, 'in_progress')} tasks in progress, ${count(p.id, 'review')} in review, ${count(p.id, 'ready')} ready, ${count(p.id, 'backlog')} in the backlog`,
+          `- \`${p.slug}\` (${oneLine(p.name, 80)}): ${inState(p.id, 'in_progress')} tasks in progress, ${inState(p.id, 'review')} in review, ${inState(p.id, 'ready')} ready, ${inState(p.id, 'backlog')} in the backlog, ${finishedTasks(db, p.id)} finished`,
       );
     facts.push(`Projects:\n${list(lines, 'none')}`);
   }

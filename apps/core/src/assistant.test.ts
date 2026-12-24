@@ -18,7 +18,7 @@ import {
   isBrowserCheck,
   setModelCatalog,
 } from '@emberline/protocol';
-import { eq } from 'drizzle-orm';
+import { eq, ne } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   type AssistantScope,
@@ -642,6 +642,18 @@ describe('the chat', () => {
     for (const word of ['hidden-bank', 'Hidden bank', 'vault', 'It waits'])
       expect(asked()).not.toContain(word);
     expect(asked()).toContain('`shop-web`');
+  });
+
+  it('knows how many tasks are finished, in one project and in all of them', async () => {
+    for (const title of ['One', 'Two', 'Three'])
+      expect((await h.api('POST', `/api/projects/${shop}/tickets`, { title })).statusCode).toBeLessThan(300);
+    h.t.db.update(tickets).set({ status: 'done' }).where(ne(tickets.title, 'Three')).run();
+    await enable();
+    answers({ reply: 'Two.', tasks: [] });
+    await say('How many are finished?');
+    expect(asked()).toContain('Finished tasks: 2');
+    await say('How many are finished?', null);
+    expect(asked()).toMatch(/`shop-web`.*, 2 finished/);
   });
 
   it('leaves credentials out of what it tells', async () => {
