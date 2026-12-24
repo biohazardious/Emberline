@@ -13,6 +13,22 @@ const tr: Catalog = {
     '"{host}" sunucu adına izin verilmiyor. EMBERLINE_ALLOWED_HOSTS\'a ekleyin.',
   'cross-origin request rejected': 'başka bir siteden gelen istek reddedildi',
   'login required': 'oturum açmanız gerekiyor',
+  'Fix what the browser check found': 'Tarayıcı denemesinde bulunanları düzelt',
+  'A check of the app in the browser found these problems. Find the cause of each and fix it.':
+    'Uygulamanın tarayıcıdaki denemesi şu sorunları buldu. Her birinin nedenini bul ve düzelt.',
+  'The repository or the branch to push to has changed since you agreed to it.':
+    'Push edilecek depo ya da dal, onay vermenizden sonra değişti.',
+  'The main workspace is on {branch}, not {working}.':
+    'Ana çalışma alanı {branch} dalında, {working} dalında değil.',
+  'This request is not followed any more.': 'Bu istek artık takip edilmiyor.',
+  'Someone takes care of these problems already.': 'Bu sorunlarla zaten ilgileniliyor.',
+  'Connect a repository first, or start without the push.':
+    'Önce bir depo bağlayın ya da push olmadan başlatın.',
+  'Done: your request for {project}': 'Tamam: {project} için isteğiniz',
+  'Done: your request for a group of projects': 'Tamam: bir proje grubu için isteğiniz',
+  'Merged but not pushed: {project}': 'Birleştirildi ama push edilmedi: {project}',
+  'A task could not start: {project}': 'Bir görev başlatılamadı: {project}',
+  'All of its tasks are done.': 'Bütün görevleri bitti.',
   'setup already completed': 'kurulum zaten tamamlanmış',
   "the admin password cannot be set from one of Emberline's own containers":
     "yönetici parolası Emberline'ın kendi konteynerlerinden belirlenemez",

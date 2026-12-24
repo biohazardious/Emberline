@@ -223,7 +223,7 @@ export function AssistantSection() {
             <SwitchRow
               label={t('Start without asking')}
               summary={t(
-                'Its tasks start at once, without your yes. After it read a file of yours, it still asks.',
+                'Its tasks start at once, without your yes. It still asks after it read a file of yours, and for a merge or a push that the project does not do by itself.',
               )}
               checked={view.startWithoutAsking}
               onChange={(startWithoutAsking) => void save({ startWithoutAsking })}

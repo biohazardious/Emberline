@@ -111,6 +111,14 @@ export function keepPushedTarget(settings: RepositorySettings, defaultBranch: st
   return working !== defaultBranch ? working : keepPushedBranch(settings, defaultBranch);
 }
 
+/**
+ * Where a push that a person asks for in one request goes: the working branch, or the push target they
+ * chose for the project. Nobody chose one: the default branch, not the integration branch that Keep
+ * pushed starts with.
+ */
+export const askedPushBranch = (settings: RepositorySettings, defaultBranch: string): string =>
+  settings.pushTarget ? keepPushedTarget(settings, defaultBranch) : workingBranchOf(settings, defaultBranch);
+
 /** What a refresh or push read under the main-workspace lock, for its network call outside it. */
 export interface Snapshot {
   path: string;
@@ -342,16 +350,20 @@ export class RepositoryService {
   /**
    * Keep main pushed after a merge: only the commit that merge made (`mergeOid`, its full id), and
    * only while the default branch still names it. A tip that is a later Emberline merge is left to
-   * that merge's own push (no failure); any other tip is not Emberline's and is never published.
+   * that merge's own push (no failure, `superseded`); any other tip is not Emberline's and is never
+   * published. `to`: the branch a person agreed to, instead of the project's push target.
    */
   async pushMainQuietly(
     projectId: string,
     mergeOid: string | null,
-  ): Promise<{ ok: true } | { ok: false; reason: string; runnerUnavailable?: 'timeout' | 'away' }> {
+    to?: string,
+  ): Promise<
+    { ok: true; superseded?: true } | { ok: false; reason: string; runnerUnavailable?: 'timeout' | 'away' }
+  > {
     let reason: string;
     try {
-      const result = await this.push(projectId, { mergeOid });
-      if (result.outcome === 'superseded') return { ok: true };
+      const result = await this.push(projectId, { mergeOid, to });
+      if (result.outcome === 'superseded') return { ok: true, superseded: true };
       if (result.outcome === 'pushed') {
         writeRepositorySettings(this.db, projectId, { lastMainPushError: null });
         return { ok: true };
@@ -425,7 +437,7 @@ export class RepositoryService {
    */
   private async push(
     projectId: string,
-    { mergeOid }: { mergeOid: string | null | undefined },
+    { mergeOid, to }: { mergeOid: string | null | undefined; to?: string },
   ): Promise<{
     outcome: 'pushed' | 'rejected' | 'superseded';
     branch: string;
@@ -447,7 +459,10 @@ export class RepositoryService {
             ? ws.defaultBranch
             : onWorking
               ? working
-              : keepPushedBranch(settings, ws.defaultBranch);
+              : (to ?? keepPushedBranch(settings, ws.defaultBranch));
+        // What a person agreed to push is on the working branch only while that one is checked out.
+        if (to !== undefined && !onWorking && working !== ws.defaultBranch)
+          throw conflict(`The main workspace is on ${ws.branch}, not ${working}.`, 'branch_differs');
         const movedMessage = onWorking ? workingMovedMessage(working) : MAIN_MOVED_MESSAGE;
         if (mergeOid === undefined) {
           if (ws.branch !== ws.defaultBranch) {

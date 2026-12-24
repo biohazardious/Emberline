@@ -1,0 +1,133 @@
+import {
+  type AssistantMessage,
+  type AssistantReport,
+  BROWSER_CHECK_TITLE,
+  GROUP_PLAN_HOLDS,
+} from '@emberline/protocol';
+import { Link } from 'wouter';
+import { groupPath, projectPath, runPath, taskPath } from '../../projectPaths';
+import { statusDetail, statusLine } from '../../runStatus';
+import { StatusLabel, StatusMark } from '../RunStatus';
+import { t, tServer } from '../../i18n';
+
+/** Emberline names a check of the app itself; every other title is the assistant's or the person's. */
+export const titleOf = (title: string): string =>
+  title === BROWSER_CHECK_TITLE ? t('Check the app in the browser') : title;
+
+/** The repository's address as people write it: without the protocol. */
+export const serverName = (url: string): string => url.replace(/^[a-z+]+:\/\//i, '').replace(/\.git$/, '');
+
+type Made = AssistantMessage['tickets'][number];
+
+/** How far a task of a started request is, in the words the rest of Emberline uses. */
+function Progress({ task, open }: { task: Made; open: boolean }) {
+  if (task.status === 'done')
+    return (
+      <span className="status-label status-label-done">
+        <StatusMark kind="done" />
+        {t('Done')}
+      </span>
+    );
+  if (task.run)
+    return (
+      <span className="muted small">
+        <StatusLabel status={task.run} />
+        {task.run.kind === 'waiting' && ` · ${statusLine(task.run)}`}
+      </span>
+    );
+  return (
+    <span className="muted small">
+      {task.waitsFor.length > 0
+        ? t('After {keys}', { keys: task.waitsFor.join(', ') })
+        : open && task.status === 'ready'
+          ? t('Starts next')
+          : t('Not started')}
+    </span>
+  );
+}
+
+/** The tasks that were made from a card. */
+export function MadeTasks({ message: { tickets, request } }: { message: AssistantMessage }) {
+  return (
+    <ul className="assistant-made">
+      {tickets.map((task) => (
+        <li key={task.id}>
+          <Link href={taskPath(task.projectId, task.id)}>
+            <span className="mono">{task.key}</span> {titleOf(task.title)}
+          </Link>
+          <Progress task={task} open={request?.open === true} />
+        </li>
+      ))}
+      {tickets.length === 0 && <li className="muted">{t('These tasks do not exist any more.')}</li>}
+    </ul>
+  );
+}
+
+/** News of a request: what happened, and the way to the page where the person goes on. */
+export function ReportText({ report, projectId }: { report: AssistantReport; projectId: string | null }) {
+  const { kind, ticket, runId, reason, findings, groupId, merged, pushedTo } = report;
+  const task = ticket ? `${ticket.key} ${titleOf(ticket.title)}` : '';
+  const plan = groupId !== null && GROUP_PLAN_HOLDS.has(report.detail ?? '');
+  const detail =
+    reason !== null
+      ? statusDetail({ reason, detail: report.detail })
+      : report.detail && tServer(report.detail);
+  const words = {
+    needs_you: plan
+      ? t('The plan for the group is ready. You decide on it on its page.')
+      : t('{task} waits for you.', { task }),
+    ready: t('{task} is ready to review.', { task }),
+    problems: t('{task} found problems in the app:', { task }),
+    not_started: t('{task} could not start. Emberline keeps trying.', { task }),
+    push_failed: t('Everything is merged, but it could not be pushed.'),
+    done: [
+      t('Your request is done.'),
+      ...(merged ? [t('It is merged into main.')] : []),
+      ...(pushedTo
+        ? [
+            t('Pushed to {server}, branch {branch}.', {
+              branch: pushedTo.branch,
+              server: serverName(pushedTo.url),
+            }),
+          ]
+        : []),
+    ].join(' '),
+  }[kind];
+  const gitProject = ticket?.projectId ?? projectId;
+  const link = plan
+    ? { href: groupPath(groupId), text: t('Open the group') }
+    : kind === 'push_failed'
+      ? gitProject !== null && { href: projectPath(gitProject, 'git'), text: t('Open the Git page') }
+      : runId !== null
+        ? {
+            href: runPath(runId, kind === 'ready' ? 'changes' : undefined),
+            text:
+              kind === 'ready'
+                ? t('Review')
+                : kind === 'problems'
+                  ? t('Open the check')
+                  : reason === 'question' || reason === 'permission'
+                    ? t('Answer')
+                    : t('Open'),
+          }
+        : ticket && { href: taskPath(ticket.projectId, ticket.id), text: t('Open the task') };
+  return (
+    <div className="assistant-report">
+      <p>{words}</p>
+      {findings.length > 0 ? (
+        <ul>
+          {findings.map((finding) => (
+            <li key={finding}>{finding}</li>
+          ))}
+        </ul>
+      ) : (
+        detail && !plan && kind !== 'ready' && <p className="muted small">{detail}</p>
+      )}
+      {link && (
+        <p>
+          <Link href={link.href}>{link.text}</Link>
+        </p>
+      )}
+    </div>
+  );
+}

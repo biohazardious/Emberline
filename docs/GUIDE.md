@@ -71,9 +71,10 @@ The round button on every page opens a chat about the project you are in, or abo
 - **The button** can be dragged. It goes to the nearest edge and stays there on that device; with the keyboard, an arrow key sends it to that edge.
 - **On all devices:** a chat is the same everywhere, and new messages appear at once.
 - **Who does the work** stands on the card. It is the agent of the persona, unless you name an agent or a model in your message.
-- **What happens next** follows the project's settings: work is merged when its checks pass, or waits for your review, and a task that waits for another starts after that merge.
+- **What your yes covers** stands on the card. Where the project doesn't merge or push by itself, tick **Merge into main when the checks pass** and **Push**; they are ticked already when you asked for them. Without the tick, finished work waits for your review.
+- **What happens next:** Emberline follows the request. A task that waits for another, also for one the project has already, starts once that one is done. The chat tells you when a task needs you, when one fails, and when everything is done and pushed. If the check in the browser finds problems, press **Start** under them to have them fixed and checked again. **Stop here** on the card ends it: a running agent goes on, but nothing more starts, is merged or is pushed because of that request.
 - **Your files** are listed under **Settings → Uploads**, together with those of your tasks. Delete there what you no longer need.
-- **What it can't do:** publish, push, merge, delete or change settings. It says so and tells you where to do it.
+- **What it can't do:** publish, delete, change settings, or merge and push work that isn't part of its request. It says so and tells you where to do it.
 - **Projects with only local models** are left out of the chat about all projects when a cloud model answers, and their own chat uses a local model.
 
 ## Phone and notifications

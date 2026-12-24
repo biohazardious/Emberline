@@ -3830,8 +3830,35 @@ const tr: Catalog = {
   'Finished work waits for your review before it is merged.':
     'Biten iş, birleştirilmeden önce incelemenizi bekler.',
   'Then main is pushed.': 'Ardından main push edilir.',
-  'A task that waits starts after that.': 'Bekleyen görev bundan sonra başlar.',
-  'You start the tasks that wait yourself.': 'Bekleyen görevleri siz başlatırsınız.',
+  'A task that waits starts by itself.': 'Bekleyen görev kendiliğinden başlar.',
+  'Merge into main when the checks pass': "Kontroller geçince main'e birleştir",
+  'Push {branch} to {server} once everything is merged':
+    'Her şey birleştirilince {branch} dalını {server} adresine push et',
+  'No repository is connected, so nothing is pushed.': 'Bağlı bir depo yok, bu yüzden push yapılmaz.',
+  'Connect one': 'Bir depo bağla',
+  'You stopped this request. Nothing more starts, is merged or is pushed because of it.':
+    'Bu isteği durdurdunuz. Onun için artık hiçbir şey başlamaz, birleştirilmez ya da push edilmez.',
+  'You hear here when a task needs you, and when everything is done.':
+    'Bir görev sizi beklediğinde ve her şey bittiğinde buraya yazılır.',
+  'Nothing more starts, is merged or is pushed because of it. A running agent goes on.':
+    'Onun için artık hiçbir şey başlamaz, birleştirilmez ya da push edilmez. Çalışan ajan devam eder.',
+  'Stop here': 'Burada durdur',
+  'After {keys}': '{keys} bittikten sonra',
+  'Starts next': 'Sıradaki',
+  'Not started': 'Başlatılmadı',
+  '{task} waits for you.': '{task} sizi bekliyor.',
+  '{task} is ready to review.': '{task} incelemeye hazır.',
+  '{task} found problems in the app:': '{task} uygulamada sorun buldu:',
+  '{task} could not start. Emberline keeps trying.': '{task} başlatılamadı. Emberline denemeyi sürdürüyor.',
+  'The plan for the group is ready. You decide on it on its page.':
+    'Grubun planı hazır. Ona grubun sayfasında siz karar verirsiniz.',
+  'Everything is merged, but it could not be pushed.': 'Her şey birleştirildi ama push edilemedi.',
+  'Your request is done.': 'İsteğiniz tamamlandı.',
+  'It is merged into main.': "main'e birleştirildi.",
+  'Pushed to {server}, branch {branch}.': '{server} adresine push edildi, dal: {branch}.',
+  'Open the check': 'Denemeyi aç',
+  'Open the Git page': 'Git sayfasını aç',
+  'Open the task': 'Görevi aç',
   Started: 'Başlatıldı',
   'Turned down': 'Reddedildi',
   'Plan a feature for {group}': '{group} için bir özellik planla',
@@ -3864,8 +3891,8 @@ const tr: Catalog = {
   '0 for no limit. Used today: about {tokens}.': 'Sınırsız için 0. Bugün harcanan: yaklaşık {tokens}.',
   '0 for no limit. Used today: {tokens}.': 'Sınırsız için 0. Bugün harcanan: {tokens}.',
   'Start without asking': 'Sormadan başlat',
-  'Its tasks start at once, without your yes. After it read a file of yours, it still asks.':
-    'Görevleri onayınız olmadan hemen başlar. Eklediğiniz bir dosyayı okuduysa yine sorar.',
+  'Its tasks start at once, without your yes. It still asks after it read a file of yours, and for a merge or a push that the project does not do by itself.':
+    'Görevleri onayınız olmadan hemen başlar. Eklediğiniz bir dosyayı okuduysa ve projenin kendiliğinden yapmadığı bir birleştirme ya da push için yine sorar.',
   'chat button talk suggestions': 'sohbet düğme konuş öneri',
   'model fallback claude antigravity local': 'model yedek claude antigravity yerel',
   'limit budget usage': 'limit bütçe kullanım',

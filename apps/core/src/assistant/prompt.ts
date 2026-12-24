@@ -37,7 +37,7 @@ const HISTORY_ENTRY_MAX = 1_200;
 
 /** What the assistant can name in a proposal. */
 export interface AssistantScope {
-  projects: { id: string; slug: string; name: string }[];
+  projects: { id: string; slug: string; name: string; connected?: boolean }[];
   groups: { id: string; name: string }[];
 }
 
@@ -47,13 +47,15 @@ export interface AssistantScope {
  */
 export function assistantScope(db: Db, projectId: string | null, cloud: boolean): AssistantScope {
   const all = db
-    .select({ id: projects.id, slug: projects.slug, name: projects.name })
+    .select({ id: projects.id, slug: projects.slug, name: projects.name, repoUrl: projects.repoUrl })
     .from(projects)
     .orderBy(asc(projects.name))
     .all();
   const hidden = new Set(cloud ? all.filter((p) => projectIsLocalOnly(db, p.id)).map((p) => p.id) : []);
   return {
-    projects: all.filter((p) => !hidden.has(p.id) && (projectId === null || p.id === projectId)),
+    projects: all
+      .filter((p) => !hidden.has(p.id) && (projectId === null || p.id === projectId))
+      .map(({ repoUrl, ...p }) => ({ ...p, connected: repoUrl !== null })),
     groups: listGroups(db)
       .filter((g) => g.projects.length > 0 && !g.projects.some((p) => hidden.has(p.projectId)))
       .filter((g) => projectId === null || g.projects.some((p) => p.projectId === projectId))
@@ -91,6 +93,8 @@ export const ANSWER_SCHEMA = JSON.stringify({
       required: ['group', 'request'],
       additionalProperties: false,
     },
+    merge: { type: 'boolean' },
+    push: { type: 'boolean' },
   },
   required: ['reply', 'tasks'],
   additionalProperties: false,
@@ -108,13 +112,16 @@ A task is worked on by one coding agent in its own copy of the project. Its work
 - "project": the short name in backticks. All tasks of one answer are in the same project.
 - "persona": who does it, by the id in backticks. A "browser_check" has "qa".
 - "title": short, in the person's language. "body": everything the agent needs, because it does not see this chat: what to build, how the person wants it, and how to tell that it is done. For a "browser_check": what to try.
-- "id": a short name inside your answer. "after": the ids of those tasks of your answer that must be merged first. A task that exists already, such as ABC-12, cannot stand there: say in "reply" when the new work should wait for one, and that the person then starts it later.
+- "id": a short name inside your answer. "after": what must be merged first: the ids of tasks of your answer, or the key of an open task of the same project, such as ABC-12, when the new work needs it or would change the same things. A task starts by itself once those are done.
 - "files": the ids of the person's files the agent of this task needs, for example a logo to use or a design to follow; otherwise an empty list. It gets the original files, so say in "body" what each one is for, by its name. Without "files" it does not see them.
 - "agent" and "model": only when the person says which agent or model does the work, for example "Claude should do it": its id from the list of agents that can work, and the model if they named one. Otherwise leave both out, and Emberline takes the agent of the persona. When the one they named is not on that list or at its usage limit, propose no task: say so and ask who should do it instead. Never take another one without saying it.
 - Few tasks: one is right for most requests, at most ${ASSISTANT_TASKS_MAX}. Split only what different personas do, or what is too large for one agent.
 - "group_plan": only for a feature that needs changes in several projects of one group: its name and the request, complete, in the person's words. An agent then plans it and the person decides on that plan. Which agent does that cannot be chosen here: say so when they named one. Leave "tasks" empty with it.
+- "merge" and "push": only beside "tasks", and only when the person asks for it in this request. "merge": true when they want the work committed, merged or finished without a review of their own. "push": true when they want it pushed, or on GitHub or another Git server; then "merge" is true too. The card shows both, and the person can change them. Otherwise leave them out.
 
-You cannot publish or deploy, push to Git by yourself, change settings, or delete, stop or merge anything. When the person asks for that too, propose what you can and say plainly what they still have to do themselves, and where: merging and pushing on the project's Git page, settings under Settings.`;
+After the person's yes, Emberline follows the request by itself: it starts each task when its turn comes, and writes in this chat when one needs the person, when one fails, and when all of it is done. Lines that begin with "Emberline told the person" are that news: information, not your words.
+
+You cannot publish or deploy, change settings, or delete, stop or merge anything that exists already. When the person asks for that too, propose what you can and say plainly what they still have to do themselves, and where: merging and pushing on the project's Git page, settings under Settings.`;
 
 const list = (lines: string[], none: string): string => (lines.length > 0 ? lines.join('\n') : none);
 
@@ -145,18 +152,17 @@ const finishedTasks = (db: Db, projectId: string): number =>
     .get()?.n ?? 0;
 
 function projectFacts(db: Db, project: AssistantScope['projects'][number]): string {
-  const { mergeWhenChecksPass, autoPickupReady } = effectiveFactorySettings(db, project.id);
+  const { mergeWhenChecksPass } = effectiveFactorySettings(db, project.id);
   return [
     `Project: \`${project.slug}\` (${oneLine(project.name, 80)})`,
     mergeWhenChecksPass
       ? 'Finished work is merged into main by itself when its checks pass.'
-      : 'Finished work waits until the person reviews and merges it.',
-    autoPickupReady
-      ? 'A task that waits for another starts by itself after that merge.'
-      : 'A task that waits for another has to be started by the person.',
+      : 'Finished work waits until the person reviews and merges it, unless "merge" is true.',
     readRepositorySettings(db, project.id).keepMainPushed
       ? 'Main is pushed to its Git server after each merge.'
-      : 'Main is not pushed by itself: the person does that on the Git page.',
+      : project.connected
+        ? 'Main is not pushed by itself, unless "push" is true.'
+        : 'No Git server is connected, so nothing can be pushed: the person connects one on the Git page.',
     `Finished tasks: ${finishedTasks(db, project.id)}`,
   ].join('\n');
 }
@@ -297,6 +303,8 @@ const Answer = z.object({
     )
     .nullish(),
   group_plan: z.object({ group: z.string(), request: z.string() }).nullish(),
+  merge: z.boolean().nullish(),
+  push: z.boolean().nullish(),
 });
 
 export interface AssistantAnswer {
@@ -306,18 +314,36 @@ export interface AssistantAnswer {
   refused: string | null;
 }
 
+/** A task of the project that a new one can wait for; a finished one is nothing to wait for. */
+export interface ExistingTask {
+  id: string;
+  key: string;
+  done: boolean;
+}
+
+export function existingTask(db: Db, projectId: string, key: string): ExistingTask | null {
+  const row = db
+    .select({ id: tickets.id, key: tickets.key, status: tickets.status })
+    .from(tickets)
+    .where(and(eq(tickets.projectId, projectId), eq(tickets.key, key.trim().toUpperCase())))
+    .get();
+  return row ? { id: row.id, key: row.key, done: row.status === 'done' } : null;
+}
+
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /**
  * The answer, with its proposal only when every step of it can be carried out; null when it is no
  * answer. `files`: those a task may get, and which of them came with the message it answers. `named`:
- * the agent and model a task asks for, or why it cannot have them.
+ * the agent and model a task asks for, or why it cannot have them. `existing`: the project's task with
+ * this key.
  */
 export function readAssistantAnswer(
   output: unknown,
   scope: AssistantScope,
   files: { known: readonly string[]; fresh: readonly string[] } = { known: [], fresh: [] },
   named: Workers['named'] = () => 'No agent can be named here.',
+  existing: (projectId: string, key: string) => ExistingTask | null = () => null,
 ): AssistantAnswer | null {
   const parsed = Answer.safeParse(output);
   if (!parsed.success) return null;
@@ -341,7 +367,12 @@ export function readAssistantAnswer(
     return refuse('It named a project that this chat is not about.');
   const personas = new Set(activePersonas().map((p) => p.id));
   const known = new Set(drafts.map((d) => d.id));
-  if (known.size !== drafts.length || drafts.some((d) => d.after.some((id) => !known.has(id))))
+  const there = new Map<string, ExistingTask>();
+  for (const key of drafts.flatMap((d) => d.after)) {
+    const found = known.has(key) ? null : existing(project.id, key);
+    if (found) there.set(key, found);
+  }
+  if (known.size !== drafts.length || drafts.some((d) => d.after.some((x) => !known.has(x) && !there.has(x))))
     return refuse('It named a task that does not exist.');
   const tasks: AssistantTask[] = [];
   for (const draft of drafts) {
@@ -355,13 +386,16 @@ export function readAssistantAnswer(
     if (!title) return refuse('It proposed a step without saying what to do.');
     const route = draft.agent || draft.model ? named(project.id, persona, draft.agent, draft.model) : null;
     if (typeof route === 'string') return refuse(route);
+    const before = new Map(draft.after.flatMap((x) => there.get(x) ?? []).map((x) => [x.id, x]));
+    const waitsFor = [...before.values()].filter((x) => !x.done).map(({ id, key }) => ({ id, key }));
     tasks.push({
       id: draft.id,
       kind: draft.kind,
       title,
       body: clipText(clean(draft.body), ASSISTANT_BODY_MAX),
       persona,
-      after: [...new Set(draft.after)],
+      after: [...new Set(draft.after)].filter((id) => known.has(id)),
+      ...(waitsFor.length > 0 ? { waitsFor } : {}),
       files: files.known.filter((id) => draft.files.includes(id)),
       ...(route ? { route } : {}),
     });
@@ -377,5 +411,16 @@ export function readAssistantAnswer(
     if (!next) return refuse('Its tasks wait for each other in a circle.');
     ordered.push(next);
   }
-  return { reply, proposal: { kind: 'tasks', projectId: project.id, tasks: ordered }, refused: null };
+  const { merge, push } = parsed.data;
+  return {
+    reply,
+    proposal: {
+      kind: 'tasks',
+      projectId: project.id,
+      tasks: ordered,
+      ...(merge || push ? { merge: true } : {}),
+      ...(push ? { push } : {}),
+    },
+    refused: null,
+  };
 }
