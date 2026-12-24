@@ -440,10 +440,7 @@ describe('completion gate', () => {
     const { project, ticket, run } = await factoryTicket();
     const passes = trackPipelines();
     // Keep the CLI open after the step, so a person can continue the session.
-    const runsSvc = t.runs as unknown as { stop(id: string, opts?: { reason?: string }): Promise<Run> };
-    const realStop = runsSvc.stop.bind(t.runs);
-    runsSvc.stop = async (id, opts) =>
-      opts?.reason === 'factory_step_finished' ? t.runs.get(id) : realStop(id, opts);
+    vi.spyOn(t.runs, 'closeHeldSession').mockImplementation(async (id) => t.runs.getRun(id));
     await begin(run);
     await stop(run);
     await settled(passes, 1);
@@ -464,6 +461,18 @@ describe('completion gate', () => {
     expect(after.filter((x) => x === 'completion_nudged')).toHaveLength(1);
     expect(after.filter((x) => x === 'completion_accepted')).toHaveLength(1);
     expect(followups(run)).toEqual([NUDGE, 'one more tweak']);
+  });
+
+  it('with merging off, a finished run waits for its review and can be continued', async () => {
+    await api('PATCH', '/api/factory/settings', { mergeWhenChecksPass: false });
+    const { ticket, run } = await factoryTicket();
+    const passes = trackPipelines();
+    await begin(run);
+    await stop(run, { summary: 'done' });
+    await settled(passes, 1);
+    await expect.poll(() => t.runs.getRun(run.id).endedAt, { timeout: 10_000 }).not.toBeNull();
+    expect(t.runs.getRun(run.id)).toMatchObject({ state: 'done', cancelled: false, resumable: true });
+    expect(await statusOf(ticket.id)).toBe('review');
   });
 
   it('completion_accepted is no hold, and pruning keeps it', () => {
