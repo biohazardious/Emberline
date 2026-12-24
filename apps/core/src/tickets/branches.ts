@@ -14,7 +14,7 @@ import { ROUTE_TAG, runModel } from '../runs/route.js';
 import type { RunService } from '../runs/service.js';
 import { mergeTarget } from '../runs/worktree.js';
 import type { TimelineService } from '../runs/timeline-service.js';
-import type { TicketService } from './service.js';
+import { COMPLETION_NUDGE, type TicketService } from './service.js';
 
 export class RunBranches {
   constructor(
@@ -46,7 +46,7 @@ export class RunBranches {
       fromRunId: runId,
       at: point.at.toISOString(),
       prompt: body.prompt,
-      other: turns[index + 1]?.prompt ?? null,
+      other: turns.slice(index + 1).find((t) => t.prompt !== COMPLETION_NUDGE)?.prompt ?? null,
     };
     return this.tasks.startBranch(
       this.runService.getRun(runId),

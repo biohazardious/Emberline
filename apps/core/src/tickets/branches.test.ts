@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runs } from '../db/schema.js';
 import { BRANCH_NOTE } from '../runs/branching.js';
 import { withRouteTag } from '../runs/route.js';
+import { COMPLETION_NUDGE } from './service.js';
 import { type AgentHarness, startAgentHarness, wgit, writeStandIn } from '../test-agent-harness.js';
 
 let h: AgentHarness;
@@ -220,6 +221,33 @@ describe('branching a run', () => {
     ])
       expect(prompt).toContain(told);
     for (const later of ['Use Postgres', 'Third done']) expect(prompt).not.toContain(later);
+  });
+
+  it('branches an agent whose command line does not say what it answered', async () => {
+    const { run } = await started('codex');
+    const token = await h.waitFile(`token-${run.id}`);
+    await h.hook(run.id, 'UserPromptSubmit', token, { prompt: 'started' });
+    writeFileSync(path.join(run.worktreePath, 'app.txt'), 'one\n');
+    await h.hook(run.id, 'Stop', token, {});
+    await expect
+      .poll(async () => (await timeline(run.id)).turns.map((t) => typeof t.point))
+      .toEqual(['number']);
+    const { turns } = await timeline(run.id);
+    const made = (await branch(run.id, turns[0]!.point)).json() as Run;
+    expect(read(made, 'app.txt')).toBe('one\n');
+  });
+
+  it("shows the person's next message beside the branch, not Emberline's reminder", async () => {
+    const { ticket, run } = await started('claude');
+    await turn(run, 'Build it', 'First done', () => undefined);
+    await turn(run, COMPLETION_NUDGE, 'Not finished yet', () => undefined);
+    await turn(run, 'Use Postgres', 'Second done', () => undefined);
+    const { turns } = await timeline(run.id);
+    expect((await branch(run.id, turns[0]!.point)).statusCode).toBe(201);
+    const { results } = (
+      await h.api('GET', `/api/tickets/${ticket.id}/two-agents`)
+    ).json() as TwoAgentsComparison;
+    expect(results.map((r) => r.branch?.prompt)).toEqual(['Use Postgres', 'Use SQLite instead']);
   });
 
   it('keeps the branch: the original goes, and only then can it be branched again', async () => {

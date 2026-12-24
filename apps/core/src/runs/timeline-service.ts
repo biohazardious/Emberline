@@ -80,7 +80,9 @@ export class TimelineService {
     const points = this.db.select().from(runPoints).where(eq(runPoints.runId, run.id)).all();
     const idle = run.state === 'done' || run.state === 'waiting_input' || run.endedAt !== null;
     const turns = timeline.turns.map((turn, i) => {
-      if (!turn.endedAt || !turn.answer || !turn.startedAt) return turn;
+      // Some command lines do not say what the agent answered; its files are saved all the same.
+      const ended = turn.answer || (branch === 'summary' && !turn.error);
+      if (!turn.endedAt || !ended || !turn.startedAt) return turn;
       const from = Date.parse(turn.startedAt);
       const next = timeline.turns[i + 1];
       const to = next?.startedAt ? Date.parse(next.startedAt) : Infinity;
