@@ -234,13 +234,20 @@ describe('the chat', () => {
     });
     const ran = { type: 'item.completed', item: { type: 'command_execution' } };
     expect(readCodexEvents([line(ran), line(said)].join('\n')).worked).toBe(true);
+    const helper = { type: 'item.completed', item: { type: 'collab_tool_call', tool: 'spawn_agent' } };
+    expect(readCodexEvents([line(helper), line(said)].join('\n')).worked).toBe(true);
     expect(readCodexEvents(line({ type: 'turn.failed', error: { message: 'No' } })).error).toBe('No');
   });
 
   it('starts each agent with the flags that take its tools away', () => {
     const args = (agent: 'codex' | 'copilot' | 'aider') => wordsCommand(agent, 'Hi', 'm')!.args;
     expect(args('codex')).toEqual(
-      expect.arrayContaining(['read-only', 'features.shell_tool=false', 'features.code_mode_host=false']),
+      expect.arrayContaining([
+        'read-only',
+        'features.shell_tool=false',
+        'features.code_mode_host=false',
+        'agents.enabled=false',
+      ]),
     );
     expect(args('copilot')).toEqual(expect.arrayContaining(['--available-tools=', '--deny-tool=shell']));
     expect(args('aider')).toEqual(
