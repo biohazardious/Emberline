@@ -9,9 +9,10 @@ import {
   SKILL_BYTES_MAX,
   SKILL_FILE,
   skillFolders,
+  SKILLS_EXIST,
 } from '@emberline/protocol';
 import { type FormEvent, useRef, useState } from 'react';
-import { api, errorMessage } from '../../api';
+import { api, ApiRequestError, errorMessage } from '../../api';
 import { useApi } from '../../hooks/useApi';
 import { language, t } from '../../i18n';
 import { keep, readKept, useKeptText } from '../../keptDrafts';
@@ -52,11 +53,12 @@ export function GroupGuidance({ groupId }: { groupId: string }) {
   const pickSkill = useRef<HTMLInputElement>(null);
   const { data } = guidance;
 
-  const attempt = async (at: 'files' | 'skills', change: () => Promise<Guidance>) => {
+  const attempt = async (at: 'files' | 'skills', change: () => Promise<Guidance | undefined>) => {
     setBusy(true);
     setError(undefined);
     try {
-      guidance.setData(await change());
+      const next = await change();
+      if (next) guidance.setData(next);
     } catch (e) {
       setError({ at, text: errorMessage(e) });
     }
@@ -123,13 +125,31 @@ export function GroupGuidance({ groupId }: { groupId: string }) {
       setError({ at: 'skills', text: problem });
       return;
     }
-    void attempt('skills', async () =>
-      api<Guidance>(`${url}/skills`, 'POST', {
-        files: await Promise.all(
-          files.map(async (f) => ({ path: f.path, dataBase64: await readFileAsBase64(f.file) })),
-        ),
-      }),
-    );
+    const upload = (replace: string[]) =>
+      void attempt('skills', async () => {
+        const body = {
+          files: await Promise.all(
+            files.map(async (f) => ({ path: f.path, dataBase64: await readFileAsBase64(f.file) })),
+          ),
+          ...(replace.length > 0 ? { replace: true } : {}),
+        };
+        try {
+          const next = await api<Guidance>(`${url}/skills`, 'POST', body);
+          for (const s of next.skills) if (replace.includes(s.name)) keep(draftKey(groupId, s.id), null);
+          return next;
+        } catch (e) {
+          if (!(e instanceof ApiRequestError && e.code === SKILLS_EXIST)) throw e;
+          const names = e.data.names as string[];
+          setQuestion({
+            title: t('Replace {name}?', { name: names.join(', ') }),
+            text: t('All files of the skill in the group are replaced by those you chose.'),
+            yes: t('Replace'),
+            run: () => upload(names),
+          });
+          return undefined;
+        }
+      });
+    upload([]);
   };
 
   const picker = (ref: typeof pickFiles, id: string, onPick: (files: File[]) => void, props: object) => (
@@ -296,13 +316,14 @@ export function GroupGuidance({ groupId }: { groupId: string }) {
                           : t('{count} files', { count: skill.files.length })}
                       </span>
                       <span>{tokensText(skill.tokens)}</span>
+                      {readKept(draftKey(groupId, skill.id)) !== null && <span>{t('Not saved')}</span>}
                     </p>
                   </div>
                   <MoreMenu
                     compact
                     ariaLabel={t('More for {name}', { name: skill.name })}
                     items={[
-                      { label: t('Read'), onSelect: () => setReading(skill) },
+                      { label: t('Edit'), onSelect: () => setReading(skill) },
                       {
                         label: t('Delete'),
                         danger: true,
@@ -312,8 +333,10 @@ export function GroupGuidance({ groupId }: { groupId: string }) {
                             title: t('Delete {name}?', { name: skill.name }),
                             text: t('New tasks no longer get it.'),
                             yes: t('Delete'),
-                            run: () =>
-                              void attempt('skills', () => api(`${url}/skills/${skill.id}`, 'DELETE')),
+                            run: () => {
+                              keep(draftKey(groupId, skill.id), null);
+                              void attempt('skills', () => api(`${url}/skills/${skill.id}`, 'DELETE'));
+                            },
                           }),
                       },
                     ]}
@@ -325,7 +348,7 @@ export function GroupGuidance({ groupId }: { groupId: string }) {
           <div className="group-guidance-note">
             <p className="muted small">
               {t(
-                'Folders with a {file}. An agent knows only the name and the description, and reads the rest when its task needs it. A skill with the same name is replaced. Skills can hold scripts that agents may run, so add only those you trust.',
+                'Folders with a {file}. An agent knows only the name and the description, and reads the rest when its task needs it. Skills can hold scripts that agents may run, so add only those you trust.',
                 { file: SKILL_FILE },
               )}
             </p>
@@ -348,6 +371,8 @@ export function GroupGuidance({ groupId }: { groupId: string }) {
       {reading && (
         <SkillDialog
           skill={reading}
+          groupId={groupId}
+          onSaved={guidance.setData}
           url={`${url}/skills/${reading.id}`}
           onClose={() => setReading(undefined)}
         />
@@ -395,7 +420,6 @@ function InstructionDialog({
   // What is typed stays when the dialog is closed by mistake.
   const [draft, setDraft] = useKeptText(draftKey(groupId, file?.id));
   const [name, setName] = useState(file?.name ?? '');
-  const [preview, setPreview] = useState(file !== undefined && draft === null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
   const stored = file?.content ?? '';
@@ -437,38 +461,13 @@ function InstructionDialog({
             onChange={(e) => setName(e.target.value)}
           />
         </label>
-        <div className="segmented group-file-view" role="group" aria-label={t('View')}>
-          <button
-            type="button"
-            className={preview ? '' : 'active'}
-            aria-pressed={!preview}
-            onClick={() => setPreview(false)}
-          >
-            {t('Edit')}
-          </button>
-          <button
-            type="button"
-            className={preview ? 'active' : ''}
-            aria-pressed={preview}
-            onClick={() => setPreview(true)}
-          >
-            {t('Preview')}
-          </button>
-        </div>
-        {preview ? (
-          <div className="group-file-text">
-            <MarkdownPreview path={name} content={text} />
-          </div>
-        ) : (
-          <textarea
-            id="group-file-text"
-            className="input group-file-text"
-            aria-label={t('Text')}
-            maxLength={GROUP_INSTRUCTIONS_MAX}
-            value={text}
-            onChange={(e) => setDraft(e.target.value, stored)}
-          />
-        )}
+        <TextField
+          path={name}
+          text={text}
+          maxLength={GROUP_INSTRUCTIONS_MAX}
+          startsWithPreview={file !== undefined && draft === null}
+          onChange={(next) => setDraft(next, stored)}
+        />
         <p className="muted small">{tokensText(estimateTokens(text))}</p>
         {error && (
           <p className="form-error" role="alert">
@@ -492,32 +491,142 @@ function InstructionDialog({
   );
 }
 
-function SkillDialog({ skill, url, onClose }: { skill: GroupSkill; url: string; onClose: () => void }) {
-  const text = useApi<GroupSkillText>(url, false);
+/** A Markdown text to read or to change. */
+function TextField({
+  path,
+  text,
+  maxLength,
+  startsWithPreview,
+  onChange,
+}: {
+  path: string;
+  text: string;
+  maxLength: number;
+  startsWithPreview: boolean;
+  onChange: (text: string) => void;
+}) {
+  const [preview, setPreview] = useState(startsWithPreview);
+  return (
+    <>
+      <div className="segmented group-file-view" role="group" aria-label={t('View')}>
+        <button
+          type="button"
+          className={preview ? '' : 'active'}
+          aria-pressed={!preview}
+          onClick={() => setPreview(false)}
+        >
+          {t('Edit')}
+        </button>
+        <button
+          type="button"
+          className={preview ? 'active' : ''}
+          aria-pressed={preview}
+          onClick={() => setPreview(true)}
+        >
+          {t('Preview')}
+        </button>
+      </div>
+      {preview ? (
+        <div className="group-file-text">
+          <MarkdownPreview path={path} content={text} />
+        </div>
+      ) : (
+        <textarea
+          id="group-file-text"
+          className="input group-file-text"
+          aria-label={t('Text')}
+          maxLength={maxLength}
+          value={text}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
+    </>
+  );
+}
+
+/** Reads and changes the `SKILL.md` of a skill; its other files are only listed. */
+function SkillDialog({
+  skill,
+  groupId,
+  url,
+  onSaved,
+  onClose,
+}: {
+  skill: GroupSkill;
+  groupId: string;
+  url: string;
+  onSaved: (next: Guidance) => void;
+  onClose: () => void;
+}) {
+  const loaded = useApi<GroupSkillText>(url, false);
+  const [draft, setDraft] = useKeptText(draftKey(groupId, skill.id));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string>();
+  const stored = loaded.data?.text;
+  const text = draft ?? stored;
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (text === undefined) return;
+    setSaving(true);
+    setError(undefined);
+    try {
+      onSaved(await api<Guidance>(url, 'PATCH', { text }));
+      loaded.setData({ text });
+      setDraft(null);
+      onClose();
+    } catch (err) {
+      setError(errorMessage(err));
+      setSaving(false);
+    }
+  };
+  const problem = error ?? (loaded.error === undefined ? undefined : errorMessage(loaded.error));
   return (
     <Modal id="group-skill" title={skill.name} wide onClose={onClose}>
-      {text.error !== undefined && (
-        <p className="form-error" role="alert">
-          {errorMessage(text.error)}
-        </p>
-      )}
-      {text.data && (
-        <div className="group-file-text group-skill-text">
-          <MarkdownPreview path={SKILL_FILE} content={text.data.text} />
+      <form className="group-form" onSubmit={(e) => void save(e)}>
+        {text !== undefined && (
+          <>
+            <TextField
+              path={SKILL_FILE}
+              text={text}
+              maxLength={SKILL_BYTES_MAX}
+              startsWithPreview={draft === null}
+              onChange={(next) => setDraft(next, stored)}
+            />
+            <p className="muted small">
+              {t('Keep the name and the description at the top: they tell an agent when to use the skill.')}
+            </p>
+          </>
+        )}
+        {skill.files.length > 1 && (
+          <div>
+            <h3 className="group-skill-files">{t('Files')}</h3>
+            <ul className="modal-list">
+              {skill.files.map((f) => (
+                <li key={f.path}>
+                  <code>{f.path}</code>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {problem && (
+          <p className="form-error" role="alert">
+            {problem}
+          </p>
+        )}
+        <div className="modal-actions group-actions">
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
+            {t('Cancel')}
+          </button>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={saving || text === undefined || text === stored}
+          >
+            {saving ? t('Saving…') : t('Save')}
+          </button>
         </div>
-      )}
-      {skill.files.length > 1 && (
-        <div>
-          <h3 className="group-skill-files">{t('Files')}</h3>
-          <ul className="modal-list">
-            {skill.files.map((f) => (
-              <li key={f.path}>
-                <code>{f.path}</code>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      </form>
     </Modal>
   );
 }

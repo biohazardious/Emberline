@@ -23,8 +23,9 @@ const guide = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', rest = '', payload?:
   api(method, `/api/project-groups/${group.id}/guidance${rest}`, payload);
 const upload = async (...files: [string, string][]): Promise<GroupGuidance> =>
   (await guide('POST', '/files', { files: files.map(([name, content]) => ({ name, content })) })).json();
-const addSkills = (files: Record<string, string | Buffer>) =>
+const addSkills = (files: Record<string, string | Buffer>, replace?: boolean) =>
   guide('POST', '/skills', {
+    replace,
     files: Object.entries(files).map(([p, text]) => ({
       path: p,
       dataBase64: Buffer.from(text).toString('base64'),
@@ -123,11 +124,41 @@ describe('skills of a group', () => {
     await guide('PATCH', `/skills/${skills[0]!.id}`, { enabled: false });
     expect(told()).not.toContain('pdf');
     // The same name again takes its place and stays off.
-    const again = (await addSkills({ 'SKILL.md': skill('pdf', 'New') })).json() as GroupGuidance;
+    const refused = await addSkills({ 'SKILL.md': skill('pdf', 'New') });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({ error: 'skills_exist', names: ['pdf'] });
+    const again = (await addSkills({ 'SKILL.md': skill('pdf', 'New') }, true)).json() as GroupGuidance;
     expect(again.skills[0]).toMatchObject({ id: skills[0]!.id, description: 'New', enabled: false });
     expect(again.skills[0]!.files).toHaveLength(1);
     await guide('DELETE', `/skills/${skills[1]!.id}`);
     expect(told()).toBe('');
+  });
+
+  it('can be edited: a new SKILL.md brings its name and description, and the other files stay', async () => {
+    const { skills } = (
+      await addSkills({ 'pdf/SKILL.md': skill('pdf'), 'pdf/a.txt': 'a', 'x/SKILL.md': skill('x') })
+    ).json() as GroupGuidance;
+    const url = `/skills/${skills[0]!.id}`;
+    const text = skill('forms', 'For forms');
+    const res = await guide('PATCH', url, { text });
+    expect(res.statusCode).toBe(200);
+    expect((res.json() as GroupGuidance).skills[0]).toMatchObject({
+      id: skills[0]!.id,
+      name: 'forms',
+      description: 'For forms',
+      enabled: true,
+      files: [
+        { path: 'a.txt', sizeBytes: 1 },
+        { path: 'SKILL.md', sizeBytes: text.length },
+      ],
+    });
+    expect((await guide('GET', url)).json()).toEqual({ text });
+    expect((await guide('PATCH', url, { text: skill('x') })).json()).toMatchObject({ error: 'name_taken' });
+    const broken = await guide('PATCH', url, { text: 'Only text' });
+    expect(broken.statusCode).toBe(400);
+    expect((broken.json() as { message: string }).message).toContain('forms/SKILL.md must start with');
+    expect((await guide('GET', url)).json()).toEqual({ text });
+    expect((await guide('PATCH', '/skills/none', { text })).statusCode).toBe(404);
   });
 
   it.each([

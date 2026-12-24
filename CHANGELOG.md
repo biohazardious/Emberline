@@ -13,7 +13,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **Settings → Uploads** lists every file you gave the assistant or a task: with a preview, its size, date and project, and a way back to the chat or task it came from. Delete one, or all that are older than 30 days and that no unfinished task needs. The chat or task stays and says that the file is gone.
 - Messages and answers appear at once in every window and on every device where Emberline is open, and a message in another chat is announced.
 - **Instruction files for a group of projects**, in place of its one text area. Upload several Markdown files at once or write them on the group's page, read and edit them there, and switch each one on or off. Every task that starts in the group gets those that are on, up to 16,000 characters together, and the page shows about how many tokens that is. Notes you had become the file `notes.md`. They go to every task now, also where the project summary is off.
-- **Skills for a group of projects**: upload folders with a `SKILL.md`. Every agent works with them: it knows their names and descriptions, and reads the rest from a folder in its worktree when the task needs it. Nothing of it is ever committed. Skills can hold scripts that agents may run, so add only those you trust.
+- **Skills for a group of projects**: upload folders with a `SKILL.md`, which you can also read and edit on the group's page. Every agent works with them: it knows their names and descriptions, and reads the rest from a folder in its worktree when the task needs it. Nothing of it is ever committed. Skills can hold scripts that agents may run, so add only those you trust.
 - **Close all** and **Close others** for the open files on **Code**.
 
 ### Changed

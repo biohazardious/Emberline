@@ -3621,8 +3621,12 @@ const tr: Catalog = {
   'Upload {file}': '{file} yükle',
   'Upload a folder': 'Klasör yükle',
   '{count} file': '{count} dosya',
-  'Folders with a {file}. An agent knows only the name and the description, and reads the rest when its task needs it. A skill with the same name is replaced. Skills can hold scripts that agents may run, so add only those you trust.':
-    'İçinde {file} olan klasörler. Ajan yalnızca adı ve açıklamayı bilir, gerisini görevi gerektirdiğinde okur. Aynı addaki beceri değiştirilir. Becerilerde ajanların çalıştırabileceği betikler olabilir; yalnızca güvendiklerinizi ekleyin.',
+  'Folders with a {file}. An agent knows only the name and the description, and reads the rest when its task needs it. Skills can hold scripts that agents may run, so add only those you trust.':
+    'İçinde {file} olan klasörler. Ajan yalnızca adı ve açıklamayı bilir, gerisini görevi gerektirdiğinde okur. Becerilerde ajanların çalıştırabileceği betikler olabilir; yalnızca güvendiklerinizi ekleyin.',
+  'All files of the skill in the group are replaced by those you chose.':
+    'Gruptaki becerinin tüm dosyalarının yerini seçtikleriniz alır.',
+  'Keep the name and the description at the top: they tell an agent when to use the skill.':
+    'Baştaki ad ve açıklama kalsın: ajan beceriyi ne zaman kullanacağını onlardan anlar.',
   'There is already a file named {name}.': '{name} adında bir dosya zaten var.',
   View: 'Görünüm',
   Text: 'Metin',

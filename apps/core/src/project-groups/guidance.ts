@@ -21,13 +21,15 @@ import {
   SKILL_FILES_MAX,
   SKILL_NAME_MAX,
   skillFolders,
+  SKILLS_EXIST,
   type UpdateGroupInstructionBody,
+  type UpdateGroupSkillBody,
 } from '@emberline/protocol';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { parseDocument } from 'yaml';
 import type { Db } from '../db/index.js';
 import { groupInstructions, groupSkills, projectGroupMembers } from '../db/schema.js';
-import { badRequest, conflict, notFound } from '../errors.js';
+import { badRequest, conflict, HttpError, notFound } from '../errors.js';
 import { deleteWorkspaceFileEntry, writeNewWorkspaceFile } from '../factory/files.js';
 import { clean, oneLine } from '../tickets/project-summary.js';
 import { getGroup } from './store.js';
@@ -165,7 +167,26 @@ function readSkill(text: string, folder: string): Skill {
   return { name, description };
 }
 
-/** Adds the skills in the given folders, or puts them in the place of those with their names. */
+type StoredSkill = Pick<typeof groupSkills.$inferSelect, 'name' | 'description' | 'listing' | 'files'>;
+
+/** A skill as it is stored, from its files by their path in its folder. */
+function toStore(files: ReadonlyMap<string, Buffer>, folder: string): StoredSkill {
+  const skill = readSkill(files.get(SKILL_FILE)!.toString('utf8'), folder);
+  const listing = [...files]
+    .map(([file, bytes]) => ({ path: file, sizeBytes: bytes.length }))
+    .sort((a, b) => a.path.localeCompare(b.path));
+  if (listing.length > SKILL_FILES_MAX || listing.reduce((n, f) => n + f.sizeBytes, 0) > SKILL_BYTES_MAX)
+    throw badRequest(
+      `The skill ${skill.name} is too large: at most ${SKILL_FILES_MAX} files and ${SKILL_BYTES_MAX / 1024 / 1024} MB.`,
+    );
+  return {
+    ...skill,
+    listing,
+    files: Object.fromEntries([...files].map(([file, bytes]) => [file, bytes.toString('base64')])),
+  };
+}
+
+/** Adds the skills in the given folders; asks before they take the place of those with their names. */
 export function addSkills(db: Db, groupId: string, body: AddGroupSkillsBody): GroupGuidance {
   getGroup(db, groupId);
   const folders = skillFolders(body.files.map((f) => f.path));
@@ -176,22 +197,14 @@ export function addSkills(db: Db, groupId: string, body: AddGroupSkillsBody): Gr
         .filter((f) => f.path.startsWith(folder))
         .map((f) => [f.path.slice(folder.length), Buffer.from(f.dataBase64, 'base64')]),
     );
-    const skill = readSkill(files.get(SKILL_FILE)!.toString('utf8'), folder.replace(/\/$/, ''));
-    const listing = [...files]
-      .map(([file, bytes]) => ({ path: file, sizeBytes: bytes.length }))
-      .sort((a, b) => a.path.localeCompare(b.path));
-    if (listing.length > SKILL_FILES_MAX || listing.reduce((n, f) => n + f.sizeBytes, 0) > SKILL_BYTES_MAX)
-      throw badRequest(
-        `The skill ${skill.name} is too large: at most ${SKILL_FILES_MAX} files and ${SKILL_BYTES_MAX / 1024 / 1024} MB.`,
-      );
-    return {
-      ...skill,
-      listing,
-      files: Object.fromEntries([...files].map(([file, bytes]) => [file, bytes.toString('base64')])),
-    };
+    return toStore(files, folder.replace(/\/$/, ''));
   });
   const twice = added.find((s, i) => added.some((other, j) => j < i && other.name === s.name));
   if (twice) throw badRequest(`Two of these folders hold a skill named ${twice.name}.`);
+  const there = new Set(groupGuidance(db, groupId).skills.map((s) => s.name));
+  const names = added.map((s) => s.name).filter((name) => there.has(name));
+  if (names.length > 0 && !body.replace)
+    throw new HttpError(409, SKILLS_EXIST, 'The group already has skills with these names.', { names });
   db.transaction(() => {
     for (const { name, ...rest } of added)
       db.insert(groupSkills)
@@ -207,9 +220,25 @@ export function addSkills(db: Db, groupId: string, body: AddGroupSkillsBody): Gr
 const skillIs = (groupId: string, id: string) =>
   and(eq(groupSkills.groupId, groupId), eq(groupSkills.id, id));
 
-export function updateSkill(db: Db, groupId: string, id: string, enabled: boolean): GroupGuidance {
-  const { changes } = db.update(groupSkills).set({ enabled }).where(skillIs(groupId, id)).run();
-  if (changes === 0) throw notFound('no such skill in this group');
+export function updateSkill(
+  db: Db,
+  groupId: string,
+  id: string,
+  { enabled, text }: UpdateGroupSkillBody,
+): GroupGuidance {
+  const row = db.select().from(groupSkills).where(skillIs(groupId, id)).get();
+  if (!row) throw notFound('no such skill in this group');
+  const next: Partial<StoredSkill> & { enabled: boolean } = { enabled: enabled ?? row.enabled };
+  if (text !== undefined) {
+    const files = new Map(
+      Object.entries(row.files).map(([file, data]) => [file, Buffer.from(data, 'base64')]),
+    );
+    files.set(SKILL_FILE, Buffer.from(text));
+    Object.assign(next, toStore(files, row.name));
+    if (groupGuidance(db, groupId).skills.some((s) => s.id !== id && s.name === next.name))
+      throw conflict(`There is already a skill named ${next.name}.`, 'name_taken');
+  }
+  db.update(groupSkills).set(next).where(skillIs(groupId, id)).run();
   return groupGuidance(db, groupId);
 }
 

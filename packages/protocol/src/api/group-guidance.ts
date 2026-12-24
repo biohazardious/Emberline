@@ -94,7 +94,7 @@ export const UpdateGroupInstructionBody = z
   .strict();
 export type UpdateGroupInstructionBody = z.infer<typeof UpdateGroupInstructionBody>;
 
-/** One or more folders with a `SKILL.md`. A skill with a name that is there already takes its place. */
+/** One or more folders with a `SKILL.md`. A skill takes the place of one with its name only with `replace`. */
 export const AddGroupSkillsBody = z
   .object({
     files: z
@@ -108,11 +108,17 @@ export const AddGroupSkillsBody = z
       )
       .min(1)
       .max(GROUP_SKILLS_MAX * SKILL_FILES_MAX),
+    replace: z.boolean().default(false),
   })
   .strict();
+/** The `error` of an upload that would replace skills; `names` has them. */
+export const SKILLS_EXIST = 'skills_exist';
 export type AddGroupSkillsBody = z.infer<typeof AddGroupSkillsBody>;
 
-export const UpdateGroupSkillBody = z.object({ enabled: z.boolean() }).strict();
+/** `text` is the new `SKILL.md`; the name and description at its start become the skill's. */
+export const UpdateGroupSkillBody = z
+  .object({ enabled: z.boolean().optional(), text: z.string().max(SKILL_BYTES_MAX).optional() })
+  .strict();
 export type UpdateGroupSkillBody = z.infer<typeof UpdateGroupSkillBody>;
 
 /** The text of a skill's `SKILL.md`. */
