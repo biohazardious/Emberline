@@ -81,6 +81,7 @@ const fake = vi.hoisted(() => {
 vi.mock('./monaco', () => ({
   loadMonaco: () => Promise.resolve(fake.monaco),
   monacoTheme: (mode: string) => mode,
+  UNICODE_HIGHLIGHT: {},
 }));
 
 const run = {

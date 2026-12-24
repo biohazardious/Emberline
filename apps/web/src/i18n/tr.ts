@@ -2,6 +2,11 @@ import type { Catalog } from '@emberline/protocol';
 
 /** The interface in Turkish: English text to Turkish text. How to add or change one: docs/TRANSLATING.md. */
 const tr: Catalog = {
+  '{count} hidden lines': '{count} gizli satır',
+  'Click or drag to show more above': 'Yukarıda daha fazlasını göstermek için tıklayın veya sürükleyin',
+  'Click or drag to show more below': 'Aşağıda daha fazlasını göstermek için tıklayın veya sürükleyin',
+  'Show unchanged lines': 'Değişmeyen satırları göster',
+  'Double click to unfold': 'Açmak için çift tıklayın',
   'Page not found.': 'Sayfa bulunamadı.',
   'Go to Home': 'Ana sayfaya git',
   'Saved {key} to the Backlog.': "{key} Backlog'a kaydedildi.",

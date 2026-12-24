@@ -753,6 +753,8 @@ await scenario('git page: commits, then release', async (page) => {
     .click();
   await page.getByRole('list', { name: 'Changed files' }).getByText('e2e-work.txt').waitFor();
   await page.locator('.git-diff-pane .monaco-diff-editor').waitFor();
+  // The comparison itself ran: the added lines are marked.
+  await page.locator('.git-diff-pane .line-insert').first().waitFor();
 
   // The working branch is main here: the release tags main as it is, with the person's notes.
   await page.getByRole('tab', { name: 'Release' }).click();

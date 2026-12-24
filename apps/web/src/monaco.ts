@@ -1,22 +1,20 @@
 import type * as Monaco from 'monaco-editor';
+import { createMonacoWorker } from './monacoWorker';
+
+/** Lookalike and invisible characters stay marked; the letters of Turkish, such as ı, are not lookalikes. */
+export const UNICODE_HIGHLIGHT: Monaco.editor.IUnicodeHighlightOptions = {
+  allowedLocales: { _os: true, _vscode: true, tr: true },
+};
 
 let monacoPromise: Promise<typeof Monaco> | null = null;
 
 /** Loads Monaco once (code-split) and registers the Emberline light and dark editor themes. */
 export function loadMonaco(): Promise<typeof Monaco> {
   if (!monacoPromise) {
-    // A no-op worker keeps diff computation working without bundling Monaco's workers in Vite.
     const globalScope = globalThis as unknown as {
-      MonacoEnvironment?: { getWorker: () => Worker };
+      MonacoEnvironment?: { getWorker: (moduleId: string, label: string) => Worker };
     };
-    if (!globalScope.MonacoEnvironment) {
-      globalScope.MonacoEnvironment = {
-        getWorker: () => {
-          const blob = new Blob(['self.onmessage = function() {};'], { type: 'application/javascript' });
-          return new Worker(URL.createObjectURL(blob));
-        },
-      };
-    }
+    globalScope.MonacoEnvironment ??= { getWorker: (_moduleId, label) => createMonacoWorker(label) };
     monacoPromise = import('monaco-editor').then((monaco) => {
       monaco.editor.defineTheme('emberline-dark', {
         base: 'vs-dark',
