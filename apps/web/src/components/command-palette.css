@@ -131,6 +131,16 @@ dialog.cmd-dialog::backdrop {
     width: 72px;
   }
 
+  /* A long name goes on in a second line instead of being cut. */
+  .cmd-label {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .cmd-excerpt {
+    white-space: nowrap;
+  }
+
   .cmd-meta {
     display: none;
   }
