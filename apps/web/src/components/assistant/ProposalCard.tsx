@@ -1,38 +1,31 @@
-import {
-  type AssistantMessage,
-  type AssistantTask,
-  BROWSER_CHECK_TITLE,
-  type ProjectGroup,
-} from '@emberline/protocol';
+import { type AssistantMessage, type AssistantTask, type ProjectGroup } from '@emberline/protocol';
 import { useId, useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../../api';
-import { groupPath, taskPath } from '../../projectPaths';
+import { groupPath, projectPath } from '../../projectPaths';
 import { Markdown } from '../Markdown';
 import { personaMeta } from '../PersonaBadge';
 import { Disclosure } from '../ui/Disclosure';
 import { FileChips } from './FileChips';
+import { MadeTasks, serverName, titleOf } from './RequestNews';
 import { t, tServer } from '../../i18n';
 
-/** Emberline names a check of the app itself; every other title is the assistant's or the person's. */
-const titleOf = (title: string): string =>
-  title === BROWSER_CHECK_TITLE ? t('Check the app in the browser') : title;
-
 /** What becomes of the work after Start, in the words of this project's settings. */
-function aftermathText({ aftermath }: AssistantMessage, someWait: boolean): string | null {
+function aftermathText(
+  { aftermath }: AssistantMessage,
+  { merge, someWait }: { merge: boolean; someWait: boolean },
+): string | null {
   if (!aftermath) return null;
   const parts = [
-    aftermath.merges
-      ? t('Finished work is merged into main when its checks pass.')
-      : t('Finished work waits for your review before it is merged.'),
+    ...(aftermath.merges
+      ? [t('Finished work is merged into main when its checks pass.')]
+      : // The ticked box says it already.
+        merge
+        ? []
+        : [t('Finished work waits for your review before it is merged.')]),
   ];
   if (aftermath.pushes) parts.push(t('Then main is pushed.'));
-  if (someWait)
-    parts.push(
-      aftermath.startsNext
-        ? t('A task that waits starts after that.')
-        : t('You start the tasks that wait yourself.'),
-    );
+  if (someWait) parts.push(t('A task that waits starts by itself.'));
   return parts.join(' ');
 }
 
@@ -47,16 +40,19 @@ export function ProposalCard({
   onChanged: (message: AssistantMessage) => void;
 }) {
   const id = useId();
-  const [busy, setBusy] = useState<'start' | 'dismiss'>();
+  const [busy, setBusy] = useState<'start' | 'dismiss' | 'stop'>();
   const [error, setError] = useState<string>();
   const [draft, setDraft] = useState<AssistantTask[]>();
-  const { proposal, decision, tickets, given, doneBy } = message;
+  const { proposal, decision, given, doneBy, aftermath, request } = message;
+  const wanted = proposal?.kind === 'tasks' ? proposal : null;
+  const [merge, setMerge] = useState(wanted?.merge === true);
+  const [push, setPush] = useState(wanted?.push === true);
   if (!proposal) return null;
-  const original = proposal.kind === 'tasks' ? proposal.tasks : [];
+  const original = wanted?.tasks ?? [];
   const tasks = draft ?? original;
   const group = proposal.kind === 'group_plan' ? groups.find((g) => g.id === proposal.groupId) : undefined;
 
-  const send = async (what: 'start' | 'dismiss', body: object = {}) => {
+  const send = async (what: 'start' | 'dismiss' | 'stop', body: object = {}) => {
     setBusy(what);
     setError(undefined);
     try {
@@ -68,7 +64,11 @@ export function ProposalCard({
     setBusy(undefined);
   };
   const start = () =>
-    void send('start', draft ? { tasks: draft.map(({ id, title, body }) => ({ id, title, body })) } : {});
+    void send('start', {
+      ...(draft ? { tasks: draft.map(({ id, title, body }) => ({ id, title, body })) } : {}),
+      ...(merge ? { merge } : {}),
+      ...(push && aftermath?.pushTo && !aftermath.pushes ? { push } : {}),
+    });
   const change = (taskId: string, patch: Partial<AssistantTask>) =>
     setDraft(tasks.map((task) => (task.id === taskId ? { ...task, ...patch } : task)));
 
@@ -80,24 +80,23 @@ export function ProposalCard({
         : proposal.kind === 'group_plan'
           ? t('Plan a feature for {group}', { group: group?.name ?? t('a group') })
           : t('Proposed steps');
-  const waits = (task: AssistantTask) =>
-    task.after.map((x) => tasks.findIndex((other) => other.id === x) + 1).filter((n) => n > 0);
+  const waits = (task: AssistantTask) => {
+    const steps = task.after.map((x) => tasks.findIndex((other) => other.id === x) + 1).filter((n) => n > 0);
+    const keys = task.waitsFor?.map((x) => x.key) ?? [];
+    return [
+      ...(steps.length > 0 ? [t('After step {numbers}', { numbers: steps.join(', ') })] : []),
+      ...(keys.length > 0 ? [t('After {keys}', { keys: keys.join(', ') })] : []),
+    ];
+  };
   const ready = tasks.every((task) => task.title.trim()) && (proposal.kind !== 'tasks' || tasks.length > 0);
+
+  const after = aftermathText(message, { merge, someWait: tasks.some((task) => waits(task).length > 0) });
 
   return (
     <section className="assistant-card" data-decision={decision} aria-labelledby={id}>
       <h3 id={id}>{heading}</h3>
       {decision === 'started' ? (
-        <ul className="assistant-made">
-          {tickets.map((ticket) => (
-            <li key={ticket.id}>
-              <Link href={taskPath(ticket.projectId, ticket.id)}>
-                <span className="mono">{ticket.key}</span> {titleOf(ticket.title)}
-              </Link>
-            </li>
-          ))}
-          {tickets.length === 0 && <li className="muted">{t('These tasks do not exist any more.')}</li>}
-        </ul>
+        <MadeTasks message={message} />
       ) : proposal.kind === 'group_plan' ? (
         <>
           <Markdown text={proposal.request} />
@@ -150,11 +149,9 @@ export function ProposalCard({
                   <>
                     <p className="assistant-task">{titleOf(task.title)}</p>
                     <p className="muted small">
-                      {[personaMeta(task.persona).label, doneBy[original.indexOf(task)]]
+                      {[personaMeta(task.persona).label, doneBy[original.indexOf(task)], ...waits(task)]
                         .filter(Boolean)
                         .join(' · ')}
-                      {waits(task).length > 0 &&
-                        ` · ${t('After step {numbers}', { numbers: waits(task).join(', ') })}`}
                     </p>
                     {task.body && (
                       <Disclosure label={t('What the agent is told')}>
@@ -169,12 +166,39 @@ export function ProposalCard({
           ))}
         </ol>
       )}
-      {decision === 'open' && proposal.kind === 'tasks' && (
-        <p className="muted small">
-          {aftermathText(
-            message,
-            tasks.some((task) => waits(task).length > 0),
+      {decision === 'open' && after && <p className="muted small">{after}</p>}
+      {decision === 'open' && wanted && aftermath && (
+        <>
+          {!aftermath.merges && (
+            <label className="assistant-yes">
+              <input type="checkbox" checked={merge} onChange={(e) => setMerge(e.target.checked)} />
+              <span>{t('Merge into main when the checks pass')}</span>
+            </label>
           )}
+          {!aftermath.pushes && aftermath.pushTo && (
+            <label className="assistant-yes">
+              <input type="checkbox" checked={push} onChange={(e) => setPush(e.target.checked)} />
+              <span>
+                {t('Push {branch} to {server} once everything is merged', {
+                  branch: aftermath.pushTo.branch,
+                  server: serverName(aftermath.pushTo.url),
+                })}
+              </span>
+            </label>
+          )}
+          {wanted.push && !aftermath.pushTo && (
+            <p className="muted small">
+              {t('No repository is connected, so nothing is pushed.')}{' '}
+              <Link href={projectPath(wanted.projectId, 'git')}>{t('Connect one')}</Link>
+            </p>
+          )}
+        </>
+      )}
+      {request && (request.open || request.stopped) && (
+        <p className="muted small">
+          {request.stopped
+            ? t('You stopped this request. Nothing more starts, is merged or is pushed because of it.')
+            : t('You hear here when a task needs you, and when everything is done.')}
         </p>
       )}
       {(error ?? message.startError) && (
@@ -222,6 +246,19 @@ export function ProposalCard({
             onClick={start}
           >
             {busy === 'start' ? t('Starting…') : t('Start')}
+          </button>
+        </div>
+      )}
+      {request?.open && (
+        <div className="assistant-card-actions">
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost"
+            title={t('Nothing more starts, is merged or is pushed because of it. A running agent goes on.')}
+            disabled={Boolean(busy)}
+            onClick={() => void send('stop')}
+          >
+            {t('Stop here')}
           </button>
         </div>
       )}

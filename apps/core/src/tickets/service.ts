@@ -160,6 +160,7 @@ import {
 import { type MergeHeal, mergeRunBranch, mergeTarget } from '../runs/worktree.js';
 import { sendWithFiles } from '../runs/prompt-files.js';
 import { providerAdapter } from '../runs/providers.js';
+import { mergeAgreed } from '../assistant/requests.js';
 import { routingTag, withRouteTag } from '../runs/route.js';
 import type { RunOrigin, RunService } from '../runs/service.js';
 import type { Scheduler } from '../scheduler/service.js';
@@ -176,6 +177,8 @@ interface TicketServiceEvents {
   removed: [ticket: { id: string; projectId: string }];
   /** Something about a project the user should hear, e.g. an agent file core ignored. */
   notice: [notice: ProjectNotice];
+  /** The person's yes to a group's plan made these tasks. Before the planning task is done. */
+  planAdded: [ticketId: string, made: string[]];
 }
 
 type Blocker = Ticket['blockedBy'][number];
@@ -1237,6 +1240,8 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       body: string;
       persona: AgentPersona;
       after: string[];
+      /** Tasks that exist already; one that is done or gone by now is nothing to wait for. */
+      waitsFor?: readonly { id: string }[];
       /** The agent and model the person named; without one, the persona's. */
       route?: AssistantRoute;
       attachments: readonly FactoryAttachmentInput[];
@@ -1256,18 +1261,25 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     for (const { id, attachments } of tasks)
       files.set(id, await persistTaskAttachments(workspace, attachments));
     const ids = new Map<string, string>();
+    const waiting = new Set<string>();
+    const open = new Set(
+      this.list(projectId)
+        .filter((ticket) => ticket.status !== 'done')
+        .map((ticket) => ticket.id),
+    );
     this.db.transaction(() => {
-      for (const { id, title, body: words, persona, after, route } of tasks) {
+      for (const { id, title, body: words, persona, after, waitsFor = [], route } of tasks) {
         const text = [words, files.get(id)].filter(Boolean).join('\n\n');
         const body = route ? withRouteTag(text, route) : text;
         const ticket = this.create(projectId, { title, body, persona, status: 'ready' });
         ids.set(id, ticket.id);
-        if (after.length > 0)
-          replaceDependencies(
-            this.db,
-            ticket,
-            after.map((x) => ids.get(x)!),
-          );
+        const before = [
+          ...after.map((x) => ids.get(x)!),
+          ...waitsFor.map((x) => x.id).filter((x) => open.has(x)),
+        ];
+        if (before.length === 0) continue;
+        replaceDependencies(this.db, ticket, before);
+        waiting.add(id);
       }
       made([...ids.values()]);
     });
@@ -1276,16 +1288,46 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     let startError: string | null = null;
     for (const task of tasks) {
       const id = ids.get(task.id)!;
-      if (task.after.length > 0) continue;
-      try {
-        await this.start(id, { permissionMode: 'auto', persona: task.persona }, { byPerson: true });
-      } catch (error) {
-        // The project starts ready tasks by itself, and was faster.
-        if (!this.runs.latestRunForTicket(id) && !this.startingTickets.has(id))
-          startError ??= (error as Error).message;
-      }
+      if (waiting.has(task.id)) continue;
+      const problem = await this.startAgreed(id);
+      startError ??= problem;
     }
     return { ticketIds, startError };
+  }
+
+  /** Starts a task of a request the person said yes to; the reason when it cannot start. */
+  private async startAgreed(id: string): Promise<string | null> {
+    // The project starts ready tasks by itself, or whoever follows the request was faster.
+    const begun = () => this.startingTickets.has(id) || this.runs.latestRunForTicket(id) !== undefined;
+    if (begun()) return null;
+    try {
+      await this.start(id, { permissionMode: 'auto', persona: this.get(id).persona }, { byPerson: true });
+      return null;
+    } catch (error) {
+      return begun() ? null : (error as Error).message;
+    }
+  }
+
+  /**
+   * The next step of such a request: starts the task when it is its turn and it never ran. Null: it
+   * started, or it still waits.
+   */
+  async startWhenDue(id: string): Promise<string | null> {
+    const ticket = this.get(id);
+    return ticket.status === 'ready' && ticket.blockedBy.length === 0 && !ticket.waitingOn
+      ? this.startAgreed(id)
+      : null;
+  }
+
+  /** A new check takes the place of one that found problems: what waited for that one waits for it. */
+  replaceCheck(id: string, nextId: string): void {
+    for (const waiting of dependentIds(this.db, id)) {
+      if (waiting === nextId) continue;
+      const ticket = this.get(waiting);
+      if (ticket.status !== 'done' && ticket.projectId === this.row(nextId).projectId)
+        replaceDependencies(this.db, ticket, [...ticket.dependsOn, nextId]);
+    }
+    if (this.row(id).status !== 'done') this.update(id, { status: 'done' });
   }
 
   /** One feature planned across a group, by an agent in the project that knows most of it. */
@@ -1386,6 +1428,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     });
     const ids = [...made.values()].map((ticket) => ticket.id);
     this.publishTickets(ids);
+    this.emit('planAdded', ticketId, ids);
     await this.closePlan(plan, 'added');
     if (input.start) {
       for (const projectId of projectIds) this.chainOn(projectId);
@@ -2005,7 +2048,11 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const browserCheck = Boolean(ticketRow) && !isFactoryOrchestratorTicket && isBrowserCheck(run);
     if (browserCheck && !stale() && (await this.settleBrowserCheck(run, projectRow.path, stale))) return;
 
-    const fSettings = effectiveFactorySettings(this.db, run.projectId);
+    // The person's yes to a request of the assistant covers the merge, whatever the project does.
+    const agreed =
+      run.ticketId !== null && ticketRow?.status !== 'done' && mergeAgreed(this.db, run.ticketId);
+    const projectSettings = effectiveFactorySettings(this.db, run.projectId);
+    const fSettings = agreed ? { ...projectSettings, mergeWhenChecksPass: true } : projectSettings;
     const projectTickets = this.db.select().from(tickets).where(eq(tickets.projectId, run.projectId)).all();
     const hasFactoryPipeline =
       fSettings.autoPickupReady &&
@@ -2020,6 +2067,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     // handoffs on): it carries that run's work on.
     const isFactoryRun =
       finalizing ||
+      agreed ||
       this.autoChainProjects.has(run.projectId) ||
       batches.length > 0 ||
       isFactoryOrchestratorTicket ||

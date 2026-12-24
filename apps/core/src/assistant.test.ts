@@ -91,6 +91,7 @@ describe('what the assistant may propose', () => {
     ['an unknown persona', [task({ persona: 'hacker' })]],
     ['the persona that plans', [task({ persona: 'product_owner' })]],
     ['an unknown task to wait for', [task({ after: ['nothing'] })]],
+    ['the key of a task that does not exist', [task({ after: ['SHO-99'] })]],
     ['a circle', [task({ after: ['b'] }), task({ id: 'b', after: ['theme'] })]],
     ['the same name twice', [task(), task()]],
     ['no words', [task({ title: '  ' })]],
@@ -99,6 +100,26 @@ describe('what the assistant may propose', () => {
     const answer = read([...tasks]);
     expect(answer?.proposal).toBeNull();
     expect(answer?.refused).toBeTruthy();
+  });
+
+  it('lets a new task wait for one of the project, and takes over what the person wants done with it', () => {
+    const tasks = [task({ after: ['sho-12', 'SHO-3'] }), task({ id: 'b', after: ['theme'] })];
+    const answer = readAssistantAnswer(
+      { reply: 'Fine.', tasks, push: true },
+      SHOP,
+      undefined,
+      undefined,
+      (_, key) => ({ id: key.toLowerCase(), key: key.toUpperCase(), done: key === 'SHO-3' }),
+    );
+    const { proposal } = answer!;
+    if (proposal?.kind !== 'tasks') throw new Error('no tasks');
+    // Nothing waits for a task that is finished.
+    expect(proposal.tasks[0]).toMatchObject({ after: [], waitsFor: [{ id: 'sho-12', key: 'SHO-12' }] });
+    expect(proposal).toMatchObject({ merge: true, push: true });
+    // One that is left out hands on that, too.
+    expect(chosenAssistantTasks(proposal.tasks, new Set(['b']))).toMatchObject([
+      { id: 'b', after: [], waitsFor: [{ key: 'SHO-12' }] },
+    ]);
   });
 
   it('takes no route to an agent from the text, and knows only its groups', () => {
@@ -417,7 +438,7 @@ describe('the chat', () => {
     const answer = await say('Add a theme, test it and commit it');
     expect(answer).toMatchObject({
       decision: 'open',
-      aftermath: { merges: true, startsNext: true, pushes: false },
+      aftermath: { merges: true, pushes: false, pushTo: null },
     });
     expect(board()).toEqual([]);
 
@@ -484,7 +505,7 @@ describe('the chat', () => {
     expect(res.statusCode, res.body).toBe(200);
     expect(board()[0]!.body).toContain('[Preferred Agent: claude · Model: opus]');
     expect(board()[1]!.body).not.toContain('Preferred Agent');
-    const [first] = h.t.db.select().from(runs).all();
+    const first = h.t.runs.latestRunForTicket(board()[0]!.id);
     expect(first).toMatchObject({ agent: 'claude', model: 'opus' });
 
     named('codex');

@@ -63,12 +63,14 @@ const message = (patch: Partial<AssistantMessage> = {}): AssistantMessage => ({
   doneBy: [],
   tickets: [],
   startError: null,
+  request: null,
+  report: null,
   createdAt: '2026-12-24T08:00:00.000Z',
   ...patch,
 });
 const proposal = message({
   decision: 'open',
-  aftermath: { merges: true, startsNext: true, pushes: false },
+  aftermath: { merges: true, pushes: false, pushTo: null },
   doneBy: ['Claude Opus', null],
   proposal: {
     kind: 'tasks',
@@ -396,12 +398,93 @@ describe('the assistant', () => {
     await waitFor(() => expect(document.querySelector('dialog pre')!.textContent).toBe('ağaç'));
   });
 
+  it('takes the merge and the push along in the same yes, as the person asked or as they tick', async () => {
+    const pushTo = { url: 'https://github.com/me/shop.git', branch: 'main' };
+    const asked = message({
+      ...proposal,
+      aftermath: { merges: false, pushes: false, pushTo },
+      proposal: { ...proposal.proposal!, merge: true } as AssistantMessage['proposal'],
+    });
+    answer({ [CHAT]: [asked], 'POST /api/assistant/messages/2/start': asked });
+    await show();
+    await open();
+    await waitFor(() => expect(document.querySelectorAll('.assistant-yes input')).toHaveLength(2));
+    const [merge, push] = document.querySelectorAll<HTMLInputElement>('.assistant-yes input');
+    expect([merge!.checked, push!.checked]).toEqual([true, false]);
+    expect(document.body.textContent).toContain('Push main to github.com/me/shop once everything is merged');
+    await click(push!);
+    await click(getButton('Start'));
+    expect(sent()).toEqual([['/api/assistant/messages/2/start', 'POST', { merge: true, push: true }]]);
+  });
+
+  it('shows how far a request is, tells what needs the person, and lets them stop it', async () => {
+    const ref = { id: 't1', projectId: 'p1', key: 'SHO-1', title: 'Add a theme' };
+    const made = (patch: object) => ({ ...ref, status: 'ready' as const, run: null, waitsFor: [], ...patch });
+    const started = message({
+      ...proposal,
+      decision: 'started',
+      aftermath: null,
+      request: { open: true, stopped: false, merge: true, pushTo: null },
+      tickets: [
+        made({ status: 'done' }),
+        made({ id: 't2', key: 'SHO-2', title: 'Check the app in the browser', waitsFor: ['SHO-1'] }),
+      ],
+    });
+    const report = {
+      kind: 'needs_you' as const,
+      ticket: ref,
+      runId: 'r1',
+      reason: 'question' as const,
+      detail: 'Which colors?',
+      findings: [],
+      groupId: null,
+      tasks: 0,
+      merged: false,
+      pushedTo: null,
+    };
+    const ended = { ...report, kind: 'done' as const, ticket: null, runId: null, reason: null, detail: null };
+    const pushedTo = { url: 'https://github.com/me/shop.git', branch: 'main' };
+    answer({
+      [CHAT]: [
+        started,
+        message({ id: 3, text: 'x', report }),
+        message({ id: 4, text: 'x', report: { ...ended, merged: true, pushedTo } }),
+      ],
+      'POST /api/assistant/messages/2/stop': {
+        ...started,
+        request: { open: false, stopped: true, merge: true, pushTo: null },
+      },
+    });
+    await show();
+    await open();
+    await waitFor(() => expect(document.body.textContent).toContain('SHO-1 Add a theme waits for you.'));
+    const [first, second] = document.querySelectorAll('.assistant-made li');
+    expect(first!.textContent).toContain('Done');
+    expect(second!.textContent).toContain('After SHO-1');
+    const text = document.body.textContent;
+    expect(text).toContain('Which colors?');
+    expect(document.querySelector('.assistant-report a')!.getAttribute('href')).toBe('/runs/r1');
+    expect(text).toContain('It is merged into main. Pushed to github.com/me/shop, branch main.');
+    await click(getButton('Stop here'));
+    await waitFor(() => expect(document.body.textContent).toContain('You stopped this request.'));
+  });
+
   it('shows the steps, and starts them with one press', async () => {
     const started = message({
       ...proposal,
       decision: 'started',
       aftermath: null,
-      tickets: [{ id: 't1', projectId: 'p1', key: 'SHO-1', title: 'Add a theme' }],
+      tickets: [
+        {
+          id: 't1',
+          projectId: 'p1',
+          key: 'SHO-1',
+          title: 'Add a theme',
+          status: 'ready',
+          run: null,
+          waitsFor: [],
+        },
+      ],
     });
     answer({ [CHAT]: [proposal], 'POST /api/assistant/messages/2/start': started });
     await show();
@@ -410,7 +493,7 @@ describe('the assistant', () => {
     // Who does it is there before the yes.
     expect(document.querySelector('.assistant-card li')!.textContent).toContain('· Claude Opus');
     expect(document.body.textContent).toContain('Finished work is merged into main when its checks pass.');
-    expect(document.body.textContent).toContain('A task that waits starts after that.');
+    expect(document.body.textContent).toContain('A task that waits starts by itself.');
     expect(sent()).toEqual([]);
     await click(getButton('Start'));
     expect(sent()).toEqual([['/api/assistant/messages/2/start', 'POST', {}]]);

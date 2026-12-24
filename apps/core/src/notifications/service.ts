@@ -249,6 +249,17 @@ export class NotificationService {
     }
   }
 
+  /** Pages for a request the assistant follows: that it is done, or that it cannot go on. */
+  notifyRequest(occurrence: string, message: NotificationMessage): void {
+    try {
+      const cfg = this.getSettings();
+      const on = message.event === 'run_finished' ? 'onRunFinished' : 'onWaitingInput';
+      if (cfg[on] && this.anyone(cfg)) this.send(cfg, { occurrence, on, message });
+    } catch (error) {
+      this.log('notification: paging about a request failed', error);
+    }
+  }
+
   /** Starts the daily pruning of the page log, and the look for the end of quiet hours. */
   start(): void {
     this.prune();

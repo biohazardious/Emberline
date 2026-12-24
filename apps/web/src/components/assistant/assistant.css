@@ -498,6 +498,38 @@
   font-weight: 550;
 }
 
+.assistant-made li {
+  display: grid;
+  gap: 2px;
+}
+
+.assistant-made .status-label {
+  justify-self: start;
+  font-size: var(--text-xs);
+}
+
+.assistant-yes {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--text-sm);
+}
+
+.assistant-yes input {
+  flex: none;
+  margin-top: 3px;
+}
+
+.assistant-report {
+  display: grid;
+  gap: 8px;
+}
+
+.assistant-report ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
 .assistant-card-actions {
   display: flex;
   flex-wrap: wrap;
@@ -566,6 +598,15 @@
 
   .assistant-sheet .icon-btn {
     min-width: 44px;
+  }
+
+  .assistant-sheet .assistant-yes {
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .assistant-sheet .assistant-yes input {
+    margin-top: 0;
   }
 
   .assistant-ask textarea {

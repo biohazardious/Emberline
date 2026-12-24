@@ -1,6 +1,8 @@
 import type {
   AssistantMessage,
   AssistantProposal,
+  AssistantPushTarget,
+  AssistantReport,
   Contender,
   EndpointApi,
   EndpointCheck,
@@ -705,6 +707,31 @@ export const groupPlans = sqliteTable(
   (t) => [index('group_plans_group_idx').on(t.groupId)],
 );
 
+/**
+ * What a person said yes to on one card of the assistant, followed until all of it is done. Apart from
+ * the messages, so that emptying the chat ends nothing.
+ */
+export const assistantRequests = sqliteTable(
+  'assistant_requests',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    /** The chat that is told; null: the one about all projects. */
+    chatId: text('chat_id').references(() => projects.id, { onDelete: 'cascade' }),
+    /** Null for a feature across a group, whose tasks the group starts itself. */
+    projectId: text('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+    ticketIds: text('ticket_ids', { mode: 'json' }).$type<string[]>().notNull(),
+    /** The yes covers the merge of work that passes its checks. */
+    merge: integer('merge', { mode: 'boolean' }).notNull().default(false),
+    /** The yes covers this push, once everything is merged. */
+    pushTo: text('push_to', { mode: 'json' }).$type<AssistantPushTarget>(),
+    state: text('state').$type<'open' | 'done' | 'stopped'>().notNull().default('open'),
+    /** What was told last of each task (by its id), so that nothing is told twice, also after a restart. */
+    told: text('told', { mode: 'json' }).$type<Record<string, string>>().notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [index('assistant_requests_state_idx').on(t.state)],
+);
+
 /** The chats with the assistant: one per project, and one about all of them. */
 export const assistantMessages = sqliteTable(
   'assistant_messages',
@@ -726,6 +753,10 @@ export const assistantMessages = sqliteTable(
     /** The tasks made from the proposal. */
     ticketIds: text('ticket_ids', { mode: 'json' }).$type<string[]>(),
     startError: text('start_error'),
+    /** What became of the person's yes to it, or for a report, what it tells of. */
+    requestId: integer('request_id').references(() => assistantRequests.id, { onDelete: 'set null' }),
+    /** News of a request, written by Emberline itself. */
+    report: text('report', { mode: 'json' }).$type<AssistantReport>(),
     /** It may tell of a project that uses only local models, so no cloud model gets it as history. */
     localOnly: integer('local_only', { mode: 'boolean' }).notNull().default(false),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),

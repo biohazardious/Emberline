@@ -22,6 +22,7 @@ import { type ChatFiles, useChatFiles } from './files';
 import { panelBeside, useMovable } from './movable';
 import { PanelResizer, usePanelSize } from './PanelResizer';
 import { ProposalCard } from './ProposalCard';
+import { ReportText } from './RequestNews';
 import './assistant.css';
 import { t, tServer } from '../../i18n';
 
@@ -66,7 +67,7 @@ export function Assistant({
   const chosen = picked && picked.page === pageProject ? picked.projectId : pageProject;
   const projectId = projects.some((p) => p.id === chosen) ? chosen : null;
   const chat = useApi<AssistantMessage[]>(assistantChatUrl(projectId), (list) =>
-    list?.at(-1)?.state === 'thinking' ? 3_000 : false,
+    list?.some((m) => m.state === 'thinking') ? 3_000 : false,
   );
   const last = chat.data?.at(-1);
   const answered = last?.role === 'assistant' && last.state !== 'thinking' ? last.id : 0;
@@ -376,7 +377,8 @@ function Chat({
   const [busy, setBusy] = useState(false);
   const { open, viewer } = useFileViewer();
   const [error, setError] = useState<string>();
-  const last = messages?.at(-1);
+  // News of a request can come in between.
+  const last = messages?.findLast((m) => !m.report);
   const thinking = last?.state === 'thinking';
   const touch = useMediaQuery('(pointer: coarse)');
 
@@ -464,7 +466,11 @@ function Chat({
               </>
             ) : (
               <>
-                <Markdown text={message.text} />
+                {message.report ? (
+                  <ReportText report={message.report} projectId={message.projectId} />
+                ) : (
+                  <Markdown text={message.text} />
+                )}
                 {message.unseen.length > 0 && (
                   <p className="muted small">
                     {t(

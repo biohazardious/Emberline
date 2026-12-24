@@ -123,6 +123,8 @@ export interface CoreDeps {
    * starts its own): a test server reads no CLI unless asked.
    */
   discovery?: ModelDiscovery;
+  /** How soon the assistant looks at a request it follows; tests do not wait. */
+  assistantFollowMs?: { settleMs: number; graceMs: number };
   /** The forge service; built from `db` and `runs` when omitted. */
   forge?: ForgeService;
   /** Issue label sync and write-back; built from the other services when omitted. */
@@ -491,13 +493,21 @@ export async function buildServer(
   const assistant = new AssistantService({
     db: deps.db,
     tickets: deps.tickets,
-    runs: () => deps.runs.list(),
+    runs: deps.runs,
+    repository,
+    takingOver: (runId) => deps.scheduler.takingOver(runId),
+    notify: (occurrence, message) => notifications.notifyRequest(occurrence, message),
+    runnerReady: () => deps.ptyd.status === 'connected' && ops.status === 'connected',
+    log: (message, err) => app.log.error({ err }, message),
+    ...(deps.assistantFollowMs ? { followMs: deps.assistantFollowMs } : {}),
     windows: () => deps.scheduler.state().windows,
     installed: (agent) => toolchain.presence(agent).installed,
     workspacesDir: deps.config.workspacesDir,
     dataDir: deps.config.dataDir,
   });
   registerAssistantRoutes(app, assistant);
+  app.addHook('onReady', () => assistant.follow());
+  app.addHook('onClose', () => assistant.stop());
   registerUploadRoutes(
     app,
     new UploadService({

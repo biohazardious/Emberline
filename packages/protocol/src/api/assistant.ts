@@ -2,7 +2,9 @@
 import { z } from 'zod';
 import { AgentPersona } from './personas.js';
 import { type MaterialLimits, ProjectMaterialInput } from './project-materials.js';
+import { RunStatus } from './run-status.js';
 import { AgentId, AgentModelId } from './runs.js';
+import { TicketStatus } from './tickets.js';
 
 export const ASSISTANT_TEXT_MAX = 4_000;
 export const ASSISTANT_TASKS_MAX = 8;
@@ -92,6 +94,8 @@ export const AssistantTask = z.object({
   persona: AgentPersona,
   /** The tasks of the proposal it waits for; each stands before it. */
   after: z.array(z.string()),
+  /** Tasks the project has already, which must be done first. */
+  waitsFor: z.array(z.object({ id: z.string(), key: z.string() })).optional(),
   /** The person's files its agent gets, by id. */
   files: z.array(z.string()).optional(),
   /** The agent and model the person named; without one, the persona's. */
@@ -100,7 +104,14 @@ export const AssistantTask = z.object({
 export type AssistantTask = z.infer<typeof AssistantTask>;
 
 export const AssistantProposal = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('tasks'), projectId: z.string(), tasks: z.array(AssistantTask) }),
+  z.object({
+    kind: z.literal('tasks'),
+    projectId: z.string(),
+    tasks: z.array(AssistantTask),
+    /** The person asked for the merge into main, or for the push: it is ticked on the card. */
+    merge: z.boolean().optional(),
+    push: z.boolean().optional(),
+  }),
   /** One feature planned across a group by an agent, whose tasks wait for a yes of their own. */
   z.object({
     kind: z.literal('group_plan'),
@@ -124,16 +135,53 @@ export const AssistantFile = z.object({
 });
 export type AssistantFile = z.infer<typeof AssistantFile>;
 
-/** What happens in the project after a task's agent is done. */
+/** The branch a push goes to, and the Git server it is on. */
+export const AssistantPushTarget = z.object({ url: z.string(), branch: z.string() });
+export type AssistantPushTarget = z.infer<typeof AssistantPushTarget>;
+
+/** What the project does by itself after a task's agent is done, whatever the person ticks on the card. */
 export const AssistantAftermath = z.object({
   /** Work is merged into main when its checks pass; otherwise it waits for a review. */
   merges: z.boolean(),
-  /** A task starts by itself once those it waits for are merged. */
-  startsNext: z.boolean(),
   /** Main is pushed after each merge. */
   pushes: z.boolean(),
+  /** Where a push would go; null without a connected repository. */
+  pushTo: AssistantPushTarget.nullable(),
 });
 export type AssistantAftermath = z.infer<typeof AssistantAftermath>;
+
+const TicketRef = z.object({ id: z.string(), projectId: z.string(), key: z.string(), title: z.string() });
+
+/** News of a request that was started from a card. Fixed rules write it, no model. */
+export const AssistantReport = z.object({
+  kind: z.enum([
+    /** An agent waits for the person: a question, a failure, a check that did not pass. */
+    'needs_you',
+    /** Its work waits for a review. */
+    'ready',
+    /** The check in the browser found problems. */
+    'problems',
+    /** The next task could not start. */
+    'not_started',
+    'push_failed',
+    'done',
+  ]),
+  /** The task it is about; null for the whole request. */
+  ticket: TicketRef.nullable(),
+  runId: z.string().nullable(),
+  reason: RunStatus.shape.reason.nullable(),
+  /** The question, the hold, or why it failed. */
+  detail: z.string().nullable(),
+  /** What the check found. */
+  findings: z.array(z.string()),
+  /** The group whose plan it is about. */
+  groupId: z.string().nullable(),
+  /** With `done`: how many tasks, whether something was merged, and where it was pushed. */
+  tasks: z.number().int(),
+  merged: z.boolean(),
+  pushedTo: AssistantPushTarget.nullable(),
+});
+export type AssistantReport = z.infer<typeof AssistantReport>;
 
 export const AssistantMessage = z.object({
   id: z.number().int(),
@@ -161,7 +209,25 @@ export const AssistantMessage = z.object({
   /** Who starts on each task of an open proposal, in its order; null when no agent can. */
   doneBy: z.array(z.string().nullable()),
   /** The tasks that were made from it, as far as they still exist. */
-  tickets: z.array(z.object({ id: z.string(), projectId: z.string(), key: z.string(), title: z.string() })),
+  tickets: z.array(
+    TicketRef.extend({
+      status: TicketStatus,
+      /** Its newest run's; null before its first one. */
+      run: RunStatus.nullable(),
+      /** The keys of the unfinished tasks it waits for. */
+      waitsFor: z.array(z.string()),
+    }),
+  ),
+  /** What the person said yes to with it, as long as Emberline knows; `open` while it is followed. */
+  request: z
+    .object({
+      open: z.boolean(),
+      stopped: z.boolean(),
+      merge: z.boolean(),
+      pushTo: AssistantPushTarget.nullable(),
+    })
+    .nullable(),
+  report: AssistantReport.nullable(),
   /** The tasks were made, but one could not start. */
   startError: z.string().nullable(),
   createdAt: z.string(),
@@ -212,6 +278,9 @@ export const StartAssistantProposalBody = z
       .min(1)
       .max(ASSISTANT_TASKS_MAX)
       .optional(),
+    /** The yes covers merging what passes its checks, and pushing once all of it is merged. */
+    merge: z.boolean().optional(),
+    push: z.boolean().optional(),
   })
   .strict();
 export type StartAssistantProposalBody = z.input<typeof StartAssistantProposalBody>;
@@ -223,12 +292,20 @@ export function chosenAssistantTasks(
   tasks: readonly AssistantTask[],
   chosen: ReadonlySet<string>,
 ): AssistantTask[] {
-  const needs = new Map<string, string[]>();
+  const needs = new Map<string, Pick<AssistantTask, 'after' | 'waitsFor'>>();
   const out: AssistantTask[] = [];
   for (const task of tasks) {
-    const after = [...new Set(task.after.flatMap((id) => (chosen.has(id) ? [id] : (needs.get(id) ?? []))))];
-    needs.set(task.id, after);
-    if (chosen.has(task.id)) out.push({ ...task, after });
+    const left = task.after.flatMap((id) => (chosen.has(id) ? [] : (needs.get(id) ?? [])));
+    const after = [
+      ...new Set([...task.after.filter((id) => chosen.has(id)), ...left.flatMap((other) => other.after)]),
+    ];
+    const waitsFor = [
+      ...new Map(
+        [...(task.waitsFor ?? []), ...left.flatMap((other) => other.waitsFor ?? [])].map((x) => [x.id, x]),
+      ).values(),
+    ];
+    needs.set(task.id, { after, waitsFor });
+    if (chosen.has(task.id)) out.push({ ...task, after, ...(waitsFor.length > 0 ? { waitsFor } : {}) });
   }
   return out;
 }

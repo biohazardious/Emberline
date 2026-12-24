@@ -5,6 +5,7 @@ import {
   type AgentId,
   type AssistantAftermath,
   type AssistantMessage,
+  type AssistantReport,
   type AssistantTask,
   type AssistantView,
   BROWSER_CHECK_BODY,
@@ -21,9 +22,9 @@ import {
   type QuotaWindow,
   readyAgents,
   resolveCliModel,
+  RUN_STATUS_LABELS,
   selectSmallModel,
   type Route,
-  type Run,
   SendAssistantMessageBody,
   StartAssistantProposalBody,
   type UpdateAssistantSettingsBody,
@@ -31,11 +32,12 @@ import {
 import { asc, desc, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { readRepositorySettings } from '../db/project-settings.js';
-import { assistantMessages, projects, tickets } from '../db/schema.js';
+import { assistantMessages, projects } from '../db/schema.js';
 import { askLocalModel, projectIsLocalOnly } from '../endpoints/local-only.js';
 import { answeringModels, answeringRoute } from '../endpoints/store.js';
 import { languageName } from '../i18n.js';
 import { conflict, HttpError } from '../errors.js';
+import type { NotificationMessage } from '../notifications/service.js';
 import { runStructuredCommand, structuredCommand } from '../factory/rival-critic.js';
 import {
   effectiveFactorySettings,
@@ -43,6 +45,8 @@ import {
   getProviderEnvFromSettings,
   routeUsable,
 } from '../factory/settings.js';
+import type { RepositoryService } from '../repository/service.js';
+import type { RunService } from '../runs/service.js';
 import type { TicketService } from '../tickets/service.js';
 import { askInWords } from './agents.js';
 import {
@@ -60,8 +64,10 @@ import {
   type AssistantAnswer,
   assistantScope,
   buildAssistantPrompt,
+  existingTask,
   readAssistantAnswer,
 } from './prompt.js';
+import { CHECK_HEADING, type FixProposal, pushTargetOf, type RequestRow, Requests } from './requests.js';
 import {
   addUsage,
   assistantView,
@@ -125,8 +131,16 @@ interface AssistantServiceEvents {
 
 export interface AssistantServiceDeps {
   db: Db;
-  tickets: Pick<TicketService, 'createGroupPlan' | 'startInOrder'>;
-  runs: () => Run[];
+  tickets: TicketService;
+  runs: RunService;
+  repository: Pick<RepositoryService, 'pushMainQuietly'>;
+  takingOver: (runId: string) => boolean;
+  runnerReady: () => boolean;
+  /** Pages the person about the end of a request, unless they turned that off. */
+  notify?: (occurrence: string, message: NotificationMessage) => void;
+  log?: (message: string, error: unknown) => void;
+  /** How long to wait before a request is looked at, and before the chat hears of a question. */
+  followMs?: { settleMs: number; graceMs: number };
   windows: () => readonly QuotaWindow[];
   installed: (agent: AgentId) => boolean;
   workspacesDir: string;
@@ -145,9 +159,23 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   private readonly deciding = new Set<number>();
   private readonly files: AssistantFiles;
   private readonly workers: Workers;
+  private readonly requests: Requests;
 
   constructor(private readonly deps: AssistantServiceDeps) {
     super();
+    const { db, tickets, runs, repository, takingOver, runnerReady, log, followMs } = deps;
+    this.requests = new Requests({
+      db,
+      tickets,
+      runs,
+      repository,
+      takingOver,
+      runnerReady,
+      log,
+      ...followMs,
+      say: (request, report, fix) => this.report(request, report, fix),
+      changed: (chatId) => void this.emit('change', chatId),
+    });
     this.files = new AssistantFiles(deps.dataDir, path.join(deps.workspacesDir, FOLDER));
     this.workers = new Workers(deps.db, deps.installed, deps.windows);
     deps.db
@@ -157,6 +185,62 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       .run();
     this.sweepFiles();
     this.files.clearShared();
+  }
+
+  /** Follows the requests that were started, also those from before a restart. */
+  follow(): void {
+    this.requests.start();
+  }
+
+  stop(): void {
+    this.requests.stop();
+  }
+
+  /** News of a request, as a message of its chat. */
+  private report(request: RequestRow, report: AssistantReport, fix: FixProposal | null): void {
+    const { db } = this.deps;
+    const { chatId, projectId, merge, pushTo } = request;
+    const about = report.ticket?.projectId ?? projectId;
+    db.insert(assistantMessages)
+      .values({
+        projectId: chatId,
+        role: 'assistant',
+        state: 'answered',
+        text: reportText(report),
+        report,
+        requestId: request.id,
+        ...(fix && projectId !== null
+          ? {
+              proposal: {
+                kind: 'tasks' as const,
+                projectId,
+                tasks: fix.tasks,
+                ...(merge ? { merge } : {}),
+                ...(pushTo ? { push: true } : {}),
+              },
+              decision: 'open' as const,
+            }
+          : {}),
+        localOnly: about !== null && projectIsLocalOnly(db, about),
+        createdAt: new Date(),
+      })
+      .run();
+    this.emit('change', chatId);
+    if (report.kind !== 'done' && report.kind !== 'push_failed' && report.kind !== 'not_started') return;
+    const name = projectId && db.select().from(projects).where(eq(projects.id, projectId)).get()?.name;
+    const title = {
+      done: name ? `Done: your request for ${name}` : 'Done: your request for a group of projects',
+      push_failed: `Merged but not pushed: ${name}`,
+      not_started: `A task could not start: ${name}`,
+    }[report.kind];
+    this.deps.notify?.(`assistant-request:${request.id}:${report.kind}:${request.ticketIds.length}`, {
+      event: report.kind === 'done' ? 'run_finished' : 'waiting_input',
+      title,
+      body: report.detail ?? 'All of its tasks are done.',
+      priority: report.kind === 'done' ? 'default' : 'high',
+      tags: [report.kind === 'done' ? 'white_check_mark' : 'x', 'emberline'],
+      path: projectId ? `/projects/${encodeURIComponent(projectId)}/tasks` : '/',
+    });
   }
 
   /** Removes the files of messages that are gone, also with their project. */
@@ -235,7 +319,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   /** Asks again for an answer that failed. */
   retry(id: number): AssistantMessage {
     const row = this.row(id);
-    if (row.state !== 'failed' || this.rows(row.projectId).at(-1)?.id !== id)
+    if (row.state !== 'failed' || this.rows(row.projectId).findLast((m) => !m.report)?.id !== id)
       throw conflict('Only the last answer can be asked for again.', 'assistant_no_retry');
     if (!readAssistantSettings(this.deps.db).enabled)
       throw conflict('The assistant is off. Turn it on in Settings.', 'assistant_off');
@@ -257,6 +341,15 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     return this.shown(this.change(this.open(id), { decision: 'dismissed' }));
   }
 
+  /** The person takes the yes back. What runs goes on, and waits for a review if the project asks for one. */
+  stopRequest(id: number): AssistantMessage {
+    const row = this.row(id);
+    if (row.requestId === null) throw conflict('This request is not followed any more.', 'request_closed');
+    this.requests.end(row.requestId);
+    this.emit('change', row.projectId);
+    return this.shown(row);
+  }
+
   /** The person's yes. */
   async start(id: number, input: StartAssistantProposalBody = {}): Promise<AssistantMessage> {
     const body = StartAssistantProposalBody.parse(input);
@@ -269,7 +362,21 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
           prompt: proposal.request,
           attachments: this.attachments(row, proposal.files),
         });
-        return this.shown(this.change(row, { decision: 'started', ticketIds: [ticket.id], startError }));
+        const request = this.requests.add({
+          chatId: row.projectId,
+          projectId: null,
+          ticketIds: [ticket.id],
+          merge: false,
+          pushTo: null,
+        });
+        return this.shown(
+          this.change(row, {
+            decision: 'started',
+            ticketIds: [ticket.id],
+            startError,
+            requestId: request.id,
+          }),
+        );
       }
       const tasks = body.tasks ? this.edited(proposal.tasks, body.tasks) : proposal.tasks;
       for (const { persona, route: named } of tasks) {
@@ -277,8 +384,18 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         const now = named && this.workers.named(proposal.projectId, persona, named.agent, named.model);
         if (typeof now === 'string') throw conflict(now, 'assistant_agent_not_ready');
       }
+      const { report } = row;
+      const check = report?.kind === 'problems' ? report.ticket : null;
+      // Someone sent the check back to its agent, or closed it.
+      if (check && this.deps.runs.latestRunForTicket(check.id)?.status.kind !== 'needs_you')
+        throw conflict('Someone takes care of these problems already.', 'assistant_fix_outdated');
+      const pushTo = body.push ? pushTargetOf(this.deps.db, proposal.projectId) : null;
+      if (body.push && !pushTo)
+        throw conflict('Connect a repository first, or start without the push.', 'no_remote');
+      const yes = { merge: body.merge === true, pushTo };
+      let requestId = 0;
       const { language } = getFactorySettings(this.deps.db);
-      const { startError } = await this.deps.tickets.startInOrder(
+      const { ticketIds, startError } = await this.deps.tickets.startInOrder(
         proposal.projectId,
         tasks.map((task) => ({
           ...task,
@@ -286,14 +403,30 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
           body: task.kind === 'browser_check' ? checkBody(task.body) : task.body,
           attachments: this.attachments(row, task.files),
         })),
-        (ticketIds) =>
-          void this.change(row, {
+        (made) => {
+          const going = row.requestId === null ? undefined : this.requests.row(row.requestId);
+          const request =
+            going?.state === 'open'
+              ? this.requests.extend(going.id, made, yes)
+              : this.requests.add({
+                  chatId: row.projectId,
+                  projectId: proposal.projectId,
+                  ticketIds: made,
+                  ...yes,
+                });
+          requestId = request.id;
+          this.change(row, {
             decision: 'started',
             proposal: { ...proposal, tasks },
-            ticketIds,
+            ticketIds: made,
             startError: null,
-          }),
+            requestId,
+          });
+        },
       );
+      if (startError) this.requests.startFailed(requestId, startError);
+      const next = tasks.findIndex((task) => task.kind === 'browser_check');
+      if (check && next >= 0) this.deps.tickets.replaceCheck(check.id, ticketIds[next]!);
       return this.shown(startError ? this.change(row, { startError }) : this.row(id));
     } finally {
       this.deciding.delete(id);
@@ -390,6 +523,12 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       });
       // Words in a file could ask for work: only the person says yes after one.
       if (!next.proposal || said.readFiles || !readAssistantSettings(this.deps.db).startWithoutAsking) return;
+      // A merge or a push that the project does not do by itself has its yes on the card.
+      if (next.proposal.kind === 'tasks') {
+        const { merges, pushes, pushTo } = this.aftermath(next.proposal.projectId);
+        const { merge, push } = next.proposal;
+        if ((merge && !merges) || (push && !pushes && pushTo)) return;
+      }
       try {
         await this.start(row.id);
       } catch (error) {
@@ -491,6 +630,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
               scope,
               { known: present.map((file) => file.id), fresh },
               (...task) => this.workers.named(...task),
+              (projectId, key) => existingTask(db, projectId, key),
             )
           : null;
         return { said, answer, wrongForm: said.ok ? !answer : said.wrongForm };
@@ -516,7 +656,11 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     const chat = this.rows(row.projectId).filter((m) => m.id < row.id);
     // A question whose answer tells of a project that uses only local models stays on the server too.
     return chat
-      .filter((m, i) => m.state === 'answered' && !(cloud && (m.localOnly || chat[i + 1]?.localOnly)))
+      .filter(
+        (m, i) =>
+          m.state === 'answered' &&
+          !(cloud && (m.localOnly || (m.role === 'person' && chat[i + 1]?.localOnly))),
+      )
       .slice(-HISTORY);
   }
 
@@ -536,7 +680,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       files,
       workers: this.workers.facts(row.projectId),
       unseen,
-      runs: this.deps.runs(),
+      runs: this.deps.runs.list(),
       windows: this.deps.windows(),
       languageName: languageName(language),
     });
@@ -662,18 +806,9 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   }
 
   private shown(row: Row): AssistantMessage {
-    const { db } = this.deps;
-    const { ticketIds, localOnly: _, createdAt, ...rest } = row;
-    const made =
-      ticketIds && ticketIds.length > 0
-        ? db
-            .select({ id: tickets.id, projectId: tickets.projectId, key: tickets.key, title: tickets.title })
-            .from(tickets)
-            .where(inArray(tickets.id, ticketIds))
-            .orderBy(asc(tickets.number))
-            .all()
-        : [];
+    const { ticketIds, requestId, localOnly: _, createdAt, ...rest } = row;
     const { proposal } = row;
+    const request = row.decision === 'started' && requestId !== null ? this.requests.row(requestId) : null;
     return {
       ...rest,
       files: knownFiles(row.id, row.files).map(shownFile),
@@ -687,17 +822,36 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         row.decision === 'open' && proposal?.kind === 'tasks'
           ? proposal.tasks.map((task) => this.workers.whoDoes(proposal.projectId, task.persona, task.route))
           : [],
-      tickets: made,
+      tickets: (ticketIds ?? []).flatMap((id) => this.made(id)),
+      request: request
+        ? {
+            open: request.state === 'open',
+            stopped: request.state === 'stopped',
+            merge: request.merge,
+            pushTo: request.pushTo,
+          }
+        : null,
       createdAt: createdAt.toISOString(),
     };
   }
 
+  /** A task that was started from a card, as far as it is now; none when it was deleted. */
+  private made(ticketId: string): AssistantMessage['tickets'] {
+    try {
+      const { id, projectId, key, title, status, blockedBy } = this.deps.tickets.get(ticketId);
+      const run = status === 'done' ? null : (this.deps.runs.latestRunForTicket(id)?.status ?? null);
+      return [{ id, projectId, key, title, status, run, waitsFor: blockedBy.map((x) => x.key) }];
+    } catch {
+      return [];
+    }
+  }
+
   private aftermath(projectId: string): AssistantAftermath {
-    const { mergeWhenChecksPass, autoPickupReady } = effectiveFactorySettings(this.deps.db, projectId);
+    const { mergeWhenChecksPass } = effectiveFactorySettings(this.deps.db, projectId);
     return {
       merges: mergeWhenChecksPass,
-      startsNext: autoPickupReady,
       pushes: readRepositorySettings(this.deps.db, projectId).keepMainPushed,
+      pushTo: pushTargetOf(this.deps.db, projectId),
     };
   }
 }
@@ -710,15 +864,29 @@ const handedOn = ({ proposal }: Row): string[] =>
   (proposal?.kind === 'tasks' ? proposal.tasks.flatMap((task) => task.files ?? []) : proposal?.files) ?? [];
 
 /** What came of a proposal, so a later answer knows; the assistant never sees the card itself. */
-function outcome({ proposal, decision, refused }: Row): string {
+function outcome({ proposal, decision, refused, report }: Row): string {
   if (refused) return '\n(Emberline refused what you proposed here.)';
   if (!proposal) return '';
   const what =
     proposal.kind === 'tasks' ? proposal.tasks.map((task) => task.title).join('; ') : 'a plan for the group';
   const became = { open: 'not decided yet', started: 'started by the person', dismissed: 'turned down' };
-  return `\n(You proposed: ${what}. ${became[decision ?? 'open']}.)`;
+  return `\n(${report ? 'Emberline' : 'You'} proposed: ${what}. ${became[decision ?? 'open']}.)`;
 }
 
 /** The app's own words for a check in the browser, with what to look at. */
 const checkBody = (what: string): string =>
-  what ? `${BROWSER_CHECK_BODY}\n\n## What to try\n\n${what}` : BROWSER_CHECK_BODY;
+  what ? `${BROWSER_CHECK_BODY}\n\n${CHECK_HEADING}\n\n${what}` : BROWSER_CHECK_BODY;
+
+/** What a later answer is told of a report. The words of agents stay out: only the state is told. */
+function reportText({ kind, ticket, reason, tasks, pushedTo }: AssistantReport): string {
+  const task = ticket ? `${ticket.key} (${ticket.title})` : '';
+  const news = {
+    needs_you: `${task}: ${RUN_STATUS_LABELS.needs_you} (${reason})`,
+    ready: `${task}: ${RUN_STATUS_LABELS.ready}`,
+    problems: `${task}: the check in the browser found problems`,
+    not_started: `${task} could not start`,
+    push_failed: 'the request is done and merged, but the push failed',
+    done: `the request is done (tasks: ${tasks})${pushedTo ? ` and pushed to ${pushedTo.branch}` : ''}`,
+  }[kind];
+  return `Emberline told the person: ${news}.`;
+}

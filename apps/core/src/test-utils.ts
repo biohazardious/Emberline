@@ -164,6 +164,7 @@ export async function createTestApp(
       recovery,
       repository,
       mainPush,
+      assistantFollowMs: { settleMs: 20, graceMs: 0 },
     },
     fastifyOptions,
   );
