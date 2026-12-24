@@ -4,6 +4,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- A task's details and the page of its run say which persona does the work, next to the agent and its model.
+
 ### Fixed
 
 - **Plan only** keeps every agent from changing files. Codex works behind a lock on the project's folder, and Antigravity and Aider in their own planning modes; on a server whose kernel can't lock, Codex says so and does not start. Antigravity no longer ends without an answer at the first command it may not run, and if it ever gives up without one, the run counts as failed.

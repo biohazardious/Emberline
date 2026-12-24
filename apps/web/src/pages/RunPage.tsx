@@ -10,6 +10,7 @@ import { MergeUndoDialog, mergeUndoLabel } from '../components/git/MergeUndoDial
 import { LogNotice, RunActivity, useRunTimeline } from '../components/run/RunActivity';
 import { branchDiffQuery } from '../components/run/branchDiff';
 import { RunBrowserPanel } from '../components/run/RunBrowserPanel';
+import { personaMeta } from '../components/PersonaBadge';
 import { RunFacts } from '../components/run/RunFacts';
 import { RunDock } from '../components/run/RunDock';
 import { contendersOf, TwoResults } from '../components/run/TwoResults';
@@ -258,6 +259,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
 
   const panel = view === 'activity' && browser?.shown ? browser : undefined;
   const facts = useMediaQuery(FACTS_FIT) && view === 'activity' && !panel;
+  const persona = personaMeta(run.persona);
   const { title } = inboxHeading(run, new Map(ticket ? [[ticket.id, ticket]] : []));
   return (
     <div className="run-page" data-view={view}>
@@ -272,6 +274,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
               <StatusLabel status={run.status} />
             )}
             <span>{statusLine(run.status, now)}</span>
+            <span title={persona.hint}>{persona.label}</span>
             <span>{runsOn(run)}</span>
             {ticket && <Link href={taskPath(run.projectId, ticket.id)}>{ticket.key}</Link>}
             {projectName && <Link href={projectPath(run.projectId)}>{projectName}</Link>}

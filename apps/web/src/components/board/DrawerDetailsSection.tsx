@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../../api';
+import { runsOn } from '../../localModels';
 import { runPath, taskPath } from '../../projectPaths';
 import { useProjects } from '../../hooks/useProjects';
 import { groupOf, useGroupTickets, useProjectGroups } from '../../hooks/useProjectGroups';
@@ -11,6 +12,7 @@ import { dependencyCandidates } from '../../ticketDeps';
 import { timeAgo } from '../../time';
 import { BOARD_COLUMNS, columnLabel } from '../../boardColumns';
 import { IssueChips } from '../BoardCard';
+import { personaMeta } from '../PersonaBadge';
 import { ico } from '../SectionState';
 import type { DrawerCtx } from './boardMeta';
 import { Select } from '../ui/Select';
@@ -20,6 +22,8 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
   const {
     ticket,
     allTickets,
+    run,
+    persona: chosen,
     title,
     setTitle,
     body,
@@ -33,6 +37,7 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
     onChanged,
     onMove,
   } = ctx;
+  const persona = personaMeta(run?.persona ?? chosen);
   const [depError, setDepError] = useState<string>();
   const groups = useProjectGroups();
   const projects = useProjects();
@@ -93,6 +98,17 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
         onChange={(e) => setTitle(e.target.value)}
       />
       <IssueChips external={ticket.external} />
+      <dl className="drawer-facts">
+        <dt>{t('Persona')}</dt>
+        <dd title={persona.hint}>{persona.label}</dd>
+        {/* Two agents on one task stand side by side further down. */}
+        {run && !run.contender && (
+          <>
+            <dt>{t('Agent')}</dt>
+            <dd>{runsOn(run)}</dd>
+          </>
+        )}
+      </dl>
       <textarea
         id="drawer-body"
         className="input drawer-body"

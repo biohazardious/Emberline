@@ -124,6 +124,16 @@ describe('TicketDrawer', () => {
     expect(queryButton('Start a new run')).not.toBeNull();
   });
 
+  it('names the persona, and the agent once it has one', async () => {
+    const facts = () =>
+      [...document.querySelectorAll('.drawer-facts :is(dt, dd)')].map((el) => el.textContent);
+    await renderDom(drawer('ready', undefined, { persona: 'architect' }));
+    expect(facts()).toEqual(['Persona', 'Architect']);
+    await cleanup();
+    await renderDom(drawer('in_progress', testRun('r1', { persona: 'qa', agent: 'claude', model: 'opus' })));
+    expect(facts()).toEqual(['Persona', 'QA', 'Agent', 'Claude, opus']);
+  });
+
   it('offers no start while the agent works', async () => {
     await renderDom(drawer('in_progress', testRun('r1')));
     expect(document.querySelector('#drawer-start')).toBeNull();

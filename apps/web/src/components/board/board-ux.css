@@ -168,6 +168,23 @@
   color: var(--muted);
 }
 
+.drawer-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 16px;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.drawer-facts dt {
+  color: var(--muted);
+}
+
+.drawer-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .drawer-grid-row {
   display: flex;
   flex-wrap: wrap;

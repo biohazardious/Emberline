@@ -173,6 +173,8 @@ export function TicketDrawer({
   const ctx: DrawerCtx = {
     ticket,
     allTickets,
+    run,
+    persona,
     title,
     setTitle,
     body,
