@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type ExecRequest, localCommandExecutor, setCommandExecutor } from './command-exec.js';
 import { buildWorkspaceDemo, hasVerifiableBuildTarget, planGateSteps } from './factory/demo.js';
+import { needsCheck } from './factory/toolchains.js';
 import { inspectWorkspaceProject } from './factory/workspace-status.js';
 import { setupFinishedIn } from './worktree-config/load.js';
 import { rmTemp } from './test-rm.js';
@@ -75,7 +76,7 @@ describe('build gate planning', () => {
   it('falls back to Python, shell and make only when no toolchain project was found', async () => {
     files({ 'tool.py': 'print(1)\n', Makefile: 'all:\n' });
     expect((await planGateSteps(ws, ['tool.py', 'Makefile'])).map((s) => s.display)).toEqual([
-      'python3 -m compileall -q .',
+      "python3 -m compileall -q -x '(^|/)([.]venv|venv|node_modules)/' .",
     ]);
   });
 
@@ -298,5 +299,111 @@ describe('approved setup before the checks', () => {
     expect(setupFinishedIn(['worktree_setup_finished', 'worktree_setup_failed'])).toBe(false);
     expect(setupFinishedIn(['worktree_setup_skipped'])).toBe(false);
     expect(setupFinishedIn([])).toBe(false);
+  });
+});
+
+describe('JVM, .NET and Python projects', () => {
+  const ANDROID = "plugins { id 'com.android.application' }\n";
+
+  it('builds and tests a JVM Gradle project, and assembles only an Android one', async () => {
+    files({ gradlew: '', 'build.gradle.kts': 'plugins { id("org.springframework.boot") }\n' });
+    expect(await plan()).toEqual(['.: bash ./gradlew build --no-daemon --console=plain']);
+    expect((await inspectWorkspaceProject(ws)).detectedStack).toBe('Java / Kotlin (Gradle)');
+    files({ 'app/build.gradle': ANDROID });
+    expect(await plan()).toEqual(['.: bash ./gradlew assembleDebug --no-daemon --console=plain']);
+    expect((await inspectWorkspaceProject(ws)).detectedStack).toBe('Android (Gradle)');
+  });
+
+  it('verifies a Maven project once, through its wrapper when it has one', async () => {
+    files({ 'pom.xml': '<project/>' });
+    expect(await plan()).toEqual(['.: mvn -B -ntp verify']);
+    files({ mvnw: '', gradlew: '', 'build.gradle': '' });
+    expect(await plan()).toEqual(['.: bash ./mvnw -B -ntp verify']);
+    expect(await hasVerifiableBuildTarget(ws)).toBe(true);
+  });
+
+  it('builds and tests the .NET solution nearest the root, else each project', async () => {
+    const command = (t: string) =>
+      `.: dotnet build ${t} -p:EnableWindowsTargeting=true && dotnet test ${t} --no-build`;
+    files({ 'src/Api/Api.csproj': '', 'tests/Api.Tests/Api.Tests.csproj': '', 'src/Api/obj/x.csproj': '' });
+    expect(await plan()).toEqual([
+      command('src/Api/Api.csproj'),
+      command('tests/Api.Tests/Api.Tests.csproj'),
+    ]);
+    files({ 'src/My Shop.sln': '', 'src/Api/Old.sln': '' });
+    expect(await plan()).toEqual([command("'src/My Shop.sln'")]);
+    files({ 'Shop.slnx': '', 'A.sln': '' });
+    expect(await plan()).toEqual([command('Shop.slnx')]);
+    expect(await hasVerifiableBuildTarget(ws)).toBe(true);
+  });
+
+  it('runs pytest in a virtual environment, with the packages the project names', async () => {
+    files({ 'requirements.txt': 'fastapi\n', 'requirements-dev.txt': 'pytest\n', 'tests/test_a.py': '' });
+    expect((await plan()).slice(1)).toEqual([
+      '.: python3 -m venv .venv && .venv/bin/python -m pip install -q -r requirements.txt -r requirements-dev.txt pytest',
+      '.: .venv/bin/python -m pytest || [ $? -eq 5 ]',
+    ]);
+  });
+
+  it('installs a pyproject with its test extra or group, and uses the test command of Django', async () => {
+    files({
+      'pyproject.toml':
+        '[project]\nname = "a"\ndependencies = ["x[y]"]\n\n[project.optional-dependencies]\ndocs = ["sphinx"]\ndev = ["pytest"]\n\n[dependency-groups]\ntest = ["pytest"]\n',
+    });
+    expect((await plan())[1]).toContain("pip install -q -e '.[dev]' --group test pytest");
+    rmSync(path.join(ws, 'pyproject.toml'));
+    files({ 'requirements.txt': 'django\n', 'manage.py': '' });
+    expect((await plan())[2]).toBe('.: .venv/bin/python manage.py test --noinput');
+  });
+
+  it('a Python project without tests is only compiled', async () => {
+    files({ 'requirements.txt': 'flask\n', 'app.py': '' });
+    expect((await planGateSteps(ws, ['app.py'])).map((s) => s.display)).toEqual([
+      "python3 -m compileall -q -x '(^|/)([.]venv|venv|node_modules)/' .",
+    ]);
+  });
+
+  it('a failing test fails the gate, and the engine variables reach detected steps', async () => {
+    files({
+      'pom.xml': '<project/>',
+      mvnw: 'echo "host=$DOCKER_HOST"; echo "Tests run: 1, Failures: 1"; exit 1\n',
+    });
+    files({ 'bin/java': '#!/bin/sh\n' });
+    execFileSync('chmod', ['+x', path.join(ws, 'bin/java')]);
+    const PATH = `${path.join(ws, 'bin')}:${process.env.PATH}`;
+    const res = await buildWorkspaceDemo({
+      projectId: 'p',
+      targetId: 'main',
+      workspacePath: ws,
+      env: { DOCKER_HOST: 'unix:///x.sock', PATH },
+    });
+    // The look for java runs in the runner's own environment; without it the gate names the install.
+    if (res.output.includes('is not installed')) expect(res.output).toContain('emberline-sdk install java');
+    else expect(res.output).toContain('host=unix:///x.sock');
+    expect(res.ok).toBe(false);
+  });
+
+  it('knows which changes need a check', () => {
+    for (const f of [
+      'src/A.cs',
+      'pom.xml',
+      'main.tf',
+      'chart/templates/web.yaml',
+      'a/b.py',
+      'Dockerfile',
+      'x.ts',
+    ])
+      expect(needsCheck(f), f).toBe(true);
+    for (const f of [
+      'README.md',
+      'docs/a.txt',
+      'logo.png',
+      'data.json',
+      'index.html',
+      'a.css',
+      'LICENSE',
+      'py',
+    ])
+      expect(needsCheck(f), f).toBe(false);
   });
 });

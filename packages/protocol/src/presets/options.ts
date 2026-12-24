@@ -128,6 +128,13 @@ const WEB: ProjectTypeId[] = ['fullstack', 'web_saas'];
 const WEBISH: ProjectTypeId[] = ['fullstack', 'web_saas', 'static_site', 'custom'];
 const ALL: ProjectTypeId[] = PROJECT_TYPES.map((t) => t.id);
 
+/**
+ * Python packages go into the project's own `.venv`: the runner's Python refuses changes to its own
+ * packages. Python keeps the folder out of git by itself.
+ */
+export const PYTHON_INSTALL = 'python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt';
+const PYTHON = { setup: PYTHON_INSTALL, test: '.venv/bin/python -m pytest' };
+
 const PNPM: WorktreeHints = {
   setup: 'pnpm install --frozen-lockfile',
   build: 'pnpm build',
@@ -456,14 +463,14 @@ const backend: StackOption[] = [
     'FastAPI + Pydantic',
     'Python APIs with type-checked requests and automatic OpenAPI docs.',
     ['fullstack', 'web_saas', 'api_service', 'ai_agents', 'custom'],
-    { setup: 'pip install -r requirements.txt', test: 'pytest' },
+    PYTHON,
   ),
   o(
     'django',
     'Django / Django Ninja',
     'Python apps that want an ORM, admin panel and auth included.',
     ['fullstack', 'api_service'],
-    { setup: 'pip install -r requirements.txt', test: 'pytest' },
+    PYTHON,
   ),
   o(
     'go-http',
@@ -918,7 +925,7 @@ const language: StackOption[] = [
     'Python',
     'AI, data and scripting work, with the largest library ecosystem for it.',
     ['api_service', 'ai_agents', 'cli_tool', 'library', 'custom'],
-    { setup: 'pip install -r requirements.txt', test: 'pytest' },
+    PYTHON,
   ),
   o(
     'go',

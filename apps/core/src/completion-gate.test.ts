@@ -296,6 +296,39 @@ describe('completion gate', () => {
     expect(existsSync(path.join(project.path, 'A.txt'))).toBe(false);
   });
 
+  it('code that nothing could check waits for a person; the person can merge it', async () => {
+    const held = await factoryTicket();
+    const passes = trackPipelines();
+    writeFileSync(path.join(held.run.worktreePath, 'main.tf'), 'x\n');
+    await begin(held.run);
+    await stop(held.run, { summary: 'did it' });
+    await settled(passes, 1);
+    expect(await eventPayload(held.run, 'build_unchecked')).toEqual({ files: ['main.tf'], count: 1 });
+    expect(await eventPayload(held.run, 'build_gate_checked')).toEqual({ ran: false });
+    expect(await eventTypes(held.run)).not.toContain('merged_to_main');
+    expect(await statusOf(held.ticket.id)).toBe('review');
+    expect(t.runs.get(held.run.id).attention).toMatchObject({
+      reason: 'held',
+      detail: 'Nothing was checked',
+    });
+    // The person's own merge ends the hold.
+    const merged = await api('POST', `/api/projects/${held.project.id}/sync-worktree`, {
+      runId: held.run.id,
+    });
+    expect(merged.json()).toMatchObject({ ok: true });
+    expect(existsSync(path.join(held.project.path, 'main.tf'))).toBe(true);
+  });
+
+  it('a project that merges unchecked code does so', async () => {
+    const { project, ticket, run } = await factoryTicket();
+    await api('PATCH', `/api/projects/${project.id}/settings`, { gates: { holdUncheckedWork: false } });
+    writeFileSync(path.join(run.worktreePath, 'main.tf'), 'x\n');
+    await begin(run);
+    await stop(run, { summary: 'did it' });
+    await expect.poll(() => statusOf(ticket.id), { timeout: 10_000 }).toBe('done');
+    expect(existsSync(path.join(project.path, 'main.tf'))).toBe(true);
+  });
+
   it('3. no signal: one automatic nudge, the ticket waits', async () => {
     const { ticket, run } = await factoryTicket();
     const passes = trackPipelines();

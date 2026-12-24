@@ -18,6 +18,10 @@ export const GATE_LABELS: Record<ProjectGateKey, { label: string; hint: string }
     label: t('Build and test before a merge'),
     hint: t('A failure goes back to the agent'),
   },
+  holdUncheckedWork: {
+    label: t('Wait when nothing was checked'),
+    hint: t('Code without a build or a test waits for you'),
+  },
   antiSlopGate: {
     label: t('Look for unfinished code'),
     hint: t('Stop placeholder code and leftover debug output'),

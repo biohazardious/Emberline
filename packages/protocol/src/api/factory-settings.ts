@@ -237,6 +237,8 @@ export const FactorySettings = z.object({
   autoPickupBacklog: z.boolean().default(false),
   mergeWhenChecksPass: z.boolean().default(true),
   selfHealingBuildGate: z.boolean().default(true),
+  /** Work that changed code no build, lint or test looked at waits for a person instead of merging by itself. */
+  holdUncheckedWork: z.boolean().default(true),
   antiSlopGate: z.boolean().default(true),
   secretGuardGate: z.boolean().default(true),
   crossProviderCritic: z.boolean().default(false),
@@ -301,6 +303,7 @@ export const UpdateFactorySettingsBody = z
     autoPickupBacklog: z.boolean(),
     mergeWhenChecksPass: z.boolean(),
     selfHealingBuildGate: z.boolean(),
+    holdUncheckedWork: z.boolean(),
     antiSlopGate: z.boolean(),
     secretGuardGate: z.boolean(),
     crossProviderCritic: z.boolean(),

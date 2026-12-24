@@ -551,6 +551,24 @@ export function buildRecovery(input: RecoveryInput): Recovery {
       return done(worktreeConfig(input) ?? buildGate(input, false));
     case 'build_gate_error':
       return done(buildGate(input, true));
+    case 'build_unchecked': {
+      const files = strings(payload, 'files');
+      return done({
+        why:
+          files.length > 0
+            ? `the project has no build, lint or test for: ${fileList(files)}`
+            : 'the project has no build, lint or test for this code',
+        suggestions: [
+          openReview(),
+          ask(
+            'add_checks',
+            'Add checks',
+            'Ask the agent to name the commands that check this project.',
+            'Nothing checked your work: Emberline found no build, lint or test command for this project. Add a `checks` section with the build, lint and test commands of this stack to `.emberline/worktree.yml` (keep what the file has), run them until they pass, commit, and finish.',
+          ),
+        ],
+      });
+    }
     case 'critic_blocked':
       return done({
         why: 'the code audit asked for changes',

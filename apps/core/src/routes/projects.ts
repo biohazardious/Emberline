@@ -1250,6 +1250,7 @@ export function registerProjectRoutes(
 
   const gateValues = (s: FactorySettings) => ({
     selfHealingBuildGate: s.selfHealingBuildGate,
+    holdUncheckedWork: s.holdUncheckedWork,
     antiSlopGate: s.antiSlopGate,
     secretGuardGate: s.secretGuardGate,
     crossProviderCritic: s.crossProviderCritic,

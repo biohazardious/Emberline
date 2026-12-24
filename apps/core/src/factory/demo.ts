@@ -1,6 +1,6 @@
 /** Build/lint/test gate, demo asset serving and viewport snapshots; commands run in the runner. */
 import { existsSync } from 'node:fs';
-import { readFile, realpath, stat } from 'node:fs/promises';
+import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import {
   type BrowserViewportSnapshot,
@@ -28,6 +28,14 @@ import {
 } from '../worktree-config/lifecycle.js';
 import { ensureSetupPackageManager } from '../toolchain/package-manager.js';
 import { buildStartCommit, recordDemoBuild } from './demo-builds.js';
+import {
+  dotnetCommand,
+  dotnetTargets,
+  isAndroidGradle,
+  mavenCommand,
+  PYTHON_COMPILE,
+  pythonCommands,
+} from './toolchains.js';
 import {
   collectWorkspaceFiles,
   detectDemoEntryRelPath,
@@ -90,9 +98,21 @@ const FLUTTER = {
   binary: 'flutter',
   hint: 'Install it with `emberline-sdk install flutter`, then verify again.',
 };
-const JAVA = {
+const ANDROID = {
   binary: 'java',
   hint: 'Install the JDK and Android SDK with `emberline-sdk install android`, then verify again.',
+};
+const JAVA = {
+  binary: 'java',
+  hint: 'Install Java with `emberline-sdk install java`, then verify again.',
+};
+const MAVEN = {
+  binary: 'mvn',
+  hint: 'Install Java and Maven with `emberline-sdk install java`, then verify again.',
+};
+const DOTNET = {
+  binary: 'dotnet',
+  hint: 'Install .NET with `emberline-sdk install dotnet`, then verify again.',
 };
 const CARGO = { binary: 'cargo', hint: 'Rust ships with the runner image; rebuild the runner.' };
 const GO = { binary: 'go', hint: 'Go ships with the runner image; rebuild the runner.' };
@@ -199,22 +219,32 @@ export async function planGateSteps(workspacePath: string, topFiles: readonly st
         ? path.join(workspacePath, 'android')
         : null;
     if (gradleDir) {
-      steps.push(sh('bash ./gradlew assembleDebug --no-daemon --console=plain', gradleDir, 1_800_000, JAVA));
+      // A wrapper beside a pom.xml builds the same project twice: Maven's step below is enough.
+      const android = gradleDir !== workspacePath || (await isAndroidGradle(gradleDir));
+      if (android)
+        steps.push(
+          sh('bash ./gradlew assembleDebug --no-daemon --console=plain', gradleDir, 1_800_000, ANDROID),
+        );
+      else if (!has('pom.xml'))
+        steps.push(sh('bash ./gradlew build --no-daemon --console=plain', gradleDir, 1_800_000, JAVA));
     }
+  }
+  if (has('pom.xml')) {
+    const command = mavenCommand(workspacePath);
+    steps.push(sh(command, workspacePath, 1_800_000, command.startsWith('mvn') ? MAVEN : JAVA));
+  }
+  for (const target of await dotnetTargets(workspacePath))
+    steps.push(sh(dotnetCommand(target), workspacePath, 1_800_000, DOTNET));
+
+  const python = await pythonCommands(workspacePath);
+  if (python || (steps.length === 0 && topFiles.some((f) => f.endsWith('.py'))))
+    steps.push(sh(PYTHON_COMPILE, workspacePath, 60_000));
+  if (python) {
+    steps.push(sh(python.setup, workspacePath, 900_000));
+    steps.push(sh(python.test, workspacePath, 900_000));
   }
   if (steps.length > 0) return steps;
 
-  if (topFiles.some((f) => f.endsWith('.py'))) {
-    return [
-      {
-        display: 'python3 -m compileall -q .',
-        file: 'python3',
-        args: ['-m', 'compileall', '-q', '.'],
-        cwd: workspacePath,
-        timeout: 60_000,
-      },
-    ];
-  }
   const shFiles = topFiles.filter((f) => f.endsWith('.sh'));
   if (shFiles.length > 0) {
     return [
@@ -272,7 +302,11 @@ export async function hasVerifiableBuildTarget(
     existsSync(path.join(workspacePath, 'pubspec.yaml')) ||
     existsSync(path.join(workspacePath, 'gradlew')) ||
     existsSync(path.join(workspacePath, 'android', 'gradlew')) ||
-    existsSync(path.join(workspacePath, 'Makefile'))
+    existsSync(path.join(workspacePath, 'pom.xml')) ||
+    existsSync(path.join(workspacePath, 'Makefile')) ||
+    // Scripts without a manifest: the plan compiles or parses them.
+    (await readdir(workspacePath).catch(() => [])).some((f) => /\.(?:py|sh)$/.test(f)) ||
+    (await dotnetTargets(workspacePath)).length > 0
   );
 }
 
@@ -361,8 +395,8 @@ export interface BuildWorkspaceDemoParams {
   /** The approved worktree.yml `setup` commands: run first, in this workspace, when checks are used. */
   setup?: readonly string[];
   /**
-   * Extra variables for the setup commands and the approved checks: the Docker client variables and
-   * the target's compose project while the engine answers (RunService.dockerEnvFor / dockerEnvForMain).
+   * Extra variables for the setup commands and the checks: the Docker client variables and the
+   * target's compose project while the engine answers (RunService.dockerEnvFor / dockerEnvForMain).
    */
   env?: Record<string, string>;
   /** Records the build (commit at start, outcome) under the project's `demoBuilds` when given. */
@@ -483,7 +517,8 @@ async function runWorkspaceBuild(params: BuildWorkspaceDemoParams): Promise<Buil
       const { stdout, stderr } = await runWorkspaceCommand(step.file, step.args, {
         cwd: step.cwd,
         timeout: step.timeout,
-        env: step.env,
+        // Tests that start their own containers need the engine's variables, as approved checks do.
+        env: { ...params.env, ...step.env },
       });
       if (stdout) logs.push(stdout);
       if (stderr) logs.push(stderr);

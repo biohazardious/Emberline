@@ -1121,7 +1121,8 @@ const tr: Catalog = {
   'Not run on this work': 'Bu işte çalıştırılmadı',
   'Switched off': 'Kapalı',
   'Could not run': 'Çalıştırılamadı',
-  'This project has no build, lint or test command': 'Bu projede derleme, lint ya da test komutu yok',
+  'Nothing was checked: this project has no build, lint or test command':
+    'Hiçbir şey kontrol edilmedi: bu projede derleme, lint ya da test komutu yok',
   'Could not be checked': 'Kontrol edilemedi',
   'None found': 'Bulunmadı',
   'Nothing found': 'Bir şey bulunmadı',
@@ -1894,6 +1895,13 @@ const tr: Catalog = {
   Working: 'Çalışıyor',
   'Quality guard blocked': 'Kalite koruması engelledi',
   'Code audit asked for changes': 'Kod denetimi değişiklik istedi',
+  'Nothing was checked': 'Hiçbir şey kontrol edilmedi',
+  'the project has no build, lint or test for: {list}':
+    'projede şunlar için derleme, lint ya da test yok: {list}',
+  'the project has no build, lint or test for this code': 'projede bu kod için derleme, lint ya da test yok',
+  'Add checks': 'Kontrol ekle',
+  'Ask the agent to name the commands that check this project.':
+    'Ajandan bu projeyi kontrol eden komutları yazmasını isteyin.',
   'Build checks could not run': 'Derleme kontrolleri çalıştırılamadı',
   'Build checks failed': 'Derleme kontrolleri başarısız',
   'No completion signal': 'Tamamlanma sinyali yok',

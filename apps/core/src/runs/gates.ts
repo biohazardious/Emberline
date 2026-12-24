@@ -6,6 +6,8 @@ import { readRepositorySettings, readWizardTickets } from '../db/project-setting
 import { runEvents } from '../db/schema.js';
 import { conflict } from '../errors.js';
 import type { HealGate } from '../factory/conflict-heal.js';
+import { runChangedFiles } from '../factory/merge.js';
+import { needsCheck } from '../factory/toolchains.js';
 import {
   auditWorktreeSlop,
   buildWorkspaceDemo,
@@ -79,7 +81,7 @@ export interface GatePass {
  */
 export type GateOutcome =
   | { kind: 'pass' }
-  | { kind: 'merge_blocked'; by: 'secret_guard' | 'review'; count: number }
+  | { kind: 'merge_blocked'; by: 'secret_guard' | 'review' | 'unchecked'; count: number }
   | { kind: 'halt' };
 
 const PASS: GateOutcome = { kind: 'pass' };
@@ -295,18 +297,37 @@ function verdict(res: { ok: boolean; output: string } | Error | null): HealGate 
   return { ok: false, output: res instanceof Error ? res.message : res.output };
 }
 
+/** Files a `build_unchecked` note names. */
+const UNCHECKED_FILES_MAX = 20;
+
+/**
+ * The code files an automatic merge would bring to main although the project has nothing to check
+ * them with; empty when nothing would merge by itself, or the person wants such work merged.
+ */
+async function uncheckedCode(pass: GatePass): Promise<string[]> {
+  const { run, settings, projectPath } = pass;
+  if (!settings.holdUncheckedWork || !settings.mergeWhenChecksPass || pass.orchestrator) return [];
+  if (!run.worktreePath || run.worktreePath === projectPath) return [];
+  return (await runChangedFiles(run.worktreePath, projectPath)).filter(needsCheck);
+}
+
 /**
  * The self-healing build, lint and unit test gate: with the setting on and a verifiable target
  * (detected, or the approved worktree.yml's `checks`), every pass builds its own turn's tree. The
- * agent is asked once to fix a failure; when a later turn still fails, the hold is a person's.
+ * agent is asked once to fix a failure; when a later turn still fails, the hold is a person's. Code
+ * that nothing could check is not merged by itself: a person looks at it.
  */
 export async function buildGate(pass: GatePass): Promise<GateOutcome> {
   const { db, run, settings } = pass;
   if (!settings.selfHealingBuildGate || !takesPrompt(run)) return PASS;
   const buildRes = await runBuildChecks(pass);
   if (buildRes === null) {
+    const files = await uncheckedCode(pass);
+    if (files.length > 0 && pass.stale()) return HALT;
     pass.note(BUILD_CHECKED_EVENT, { ran: false });
-    return PASS;
+    if (files.length === 0) return PASS;
+    pass.note('build_unchecked', { files: files.slice(0, UNCHECKED_FILES_MAX), count: files.length });
+    return { kind: 'merge_blocked', by: 'unchecked', count: files.length };
   }
   // B17: a gate that could not run is not a pass; leave the ticket for a person.
   if (buildRes instanceof Error) {

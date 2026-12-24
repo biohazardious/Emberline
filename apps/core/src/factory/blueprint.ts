@@ -360,7 +360,7 @@ function hintsOf(choices: ProjectChoices): { dimension: StackDimensionId; hints:
  */
 const SETUP_MANIFESTS: readonly [RegExp, string][] = [
   [/^(pnpm|npm|yarn|bun) install\b/, 'package.json'],
-  [/^pip install -r requirements\.txt\b/, 'requirements.txt'],
+  [/^python3 -m venv \.venv && .* -r requirements\.txt\b/, 'requirements.txt'],
   [/^go mod download\b/, 'go.mod'],
   [/^flutter pub get\b/, 'pubspec.yaml'],
   [/^mix deps\.get\b/, 'mix.exs'],
@@ -369,7 +369,9 @@ const SETUP_MANIFESTS: readonly [RegExp, string][] = [
 function guardSetup(command: string): string {
   if (/^dotnet restore\b/.test(command)) return `[ -z "$(ls ./*.sln ./*.csproj 2>/dev/null)" ] || ${command}`;
   const manifest = SETUP_MANIFESTS.find(([re]) => re.test(command))?.[1];
-  return manifest ? `[ ! -f ${manifest} ] || ${command}` : command;
+  if (!manifest) return command;
+  // Two commands need a group, or the second one would run without the manifest.
+  return `[ ! -f ${manifest} ] || ${command.includes(' && ') ? `{ ${command}; }` : command}`;
 }
 
 /** The wizard's compose preview: service `web` of `compose.yaml`, on the preset's port or this one. */

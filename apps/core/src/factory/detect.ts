@@ -21,6 +21,7 @@ import {
   type ProjectAppType,
   type ProjectChoices,
   type ProjectDetectResponse,
+  PYTHON_INSTALL,
   STACK_DIMENSION_IDS,
   type StackChoice,
   type StackDimensionId,
@@ -32,6 +33,7 @@ import { detectPreviewCommand } from '../runs/preview-command.js';
 import { parseWorktreeYml } from '../worktree-config/load.js';
 import { generateClaudeInstructions, generateProjectBlueprint, renderWorktreeYml } from './blueprint.js';
 import { planGateSteps } from './demo.js';
+import { pythonCommands, shellQuote } from './toolchains.js';
 import { gitIgnoredPaths } from './gitignore.js';
 import { collectWorkspaceFiles, inspectWorkspaceProject } from './workspace-status.js';
 
@@ -451,11 +453,6 @@ function toChoices(
 }
 
 type CommandKind = 'setup' | 'build' | 'lint' | 'test';
-/** One shell word: plain when it has no special characters, else single-quoted (`'` as `'\''`). */
-export function shellQuote(arg: string): string {
-  return /^[A-Za-z0-9_@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replace(/'/g, "'\\''")}'`;
-}
-
 function classify(command: string): CommandKind {
   if (/\b(install|ci|pub get|mod download|restore|deps\.get)\b/.test(command)) return 'setup';
   if (/\b(lint|analyze|clippy|vet)\b/.test(command)) return 'lint';
@@ -587,12 +584,19 @@ export async function inspectImportedProject(
     if (!byKind[kind].includes(command)) byKind[kind].push(command);
   };
   if (pkgRead.kind === 'ok') add('setup', nodeSetup(has));
-  if (has('requirements.txt')) add('setup', 'pip install -r requirements.txt');
-  else if (has('pyproject.toml')) add('setup', 'pip install -e .');
+  // The gate's own Python commands, whole: they are one line each.
+  const python = manifestsSafe ? await pythonCommands(dir) : null;
+  if (python) {
+    add('setup', python.setup);
+    add('test', python.test);
+  } else if (has('requirements.txt')) add('setup', PYTHON_INSTALL);
+  else if (has('pyproject.toml'))
+    add('setup', 'python3 -m venv .venv && .venv/bin/python -m pip install -e .');
   if (has('go.mod')) add('setup', 'go mod download');
   if (manifestsSafe) {
     const steps = await planGateSteps(dir, topFiles).catch(() => []);
     for (const step of steps) {
+      if (step.display === python?.setup || step.display === python?.test) continue;
       const rel = path.relative(dir, step.cwd);
       // A `sh -c` step is a fixed command line; any other step's arguments may be repo file names.
       const parts =
@@ -607,8 +611,6 @@ export async function inspectImportedProject(
       }
     }
   }
-  if (hasPython && (py.has('pytest') || has('pytest.ini') || has('conftest.py') || has('tests')))
-    add('test', 'pytest');
   if (byKind.build.length === 0 && inspection?.buildCommand && !inspection.buildCommand.includes('*'))
     add('build', inspection.buildCommand);
 
