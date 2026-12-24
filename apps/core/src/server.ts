@@ -80,6 +80,7 @@ import { registerUpdateRoutes } from './routes/updates.js';
 import { MergeCheckService } from './review/merge-check.js';
 import { ReviewService } from './review/service.js';
 import { QuestionService } from './runs/question-service.js';
+import { RunBranches } from './tickets/branches.js';
 import { TimelineService } from './runs/timeline-service.js';
 import { RecoveryService } from './runs/recovery-service.js';
 import type { RunService } from './runs/service.js';
@@ -326,6 +327,7 @@ export async function buildServer(
       completionReminder: (run) => deps.tickets.completionReminder(run, '\n\n'),
     });
   const timelines = new TimelineService(deps.db, deps.config.transcriptsDir);
+  const branches = new RunBranches(deps.db, deps.runs, deps.tickets, timelines);
   const questions = new QuestionService(deps.db, deps.runs, recovery, {
     completionReminder: (run) => deps.tickets.completionReminder(run, '\n\n'),
     suggestModel: deps.config.suggestModel,
@@ -451,7 +453,7 @@ export async function buildServer(
   registerWorktreeConfigRoutes(app, deps);
   registerContainerPreviewRoutes(app, deps);
   registerTerminalRoutes(app, deps);
-  registerRunRoutes(app, deps.runs, deps.scheduler, recovery, questions, timelines, tokenLimit);
+  registerRunRoutes(app, deps.runs, deps.scheduler, recovery, questions, timelines, tokenLimit, branches);
   // The runner's git with a forge account (`/api/internal/git/<capability>/…`): core adds the credential.
   deps.runs.gitGateway.register(app);
   registerBuildOutputRoutes(app, deps.db, deps.runs.outputs);

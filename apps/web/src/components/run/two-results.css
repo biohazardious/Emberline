@@ -42,6 +42,15 @@
   margin: 0;
 }
 
+.two-results-main .two-results-way {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
 .two-results-actions {
   display: flex;
   align-items: center;

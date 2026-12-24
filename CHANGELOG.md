@@ -14,6 +14,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 ### Added
 
 - A task's details and the page of its run say which persona does the work, next to the agent and its model.
+- **Branch from here.** Under each finished answer of a task's run you can start another try from that point: a copy of the agent goes on in a folder and branch of its own, with the files as they were then and your new message. The original stays as it is. Both stand side by side on the task, and you keep one, as with two agents on one task. Claude Code goes on in the conversation itself, and the box says about how many tokens it reads again; the other agents get the files and a summary of the conversation. It works until the run is merged. Files git ignores, databases and containers are not part of a point, and a run from before this version can only be branched from its last answer.
 
 ### Changed
 

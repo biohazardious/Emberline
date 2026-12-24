@@ -3664,6 +3664,20 @@ const tr: Catalog = {
   'plan adjusted': 'plan düzeltildi',
   'plan decided': 'plana karar verildi',
 
+  // Branches of a run (components/run/BranchDialog.tsx)
+  'Branch from here': 'Buradan dallan',
+  'A copy of the agent goes on from this point, with the files as they were then. You compare both and keep one.':
+    'Ajanın bir kopyası bu noktadan, dosyaların o anki hâliyle devam eder. İkisini karşılaştırıp birini tutarsınız.',
+  'What should it do instead?': 'Bunun yerine ne yapsın?',
+  'It reads the conversation up to here again: about {n} tokens.':
+    'Buraya kadarki konuşmayı yeniden okur: yaklaşık {n} token.',
+  "{agent} can't go back to an earlier point. It gets the files and a summary of the conversation.":
+    '{agent} önceki bir noktaya dönemez. Dosyaları ve konuşmanın özetini alır.',
+  'Start branch': 'Dalı başlat',
+  'Two ways from the same point. Compare them and keep one.':
+    'Aynı noktadan iki yol. Karşılaştırıp birini tutun.',
+  Original: 'Asıl',
+
   // Two agents on one task (components/board/TwoAgentsStart.tsx, components/run/TwoResults.tsx)
   'Both do the whole task, each on a branch of its own, and you keep the better result. This uses about twice the tokens.':
     'İkisi de görevin tamamını kendi dalında yapar, siz de daha iyi sonucu tutarsınız. Bu, yaklaşık iki kat token kullanır.',

@@ -61,7 +61,8 @@ function addOpenCodeLine(entry: CacheEntry, line: string): void {
 function addLine(entry: CacheEntry, line: string): void {
   if (line.includes('"step_')) return addOpenCodeLine(entry, line);
   const { usage } = entry;
-  if (!line.includes('"usage"')) return;
+  // Copied from the run this one branched from, which counts it.
+  if (!line.includes('"usage"') || line.includes('"forkedFrom":{')) return;
   try {
     const parsed = JSON.parse(line) as {
       message?: { id?: unknown; usage?: Record<string, number> };

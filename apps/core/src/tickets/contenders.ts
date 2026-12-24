@@ -3,16 +3,19 @@
  * `contender` on its run (a hand-off's successor takes the mark over). A marked run never merges, moves
  * its task to Done or hands anything over. A person keeps one result: that run loses its mark and goes
  * on like any other. The other one keeps the mark for good, leaves the task, and its worktree and branch
- * are removed.
+ * are removed. A run and its branch from an earlier point (branches.ts) stand side by side the same way.
  */
 import { existsSync } from 'node:fs';
 import type { Contender, Run, TicketStatus, TwoAgentsResult } from '@emberline/protocol';
-import { and, asc, eq, isNotNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { projects, runs, tickets } from '../db/schema.js';
 import { conflict } from '../errors.js';
 import { withMainWorkspaceLock } from '../factory/merge.js';
 import { execGitFile } from '../git-exec.js';
+import { BRANCHED, type BranchedNote } from '../runs/branching.js';
+import { predecessorChain } from '../runs/handoff-chain.js';
+import { newestEvent } from '../runs/newest-event.js';
 import type { RunService } from '../runs/service.js';
 import { occupiesTicketSlot } from './columns.js';
 
@@ -76,6 +79,7 @@ export class TaskContenders {
   }
 
   async results(ticketId: string): Promise<TwoAgentsResult[]> {
+    const branch = this.branchOf(ticketId);
     return Promise.all(
       this.current(ticketId).map(async (run) => {
         const diff =
@@ -88,6 +92,7 @@ export class TaskContenders {
             : null,
           summary: said?.summary || null,
           blockers: said?.blockers ?? [],
+          branch: branch && run.contender ? { prompt: branch[run.contender] } : null,
         };
       }),
     );
@@ -122,6 +127,35 @@ export class TaskContenders {
     if (!kept) return null;
     this.runService.republish(kept.id);
     return this.runService.getRun(kept.id);
+  }
+
+  /** The run becomes the first of two agents, with the ones it took over from: a branch of it starts. */
+  pair(runId: string): void {
+    this.mark(runId, 'a');
+  }
+
+  /** The branch did not start: the run is alone again. */
+  unpair(runId: string): void {
+    this.mark(runId, null);
+    this.runService.republish(runId);
+  }
+
+  private mark(runId: string, contender: Contender | null): void {
+    this.db
+      .update(runs)
+      .set({ contender })
+      .where(inArray(runs.id, predecessorChain(this.db, runId)))
+      .run();
+  }
+
+  /** The message that set each side on its own way, when one is a branch of the other. */
+  private branchOf(ticketId: string): Record<Contender, string | null> | null {
+    const branched = this.rows(ticketId)
+      .filter((row) => row.contender === 'b')
+      .map((row) => newestEvent(this.db, row.id, [BRANCHED]))
+      .find(Boolean);
+    const note = branched?.payload as BranchedNote | undefined;
+    return note ? { a: note.other, b: note.prompt } : null;
   }
 
   /** The second agent could not start, so the first one's run goes too. */

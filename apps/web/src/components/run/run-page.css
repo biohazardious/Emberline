@@ -313,6 +313,31 @@
   overflow-wrap: anywhere;
 }
 
+.branch-form {
+  display: grid;
+  gap: 16px;
+}
+
+.branch-form p {
+  margin: 0;
+}
+
+.turn-made .turn-branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: inherit;
+  color: var(--text-muted);
+}
+
+@media (max-width: 640px) {
+  .turn-made .turn-branch {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+
 .run-changes {
   flex: 1;
   min-height: 0;

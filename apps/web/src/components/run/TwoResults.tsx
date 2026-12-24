@@ -1,4 +1,9 @@
-import type { Run, TwoAgentsComparison, TwoAgentsResult } from '@emberline/protocol';
+import {
+  type Run,
+  type TwoAgentsComparison,
+  type TwoAgentsResult,
+  withoutProjectSummary,
+} from '@emberline/protocol';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'wouter';
@@ -61,12 +66,21 @@ export function TwoResults({
       changes: details.get(run.id)?.changes ?? null,
       summary: details.get(run.id)?.summary ?? null,
       blockers: details.get(run.id)?.blockers ?? [],
+      branch: details.get(run.id)?.branch ?? null,
     }));
+  const branched = results.some((r) => r.branch);
   const version = results.map(({ run }) => `${run.id}:${run.stateChangedAt}`).join();
   useEffect(() => void refresh(), [version, refresh]);
   if (results.length === 0) return null;
   const sameAgent = results.every((r) => r.run.agent === results[0]!.run.agent);
-  const name = (run: Run) => (sameAgent ? runsOn(run) : formatAgentDisplayName(run.agent));
+  const name = (run: Run) =>
+    branched
+      ? run.contender === 'b'
+        ? t('Branch')
+        : t('Original')
+      : sameAgent
+        ? runsOn(run)
+        : formatAgentDisplayName(run.agent);
 
   const keep = async (run: Run | null) => {
     const other = results.find((r) => r.run.id !== run?.id)?.run;
@@ -106,16 +120,19 @@ export function TwoResults({
   return (
     <section className="two-results" aria-label={t('Two agents on this task')}>
       <p className="two-results-head">
-        {open
-          ? t('Two agents work on this task. You can compare them once both are finished.')
-          : t('Compare the two results and keep one. Only that one can be merged.')}
+        {branched
+          ? t('Two ways from the same point. Compare them and keep one.')
+          : open
+            ? t('Two agents work on this task. You can compare them once both are finished.')
+            : t('Compare the two results and keep one. Only that one can be merged.')}
       </p>
       <ul>
-        {results.map(({ run, changes, summary, blockers }) => (
+        {results.map(({ run, changes, summary, blockers, branch }) => (
           <li key={run.id} aria-current={run.id === current ? 'true' : undefined}>
             <StatusMark kind={markOf(run.status)} />
             <div className="two-results-main">
               <strong>{name(run)}</strong>
+              {branch?.prompt && <p className="two-results-way">{withoutProjectSummary(branch.prompt)}</p>}
               <p className="muted small">
                 <span>{statusLine(run.status, now)}</span>
                 <Changes changes={changes} />

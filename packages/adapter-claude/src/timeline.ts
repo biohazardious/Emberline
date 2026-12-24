@@ -74,6 +74,12 @@ function promptOf(raw: string): string {
   return withoutPersona(text);
 }
 
+/** All of a request's tokens, the ones read from the cache and the answer included. */
+const contextOf = (usage: Json): number =>
+  ['input_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens', 'output_tokens']
+    .map((key) => usage[key])
+    .reduce<number>((sum, value) => sum + (typeof value === 'number' ? value : 0), 0);
+
 /** The picker's first question. */
 function askedOf(input: Json): string {
   const first: unknown = Array.isArray(input.questions) ? input.questions[0] : undefined;
@@ -154,6 +160,7 @@ class ClaudeTimelineReader implements TimelineReader {
         at,
       );
     }
+    if (isObject(message.usage)) this.builder.context(contextOf(message.usage));
     if (message.stop_reason === 'end_turn') this.builder.end(at);
   }
 
@@ -177,6 +184,6 @@ class ClaudeTimelineReader implements TimelineReader {
 }
 
 export const claudeTimeline: TimelineFormat = {
-  version: 2,
+  version: 3,
   createReader: (options) => new ClaudeTimelineReader(options),
 };

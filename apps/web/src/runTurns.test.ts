@@ -13,6 +13,8 @@ const turn = (patch: Partial<TimelineTurn> = {}): TimelineTurn => ({
   answer: null,
   error: null,
   files: [],
+  contextTokens: null,
+  point: null,
   ...patch,
 });
 const check = (id: string, state: TimelineStep['state'], kind: TimelineStep['check'] = 'test') =>

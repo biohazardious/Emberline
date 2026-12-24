@@ -138,7 +138,10 @@ import { LinkedPreviews, type PreviewRoom, serverMemory, shortOfMemory } from '.
 import { composeEngineOffMessage, composePreviewLabel, MainPreviews } from './main-preview.js';
 import { previewUrl } from './preview-url.js';
 import { type AttentionFacts, attachAttention, loadAttentionFacts } from './attention.js';
+import { BRANCH_NOTE } from './branching.js';
 import { refuseContender } from './contender.js';
+import { type RunPoint, RunPoints } from './points.js';
+import { copySession } from './session-copy.js';
 import { closingLines, computeStatus } from './status.js';
 import type { Db } from '../db/index.js';
 import { projects, removedRuns, runEvents, type RunResolution, runs, tickets } from '../db/schema.js';
@@ -367,6 +370,12 @@ export interface RunOrigin {
   predecessor?: { id: string; handoffCount: number };
   /** One of two agents on the same task; a successor stands for whatever its predecessor does by then. */
   contender?: Contender;
+  /** Start with the files of this point of another run, on a branch of its own. */
+  point?: RunPoint;
+  /** Go on in a copy of that run's conversation up to the point, instead of a new one. */
+  conversationOf?: RunRow;
+  /** Hears of the run once it is on record, before the scheduler can start it. */
+  queued?: (run: Run) => void;
 }
 
 /** Delay between pasting a prompt and pressing Enter, so the TUI has consumed the paste. */
@@ -755,6 +764,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
   /** Auto-GC's last verdict on a kept worktree, by run id (the keptWorktrees' cache). */
   private readonly keptWorktreeChecks: KeptWorktrees['checks'];
   private readonly handoffLock = new KeyedMutex();
+  /** Where a run can be branched. */
+  readonly points: RunPoints;
   /** Per run: typing a prompt into its session (and recording it) and closing the session never interleave. */
   private readonly sessionLock = new KeyedMutex();
   private readonly demoTokens: DemoTokens;
@@ -864,6 +875,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     });
     this.demoTokens = new DemoTokens(db);
     this.keptWorktrees = new KeptWorktrees(db);
+    this.points = new RunPoints(db);
     this.keptWorktreeChecks = this.keptWorktrees.checks;
     this.mainPreviews = new MainPreviews({
       db,
@@ -1510,6 +1522,12 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const short = id.slice(0, 8);
     // From the worktree's creation to the row's insert the run counts as starting (runs/starting.ts);
     // once the row exists, or the start failed, it is judged by its row alone.
+    const worktree = runWorktreePath(this.config.workspacesDir, project.slug, short);
+    // First: without the conversation there is nothing to branch, and no worktree to take back.
+    const conversation =
+      origin?.point && origin.conversationOf
+        ? await this.copyConversation(origin.conversationOf, origin.point, worktree, project.path)
+        : null;
     try {
       const { workspace, lifecycle, copied, notIgnored } = await prepareRunWorkspace({
         db: this.db,
@@ -1518,6 +1536,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         runShort: short,
         ...(origin?.branch ? { branch: origin.branch } : {}),
         ...(origin?.worktree ? { shared: origin.worktree } : {}),
+        ...(origin?.point ? { point: origin.point } : {}),
       });
 
       // A person may have chosen between two agents while the worktree was prepared.
@@ -1545,6 +1564,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
           branch: workspace.branch,
           worktreePath: workspace.path,
           title: origin?.title ?? promptTitle(prompt),
+          ...conversation,
           // Replaced with the real token's hash at launch; nothing can authenticate before that.
           hookTokenHash: sha256(randomBytes(32).toString('base64url')),
           stateChangedAt: now,
@@ -1565,15 +1585,37 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       if (lifecycle && lifecycle.config.setup.length > 0) {
         this.note(id, 'worktree_setup_pending', { sha256: lifecycle.sha256, setup: lifecycle.config.setup });
       }
-      return this.record(id, {
+      const run = this.record(id, {
         source: 'system',
         type: 'queued',
         state: 'queued',
         ...(origin?.unattended ? { payload: { unattended: origin.unattended } } : {}),
       });
+      origin?.queued?.(run);
+      return run;
     } finally {
-      doneStarting(project.path, runWorktreePath(this.config.workspacesDir, project.slug, short));
+      doneStarting(project.path, worktree);
     }
+  }
+
+  /** Claude Code's conversation up to the point, as the session a new run opens (runs/session-copy.ts). */
+  private async copyConversation(
+    of: RunRow,
+    point: RunPoint,
+    worktree: string,
+    cwd: string,
+  ): Promise<{ agentSessionId: string; transcriptPath: string }> {
+    const session = randomUUID();
+    const transcriptPath = await copySession({
+      log: of.transcriptPath ?? '',
+      transcriptsDir: this.config.transcriptsDir,
+      until: point.at,
+      session,
+      worktree: { from: of.worktreePath, to: worktree },
+      cwd,
+      signIn: signInFor(of.agent, runModel(of)),
+    });
+    return { agentSessionId: session, transcriptPath };
   }
 
   /** Whether no one watches the run: started by a cron job or a factory dispatch (its `queued` event says so). */
@@ -1661,7 +1703,13 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const row = this.row(id);
     if (row.state !== 'queued') throw conflict(`run is ${row.state}, not queued`);
     refuseRemovedAgent(row);
-    return this.spawnAgent(row, { prompt: row.prompt || undefined, type: 'spawned' });
+    // A branch opens its copy of the conversation (see enqueue); any other run has none before its start.
+    const branched = row.agentSessionId !== null;
+    return this.spawnAgent(row, {
+      prompt: branched ? `${row.prompt}\n\n${BRANCH_NOTE}` : row.prompt || undefined,
+      ...(row.agentSessionId ? { resumeSessionId: row.agentSessionId } : {}),
+      type: 'spawned',
+    });
   }
 
   /**
@@ -1687,6 +1735,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       if (!atPrompt(row.state)) throw conflict(`the agent is ${row.state}; continue it once it is waiting`);
       if (this.exitsAfterTurn(row)) throw conflict(SESSION_CLOSING, 'session_closing');
       const live = await this.sessionLock.run(id, async () => {
+        await this.points.settled(id);
         const current = this.row(id);
         // A held run's close got there first: the agent is respawned below instead.
         if (!current.ptydSessionId || current.endedAt) return null;
@@ -1721,6 +1770,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       }
       throw conflict('this run has no agent session to resume; start a new run');
     }
+    await this.points.settled(id);
     const previous = row.ptydSessionId;
     // Providers without session resume start a new conversation: it gets the handoff context first,
     // then the text (a bare "continue" adds nothing to it).
@@ -2213,18 +2263,20 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const task = options.prompt && withCurrentGroupContext(this.db, row, options.prompt);
     if (task && options.type === 'spawned' && options.prompt === row.prompt && task !== row.prompt)
       this.db.update(runs).set({ prompt: task }).where(eq(runs.id, row.id)).run();
-    const personaPrompt =
-      options.type === 'spawned' && task ? provider.decoratePrompt(task, personaBrief(persona)) : task;
+    // A fresh conversation is told all it needs; one that goes on, also in a branch, was told before.
+    const fresh = options.type === 'spawned' && !options.resumeSessionId;
+    // The group's skills are files: a new worktree needs them either way.
+    const guidance = options.type === 'spawned' && task ? await this.groupGuidance(row) : '';
+    const personaPrompt = fresh && task ? provider.decoratePrompt(task, personaBrief(persona)) : task;
     // A fresh start with a task learns once what its project's group asks of every agent, in which
     // language to write and about the Docker engine; a resumed session already knows.
-    const told =
-      options.type === 'spawned'
-        ? [
-            task && (await this.groupGuidance(row)),
-            writingInstruction(getFactorySettings(this.db).language),
-            dockerEnv.DOCKER_HOST ? DOCKER_PROMPT_PARAGRAPH : null,
-          ]
-        : [];
+    const told = fresh
+      ? [
+          guidance,
+          writingInstruction(getFactorySettings(this.db).language),
+          dockerEnv.DOCKER_HOST ? DOCKER_PROMPT_PARAGRAPH : null,
+        ]
+      : [];
     const decorated = personaPrompt && [personaPrompt, ...told.filter(Boolean)].join('\n\n');
     // A failed worktree setup leads the first prompt, so the agent fixes it as part of the ticket.
     const effectivePrompt = promptPrefix
@@ -2297,7 +2349,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         ),
         command: this.config.claudeCommand,
         // Only a fresh start carries the ticket prompt; a resumed session already has the instruction.
-        ticketRun: options.type === 'spawned' && !!row.ticketId,
+        ticketRun: fresh && !!row.ticketId,
         customMcpServers:
           isRealClaude && Object.keys(customMcpServers).length > 0 ? customMcpServers : undefined,
         extraSystemPrompt: activeSkillPrompt || undefined,
@@ -2604,6 +2656,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     }
     // A late hook (e.g. SessionEnd after a kill) must not revive an ended or stopped run.
     const live = !row.endedAt && !row.cancelledAt;
+    // Before anyone hears that the turn ended: a prompt that follows waits for the files.
+    if (live && envelope.event === 'Stop') void this.points.save(row.id);
     // The agent is alive: the stall watchdog starts over.
     if (live) this.stallWatch.delete(row.id);
     // The run's agent and model decide how its limit messages read and which quota pool they hit.
@@ -2960,6 +3014,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
   async sendPrompt(id: string, text: string, opts: { automatic?: boolean } = {}): Promise<Run> {
     // Typed and recorded before a held run's close looks at the session (closeHeldSession, the idle sweep).
     return this.sessionLock.run(id, async () => {
+      await this.points.settled(id);
       const row = this.row(id);
       refuseRemovedAgent(row);
       if (!row.ptydSessionId || row.endedAt) throw conflict('the agent session has ended; start a new run');
@@ -3021,6 +3076,11 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const session = sessions.find((s) => s.id === sessionId);
     if (session?.status !== 'running') await this.recordSessionEnd(row.id, sessionId, session);
     return this.row(row.id);
+  }
+
+  /** Whether the run's completion pipeline (settle wait, checks, merge) is going. */
+  isPipelineBusy(id: string): boolean {
+    return this.pipelineBusyRuns.has(id);
   }
 
   /**
@@ -4801,6 +4861,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       await execGitFile(['update-ref', '-d', `${REVIEW_REF_PREFIX}${id}`], { cwd: project.path }).catch(
         () => undefined,
       );
+    if (project) await this.points.forget(id, project.path);
     deleteRunRow(this.db, this.get(id), this.getTelemetry(id), { news: automatic });
     this.emit('removed', id);
   }

@@ -54,6 +54,7 @@ import type { AgentFileRejection } from '../factory/agent-files.js';
 import type { HealFailure } from '../factory/conflict-heal.js';
 import { runCommit } from '../factory/commit-identity.js';
 import { checkMustNotChange } from './browser-check.js';
+import { hasTwoVersions } from '../runs/branching.js';
 import { EXISTING_TICKETS_MAX, existingTicketsSection } from './existing-tickets.js';
 import {
   factoryWorkingBranch,
@@ -3123,11 +3124,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       throw conflict('this ticket already has a running agent');
     const persona = resolvePersona(start.persona ?? ticket.persona);
     // A plan's result is a list of tasks and a check's is a report: neither has two versions to merge.
-    if (
-      persona === 'product_owner' ||
-      ticket.title.startsWith('[Factory]') ||
-      isBrowserCheck({ title: ticket.title, prompt: ticket.body ?? '' })
-    )
+    if (!hasTwoVersions({ persona, title: ticket.title, prompt: ticket.body ?? '' }))
       throw conflict('Two agents can work only on a task that changes files.', 'two_agents_unsuited');
     if (!existsSync(path.join(this.project(ticket.projectId).path, '.git')))
       throw conflict(
@@ -3164,6 +3161,52 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     }
     if (ticket.completion) this.db.update(tickets).set({ completion: null }).where(eq(tickets.id, id)).run();
     return { ticket: this.moveToTop(id, 'in_progress'), runs: this.contenders.current(id) };
+  }
+
+  /**
+   * Starts a branch beside its original (branches.ts), which becomes the first of the two agents on the
+   * task. `noted` hears of the branch's run before anyone sees it.
+   */
+  async startBranch(
+    original: Run,
+    { prompt, ...from }: Pick<RunOrigin, 'routes' | 'point' | 'conversationOf'> & { prompt: string },
+    noted: (run: Run) => void,
+  ): Promise<Run> {
+    const id = original.ticketId!;
+    if (this.startingTickets.has(id)) throw conflict('this ticket is already starting an agent');
+    this.startingTickets.add(id);
+    try {
+      this.contenders.pair(original.id);
+      let run: Run;
+      try {
+        run = await this.scheduler.submit(
+          {
+            projectId: original.projectId,
+            prompt,
+            permissionMode: original.permissionMode,
+            persona: original.persona,
+          },
+          {
+            ...from,
+            routeIndex: 0,
+            ticketId: id,
+            contender: 'b',
+            ...(original.branch ? { branch: original.branch } : {}),
+            ...(original.title ? { title: original.title } : {}),
+            queued: noted,
+          },
+        );
+      } catch (error) {
+        this.contenders.unpair(original.id);
+        throw error;
+      }
+      this.db.update(tickets).set({ completion: null }).where(eq(tickets.id, id)).run();
+      this.moveToTop(id, 'in_progress');
+      this.contenders.republish(id);
+      return this.runs.getRun(run.id);
+    } finally {
+      this.startingTickets.delete(id);
+    }
   }
 
   /**

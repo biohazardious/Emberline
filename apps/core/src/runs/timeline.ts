@@ -17,13 +17,14 @@ import { type FileHandle, open, realpath } from 'node:fs/promises';
 import { StringDecoder } from 'node:string_decoder';
 import { DOCKER_PROMPT_PARAGRAPH } from '../docker/engine.js';
 import { WRITING_INSTRUCTIONS } from '../i18n.js';
+import { BRANCH_NOTE } from './branching.js';
 import { sessionLog } from '../sign-ins.js';
 import { MAX_TRANSCRIPT_BYTES } from './transcript-usage.js';
 
 /** A prompt as the person wrote it: without the role and the instructions Emberline adds for the agent. */
 function asWritten(prompt: string): string {
   let text = withoutPersona(prompt).trimEnd();
-  for (const added of [COMPLETION_INSTRUCTION, DOCKER_PROMPT_PARAGRAPH, ...WRITING_INSTRUCTIONS])
+  for (const added of [BRANCH_NOTE, COMPLETION_INSTRUCTION, DOCKER_PROMPT_PARAGRAPH, ...WRITING_INSTRUCTIONS])
     if (text.endsWith(added)) text = text.slice(0, -added.length).trimEnd();
   return text;
 }
@@ -337,11 +338,11 @@ export function presentTurns(
 ): Pick<RunTimeline, 'turns' | 'turnsOmitted'> {
   const root = options.worktree ? `${options.worktree.replace(/\/+$/, '')}/` : null;
   const relative = (value: string) => (root ? value.replaceAll(root, '') : value);
-  const turns: TimelineTurn[] = [];
+  const turns: RunTimeline['turns'] = [];
   let left = MAX_TIMELINE_CHARS;
   for (const [back, turn] of [...read.turns].reverse().entries()) {
     const stopped = back === 0 && turn.endedAt === null ? options.stoppedAt : null;
-    let shown: TimelineTurn = {
+    let shown: RunTimeline['turns'][number] = {
       ...turn,
       prompt: turn.prompt === null ? null : asWritten(turn.prompt),
       endedAt: turn.endedAt ?? stopped,
@@ -351,6 +352,7 @@ export function presentTurns(
         state: stopped && step.state === 'running' ? 'stopped' : step.state,
       })),
       counts: { ...turn.counts },
+      point: null,
       files: turn.files.filter((f) => !f.startsWith('/') || (root && f.startsWith(root))).map(relative),
     };
     // The last turn is always whole: its limits already bound it.

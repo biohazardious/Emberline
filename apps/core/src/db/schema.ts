@@ -369,6 +369,22 @@ export const runs = sqliteTable(
   ],
 );
 
+/** The files as an agent left them at the end of a turn; a branch of the run starts there (runs/points.ts). */
+export const runPoints = sqliteTable(
+  'run_points',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    runId: text('run_id')
+      .notNull()
+      .references(() => runs.id, { onDelete: 'cascade' }),
+    at: integer('at', { mode: 'timestamp_ms' }).notNull(),
+    /** The branch's tip then, and the files on top of it (the same commit when all was committed). */
+    head: text('head').notNull(),
+    commit: text('commit').notNull(),
+  },
+  (t) => [index('run_points_run_idx').on(t.runId)],
+);
+
 export const runEvents = sqliteTable(
   'run_events',
   {

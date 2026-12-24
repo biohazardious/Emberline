@@ -25,6 +25,11 @@ export interface TwoAgentsResult {
   /** What the agent said it did, and what stopped it; null until it says so. */
   summary: string | null;
   blockers: string[];
+  /**
+   * Set on both when one is a branch of the other: the message that made this one different, null when
+   * none followed the point they share.
+   */
+  branch: { prompt: string | null } | null;
 }
 
 /** The two results a person still has to choose from; none when no choice is open. */

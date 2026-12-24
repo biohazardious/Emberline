@@ -41,6 +41,8 @@ export interface TimelineTurn {
   error: string | null;
   /** Files the turn's edits name. */
   files: string[];
+  /** What the model had read when it answered last, in tokens; null when the log does not say. */
+  contextTokens: number | null;
 }
 
 /** Size limits: a log is written by the agent, so nothing in it may grow without bound. */
@@ -134,6 +136,7 @@ export class TimelineBuilder {
       answer: null,
       error: null,
       files: [],
+      contextTokens: null,
     };
     this.turns.push(turn);
     if (this.turns.length > TIMELINE_LIMITS.turns) {
@@ -155,6 +158,12 @@ export class TimelineBuilder {
     // Words after the end belong to the turn that ended: a log splits one message over lines.
     const turn = this.current(at);
     turn.answer = head(turn.answer ? `${turn.answer}\n\n${words}` : words, TIMELINE_LIMITS.answer);
+  }
+
+  /** The size of the conversation as the model last had it. */
+  context(tokens: number): void {
+    const turn = this.turns.at(-1);
+    if (turn && tokens > 0) turn.contextTokens = tokens;
   }
 
   private append(turn: TimelineTurn, step: TimelineStep): void {
