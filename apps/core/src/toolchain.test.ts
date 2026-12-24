@@ -1,5 +1,6 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import tr from '@emberline/protocol/i18n/tr';
 import { PtydServer } from '@emberline/ptyd/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getSetting } from './db/index.js';
@@ -55,6 +56,12 @@ afterEach(async () => {
 });
 
 describe('ToolchainService', () => {
+  it('has every text of the project SDKs in Turkish', async () => {
+    const sdks = await new ToolchainService(t.db, t.ptyd, t.config.workspacesDir).getSdkStatuses();
+    const texts = sdks.flatMap((s) => [s.description, s.sizeHint]).filter((x) => /[a-z]{3}/i.test(x));
+    expect(texts.filter((x) => !(x in tr))).toEqual([]);
+  });
+
   describe('removeRetiredTools', () => {
     const geminiDir = () =>
       path.join(t.dir, 'ai-tools', 'npm', 'lib', 'node_modules', '@google', 'gemini-cli');

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -317,6 +318,18 @@ describe('worktree.yml hints', () => {
     expect(generateWorktreeYml({ frontend: 'flutter' }, undefined)).toContain(
       '"[ ! -f pubspec.yaml ] || flutter pub get"',
     );
+  });
+
+  it.each(['Shop.slnx', 'Shop.sln', 'Shop.csproj'])('restores a .NET project that has %s', (file) => {
+    const yml = generateWorktreeYml({ backend: 'aspnet' }, undefined);
+    const setup = JSON.parse(/^ {2}- (".*dotnet restore.*")$/m.exec(yml)![1]!) as string;
+    const dir = path.join(t.dir, 'dotnet-setup');
+    mkdirSync(dir, { recursive: true });
+    const run = () =>
+      execFileSync('sh', ['-c', `dotnet() { echo "$1"; }; ${setup}`], { cwd: dir, encoding: 'utf8' });
+    expect(run()).toBe('');
+    writeFileSync(path.join(dir, file), '');
+    expect(run()).toBe('restore\n');
   });
 
   it('the Bootstrap ticket tells the agent to satisfy, not edit, the checks', async () => {

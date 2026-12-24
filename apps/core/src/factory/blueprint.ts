@@ -367,7 +367,8 @@ const SETUP_MANIFESTS: readonly [RegExp, string][] = [
 ];
 
 function guardSetup(command: string): string {
-  if (/^dotnet restore\b/.test(command)) return `[ -z "$(ls ./*.sln ./*.csproj 2>/dev/null)" ] || ${command}`;
+  if (/^dotnet restore\b/.test(command))
+    return `[ -z "$(ls ./*.slnx ./*.sln ./*.csproj 2>/dev/null)" ] || ${command}`;
   const manifest = SETUP_MANIFESTS.find(([re]) => re.test(command))?.[1];
   if (!manifest) return command;
   // Two commands need a group, or the second one would run without the manifest.

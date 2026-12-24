@@ -1648,6 +1648,12 @@ const tr: Catalog = {
   'Installed {name} {version} for setup': 'Kurulum için {name} {version} yüklendi',
   'Firmware builds, uploads and serial monitor for ESP32, Arduino, STM32 and RP2040 (pio).':
     'ESP32, Arduino, STM32 ve RP2040 için firmware derleme, yükleme ve seri monitör (pio).',
+  'Java and Kotlin projects with Maven or Gradle, such as Spring Boot services (java, mvn).':
+    'Maven ya da Gradle kullanan Java ve Kotlin projeleri, örneğin Spring Boot servisleri (java, mvn).',
+  '~350 MB, plus the packages of each project': '~350 MB, ayrıca her projenin paketleri',
+  'C#, F# and Visual Basic: services, libraries and tests (dotnet).':
+    'C#, F# ve Visual Basic: servisler, kütüphaneler ve testler (dotnet).',
+  '~650 MB, plus the packages of each project': '~650 MB, ayrıca her projenin paketleri',
   '~100 MB, plus each board platform on first build': '~100 MB, ayrıca ilk derlemede her kart platformu',
   'APK builds for Android, Capacitor, React Native / Expo and Flutter projects (gradle, adb).':
     'Android, Capacitor, React Native / Expo ve Flutter projeleri için APK derlemeleri (gradle, adb).',
