@@ -10,7 +10,7 @@ E2E  := docker compose -p $(E2E_PROJECT) -f compose.yaml -f e2e/compose.e2e.yaml
 RUN  := $(DEV) run --rm tools
 
 .DEFAULT_GOAL := help
-.PHONY: help dev dev-down install lock shell test lint typecheck build format check attach db-generate ci supply-chain e2e backup reset-password e2e-upgrade up down logs upgrade-core claude-login clean
+.PHONY: help dev dev-down install lock shell test lint typecheck build format check attach db-generate ci supply-chain e2e backup reset-password e2e-upgrade up upgrade down logs upgrade-core claude-login clean
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*## "}{printf "  \033[36m%-14s\033[0m %s\n",$$1,$$2}'
@@ -84,6 +84,11 @@ e2e-upgrade: ## Upgrade paths: 0.5/0.6/0.7/0.16 data volumes to the current imag
 
 up: ## Build and start core + runner + ops + the Docker engine (off with EMBERLINE_DOCKER_ENGINE=0 in .env)
 	$(PROD) up -d --build
+
+upgrade: ## Like `up`, with the newest base images (Node.js LTS, Ubuntu) and Docker engine; restarts the runner, so stops running agents
+	$(PROD) build --pull
+	@$(PROD) config | grep -qE 'replicas: "?0"?$$' || $(PROD) pull docker
+	$(PROD) up -d
 
 down: ## Stop core + runner + ops + the Docker engine
 	$(PROD) down

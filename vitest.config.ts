@@ -26,6 +26,8 @@ export default defineConfig({
     // Web tests run in node too; one that renders into a DOM says `// @vitest-environment happy-dom`.
     environment: 'node',
     pool: 'forks',
+    // Node 25 and later have a localStorage of their own, which hides happy-dom's in the web tests.
+    execArgv: ['--no-experimental-webstorage'],
     testTimeout: 15_000,
     // Core runs workspace commands in the runner; unit tests run them in-process instead.
     setupFiles: [r('./apps/core/src/test-setup.ts')],

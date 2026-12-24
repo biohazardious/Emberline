@@ -2,7 +2,7 @@
 # the host only needs Docker.
 #
 # Architecture:
-#   - Base OS: Ubuntu 26.04 LTS (Resolute Raccoon) + Node.js 24 LTS
+#   - Base OS: Ubuntu 26.04 LTS (Resolute Raccoon) + the current Node.js LTS
 #   - Zero hardcoded AI CLIs in the image. All AI agent CLIs (Claude Code,
 #     Google Antigravity, OpenAI Codex, GitHub Copilot, Aider, etc.)
 #     are dynamically installed and updated at runtime inside the persistent
@@ -16,16 +16,18 @@
 #   runner  generic Ubuntu 26.04 LTS runner (ptyd + emberline-hook + emberline-mcp + /opt/ai-tools volume)
 
 ARG UBUNTU_VERSION=26.04
-ARG NODE_VERSION=24
-ARG PNPM_VERSION=10.15.0
+# `lts` follows Node's newest LTS line, so a build with `--pull` (CI always, `make upgrade`) takes its latest
+# release with the npm that comes with it. A new line is tested by CI before any image is published.
+ARG NODE_VERSION=lts
+ARG PNPM_VERSION=10.34.10
 
 # ---------------------------------------------------------------------------
-# node_dist: Official Node.js 24 LTS binary distribution
+# node_dist: Official Node.js LTS binary distribution
 # ---------------------------------------------------------------------------
 FROM node:${NODE_VERSION}-bookworm-slim AS node_dist
 
 # ---------------------------------------------------------------------------
-# ubuntu_node: Ubuntu 26.04 LTS + Node.js 24 LTS + UID 1000 `node` user
+# ubuntu_node: Ubuntu 26.04 LTS + Node.js LTS + UID 1000 `node` user
 # ---------------------------------------------------------------------------
 FROM ubuntu:${UBUNTU_VERSION} AS ubuntu_node
 ENV DEBIAN_FRONTEND=noninteractive
@@ -47,7 +49,7 @@ RUN printf '%s\n' 'Acquire::Retries "5";' 'Acquire::http::Timeout "30";' 'Acquir
     > /etc/apt/apt.conf.d/80-emberline-retries
 
 # ---------------------------------------------------------------------------
-# base: Node 24 LTS + pnpm + native C++ toolchain (node-pty & better-sqlite3)
+# base: Node.js LTS + pnpm + native C++ toolchain (node-pty & better-sqlite3)
 # ---------------------------------------------------------------------------
 FROM ubuntu_node AS base
 ARG PNPM_VERSION
@@ -131,11 +133,11 @@ FROM build AS check
 RUN pnpm lint && pnpm typecheck && pnpm test
 
 # ---------------------------------------------------------------------------
-# runtime base (Ubuntu 26.04 LTS + Node 24 LTS + shared tool paths)
+# runtime base (Ubuntu 26.04 LTS + Node.js LTS + shared tool paths)
 # ---------------------------------------------------------------------------
 FROM ubuntu_node AS runtime
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends git ca-certificates openssh-client python3 python3-venv pipx make curl bash \
+  && apt-get install -y --no-install-recommends git ca-certificates libatomic1 openssh-client python3 python3-venv pipx make curl bash \
   && rm -rf /var/lib/apt/lists/*
 ENV EMBERLINE_TOOLS_DIR=/opt/ai-tools \
     NPM_CONFIG_PREFIX=/opt/ai-tools/npm \
@@ -153,8 +155,9 @@ FROM ubuntu_node AS core
 # which adds the token and streams the data; of a push it reads only the command list (branch and
 # commit), and core still runs no git and parses no git objects. So the image carries no git, ssh,
 # compilers or language toolchains, and nothing from /opt/ai-tools is on PATH.
+# libatomic1: Node.js 26 links against it and Ubuntu's base image leaves it out.
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ca-certificates \
+  && apt-get install -y --no-install-recommends ca-certificates libatomic1 \
   && rm -rf /var/lib/apt/lists/*
 ENV PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
     EMBERLINE_TOOLS_DIR=/opt/ai-tools
@@ -210,9 +213,9 @@ RUN apt-get update \
 # The build cache keeps whichever source won until this layer is rebuilt.
 ARG XTRADEB_SIGNER_FINGERPRINT=5301FA4FD93244FBC6F6149982BB6851C64F6880
 ARG CHROMIUM_SOURCE=auto
-ARG PLAYWRIGHT_CHROMIUM_VERSION=155.0.8059.12
-ARG PLAYWRIGHT_CHROMIUM_SHA256_AMD64=a24546e0e6c763bf864861ce50498f38783663e24cd2af2a16798c25dc3a9489
-ARG PLAYWRIGHT_CHROMIUM_SHA256_ARM64=bf94336ee2e3edb1279da28a74a744958ba10741e5994351610bc19028482b0b
+ARG PLAYWRIGHT_CHROMIUM_VERSION=160.0.8195.19
+ARG PLAYWRIGHT_CHROMIUM_SHA256_AMD64=ba295919382ff9695960754ef033405f1143183b7e2801aeafa73371850e7e88
+ARG PLAYWRIGHT_CHROMIUM_SHA256_ARM64=ec3473850f295bdb38f8452a9e98d2e0ec270f2344791545d8e3ad9228248b30
 RUN set -eu; \
   case "$CHROMIUM_SOURCE" in auto|ppa|playwright) ;; *) echo "CHROMIUM_SOURCE must be auto, ppa or playwright" >&2; exit 1 ;; esac; \
   retry() { n=1; until "$@"; do \
@@ -279,7 +282,7 @@ RUN set -eu; \
   chromium --version
 # Headless browser MCP server wired by adapter-claude (`playwright-mcp`). Installed into /usr/local,
 # not the runner-tools volume, so it is versioned with the image and cannot be shadowed by a stale volume.
-ARG PLAYWRIGHT_MCP_VERSION=0.0.83
+ARG PLAYWRIGHT_MCP_VERSION=0.0.88
 RUN npm install -g --prefix /usr/local --no-fund --no-audit @playwright/mcp@${PLAYWRIGHT_MCP_VERSION} \
   && test -x /usr/local/bin/playwright-mcp
 # Docker CLI with the compose and buildx plugins, for the isolated engine (compose service
@@ -288,19 +291,19 @@ RUN npm install -g --prefix /usr/local --no-fund --no-audit @playwright/mcp@${PL
 # version together with its checksums (docker/compose and docker/buildx publish theirs; the CLI
 # tarball's were taken at pin time).
 # Compose >= 2.24 is required for `!override` (compose previews); compose v5 builds through buildx.
-ARG DOCKER_CLI_VERSION=29.8.2
-ARG DOCKER_COMPOSE_VERSION=5.6.0
-ARG DOCKER_BUILDX_VERSION=0.37.2
+ARG DOCKER_CLI_VERSION=29.10.2
+ARG DOCKER_COMPOSE_VERSION=5.8.1
+ARG DOCKER_BUILDX_VERSION=0.39.1
 RUN set -eu; \
   case "$(dpkg --print-architecture)" in \
     amd64) arch=x86_64; goarch=amd64; \
-      cli_sha=995d1ef289677f74fd58d8d2c35727b6a4ee389c69db8638a3e42d0487aa5b0f; \
-      compose_sha=40343e21ca777173e69cff5dbafeb37c6f81f3b0d57d9e597f036e95eb63e76a; \
-      buildx_sha=982ca20490b45ed1ec8d99795974d3d874a358f75938c9c237305010e6b7e548 ;; \
+      cli_sha=6813af07af22b513006ef8c5a06ce9de8e19342274fdd300999ebd11ef5501d9; \
+      compose_sha=cf2713394ca63900da5d00e0be12045634cea93a504e1ab2f2ae24eed7f2d359; \
+      buildx_sha=903090816da68f8bc1a2ff5346dd163a5adacfce4548d003c75df42cd47a9bf4 ;; \
     arm64) arch=aarch64; goarch=arm64; \
-      cli_sha=76a624e4a8e5da654d1150e808175125efb5a6f1b6aa1cbd9caee18f51047a50; \
-      compose_sha=733ec76717ceb59052a9609b9dadfb523b2df8eab57a54212872d10a58078ea2; \
-      buildx_sha=efa38cb7aa7db2dbb9ad049b00b0a9737f66f033626177b5a4e845184ad7ab29 ;; \
+      cli_sha=99b00c61e432feedd1c723fb95c9d8b639e7d46948d527346764f467611d205f; \
+      compose_sha=e169103deb35aa6633a78eca0a2a0658275d573dd689a33c839c71badfa00cce; \
+      buildx_sha=05c88e0f9152825e609a1cdb391faf14d5f94d23d071eaecb87bae69d98da8b8 ;; \
     *) echo "no pinned Docker CLI for $(dpkg --print-architecture)" >&2; exit 1 ;; \
   esac; \
   tmp="$(mktemp -d)"; \

@@ -115,7 +115,7 @@ docker compose pull
 docker compose up -d
 ```
 
-The first line replaces the file, so put your own changes to it back afterwards. From source, use `git pull && make up`. Your projects, sign-ins and settings stay, and the database is copied before it changes.
+The first line replaces the file, so put your own changes to it back afterwards. From source, use `git pull && make upgrade`. Your projects, sign-ins and settings stay, and the database is copied before it changes.
 
 Read the [changelog](CHANGELOG.md) before you update. Backups, restoring them and a forgotten password are covered in [Running an install](docs/OPERATIONS.md).
 

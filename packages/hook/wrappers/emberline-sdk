@@ -18,23 +18,23 @@ export PIPX_HOME="${TOOLS_DIR}/pipx" PIPX_BIN_DIR="${TOOLS_DIR}/bin"
 
 PLATFORMIO_VERSION="6.2.0"
 
-JDK_VERSION="21.0.12.1+1"
-JDK_URL="https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.12.1%2B1/OpenJDK21U-jdk_x64_linux_hotspot_21.0.12.1_1.tar.gz"
-JDK_SHA256="ce79869e1307ed8ee1e2baa86a412b1eb5b75d10a01006d788a6f968bcfaee94"
-ANDROID_CMDLINE_TOOLS_URL="https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip"
-ANDROID_CMDLINE_TOOLS_SHA256="7ec965280a073311c339e571cd5de778b9975026cfcbe79f2b1cdcb1e15317ee"
-ANDROID_PACKAGES=("platform-tools" "platforms;android-35" "build-tools;35.0.0")
+JDK_VERSION="21.0.13.1+2"
+JDK_URL="https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_x64_linux_hotspot_21.0.13.1_2.tar.gz"
+JDK_SHA256="bb8a93f9ae6e7a693b2b721e85dbeff26ae1a77447985a8d7afcdd9c7cf6222e"
+ANDROID_CMDLINE_TOOLS_URL="https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip"
+ANDROID_CMDLINE_TOOLS_SHA256="c71a5ad028f8cd0ed744b0876beb0007f93d082a7ba3e215685bb2b6420da9d3"
+ANDROID_PACKAGES=("platform-tools" "platforms;android-37.2" "build-tools;37.0.0")
 
-FLUTTER_VERSION="3.47.5"
-FLUTTER_URL="https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.47.5-stable.tar.xz"
-FLUTTER_SHA256="2132e990f236f8d22e7c6314b29a191a95b10d7cbcfec9b4e2e303d996652cbb"
+FLUTTER_VERSION="3.50.4"
+FLUTTER_URL="https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.4-stable.tar.xz"
+FLUTTER_SHA256="42e2c5ae1fb14b1653570b17d5f7b30d11cc3fb412d03e695ef8150bb8abf468"
 
-QEMU_VERSION="esp-develop-9.2.2-20260417"
+QEMU_VERSION="esp-develop-9.2.2-20261109"
 QEMU_BASE="https://github.com/espressif/qemu/releases/download/${QEMU_VERSION}"
-QEMU_XTENSA_X64_SHA256="0eecb2a34a5586c0e59110f77b9343b7b336e82fdb0e1a30e1dc1bab8a547e35"
-QEMU_RISCV_X64_SHA256="547f03e04701a92cbb699f7f7d015adc1f5b5ef93cbb94c0dd9b7107e2d84e77"
-QEMU_XTENSA_ARM64_SHA256="00de5985094c14e47d1b38464a006b8ed64fd0fa7a289c56da24f3a329f65339"
-QEMU_RISCV_ARM64_SHA256="a9f7b98636008edcf7a11c96f10b3a3ec83c2a890fc54c3e3ceb3ec9edace427"
+QEMU_XTENSA_X64_SHA256="fbc3bffa9fa71192847969a627a584aabe2e86d85bed4902a096ff06c2b8a815"
+QEMU_RISCV_X64_SHA256="afa59465495295b8aa4f804768983fa30b0bbf33d0f68a047f9caa436b9164c0"
+QEMU_XTENSA_ARM64_SHA256="dad4a8f44b5649b1f110963d479a77edb0ad2484cde79403e3a19c50efdd5281"
+QEMU_RISCV_ARM64_SHA256="4038e03d6e312b2372106516855a2c72eda02b49f6480917c55e56e04d958781"
 
 SDK_IDS=(platformio android flutter esp-qemu)
 
