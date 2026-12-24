@@ -45,6 +45,8 @@ import { registerDockerRoutes } from './routes/docker.js';
 import { registerEventRoutes } from './routes/events.js';
 import { registerForgeRoutes } from './routes/forge.js';
 import { registerForgeAccountRoutes } from './routes/forge-accounts.js';
+import { registerCertificateRoutes } from './routes/certificates.js';
+import { CertificateService } from './certificates/service.js';
 import { registerSearchRoutes } from './routes/search.js';
 import { registerSshKeyRoutes } from './routes/ssh-keys.js';
 import { sshKeyMissingProjects } from './ssh-keys/remote.js';
@@ -470,6 +472,9 @@ export async function buildServer(
   registerForgeRoutes(app, deps.db, forge, prFeedback);
   registerForgeAccountRoutes(app, forge.accounts, deps.db);
   registerSshKeyRoutes(app, deps.db);
+  const certificates = new CertificateService(deps.db, [deps.ptyd, ...(deps.opsPtyd ? [deps.opsPtyd] : [])]);
+  certificates.start();
+  registerCertificateRoutes(app, certificates);
   registerRepositoryRoutes(app, repository);
   registerGitRoutes(app, gitPage);
   registerIssueRoutes(app, new IssueImportService(deps.db, deps.tickets, forge, issueSync), issueSync);

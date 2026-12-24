@@ -1,3 +1,4 @@
+import { untrustedCertificate } from '../certificates/untrusted.js';
 import type { ForgeIssue, ForgeProvider } from '@emberline/protocol';
 import { HttpError, notFound } from '../errors.js';
 import type { ParsedForgeRemote } from './service.js';
@@ -62,6 +63,8 @@ async function fetchOnce(fetchFn: FetchLike, url: string, init: RequestInit): Pr
     });
   } catch (err) {
     if (isAbort(err)) throw timeoutError();
+    const untrusted = err instanceof Error && untrustedCertificate(err.cause, new URL(url).host);
+    if (untrusted) throw new HttpError(502, 'untrusted_certificate', untrusted);
     const cause = err instanceof Error && err.cause instanceof Error ? `: ${err.cause.message}` : '';
     throw new HttpError(502, 'forge_error', `could not reach the forge${cause}`.slice(0, 300));
   }

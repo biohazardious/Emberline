@@ -17,6 +17,7 @@ import { NotificationsSection } from '../components/settings/NotificationsSectio
 import { McpPluginsSection } from '../components/settings/McpPluginsSection';
 import { QuotaSection } from '../components/settings/QuotaSection';
 import { RoutingSection } from '../components/settings/RoutingSection';
+import { CertificatesSection } from '../components/settings/CertificatesSection';
 import { SdksSection } from '../components/settings/SdksSection';
 import { sectionOf, SETTINGS_SECTIONS, type SettingsTab } from '../components/settings/sections';
 import { SettingsNav } from '../components/settings/SettingsNav';
@@ -142,6 +143,7 @@ export function SettingsPage({
           {active === 'backups' && <BackupsSection />}
           {active === 'uploads' && <UploadsSection />}
           {active === 'sdks' && <SdksSection />}
+          {active === 'certificates' && <CertificatesSection />}
           {active === 'docker' && <DockerPage projects={projects} />}
           {formSection && form && formSection(form)}
           {formSection && !form && (

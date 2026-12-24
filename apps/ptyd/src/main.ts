@@ -8,6 +8,7 @@
  *   EMBERLINE_PTYD_DROP_TO  runner mode: the user sessions and commands run as (unset in the dev stack)
  *   EMBERLINE_PTYD_SERVICE_USERS  runner mode: comma-separated users a `spawn` or `exec` may name as `runAs`
  *   EMBERLINE_PTYD_REQUIRE_ISOLATION  `1`: refuse spawn and exec while the runner is not secured
+ *   EMBERLINE_PTYD_CERTIFICATES_DIR  where the files of added certificates go (default: beside the socket)
  */
 import os from 'node:os';
 import path from 'node:path';
@@ -38,6 +39,7 @@ const server = new PtydServer({
     .map((user) => user.trim())
     .filter(Boolean),
   requireIsolation: process.env.EMBERLINE_PTYD_REQUIRE_ISOLATION === '1',
+  certificatesDir: process.env.EMBERLINE_PTYD_CERTIFICATES_DIR || undefined,
 });
 
 let stopping = false;

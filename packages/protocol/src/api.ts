@@ -2,6 +2,7 @@
 export * from './api/common.js';
 export * from './api/project-materials.js';
 export * from './api/auth.js';
+export * from './api/certificates.js';
 export * from './api/personas.js';
 export * from './api/projects.js';
 export * from './api/terminals.js';

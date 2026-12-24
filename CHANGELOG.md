@@ -15,11 +15,21 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 - A task's details and the page of its run say which persona does the work, next to the agent and its model.
 - **Branch from here.** Under each finished answer of a task's run you can start another try from that point: a copy of the agent goes on in a folder and branch of its own, with the files as they were then and your new message. The original stays as it is. Both stand side by side on the task, and you keep one, as with two agents on one task. Claude Code goes on in the conversation itself, and the box says about how many tokens it reads again; the other agents get the files and a summary of the conversation. It works until the run is merged. Files git ignores, databases and containers are not part of a point, and a run from before this version can only be branched from its last answer.
+- **Checks for Java, .NET and Python.** Before a merge, Emberline builds and tests Maven projects (`verify`), Gradle projects (`build`) and .NET solutions (`dotnet build` and `dotnet test`), and runs the tests of Python projects in a virtual environment of their own. Commands under `checks` in `.emberline/worktree.yml` still replace them.
+- **Java and .NET** under **Settings → Project SDKs**: Java 21 with Maven, and the .NET 10 SDK. Tests of projects made for an older .NET run on .NET 10.
+- **Azure DevOps and TFS** under **Settings → Git accounts**: clone, push, open pull requests, see their state and build, and create repositories, on a server of your own (Team Foundation Server 2017 or later) or in the cloud, with a personal access token.
+- **Certificates of your own** under **Settings → Certificates**: add the authority that signed the certificate of your Git server, package registry or model server, and Emberline, the agents, their browser and the checks trust it. No restart is needed. [Custom certificates](docs/CONFIGURATION.md#custom-certificates) says what this covers.
+- Tests can start their own databases and queues with **Testcontainers**, in agents' runs and in the checks. With the bundled Docker engine nothing has to be set.
+- A project's `worktree.yml` can give single services of its preview more memory, such as `memory: { oracle: 3072 }`, up to 4 GB or `EMBERLINE_PREVIEW_MEMORY_MAX_MB`.
+- **Work that nothing checked waits for you.** When a task changed code and the project has no build, lint or test for it, such as a Terraform or Helm project without `checks`, it no longer merges by itself: it says **Nothing was checked**, and you merge it or ask the agent to add checks. Changes to texts, styles, data and pictures merge as before. Turn it off for everything under **Settings → Checks**, or for one project in its settings.
 
 ### Changed
 
 - **Each agent has its sign-in to itself.** Claude, Codex, Copilot and Antigravity each keep their sign-in, settings and saved conversations in a folder of their own, and a run can open only the folder of its own agent. Builds, previews, checks and setup commands can open none. Terminals you open yourself still reach all of them. As with the rest of the sandbox, this needs Landlock on the Docker host; [SECURITY.md](SECURITY.md#kept-inside-the-project) says what it does not stop.
 - An agent no longer picks up another agent's personal files by itself, such as OpenCode reading `~/.claude/CLAUDE.md`. Instructions for all agents belong in the project or its group.
+- A Python project whose tests fail no longer passes the checks: before, its files were only compiled.
+- Imported and new Python projects install their packages into `.venv`. The runner's own Python refuses `pip install`.
+- Tests that the automatic checks run can use the Docker engine, as those named in `worktree.yml` could already.
 
 ### Fixed
 
@@ -28,6 +38,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - After restoring a backup, requests to the assistant and deploys that were under way when it was made no longer go on by themselves.
 - The models of your own server no longer say they were first seen decades ago under **Settings → Agents**.
 - While an agent works that takes no message before it has finished, you can write one and send it afterwards. Before, sending it failed.
+- Gradle builds of two projects no longer get in each other's way. Gradle keeps a build server running that the next build uses, and since 0.17.0 that server can only read the project it was started in, so the build of a second project failed. Every build now has its own, .NET's too.
+- A Gradle project that is no Android app, such as Spring Boot, is built with `gradlew build`. Before, it was taken for an Android app and its checks always failed.
 
 ## [0.18.0] - 2026-12-24
 

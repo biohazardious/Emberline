@@ -18,6 +18,7 @@ import {
   ptydMethods,
 } from '@emberline/protocol';
 import { z } from 'zod';
+import { CertificateStore } from './certificates.js';
 import { confineOptions, probeConfine } from './confine.js';
 import { cwdProblem, droppableFile, lookupUid, wrapForUser } from './drop.js';
 import { encodeFrame, FrameDecoder } from './framing.js';
@@ -45,6 +46,8 @@ export interface PtydServerOptions extends SessionConfig {
    * runner's entrypoint). An agent that could reach ptyd's user could run anything as core's commands.
    */
   requireIsolation?: boolean;
+  /** Where the files of added certificates go; every user must be able to read it. Default: beside the socket. */
+  certificatesDir?: string;
   /** Where users are looked up (tests). */
   passwdFile?: string;
   /** Whether a process can be started as `user` ({@link probeDrop}; tests replace it). */
@@ -116,6 +119,7 @@ export class PtydServer {
   private readonly execs = new Map<string, () => void>();
   private readonly connections = new Set<Connection>();
   private server?: net.Server;
+  private readonly certificates: CertificateStore;
   /** Read once at start: a kernel setting of the host, the same for the container's life. */
   private readonly ptraceScope: number | null;
   private readonly mode: PtydMode;
@@ -132,6 +136,9 @@ export class PtydServer {
     this.mode = options.mode ?? 'runner';
     this.serviceUsers = new Set(options.serviceUsers ?? []);
     this.dropTo = this.mode === 'runner' ? options.dropTo : undefined;
+    this.certificates = new CertificateStore(
+      options.certificatesDir ?? path.join(path.dirname(options.socketPath), 'certificates'),
+    );
   }
 
   get socketPath(): string {
@@ -197,6 +204,11 @@ export class PtydServer {
     if (this.mode === 'ops') throw new PtydError('bad_request', 'runAs is for the runner only');
     if (!this.serviceUsers.has(runAs))
       throw new PtydError('bad_request', `runAs ${runAs} is not a service user of this runner`);
+  }
+
+  /** What a process is started with, its own variables first. */
+  private withCertificates<P extends { env: Record<string, string> }>(params: P): P {
+    return { ...params, env: { ...this.certificates.env(), ...params.env } };
   }
 
   async listen(): Promise<void> {
@@ -308,7 +320,7 @@ export class PtydServer {
       if (problem) throw new PtydError('bad_request', problem);
       const session = new PtySession(
         id,
-        params,
+        this.withCertificates(params),
         this.options,
         params.runAs ?? this.dropTo,
         this.lockFor(params),
@@ -332,7 +344,7 @@ export class PtydServer {
         throw new PtydError('conflict', `exec ${execId} is already running`);
       try {
         const result = await runExec(
-          params,
+          this.withCertificates(params),
           pickBaseEnv(),
           (cancel) => {
             if (!execId) return;
@@ -357,6 +369,10 @@ export class PtydServer {
       this.execs.delete(execId);
       cancel();
       return { cancelled: true };
+    },
+    setCertificates: (_conn, { pem }) => {
+      this.certificates.set(pem);
+      return {};
     },
     detach: (conn, { sessionId }) => {
       conn.attachments.get(sessionId)?.();

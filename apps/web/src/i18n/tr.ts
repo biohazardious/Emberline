@@ -4019,6 +4019,25 @@ const tr: Catalog = {
   'There was no version before it to go back to.': 'Geri dönülecek önceki bir sürüm yoktu.',
   'What runs there now is not known. Look at the server.':
     'Orada şu an neyin çalıştığı bilinmiyor. Sunucuya bakın.',
+  Certificates: 'Sertifikalar',
+  Certificate: 'Sertifika',
+  'Expired on {date}': '{date} tarihinde süresi doldu',
+  'Valid until {date}': '{date} tarihine kadar geçerli',
+  'Signed by {issuer}': 'İmzalayan: {issuer}',
+  'Could not load the certificates': 'Sertifikalar yüklenemedi',
+  'Loading the certificates…': 'Sertifikalar yükleniyor…',
+  'Added. What starts from now on trusts it.': 'Eklendi. Bundan sonra başlayan her şey ona güvenir.',
+  'Remove {name}? Servers it signed can then no longer be reached.':
+    '{name} kaldırılsın mı? Sertifikasını imzaladığı sunuculara artık ulaşılamaz.',
+  'Certificate removed.': 'Sertifika kaldırıldı.',
+  'For Git servers, package registries and model servers whose certificate was signed by an authority of your own. Emberline, the agents, their browser and the checks then trust it too.':
+    'Sertifikası kendi kurumunuzca imzalanmış Git sunucuları, paket depoları ve model sunucuları için. Emberline, ajanlar, tarayıcıları ve kontroller de ona güvenir.',
+  'Only the public authorities are trusted.': 'Yalnızca herkese açık kurumlara güveniliyor.',
+  'The runner does not have these certificates yet. It gets them when it connects; if this stays, update its image.':
+    'Runner bu sertifikaları henüz almadı. Bağlandığında alır; bu yazı kalırsa imajını güncelleyin.',
+  'Choose a file…': 'Dosya seçin…',
+  'ca tls ssl https root authority self signed trust company':
+    'ca tls ssl https kök kurum yetkili kendinden imzalı güven şirket',
 };
 
 export default tr;

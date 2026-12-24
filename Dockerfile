@@ -363,6 +363,10 @@ RUN chmod +x /opt/emberline/hook/dist/main.js /opt/emberline/hook/dist/mcp.js /o
   && install -d -o ptyd -g emberline-core -m 2750 /run/emberline/ptyd \
   && install -d -o browser -g browser -m 0755 /run/emberline/browser \
   && install -d -o node -g node -m 0755 /run/emberline/agent-events \
+  && install -d -o ptyd -g ptyd -m 0755 /run/emberline/certificates \
+  && mkdir -p /etc/chromium/policies /etc/opt/chrome_for_testing/policies \
+  && ln -s /run/emberline/certificates/browser /etc/chromium/policies/managed \
+  && ln -s /run/emberline/certificates/browser /etc/opt/chrome_for_testing/policies/managed \
   && install -d -o node -g node -m 0700 /run/emberline-ops \
   && install -d -o ptyd -g ptyd -m 0700 /var/log/emberline \
   && mkdir -p /opt/emberline/docker/config /opt/emberline/docker/buildx/instances /opt/emberline/docker/buildx/defaults \
@@ -375,7 +379,9 @@ RUN chmod +x /opt/emberline/hook/dist/main.js /opt/emberline/hook/dist/mcp.js /o
 # a builder; buildx may write only its lock, activity times and build records.
 # /run/emberline (the ptyd-socket volume) is laid out as the entrypoint makes it afresh on every
 # start: ptyd's socket directory (setgid, group emberline-core: core may connect, agents may not), the
-# browser daemon's, and the one where the agents' Playwright hook reports to it. /run/emberline-ops is
+# browser daemon's, the one where the agents' Playwright hook reports to it, and the certificates added
+# in Settings. Chromium trusts those through its managed policies, whose folder is a link to them (one
+# for Ubuntu's build, one for Playwright's). /run/emberline-ops is
 # the ops service's socket (the ops-socket volume; ops-entrypoint.sh, `user: node`).
 # The container starts as root: the entrypoint makes those directories, then runs ptyd as ptyd, which
 # starts every agent as node. `docker compose exec runner …` is therefore root; use `exec -u node`

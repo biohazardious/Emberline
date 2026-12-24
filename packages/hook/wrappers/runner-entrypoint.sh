@@ -43,7 +43,7 @@ HOME=/home/node /usr/bin/setpriv --reuid=node --regid=node --init-groups --inh-c
 /usr/bin/chmod 0755 "$RUN_DIR"
 # Emberline 0.6.x kept ptyd's socket and the browser daemon's files beside each other in it.
 /usr/bin/rm -rf -- "$RUN_DIR"/{ptyd.sock,browser-daemon.mjs,playwright-hook.cjs,browser.sock,browser-tabs.json,browser-tabs.json.tmp,agent-browser-events.jsonl,moving-signins}
-/usr/bin/rm -rf -- "$SOCKET_DIR" "$RUN_DIR/browser" "$RUN_DIR/agent-events"
+/usr/bin/rm -rf -- "$SOCKET_DIR" "$RUN_DIR/browser" "$RUN_DIR/agent-events" "$RUN_DIR/certificates"
 # ptyd's: setgid, so its socket gets the group emberline-core (ptyd makes it 0660).
 /usr/bin/mkdir -m 0750 -- "$SOCKET_DIR"
 /usr/bin/chown -h ptyd:emberline-core "$SOCKET_DIR"
@@ -54,6 +54,9 @@ HOME=/home/node /usr/bin/setpriv --reuid=node --regid=node --init-groups --inh-c
 # What the agents' Playwright hook reports to the browser daemon.
 /usr/bin/mkdir -m 0755 -- "$RUN_DIR/agent-events"
 /usr/bin/chown -h node:node "$RUN_DIR/agent-events"
+# The certificates a person added in Settings: ptyd writes them, everyone reads them.
+/usr/bin/mkdir -m 0755 -- "$RUN_DIR/certificates"
+/usr/bin/chown -h ptyd:ptyd "$RUN_DIR/certificates"
 
 # The mount point of the ops service's socket volume (same image): only core and ops mount it, so in
 # the runner it is an empty directory, removed. A volume mounted there stops the runner.
@@ -84,6 +87,7 @@ HOME=/home/node \
   EMBERLINE_PTYD_MODE=runner \
   EMBERLINE_PTYD_SOCKET="$SOCKET" \
   EMBERLINE_PTYD_DROP_TO=node \
+  EMBERLINE_PTYD_CERTIFICATES_DIR="$RUN_DIR/certificates" \
   EMBERLINE_PTYD_SERVICE_USERS=browser \
   EMBERLINE_PTYD_REQUIRE_ISOLATION=1 \
   exec /usr/bin/setpriv --reuid=ptyd --regid=ptyd --init-groups \

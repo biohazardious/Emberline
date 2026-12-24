@@ -402,7 +402,8 @@ export class ForgeAccountsService {
         { headers: authHeaders(provider, token) },
       );
     } catch (error) {
-      if (error instanceof HttpError && error.code === 'forge_timeout') throw error;
+      if (error instanceof HttpError && ['forge_timeout', 'untrusted_certificate'].includes(error.code))
+        throw error;
       const message = error instanceof Error ? error.message : String(error);
       // forgeFetch follows only same-origin redirects; its own text names the remote and a removed setting.
       if (error instanceof ForgeRedirectError) {

@@ -9,6 +9,7 @@ import {
   setCommandExecutor,
 } from './command-exec.js';
 import { applyPendingRestore } from './backups/restore.js';
+import { certificatesPem } from './certificates/service.js';
 import { loadConfig } from './config.js';
 import { DockerEngine } from './docker/engine.js';
 import { openDb } from './db/index.js';
@@ -55,14 +56,20 @@ try {
 // Core's own commands (git, the merge's file steps, the Docker CLI) run in the ops container; none
 // without it (an old compose file): everything is refused with ops_missing until it answers. The dev
 // stack has none (opsSocket null): they run in the runner.
+const certificates = () => certificatesPem(db);
 const ops = config.opsSocket
-  ? new PtydBridge(config.opsSocket, { mode: 'ops', requireSecured: config.requireSecuredRunner })
+  ? new PtydBridge(config.opsSocket, {
+      mode: 'ops',
+      requireSecured: config.requireSecuredRunner,
+      certificates,
+    })
   : null;
 const ptyd = new PtydBridge(config.ptydSocket, {
   mode: 'runner',
   requireSecured: config.requireSecuredRunner,
   ops,
   confineFor: confineForProjects(db, config.workspacesDir),
+  certificates,
 });
 // git, builds and tests for workspaces run in the ops and runner containers, never here.
 setCommandExecutor(ptydCommandExecutor({ runner: ptyd, ops }));

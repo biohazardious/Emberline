@@ -142,7 +142,15 @@ describe('the settings page', () => {
         'Backups',
         'Uploads',
       ],
-      ['Advanced', 'Checks and limits', 'Agent per persona', 'Tools and skills', 'Project SDKs', 'Docker'],
+      [
+        'Advanced',
+        'Checks and limits',
+        'Agent per persona',
+        'Tools and skills',
+        'Project SDKs',
+        'Certificates',
+        'Docker',
+      ],
     ]);
     expect(
       container.querySelector('[aria-current="page"] .settings-nav-label')?.firstChild?.textContent,

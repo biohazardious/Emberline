@@ -77,7 +77,7 @@ describe('ops endpoints', () => {
     }
 
     it('a current runner is ok, with nothing to update', async () => {
-      expect(PTYD_PROTOCOL_VERSION).toBe(7);
+      expect(PTYD_PROTOCOL_VERSION).toBe(8);
       expect(PTYD_MIN_PROTOCOL_VERSION).toBe(5);
       const { deep, system } = await withRunner(PTYD_PROTOCOL_VERSION);
       expect(deep.statusCode).toBe(200);
