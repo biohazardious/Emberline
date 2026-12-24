@@ -148,11 +148,6 @@
   overflow: auto;
 }
 
-.group-skill-text {
-  height: auto;
-  max-height: 60dvh;
-}
-
 @media (max-width: 767px) {
   .home-group .group-guidance-head h2 {
     flex-basis: 100%;

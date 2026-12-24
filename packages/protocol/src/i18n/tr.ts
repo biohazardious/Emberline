@@ -49,6 +49,8 @@ const tr: Catalog = {
   'no such skill in this group': 'bu grupta böyle bir beceri yok',
   'A group can have {max} instruction files.': 'Bir grubun en fazla {max} talimat dosyası olabilir.',
   'A group can have {max} skills.': 'Bir grubun en fazla {max} becerisi olabilir.',
+  'There is already a skill named {name}.': '{name} adında bir beceri zaten var.',
+  'The group already has skills with these names.': 'Grupta bu adlarda beceriler zaten var.',
   'There is already a file named {name}.': '{name} adında bir dosya zaten var.',
   'The files that are on would be too long together. Switch another one off or shorten it.':
     'Açık olan dosyalar birlikte fazla uzun olur. Birini kapatın ya da bunu kısaltın.',

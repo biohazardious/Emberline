@@ -59,6 +59,7 @@ let sent: { path: string; body?: unknown }[];
 let groupTickets: GroupTicket[];
 let groupPlans: GroupPlan[];
 let guidance: GroupGuidance;
+let skillThere: boolean;
 beforeEach(() => {
   installDialog();
   localStorage.clear();
@@ -66,6 +67,7 @@ beforeEach(() => {
   sent = [];
   groupTickets = [];
   groupPlans = [];
+  skillThere = false;
   guidance = {
     files: [{ id: 'f1', name: 'notes.md', content: 'Prices are in cents.', enabled: true }],
     skills: [
@@ -94,7 +96,11 @@ beforeEach(() => {
       'POST /api/project-groups/g1/guidance/files': kept('add files'),
       'PATCH /api/project-groups/g1/guidance/files/f1': kept('file'),
       'DELETE /api/project-groups/g1/guidance/files/f1': kept('delete file'),
-      'POST /api/project-groups/g1/guidance/skills': kept('add skills'),
+      'POST /api/project-groups/g1/guidance/skills': (body) => {
+        if (skillThere && !(body as { replace?: boolean }).replace)
+          throw new ApiRequestError(409, 'skills_exist', 'There already.', { names: ['pdf'] });
+        return kept('add skills')(body);
+      },
       'PATCH /api/project-groups/g1/guidance/skills/s1': kept('skill'),
       'GET /api/project-groups/g1/guidance/skills/s1': () => ({ text: '---\nname: pdf\n---\nThe steps' }),
       'GET /api/project-groups': () => [shop],
@@ -312,6 +318,35 @@ describe('the group page', () => {
     await click(getButton('pdf'));
     await waitFor(() => expect(textOf('#group-skill')).toContain('The steps'));
     expect(textOf('#group-skill')).toContain('scripts/fill.sh');
+  });
+
+  it('saves an edited skill, and keeps what is typed while its dialog is closed', async () => {
+    await renderDom(groupPage());
+    await waitFor(() => expect(textOf()).toContain('For PDF files'));
+    await click(getButton('pdf'));
+    await waitFor(() => expect(textOf('#group-skill')).toContain('The steps'));
+    await click(document.querySelector<HTMLButtonElement>('.group-file-view button')!);
+    const text = '---\nname: pdf\ndescription: d\n---\nNew steps';
+    await typeInto(document.querySelector<HTMLTextAreaElement>('#group-file-text')!, text);
+    await click(getButton('Cancel'));
+    expect(textOf()).toContain('Not saved');
+    await click(getButton('pdf'));
+    expect(document.querySelector<HTMLTextAreaElement>('#group-file-text')?.value).toBe(text);
+    await click(getButton('Save'));
+    await waitFor(() => expect(sent).toEqual([{ path: 'skill', body: { text } }]));
+    expect(textOf()).not.toContain('Not saved');
+  });
+
+  it('asks before an uploaded skill takes the place of one in the group', async () => {
+    skillThere = true;
+    await renderDom(groupPage());
+    await waitFor(() => expect(textOf()).toContain('For PDF files'));
+    await pick('#group-skills-pick', [inFolder('pdf/SKILL.md', 'hi')]);
+    await waitFor(() => expect(textOf()).toContain('Replace pdf?'));
+    expect(sent).toEqual([]);
+    await click(getButton('Replace'));
+    const files = [{ path: 'pdf/SKILL.md', dataBase64: 'aGk=' }];
+    await waitFor(() => expect(sent).toEqual([{ path: 'add skills', body: { files, replace: true } }]));
   });
 
   it('keeps an edited file that is not saved while the page is away, then saves it', async () => {

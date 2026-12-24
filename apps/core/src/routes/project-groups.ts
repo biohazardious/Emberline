@@ -166,9 +166,9 @@ export function registerProjectGroupRoutes(
     text: skillText(db, request.params.id, request.params.itemId),
   }));
 
-  app.patch<Item>(`${guidance}/skills/:itemId`, async (request) => {
+  app.patch<Item>(`${guidance}/skills/:itemId`, { bodyLimit: UPLOAD_BODY_LIMIT }, async (request) => {
     const { id, itemId } = request.params;
-    return updateSkill(db, id, itemId, UpdateGroupSkillBody.parse(request.body).enabled);
+    return updateSkill(db, id, itemId, UpdateGroupSkillBody.parse(request.body ?? {}));
   });
 
   app.delete<Item>(`${guidance}/skills/:itemId`, async (request) =>
