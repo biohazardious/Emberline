@@ -22,6 +22,7 @@ import {
   recentFiles,
   type Turn,
 } from './claude-usage.js';
+import { homeOf, sessionLog, signInFor } from '../sign-ins.js';
 
 export type RunLogRow = Pick<
   typeof runs.$inferSelect,
@@ -70,15 +71,32 @@ export function runClock(run: Pick<RunLogRow, 'createdAt' | 'endedAt'>, now: num
   return { from, within: (ts: number) => ts >= from && ts <= to };
 }
 
+/** The home that holds the logs of the run's agent, and in it the log the run named. */
+export async function logPlace(
+  homeDir: string,
+  run: Pick<RunLogRow, 'agent' | 'transcriptPath'>,
+): Promise<{ realHome: string; rel: string | null } | null> {
+  const { agent } = run;
+  // Only Claude Code and OpenCode name their log.
+  const transcriptPath = agent === 'claude' || agent === 'opencode' ? run.transcriptPath : null;
+  const named = transcriptPath && sessionLog(transcriptPath, path.join(homeDir, '.claude/projects'));
+  const keeper = transcriptPath ? undefined : signInFor(agent);
+  const home = named ? path.resolve(named.root, '../..') : keeper ? homeOf(keeper, homeDir) : homeDir;
+  const realHome = await realHomeOf(home);
+  if (realHome === null) return null;
+  const rel = transcriptPath ? path.relative(home, named ? named.file : transcriptPath) : null;
+  return { realHome, rel: rel?.startsWith('..') ? null : rel };
+}
+
 export async function runTurns(homeDir: string, run: RunLogRow, now = Date.now()): Promise<Turn[] | null> {
-  const realHome = await realHomeOf(homeDir);
-  if (!realHome) return null;
+  const place = await logPlace(homeDir, run);
+  if (!place) return null;
+  const { realHome, rel } = place;
   const { from, within } = runClock(run, now);
 
   let turns: Turn[] = [];
   if (run.agent === 'claude' || run.agent === 'opencode') {
-    const rel = run.transcriptPath ? path.relative(homeDir, run.transcriptPath) : '..';
-    if (rel.startsWith('..')) return null;
+    if (!rel) return null;
     const subagents = path.join(rel.replace(/\.jsonl$/, ''), 'subagents');
     turns =
       run.agent === 'opencode'

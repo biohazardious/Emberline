@@ -51,6 +51,30 @@ describe('confineOptions', () => {
   });
 });
 
+describe('a closed folder', () => {
+  it('leaves everything around it open, and in it only what is named', () => {
+    const dir = mkdtempSync('/tmp/confine-');
+    const at = (name: string) => path.join(dir, name);
+    try {
+      for (const name of ['work', 'tools/bin', 'tools/signins/own', 'tools/signins/other', 'beside'])
+        mkdirSync(at(name), { recursive: true });
+      const options = confineOptions({
+        root: at('work'),
+        write: [at('tools/signins/own')],
+        read: [],
+        closed: [at('tools/signins')],
+      });
+      const folders = options.filter((o) => o.startsWith('path-beneath:')).map((o) => o.split(':')[2]!);
+      expect(folders.filter((f) => f.startsWith(dir)).sort()).toEqual(
+        ['beside', 'tools/bin', 'tools/signins/own'].map(at),
+      );
+      expect(folders).toContain('/usr');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 // Changing user takes root (CI's check stage runs the tests as root); the kernel must have Landlock.
 describe.skipIf(!isRoot)('a confined session', () => {
   let dir: string;
@@ -138,6 +162,42 @@ describe.skipIf(!isRoot)('a confined session', () => {
       expect(readFileSync(at('work/own/file'), 'utf8')).toBe('work/own');
     },
   );
+
+  it.skipIf(!probeConfine('node'))("opens an agent's own sign-in and no other", async () => {
+    for (const name of ['tools', 'tools/bin', 'tools/signins', 'tools/signins/own', 'tools/signins/other']) {
+      mkdirSync(at(name));
+      writeFileSync(at(`${name}/file`), name);
+      for (const p of [at(name), at(`${name}/file`)]) chownSync(p, lookupUid('node')!, -1);
+    }
+    await start();
+    const as = (write: string[], script: string) =>
+      client.exec({
+        file: '/bin/sh',
+        args: ['-c', `cd ../../tools; ${script}`],
+        cwd: at('work/own'),
+        confine: {
+          root: at('work'),
+          write: [at('work/own'), ...write],
+          read: [],
+          closed: [at('tools/signins')],
+        },
+      });
+    const own = [at('tools/signins/own')];
+    const works = 'echo x > signins/own/new && mv signins/own/new signins/own/file && cat bin/file';
+    expect(await as(own, works)).toMatchObject({ exitCode: 0, stdout: 'tools/bin' });
+    for (const refused of [
+      'cat signins/other/file',
+      'ls signins/other',
+      'ls signins',
+      'echo x > signins/other/file',
+      'mv signins/other/file signins/own/',
+      'mkdir signins/planted',
+      'mv signins elsewhere',
+    ])
+      expect((await as(own, refused)).exitCode, refused).not.toBe(0);
+    expect((await as([], 'cat signins/own/file')).exitCode).not.toBe(0);
+    expect(readFileSync(at('tools/signins/other/file'), 'utf8')).toBe('tools/signins/other');
+  });
 
   it.skipIf(!probeConfine('node'))('confines a terminal as it does a command', async () => {
     await start();

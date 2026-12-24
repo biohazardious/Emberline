@@ -80,9 +80,10 @@ services:
     volumes:
       - ptyd-socket:/run/emberline
       - ${EMBERLINE_WORKSPACES_HOST_DIR:-./workspaces}:/workspaces
-      # Persists OAuth credentials (~/.claude, ~/.gemini, ~/.config, etc.) and shell history.
+      # Persists Git settings, SSH keys, caches and shell history.
       - runner-home:/home/node
-      # Persists dynamically installed & updated AI CLI tools (/opt/ai-tools/bin, /opt/ai-tools/npm).
+      # Persists dynamically installed & updated AI CLI tools (/opt/ai-tools/bin, /opt/ai-tools/npm),
+      # and the agents' logins and conversations (/opt/ai-tools/signins). Deleting it signs them out.
       - runner-tools:/opt/ai-tools
       - runner-logs:/var/log/emberline
       # The Docker engine's client certificate (empty while the engine is off); agents may use it.

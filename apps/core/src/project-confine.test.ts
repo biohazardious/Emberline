@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { PtydServer } from '@emberline/ptyd/server';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pnpmStoreEnv } from './pnpm-store.js';
 import { confineToReading } from './plan-confine.js';
 import { confineForProjects } from './project-confine.js';
@@ -13,7 +13,10 @@ beforeEach(async () => {
   t = await createTestApp();
   cookie = await setupAndLogin(t.app);
 });
-afterEach(() => t.close());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  return t.close();
+});
 
 const api = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) =>
   t.app.inject({ method, url, payload, headers: authHeaders(cookie) });
@@ -91,6 +94,20 @@ describe('a session that only plans', () => {
     });
     // In the project's own folder, whose .git is a folder.
     expect(confineToReading(confine(shop.path)!, shop.path)).toEqual({ root: root(), write: [], read });
+  });
+
+  it("keeps its agent's own sign-in open to write, and the others closed", async () => {
+    vi.stubEnv('EMBERLINE_TOOLS_DIR', path.join(root(), '../tools'));
+    const signIns = path.join(root(), '../tools/signins');
+    for (const agent of ['claude', 'codex']) mkdirSync(path.join(signIns, agent), { recursive: true });
+    const shop = await createProject('Shop');
+    const codex = confineForProjects(t.db, root())(shop.path, 'codex')!;
+    expect(confineToReading(codex, shop.path)).toEqual({
+      root: root(),
+      write: [path.join(signIns, 'codex')],
+      read: [shop.path, worktreesOf(shop.slug), store()],
+      closed: [signIns],
+    });
   });
 });
 

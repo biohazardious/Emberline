@@ -77,6 +77,42 @@ describe('agy wrapper', () => {
     expect(called).toEqual(['agy --effort high']);
   });
 
+  it('runs agy in a home of its own, which leads to everything shared but the other agents', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'agy-own-'));
+    const [home, tools] = [path.join(dir, 'home'), path.join(dir, 'tools')];
+    const own = path.join(tools, 'signins/antigravity');
+    for (const rel of [
+      '.ssh',
+      '.claude',
+      '.codex',
+      '.copilot',
+      '.gemini',
+      '.config/git',
+      '.config/antigravity',
+    ])
+      mkdirSync(path.join(home, rel), { recursive: true });
+    for (const rel of ['.gitconfig', '.claude.json']) writeFileSync(path.join(home, rel), rel);
+    for (const rel of [path.join(own, '.gemini/antigravity-cli'), path.join(tools, 'bin')])
+      mkdirSync(rel, { recursive: true });
+    writeFileSync(path.join(own, '.gemini/antigravity-cli/antigravity-oauth-token'), 'x');
+    writeFileSync(path.join(tools, 'bin/agy'), '#!/bin/sh\necho "$HOME"; ls -A "$HOME" "$HOME/.config"\n');
+    chmodSync(path.join(tools, 'bin/agy'), 0o755);
+    const run = () =>
+      spawnSync('bash', [wrapper, '--model', 'x'], {
+        env: {
+          PATH: process.env.PATH ?? '',
+          HOME: home,
+          EMBERLINE_RUNNER_HOME: home,
+          EMBERLINE_TOOLS_DIR: tools,
+        },
+        encoding: 'utf8',
+      });
+    const seen = `${own}\n${own}:\n.config\n.gemini\n.gitconfig\n.ssh\n\n${own}/.config:\ngit\n`;
+    expect(run()).toMatchObject({ status: 0, stdout: seen });
+    expect(run()).toMatchObject({ status: 0, stdout: seen });
+    expect(readFileSync(path.join(own, '.gitconfig'), 'utf8')).toBe('.gitconfig');
+  });
+
   it('hands agy update and agy --version on without a sign-in', () => {
     expect(runWrapper({}, ['update']).called).toEqual(['agy update']);
     expect(runWrapper({}, ['--version']).res.stdout).toContain('1.6.2');

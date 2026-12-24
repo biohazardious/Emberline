@@ -1,6 +1,7 @@
 /** Factory settings, provider keys and auth detection, persona to agent/model/MCP routing. */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { homeOf } from '../sign-ins.js';
 import {
   AgentId,
   AgentModelId,
@@ -218,12 +219,16 @@ export function hasClaudeTokens(home: string): boolean {
   const oauth = readJson(path.join(home, '.claude', '.credentials.json'))?.claudeAiOauth as
     { accessToken?: unknown; refreshToken?: unknown } | null | undefined;
   if (oauth && (filled(oauth.accessToken) || filled(oauth.refreshToken))) return true;
-  return filled(readJson(path.join(home, '.claude.json'))?.primaryApiKey);
+  // With a settings folder of its own (sign-ins.ts), Claude Code keeps that file in it.
+  return [path.join(home, '.claude.json'), path.join(home, '.claude', '.claude.json')].some((file) =>
+    filled(readJson(file)?.primaryApiKey),
+  );
 }
 
 /** Copilot CLI creates ~/.copilot on its first start, signed in or not. A login is a user recorded in
- * its config (the token itself sits in the credential store or that config), or a gh CLI token. */
-export function hasCopilotLogin(home: string): boolean {
+ * its config (the token itself sits in the credential store or that config), or a gh CLI token, which
+ * stays in the runner's home. */
+export function hasCopilotLogin(home: string, runnerHome = home): boolean {
   try {
     const raw = readFileSync(path.join(home, '.copilot', 'config.json'), 'utf8');
     // The file starts with `//` comment lines.
@@ -244,12 +249,12 @@ export function hasCopilotLogin(home: string): boolean {
         config.logged_in_users,
         config.last_logged_in_user,
         config.copilot_tokens,
-      ].some(nonEmpty) || hasGhToken(home)
+      ].some(nonEmpty) || hasGhToken(runnerHome)
     );
   } catch {
     // no config, or not readable
   }
-  return hasGhToken(home);
+  return hasGhToken(runnerHome);
 }
 
 function hasGhToken(home: string): boolean {
@@ -272,10 +277,10 @@ function detectRunnerProviderAuth(params: {
 }) {
   // The runner's home, mounted read-only into core at the same path.
   const home = process.env.EMBERLINE_RUNNER_HOME ?? '/home/node';
-  const claudeOAuth = hasClaudeTokens(home);
-  const antigravityOAuth = hasNonEmptyAntigravitySecrets(home);
-  const codexOAuth = hasCodexLogin(home);
-  const copilotOAuth = hasCopilotLogin(home);
+  const claudeOAuth = hasClaudeTokens(homeOf('claude', home));
+  const antigravityOAuth = hasNonEmptyAntigravitySecrets(homeOf('antigravity', home));
+  const codexOAuth = hasCodexLogin(homeOf('codex', home));
+  const copilotOAuth = hasCopilotLogin(homeOf('copilot', home), home);
 
   return {
     claude: claudeOAuth

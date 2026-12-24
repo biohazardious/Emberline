@@ -5,8 +5,8 @@
  * puts it on right before the command starts.
  *
  * Landlock only knows what is allowed. So everything beside the workspaces folder is (the usual file
- * permissions still decide there), and in it only the folders of the session's own project, plus
- * those it may read. A session is also kept from the memory, environment and open files of processes
+ * permissions still decide there) except the folders named as closed, the agents' sign-ins, and in it
+ * only the folders of the session's own project, plus those it may read. A session is also kept from the memory, environment and open files of processes
  * outside its sandbox.
  *
  * What it does not cover (SECURITY.md, "Kept inside the project"): the mode, dates and size of a
@@ -41,13 +41,28 @@ function foldersBeside(root: string): string[] {
   return beside;
 }
 
+/**
+ * `folder` without what is closed in it. A right on a folder covers all below it, so one with a closed
+ * folder somewhere inside is allowed by its other folders instead. Nothing new can then be made at its
+ * own top, and a file that lies there can't be opened.
+ */
+function without(closed: readonly string[], folder: string): string[] {
+  if (closed.includes(folder)) return [];
+  if (!closed.some((c) => c.startsWith(`${folder}/`))) return [folder];
+  return readdirSync(folder, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .flatMap((entry) => without(closed, path.join(folder, entry.name)));
+}
+
 /** setpriv's options that keep what it starts inside `confine`. */
-export function confineOptions({ root, write, read }: Confine): string[] {
+export function confineOptions({ root, write, read, closed = [] }: Confine): string[] {
   return [
     '--no-new-privs',
     '--landlock-access',
     'fs',
-    ...foldersBeside(root).flatMap((folder) => rule(ALL, folder)),
+    ...foldersBeside(root)
+      .flatMap((folder) => without(closed, folder))
+      .flatMap((folder) => rule(ALL, folder)),
     ...write.flatMap((folder) => rule(ALL, folder)),
     ...read.flatMap((folder) => rule(READ, folder)),
   ];

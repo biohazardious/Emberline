@@ -203,8 +203,9 @@ describe('buildLaunchSpec', () => {
     expect(mcpConfig.mcpServers.context7).toEqual({
       type: 'stdio',
       command: 'npx',
-      args: ['-y', '@upstash/context7-mcp'],
+      args: ['${EMBERLINE_MCP_1}', '${EMBERLINE_MCP_2}'],
     });
+    expect(spec.env).toMatchObject({ EMBERLINE_MCP_1: '-y', EMBERLINE_MCP_2: '@upstash/context7-mcp' });
     const sysIdx = spec.args.indexOf('--append-system-prompt');
     expect(sysIdx).toBeGreaterThan(-1);
     expect(spec.args[sysIdx + 1]).toContain('## ACTIVE SKILL: Modern UI Craft');

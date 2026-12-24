@@ -17,7 +17,8 @@ import { type FileHandle, open, realpath } from 'node:fs/promises';
 import { StringDecoder } from 'node:string_decoder';
 import { DOCKER_PROMPT_PARAGRAPH } from '../docker/engine.js';
 import { WRITING_INSTRUCTIONS } from '../i18n.js';
-import { isAcceptableTranscriptPath, MAX_TRANSCRIPT_BYTES } from './transcript-usage.js';
+import { sessionLog } from '../sign-ins.js';
+import { MAX_TRANSCRIPT_BYTES } from './transcript-usage.js';
 
 /** A prompt as the person wrote it: without the role and the instructions Emberline adds for the agent. */
 function asWritten(prompt: string): string {
@@ -60,13 +61,14 @@ export class SessionLogs {
 
   constructor(private readonly root: string) {}
 
-  async read(filePath: string, format: TimelineFormat, options: LogOptions): Promise<LogRead> {
-    if (!isAcceptableTranscriptPath(filePath, this.root)) return { problem: 'failed' };
+  async read(logged: string, format: TimelineFormat, options: LogOptions): Promise<LogRead> {
+    const log = sessionLog(logged, this.root);
+    if (!log) return { problem: 'failed' };
     let real: string;
     try {
       // The real path must stay inside the root too (a symlink planted by an agent).
-      real = await realpath(filePath);
-      if (!real.startsWith(`${await realpath(this.root)}/`)) return { problem: 'failed' };
+      real = await realpath(log.file);
+      if (!real.startsWith(`${await realpath(log.root)}/`)) return { problem: 'failed' };
     } catch (error) {
       return { problem: (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'failed' };
     }

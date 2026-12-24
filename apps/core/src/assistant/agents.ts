@@ -7,6 +7,7 @@ import type { AgentId } from '@emberline/protocol';
 import { z } from 'zod';
 import { execCommand, lastWords, withInput } from '../command-exec.js';
 import { inJson, jsonIn } from '../endpoints/local-only.js';
+import { signInFor } from '../sign-ins.js';
 
 /** Codex's tools. Its newest models reach all of them through the code mode host. */
 const CODEX_OFF = [
@@ -211,6 +212,7 @@ export async function askInWords(
       ),
       cwd: question.cwd,
       timeoutMs: question.timeoutMs,
+      signIn: signInFor(agent),
     });
   } catch (error) {
     return { ok: false, reason: (error as Error).message };

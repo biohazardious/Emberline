@@ -1,5 +1,5 @@
 import { closeSync, fstatSync, openSync, readSync, realpathSync } from 'node:fs';
-import path from 'node:path';
+import { sessionLog } from '../sign-ins.js';
 
 /** Agent transcripts live here (the runner's home, mounted read-only into core at the same path). */
 export const TRANSCRIPTS_ROOT = '/home/node/.claude/projects';
@@ -14,15 +14,9 @@ export interface TranscriptUsage {
   tokensPerSecond?: number;
 }
 
-/**
- * S9: `transcript_path` arrives in hook payloads written by the agent, so it is only accepted when it
- * names a `.jsonl` file under the transcripts root (no `/dev/zero`, no files elsewhere).
- */
-export function isAcceptableTranscriptPath(candidate: string, root = TRANSCRIPTS_ROOT): boolean {
-  if (!path.isAbsolute(candidate) || !candidate.endsWith('.jsonl')) return false;
-  const normalized = path.normalize(candidate);
-  return normalized === candidate && normalized.startsWith(`${root}/`);
-}
+/** Whether core keeps the `transcript_path` of a hook payload (see {@link sessionLog}). */
+export const isAcceptableTranscriptPath = (candidate: string, root = TRANSCRIPTS_ROOT): boolean =>
+  sessionLog(candidate, root) !== null;
 
 interface CacheEntry {
   ino: number;
@@ -94,13 +88,14 @@ function addLine(entry: CacheEntry, line: string): void {
  * Token totals of a transcript. B15: results are cached per file and only the bytes appended since
  * the last call are read, so listing runs no longer re-reads every transcript from the start.
  */
-export function readTranscriptUsage(filePath: string, root = TRANSCRIPTS_ROOT): TranscriptUsage | null {
-  if (!isAcceptableTranscriptPath(filePath, root)) return null;
+export function readTranscriptUsage(logged: string, projects = TRANSCRIPTS_ROOT): TranscriptUsage | null {
+  const log = sessionLog(logged, projects);
+  if (!log) return null;
   let fd: number | undefined;
   try {
     // The real path must stay inside the root too (a symlink planted by an agent).
-    const real = realpathSync(filePath);
-    if (!real.startsWith(`${realpathSync(root)}/`)) return null;
+    const real = realpathSync(log.file);
+    if (!real.startsWith(`${realpathSync(log.root)}/`)) return null;
     fd = openSync(real, 'r');
     const stat = fstatSync(fd);
     if (!stat.isFile() || stat.size > MAX_TRANSCRIPT_BYTES) return null;
@@ -142,12 +137,13 @@ const FINAL_TEXT_TAIL_BYTES = 4 * 1024 * 1024;
  * The text of the agent's last assistant message, read from the end of its transcript. Hook payloads
  * only carry a truncated copy in older runs, so this is how the full final answer is recovered.
  */
-export function readLastAssistantText(filePath: string, root = TRANSCRIPTS_ROOT): string | null {
-  if (!isAcceptableTranscriptPath(filePath, root)) return null;
+export function readLastAssistantText(logged: string, projects = TRANSCRIPTS_ROOT): string | null {
+  const log = sessionLog(logged, projects);
+  if (!log) return null;
   let fd: number | undefined;
   try {
-    const real = realpathSync(filePath);
-    if (!real.startsWith(`${realpathSync(root)}/`)) return null;
+    const real = realpathSync(log.file);
+    if (!real.startsWith(`${realpathSync(log.root)}/`)) return null;
     fd = openSync(real, 'r');
     const stat = fstatSync(fd);
     if (!stat.isFile()) return null;

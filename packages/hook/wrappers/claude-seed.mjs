@@ -14,7 +14,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 
 const home = process.env.HOME || homedir();
-// A run on a model server of the user's own keeps its settings apart (CLAUDE_CONFIG_DIR).
+// The folder of Claude's own sign-in, or the one for runs on a model server of the user's own.
 const configDir = process.env.CLAUDE_CONFIG_DIR?.trim();
 const file = configDir ? path.join(configDir, '.claude.json') : path.join(home, '.claude.json');
 
@@ -38,7 +38,7 @@ const ensure = (key, value) => {
 
 const apiKey = (process.env.ANTHROPIC_API_KEY ?? '').trim();
 const signedIn =
-  existsSync(path.join(home, '.claude', '.credentials.json')) ||
+  existsSync(path.join(configDir || path.join(home, '.claude'), '.credentials.json')) ||
   Boolean(process.env.ANTHROPIC_AUTH_TOKEN?.trim()) ||
   Boolean(config.oauthAccount) ||
   apiKey !== '';

@@ -75,6 +75,36 @@ function localEnv({ model, baseUrl, contextTokens }: LocalEndpoint): Record<stri
   };
 }
 
+/**
+ * The servers with what the user entered for them taken out, and the variables that hold it. Every
+ * agent can read the command line that names the servers, and none another's environment; Claude Code
+ * fills `${NAME}` in. A text that names variables itself is left for Claude Code to fill in.
+ */
+function withoutValues(servers: Record<string, ClaudeMcpServerSpec>): {
+  servers: Record<string, ClaudeMcpServerSpec>;
+  env: Record<string, string>;
+} {
+  const env: Record<string, string> = {};
+  const hidden = (value: string): string => {
+    if (value === '' || value.includes('${')) return value;
+    const name = `EMBERLINE_MCP_${Object.keys(env).length + 1}`;
+    env[name] = value;
+    return `\${${name}}`;
+  };
+  const without = Object.entries(servers).map(([id, server]): [string, ClaudeMcpServerSpec] => [
+    id,
+    {
+      ...server,
+      ...(server.args ? { args: server.args.map(hidden) } : {}),
+      ...(server.url ? { url: hidden(server.url) } : {}),
+      ...(server.env
+        ? { env: Object.fromEntries(Object.entries(server.env).map(([k, v]) => [k, hidden(v)])) }
+        : {}),
+    },
+  ]);
+  return { servers: Object.fromEntries(without), env };
+}
+
 /** Claude's model families, as Claude Code's aliases name them. */
 const CLAUDE_FAMILIES = ['fable', 'opus', 'sonnet', 'haiku'] as const;
 
@@ -135,10 +165,11 @@ export function buildLaunchSpec(options: ClaudeLaunchOptions): LaunchSpec {
     JSON.stringify(local ? { ...settings, env: localEnv(local.endpoint) } : settings),
     '--no-chrome',
   ];
+  const custom = withoutValues(options.customMcpServers ?? {});
   // `emberline` is added last so a registry server can never shadow it.
   const mergedServers: Record<string, ClaudeMcpServerSpec> = {
     ...(options.playwrightMcp ? buildPlaywrightMcpConfig().mcpServers : {}),
-    ...options.customMcpServers,
+    ...custom.servers,
     ...buildEmberlineMcpConfig().mcpServers,
   };
   args.push('--mcp-config', JSON.stringify({ mcpServers: mergedServers }));
@@ -178,6 +209,7 @@ export function buildLaunchSpec(options: ClaudeLaunchOptions): LaunchSpec {
     file: options.claudeCommand ?? 'claude',
     args,
     env: {
+      ...custom.env,
       EMBERLINE_RUN_ID: options.runId,
       EMBERLINE_HOOK_TOKEN: options.hookToken,
       EMBERLINE_CORE_URL: options.coreUrl,

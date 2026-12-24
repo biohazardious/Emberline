@@ -130,7 +130,7 @@ export function buildOpenCodeLaunchSpec(ctx: ProviderLaunchContext): LaunchSpec 
   const model = `--model "$EMBERLINE_LOCAL_MODEL" --session ${session}`;
   const access = ctx.permissionMode === 'plan' ? 'read' : 'edit';
   const browserTools = access === 'edit' && ctx.browserTools;
-  const log = `$HOME/.claude/projects/emberline-opencode/${ctx.runId}.jsonl`;
+  const log = `\${EMBERLINE_LOCAL_HOME:-$HOME}/.claude/projects/emberline-opencode/${ctx.runId}.jsonl`;
   return buildWrappedCliLaunchSpec({
     agent: OPENCODE_ADAPTER_ID,
     runId: ctx.runId,

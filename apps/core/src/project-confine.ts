@@ -3,6 +3,7 @@
  * project's agents, shells, setup, builds, checks and previews all start in its folder or in one of
  * its worktrees. Such a process may change its project's folder and worktrees, and read the projects
  * of its group that its agents are told about. Nothing else in the workspaces folder but pnpm's store.
+ * Outside it, the agents' sign-ins are closed but for the one the process was started with.
  */
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
@@ -12,15 +13,16 @@ import type { Db } from './db/index.js';
 import { projects } from './db/schema.js';
 import { pnpmStore } from './pnpm-store.js';
 import { readableProjects } from './project-groups/context.js';
+import { signInAccess, type SignInAccess } from './sign-ins.js';
 
 const within = (dir: string, folder: string) => dir === folder || dir.startsWith(`${folder}/`);
 
-export function confineForProjects(db: Db, workspacesDir: string): (cwd: string) => Confine | undefined {
+export function confineForProjects(
+  db: Db,
+  workspacesDir: string,
+): (cwd: string, signIn?: SignInAccess) => Confine | undefined {
   const root = path.resolve(workspacesDir);
-  return (cwd) => {
-    const dir = path.resolve(cwd);
-    // In no project: a terminal for all workspaces, a sign-in, an install, core's own probes.
-    if (dir === root || !within(dir, root)) return undefined;
+  const inProject = (dir: string): Confine => {
     const own = db
       .select({ id: projects.id, path: projects.path, slug: projects.slug })
       .from(projects)
@@ -48,5 +50,17 @@ export function confineForProjects(db: Db, workspacesDir: string): (cwd: string)
       write: [own.folders[0]!, ...made].filter((f) => existsSync(f)),
       read: read.map((p) => path.resolve(p.path)).filter((f) => existsSync(f)),
     };
+  };
+  return (cwd, signIn) => {
+    const dir = path.resolve(cwd);
+    const { closed, open } = signInAccess(signIn);
+    if (dir === root || !within(dir, root)) {
+      // In no project: a terminal for all workspaces, a sign-in, an install, core's own probes. An
+      // agent that answers there (a reviewer in a folder of its own) still gets no other's sign-in.
+      if (!signIn || !closed || !existsSync(root)) return undefined;
+      return { root, write: [root, ...open], read: [], closed: [closed] };
+    }
+    const confine = inProject(dir);
+    return closed ? { ...confine, write: [...confine.write, ...open], closed: [closed] } : confine;
   };
 }

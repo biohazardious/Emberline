@@ -182,6 +182,7 @@ import {
 import { FileOperations } from '../factory/file-operations.js';
 import { importStatus, inspectImportFolder, resolveWorkspaceFolder } from '../factory/project-import.js';
 import { opsBridgeOf } from '../ptyd-bridge.js';
+import { homeOf } from '../sign-ins.js';
 import { decodeMaterials, writeMaterials } from '../factory/materials.js';
 import { isWizardCreate, planNewProject, plannedTickets } from '../factory/project-plan.js';
 import { DemoTokens, demoBasePath, UI_DEMO_TOKEN_TTL_MS } from '../demo-token.js';
@@ -1440,6 +1441,7 @@ export function registerProjectRoutes(
       file: RUNNER_BIN.bash,
       args: ['-c', shellScript],
       cwd: config.workspacesDir,
+      signIn: 'all',
       meta: {
         kind: 'shell',
         title: `Sign in to ${entry.shortLabel}`,
@@ -1469,7 +1471,7 @@ export function registerProjectRoutes(
       ptyd.status === 'connected' &&
       ptyd.available &&
       getFactorySettings(db).enabledProviders.includes('antigravity') &&
-      hasNonEmptyAntigravitySecrets(RUNNER_HOME)
+      hasNonEmptyAntigravitySecrets(homeOf('antigravity', RUNNER_HOME))
         ? ptyd.get()
         : null,
     runnerHome: RUNNER_HOME,

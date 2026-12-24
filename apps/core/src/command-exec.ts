@@ -4,6 +4,7 @@ import { PtydClientError } from '@emberline/ptyd/client';
 import { HttpError, unavailable } from './errors.js';
 import { redactCapabilityUrls, withoutUrlCredentials } from './git-gateway/redact-text.js';
 import { isOutdatedRunner, type PtydBridge } from './ptyd-bridge.js';
+import type { SignIn } from './sign-ins.js';
 
 /**
  * Where a command runs: `ops`, the ops container (core's own commands: git, the merge's file steps,
@@ -42,6 +43,8 @@ export interface ExecRequest {
    * browser daemon is `browser`'s. ptyd refuses it in ops mode and for a user it was not given.
    */
   runAs?: 'browser';
+  /** An agent's command (runner only): whose sign-in it finds and may open. Without it, none. */
+  signIn?: SignIn;
 }
 
 /**
@@ -262,6 +265,7 @@ export function ptydCommandExecutor({ runner, ops }: CommandBridges): CommandExe
       ...(request.inheritEnv === false ? { inheritEnv: false } : {}),
       ...(request.execId ? { execId: request.execId } : {}),
       ...(request.runAs ? { runAs: request.runAs } : {}),
+      ...(request.signIn ? { signIn: request.signIn } : {}),
     });
     // ptyd enforces the timeout; this only guards against a reply that never comes. It is a timeout
     // like the client's own (isRunnerTimeout), whichever of the two fires first.

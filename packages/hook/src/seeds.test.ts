@@ -41,6 +41,18 @@ describe('claude-seed', () => {
     expect(json(path.join(home, '.claude.json')).hasCompletedOnboarding).toBe(true);
   });
 
+  it("finds the sign-in in Claude's own folder", () => {
+    const home = mkdtempSync(path.join(tmpdir(), 'seed-'));
+    const own = path.join(home, 'own');
+    mkdirSync(own);
+    writeFileSync(path.join(own, '.credentials.json'), '{}');
+    run('claude-seed.mjs', home, { CLAUDE_CONFIG_DIR: own });
+    expect(json(path.join(own, '.claude.json')).hasCompletedOnboarding).toBe(true);
+    expect(existsSync(path.join(home, '.claude.json'))).toBe(false);
+    run('emberline-cli-seed.mjs', home, { COPILOT_HOME: own }, ['copilot']);
+    expect(json(path.join(own, 'config.json')).trustedFolders).toEqual(['/workspaces']);
+  });
+
   it('approves the API key Emberline injects (by its last 20 characters)', () => {
     const home = mkdtempSync(path.join(tmpdir(), 'seed-'));
     const key = 'sk-ant-api03-0123456789abcdefghijKLMNOPQRSTUVWXYZ';

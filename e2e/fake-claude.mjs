@@ -75,7 +75,8 @@ const complete = (summary, blockers = []) =>
   post(`/api/internal/runs/${runId}/complete`, { summary, handoff: 'see the commit', blockers });
 
 const sessionId = `fake-${runId}`;
-const logDir = path.join(homedir(), '.claude', 'projects', process.cwd().replace(/[^a-zA-Z0-9]/g, '-'));
+const claudeDir = process.env.CLAUDE_CONFIG_DIR || path.join(homedir(), '.claude');
+const logDir = path.join(claudeDir, 'projects', process.cwd().replace(/[^a-zA-Z0-9]/g, '-'));
 const sessionLog = path.join(logDir, `${sessionId}.jsonl`);
 let entries = 0;
 /** One line of the session log, in the shape Claude Code writes. */

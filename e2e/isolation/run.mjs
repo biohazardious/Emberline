@@ -239,6 +239,23 @@ await test('SR-23 a session opens its own project and those of its group it may 
   for (const { id } of [grouped, stranger]) await api('DELETE', `/api/projects/${id}`);
 });
 
+await test('SR-24 project commands open no agent sign-in, and a terminal of the person all of them', async () => {
+  const script = 'bash /e2e/isolation/sign-ins.sh';
+  const agents = ['claude', 'codex', 'copilot', 'antigravity', 'local'];
+  const all = (said) => Object.fromEntries(agents.map((agent) => [agent, said]));
+  assert.deepEqual(await agentShell(script, project.id), all('allowed'));
+  const pkg = { name: 'e2e-isolation', private: true, scripts: { build: script } };
+  const write = await api('PUT', `/api/projects/${project.id}/files/content`, {
+    path: 'package.json',
+    content: JSON.stringify(pkg, null, 2),
+  });
+  assert.equal(write.status, 200, write.text);
+  const build = await api('POST', `/api/projects/${project.id}/build-demo`, { targetId: 'main' });
+  assert.equal(build.status, 200, build.text);
+  const said = [...build.json.output.matchAll(/E2E:(\w+)=(\w+)/g)].map(([, agent, how]) => [agent, how]);
+  assert.deepEqual(Object.fromEntries(said), all('refused'), build.json.output);
+});
+
 await holder.close();
 const id = imported.json.project.id;
 await test('the held import still completes through the gateway from ops', async () => {

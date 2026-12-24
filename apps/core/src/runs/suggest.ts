@@ -82,6 +82,7 @@ export async function runSuggestion(params: {
     ...withInput({ file: params.command, args }, params.prompt),
     cwd: params.cwd,
     timeoutMs: SUGGEST_TIMEOUT_MS,
+    signIn: 'claude',
   });
   if (result.timedOut)
     throw new HttpError(

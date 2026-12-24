@@ -1,7 +1,7 @@
 /**
  * The usage and limits panel's data (Claude's plan, its 5-hour and 7-day limits, Codex's limits, and
- * the token counts of the transcripts of Claude, Antigravity, Codex and models on the user's servers), read by core from the runner's home: the runner-home
- * volume, mounted read-only at {@link RUNNER_HOME}.
+ * the token counts of the transcripts of Claude, Antigravity, Codex and models on the user's servers), read by core from each
+ * agent's own folder (sign-ins.ts) or, without one, from the runner's home: volumes mounted read-only.
  *
  * Everything there is the agents' to write, so it is read as untrusted input: a file is opened only
  * through a descriptor that names exactly the expected path below the real home (no link anywhere
@@ -23,6 +23,7 @@ import {
   type ProviderTokenTelemetry,
 } from '@emberline/protocol';
 import { type OpenedFile, openVerifiedFile } from '../outputs/safe-fs.js';
+import { homeOf } from '../sign-ins.js';
 
 /** What the Claude part of the panel shows: {@link ClaudeUsageTelemetry} without the other providers. */
 export type ClaudeUsage = Omit<ClaudeUsageTelemetry, 'providerTokens'>;
@@ -632,7 +633,7 @@ export const realHomeOf = (homeDir: string): Promise<string | null> => realpath(
  * read (no runner-home mount); a missing, refused or malformed file gives null fields.
  */
 export async function readClaudeUsage(homeDir: string, now = Date.now()): Promise<ClaudeUsage | null> {
-  const realHome = await realHomeOf(homeDir);
+  const realHome = await realHomeOf(homeOf('claude', homeDir));
   if (!realHome) return null;
 
   const [creds, limits, tokens] = await Promise.all([
@@ -676,7 +677,6 @@ let pending: { homeDir: string; promise: Promise<ClaudeUsageTelemetry> } | null 
 
 async function readTelemetry(homeDir: string, timeZone?: string): Promise<ClaudeUsageTelemetry> {
   const now = Date.now();
-  const realHome = await realHomeOf(homeDir);
   const claude = await readClaudeUsage(homeDir, now);
   const base: ClaudeUsage = claude ?? {
     available: false,
@@ -692,16 +692,19 @@ async function readTelemetry(homeDir: string, timeZone?: string): Promise<Claude
     weeklyTokens: emptyBucket(),
     updatedAt: new Date(now).toISOString(),
   };
-  if (!realHome) return base;
-  const codex = await codexUsage(realHome, now, timeZone);
+  const [claudeHome, antigravityHome, codexHome, localHome] = await Promise.all(
+    (['claude', 'antigravity', 'codex', 'local'] as const).map((of) => realHomeOf(homeOf(of, homeDir))),
+  );
+  if (!claudeHome || !antigravityHome || !codexHome || !localHome) return base;
+  const codex = await codexUsage(codexHome, now, timeZone);
   return {
     ...base,
     providerTokens: {
       // Claude's transcripts were just read, so this comes from what that scan kept.
-      claude: await claudeTokens(realHome, now, timeZone),
-      antigravity: await antigravityTokens(realHome, now, timeZone),
+      claude: await claudeTokens(claudeHome, now, timeZone),
+      antigravity: await antigravityTokens(antigravityHome, now, timeZone),
       codex: codex.tokens,
-      [LOCAL_MODELS_USAGE]: await localTokens(realHome, now, timeZone),
+      [LOCAL_MODELS_USAGE]: await localTokens(localHome, now, timeZone),
     },
     codexLimits: codex.limits,
   };
