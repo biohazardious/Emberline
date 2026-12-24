@@ -35,5 +35,8 @@ export function terminalTitle(title: string): string {
   if (action === 'Update') return t('Update {name}', { name });
   if (action === 'Install') return t('Install {name}', { name });
   if (action) return t('Sign in to {name}', { name });
+  // A shell outside a project is in the folder that holds them all.
+  if (title === 'Shell · workspaces') return t('Shell');
+  if (title.startsWith('Shell · ')) return t('Shell · {project}', { project: title.slice(8) });
   return title;
 }

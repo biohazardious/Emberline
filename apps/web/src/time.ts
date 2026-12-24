@@ -58,10 +58,13 @@ export const resetText = (target: string, now: number): string =>
     ? t('resets in {countdown}', { countdown: formatCountdown(target, now) })
     : t('has reset');
 
-/** The same where there is little room: days off, the hours say nothing. */
+/** The same where there is little room: only the largest unit, but hours and minutes under ten hours. */
 export function shortResetText(target: string, now: number): string {
-  const days = Math.floor((Date.parse(target) - now) / 86_400_000);
-  return days >= 2 ? t('resets in {days}d', { days }) : resetText(target, now);
+  const minutes = Math.floor((Date.parse(target) - now) / 60_000);
+  const days = Math.floor(minutes / 1_440);
+  if (days >= 2) return t('resets in {days}d', { days });
+  if (minutes >= 600) return t('resets in {hours}h', { hours: Math.floor(minutes / 60) });
+  return minutes >= 1 && minutes < 60 ? t('resets in {minutes}m', { minutes }) : resetText(target, now);
 }
 
 export function formatCountdown(target: string, now: number): string {

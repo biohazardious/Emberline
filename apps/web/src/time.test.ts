@@ -15,6 +15,8 @@ describe('resetText', () => {
 
   it('leaves out the hours when it is days off and there is little room', () => {
     expect(shortResetText('2026-12-28T13:00:00Z', now)).toBe('resets in 6d');
-    expect(shortResetText('2026-12-23T14:00:00Z', now)).toBe('resets in 1d 2h');
+    expect(shortResetText('2026-12-23T14:00:00Z', now)).toBe('resets in 26h');
+    expect(shortResetText('2026-12-22T12:19:32Z', now)).toBe('resets in 19m');
+    expect(shortResetText('2026-12-22T12:00:40Z', now)).toBe('resets in 40s');
   });
 });

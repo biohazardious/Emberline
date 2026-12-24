@@ -21,16 +21,22 @@ export function TerminalPage({ id }: { id: string }) {
   const [ending, setEnding] = useState(false);
   const [error, setError] = useState<string>();
   const info = terminals.data?.find((t) => t.id === id);
+  // Kept for one that leaves the list: ended here a moment ago, or in another window.
+  const [last, setLast] = useState<TerminalInfo>();
+  if (info && last !== info) setLast(info);
+  const gone = !info && last?.id === id ? last : undefined;
   // One just opened is not in a list from before it.
   const { refresh } = terminals;
   const missing = terminals.data !== undefined && !info;
+  const ended = info?.status === 'exited' || (gone !== undefined && !ending);
+  const shown = info ?? gone;
   useEffect(() => {
     if (missing) void refresh();
   }, [missing, id, refresh]);
   if (info?.runId) return <Redirect to={runPath(info.runId, 'terminal')} replace />;
   // Not before it is known whose it is: opening an agent's here would give it this window's size.
   const known = terminals.data !== undefined || terminals.error !== undefined;
-  const back = pageBefore(info);
+  const back = pageBefore(shown);
 
   /** Asks first while something runs in it; an idle shell just goes. */
   const end = async (sure: boolean) => {
@@ -54,7 +60,7 @@ export function TerminalPage({ id }: { id: string }) {
   return (
     <div className="terminal-page">
       <PageHeader
-        title={info ? terminalTitle(info.title) : t('Terminal')}
+        title={shown ? terminalTitle(shown.title) : t('Terminal')}
         back={
           <Link id="terminal-back" href={back} className="btn btn-sm btn-ghost">
             <ArrowLeft className="icon" aria-hidden /> {t('Back')}
@@ -74,6 +80,11 @@ export function TerminalPage({ id }: { id: string }) {
           )
         }
       />
+      {ended && (
+        <p className="terminal-ended" role="status">
+          {t('This terminal has ended.')}
+        </p>
+      )}
       {error && (
         <div className="banner banner-error" role="alert">
           {error}

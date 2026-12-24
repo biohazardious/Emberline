@@ -629,3 +629,10 @@
     order: 2;
   }
 }
+
+/* As in Code's files: the project, the views and this share one row. */
+@media (min-width: 821px) and (max-width: 1700px) {
+  .page-frame-slot .live-browser-target-select {
+    max-width: 170px;
+  }
+}

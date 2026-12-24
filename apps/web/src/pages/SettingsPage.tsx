@@ -1,6 +1,6 @@
 import type { Project } from '@emberline/protocol';
 import { ArrowLeft } from 'lucide-react';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
 import { useSearchParams } from 'wouter';
 import { SectionState } from '../components/SectionState';
 import { AgentsSection } from '../components/settings/AgentsSection';
@@ -93,6 +93,14 @@ export function SettingsPage({
   // On a phone the list of sections and an open section take turns.
   const sectionPage = useMediaQuery(SETTINGS_NARROW) && tab !== null;
   const pageRef = useScrollTurns(sectionPage);
+  // Beside the list another section starts at its top; the setting an address names comes into view after.
+  const shown = useRef(active);
+  useLayoutEffect(() => {
+    if (shown.current === active) return;
+    shown.current = active;
+    const scroller = pageRef.current?.closest('.content');
+    if (scroller && !sectionPage && tab !== null) scroller.scrollTop = 0;
+  }, [active, sectionPage, tab, pageRef]);
 
   const formSection = FORM_SECTIONS[active];
   return (

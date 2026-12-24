@@ -32,6 +32,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 ### Fixed
 
 - The bar with the page's title stays in place on **Settings** and **Project settings** too, and on a phone on the pages without a project's tabs.
+- A page and a Settings section open at their top, not where the one before was scrolled to. The browser's Back returns to where you were.
+- A terminal's title is no longer cut on a phone, and the page says when the terminal was ended in another window.
 - In Turkish, a task's title is no longer changed in the lists on **Code**.
 - An update, an install or a sign-in in a terminal no longer marks **Code** of the last project as open.
 - **Home** and other long pages no longer scroll past their end, with a second scroll bar.
