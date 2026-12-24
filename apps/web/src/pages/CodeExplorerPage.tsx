@@ -14,6 +14,7 @@ import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } fr
 import { api, errorMessage } from '../api';
 import { CodeExplorerStage } from '../components/codeExplorer/CodeExplorerStage';
 import { ColumnResizer } from '../components/ui/ColumnResizer';
+import { isDirty, keepCodeDrafts, readCodeDrafts } from '../codeDrafts';
 import { foldersOf, rankFiles, readCodeMemory, writeCodeMemory } from '../codeMemory';
 import { useNewTask } from '../newTask';
 import { CodeExplorerToolbar } from '../components/codeExplorer/CodeExplorerToolbar';
@@ -85,7 +86,8 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
   // Folders start closed; the ones that were open the last time are open again.
   const [memory] = useState(() => readCodeMemory(projectId));
   const [openDirs, setOpenDirs] = useState<Set<string>>(() => new Set(memory.folders));
-  const [tabs, setTabs] = useState<OpenTab[]>([]);
+  // What was edited and not saved is there again; the other files are added when the list has loaded.
+  const [tabs, setTabs] = useState<OpenTab[]>(() => readCodeDrafts(projectId, targetId));
   const [activePath, setActivePath] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -176,7 +178,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
   }, [fileOpen, fileParam, activePath, openFile]);
 
   useEffect(() => {
-    if (tabs.length > 0 || activePath || fileOpen) return;
+    if (activePath || fileOpen) return;
     const files = (fileList.data?.entries ?? []).filter((f: WorkspaceFileEntry) => f.kind === 'file');
     if (files.length === 0) return;
     if (!restored.current && targetId === 'main') {
@@ -185,11 +187,16 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
       const last = there.find((path) => path === memory.active) ?? there.at(-1);
       if (last) {
         // The others load when they are opened.
-        setTabs(there.map(unloadedTab));
-        void openFile(last, true);
+        setTabs([
+          ...there.map((path) => tabs.find((tab) => tab.path === path) ?? unloadedTab(path)),
+          ...tabs.filter((tab) => !there.includes(tab.path)),
+        ]);
+        void openFile(last);
         return;
       }
     }
+    const draft = tabs.at(-1);
+    if (draft) return setActivePath(draft.path);
     const preferred =
       files.find((f) => f.path === 'PROJECT.md') ??
       files.find((f) => f.path === 'README.md') ??
@@ -197,7 +204,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
       files.find((f) => f.path === 'index.html') ??
       files[0];
     if (preferred) void openFile(preferred.path);
-  }, [fileList.data, tabs.length, activePath, openFile, fileOpen, targetId, memory]);
+  }, [fileList.data, tabs, activePath, openFile, fileOpen, targetId, memory]);
 
   // The folders around the open file open with it, so the list shows where it is.
   useEffect(() => {
@@ -206,7 +213,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
   // Only main is remembered: an agent's copy of the files goes with its run.
   const openPaths = tabs.map((tab) => tab.path).join('\n');
   useEffect(() => {
-    if (targetId !== 'main' || (!openPaths && !restored.current)) return;
+    if (targetId !== 'main' || (!activePath && !restored.current)) return;
     writeCodeMemory(projectId, {
       tabs: openPaths ? openPaths.split('\n') : [],
       active: activePath,
@@ -231,17 +238,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
   }, []);
 
   const activeTab = useMemo(() => tabs.find((t) => t.path === activePath) ?? null, [tabs, activePath]);
-  const anyDirty = useMemo(() => tabs.some((t) => !t.binary && t.content !== t.savedContent), [tabs]);
-
-  useEffect(() => {
-    if (!anyDirty) return;
-    const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [anyDirty]);
+  useEffect(() => keepCodeDrafts(projectId, targetId, tabs), [projectId, targetId, tabs]);
 
   const saveActiveFile = useCallback(async () => {
     if (!activeTab || activeTab.binary || isWorktreeYmlPath(activeTab.path)) return;
@@ -254,11 +251,13 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
         path: activeTab.path,
         content: activeTab.content,
       });
-      setTabs((prev) =>
-        prev.map((t) =>
+      const saved = (all: OpenTab[]) =>
+        all.map((t) =>
           t.path === activeTab.path ? { ...t, savedContent: res.content, sizeBytes: res.sizeBytes } : t,
-        ),
-      );
+        );
+      setTabs(saved);
+      // Also when another page was opened before the answer came.
+      keepCodeDrafts(projectId, targetId, saved(readCodeDrafts(projectId, targetId)));
       setStatusMessage(t('Saved {path}', { path: activeTab.path }));
       await fileList.refresh();
     } catch (err) {
@@ -493,7 +492,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
         targetId={targetId}
         onChangeTargetId={(next) => {
           setTargetId(next);
-          setTabs([]);
+          setTabs(readCodeDrafts(projectId, next));
           setActivePath(null);
           setPicked(null);
           setNotice(null);
@@ -600,9 +599,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
           key={JSON.stringify(dialog)}
           dialog={dialog}
           entries={fileList.data?.entries ?? []}
-          unsaved={tabs
-            .filter((tab) => !tab.binary && tab.content !== tab.savedContent)
-            .map((tab) => tab.path)}
+          unsaved={tabs.filter(isDirty).map((tab) => tab.path)}
           agentWorking={agentWorking}
           run={runOperation}
           onClose={() => setDialog(null)}

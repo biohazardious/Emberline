@@ -8,6 +8,7 @@ import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
+import { keepCodeDrafts } from './codeDrafts';
 import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, typeInto, waitFor } from './domRender';
 import { pathAfter, rangeBetween, targetFolders, topmost } from './fileSelection';
 import { CodeExplorerPage } from './pages/CodeExplorerPage';
@@ -99,6 +100,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await cleanup();
+  keepCodeDrafts('p1', 'main', []);
   vi.mocked(api).mockReset();
 });
 
@@ -307,5 +309,39 @@ describe('fileSelection', () => {
     expect(topmost(['src/lib/x', 'src', 'srcs'])).toEqual(['src', 'srcs']);
     expect(targetFolders(START, ['src'], 'copy')).toEqual(['', 'docs']);
     expect(targetFolders(START, ['src/lib'], 'move')).toEqual(['', 'docs']);
+  });
+});
+
+describe('unsaved edits', () => {
+  const editor = () => document.querySelector('textarea')!;
+  const asksBeforeUnload = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it('are there again after another page was open, until they are saved or discarded', async () => {
+    await open();
+    await click(row('a.md'));
+    await waitFor(() => expect(editor().value).toBe('a.md'));
+    await typeInto(editor(), 'edited');
+    await click(row('b.md'));
+    await waitFor(() => expect(editor().value).toBe('b.md'));
+    await cleanup();
+    expect(asksBeforeUnload()).toBe(true);
+
+    await open();
+    // The file that was open last is the one shown.
+    await waitFor(() => expect(editor().value).toBe('b.md'));
+    await click(row('a.md'));
+    await waitFor(() => expect(editor().value).toBe('edited'));
+    await click(getButton('Discard'));
+    expect(editor().value).toBe('a.md');
+    expect(asksBeforeUnload()).toBe(false);
+    await cleanup();
+
+    await open();
+    await waitFor(() => expect(editor().value).toBe('a.md'));
+    expect(queryButton('Discard')).toBeNull();
   });
 });

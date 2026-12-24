@@ -58,6 +58,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **Activity** no longer calls a finished step stopped when an agent used several tools at once.
 - A new file on **Code** no longer empties a file that has the same name.
 - Files under `.git` can no longer be written from **Code**.
+- Unsaved edits on **Code** are no longer lost when you open another page or another worktree. They are there again when you come back, and the browser asks before it closes the window.
 - On a phone, deleting the open file on **Code** no longer reports it as missing.
 
 ## [0.16.0] - 2026-12-23
