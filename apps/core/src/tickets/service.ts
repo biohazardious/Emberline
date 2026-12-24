@@ -9,6 +9,7 @@ import {
   AgentCreateTicketsPayload as AgentCreateTicketsPayloadSchema,
   type AgentModelId,
   type AgentPersona,
+  type FactoryAttachmentInput,
   resolvePersona,
   type BrowserCheckHold,
   type BulkTicketBody,
@@ -1231,14 +1232,26 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
    */
   async startInOrder(
     projectId: string,
-    tasks: readonly { id: string; title: string; body: string; persona: AgentPersona; after: string[] }[],
+    tasks: readonly {
+      id: string;
+      title: string;
+      body: string;
+      persona: AgentPersona;
+      after: string[];
+      attachments: readonly FactoryAttachmentInput[];
+    }[],
     made: (ticketIds: string[]) => void,
   ): Promise<{ ticketIds: string[]; startError: string | null }> {
     for (const { title, body, persona } of tasks)
       this.runs.assertStartable({ projectId, prompt: `${title}\n${body}`, permissionMode: 'auto', persona });
+    const { path: workspace } = this.project(projectId);
+    const files = new Map<string, string>();
+    for (const { id, attachments } of tasks)
+      files.set(id, await persistTaskAttachments(workspace, attachments));
     const ids = new Map<string, string>();
     this.db.transaction(() => {
-      for (const { id, title, body, persona, after } of tasks) {
+      for (const { id, title, body: words, persona, after } of tasks) {
+        const body = [words, files.get(id)].filter(Boolean).join('\n\n');
         const ticket = this.create(projectId, { title, body, persona, status: 'ready' });
         ids.set(id, ticket.id);
         if (after.length > 0)

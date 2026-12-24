@@ -11,6 +11,7 @@ import {
   BROWSER_CHECK_TITLE,
   browserCheckTitle,
   chosenAssistantTasks,
+  type FactoryAttachmentInput,
   isLocalModel,
   laneCovers,
   laneOf,
@@ -23,11 +24,11 @@ import {
   selectSmallModel,
   type Route,
   type Run,
-  type SendAssistantMessageBody,
+  SendAssistantMessageBody,
   StartAssistantProposalBody,
   type UpdateAssistantSettingsBody,
 } from '@emberline/protocol';
-import { asc, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { asc, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { readRepositorySettings } from '../db/project-settings.js';
 import { assistantMessages, projects, tickets } from '../db/schema.js';
@@ -44,6 +45,16 @@ import {
 } from '../factory/settings.js';
 import type { TicketService } from '../tickets/service.js';
 import { askInWords } from './agents.js';
+import {
+  AssistantFiles,
+  decodeFiles,
+  type FileContent,
+  type KnownFile,
+  knownFiles,
+  type Picture,
+  shownFile,
+  type StoredFile,
+} from './files.js';
 import {
   ANSWER_SCHEMA,
   type AssistantAnswer,
@@ -69,6 +80,38 @@ const HISTORY = 8;
 const KEPT = 200;
 /** What Claude Code says of a model that does not exist, or not for this account. */
 const MODEL_REFUSED = /issue with the selected model|model\b.*(?:not exist|not found|not available)/i;
+/** The files that came with a message, as the prompt names them. */
+const attached = (row: Row): string => {
+  const files = knownFiles(row.id, row.files);
+  return files.length === 0
+    ? ''
+    : `\n(Attached: ${files.map((file) => `${file.id} ${JSON.stringify(file.name)}`).join(', ')})`;
+};
+
+/** Which files the CLI can show its model without a tool. Antigravity and Aider cannot. */
+function seesPictures(db: Db, route: Route): { pictures: boolean; documents: boolean } {
+  const pictures = isLocalModel(route.model)
+    ? answeringRoute(db, route.model)?.model.vision === true
+    : ['claude', 'codex', 'copilot'].includes(route.agent);
+  return { pictures, documents: route.agent === 'claude' };
+}
+
+/** A message with pictures as Claude Code reads it. */
+const claudeMessage = (prompt: string, pictures: readonly Picture[]): string =>
+  `${JSON.stringify({
+    type: 'user',
+    message: {
+      role: 'user',
+      content: [
+        ...pictures.map(({ mimeType, bytes }) => ({
+          type: mimeType === 'application/pdf' ? 'document' : 'image',
+          source: { type: 'base64', media_type: mimeType, data: bytes.toString('base64') },
+        })),
+        { type: 'text', text: prompt },
+      ],
+    },
+  })}\n`;
+
 /** An empty folder in the workspaces: an agent that starts there may read no project (project-confine.ts). */
 const FOLDER = '.emberline-assistant';
 
@@ -86,6 +129,7 @@ export interface AssistantServiceDeps {
   windows: () => readonly QuotaWindow[];
   installed: (agent: AgentId) => boolean;
   workspacesDir: string;
+  dataDir: string;
 }
 
 const estimate = (...texts: string[]): number =>
@@ -98,14 +142,27 @@ const estimate = (...texts: string[]): number =>
  */
 export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   private readonly deciding = new Set<number>();
+  private readonly files: AssistantFiles;
 
   constructor(private readonly deps: AssistantServiceDeps) {
     super();
+    this.files = new AssistantFiles(deps.dataDir, path.join(deps.workspacesDir, FOLDER));
     deps.db
       .update(assistantMessages)
       .set({ state: 'failed', text: 'Emberline restarted before the answer came.' })
       .where(eq(assistantMessages.state, 'thinking'))
       .run();
+    this.sweepFiles();
+  }
+
+  /** Removes the files of messages that are gone, also with their project. */
+  private sweepFiles(): void {
+    const kept = this.deps.db
+      .select({ id: assistantMessages.id })
+      .from(assistantMessages)
+      .where(isNotNull(assistantMessages.files))
+      .all();
+    this.files.sweep(new Set(kept.map((row) => row.id)));
   }
 
   view(): AssistantView {
@@ -129,8 +186,9 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   }
 
   /** Stores the message and answers in the background: the person may close the page meanwhile. */
-  send({ projectId, text }: SendAssistantMessageBody): AssistantMessage[] {
+  send(body: SendAssistantMessageBody): AssistantMessage[] {
     const { db } = this.deps;
+    const { projectId, text, files = [] } = SendAssistantMessageBody.parse(body);
     if (projectId !== null && !db.select().from(projects).where(eq(projects.id, projectId)).get())
       throw new HttpError(404, 'not_found', 'project not found');
     if (!readAssistantSettings(db).enabled)
@@ -138,19 +196,33 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     const before = this.rows(projectId);
     if (before.some((row) => row.state === 'thinking'))
       throw conflict('The assistant still answers your last message.', 'assistant_busy');
+    const decoded = decodeFiles(files);
     const createdAt = new Date();
     const answer = db.transaction((tx) => {
-      const add = (row: Pick<Row, 'role' | 'state' | 'text'>) =>
+      const add = (row: Pick<Row, 'role' | 'state' | 'text'> & Partial<Row>) =>
         tx
           .insert(assistantMessages)
           .values({ projectId, createdAt, ...row })
           .returning()
           .get();
-      add({ role: 'person', state: 'answered', text: text.trim() });
+      const kept = decoded.map(({ name, mimeType, sizeBytes, view }) => ({
+        name,
+        mimeType,
+        sizeBytes,
+        view,
+      }));
+      const { id } = add({
+        role: 'person',
+        state: 'answered',
+        text,
+        ...(kept.length > 0 ? { files: kept } : {}),
+      });
+      this.files.store(id, decoded);
       const old = before.slice(0, Math.max(0, before.length + 2 - KEPT)).map((row) => row.id);
       if (old.length > 0) tx.delete(assistantMessages).where(inArray(assistantMessages.id, old)).run();
       return add({ role: 'assistant', state: 'thinking', text: '' });
     });
+    this.sweepFiles();
     this.emit('change', projectId);
     void this.answer(answer);
     return this.messages(projectId);
@@ -173,6 +245,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     if (this.rows(projectId).some((row) => row.state === 'thinking' || this.deciding.has(row.id)))
       throw conflict('The assistant still answers your last message.', 'assistant_busy');
     this.deps.db.delete(assistantMessages).where(inChat(projectId)).run();
+    this.sweepFiles();
     this.emit('change', projectId);
   }
 
@@ -190,6 +263,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       if (proposal.kind === 'group_plan') {
         const { ticket, startError } = await this.deps.tickets.createGroupPlan(proposal.groupId, {
           prompt: proposal.request,
+          attachments: this.attachments(row, proposal.files),
         });
         return this.shown(this.change(row, { decision: 'started', ticketIds: [ticket.id], startError }));
       }
@@ -201,6 +275,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
           ...task,
           title: task.kind === 'browser_check' ? browserCheckTitle(language) : task.title,
           body: task.kind === 'browser_check' ? checkBody(task.body) : task.body,
+          attachments: this.attachments(row, task.files),
         })),
         (ticketIds) =>
           void this.change(row, {
@@ -214,6 +289,35 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     } finally {
       this.deciding.delete(id);
     }
+  }
+
+  /** The files the person gave in this chat, the newest first. */
+  private filesOf(rows: readonly Row[]): KnownFile[] {
+    return rows.toReversed().flatMap((row) => knownFiles(row.id, row.files));
+  }
+
+  private filesNamed(row: Row, ids: readonly string[] = []): KnownFile[] {
+    return ids.length === 0
+      ? []
+      : this.filesOf(this.rows(row.projectId)).filter((file) => ids.includes(file.id));
+  }
+
+  /** The originals, for the agent of a task. */
+  private attachments(row: Row, ids: readonly string[] | undefined): FactoryAttachmentInput[] {
+    return this.filesNamed(row, ids).map((file) => {
+      const bytes = this.files.read(file);
+      if (!bytes)
+        throw conflict(`${file.name} is no longer there. Attach it again.`, 'assistant_file_missing');
+      return { name: file.name, mimeType: file.mimeType, dataBase64: bytes.toString('base64') };
+    });
+  }
+
+  /** A file of a message, or the small copy of a picture. */
+  file(messageId: number, index: number, part: 'original' | 'view'): { file: StoredFile; bytes: Buffer } {
+    const file = knownFiles(messageId, this.row(messageId).files)[index];
+    const bytes = file && this.files.read(file, part);
+    if (!bytes) throw new HttpError(404, 'not_found', 'This file does not exist any more.');
+    return { file, bytes };
   }
 
   private edited(
@@ -245,6 +349,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         state: 'answered',
         text: said.reply,
         by: said.by,
+        unseen: said.unseen,
         proposal: said.proposal,
         refused: said.refused,
         decision: said.proposal ? 'open' : null,
@@ -283,7 +388,9 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     return local.length > 0 || !any ? local : [{ agent: 'opencode', model: any.id, credential: 'login' }];
   }
 
-  private async ask(row: Row): Promise<AssistantAnswer & { by: string; localOnly: boolean }> {
+  private async ask(
+    row: Row,
+  ): Promise<AssistantAnswer & { by: string; unseen: string[]; localOnly: boolean }> {
     const { db, windows } = this.deps;
     const routes = this.routes(row.projectId);
     if (routes.length === 0)
@@ -324,17 +431,25 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         continue;
       }
       const scope = assistantScope(db, row.projectId, cloud);
-      const prompt = this.promptFor(row, scope, cloud);
+      const told = this.told(row, cloud);
+      const known = this.filesOf(told);
+      const contents = await this.files.contents(known, seesPictures(db, route));
+      const pictures = contents.flatMap((file) => file.picture ?? []);
+      const prompt = this.promptFor(row, told, scope, contents);
+      // Those of the message that is answered.
+      const fresh = known.filter((file) => file.messageId === told.at(-1)?.id).map((file) => file.id);
       let asked: Route = route;
       const ask = async () => {
-        let said = await this.askRoute(asked, prompt, small);
+        let said = await this.askRoute(asked, prompt, pictures, small);
         if (small && asked === route && !said.ok && MODEL_REFUSED.test(said.reason)) {
           // The list is older than what Claude offers: its own default answers instead.
           name = PROVIDER_REGISTRY.claude.shortLabel;
           asked = { ...route, model: 'auto' };
-          said = await this.askRoute(asked, prompt);
+          said = await this.askRoute(asked, prompt, pictures);
         }
-        const answer = said.ok ? readAssistantAnswer(said.output, scope) : null;
+        const answer = said.ok
+          ? readAssistantAnswer(said.output, scope, { known: known.map((file) => file.id), fresh })
+          : null;
         return { said, answer, wrongForm: said.ok ? !answer : said.wrongForm };
       };
       let { said, answer, wrongForm } = await ask();
@@ -347,23 +462,34 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       }
       const localOnly =
         !cloud && row.projectId === null && scope.projects.some((p) => projectIsLocalOnly(db, p.id));
-      return { ...answer, by: name, localOnly };
+      const unseen = contents.filter((f) => fresh.includes(f.id) && f.text === undefined && !f.picture);
+      return { ...answer, by: name, unseen: unseen.map((f) => f.name), localOnly };
     }
     throw conflict(`No answer came: ${[...new Set(failures)].join('; ')}.`);
   }
 
-  private promptFor(row: Row, scope: ReturnType<typeof assistantScope>, cloud: boolean): string {
-    const { db } = this.deps;
-    const { language } = getFactorySettings(db);
+  /** The messages a model is told of, the person's question last. */
+  private told(row: Row, cloud: boolean): Row[] {
     const chat = this.rows(row.projectId).filter((m) => m.id < row.id);
     // A question whose answer tells of a project that uses only local models stays on the server too.
-    const told = chat.filter(
-      (m, i) => m.state === 'answered' && !(cloud && (m.localOnly || chat[i + 1]?.localOnly)),
-    );
+    return chat
+      .filter((m, i) => m.state === 'answered' && !(cloud && (m.localOnly || chat[i + 1]?.localOnly)))
+      .slice(-HISTORY);
+  }
+
+  private promptFor(
+    row: Row,
+    told: readonly Row[],
+    scope: ReturnType<typeof assistantScope>,
+    files: readonly FileContent[],
+  ): string {
+    const { db } = this.deps;
+    const { language } = getFactorySettings(db);
     return buildAssistantPrompt(db, {
       scope,
       projectId: row.projectId,
-      history: told.slice(-HISTORY).map((m) => ({ role: m.role, text: `${m.text}${outcome(m)}` })),
+      history: told.map((m) => ({ role: m.role, text: `${m.text}${outcome(m)}${attached(m)}`.trim() })),
+      files,
       runs: this.deps.runs(),
       windows: this.deps.windows(),
       languageName: languageName(language),
@@ -373,8 +499,28 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   private async askRoute(
     route: Route,
     prompt: string,
+    pictures: readonly Picture[] = [],
     /** The model comes from Claude's own list: it is handed over under exactly that name. */
     listed = false,
+  ): Promise<{ ok: true; output: unknown } | { ok: false; reason: string; wrongForm?: boolean }> {
+    if (pictures.length > 0) {
+      const claude = route.agent === 'claude';
+      return this.files.withShared(
+        claude
+          ? [{ name: 'message.jsonl', bytes: Buffer.from(claudeMessage(prompt, pictures)) }]
+          : pictures.map(({ mimeType, bytes }, i) => ({ name: `${i + 1}.${mimeType.split('/')[1]}`, bytes })),
+        (paths) => this.askWith(route, prompt, paths, listed),
+      );
+    }
+    return this.askWith(route, prompt, [], listed);
+  }
+
+  /** `paths`: the pictures; for Claude the whole message, with the pictures in it. */
+  private async askWith(
+    route: Route,
+    prompt: string,
+    paths: string[],
+    listed: boolean,
   ): Promise<{ ok: true; output: unknown } | { ok: false; reason: string; wrongForm?: boolean }> {
     const { db } = this.deps;
     const cwd = path.join(this.deps.workspacesDir, FOLDER);
@@ -387,6 +533,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         timeoutMs: LOCAL_TIMEOUT_MS,
         preferred: route.model,
         noTools: true,
+        pictures: paths,
       });
     const name = PROVIDER_REGISTRY[route.agent].shortLabel;
     const cliModel =
@@ -402,8 +549,14 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       };
     const command = structuredCommand(route.agent, prompt, route.model, ANSWER_SCHEMA, cliModel, true);
     // Nothing to work with, and none of the person's own hooks, servers and skills: only the answer.
-    if (route.agent === 'claude')
-      command?.args.push(
+    if (command && route.agent === 'claude') {
+      if (paths[0]) {
+        command.inputFile = paths[0];
+        // Pictures go in as a stream only, which then comes out as one too.
+        command.args.splice(command.args.indexOf('json'), 1, 'stream-json', '--verbose');
+        command.args.push('--input-format', 'stream-json');
+      }
+      command.args.push(
         '--tools',
         '',
         '--strict-mcp-config',
@@ -413,6 +566,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         '--system-prompt',
         'You answer one message in the form asked for.',
       );
+    }
     const env = getProviderEnvFromSettings(db, route.agent, route.credential);
     const said: Awaited<ReturnType<typeof askInWords>> = command
       ? await runStructuredCommand(route.agent, command, cwd, ANSWER_TIMEOUT_MS, env)
@@ -420,6 +574,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
           prompt,
           schema: ANSWER_SCHEMA,
           model: cliModel,
+          pictures: paths,
           cwd,
           env,
           timeoutMs: ANSWER_TIMEOUT_MS,
@@ -472,8 +627,14 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
             .orderBy(asc(tickets.number))
             .all()
         : [];
+    const { proposal } = row;
+    const handed =
+      proposal?.kind === 'tasks' ? proposal.tasks.flatMap((task) => task.files ?? []) : proposal?.files;
     return {
       ...rest,
+      files: knownFiles(row.id, row.files).map(shownFile),
+      unseen: row.unseen ?? [],
+      given: this.filesNamed(row, handed).map(shownFile),
       aftermath:
         row.decision === 'open' && row.proposal?.kind === 'tasks'
           ? this.aftermath(row.proposal.projectId)

@@ -52,7 +52,10 @@ const message = (patch: Partial<AssistantMessage> = {}): AssistantMessage => ({
   role: 'assistant',
   state: 'answered',
   text: 'I can do that.',
+  files: [],
   by: 'Haiku',
+  unseen: [],
+  given: [],
   proposal: null,
   refused: null,
   decision: null,
@@ -269,6 +272,66 @@ describe('the assistant', () => {
     expect(sent()).toEqual([['/api/assistant/messages', 'POST', { projectId: 'p1', text: 'Add a theme' }]]);
     await waitFor(() => expect(document.body.textContent).toContain('Thinking…'));
     expect(getButton('What next?').disabled).toBe(true);
+  });
+
+  it('takes files that are picked, dropped or pasted, and sends them without a word', async () => {
+    answer({ [CHAT]: [], 'POST /api/assistant/messages': [message({ state: 'thinking', text: '' })] });
+    await show();
+    await open();
+    await waitFor(() => expect(queryButton('What next?')).toBeTruthy());
+    const names = () => [...document.querySelectorAll('.wizard-material-name')].map((x) => x.textContent);
+    const file = (name: string, type: string) => new File(['Bring back the old logo.'], name, { type });
+    const hand = async (target: string, type: string, key: string, files: File[], types = ['Files']) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.assign(event, { [key]: { files, types, items: [] } });
+      await act(async () => {
+        document.querySelector(target)!.dispatchEvent(event);
+      });
+    };
+    await hand('.assistant-log', 'drop', 'dataTransfer', [file('notes.txt', 'text/plain')]);
+    await hand('.assistant-ask textarea', 'paste', 'clipboardData', [file('image.png', 'image/png')]);
+    expect(names()).toEqual(['notes.txt', 'image.png']);
+    expect(document.querySelector('.wizard-material')!.textContent).toContain('about 6 tokens');
+    // A copied piece of a document brings a picture of its words: only the words count.
+    await hand(
+      '.assistant-ask textarea',
+      'paste',
+      'clipboardData',
+      [file('words.png', 'image/png')],
+      ['text/plain', 'Files'],
+    );
+    expect(names()).toHaveLength(2);
+    await click(document.querySelectorAll('.wizard-material button')[1]!);
+    await click(getButton('Send'));
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    const dataBase64 = btoa('Bring back the old logo.');
+    expect(sent()[0]![2]).toEqual({
+      projectId: 'p1',
+      text: '',
+      files: [{ file: { name: 'notes.txt', mimeType: 'text/plain', dataBase64 }, view: null }],
+    });
+    await waitFor(() => expect(names()).toEqual([]));
+  });
+
+  it('shows the files of a message, those a task gets, and what the model could not look into', async () => {
+    const logo = { id: '1-1', name: 'logo.png', mimeType: 'image/png', sizeBytes: 2_048, picture: true };
+    const given = { ...proposal, unseen: ['logo.png'], given: [logo] };
+    if (proposal.proposal?.kind !== 'tasks') throw new Error('no tasks');
+    const [theme, check] = proposal.proposal.tasks;
+    answer({
+      [CHAT]: [
+        message({ id: 1, role: 'person', text: '', files: [logo] }),
+        { ...given, proposal: { ...proposal.proposal, tasks: [{ ...theme!, files: ['1-1'] }, check!] } },
+      ],
+    });
+    await show();
+    await open();
+    await waitFor(() => expect(document.querySelectorAll('.assistant-files')).toHaveLength(2));
+    const [own, task] = document.querySelectorAll('.assistant-files a');
+    expect(own!.getAttribute('href')).toBe('/api/assistant/messages/1/files/1');
+    expect(own!.querySelector('img')!.getAttribute('src')).toBe('/api/assistant/messages/1/files/1?view');
+    expect(task!.closest('.assistant-card ol > li')!.textContent).toContain('Add a theme');
+    expect(document.body.textContent).toContain('Haiku could not look into logo.png.');
   });
 
   it('shows the steps, and starts them with one press', async () => {

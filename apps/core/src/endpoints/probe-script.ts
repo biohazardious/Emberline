@@ -51,6 +51,9 @@ function call(method, path, body, timeout) {
     request.end(body ? JSON.stringify(body) : undefined);
   });
 }
+// The models that look at pictures, as far as the server says so.
+const eyes = new Set();
+const see = (name, can) => { if (name && can) eyes.add(name); };
 const quiet = (promise) => promise.then((r) => (r.status === 200 ? r.json : null), () => null);
 const count = (n) => (Number.isInteger(n) && n > 0 ? n : null);
 
@@ -72,6 +75,7 @@ async function contexts(data) {
       const info = shown && shown.model_info ? shown.model_info : {};
       const key = Object.keys(info).find((k) => k.endsWith('.context_length'));
       if (key) set(name, info[key], false);
+      see(name, shown && Array.isArray(shown.capabilities) && shown.capabilities.includes('vision'));
     }
     const running = await quiet(call('GET', '/api/ps', null, 5000));
     for (const m of (running && running.models) || []) set(m.name || m.model, m.context_length, true);
@@ -80,12 +84,22 @@ async function contexts(data) {
     for (const m of (list && list.models) || []) {
       const loaded = m.loaded_instances && m.loaded_instances[0];
       const now = loaded && loaded.config && count(loaded.config.context_length);
-      for (const name of [m.key, loaded && loaded.id]) set(name, now || m.max_context_length, Boolean(now));
+      for (const name of [m.key, loaded && loaded.id]) {
+        set(name, now || m.max_context_length, Boolean(now));
+        see(name, m.capabilities && m.capabilities.vision === true);
+      }
     }
   } else if (job.kind === 'llamacpp') {
     const props = await quiet(call('GET', '/props', null, 5000));
     const now = props && props.default_generation_settings && props.default_generation_settings.n_ctx;
-    for (const m of data) set(m.id, count(m.meta && m.meta.n_ctx) || now || startsWith(m), true);
+    for (const m of data) {
+      set(m.id, count(m.meta && m.meta.n_ctx) || now || startsWith(m), true);
+      const args = m.status && Array.isArray(m.status.args) ? m.status.args : null;
+      const kinds = m.architecture && m.architecture.input_modalities;
+      see(m.id, (Array.isArray(kinds) && kinds.includes('image'))
+        || (args ? args.some((a) => ['--mmproj', '-mm', '--mmproj-url', '-mmu'].includes(a))
+          : data.length === 1 && Boolean(props && props.modalities && props.modalities.vision)));
+    }
   }
   return found;
 }
@@ -142,6 +156,7 @@ async function toolTest(model, apis) {
         const found = await contexts(models);
         out.models = models.filter((m) => typeof m.id === 'string').map((m) => ({
           name: m.id,
+          ...(eyes.has(m.id) ? { vision: true } : {}),
           ...(found.get(m.id) || {
             contextTokens: count(m.max_model_len) || count(m.meta && m.meta.n_ctx_train),
             contextLoaded: Boolean(count(m.max_model_len)),

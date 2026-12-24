@@ -493,6 +493,7 @@ export async function buildServer(
     windows: () => deps.scheduler.state().windows,
     installed: (agent) => toolchain.presence(agent).installed,
     workspacesDir: deps.config.workspacesDir,
+    dataDir: deps.config.dataDir,
   });
   registerAssistantRoutes(app, assistant);
   registerEventRoutes(app, deps.runs, deps.tickets, deps.scheduler, presence, notices, away, assistant);

@@ -1,12 +1,25 @@
 /** API contracts: the built-in assistant (`/api/assistant`), a chat that starts tasks. */
 import { z } from 'zod';
 import { AgentPersona } from './personas.js';
+import { type MaterialLimits, ProjectMaterialInput } from './project-materials.js';
 import { AgentId, AgentModelId } from './runs.js';
 
 export const ASSISTANT_TEXT_MAX = 4_000;
 export const ASSISTANT_TASKS_MAX = 8;
 export const ASSISTANT_TITLE_MAX = 200;
 export const ASSISTANT_BODY_MAX = 8_000;
+const MB = 1024 * 1024;
+/** Files with one message. */
+export const ASSISTANT_FILE_LIMITS: MaterialLimits = {
+  maxFiles: 5,
+  maxFileBytes: 10 * MB,
+  maxTotalBytes: 20 * MB,
+};
+/** The small copy of a picture that the browser makes for the model that answers. */
+export const ASSISTANT_VIEW = { maxPixels: 1_568, maxBytes: MB };
+/** Roughly what the small copy of a picture costs. */
+export const pictureTokens = (width: number, height: number): number => Math.ceil((width * height) / 750);
+
 /** Tokens a day until a person chooses another limit. */
 export const ASSISTANT_DAILY_TOKENS = 300_000;
 
@@ -79,15 +92,33 @@ export const AssistantTask = z.object({
   persona: AgentPersona,
   /** The tasks of the proposal it waits for; each stands before it. */
   after: z.array(z.string()),
+  /** The person's files its agent gets, by id. */
+  files: z.array(z.string()).optional(),
 });
 export type AssistantTask = z.infer<typeof AssistantTask>;
 
 export const AssistantProposal = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('tasks'), projectId: z.string(), tasks: z.array(AssistantTask) }),
   /** One feature planned across a group by an agent, whose tasks wait for a yes of their own. */
-  z.object({ kind: z.literal('group_plan'), groupId: z.string(), request: z.string() }),
+  z.object({
+    kind: z.literal('group_plan'),
+    groupId: z.string(),
+    request: z.string(),
+    files: z.array(z.string()).optional(),
+  }),
 ]);
 export type AssistantProposal = z.infer<typeof AssistantProposal>;
+
+/** A file a person gave the assistant. */
+export const AssistantFile = z.object({
+  id: z.string(),
+  name: z.string(),
+  mimeType: z.string(),
+  sizeBytes: z.number().int(),
+  /** There is a small copy to show. */
+  picture: z.boolean(),
+});
+export type AssistantFile = z.infer<typeof AssistantFile>;
 
 /** What happens in the project after a task's agent is done. */
 export const AssistantAftermath = z.object({
@@ -109,8 +140,14 @@ export const AssistantMessage = z.object({
   state: z.enum(['thinking', 'answered', 'failed']),
   /** The words; for a failed answer, why there is none. */
   text: z.string(),
+  /** The person's files. */
+  files: z.array(AssistantFile),
   /** The model that answered. */
   by: z.string().nullable(),
+  /** The names of the files it could not look into. */
+  unseen: z.array(z.string()),
+  /** The files its proposal hands on. */
+  given: z.array(AssistantFile),
   proposal: AssistantProposal.nullable(),
   /** Why Emberline left out what the assistant proposed. */
   refused: z.string().nullable(),
@@ -128,9 +165,29 @@ export type AssistantMessage = z.infer<typeof AssistantMessage>;
 export const SendAssistantMessageBody = z
   .object({
     projectId: z.string().min(1).nullable(),
-    text: z.string().trim().min(1).max(ASSISTANT_TEXT_MAX),
+    /** May be empty when there are files. */
+    text: z.string().trim().max(ASSISTANT_TEXT_MAX),
+    files: z
+      .array(
+        z
+          .object({
+            file: ProjectMaterialInput,
+            /** A small PNG, JPEG or WebP copy of a picture. */
+            view: z
+              .object({
+                mimeType: z.string(),
+                dataBase64: z.string().max(Math.ceil((ASSISTANT_VIEW.maxBytes * 4) / 3) + 4),
+              })
+              .strict()
+              .nullable(),
+          })
+          .strict(),
+      )
+      .max(ASSISTANT_FILE_LIMITS.maxFiles)
+      .optional(),
   })
-  .strict();
+  .strict()
+  .refine((b) => b.text || b.files?.length, 'Write a message or attach a file.');
 export type SendAssistantMessageBody = z.input<typeof SendAssistantMessageBody>;
 
 /** `tasks`: only these, with the person's words; without it the proposal starts as it is. */

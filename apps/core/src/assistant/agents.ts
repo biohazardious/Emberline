@@ -52,8 +52,12 @@ interface Question {
   env?: Record<string, string>;
 }
 
-/** The command reads the prompt on its standard input. `model`: as the CLI names it; without one it uses its own default. */
-export function wordsCommand(agent: AgentId, model?: string): Question | null {
+/** The command reads the prompt on its standard input. `model`: as the CLI names it; without one it uses its own default. `pictures`: files to look at, for Codex and Copilot. */
+export function wordsCommand(
+  agent: AgentId,
+  model?: string,
+  pictures: readonly string[] = [],
+): Question | null {
   const pick = model ? ['--model', model] : [];
   if (agent === 'codex')
     return {
@@ -78,6 +82,8 @@ export function wordsCommand(agent: AgentId, model?: string): Question | null {
           'agents.enabled=false',
           ...CODEX_OFF.map((feature) => `features.${feature}=false`),
         ].flatMap((setting) => ['-c', setting]),
+        // It takes any number after it, so each one stands in its own argument.
+        ...pictures.map((file) => `--image=${file}`),
         ...pick,
         '-',
       ],
@@ -92,6 +98,7 @@ export function wordsCommand(agent: AgentId, model?: string): Question | null {
         '--no-custom-instructions',
         '--no-ask-user',
         '--silent',
+        ...pictures.flatMap((file) => ['--attachment', file]),
         ...pick,
       ],
       run: COPILOT_USAGE,
@@ -181,6 +188,8 @@ export async function askInWords(
     prompt: string;
     schema: string;
     model?: string;
+    /** Files to look at, where the runner can read them. */
+    pictures?: readonly string[];
     cwd: string;
     env: Record<string, string>;
     timeoutMs: number;
@@ -189,7 +198,7 @@ export async function askInWords(
   | { ok: true; output: unknown; tokens: number | null }
   | { ok: false; reason: string; tokens?: number | null; wrongForm?: boolean }
 > {
-  const command = wordsCommand(agent, question.model);
+  const command = wordsCommand(agent, question.model, question.pictures);
   if (!command) return { ok: false, reason: `${name} cannot answer here` };
   let result;
   try {

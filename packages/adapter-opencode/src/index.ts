@@ -41,6 +41,13 @@ const BROWSER_SERVERS = Object.fromEntries(
   ]),
 );
 
+interface QuestionOptions {
+  /** The server is asked to think little. */
+  lowEffort?: boolean;
+  /** Files with pictures to look at, for a model that can. */
+  pictures?: readonly string[];
+}
+
 /**
  * OpenCode's whole configuration for one run, passed as OPENCODE_CONFIG_CONTENT, which wins over a
  * project's own opencode.json. The policies refuse every provider but the server, so no setting of
@@ -50,7 +57,7 @@ export function openCodeConfig(
   endpoint: LocalEndpoint,
   access: Access,
   browserTools = false,
-  lowEffort = false,
+  { lowEffort = false, pictures = [] }: QuestionOptions = {},
 ): Record<string, unknown> {
   const context = endpoint.contextTokens ?? DEFAULT_CONTEXT_TOKENS;
   const rule = (effect: 'allow' | 'deny') => (action: string) => ({ action, resource: '*', effect });
@@ -68,7 +75,11 @@ export function openCodeConfig(
         models: {
           [endpoint.model]: {
             modelID: endpoint.model,
-            capabilities: { tools: true, input: ['text'], output: ['text'] },
+            capabilities: {
+              tools: true,
+              input: pictures.length > 0 ? ['text', 'image'] : ['text'],
+              output: ['text'],
+            },
             limit: { context, output: outputTokens(context) },
             ...(lowEffort ? { settings: { reasoningEffort: 'low' } } : {}),
           },
@@ -95,11 +106,11 @@ const environment = (
   endpoint: LocalEndpoint,
   access: Access,
   browserTools = false,
-  lowEffort = false,
+  question: QuestionOptions = {},
 ): Record<string, string> => ({
   ...NO_CLOUD_KEYS,
   EMBERLINE_LOCAL_KEY: endpoint.key,
-  OPENCODE_CONFIG_CONTENT: JSON.stringify(openCodeConfig(endpoint, access, browserTools, lowEffort)),
+  OPENCODE_CONFIG_CONTENT: JSON.stringify(openCodeConfig(endpoint, access, browserTools, question)),
   OPENCODE_DISABLE_AUTOUPDATE: '1',
   OPENCODE_DISABLE_MODELS_FETCH: '1',
   OPENCODE_DISABLE_FREE_MODELS: '1',
@@ -144,22 +155,22 @@ export function buildOpenCodeLaunchSpec(ctx: ProviderLaunchContext): LaunchSpec 
 
 /**
  * One question to the server without tools that change anything: the script prints only the answer.
- * Its state is a folder that is gone afterwards. `lowEffort`: the server is asked to think little.
+ * Its state is a folder that is gone afterwards.
  */
 export function openCodeQuestion(
   endpoint: LocalEndpoint,
   prompt: string,
   access: 'read' | 'none' = 'read',
-  lowEffort = false,
+  options: QuestionOptions = {},
 ): LaunchSpec {
   const script =
     'D=$(mktemp -d); trap \'rm -rf "$D"\' EXIT; export OPENCODE_CONFIG_DIR="$D" OPENCODE_DB="$D/opencode.db"; ' +
-    `${RUNNER_SCRIPT} --model "$EMBERLINE_LOCAL_MODEL"`;
+    `${RUNNER_SCRIPT} --model "$EMBERLINE_LOCAL_MODEL" "$@"`;
   return {
     file: 'sh',
-    args: ['-c', script],
+    args: ['-c', script, 'sh', ...(options.pictures ?? []).flatMap((file) => ['--file', file])],
     env: {
-      ...environment(endpoint, access, false, lowEffort),
+      ...environment(endpoint, access, false, options),
       EMBERLINE_LOCAL_MODEL: `${PROVIDER}/${endpoint.model}`,
       EMBERLINE_OPENCODE_COMMAND: process.env.EMBERLINE_OPENCODE_COMMAND?.trim() || 'opencode',
       EMBERLINE_OPENCODE_ANSWER_ONLY: '1',
