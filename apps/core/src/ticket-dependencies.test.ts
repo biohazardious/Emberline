@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setSetting } from './db/index.js';
 import { runEvents, runs, settings, tickets as ticketRows } from './db/schema.js';
 import type * as FactoryService from './factory/service.js';
+import { setSetting } from './db/index.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
 import { CONFLICT_ATTEMPT_CAP, TicketService } from './tickets/service.js';
 
@@ -108,6 +109,8 @@ beforeEach(async () => {
   t.ptyd.start();
   await t.ptyd.waitUntilConnected();
   cookie = await setupAndLogin(t.app);
+  // These projects have no build, lint or test; that such work is held is completion-gate.test.ts's.
+  setSetting(t.db, 'factory.settings', { holdUncheckedWork: false });
 });
 
 afterEach(async () => {
