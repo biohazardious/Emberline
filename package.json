@@ -16,6 +16,7 @@
     "lint": "eslint .",
     "typecheck": "pnpm -r typecheck && tsc -p scripts",
     "release:version": "node scripts/version.ts",
+    "tools": "node scripts/tools.ts",
     "supply-chain": "node scripts/supply-chain/gate.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
