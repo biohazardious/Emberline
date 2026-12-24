@@ -543,6 +543,7 @@ export function effectiveFactorySettings(db: Db, projectId: string): FactorySett
 /** The refusal of a model `agent`'s catalog (built-in, discovered or added by hand) does not have. */
 function unknownModel(agent: AgentId, model: string): HttpError {
   const ids = getModelsForProvider(agent)
+    .filter((m) => !m.retired)
     .map((m) => m.id)
     .join(', ');
   return new HttpError(

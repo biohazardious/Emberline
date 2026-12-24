@@ -21,6 +21,8 @@ export interface ProviderModelInfo {
   source: 'builtin' | 'cli' | 'picker' | 'manual' | 'local';
   /** ISO time the entry was last absent from a discovery; null or unset while it is present. */
   missingSince?: string | null;
+  /** Shipped once, and its provider has withdrawn it: a saved choice of it stays, and nothing offers it. */
+  retired?: true;
 }
 
 export type ProviderTermsRisk = 'low' | 'medium' | 'high';
@@ -171,18 +173,19 @@ const REGISTRY_DEFS: Record<AgentId, Omit<ProviderRegistryEntry, 'models'> & { m
     badge: 'OpenAI API / CLI',
     authKind: 'api_key',
     keyConfigField: 'openaiKeyConfigured',
-    description: 'OpenAI Codex terminal agent powered by o-series reasoning and GPT-4.1/4o models.',
+    description: 'OpenAI Codex terminal agent, on your ChatGPT plan or an API key.',
     terms: {
       url: 'https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan',
       checked: '2026-10-16',
       risk: 'low',
       summary: 'Codex CLI is included in ChatGPT plans.',
     },
+    // Family names, as Antigravity's: each stands for the newest model of it that the CLI lists.
     models: [
       {
-        id: 'o3',
-        label: 'OpenAI o3',
-        shortLabel: 'o3',
+        id: 'astra',
+        label: 'OpenAI Astra',
+        shortLabel: 'astra',
         rank: 5,
         tier: 'high',
         badge: '★5 · HIGH · FRONTIER',
@@ -190,9 +193,9 @@ const REGISTRY_DEFS: Record<AgentId, Omit<ProviderRegistryEntry, 'models'> & { m
         description: 'Frontier analytical reasoning, complex algorithms & system architecture.',
       },
       {
-        id: 'gpt-4o',
-        label: 'GPT-4o / GPT-4.1',
-        shortLabel: 'gpt-4o',
+        id: 'sol',
+        label: 'OpenAI Sol',
+        shortLabel: 'sol',
         rank: 4,
         tier: 'high',
         badge: '★4 · HIGH · FLAGSHIP',
@@ -200,9 +203,9 @@ const REGISTRY_DEFS: Record<AgentId, Omit<ProviderRegistryEntry, 'models'> & { m
         description: 'Flagship general-purpose full-stack engineering and API design.',
       },
       {
-        id: 'o4-mini',
-        label: 'OpenAI o4-mini',
-        shortLabel: 'o4-mini',
+        id: 'terra',
+        label: 'OpenAI Terra',
+        shortLabel: 'terra',
         rank: 3,
         tier: 'medium',
         badge: '★3 · MEDIUM · BALANCED',
@@ -210,9 +213,9 @@ const REGISTRY_DEFS: Record<AgentId, Omit<ProviderRegistryEntry, 'models'> & { m
         description: 'Fast reasoning model optimized for code generation and automated testing.',
       },
       {
-        id: 'gpt-4o-mini',
-        label: 'GPT-4o Mini',
-        shortLabel: '4o-mini',
+        id: 'luna',
+        label: 'OpenAI Luna',
+        shortLabel: 'luna',
         rank: 2,
         tier: 'low',
         badge: '★2 · LOW · FAST',
@@ -246,9 +249,9 @@ const REGISTRY_DEFS: Record<AgentId, Omit<ProviderRegistryEntry, 'models'> & { m
         description: 'High-capability architectural and backend engineering via Copilot.',
       },
       {
-        id: 'gpt-4o',
-        label: 'Copilot · GPT-4o',
-        shortLabel: 'gpt-4o',
+        id: 'sol',
+        label: 'Copilot · OpenAI Sol',
+        shortLabel: 'sol',
         rank: 4,
         tier: 'high',
         badge: '★4 · HIGH · FLAGSHIP',
@@ -266,9 +269,9 @@ const REGISTRY_DEFS: Record<AgentId, Omit<ProviderRegistryEntry, 'models'> & { m
         description: 'Balanced speed and accuracy for daily coding & QA.',
       },
       {
-        id: 'gpt-4o-mini',
-        label: 'Copilot · GPT-4o Mini',
-        shortLabel: '4o-mini',
+        id: 'luna',
+        label: 'Copilot · OpenAI Luna',
+        shortLabel: 'luna',
         rank: 2,
         tier: 'low',
         badge: '★2 · LOW · FAST',
@@ -302,14 +305,15 @@ const REGISTRY_DEFS: Record<AgentId, Omit<ProviderRegistryEntry, 'models'> & { m
         description: 'Deep multi-file refactoring with Architect + Editor mode.',
       },
       {
-        id: 'o3',
-        label: 'Aider · OpenAI o3',
-        shortLabel: 'o3',
+        // Aider has no list to read and no short name for it. OpenAI names it as o3's successor.
+        id: 'gpt-6.2-sol',
+        label: 'Aider · GPT-6.2 Sol',
+        shortLabel: 'gpt-6.2-sol',
         rank: 5,
         tier: 'high',
         badge: '★5 · HIGH · REASONING',
         capabilities: ['reasoning', 'code'],
-        description: 'Analytical multi-file code synthesis with o3 reasoning.',
+        description: 'Analytical multi-file code synthesis with OpenAI reasoning.',
       },
       {
         id: 'sonnet',
@@ -350,10 +354,45 @@ const REGISTRY_DEFS: Record<AgentId, Omit<ProviderRegistryEntry, 'models'> & { m
   },
 };
 
+const retired = (
+  id: string,
+  label: string,
+  rank: ModelRank,
+  tier: ModelCapabilityTier,
+): ProviderModelInfo => ({
+  id,
+  label,
+  shortLabel: id,
+  rank,
+  tier,
+  badge: '',
+  capabilities: [],
+  description: '',
+  source: 'builtin',
+  retired: true,
+});
+const O3 = retired('o3', 'OpenAI o3', 5, 'high');
+const GPT_4O = retired('gpt-4o', 'GPT-4o', 4, 'high');
+const O4_MINI = retired('o4-mini', 'OpenAI o4-mini', 3, 'medium');
+const GPT_4O_MINI = retired('gpt-4o-mini', 'GPT-4o Mini', 2, 'low');
+
+/** Models Emberline shipped with until 0.17.0; OpenAI shuts the last of them down on 14 January 2027. */
+const RETIRED_MODELS: Partial<Record<AgentId, readonly ProviderModelInfo[]>> = {
+  codex: [O3, GPT_4O, O4_MINI, GPT_4O_MINI],
+  copilot: [GPT_4O, GPT_4O_MINI],
+  aider: [O3],
+};
+
 /** The registry with every shipped model marked as built in. */
 export const PROVIDER_REGISTRY = Object.fromEntries(
   Object.entries(REGISTRY_DEFS).map(([id, def]) => [
     id,
-    { ...def, models: def.models.map((m): ProviderModelInfo => ({ ...m, source: 'builtin' })) },
+    {
+      ...def,
+      models: [
+        ...def.models.map((m): ProviderModelInfo => ({ ...m, source: 'builtin' })),
+        ...(RETIRED_MODELS[id as AgentId] ?? []),
+      ],
+    },
   ]),
 ) as Record<AgentId, ProviderRegistryEntry>;

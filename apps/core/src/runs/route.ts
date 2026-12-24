@@ -78,10 +78,10 @@ const AUTO_MODEL: Partial<Record<AgentId, string>> = { antigravity: 'argon' };
 /**
  * The pre-discovery behaviour: what each CLI got for a built-in id before Emberline read its model
  * list. A provider whose list was never read keeps it, so a route that worked then still works.
- * Copilot had no `--model`; Claude's aliases always resolve.
+ * Copilot had no `--model`; Codex knows no family names; Claude's aliases always resolve.
  */
 function preDiscoveryCliModel(agent: AgentId, id: string): string | undefined {
-  if (agent === 'codex' || agent === 'aider' || agent === 'antigravity') return id;
+  if (agent === 'aider' || agent === 'antigravity') return id;
   return undefined;
 }
 
@@ -101,7 +101,7 @@ export function launchModel(
   const wanted = named ?? AUTO_MODEL[agent];
   if (!wanted) return {};
   const resolved = resolveCliModel(agent, wanted, credential);
-  const builtin = (BUILTIN_MODELS[agent] ?? []).some((m) => m.id === wanted);
+  const builtin = (BUILTIN_MODELS[agent] ?? []).some((m) => m.id === wanted && !m.retired);
   const cliModel = resolved ?? (builtin && !listRead ? preDiscoveryCliModel(agent, wanted) : undefined);
   if (cliModel && MODEL_ID_RE.test(cliModel)) return { cliModel };
   // Nothing to note before the list was read (the CLI's default is what ran then too), nor for an

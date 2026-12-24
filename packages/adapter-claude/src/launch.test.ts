@@ -37,6 +37,12 @@ describe('resolveClaudeCliModelFlag (the Claude fallback of a missing secondary 
     expect(resolveClaudeCliModelFlag('o3')).toBe('opus');
     expect(resolveClaudeCliModelFlag('argon')).toBe('sonnet');
     expect(resolveClaudeCliModelFlag('gpt-4o-mini')).toBe('haiku');
+    expect(['astra', 'sol', 'terra', 'luna'].map(resolveClaudeCliModelFlag)).toEqual([
+      'opus',
+      'sonnet',
+      'sonnet',
+      'haiku',
+    ]);
     expect(resolveClaudeCliModelFlag('auto')).toBeUndefined();
   });
 

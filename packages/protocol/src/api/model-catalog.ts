@@ -96,11 +96,13 @@ export function getModelsForProvider(agent: AgentId): ProviderModelInfo[] {
   const fromCatalog = catalog[agent] ?? [];
   if (fromCatalog.length === 0) return builtins;
   const byId = new Map(fromCatalog.map((m) => [m.id, m]));
-  const merged = builtins.map((b) => {
+  // A withdrawn name the CLI lists after all, or a person typed in, is the catalog's.
+  const shipped = builtins.filter((b) => !(b.retired && byId.has(b.id)));
+  const merged = shipped.map((b) => {
     const c = byId.get(b.id);
     return c ? { ...b, label: c.label, ...(c.cliId !== undefined ? { cliId: c.cliId } : {}) } : b;
   });
-  const builtinIds = new Set(builtins.map((b) => b.id));
+  const builtinIds = new Set(shipped.map((b) => b.id));
   return [...merged, ...fromCatalog.filter((m) => !builtinIds.has(m.id))];
 }
 
@@ -110,7 +112,7 @@ export function getModelsForProvider(agent: AgentId): ProviderModelInfo[] {
  * choice already made, which a picker still has to show.
  */
 export function offeredModels(agent: AgentId, keep?: AgentModelId): ProviderModelInfo[] {
-  const models = getModelsForProvider(agent);
+  const models = getModelsForProvider(agent).filter((m) => !m.retired || m.id === keep);
   if (!readAgents.has(agent)) return models;
   const byId = new Map((catalog[agent] ?? []).map((m) => [m.id, m]));
   return models.filter((m) => {
@@ -120,9 +122,23 @@ export function offeredModels(agent: AgentId, keep?: AgentModelId): ProviderMode
   });
 }
 
+/** How strong each of Claude's and OpenAI's families is, for names that say no effort (`gpt-6.1-terra`). */
+const FAMILY_RANKS: readonly [string, ModelRank, ModelCapabilityTier][] = [
+  ['mini', 2, 'low'],
+  ['nano', 2, 'low'],
+  ['fable', 5, 'high'],
+  ['astra', 5, 'high'],
+  ['opus', 4, 'high'],
+  ['sol', 4, 'high'],
+  ['sonnet', 3, 'medium'],
+  ['terra', 3, 'medium'],
+  ['haiku', 2, 'low'],
+  ['luna', 2, 'low'],
+];
+
 /**
- * Rank and tier for a model the CLI reported without any. The effort suffix is the only signal
- * the CLIs give, so an id without one lands in the middle.
+ * Rank and tier for a model the CLI reported without any: by the effort its name ends in
+ * (Antigravity), else by its family (Codex, Copilot). A name with neither lands in the middle.
  */
 export function rankFromName(id: string, label: string): { rank: ModelRank; tier: ModelCapabilityTier } {
   const text = `${id} ${label}`.toLowerCase();
@@ -131,6 +147,8 @@ export function rankFromName(id: string, label: string): { rank: ModelRank; tier
   if (has('high')) return { rank: 4, tier: 'high' };
   if (has('medium')) return { rank: 3, tier: 'medium' };
   if (has('low')) return { rank: 2, tier: 'low' };
+  const family = FAMILY_RANKS.find(([word]) => has(word));
+  if (family) return { rank: family[1], tier: family[2] };
   return { rank: 3, tier: 'medium' };
 }
 
@@ -211,7 +229,7 @@ const GEMINI_KEY_MODEL = /^gemini-\d/;
  * The id to hand the CLI for a stored model id. An entry's own cliId wins. A built-in id that
  * is a family name (`argon`) maps to the highest-ranked catalog entry the CLI listed of that family,
  * the newest version first on equal rank. Claude's and aider's built-in aliases are accepted by
- * their CLIs as they are. Null means the CLI no longer offers it.
+ * their CLIs as they are. Null means the CLI no longer offers it, or its provider withdrew it.
  *
  * Only discovered entries take part in the family match: a model a person typed in is chosen by
  * naming it, and adding one must not move routes that name a built-in. An entry the CLI stopped
@@ -231,6 +249,7 @@ export function resolveCliModel(agent: AgentId, id: string, credential?: string)
   const direct = getModelsForProvider(agent).find((m) => m.id === id);
   const fromCatalog = offered.some((m) => m.id === id);
   if (direct && (direct.cliId || fromCatalog)) return direct.cliId ?? direct.id;
+  if (direct?.retired) return null;
   const builtin = (BUILTIN_MODELS[agent] ?? []).some((m) => m.id === id);
   if (!builtin)
     return direct && allowed(direct) && !(agent === 'antigravity' && direct.missingSince) ? direct.id : null;
