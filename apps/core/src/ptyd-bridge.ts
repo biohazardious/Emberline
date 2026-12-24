@@ -46,7 +46,7 @@ function refusingStarts(client: PtydClient, refusal: () => HttpError): PtydClien
 }
 
 /** What a process started in `cwd` is kept to; undefined: not confined. */
-export type ConfineFor = (cwd: string) => Confine | undefined;
+type ConfineFor = (cwd: string) => Confine | undefined;
 
 /**
  * The client with every `spawn` and `exec` confined by the folder it starts in, so no caller has to

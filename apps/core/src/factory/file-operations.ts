@@ -51,7 +51,7 @@ const SWEEP_EVERY_MS = 60 * 60_000;
 /** A copy holds the workspace's lock, so merges wait for it: it must not take long. */
 export const COPY_LIMITS = { bytes: 1024 ** 3, entries: 20_000 };
 
-export interface FileTarget {
+interface FileTarget {
   projectId: string;
   targetId: string;
   workspacePath: string;

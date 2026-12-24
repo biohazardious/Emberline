@@ -14,7 +14,7 @@ import { MoreMenu } from '../ui/MoreMenu';
 import { t } from '../../i18n';
 
 /** What a task needs first, by its number in the plan; a task left out hands on what it waited for. */
-export function waitsInPlan(
+function waitsInPlan(
   plan: Pick<GroupPlan, 'tasks'>,
   task: GroupPlanTask,
   leftOut: ReadonlySet<string>,

@@ -15,13 +15,13 @@ import { t } from '../../i18n';
 const FILES_SHOWN = 12;
 
 /** Whether a run may be merged, and what its checks said; the Changes view asks the same. */
-export const mergeCheckQuery = (run: Run) => ({
+const mergeCheckQuery = (run: Run) => ({
   queryKey: ['merge-check', run.id, run.stateChangedAt, run.status.reason] as const,
   queryFn: () => api<RunMergeCheck>(`/api/runs/${run.id}/merge-check`),
 });
 
 /** How long the agent was at it, its waits for a person left out; 0 while that is not known in full. */
-export function workedFor(timeline: RunTimeline | undefined, now: number): number {
+function workedFor(timeline: RunTimeline | undefined, now: number): number {
   if (!timeline || timeline.turnsOmitted > 0) return 0;
   return timeline.turns.reduce(
     (ms, { startedAt, endedAt }) =>

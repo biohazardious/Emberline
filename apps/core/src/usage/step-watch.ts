@@ -21,7 +21,7 @@ import {
 } from './claude-usage.js';
 import { ownCodexReader, runClock, type RunLogRow } from './run-turns.js';
 
-export interface StepState {
+interface StepState {
   /** Changes with every answer that is logged. */
   steps: number;
   /** What the next call of the model takes at least: the last one again, whose text it is sent with. */
