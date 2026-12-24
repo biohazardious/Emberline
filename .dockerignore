@@ -23,5 +23,8 @@ e2e/*
 # The stand-ins core tests use too; no image contains them.
 !e2e/fake-models.mjs
 !e2e/fake-opencode.mjs
+# scripts/tools.test.ts reads the pinned versions in these; no image contains them either.
+!Dockerfile
+!.github/workflows/ci.yml
 .playwright-mcp
 *.md
