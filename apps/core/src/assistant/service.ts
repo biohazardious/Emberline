@@ -28,7 +28,7 @@ import {
   StartAssistantProposalBody,
   type UpdateAssistantSettingsBody,
 } from '@emberline/protocol';
-import { asc, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { asc, desc, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { readRepositorySettings } from '../db/project-settings.js';
 import { assistantMessages, projects, tickets } from '../db/schema.js';
@@ -321,6 +321,30 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     });
   }
 
+  /** Every file of all chats that is still there, with the message it came with. */
+  uploads(): { file: KnownFile; projectId: string | null; createdAt: Date; proposed: boolean }[] {
+    const rows = this.deps.db
+      .select()
+      .from(assistantMessages)
+      .where(or(isNotNull(assistantMessages.files), eq(assistantMessages.decision, 'open')))
+      .all();
+    const handed = new Set(rows.flatMap((row) => (row.decision === 'open' ? handedOn(row) : [])));
+    return rows.flatMap(({ id, files, projectId, createdAt }) =>
+      knownFiles(id, files)
+        .filter((file) => !file.gone)
+        .map((file) => ({ file, projectId, createdAt, proposed: handed.has(file.id) })),
+    );
+  }
+
+  /** Deletes a file of a message. The message stays, and shows that the file is gone. */
+  deleteFile(messageId: number, index: number): void {
+    const row = this.row(messageId);
+    const file = row.files?.[index];
+    if (!file || file.gone) throw new HttpError(404, 'not_found', 'This file does not exist any more.');
+    this.change(row, { files: row.files!.map((f, i) => (i === index ? { ...f, gone: true } : f)) });
+    this.files.remove(messageId, index);
+  }
+
   /** A file of a message, or the small copy of a picture. */
   file(messageId: number, index: number, part: 'original' | 'view'): { file: StoredFile; bytes: Buffer } {
     const file = knownFiles(messageId, this.row(messageId).files)[index];
@@ -446,7 +470,8 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       const contents = await this.files.contents(known, seesPictures(db, route));
       const pictures = contents.flatMap((file) => file.picture ?? []);
       // Those of the message that is answered.
-      const fresh = known.filter((file) => file.messageId === told.at(-1)?.id).map((file) => file.id);
+      const present = known.filter((file) => !file.gone);
+      const fresh = present.filter((file) => file.messageId === told.at(-1)?.id).map((file) => file.id);
       const unseen = contents
         .filter((f) => fresh.includes(f.id) && f.text === undefined && !f.picture)
         .map((f) => f.name);
@@ -464,7 +489,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
           ? readAssistantAnswer(
               said.output,
               scope,
-              { known: known.map((file) => file.id), fresh },
+              { known: present.map((file) => file.id), fresh },
               (...task) => this.workers.named(...task),
             )
           : null;
@@ -649,13 +674,11 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
             .all()
         : [];
     const { proposal } = row;
-    const handed =
-      proposal?.kind === 'tasks' ? proposal.tasks.flatMap((task) => task.files ?? []) : proposal?.files;
     return {
       ...rest,
       files: knownFiles(row.id, row.files).map(shownFile),
       unseen: row.unseen ?? [],
-      given: this.filesNamed(row, handed).map(shownFile),
+      given: this.filesNamed(row, handedOn(row)).map(shownFile),
       aftermath:
         row.decision === 'open' && row.proposal?.kind === 'tasks'
           ? this.aftermath(row.proposal.projectId)
@@ -681,6 +704,10 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
 
 const inChat = (projectId: string | null) =>
   projectId === null ? isNull(assistantMessages.projectId) : eq(assistantMessages.projectId, projectId);
+
+/** The files a proposal hands on, by id. */
+const handedOn = ({ proposal }: Row): string[] =>
+  (proposal?.kind === 'tasks' ? proposal.tasks.flatMap((task) => task.files ?? []) : proposal?.files) ?? [];
 
 /** What came of a proposal, so a later answer knows; the assistant never sees the card itself. */
 function outcome({ proposal, decision, refused }: Row): string {

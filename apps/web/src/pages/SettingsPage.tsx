@@ -6,6 +6,7 @@ import { SectionState } from '../components/SectionState';
 import { AgentsSection } from '../components/settings/AgentsSection';
 import { AssistantSection } from '../components/settings/AssistantSection';
 import { BackupsSection } from '../components/settings/BackupsSection';
+import { UploadsSection } from '../components/settings/UploadsSection';
 import { ChecksSection } from '../components/settings/ChecksSection';
 import { FinishedWorkSection } from '../components/settings/FinishedWorkSection';
 import { GeneralSection } from '../components/settings/GeneralSection';
@@ -137,6 +138,7 @@ export function SettingsPage({
           {active === 'git' && <GitSection />}
           {active === 'notifications' && <NotificationsSection />}
           {active === 'backups' && <BackupsSection />}
+          {active === 'uploads' && <UploadsSection />}
           {active === 'sdks' && <SdksSection />}
           {active === 'docker' && <DockerPage projects={projects} />}
           {formSection && form && formSection(form)}

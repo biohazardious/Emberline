@@ -1048,6 +1048,26 @@ const tr: Catalog = {
   'No containers.': 'Konteyner yok.',
   'on origin': "origin'de",
   'Delete {name}?': '{name} silinsin mi?',
+  Uploads: 'Yüklenen dosyalar',
+  'files attachments pictures images documents delete space':
+    'dosyalar ekler resimler görseller belgeler silme alan yüklemeler',
+  Deleted: 'Silindi',
+  "Assistant's chat": 'Asistan sohbeti',
+  'A task that does not exist any more': 'Artık var olmayan bir görev',
+  '{tasks} is not finished and still needs this file.': '{tasks} bitmedi ve bu dosyaya hâlâ ihtiyacı var.',
+  'Work that the assistant proposed, and that you have not started yet, needs this file.':
+    'Asistanın önerdiği ve henüz başlatmadığınız iş bu dosyayı kullanıyor.',
+  'Delete {name}? It cannot be brought back.': '{name} silinsin mi? Geri getirilemez.',
+  'Could not load the uploads': 'Yüklenen dosyalar alınamadı',
+  'Loading the uploads…': 'Yüklenen dosyalar alınıyor…',
+  'The files you gave the assistant and your tasks. Deleting one here leaves what agents already copied into a project.':
+    'Asistana ve görevlerinize verdiğiniz dosyalar. Buradan silmek, ajanların bir projeye kopyaladıklarına dokunmaz.',
+  'There are no uploads yet.': 'Henüz yüklenen dosya yok.',
+  'Delete {count} files ({size}) that are older than {days} days and that no unfinished task needs? They cannot be brought back.':
+    '{days} günden eski olan ve bitmemiş hiçbir görevin ihtiyaç duymadığı {count} dosya ({size}) silinsin mi? Geri getirilemezler.',
+  'Old files deleted.': 'Eski dosyalar silindi.',
+  'Delete old files…': 'Eski dosyaları sil…',
+  'File deleted.': 'Dosya silindi.',
   '{name} is only on origin, and fully merged, so its commits stay in the history. Deleting it removes it from origin; nothing here changes.':
     "{name} yalnızca origin'de ve tamamen birleştirilmiş, yani commit'leri geçmişte kalır. Silmek onu origin'den kaldırır; burada hiçbir şey değişmez.",
   '{name} is fully merged, so its commits stay in the history.':

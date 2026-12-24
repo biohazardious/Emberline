@@ -143,6 +143,69 @@
   }
 }
 
+.uploads {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The file and its button on one line, what is known of it below. */
+.upload {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.upload:first-child {
+  border-top: 0;
+}
+
+.upload > :is(a, button):first-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.upload > :is(a, button):first-child:hover .upload-name {
+  text-decoration: underline;
+}
+
+.upload img {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.upload > :first-child .icon {
+  flex: none;
+  width: 40px;
+}
+
+.upload-name {
+  overflow-wrap: anywhere;
+}
+
+.upload > p {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  margin: 0 0 0 50px;
+  overflow-wrap: anywhere;
+}
+
 .restore-notes {
   display: grid;
   gap: 6px;

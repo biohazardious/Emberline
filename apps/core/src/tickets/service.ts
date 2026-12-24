@@ -2904,6 +2904,22 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     return ticket;
   }
 
+  /** A person deleted a file given to these tasks: their text says so where it named the file. */
+  forgetAttachment(ids: readonly string[], stored: string, name: string): void {
+    for (const id of ids) {
+      const lines = this.row(id).body.split('\n');
+      const body = lines
+        .map((line) =>
+          line.startsWith(`- \`${stored}\``)
+            ? `- ${name}: deleted by the person. There is nothing to open.`
+            : line,
+        )
+        .join('\n');
+      this.db.update(tickets).set({ body, updatedAt: new Date() }).where(eq(tickets.id, id)).run();
+    }
+    this.publishTickets([...ids]);
+  }
+
   /** The tasks that still have work ahead and are given to `persona`. */
   openWith(persona: AgentPersona): number {
     const row = this.db

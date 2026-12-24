@@ -64,6 +64,14 @@ export function registerAssistantRoutes(app: FastifyInstance, assistant: Assista
     },
   );
 
+  app.delete<{ Params: { id: string; n: string } }>(
+    '/api/assistant/messages/:id/files/:n',
+    async (request) => {
+      assistant.deleteFile(MessageId.parse(request.params.id), MessageId.parse(request.params.n) - 1);
+      return { ok: true };
+    },
+  );
+
   app.delete<Chat>('/api/assistant/messages', async (request) => {
     assistant.clear(request.query.projectId ?? null);
     return { ok: true };

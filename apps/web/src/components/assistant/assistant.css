@@ -338,7 +338,7 @@
   min-width: 0;
 }
 
-.assistant-files :is(a, button) {
+.assistant-files :is(a, button, .assistant-file-gone) {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -354,6 +354,11 @@
   text-align: start;
   text-decoration: none;
   cursor: pointer;
+}
+
+.assistant-files .assistant-file-gone {
+  color: var(--text-muted);
+  cursor: default;
 }
 
 .assistant-files :is(a, button):hover {

@@ -20,13 +20,16 @@ export function sanitizeAttachmentName(name: string, fallback: string): string {
 
 const IMAGE_FILE = /\.(png|jpe?g|webp|gif|svg|ico)$/i;
 
+/** Where a task's files are, inside the project's own folder; each is `<time>-<number>-<name>`. */
+export const TASK_ATTACHMENTS_DIR = '.emberline/attachments';
+
 /** Stores a new task's files in the workspace and returns the list its agent reads them from. */
 export async function persistTaskAttachments(
   workspacePath: string,
   attachments: readonly FactoryAttachmentInput[],
 ): Promise<string> {
   if (attachments.length === 0) return '';
-  const dir = path.join(workspacePath, '.emberline', 'attachments');
+  const dir = path.join(workspacePath, TASK_ATTACHMENTS_DIR);
   await mkdir(dir, { recursive: true });
   const ts = Date.now();
   const lines: string[] = [];
