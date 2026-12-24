@@ -3,9 +3,10 @@ import type * as Monaco from 'monaco-editor';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import './monaco-diff.css';
 import { useThemeMode } from '../hooks/useThemeMode';
-import { loadMonaco, monacoTheme } from '../monaco';
+import { loadMonaco, monacoTheme, UNICODE_HIGHLIGHT } from '../monaco';
 import { glyphHoverText } from '../reviewComments';
 import { LazyMonacoModelPool } from './review/monacoModelPool';
+import { translateFoldedLines } from '../monacoFoldedLines';
 import { t, tx } from '../i18n';
 
 const PREVIEW_LINE_CAP = 140;
@@ -140,7 +141,11 @@ export function MonacoDiff({
             renderIndicators: true,
             glyphMargin: true,
             padding: { top: 8, bottom: 8 },
+            unicodeHighlight: UNICODE_HIGHLIGHT,
+            // Long unchanged parts fold away, so a small change in a long file is on screen at once.
+            hideUnchangedRegions: { enabled: true },
           });
+          const stopTranslating = translateFoldedLines(containerRef.current);
 
           const pool = new LazyMonacoModelPool<Monaco.editor.ITextModel>(monaco.editor, 12);
           const cur = initialContentRef.current;
@@ -164,11 +169,18 @@ export function MonacoDiff({
           };
           const subNames = [keepName(origEditor, t('Before')), keepName(modEditor, t('After'))];
 
+          const { MouseTargetType } = monaco.editor;
+          const notALine = new Set([
+            MouseTargetType.GUTTER_VIEW_ZONE,
+            MouseTargetType.CONTENT_VIEW_ZONE,
+            MouseTargetType.OVERLAY_WIDGET,
+          ]);
           const onDown = (side: 'modified' | 'original') => (e: Monaco.editor.IEditorMouseEvent) => {
             const line = e.target.position?.lineNumber;
-            if (!line) return;
+            // The bar over folded lines, and removed lines shown inline, are not lines of this side.
+            if (!line || notALine.has(e.target.type)) return;
             handlersRef.current.onActiveLineChange?.({ line, side });
-            if (e.target.type === monaco.editor.MouseTargetType.GUTTER_GLYPH_MARGIN) {
+            if (e.target.type === MouseTargetType.GUTTER_GLYPH_MARGIN) {
               const hit = commentsRef.current.find(
                 (c) => c.side === side && (c.currentLine ?? null) === line,
               );
@@ -205,6 +217,7 @@ export function MonacoDiff({
             subCursorMod.dispose();
             subCursorOrig.dispose();
             for (const sub of subNames) sub.dispose();
+            stopTranslating();
           };
         })
         .catch((err: unknown) => {
@@ -263,12 +276,24 @@ export function MonacoDiff({
 
   useEffect(() => {
     if (!ready || !revealTarget || !diffEditorRef.current) return;
+    const diffEditor = diffEditorRef.current;
     const targetEditor =
-      revealTarget.side === 'original'
-        ? diffEditorRef.current.getOriginalEditor()
-        : diffEditorRef.current.getModifiedEditor();
-    targetEditor.revealLineInCenter(revealTarget.line);
-    targetEditor.setPosition({ lineNumber: revealTarget.line, column: 1 });
+      revealTarget.side === 'original' ? diffEditor.getOriginalEditor() : diffEditor.getModifiedEditor();
+    const reveal = () => {
+      // The cursor first: it unfolds the line, which moves it.
+      targetEditor.setPosition({ lineNumber: revealTarget.line, column: 1 });
+      targetEditor.revealLineInCenter(revealTarget.line);
+    };
+    if (diffEditor.getLineChanges() !== null) {
+      reveal();
+      return;
+    }
+    // Lines fold once the diff is computed; a cursor set before that would not unfold its line.
+    const sub = diffEditor.onDidUpdateDiff(() => {
+      sub.dispose();
+      reveal();
+    });
+    return () => sub.dispose();
   }, [ready, revealTarget]);
 
   const previewLines = useMemo(() => {
