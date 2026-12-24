@@ -153,8 +153,12 @@ describe('GitBranchesTab', () => {
     await waitFor(() => expect(container.textContent).toContain('Backups'));
     await click(container.querySelector('button[aria-label="About backups"]')!);
     expect(container.textContent).toContain('Match origin');
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined);
     await click(getButton('Compare'));
     await waitFor(() => expect(container.textContent).toContain('3 ahead, 2 behind'));
+    // It opens below every branch, so it comes into view by itself.
+    expect(scrolled.mock.contexts.at(-1)).toBe(container.querySelector('.git-compare'));
+    scrolled.mockRestore();
   });
 
   it('lists a branch only on origin: Compare with…, Check out, Set working branch', async () => {

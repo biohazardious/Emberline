@@ -403,6 +403,34 @@ describe('the assistant', () => {
     expect(opener()).toBeNull();
     side.remove();
   });
+
+  it('is that row on Git too, but only where the commits stand beside the open one', async () => {
+    const side = document.createElement('div');
+    side.id = 'assistant-side';
+    document.body.append(side);
+    const { matchMedia } = window;
+    const width = (columns: boolean) => {
+      window.matchMedia = ((query: string) => ({
+        matches: columns && query === '(min-width: 1081px)',
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      })) as unknown as typeof window.matchMedia;
+    };
+    try {
+      answer({ [CHAT]: [] });
+      width(true);
+      await show('/projects/p1/git');
+      await waitFor(() => expect(side.querySelector('button')?.textContent).toBe('Assistant'));
+      expect(opener()).toBeNull();
+      await cleanup();
+      width(false);
+      await show('/projects/p1/git');
+      await waitFor(() => expect(opener()).not.toBeNull());
+    } finally {
+      window.matchMedia = matchMedia;
+      side.remove();
+    }
+  });
 });
 
 describe('its settings', () => {
