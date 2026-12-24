@@ -1,0 +1,469 @@
+import type { AssistantMessage, AssistantView, Project, ProjectGroup } from '@emberline/protocol';
+import { MessageCircle, X } from 'lucide-react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Link, useLocation } from 'wouter';
+import { api, errorMessage } from '../../api';
+import { NARROW, useMediaQuery } from '../../hooks/mediaQuery';
+import { assistantChatUrl } from '../../hooks/liveData';
+import { useApi } from '../../hooks/useApi';
+import { useModalFocus } from '../../hooks/useModalFocus';
+import { Markdown } from '../Markdown';
+import { settingsPath } from '../settings/sections';
+import { MoreMenu } from '../ui/MoreMenu';
+import { Select } from '../ui/Select';
+import { ProposalCard } from './ProposalCard';
+import './assistant.css';
+import { t, tServer } from '../../i18n';
+
+/** Pages whose lower edge is taken: a message box, a terminal, an editor. */
+const FULL_PAGE = /^\/(runs|terminals)\/|^\/projects\/[^/]+\/code/;
+
+/**
+ * The assistant's round button on every page, and its chat. It follows the project of the page until
+ * the person picks another one.
+ */
+export function Assistant({
+  location,
+  pageProject,
+  projects,
+  groups,
+}: {
+  location: string;
+  pageProject: string | null;
+  projects: readonly Project[];
+  groups: readonly ProjectGroup[];
+}) {
+  const view = useApi<AssistantView>('/api/assistant', 60_000);
+  const narrow = useMediaQuery(NARROW);
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<{ page: string | null; projectId: string | null }>();
+  const [draft, setDraft] = useState('');
+  const [seen, setSeen] = useState<Record<string, number>>({});
+  const button = useRef<HTMLButtonElement>(null);
+  // Where a page needs its lower edge, the button stands in the sidebar, on a phone in the project's bar.
+  const place = !FULL_PAGE.test(location) ? 'corner' : narrow ? 'bar' : 'side';
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    setSlot(place === 'corner' ? null : document.getElementById(`assistant-${place}`));
+  }, [place, pageProject, projects]);
+
+  const chosen = picked && picked.page === pageProject ? picked.projectId : pageProject;
+  const projectId = projects.some((p) => p.id === chosen) ? chosen : null;
+  const on = view.data?.enabled === true;
+  const chat = useApi<AssistantMessage[]>(assistantChatUrl(projectId), (list) =>
+    list?.at(-1)?.state === 'thinking' ? 3_000 : false,
+  );
+  const last = chat.data?.at(-1);
+  const answered = last?.role === 'assistant' && last.state !== 'thinking' ? last.id : 0;
+  const key = projectId ?? '';
+  useEffect(() => {
+    // What was there when the page opened is no news.
+    setSeen((before) =>
+      open || (chat.data && before[key] === undefined) ? { ...before, [key]: answered } : before,
+    );
+  }, [open, key, answered, chat.data]);
+  const unread = !open && answered > (seen[key] ?? answered);
+
+  // On a phone the chat covers the page, so a link in it leads out.
+  useEffect(() => {
+    if (narrow) setOpen(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location]);
+
+  if (!view.data || view.data.enabled === false) return null;
+  const opener = (
+    <button
+      ref={button}
+      type="button"
+      className={place === 'side' ? 'nav-item assistant-row' : 'assistant-button'}
+      data-place={place}
+      data-unread={unread || undefined}
+      aria-expanded={open}
+      aria-label={unread ? t('Assistant, new answer') : t('Assistant')}
+      title={t('Assistant')}
+      onClick={() => setOpen(!open)}
+    >
+      {place === 'side' ? (
+        <>
+          <span className="nav-icon">
+            <MessageCircle className="icon" aria-hidden />
+          </span>
+          <span className="nav-label">{t('Assistant')}</span>
+        </>
+      ) : (
+        <MessageCircle className="icon" aria-hidden />
+      )}
+    </button>
+  );
+  return (
+    <>
+      {place === 'corner' ? opener : slot && createPortal(opener, slot)}
+      {open && (
+        <Panel
+          modal={narrow}
+          place={place}
+          onClose={() => {
+            setOpen(false);
+            button.current?.focus();
+          }}
+        >
+          <header className="assistant-head">
+            <h2>{t('Assistant')}</h2>
+            <Select
+              className="input"
+              aria-label={t('What the chat is about')}
+              value={key}
+              onChange={(id) => setPicked({ page: pageProject, projectId: id || null })}
+            >
+              <option value="">{t('All projects')}</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </Select>
+            <ChatMenu projectId={projectId} empty={!chat.data?.length} onCleared={() => chat.setData([])} />
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={t('Close')}
+              onClick={() => {
+                setOpen(false);
+                button.current?.focus();
+              }}
+            >
+              <X className="icon" aria-hidden />
+            </button>
+          </header>
+          {on ? (
+            <Chat
+              key={key}
+              projectId={projectId}
+              messages={chat.data}
+              error={chat.error}
+              groups={groups}
+              draft={draft}
+              setDraft={setDraft}
+              setMessages={chat.setData}
+              refresh={chat.refresh}
+            />
+          ) : (
+            <TurnOn view={view.data} onChanged={view.setData} />
+          )}
+        </Panel>
+      )}
+    </>
+  );
+}
+
+function Panel({
+  modal,
+  place,
+  onClose,
+  children,
+}: {
+  modal: boolean;
+  place: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return modal ? (
+    <Sheet onClose={onClose}>{children}</Sheet>
+  ) : (
+    <section
+      className="assistant-panel"
+      data-place={place}
+      role="dialog"
+      aria-label={t('Assistant')}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || e.defaultPrevented) return;
+        e.preventDefault();
+        onClose();
+      }}
+    >
+      {children}
+    </section>
+  );
+}
+
+function Sheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null);
+  useModalFocus(ref, onClose);
+  return (
+    <section
+      ref={ref}
+      className="assistant-panel assistant-sheet"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('Assistant')}
+    >
+      {children}
+    </section>
+  );
+}
+
+function ChatMenu({
+  projectId,
+  empty,
+  onCleared,
+}: {
+  projectId: string | null;
+  empty: boolean;
+  onCleared: () => void;
+}) {
+  const [, navigate] = useLocation();
+  const [error, setError] = useState<string>();
+  return (
+    <>
+      <MoreMenu
+        compact
+        ariaLabel={t('More for this chat')}
+        items={[
+          {
+            id: 'assistant-new',
+            label: t('New chat'),
+            description: t('Empties this one. Its tasks stay.'),
+            disabled: empty,
+            onSelect: () => {
+              setError(undefined);
+              api(assistantChatUrl(projectId), 'DELETE')
+                .then(onCleared)
+                .catch((e: unknown) => setError(errorMessage(e)));
+            },
+          },
+          {
+            id: 'assistant-settings',
+            label: t('Assistant settings'),
+            onSelect: () => navigate(settingsPath('assistant')),
+          },
+        ]}
+      />
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
+function TurnOn({ view, onChanged }: { view: AssistantView; onChanged: (view: AssistantView) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const decide = async (enabled: boolean) => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      onChanged(await api<AssistantView>('/api/assistant', 'PATCH', { enabled }));
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="assistant-log">
+      <div className="assistant-welcome">
+        <p>
+          {t(
+            'Say what you want in your own words. The assistant proposes the tasks, and they start when you agree.',
+          )}
+        </p>
+        {view.ready.length > 0 ? (
+          <p className="muted small">
+            {t(
+              'One of your agents answers with a small model. It counts toward your usage limit, only while you write.',
+            )}{' '}
+            <Link href={settingsPath('assistant')}>{t('Choose who answers')}</Link>
+          </p>
+        ) : (
+          <p className="muted small">
+            {t('It needs Claude, Antigravity or a model on your own server.')}{' '}
+            <Link href={settingsPath('providers')}>{t('Set up an agent')}</Link>
+          </p>
+        )}
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="assistant-card-actions">
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost"
+            disabled={busy}
+            onClick={() => void decide(false)}
+          >
+            {t('Hide the button')}
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm btn-primary"
+            disabled={busy || view.ready.length === 0}
+            onClick={() => void decide(true)}
+          >
+            {t('Turn on')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Chat({
+  projectId,
+  messages,
+  error: loadError,
+  groups,
+  draft,
+  setDraft,
+  setMessages,
+  refresh,
+}: {
+  projectId: string | null;
+  messages: AssistantMessage[] | undefined;
+  error: unknown;
+  groups: readonly ProjectGroup[];
+  draft: string;
+  setDraft: (text: string) => void;
+  setMessages: (
+    next: AssistantMessage[] | ((before: AssistantMessage[] | undefined) => AssistantMessage[] | undefined),
+  ) => void;
+  refresh: () => Promise<void>;
+}) {
+  const log = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const last = messages?.at(-1);
+  const thinking = last?.state === 'thinking';
+  const touch = useMediaQuery('(pointer: coarse)');
+
+  useEffect(() => {
+    // A phone would open its keyboard over the chat.
+    if (!touch) box.current?.focus();
+  }, [touch]);
+  useLayoutEffect(() => {
+    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [messages?.length, last?.state]);
+
+  const send = async (text: string) => {
+    if (busy || thinking || !text.trim()) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      setMessages(await api<AssistantMessage[]>('/api/assistant/messages', 'POST', { projectId, text }));
+      if (text === draft) setDraft('');
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+    setBusy(false);
+  };
+  const changed = (message: AssistantMessage) =>
+    setMessages((before) => before?.map((m) => (m.id === message.id ? message : m)));
+  const retry = async (id: number) => {
+    setError(undefined);
+    try {
+      changed(await api<AssistantMessage>(`/api/assistant/messages/${id}/retry`, 'POST', {}));
+    } catch (e) {
+      setError(errorMessage(e));
+      void refresh();
+    }
+  };
+  const whatNext = t('What should I do next?');
+
+  return (
+    <>
+      <div ref={log} className="assistant-log" role="log" aria-label={t('Messages')}>
+        {messages?.length === 0 && (
+          <div className="assistant-welcome">
+            <p>{t('What do you want to do?')}</p>
+            <p className="muted small">
+              {t('For example: add a theme with a background color, and test it.')}
+            </p>
+          </div>
+        )}
+        {messages?.map((message) => (
+          <div key={message.id} className="assistant-message" data-role={message.role}>
+            <span className="sr-only">{message.role === 'person' ? t('You') : t('Assistant')}</span>
+            {message.state === 'thinking' ? (
+              <p className="assistant-thinking muted">{t('Thinking…')}</p>
+            ) : message.state === 'failed' ? (
+              <>
+                <p className="form-error">{tServer(message.text)}</p>
+                {message.id === last?.id && (
+                  <button type="button" className="btn btn-sm" onClick={() => void retry(message.id)}>
+                    {t('Try again')}
+                  </button>
+                )}
+              </>
+            ) : message.role === 'person' ? (
+              <p className="assistant-said">{message.text}</p>
+            ) : (
+              <>
+                <Markdown text={message.text} />
+                {message.refused && (
+                  <p className="muted small">
+                    {t('Emberline left out what it proposed: {reason}', {
+                      reason: tServer(message.refused),
+                    })}
+                  </p>
+                )}
+                <ProposalCard message={message} groups={groups} onChanged={changed} />
+              </>
+            )}
+          </div>
+        ))}
+        {loadError !== undefined && !messages && (
+          <p className="form-error" role="alert">
+            {errorMessage(loadError)}
+          </p>
+        )}
+      </div>
+      <form
+        className="assistant-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send(draft);
+        }}
+      >
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="assistant-ask">
+          <textarea
+            ref={box}
+            className="input"
+            rows={1}
+            maxLength={4_000}
+            aria-label={t('Message to the assistant')}
+            placeholder={t('Write a message')}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' || e.shiftKey || touch || e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              void send(draft);
+            }}
+          />
+          {draft.trim() ? (
+            <button type="submit" className="btn btn-primary" disabled={busy || thinking}>
+              {t('Send')}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn"
+              disabled={busy || thinking}
+              onClick={() => void send(whatNext)}
+            >
+              {t('What next?')}
+            </button>
+          )}
+        </div>
+      </form>
+    </>
+  );
+}

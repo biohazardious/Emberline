@@ -1,0 +1,158 @@
+/** API contracts: the built-in assistant (`/api/assistant`), a chat that starts tasks. */
+import { z } from 'zod';
+import { AgentPersona } from './personas.js';
+import { type AgentId, AgentModelId } from './runs.js';
+
+export const ASSISTANT_TEXT_MAX = 4_000;
+export const ASSISTANT_TASKS_MAX = 8;
+export const ASSISTANT_TITLE_MAX = 200;
+export const ASSISTANT_BODY_MAX = 8_000;
+/** Tokens a day until a person chooses another limit. */
+export const ASSISTANT_DAILY_TOKENS = 300_000;
+
+/** The agents that can answer in a fixed form; OpenCode only with a model on the person's own server. */
+export const ASSISTANT_AGENTS = ['claude', 'antigravity', 'opencode'] as const satisfies readonly AgentId[];
+
+/** Who answers. OpenCode names a local model. */
+export const AssistantRoute = z.object({ agent: z.enum(ASSISTANT_AGENTS), model: AgentModelId }).strict();
+export type AssistantRoute = z.infer<typeof AssistantRoute>;
+
+export const AssistantSettings = z.object({
+  /** Null until a person decides; off hides the button. */
+  enabled: z.boolean().nullable().default(null),
+  route: AssistantRoute.nullable().default(null),
+  /** Answers when the first one is at its limit or fails. */
+  fallback: AssistantRoute.nullable().default(null),
+  /** Null: no limit. */
+  dailyTokenLimit: z.number().int().min(10_000).max(100_000_000).nullable().default(ASSISTANT_DAILY_TOKENS),
+  /** What it proposes starts at once, without a look at the card. */
+  startWithoutAsking: z.boolean().default(false),
+});
+export type AssistantSettings = z.infer<typeof AssistantSettings>;
+
+export const UpdateAssistantSettingsBody = z
+  .object({
+    enabled: z.boolean(),
+    route: AssistantRoute,
+    fallback: AssistantRoute.nullable(),
+    dailyTokenLimit: AssistantSettings.shape.dailyTokenLimit.unwrap(),
+    startWithoutAsking: z.boolean(),
+  })
+  .partial()
+  .strict();
+export type UpdateAssistantSettingsBody = z.input<typeof UpdateAssistantSettingsBody>;
+
+export const AssistantView = AssistantSettings.extend({
+  /** The agents that could answer now: installed and signed in, or with a model on the person's own server. */
+  ready: z.array(z.enum(ASSISTANT_AGENTS)),
+  /** What the assistant used since midnight, on the server's clock. */
+  today: z.object({
+    messages: z.number().int(),
+    tokens: z.number().int(),
+    /** Some of it is an estimate: not every agent says what it used. */
+    estimated: z.boolean(),
+  }),
+});
+export type AssistantView = z.infer<typeof AssistantView>;
+
+/** The steps the assistant can propose: a task for an agent, or a check of the app in the browser. */
+export const AssistantTask = z.object({
+  /** Its name inside the proposal. */
+  id: z.string(),
+  kind: z.enum(['task', 'browser_check']),
+  title: z.string(),
+  /** What the agent is told; for a check, what to look at. */
+  body: z.string(),
+  persona: AgentPersona,
+  /** The tasks of the proposal it waits for; each stands before it. */
+  after: z.array(z.string()),
+});
+export type AssistantTask = z.infer<typeof AssistantTask>;
+
+export const AssistantProposal = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('tasks'), projectId: z.string(), tasks: z.array(AssistantTask) }),
+  /** One feature planned across a group by an agent, whose tasks wait for a yes of their own. */
+  z.object({ kind: z.literal('group_plan'), groupId: z.string(), request: z.string() }),
+]);
+export type AssistantProposal = z.infer<typeof AssistantProposal>;
+
+/** What happens in the project after a task's agent is done. */
+export const AssistantAftermath = z.object({
+  /** Work is merged into main when its checks pass; otherwise it waits for a review. */
+  merges: z.boolean(),
+  /** A task starts by itself once those it waits for are merged. */
+  startsNext: z.boolean(),
+  /** Main is pushed after each merge. */
+  pushes: z.boolean(),
+});
+export type AssistantAftermath = z.infer<typeof AssistantAftermath>;
+
+export const AssistantMessage = z.object({
+  id: z.number().int(),
+  /** Null: the chat about all projects. */
+  projectId: z.string().nullable(),
+  role: z.enum(['person', 'assistant']),
+  /** `thinking` and `failed` are an assistant's only. */
+  state: z.enum(['thinking', 'answered', 'failed']),
+  /** The words; for a failed answer, why there is none. */
+  text: z.string(),
+  /** The model that answered. */
+  by: z.string().nullable(),
+  proposal: AssistantProposal.nullable(),
+  /** Why Emberline left out what the assistant proposed. */
+  refused: z.string().nullable(),
+  decision: z.enum(['open', 'started', 'dismissed']).nullable(),
+  /** With an open proposal of tasks. */
+  aftermath: AssistantAftermath.nullable(),
+  /** The tasks that were made from it, as far as they still exist. */
+  tickets: z.array(z.object({ id: z.string(), projectId: z.string(), key: z.string(), title: z.string() })),
+  /** The tasks were made, but one could not start. */
+  startError: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type AssistantMessage = z.infer<typeof AssistantMessage>;
+
+export const SendAssistantMessageBody = z
+  .object({
+    projectId: z.string().min(1).nullable(),
+    text: z.string().trim().min(1).max(ASSISTANT_TEXT_MAX),
+  })
+  .strict();
+export type SendAssistantMessageBody = z.input<typeof SendAssistantMessageBody>;
+
+/** `tasks`: only these, with the person's words; without it the proposal starts as it is. */
+export const StartAssistantProposalBody = z
+  .object({
+    tasks: z
+      .array(
+        z
+          .object({
+            id: z.string(),
+            title: z.string().trim().min(1).max(ASSISTANT_TITLE_MAX),
+            body: z.string().trim().max(ASSISTANT_BODY_MAX),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(ASSISTANT_TASKS_MAX)
+      .optional(),
+  })
+  .strict();
+export type StartAssistantProposalBody = z.input<typeof StartAssistantProposalBody>;
+
+/**
+ * The chosen tasks, each waiting for what it needs among them: one left out hands on what it waited for.
+ */
+export function chosenAssistantTasks(
+  tasks: readonly AssistantTask[],
+  chosen: ReadonlySet<string>,
+): AssistantTask[] {
+  const needs = new Map<string, string[]>();
+  const out: AssistantTask[] = [];
+  for (const task of tasks) {
+    const after = [...new Set(task.after.flatMap((id) => (chosen.has(id) ? [id] : (needs.get(id) ?? []))))];
+    needs.set(task.id, after);
+    if (chosen.has(task.id)) out.push({ ...task, after });
+  }
+  return out;
+}

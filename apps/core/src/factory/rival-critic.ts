@@ -165,34 +165,66 @@ export function buildRivalPrompt(params: {
     .join('\n');
 }
 
+const Usage = z.object({
+  input_tokens: z.number(),
+  output_tokens: z.number(),
+  cache_creation_input_tokens: z.number().default(0),
+  cache_read_input_tokens: z.number().default(0),
+});
+
+function usedTokens(usage: unknown): number | null {
+  const { data } = Usage.safeParse(usage);
+  if (!data) return null;
+  return (
+    data.input_tokens + data.output_tokens + data.cache_creation_input_tokens + data.cache_read_input_tokens
+  );
+}
+
 export type RivalReviewOutcome = { ok: true; review: RivalReview } | { ok: false; reason: string };
 
 /**
  * Runs a structured command once in the runner (via ptyd exec) and returns the envelope's
- * `structured_output`, unchecked, or why there is none.
+ * `structured_output`, unchecked, or why there is none. `tokens`: what the CLI says it used, if it does.
  */
 export async function runStructuredCommand(
   agent: AgentId,
   command: ReviewerCommand,
   cwd: string,
   timeoutMs: number,
-): Promise<{ ok: true; output: unknown } | { ok: false; reason: string }> {
+  env: Record<string, string> = {},
+): Promise<{ ok: true; output: unknown; tokens: number | null } | { ok: false; reason: string }> {
   let result;
   try {
-    result = await execCommand({ target: 'runner', file: command.file, args: command.args, cwd, timeoutMs });
+    result = await execCommand({
+      target: 'runner',
+      file: command.file,
+      args: command.args,
+      cwd,
+      env,
+      timeoutMs,
+    });
   } catch (error) {
     return { ok: false, reason: (error as Error).message };
   }
-  if (result.timedOut) return { ok: false, reason: `${agent} review timed out` };
-  let envelope: { structured_output?: unknown; is_error?: boolean; status?: string };
+  if (result.timedOut) return { ok: false, reason: `${agent} timed out` };
+  let envelope: {
+    structured_output?: unknown;
+    is_error?: boolean;
+    status?: string;
+    result?: unknown;
+    usage?: unknown;
+  };
   try {
     envelope = JSON.parse(result.stdout.trim()) as typeof envelope;
   } catch {
     const detail = lastWords(result);
     return { ok: false, reason: `${agent} exited ${result.exitCode}${detail ? `: ${detail}` : ''}` };
   }
-  if (envelope.is_error) return { ok: false, reason: `${agent} reported an error` };
-  return { ok: true, output: envelope.structured_output };
+  if (envelope.is_error) {
+    const said = typeof envelope.result === 'string' ? envelope.result.trim().slice(0, 300) : '';
+    return { ok: false, reason: `${agent} reported an error${said ? `: ${said}` : ''}` };
+  }
+  return { ok: true, output: envelope.structured_output, tokens: usedTokens(envelope.usage) };
 }
 
 export type LocalReviewer = (

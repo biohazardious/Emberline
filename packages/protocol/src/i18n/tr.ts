@@ -332,7 +332,6 @@ const tr: Catalog = {
   'Default agent → Antigravity (the only provider left on)':
     'Varsayılan ajan → Antigravity (açık kalan tek sağlayıcı)',
   'Default agent → {providerName}': 'Varsayılan ajan → {providerName}',
-  '{agent} review timed out': '{agent} incelemesi zaman aşımına uğradı',
   '{agent} reported an error': '{agent} bir hata bildirdi',
   '{model} returned no valid structured review': '{model} geçerli bir yapılandırılmış inceleme döndürmedi',
   '{reviewer} has no non-interactive review mode': '{reviewer} etkileşimsiz inceleme kipine sahip değil',
@@ -2731,6 +2730,31 @@ const tr: Catalog = {
     'Bu plandaki bir proje artık grupta değil. Görevlerini çıkarın ya da değişiklik isteyin.',
   'Tasks do not start by themselves in {projects}. Add the tasks to the boards and start them there.':
     'Görevler {projects} içinde kendiliğinden başlamıyor. Görevleri panolara ekleyip orada başlatın.',
+  '{agent} reported an error: {reason}': '{agent} bir hata bildirdi: {reason}',
+  'Pick a model of this agent.': 'Bu ajanın bir modelini seçin.',
+  'The assistant needs Claude, Antigravity or a model on your own server. Set one up in Settings first.':
+    "Asistana Claude, Antigravity ya da kendi sunucunuzda bir model gerekir. Önce Ayarlar'da birini kurun.",
+  'The assistant is off. Turn it on in Settings.': "Asistan kapalı. Ayarlar'dan açın.",
+  'The assistant still answers your last message.': 'Asistan hâlâ son mesajınızı yanıtlıyor.',
+  'Only the last answer can be asked for again.': 'Yalnızca son yanıt yeniden istenebilir.',
+  'This proposal has changed. Look at it again.': 'Bu öneri değişti. Yeniden bakın.',
+  'This proposal is not open any more.': 'Bu öneri artık açık değil.',
+  'This message does not exist any more.': 'Bu mesaj artık yok.',
+  'Emberline restarted before the answer came.': 'Yanıt gelmeden Emberline yeniden başladı.',
+  'No agent is ready to answer. Choose one in Settings, under Assistant.':
+    "Yanıtlamaya hazır bir ajan yok. Ayarlar'da, Asistan altında birini seçin.",
+  'No answer came: {reason}.': 'Yanıt gelmedi: {reason}.',
+  'the assistant reached its token limit for today': 'asistan bugünkü token limitine ulaştı',
+  '{model} is at its usage limit or not ready': '{model} kullanım limitinde ya da hazır değil',
+  '{agent} cannot answer here': '{agent} burada yanıt veremez',
+  'It named a group that does not exist.': 'Var olmayan bir grubu adlandırdı.',
+  'It proposed a step without saying what to do.': 'Ne yapılacağını söylemeden bir adım önerdi.',
+  'It proposed too many tasks at once.': 'Bir seferde çok fazla görev önerdi.',
+  'It named a project that this chat is not about.': 'Bu sohbetin konusu olmayan bir projeyi adlandırdı.',
+  'It named a task that does not exist.': 'Var olmayan bir görevi adlandırdı.',
+  'It proposed a step that Emberline does not know.': "Emberline'ın bilmediği bir adım önerdi.",
+  'It named a persona that does not exist.': 'Var olmayan bir personayı adlandırdı.',
+  'Its tasks wait for each other in a circle.': 'Görevleri birbirini döngü hâlinde bekliyor.',
 };
 
 export default tr;

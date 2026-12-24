@@ -63,6 +63,15 @@ Add your server under **Settings → Local models** with its address, for exampl
 - **Use only local models** (in a project's settings) promises that no agent, review, suggestion or plan of that project uses a cloud model. It does not block the network: an agent can still run a command that goes online.
 - Emberline never sends your logins or cloud keys to such a server.
 
+## Assistant
+
+The round button on every page opens a chat about the project you are in, or about all of them. Ask what is going on, press **What next?**, or say what you want done. It proposes tasks on a card; read what each agent is told, **Edit** what you like, and press **Start**. Nothing exists before that.
+
+- **Who answers** is under **Settings → Assistant**: Claude, Antigravity or a model on your own server. A small model is enough. Without a message it uses nothing, and **Tokens a day** is its limit.
+- **What happens next** follows the project's settings: work is merged when its checks pass, or waits for your review, and a task that waits for another starts after that merge.
+- **What it can't do:** publish, push, merge, delete or change settings. It says so and tells you where to do it.
+- **Projects with only local models** are left out of the chat about all projects when a cloud model answers, and their own chat uses a local model.
+
 ## Phone and notifications
 
 Emberline works at phone width and can be installed as an app from the browser's menu (**Install app** or **Add to Home Screen**). Browsers offer this, and notifications while the page is closed, only over HTTPS: put Emberline behind a reverse proxy with a certificate (Caddy, Traefik, Tailscale Serve), and open it there.

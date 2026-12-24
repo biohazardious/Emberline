@@ -4,6 +4,11 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **An assistant** behind a round button on every page. Say in your own words what you want, for one project or for all of them, and it answers, suggests what to do next, or proposes tasks on a card: who does what, in which order, and what each agent will be told. You can change the words or leave tasks out. **Start** starts them, and a check of the app in the browser waits until the work it checks is merged. In a group it can have a feature planned across the projects. Where a page needs its lower edge, such as a run, a terminal or the code, the button is in the sidebar, and on a phone in the bar at the top.
+- One of your own agents answers: Claude, Antigravity or a model on your own server, chosen under **Settings → Assistant** with another one for when it fails and a limit of tokens a day. It is off until you turn it on, uses nothing while you don't write, and has no tools: Emberline checks each step it proposes and makes the tasks itself. **Start without asking** skips the card and is off. It can't publish, push, delete or change settings.
+
 ## [0.17.0] - 2026-12-24
 
 ### Before you update

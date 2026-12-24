@@ -1,4 +1,6 @@
 import type {
+  AssistantMessage,
+  AssistantProposal,
   Contender,
   EndpointApi,
   EndpointCheck,
@@ -666,6 +668,30 @@ export const groupPlans = sqliteTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   },
   (t) => [index('group_plans_group_idx').on(t.groupId)],
+);
+
+/** The chats with the assistant: one per project, and one about all of them. */
+export const assistantMessages = sqliteTable(
+  'assistant_messages',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    /** Null: the chat about all projects. */
+    projectId: text('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+    role: text('role').$type<AssistantMessage['role']>().notNull(),
+    state: text('state').$type<AssistantMessage['state']>().notNull(),
+    text: text('text').notNull(),
+    by: text('by'),
+    proposal: text('proposal', { mode: 'json' }).$type<AssistantProposal>(),
+    refused: text('refused'),
+    decision: text('decision').$type<NonNullable<AssistantMessage['decision']>>(),
+    /** The tasks made from the proposal. */
+    ticketIds: text('ticket_ids', { mode: 'json' }).$type<string[]>(),
+    startError: text('start_error'),
+    /** It may tell of a project that uses only local models, so no cloud model gets it as history. */
+    localOnly: integer('local_only', { mode: 'boolean' }).notNull().default(false),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [index('assistant_messages_project_idx').on(t.projectId)],
 );
 
 /** Archived run deliverables (APKs, installers, firmware). Rows outlive their run on purpose, so `runId` has no foreign key. */

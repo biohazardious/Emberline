@@ -15,6 +15,10 @@ export const liveKeys = {
   scheduler: ['scheduler'] as const,
 };
 
+/** The assistant's chat about a project, or about all of them. */
+export const assistantChatUrl = (projectId: string | null): string =>
+  `/api/assistant/messages${projectId === null ? '' : `?projectId=${encodeURIComponent(projectId)}`}`;
+
 /**
  * Mounted once (inside the authenticated shell): applies pushed events to the query cache and
  * refetches live data after every reconnect, so no update is missed while disconnected.
@@ -66,6 +70,10 @@ export function LiveEvents(): null {
             .then(() => client.setQueryData<AwayState>(['api', '/api/away'], state));
           break;
         }
+        case 'assistant':
+          void client.invalidateQueries({ queryKey: ['api', assistantChatUrl(event.projectId)] });
+          void client.invalidateQueries({ queryKey: ['api', '/api/assistant'] });
+          break;
         case 'models':
           // A read in the background found other models: every picker and the provider cards list them.
           void invalidateModelCatalog(client);
@@ -88,6 +96,9 @@ export function LiveEvents(): null {
       void client.invalidateQueries({ queryKey: liveKeys.scheduler });
       void client.invalidateQueries({ queryKey: ['api', '/api/notices'] });
       void client.invalidateQueries({ queryKey: ['api', '/api/away'] });
+      void client.invalidateQueries({
+        predicate: ({ queryKey: [, url] }) => typeof url === 'string' && url.startsWith('/api/assistant'),
+      });
       void invalidateModelCatalog(client);
     },
   );

@@ -53,3 +53,4 @@ export * from './api/build-outputs.js';
 export * from './api/worktree-config.js';
 export * from './api/docker.js';
 export * from './api/backups.js';
+export * from './api/assistant.js';

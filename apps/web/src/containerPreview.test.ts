@@ -3,6 +3,7 @@ import {
   isBrowserCheck,
   PLAYTEST_HELD_MESSAGE,
   type PreviewUse,
+  qaRequestPrompt,
 } from '@emberline/protocol';
 import { describe, expect, it } from 'vitest';
 import {
@@ -34,7 +35,6 @@ import {
   previewEmptyText,
   previewFrameMode,
   previewProblem,
-  qaRequestPrompt,
   resolveRunnerBrowserUrl,
   browserStepText,
   screenshotPoint,

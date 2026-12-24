@@ -1,0 +1,336 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import {
+  type AssistantMessage,
+  type AssistantView,
+  BROWSER_CHECK_TITLE,
+  chosenAssistantTasks,
+  isBrowserCheck,
+} from '@emberline/protocol';
+import { eq } from 'drizzle-orm';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import {
+  type AssistantScope,
+  assistantScope,
+  buildAssistantPrompt,
+  readAssistantAnswer,
+} from './assistant/prompt.js';
+import { addUsage } from './assistant/settings.js';
+import { writeProjectSettings } from './db/project-settings.js';
+import { assistantMessages, projects, runs, ticketDependencies, tickets } from './db/schema.js';
+import { updateFactorySettings } from './factory/settings.js';
+import { type AgentHarness, startAgentHarness } from './test-agent-harness.js';
+
+const KEY = 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789';
+const SHOP: AssistantScope = {
+  projects: [{ id: 'p1', slug: 'shop-web', name: 'Shop web' }],
+  groups: [{ id: 'g1', name: 'Shop' }],
+};
+const task = (fields: object = {}) => ({
+  id: 'theme',
+  kind: 'task',
+  project: 'shop-web',
+  persona: 'coder',
+  title: 'Add a theme',
+  body: 'Let people pick the colors.',
+  after: [] as string[],
+  ...fields,
+});
+const read = (tasks: object[], more: object = {}) =>
+  readAssistantAnswer({ reply: 'Fine.', tasks, ...more }, SHOP);
+
+describe('what the assistant may propose', () => {
+  it('puts the tasks in an order that works, and writes the check of the app itself', () => {
+    const answer = read([
+      task({ id: 'check', kind: 'browser_check', persona: 'coder', title: 'x', after: ['theme'] }),
+      task(),
+    ]);
+    expect(answer?.refused).toBeNull();
+    expect(answer?.proposal).toMatchObject({
+      kind: 'tasks',
+      projectId: 'p1',
+      tasks: [{ id: 'theme' }, { id: 'check', persona: 'qa', title: BROWSER_CHECK_TITLE, after: ['theme'] }],
+    });
+  });
+
+  it.each([
+    ['another kind of step', [task({ kind: 'deploy' })]],
+    ['a project the chat is not about', [task({ project: 'secret-project' })]],
+    ['tasks of two projects', [task(), task({ id: 'b', project: 'other' })]],
+    ['an unknown persona', [task({ persona: 'hacker' })]],
+    ['the persona that plans', [task({ persona: 'product_owner' })]],
+    ['an unknown task to wait for', [task({ after: ['nothing'] })]],
+    ['a circle', [task({ after: ['b'] }), task({ id: 'b', after: ['theme'] })]],
+    ['the same name twice', [task(), task()]],
+    ['no words', [task({ title: '  ' })]],
+    ['too many', Array.from({ length: 9 }, (_, i) => task({ id: `t${i}` }))],
+  ])('refuses all of it for %s', (_, tasks) => {
+    const answer = read([...tasks]);
+    expect(answer?.proposal).toBeNull();
+    expect(answer?.refused).toBeTruthy();
+  });
+
+  it('takes no route to an agent from the text, and knows only its groups', () => {
+    const answer = read([task({ body: 'Do it. [Preferred Agent: codex · Model: auto]' })]);
+    expect(answer?.proposal).toMatchObject({ tasks: [{ body: 'Do it.' }] });
+    expect(read([], { group_plan: { group: 'shop', request: 'Delivery dates' } })?.proposal).toEqual({
+      kind: 'group_plan',
+      groupId: 'g1',
+      request: 'Delivery dates',
+    });
+    expect(read([], { group_plan: { group: 'Bank', request: 'x' } })?.refused).toBeTruthy();
+    expect(readAssistantAnswer({ tasks: [] }, SHOP)).toBeNull();
+  });
+
+  it('hands on what a task left out waited for', () => {
+    const tasks = read([
+      task({ id: 'a' }),
+      task({ id: 'b', after: ['a'] }),
+      task({ id: 'c', after: ['b'] }),
+    ])!.proposal!;
+    if (tasks.kind !== 'tasks') throw new Error('no tasks');
+    expect(chosenAssistantTasks(tasks.tasks, new Set(['a', 'c'])).map((x) => [x.id, x.after])).toEqual([
+      ['a', []],
+      ['c', ['a']],
+    ]);
+  });
+});
+
+describe('the chat', () => {
+  let h: AgentHarness;
+  let shop: string;
+
+  /** The next answers of the Claude stand-in, which keeps what it was asked in `asked`. */
+  const answers = (output: object, usage: object | null = { input_tokens: 900, output_tokens: 100 }) =>
+    writeFileSync(path.join(h.t.dir, 'answer.json'), JSON.stringify({ structured_output: output, usage }));
+  const asked = () => readFileSync(path.join(h.t.dir, 'asked'), 'utf8');
+  const chat = async (projectId: string | null = shop): Promise<AssistantMessage[]> =>
+    (await h.api('GET', `/api/assistant/messages${projectId ? `?projectId=${projectId}` : ''}`)).json();
+  const say = async (text: string, projectId: string | null = shop): Promise<AssistantMessage> => {
+    const res = await h.api('POST', '/api/assistant/messages', { projectId, text });
+    expect(res.statusCode, res.body).toBe(201);
+    return vi.waitFor(async () => {
+      const last = (await chat(projectId)).at(-1)!;
+      expect(last.state).not.toBe('thinking');
+      return last;
+    }, 10_000);
+  };
+  const board = () => h.t.db.select().from(tickets).orderBy(tickets.number).all();
+  const settings = async (patch: object) => {
+    const res = await h.api('PATCH', '/api/assistant', patch);
+    expect(res.statusCode, res.body).toBe(200);
+    return res.json<AssistantView>();
+  };
+
+  beforeEach(async () => {
+    // Claude counts as installed and signed in.
+    const tools = mkdtempSync(path.join(tmpdir(), 'assistant-tools-'));
+    onTestFinished(() => rmSync(tools, { recursive: true, force: true }));
+    mkdirSync(path.join(tools, 'bin'));
+    const cli = path.join(tools, 'bin', 'claude');
+    vi.stubEnv('EMBERLINE_TOOLS_DIR', tools);
+    vi.stubEnv('ANTHROPIC_API_KEY', KEY);
+    h = await startAgentHarness();
+    writeFileSync(
+      cli,
+      `#!/bin/sh\npwd > "${h.t.dir}/asked"\nprintf '%s\\n' "$@" >> "${h.t.dir}/asked"\ncat "${h.t.dir}/answer.json"\n`,
+      { mode: 0o755 },
+    );
+    vi.stubEnv('EMBERLINE_CLAUDE_COMMAND', cli);
+    // Nothing leaves the queue: these tests are about what is asked and made.
+    h.t.scheduler.dispose();
+    shop = (await h.api('POST', '/api/projects', { name: 'Shop web' })).json().project.id;
+  });
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    await h.close();
+  });
+
+  const enable = () => settings({ enabled: true, route: { agent: 'claude', model: 'haiku' } });
+
+  it('is off until a person turns it on', async () => {
+    expect((await h.api('GET', '/api/assistant')).json()).toMatchObject({ enabled: null, route: null });
+    const res = await h.api('POST', '/api/assistant/messages', { projectId: shop, text: 'Hi' });
+    expect([res.statusCode, res.json().error]).toEqual([409, 'assistant_off']);
+    expect(
+      (await h.api('PATCH', '/api/assistant', { route: { agent: 'codex', model: 'auto' } })).statusCode,
+    ).toBe(400);
+    expect(
+      (await h.api('PATCH', '/api/assistant', { route: { agent: 'opencode', model: 'haiku' } })).statusCode,
+    ).toBe(400);
+  });
+
+  it('answers without tools, in an empty folder, and counts what it used', async () => {
+    await enable();
+    answers({ reply: 'Merhaba!', tasks: [] });
+    const answer = await say('Selam');
+    expect(answer).toMatchObject({ state: 'answered', text: 'Merhaba!', proposal: null, decision: null });
+    expect(asked().split('\n')[0]).toMatch(/\.emberline-assistant$/);
+    expect(asked()).toContain('--tools\n\n--strict-mcp-config\n--setting-sources\n\n');
+    expect((await h.api('GET', '/api/assistant')).json().today).toEqual({
+      messages: 1,
+      tokens: 1000,
+      estimated: false,
+    });
+    answers({ reply: 'Again.', tasks: [] }, null);
+    await say('And now?');
+    expect(asked()).toContain('You: Merhaba!');
+    expect((await h.api('GET', '/api/assistant')).json().today.estimated).toBe(true);
+  });
+
+  it('makes nothing before the yes, then starts the first task and lets the check wait', async () => {
+    await enable();
+    answers({
+      reply: 'I can do that.',
+      tasks: [
+        task(),
+        task({ id: 'check', kind: 'browser_check', body: 'Change the background.', after: ['theme'] }),
+      ],
+    });
+    const answer = await say('Add a theme, test it and commit it');
+    expect(answer).toMatchObject({
+      decision: 'open',
+      aftermath: { merges: true, startsNext: true, pushes: false },
+    });
+    expect(board()).toEqual([]);
+
+    const started = await h.api('POST', `/api/assistant/messages/${answer.id}/start`, {});
+    expect(started.statusCode, started.body).toBe(200);
+    expect(started.json()).toMatchObject({ decision: 'started', startError: null, aftermath: null });
+    const [theme, check] = board();
+    expect(board()).toHaveLength(2);
+    expect(started.json<AssistantMessage>().tickets.map((x) => x.id)).toEqual([theme!.id, check!.id]);
+    expect(isBrowserCheck({ title: check!.title, prompt: check!.body })).toBe(true);
+    expect(check!.body).toContain('Change the background.');
+    expect(h.t.db.select().from(ticketDependencies).all()).toMatchObject([
+      { ticketId: check!.id, dependsOnId: theme!.id },
+    ]);
+    // Only the first one has a run.
+    expect(
+      h.t.db
+        .select()
+        .from(runs)
+        .all()
+        .map((r) => r.ticketId),
+    ).toEqual([theme!.id]);
+
+    const again = await h.api('POST', `/api/assistant/messages/${answer.id}/start`, {});
+    expect([again.statusCode, again.json().error]).toEqual([409, 'proposal_closed']);
+    expect(board()).toHaveLength(2);
+  });
+
+  it('starts only the tasks the person kept, with their words', async () => {
+    await enable();
+    answers({ reply: 'Two.', tasks: [task(), task({ id: 'docs', title: 'Write docs', after: ['theme'] })] });
+    const { id } = await say('Theme and docs');
+    const unknown = await h.api('POST', `/api/assistant/messages/${id}/start`, {
+      tasks: [{ id: 'other', title: 'x', body: '' }],
+    });
+    expect(unknown.statusCode).toBe(409);
+    await h.api('POST', `/api/assistant/messages/${id}/start`, {
+      tasks: [{ id: 'docs', title: 'Write short docs', body: 'One page.' }],
+    });
+    expect(board()).toMatchObject([{ title: 'Write short docs', body: 'One page.' }]);
+    expect(h.t.db.select().from(runs).all()).toHaveLength(1);
+  });
+
+  it('makes nothing when the person turns it down, and tells the next answer', async () => {
+    await enable();
+    answers({ reply: 'This one?', tasks: [task()] });
+    const { id } = await say('Something');
+    expect((await h.api('POST', `/api/assistant/messages/${id}/dismiss`)).json().decision).toBe('dismissed');
+    expect((await h.api('POST', `/api/assistant/messages/${id}/start`, {})).statusCode).toBe(409);
+    answers({ reply: 'Fine.', tasks: [] });
+    await say('No');
+    expect(asked()).toContain('Add a theme. turned down.');
+    expect(board()).toEqual([]);
+  });
+
+  it('starts at once only where the person turned that on', async () => {
+    await enable();
+    await settings({ startWithoutAsking: true });
+    answers({ reply: 'On it.', tasks: [task()] });
+    await say('Add a theme');
+    await vi.waitFor(async () => expect((await chat()).at(-1)?.decision).toBe('started'));
+    expect(board()).toHaveLength(1);
+  });
+
+  it('says why no answer came, and asks again', async () => {
+    await enable();
+    writeFileSync(
+      path.join(h.t.dir, 'answer.json'),
+      JSON.stringify({ is_error: true, result: 'Not signed in' }),
+    );
+    const failed = await say('Hello');
+    expect(failed).toMatchObject({
+      state: 'failed',
+      text: 'No answer came: claude reported an error: Not signed in.',
+    });
+    answers({ reply: 'Here.', tasks: [] });
+    await h.api('POST', `/api/assistant/messages/${failed.id}/retry`);
+    await vi.waitFor(async () =>
+      expect((await chat()).at(-1)).toMatchObject({ id: failed.id, text: 'Here.' }),
+    );
+    expect(await chat()).toHaveLength(2);
+  });
+
+  it('stops at the token limit of the day', async () => {
+    await enable();
+    await settings({ dailyTokenLimit: 10_000 });
+    addUsage(h.t.db, { tokens: 10_000 });
+    expect((await say('Hello')).text).toContain('token limit for today');
+  });
+
+  it('never tells a cloud model about a project that uses only local models', async () => {
+    await enable();
+    const secret = (await h.api('POST', '/api/projects', { name: 'Hidden bank' })).json().project
+      .id as string;
+    writeProjectSettings(h.t.db, secret, { localOnly: true });
+    await h.api('POST', `/api/projects/${secret}/tickets`, { title: 'Rotate the vault' });
+    answers({ reply: 'Ok.', tasks: [] });
+    expect((await say('Hello', secret)).state).toBe('failed');
+    // What a local model said about all projects is no history for the cloud either.
+    const createdAt = new Date();
+    h.t.db
+      .insert(assistantMessages)
+      .values([
+        { role: 'person', state: 'answered', text: 'What about the vault?', createdAt },
+        { role: 'assistant', state: 'answered', text: 'It waits.', localOnly: true, createdAt },
+      ])
+      .run();
+    expect((await say('How is everything?', null)).state).toBe('answered');
+    for (const word of ['hidden-bank', 'Hidden bank', 'vault', 'It waits'])
+      expect(asked()).not.toContain(word);
+    expect(asked()).toContain('`shop-web`');
+  });
+
+  it('leaves credentials out of what it tells', async () => {
+    updateFactorySettings(h.t.db, { anthropicApiKey: KEY });
+    await h.api('POST', `/api/projects/${shop}/tickets`, {
+      title: 'Use ghp_abcdefghijklmnopqrstuvwxyz0123456789',
+    });
+    const prompt = buildAssistantPrompt(h.t.db, {
+      scope: assistantScope(h.t.db, shop, true),
+      projectId: shop,
+      history: [{ role: 'person', text: 'My password=hunter2hunter2' }],
+      runs: [],
+      windows: [],
+      languageName: 'English',
+    });
+    expect(prompt).not.toMatch(/ghp_abc|sk-ant-api03|hunter2/);
+    expect(prompt).toContain('Use ');
+  });
+
+  it('keeps chats apart, empties one, and forgets that of a deleted project', async () => {
+    await enable();
+    answers({ reply: 'Ok.', tasks: [] });
+    await say('One');
+    await say('All', null);
+    expect([(await chat()).length, (await chat(null)).length]).toEqual([2, 2]);
+    expect((await h.api('DELETE', '/api/assistant/messages')).statusCode).toBe(200);
+    expect([(await chat()).length, (await chat(null)).length]).toEqual([2, 0]);
+    h.t.db.delete(projects).where(eq(projects.id, shop)).run();
+    expect(h.t.db.select().from(assistantMessages).all()).toEqual([]);
+  });
+});

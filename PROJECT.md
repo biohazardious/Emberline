@@ -281,7 +281,9 @@ and its old address redirects.
   an agent wrote is untrusted. On a wide screen the changed files, the checks, the agent and the branch stand beside
   Activity. Of a message, only the person's own words show at first; what Emberline added is a press away. What a CLI doesn't report is not made up.
 - **One way to start work.** The New task box, opened by the button, `N` or the palette; another page that wants an agent
-  opens it with a prepared text. A task that can't start says why, next to the fix.
+  opens it with a prepared text. The assistant is the other door: it turns a request into tasks on a card, and Start is
+  the person's yes. Its button never covers a page's own controls: where the lower edge is taken it stands in the sidebar,
+  on a phone in the project's bar. A task that can't start says why, next to the fix.
 - **The next step is a button.** Something that asks for a person carries the button that answers it, on the row where
   it is shown. Anything that needs attention is never hidden behind a disclosure.
 - **One button for one thing.** Where a thing can be done in two ways, one button does the way used last and an arrow
@@ -506,7 +508,7 @@ These seven are predefined. A person can edit them and put them back, and add pe
       tools of its own: core gives it the context, checks the steps it proposes against a fixed list and carries them out. Each
       message is one call of the official CLI; without a message it uses no tokens. Three steps, each useful alone:
 
-      1. **Talk and start work:** the chat, its settings (agent, fallback, daily token limit), suggestions, and one card that
+      1. **Talk and start work** (built, not released): the chat, its settings (agent, fallback, daily token limit), suggestions, and one card that
       starts the tasks of a request in a project or a group.
       2. **Follow a request:** build, browser check, merge and push run in order after one yes. Fixed rules, not a model, report a
       step that failed or needs an answer.
@@ -515,9 +517,9 @@ These seven are predefined. A person can edit them and put them back, and add pe
 
       | AC     | Given / when / then                                                                                                                                   | Guard   |
       | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-      | AC-8.1 | Nothing starts before the owner agrees to the card, unless they turned that on; the assistant can't delete, roll back or change settings.             | planned |
-      | AC-8.2 | A step that is not on the fixed list, or names a project or task that does not exist, is refused, whatever the model or a text it read says.            | planned |
-      | AC-8.3 | No password, token or key is in a prompt of the assistant, and a project that allows only local models is never told to a cloud model.                | planned |
+      | AC-8.1 | Nothing starts before the owner agrees to the card, unless they turned that on; the assistant can't delete, roll back or change settings.             | `core/src/assistant.test.ts`, `web/src/assistant.test.ts` |
+      | AC-8.2 | A step that is not on the fixed list, or names a project or task that does not exist, is refused, whatever the model or a text it read says.            | `core/src/assistant.test.ts` |
+      | AC-8.3 | No password, token or key is in a prompt of the assistant, and a project that allows only local models is never told to a cloud model.                | `core/src/assistant.test.ts` |
       | AC-8.4 | A request goes on after a restart of core, and no step of it runs twice.                                                                               | planned |
       | AC-8.5 | The live site changes only after a yes to that publish, also for the first deployment and when Vercel follows the repository by itself.                 | planned |
       | AC-8.6 | The Vercel token never reaches the runner, ops, an agent or the browser.                                                                               | planned |

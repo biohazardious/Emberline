@@ -133,6 +133,7 @@ describe('the settings page', () => {
         'General',
         'Agents',
         'Local models',
+        'Assistant',
         'Usage limits',
         'Finished work',
         'Git accounts',

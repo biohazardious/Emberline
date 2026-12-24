@@ -6,6 +6,7 @@ import {
   Container,
   GitMerge,
   KeySquare,
+  MessageCircle,
   Package,
   Plug,
   Route,
@@ -19,6 +20,7 @@ import { fold, t } from '../../i18n';
 export type SettingsTab =
   | 'general'
   | 'providers'
+  | 'assistant'
   | 'local-models'
   | 'quota'
   | 'autopilot'
@@ -78,6 +80,18 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
         label: t('Local models'),
         also: t('ollama lm studio llama.cpp vllm server endpoint own gpu context'),
       },
+    ],
+  },
+  {
+    id: 'assistant',
+    label: t('Assistant'),
+    icon: MessageCircle,
+    level: 'basic',
+    settings: [
+      { label: t('Assistant'), also: t('chat button talk suggestions') },
+      { label: t('Who answers'), also: t('model fallback claude antigravity local') },
+      { label: t('Tokens a day'), also: t('limit budget usage') },
+      { label: t('Start without asking'), also: t('card approve automatic') },
     ],
   },
   {

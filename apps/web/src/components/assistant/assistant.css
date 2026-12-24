@@ -1,0 +1,320 @@
+/* The assistant: its round button on every page, and the chat over the page. */
+
+.assistant-button {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 30;
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  box-shadow: var(--shadow-md);
+  cursor: pointer;
+}
+
+.assistant-button .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.assistant-button:hover {
+  background: color-mix(in srgb, var(--text) 86%, var(--bg));
+}
+
+.assistant-button:focus-visible {
+  outline: 2px solid var(--ember-2);
+  outline-offset: 2px;
+}
+
+.assistant-button[data-unread]::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--sheet);
+  border-radius: 999px;
+  background: var(--ember-1);
+}
+
+/* In the sidebar it is a row like the pages there. */
+.assistant-row {
+  position: relative;
+  width: 100%;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.assistant-row[data-unread]::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  width: 9px;
+  height: 9px;
+  margin-top: -4px;
+  border-radius: 999px;
+  background: var(--ember-1);
+}
+
+.assistant-panel[data-place='side'] {
+  bottom: 24px;
+}
+
+/* The end of a page scrolls clear of the button, and messages of the app stand over it. */
+.workbench:has(.assistant-button[data-place='corner']) .content {
+  padding-bottom: 92px;
+}
+
+.workbench:has(.assistant-button[data-place='corner']) .toast-stack {
+  bottom: 88px;
+}
+
+.assistant-panel {
+  position: fixed;
+  right: 24px;
+  bottom: 88px;
+  z-index: 45;
+  width: min(430px, calc(100vw - 48px));
+  height: min(640px, calc(100dvh - 112px));
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+.assistant-sheet {
+  inset: 0;
+  z-index: 55;
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  background: var(--sheet);
+}
+
+.assistant-head {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.assistant-head h2 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.assistant-head .ui-select {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.assistant-head .form-error {
+  flex: 1 0 100%;
+}
+
+.assistant-log {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.assistant-welcome {
+  margin-block: auto;
+  display: grid;
+  gap: 10px;
+}
+
+.assistant-welcome p,
+.assistant-message p {
+  margin: 0;
+}
+
+.assistant-message {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.assistant-message > * {
+  max-width: 100%;
+}
+
+.assistant-message[data-role='person'] {
+  justify-items: end;
+}
+
+.assistant-said {
+  max-width: 88%;
+  padding: 8px 12px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-hover);
+  white-space: pre-wrap;
+}
+
+.assistant-card {
+  width: 100%;
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+}
+
+.assistant-card[data-decision='dismissed'] {
+  color: var(--muted);
+}
+
+.assistant-card h3 {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.assistant-card ol,
+.assistant-made {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.assistant-card ol > li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 10px;
+}
+
+.assistant-card ol > li > div {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.assistant-card ol > li > div > :is(.input, .ui-disclosure) {
+  width: 100%;
+}
+
+.assistant-card textarea {
+  resize: vertical;
+}
+
+.assistant-step {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.assistant-task {
+  font-weight: 550;
+}
+
+.assistant-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.assistant-form {
+  flex: none;
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.assistant-ask {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.assistant-ask textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 30dvh;
+  field-sizing: content;
+  resize: none;
+}
+
+.assistant-ask .btn {
+  flex: none;
+}
+
+@media (max-width: 820px) {
+  /* Over the bar with the app's four pages. */
+  .assistant-button[data-place='corner'] {
+    right: 16px;
+    bottom: calc(60px + env(safe-area-inset-bottom));
+  }
+
+  .workbench:has(.phone-tabs .instance-badge) .assistant-button[data-place='corner'] {
+    bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+
+  .assistant-button[data-place='bar'] {
+    position: relative;
+    inset: auto;
+    z-index: auto;
+    width: 44px;
+    height: 44px;
+    background: none;
+    color: var(--muted);
+    box-shadow: none;
+  }
+
+  .assistant-button[data-place='bar'][data-unread]::after {
+    top: 8px;
+    right: 8px;
+  }
+
+  .assistant-sheet .btn,
+  .assistant-sheet .input,
+  .assistant-sheet .icon-btn {
+    min-height: 44px;
+  }
+
+  .assistant-sheet .icon-btn {
+    min-width: 44px;
+  }
+
+  .assistant-ask textarea {
+    padding-block: 11px;
+  }
+
+  .assistant-form {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+}

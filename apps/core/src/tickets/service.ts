@@ -1224,6 +1224,49 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     }
   }
 
+  /**
+   * Tasks a person said yes to together, in an order that works: those that wait for none start now, and
+   * the others by themselves once what they wait for is merged. Nothing else in the project starts.
+   * `made` runs with the tasks, so either all of it is stored or nothing.
+   */
+  async startInOrder(
+    projectId: string,
+    tasks: readonly { id: string; title: string; body: string; persona: AgentPersona; after: string[] }[],
+    made: (ticketIds: string[]) => void,
+  ): Promise<{ ticketIds: string[]; startError: string | null }> {
+    for (const { title, body, persona } of tasks)
+      this.runs.assertStartable({ projectId, prompt: `${title}\n${body}`, permissionMode: 'auto', persona });
+    const ids = new Map<string, string>();
+    this.db.transaction(() => {
+      for (const { id, title, body, persona, after } of tasks) {
+        const ticket = this.create(projectId, { title, body, persona, status: 'ready' });
+        ids.set(id, ticket.id);
+        if (after.length > 0)
+          replaceDependencies(
+            this.db,
+            ticket,
+            after.map((x) => ids.get(x)!),
+          );
+      }
+      made([...ids.values()]);
+    });
+    const ticketIds = [...ids.values()];
+    this.publishTickets(ticketIds);
+    let startError: string | null = null;
+    for (const task of tasks) {
+      const id = ids.get(task.id)!;
+      if (task.after.length > 0) continue;
+      try {
+        await this.start(id, { permissionMode: 'auto', persona: task.persona }, { byPerson: true });
+      } catch (error) {
+        // The project starts ready tasks by itself, and was faster.
+        if (!this.runs.latestRunForTicket(id) && !this.startingTickets.has(id))
+          startError ??= (error as Error).message;
+      }
+    }
+    return { ticketIds, startError };
+  }
+
   /** One feature planned across a group, by an agent in the project that knows most of it. */
   createGroupPlan(groupId: string, input: CreateTaskBody): Promise<CreateTaskResponse> {
     return this.createTask(planningProject(this.db, getGroup(this.db, groupId)), input, groupId);

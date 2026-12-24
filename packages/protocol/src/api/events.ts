@@ -33,6 +33,8 @@ export const ServerEvent = z.discriminatedUnion('type', [
   AwayState.extend({ type: z.literal('away') }),
   /** The model catalog changed (a read, a refresh, an id added or removed): fetch `/api/models` again. */
   z.object({ type: z.literal('models') }),
+  /** The assistant's chat about this project (null: about all of them) changed: fetch it again. */
+  z.object({ type: z.literal('assistant'), projectId: z.string().nullable() }),
 ]);
 export type ServerEvent = z.infer<typeof ServerEvent>;
 

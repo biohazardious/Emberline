@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
 import { useSearchParams } from 'wouter';
 import { SectionState } from '../components/SectionState';
 import { AgentsSection } from '../components/settings/AgentsSection';
+import { AssistantSection } from '../components/settings/AssistantSection';
 import { BackupsSection } from '../components/settings/BackupsSection';
 import { ChecksSection } from '../components/settings/ChecksSection';
 import { FinishedWorkSection } from '../components/settings/FinishedWorkSection';
@@ -132,6 +133,7 @@ export function SettingsPage({
           </p>
           {active === 'general' && <GeneralSection theme={theme} onChangeTheme={onChangeTheme} />}
           {active === 'local-models' && <LocalModelsSection />}
+          {active === 'assistant' && <AssistantSection />}
           {active === 'git' && <GitSection />}
           {active === 'notifications' && <NotificationsSection />}
           {active === 'backups' && <BackupsSection />}

@@ -9,6 +9,7 @@ import {
   type Ticket,
 } from '@emberline/protocol';
 import type { FastifyInstance } from 'fastify';
+import type { AssistantService } from '../assistant/service.js';
 import type { AwayService } from '../away/service.js';
 import { catalogEvents } from '../models/catalog.js';
 import type { NoticeService } from '../notices/service.js';
@@ -27,6 +28,7 @@ export function registerEventRoutes(
   presence?: PresenceRegistry,
   notices?: NoticeService,
   away?: AwayService,
+  assistant?: AssistantService,
 ): void {
   app.get('/api/events', { websocket: true }, (socket) => {
     const id = Symbol('events-socket');
@@ -50,11 +52,13 @@ export function registerEventRoutes(
 
     const onNotices = (list: Notice[]) => send({ type: 'notices', notices: list });
     const onAway = (state: AwayState) => send({ type: 'away', ...state });
+    const onAssistant = (projectId: string | null) => send({ type: 'assistant', projectId });
     const onModels = () => send({ type: 'models' });
 
     runs.on('run', onRun);
     notices?.on('change', onNotices);
     away?.on('change', onAway);
+    assistant?.on('change', onAssistant);
     catalogEvents.on('change', onModels);
     runs.on('removed', onRunRemoved);
     tickets.on('ticket', onTicket);
@@ -78,6 +82,7 @@ export function registerEventRoutes(
       runs.off('run', onRun);
       notices?.off('change', onNotices);
       away?.off('change', onAway);
+      assistant?.off('change', onAssistant);
       catalogEvents.off('change', onModels);
       runs.off('removed', onRunRemoved);
       tickets.off('ticket', onTicket);

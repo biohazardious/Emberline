@@ -263,7 +263,7 @@ describe('AC-6.6 rendered UX copy & chrome guards', () => {
     assertPageChrome(view.container, 'SettingsPage');
 
     const tabs = Array.from(view.container.querySelectorAll('.settings-nav-list a'));
-    expect(tabs.length).toBe(13);
+    expect(tabs.length).toBe(14);
     for (const tab of tabs) {
       assertLabelRules(
         tab.querySelector('.settings-nav-label')?.firstChild?.textContent ?? '',

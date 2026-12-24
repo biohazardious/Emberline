@@ -67,6 +67,8 @@ export function PhoneProjectNav({ location, projects }: { location: string; proj
           </Link>
         );
       })}
+      {/* The assistant's button on a page that needs its lower edge. */}
+      <span id="assistant-bar" />
     </nav>
   );
 }

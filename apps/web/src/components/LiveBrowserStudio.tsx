@@ -1,12 +1,13 @@
-import type {
-  BrowserActionBody,
-  BrowserConsoleEntry,
-  BrowserKeyPress,
-  BrowserUrlResponse,
-  BrowserViewportSnapshot,
-  BuildDemoResponse,
-  Project,
-  SystemStatus,
+import {
+  type BrowserActionBody,
+  type BrowserConsoleEntry,
+  type BrowserKeyPress,
+  type BrowserUrlResponse,
+  type BrowserViewportSnapshot,
+  type BuildDemoResponse,
+  type Project,
+  qaRequestPrompt,
+  type SystemStatus,
 } from '@emberline/protocol';
 import { X } from 'lucide-react';
 import { type FormEvent, type MouseEvent, useCallback, useEffect, useRef, useState } from 'react';
@@ -22,7 +23,6 @@ import {
   offersFollow,
   playtestRefusalBanner,
   playtestStartBanner,
-  qaRequestPrompt,
   resolveRunnerBrowserUrl,
   screenshotPoint,
 } from '../containerPreview';

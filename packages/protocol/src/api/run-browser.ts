@@ -8,6 +8,22 @@ export const BROWSER_CHECK_TITLE = 'Check the app in the browser';
 /** How that task began before 0.15.0. */
 const OLD_BROWSER_CHECK = '[Live Browser QA Verification]';
 
+/**
+ * The task of Live Browser's QA check, for whichever agent gets it. It names no URL: the run opens its
+ * own work through the `preview` tool, which knows where the run's preview answers for the runner.
+ */
+export const BROWSER_CHECK_BODY = `Use the app the way a person would and report what works and what doesn't. This is a check: don't change any files.
+
+1. Call the \`preview\` tool. It starts this run's own app if needed and returns the address to open. Without that tool, build the project and open $EMBERLINE_DEMO_URL.
+2. Open that address with your browser tools (their names start with \`browser_\`) and try the main controls and flows: click, type, and look at the page after each step. If the app asks you to sign in, call the \`test_account\` tool for the login; never make one up.
+3. Read the browser console for errors, and leave the app open.
+4. Finish with the \`check_result\` tool: \`passed\`, \`problems\` with each problem as a finding, or \`not_tested\` with the reason.
+
+If you have no browser tools, don't guess from the code: report \`not_tested\`, or say so in your answer.`;
+
+/** That task as a person writes one: its title on the first line. */
+export const qaRequestPrompt = (): string => `${BROWSER_CHECK_TITLE}\n\n${BROWSER_CHECK_BODY}`;
+
 /** Whether a run's task is a check of the app in the browser. */
 export const isBrowserCheck = (run: { title: string | null; prompt: string }): boolean =>
   [run.title ?? '', withoutProjectSummary(run.prompt)].some(

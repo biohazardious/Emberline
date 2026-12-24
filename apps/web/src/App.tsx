@@ -11,6 +11,7 @@ import { lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useSta
 import { Link, Redirect, Route, Switch, useLocation, useSearch } from 'wouter';
 import { api } from './api';
 import { AuthGate, useAuth } from './auth';
+import { Assistant } from './components/assistant/Assistant';
 import { AppSidebar } from './components/AppSidebar';
 import { CommandPalette } from './components/CommandPalette';
 import { ErrorBoundary, ViewErrorBanner } from './components/ErrorBoundary';
@@ -278,6 +279,13 @@ function Shell() {
           needsYou={attention.count}
           running={runningCount}
           instanceName={instanceName}
+        />
+
+        <Assistant
+          location={location}
+          pageProject={pageProject}
+          projects={projectList}
+          groups={groups.data ?? []}
         />
 
         <ProjectWizard

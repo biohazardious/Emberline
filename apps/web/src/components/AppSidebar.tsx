@@ -321,6 +321,8 @@ export function AppSidebar({
             current={false}
           />
         )}
+        {/* The assistant's button on a page that needs its lower edge. */}
+        <div id="assistant-side" />
         <NavLink
           href="/settings"
           label={t('Settings')}

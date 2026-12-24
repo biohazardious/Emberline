@@ -108,7 +108,7 @@ Every CLI has one `ProviderAdapter` (`packages/adapter-sdk`): Claude Code and th
 | Aider       | Chat Completions | `OPENAI_API_BASE` and its own key; it edits through text, so it needs no tool calls                        |
 | Claude Code | Messages         | `ANTHROPIC_BASE_URL` and its own `CLAUDE_CONFIG_DIR`; experimental, Anthropic supports only its own models |
 
-Every model name a CLI uses for background work is mapped to the same local model. **Use only local models** in a project's settings applies to its agents, reviews, suggested answers, plans and release notes. It is checked again as each one starts, and an unreadable setting counts as on.
+Every model name a CLI uses for background work is mapped to the same local model. **Use only local models** in a project's settings applies to its agents, reviews, suggested answers, plans, release notes and the assistant. It is checked again as each one starts, and an unreadable setting counts as on.
 
 ### 3.4 Tickets and runs
 
@@ -126,6 +126,8 @@ A run has one page (`/runs/:id`) with three views: Activity, Changes and Termina
 - The ticket stays `in_progress` while its run is queued, working or rate limited. A `Stop` hook moves it to `review`; a follow-up prompt moves it back.
 - Marking a ticket done merges the run's branch into the project's main workspace, under a per-workspace lock.
 - Runs never pull a ticket out of `done`. Deleting a ticket keeps its runs, branches and worktrees.
+
+**The assistant** (`apps/core/src/assistant`) is a chat per project and one about all of them. Each message is one non-interactive call of an agent's CLI, or of a local model, that must answer in a fixed JSON form: words, and at most eight tasks or one feature to plan in a group. The call has no tools and no session: core writes what it needs to know into the prompt from what is stored (project summary, open tasks, runs that wait, usage limits, the last messages) and starts it in an empty folder of the workspaces, where it may open no project. An answer is refused as a whole when it holds an unknown kind of step, project, persona or task, or a circle. An accepted one waits on a card, and core creates the tasks with their order after the person's yes, in one transaction. Titles and messages from agents are in the prompt as information, so a text could at most talk the model into proposing something a person then reads; with **Start without asking** nobody reads it first.
 
 ### 3.5 Usage-aware scheduler
 

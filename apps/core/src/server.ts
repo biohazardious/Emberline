@@ -28,6 +28,7 @@ import { requestUrlForLog } from './git-gateway/gateway.js';
 import { PrFeedbackService } from './forge/pr-feedback.js';
 import { ForgeService } from './forge/service.js';
 import { ModelDiscovery } from './models/discovery.js';
+import { AssistantService } from './assistant/service.js';
 import { AwayService } from './away/service.js';
 import { NoticeService } from './notices/service.js';
 import { PresenceRegistry } from './notifications/presence.js';
@@ -53,6 +54,7 @@ import { registerTestAccountRoutes } from './routes/test-accounts.js';
 import { registerPersonaRoutes } from './routes/personas.js';
 import { registerProjectGroupRoutes } from './routes/project-groups.js';
 import { registerModelEndpointRoutes } from './routes/model-endpoints.js';
+import { registerAssistantRoutes } from './routes/assistant.js';
 import { registerAwayRoutes } from './routes/away.js';
 import { registerNoticeRoutes } from './routes/notices.js';
 import { registerNotificationRoutes } from './routes/notifications.js';
@@ -484,7 +486,16 @@ export async function buildServer(
     installed: (agent) => toolchain.presence(agent).installed,
     cwd: deps.config.workspacesDir,
   });
-  registerEventRoutes(app, deps.runs, deps.tickets, deps.scheduler, presence, notices, away);
+  const assistant = new AssistantService({
+    db: deps.db,
+    tickets: deps.tickets,
+    runs: () => deps.runs.list(),
+    windows: () => deps.scheduler.state().windows,
+    installed: (agent) => toolchain.presence(agent).installed,
+    workspacesDir: deps.config.workspacesDir,
+  });
+  registerAssistantRoutes(app, assistant);
+  registerEventRoutes(app, deps.runs, deps.tickets, deps.scheduler, presence, notices, away, assistant);
 
   const { webDir } = deps.config;
   if (webDir && existsSync(webDir)) {
