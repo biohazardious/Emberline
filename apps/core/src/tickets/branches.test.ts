@@ -13,6 +13,7 @@ import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runs } from '../db/schema.js';
 import { BRANCH_NOTE } from '../runs/branching.js';
+import { successorPrompt } from '../runs/handoff.js';
 import { withRouteTag } from '../runs/route.js';
 import { COMPLETION_NUDGE } from './service.js';
 import { type AgentHarness, startAgentHarness, wgit, writeStandIn } from '../test-agent-harness.js';
@@ -248,6 +249,40 @@ describe('branching a run', () => {
       await h.api('GET', `/api/tickets/${ticket.id}/two-agents`)
     ).json() as TwoAgentsComparison;
     expect(results.map((r) => r.branch?.prompt)).toEqual(['Use Postgres', 'Use SQLite instead']);
+  });
+
+  it("tells a restarted agent's branch what the person wrote, not what Emberline added around it", async () => {
+    const { ticket, run } = await started('codex');
+    await turn(run, 'Build it', 'First done', () => undefined);
+    const respawned = (extra: string) =>
+      h.t.runs.note(run.id, 'respawning', {
+        text: successorPrompt(
+          {
+            from: { agent: 'codex', model: null },
+            sameAgent: true,
+            reason: 'the session ended',
+            ticket: { key: ticket.key, title: ticket.title, body: 'Build it. '.repeat(400) },
+            originalPrompt: '',
+            finalMessage: null,
+            gitStatus: '',
+            diffStat: '',
+            recentTools: [],
+          },
+          extra,
+        ),
+      });
+    respawned('Use Postgres');
+    await turn(run, 'started', 'Second done', () => undefined);
+    respawned('Add a logo');
+    await turn(run, 'started', 'Third done', () => undefined);
+    const { turns } = await timeline(run.id);
+    expect(turns.map((t) => t.answer)).toEqual(['First done', 'Second done', 'Third done']);
+    const made = (await branch(run.id, turns[1]!.point)).json() as Run;
+    expect(row(made.id).prompt).toContain('The person: Use Postgres\n');
+    const { results } = (
+      await h.api('GET', `/api/tickets/${ticket.id}/two-agents`)
+    ).json() as TwoAgentsComparison;
+    expect(results.map((r) => r.branch?.prompt)).toEqual(['Add a logo', 'Use SQLite instead']);
   });
 
   it('keeps the branch: the original goes, and only then can it be branched again', async () => {

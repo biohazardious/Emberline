@@ -2,19 +2,26 @@
  * Branches of a run: a copy of its agent goes on from one of its answers with another message. The two
  * then stand side by side on the task like any two agents (contenders.ts), until a person keeps one.
  */
-import { type AgentId, BranchRunBody, type Run } from '@emberline/protocol';
+import { type AgentId, BranchRunBody, type Run, withoutProjectSummary } from '@emberline/protocol';
 import { eq } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { projects, runs, tickets } from '../db/schema.js';
 import { conflict, notFound } from '../errors.js';
 import { git } from '../runs/git.js';
 import { BRANCHED, type BranchedNote, branchKind, branchPrompt, canBranch } from '../runs/branching.js';
+import { successorExtra } from '../runs/handoff.js';
 import type { RunPoint } from '../runs/points.js';
 import { ROUTE_TAG, runModel } from '../runs/route.js';
 import type { RunService } from '../runs/service.js';
 import { mergeTarget } from '../runs/worktree.js';
 import type { TimelineService } from '../runs/timeline-service.js';
 import { COMPLETION_NUDGE, type TicketService } from './service.js';
+
+/** What the person wrote next, without what Emberline sent or added by itself. */
+function nextMessage(turns: readonly { prompt: string | null }[]): string | null {
+  const next = turns.find((turn) => turn.prompt !== COMPLETION_NUDGE)?.prompt;
+  return next ? successorExtra(withoutProjectSummary(next).trim()) || null : null;
+}
 
 export class RunBranches {
   constructor(
@@ -46,7 +53,7 @@ export class RunBranches {
       fromRunId: runId,
       at: point.at.toISOString(),
       prompt: body.prompt,
-      other: turns.slice(index + 1).find((t) => t.prompt !== COMPLETION_NUDGE)?.prompt ?? null,
+      other: nextMessage(turns.slice(index + 1)),
     };
     return this.tasks.startBranch(
       this.runService.getRun(runId),

@@ -11,6 +11,7 @@ import {
 import { and, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { projects, runEvents, type runs, tickets } from '../db/schema.js';
+import { successorExtra } from './handoff.js';
 import { clipText } from '../text/control-chars.js';
 
 /** Noted on a branch's run when it starts; its payload is {@link BranchedNote}. */
@@ -83,11 +84,10 @@ export function branchPrompt(input: {
   const said: string[] = [];
   for (const [back, turn] of [...input.turns].reverse().entries()) {
     const first = back === input.turns.length - 1;
+    // The first message is the task.
+    const person = first ? '' : successorExtra(withoutProjectSummary(turn.prompt ?? '').trim());
     const text = [
-      // The first message is the task.
-      turn.prompt && !first
-        ? `The person: ${clipText(withoutProjectSummary(turn.prompt).trim(), TURN_MAX)}`
-        : '',
+      person ? `The person: ${clipText(person, TURN_MAX)}` : '',
       turn.answer ? `The agent: ${clipText(turn.answer.trim(), TURN_MAX)}` : '',
     ]
       .filter(Boolean)

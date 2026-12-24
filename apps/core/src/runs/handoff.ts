@@ -35,6 +35,9 @@ export function summarizeRecentTools(calls: { name: string; detail: string }[]):
   return lines.map((l) => (l.count > 1 ? `${l.text} ×${l.count}` : l.text));
 }
 
+/** How the handoff prompt begins. */
+const SAME_AGENT = 'Your previous session on this task ended';
+const OTHER_AGENT = 'You are taking over a task from another agent';
 /** The handoff prompt's last paragraph; it always stays. */
 const CLOSING =
   'Check the current state of the files first, keep the work that is already done, do not redo finished steps, and complete the task.';
@@ -55,8 +58,8 @@ export function buildHandoffPrompt(input: HandoffPromptInput, max = Number.POSIT
     ? `${input.ticket.key}: ${input.ticket.title}${input.ticket.body.trim() ? `\n\n${input.ticket.body.trim()}` : ''}`
     : input.originalPrompt;
   const opening = input.sameAgent
-    ? `Your previous session on this task ended (${input.reason}). You are in the same worktree; continue the task.`
-    : `You are taking over a task from another agent, ${who}, which stopped: ${input.reason}. You are in the same worktree and branch it was working in.`;
+    ? `${SAME_AGENT} (${input.reason}). You are in the same worktree; continue the task.`
+    : `${OTHER_AGENT}, ${who}, which stopped: ${input.reason}. You are in the same worktree and branch it was working in.`;
   const tree = [input.gitStatus.trim(), input.diffStat.trim()].filter(Boolean).join('\n\n');
   // In prompt order; `rank` is the order in which they give way, `shorten` how.
   const sections: {
@@ -106,6 +109,13 @@ export function successorPrompt(input: HandoffPromptInput, extra: string, max = 
   if (!extra) return buildHandoffPrompt(input, max);
   assertSuccessorExtraFits(extra, max);
   return `${buildHandoffPrompt(input, max - extra.length - 2)}\n\n${extra}`;
+}
+
+/** The person's text in a prompt of {@link successorPrompt}, empty when it has none; any other prompt as it is. */
+export function successorExtra(prompt: string): string {
+  if (!prompt.startsWith(SAME_AGENT) && !prompt.startsWith(OTHER_AGENT)) return prompt;
+  const closing = prompt.lastIndexOf(CLOSING);
+  return closing < 0 ? prompt : prompt.slice(closing + CLOSING.length).trim();
 }
 
 /** {@link successorPrompt}'s 400 `prompt_too_long`, for a caller that checks before acting. */
