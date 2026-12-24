@@ -635,7 +635,7 @@ describe('a lifted review hold keeps a run in the factory only until the next ou
     await settled(passes, 1);
     await api('PATCH', `/api/runs/${run.id}/review/comments/${c.id}`, { status: 'resolved' });
     // The session stays at its prompt (the step's close is skipped), so the person can follow up in it.
-    vi.spyOn(t.runs, 'stop').mockImplementation(async (id: string) => t.runs.getRun(id));
+    vi.spyOn(t.runs, 'closeHeldSession').mockImplementation(async (id: string) => t.runs.getRun(id));
     await hook(run.id, 'UserPromptSubmit', token);
     await finishTurn(run, token);
     await settled(passes, 2);

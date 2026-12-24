@@ -6,6 +6,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Fixed
 
+- With **Merge when checks pass** off, a finished task of Claude Code waits for your review and can go on. Before, it said that it was stopped.
 - **Plan only** keeps every agent from changing files. Codex works behind a lock on the project's folder, and Antigravity and Aider in their own planning modes; on a server whose kernel can't lock, Codex says so and does not start. Antigravity no longer ends without an answer at the first command it may not run, and if it ever gives up without one, the run counts as failed.
 - After restoring a backup, requests to the assistant and deploys that were under way when it was made no longer go on by themselves.
 - While an agent works that takes no message before it has finished, you can write one and send it afterwards. Before, sending it failed.

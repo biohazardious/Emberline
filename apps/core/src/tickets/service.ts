@@ -2252,10 +2252,10 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     // 5. Close the idle interactive CLI process for this completed factory step so it does not
     //    linger at the `>` prompt or fire idle notifications. A run held for review feedback keeps
     //    its session: the person's next step is usually a request for changes to it. A run held for
-    //    anything else (merge conflict, secret guard) is closed but stays resumable, so a person can
-    //    continue it later instead of finding it cancelled.
+    //    anything else (merge conflict, secret guard), or because merging is off, is closed but stays
+    //    resumable, so a person can continue it later instead of finding it cancelled.
     if (!run.endedAt && !reviewBlocked) {
-      const held = mergeBlocked || this.pipelineOutcome(run.id) === 'held';
+      const held = mergeBlocked || !fSettings.mergeWhenChecksPass || this.pipelineOutcome(run.id) === 'held';
       await (
         held
           ? this.runs.closeHeldSession(run.id)
