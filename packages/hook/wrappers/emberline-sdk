@@ -7,7 +7,7 @@
 #   emberline-sdk install|update <id>   (re)installs the pinned version
 #   emberline-sdk uninstall <id>
 #
-# Downloads are pinned and checked against their sha256. Core runs this through ptyd; agents may
+# Downloads are pinned and checked against their sha256; `pnpm tools` finds and writes newer ones. Core runs this through ptyd; agents may
 # run it themselves.
 set -euo pipefail
 
@@ -19,14 +19,15 @@ export PIPX_HOME="${TOOLS_DIR}/pipx" PIPX_BIN_DIR="${TOOLS_DIR}/bin"
 PLATFORMIO_VERSION="6.2.0"
 
 JDK_VERSION="21.0.13.1+2"
-JDK_URL="https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_x64_linux_hotspot_21.0.13.1_2.tar.gz"
+JDK_URL="https://github.com/adoptium/temurin21-binaries/releases/download/jdk-${JDK_VERSION/+/%2B}/OpenJDK21U-jdk_x64_linux_hotspot_${JDK_VERSION/+/_}.tar.gz"
 JDK_SHA256="bb8a93f9ae6e7a693b2b721e85dbeff26ae1a77447985a8d7afcdd9c7cf6222e"
-ANDROID_CMDLINE_TOOLS_URL="https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip"
+ANDROID_CMDLINE_TOOLS_VERSION="17093898"
+ANDROID_CMDLINE_TOOLS_URL="https://dl.google.com/android/repository/commandlinetools-linux-${ANDROID_CMDLINE_TOOLS_VERSION}_latest.zip"
 ANDROID_CMDLINE_TOOLS_SHA256="c71a5ad028f8cd0ed744b0876beb0007f93d082a7ba3e215685bb2b6420da9d3"
 ANDROID_PACKAGES=("platform-tools" "platforms;android-37.2" "build-tools;37.0.0")
 
 FLUTTER_VERSION="3.50.4"
-FLUTTER_URL="https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.4-stable.tar.xz"
+FLUTTER_URL="https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
 FLUTTER_SHA256="42e2c5ae1fb14b1653570b17d5f7b30d11cc3fb412d03e695ef8150bb8abf468"
 
 QEMU_VERSION="esp-develop-9.2.2-20261109"
