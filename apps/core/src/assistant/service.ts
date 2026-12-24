@@ -25,7 +25,7 @@ import {
   StartAssistantProposalBody,
   type UpdateAssistantSettingsBody,
 } from '@emberline/protocol';
-import { asc, eq, inArray, isNull } from 'drizzle-orm';
+import { asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { readRepositorySettings } from '../db/project-settings.js';
 import { assistantMessages, projects, tickets } from '../db/schema.js';
@@ -39,6 +39,7 @@ import {
   routeUsable,
 } from '../factory/settings.js';
 import type { TicketService } from '../tickets/service.js';
+import { askInWords } from './agents.js';
 import {
   ANSWER_SCHEMA,
   type AssistantAnswer,
@@ -49,6 +50,7 @@ import {
 import {
   addUsage,
   assistantView,
+  firstRoute,
   readAssistantSettings,
   updateAssistantSettings,
   usageToday,
@@ -115,11 +117,18 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   }
 
   view(): AssistantView {
-    return assistantView(this.deps.db, this.deps.installed);
+    const { db, installed } = this.deps;
+    const latest = db
+      .select({ projectId: assistantMessages.projectId, id: assistantMessages.id })
+      .from(assistantMessages)
+      .orderBy(desc(assistantMessages.id))
+      .limit(1)
+      .get();
+    return assistantView(db, installed, latest ?? null);
   }
 
   update(patch: UpdateAssistantSettingsBody): AssistantView {
-    updateAssistantSettings(this.deps.db, patch, this.deps.installed);
+    updateAssistantSettings(this.deps.db, patch);
     return this.view();
   }
 
@@ -266,9 +275,9 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   /** The routes to ask, best first. A project that uses only local models asks nobody else. */
   private routes(projectId: string | null): Route[] {
     const { db, installed } = this.deps;
-    const { route, fallback } = readAssistantSettings(db);
+    const { fallbacks } = readAssistantSettings(db);
     const ready = readyAgents(getFactorySettings(db), installed);
-    const picked = [route, fallback].flatMap((choice): Route[] => {
+    const picked = [firstRoute(db, installed), ...fallbacks].flatMap((choice): Route[] => {
       if (!choice) return [];
       if (isLocalModel(choice.model)) return [{ ...choice, credential: 'login' }];
       const agent = ready.find((r) => r.agent === choice.agent);
@@ -357,22 +366,22 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         cwd,
         timeoutMs: LOCAL_TIMEOUT_MS,
         preferred: route.model,
+        noTools: true,
       });
-    const agyModel =
-      route.agent === 'antigravity' && route.model !== 'auto'
+    const name = PROVIDER_REGISTRY[route.agent].shortLabel;
+    const cliModel =
+      route.agent !== 'claude' && route.model !== 'auto'
         ? resolveCliModel(route.agent, route.model, route.credential)
         : undefined;
-    if (agyModel === null)
+    if (cliModel === null)
       return {
         ok: false,
-        reason: `Antigravity does not offer ${modelLabel(route.agent, route.model)} any more`,
+        reason: `${name} does not offer ${modelLabel(route.agent, route.model)} any more`,
       };
-    const command = structuredCommand(route.agent, prompt, route.model, ANSWER_SCHEMA, agyModel);
-    if (!command)
-      return { ok: false, reason: `${PROVIDER_REGISTRY[route.agent].shortLabel} cannot answer here` };
+    const command = structuredCommand(route.agent, prompt, route.model, ANSWER_SCHEMA, cliModel);
     // Nothing to work with, and none of the person's own hooks, servers and skills: only the answer.
     if (route.agent === 'claude')
-      command.args.push(
+      command?.args.push(
         '--tools',
         '',
         '--strict-mcp-config',
@@ -383,14 +392,18 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         'You answer one message in the form asked for.',
       );
     // It cannot be started without its tools, so each use of one is refused.
-    if (route.agent === 'antigravity') command.args.push('--settings', AGY_NO_TOOLS);
-    const said = await runStructuredCommand(
-      route.agent,
-      command,
-      cwd,
-      ANSWER_TIMEOUT_MS,
-      getProviderEnvFromSettings(db, route.agent, route.credential),
-    );
+    if (route.agent === 'antigravity') command?.args.push('--settings', AGY_NO_TOOLS);
+    const env = getProviderEnvFromSettings(db, route.agent, route.credential);
+    const said = command
+      ? await runStructuredCommand(route.agent, command, cwd, ANSWER_TIMEOUT_MS, env)
+      : await askInWords(route.agent, name, {
+          prompt,
+          schema: ANSWER_SCHEMA,
+          model: cliModel,
+          cwd,
+          env,
+          timeoutMs: ANSWER_TIMEOUT_MS,
+        });
     if (said.ok || said.tokens)
       addUsage(db, {
         tokens:

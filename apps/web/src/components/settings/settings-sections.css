@@ -153,12 +153,20 @@
 /* An agent and its model, beside each other or one over the other. */
 .settings-pair {
   display: flex;
-  flex-wrap: wrap;
+  gap: 8px;
+  width: 340px;
+  max-width: 100%;
+}
+
+.settings-routes {
+  display: grid;
+  grid-template-columns: minmax(0, 340px);
+  max-width: 100%;
   gap: 8px;
 }
 
 .settings-pair > .ui-select {
-  flex: 1 1 150px;
+  flex: 1 1 0;
   width: auto;
   min-width: 0;
 }

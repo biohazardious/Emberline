@@ -17,6 +17,27 @@
   cursor: pointer;
 }
 
+/* It can be dragged, and goes to the nearest edge when let go. */
+.assistant-button[data-place='corner'] {
+  touch-action: none;
+  user-select: none;
+  transition:
+    left 0.18s ease-out,
+    top 0.18s ease-out;
+}
+
+.assistant-button[data-dragging] {
+  z-index: 60;
+  cursor: grabbing;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-button[data-place='corner'] {
+    transition: none;
+  }
+}
+
 .assistant-button .icon {
   width: 22px;
   height: 22px;
@@ -127,6 +148,19 @@
 
 .assistant-head .form-error {
   flex: 1 0 100%;
+}
+
+.assistant-other {
+  flex: none;
+  padding: 10px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-hover);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
 }
 
 .assistant-log {

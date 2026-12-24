@@ -118,6 +118,9 @@ describe('the live browser for OpenCode', () => {
     });
     expect(openCodeConfig(endpoint, 'edit')).not.toHaveProperty('mcp');
     expect(openCodeConfig(endpoint, 'read', true)).not.toHaveProperty('mcp');
+    expect(openCodeConfig(endpoint, 'none').permissions).toEqual([
+      { action: '*', resource: '*', effect: 'deny' },
+    ]);
   });
 });
 

@@ -82,7 +82,7 @@ export const adapterEndpoint = ({ endpoint, model }: LocalRoute): LocalEndpoint 
 });
 
 /** The JSON object in a model's words, which may come with a fence or a sentence around it. */
-function jsonIn(text: string): unknown {
+export function jsonIn(text: string): unknown {
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
   if (start < 0 || end < start) return undefined;
@@ -93,6 +93,10 @@ function jsonIn(text: string): unknown {
   }
 }
 
+/** The question for a model that can only be told in words what to answer in. */
+export const inJson = (prompt: string, schema: string): string =>
+  `${prompt}\n\nAnswer with one JSON object and nothing else. It must match this JSON schema:\n${schema}`;
+
 export type LocalAnswer = { ok: true; output: unknown; model: string } | { ok: false; reason: string };
 
 /**
@@ -101,7 +105,15 @@ export type LocalAnswer = { ok: true; output: unknown; model: string } | { ok: f
  */
 export async function askLocalModel(
   db: Db,
-  question: { prompt: string; schema: string; cwd: string; timeoutMs: number; preferred?: string | null },
+  question: {
+    prompt: string;
+    schema: string;
+    cwd: string;
+    timeoutMs: number;
+    preferred?: string | null;
+    /** It may not even read files. */
+    noTools?: boolean;
+  },
 ): Promise<LocalAnswer> {
   const route =
     localRoute(db, 'opencode', question.preferred) ??
@@ -109,7 +121,8 @@ export async function askLocalModel(
   if (!route) return { ok: false, reason: 'no local model is ready for it' };
   const spec = openCodeQuestion(
     adapterEndpoint(route),
-    `${question.prompt}\n\nAnswer with one JSON object and nothing else. It must match this JSON schema:\n${question.schema}`,
+    inJson(question.prompt, question.schema),
+    question.noTools ? 'none' : 'read',
   );
   const model = route.model.name;
   try {

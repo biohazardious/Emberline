@@ -3740,15 +3740,12 @@ const tr: Catalog = {
   'New chat': 'Yeni sohbet',
   'Empties this one. Its tasks stay.': 'Bunu boşaltır. Görevleri kalır.',
   'Assistant settings': 'Asistan ayarları',
-  'Say what you want in your own words. The assistant proposes the tasks, and they start when you agree.':
-    'Ne istediğinizi kendi sözlerinizle yazın. Asistan görevleri önerir, siz onaylayınca başlarlar.',
-  'One of your agents answers with a small model. It counts toward your usage limit, only while you write.':
-    'Ajanlarınızdan biri küçük bir modelle yanıtlar. Yalnızca siz yazdıkça kullanım limitinizden harcar.',
+  'One of your agents answers. It counts toward your usage limit, only while you write.':
+    'Ajanlarınızdan biri yanıtlar. Yalnızca siz yazdıkça kullanım limitinizden harcar.',
   'Choose who answers': 'Kimin yanıtlayacağını seçin',
-  'It needs Claude, Antigravity or a model on your own server.':
-    'Claude, Antigravity ya da kendi sunucunuzda bir model gerekir.',
+  'No agent is ready to answer yet.': 'Henüz yanıtlamaya hazır bir ajan yok.',
+  'New message in {chat}': '{chat} sohbetinde yeni mesaj',
   'Set up an agent': 'Bir ajan kurun',
-  'Hide the button': 'Düğmeyi gizle',
   'What should I do next?': 'Sırada ne yapmalıyım?',
   Messages: 'Mesajlar',
   'What do you want to do?': 'Ne yapmak istiyorsunuz?',
@@ -3790,7 +3787,9 @@ const tr: Catalog = {
   'Who answers': 'Kim yanıtlar',
   'A small model is fast and uses little.': 'Küçük bir model hızlıdır ve az harcar.',
   'If that fails': 'O yanıtlayamazsa',
-  'Answers at a usage limit or after an error.': 'Kullanım limitinde ya da bir hatadan sonra yanıtlar.',
+  'Another model or another agent, asked in this order.':
+    'Başka bir model ya da başka bir ajan; bu sırayla sorulur.',
+  'Add another': 'Bir tane daha ekle',
   Nobody: 'Hiç kimse',
   'Tokens a day': 'Günlük token',
   '0 for no limit. Used today: about {tokens}.': 'Sınırsız için 0. Bugün harcanan: yaklaşık {tokens}.',
