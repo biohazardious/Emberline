@@ -15,6 +15,7 @@ import {
   rankFromName,
   resolveCliModel,
   selectProviderModelByRank,
+  selectSmallModel,
   setModelCatalog,
   type ProviderModelInfo,
 } from './runs.js';
@@ -44,6 +45,45 @@ describe('AgentModelId', () => {
     for (const bad of ['a b', '$(x)', 'a+b', '', 'a'.repeat(129)]) {
       expect(AgentModelId.safeParse(bad).success, bad).toBe(false);
     }
+  });
+});
+
+describe('selectSmallModel', () => {
+  const list = (...models: ProviderModelInfo[]) => setModelCatalog({ claude: models } as never);
+  const said = (id: string, description: string) => ({ ...entry(id, 3), description });
+
+  it('takes the small built-in until a list is read, and the next one after it', () => {
+    expect(selectSmallModel('claude')).toBe('haiku');
+    expect(selectSmallModel('claude', ['haiku'])).toBe('sonnet');
+  });
+  it('follows the list when the small model has another name', () => {
+    list(entry('opus', 4), entry('sonnet', 3), said('claude-nova-1', 'Fastest for quick answers'));
+    expect(selectSmallModel('claude')).toBe('claude-nova-1');
+    // Its own words count for more than a known name.
+    list(entry('haiku', 2), said('claude-nova-1', 'Fastest for quick answers'));
+    expect(selectSmallModel('claude')).toBe('claude-nova-1');
+  });
+  it('takes the newest of a small family, by its alias where there is one', () => {
+    list(entry('claude-haiku-5-5', 2), entry('claude-haiku-6', 2), entry('opus', 4));
+    expect(selectSmallModel('claude')).toBe('claude-haiku-6');
+    list(entry('claude-haiku-6', 2), entry('haiku', 2));
+    expect(selectSmallModel('claude')).toBe('haiku');
+  });
+  it('still names one when nothing says which is small, a known family first', () => {
+    list(entry('claude-nova-1', 3), entry('opus', 4), entry('sonnet', 3));
+    expect(selectSmallModel('claude')).toBe('sonnet');
+    list(entry('claude-nova-1', 3), entry('claude-zephyr-2', 3));
+    expect(selectSmallModel('claude')).toMatch(/^claude-(nova-1|zephyr-2)$/);
+  });
+  it("leaves out what is gone, typed in or on the person's own server", () => {
+    list(
+      { ...entry('haiku', 2), missingSince: '2026-12-24T00:00:00.000Z' },
+      { ...entry('claude-mini-9', 1), source: 'manual' },
+      { ...entry('local/desk/tiny', 1), source: 'local' },
+      entry('sonnet', 3),
+    );
+    expect(selectSmallModel('claude')).toBe('sonnet');
+    expect(selectSmallModel('claude', ['sonnet'])).toBe('auto');
   });
 });
 

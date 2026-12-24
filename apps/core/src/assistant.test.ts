@@ -170,7 +170,7 @@ describe('the chat', () => {
   it('is on from the start with an agent that is ready, until a person turns it off', async () => {
     expect((await h.api('GET', '/api/assistant')).json()).toMatchObject({
       enabled: true,
-      route: { agent: 'claude', model: 'haiku' },
+      route: { agent: 'claude', model: 'auto' },
       latest: null,
     });
     answers({ reply: 'Hello.', tasks: [] });
@@ -205,6 +205,31 @@ describe('the chat', () => {
     });
     expect((await say('Hi')).text).toBe('From Sonnet.');
     expect(readFileSync(tried, 'utf8')).toBe('haiku\nother\n');
+  });
+
+  it("answers with Claude's small model of the moment, and with its default when that is refused", async () => {
+    const tried = path.join(h.t.dir, 'tried');
+    writeFileSync(
+      process.env.EMBERLINE_CLAUDE_COMMAND!,
+      `#!/bin/sh\ncase "$*" in *"--model claude-nova-1"*) echo nova >> "${tried}"; ` +
+        `echo '{"is_error":true,"result":"There is an issue with the selected model (claude-nova-1). It may not exist or you may not have access to it."}'; exit 1;; ` +
+        `*"--model haiku"*) echo haiku >> "${tried}"; echo '{"structured_output":{"reply":"Hi.","tasks":[]}}';; ` +
+        `*"--model"*) echo '{"is_error":true}';; ` +
+        `*) echo default >> "${tried}"; echo '{"structured_output":{"reply":"Hi.","tasks":[]}}';; esac\n`,
+      { mode: 0o755 },
+    );
+    const auto = { agent: 'claude', model: 'auto' };
+    await settings({ route: auto, fallbacks: [{ agent: 'claude', model: 'haiku' }] });
+    expect((await say('Hi')).by).toBe('Claude Haiku');
+    const nova = { id: 'claude-nova-1', label: 'Nova 1', shortLabel: 'Nova 1', rank: 3, tier: 'medium' };
+    setModelCatalog({
+      claude: [
+        { ...nova, badge: '', capabilities: [], description: 'Fastest for quick answers', source: 'cli' },
+      ],
+    } as never);
+    onTestFinished(() => setModelCatalog(null));
+    expect(await say('Hi')).toMatchObject({ state: 'answered', by: 'Claude' });
+    expect(readFileSync(tried, 'utf8')).toBe('haiku\nnova\ndefault\n');
   });
 
   it.each([

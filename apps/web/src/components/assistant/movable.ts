@@ -1,11 +1,4 @@
-import {
-  type CSSProperties,
-  type KeyboardEvent,
-  type PointerEvent,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type KeyboardEvent, type PointerEvent, useLayoutEffect, useRef, useState } from 'react';
 import { readStorage, writeStorage } from '../sidebar/shellHelpers';
 
 type Edge = 'left' | 'right' | 'top' | 'bottom';
@@ -61,27 +54,41 @@ export function snap(x: number, y: number, room: Box): Spot {
   return { edge, at: clamp(along, 0, 1) };
 }
 
-/** The chat's place beside the button, inside the window, where the most of it fits. */
-export function panelBeside(
-  button: { x: number; y: number },
-  win: { width: number; height: number },
-): CSSProperties {
-  const width = Math.min(430, win.width - 2 * GAP);
-  const right = button.x + SIZE / 2 > win.width / 2;
-  const x = clamp(right ? button.x + SIZE - width : button.x, GAP, win.width - width - GAP);
+export interface Size {
+  width: number;
+  height: number;
+}
+/** The chat's size until a person drags it, and the smallest one that still works. */
+export const FIRST_SIZE: Size = { width: 430, height: 640 };
+export const MIN_SIZE: Size = { width: 340, height: 360 };
+
+/**
+ * The chat's place beside the button, inside the window. `grow` tells where it has room to get larger:
+ * away from the button, which stays where it is and uncovered.
+ */
+export function panelBeside(button: { x: number; y: number }, win: Size, size: Size = FIRST_SIZE) {
+  const whole = { width: win.width - 2 * GAP, height: win.height - 2 * GAP };
+  const fit = (side: keyof Size, room: number) =>
+    clamp(size[side], Math.min(MIN_SIZE[side], whole[side]), Math.min(room, whole[side]));
+  const toLeft = button.x + SIZE / 2 > win.width / 2;
   const above = button.y - 12 - GAP;
   const below = win.height - (button.y + SIZE + 12) - GAP;
-  if (Math.max(above, below) >= 480) {
-    const height = Math.min(640, Math.max(above, below));
-    return { left: x, top: above >= below ? button.y - 12 - height : button.y + SIZE + 12, width, height };
-  }
-  const height = Math.min(640, win.height - 2 * GAP);
-  return {
-    left: clamp(right ? button.x - 12 - width : button.x + SIZE + 12, GAP, win.width - width - GAP),
-    top: clamp(button.y + SIZE / 2 - height / 2, GAP, win.height - height - GAP),
-    width,
-    height,
-  };
+  // Over or under the button, unless that leaves much of the window's height unused.
+  const stacked = Math.max(above, below) >= Math.max(480, 0.7 * whole.height);
+
+  const edge = stacked ? 0 : SIZE + 12;
+  const anchor = toLeft ? button.x + SIZE - edge : button.x + edge;
+  const width = fit('width', toLeft ? anchor - GAP : win.width - GAP - anchor);
+  const left = clamp(toLeft ? anchor - width : anchor, GAP, win.width - width - GAP);
+
+  const first = Math.min(FIRST_SIZE.height, whole.height);
+  const middle = button.y + SIZE / 2;
+  const beside = clamp(middle - first / 2, GAP, win.height - first - GAP);
+  const up = stacked ? above >= below : middle > win.height / 2;
+  const base = stacked ? (up ? button.y - 12 : button.y + SIZE + 12) : up ? beside + first : beside;
+  const height = fit('height', up ? base - GAP : win.height - GAP - base);
+  const top = clamp(up ? base - height : base, GAP, win.height - height - GAP);
+  return { left, top, width, height, grow: { x: toLeft ? 'left' : 'right', y: up ? 'up' : 'down' } } as const;
 }
 
 function stored(): Spot | null {

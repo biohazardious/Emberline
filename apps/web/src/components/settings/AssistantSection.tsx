@@ -19,9 +19,9 @@ import { SettingRow } from '../ui/SettingRow';
 import { NumberRow, SettingsGroup, SwitchRow } from './fields';
 import { t } from '../../i18n';
 
-/** The model an agent answers with until another is chosen: small ones answer fast. */
+/** The model an agent answers with until another is chosen. Automatic is Claude's small, fast one. */
 const firstModel = (agent: AgentId, local: LocalModels): string =>
-  agent === 'claude' ? 'haiku' : agent === 'opencode' ? (local[0]?.id ?? 'auto') : 'auto';
+  agent === 'opencode' ? (local[0]?.id ?? 'auto') : 'auto';
 
 /** The models to choose from. Those on the person's own servers stand under Local model only. */
 function modelsOf(
@@ -108,9 +108,7 @@ function RouteFields({
           value={value.model}
           onChange={(model) => onChange({ ...value, model })}
         >
-          {value.agent !== 'claude' && value.agent !== 'opencode' && !taken('auto') && (
-            <option value="auto">{t('Automatic')}</option>
-          )}
+          {value.agent !== 'opencode' && !taken('auto') && <option value="auto">{t('Automatic')}</option>}
           {modelsOf(value.agent, local, value.model)
             .filter((m) => !taken(m.id))
             .map((m) => (

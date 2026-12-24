@@ -105,8 +105,8 @@
   right: 24px;
   bottom: 88px;
   z-index: 45;
-  width: min(430px, calc(100vw - 48px));
-  height: min(640px, calc(100dvh - 112px));
+  width: min(var(--chat-width, 430px), calc(100vw - 48px));
+  height: min(var(--chat-height, 640px), calc(100dvh - 112px));
   display: flex;
   flex-direction: column;
   border: 1px solid var(--border-strong);
@@ -114,6 +114,108 @@
   background: var(--bg-elevated);
   box-shadow: var(--shadow-md);
   overflow: hidden;
+}
+
+/* The sides that face away from the button can be dragged, and so can the corner between them. */
+.assistant-resizer {
+  position: absolute;
+  z-index: 2;
+  touch-action: none;
+  user-select: none;
+}
+
+.assistant-resizer:is([data-side='left'], [data-side='right']) {
+  inset-block: 0;
+  width: 7px;
+  cursor: ew-resize;
+}
+
+.assistant-resizer:is([data-side='up'], [data-side='down']) {
+  inset-inline: 0;
+  height: 7px;
+  cursor: ns-resize;
+}
+
+.assistant-resizer[data-side='left'],
+.assistant-resizer[data-corner$='left'] {
+  left: 0;
+}
+
+.assistant-resizer[data-side='right'],
+.assistant-resizer[data-corner$='right'] {
+  right: 0;
+}
+
+.assistant-resizer[data-side='up'],
+.assistant-resizer[data-corner^='up'] {
+  top: 0;
+}
+
+.assistant-resizer[data-side='down'],
+.assistant-resizer[data-corner^='down'] {
+  bottom: 0;
+}
+
+.assistant-resizer[data-side]:is(:hover, :active, :focus-visible) {
+  background: var(--ember-1);
+  outline: 0;
+}
+
+.assistant-resizer[data-corner] {
+  width: 18px;
+  height: 18px;
+}
+
+.assistant-resizer:is([data-corner='up-left'], [data-corner='down-right']) {
+  cursor: nwse-resize;
+}
+
+.assistant-resizer:is([data-corner='up-right'], [data-corner='down-left']) {
+  cursor: nesw-resize;
+}
+
+/* The mark says that the chat can be resized, also where nothing points at it. */
+.assistant-resizer[data-corner]::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 0 solid var(--control);
+}
+
+.assistant-resizer[data-corner^='up']::before {
+  border-top-width: 2px;
+}
+
+.assistant-resizer[data-corner^='down']::before {
+  border-bottom-width: 2px;
+}
+
+.assistant-resizer[data-corner$='left']::before {
+  border-left-width: 2px;
+}
+
+.assistant-resizer[data-corner$='right']::before {
+  border-right-width: 2px;
+}
+
+.assistant-resizer[data-corner='up-left']::before {
+  border-top-left-radius: 6px;
+}
+
+.assistant-resizer[data-corner='up-right']::before {
+  border-top-right-radius: 6px;
+}
+
+.assistant-resizer[data-corner='down-left']::before {
+  border-bottom-left-radius: 6px;
+}
+
+.assistant-resizer[data-corner='down-right']::before {
+  border-bottom-right-radius: 6px;
+}
+
+.assistant-resizer[data-corner]:is(:hover, :active)::before {
+  border-color: var(--ember-1);
 }
 
 .assistant-sheet {

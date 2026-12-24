@@ -185,11 +185,75 @@ describe('the assistant', () => {
       for (const at of [0, 0.5, 1]) {
         const button = placeOf({ edge, at }, room);
         expect(placeOf(snap(button.x, button.y, room), room)).toEqual(button);
-        const p = panelBeside(button, { width: 1016, height: 816 }) as Record<string, number>;
-        expect(Math.min(p.left!, p.top!)).toBeGreaterThanOrEqual(16);
-        expect(p.left! + p.width!).toBeLessThanOrEqual(1000);
-        expect(p.top! + p.height!).toBeLessThanOrEqual(800);
+        const p = panelBeside(button, { width: 1016, height: 816 });
+        expect(Math.min(p.left, p.top)).toBeGreaterThanOrEqual(16);
+        expect(p.left + p.width).toBeLessThanOrEqual(1000);
+        expect(p.top + p.height).toBeLessThanOrEqual(800);
       }
+  });
+
+  it('gets as large as the window lets it, away from the button, which it never covers', () => {
+    for (const win of [
+      { width: 1920, height: 1000 },
+      { width: 1280, height: 650 },
+      { width: 830, height: 420 },
+    ]) {
+      const room = { left: 16, top: 76, right: win.width - 16, bottom: win.height - 16 };
+      for (const edge of ['left', 'right', 'top', 'bottom'] as const)
+        for (const at of [0, 0.3, 0.5, 0.8, 1])
+          for (const size of [undefined, { width: 5_000, height: 5_000 }, { width: 340, height: 360 }]) {
+            const b = placeOf({ edge, at }, room);
+            const p = panelBeside(b, win, size);
+            expect(Math.min(p.left, p.top)).toBeGreaterThanOrEqual(16);
+            expect(p.left + p.width).toBeLessThanOrEqual(win.width - 16);
+            expect(p.top + p.height).toBeLessThanOrEqual(win.height - 16);
+            const apart =
+              p.left >= b.x + 52 || p.left + p.width <= b.x || p.top >= b.y + 52 || p.top + p.height <= b.y;
+            expect(apart, JSON.stringify({ win, edge, at, size, p })).toBe(true);
+          }
+    }
+  });
+
+  it('can be resized on a wide screen, not below a minimum, and remembers it', async () => {
+    localStorage.clear();
+    onTestFinished(() => localStorage.clear());
+    answer({ [CHAT]: [] });
+    await show();
+    await open();
+    const panel = document.querySelector<HTMLElement>('.assistant-panel')!;
+    panel.getBoundingClientRect = () => ({ width: 430, height: 640 }) as DOMRect;
+    const saved = () => JSON.parse(localStorage.getItem('emberline.assistant.size') ?? 'null');
+    const pull = async (selector: string, x: number, y: number) => {
+      for (const [type, clientX, clientY] of [
+        ['pointerdown', 500, 500],
+        ['pointermove', 500 + x, 500 + y],
+        ['pointerup', 500 + x, 500 + y],
+      ] as const)
+        await act(async () => {
+          panel
+            .querySelector(selector)!
+            .dispatchEvent(
+              new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX, clientY }),
+            );
+        });
+    };
+    await pull('[data-corner="up-left"]', -100, -50);
+    expect(saved()).toEqual({ width: 530, height: 690 });
+    expect(panel.style.getPropertyValue('--chat-width')).toBe('530px');
+    await pull('[data-side="left"]', 400, 400);
+    expect(saved()).toEqual({ width: 340, height: 690 });
+    await pull('[data-side="up"]', 0, -9_000);
+    expect(saved()).toEqual({ width: 340, height: innerHeight - 32 });
+    const side = panel.querySelector('[aria-label="Width of the chat"]')!;
+    await act(async () => {
+      side.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    });
+    expect(saved().width).toBe(454);
+    await act(async () => {
+      side.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    });
+    expect(saved()).toBeNull();
+    expect(panel.style.getPropertyValue('--chat-width')).toBe('430px');
   });
 
   it('sends what is written about the project of the page', async () => {
@@ -300,7 +364,7 @@ describe('its settings', () => {
     await choose(add, 'claude');
     const [, , patch] = sent()[0]! as [string, string, { fallbacks: { agent: string; model: string }[] }];
     expect(patch.fallbacks[0]).toEqual({ agent: 'codex', model: 'auto' });
-    expect(patch.fallbacks[1]).toEqual({ agent: 'claude', model: 'sonnet' });
+    expect(patch.fallbacks[1]).toEqual({ agent: 'claude', model: 'auto' });
   });
 
   it("offer the models of the person's own server under Local model only, all of them", async () => {

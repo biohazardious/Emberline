@@ -75,19 +75,19 @@ const AGY_NO_TOOLS = JSON.stringify({
 /**
  * The non-interactive command of a CLI that answers with structured output under `schema`, read-only
  * (plan mode: it may read files but never edit or run commands). Both CLIs print a JSON envelope
- * whose `structured_output` holds the schema-checked answer. Antigravity uses
- * its default model unless `agyModel` names one as its CLI does.
+ * whose `structured_output` holds the schema-checked answer. `cliModel` names
+ * the model as the CLI does, in place of `model`; without it Antigravity uses its default.
  */
 export function structuredCommand(
   agent: AgentId,
   prompt: string,
   model: AgentModelId,
   schema: string,
-  agyModel?: string,
+  cliModel?: string,
   noTools = false,
 ): ReviewerCommand | null {
   if (agent === 'claude') {
-    const cliModel = resolveClaudeCliModelFlag(model);
+    const flag = cliModel ?? resolveClaudeCliModelFlag(model);
     return {
       file: process.env.EMBERLINE_CLAUDE_COMMAND?.trim() || 'claude',
       args: [
@@ -99,7 +99,7 @@ export function structuredCommand(
         '--permission-mode',
         'plan',
         '--no-session-persistence',
-        ...(cliModel ? ['--model', cliModel] : []),
+        ...(flag ? ['--model', flag] : []),
       ],
       input: prompt,
     };
@@ -119,7 +119,7 @@ export function structuredCommand(
         'json',
         '--json-schema',
         schema,
-        ...(agyModel ? ['--model', agyModel] : ['--effort', 'high']),
+        ...(cliModel ? ['--model', cliModel] : ['--effort', 'high']),
         '--print-timeout',
         `${Math.floor(REVIEW_TIMEOUT_MS / 1000) - 20}s`,
       ],

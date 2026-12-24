@@ -60,7 +60,7 @@ export function firstRoute(db: Db, installed: Installed): AssistantRoute | null 
   const [agent] = assistantAgents(db, installed);
   if (!agent) return null;
   if (agent === 'opencode') return { agent, model: answeringModels(db)[0]!.id };
-  return { agent, model: agent === 'claude' ? 'haiku' : 'auto' };
+  return { agent, model: 'auto' };
 }
 
 function assertRoute({ agent, model }: AssistantRoute): void {

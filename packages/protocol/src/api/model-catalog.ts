@@ -328,6 +328,33 @@ export function selectProviderModelByRank(agent: AgentId, targetRank: number): s
   return best.id;
 }
 
+/** How a CLI's own list describes its small model (Claude Code: "Fastest for quick answers"). */
+const SAYS_FAST = /\bfastest\b|\bquick answers\b/i;
+
+/**
+ * The small, fast model `agent` offers now, for short answers: the one its CLI's list describes so,
+ * else the weakest by family, the newest version first. No name is fixed, so it follows a rename or
+ * a successor. `auto`, the CLI's own default, when nothing is left to choose from. `except`: models
+ * that were tried already.
+ */
+export function selectSmallModel(agent: AgentId, except: readonly string[] = []): string {
+  const listed = (catalog[agent] ?? []).filter(
+    (m) => !m.missingSince && m.source !== 'manual' && m.source !== 'local',
+  );
+  // A list that was read tells what is there now; until then the built-ins do.
+  const models = (listed.length > 0 ? listed : rankedModels(agent)).filter((m) => !except.includes(m.id));
+  const isAlias = (m: ProviderModelInfo) => BUILTIN_MODELS[agent].some((b) => b.id === m.id);
+  const [small] = models.toSorted(
+    (a, b) =>
+      Number(SAYS_FAST.test(b.description)) - Number(SAYS_FAST.test(a.description)) ||
+      a.rank - b.rank ||
+      // An alias always means its family's newest version.
+      Number(isAlias(b)) - Number(isAlias(a)) ||
+      compareVersionsNewestFirst(versionOf(a.id.split('-')), versionOf(b.id.split('-'))),
+  );
+  return small?.id ?? 'auto';
+}
+
 /**
  * Ensures `currentModel` is valid for `agent`. If `currentModel` belongs to another provider,
  * automatically maps it to the equivalent rank/tier model on `agent`!
