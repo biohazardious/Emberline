@@ -183,7 +183,16 @@ describe('a feature planned across a group', () => {
     // Its agent fails: nothing else is ready in this project, so its queue has ended.
     await t.runs.stop(runsOf(first!)[0]!.id, { source: 'user' });
     await t.tickets.switchAutoStart(backend.id, false);
-    await expect.poll(() => runsOf(first!)[0]!.endedAt).not.toBeNull();
+    // The app looks for ended sessions every few seconds; no timer does that here.
+    await expect
+      .poll(
+        async () => {
+          await t.runs.reconcile();
+          return runsOf(first!)[0]!.endedAt;
+        },
+        { timeout: 5_000 },
+      )
+      .not.toBeNull();
     const { run: again } = (await api('POST', `/api/tickets/${first!.id}/start`, {})).json() as { run: Run };
     await hook(again, 'SessionStart', { session_id: 'again' });
     await hook(again, 'UserPromptSubmit');
