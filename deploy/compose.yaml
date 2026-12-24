@@ -122,7 +122,9 @@ services:
   # TLS), which only Emberline's runner and ops hold; nothing else on the compose network, and no
   # container inside the engine, can use it. 2376 has no `ports` entry.
   docker:
-    image: docker:29.8.2-dind-rootless
+    # A moving tag on purpose: Docker's fixes come out almost weekly. It changes only when the image is
+    # pulled again (`docker compose pull`, `make upgrade`); docs/OPERATIONS.md says how to go back.
+    image: docker:dind-rootless
     deploy:
       replicas: ${EMBERLINE_DOCKER_ENGINE:-1}
     restart: unless-stopped

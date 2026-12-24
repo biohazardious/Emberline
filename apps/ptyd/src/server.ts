@@ -250,10 +250,11 @@ export class PtydServer {
     this.connections.add(conn);
     const decoder = new FrameDecoder();
 
+    // A Buffer: the socket has no encoding set, which is when Node would hand over strings.
     socket.on('data', (chunk) => {
       let messages: unknown[];
       try {
-        messages = decoder.push(chunk);
+        messages = decoder.push(chunk as Buffer);
       } catch (error) {
         this.options.log?.(`dropping client: ${(error as Error).message}`);
         socket.destroy();

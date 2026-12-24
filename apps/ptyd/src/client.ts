@@ -54,9 +54,10 @@ export class PtydClient extends EventEmitter<ClientEvents> {
   private constructor(private readonly socket: net.Socket) {
     super();
     const decoder = new FrameDecoder();
+    // A Buffer: the socket has no encoding set, which is when Node would hand over strings.
     socket.on('data', (chunk) => {
       try {
-        for (const message of decoder.push(chunk)) this.onMessage(message);
+        for (const message of decoder.push(chunk as Buffer)) this.onMessage(message);
       } catch {
         socket.destroy();
       }

@@ -34,7 +34,7 @@ jobs:
       # The image build context leaves out Markdown and YAML, so formatting is checked on the checkout.
       # Same Prettier version as pnpm-lock.yaml.
       - name: Formatting
-        run: docker run --rm -v "$PWD:/repo:ro" -w /repo node:24-bookworm-slim npx --yes prettier@3.9.10 --check .
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo node:lts-bookworm-slim npx --yes prettier@3.9.10 --check .
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       # The Dockerfile's `check` stage runs lint, typecheck, the unit tests and the build.
       - name: Check
@@ -55,7 +55,7 @@ jobs:
           fetch-depth: 0
       - name: gitleaks (whole history)
         run: >-
-          docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/repo" zricethezav/gitleaks:v8.30.0
+          docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/repo" zricethezav/gitleaks:v8.30.1
           git /repo --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1
 
   supply-chain:
@@ -63,10 +63,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      # Node 24 runs scripts/supply-chain/*.ts directly (type stripping).
+      # Node runs scripts/supply-chain/*.ts directly (type stripping).
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 24
+          node-version: lts/*
       # package.json holds the version; the packages, the changelog, SECURITY.md and a pushed tag must agree.
       - name: One version everywhere
         run: node scripts/version.ts check ${{ github.ref_type == 'tag' && github.ref_name || '' }}

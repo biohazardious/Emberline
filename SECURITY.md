@@ -21,7 +21,7 @@ CI publishes `ghcr.io/biohazardious/emberline-core` and `ghcr.io/biohazardious/e
 
 The secret scan runs gitleaks over the whole history with `.gitleaks.toml`.
 
-Run the gate locally after an install with `pnpm supply-chain` (Node 24), or with `make supply-chain`. Changing the allowed or reviewed packages means changing `scripts/supply-chain/builds.ts` too, so the change shows up in review.
+Run the gate locally after an install with `pnpm supply-chain` (Node 24 or later), or with `make supply-chain`. Changing the allowed or reviewed packages means changing `scripts/supply-chain/builds.ts` too, so the change shows up in review.
 
 ### Verifying an image
 
