@@ -499,3 +499,25 @@ These seven are predefined. A person can edit them and put them back, and add pe
       | AC-7.18 | Over HTTPS a browser is notified while Emberline is closed and a click opens the run; over HTTP the page offers ntfy. | `web-push.test.ts`, `notificationsSection.test.ts`, `e2e/ui/run.mjs` |
       | AC-7.19 | After 30 minutes without a person, Home counts what merged, failed, needs them or is ready since; dismissing it holds on every device. | `away/away.test.ts`, `protocol/src/away.test.ts`, `homePage.test.ts` |
       | AC-7.20 | Undoing one run's merge keeps every later merge, names conflicts without touching the main workspace, and can be brought back. | `git-page/merge-undo.test.ts`, `mergeUndoDialog.test.ts` |
+
+- [ ] **M8 — An assistant that starts the work (planned for v0.18.0, after v0.17.0):**
+      A round button on every page opens a chat with one of the owner's own agents, chosen in Settings. It answers questions
+      about one project or all of them, suggests what to do next, and turns a request into tasks that the personas do. It has no
+      tools of its own: core gives it the context, checks the steps it proposes against a fixed list and carries them out. Each
+      message is one call of the official CLI; without a message it uses no tokens. Three steps, each useful alone:
+
+      1. **Talk and start work:** the chat, its settings (agent, fallback, daily token limit), suggestions, and one card that
+      starts the tasks of a request in a project or a group.
+      2. **Follow a request:** build, browser check, merge and push run in order after one yes. Fixed rules, not a model, report a
+      step that failed or needs an answer.
+      3. **Publish to Vercel:** an access token kept in core like a forge token, a preview, the live site and the way back, from
+      the Git page and from a request. Only committed files are sent.
+
+      | AC     | Given / when / then                                                                                                                                   | Guard   |
+      | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+      | AC-8.1 | Nothing starts before the owner agrees to the card, unless they turned that on; the assistant can't delete, roll back or change settings.             | planned |
+      | AC-8.2 | A step that is not on the fixed list, or names a project or task that does not exist, is refused, whatever the model or a text it read says.            | planned |
+      | AC-8.3 | No password, token or key is in a prompt of the assistant, and a project that allows only local models is never told to a cloud model.                | planned |
+      | AC-8.4 | A request goes on after a restart of core, and no step of it runs twice.                                                                               | planned |
+      | AC-8.5 | The live site changes only after a yes to that publish, also for the first deployment and when Vercel follows the repository by itself.                 | planned |
+      | AC-8.6 | The Vercel token never reaches the runner, ops, an agent or the browser.                                                                               | planned |
