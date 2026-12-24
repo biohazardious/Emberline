@@ -252,7 +252,10 @@ export class GitGateway {
 
   issue(grant: GatewayGrant): { capability: string; url: string } {
     const credential = grant.credential;
-    if (credential.kind === 'http' && !urlUnderServer(grant.upstreamUrl, credential.http.serverUrl)) {
+    if (
+      credential.kind === 'http' &&
+      !urlUnderServer(grant.upstreamUrl, credential.http.serverUrl, credential.http.anyCase)
+    ) {
       throw new GitGatewayError(
         'url_refused',
         `Emberline uses this account only for repositories under ${credential.http.serverUrl}.`,

@@ -275,7 +275,10 @@ export function accountForGitRemote(
   env: NodeJS.ProcessEnv = process.env,
 ): ForgeAccountRecord | null {
   const url = plainHttpRemote(remoteUrl);
-  return url ? (listAccountRecords(db, env).find((a) => urlUnderServer(url, a.serverUrl)) ?? null) : null;
+  return url
+    ? (listAccountRecords(db, env).find((a) => urlUnderServer(url, a.serverUrl, a.provider === 'azure')) ??
+        null)
+    : null;
 }
 
 /** `accountForGitRemote` for calls that send the token: see `pickUsable`. */
@@ -285,7 +288,7 @@ function credentialAccountForGitRemote(
   env: NodeJS.ProcessEnv,
 ): ForgeAccountRecord | null {
   const url = plainHttpRemote(remoteUrl);
-  return url ? pickUsable(db, env, (a) => urlUnderServer(url, a.serverUrl)) : null;
+  return url ? pickUsable(db, env, (a) => urlUnderServer(url, a.serverUrl, a.provider === 'azure')) : null;
 }
 
 /** Credentials for one git call to an http(s) remote under an account's server; null otherwise (ssh, other host). */
@@ -303,7 +306,12 @@ export function gitCredentialForRemote(
       'forge_account_unchecked',
     );
   }
-  return { serverUrl: account.serverUrl, username, token: account.token };
+  return {
+    serverUrl: account.serverUrl,
+    username,
+    token: account.token,
+    ...(account.provider === 'azure' ? { anyCase: true } : {}),
+  };
 }
 
 export function insertAccount(

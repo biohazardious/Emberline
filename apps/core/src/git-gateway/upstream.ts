@@ -57,7 +57,7 @@ export class GitGatewayError extends Error {
 }
 
 export function authorizationFor(url: URL, credential: GitHttpCredential): string | null {
-  return urlUnderServer(url, credential.serverUrl) ? `Basic ${basicAuthValue(credential)}` : null;
+  return urlUnderServer(url, credential.serverUrl, credential.anyCase) ? `Basic ${basicAuthValue(credential)}` : null;
 }
 
 export function redirectTarget(from: URL, location: string, credential: GitHttpCredential): URL | null {
@@ -68,7 +68,7 @@ export function redirectTarget(from: URL, location: string, credential: GitHttpC
     return null;
   }
   if (next.username || next.password || next.origin !== from.origin) return null;
-  return urlUnderServer(next, credential.serverUrl) ? next : null;
+  return urlUnderServer(next, credential.serverUrl, credential.anyCase) ? next : null;
 }
 
 /** Created without proxyEnv: never Node's global agents. */

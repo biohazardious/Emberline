@@ -9,6 +9,8 @@ export interface GitHttpCredential {
   /** Basic-auth user: `x-access-token` (GitHub), `oauth2` (GitLab), any name (Azure DevOps), the account's username (Gitea). */
   username: string;
   token: string;
+  /** The server reads its paths in any case (Azure DevOps). Elsewhere another case is another path. */
+  anyCase?: boolean;
 }
 
 export function basicAuthValue(c: GitHttpCredential): string {
@@ -16,7 +18,7 @@ export function basicAuthValue(c: GitHttpCredential): string {
 }
 
 /** Same scheme, host and port as the server and a path at or below its path (by segment); never a URL with user info. */
-export function urlUnderServer(raw: string | URL, serverUrl: string): boolean {
+export function urlUnderServer(raw: string | URL, serverUrl: string, anyCase = false): boolean {
   let url: URL;
   let server: URL;
   try {
@@ -28,9 +30,9 @@ export function urlUnderServer(raw: string | URL, serverUrl: string): boolean {
   if (url.username || url.password) return false;
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return false;
   if (url.origin !== server.origin) return false;
-  // Azure DevOps reads its paths in any case, and shows them as they were first written.
-  const base = server.pathname.replace(/\/+$/, '').toLowerCase();
-  const path = url.pathname.toLowerCase();
+  const read = (path: string) => (anyCase ? path.toLowerCase() : path);
+  const base = read(server.pathname.replace(/\/+$/, ''));
+  const path = read(url.pathname);
   return base === '' || path === base || path.startsWith(`${base}/`);
 }
 
