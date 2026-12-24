@@ -99,7 +99,8 @@ export function structuredCommand(
         '--json-schema',
         schema,
         '--permission-mode',
-        'plan',
+        // In plan mode Claude Code answers with Sonnet when it is asked for Haiku.
+        noTools ? 'dontAsk' : 'plan',
         '--no-session-persistence',
         ...(flag ? ['--model', flag] : []),
       ],
