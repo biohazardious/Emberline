@@ -14,6 +14,8 @@ import {
 } from '@emberline/protocol';
 import type { Db } from '../db/index.js';
 import { readRepositorySettings } from '../db/project-settings.js';
+import { COMMIT_LINE } from '../i18n.js';
+import { lastAgentMessage, newestEvent } from '../runs/newest-event.js';
 import { getCommitIdentity } from './settings.js';
 
 /** The project's own identity, else the factory's. A project id that is unknown gets the factory's. */
@@ -106,19 +108,37 @@ export function runOutputSubject(params: {
   return `feat(${params.label}): factory run output`;
 }
 
+/** The type and task key an agent may write all the same. */
+const TYPE_PREFIX = /^[a-z]+(\([^)]*\))?!?:\s*/i;
+
+/** The subject the run's agent gave its work (`COMMIT_LINE` in i18n.ts), from the newest text with one. */
+function subjectFromAgent(db: Db, runId: string): string | null {
+  const signal = newestEvent(db, runId, ['ticket_complete'])?.payload as { handoff?: unknown } | null;
+  for (const said of [signal?.handoff, lastAgentMessage(db, runId)]) {
+    const line = String(said ?? '')
+      .split('\n')
+      .map((x) => x.replaceAll(/[*`]/g, '').trim())
+      .findLast((x) => x.startsWith(COMMIT_LINE));
+    const subject = oneLine(line?.slice(COMMIT_LINE.length) ?? '').replace(TYPE_PREFIX, '');
+    if (subject) return subject;
+  }
+  return null;
+}
+
 /** What a run's merge commits with: the project's identity and the output commit's subject. */
 export function runCommit(
   db: Db,
   run: Pick<Run, 'id' | 'projectId' | 'persona' | 'title'>,
   ticket: Pick<Ticket, 'key' | 'title'> | null,
 ): { identity: CommitIdentity; subject: string } {
+  const said = subjectFromAgent(db, run.id);
   return {
     identity: commitIdentityFor(db, run.projectId),
     subject: runOutputSubject({
       label: ticket?.key ?? run.id.slice(0, 8),
       ticketKey: ticket?.key ?? null,
-      ticketTitle: ticket?.title ?? null,
-      runTitle: run.title,
+      ticketTitle: said ?? ticket?.title ?? null,
+      runTitle: said ?? run.title,
       persona: run.persona,
     }),
   };

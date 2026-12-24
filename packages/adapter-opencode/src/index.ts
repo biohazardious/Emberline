@@ -50,6 +50,7 @@ export function openCodeConfig(
   endpoint: LocalEndpoint,
   access: Access,
   browserTools = false,
+  lowEffort = false,
 ): Record<string, unknown> {
   const context = endpoint.contextTokens ?? DEFAULT_CONTEXT_TOKENS;
   const rule = (effect: 'allow' | 'deny') => (action: string) => ({ action, resource: '*', effect });
@@ -69,6 +70,7 @@ export function openCodeConfig(
             modelID: endpoint.model,
             capabilities: { tools: true, input: ['text'], output: ['text'] },
             limit: { context, output: outputTokens(context) },
+            ...(lowEffort ? { settings: { reasoningEffort: 'low' } } : {}),
           },
         },
       },
@@ -93,10 +95,11 @@ const environment = (
   endpoint: LocalEndpoint,
   access: Access,
   browserTools = false,
+  lowEffort = false,
 ): Record<string, string> => ({
   ...NO_CLOUD_KEYS,
   EMBERLINE_LOCAL_KEY: endpoint.key,
-  OPENCODE_CONFIG_CONTENT: JSON.stringify(openCodeConfig(endpoint, access, browserTools)),
+  OPENCODE_CONFIG_CONTENT: JSON.stringify(openCodeConfig(endpoint, access, browserTools, lowEffort)),
   OPENCODE_DISABLE_AUTOUPDATE: '1',
   OPENCODE_DISABLE_MODELS_FETCH: '1',
   OPENCODE_DISABLE_FREE_MODELS: '1',
@@ -141,12 +144,13 @@ export function buildOpenCodeLaunchSpec(ctx: ProviderLaunchContext): LaunchSpec 
 
 /**
  * One question to the server without tools that change anything: the script prints only the answer.
- * Its state is a folder that is gone afterwards.
+ * Its state is a folder that is gone afterwards. `lowEffort`: the server is asked to think little.
  */
 export function openCodeQuestion(
   endpoint: LocalEndpoint,
   prompt: string,
   access: 'read' | 'none' = 'read',
+  lowEffort = false,
 ): LaunchSpec {
   const script =
     'D=$(mktemp -d); trap \'rm -rf "$D"\' EXIT; export OPENCODE_CONFIG_DIR="$D" OPENCODE_DB="$D/opencode.db"; ' +
@@ -155,7 +159,7 @@ export function openCodeQuestion(
     file: 'sh',
     args: ['-c', script],
     env: {
-      ...environment(endpoint, access),
+      ...environment(endpoint, access, false, lowEffort),
       EMBERLINE_LOCAL_MODEL: `${PROVIDER}/${endpoint.model}`,
       EMBERLINE_OPENCODE_COMMAND: process.env.EMBERLINE_OPENCODE_COMMAND?.trim() || 'opencode',
       EMBERLINE_OPENCODE_ANSWER_ONLY: '1',

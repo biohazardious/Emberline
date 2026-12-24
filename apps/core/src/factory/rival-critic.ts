@@ -55,6 +55,8 @@ export interface ReviewerCommand {
   args: string[];
   /** What it reads on its standard input: the prompt, unless that is among its arguments. */
   input?: string;
+  /** Put before the arguments to ask again, in place of `input`, when it answered nothing. */
+  ifEmpty?: string[];
 }
 
 /** Antigravity cannot be started without its tools, so each use of one is refused. */
@@ -111,8 +113,8 @@ export function structuredCommand(
         process.env.EMBERLINE_AGY_COMMAND?.trim() ||
         path.join(process.env.EMBERLINE_TOOLS_DIR ?? '/opt/ai-tools', 'bin', 'agy'),
       args: [
-        // Without -p it reads the prompt on its standard input. Tried only with every tool refused.
-        ...(noTools ? ['--settings', AGY_NO_TOOLS] : ['-p', prompt]),
+        // Without -p it reads the prompt on its standard input.
+        ...(noTools ? ['--settings', AGY_NO_TOOLS] : []),
         '--mode',
         'plan',
         '--output-format',
@@ -123,7 +125,8 @@ export function structuredCommand(
         '--print-timeout',
         `${Math.floor(REVIEW_TIMEOUT_MS / 1000) - 20}s`,
       ],
-      ...(noTools ? { input: prompt } : {}),
+      input: prompt,
+      ...(noTools ? {} : { ifEmpty: ['-p', prompt] }),
     };
   }
   return null;
@@ -213,6 +216,16 @@ function usedTokens(usage: unknown): number | null {
 
 export type RivalReviewOutcome = { ok: true; review: RivalReview } | { ok: false; reason: string };
 
+/** Whether a CLI that ended well printed no structured answer, and no error either. */
+function answeredNothing(stdout: string): boolean {
+  try {
+    const envelope = JSON.parse(stdout) as { structured_output?: unknown; is_error?: boolean } | null;
+    return !envelope?.is_error && envelope?.structured_output == null;
+  } catch {
+    return true;
+  }
+}
+
 /**
  * Runs a structured command once in the runner (via ptyd exec) and returns the envelope's
  * `structured_output`, unchecked, or why there is none. `tokens`: what the CLI says it used, if it does.
@@ -226,16 +239,18 @@ export async function runStructuredCommand(
 ): Promise<
   { ok: true; output: unknown; tokens: number | null } | { ok: false; reason: string; tokens?: number | null }
 > {
-  let result;
-  try {
-    result = await execCommand({
+  const run = ({ file, args, input }: ReviewerCommand) =>
+    execCommand({
       target: 'runner',
-      ...(command.input === undefined
-        ? { file: command.file, args: command.args, env }
-        : withInput({ file: command.file, args: command.args, env }, command.input)),
+      ...(input === undefined ? { file, args, env } : withInput({ file, args, env }, input)),
       cwd,
       timeoutMs,
     });
+  let result;
+  try {
+    result = await run(command);
+    if (command.ifEmpty && !result.timedOut && result.exitCode === 0 && answeredNothing(result.stdout))
+      result = await run({ file: command.file, args: [...command.ifEmpty, ...command.args] });
   } catch (error) {
     return { ok: false, reason: (error as Error).message };
   }
