@@ -1,8 +1,9 @@
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { AssistantMessage, AssistantTask, Run } from '@emberline/protocol';
 import { eq } from 'drizzle-orm';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { mergeAgreed, Requests } from './assistant/requests.js';
 import { assistantMessages, assistantRequests, projects, tickets } from './db/schema.js';
 import { updateFactorySettings } from './factory/settings.js';
@@ -28,12 +29,22 @@ describe('a request the assistant follows', () => {
   let shop: { id: string; path: string };
 
   beforeEach(async () => {
+    // Claude counts as installed and signed in, so that a task can name it.
+    const tools = mkdtempSync(path.join(tmpdir(), 'request-tools-'));
+    onTestFinished(() => rmSync(tools, { recursive: true, force: true }));
+    mkdirSync(path.join(tools, 'bin'));
+    writeFileSync(path.join(tools, 'bin', 'claude'), '', { mode: 0o755 });
+    vi.stubEnv('EMBERLINE_TOOLS_DIR', tools);
+    vi.stubEnv('ANTHROPIC_API_KEY', 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789');
     h = await startAgentHarness();
     shop = await h.gitProject('Shop web');
     // The project does nothing by itself: all that happens is the person's yes.
     updateFactorySettings(h.t.db, { autoPickupReady: false, mergeWhenChecksPass: false });
   });
-  afterEach(() => h.close());
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    await h.close();
+  });
 
   const chat = async (): Promise<AssistantMessage[]> =>
     (await h.api('GET', `/api/assistant/messages?projectId=${shop.id}`)).json();
@@ -206,7 +217,8 @@ describe('a request the assistant follows', () => {
   }, 60_000);
 
   it('shows what the check found, and offers to fix it and check again', async () => {
-    const { tickets: made } = await yes(card([check([])]), { merge: true });
+    const route = { agent: 'claude', model: 'haiku' } as const;
+    const { tickets: made } = await yes(card([{ ...check([]), route }]), { merge: true });
     const old = made[0]!.id;
     await looked(old, { outcome: 'problems', findings: ['The color is lost after a reload.'] });
     await expect.poll(async () => (await chat()).at(-1)?.report?.kind, { timeout: TIMEOUT }).toBe('problems');
@@ -221,7 +233,8 @@ describe('a request the assistant follows', () => {
         merge: true,
         tasks: [
           { id: 'fix', persona: 'coder' },
-          { kind: 'browser_check', after: ['fix'] },
+          // Whoever the person named checks again, and the card says so in words, not with a tag.
+          { kind: 'browser_check', after: ['fix'], route, body: 'Write check.txt.' },
         ],
       },
     });

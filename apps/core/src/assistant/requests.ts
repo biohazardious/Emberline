@@ -21,7 +21,7 @@ import { MERGE_NOTES, MERGE_UNDO_NOTES } from '../factory/post-merge.js';
 import { speakerOf } from '../i18n.js';
 import { remoteUrlForDisplay } from '../repository/git.js';
 import { askedPushBranch, type RepositoryService } from '../repository/service.js';
-import { routingTag } from '../runs/route.js';
+import { routingTag, withoutRouteTag } from '../runs/route.js';
 import type { RunService } from '../runs/service.js';
 import type { TicketService } from '../tickets/service.js';
 
@@ -356,7 +356,11 @@ export class Requests {
     const built = request.ticketIds
       .flatMap((id) => this.ticket(id) ?? [])
       .findLast((task) => task.projectId === check.projectId && !isBrowserCheck({ ...task, prompt: '' }));
-    const tag = built && routingTag(built.body);
+    /** The agent the person named for a task does this one too. */
+    const named = (task: Ticket | undefined) => {
+      const tag = task && routingTag(task.body);
+      return tag ? { route: { agent: tag.agent, model: tag.model as Run['model'] } } : {};
+    };
     const [, toTry = ''] = check.body.split(`${CHECK_HEADING}\n\n`);
     return {
       tasks: [
@@ -370,16 +374,17 @@ export class Requests {
           ].join('\n\n'),
           persona: built?.persona ?? 'coder',
           after: [],
-          ...(tag ? { route: { agent: tag.agent, model: tag.model as Run['model'] } } : {}),
+          ...named(built),
         } as AssistantTask,
         {
           id: 'check',
           kind: 'browser_check',
           title: BROWSER_CHECK_TITLE,
-          body: toTry.trim(),
+          body: withoutRouteTag(toTry),
           persona: check.persona,
           after: ['fix'],
-        },
+          ...named(check),
+        } as AssistantTask,
       ],
     };
   }
