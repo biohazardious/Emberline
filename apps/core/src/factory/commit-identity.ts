@@ -14,7 +14,7 @@ import {
 } from '@emberline/protocol';
 import type { Db } from '../db/index.js';
 import { readRepositorySettings } from '../db/project-settings.js';
-import { COMMIT_LINE } from '../i18n.js';
+import { COMMIT_EXAMPLE, COMMIT_LINE } from '../i18n.js';
 import { lastAgentMessage, newestEvent } from '../runs/newest-event.js';
 import { getCommitIdentity } from './settings.js';
 
@@ -114,11 +114,19 @@ const TYPE_PREFIX = /^[a-z]+(\([^)]*\))?!?:\s*/i;
 /** The subject the run's agent gave its work (`COMMIT_LINE` in i18n.ts), from the newest text with one. */
 function subjectFromAgent(db: Db, runId: string): string | null {
   const signal = newestEvent(db, runId, ['ticket_complete'])?.payload as { handoff?: unknown } | null;
-  for (const said of [signal?.handoff, lastAgentMessage(db, runId)]) {
+  // Most CLIs hand over no last message: theirs is only on the screen, which may show the prompt too.
+  const last = newestEvent(db, runId, ['last_screen'])?.payload as { screen?: unknown } | null;
+  for (const said of [signal?.handoff, lastAgentMessage(db, runId), last?.screen]) {
     const line = String(said ?? '')
       .split('\n')
       .map((x) => x.replaceAll(/[*`]/g, '').trim())
-      .findLast((x) => x.startsWith(COMMIT_LINE));
+      .findLast(
+        (x) =>
+          x.startsWith(COMMIT_LINE) &&
+          !x.startsWith(`${COMMIT_LINE}${COMMIT_EXAMPLE}.`) &&
+          // `git log --format=fuller` names the committer after more spaces.
+          !x.startsWith(`${COMMIT_LINE} `),
+      );
     const subject = oneLine(line?.slice(COMMIT_LINE.length) ?? '').replace(TYPE_PREFIX, '');
     if (subject) return subject;
   }

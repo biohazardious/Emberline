@@ -173,7 +173,14 @@ describe('commitIdentityFor', () => {
         .run();
     const ticket = { key: 'ACT-32', title: 'Sayaca bir düğme ekle' };
     note('Stop', { last_assistant_message: 'Düğme eklendi.' });
+    // Only Claude Code hands over its last message; what the others said stands on their last screen.
+    const screen = (said: string) => note('last_screen', { screen: said });
+    screen(
+      'say what it does:\n`Commit: Add a reset button`. It belongs at the end\nCommit:     Ada <ada@example.com>',
+    );
     expect(runCommit(db, run, ticket).subject).toBe('feat(ACT-32): Sayaca bir düğme ekle');
+    screen('codex\nDüğme eklendi.\n\n  Commit: Add a small reset button\ntokens used\n3,901');
+    expect(runCommit(db, run, ticket).subject).toBe('feat(ACT-32): Add a small reset button');
     note('Stop', { last_assistant_message: 'Düğme eklendi.\n\n`Commit: feat(ui): Add a reset button`' });
     expect(runCommit(db, run, ticket).subject).toBe('feat(ACT-32): Add a reset button');
     note('ticket_complete', {
