@@ -1,5 +1,10 @@
 /* The settings page: sections on the left, one section at a time on the right. */
 
+/* No box of its own, so that the bar in it can stay on top of the whole page. */
+.settings-head {
+  display: contents;
+}
+
 .settings-layout {
   display: grid;
   grid-template-columns: 224px minmax(0, 1fr);
@@ -200,12 +205,6 @@
     display: none;
   }
 
-  .settings-head {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-
   .settings-nav ul {
     gap: 0;
   }
@@ -337,5 +336,13 @@
       .docker-ux-group
     ) {
     padding: 16px;
+  }
+}
+
+@media (max-width: 820px) {
+  .settings-head {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
   }
 }

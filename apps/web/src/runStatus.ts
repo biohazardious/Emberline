@@ -9,7 +9,7 @@ import {
 import { holdLabel } from './attention';
 import { formatTokensCompact } from './components/quota/QuotaUsageDetails';
 import { timeAgo, timeSince } from './time';
-import { dateLocale, t, tServer } from './i18n';
+import { dateLocale, t, tc, tServer } from './i18n';
 
 const DAY_MS = 86_400_000;
 
@@ -116,7 +116,7 @@ export function statusLine(status: RunStatus, now = Date.now()): string {
     case 'not_kept':
       return t('Result not kept');
     case 'closed':
-      return t('Closed');
+      return tc('run', 'Closed');
     case 'failed_earlier':
       return t('Failed {ago}', { ago });
   }
@@ -131,7 +131,7 @@ export function statusName(status: Pick<RunStatus, 'kind' | 'reason'>): string {
   if (!endedWithoutMerge(status)) return t(RUN_STATUS_LABELS[status.kind]);
   if (status.reason === 'stopped') return t('Stopped');
   if (status.reason === 'failed_earlier') return t('Failed');
-  return t('Closed');
+  return tc('run', 'Closed');
 }
 
 /** The label with its line, for a tooltip or a screen reader where only the mark is shown. */

@@ -17,6 +17,10 @@ export const TerminalInfo = z.object({
 });
 export type TerminalInfo = z.infer<typeof TerminalInfo>;
 
+/** Whether ending a terminal would stop anything beside its idle shell. */
+export const TerminalActivity = z.object({ busy: z.boolean() });
+export type TerminalActivity = z.infer<typeof TerminalActivity>;
+
 export const CreateTerminalBody = z.object({
   kind: z.enum(['shell', 'claude']).default('shell'),
   projectId: z.string().optional(),

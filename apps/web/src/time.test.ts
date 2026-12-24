@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resetText } from './time';
+import { resetText, shortResetText } from './time';
 
 describe('resetText', () => {
   const now = Date.parse('2026-12-22T12:00:00Z');
@@ -11,5 +11,10 @@ describe('resetText', () => {
   it('does not count down to a reset that is over', () => {
     expect(resetText('2026-12-22T11:59:00Z', now)).toBe('has reset');
     expect(resetText('2026-12-22T12:00:00Z', now)).toBe('has reset');
+  });
+
+  it('leaves out the hours when it is days off and there is little room', () => {
+    expect(shortResetText('2026-12-28T13:00:00Z', now)).toBe('resets in 6d');
+    expect(shortResetText('2026-12-23T14:00:00Z', now)).toBe('resets in 1d 2h');
   });
 });

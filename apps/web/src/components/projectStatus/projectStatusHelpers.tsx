@@ -4,6 +4,7 @@ import { builtLine, staleBadge } from '../../demoFreshness';
 import { checkLeftFiles, reviewBlockedCount, worktreeMissing } from '../../reviewComments';
 import type { MergeConsent } from '../../runMerge';
 import { syncWorktreeOutcome } from '../../syncResolution';
+import { targetLabel } from './targetLabel';
 import { toastInfo } from '../../toast';
 import { t, tServer } from '../../i18n';
 
@@ -108,7 +109,7 @@ export async function executeBuildDemo({
         }),
       });
     } else if (res.ok) {
-      onBanner({ kind: 'ok', text: t('Build succeeded for {label}.', { label: tServer(target.label) }) });
+      onBanner({ kind: 'ok', text: t('Build succeeded for {label}.', { label: targetLabel(target) }) });
     } else {
       onBanner({ kind: 'err', text: t('Build failed: {output}', { output: res.output.slice(-240) }) });
     }

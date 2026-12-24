@@ -8,6 +8,7 @@ import type {
   WorkspaceDemoTarget,
 } from '@emberline/protocol';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { targetLabel } from './projectStatus/targetLabel';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { Box, ExternalLink, Package, Play, RefreshCw, RotateCw, Square } from 'lucide-react';
@@ -173,7 +174,7 @@ export function PreviewAndBuildView({
         <ContainerPreview
           key={path}
           status={poll.data}
-          label={target.label}
+          label={targetLabel(target)}
           path={path}
           targetSelect={targetSelect}
           refresh={poll.refresh}

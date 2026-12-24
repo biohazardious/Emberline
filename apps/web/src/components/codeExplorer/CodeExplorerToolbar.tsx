@@ -1,4 +1,5 @@
 import type { Project, Run } from '@emberline/protocol';
+import { statusName } from '../../runStatus';
 import { FileCode2, Package } from 'lucide-react';
 import { ViewErrorBanner } from '../ErrorBoundary';
 import { SectionState } from '../SectionState';
@@ -91,7 +92,7 @@ export function CodeExplorerToolbar({
               <option value="main">{project?.defaultBranch ?? t('main')}</option>
               {projectRuns.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.title ?? r.branch} ({r.state})
+                  {r.title ?? r.branch} ({statusName(r.status)})
                 </option>
               ))}
             </Select>

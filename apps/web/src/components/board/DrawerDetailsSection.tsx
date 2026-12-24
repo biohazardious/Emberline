@@ -213,7 +213,9 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
           disabled={!!busyAction || none}
           onChange={(chosen) => chosen && void setDependsOn([...ticket.dependsOn, chosen])}
         >
-          <option value="">{none ? t('None available') : t('Add dependency…')}</option>
+          <option value="" data-prompt>
+            {none ? t('None available') : t('Add dependency…')}
+          </option>
           {own.map(option)}
           {others.map(({ projectId, tasks }) => (
             <optgroup key={projectId} label={projectName(projectId)}>

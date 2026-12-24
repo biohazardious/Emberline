@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { Link } from 'wouter';
 import { useApi } from '../../hooks/useApi';
 import { dateLocale, t } from '../../i18n';
-import { resetText } from '../../time';
+import { shortResetText } from '../../time';
 import { ProviderMark } from '../ProviderMark';
 import { formatClaudePlanLabel, formatTokensCompact, QuotaMeterBar } from '../quota/QuotaUsageDetails';
 import { settingsPath } from '../settings/sections';
@@ -162,7 +162,7 @@ function Limit({ label, window, now }: { label: string; window: ClaudeUsageWindo
         <strong>{over ? '–' : t('{n}% used', { n })}</strong>
       </span>
       <QuotaMeterBar percent={over ? 0 : n} className="home-usage-meter" />
-      {window.resetsAt && <span className="muted">{resetText(window.resetsAt, now)}</span>}
+      {window.resetsAt && <span className="muted">{shortResetText(window.resetsAt, now)}</span>}
     </div>
   );
 }

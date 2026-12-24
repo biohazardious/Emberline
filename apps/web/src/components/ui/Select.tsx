@@ -21,6 +21,8 @@ interface Option {
   label: string;
   disabled: boolean;
   group?: string;
+  /** The text of the field before a choice; not a choice itself. */
+  prompt: boolean;
   /** Belongs to the one above it, as a project does to its group. */
   inside: boolean;
 }
@@ -39,6 +41,7 @@ function optionsIn(children: ReactNode, group?: string): Option[] {
       label?: string;
       disabled?: boolean;
       'data-inside'?: boolean;
+      'data-prompt'?: boolean;
       children?: ReactNode;
     }>;
     if (type === Fragment) return optionsIn(props.children, group);
@@ -51,6 +54,7 @@ function optionsIn(children: ReactNode, group?: string): Option[] {
         label,
         disabled: props.disabled === true,
         group,
+        prompt: Boolean(props['data-prompt']) || (props.disabled === true && props.value === ''),
         inside: Boolean(props['data-inside']),
       },
     ];
@@ -64,7 +68,8 @@ type SelectProps = Omit<ComponentPropsWithoutRef<'button'>, 'onChange' | 'value'
   value: string | number;
   onChange: (value: string) => void;
   required?: boolean;
-  /** `<option>` and `<optgroup>` elements. A disabled one without a value is the text before a choice. */
+  /** `<option>` and `<optgroup>` elements. With `data-prompt`, or disabled and without a value, one is the text
+   *  before a choice: the field shows it and the list leaves it out. A list without choices does not open. */
   children: ReactNode;
 };
 
@@ -72,7 +77,7 @@ type SelectProps = Omit<ComponentPropsWithoutRef<'button'>, 'onChange' | 'value'
  * One choice out of a list. It opens right at the field on every device, in place of the browser's own
  * select, which a phone shows as a window over the page. The focus stays on the field.
  */
-export function Select({ value, onChange, required, className, children, ...rest }: SelectProps) {
+export function Select({ value, onChange, required, disabled, className, children, ...rest }: SelectProps) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const field = useRef<HTMLButtonElement>(null);
@@ -81,7 +86,7 @@ export function Select({ value, onChange, required, className, children, ...rest
   const id = useId();
 
   const all = optionsIn(children);
-  const options = all.filter((o) => !(o.disabled && o.value === ''));
+  const options = all.filter((o) => !o.prompt);
   const chosen = all.find((o) => o.value === String(value)) ?? all.find((o) => !o.disabled);
   const longest = all.reduce((most, { label }) => (label.length > most.length ? label : most), '');
   const optionId = (index: number) => `${id}-${index}`;
@@ -174,6 +179,7 @@ export function Select({ value, onChange, required, className, children, ...rest
         ref={field}
         type="button"
         role="combobox"
+        disabled={disabled || options.length === 0}
         className={`ui-select${className ? ` ${className}` : ''}`}
         value={chosen?.value ?? ''}
         aria-haspopup="listbox"
@@ -213,6 +219,7 @@ export function Select({ value, onChange, required, className, children, ...rest
                 className="ui-select-option"
                 data-value={option.value}
                 data-inside={option.inside || undefined}
+                data-grouped={option.group ? true : undefined}
                 data-active={i === active || undefined}
                 aria-selected={option === chosen}
                 aria-disabled={option.disabled || undefined}

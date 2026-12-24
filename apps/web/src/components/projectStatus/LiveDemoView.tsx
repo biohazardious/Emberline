@@ -6,6 +6,7 @@ import { PreviewAndBuildView } from '../PreviewAndBuildView';
 import { Disclosure } from '../ui/Disclosure';
 import { DemoFreshness, type DemoRuntimeError } from './projectStatusHelpers';
 import { Select } from '../ui/Select';
+import { targetLabel } from './targetLabel';
 import { t, tServer } from '../../i18n';
 
 export function LiveDemoView({
@@ -62,7 +63,7 @@ export function LiveDemoView({
         >
           {targets.map((target) => (
             <option key={target.id} value={target.id}>
-              {tServer(target.label)}
+              {targetLabel(target)}
             </option>
           ))}
         </Select>
@@ -85,7 +86,7 @@ export function LiveDemoView({
                 >
                   {targets.map((target) => (
                     <option key={target.id} value={target.id}>
-                      {tServer(target.label)}{' '}
+                      {targetLabel(target)}{' '}
                       {target.demoEntryRelPath
                         ? `(${target.demoEntryRelPath})`
                         : `(${target.detectedStack ? tServer(target.detectedStack) : t('no bundle')})`}
@@ -156,7 +157,7 @@ export function LiveDemoView({
               key={`${activeTarget.id}-${iframeNonce}`}
               src={`${activeTarget.demoUrl}?v=${iframeNonce}`}
               sandbox={DEMO_IFRAME_SANDBOX}
-              title={t('Live Preview - {label}', { label: activeTarget.label })}
+              title={t('Live Preview - {label}', { label: targetLabel(activeTarget) })}
               className="live-demo-iframe"
             />
           </div>
@@ -175,7 +176,7 @@ export function LiveDemoView({
                 >
                   {targets.map((target) => (
                     <option key={target.id} value={target.id}>
-                      {tServer(target.label)} (
+                      {targetLabel(target)} (
                       {target.detectedStack
                         ? tServer(target.detectedStack)
                         : t('{fileCount} files', { fileCount: target.fileCount })}

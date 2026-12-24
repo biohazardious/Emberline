@@ -23,6 +23,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - A dismissed idea can be brought back with **Undo** for 8 seconds.
 - Every project has a colour, shown beside its name.
 - On Home, **J** and **K** go through the runs. The keys **1** to **9** go to an answer the agent offered, and Enter sends it.
+- A terminal that fills the page has **Back**, which leaves it running, and **End terminal**, which asks first while something still runs in it.
 
 ### Changed
 
@@ -47,6 +48,9 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **Home** and other long pages no longer scroll past their end, with a second scroll bar.
 - More texts are in Turkish, such as the kinds of project on **Code → Preview** and **Worktrees**.
 - **Settings → Updates** no longer shows an older release as the next version of a newer one.
+- The bar with the page's title stays in place on **Settings** and **Project settings** too, and on a phone on the pages without a project's tabs.
+- In Turkish, a task's title is no longer changed in the lists on **Code**.
+- An update, an install or a sign-in in a terminal no longer marks **Code** of the last project as open.
 
 ## [0.16.0] - 2026-12-23
 

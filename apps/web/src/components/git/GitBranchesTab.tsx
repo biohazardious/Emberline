@@ -202,7 +202,9 @@ function CompareSelect({
       value=""
       onChange={(chosen) => chosen && onPick(chosen)}
     >
-      <option value="">{t('Compare with…')}</option>
+      <option value="" data-prompt>
+        {t('Compare with…')}
+      </option>
       {options
         .filter((o) => o !== name)
         .map((o) => (

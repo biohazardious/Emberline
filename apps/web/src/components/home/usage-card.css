@@ -52,6 +52,7 @@
 }
 
 .home-usage-figure strong {
+  white-space: nowrap;
   font-size: var(--text-xl);
   font-weight: 650;
   letter-spacing: -0.02em;
