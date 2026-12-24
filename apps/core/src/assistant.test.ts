@@ -375,6 +375,8 @@ describe('the chat', () => {
     expect(answer).toMatchObject({ state: 'answered', text: 'Merhaba!', proposal: null, decision: null });
     expect(asked().split('\n')[0]).toMatch(/\.emberline-assistant$/);
     expect(asked()).toContain('--tools\n\n--strict-mcp-config\n--setting-sources\n\n');
+    // Not plan mode, where Claude Code answers with Sonnet in Haiku's place.
+    expect(asked()).toContain('--permission-mode\ndontAsk\n');
     expect((await h.api('GET', '/api/assistant')).json().today).toEqual({
       messages: 1,
       tokens: 1000,
