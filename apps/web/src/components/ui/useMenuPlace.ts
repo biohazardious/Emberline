@@ -1,6 +1,13 @@
 import { type RefObject, useLayoutEffect } from 'react';
 import { menuPlace } from './menuPlace';
 
+/** Where the part of the page that a person sees ends: a phone may have zoomed in a little. */
+const screenRight = (): number => {
+  const seen = window.visualViewport;
+  const page = document.documentElement.clientWidth || window.innerWidth;
+  return seen ? Math.min(page, seen.offsetLeft + seen.width) : page;
+};
+
 /**
  * Keeps an open menu beside its button. It is fixed to the screen: in the page it was cut off by
  * whatever scrolls, and by a phone's edges.
@@ -22,7 +29,7 @@ export function useMenuPlace(
       const area = {
         left: Math.max(0, main?.left ?? 0),
         top: Math.max(0, main?.top ?? 0),
-        right: Math.min(window.innerWidth, main?.right ?? window.innerWidth),
+        right: Math.min(screenRight(), main?.right ?? Infinity),
         bottom: Math.min(window.innerHeight, main?.bottom ?? window.innerHeight),
       };
       const { scrollTop } = menu;

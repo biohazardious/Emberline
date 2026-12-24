@@ -35,7 +35,7 @@ import { type PointedElement, PointPanel } from './liveBrowser/PointPanel';
 import { QaCheckNote, useQaCheck } from './liveBrowser/QaCheckNote';
 import { previewApiPath } from './PreviewAndBuildView';
 import './liveBrowser/live-browser.css';
-import { t } from '../i18n';
+import { language, t } from '../i18n';
 
 export function LiveBrowserStudio({
   project,
@@ -298,7 +298,7 @@ export function LiveBrowserStudio({
     setPanelOpen(true);
     newTask({
       projectId: project.id,
-      text: qaRequestPrompt(),
+      text: qaRequestPrompt(language),
       persona: 'qa',
       onStarted: (run) => {
         qaCheck.show(run.id);

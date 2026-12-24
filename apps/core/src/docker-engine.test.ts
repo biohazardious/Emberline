@@ -17,6 +17,8 @@ import {
 } from './command-exec.js';
 import { loadConfig, parsePortRange, previewPortRangesOverlap } from './config.js';
 import { buildWorkspaceDemo } from './factory/demo.js';
+import { updateFactorySettings } from './factory/settings.js';
+import { writingInstruction } from './i18n.js';
 import {
   composeProjectName,
   DOCKER_PROBE_INTERVAL_MS,
@@ -451,6 +453,8 @@ describe('Docker engine in core: /api/system, run env, first prompt, worktree.ym
     const { prompt, docker } = await startRun(project.id);
     expect(docker).toBe(NO_DOCKER);
     expect(prompt).toBe('build it');
+    updateFactorySettings(t.db, { language: 'tr' });
+    expect((await startRun(project.id)).prompt).toBe(`build it\n\n${writingInstruction('tr')}`);
   });
 
   it('on: /api/system reports the version; a run gets DOCKER_HOST, its compose project and one paragraph', async () => {

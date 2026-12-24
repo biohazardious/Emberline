@@ -151,6 +151,7 @@ import {
   storedUsage,
 } from './event-retention.js';
 import { badRequest, conflict, HttpError, notFound } from '../errors.js';
+import { writingInstruction } from '../i18n.js';
 import { accountForGitRemote } from '../forge/account-store.js';
 import { gatewayRemoteFor } from '../ssh-keys/remote.js';
 import { execGitFile } from '../git-exec.js';
@@ -2201,11 +2202,16 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       this.db.update(runs).set({ prompt: task }).where(eq(runs.id, row.id)).run();
     const personaPrompt =
       options.type === 'spawned' && task ? provider.decoratePrompt(task, personaBrief(persona)) : task;
-    // A fresh start with a task learns about the Docker engine once; a resumed session already knows.
-    const decorated =
-      personaPrompt && options.type === 'spawned' && dockerEnv.DOCKER_HOST
-        ? `${personaPrompt}\n\n${DOCKER_PROMPT_PARAGRAPH}`
-        : personaPrompt;
+    // A fresh start with a task learns once in which language to write and about the Docker engine; a
+    // resumed session already knows.
+    const told =
+      options.type === 'spawned'
+        ? [
+            writingInstruction(getFactorySettings(this.db).language),
+            dockerEnv.DOCKER_HOST ? DOCKER_PROMPT_PARAGRAPH : null,
+          ]
+        : [];
+    const decorated = personaPrompt && [personaPrompt, ...told.filter(Boolean)].join('\n\n');
     // A failed worktree setup leads the first prompt, so the agent fixes it as part of the ticket.
     const effectivePrompt = promptPrefix
       ? decorated

@@ -9,11 +9,12 @@ import {
   type AssistantView,
   BROWSER_CHECK_BODY,
   BROWSER_CHECK_TITLE,
+  browserCheckTitle,
   chosenAssistantTasks,
   isLocalModel,
   laneCovers,
   laneOf,
-  LANGUAGES,
+  localModelName,
   modelLabel,
   PROVIDER_REGISTRY,
   type QuotaWindow,
@@ -29,7 +30,9 @@ import { asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { readRepositorySettings } from '../db/project-settings.js';
 import { assistantMessages, projects, tickets } from '../db/schema.js';
-import { askLocalModel, firstLocalRoute, projectIsLocalOnly } from '../endpoints/local-only.js';
+import { askLocalModel, projectIsLocalOnly } from '../endpoints/local-only.js';
+import { answeringModels, answeringRoute } from '../endpoints/store.js';
+import { languageName } from '../i18n.js';
 import { conflict, HttpError } from '../errors.js';
 import { runStructuredCommand, structuredCommand } from '../factory/rival-critic.js';
 import {
@@ -65,20 +68,6 @@ const HISTORY = 8;
 const KEPT = 200;
 /** An empty folder in the workspaces: an agent that starts there may read no project (project-confine.ts). */
 const FOLDER = '.emberline-assistant';
-
-const AGY_NO_TOOLS = JSON.stringify({
-  permissions: {
-    deny: [
-      'read_file(*)',
-      'write_file(*)',
-      'command(*)',
-      'unsandboxed(*)',
-      'mcp(*)',
-      'read_url(*)',
-      'execute_url(*)',
-    ],
-  },
-});
 
 type Row = typeof assistantMessages.$inferSelect;
 
@@ -202,10 +191,12 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         return this.shown(this.change(row, { decision: 'started', ticketIds: [ticket.id], startError }));
       }
       const tasks = body.tasks ? this.edited(proposal.tasks, body.tasks) : proposal.tasks;
+      const { language } = getFactorySettings(this.deps.db);
       const { startError } = await this.deps.tickets.startInOrder(
         proposal.projectId,
         tasks.map((task) => ({
           ...task,
+          title: task.kind === 'browser_check' ? browserCheckTitle(language) : task.title,
           body: task.kind === 'browser_check' ? checkBody(task.body) : task.body,
         })),
         (ticketIds) =>
@@ -285,8 +276,8 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     });
     if (projectId === null || !projectIsLocalOnly(db, projectId)) return picked;
     const local = picked.filter((r) => isLocalModel(r.model));
-    const any = firstLocalRoute(db, ['opencode']);
-    return local.length > 0 || !any ? local : [any];
+    const [any] = answeringModels(db);
+    return local.length > 0 || !any ? local : [{ agent: 'opencode', model: any.id, credential: 'login' }];
   }
 
   private async ask(row: Row): Promise<AssistantAnswer & { by: string; localOnly: boolean }> {
@@ -306,12 +297,17 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       const name =
         route.model === 'auto'
           ? PROVIDER_REGISTRY[route.agent].shortLabel
-          : modelLabel(route.agent, route.model);
+          : cloud
+            ? modelLabel(route.agent, route.model)
+            : localModelName(route.model);
       if (cloud && limit !== null && usageToday(db).tokens >= limit) {
         failures.push('the assistant reached its token limit for today');
         continue;
       }
-      if (!routeUsable(db, route) || windows().some((w) => laneCovers(w, laneOf(route)))) {
+      if (
+        !(cloud ? routeUsable(db, route) : answeringRoute(db, route.model)) ||
+        windows().some((w) => laneCovers(w, laneOf(route)))
+      ) {
         failures.push(`${name} is at its usage limit or not ready`);
         continue;
       }
@@ -351,8 +347,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       history: told.slice(-HISTORY).map((m) => ({ role: m.role, text: `${m.text}${outcome(m)}` })),
       runs: this.deps.runs(),
       windows: this.deps.windows(),
-      languageName:
-        language === 'en' ? 'English' : (LANGUAGES.find((l) => l.id === language)?.label ?? language),
+      languageName: languageName(language),
     });
   }
 
@@ -382,7 +377,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         ok: false,
         reason: `${name} does not offer ${modelLabel(route.agent, route.model)} any more`,
       };
-    const command = structuredCommand(route.agent, prompt, route.model, ANSWER_SCHEMA, cliModel);
+    const command = structuredCommand(route.agent, prompt, route.model, ANSWER_SCHEMA, cliModel, true);
     // Nothing to work with, and none of the person's own hooks, servers and skills: only the answer.
     if (route.agent === 'claude')
       command?.args.push(
@@ -395,8 +390,6 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         '--system-prompt',
         'You answer one message in the form asked for.',
       );
-    // It cannot be started without its tools, so each use of one is refused.
-    if (route.agent === 'antigravity') command?.args.push('--settings', AGY_NO_TOOLS);
     const env = getProviderEnvFromSettings(db, route.agent, route.credential);
     const said: Awaited<ReturnType<typeof askInWords>> = command
       ? await runStructuredCommand(route.agent, command, cwd, ANSWER_TIMEOUT_MS, env)

@@ -4,7 +4,6 @@ import {
   type FactorySettings,
   isLocalModel,
   type Language,
-  LANGUAGES,
   type Persona,
   type PersonaUse,
   RemovePersonaBody,
@@ -17,6 +16,7 @@ import {
 import type { FastifyInstance } from 'fastify';
 import type { Db } from '../db/index.js';
 import { HttpError } from '../errors.js';
+import { languageName } from '../i18n.js';
 import {
   addPersona,
   editPersona,
@@ -118,8 +118,7 @@ export function registerPersonaRoutes(
       cwd: deps.cwd,
       installed: deps.installed,
       windows: deps.scheduler.state().windows,
-      languageName:
-        language === 'en' ? 'English' : (LANGUAGES.find((l) => l.id === language)?.label ?? language),
+      languageName: languageName(language),
     });
     const mine = { wish, language, answer };
     suggesting = mine;

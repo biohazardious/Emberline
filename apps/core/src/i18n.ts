@@ -1,4 +1,4 @@
-import { type Catalog, type Language, messageTranslator } from '@emberline/protocol';
+import { type Catalog, type Language, LANGUAGES, messageTranslator } from '@emberline/protocol';
 import tr from '@emberline/protocol/i18n/tr';
 import type { Db } from './db/index.js';
 import { getFactorySettings } from './factory/settings.js';
@@ -8,6 +8,24 @@ import { getFactorySettings } from './factory/settings.js';
  * web app, such as a notification, is translated here, into the language chosen in Settings.
  */
 const CATALOGS: Record<Exclude<Language, 'en'>, Catalog> = { tr };
+
+/** A language by the name its speakers use, for a model that is told to write in it. */
+export const languageName = (language: Language): string =>
+  LANGUAGES.find((l) => l.id === language)?.label ?? language;
+
+/**
+ * What an agent is told where the interface is not in English, so that a person reads one language:
+ * its answers stand among Emberline's own texts. Null for English, which agents write anyway.
+ */
+export const writingInstruction = (language: Language): string | null =>
+  language === 'en'
+    ? null
+    : `The person reads Emberline in ${languageName(language)}. Write what they read in that language: your answers, questions, summaries, blockers and findings, and the titles and descriptions of tasks you propose. Code, comments, commit messages and documentation stay in the language the project uses, English when it has none yet. Names, ids and headings you are asked for stay exactly as given.`;
+
+/** All of them, to tell what Emberline added to a prompt. */
+export const WRITING_INSTRUCTIONS: readonly string[] = LANGUAGES.flatMap(
+  ({ id }) => writingInstruction(id) ?? [],
+);
 
 const translators = new Map<Language, (message: string) => string>();
 

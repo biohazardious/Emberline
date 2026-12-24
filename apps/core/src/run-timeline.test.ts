@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DOCKER_PROMPT_PARAGRAPH } from './docker/engine.js';
+import { writingInstruction } from './i18n.js';
 import { presentTurns, SessionLogs, stoppedAt, timelineFromHooks } from './runs/timeline.js';
 import { maskSecrets } from './secrets/patterns.js';
 import { rmTemp } from './test-rm.js';
@@ -143,7 +144,7 @@ describe('a timeline from hooks', () => {
 it('shows the task as the person wrote it, without what Emberline adds for the agent', async () => {
   const persona = { roleTitle: 'Coder', systemPrompt: 'Write code.', rules: 'Be brief.' };
   const task = 'EL-1: Add a theme\n\nDark first.';
-  const sent = `${decorateWithPersona(task, persona)}\n\n${DOCKER_PROMPT_PARAGRAPH}\n\n${COMPLETION_INSTRUCTION}`;
+  const sent = `${decorateWithPersona(task, persona)}\n\n${writingInstruction('tr')}\n\n${DOCKER_PROMPT_PARAGRAPH}\n\n${COMPLETION_INSTRUCTION}`;
   const shown = { worktree: null, stoppedAt: null };
   writeFileSync(file, line('user', sent));
   const read = await new SessionLogs(root).read(file, claudeTimeline, options);
