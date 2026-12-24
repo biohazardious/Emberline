@@ -171,6 +171,8 @@ export function openCodeQuestion(
     args: ['-c', script, 'sh', ...(options.pictures ?? []).flatMap((file) => ['--file', file])],
     env: {
       ...environment(endpoint, access, false, options),
+      // The project's own settings are for work on it, not for a question about it.
+      OPENCODE_DISABLE_PROJECT_CONFIG: '1',
       EMBERLINE_LOCAL_MODEL: `${PROVIDER}/${endpoint.model}`,
       EMBERLINE_OPENCODE_COMMAND: process.env.EMBERLINE_OPENCODE_COMMAND?.trim() || 'opencode',
       EMBERLINE_OPENCODE_ANSWER_ONLY: '1',

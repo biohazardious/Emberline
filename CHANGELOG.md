@@ -21,6 +21,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Fixed
 
+- A review of a long change covers all of it: the reviewer gets the smaller files' changes at once and reads the rest from the whole diff. Before, everything after the first 60,000 characters was left out.
+- Claude and models on your own server review, write release notes and suggest a setup with reading tools only.
 - A suggested answer to an agent's question comes from Claude Haiku, as it was meant to; Claude Code used Sonnet for it. It reads only the files of that run.
 - Closing a file with unsaved changes on **Code** asks first; before, the changes were lost. The tab of the open file scrolls into view, and closing the last file no longer opens another.
 - The estimated cost of a task knows Gemini 3.8 Flash, and the prices Google announced for January 2027 count from their day on.
