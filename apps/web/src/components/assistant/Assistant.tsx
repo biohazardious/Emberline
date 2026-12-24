@@ -13,6 +13,7 @@ import { settingsPath } from '../settings/sections';
 import { MoreMenu } from '../ui/MoreMenu';
 import { Select } from '../ui/Select';
 import { panelBeside, useMovable } from './movable';
+import { PanelResizer, usePanelSize } from './PanelResizer';
 import { ProposalCard } from './ProposalCard';
 import './assistant.css';
 import { t, tServer } from '../../i18n';
@@ -81,6 +82,7 @@ export function Assistant({
       ? { ...elsewhere, name: projects.find((p) => p.id === elsewhere.projectId)?.name ?? t('All projects') }
       : null;
   const movable = useMovable(place === 'corner', narrow);
+  const panelSize = usePanelSize();
 
   // On a phone the chat covers the page, so a link in it leads out.
   useEffect(() => {
@@ -89,6 +91,19 @@ export function Assistant({
   }, [location]);
 
   if (!view.data || !view.data.enabled) return null;
+  const { size } = panelSize;
+  const { grow, ...beside } = movable.place
+    ? {
+        ...panelBeside(movable.place, { width: innerWidth, height: innerHeight }, size),
+        right: 'auto',
+        bottom: 'auto',
+      }
+    : {
+        // In its corner; assistant.css keeps it inside the window.
+        grow: { x: 'left', y: 'up' } as const,
+        '--chat-width': `${size.width}px`,
+        '--chat-height': `${size.height}px`,
+      };
   const news = unread || (!open && other !== null);
   const opener = (
     <button
@@ -130,15 +145,7 @@ export function Assistant({
         <Panel
           modal={narrow}
           place={place}
-          style={
-            movable.place && !narrow
-              ? {
-                  ...panelBeside(movable.place, { width: innerWidth, height: innerHeight }),
-                  right: 'auto',
-                  bottom: 'auto',
-                }
-              : undefined
-          }
+          style={beside as CSSProperties}
           onClose={() => {
             setOpen(false);
             button.current?.focus();
@@ -172,6 +179,7 @@ export function Assistant({
               <X className="icon" aria-hidden />
             </button>
           </header>
+          {!narrow && <PanelResizer grow={grow} {...panelSize} />}
           {other && (
             <button
               type="button"
@@ -208,7 +216,7 @@ function Panel({
 }: {
   modal: boolean;
   place: string;
-  style: CSSProperties | undefined;
+  style: CSSProperties;
   onClose: () => void;
   children: ReactNode;
 }) {

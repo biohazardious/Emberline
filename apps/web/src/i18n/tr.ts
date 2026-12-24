@@ -3726,6 +3726,8 @@ const tr: Catalog = {
   'Width of the file list': 'Dosya listesinin genişliği',
   'Width of the browser': 'Tarayıcının genişliği',
   '{width} pixels': '{width} piksel',
+  'Width of the chat': 'Sohbetin genişliği',
+  'Height of the chat': 'Sohbetin yüksekliği',
   'Drag to resize, double-click to reset': 'Boyutlandırmak için sürükleyin, sıfırlamak için çift tıklayın',
   'Facts about this run': 'Bu çalıştırmanın özeti',
   'Show what Emberline added': "Emberline'ın eklediklerini göster",

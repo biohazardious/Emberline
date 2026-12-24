@@ -20,6 +20,7 @@ import {
   type QuotaWindow,
   readyAgents,
   resolveCliModel,
+  selectSmallModel,
   type Route,
   type Run,
   type SendAssistantMessageBody,
@@ -66,6 +67,8 @@ const LOCAL_TIMEOUT_MS = 5 * 60_000;
 const HISTORY = 8;
 /** Messages kept in each chat. */
 const KEPT = 200;
+/** What Claude Code says of a model that does not exist, or not for this account. */
+const MODEL_REFUSED = /issue with the selected model|model\b.*(?:not exist|not found|not available)/i;
 /** An empty folder in the workspaces: an agent that starts there may read no project (project-confine.ts). */
 const FOLDER = '.emberline-assistant';
 
@@ -292,9 +295,18 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     addUsage(db, { messages: 1 });
     const limit = readAssistantSettings(db).dailyTokenLimit;
     const failures: string[] = [];
-    for (const route of routes) {
+    const tried: string[] = [];
+    for (const chosen of routes) {
+      // Claude's own default is a large model, so Automatic means its small one there.
+      const small = chosen.agent === 'claude' && chosen.model === 'auto';
+      const route = small ? { ...chosen, model: selectSmallModel('claude', tried) } : chosen;
+      if (route.agent === 'claude') {
+        // Automatic took it before.
+        if (tried.includes(route.model)) continue;
+        tried.push(route.model);
+      }
       const cloud = !isLocalModel(route.model);
-      const name =
+      let name =
         route.model === 'auto'
           ? PROVIDER_REGISTRY[route.agent].shortLabel
           : cloud
@@ -313,8 +325,15 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       }
       const scope = assistantScope(db, row.projectId, cloud);
       const prompt = this.promptFor(row, scope, cloud);
+      let asked: Route = route;
       const ask = async () => {
-        const said = await this.askRoute(route, prompt);
+        let said = await this.askRoute(asked, prompt, small);
+        if (small && asked === route && !said.ok && MODEL_REFUSED.test(said.reason)) {
+          // The list is older than what Claude offers: its own default answers instead.
+          name = PROVIDER_REGISTRY.claude.shortLabel;
+          asked = { ...route, model: 'auto' };
+          said = await this.askRoute(asked, prompt);
+        }
         const answer = said.ok ? readAssistantAnswer(said.output, scope) : null;
         return { said, answer, wrongForm: said.ok ? !answer : said.wrongForm };
       };
@@ -354,6 +373,8 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   private async askRoute(
     route: Route,
     prompt: string,
+    /** The model comes from Claude's own list: it is handed over under exactly that name. */
+    listed = false,
   ): Promise<{ ok: true; output: unknown } | { ok: false; reason: string; wrongForm?: boolean }> {
     const { db } = this.deps;
     const cwd = path.join(this.deps.workspacesDir, FOLDER);
@@ -371,7 +392,9 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     const cliModel =
       route.agent !== 'claude' && route.model !== 'auto'
         ? resolveCliModel(route.agent, route.model, route.credential)
-        : undefined;
+        : listed && route.model !== 'auto'
+          ? route.model
+          : undefined;
     if (cliModel === null)
       return {
         ok: false,
