@@ -12,7 +12,7 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import type { AgentId } from '@emberline/protocol';
-import type { PtydClient } from '@emberline/ptyd/client';
+import type { RunnerClient } from '../ptyd-bridge.js';
 import type { Db } from '../db/index.js';
 import { getFactorySettings } from '../factory/service.js';
 import {
@@ -23,6 +23,7 @@ import {
   hasNonEmptyAntigravitySecrets,
 } from '../factory/settings.js';
 import type { NoticeService } from '../notices/service.js';
+import { homeOf, signInFor } from '../sign-ins.js';
 import type { ToolchainService } from '../toolchain/service.js';
 import {
   type DiscoveryResult,
@@ -94,7 +95,7 @@ const PROBE_SCRIPT = [
 ].join('\n');
 
 export type ProbeClient = Pick<
-  PtydClient,
+  RunnerClient,
   'spawn' | 'write' | 'snapshot' | 'kill' | 'remove' | 'exec' | 'execCancel' | 'list'
 >;
 
@@ -147,6 +148,7 @@ export function listingJob(
         ...ctx.probeCommand(command.file, command.args),
         cwd: ctx.cwd,
         env: ctx.env,
+        signIn: signInFor(ctx.agent),
         timeoutMs: Math.max(1_000, end - Date.now()),
         execId: running,
       });
@@ -188,6 +190,7 @@ export function pickerJob(script: PickerScript, parse: (screens: string[]) => Pi
       spawn: async (params) => {
         const info = await ctx.client.spawn({
           ...params,
+          signIn: signInFor(ctx.agent),
           meta: { ...params.meta, kind: MODEL_PROBE_KIND, title: `Model discovery · ${ctx.agent}` },
         });
         session = info.id;
@@ -219,10 +222,11 @@ export function pickerJob(script: PickerScript, parse: (screens: string[]) => Pi
 
 /** Whether a provider has a login (or a key it can use) to read its models with. */
 const SIGNED_IN = {
-  claude: ({ cwd, env }) => hasClaudeTokens(cwd) || Boolean(env.ANTHROPIC_API_KEY),
-  antigravity: ({ cwd }) => commandOverridden('antigravity') || hasNonEmptyAntigravitySecrets(cwd),
-  codex: ({ cwd }) => hasCodexLogin(cwd),
-  copilot: ({ cwd }) => hasCopilotLogin(cwd),
+  claude: ({ cwd, env }) => hasClaudeTokens(homeOf('claude', cwd)) || Boolean(env.ANTHROPIC_API_KEY),
+  antigravity: ({ cwd }) =>
+    commandOverridden('antigravity') || hasNonEmptyAntigravitySecrets(homeOf('antigravity', cwd)),
+  codex: ({ cwd }) => hasCodexLogin(homeOf('codex', cwd)),
+  copilot: ({ cwd }) => hasCopilotLogin(homeOf('copilot', cwd), cwd),
 } satisfies Partial<Record<AgentId, (ctx: Pick<JobContext, 'cwd' | 'env'>) => boolean>>;
 type WatchedAgent = keyof typeof SIGNED_IN;
 

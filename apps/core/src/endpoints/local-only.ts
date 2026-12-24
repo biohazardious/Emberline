@@ -134,7 +134,15 @@ export async function askLocalModel(
       { lowEffort, pictures: question.pictures },
     );
     const timeoutMs = Math.max(1, until - Date.now());
-    return execCommand({ target: 'runner', file, args, env, cwd: question.cwd, timeoutMs });
+    return execCommand({
+      target: 'runner',
+      file,
+      args,
+      env,
+      cwd: question.cwd,
+      timeoutMs,
+      signIn: 'local',
+    });
   };
   try {
     // In a chat a person waits, so the model is asked to think little.

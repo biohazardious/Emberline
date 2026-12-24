@@ -2,7 +2,7 @@
 /**
  * Usage: emberline-cli-seed.mjs <agent>
  *
- * Merges the config entries that pre-answer a CLI's first-run questions into the runner's home
+ * Merges the config entries that pre-answer a CLI's first-run questions into the folder it keeps them in
  * before an Emberline run starts it: questions an unattended run can never answer (folder trust,
  * update offers, auth-method pickers). Only missing values are added; the user's own choices and
  * every other key are kept. Files that cannot be parsed are left alone. Writes are atomic.
@@ -13,6 +13,7 @@ import path from 'node:path';
 
 const home = process.env.HOME || os.homedir();
 const agent = process.argv[2];
+const copilotHome = process.env.COPILOT_HOME?.trim() || path.join(home, '.copilot');
 
 /** Reads a JSON (or JSONC with leading `//` comment lines) file: { head, data }, or null if unusable. */
 function read(file) {
@@ -102,13 +103,13 @@ if (agent === 'antigravity') {
 
 if (agent === 'copilot') {
   // Copilot asks to trust every new folder; all workspaces and run worktrees live under /workspaces.
-  seed(path.join(home, '.copilot', 'config.json'), (data) => {
+  seed(path.join(copilotHome, 'config.json'), (data) => {
     const folders = Array.isArray(data.trustedFolders) ? data.trustedFolders : [];
     if (folders.includes('/workspaces')) return false;
     data.trustedFolders = [...folders, '/workspaces'];
     return true;
   });
-  seed(path.join(home, '.copilot', 'settings.json'), (data) => {
+  seed(path.join(copilotHome, 'settings.json'), (data) => {
     let changed = ensure(data, ['banner'], 'never');
     changed = ensure(data, ['showTipsOnStartup'], false) || changed;
     return ensure(data, ['autoUpdate'], false) || changed;

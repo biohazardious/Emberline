@@ -22,7 +22,7 @@ PTYD=(/usr/local/bin/node /opt/emberline/ptyd/dist/main.js)
 # Exactly ptyd's capabilities (apps/ptyd/src/drop.ts): setuid and setgid to change user, setpcap to
 # empty the bounding set of what it starts, kill to signal it, chown to give a session its terminal.
 PTYD_CAPS=-all,+setuid,+setgid,+setpcap,+kill,+chown
-TOOLS_DIRS=("${TOOLS_DIR}/bin" "${TOOLS_DIR}/npm/bin" "${TOOLS_DIR}/npm/lib" "${TOOLS_DIR}/pipx")
+TOOLS_DIRS=("${TOOLS_DIR}/bin" "${TOOLS_DIR}/npm/bin" "${TOOLS_DIR}/npm/lib" "${TOOLS_DIR}/pipx" "${TOOLS_DIR}/sdk")
 
 fail() {
   echo "runner: $1; stopping" >&2
@@ -42,7 +42,7 @@ HOME=/home/node /usr/bin/setpriv --reuid=node --regid=node --init-groups --inh-c
 /usr/bin/chown -h root:root "$RUN_DIR"
 /usr/bin/chmod 0755 "$RUN_DIR"
 # Emberline 0.6.x kept ptyd's socket and the browser daemon's files beside each other in it.
-/usr/bin/rm -rf -- "$RUN_DIR"/{ptyd.sock,browser-daemon.mjs,playwright-hook.cjs,browser.sock,browser-tabs.json,browser-tabs.json.tmp,agent-browser-events.jsonl}
+/usr/bin/rm -rf -- "$RUN_DIR"/{ptyd.sock,browser-daemon.mjs,playwright-hook.cjs,browser.sock,browser-tabs.json,browser-tabs.json.tmp,agent-browser-events.jsonl,moving-signins}
 /usr/bin/rm -rf -- "$SOCKET_DIR" "$RUN_DIR/browser" "$RUN_DIR/agent-events"
 # ptyd's: setgid, so its socket gets the group emberline-core (ptyd makes it 0660).
 /usr/bin/mkdir -m 0750 -- "$SOCKET_DIR"
@@ -70,6 +70,14 @@ fi
   echo "runner: could not delete every old terminal log in ${LOG_DIR}" >&2
 /usr/bin/chown -hR ptyd:ptyd -- "$LOG_DIR"
 /usr/bin/chmod 0700 -- "$LOG_DIR"
+
+# Each agent's sign-in in a folder of its own (emberline-signins.mjs, as the agents' user). The first
+# start after an update copies them, with every saved conversation; the healthcheck knows this file, so
+# core does not give up on the runner meanwhile. One that can't be moved stays where it was.
+: >"$RUN_DIR/moving-signins"
+HOME=/home/node /usr/bin/setpriv --reuid=node --regid=node --init-groups --inh-caps=-all \
+  /usr/local/bin/node /opt/emberline/wrappers/emberline-signins.mjs /home/node "$TOOLS_DIR" || true
+/usr/bin/rm -f -- "$RUN_DIR/moving-signins"
 
 # `docker stop` reaches ptyd itself: setpriv execs it in this process's place.
 HOME=/home/node \

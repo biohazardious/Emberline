@@ -222,6 +222,7 @@ import { resolveBrowserUrl, runnerPreviewUrl } from './browser-url.js';
 import { askUserQuestionOf, openPicker } from './question.js';
 import { PreviewFramingCache } from './preview-framing.js';
 import type { PtydBridge } from '../ptyd-bridge.js';
+import { homeOf, signInFor } from '../sign-ins.js';
 import {
   commitWorktree,
   git,
@@ -2279,7 +2280,10 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       ...(local ? { endpoint: adapterEndpoint(local) } : {}),
       browserTools,
       claude: {
-        localConfigDir: `${this.config.transcriptsDir}/emberline-local`,
+        localConfigDir: path.join(
+          homeOf('local', path.resolve(this.config.transcriptsDir, '../..')),
+          '.claude/projects/emberline-local',
+        ),
         command: this.config.claudeCommand,
         // Only a fresh start carries the ticket prompt; a resumed session already has the instruction.
         ticketRun: options.type === 'spawned' && !!row.ticketId,
@@ -2304,6 +2308,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         file: spec.file,
         args: spec.args,
         cwd: row.worktreePath,
+        signIn: signInFor(row.agent, runModel(row)),
         env: {
           ...spec.env,
           ...extraEnv,

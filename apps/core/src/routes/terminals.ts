@@ -108,6 +108,8 @@ export function registerTerminalRoutes(app: FastifyInstance, { db, config, ptyd,
       file: command.file,
       args: [...command.args],
       cwd,
+      // The person's own terminal, where any agent can be started or signed in.
+      signIn: 'all',
       meta: {
         kind: body.kind,
         title: `${command.label} · ${scope}`,

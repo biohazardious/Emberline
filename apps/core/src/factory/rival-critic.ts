@@ -17,6 +17,7 @@ import type { Db } from '../db/index.js';
 import { askLocalModel, projectIsLocalOnly } from '../endpoints/local-only.js';
 import { execGitFile } from '../git-exec.js';
 import { languageName } from '../i18n.js';
+import { signInFor } from '../sign-ins.js';
 import { SCRATCH_EXCLUDES } from './merge.js';
 import { type Copies, inOwnFolder } from './own-folder.js';
 import { branchBase } from './slop-guard.js';
@@ -391,6 +392,7 @@ async function runIn(
           : withInput({ file, args, env }, input)),
       cwd,
       timeoutMs,
+      signIn: signInFor(agent),
     });
   let result;
   try {

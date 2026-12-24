@@ -5,7 +5,7 @@
  */
 import path from 'node:path';
 import type { AntigravityQuota, ClaudeUsageWindow } from '@emberline/protocol';
-import type { PtydClient } from '@emberline/ptyd/client';
+import type { RunnerClient } from '../ptyd-bridge.js';
 import { z } from 'zod';
 
 const FRESH_MS = 5 * 60_000;
@@ -63,7 +63,7 @@ export function parseAntigravityQuota(stdout: string, now: number): AntigravityQ
 
 export interface AntigravityQuotaDeps {
   /** The runner's client, or null while there is nothing to ask (off, signed out, runner away). */
-  client(): Pick<PtydClient, 'exec'> | null;
+  client(): Pick<RunnerClient, 'exec'> | null;
   runnerHome: string;
   toolsDir: string;
   now?: () => number;
@@ -100,7 +100,7 @@ export class AntigravityQuotaReader {
     return this.last && this.now() - this.lastAt < KEEP_MS ? this.last : null;
   }
 
-  private async fetch(client: Pick<PtydClient, 'exec'>): Promise<void> {
+  private async fetch(client: Pick<RunnerClient, 'exec'>): Promise<void> {
     this.triedAt = this.now();
     const agy = process.env.EMBERLINE_ANTIGRAVITY_COMMAND?.trim() || 'agy';
     try {
@@ -114,6 +114,7 @@ export class AntigravityQuotaReader {
           agy,
         ],
         cwd: this.deps.runnerHome,
+        signIn: 'antigravity',
         env: {},
         timeoutMs: COMMAND_TIMEOUT_MS,
       });

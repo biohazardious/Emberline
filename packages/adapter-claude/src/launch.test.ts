@@ -53,3 +53,37 @@ describe('resolveClaudeCliModelFlag (the Claude fallback of a missing secondary 
     expect(resolveClaudeCliModelFlag('gemini-4-argon-high')).toBeUndefined();
   });
 });
+
+describe("the user's own MCP servers", () => {
+  it('stand in the command line without what was entered for them', () => {
+    const spec = buildLaunchSpec({
+      ...base,
+      customMcpServers: {
+        db: {
+          command: 'db-mcp',
+          args: ['--token', 'k1'],
+          env: { API_KEY: 'k2', HOME_DIR: '${HOME}/x', EMPTY: '' },
+        },
+        web: { type: 'http', url: 'https://mcp.example.com/?key=k3' },
+      },
+    });
+    const { mcpServers } = JSON.parse(spec.args[spec.args.indexOf('--mcp-config') + 1]!) as {
+      mcpServers: Record<string, unknown>;
+    };
+    expect(mcpServers).toMatchObject({
+      db: {
+        command: 'db-mcp',
+        args: ['${EMBERLINE_MCP_1}', '${EMBERLINE_MCP_2}'],
+        env: { API_KEY: '${EMBERLINE_MCP_3}', HOME_DIR: '${HOME}/x', EMPTY: '' },
+      },
+      web: { type: 'http', url: '${EMBERLINE_MCP_4}' },
+    });
+    expect(spec.env).toMatchObject({
+      EMBERLINE_MCP_1: '--token',
+      EMBERLINE_MCP_2: 'k1',
+      EMBERLINE_MCP_3: 'k2',
+      EMBERLINE_MCP_4: 'https://mcp.example.com/?key=k3',
+    });
+    expect(spec.args.join(' ')).not.toMatch(/k[123]/);
+  });
+});

@@ -4,9 +4,9 @@
  *
  * Claude Code pipes its status JSON to this command after each update. For subscription logins that
  * JSON carries `rate_limits` (five_hour, seven_day, spend_limit: used percentage and reset time).
- * Emberline keeps the latest copy in ~/.claude/emberline-rate-limits.json, already in the shape of
- * its usage telemetry, so the runner reads limits from the CLI itself and never handles the login
- * token. Prints a short "5h 42% · 7d 18%" line for the terminal.
+ * Emberline keeps the latest copy in emberline-rate-limits.json in Claude's own folder, already in the
+ * shape of its usage telemetry, so the runner reads limits from the CLI itself and never handles the
+ * login token. Prints a short "5h 42% · 7d 18%" line for the terminal.
  *
  * Never fails the CLI: bad input prints an empty line and exits 0. The file is replaced atomically.
  */
@@ -62,7 +62,7 @@ async function main() {
       : null;
   if (!fiveHour && !sevenDay && !extraUsage) return '';
 
-  const dir = path.join(process.env.HOME || homedir(), '.claude');
+  const dir = process.env.CLAUDE_CONFIG_DIR?.trim() || path.join(process.env.HOME || homedir(), '.claude');
   const file = path.join(dir, 'emberline-rate-limits.json');
   try {
     mkdirSync(dir, { recursive: true });

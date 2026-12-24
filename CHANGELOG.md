@@ -4,6 +4,18 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Before you update
+
+- Get both images, core and runner. The compose file needs no change.
+- The agents' sign-ins and saved conversations move from the `runner-home` volume to the `runner-tools` volume at the runner's first start. Nobody has to sign in again. With many saved conversations this takes a few minutes, in which Emberline says that the runner is not reachable. The disk needs room for a copy of them for that time.
+- From now on, deleting the `runner-tools` volume also deletes the sign-ins and the saved conversations. Include it in your backups.
+- Going back to 0.18.0 works without signing in again. The usage card can stay empty there, and the activity of runs made with this version can be missing.
+
+### Changed
+
+- **Each agent has its sign-in to itself.** Claude, Codex, Copilot and Antigravity each keep their sign-in, settings and saved conversations in a folder of their own, and a run can open only the folder of its own agent. Builds, previews, checks and setup commands can open none. Terminals you open yourself still reach all of them. As with the rest of the sandbox, this needs Landlock on the Docker host; [SECURITY.md](SECURITY.md#kept-inside-the-project) says what it does not stop.
+- An agent no longer picks up another agent's personal files by itself, such as OpenCode reading `~/.claude/CLAUDE.md`. Instructions for all agents belong in the project or its group.
+
 ## [0.18.0] - 2026-12-24
 
 ### Before you update

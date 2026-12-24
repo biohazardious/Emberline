@@ -3,8 +3,35 @@ set -o pipefail
 
 TOOLS_DIR="${EMBERLINE_TOOLS_DIR:-/opt/ai-tools}"
 AGY_BIN="${TOOLS_DIR}/bin/agy"
+# The runner's home; tests point it elsewhere with the variable core reads it from.
+RUNNER_HOME="${EMBERLINE_RUNNER_HOME:-/home/node}"
+AGY_HOME="${TOOLS_DIR}/signins/antigravity"
 WRAPPER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 STREAM_PARSER="${WRAPPER_DIR}/agy-stream.mjs"
+
+# agy keeps its sign-in below $HOME and has no setting for another place, so it gets a home of its own.
+# What it starts must still find the runner's Git settings, keys and caches: links lead to them. The
+# other agents' folders are left out.
+own_home() {
+  local dir entry name
+  mkdir -p "${AGY_HOME}/.config" || return
+  for dir in "" .config/; do
+    for entry in "${RUNNER_HOME}/${dir}".[!.]* "${RUNNER_HOME}/${dir}"*; do
+      name="${dir}${entry##*/}"
+      case "$name" in
+        .config | .gemini | .config/antigravity | .claude | .claude.json* | .codex | .copilot) continue ;;
+      esac
+      [ -e "$entry" ] || continue
+      [ -e "${AGY_HOME}/${name}" ] || [ -L "${AGY_HOME}/${name}" ] || ln -s "$entry" "${AGY_HOME}/${name}"
+    done
+  done
+}
+if [ -d "$AGY_HOME" ]; then
+  own_home 2>/dev/null
+  export HOME="$AGY_HOME"
+else
+  AGY_HOME="$RUNNER_HOME"
+fi
 
 # Version / help check: do not auto-install on --version probes so toolchain status is accurate
 if [ "$1" = "--version" ] || [ "$1" = "-v" ] || [ "$1" = "--help" ] || [ "$1" = "-h" ]; then
@@ -75,17 +102,15 @@ fi
 # agy's sign-in: one of its files, non-empty. Core's Settings card reads the same files the same way
 # (hasNonEmptyAntigravitySecrets in factory/settings.ts), so it never says signed in while runs exit
 # 41. The token file's name depends on agy's version (`…-token`, `…-token-unified`); `-session` is a
-# marker beside it, and a name with a dot is a temporary or lock file. The home is the runner's; tests
-# point it elsewhere with the variable core reads it from.
-RUNNER_HOME="${EMBERLINE_RUNNER_HOME:-/home/node}"
+# marker beside it, and a name with a dot is a temporary or lock file.
 signed_in() {
   local file name
-  for file in "${RUNNER_HOME}/.gemini/antigravity-cli/antigravity-oauth-token"*; do
+  for file in "${AGY_HOME}/.gemini/antigravity-cli/antigravity-oauth-token"*; do
     name="${file##*/}"
     case "$name" in *-session | *.*) continue ;; esac
     [ -s "$file" ] && return 0
   done
-  [ -s "${RUNNER_HOME}/.config/antigravity/plugin-secrets.json" ]
+  [ -s "${AGY_HOME}/.config/antigravity/plugin-secrets.json" ]
 }
 if [ "${EMBERLINE_AGY_API_KEY:-0}" = "1" ]; then
   # The route chose the Gemini API key. agy uses GEMINI_API_KEY only with this setting, given for this

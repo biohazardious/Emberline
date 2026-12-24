@@ -68,8 +68,8 @@ flowchart LR
   CoreC --- WS[("volume: workspaces")]
   RunnerC --- WS
   OpsC --- WS
-  RunnerC --- Home[("volume: runner home (logins)")]
-  RunnerC --- Tools[("volume: runner tools (CLIs)")]
+  RunnerC --- Home[("volume: runner home (settings, caches)")]
+  RunnerC --- Tools[("volume: runner tools (CLIs, logins)")]
 ```
 
 - **core** holds all state in SQLite and is safe to restart at any time. It mounts the runner's home and tools volumes read-only, only to show login status and installed CLI versions.

@@ -78,6 +78,7 @@ root and checks the mounts. Every check reports, so one run lists every broken g
 | SR-21 | Compose accepts the preview limits core writes, and they reach every service                               | host               |
 | SR-22 | The runner keeps no terminal output on disk, and deleted what an older one kept                            | host               |
 | SR-23 | A project's session opens its own project, reads its group's, and opens no other                           | project terminal   |
+| SR-24 | Project commands open no agent's sign-in folder; a terminal a person opened opens all                      | project terminal   |
 
 ## Adding tests
 

@@ -10,6 +10,7 @@ import {
   unavailable,
 } from './errors.js';
 import { pnpmStoreEnv } from './pnpm-store.js';
+import { signInAccess, type SignInAccess } from './sign-ins.js';
 
 /** How long core may go without reaching a ptyd before it says so (longer than a restart takes). */
 export const NOT_ANSWERING_AFTER_MS = 10_000;
@@ -35,7 +36,7 @@ const STARTING_METHODS = new Set<PropertyKey>(['spawn', 'exec', 'write']);
  * removing what already runs, but never starting a process or typing into one (`spawn`, `exec`,
  * `write` reject with `refusal`).
  */
-function refusingStarts(client: PtydClient, refusal: () => HttpError): PtydClient {
+function refusingStarts(client: RunnerClient, refusal: () => HttpError): RunnerClient {
   return new Proxy(client, {
     get(target, prop) {
       if (STARTING_METHODS.has(prop)) return () => Promise.reject(refusal());
@@ -45,28 +46,44 @@ function refusingStarts(client: PtydClient, refusal: () => HttpError): PtydClien
   });
 }
 
-/** What a process started in `cwd` is kept to; undefined: not confined. */
-type ConfineFor = (cwd: string) => Confine | undefined;
+/** What a process started in `cwd` with this sign-in is kept to; undefined: not confined. */
+type ConfineFor = (cwd: string, signIn?: SignInAccess) => Confine | undefined;
+
+/** With `signIn`, the process finds that agent's sign-in and may open it. Without, it gets none. */
+type WithSignIn<P> = P & { signIn?: SignInAccess };
+
+/** ptyd's client as core uses it. */
+export type RunnerClient = PtydClient & {
+  spawn(params: WithSignIn<Parameters<PtydClient['spawn']>[0]>): ReturnType<PtydClient['spawn']>;
+  exec(params: WithSignIn<Parameters<PtydClient['exec']>[0]>): ReturnType<PtydClient['exec']>;
+};
 
 /**
  * The client with every `spawn` and `exec` confined by the folder it starts in, so no caller has to
  * think of it. A service user's process is core's own and is left alone.
  */
-function confining(client: PtydClient, confineFor: ConfineFor, takesEffect: () => boolean): PtydClient {
-  const confined = <P extends { cwd: string; runAs?: string; env?: Record<string, string> }>(
-    params: P,
-  ): P => {
-    const confine = params.runAs === undefined ? confineFor(params.cwd) : undefined;
-    if (!confine) return params;
-    // Without the sandbox pnpm finds its store by itself.
-    const env = takesEffect() ? { ...pnpmStoreEnv(confine, params.cwd), ...params.env } : params.env;
-    return { ...params, confine, ...(env ? { env } : {}) };
+function confining(client: PtydClient, confineFor: ConfineFor, takesEffect: () => boolean): RunnerClient {
+  const confined = <P extends { cwd: string; runAs?: string; env?: Record<string, string> }>({
+    signIn,
+    ...params
+  }: WithSignIn<P>) => {
+    if (params.runAs !== undefined) return params;
+    const confine = confineFor(params.cwd, signIn);
+    const env = {
+      ...signInAccess(signIn).env,
+      // Without the sandbox pnpm finds its store by itself.
+      ...(confine && takesEffect() ? pnpmStoreEnv(confine, params.cwd) : {}),
+      ...params.env,
+    };
+    return { ...params, env, ...(confine ? { confine } : {}) };
   };
   const spawn = client.spawn.bind(client);
   const exec = client.exec.bind(client);
-  client.spawn = async (params) => spawn(confined(params));
-  client.exec = async (params) => exec(confined(params));
-  return client;
+  const own: Pick<RunnerClient, 'spawn' | 'exec'> = {
+    spawn: async (params) => spawn(confined(params)),
+    exec: async (params) => exec(confined(params)),
+  };
+  return Object.assign(client, own);
 }
 
 interface BridgeEvents {
@@ -104,7 +121,7 @@ export interface PtydBridgeOptions {
  * own commands and the import clone). The ops one says every refusal as `ops_missing`.
  */
 export class PtydBridge extends EventEmitter<BridgeEvents> {
-  private client?: PtydClient;
+  private client?: RunnerClient;
   private stopped = false;
   private _status: PtydStatus = 'connecting';
   private wake?: () => void;
@@ -240,7 +257,7 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
    * Control client for list/spawn/kill. Throws 503 while ptyd is unreachable; when something forbids
    * starting ({@link startRefusal}) its `spawn`, `exec` and `write` reject with why ({@link refusingStarts}).
    */
-  get(): PtydClient {
+  get(): RunnerClient {
     if (!this.client || this.client.isClosed) throw this.unreachable();
     const refusal = this.startRefusal();
     return refusal ? refusingStarts(this.client, () => this.startRefusal() ?? refusal) : this.client;

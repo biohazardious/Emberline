@@ -16,10 +16,9 @@ import {
   openCodeReader,
   openUnder,
   parseRecord,
-  realHomeOf,
   recentFiles,
 } from './claude-usage.js';
-import { ownCodexReader, runClock, type RunLogRow } from './run-turns.js';
+import { logPlace, ownCodexReader, runClock, type RunLogRow } from './run-turns.js';
 
 interface StepState {
   /** Changes with every answer that is logged. */
@@ -195,8 +194,9 @@ export class StepWatch {
 
   /** Null while the agent logged no answer, and for one whose log does not tell its steps. */
   async look(run: RunLogRow & { id: string }): Promise<StepState | null> {
-    const realHome = await realHomeOf(this.homeDir);
-    if (!realHome) return null;
+    const place = await logPlace(this.homeDir, run);
+    if (!place) return null;
+    const { realHome, rel } = place;
     const known = this.runs.get(run.id) ?? { tails: new Map<string, LogTail>(), lookedAt: 0 };
     this.runs.set(run.id, known);
 
@@ -219,8 +219,7 @@ export class StepWatch {
     }
 
     if (run.agent !== 'claude' && run.agent !== 'opencode') return null;
-    const rel = run.transcriptPath ? path.relative(this.homeDir, run.transcriptPath) : '..';
-    if (rel.startsWith('..')) return null;
+    if (!rel) return null;
     const openCode = run.agent === 'opencode';
     const subagents = openCode
       ? []
