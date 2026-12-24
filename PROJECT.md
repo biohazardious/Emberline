@@ -270,7 +270,7 @@ and its old address redirects.
 - **Navigation.** The sidebar is the only navigation: Home, the projects (the open one with Tasks, Code, Git and
   Project settings) and Settings. A phone gets the same three destinations as a bar at the bottom. The head of a page
   is one bar with its title, its views and its own actions, never a link to another page. It stays in place while the page
-  scrolls, and names the project before the title. A run's head has two lines more, for its status and its views.
+  scrolls (on a phone a project's tabs do that for its pages), leads **Back** where nothing else does, as on a terminal, and names the project before the title. A run's head has two lines more, for its status and its views.
 - **Status.** A run has one status, derived on the server (`packages/protocol/src/api/run-status.ts`) and shown the same way
   everywhere, notifications included: **Needs you**, **Ready to review**, **Working**, **Waiting** (for what, and until
   when), **Done**. Done with its check mark is for merged work only; a run that was stopped, failed or closed says that instead

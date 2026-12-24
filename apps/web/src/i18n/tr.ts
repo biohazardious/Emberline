@@ -383,6 +383,15 @@ const tr: Catalog = {
   'Ended with code {exitCode}': '{exitCode} koduyla sonlandı',
   Ended: 'Sonlandı',
   'state|Open': 'Açık',
+  'run|Closed': 'Kapatıldı',
+  'End terminal': 'Terminali bitir',
+  'End this terminal?': 'Bu terminal bitirilsin mi?',
+  'Something is still running in it and stops too. With Back it goes on.':
+    'İçinde hâlâ bir şey çalışıyor; o da durur. Geri ile çıkarsanız çalışmaya devam eder.',
+  'Update {name}': '{name} güncelleme',
+  'Install {name}': '{name} kurulumu',
+  'Sign in to {name}': '{name} oturumu açma',
+  'resets in {days}d': '{days} gün sonra sıfırlanır',
   'Shells run beside the agents and survive reloads and restarts. Open Claude to sign in with your subscription.':
     "Kabuklar ajanların yanında çalışır; sayfa yenilense ya da sunucu yeniden başlasa da açık kalır. Aboneliğinizle oturum açmak için Claude'u açın.",
   'Open shell': 'Kabuk aç',

@@ -144,6 +144,17 @@ describe('terminals', () => {
     expect(await statusOf({ cookie })).toBe(403);
   });
 
+  it('knows an idle shell from one with something running', async () => {
+    const { id } = (await api('POST', '/api/terminals', { kind: 'shell' })).json();
+    const busy = async () => (await api('GET', `/api/terminals/${id}/activity`)).json().busy;
+    await expect.poll(busy, { timeout: 5_000 }).toBe(false);
+    await t.ptyd.get().write(id, 'sleep 30 &\n');
+    await expect.poll(busy, { timeout: 5_000 }).toBe(true);
+    await t.ptyd.get().write(id, 'kill %1\n');
+    await expect.poll(busy, { timeout: 5_000 }).toBe(false);
+    expect((await api('GET', '/api/terminals/none/activity')).statusCode).toBe(404);
+  });
+
   it('leaves a running model-discovery probe out of the list', async () => {
     const home = mkdtempSync(path.join(tmpdir(), 'probe-home-'));
     // A probe that never gets past its first step, so it is still running while the list is read.

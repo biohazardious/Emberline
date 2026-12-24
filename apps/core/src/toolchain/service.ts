@@ -452,7 +452,7 @@ export class ToolchainService {
         cwd: this.workspacesDir,
         meta: {
           kind: 'shell',
-          title: `📦 ${action === 'update' ? 'Update' : 'Install'} · ${entry.shortLabel}`,
+          title: `${action === 'update' ? 'Update' : 'Install'} ${entry.shortLabel}`,
         },
       });
 
@@ -462,7 +462,7 @@ export class ToolchainService {
 
       const terminalInfo: TerminalInfo = {
         id: session.id,
-        title: session.meta.title ?? `📦 ${entry.shortLabel}`,
+        title: session.meta.title ?? entry.shortLabel,
         kind: 'shell',
         projectId: null,
         runId: null,
@@ -486,7 +486,7 @@ export class ToolchainService {
     try {
       const { exitCode, output } = await this.runInRunner(
         `${this.toolsEnvSetup()}; ${commandToRun}`,
-        `📦 ${action === 'update' ? 'Update' : 'Install'} · ${entry.shortLabel}`,
+        `${action === 'update' ? 'Update' : 'Install'} ${entry.shortLabel}`,
         180_000,
       );
       if (exitCode !== 0) {
@@ -588,7 +588,7 @@ export class ToolchainService {
         try {
           const { exitCode, output } = await this.runInRunner(
             `${this.toolsEnvSetup()}; npm uninstall -g ${GEMINI_CLI_PACKAGE}`,
-            '📦 Uninstall · Gemini CLI',
+            'Uninstall Gemini CLI',
             180_000,
           );
           if (exitCode === 0) console.info('Removed the retired Gemini CLI from the tools volume.');

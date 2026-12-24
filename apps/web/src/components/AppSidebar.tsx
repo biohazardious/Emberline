@@ -108,6 +108,7 @@ export function AppSidebar({
   groups = [],
   runs,
   activeProject,
+  inProjectPage = true,
   needsYou,
   running,
   onNewTask,
@@ -123,6 +124,8 @@ export function AppSidebar({
   groups?: readonly ProjectGroup[];
   runs: readonly Run[];
   activeProject: Project | undefined;
+  /** Whether the page is the project's own; a terminal of an update belongs to none. */
+  inProjectPage?: boolean;
   needsYou: number;
   running: number;
   onNewTask: () => void;
@@ -168,7 +171,10 @@ export function AppSidebar({
                   href={projectPath(p.id, page.id)}
                   label={page.label}
                   icon={<Icon className="icon" aria-hidden />}
-                  current={location === projectPath(p.id, page.id) || pageInside(location) === page.id}
+                  current={
+                    location === projectPath(p.id, page.id) ||
+                    (inProjectPage && pageInside(location) === page.id)
+                  }
                 />
               );
             })}

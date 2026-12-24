@@ -1,6 +1,7 @@
 import {
   CreateTerminalBody,
   type SessionInfo,
+  type TerminalActivity,
   TerminalClientMessage,
   type TerminalInfo,
   TerminalKind,
@@ -10,6 +11,7 @@ import type { PtydClient } from '@emberline/ptyd/client';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
+import { RUNNER_BIN, SYSTEM_PATH } from '../command-exec.js';
 import { projects } from '../db/schema.js';
 import { notFound } from '../errors.js';
 import { MODEL_PROBE_KIND } from '../models/discovery.js';
@@ -32,6 +34,35 @@ const COMMANDS = {
   shell: { file: '/bin/bash', args: ['-l'], label: 'Shell' },
   claude: { file: 'claude', args: [], label: 'Claude' },
 } as const;
+
+/**
+ * Prints `idle` for a shell that waits at its prompt: bash itself, with no process under it. Read from
+ * `/proc`, so it needs nothing in the image and sees a job in the background too.
+ */
+const IDLE_SCRIPT = `
+[ -d "/proc/$1" ] || { echo idle; exit; }
+read -r name < "/proc/$1/comm"
+[ "$name" = bash ] || exit 0
+grep -qs "^PPid:[[:space:]]*$1$" /proc/[0-9]*/status || echo idle`;
+
+/** Whether ending the session would stop anything. Unknown counts as yes, so that a person is asked. */
+async function isBusy(bridge: PtydBridge, id: string): Promise<boolean> {
+  const session = (await bridge.get().list()).sessions.find((s) => s.id === id);
+  if (!session) throw notFound('no such terminal');
+  if (session.status === 'exited') return false;
+  const result = await bridge
+    .get()
+    .exec({
+      file: RUNNER_BIN.sh,
+      args: ['-c', IDLE_SCRIPT, 'sh', String(session.pid)],
+      cwd: '/',
+      env: { PATH: SYSTEM_PATH },
+      inheritEnv: false,
+      timeoutMs: 5_000,
+    })
+    .catch(() => undefined);
+  return result?.stdout.trim() !== 'idle';
+}
 
 /** The import clone sessions of the ops bridge; none while it cannot be reached. */
 async function cloneSessions(ops: PtydBridge): Promise<SessionInfo[]> {
@@ -91,6 +122,13 @@ export function registerTerminalRoutes(app: FastifyInstance, { db, config, ptyd,
     await (await terminalBridge(request.params.id, ptyd, ops)).get().remove(request.params.id);
     return { ok: true };
   });
+
+  app.get<{ Params: { id: string } }>(
+    '/api/terminals/:id/activity',
+    async ({ params: { id } }): Promise<TerminalActivity> => ({
+      busy: await isBusy(await terminalBridge(id, ptyd, ops), id),
+    }),
+  );
 
   app.get<{ Params: { id: string } }>('/api/terminals/:id/ws', { websocket: true }, (socket, request) => {
     const id = request.params.id;

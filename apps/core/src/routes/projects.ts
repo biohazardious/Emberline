@@ -1386,7 +1386,7 @@ export function registerProjectRoutes(
 
     const toolStatus = await toolchain.getToolStatus(provider);
     const autoInstallStep = !toolStatus.installed
-      ? `printf "\\033[1;33m📦 ${entry.shortLabel} CLI not yet installed in /opt/ai-tools — installing latest version now...\\033[0m\\n"; ${toolStatus.installCommand}`
+      ? `printf "\\033[1;33m${entry.shortLabel} CLI not yet installed in /opt/ai-tools — installing latest version now...\\033[0m\\n"; ${toolStatus.installCommand}`
       : '';
 
     const loginSpecs: Record<typeof provider, { cmd: string; instructions: string }> = {
@@ -1439,7 +1439,7 @@ export function registerProjectRoutes(
       cwd: config.workspacesDir,
       meta: {
         kind: 'shell',
-        title: `🔑 Login · ${entry.shortLabel}`,
+        title: `Sign in to ${entry.shortLabel}`,
       },
     });
 
@@ -1448,7 +1448,7 @@ export function registerProjectRoutes(
       provider,
       terminal: {
         id: session.id,
-        title: session.meta.title ?? `🔑 Login · ${entry.shortLabel}`,
+        title: session.meta.title ?? `Sign in to ${entry.shortLabel}`,
         kind: 'shell',
         projectId: null,
         runId: null,

@@ -8,7 +8,8 @@ import { useQueryParam } from '../../hooks/navigation';
 import { useApi } from '../../hooks/useApi';
 import '../liveBrowser/live-browser.css';
 import { Select } from '../ui/Select';
-import { t, tServer } from '../../i18n';
+import { targetLabel } from '../projectStatus/targetLabel';
+import { t } from '../../i18n';
 
 export function BrowserView({ projectId }: { projectId: string }) {
   const projectsPoll = useApi<Project[]>('/api/projects', 10_000);
@@ -77,7 +78,7 @@ export function BrowserView({ projectId }: { projectId: string }) {
             >
               {targets.map((target) => (
                 <option key={target.id} value={target.id}>
-                  {tServer(target.label)}
+                  {targetLabel(target)}
                 </option>
               ))}
             </Select>

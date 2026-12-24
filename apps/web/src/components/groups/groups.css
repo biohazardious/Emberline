@@ -139,6 +139,7 @@
 }
 
 #group-dialog,
+#group-project,
 #delete-group {
   width: min(480px, calc(100vw - 24px));
 }

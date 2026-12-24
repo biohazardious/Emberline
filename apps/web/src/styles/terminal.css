@@ -137,3 +137,20 @@
   white-space: nowrap;
   cursor: pointer;
 }
+
+/* The way back, the name and the end of it on one line, whatever the name is. */
+.terminal-page .page-bar,
+.terminal-page .ui-page-header-title-row {
+  flex-wrap: nowrap;
+}
+
+.terminal-page .ui-page-actions {
+  flex: none;
+}
+
+.terminal-page .ui-page-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

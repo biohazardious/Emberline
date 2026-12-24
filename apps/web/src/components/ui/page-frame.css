@@ -22,7 +22,44 @@
   }
 }
 
+/* One row: a long project name gives way first. */
+@media (min-width: 1200px) {
+  .page-frame-head:not(.page-frame-stacked) {
+    flex-wrap: nowrap;
+  }
+
+  .page-frame-head:not(.page-frame-stacked) > .page-frame-actions {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+}
+
+/*
+ * On a phone a project's page keeps the tabs above it. A page without them keeps its own bar, and Settings
+ * the way back with it.
+ */
+@media (max-width: 820px) {
+  .workbench:not(:has(.phone-project)) .content :is(.page-bar, .settings-head) {
+    position: sticky;
+    /* Over the room `.content` leaves at its top. */
+    top: -14px;
+    z-index: 6;
+    margin: -14px -16px 0;
+    padding: 14px 16px 10px;
+    border-bottom: 1px solid var(--line);
+    background: var(--sheet);
+  }
+
+  .workbench .content .settings-head .page-bar {
+    position: static;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}
+
 .page-context {
+  min-width: 0;
   overflow: hidden;
   color: var(--muted);
   text-overflow: ellipsis;
@@ -179,6 +216,12 @@
     color: var(--text);
     font-size: var(--text-lg);
     font-weight: 650;
+    line-height: 1.25;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 
   .page-context::after {

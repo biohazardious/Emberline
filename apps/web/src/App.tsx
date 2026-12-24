@@ -41,6 +41,7 @@ import { HomePage } from './pages/HomePage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { RunPage } from './pages/RunPage';
 import { setProjectHues } from './projectHue';
+import { rememberPage } from './terminalPage';
 import { movedPath, projectPath, runPath, taskPath } from './projectPaths';
 import { Toasts } from './toast';
 import { syncLanguage, t } from './i18n';
@@ -99,7 +100,8 @@ function Shell() {
   }, [serverLanguage]);
   const { activeId, selectProject } = useActiveProject(projects.data, location);
   // A run of another project than the last one opened belongs to its own.
-  const openId = usePageProjectId(location) ?? activeId;
+  const pageProject = usePageProjectId(location);
+  const openId = pageProject ?? activeId;
   const [wizardOpen, setWizardOpen] = useState(false);
   const [newTask, setNewTask] = useState<TaskPreset>();
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -110,6 +112,7 @@ function Shell() {
   const attention = useAttention(runs, instanceName);
   const runningCount = useMemo(() => liveRuns(runs ?? []).length, [runs]);
   useEffect(() => onNotificationOpen(navigate), [navigate]);
+  useEffect(() => rememberPage(search ? `${location}?${search}` : location), [location, search]);
   const openNewTask = useCallback((preset: TaskPreset = {}) => setNewTask(preset), []);
   // A task needs a project to be in. One asked for before the projects are known waits for them.
   const noProject = projects.data?.length === 0;
@@ -152,6 +155,7 @@ function Shell() {
           groups={groups.data ?? []}
           runs={runs ?? []}
           activeProject={projectList.find((p) => p.id === openId)}
+          inProjectPage={pageProject !== null}
           needsYou={attention.count}
           running={runningCount}
           onNewTask={() => openNewTask()}

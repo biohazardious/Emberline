@@ -11,6 +11,8 @@ export interface PageHeaderProps {
   meta?: ReactNode;
   actions?: ReactNode;
   icon?: ReactNode;
+  /** The way back, before the title, on a page that no navigation leads out of. */
+  back?: ReactNode;
   children?: ReactNode;
   className?: string;
 }
@@ -22,6 +24,7 @@ export function PageHeader({
   meta,
   actions,
   icon,
+  back,
   children,
   className,
 }: PageHeaderProps) {
@@ -48,6 +51,7 @@ export function PageHeader({
       <div className="page-bar ui-page-header-bar">
         <div className="ui-page-header-main">
           <div className="ui-page-header-title-row">
+            {back}
             {icon && (
               <span className="ui-page-header-icon" aria-hidden="true">
                 {icon}

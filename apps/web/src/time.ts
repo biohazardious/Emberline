@@ -58,6 +58,12 @@ export const resetText = (target: string, now: number): string =>
     ? t('resets in {countdown}', { countdown: formatCountdown(target, now) })
     : t('has reset');
 
+/** The same where there is little room: days off, the hours say nothing. */
+export function shortResetText(target: string, now: number): string {
+  const days = Math.floor((Date.parse(target) - now) / 86_400_000);
+  return days >= 2 ? t('resets in {days}d', { days }) : resetText(target, now);
+}
+
 export function formatCountdown(target: string, now: number): string {
   const seconds = Math.max(0, Math.round((Date.parse(target) - now) / 1000));
   const d = Math.floor(seconds / 86400);

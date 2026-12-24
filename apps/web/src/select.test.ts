@@ -56,6 +56,25 @@ describe('Select', () => {
     expect(document.querySelector('[role="listbox"]')).toBeNull();
   });
 
+  it('leaves a prompt out of the list, and does not open for it alone', async () => {
+    const prompt = createElement(
+      'option',
+      { key: 'p', value: '', 'data-prompt': true } as object,
+      'Add one…',
+    );
+    const select = (more: unknown[]) =>
+      createElement(Select, { value: '', onChange: changed, children: undefined }, [
+        prompt,
+        ...more,
+      ] as never);
+    await renderDom(select([option('a', 'A')]));
+    expect(field().textContent).toBe('Add one…');
+    expect((await choices(field())).map((c) => c.label)).toEqual(['A']);
+    await cleanup();
+    await renderDom(select([]));
+    expect(field().disabled).toBe(true);
+  });
+
   it('shows the text before a choice, which is no choice itself', async () => {
     await renderDom(createElement(Colours, { start: '' }));
     expect(field().textContent).toBe('Pick one');

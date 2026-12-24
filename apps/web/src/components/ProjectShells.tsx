@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { api, errorMessage } from '../api';
 import { useApi } from '../hooks/useApi';
+import { terminalTitle } from '../terminalPage';
 import { timeAgo } from '../time';
 import { ViewErrorBanner, ViewLoadingState } from './ErrorBoundary';
 import { HelpHint } from './ui/HelpHint';
@@ -85,7 +86,7 @@ export function ProjectShells({ projectId }: { projectId: string }) {
           {shells.map((shell) => (
             <li key={shell.id} className="row">
               <Link href={`/terminals/${shell.id}`} className="row-main">
-                <span className="row-title">{shell.title}</span>
+                <span className="row-title">{terminalTitle(shell.title)}</span>
                 <span className="row-meta">
                   {t('{endedText}, started {timeAgo}', {
                     endedText: endedText(shell),
@@ -96,7 +97,7 @@ export function ProjectShells({ projectId }: { projectId: string }) {
               <button
                 type="button"
                 className="icon-btn"
-                aria-label={t('Close {title}', { title: shell.title })}
+                aria-label={t('Close {title}', { title: terminalTitle(shell.title) })}
                 onClick={() =>
                   void attempt(async () => {
                     await api(`/api/terminals/${shell.id}`, 'DELETE');
