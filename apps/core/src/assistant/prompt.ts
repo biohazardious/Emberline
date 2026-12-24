@@ -28,6 +28,7 @@ import { passwordMask, projectPasswords } from '../test-accounts/store.js';
 import { clipText } from '../text/control-chars.js';
 import { clean, oneLine, projectSummary } from '../tickets/project-summary.js';
 import type { FileContent } from './files.js';
+import type { Workers } from './workers.js';
 
 const PROJECTS_MAX = 40;
 const OPEN_TASKS_MAX = 30;
@@ -77,8 +78,10 @@ export const ANSWER_SCHEMA = JSON.stringify({
           body: { type: 'string' },
           after: { type: 'array', items: { type: 'string' } },
           files: { type: 'array', items: { type: 'string' } },
+          agent: { type: 'string' },
+          model: { type: 'string' },
         },
-        required: ['id', 'kind', 'project', 'persona', 'title', 'body', 'after', 'files'],
+        required: ['id', 'kind', 'project', 'persona', 'title', 'body', 'after', 'files', 'agent', 'model'],
         additionalProperties: false,
       },
     },
@@ -107,8 +110,9 @@ A task is worked on by one coding agent in its own copy of the project. Its work
 - "title": short, in the person's language. "body": everything the agent needs, because it does not see this chat: what to build, how the person wants it, and how to tell that it is done. For a "browser_check": what to try.
 - "id": a short name inside your answer. "after": the ids of those tasks of your answer that must be merged first. A task that exists already, such as ABC-12, cannot stand there: say in "reply" when the new work should wait for one, and that the person then starts it later.
 - "files": the ids of the person's files the agent of this task needs, for example a logo to use or a design to follow; otherwise an empty list. It gets the original files, so say in "body" what each one is for, by its name. Without "files" it does not see them.
+- "agent" and "model": only when the person says which agent or model does the work, for example "Claude should do it": its id from the list of agents that can work, and the model if they named one. Otherwise both are empty, and Emberline takes the agent of the persona. When the one they named is not on that list or at its usage limit, propose no task: say so and ask who should do it instead. Never take another one without saying it.
 - Few tasks: one is right for most requests, at most ${ASSISTANT_TASKS_MAX}. Split only what different personas do, or what is too large for one agent.
-- "group_plan": only for a feature that needs changes in several projects of one group: its name and the request, complete, in the person's words. An agent then plans it and the person decides on that plan. Leave "tasks" empty with it.
+- "group_plan": only for a feature that needs changes in several projects of one group: its name and the request, complete, in the person's words. An agent then plans it and the person decides on that plan. Which agent does that cannot be chosen here: say so when they named one. Leave "tasks" empty with it.
 
 You cannot publish or deploy, push to Git by yourself, change settings, or delete, stop or merge anything. When the person asks for that too, propose what you can and say plainly what they still have to do themselves, and where: merging and pushing on the project's Git page, settings under Settings.`;
 
@@ -180,6 +184,10 @@ function filesPart(files: readonly FileContent[]): string {
   ].join('\n\n');
 }
 
+/** Said last, where a small model still heeds it: without it one described a picture from the chat before. */
+const unseenPart = (names: readonly string[]): string =>
+  `# What you did not see\n\nYou were not shown what is in ${names.map((name) => JSON.stringify(oneLine(name, 120))).join(', ')}. Say that first in "reply". Do not describe it, and do not guess from its name or from the chat before what it shows.`;
+
 export function buildAssistantPrompt(
   db: Db,
   input: {
@@ -192,6 +200,10 @@ export function buildAssistantPrompt(
     languageName: string;
     /** The files of these messages, the newest first. */
     files?: readonly FileContent[];
+    /** Who can do the work (workers.ts). */
+    workers?: string;
+    /** The names of files of the last message that this model is not shown. */
+    unseen?: readonly string[];
     now?: Date;
   },
 ): string {
@@ -244,6 +256,7 @@ export function buildAssistantPrompt(
   facts.push(`Waits for the person:\n${list(waiting, 'nothing')}`);
   const limits = input.windows.map((w) => `- ${w.agent}, until ${w.resetsAt ?? 'an unknown time'}`);
   if (limits.length > 0) facts.push(`Agents at their usage limit:\n${limits.join('\n')}`);
+  if (input.workers) facts.push(input.workers);
   if (scope.groups.length > 0)
     facts.push(
       `Groups of projects that make one product:\n${scope.groups.map((g) => `- ${oneLine(g.name, 60)}`).join('\n')}`,
@@ -259,6 +272,7 @@ export function buildAssistantPrompt(
     ...facts.filter(Boolean),
     ...(input.files?.length ? [filesPart(input.files)] : []),
     `# The chat so far; answer the last message\n\n${chat.join('\n\n')}`,
+    ...(input.unseen?.length ? [unseenPart(input.unseen)] : []),
   ].join('\n\n');
   const passwords = scope.projects.flatMap((p) => projectPasswords(db, p.id));
   return maskSecrets(passwordMask(passwords)(prompt), knownSecrets(db));
@@ -277,6 +291,8 @@ const Answer = z.object({
         body: z.string().default(''),
         after: z.array(z.string()).default([]),
         files: z.array(z.string()).default([]),
+        agent: z.string().trim().default(''),
+        model: z.string().trim().default(''),
       }),
     )
     .nullish(),
@@ -294,12 +310,14 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 
 /**
  * The answer, with its proposal only when every step of it can be carried out; null when it is no
- * answer. `files`: those a task may get, and which of them came with the message it answers.
+ * answer. `files`: those a task may get, and which of them came with the message it answers. `named`:
+ * the agent and model a task asks for, or why it cannot have them.
  */
 export function readAssistantAnswer(
   output: unknown,
   scope: AssistantScope,
   files: { known: readonly string[]; fresh: readonly string[] } = { known: [], fresh: [] },
+  named: Workers['named'] = () => 'No agent can be named here.',
 ): AssistantAnswer | null {
   const parsed = Answer.safeParse(output);
   if (!parsed.success) return null;
@@ -335,6 +353,8 @@ export function readAssistantAnswer(
       return refuse('It named a persona that does not exist.');
     const title = check ? BROWSER_CHECK_TITLE : oneLine(draft.title, ASSISTANT_TITLE_MAX);
     if (!title) return refuse('It proposed a step without saying what to do.');
+    const route = draft.agent || draft.model ? named(project.id, persona, draft.agent, draft.model) : null;
+    if (typeof route === 'string') return refuse(route);
     tasks.push({
       id: draft.id,
       kind: draft.kind,
@@ -343,6 +363,7 @@ export function readAssistantAnswer(
       persona,
       after: [...new Set(draft.after)],
       files: files.known.filter((id) => draft.files.includes(id)),
+      ...(route ? { route } : {}),
     });
   }
   // A model that forgot to hand on what came with the request: its agents would miss it.

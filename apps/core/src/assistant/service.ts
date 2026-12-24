@@ -70,6 +70,7 @@ import {
   updateAssistantSettings,
   usageToday,
 } from './settings.js';
+import { Workers } from './workers.js';
 
 const ANSWER_TIMEOUT_MS = 2 * 60_000;
 /** A local model may have to be loaded first. */
@@ -143,10 +144,12 @@ const estimate = (...texts: string[]): number =>
 export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   private readonly deciding = new Set<number>();
   private readonly files: AssistantFiles;
+  private readonly workers: Workers;
 
   constructor(private readonly deps: AssistantServiceDeps) {
     super();
     this.files = new AssistantFiles(deps.dataDir, path.join(deps.workspacesDir, FOLDER));
+    this.workers = new Workers(deps.db, deps.installed, deps.windows);
     deps.db
       .update(assistantMessages)
       .set({ state: 'failed', text: 'Emberline restarted before the answer came.' })
@@ -269,6 +272,11 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         return this.shown(this.change(row, { decision: 'started', ticketIds: [ticket.id], startError }));
       }
       const tasks = body.tasks ? this.edited(proposal.tasks, body.tasks) : proposal.tasks;
+      for (const { persona, route: named } of tasks) {
+        // It was ready when it was proposed; a look now, because the person may say yes days later.
+        const now = named && this.workers.named(proposal.projectId, persona, named.agent, named.model);
+        if (typeof now === 'string') throw conflict(now, 'assistant_agent_not_ready');
+      }
       const { language } = getFactorySettings(this.deps.db);
       const { startError } = await this.deps.tickets.startInOrder(
         proposal.projectId,
@@ -437,9 +445,12 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       const known = this.filesOf(told);
       const contents = await this.files.contents(known, seesPictures(db, route));
       const pictures = contents.flatMap((file) => file.picture ?? []);
-      const prompt = this.promptFor(row, told, scope, contents);
       // Those of the message that is answered.
       const fresh = known.filter((file) => file.messageId === told.at(-1)?.id).map((file) => file.id);
+      const unseen = contents
+        .filter((f) => fresh.includes(f.id) && f.text === undefined && !f.picture)
+        .map((f) => f.name);
+      const prompt = this.promptFor(row, told, scope, contents, unseen);
       let asked: Route = route;
       const ask = async () => {
         let said = await this.askRoute(asked, prompt, pictures, small);
@@ -450,7 +461,12 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
           said = await this.askRoute(asked, prompt, pictures);
         }
         const answer = said.ok
-          ? readAssistantAnswer(said.output, scope, { known: known.map((file) => file.id), fresh })
+          ? readAssistantAnswer(
+              said.output,
+              scope,
+              { known: known.map((file) => file.id), fresh },
+              (...task) => this.workers.named(...task),
+            )
           : null;
         return { said, answer, wrongForm: said.ok ? !answer : said.wrongForm };
       };
@@ -464,9 +480,8 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       }
       const localOnly =
         !cloud && row.projectId === null && scope.projects.some((p) => projectIsLocalOnly(db, p.id));
-      const unseen = contents.filter((f) => fresh.includes(f.id) && f.text === undefined && !f.picture);
       const readFiles = contents.some((f) => f.text !== undefined || f.picture);
-      return { ...answer, by: name, unseen: unseen.map((f) => f.name), readFiles, localOnly };
+      return { ...answer, by: name, unseen, readFiles, localOnly };
     }
     throw conflict(`No answer came: ${[...new Set(failures)].join('; ')}.`);
   }
@@ -485,6 +500,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     told: readonly Row[],
     scope: ReturnType<typeof assistantScope>,
     files: readonly FileContent[],
+    unseen: readonly string[],
   ): string {
     const { db } = this.deps;
     const { language } = getFactorySettings(db);
@@ -493,6 +509,8 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       projectId: row.projectId,
       history: told.map((m) => ({ role: m.role, text: `${m.text}${outcome(m)}${attached(m)}`.trim() })),
       files,
+      workers: this.workers.facts(row.projectId),
+      unseen,
       runs: this.deps.runs(),
       windows: this.deps.windows(),
       languageName: languageName(language),
@@ -642,6 +660,10 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         row.decision === 'open' && row.proposal?.kind === 'tasks'
           ? this.aftermath(row.proposal.projectId)
           : null,
+      doneBy:
+        row.decision === 'open' && proposal?.kind === 'tasks'
+          ? proposal.tasks.map((task) => this.workers.whoDoes(proposal.projectId, task.persona, task.route))
+          : [],
       tickets: made,
       createdAt: createdAt.toISOString(),
     };

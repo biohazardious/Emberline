@@ -60,6 +60,7 @@ const message = (patch: Partial<AssistantMessage> = {}): AssistantMessage => ({
   refused: null,
   decision: null,
   aftermath: null,
+  doneBy: [],
   tickets: [],
   startError: null,
   createdAt: '2026-12-24T08:00:00.000Z',
@@ -68,6 +69,7 @@ const message = (patch: Partial<AssistantMessage> = {}): AssistantMessage => ({
 const proposal = message({
   decision: 'open',
   aftermath: { merges: true, startsNext: true, pushes: false },
+  doneBy: ['Claude Opus', null],
   proposal: {
     kind: 'tasks',
     projectId: 'p1',
@@ -405,6 +407,8 @@ describe('the assistant', () => {
     await show();
     await open();
     await waitFor(() => expect(document.body.textContent).toContain('After step 1'));
+    // Who does it is there before the yes.
+    expect(document.querySelector('.assistant-card li')!.textContent).toContain('· Claude Opus');
     expect(document.body.textContent).toContain('Finished work is merged into main when its checks pass.');
     expect(sent()).toEqual([]);
     await click(getButton('Start'));

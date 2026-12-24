@@ -50,7 +50,7 @@ export function ProposalCard({
   const [busy, setBusy] = useState<'start' | 'dismiss'>();
   const [error, setError] = useState<string>();
   const [draft, setDraft] = useState<AssistantTask[]>();
-  const { proposal, decision, tickets, given } = message;
+  const { proposal, decision, tickets, given, doneBy } = message;
   if (!proposal) return null;
   const original = proposal.kind === 'tasks' ? proposal.tasks : [];
   const tasks = draft ?? original;
@@ -150,7 +150,9 @@ export function ProposalCard({
                   <>
                     <p className="assistant-task">{titleOf(task.title)}</p>
                     <p className="muted small">
-                      {personaMeta(task.persona).label}
+                      {[personaMeta(task.persona).label, doneBy[original.indexOf(task)]]
+                        .filter(Boolean)
+                        .join(' · ')}
                       {waits(task).length > 0 &&
                         ` · ${t('After step {numbers}', { numbers: waits(task).join(', ') })}`}
                     </p>

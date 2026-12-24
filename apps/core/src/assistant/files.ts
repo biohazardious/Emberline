@@ -148,7 +148,7 @@ export class AssistantFiles {
     this.root = path.join(dataDir, 'assistant-files');
   }
 
-  private place(messageId: number, index: number, part: 'original' | 'view' | 'text'): string {
+  private place(messageId: number, index: number, part: 'original' | 'view' | 'text' | 'unreadable'): string {
     return path.join(this.root, String(messageId), `${index + 1}.${part}`);
   }
 
@@ -189,8 +189,11 @@ export class AssistantFiles {
   private async textOf(file: KnownFile, bytes: Buffer): Promise<string | null> {
     const kept = this.place(file.messageId, file.index, 'text');
     if (existsSync(kept)) return readFileSync(kept, 'utf8');
+    const failed = this.place(file.messageId, file.index, 'unreadable');
+    if (existsSync(failed)) return null;
     const text = await this.extract(file, bytes);
-    if (text !== null) writeFileSync(kept, text, { mode: 0o600 });
+    // Once is enough: the file is the same with the next message.
+    writeFileSync(text === null ? failed : kept, text ?? '', { mode: 0o600 });
     return text;
   }
 

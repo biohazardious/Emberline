@@ -94,6 +94,8 @@ export const AssistantTask = z.object({
   after: z.array(z.string()),
   /** The person's files its agent gets, by id. */
   files: z.array(z.string()).optional(),
+  /** The agent and model the person named; without one, the persona's. */
+  route: AssistantRoute.optional(),
 });
 export type AssistantTask = z.infer<typeof AssistantTask>;
 
@@ -154,6 +156,8 @@ export const AssistantMessage = z.object({
   decision: z.enum(['open', 'started', 'dismissed']).nullable(),
   /** With an open proposal of tasks. */
   aftermath: AssistantAftermath.nullable(),
+  /** Who starts on each task of an open proposal, in its order; null when no agent can. */
+  doneBy: z.array(z.string().nullable()),
   /** The tasks that were made from it, as far as they still exist. */
   tickets: z.array(z.object({ id: z.string(), projectId: z.string(), key: z.string(), title: z.string() })),
   /** The tasks were made, but one could not start. */
