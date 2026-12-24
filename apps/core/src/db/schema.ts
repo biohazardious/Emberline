@@ -52,7 +52,7 @@ export const forgeAccounts = sqliteTable(
   'forge_accounts',
   {
     id: text('id').primaryKey(),
-    provider: text('provider', { enum: ['github', 'gitlab', 'gitea'] }).notNull(),
+    provider: text('provider', { enum: ['github', 'gitlab', 'gitea', 'azure'] }).notNull(),
     /** Web origin (+ optional sub-path), normalised: `https://github.com`. */
     serverUrl: text('server_url').notNull(),
     apiUrl: text('api_url').notNull(),
@@ -234,7 +234,7 @@ export const issueTombstones = sqliteTable(
     projectId: text('project_id')
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
-    externalSource: text('external_source', { enum: ['github', 'gitlab', 'gitea'] }).notNull(),
+    externalSource: text('external_source', { enum: ['github', 'gitlab', 'gitea', 'azure'] }).notNull(),
     externalId: text('external_id').notNull(),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   },
@@ -267,7 +267,7 @@ export const tickets = sqliteTable(
     /** Latest `ticket_complete` signal: { runId, summary, handoff, blockers, at }. */
     completion: text('completion', { mode: 'json' }).$type<TicketCompletion>(),
     /** Issue link (null for tickets created on the board): provider, the provider's stable id, visible number. */
-    externalSource: text('external_source', { enum: ['github', 'gitlab', 'gitea'] }),
+    externalSource: text('external_source', { enum: ['github', 'gitlab', 'gitea', 'azure'] }),
     externalId: text('external_id'),
     externalNumber: integer('external_number'),
     externalUrl: text('external_url'),

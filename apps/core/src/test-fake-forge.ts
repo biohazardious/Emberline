@@ -27,6 +27,8 @@ export interface FakeForge {
   /** Set: creating a release answers this status, with the request's Authorization header in the body. */
   releaseFailure: number | null;
   bare(owner: string, name: string): string;
+  /** A repository at an Azure DevOps address: `<collection>/<project>/_git/<name>` (the project may hold spaces). */
+  azure(project: string, name: string): string;
   close(): Promise<void>;
 }
 
@@ -96,6 +98,14 @@ export async function startFakeForge(
     }
     return dir;
   };
+  const azure = (project: string, name: string) => {
+    const dir = path.join(root, project, '_git', name);
+    if (!existsSync(dir)) {
+      mkdirSync(path.dirname(dir), { recursive: true });
+      execFileSync('git', ['init', '-q', '--bare', '-b', 'main', dir]);
+    }
+    return dir;
+  };
   const userOf = (header: string | undefined): string | null => {
     if (!header) return null;
     if (header === `token ${token}` || header === `Bearer ${token}`) return username;
@@ -104,7 +114,9 @@ export async function startFakeForge(
     const decoded = Buffer.from(m[1]!, 'base64').toString('utf8');
     const user = decoded.slice(0, decoded.indexOf(':'));
     const pass = decoded.slice(decoded.indexOf(':') + 1);
-    return pass === token && [username, 'x-access-token', 'oauth2'].includes(user) ? username : null;
+    return pass === token && [username, 'x-access-token', 'oauth2', 'emberline'].includes(user)
+      ? username
+      : null;
   };
   const json = (res: ServerResponse, status: number, body: unknown) => {
     res.writeHead(status, { 'content-type': 'application/json' });
@@ -126,6 +138,7 @@ export async function startFakeForge(
     releases: [],
     releaseFailure: null,
     bare,
+    azure,
     close: async () => undefined,
   };
   const server = createServer((req, res) => {
@@ -136,7 +149,9 @@ export async function startFakeForge(
         path: url.pathname,
         authorization: req.headers.authorization,
       });
-      const git = /^\/(.+\.git)\/(?:info\/refs|git-upload-pack|git-receive-pack)$/.exec(url.pathname);
+      const git = /^\/(.+\.git|.+\/_git\/[^/]+)\/(?:info\/refs|git-upload-pack|git-receive-pack)$/.exec(
+        decodeURIComponent(url.pathname),
+      );
       if (git) {
         if (forge.redirectTo) {
           res.writeHead(302, { location: `${forge.redirectTo}${url.pathname}${url.search}` }).end();
@@ -151,7 +166,7 @@ export async function startFakeForge(
           res.writeHead(404).end();
           return;
         }
-        backend(req, res, root, url.pathname, url.search.slice(1), user);
+        backend(req, res, root, decodeURIComponent(url.pathname), url.search.slice(1), user);
         return;
       }
       const user = userOf(req.headers.authorization);

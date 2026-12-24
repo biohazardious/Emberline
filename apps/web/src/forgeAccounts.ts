@@ -11,6 +11,7 @@ export const PROVIDER_LABEL: Record<ForgeProvider, string> = {
   github: 'GitHub',
   gitlab: 'GitLab',
   gitea: 'Gitea / Forgejo',
+  azure: 'Azure DevOps / TFS',
 };
 export const FORGE_ACCOUNTS_HREF = '/settings?tab=git#forge-accounts';
 

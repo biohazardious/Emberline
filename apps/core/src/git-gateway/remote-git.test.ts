@@ -167,6 +167,19 @@ describe('run push through the gateway', () => {
     expectAgentsSeeNoToken();
   });
 
+  it('reaches Azure DevOps with its account, also in a project with a space in its name', async () => {
+    seedForgeAccount(t.db, { provider: 'azure', serverUrl: `${a.url}/tfs/Main`, token: TOKEN });
+    const bare = a.azure('tfs/Main/My Shop', 'app');
+    const url = `${a.url}/tfs/Main/My%20Shop/_git/app`;
+    const row = { id: 'p1', name: 'Work', slug: 'work', repoUrl: url, path: repo, createdAt: new Date() };
+    t.db.insert(projects).values(row).run();
+    gitIn(repo, 'remote', 'add', 'origin', url);
+    await t.repository.pushMain('p1');
+    expect(gitIn(bare, 'rev-parse', 'refs/heads/main')).toBe(gitIn(repo, 'rev-parse', 'main'));
+    expect((await t.repository.refresh('p1')).mainState).toBe('up_to_date');
+    expectAgentsSeeNoToken();
+  });
+
   describe('a project without a connected repository', () => {
     const pushWithoutRepoUrl = async (withAccount: boolean) => {
       const wt = setupRun();

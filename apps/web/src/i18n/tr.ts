@@ -2196,7 +2196,8 @@ const tr: Catalog = {
   'automatic merge done': 'otomatik birleştirme bitti',
   'cross provider critic rival': 'sağlayıcılar arası eleştirmen rakip inceleme',
   'git author name email': 'git yazar ad e-posta',
-  'forge github gitlab gitea token pull request push': 'forge github gitlab gitea token pull request push',
+  'forge github gitlab gitea azure devops tfs token pull request push':
+    'forge github gitlab gitea azure devops tfs token pull request push',
   'deploy key public': 'deploy key açık anahtar',
   'known hosts fingerprint ssh': 'known hosts parmak izi ssh',
   Notifications: 'Bildirimler',

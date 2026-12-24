@@ -1128,6 +1128,8 @@ export class ReleaseJobs {
         job.releaseUrl = found.url;
         return done(`The forge had this release already.`);
       }
+      if (error instanceof HttpError && error.code === 'forge_unsupported')
+        return skipped('Azure DevOps has no release pages: the tag is pushed');
       if (!(error instanceof HttpError) || error.code !== 'forge_account_missing') throw error;
       const origin = (await originUrls(project.path)).fetch;
       const host = (origin && parseForgeRemote(origin)?.host) || 'origin';

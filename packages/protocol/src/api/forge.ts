@@ -1,11 +1,12 @@
-/** API contracts: forge integration (GitHub / GitLab / Gitea PR & MR). */
+/** API contracts: forge integration (GitHub / GitLab / Gitea / Azure DevOps PR & MR). */
 import { z } from 'zod';
 import { GitBranchName } from './common.js';
 
-export const ForgeProvider = z.enum(['github', 'gitlab', 'gitea']);
+/** `azure`: Azure DevOps, on a server of one's own (Team Foundation Server) or in the cloud. */
+export const ForgeProvider = z.enum(['github', 'gitlab', 'gitea', 'azure']);
 export type ForgeProvider = z.infer<typeof ForgeProvider>;
 
-export const ForgeProviderPreference = z.enum(['auto', 'github', 'gitlab', 'gitea']);
+export const ForgeProviderPreference = z.enum(['auto', 'github', 'gitlab', 'gitea', 'azure']);
 export type ForgeProviderPreference = z.infer<typeof ForgeProviderPreference>;
 
 export const ForgeCiStatus = z.enum(['pending', 'success', 'failure', 'unknown']);

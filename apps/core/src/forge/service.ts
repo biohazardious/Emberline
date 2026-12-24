@@ -4,7 +4,7 @@ import {
   type CreatePullRequestBody,
   CreatePullRequestBody as CreatePullRequestBodySchema,
   type ForgeCiStatus,
-  type ForgeProvider,
+  ForgeProvider,
   type ForgeProviderPreference,
   type ForgePullRequest,
   type RunForgeStatus,
@@ -25,6 +25,7 @@ import {
   usableAccountForRemote,
 } from './account-store.js';
 import { remoteUrlForDisplay, sameForgeServer } from './hosts.js';
+import { createAzurePullRequest, isAzurePath, refreshAzurePullRequest } from './azure.js';
 import { PrFeedbackReader } from './pr-feedback-reader.js';
 import { redactGitText } from '../git-gateway/gateway.js';
 import { type FetchLike, type ForgeTarget, forgeFetch, IssuesClient, readJson } from './issues.js';
@@ -85,11 +86,13 @@ export function parseForgeRemote(
   const provider: ForgeProvider =
     providerPreference !== 'auto'
       ? providerPreference
-      : lowerHost.includes('gitlab')
-        ? 'gitlab'
-        : lowerHost.includes('gitea') || lowerHost.includes('forgejo') || lowerHost.includes('codeberg')
-          ? 'gitea'
-          : 'github';
+      : isAzurePath(repoPath)
+        ? 'azure'
+        : lowerHost.includes('gitlab')
+          ? 'gitlab'
+          : lowerHost.includes('gitea') || lowerHost.includes('forgejo') || lowerHost.includes('codeberg')
+            ? 'gitea'
+            : 'github';
 
   const originWeb = `${protocol}://${host}`;
   const repoWebUrl = `${originWeb}/${repoPath}`;
@@ -101,6 +104,8 @@ export function parseForgeRemote(
     apiBaseUrl = lowerHost === 'github.com' ? 'https://api.github.com' : `${originWeb}/api/v3`;
   } else if (provider === 'gitlab') {
     apiBaseUrl = `${originWeb}/api/v4`;
+  } else if (provider === 'azure') {
+    apiBaseUrl = originWeb;
   } else {
     apiBaseUrl = `${originWeb}/api/v1`;
   }
@@ -111,6 +116,8 @@ export function parseForgeRemote(
     const encHead = encodeURIComponent(headBranch);
     if (provider === 'gitlab') {
       compareUrl = `${repoWebUrl}/-/merge_requests/new?merge_request[source_branch]=${encHead}&merge_request[target_branch]=${encBase}`;
+    } else if (provider === 'azure') {
+      compareUrl = `${repoWebUrl}/pullrequestcreate?sourceRef=${encHead}&targetRef=${encBase}`;
     } else if (provider === 'github') {
       compareUrl = `${repoWebUrl}/compare/${encBase}...${encHead}?expand=1`;
     } else {
@@ -136,9 +143,10 @@ export function noAccountMessage(host: string): string {
 /** A server under a sub-path (`https://host/gitea`) has it in every remote's path: it is not part of the repository's. */
 function repoPathUnder(serverUrl: string, repoPath: string, remoteUrl?: string): string {
   const prefix = new URL(serverUrl).pathname.replace(/^\/+|\/+$/g, '');
-  if (!prefix || !repoPath.startsWith(`${prefix}/`)) return repoPath;
-  // An ssh address carries no web sub-path: an owner named like it is the owner.
-  if (remoteUrl !== undefined && !/^https?:\/\//i.test(remoteUrl.trim())) return repoPath;
+  if (!prefix || !repoPath.toLowerCase().startsWith(`${prefix}/`.toLowerCase())) return repoPath;
+  // An ssh address carries no web sub-path: an owner named like it is the owner. Azure DevOps has it there too.
+  if (remoteUrl !== undefined && !isAzurePath(repoPath) && !/^https?:\/\//i.test(remoteUrl.trim()))
+    return repoPath;
   return repoPath.slice(prefix.length + 1);
 }
 
@@ -278,6 +286,8 @@ export class ForgeService extends EventEmitter<ForgeServiceEvents> {
     input: { tag: string; name: string; notes: string },
   ): Promise<{ url: string }> {
     const { remote, token } = await this.projectRemote(projectId);
+    if (remote.provider === 'azure')
+      throw new HttpError(409, 'forge_unsupported', 'Azure DevOps has no release pages');
     const fail = async (label: string, res: Response): Promise<never> => {
       const text = forgeErrorText(await res.text().catch(() => ''), remote.apiBaseUrl, token);
       throw new HttpError(res.status, 'forge_error', `${label} release failed (${res.status}): ${text}`);
@@ -373,7 +383,7 @@ export class ForgeService extends EventEmitter<ForgeServiceEvents> {
     const p = prEvent.payload as Partial<ForgePullRequest>;
     if (typeof p.number !== 'number' || typeof p.url !== 'string' || typeof p.title !== 'string') return null;
     return {
-      provider: p.provider === 'gitlab' || p.provider === 'gitea' ? p.provider : 'github',
+      provider: ForgeProvider.safeParse(p.provider).data ?? 'github',
       number: p.number,
       title: p.title,
       url: p.url,
@@ -608,6 +618,8 @@ export class ForgeService extends EventEmitter<ForgeServiceEvents> {
       };
     }
 
+    if (remote.provider === 'azure') return createAzurePullRequest(this.fetch, { remote, token }, input);
+
     // Gitea / Forgejo
     const res = await forgeFetch(this.fetch, `${remote.apiBaseUrl}/repos/${remote.repoPath}/pulls`, {
       method: 'POST',
@@ -718,6 +730,8 @@ export class ForgeService extends EventEmitter<ForgeServiceEvents> {
         ciStatus: mapGitlabPipelineStatus(data.head_pipeline?.status),
       };
     }
+
+    if (remote.provider === 'azure') return refreshAzurePullRequest(this.fetch, { remote, token }, pr);
 
     return pr;
   }
