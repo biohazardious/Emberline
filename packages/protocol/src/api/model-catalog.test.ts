@@ -73,13 +73,52 @@ describe('runtime catalog', () => {
       codex: [entry('gpt-6-astra', 3), { ...entry('gpt-5.5', 3), missingSince: 'x' }],
     } as never;
     setModelCatalog(codex);
-    expect(offeredModels('codex').map((m) => m.id)).toContain('o3');
+    expect(offeredModels('codex').map((m) => m.id)).toContain('luna');
     setModelCatalog(codex, ['codex']);
-    expect(offeredModels('codex').map((m) => m.id)).toEqual(['gpt-6-astra']);
-    expect(selectProviderModelByRank('codex', 5)).toBe('gpt-6-astra');
+    expect(offeredModels('codex').map((m) => m.id)).toEqual(['astra', 'gpt-6-astra']);
     // A choice made earlier stays in its picker, and stays valid.
-    expect(offeredModels('codex', 'o3').map((m) => m.id)).toEqual(['o3', 'gpt-6-astra']);
-    expect(isModelValidForProvider('codex', 'o3')).toBe(true);
+    expect(offeredModels('codex', 'luna').map((m) => m.id)).toEqual(['astra', 'luna', 'gpt-6-astra']);
+    expect(isModelValidForProvider('codex', 'luna')).toBe(true);
+  });
+  it('gives each strength its own model on Codex and Copilot, the newest of its family', () => {
+    const found = (id: string) => ({ ...entry(id, 3), ...rankFromName(id, id) });
+    setModelCatalog(
+      {
+        codex: [
+          'gpt-6-luna',
+          'gpt-5.6-terra',
+          'gpt-6.1-terra',
+          'gpt-6-sol',
+          'gpt-6.1-sol',
+          'gpt-6-astra',
+        ].map(found),
+        copilot: ['claude-haiku-5.5', 'claude-sonnet-5.5', 'claude-opus-5', 'claude-opus-5.5'].map(found),
+      } as never,
+      ['codex', 'copilot'],
+    );
+    const picks = (agent: 'codex' | 'copilot', ranks: number[]) =>
+      ranks.map((rank) => resolveCliModel(agent, selectProviderModelByRank(agent, rank)));
+    expect(picks('codex', [2, 3, 4, 5])).toEqual([
+      'gpt-6-luna',
+      'gpt-6.1-terra',
+      'gpt-6.1-sol',
+      'gpt-6-astra',
+    ]);
+    expect(picks('copilot', [2, 3, 4])).toEqual(['claude-haiku-5.5', 'claude-sonnet-5.5', 'claude-opus-5.5']);
+  });
+  it('keeps a saved choice of a withdrawn model, and neither offers nor starts it', () => {
+    for (const agent of ['codex', 'copilot', 'aider'] as const) {
+      const old = agent === 'copilot' ? 'gpt-4o' : 'o3';
+      expect(offeredModels(agent).map((m) => m.id)).not.toContain(old);
+      expect(offeredModels(agent, old).map((m) => m.id)).toContain(old);
+      expect(coerceModelForProvider(agent, old)).toBe(old);
+      expect(isModelOffered(agent, old)).toBe(false);
+      expect(resolveCliModel(agent, old)).toBeNull();
+    }
+    // One a person typed in is theirs again.
+    setModelCatalog({ aider: [{ ...entry('o3', 3), source: 'manual' }] } as never);
+    expect(isModelOffered('aider', 'o3')).toBe(true);
+    expect(resolveCliModel('aider', 'o3')).toBe('o3');
   });
   it('offers nothing but Automatic when the CLI named no models', () => {
     setModelCatalog({} as never, ['copilot']);
@@ -139,6 +178,15 @@ describe('rankFromName', () => {
     expect(rankFromName('gemini-4-hydrogen-medium', 'x')).toEqual({ rank: 3, tier: 'medium' });
     expect(rankFromName('gemini-3.8-flash-low', 'x')).toEqual({ rank: 2, tier: 'low' });
     expect(rankFromName('foo', 'Foo')).toEqual({ rank: 3, tier: 'medium' });
+  });
+  it('knows the families of names that say no effort', () => {
+    const rank = (id: string) => rankFromName(id, id).rank;
+    expect(['gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6-luna'].map(rank)).toEqual([5, 4, 3, 2]);
+    expect(['claude-fable-5.1', 'claude-opus-5.5', 'claude-haiku-5.5'].map(rank)).toEqual([5, 4, 2]);
+    expect(rank('gpt-5.4-nano')).toBe(2);
+    // The effort comes first where a name has one, and `mini` is no part of `gemini`.
+    expect(rank('claude-opus-5-5-low')).toBe(2);
+    expect(rank('gemini-pro-orchestrator')).toBe(3);
   });
 });
 
@@ -312,7 +360,7 @@ describe('resolveCliModel', () => {
   it("passes aider's own aliases through as they are", () => {
     setModelCatalog({ aider: [entry('anthropic/claude-3-sonnet-20240229', 3)] } as never);
     expect(resolveCliModel('aider', 'sonnet')).toBe('sonnet');
-    expect(resolveCliModel('aider', 'o3')).toBe('o3');
+    expect(resolveCliModel('aider', 'gpt-6.2-sol')).toBe('gpt-6.2-sol');
   });
   it('matches a family by ordered tokens with gaps', () => {
     setModelCatalog({

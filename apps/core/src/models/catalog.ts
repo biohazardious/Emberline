@@ -30,11 +30,20 @@ export type DiscoveryResult = {
   cliVersion: string | null;
 };
 
-/** The stored catalog with a slot for every provider, so callers never check for a missing one. */
+/**
+ * The stored catalog with a slot for every provider, so callers never check for a missing one. How
+ * strong a model is comes from its name each time, so entries of an older version count as they do now.
+ */
 export function readCatalog(db: Db): StoredCatalog {
   const stored = getSetting<Partial<StoredCatalog>>(db, SETTINGS_KEY) ?? {};
   return Object.fromEntries(
-    AGENTS.map((a) => [a, { models: stored[a]?.models ?? [], read: stored[a]?.read ?? null }]),
+    AGENTS.map((a) => [
+      a,
+      {
+        models: (stored[a]?.models ?? []).map((m) => ({ ...m, ...rankFromName(m.id, m.label) })),
+        read: stored[a]?.read ?? null,
+      },
+    ]),
   ) as StoredCatalog;
 }
 
@@ -200,7 +209,10 @@ export function addManualModel(db: Db, agent: AgentId, id: string, label?: strin
   const catalog = readCatalog(db);
   const models = catalog[agent].models;
   const i = models.findIndex((m) => m.id === id);
-  if (BUILTIN_MODELS[agent].some((m) => m.id === id) || (i >= 0 && models[i]!.source !== 'manual')) {
+  if (
+    BUILTIN_MODELS[agent].some((m) => m.id === id && !m.retired) ||
+    (i >= 0 && models[i]!.source !== 'manual')
+  ) {
     throw new ModelAlreadyListedError(id);
   }
   if (i >= 0) {

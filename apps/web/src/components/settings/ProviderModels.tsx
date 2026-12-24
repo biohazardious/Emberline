@@ -67,7 +67,7 @@ type MergedModelRow = {
 };
 
 function mergeProviderModels(providerId: AgentId, stored: StoredModel[]): MergedModelRow[] {
-  const builtins = PROVIDER_REGISTRY[providerId].models;
+  const builtins = PROVIDER_REGISTRY[providerId].models.filter((m) => !m.retired);
   const byId = new Map(stored.map((m) => [m.id, m]));
   const rows: MergedModelRow[] = builtins.map((b) => {
     const c = byId.get(b.id);

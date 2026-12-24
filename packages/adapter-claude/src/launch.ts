@@ -88,17 +88,19 @@ const namesFamily = (model: string, family: string) => new RegExp(`(^|-)${family
  */
 export function resolveClaudeCliModelFlag(model?: string): string | undefined {
   if (!model || model === 'auto') return undefined;
-  if (model === 'o3') return 'opus';
+  if (model === 'o3' || model === 'astra') return 'opus';
   if (
     model === 'argon' ||
     model === 'gemini-pro' ||
     model === 'gemini-flash' ||
     model === 'gpt-4o' ||
-    model === 'o4-mini'
+    model === 'o4-mini' ||
+    model === 'sol' ||
+    model === 'terra'
   ) {
     return 'sonnet';
   }
-  if (model === 'gemini-flash-lite' || model === 'gpt-4o-mini') return 'haiku';
+  if (model === 'gemini-flash-lite' || model === 'gpt-4o-mini' || model === 'luna') return 'haiku';
   return CLAUDE_FAMILIES.find((family) => namesFamily(model, family));
 }
 

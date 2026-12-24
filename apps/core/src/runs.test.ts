@@ -1664,11 +1664,13 @@ describe('runs', () => {
     });
 
     it('before the list was ever read, built-in ids launch exactly as before discovery, with no note', () => {
-      expect(launchModel('codex', 'o3', false)).toEqual({ cliModel: 'o3' });
+      expect(launchModel('codex', 'sol', false)).toEqual({});
       expect(launchModel('aider', 'opus', false)).toEqual({ cliModel: 'opus' });
       expect(launchModel('antigravity', 'argon', false)).toEqual({ cliModel: 'argon' });
       expect(launchModel('antigravity', 'auto', false)).toEqual({ cliModel: 'argon' });
-      expect(launchModel('copilot', 'gpt-4o', false)).toEqual({});
+      expect(launchModel('copilot', 'sol', false)).toEqual({});
+      // A withdrawn model fails wherever it is asked for.
+      expect(launchModel('aider', 'o3', false)).toEqual({ unresolved: 'o3' });
       // An id that is no built-in of the agent was never a working route there.
       expect(launchModel('copilot', 'o3', false)).toEqual({ unresolved: 'o3' });
     });
@@ -1773,12 +1775,13 @@ describe('runs', () => {
       }
     }
 
-    it('Codex on a built-in id keeps its --model until its list is read, then notes a missing one', async () => {
-      const codexBefore = await launch('cdx-1', 'codex', 'o3');
-      expect(codexBefore.script).toContain('--model o3 ');
+    it('Codex on a family runs its default until its list is read, then the newest one; a withdrawn id is noted', async () => {
+      const codexBefore = await launch('cdx-1', 'codex', 'sol');
+      expect(codexBefore.script).not.toContain('--model');
       expect(codexBefore.notes).toEqual([]);
 
-      listed('codex', ['gpt-5.4-codex']);
+      listed('codex', ['gpt-6-sol', 'gpt-6.1-sol']);
+      expect((await launch('cdx-3', 'codex', 'sol')).script).toContain('--model gpt-6.1-sol ');
       const codexAfter = await launch('cdx-2', 'codex', 'o3');
       expect(codexAfter.script).not.toContain('--model');
       expect(codexAfter.notes.map((n) => n.payload)).toEqual([expect.objectContaining({ model: 'o3' })]);

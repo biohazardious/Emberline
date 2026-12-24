@@ -1,6 +1,6 @@
 import { getModelsForProvider, setModelCatalog } from '@emberline/protocol';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { type OpenedDb, openDb } from '../db/index.js';
+import { type OpenedDb, openDb, setSetting } from '../db/index.js';
 import {
   addManualModel,
   ModelAlreadyListedError,
@@ -29,6 +29,16 @@ const found = (ids: string[]) => ({
   cliVersion: '1.2.3',
 });
 const stored = (id: string) => readCatalog(opened.db).antigravity.models.find((m) => m.id === id);
+
+describe('readCatalog', () => {
+  it('reads the strength from the name, also for entries an older version stored', () => {
+    mergeDiscovery(opened.db, 'codex', found(['gpt-6-luna']), t1);
+    const old = readCatalog(opened.db);
+    old.codex.models[0] = { ...old.codex.models[0]!, rank: 3, tier: 'medium' };
+    setSetting(opened.db, 'models.catalog', old);
+    expect(readCatalog(opened.db).codex.models[0]).toMatchObject({ rank: 2, tier: 'low' });
+  });
+});
 
 describe('mergeDiscovery', () => {
   it('reports a new id once and stamps lastSeen on the next merge', () => {

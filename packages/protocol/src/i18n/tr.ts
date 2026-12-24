@@ -1820,8 +1820,8 @@ const tr: Catalog = {
     'Hızlı UI denemeleri, stil düzeltmeleri ve bileşen doğrulama.',
   'Lightweight rapid tasks and quick syntax checks.':
     'Hafif, hızlı görevler ve çabuk söz dizimi kontrolleri.',
-  'OpenAI Codex terminal agent powered by o-series reasoning and GPT-4.1/4o models.':
-    'o serisi akıl yürütme ve GPT-4.1/4o modelleriyle çalışan OpenAI Codex terminal ajanı.',
+  'OpenAI Codex terminal agent, on your ChatGPT plan or an API key.':
+    'ChatGPT planınızla ya da bir API anahtarıyla çalışan OpenAI Codex terminal ajanı.',
   'Codex CLI is included in ChatGPT plans.': 'Codex CLI, ChatGPT planlarına dahildir.',
   'Frontier analytical reasoning, complex algorithms & system architecture.':
     'En üst düzey analitik akıl yürütme, karmaşık algoritmalar ve sistem mimarisi.',
@@ -1846,8 +1846,8 @@ const tr: Catalog = {
   'Uses your own API keys.': 'Kendi API anahtarlarınızı kullanır.',
   'Deep multi-file refactoring with Architect + Editor mode.':
     'Architect + Editor kipiyle derin, çok dosyalı yeniden düzenleme.',
-  'Analytical multi-file code synthesis with o3 reasoning.':
-    'o3 akıl yürütmesiyle analitik, çok dosyalı kod sentezi.',
+  'Analytical multi-file code synthesis with OpenAI reasoning.':
+    'OpenAI akıl yürütmesiyle analitik, çok dosyalı kod sentezi.',
   'Fast diff-based editing and test fixing.': 'Hızlı, fark tabanlı düzenleme ve test düzeltme.',
   'Lightweight patches and quick edits.': 'Hafif yamalar ve hızlı düzenlemeler.',
   'The open-source agent CLI. Emberline runs it on the models of your own servers.':

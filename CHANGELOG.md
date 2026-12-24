@@ -11,6 +11,15 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - One of your own agents answers: Claude, Codex, Copilot, Antigravity, Aider or a model on your own server. The first one that is ready does until you choose under **Settings → Assistant**, where up to three others, also other models of the same agent, answer when it fails, and a day has a limit of tokens. It uses nothing while you don't write, and has no tools: Emberline checks each step it proposes and makes the tasks itself. **Start without asking** skips the card and is off. It can't publish, push, delete or change settings.
 - Messages and answers appear at once in every window and on every device where Emberline is open, and a message in another chat is announced.
 
+### Changed
+
+- Codex and Copilot get a model that fits the work where Emberline chooses it: strong ones for planning and code, light ones for light work. Before, every automatic choice on Codex was the first model on its list. Models you picked yourself stay as they are.
+- OpenAI's withdrawn models (o3, o4-mini, GPT-4o and GPT-4o mini) are no longer offered. Codex and Copilot offer OpenAI's families instead (Astra, Sol, Terra and Luna), each as its newest version. A saved choice of a withdrawn model stays, and a run on it uses the agent's default model and says so.
+
+### Fixed
+
+- The estimated cost of a task knows Gemini 3.8 Flash, and the prices Google announced for January 2027 count from their day on.
+
 ## [0.17.0] - 2026-12-24
 
 ### Before you update
