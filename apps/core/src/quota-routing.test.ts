@@ -1008,6 +1008,16 @@ describe('handed-off runs are not finished work', () => {
     return { ticketId, run, successor };
   }
 
+  /** Stops a run whose terminal may still be opening; its end is then noticed by a later check, as in the app. */
+  async function stopped(id: string) {
+    await t.runs.stop(id);
+    const endedAt = async () => {
+      await t.runs.reconcile();
+      return (await getRun(id)).endedAt;
+    };
+    await expect.poll(endedAt, { timeout: 10_000 }).not.toBeNull();
+  }
+
   it('does not run the pipeline or move the ticket; the successor finishing does', async () => {
     const seen: string[] = [];
     const pipeline: string[] = [];
@@ -1042,8 +1052,7 @@ describe('handed-off runs are not finished work', () => {
 
   it('keeps the worktree while an ended successor is parked on a quota limit', async () => {
     const { run, successor } = await handedOff();
-    await t.runs.stop(successor.id);
-    await expect.poll(async () => (await getRun(successor.id)).endedAt, { timeout: 5_000 }).not.toBeNull();
+    await stopped(successor.id);
     // Reconcile leaves a rate-limited run rate_limited with endedAt set; it still resumes here.
     t.db
       .update(runsTable)
@@ -1057,8 +1066,7 @@ describe('handed-off runs are not finished work', () => {
 
   it('prunes the worktree once the successor has ended too', async () => {
     const { run, successor } = await handedOff();
-    await t.runs.stop(successor.id);
-    await expect.poll(async () => (await getRun(successor.id)).endedAt, { timeout: 5_000 }).not.toBeNull();
+    await stopped(successor.id);
     const res = await api('POST', `/api/runs/${run.id}/worktree/prune`);
     expect(res.statusCode).toBe(200);
     expect(existsSync(successor.worktreePath)).toBe(false);
