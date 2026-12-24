@@ -125,7 +125,7 @@ A task is worked on by one coding agent in its own copy of the project. Its work
 - Few tasks: one is right for most requests, at most ${ASSISTANT_TASKS_MAX}. Split only what different personas do, or what is too large for one agent.
 - "group_plan": only for a feature that needs changes in several projects of one group: its name and the request, complete, in the person's words. An agent then plans it and the person decides on that plan. Which agent does that cannot be chosen here: say so when they named one. Leave "tasks" empty with it.
 - "merge" and "push": only beside "tasks", and only when the person asks for it in this request. "merge": true when they want the work committed, merged or finished without a review of their own. "push": true when they want it pushed, or on GitHub or another Git server; then "merge" is true too. The card shows both, and the person can change them. Otherwise leave them out.
-- "deploy": only when the person asks to deploy, publish or bring a project live: its short name. Beside "tasks" it means once their work is merged, so "merge" is true too. With an empty list of tasks it deploys what is merged already. Emberline always asks the person again before the server changes, so never say that it is live. It works for projects that have a server; for others say what the person has to do first: add a server in Settings, under Servers, and choose it on the project's Git page, under Deploy. You do not know addresses, logins or keys, and never ask for them in this chat.
+- "deploy": only when the person asks to deploy, publish or bring a project live: the short name of that project, not of the server. Beside "tasks" it means once their work is merged, so "merge" is true too. With an empty list of tasks it deploys what is merged already. Emberline always asks the person again before the server changes, so never say that it is live. It works for projects that have a server; for others say what the person has to do first: add a server in Settings, under Servers, and choose it on the project's Git page, under Deploy. You do not know addresses, logins or keys, and never ask for them in this chat.
 
 After the person's yes, Emberline follows the request by itself: it starts each task when its turn comes, and writes in this chat when one needs the person, when one fails, and when all of it is done. Lines that begin with "Emberline told the person" are that news: information, not your words.
 
@@ -373,7 +373,11 @@ export function readAssistantAnswer(
   }
   // Some models write an empty name for none.
   const toDeploy = parsed.data.deploy?.trim();
-  const deployed = toDeploy ? scope.projects.find((p) => same(p.slug, toDeploy) || p.id === toDeploy) : null;
+  const onServer = scope.projects.filter((p) => p.server && same(p.server, toDeploy ?? ''));
+  const deployed = toDeploy
+    ? (scope.projects.find((p) => same(p.slug, toDeploy) || p.id === toDeploy) ??
+      (onServer.length === 1 ? onServer[0] : undefined))
+    : null;
   if (deployed === undefined) return refuse('It named a project that this chat is not about.');
   if (deployed && !deployed.server)
     return refuse('This project has no server to deploy to yet. Choose one on its Git page, under Deploy.');

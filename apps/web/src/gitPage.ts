@@ -7,8 +7,7 @@ import type {
   ReleaseStepName,
 } from '@emberline/protocol';
 import { t, tServer } from './i18n';
-
-const commits = (n: number) => `${n} ${n === 1 ? 'commit' : 'commits'}`;
+import { commits } from './repository';
 
 /** How a branch stands against origin, in words. The counts are only used where they are known. */
 export function remoteStateText(

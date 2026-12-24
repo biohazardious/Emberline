@@ -35,7 +35,7 @@ function ServerForm({
   const text = { type: 'text', className: 'input', required: true, autoComplete: 'off', spellCheck: false };
   return (
     <form className="form settings-subform" onSubmit={submit}>
-      <div className="form-row">
+      <div className="server-fields">
         <label className="field">
           {t('Name')}
           <input
@@ -58,7 +58,7 @@ function ServerForm({
           />
         </label>
       </div>
-      <div className="form-row">
+      <div className="server-fields">
         <label className="field">
           {t('Address')}
           <input

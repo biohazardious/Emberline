@@ -131,6 +131,15 @@ describe('what the assistant may propose', () => {
     const ask = (tasks: object[], deploy: string) =>
       readAssistantAnswer({ reply: 'Fine.', tasks, deploy }, scope);
     expect(ask([], 'Shop-Web')?.proposal).toEqual({ kind: 'deploy', projectId: 'p1' });
+    // Models also write where it goes; that names the project just as well while it is the only one there.
+    const home = scope.projects.find((p) => p.id === 'p1')!.server!;
+    expect(ask([task()], home)?.proposal).toMatchObject({ kind: 'tasks', deploy: true });
+    const both = {
+      ...scope,
+      projects: [...scope.projects, { ...scope.projects[0]!, id: 'p2', slug: 'bank' }],
+    };
+    const unclear = readAssistantAnswer({ reply: 'Fine.', tasks: [], deploy: home }, both);
+    expect(unclear).toMatchObject({ proposal: null, refused: expect.any(String) });
     expect(ask([task()], 'shop-web')?.proposal).toMatchObject({ kind: 'tasks', merge: true, deploy: true });
     expect(ask([], 'other')).toMatchObject({ proposal: null, refused: expect.any(String) });
     expect(ask([], ' ')).toMatchObject({ proposal: null, refused: null });

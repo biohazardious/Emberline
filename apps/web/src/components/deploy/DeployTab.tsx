@@ -200,15 +200,9 @@ function DeployDialog({
         <Commit {...version} />
       </p>
       <p className="muted small">
-        {t('Into {folder}.', { folder })}{' '}
-        {command ? (
-          <>
-            {t('Then this runs:')} <code>{command}</code>
-          </>
-        ) : (
-          t('No command runs after that.')
-        )}
+        {t('Into {folder}.', { folder })} {command ? t('Then this runs:') : t('No command runs after that.')}
       </p>
+      {command && <pre className="deploy-log">{command}</pre>}
       {back && (
         <p className="banner banner-warn">
           {t('This changes the files and restarts the app. A database stays as it is now.')}

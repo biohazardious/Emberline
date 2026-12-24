@@ -4,7 +4,7 @@ import { PROVIDER_LABEL } from './forgeAccounts';
 import { t } from './i18n';
 
 const NOT_GIT = t('This project folder is not a git repository.');
-const commits = (n: number) => (n === 1 ? t('{n} commit', { n }) : t('{n} commits', { n }));
+export const commits = (n: number) => (n === 1 ? t('{n} commit', { n }) : t('{n} commits', { n }));
 
 export function mainStateText(s: RepositoryStatus): string {
   if (!s.isGitRepo) return NOT_GIT;
