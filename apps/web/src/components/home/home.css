@@ -7,7 +7,7 @@
   gap: 24px;
 }
 
-.home > :not(.ui-page-header) {
+.home > :not(.ui-page-header, dialog) {
   width: 100%;
   max-width: var(--page-width);
 }

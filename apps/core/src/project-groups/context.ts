@@ -17,13 +17,7 @@ import type { Db } from '../db/index.js';
 import { projects, tickets } from '../db/schema.js';
 import { projectIsLocalOnly } from '../endpoints/local-only.js';
 import { DEPENDENCY_SECTION_MAX, dependencyContextSection } from '../tickets/dependency-context.js';
-import {
-  clean,
-  finishedLine,
-  finishedTasks,
-  includesProjectSummary,
-  oneLine,
-} from '../tickets/project-summary.js';
+import { finishedLine, finishedTasks, includesProjectSummary, oneLine } from '../tickets/project-summary.js';
 import { loadDependencies } from '../tickets/dependencies.js';
 import { groupOf } from './store.js';
 
@@ -74,7 +68,7 @@ function usedSection(used: readonly Related[], room: number): string {
   return heading + blocks.map((b) => b.join('\n')).join('\n');
 }
 
-/** The group's notes, the projects this one uses and the others, within `max` characters. */
+/** The projects this one uses and the others, within `max` characters. */
 function memorySection(db: Db, projectId: string, leaveOut: readonly string[], max: number): string {
   const group = groupOf(db, projectId);
   if (!group) return '';
@@ -121,11 +115,6 @@ function memorySection(db: Db, projectId: string, leaveOut: readonly string[], m
   const others = group.projects.filter((p) => p.projectId !== projectId);
   const parts: string[] = [];
   const room = () => max - parts.reduce((sum, part) => sum + part.length + 2, 0);
-  const notes = clean(group.notes);
-  if (notes)
-    parts.push(
-      `### Notes for every project of the group, from the owner (these win over the rest)\n\n${notes}`,
-    );
   const used = usedSection(
     others.filter((p) => own.uses.includes(p.projectId)).map((p) => related(p, true)),
     room(),
@@ -182,7 +171,7 @@ function handedOver(db: Db, projectId: string, dependsOn: readonly string[], max
 
 /**
  * The last part of a task's prompt, at most `max` characters; empty for a project without a group.
- * What a finished dependency handed over always goes in; `memory` (the notes and the related work)
+ * What a finished dependency handed over always goes in; `memory` (the projects and their work)
  * follows the switch of the project summary, and is left out when there is no room for it.
  */
 export function groupContext(

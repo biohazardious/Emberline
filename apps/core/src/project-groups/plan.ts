@@ -23,7 +23,7 @@ import {
   projectEdges,
   wouldCreateCycle,
 } from '../tickets/dependencies.js';
-import { clean, oneLine } from '../tickets/project-summary.js';
+import { oneLine } from '../tickets/project-summary.js';
 import { getGroup, groupOf } from './store.js';
 
 type Drafts = GroupPlanFile['tickets'];
@@ -85,7 +85,7 @@ function take(lines: readonly string[], room: number): string[] {
 const OPEN_ORDER = ['in_progress', 'review', 'ready', 'backlog', 'done'];
 const TASKS_MAX = 5_000;
 
-/** The projects, the group's notes and the tasks there are, for the planner's prompt; at most `max` characters. */
+/** The projects and the tasks there are, for the planner's prompt; at most `max` characters. */
 export function groupPlanContext(db: Db, projectId: string, leaveOut: string, max: number): string {
   const group = groupOf(db, projectId);
   if (!group) return '';
@@ -102,11 +102,7 @@ export function groupPlanContext(db: Db, projectId: string, leaveOut: string, ma
     const role = short ? '' : oneLine(p.role, 200);
     return `- \`${slug(p.projectId)}\` (${oneLine(name, 60)})${role && `: ${role.replace(/[.]$/, '')}`}.${uses}${folder}`;
   };
-  const notes = clean(group.notes);
-  const opening = [
-    ...(notes ? [`## Notes for every project of the group, from the owner\n\n${notes}`] : []),
-    '## Projects of the group\n\n',
-  ].join('\n\n');
+  const opening = '## Projects of the group\n\n';
   const full = group.projects.map((p) => line(p, false));
   const room = max - opening.length;
   const fits = full.join('\n').length <= room;

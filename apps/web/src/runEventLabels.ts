@@ -41,6 +41,7 @@ export const EVENT_LABEL: Record<string, string> = {
   merge_undo_ticket: t('task made to undo the merge'),
   main_push_failed: t('main push failed'),
   no_changes: t('held: no changes'),
+  group_skills_failed: t('skills of the group missing'),
   group_plan_ready: t('plan for the group is ready'),
   group_plan_missing: t('held: no plan'),
   group_plan_adjusted: t('plan adjusted'),

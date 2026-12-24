@@ -1,5 +1,4 @@
 import {
-  GROUP_NOTES_MAX,
   type GroupTicket,
   type Project,
   type ProjectGroup,
@@ -7,11 +6,11 @@ import {
   type Run,
 } from '@emberline/protocol';
 import { FolderGit2 } from 'lucide-react';
-import { type FormEvent, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { api, errorMessage } from '../api';
 import { inboxHeading } from '../attention';
 import { GroupDialog } from '../components/groups/GroupDialog';
+import { GroupGuidance } from '../components/groups/GroupGuidance';
 import { GroupProjectDialog } from '../components/groups/GroupProjectDialog';
 import '../components/groups/groups.css';
 import { GroupPlanCard } from '../components/groups/GroupPlans';
@@ -30,7 +29,6 @@ import { projectPath, taskPath } from '../projectPaths';
 import { projectRollup, rollupText } from '../projectRollup';
 import { useNow } from '../time';
 import { t } from '../i18n';
-import { useKeptText } from '../keptDrafts';
 
 interface Wait {
   task: GroupTicket;
@@ -51,7 +49,7 @@ export function crossProjectWaits(tickets: readonly GroupTicket[]): Wait[] {
     .filter((w) => w.for.some((d) => d.projectId !== w.task.projectId));
 }
 
-/** One group: what needs you in any of its projects, how they belong together, and the shared notes. */
+/** One group: what needs you in any of its projects, how they belong together, and what every agent in it gets. */
 export function GroupPage({
   group,
   groups,
@@ -243,7 +241,7 @@ export function GroupPage({
           </ul>
         )}
       </section>
-      <GroupNotes key={group.id} group={group} onChanged={onChanged} />
+      <GroupGuidance key={group.id} groupId={group.id} />
       {editing && (
         <GroupDialog
           group={group}
@@ -268,57 +266,5 @@ export function GroupPage({
         />
       )}
     </div>
-  );
-}
-
-function GroupNotes({ group, onChanged }: { group: ProjectGroup; onChanged: () => Promise<void> }) {
-  /** Null while the stored notes are shown unchanged. */
-  const [draft, setDraft] = useKeptText(`group-notes\n${group.id}`);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string>();
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    setError(undefined);
-    try {
-      await api(`/api/project-groups/${group.id}`, 'PATCH', { notes: draft });
-      await onChanged();
-      setDraft(null);
-    } catch (err) {
-      setError(errorMessage(err));
-    }
-    setSaving(false);
-  };
-  return (
-    <section className="home-group" aria-labelledby="group-notes-title">
-      <h2 id="group-notes-title">{t('Notes for every agent in this group')}</h2>
-      <form className="group-notes home-card ui-card" onSubmit={(e) => void save(e)}>
-        <textarea
-          id="group-notes"
-          className="input"
-          aria-labelledby="group-notes-title"
-          rows={4}
-          maxLength={GROUP_NOTES_MAX}
-          value={draft ?? group.notes}
-          placeholder={t('What all of them must know, such as: prices are in cents')}
-          onChange={(e) => setDraft(e.target.value, group.notes)}
-        />
-        <p className="muted small">
-          {t('Each new task gets them with its project summary, where that is on.')}
-        </p>
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
-        <button
-          type="submit"
-          className="btn btn-sm"
-          disabled={saving || draft === null || draft.trim() === group.notes}
-        >
-          {saving ? t('Saving…') : t('Save notes')}
-        </button>
-      </form>
-    </section>
   );
 }

@@ -25,6 +25,8 @@ export const EMBERLINE_SCRATCH_PATHS = [
   '.emberline/attachments/**',
   // What the browser tools save while an agent looks at the app: snapshots, screenshots, console logs.
   '.emberline/browser/**',
+  // The skills of the project's group (project-groups/guidance.ts).
+  '.emberline/group/**',
 ] as const;
 
 /** Pathspecs that leave the scratch files out. */

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import type { GroupPlan, GroupTicket, ProjectGroup, Run } from '@emberline/protocol';
-import { createElement } from 'react';
+import type { GroupGuidance, GroupPlan, GroupTicket, ProjectGroup, Run } from '@emberline/protocol';
+import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiRequestError } from './api';
 import type * as ApiModule from './api';
@@ -28,7 +28,6 @@ const projects = [backend, frontend, alone];
 const shop: ProjectGroup = {
   id: 'g1',
   name: 'Shop',
-  notes: 'Prices are in cents.',
   createdAt: '2026-12-01T00:00:00.000Z',
   projects: [
     { projectId: 'p1', role: 'The API', contractFile: 'docs/openapi.yaml', uses: [] },
@@ -59,6 +58,7 @@ const refusal = () => new ApiRequestError(409, 'tasks_waiting', '1 task still wa
 let sent: { path: string; body?: unknown }[];
 let groupTickets: GroupTicket[];
 let groupPlans: GroupPlan[];
+let guidance: GroupGuidance;
 beforeEach(() => {
   installDialog();
   localStorage.clear();
@@ -66,10 +66,37 @@ beforeEach(() => {
   sent = [];
   groupTickets = [];
   groupPlans = [];
+  guidance = {
+    files: [{ id: 'f1', name: 'notes.md', content: 'Prices are in cents.', enabled: true }],
+    skills: [
+      {
+        id: 's1',
+        name: 'pdf',
+        description: 'For PDF files',
+        enabled: true,
+        tokens: 7,
+        files: [
+          { path: 'SKILL.md', sizeBytes: 9 },
+          { path: 'scripts/fill.sh', sizeBytes: 9 },
+        ],
+      },
+    ],
+  };
+  const kept = (path: string) => (body: unknown) => {
+    sent.push({ path, body });
+    return guidance;
+  };
   vi.mocked(api).mockImplementation(
     apiRoutes({
       'GET /api/project-groups/g1/tickets': () => groupTickets,
       'GET /api/project-groups/g1/plans': () => groupPlans,
+      'GET /api/project-groups/g1/guidance': () => guidance,
+      'POST /api/project-groups/g1/guidance/files': kept('add files'),
+      'PATCH /api/project-groups/g1/guidance/files/f1': kept('file'),
+      'DELETE /api/project-groups/g1/guidance/files/f1': kept('delete file'),
+      'POST /api/project-groups/g1/guidance/skills': kept('add skills'),
+      'PATCH /api/project-groups/g1/guidance/skills/s1': kept('skill'),
+      'GET /api/project-groups/g1/guidance/skills/s1': () => ({ text: '---\nname: pdf\n---\nThe steps' }),
       'GET /api/project-groups': () => [shop],
       'GET /api/factory/templates': () => [],
       'POST /api/project-groups/g1/plans': (body) => {
@@ -97,8 +124,7 @@ beforeEach(() => {
       },
       'PATCH /api/project-groups/g1': (body) => {
         sent.push({ path: 'update', body });
-        if (!(body as { dropWaits?: boolean }).dropWaits && !(body as { notes?: string }).notes)
-          throw refusal();
+        if (!(body as { dropWaits?: boolean }).dropWaits) throw refusal();
         return shop;
       },
       'PATCH /api/project-groups/g1/projects/p1': (body) => {
@@ -239,7 +265,7 @@ describe('a feature planned across the group', () => {
 });
 
 describe('the group page', () => {
-  it('shows what is open in its projects, how they belong together and the notes', async () => {
+  it('shows what is open in its projects, and how they belong together', async () => {
     groupTickets = [
       task('bac-14', 'p1', { status: 'in_progress' }),
       task('fro-9', 'p2', { dependsOn: ['bac-14'] }),
@@ -258,17 +284,106 @@ describe('the group page', () => {
     expect(document.querySelector('a[href*="file="]')?.getAttribute('href')).toBe(
       '/projects/p1/code?file=docs%2Fopenapi.yaml',
     );
-    expect(document.querySelector<HTMLTextAreaElement>('#group-notes')?.value).toBe('Prices are in cents.');
   });
 
-  it('keeps notes that are not saved while another page is open, and saves them', async () => {
+  const pick = async (input: string, files: File[]) => {
+    const field = document.querySelector<HTMLInputElement>(input)!;
+    Object.defineProperty(field, 'files', { value: files, configurable: true });
+    await act(async () => {
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+      await Promise.resolve();
+    });
+  };
+  const inFolder = (path: string, text: string) => {
+    const file = new File([text], path.split('/').at(-1)!);
+    Object.defineProperty(file, 'webkitRelativePath', { value: path });
+    return file;
+  };
+
+  it('shows its instruction files and skills with what they cost, and switches them', async () => {
     await renderDom(groupPage());
-    await typeInto(document.querySelector<HTMLTextAreaElement>('#group-notes')!, 'Dates are UTC.');
+    await waitFor(() => expect(textOf('#group-files-title')).toContain('~12 tokens per task'));
+    await click(document.querySelector<HTMLButtonElement>('[aria-label="Give notes.md to the agents"]')!);
+    await click(document.querySelector<HTMLButtonElement>('[aria-label="Give pdf to the agents"]')!);
+    expect(sent).toEqual([
+      { path: 'file', body: { enabled: false } },
+      { path: 'skill', body: { enabled: false } },
+    ]);
+    await click(getButton('pdf'));
+    await waitFor(() => expect(textOf('#group-skill')).toContain('The steps'));
+    expect(textOf('#group-skill')).toContain('scripts/fill.sh');
+  });
+
+  it('keeps an edited file that is not saved while the page is away, then saves it', async () => {
+    await renderDom(groupPage());
+    await waitFor(() => expect(textOf()).toContain('notes.md'));
+    await click(getButton('notes.md'));
+    expect(textOf('#group-file')).toContain('Prices are in cents.');
+    await click(document.querySelector<HTMLButtonElement>('.group-file-view button')!);
+    await typeInto(document.querySelector<HTMLTextAreaElement>('#group-file-text')!, 'Dates are UTC.');
     await cleanup();
     await renderDom(groupPage());
-    expect(document.querySelector<HTMLTextAreaElement>('#group-notes')?.value).toBe('Dates are UTC.');
-    await click(getButton('Save notes'));
-    await waitFor(() => expect(sent).toEqual([{ path: 'update', body: { notes: 'Dates are UTC.' } }]));
+    await waitFor(() => expect(textOf()).toContain('Not saved'));
+    await click(getButton('notes.md'));
+    expect(document.querySelector<HTMLTextAreaElement>('#group-file-text')?.value).toBe('Dates are UTC.');
+    await typeInto(document.querySelector<HTMLInputElement>('#group-file-name')!, 'rules.md');
+    await click(getButton('Save'));
+    await waitFor(() =>
+      expect(sent).toEqual([{ path: 'file', body: { name: 'rules.md', content: 'Dates are UTC.' } }]),
+    );
+    expect(textOf()).not.toContain('Not saved');
+  });
+
+  it('uploads several files at once, and asks before one takes the place of another', async () => {
+    await renderDom(groupPage());
+    await waitFor(() => expect(textOf()).toContain('notes.md'));
+    await pick('#group-files-pick', [new File(['a'], 'a.md'), new File(['b'], 'b.md')]);
+    await waitFor(() =>
+      expect(sent).toEqual([
+        {
+          path: 'add files',
+          body: {
+            files: [
+              { name: 'a.md', content: 'a' },
+              { name: 'b.md', content: 'b' },
+            ],
+          },
+        },
+      ]),
+    );
+    await pick('#group-files-pick', [new File(['new'], 'notes.md')]);
+    await waitFor(() => expect(textOf()).toContain('Replace notes.md?'));
+    expect(sent).toHaveLength(1);
+    await click(getButton('Replace'));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    await pick('#group-files-pick', [new File(['x'.repeat(16_001)], 'long.md')]);
+    await waitFor(() => expect(textOf('[role="alert"]')).toContain('long.md is longer than 16,000'));
+  });
+
+  it('uploads the skills in a folder without what does not belong to them', async () => {
+    await renderDom(groupPage());
+    await waitFor(() => expect(textOf()).toContain('notes.md'));
+    await pick('#group-skills-pick', [inFolder('repo/README.md', 'x')]);
+    await waitFor(() => expect(textOf('[role="alert"]')).toContain('There is no SKILL.md'));
+    await pick('#group-skills-pick', [
+      inFolder('repo/README.md', 'x'),
+      inFolder('repo/pdf/SKILL.md', 'hi'),
+      inFolder('repo/pdf/.git/config', 'x'),
+      inFolder('repo/pdf/scripts/run.sh', 'yo'),
+    ]);
+    await waitFor(() =>
+      expect(sent).toEqual([
+        {
+          path: 'add skills',
+          body: {
+            files: [
+              { path: 'repo/pdf/SKILL.md', dataBase64: 'aGk=' },
+              { path: 'repo/pdf/scripts/run.sh', dataBase64: 'eW8=' },
+            ],
+          },
+        },
+      ]),
+    );
   });
 
   it('counts only tasks nobody works on that wait for another project', () => {

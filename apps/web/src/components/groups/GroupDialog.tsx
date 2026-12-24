@@ -77,7 +77,7 @@ export function GroupDialog({
   if (deleting && group)
     return (
       <Modal id="delete-group" title={t('Delete {name}?', { name: group.name })} onClose={onClose}>
-        <p>{t('Its projects stay as they are. The notes of the group are deleted.')}</p>
+        <p>{t('Its projects stay as they are. Its instructions and skills are deleted.')}</p>
         {waits?.ask === 'delete' && <WaitsNotice waits={waits.list} />}
         {error && (
           <p className="form-error" role="alert">

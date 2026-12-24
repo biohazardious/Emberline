@@ -72,14 +72,12 @@ describe('two agents on one task', () => {
   });
 
   it('tells both what the group of the project is told', async () => {
-    const made = await h.api('POST', '/api/project-groups', { name: 'Shop', projectIds: [project.id] });
+    const other = (await h.api('POST', '/api/projects', { name: 'Prices', initGit: false })).json().project;
+    const projectIds = [project.id, other.id];
+    const made = await h.api('POST', '/api/project-groups', { name: 'Shop', projectIds });
     expect(made.statusCode, made.body).toBeLessThan(300);
-    const notes = await h.api('PATCH', `/api/project-groups/${made.json().id}`, {
-      notes: 'Prices are in cents.',
-    });
-    expect(notes.statusCode, notes.body).toBe(200);
     const { a, b } = await two();
-    for (const run of [a, b]) expect(row(run.id).prompt).toContain('Prices are in cents.');
+    for (const run of [a, b]) expect(row(run.id).prompt).toContain('- Prices');
   });
 
   it('refuses the same agent twice, a check, a plan, and a project without git, and starts nothing', async () => {

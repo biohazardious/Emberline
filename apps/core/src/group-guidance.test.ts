@@ -1,0 +1,194 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, statSync, symlinkSync } from 'node:fs';
+import path from 'node:path';
+import {
+  GROUP_INSTRUCTIONS_MAX,
+  type GroupGuidance,
+  type ProjectGroup,
+  withoutProjectSummary,
+} from '@emberline/protocol';
+import Database from 'better-sqlite3';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { currentGuidance, guidanceText, placeSkills } from './project-groups/guidance.js';
+import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
+
+let t: TestApp;
+let cookie: string;
+let group: ProjectGroup;
+let project: { id: string; path: string };
+
+const api = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) =>
+  t.app.inject({ method, url, payload, headers: authHeaders(cookie) });
+const guide = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', rest = '', payload?: object) =>
+  api(method, `/api/project-groups/${group.id}/guidance${rest}`, payload);
+const upload = async (...files: [string, string][]): Promise<GroupGuidance> =>
+  (await guide('POST', '/files', { files: files.map(([name, content]) => ({ name, content })) })).json();
+const addSkills = (files: Record<string, string | Buffer>) =>
+  guide('POST', '/skills', {
+    files: Object.entries(files).map(([p, text]) => ({
+      path: p,
+      dataBase64: Buffer.from(text).toString('base64'),
+    })),
+  });
+const skill = (name: string, description = `Use for ${name}`) =>
+  `---\nname: ${name}\ndescription: ${description}\n---\n\nSteps of ${name}.\n`;
+const told = () => guidanceText(currentGuidance(t.db, project.id), project.path);
+
+beforeEach(async () => {
+  t = await createTestApp();
+  cookie = await setupAndLogin(t.app);
+  project = (await api('POST', '/api/projects', { name: 'Backend', initGit: false })).json().project;
+  group = (await api('POST', '/api/project-groups', { name: 'Shop', projectIds: [project.id] })).json();
+});
+afterEach(() => t.close());
+
+describe('instruction files of a group', () => {
+  it('are told as they are, in order, while they are on, and end where the task ends', async () => {
+    expect(told()).toBe('');
+    const { files } = await upload(
+      ['style.md', 'Tabs, not spaces.'],
+      ['api.md', '# API\n\nPrices in cents.'],
+    );
+    expect(files.map((f) => [f.name, f.enabled])).toEqual([
+      ['style.md', true],
+      ['api.md', true],
+    ]);
+    const text = told();
+    expect(text).toContain('### style.md\n\nTabs, not spaces.\n\n### api.md\n\n# API\n\nPrices in cents.');
+    expect(withoutProjectSummary(`My task\n\n${text}\n\nWrite in Turkish.`)).toBe('My task');
+
+    await guide('PATCH', `/files/${files[0]!.id}`, { enabled: false });
+    await guide('PATCH', `/files/${files[1]!.id}`, { name: 'rules.md', content: 'Euros.' });
+    expect(told()).not.toContain('Tabs');
+    expect(told()).toContain('### rules.md\n\nEuros.');
+    await guide('DELETE', `/files/${files[1]!.id}`);
+    expect(told()).toBe('');
+    expect((await guide('PATCH', '/files/none', { enabled: true })).statusCode).toBe(404);
+  });
+
+  it('are replaced by an upload with the same name, and refuse a name that is taken', async () => {
+    const { files } = await upload(['a.md', 'one'], ['b.md', 'two']);
+    const again = await upload(['a.md', 'three']);
+    expect(again.files.map((f) => [f.id, f.content])).toEqual([
+      [files[0]!.id, 'three'],
+      [files[1]!.id, 'two'],
+    ]);
+    expect((await guide('PATCH', `/files/${files[1]!.id}`, { name: 'a.md' })).statusCode).toBe(409);
+    expect((await guide('POST', '/files', { files: [{ name: '../a.md', content: '' }] })).statusCode).toBe(
+      400,
+    );
+  });
+
+  it('never get longer together than the limit: one that does not fit comes in switched off', async () => {
+    const long = 'x'.repeat(GROUP_INSTRUCTIONS_MAX - 10);
+    const { files } = await upload(['a.md', long], ['b.md', 'y'.repeat(11)]);
+    expect(files.map((f) => f.enabled)).toEqual([true, false]);
+    const [a, b] = files as [(typeof files)[0], (typeof files)[0]];
+    expect((await guide('PATCH', `/files/${b.id}`, { enabled: true })).json()).toMatchObject({
+      error: 'instructions_too_long',
+    });
+    expect((await guide('PATCH', `/files/${b.id}`, { content: 'short', enabled: true })).statusCode).toBe(
+      200,
+    );
+    expect((await guide('PATCH', `/files/${a.id}`, { content: `${long}123456` })).statusCode).toBe(409);
+    expect((await guide('PATCH', `/files/${a.id}`, { content: 'z' })).statusCode).toBe(200);
+  });
+});
+
+describe('skills of a group', () => {
+  it('come from every folder with a SKILL.md, and only name and description are told', async () => {
+    const res = await addSkills({
+      'mine/pdf/SKILL.md': skill('pdf', '"Fill in: PDF forms"'),
+      'mine/pdf/scripts/fill.sh': '#!/bin/sh\necho hi\n',
+      'mine/pdf/examples/other/SKILL.md': skill('inner'),
+      'mine/Release Notes/SKILL.md': '---\ndescription: >\n  Write\n  release notes\n---\nHow.',
+    });
+    expect(res.statusCode).toBe(200);
+    const { skills } = res.json() as GroupGuidance;
+    expect(skills.map((s) => [s.name, s.description, s.files.length])).toEqual([
+      ['pdf', 'Fill in: PDF forms', 3],
+      ['release-notes', 'Write release notes', 1],
+    ]);
+    expect(told()).toContain(
+      '- `.emberline/group/skills/pdf/SKILL.md`: Fill in: PDF forms\n- `.emberline/group/skills/release-notes/SKILL.md`: Write release notes',
+    );
+    expect(told()).not.toContain('Steps of pdf');
+    expect((await guide('GET', `/skills/${skills[0]!.id}`)).json()).toMatchObject({
+      text: skill('pdf', '"Fill in: PDF forms"'),
+    });
+    await guide('PATCH', `/skills/${skills[0]!.id}`, { enabled: false });
+    expect(told()).not.toContain('pdf');
+    // The same name again takes its place and stays off.
+    const again = (await addSkills({ 'SKILL.md': skill('pdf', 'New') })).json() as GroupGuidance;
+    expect(again.skills[0]).toMatchObject({ id: skills[0]!.id, description: 'New', enabled: false });
+    expect(again.skills[0]!.files).toHaveLength(1);
+    await guide('DELETE', `/skills/${skills[1]!.id}`);
+    expect(told()).toBe('');
+  });
+
+  it.each([
+    [{ 'x/readme.md': 'hi' }, 'There is no SKILL.md'],
+    [{ 'x/SKILL.md': 'Just text' }, 'x/SKILL.md must start with a name and a description'],
+    [{ 'x/SKILL.md': '---\nname: x\n---\n' }, 'must start with a name'],
+    [{ 'x/SKILL.md': '---\nname: [x\n---\n' }, 'must start with a name'],
+    [{ 'a/SKILL.md': skill('x'), 'b/SKILL.md': skill('x') }, 'Two of these folders'],
+    [{ 'x/SKILL.md': skill('x'), 'x/big': Buffer.alloc(3 * 1024 * 1024) }, 'is too large'],
+  ])('refuses %o', async (files, message) => {
+    const res = await addSkills(files as unknown as Record<string, string>);
+    expect(res.statusCode).toBe(400);
+    expect((res.json() as { message: string }).message).toContain(message);
+    expect((await guide('GET')).json()).toEqual({ files: [], skills: [] });
+  });
+
+  it('refuses a path that leaves its folder', async () => {
+    expect((await addSkills({ 'x/SKILL.md': skill('x'), 'x/../../y': 'z' })).statusCode).toBe(400);
+  });
+
+  it('are put into the worktree where git does not see them, in place of the ones before', async () => {
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-C', project.path, ...args], { encoding: 'utf8' });
+    git('init', '-q');
+    await addSkills({ 'pdf/SKILL.md': skill('pdf'), 'pdf/scripts/fill': '#!/bin/sh\n', 'pdf/a.txt': 'a' });
+    await placeSkills(project.path, currentGuidance(t.db, project.id).skills);
+    const at = (rel: string) => path.join(project.path, '.emberline/group/skills/pdf', rel);
+    expect(readFileSync(at('SKILL.md'), 'utf8')).toBe(skill('pdf'));
+    expect(statSync(at('scripts/fill')).mode & 0o111).toBe(0o111);
+    expect(statSync(at('a.txt')).mode & 0o111).toBe(0);
+    git('add', '-A');
+    expect(git('ls-files', '.emberline')).toBe('');
+
+    await placeSkills(project.path, [{ name: 'new', description: 'd', files: { 'SKILL.md': 'aGk=' } }]);
+    expect(existsSync(at('SKILL.md'))).toBe(false);
+    await placeSkills(project.path, []);
+    expect(existsSync(path.join(project.path, '.emberline/group'))).toBe(false);
+  });
+
+  it('are never written through a link an agent left', async () => {
+    const outside = path.join(t.dir, 'outside');
+    mkdirSync(outside);
+    symlinkSync(outside, path.join(project.path, '.emberline'));
+    const skills = [{ name: 'x', description: 'd', files: { 'SKILL.md': 'aGk=' } }];
+    await expect(placeSkills(project.path, skills)).rejects.toThrow();
+    expect(existsSync(path.join(outside, 'group'))).toBe(false);
+    await placeSkills(project.path, []);
+  });
+});
+
+it('a group keeps its notes as its first file (migration 0045)', () => {
+  const db = new Database(':memory:');
+  db.exec(
+    "CREATE TABLE project_groups (id text primary key, name text, notes text NOT NULL DEFAULT '', created_at integer)",
+  );
+  db.exec("INSERT INTO project_groups VALUES ('g1','Shop','Prices are in cents.',5), ('g2','Empty','',6)");
+  const sql = readFileSync(new URL('../drizzle/0045_group_guidance.sql', import.meta.url), 'utf8');
+  for (const statement of sql.split('--> statement-breakpoint')) db.exec(statement);
+  expect(db.prepare('SELECT group_id, name, content, enabled FROM group_instructions').all()).toEqual([
+    { group_id: 'g1', name: 'notes.md', content: 'Prices are in cents.', enabled: 1 },
+  ]);
+  expect(db.prepare('SELECT * FROM project_groups WHERE id = ?').get('g1')).toEqual({
+    id: 'g1',
+    name: 'Shop',
+    created_at: 5,
+  });
+  db.close();
+});
