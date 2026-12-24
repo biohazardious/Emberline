@@ -1,6 +1,6 @@
 import type * as Monaco from 'monaco-editor';
 import { useEffect, useRef } from 'react';
-import { loadMonaco } from '../monaco';
+import { loadMonaco, UNICODE_HIGHLIGHT } from '../monaco';
 
 export function MonacoEditor({
   filePath,
@@ -46,6 +46,9 @@ export function MonacoEditor({
         scrollBeyondLastLine: false,
         wordWrap: 'on',
         readOnly: readOnlyRef.current,
+        unicodeHighlight: UNICODE_HIGHLIGHT,
+        // No list of the file's own words popping up while typing.
+        wordBasedSuggestions: 'off',
       });
       sub = editor.onDidChangeModelContent(() => {
         onChangeRef.current(editor.getValue());
