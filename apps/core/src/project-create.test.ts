@@ -266,7 +266,7 @@ describe('worktree.yml hints', () => {
     // nothing else supplies lint: the language fills in
     expect(yml).toContain('lint: "pnpm lint"');
     const fallback = generateWorktreeYml({ language: 'go', backend: 'agent' }, undefined);
-    expect(fallback).toContain('build: "go build ./..."');
+    expect(fallback).toContain('build: "go build -o /dev/null ./..."');
     expect(fallback).toContain('lint: "go vet ./..."');
   });
 

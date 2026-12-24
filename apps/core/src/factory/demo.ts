@@ -206,7 +206,9 @@ export async function planGateSteps(workspacePath: string, topFiles: readonly st
   if (has('src-tauri', 'Cargo.toml'))
     steps.push(sh('cargo check', path.join(workspacePath, 'src-tauri'), 900_000, CARGO));
   if (has('Cargo.toml')) steps.push(sh('cargo check', workspacePath, 900_000, CARGO));
-  if (has('go.mod')) steps.push(sh('go build ./... && go test ./...', workspacePath, 300_000, GO));
+  // Without `-o`, a module with one program leaves it in the folder, and the commit takes it along.
+  if (has('go.mod'))
+    steps.push(sh('go build -o /dev/null ./... && go test ./...', workspacePath, 300_000, GO));
   if (has('pubspec.yaml')) {
     steps.push(sh('flutter pub get', workspacePath, 600_000, FLUTTER));
     steps.push(sh('flutter analyze --no-fatal-infos --no-fatal-warnings', workspacePath, 600_000, FLUTTER));

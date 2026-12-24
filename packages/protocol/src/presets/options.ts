@@ -477,7 +477,7 @@ const backend: StackOption[] = [
     'Go (net/http, Chi, gRPC)',
     'Fast, low-memory HTTP and gRPC services compiled to a single binary.',
     ['fullstack', 'api_service', 'custom'],
-    { setup: 'go mod download', build: 'go build ./...', test: 'go test ./...' },
+    { setup: 'go mod download', build: 'go build -o /dev/null ./...', test: 'go test ./...' },
   ),
   o(
     'rust-axum',
@@ -932,7 +932,12 @@ const language: StackOption[] = [
     'Go',
     'Simple, fast compiled services and CLIs that ship as one binary.',
     ['api_service', 'ai_agents', 'cli_tool', 'library', 'custom'],
-    { setup: 'go mod download', build: 'go build ./...', test: 'go test ./...', lint: 'go vet ./...' },
+    {
+      setup: 'go mod download',
+      build: 'go build -o /dev/null ./...',
+      test: 'go test ./...',
+      lint: 'go vet ./...',
+    },
   ),
   o(
     'rust',

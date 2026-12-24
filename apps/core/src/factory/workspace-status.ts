@@ -267,7 +267,7 @@ export async function inspectWorkspaceProject(
   } else if (hasGoMod) {
     detectedStack = 'Go Module';
     hasBuildScript = true;
-    buildCommand = buildCommand ?? 'go build ./...';
+    buildCommand = buildCommand ?? 'go build -o /dev/null ./...';
   } else if (hasPyproject || hasPyFiles) {
     detectedStack = hasShFiles ? 'Python + Shell Automation' : 'Python';
     hasBuildScript = true;

@@ -337,6 +337,11 @@ describe('JVM, .NET and Python projects', () => {
     expect(await hasVerifiableBuildTarget(ws)).toBe(true);
   });
 
+  it('builds a Go module without leaving its program in the folder', async () => {
+    files({ 'go.mod': 'module example/shop\n', 'main.go': 'package main\n\nfunc main() {}\n' });
+    expect(await plan()).toEqual(['.: go build -o /dev/null ./... && go test ./...']);
+  });
+
   it('runs pytest in a virtual environment, with the packages the project names', async () => {
     files({ 'requirements.txt': 'fastapi\n', 'requirements-dev.txt': 'pytest\n', 'tests/test_a.py': '' });
     expect((await plan()).slice(1)).toEqual([
