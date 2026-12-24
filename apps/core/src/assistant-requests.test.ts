@@ -297,7 +297,10 @@ describe('a request the assistant follows', () => {
     expect(h.t.db.select().from(assistantRequests).all()).toMatchObject([
       { state: 'open', ticketIds: [old, ...next.map((x) => x.id)] },
     ]);
-    expect(h.t.tickets.get(next[0]!.id).body).toContain('The color is lost after a reload.');
+    const { body } = h.t.tickets.get(next[0]!.id);
+    expect(body).toContain('The color is lost after a reload.');
+    // A check may list what works as well: that must not be "fixed".
+    expect(body).toContain('keep it as it is');
     const res = await h.api('POST', `/api/assistant/messages/${news.id}/start`, {});
     expect(res.statusCode).toBe(409);
   }, 60_000);

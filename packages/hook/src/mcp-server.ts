@@ -222,7 +222,9 @@ export function createEmberlineMcpServer(
         findings: z
           .array(z.string())
           .optional()
-          .describe('The problems, one each: what you did, what happened, what should have happened.'),
+          .describe(
+            'Only the problems, one each: what you did, what happened, what should have happened. What works belongs in the summary.',
+          ),
         signInNeeded: z
           .boolean()
           .optional()

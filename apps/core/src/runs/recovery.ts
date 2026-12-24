@@ -480,7 +480,7 @@ function browserCheck(input: RecoveryInput): { why: string; suggestions: Recover
           kind: 'prompt',
           label: 'Fix the problems',
           detail: 'Ask the agent to fix them and check the app again.',
-          prompt: `Your check of the app found these problems:\n\n${list}\n\n${FIX_FINDINGS} ${CHECK_AGAIN}`,
+          prompt: `Your check of the app found these problems:\n\n${list}\n\n${FIX_FINDINGS} A line that only says what works is no problem: keep it as it is. ${CHECK_AGAIN}`,
         }),
         ...close,
       ],

@@ -375,7 +375,9 @@ export class Requests {
           kind: 'task',
           title: say('Fix what the browser check found'),
           body: [
-            say('A check of the app in the browser found these problems. Find the cause of each and fix it.'),
+            say(
+              'A check of the app in the browser found these problems. Find the cause of each and fix it. A line that only says what works is no problem: keep it as it is.',
+            ),
             findings.map((finding) => `- ${finding}`).join('\n'),
           ].join('\n\n'),
           persona: built?.persona ?? 'coder',

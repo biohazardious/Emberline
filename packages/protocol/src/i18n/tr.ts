@@ -14,8 +14,8 @@ const tr: Catalog = {
   'cross-origin request rejected': 'başka bir siteden gelen istek reddedildi',
   'login required': 'oturum açmanız gerekiyor',
   'Fix what the browser check found': 'Tarayıcı denemesinde bulunanları düzelt',
-  'A check of the app in the browser found these problems. Find the cause of each and fix it.':
-    'Uygulamanın tarayıcıdaki denemesi şu sorunları buldu. Her birinin nedenini bul ve düzelt.',
+  'A check of the app in the browser found these problems. Find the cause of each and fix it. A line that only says what works is no problem: keep it as it is.':
+    'Uygulamanın tarayıcıdaki denemesi şu sorunları buldu. Her birinin nedenini bul ve düzelt. Yalnızca neyin çalıştığını söyleyen bir satır sorun değildir: onu olduğu gibi bırak.',
   'The repository or the branch to push to has changed since you agreed to it.':
     'Push edilecek depo ya da dal, onay vermenizden sonra değişti.',
   'The main workspace is on {branch}, not {working}.':
