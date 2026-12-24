@@ -237,6 +237,30 @@ describe('a diff that is too long for the prompt', () => {
     expect(existsSync(file)).toBe(false);
   });
 
+  it('says where it leaves out the rest of a new file', async () => {
+    const lines = (count: number) => Array.from({ length: count }, (_, i) => `row ${i + 1}\n`).join('');
+    writeFileSync(path.join(repo, 'rows.csv'), lines(201));
+    writeFileSync(path.join(repo, 'whole.csv'), lines(200));
+    await withReviewDiff(repo, async (diff) => {
+      expect(diff).toContain(
+        'row 200\n(only its first 200 lines are shown here: read the rest in the file)\n',
+      );
+      expect(diff).not.toContain('row 201');
+      expect(diff.match(/only its first 200 lines/g)).toHaveLength(1);
+    });
+  });
+
+  it("leaves out Emberline's own files, such as an earlier review", async () => {
+    mkdirSync(path.join(repo, '.emberline'));
+    writeFileSync(path.join(repo, '.emberline', 'cross-critic-r1.json'), '{}');
+    writeFileSync(path.join(repo, '.emberline', 'worktree.yml'), 'setup: []\n');
+    await withReviewDiff(repo, async (diff, { files }) => {
+      expect(files).toContain('.emberline/worktree.yml');
+      expect(files).not.toContain('.emberline/cross-critic-r1.json');
+      expect(diff).not.toContain('cross-critic');
+    });
+  });
+
   it('writes nothing through a link in place of the folder', async () => {
     writeFileSync(path.join(repo, 'big.txt'), `${long}\n`);
     execFileSync('git', ['-C', repo, 'add', 'big.txt']);
