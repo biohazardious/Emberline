@@ -158,6 +158,8 @@ export type DockerCleanupState = z.infer<typeof DockerCleanupState>;
  */
 export const DockerOverview = z.object({
   engine: DockerEngineStatus,
+  /** What the engine leaves unlimited although Emberline sets a limit (a rootless engine without cgroups). */
+  unlimited: z.array(z.enum(['memory', 'cpu'])).optional(),
   disk: z.object({ rows: z.array(DockerDiskRow), error: z.string().optional() }),
   cleanup: DockerCleanupState,
   projects: z.array(DockerProject),

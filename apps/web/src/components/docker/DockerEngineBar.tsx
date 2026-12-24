@@ -2,7 +2,7 @@ import type { DockerCleanupResponse, DockerOverview } from '@emberline/protocol'
 import { RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../../api';
-import { dockerEngineLine } from '../../dockerEngine';
+import { dockerEngineLine, dockerUnlimitedText } from '../../dockerEngine';
 import { cleanupLines, cleanupResultText, DOCKER_CLEANUP_HINT, dockerErrorDetails } from '../../dockerPage';
 import { timeAgo } from '../../time';
 import { Disclosure, HelpHint } from '../ui';
@@ -22,6 +22,7 @@ export function DockerEngineBar({
   const [result, setResult] = useState<{ text: string; ok: boolean } | null>(null);
   const [error, setError] = useState<ErrorDetails | null>(null);
   const lines = cleanupLines(data.cleanup, timeAgo);
+  const unlimited = dockerUnlimitedText(data.unlimited);
   const sweeping = cleaning || data.cleanup.sweeping;
 
   async function cleanUp() {
@@ -68,6 +69,7 @@ export function DockerEngineBar({
         </div>
       </div>
       {!data.engine.available && <p className="muted small">{t('Clean up now needs a running engine.')}</p>}
+      {unlimited && <p className="muted small">{unlimited}</p>}
       {result &&
         (result.ok ? (
           <p className="small" role="status">

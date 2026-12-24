@@ -1029,6 +1029,12 @@ const tr: Catalog = {
   'Cleaning up…': 'Temizleniyor…',
   'Clean up now': 'Şimdi temizle',
   'Clean up now needs a running engine.': 'Şimdi temizlemek için çalışan bir motor gerekir.',
+  "This engine does not enforce the memory and CPU limits of previews: each may use as much as the engine's own container.":
+    'Bu motor önizlemelerin bellek ve işlemci sınırlarını uygulamıyor: her biri, motorun kendi konteyneri kadar kullanabilir.',
+  "This engine does not enforce the memory limit of previews: each may use as much as the engine's own container.":
+    'Bu motor önizlemelerin bellek sınırını uygulamıyor: her biri, motorun kendi konteyneri kadar kullanabilir.',
+  "This engine does not enforce the CPU limit of previews: each may use as much as the engine's own container.":
+    'Bu motor önizlemelerin işlemci sınırını uygulamıyor: her biri, motorun kendi konteyneri kadar kullanabilir.',
   'Disk use could not be read: {error}': 'Disk kullanımı okunamadı: {error}',
   'Disk usage': 'Disk kullanımı',
   'Disk use in the engine': 'Motordaki disk kullanımı',

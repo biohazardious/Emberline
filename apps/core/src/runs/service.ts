@@ -3826,6 +3826,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     });
     return {
       engine: this.docker.status,
+      ...(inventory.unlimited.length > 0 ? { unlimited: inventory.unlimited } : {}),
       disk: inventory.df.ok ? { rows: inventory.df.value } : { rows: [], error: inventory.df.error },
       cleanup,
       ...listed,

@@ -259,6 +259,11 @@ export function systemDfArgs(): string[] {
   return ['system', 'df', '--format', '{{json .}}'];
 }
 
+/** Which container limits the engine can enforce (`parseEngineLimits` reads it). */
+export function engineLimitsArgs(): string[] {
+  return ['info', '--format', '{"memory":{{json .MemoryLimit}},"cpu":{{json .CPUCfsQuota}}}'];
+}
+
 /** Project names from `compose ls --format json` (one array); anything else gives none. */
 export function parseComposeLs(stdout: string): string[] {
   try {

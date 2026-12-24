@@ -16,7 +16,13 @@ import type {
   RunState,
 } from '@emberline/protocol';
 import { clipText, stripControlChars } from '../text/control-chars.js';
-import { composeLsArgs, dockerPsArgs, isEmberlineComposeProject, systemDfArgs } from './compose.js';
+import {
+  composeLsArgs,
+  dockerPsArgs,
+  isEmberlineComposeProject,
+  systemDfArgs,
+  engineLimitsArgs,
+} from './compose.js';
 import { dockerQuery, type Ran } from './compose-preview.js';
 import {
   composeProjectName,
@@ -347,19 +353,33 @@ export interface DockerInventory {
   ls: Parsed<ComposeLsRow[]>;
   ps: Parsed<InventoryContainer[]>;
   df: Parsed<DockerDiskRow[]>;
+  /** The limits the engine does not enforce; empty also when it did not say. */
+  unlimited: ('memory' | 'cpu')[];
 }
 
-/** The three listings, at once, through the runner. Never throws: a failed call is that part's error. */
+/** The limits an engine says it cannot enforce; only a plain `false` counts. */
+export function parseEngineLimits(stdout: string): ('memory' | 'cpu')[] {
+  try {
+    const limits = JSON.parse(stdout) as Record<string, unknown> | null;
+    return (['memory', 'cpu'] as const).filter((key) => limits?.[key] === false);
+  } catch {
+    return [];
+  }
+}
+
+/** The three listings and the engine's limits, at once, through the runner. Never throws: a failed call is that part's error. */
 export async function gatherDockerInventory(env: Record<string, string>): Promise<DockerInventory> {
-  const [ls, ps, df] = await Promise.all([
+  const [ls, ps, df, limits] = await Promise.all([
     dockerQuery(composeLsArgs(), env),
     dockerQuery(dockerPsArgs(), env),
     dockerQuery(systemDfArgs(), env),
+    dockerQuery(engineLimitsArgs(), env),
   ]);
   return {
     ls: parsedFrom(ls, 'docker compose ls', parseComposeLsRows),
     ps: parsedFrom(ps, 'docker ps', parseDockerPs),
     df: parsedFrom(df, 'docker system df', parseSystemDf),
+    unlimited: limits.ok && limits.result ? parseEngineLimits(limits.result.stdout) : [],
   };
 }
 

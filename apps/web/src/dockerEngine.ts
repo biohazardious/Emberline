@@ -1,6 +1,7 @@
 import {
   DOCKER_ENGINE_UNREACHABLE_HINT,
   type DockerEngineStatus,
+  type DockerOverview,
   dockerEngineOffText,
   withHint,
 } from '@emberline/protocol';
@@ -28,6 +29,22 @@ export function dockerEngineTitle(docker: DockerEngineStatus): string {
   return t(
     'Isolated Docker engine for agents and previews (on by default; EMBERLINE_DOCKER_ENGINE=0 turns it off)',
   );
+}
+
+/** What the Docker page says when the engine leaves previews without the limits Emberline sets. */
+export function dockerUnlimitedText(unlimited: DockerOverview['unlimited']): string | null {
+  if (!unlimited?.length) return null;
+  if (unlimited.length === 2)
+    return t(
+      "This engine does not enforce the memory and CPU limits of previews: each may use as much as the engine's own container.",
+    );
+  return unlimited[0] === 'memory'
+    ? t(
+        "This engine does not enforce the memory limit of previews: each may use as much as the engine's own container.",
+      )
+    : t(
+        "This engine does not enforce the CPU limit of previews: each may use as much as the engine's own container.",
+      );
 }
 
 /** The Docker page's empty state without an engine: switched off, or not configured (an old compose file). */

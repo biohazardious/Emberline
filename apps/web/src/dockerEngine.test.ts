@@ -5,7 +5,12 @@ import {
   DOCKER_ENGINE_UNREACHABLE_HINT,
   type DockerEngineStatus,
 } from '@emberline/protocol';
-import { dockerEngineLine, dockerEngineOffState, dockerEngineTitle } from './dockerEngine';
+import {
+  dockerEngineLine,
+  dockerEngineOffState,
+  dockerEngineTitle,
+  dockerUnlimitedText,
+} from './dockerEngine';
 
 const OFF = { enabled: false, checked: false, available: false, version: null } as const;
 const SWITCHED_OFF: DockerEngineStatus = { ...OFF, reason: 'switched_off' };
@@ -79,5 +84,15 @@ describe('dockerEngineOffState (the Docker page without an engine)', () => {
     expect(state.title).toBe('The Docker engine is missing.');
     expect(state.text).toBe(DOCKER_ENGINE_NOT_CONFIGURED_TEXT);
     expect(state.text).not.toContain('EMBERLINE_DOCKER_ENGINE=0');
+  });
+});
+
+describe('dockerUnlimitedText', () => {
+  it('says which limits the engine does not enforce, and nothing when it enforces them', () => {
+    expect(dockerUnlimitedText(undefined)).toBeNull();
+    expect(dockerUnlimitedText([])).toBeNull();
+    expect(dockerUnlimitedText(['memory', 'cpu'])).toContain('memory and CPU limits');
+    expect(dockerUnlimitedText(['memory'])).toContain('memory limit');
+    expect(dockerUnlimitedText(['cpu'])).toContain('CPU limit');
   });
 });

@@ -91,6 +91,7 @@ class FakeEngine {
   lsResult: ExecResult | null = null;
   psResult: ExecResult | null = null;
   dfResult: ExecResult | null = null;
+  limits = '{"memory":true,"cpu":true}\n';
   failDown = new Set<string>();
   failLogs = false;
   failPrune = false;
@@ -152,6 +153,7 @@ class FakeEngine {
       );
       return ok(lines.join('\n'));
     }
+    if (args[0] === 'info') return ok(this.limits);
     if (args[0] === 'system' && args[1] === 'df') return this.dfResult ?? ok(`${DF}\n`);
     if ((args[0] === 'image' || args[0] === 'builder') && args[1] === 'prune')
       return this.failPrune ? failed('prune: disk I/O error') : ok('Total reclaimed space: 0B\n');
@@ -607,6 +609,17 @@ describe('inventory and ownership (Review Focus 3, 4)', () => {
       projectId: p.id,
       owner: { kind: 'agent', runId: successor.id, live: true },
     });
+  });
+
+  it('names the limits the engine does not enforce, and none it said nothing about', async () => {
+    await start();
+    expect((await overview()).unlimited).toBeUndefined();
+    engine.limits = '{"memory":false,"cpu":false}\n';
+    expect((await overview()).unlimited).toEqual(['memory', 'cpu']);
+    engine.limits = '{"memory":false,"cpu":true}\n';
+    expect((await overview()).unlimited).toEqual(['memory']);
+    engine.limits = 'garbage';
+    expect((await overview()).unlimited).toBeUndefined();
   });
 
   it("a failed or garbled listing is a partial page with that part's error, never a 500", async () => {
