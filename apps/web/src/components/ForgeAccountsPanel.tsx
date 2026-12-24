@@ -27,7 +27,7 @@ import './settings/settings-panels.css';
 import { HelpHint } from './ui/HelpHint';
 import { t } from '../i18n';
 
-const PROVIDERS: ForgeProvider[] = ['github', 'gitlab', 'gitea'];
+const PROVIDERS: ForgeProvider[] = ['github', 'gitlab', 'gitea', 'azure'];
 
 /** Settings → Git accounts → Forge accounts: one account per server; tokens are write-only. */
 export function ForgeAccountsPanel() {
@@ -328,7 +328,11 @@ export function ForgeAccountsPanel() {
                 type="text"
                 inputMode="url"
                 className="input"
-                placeholder="https://gitea.example.com"
+                placeholder={
+                  provider === 'azure'
+                    ? 'https://tfs.example.com/tfs/DefaultCollection'
+                    : 'https://gitea.example.com'
+                }
                 value={serverUrl}
                 onChange={(e) => setServerUrl(e.target.value)}
               />

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { ForgeProvider } from '@emberline/protocol';
+import { ForgeProvider } from '@emberline/protocol';
 import { eq } from 'drizzle-orm';
 import { type Db, getSetting, setSetting } from '../db/index.js';
 import { forgeAccounts, projects } from '../db/schema.js';
@@ -40,6 +40,8 @@ export function normalizeServerUrl(raw: string): string | null {
 export function deriveApiUrl(provider: ForgeProvider, serverUrl: string): string {
   if (provider === 'github')
     return new URL(serverUrl).host === 'github.com' ? 'https://api.github.com' : `${serverUrl}/api/v3`;
+  // Azure DevOps has its API beside each project, under the server's own address.
+  if (provider === 'azure') return serverUrl;
   return `${serverUrl}${provider === 'gitlab' ? '/api/v4' : '/api/v1'}`;
 }
 
@@ -48,6 +50,7 @@ export function detectProviderByHost(host: string): ForgeProvider {
   const h = host.toLowerCase();
   if (h.includes('gitlab')) return 'gitlab';
   if (h.includes('gitea') || h.includes('forgejo') || h.includes('codeberg')) return 'gitea';
+  if (h === 'dev.azure.com' || h.endsWith('.visualstudio.com')) return 'azure';
   return 'github';
 }
 
@@ -81,7 +84,7 @@ export function serverHost(serverUrl: string): string {
 }
 
 const fixedProvider = (raw: string | undefined): ForgeProvider | null =>
-  raw === 'github' || raw === 'gitlab' || raw === 'gitea' ? raw : null;
+  ForgeProvider.safeParse(raw).data ?? null;
 
 /** Usernames of environment accounts learned by a check (they have no row to store it in). */
 const envUsernames = new WeakMap<Db, Map<string, string>>();
@@ -249,6 +252,8 @@ const BASIC_USER: Record<ForgeProvider, string | null> = {
   github: 'x-access-token',
   gitlab: 'oauth2',
   gitea: null,
+  // Any name goes with a personal access token.
+  azure: 'emberline',
 };
 
 /** The URL of an http(s) remote without user info; null otherwise. */
@@ -411,7 +416,7 @@ function legacyTarget(
     const serverUrl = [...servers][0]!;
     return { provider: fixed ?? detectProviderByHost(new URL(serverUrl).hostname), serverUrl };
   }
-  if (servers.size === 0 && fixed !== 'gitea') {
+  if (servers.size === 0 && fixed !== 'gitea' && fixed !== 'azure') {
     return fixed === 'gitlab'
       ? { provider: 'gitlab', serverUrl: 'https://gitlab.com' }
       : { provider: 'github', serverUrl: 'https://github.com' };

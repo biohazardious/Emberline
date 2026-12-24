@@ -335,7 +335,12 @@ export class RepositoryService {
     // Checked before the forge is called, and again under the lock when origin is set.
     if (current && !body.replace) throw this.originExists(current);
     const { fullPath } = await this.accounts.createRepository(account, body);
-    await this.setOriginLocked(projectId, ws.path, `${account.serverUrl}/${fullPath}.git`, body.replace);
+    await this.setOriginLocked(
+      projectId,
+      ws.path,
+      `${account.serverUrl}/${fullPath}${account.provider === 'azure' ? '' : '.git'}`,
+      body.replace,
+    );
     return this.refresh(projectId);
   }
 

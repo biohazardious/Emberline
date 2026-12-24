@@ -1970,6 +1970,20 @@ const tr: Catalog = {
   'High-Craft UI & Design Systems Skill': 'Özenli UI ve tasarım sistemleri becerisi',
   'OWASP & Secret-Zero Security Skill': 'OWASP ve sıfır gizli bilgi güvenlik becerisi',
   'Scope: api.': 'Kapsam: api.',
+  'Personal access token with Code: read, write & manage, and Build: read to see the state of builds. Enter the address up to the collection, such as https://tfs.example.com/tfs/DefaultCollection.':
+    "Code: read, write & manage yetkili bir personal access token; derlemelerin durumunu görmek için Build: read de gerekir. Adresi collection'a kadar yazın, örneğin https://tfs.example.com/tfs/DefaultCollection.",
+  'Azure DevOps refused the request ({status}): {detail}':
+    'Azure DevOps isteği reddetti ({status}): {detail}',
+  'Azure DevOps refused the request ({status})': 'Azure DevOps isteği reddetti ({status})',
+  'Azure DevOps answered without a pull request number':
+    'Azure DevOps bir pull request numarası olmadan yanıt verdi',
+  'Azure DevOps has no release pages': "Azure DevOps'ta sürüm sayfaları yok",
+  'Azure DevOps has no release pages: the tag is pushed':
+    "Azure DevOps'ta sürüm sayfaları yok: etiket gönderildi",
+  'Azure DevOps keeps work items instead of issues; Emberline cannot read them yet':
+    'Azure DevOps issue yerine work item kullanır; Emberline henüz bunları okuyamıyor',
+  'No projects at this address. Add the account again with the collection in its address, such as https://tfs.example.com/tfs/DefaultCollection.':
+    'Bu adreste proje yok. Hesabı, adresinde collection da olacak şekilde yeniden ekleyin, örneğin https://tfs.example.com/tfs/DefaultCollection.',
   'Auto — let the agent choose': 'Otomatik: ajan seçsin',
   'Describe what you want; the Bootstrap agent picks the stack from your vision and explains it in PROJECT.md':
     "Ne istediğinizi anlatın; Bootstrap ajanı teknolojiyi vizyonunuzdan seçer ve PROJECT.md'de açıklar",

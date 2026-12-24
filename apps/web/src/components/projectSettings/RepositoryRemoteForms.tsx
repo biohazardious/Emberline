@@ -81,6 +81,9 @@ export function RepositoryRemoteForms({
   const [description, setDescription] = useState('');
   const owners = ownersOf?.accountId === accountId ? ownersOf.owners : [];
 
+  // Azure DevOps: a repository belongs to a project, which also says who may read it.
+  const inProject = accounts.data?.accounts.find((a) => a.id === accountId)?.provider === 'azure';
+
   useEffect(() => {
     if (!accountId && accounts.data?.accounts[0]) setAccountId(accounts.data.accounts[0].id);
   }, [accountId, accounts.data]);
@@ -191,12 +194,12 @@ export function RepositoryRemoteForms({
               </Select>
             </label>
             <label>
-              {t('Owner')}
+              {inProject ? t('Project') : t('Owner')}
               <Select className="input" value={owner} onChange={(chosen) => setOwner(chosen)}>
                 {owners.map((o) => (
                   <option key={o.id} value={o.id}>
                     {o.name}
-                    {o.kind === 'organization' ? t(' (organisation)') : ''}
+                    {o.kind === 'organization' && !inProject ? t(' (organisation)') : ''}
                   </option>
                 ))}
               </Select>
@@ -205,26 +208,34 @@ export function RepositoryRemoteForms({
               {t('Name')}
               <input className="input mono" value={name} onChange={(e) => setName(e.target.value)} />
             </label>
-            <div className="segmented segmented-radios" role="radiogroup" aria-label={t('Visibility')}>
-              {[
-                { value: true, label: t('Private') },
-                { value: false, label: t('Public') },
-              ].map((o) => (
-                <label key={o.label} className={isPrivate === o.value ? 'active' : ''}>
-                  <input
-                    type="radio"
-                    name="repo-visibility"
-                    checked={isPrivate === o.value}
-                    onChange={() => setIsPrivate(o.value)}
-                  />
-                  <span>{o.label}</span>
-                </label>
-              ))}
-            </div>
-            <label>
-              {t('Description (optional)')}
-              <input className="input" value={description} onChange={(e) => setDescription(e.target.value)} />
-            </label>
+            {!inProject && (
+              <div className="segmented segmented-radios" role="radiogroup" aria-label={t('Visibility')}>
+                {[
+                  { value: true, label: t('Private') },
+                  { value: false, label: t('Public') },
+                ].map((o) => (
+                  <label key={o.label} className={isPrivate === o.value ? 'active' : ''}>
+                    <input
+                      type="radio"
+                      name="repo-visibility"
+                      checked={isPrivate === o.value}
+                      onChange={() => setIsPrivate(o.value)}
+                    />
+                    <span>{o.label}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+            {!inProject && (
+              <label>
+                {t('Description (optional)')}
+                <input
+                  className="input"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+              </label>
+            )}
             <div className="repo-actions">
               <button
                 type="submit"

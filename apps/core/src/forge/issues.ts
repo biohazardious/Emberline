@@ -13,7 +13,12 @@ export const ISSUES_PAGE_SIZE_MAX = 100;
 /** Below this many remaining requests the caller should stop syncing until the reset time. */
 export const RATE_LIMIT_LOW_WATER = 50;
 
-const PROVIDER_NAMES: Record<ForgeProvider, string> = { github: 'GitHub', gitlab: 'GitLab', gitea: 'Gitea' };
+const PROVIDER_NAMES: Record<ForgeProvider, string> = {
+  github: 'GitHub',
+  gitlab: 'GitLab',
+  gitea: 'Gitea',
+  azure: 'Azure DevOps',
+};
 export const TOKEN_SCOPE_HINT = 'the forge token needs issue read/write access';
 
 function isAbort(err: unknown): boolean {
@@ -158,6 +163,14 @@ export interface IssuesClientOptions {
 export function authHeaders(provider: ForgeProvider, token: string): Record<string, string> {
   if (provider === 'gitlab') return { 'PRIVATE-TOKEN': token, 'User-Agent': 'Emberline-Core' };
   if (provider === 'gitea') return { Authorization: `token ${token}`, 'User-Agent': 'Emberline-Core' };
+  if (provider === 'azure')
+    return {
+      Accept: 'application/json',
+      Authorization: `Basic ${Buffer.from(`:${token}`).toString('base64')}`,
+      // A refused token answers 401 instead of a sign-in page.
+      'X-TFS-FedAuthRedirect': 'Suppress',
+      'User-Agent': 'Emberline-Core',
+    };
   return {
     Accept: 'application/vnd.github+json',
     Authorization: `Bearer ${token}`,
@@ -392,6 +405,12 @@ export class IssuesClient {
     pathAndQuery: string,
     init: RequestInit & { notFoundIsMissing?: boolean },
   ): Promise<Response> {
+    if (remote.provider === 'azure')
+      throw new HttpError(
+        409,
+        'forge_unsupported',
+        'Azure DevOps keeps work items instead of issues; Emberline cannot read them yet',
+      );
     const { notFoundIsMissing, ...fetchInit } = init;
     const res = await forgeFetch(this.fetch, `${remote.apiBaseUrl}${pathAndQuery}`, fetchInit);
     if (res.ok || res.status === 304) return res;

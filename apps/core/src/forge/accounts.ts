@@ -25,11 +25,17 @@ import {
   setEnvironmentUsername,
   updateAccount,
 } from './account-store.js';
+import { azureFetch, azureProjects, azureUser } from './azure.js';
 import { KeyedMutex } from '../keyed-mutex.js';
 import { authHeaders, type FetchLike, ForgeRedirectError, forgeFetch, readJson } from './issues.js';
 
 export const TOKEN_REFUSED = 'The forge refused this token.';
-const PROVIDER_LABELS: Record<ForgeProvider, string> = { github: 'GitHub', gitlab: 'GitLab', gitea: 'Gitea' };
+const PROVIDER_LABELS: Record<ForgeProvider, string> = {
+  github: 'GitHub',
+  gitlab: 'GitLab',
+  gitea: 'Gitea',
+  azure: 'Azure DevOps',
+};
 /** Longer than any forge allows; a longer "name" is not a user. */
 const USERNAME_MAX = 200;
 /** Owners (user and organizations) are read once per account for this long. */
@@ -244,23 +250,37 @@ export class ForgeAccountsService {
     const user = account.username ?? (await this.check(id)).username!;
     const path =
       account.provider === 'gitlab' ? '/groups?min_access_level=30&per_page=100' : '/user/orgs?per_page=100';
-    const res = await forgeFetch(this.fetch, `${account.apiUrl}${path}`, {
-      headers: authHeaders(account.provider, account.token),
-    });
+    const azure = account.provider === 'azure';
+    const res = azure
+      ? await azureProjects(this.fetch, account.serverUrl, account.token)
+      : await forgeFetch(this.fetch, `${account.apiUrl}${path}`, {
+          headers: authHeaders(account.provider, account.token),
+        });
     if (rateLimited(res)) throw rateLimitedError(serverHost(account.serverUrl));
     if (res.status === 401) throw new HttpError(400, 'token_refused', TOKEN_REFUSED);
+    if (azure && res.status === 404)
+      throw new HttpError(
+        409,
+        'forge_error',
+        'No projects at this address. Add the account again with the collection in its address, such as https://tfs.example.com/tfs/DefaultCollection.',
+      );
     let readable = res.ok;
     const rows = res.ok
-      ? await readJson<Record<string, unknown>[]>(res).catch(() => {
-          readable = false;
-          return [];
-        })
+      ? await readJson<Record<string, unknown>[] | { value?: Record<string, unknown>[] }>(res)
+          .then((data) => (Array.isArray(data) ? data : (data?.value ?? [])))
+          .catch(() => {
+            readable = false;
+            return [];
+          })
       : [];
     const orgs = (Array.isArray(rows) ? rows : []).flatMap((o): ForgeOwner[] => {
       const id = account.provider === 'gitlab' ? o.full_path : (o.login ?? o.name ?? o.username);
       return typeof id === 'string' && id ? [{ id, name: id, kind: 'organization' }] : [];
     });
-    const value: ForgeOwnersResponse = { owners: [{ id: user, name: user, kind: 'user' }, ...orgs] };
+    const value: ForgeOwnersResponse = {
+      // Azure DevOps keeps repositories in projects, never under a user.
+      owners: azure ? orgs : [{ id: user, name: user, kind: 'user' }, ...orgs],
+    };
     // Only a successful read is kept, and only if the token and account are still the ones it used.
     if (readable && (this.ownersGeneration.get(id) ?? 0) === generation) {
       if (this.ownersCache.size >= OWNERS_CACHE_MAX) {
@@ -273,7 +293,7 @@ export class ForgeAccountsService {
     return value;
   }
 
-  /** Creates an empty repository; returns its `owner/name` path (origin is built from the account server, never the forge's clone URL). */
+  /** Creates an empty repository; returns its `owner/name` path on the server (origin is built from the account server, never the forge's clone URL). */
   async createRepository(
     account: ForgeAccountRecord,
     input: { owner: string; name: string; private: boolean; description?: string },
@@ -282,7 +302,11 @@ export class ForgeAccountsService {
     const headers = { ...authHeaders(account.provider, account.token), 'Content-Type': 'application/json' };
     let url: string;
     let body: Record<string, unknown>;
-    if (account.provider === 'gitlab') {
+    if (account.provider === 'azure') {
+      // Who may read it is the project's setting.
+      url = `${account.apiUrl}/${encodeURIComponent(input.owner)}/_apis/git/repositories`;
+      body = { name: input.name };
+    } else if (account.provider === 'gitlab') {
       url = `${account.apiUrl}/projects`;
       body = {
         name: input.name,
@@ -313,9 +337,14 @@ export class ForgeAccountsService {
         auto_init: false,
       };
     }
-    const res = await forgeFetch(this.fetch, url, { method: 'POST', headers, body: JSON.stringify(body) });
+    const res =
+      account.provider === 'azure'
+        ? await azureFetch(this.fetch, url, account.token, { method: 'POST', body })
+        : await forgeFetch(this.fetch, url, { method: 'POST', headers, body: JSON.stringify(body) });
     if (rateLimited(res)) throw rateLimitedError(serverHost(account.serverUrl));
     const data = await readJson<Record<string, unknown>>(res).catch(() => ({}) as Record<string, unknown>);
+    if (res.ok && account.provider === 'azure')
+      return { fullPath: `${encodeURIComponent(input.owner)}/_git/${encodeURIComponent(input.name)}` };
     if (res.ok) {
       const fullPath = account.provider === 'gitlab' ? data.path_with_namespace : data.full_name;
       // Only a plain owner[/group…]/name path becomes part of origin; anything else falls back to what was asked for.
@@ -350,7 +379,7 @@ export class ForgeAccountsService {
   }
 
   /**
-   * GET <api>/user; 401/403 → "The forge refused this token." (400). Never quotes the forge's body:
+   * GET <api>/user (Azure DevOps: its connection data); 401/403 → "The forge refused this token." (400). Never quotes the forge's body:
    * anything that is not a user (an HTML login page, `null`, no name) says the server URL is wrong.
    */
   private async currentUser(
@@ -367,7 +396,11 @@ export class ForgeAccountsService {
       );
     let res: Response;
     try {
-      res = await forgeFetch(this.fetch, `${apiUrl}/user`, { headers: authHeaders(provider, token) });
+      res = await forgeFetch(
+        this.fetch,
+        `${apiUrl}${provider === 'azure' ? '/_apis/connectionData' : '/user'}`,
+        { headers: authHeaders(provider, token) },
+      );
     } catch (error) {
       if (error instanceof HttpError && error.code === 'forge_timeout') throw error;
       const message = error instanceof Error ? error.message : String(error);
@@ -399,6 +432,12 @@ export class ForgeAccountsService {
     } catch (error) {
       if (error instanceof HttpError) throw error;
       throw notAForge();
+    }
+    if (provider === 'azure') {
+      const user = azureUser(data);
+      if (user === 'anonymous') throw new HttpError(400, 'token_refused', TOKEN_REFUSED);
+      if (!user || user.length > USERNAME_MAX) throw notAForge();
+      return user;
     }
     const fields = data && typeof data === 'object' ? (data as { login?: unknown; username?: unknown }) : {};
     const name =
