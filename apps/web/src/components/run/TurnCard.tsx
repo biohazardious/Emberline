@@ -1,4 +1,4 @@
-import { PROJECT_SUMMARY_HEADING, type TimelineStep, type TimelineTurn } from '@emberline/protocol';
+import { type TimelineStep, type TimelineTurn, withoutProjectSummary } from '@emberline/protocol';
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { runPath } from '../../projectPaths';
@@ -62,19 +62,18 @@ function LiveSteps({ turn, now }: { turn: TimelineTurn; now: number }) {
   );
 }
 
-/** What the person wrote. What Emberline told the agent about the project is a press away. */
+/** What the person wrote. What Emberline told the agent about the project and its group is a press away. */
 function Prompt({ text }: { text: string }) {
   const [all, setAll] = useState(false);
-  const at = text.indexOf(`\n${PROJECT_SUMMARY_HEADING}`);
-  const own = at > 0 ? text.slice(0, at).trimEnd() : '';
-  if (!own) return <ExpandableText text={text} className="turn-prompt-text" />;
+  const own = withoutProjectSummary(text);
+  if (!own || own === text) return <ExpandableText text={text} className="turn-prompt-text" />;
   return (
     <>
       <ExpandableText text={own} className="turn-prompt-text" />
       <button type="button" className="link-btn" aria-expanded={all} onClick={() => setAll(!all)}>
         {all ? t('Hide what Emberline added') : t('Show what Emberline added')}
       </button>
-      {all && <p className="turn-prompt-text turn-prompt-added">{text.slice(at).trim()}</p>}
+      {all && <p className="turn-prompt-text turn-prompt-added">{text.slice(own.length).trim()}</p>}
     </>
   );
 }

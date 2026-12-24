@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import {
   type DiffFile,
+  GROUP_CONTEXT_HEADING,
+  GROUP_CONTEXT_INTRO,
   PROJECT_SUMMARY_HEADING,
   type Run,
   type RunQuestion,
@@ -188,6 +190,15 @@ describe('the run page: one action per status', () => {
     expect(text()).not.toContain('A shop.');
     await click(getButton('Show what Emberline added'));
     expect(text()).toContain('A shop.');
+  });
+
+  it('counts what it told about the group as added by Emberline, also without a project summary', async () => {
+    timeline.turns[0]!.prompt = `Fix the login\n\n${GROUP_CONTEXT_HEADING}\n\n${GROUP_CONTEXT_INTRO} Prices are in cents.`;
+    await open({ status: ready });
+    await waitFor(() => expect(text()).toContain('Fix the login'));
+    expect(text()).not.toContain('Related projects');
+    await click(getButton('Show what Emberline added'));
+    expect(text()).toContain('Prices are in cents.');
   });
 
   it('finished work with changes leads to them, and there to the merge', async () => {
