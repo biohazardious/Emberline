@@ -61,6 +61,7 @@ export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryRes
   const { data } = timeline;
   const failed = useMemo(() => failedSteps(data?.turns ?? []), [data]);
   const [failedOnly, setFailedOnly] = useState(false);
+  const [exactUsage, setExactUsage] = useState(false);
   // A step that ran again and is gone from the log takes the short list with it.
   const onlyFailed = failedOnly && failed.length > 0;
   const failures = failed.reduce((n, { steps }) => n + steps.length, 0);
@@ -172,7 +173,16 @@ export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryRes
               )}
             </>
           )}
-          {usage && <p className="muted">{usage}</p>}
+          {usage && (
+            <button
+              type="button"
+              className="run-usage muted"
+              title={usage.exact}
+              onClick={() => setExactUsage(!exactUsage)}
+            >
+              {exactUsage ? usage.exact : usage.short}
+            </button>
+          )}
           <RunFiles runId={run.id} refreshKey={run.stateChangedAt} />
           {closed && detail.data?.lastScreen && <LastScreen text={detail.data.lastScreen} />}
           {!timeline.isPending && (

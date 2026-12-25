@@ -84,7 +84,10 @@ describe('what is said about a local model', () => {
       'Runs on OpenCode, qwen3-coder:30b on your server, because OpenAI Codex, gpt-5 was not available.',
     );
     expect(switchedFrom({ ...local, routeIndex: 0 })).toBeNull();
-    expect(localUsage(local)).toBe('Read 15,000 tokens and wrote 800, 31.3 tokens per second.');
+    expect(localUsage(local)).toEqual({
+      short: '15.0K tokens read · 800 written · 31 per second',
+      exact: '15,000 tokens read · 800 written · 31.3 per second',
+    });
     expect(localUsage({ ...local, model: 'gpt-5' })).toBeNull();
   });
 

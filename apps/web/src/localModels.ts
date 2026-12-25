@@ -12,6 +12,7 @@ import {
   type Run,
 } from '@emberline/protocol';
 import { formatAgentDisplayName } from './agentLabel';
+import { formatTokensCompact } from './components/quota/QuotaUsageDetails';
 import { language, t } from './i18n';
 
 /** Whether a step runs on a server of the user's own, so there is no sign-in to choose. */
@@ -76,17 +77,24 @@ export function switchedFrom(run: Pick<Run, 'agent' | 'model' | 'routes' | 'rout
   });
 }
 
-/** What a local run used: tokens and speed, never a share of a subscription. */
-export function localUsage(run: Pick<Run, 'model' | 'telemetry'>): string | null {
+/** What a local run used: tokens and speed, never a share of a subscription. In short, and to the last token. */
+export function localUsage(run: Pick<Run, 'model' | 'telemetry'>): { short: string; exact: string } | null {
   const used = run.telemetry;
   if (!used || !isLocalModel(run.model) || used.totalTokens === 0) return null;
-  const n = (value: number) => value.toLocaleString(language);
-  const speed = used.tokensPerSecond
-    ? t(', {n} tokens per second', { n: n(Math.round(used.tokensPerSecond * 10) / 10) })
-    : '';
-  return t('Read {n} tokens and wrote {n2}{speed}.', {
-    n: n(used.inputTokens + used.cachedTokens),
-    n2: n(used.outputTokens),
-    speed,
-  });
+  const say = (tokens: (n: number) => string, digits: number) =>
+    [
+      t('{n} tokens read', { n: tokens(used.inputTokens + used.cachedTokens) }),
+      t('{n} written', { n: tokens(used.outputTokens) }),
+      ...(used.tokensPerSecond
+        ? [
+            t('{n} per second', {
+              n: used.tokensPerSecond.toLocaleString(language, { maximumFractionDigits: digits }),
+            }),
+          ]
+        : []),
+    ].join(' · ');
+  return {
+    short: say(formatTokensCompact, (used.tokensPerSecond ?? 0) < 10 ? 1 : 0),
+    exact: say((n) => n.toLocaleString(language), 1),
+  };
 }

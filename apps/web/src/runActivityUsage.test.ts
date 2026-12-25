@@ -16,10 +16,10 @@ vi.mock('./api', async (importOriginal) => ({
 
 const telemetry = {
   runId: 'r1',
-  inputTokens: 800,
+  inputTokens: 12_345,
   outputTokens: 100,
   cachedTokens: 0,
-  totalTokens: 900,
+  totalTokens: 12_445,
   toolCalls: 1,
   durationSec: 3,
   isEstimated: false,
@@ -45,7 +45,12 @@ it('says what a local run used, also when a live update brought the run without 
     error: null,
   } as unknown as UseQueryResult<RunTimeline>;
   const { container } = await renderDom(createElement(RunActivity, { run, timeline }));
-  await waitFor(() => expect(container.textContent).toContain('Read 800 tokens and wrote 100.'));
+  await waitFor(() => expect(container.textContent).toContain('12.3K tokens read · 100 written'));
+  // The exact numbers are a pointer or a tap away.
+  const usage = getButton('12.3K tokens read · 100 written');
+  expect(usage.title).toBe('12,345 tokens read · 100 written');
+  await click(usage);
+  expect(container.textContent).toContain('12,345 tokens read · 100 written');
 });
 
 it('lists only the steps that failed, and all of them again', async () => {

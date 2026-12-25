@@ -2964,8 +2964,9 @@ const tr: Catalog = {
   '{agent}, {localModelName} on your server': '{agent}, sunucunuzdaki {localModelName}',
   'Runs on {runsOn}, because {runsOn2} was not available.':
     '{runsOn2} kullanılamadığı için {runsOn} üzerinde çalışıyor.',
-  ', {n} tokens per second': ', saniyede {n} token',
-  'Read {n} tokens and wrote {n2}{speed}.': '{n} token okudu, {n2} token yazdı{speed}.',
+  '{n} tokens read': '{n} token okundu',
+  '{n} written': '{n} yazıldı',
+  '{n} per second': 'saniyede {n}',
   'Emberline encountered an unexpected error': "Emberline'da beklenmeyen bir hata oluştu",
   'Saved {path}': 'Kaydedildi: {path}',
   'Uploaded {count} file(s): {uploadedPaths}': '{count} dosya yüklendi: {uploadedPaths}',

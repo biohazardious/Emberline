@@ -58,6 +58,17 @@
   max-width: 76ch;
 }
 
+/* Reads as a line of text; pressing it shows the exact numbers. */
+.run-usage {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
 .run-activity {
   flex: 1;
   min-height: 0;
