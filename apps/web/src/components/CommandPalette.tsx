@@ -69,6 +69,8 @@ interface CommandItem {
   keywords?: string;
   /** The task a run works on. */
   ticketId?: string | null;
+  /** The run is over: its task says more. */
+  over?: boolean;
   run: () => void | Promise<void>;
 }
 
@@ -149,6 +151,7 @@ export function CommandPalette({
       label: inboxHeading(r, new Map()).title,
       meta: projectName.get(r.projectId),
       ticketId: r.ticketId,
+      over: r.status.kind === 'done',
       badge: statusName(r.status),
       keywords: t('run agent {branch}', { branch: r.branch ?? '' }),
       run: () => onOpenRun(r),
@@ -270,14 +273,15 @@ export function CommandPalette({
     const terms = fold(query.trim()).split(/\s+/).filter(Boolean);
     if (terms.length === 0) return items;
     const about = new Set<string>();
+    const tasks = new Set(found.hits.filter((hit) => hit.kind === 'task').map((hit) => hit.id));
     const local = items.filter((item) => {
       const haystack = fold(
         [item.label, item.group, item.meta ?? '', item.badge ?? '', item.keywords ?? ''].join(' '),
       );
       if (!terms.every((term) => haystack.includes(term))) return false;
-      // A task is one result: its run that waits, else its newest.
+      // A task is one result: its run while that goes on, else the task itself.
       if (!item.ticketId) return true;
-      if (about.has(item.ticketId)) return false;
+      if (about.has(item.ticketId) || (item.over && tasks.has(item.ticketId))) return false;
       about.add(item.ticketId);
       return true;
     });

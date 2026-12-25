@@ -892,7 +892,9 @@ await scenario('search: a task and what an agent said are found from any page', 
   await page.keyboard.press('Control+k');
   const box = page.getByRole('combobox', { name: /Search tasks/ });
   await box.fill(task.key);
-  await page.getByRole('option', { name: new RegExp(`Tasks.*${task.key}`) }).waitFor();
+  // Once: the task, or its run while that waits for a review.
+  const found = page.getByRole('option', { name: new RegExp(`${task.key}\\b`) });
+  await found.waitFor();
   await box.fill('committed on this branch'); // how the fake agent ends its turn
   const row = page.getByRole('option', { name: /Said in runs/ }).first();
   await row.waitFor();

@@ -257,14 +257,14 @@ describe('search over tasks, runs and answers', () => {
       },
     ],
   };
-  const open = async (reply: () => unknown = () => answer) => {
+  const open = async (reply: () => unknown = () => answer, runs: Run[] = []) => {
     vi.mocked(api).mockImplementation(apiRoutes({ 'GET /api/search?q=tax': reply }));
     return renderDom(
       createElement(CommandPalette, {
         open: true,
         onClose: noop,
         projects: [alpha],
-        runs: [],
+        runs,
         scheduler: undefined,
         onNewTask: noop,
         onNewProject: noop,
@@ -287,6 +287,23 @@ describe('search over tasks, runs and answers', () => {
     expect(box().getAttribute('aria-activedescendant')).toBe('cmd-answer-r9');
     await press('Enter');
     expect(at()).toBe('/runs/r9');
+  });
+
+  it('lists a task once: its run while that goes on, and the task itself after that', async () => {
+    const of = (kind: 'needs_you' | 'done') => [
+      testRun('r1', { ticketId: 't1', title: 'ALPHA-1 Cache the tax lookup', status: { kind } }),
+      testRun('r0', { ticketId: 't1', title: 'ALPHA-1 Cache the tax lookup', status: { kind: 'done' } }),
+    ];
+    const taskRows = () => rows().filter((row) => row.label === 'ALPHA-1 Cache the tax lookup');
+    await open(undefined, of('needs_you'));
+    await typeInto(box(), 'tax');
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    expect(taskRows().map((row) => row.group)).toEqual(['Needs you']);
+    await cleanup();
+
+    await open(undefined, of('done'));
+    await typeInto(box(), 'tax');
+    await waitFor(() => expect(taskRows().map((row) => row.group)).toEqual(['Tasks']));
   });
 
   it('says so when the search itself failed, instead of "Nothing matches"', async () => {
