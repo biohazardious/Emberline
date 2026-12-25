@@ -3,9 +3,11 @@ import { useState } from 'react';
 import { api, errorMessage } from '../../../api';
 import { useApi } from '../../../hooks/useApi';
 import { t } from '../../../i18n';
+import { keep } from '../../../keptDrafts';
 import { personaList, personaMeta } from '../../PersonaBadge';
 import { Select } from '../../ui/Select';
 import { Modal } from '../../ui/Modal';
+import { personaForm } from './PersonaEditor';
 
 /** Asks who takes over before a persona goes; it can be brought back from the page. */
 export function DeletePersona({
@@ -32,6 +34,8 @@ export function DeletePersona({
     setError(undefined);
     try {
       onSaved(await api<FactorySettings>(`/api/personas/${persona.id}`, 'DELETE', { replacement }));
+      keep(personaForm(persona.id), null);
+      keep(personaForm(`copy-${persona.id}`), null);
       onClose();
     } catch (e) {
       setError(errorMessage(e));

@@ -167,7 +167,8 @@ function AssistantSettings({
     'settings/assistant/limit',
     { dailyTokenLimit: String(view.dailyTokenLimit ?? 0) },
     ({ dailyTokenLimit }) => {
-      const next = Number(dailyTokenLimit);
+      // Emptied, and hidden since by turning the assistant off: no wish for no limit.
+      const next = Number(dailyTokenLimit || view.dailyTokenLimit);
       return save({ dailyTokenLimit: next === 0 ? null : Math.max(10_000, next) });
     },
   );

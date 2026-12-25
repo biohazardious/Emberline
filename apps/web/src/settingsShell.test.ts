@@ -309,6 +309,18 @@ describe('the settings page', () => {
     expect(patches).toEqual([]);
   });
 
+  it('keeps a new MCP server, but not its variables, which may hold a key', async () => {
+    const first = await editing('mcp_plugins');
+    await click(getButton('Add server', first.container));
+    await typeInto(first.container.querySelector<HTMLInputElement>('input[placeholder="Stripe"]')!, 'Shop');
+    await typeInto(first.container.querySelector('textarea')!, 'KEY=made-up');
+    await cleanup();
+    const { container } = await editing('mcp_plugins');
+    expect(container.querySelector<HTMLInputElement>('input[placeholder="Stripe"]')!.value).toBe('Shop');
+    expect(container.querySelector('textarea')!.value).toBe('');
+    await click(getButton('Cancel', container));
+  });
+
   it('keeps what was typed when saving fails, and says why beside Save', async () => {
     vi.mocked(api).mockImplementation(
       defaultRoutes(makeSettings(), () => {

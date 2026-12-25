@@ -30,6 +30,11 @@ export function keep(key: string, draft: unknown): void {
   for (const listener of listeners) listener();
 }
 
+/** For what was deleted: nothing typed for it can be saved any more. */
+export function forgetUnder(prefix: string): void {
+  for (const key of [...kept.keys()].filter((key) => key.startsWith(prefix))) keep(key, null);
+}
+
 const keysUnder = (prefix: string) => [...kept.keys()].filter((key) => key.startsWith(prefix)).join('\n');
 
 /** Whether something typed under this key is not saved. */

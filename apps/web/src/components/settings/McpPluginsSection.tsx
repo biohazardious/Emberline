@@ -36,12 +36,14 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
     mcpCommand: 'npx',
     mcpArgs: '-y @modelcontextprotocol/server-everything',
     mcpUrl: '',
-    mcpEnv: '',
   });
-  const { mcpId, mcpName, mcpDesc, mcpTransport, mcpCommand, mcpArgs, mcpUrl, mcpEnv } = mcp.values;
+  // Variables often hold a key, so they go with the page.
+  const [mcpEnv, setMcpEnv] = useState('');
+  const { mcpId, mcpName, mcpDesc, mcpTransport, mcpCommand, mcpArgs, mcpUrl } = mcp.values;
   const [showAddMcp, setShowAddMcp] = useState(mcp.dirty);
   const closeAddMcp = () => {
     mcp.forget();
+    setMcpEnv('');
     setShowAddMcp(false);
   };
 
@@ -193,7 +195,7 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
                 rows={2}
                 placeholder="KEY=value"
                 value={mcpEnv}
-                onChange={(e) => mcp.set({ mcpEnv: e.target.value })}
+                onChange={(e) => setMcpEnv(e.target.value)}
               />
             </label>
 

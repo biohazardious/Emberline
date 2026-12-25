@@ -1,6 +1,7 @@
 import type { CrossProjectWait, Project } from '@emberline/protocol';
 import { useEffect, useRef, useState } from 'react';
 import { api, errorMessage } from '../api';
+import { forgetUnder } from '../keptDrafts';
 import { projectDeleteChoices } from '../projectDelete';
 import './project-settings-ux.css';
 import { WaitsNotice, waitsOf } from './groups/WaitsNotice';
@@ -45,6 +46,7 @@ export function ProjectDeleteConfirm({
         `${(which === 'keep' ? keep : purge).url}${waits ? '&dropWaits=1' : ''}`,
         'DELETE',
       );
+      forgetUnder(`project/${project.id}/`);
       await onDeleted(res);
     } catch (e) {
       const list = waitsOf(e);

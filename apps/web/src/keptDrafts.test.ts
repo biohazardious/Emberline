@@ -2,7 +2,7 @@
 import { act, createElement } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, renderDom } from './domRender';
-import { isKept, keep, type KeptForm, useKeptForm, useUnsaved } from './keptDrafts';
+import { forgetUnder, isKept, keep, type KeptForm, useKeptForm, useUnsaved } from './keptDrafts';
 
 const KEY = 'settings/servers/new';
 const saved = { name: 'Home', port: '22' };
@@ -48,6 +48,18 @@ describe('a form that keeps what was typed', () => {
     await view.rerender(createElement(Form, { value: { ...saved, name: 'Office' } }));
     expect(form.dirty).toBe(false);
     expect(isKept(KEY)).toBe(false);
+  });
+
+  it('forgets everything typed for something that is deleted, and nothing else', async () => {
+    await show();
+    await act(async () => {
+      form.set({ name: 'Office' });
+      keep('project/p1/agents/notes', 'text');
+      keep('project/p1/repository/branch', { branch: 'x' });
+      forgetUnder('project/p1/');
+    });
+    expect(isKept('project/p1/agents/notes') || isKept('project/p1/repository/branch')).toBe(false);
+    expect(form.values.name).toBe('Office');
   });
 
   it('keeps what was typed while the save was on its way', async () => {

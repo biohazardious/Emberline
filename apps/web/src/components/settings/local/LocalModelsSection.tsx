@@ -13,7 +13,7 @@ import { contextText, contextTooSmall, modelSummary } from '../../../localModels
 import { timeAgo } from '../../../time';
 import { SectionState } from '../../SectionState';
 import { MoreMenu } from '../../ui/MoreMenu';
-import { isKept } from '../../../keptDrafts';
+import { isKept, keep } from '../../../keptDrafts';
 import { endpointForm, EndpointForm } from './EndpointForm';
 import './local-models.css';
 import { t, tServer, tx } from '../../../i18n';
@@ -163,6 +163,7 @@ function Server({
       return;
     try {
       await api(`/api/model-endpoints/${server.id}`, 'DELETE');
+      keep(endpointForm(server.id), null);
       await onChanged();
     } catch (e) {
       onError(errorMessage(e));
