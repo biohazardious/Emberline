@@ -35,6 +35,8 @@ export const RunStatusReason = z.enum([
   'retry',
   'dependency',
   'first_message',
+  /** A person asked to be reminded of its question later. */
+  'reminder',
   'other_agent',
   // done
   'merged',

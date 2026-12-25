@@ -10,6 +10,7 @@ import { runPath } from '../../projectPaths';
 import { statusDetail } from '../../runStatus';
 import { HoldRecovery, useRunRecovery } from '../HoldRecovery';
 import { AnswerBox } from './AnswerBox';
+import { RemindLater } from './RemindLater';
 import { RunFailureBanner } from './RunFailureBanner';
 import { useRunMerge } from './useRunMerge';
 import './ask.css';
@@ -46,6 +47,7 @@ export function AskPanel({
         )}
         {merge.notice}
         {answerable && <AnswerBox run={run} hasOwnText={held} prepared={prepared} planShown={onRunPage} />}
+        <RemindLater run={run} />
       </>
     );
   }
@@ -64,7 +66,7 @@ export function AskPanel({
   };
 
   const failed = run.status.reason === 'failed';
-  const paused = run.status.reason === 'token_limit';
+  const paused = run.attention?.reason === 'token_limit';
   const detail = statusDetail(run.status);
   return (
     <div className="ask">
@@ -111,6 +113,7 @@ export function AskPanel({
           </button>
         )}
       </p>
+      {!failed && <RemindLater run={run} />}
       {error && (
         <p className="form-error" role="alert">
           {error}

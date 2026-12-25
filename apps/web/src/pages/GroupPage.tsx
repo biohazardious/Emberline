@@ -20,7 +20,7 @@ import { ProjectTile } from '../components/ProjectTile';
 import { StatusMark } from '../components/RunStatus';
 import { EmptyState } from '../components/ui/EmptyState';
 import { PageHeader } from '../components/ui/PageHeader';
-import { homeGroups } from '../homeGroups';
+import { asksYou, homeGroups } from '../homeGroups';
 import { useTicketNames } from '../hooks/ticketNames';
 import { useGroupPlans, useGroupTickets } from '../hooks/useProjectGroups';
 import { useNewTask } from '../newTask';
@@ -92,7 +92,7 @@ export function GroupPage({
   const shown = useMemo(() => open.flatMap((g) => g.runs), [open]);
   const names = useTicketNames(shown);
   const asking = open.find((g) => g.kind === 'needs_you')?.runs ?? [];
-  const openAsk = asking.find((r) => r.id === expanded) ?? asking[0];
+  const openAsk = shown.find((r) => r.id === expanded && asksYou(r)) ?? asking[0];
   const tickets = useGroupTickets(group.id) ?? [];
   const waits = crossProjectWaits(tickets);
   const edited = members.find((m) => m.project.id === editingProject);

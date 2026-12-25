@@ -342,6 +342,8 @@ interface RunServiceEvents {
   /** `stateChanged` is true when this update moved the run to a new state. */
   run: [run: Run, stateChanged: boolean];
   removed: [id: string];
+  /** A question a person let rest until `at` stands there again. */
+  reminder: [run: Run, at: string];
   /** A hook put the run into `rate_limited`; `info` is what the hook revealed about the limit. */
   rateLimited: [run: Run, info: RateLimitInfo | undefined];
   /** {@link RunService.note} added an informational event to the run's timeline. */
@@ -1055,7 +1057,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const list = this.withAttention(rows.map((row) => toRun(row)));
     return {
       working: list.filter((run) => run.status.kind === 'working').length,
-      asking: list.filter((run) => run.state === 'waiting_input' && run.status.kind === 'needs_you').length,
+      asking: list.filter((run) => run.state === 'waiting_input' && run.attention).length,
     };
   }
 

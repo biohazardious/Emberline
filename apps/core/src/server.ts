@@ -36,6 +36,7 @@ import { NotificationService } from './notifications/service.js';
 import { registerOpsRoutes } from './ops.js';
 import { opsBridgeOf, type PtydBridge, type RunnerStartProblem } from './ptyd-bridge.js';
 import { NextMessages } from './runs/next-message.js';
+import { Reminders } from './runs/reminders.js';
 import { KeepMainPushed } from './repository/keep-pushed.js';
 import { RepositoryService } from './repository/service.js';
 import { registerBackupRoutes } from './routes/backups.js';
@@ -335,6 +336,7 @@ export async function buildServer(
     finished: (run) => deps.tickets.turnFinished(run),
     log: (message, err) => app.log.warn({ err }, message),
   });
+  const reminders = new Reminders(deps.db, deps.runs, (message, err) => app.log.warn({ err }, message));
   const timelines = new TimelineService(deps.db, deps.config.transcriptsDir);
   const branches = new RunBranches(deps.db, deps.runs, deps.tickets, timelines);
   const questions = new QuestionService(deps.db, deps.runs, recovery, {
@@ -350,6 +352,7 @@ export async function buildServer(
   void ticketUsage.start();
   tokenLimit.start();
   nextMessages.start();
+  reminders.start();
   review.start();
   updates.start();
   backups.start();
@@ -410,6 +413,7 @@ export async function buildServer(
     notifications.stop();
     tokenLimit.stop();
     nextMessages.stop();
+    reminders.stop();
     ticketUsage.stop();
     review.stop();
     updates.stop();
@@ -474,6 +478,7 @@ export async function buildServer(
     tokenLimit,
     branches,
     nextMessages,
+    reminders,
   );
   // The runner's git with a forge account (`/api/internal/git/<capability>/…`): core adds the credential.
   deps.runs.gitGateway.register(app);

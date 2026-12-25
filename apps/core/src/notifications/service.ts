@@ -139,6 +139,11 @@ export interface Page {
   quota?: { window: string; lane: string };
 }
 
+const REMINDED = ':reminded:';
+/** Whether the run still asks what the page says, and the person did not let it rest. */
+const stillAsks = (run: Run | undefined, page: Page): boolean =>
+  run?.status.kind === 'needs_you' && run.attention?.occurrence === page.occurrence.split(REMINDED)[0];
+
 const wanted = (cfg: NotificationSettings, page: Page) => page.on === undefined || cfg[page.on];
 
 function httpUrl(text: string): URL | null {
@@ -191,6 +196,13 @@ export class NotificationService {
           this.onRun(runs.attentionOf(emitted));
         } catch (error) {
           this.log('notification: handling a run event failed', error);
+        }
+      });
+      runs.on('reminder', (run, at) => {
+        try {
+          this.onNeedsYou(this.getSettings(), run, at);
+        } catch (error) {
+          this.log('notification: reminding of a question failed', error);
         }
       });
       // A paused factory waits for a person like an agent does: same switch as waiting_input.
@@ -350,7 +362,7 @@ export class NotificationService {
    * the statuses: `onWaitingInput` is Needs you (failures too), `onRunFinished` is Ready to review.
    */
   private onRun(run: Run): void {
-    const { status, attention } = run;
+    const { status } = run;
     if (status.kind !== 'needs_you' && status.kind !== 'ready') return;
     const cfg = this.getSettings();
     if (!this.anyone(cfg)) return;
@@ -376,13 +388,22 @@ export class NotificationService {
       });
       return;
     }
-    if (!attention || !cfg.onWaitingInput) return;
+    this.onNeedsYou(cfg, run);
+  }
+
+  /** `remindedAt`: the person let this question rest until then, so it is told once more. */
+  private onNeedsYou(cfg: NotificationSettings, run: Run, remindedAt?: string): void {
+    const { status, attention } = run;
+    if (!attention || !cfg.onWaitingInput || !this.anyone(cfg)) return;
+    const label = run.title ?? run.branch ?? run.id.slice(0, 8);
+    const title = `${RUN_STATUS_LABELS.needs_you}: ${label}`;
     const failed = attention.reason === 'failed';
     const timedOut = failed && run.lastEvent === 'waiting_input_timeout';
     this.send(cfg, {
-      occurrence: attention.occurrence,
+      occurrence: remindedAt ? `${attention.occurrence}${REMINDED}${remindedAt}` : attention.occurrence,
       runId: run.id,
-      since: attention.since,
+      // A reminder that came due while Emberline was down is still told.
+      ...(remindedAt ? {} : { since: attention.since }),
       attention: true,
       on: 'onWaitingInput',
       message: {
@@ -493,7 +514,7 @@ export class NotificationService {
     } catch {
       return false; // the run is gone
     }
-    if (page.attention) return run?.attention?.occurrence === page.occurrence;
+    if (page.attention) return stillAsks(run, page);
     if (page.on === 'onRunFinished') return run?.status.kind === 'ready' && !run.status.seen;
     return true;
   }
@@ -562,13 +583,11 @@ export class NotificationService {
       return;
     }
     if (page.attention && page.runId !== undefined) {
-      let now: string | undefined;
       try {
-        now = this.runs?.getRun(page.runId).attention?.occurrence;
+        if (!stillAsks(this.runs?.getRun(page.runId), page)) return;
       } catch {
         return; // the run is gone
       }
-      if (now !== page.occurrence) return;
     }
     if (page.runId !== undefined && this.presence?.isWatched(page.runId)) {
       this.setOutcome(page.occurrence, 'suppressed');

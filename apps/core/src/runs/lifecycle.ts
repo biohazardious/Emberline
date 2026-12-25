@@ -247,6 +247,12 @@ export interface OpenRunFacts {
   pipelineBusy: boolean;
 }
 
+/** From when a person had time to answer: a question they let rest starts anew when it comes back. */
+function answerableSince({ stateChangedAt, reminder }: RunRow): number {
+  const asked = stateChangedAt.getTime();
+  return reminder && Date.parse(reminder.setAt) >= asked ? Math.max(asked, Date.parse(reminder.at)) : asked;
+}
+
 export function openRunStep(
   row: RunRow,
   session: SessionInfo | undefined,
@@ -259,7 +265,7 @@ export function openRunStep(
   if (session?.status !== 'running') return { kind: 'session_ended' };
   if (row.state === 'working' || row.state === 'starting') return { kind: 'watch' };
   const waitingOn =
-    row.state === 'waiting_input' && nowMs - row.stateChangedAt.getTime() > WAITING_INPUT_TIMEOUT_MS
+    row.state === 'waiting_input' && nowMs - answerableSince(row) > WAITING_INPUT_TIMEOUT_MS
       ? facts.waitingReason()
       : undefined;
   if (waitingOn && facts.unattended()) return { kind: 'waiting_timeout', reason: waitingOn };

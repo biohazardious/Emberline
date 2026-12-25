@@ -1,4 +1,4 @@
-import { askLabel } from '../../homeGroups';
+import { askLabel, asksYou } from '../../homeGroups';
 import { AskPanel } from '../run/AskPanel';
 import { HomeRow } from './HomeRow';
 
@@ -14,7 +14,7 @@ export function AskRow({
       {...row}
       run={run}
       action={
-        run.status.kind !== 'needs_you' ? undefined : open ? null : (
+        !asksYou(run) ? undefined : open ? null : (
           <button type="button" className="btn btn-sm" aria-expanded={false} onClick={onExpand}>
             {askLabel(run)}
           </button>

@@ -88,7 +88,7 @@ async function harness(
     getRun: (id: string) => {
       const r = current.get(id);
       if (!r) throw new Error('no run');
-      return r;
+      return runs.attentionOf(r as never);
     },
   });
   const logged: string[] = [];
@@ -180,6 +180,24 @@ describe('NotificationService run events', () => {
         body: expect.stringContaining('dakikadır etkinlik göstermedi') as string,
       },
     ]);
+  });
+
+  it('tells once more of a question that was let rest, and not while it rests', async () => {
+    const h = await harness();
+    const asked = run('waiting_input', 'Notification', att('question', 5, 'Which one?'));
+    h.runs.emit('run', asked, true);
+    await h.flush();
+    expect(h.sent).toHaveLength(1);
+    const at = '2026-10-18T10:15:00.000Z';
+    h.facts({ reminder: { at, occurrence: 'r1:question:5', setAt: at, told: false } });
+    h.runs.emit('run', { ...asked }, false);
+    await h.flush();
+    expect(h.sent).toHaveLength(1);
+    h.facts({ reminder: null });
+    for (let i = 0; i < 2; i++) h.runs.emit('reminder', h.runs.attentionOf(asked as never), at);
+    await h.flush();
+    expect(h.sent).toHaveLength(2);
+    expect(h.sent[1]!.body).toContain('Which one?');
   });
 
   it('does not announce a handed-off run as completed', async () => {

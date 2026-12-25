@@ -38,6 +38,9 @@ const tr: Catalog = {
     'Çalışan bir şey yok ve yeni bir şey başlamıyor. Sunucuyu şimdi güncelleyebilir ya da yeniden başlatabilirsiniz.',
   'Nothing works and nothing new starts. Some agents still wait for your answer; a restart ends their sessions.':
     'Çalışan bir şey yok ve yeni bir şey başlamıyor. Bazı ajanlar hâlâ yanıtınızı bekliyor; yeniden başlatma onların oturumunu kapatır.',
+  'Pick a time in the next 31 days.': 'Önümüzdeki 31 gün içinde bir zaman seçin.',
+  'This run asks for nothing any more.': 'Bu çalıştırma artık bir şey sormuyor.',
+  'A failed run has no question.': 'Başarısız bir çalıştırmanın sorusu yoktur.',
   'All of its tasks are done.': 'Bütün görevleri bitti.',
   'setup already completed': 'kurulum zaten tamamlanmış',
   "the admin password cannot be set from one of Emberline's own containers":

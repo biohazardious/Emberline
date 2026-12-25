@@ -12,6 +12,7 @@ import {
   HandoffBody,
   HookEnvelope,
   NextMessageBody,
+  RunReminderBody,
   NextMessageRef,
   type PruneWorktreeResponse,
   RecoverRequest,
@@ -34,6 +35,7 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { badRequest } from '../errors.js';
 import type { NextMessages } from '../runs/next-message.js';
+import type { Reminders } from '../runs/reminders.js';
 import type { QuestionService } from '../runs/question-service.js';
 import { sendWithFiles } from '../runs/prompt-files.js';
 import type { RecoveryService } from '../runs/recovery-service.js';
@@ -63,6 +65,7 @@ export function registerRunRoutes(
   tokenLimit: TokenLimitService,
   branches: RunBranches,
   nextMessages: NextMessages,
+  reminders: Reminders,
 ): void {
   app.get('/api/runs', async (): Promise<Run[]> => runs.list());
 
@@ -174,6 +177,15 @@ export function registerRunRoutes(
         return runs.prompt(id, message);
       });
     },
+  );
+
+  /** Lets what the run asks rest until a time; `DELETE` brings it back now. */
+  app.put<{ Params: { id: string } }>('/api/runs/:id/reminder', async (request): Promise<Run> =>
+    reminders.set(request.params.id, RunReminderBody.parse(request.body ?? {}).at),
+  );
+
+  app.delete<{ Params: { id: string } }>('/api/runs/:id/reminder', async (request): Promise<Run> =>
+    reminders.remove(request.params.id),
   );
 
   /** Keeps a message for the agent's next turn, or changes the one that waits. */

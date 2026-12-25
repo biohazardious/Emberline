@@ -5,7 +5,7 @@ import { Link } from 'wouter';
 import { answerOffered } from '../../answer';
 import { api, errorMessage } from '../../api';
 import { recoveryApplies } from '../../holdRecovery';
-import { canResumeNow } from '../../homeGroups';
+import { asksYou, canResumeNow } from '../../homeGroups';
 import { liveKeys, useRuns } from '../../hooks/liveData';
 import { runPath } from '../../projectPaths';
 import { statusLine } from '../../runStatus';
@@ -71,8 +71,9 @@ export function RunDock({
   const recovery = useRunRecovery(run);
   const { runs } = useRuns();
   const { kind, reason } = run.status;
-  const needsYou = kind === 'needs_you';
-  const waits = kind === 'waiting' && reason !== 'first_message' && reason !== 'other_agent';
+  // Also while its question rests: it can be answered at any time.
+  const needsYou = asksYou(run);
+  const waits = !needsYou && kind === 'waiting' && reason !== 'first_message' && reason !== 'other_agent';
   // One box at a time: an answer is written in the question's own.
   const asks = needsYou && (answerOffered(run, recovery.data) || recoveryApplies(run));
   const next =

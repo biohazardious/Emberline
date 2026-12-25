@@ -57,16 +57,22 @@ export function byDay(runs: readonly Run[], now: number): { day: string; runs: R
     .sort((a, b) => newest(b.runs) - newest(a.runs));
 }
 
+/** The run asks something, also while the person lets the question rest. */
+export const asksYou = ({ status }: Run): boolean =>
+  status.kind === 'needs_you' || status.reason === 'reminder';
+
 /** The one count: runs that only a person can move on, in every project. */
 export const needsYouRuns = (runs: readonly Run[]): Run[] =>
   runs.filter((r) => r.status.kind === 'needs_you').sort((a, b) => time(a) - time(b));
 
 /** The runs an agent is working on now, also while it waits for your answer: the Running page and its count. */
 export const liveRuns = (runs: readonly Run[]): Run[] =>
-  runs.filter((r) => !r.endedAt && (r.status.kind === 'working' || r.status.kind === 'needs_you'));
+  runs.filter((r) => !r.endedAt && (r.status.kind === 'working' || asksYou(r)));
 
 /** The label of a row's button for a run that needs you. A check of the app that found no problem leaves nothing to fix. */
-export function askLabel({ status }: Run): string {
+export function askLabel({ status, attention }: Run): string {
+  if (status.reason === 'reminder')
+    return attention?.reason === 'question' || attention?.reason === 'permission' ? t('Answer') : t('Decide');
   if (runStatusAction(status) === 'answer') return t('Answer');
   if (status.reason === 'token_limit') return t('Decide');
   if (status.reason === 'held' && status.detail === HOLD_LABELS.group_plan_ready) return t('Decide');

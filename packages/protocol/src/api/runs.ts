@@ -227,6 +227,10 @@ export const NextMessageBody = z.object({
 });
 export type NextMessageBody = z.infer<typeof NextMessageBody>;
 
+/** When a run's question should come back. */
+export const RunReminderBody = z.object({ at: z.iso.datetime() });
+export type RunReminderBody = z.infer<typeof RunReminderBody>;
+
 /** The waiting message to send now or to remove. */
 export const NextMessageRef = z.object({ id: z.string() });
 

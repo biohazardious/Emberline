@@ -33,6 +33,16 @@ import type { StoredFile } from '../assistant/files.js';
 import { openSecret, sealSecret } from '../secrets/box.js';
 
 /** Free-form key/value settings (JSON values). */
+/** Times are ISO texts. */
+export interface StoredReminder {
+  at: string;
+  /** The question it is about: `attention.occurrence`. */
+  occurrence: string;
+  setAt: string;
+  /** It was due, and the person was told again. */
+  told: boolean;
+}
+
 export const settings = sqliteTable('settings', {
   key: text('key').primaryKey(),
   value: text('value', { mode: 'json' }).$type<unknown>().notNull(),
@@ -361,6 +371,8 @@ export const runs = sqliteTable(
     reviewedAt: integer('reviewed_at', { mode: 'timestamp_ms' }),
     /** What a person wrote for the agent's next turn, until it is delivered (runs/next-message.ts). */
     nextMessage: text('next_message', { mode: 'json' }).$type<NextMessage>(),
+    /** Until when a person let its question rest (runs/reminders.ts). */
+    reminder: text('reminder', { mode: 'json' }).$type<StoredReminder>(),
   },
   (t) => [
     // A project's runs by age (usage by day); its prefix serves every project_id lookup.

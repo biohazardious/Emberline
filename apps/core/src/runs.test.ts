@@ -33,6 +33,7 @@ import { mergeDiscovery, providerListRead, recordReadFailure } from './models/ca
 import { launchModel } from './runs/route.js';
 import { rmTemp } from './test-rm.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp, wsProtocols } from './test-utils.js';
+import { Reminders } from './runs/reminders.js';
 
 let t: TestApp;
 let ptydServer: PtydServer;
@@ -77,7 +78,7 @@ afterEach(async () => {
   await t.close();
 });
 
-const api = (method: 'GET' | 'POST' | 'DELETE', url: string, payload?: object) =>
+const api = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: object) =>
   t.app.inject({ method, url, payload, headers: authHeaders(cookie) });
 
 const hook = (runId: string, event: string, token: string | undefined, payload: object = {}) =>
@@ -1372,6 +1373,56 @@ describe('runs', () => {
       expect(after).toMatchObject({ state: 'failed', lastEvent: 'waiting_input_timeout' });
       expect(after.endedAt).not.toBeNull();
       expect(after.events.map((e) => e.type)).toContain('waiting_input_timeout');
+    });
+
+    it('lets a question rest until its time, stops nobody meanwhile, and tells once', async () => {
+      const run = await waitingOnPermission(true);
+      const reminder = (at: number) =>
+        api('PUT', `/api/runs/${run.id}/reminder`, { at: new Date(at).toISOString() });
+      expect((await reminder(Date.now() - 1_000)).statusCode).toBe(400);
+      const at = Date.now() + 60 * 60_000;
+      expect((await reminder(at)).json().status).toMatchObject({
+        kind: 'waiting',
+        reason: 'reminder',
+        until: new Date(at).toISOString(),
+      });
+      age(run.id, 45 * 60_000);
+      await t.runs.reconcile();
+      expect(t.runs.getRun(run.id).state).toBe('waiting_input');
+
+      const told = vi.fn();
+      t.runs.on('reminder', told);
+      const reminders = new Reminders(t.db, t.runs);
+      reminders.look();
+      expect(told).not.toHaveBeenCalled();
+      vi.useFakeTimers({ toFake: ['Date'], now: at + 1_000 });
+      try {
+        reminders.look();
+        reminders.look();
+        expect(told).toHaveBeenCalledTimes(1);
+        expect(t.runs.getRun(run.id).status).toMatchObject({ kind: 'needs_you' });
+        // There is time to answer from here on, as for a new question.
+        await t.runs.reconcile();
+        expect(t.runs.getRun(run.id).state).toBe('waiting_input');
+      } finally {
+        vi.useRealTimers();
+      }
+
+      await reminder(Date.now() + 60_000);
+      const back = await api('DELETE', `/api/runs/${run.id}/reminder`);
+      expect(back.json().status.kind).toBe('needs_you');
+    });
+
+    it('a reminder is over once its question is answered', async () => {
+      const run = await waitingOnPermission(false);
+      const token = await tokenFor(run.id);
+      const at = new Date(Date.now() + 60_000).toISOString();
+      await api('PUT', `/api/runs/${run.id}/reminder`, { at });
+      await hook(run.id, 'PreToolUse', token, { tool_name: 'Bash' });
+      expect(t.runs.getRun(run.id).status.kind).toBe('working');
+      expect((await api('PUT', `/api/runs/${run.id}/reminder`, { at })).statusCode).toBe(409);
+      await hook(run.id, 'Notification', token, { notification_type: 'permission_prompt', message: 'more' });
+      expect(t.runs.getRun(run.id).status.kind).toBe('needs_you');
     });
 
     it('leaves an attended run waiting', async () => {

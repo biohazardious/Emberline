@@ -13,7 +13,7 @@ import { UsageCard } from '../components/home/UsageCard';
 import { WatchPane } from '../components/home/WatchPane';
 import { EmptyState } from '../components/ui/EmptyState';
 import { PageHeader } from '../components/ui/PageHeader';
-import { byDay, DONE_SHOWN, type HomeGroup, homeGroups, liveRuns } from '../homeGroups';
+import { asksYou, byDay, DONE_SHOWN, type HomeGroup, homeGroups, liveRuns } from '../homeGroups';
 import { useTicketNames } from '../hooks/ticketNames';
 import { NARROW, useMediaQuery } from '../hooks/mediaQuery';
 import { useQueryParam } from '../hooks/navigation';
@@ -85,7 +85,7 @@ export function HomePage({
         .filter((g) => g.runs.length > 0)
     : allGroups;
   const asking = groups.find((g) => g.kind === 'needs_you')?.runs ?? [];
-  const openAsk = asking.find((r) => r.id === expanded) ?? asking[0];
+  const openAsk = groups.flatMap((g) => g.runs).find((r) => r.id === expanded && asksYou(r)) ?? asking[0];
   const menu = useHomeMenu(scoped, shownProjects, project?.name ?? group?.name);
 
   const names = useTicketNames(scoped);

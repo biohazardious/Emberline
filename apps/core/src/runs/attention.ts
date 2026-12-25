@@ -365,18 +365,22 @@ export function attachAttention(
   const blocking = candidates.length > 0 ? openBlockingCounts(db, candidates) : new Map<string, number>();
 
   // The rest of what `status` needs: people's marks on finished runs, open usage windows, due checks.
-  const marks = new Map<string, Pick<typeof runs.$inferSelect, 'seenAt' | 'resolvedAt' | 'resolution'>>();
-  const ended = list.filter((r) => r.state === 'done' || r.state === 'failed').map((r) => r.id);
-  for (let i = 0; i < ended.length; i += CHUNK) {
+  const marks = new Map<
+    string,
+    Pick<typeof runs.$inferSelect, 'seenAt' | 'resolvedAt' | 'resolution' | 'reminder'>
+  >();
+  const marked = list.filter((r) => FACT_STATES.has(r.state) || r.state === 'failed').map((r) => r.id);
+  for (let i = 0; i < marked.length; i += CHUNK) {
     for (const row of db
       .select({
         id: runs.id,
         seenAt: runs.seenAt,
         resolvedAt: runs.resolvedAt,
         resolution: runs.resolution,
+        reminder: runs.reminder,
       })
       .from(runs)
-      .where(inArray(runs.id, ended.slice(i, i + CHUNK)))
+      .where(inArray(runs.id, marked.slice(i, i + CHUNK)))
       .all())
       marks.set(row.id, row);
   }
@@ -448,6 +452,7 @@ export function attachAttention(
         window: windowOf(run),
         serverBusy: serverBusy(run),
         finishing,
+        reminder: mark?.reminder && Date.parse(mark.reminder.at) > now ? mark.reminder : null,
         seenAt: mark?.seenAt ?? null,
         resolvedAt: mark?.resolvedAt ?? null,
         resolution: mark?.resolution ?? null,

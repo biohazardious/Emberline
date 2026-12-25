@@ -97,6 +97,10 @@ export function statusLine(status: RunStatus, now = Date.now()): string {
       return status.detail
         ? t('Starts after {detail}', { detail: status.detail })
         : t('Starts after another task');
+    case 'reminder':
+      return status.until
+        ? t('Reminds you at {clockTime}', { clockTime: clockTime(status.until, now) })
+        : t('Reminds you later');
     case 'first_message':
       return t('Waits for your first message');
     case 'other_agent':

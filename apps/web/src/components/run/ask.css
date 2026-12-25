@@ -30,6 +30,14 @@
   margin: 0;
 }
 
+.ask-later {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 .btn.ask-option {
   height: auto;
   min-height: 34px;

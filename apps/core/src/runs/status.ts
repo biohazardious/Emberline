@@ -1,5 +1,5 @@
 import { isLocalModel, type Run, type RunStatus } from '@emberline/protocol';
-import type { RunResolution } from '../db/schema.js';
+import type { RunResolution, StoredReminder } from '../db/schema.js';
 
 /** What the run's status needs beyond the run itself; loaded in batches by attachAttention. */
 export interface StatusFacts {
@@ -21,6 +21,8 @@ export interface StatusFacts {
   serverBusy: string | null;
   /** A person let the agents finish: nothing new starts. */
   finishing: boolean;
+  /** A person let its question rest; null once that time has come. */
+  reminder: StoredReminder | null;
   seenAt: Date | null;
   resolvedAt: Date | null;
   resolution: RunResolution | null;
@@ -35,6 +37,7 @@ export const NO_STATUS_FACTS: StatusFacts = {
   window: null,
   serverBusy: null,
   finishing: false,
+  reminder: null,
   seenAt: null,
   resolvedAt: null,
   resolution: null,
@@ -114,6 +117,8 @@ export function computeStatus(run: StatusRun, facts: StatusFacts = NO_STATUS_FAC
     return make('done', facts.resolution, { since: facts.resolvedAt!.toISOString() });
 
   const attention = run.attention;
+  if (attention && facts.reminder?.occurrence === attention.occurrence)
+    return make('waiting', 'reminder', { detail: attention.detail, until: facts.reminder.at });
   if (attention && attention.reason !== 'rate_limited')
     return make('needs_you', attention.reason, {
       detail: attention.reason === 'failed' ? facts.failure : attention.detail,

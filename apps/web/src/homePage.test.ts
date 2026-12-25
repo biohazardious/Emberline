@@ -108,6 +108,31 @@ const page = (runs: Run[] | undefined, patch: Partial<Parameters<typeof HomePage
 const textOf = () => document.body.textContent ?? '';
 
 describe('Home: what needs you', () => {
+  it('lets a question rest, and answers one that rests', async () => {
+    const put = vi.fn(() => ({}));
+    const routes = vi.mocked(api).getMockImplementation()!;
+    vi.mocked(api).mockImplementation((path, method, body) =>
+      method === 'PUT' && path === '/api/runs/a/reminder'
+        ? (Promise.resolve(put(...([body] as unknown as []))) as never)
+        : routes(path, method, body),
+    );
+    const { rerender } = await renderDom(page([asks('a')]));
+    await waitFor(() => expect(textOf()).toContain('Which database?'));
+    await click(getButton('Remind me later'));
+    const before = Date.now();
+    await click(getButton('In 15 minutes'));
+    const [body] = put.mock.calls[0] as unknown as [{ at: string }];
+    expect(Date.parse(body.at) - before).toBeGreaterThanOrEqual(15 * 60_000 - 1);
+
+    const until = new Date(Date.now() + 15 * 60_000).toISOString();
+    await rerender(page([asks('a', { status: { kind: 'waiting', reason: 'reminder', until } })]));
+    expect(textOf()).toContain('Reminds you at');
+    expect(textOf()).not.toContain('Which database?');
+    await click(getButton('Answer'));
+    await waitFor(() => expect(textOf()).toContain('Which database?'));
+    expect(getButton('Do not wait')).toBeTruthy();
+  });
+
   it('J and K go through the runs, and a number goes to an answer without sending it', async () => {
     await renderDom(page([asks('a'), testRun('b')]));
     await waitFor(() => expect(textOf()).toContain('Which database?'));
