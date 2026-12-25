@@ -222,7 +222,7 @@ import { DemoTokens } from '../demo-token.js';
 import { agentDemoUrl } from '../factory/demo-target.js';
 import { AGENT_PREVIEW_COOLDOWN_MS, AGENT_PREVIEW_WAIT_MS, agentPreview } from './agent-preview.js';
 import { resolveBrowserUrl, runnerPreviewUrl } from './browser-url.js';
-import { askUserQuestionOf, openPicker } from './question.js';
+import { askUserQuestionOf, openPicker, openPlan } from './question.js';
 import { PreviewFramingCache } from './preview-framing.js';
 import type { PtydBridge } from '../ptyd-bridge.js';
 import { homeOf, signInFor } from '../sign-ins.js';
@@ -709,6 +709,9 @@ function summarizePayload(
     const ask = askUserQuestionOf(payload.tool_input);
     if (ask) summary.ask_user_question = maskDeep(ask, mask);
   }
+  const plan = (payload.tool_input as { plan?: unknown } | null | undefined)?.plan;
+  if (payload.tool_name === 'ExitPlanMode' && typeof plan === 'string')
+    summary.plan = clip(mask(plan), LONG_PAYLOAD_MAX);
   return summary;
 }
 
@@ -1669,15 +1672,22 @@ export class RunService extends EventEmitter<RunServiceEvents> {
 
   /** The run's open AskUserQuestion picker, if any (see {@link openPicker}), among its newest 200 events. */
   openPicker(id: string): AskUserQuestionSummary | null {
-    return openPicker(
-      this.db
-        .select({ type: runEvents.type, payload: runEvents.payload })
-        .from(runEvents)
-        .where(eq(runEvents.runId, id))
-        .orderBy(desc(runEvents.id))
-        .limit(200)
-        .all(),
-    );
+    return openPicker(this.newestEvents(id));
+  }
+
+  /** The plan the run's agent wants accepted, if any (see {@link openPlan}). */
+  openPlan(id: string): string | null {
+    return openPlan(this.newestEvents(id));
+  }
+
+  private newestEvents(id: string) {
+    return this.db
+      .select({ type: runEvents.type, payload: runEvents.payload })
+      .from(runEvents)
+      .where(eq(runEvents.runId, id))
+      .orderBy(desc(runEvents.id))
+      .limit(200)
+      .all();
   }
 
   /** The permission prompt on the agent's screen, or null when there is none or its CLI's are not readable. */

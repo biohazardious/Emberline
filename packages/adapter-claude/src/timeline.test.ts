@@ -37,6 +37,28 @@ describe("Claude Code's session log as turns", () => {
     expect(JSON.stringify(turns)).not.toMatch(/private thoughts|subagent|Skill text|hidden|Role: Coder/);
   });
 
+  it('keeps a finished plan as the plan, not as an edit and a tool', () => {
+    const use = (id: string, name: string, input: object) =>
+      entry('assistant', [{ type: 'tool_use', id, name, input }]);
+    const plan = '# Plan\n\n1. Add the file';
+    const waiting = [
+      entry('user', 'Plan it'),
+      use('1', 'Read', { file_path: '/w/a.md' }),
+      use('2', 'Write', { file_path: '/home/node/.claude/plans/plan-it.md', content: plan }),
+      use('3', 'ExitPlanMode', { plan }),
+    ];
+    expect(read(waiting).turns).toMatchObject([
+      { plan, answer: null, endedAt: null, files: [], steps: [{ kind: 'read' }] },
+    ]);
+    // It stays while the agent carries it out.
+    const accepted = [
+      ...waiting,
+      use('4', 'Write', { file_path: '/w/b.md', content: 'b' }),
+      entry('assistant', [{ type: 'text', text: 'Done.' }], { stop_reason: 'end_turn' }),
+    ];
+    expect(read(accepted).turns).toMatchObject([{ plan, answer: 'Done.', files: ['/w/b.md'] }]);
+  });
+
   it('gives the same turns when the log arrives in two parts', () => {
     const reader = claudeTimeline.createReader();
     for (const line of session.slice(0, 7)) reader.push(line);

@@ -19,6 +19,8 @@ export interface QuestionInput {
   notification: string | null;
   /** The permission prompt on the agent's screen, when its CLI's adapter can read it. */
   permissionPrompt?: { text: string; options: string[] } | null;
+  /** The plan that waits to be accepted. */
+  plan?: string | null;
   /** RecoveryService's why line for a hold. */
   holdWhy: string | null;
 }
@@ -49,6 +51,20 @@ export function openPicker(
   }
   return null;
 }
+
+/** The plan that waits for a person among a run's events, newest first: closed as a picker is. */
+export function openPlan(newestFirst: readonly { type: string; payload: unknown }[]): string | null {
+  for (const r of newestFirst) {
+    const { plan, tool_name: tool } = (r.payload ?? {}) as { plan?: unknown; tool_name?: unknown };
+    if (PICKER_BOUNDARIES.has(r.type) || (r.type === 'PostToolUse' && tool === 'ExitPlanMode')) return null;
+    if (r.type !== 'PreToolUse') continue;
+    return typeof plan === 'string' && plan ? plan : null;
+  }
+  return null;
+}
+
+/** The plan prompt's last choice asks for words. Those are typed as an answer, so it is not offered. */
+const PLAN_FEEDBACK = /^(?:tell claude what to change|no, keep planning)/i;
 
 const ITEM = /^\s*(?:\d{1,2}[.)]|[A-Za-z][.)]|[-*])\s+(.+?)\s*$/;
 const clip = (s: string) => clipCodeUnits(s, QUESTION_OPTION_MAX_CHARS);
@@ -137,17 +153,24 @@ export function buildRunQuestion(input: QuestionInput): Omit<RunQuestion, 'sugge
       return { kind: 'blocked', text: input.blockers.join('\n'), source: 'blockers', ...none };
     case 'held':
       return { kind: 'held', text: input.holdWhy ?? '', source: 'hold', ...none };
-    case 'permission':
-      if (input.permissionPrompt)
+    case 'permission': {
+      const plan = input.plan ? { plan: input.plan } : {};
+      if (input.permissionPrompt) {
+        const { text, options } = input.permissionPrompt;
+        const offered =
+          input.plan && PLAN_FEEDBACK.test(options.at(-1) ?? '') ? options.slice(0, -1) : options;
         return {
           kind: 'permission',
-          text: input.permissionPrompt.text,
+          text,
           source: 'screen',
-          options: input.permissionPrompt.options.map((label) => ({ label: clip(label), detail: null })),
+          options: offered.map((label) => ({ label: clip(label), detail: null })),
           picker: true,
           pickerChips: true,
+          ...plan,
         };
-      return { kind: 'permission', text: input.notification ?? '', source: 'notification', ...none };
+      }
+      return { kind: 'permission', text: input.notification ?? '', source: 'notification', ...none, ...plan };
+    }
     case 'question': {
       const asks = input.pendingAsk?.questions ?? [];
       if (asks.length > 0) {

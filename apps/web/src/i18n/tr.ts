@@ -1784,6 +1784,7 @@ const tr: Catalog = {
   'Answer in the terminal': 'Terminalde yanıtla',
   "This prompt is answered in the agent's terminal.": 'Bu soru ajanın terminalinde yanıtlanır.',
   'Your answer': 'Yanıtınız',
+  'Say what to change in the plan': 'Planda neyin değişeceğini yazın',
   'Write another answer': 'Başka bir yanıt yazın',
   'Write your answer': 'Yanıtınızı yazın',
   'Suggesting…': 'Öneriliyor…',

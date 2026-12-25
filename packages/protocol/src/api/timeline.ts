@@ -27,6 +27,8 @@ export const TimelineTurn = z.object({
   steps: z.array(TimelineStep),
   stepsOmitted: z.number().int(),
   counts: z.partialRecord(TimelineStep.shape.kind, z.number().int()),
+  /** The plan the agent made for a person to accept, as Markdown: untrusted. */
+  plan: z.string().optional(),
   /** Markdown written by the agent: untrusted. */
   answer: z.string().nullable(),
   error: z.string().nullable(),

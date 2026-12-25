@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
 import readline from 'node:readline';
 
 function sendHook(ev, payload) {
@@ -41,6 +42,10 @@ t.unref();
 // The last error agy printed outside its events, until the agent works on.
 let failure = '';
 
+// What agy said since its last step: its answer, once the turn is over.
+let answer = '';
+const answerFile = process.env.EMBERLINE_ANSWER_FILE;
+
 const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
 rl.on('line', (line) => {
   last = Date.now();
@@ -65,6 +70,7 @@ rl.on('line', (line) => {
         const tn = su.tool_name || su.tool_info?.name || 'tool';
         const sum = summarize(su.tool_info?.parameters);
         if (su.state === 'ACTIVE') {
+          answer = '';
           stepAt = Date.now();
           console.log(`\x1b[1;34m🔧 [${tn}]\x1b[0m ${sum}`);
           if (!reportsItself(tn, su.tool_info?.parameters))
@@ -85,7 +91,10 @@ rl.on('line', (line) => {
             });
         }
       } else if (su.step_type === 'agent_response') {
-        if (su.text_delta) process.stdout.write(su.text_delta);
+        if (su.text_delta) {
+          process.stdout.write(su.text_delta);
+          answer += su.text_delta;
+        }
         if (su.state === 'DONE') {
           stepAt = Date.now();
           if (su.usage?.thinking_tokens && !su.text_delta) {
@@ -95,6 +104,7 @@ rl.on('line', (line) => {
       }
     } else if (o.event === 'result' && o.result) {
       console.log(`\n\x1b[1;32m✨ Turn ${o.result.status || 'DONE'}\x1b[0m`);
+      if (answerFile && answer.trim()) writeFileSync(answerFile, answer.trim());
       // A run reports the end of its output, and agy lists all its models after the reason.
       if (failure && o.result.status === 'ERROR') console.log(failure);
     }

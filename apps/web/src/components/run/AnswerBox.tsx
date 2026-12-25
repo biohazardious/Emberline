@@ -9,6 +9,7 @@ import { runPath } from '../../projectPaths';
 import { statusDetail } from '../../runStatus';
 import { droppedFiles } from '../wizard/materials';
 import { MaterialList } from '../wizard/MaterialList';
+import { Markdown } from '../Markdown';
 import { useAnswer } from './useAnswer';
 import { t } from '../../i18n';
 
@@ -17,17 +18,21 @@ export function AnswerBox({
   run,
   hasOwnText,
   prepared,
+  planShown = false,
 }: {
   run: Run;
   /** The recovery block above already says what the agent needs. */
   hasOwnText: boolean;
   /** An answer a button prepared; a new object fills the box again. */
   prepared?: { text: string };
+  /** A plan to accept can be read beside this box already. */
+  planShown?: boolean;
 }) {
   const client = useQueryClient();
   const state = useAnswer({ run, onSent: () => refreshAfterAnswer(client, run.id) });
   const { question, onFill } = state;
   const permission = (question?.kind ?? run.status.reason) === 'permission';
+  const plan = question?.plan;
   const text = question?.text || statusDetail(run.status) || t('The agent did not say what it needs.');
 
   const fill = useRef(onFill);
@@ -58,7 +63,14 @@ export function AnswerBox({
 
   return (
     <div className="ask">
-      {!hasOwnText && <p className={`ask-text${question?.source === 'screen' ? ' mono' : ''}`}>{text}</p>}
+      {plan && !planShown && (
+        <div className="ask-plan" tabIndex={0} role="region" aria-label={t('Plan')}>
+          <Markdown text={plan} />
+        </div>
+      )}
+      {!hasOwnText && (
+        <p className={`ask-text${question?.source === 'screen' && !plan ? ' mono' : ''}`}>{text}</p>
+      )}
       {question && question.options.length > 0 && (
         <div ref={options} className="ask-row" role="group" aria-label={t('Options the agent offered')}>
           {question.options.map((option, i) => (
@@ -78,7 +90,7 @@ export function AnswerBox({
           ))}
         </div>
       )}
-      {permission ? (
+      {permission && !plan ? (
         question &&
         question.options.length === 0 && (
           <p className="ask-row">
@@ -107,8 +119,14 @@ export function AnswerBox({
               rows={1}
               maxLength={20_000}
               aria-label={t('Your answer')}
-              title={(question && pickerNote(question)) ?? undefined}
-              placeholder={question?.options.length ? t('Write another answer') : t('Write your answer')}
+              title={(!plan && question && pickerNote(question)) || undefined}
+              placeholder={
+                plan
+                  ? t('Say what to change in the plan')
+                  : question?.options.length
+                    ? t('Write another answer')
+                    : t('Write your answer')
+              }
               value={state.text}
               onChange={(e) => state.onText(e.target.value)}
               onKeyDown={(e) => {

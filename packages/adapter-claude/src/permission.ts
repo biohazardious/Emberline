@@ -2,6 +2,8 @@ import { type PermissionPrompt, stripAnsi } from '@emberline/adapter-sdk';
 
 const BORDER = /^[\s│┃|]+|[\s│┃|]+$/g;
 const RULE = /^[─━═╭╮╰╯┌┐└┘╌-]{3,}/;
+/** What Claude Code writes right below the choices: the keys, and that the screen goes on. */
+const FOOTER = /^(?:[↑↓]\s*\d+ more lines?|(?:esc|enter|ctrl|shift)\b.* to )/i;
 const CHOICE = /^(❯\s*)?(\d)\.\s+(\S.*)$/;
 /** Lines of the command shown above the choices. */
 const MAX_TEXT_LINES = 30;
@@ -32,7 +34,7 @@ export function permissionFromScreen(ansi: string): PermissionPrompt | undefined
       if (Number(choice[2]) !== options.length + 1) return undefined;
       if (choice[1]) selected = options.length;
       options.push(choice[3]!);
-    } else if (!line || RULE.test(line)) break;
+    } else if (!line || RULE.test(line) || FOOTER.test(line)) break;
     // A long choice goes on in the next line.
     else options.push(`${options.pop()!} ${line}`);
   }

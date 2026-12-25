@@ -596,6 +596,79 @@ done`,
     });
   });
 
+  describe('a plan to accept', () => {
+    const PLAN = '# Plan\n\n1. Add the file';
+    const prompt = {
+      text: 'Would you like to proceed?',
+      options: ['Yes, and use auto mode', 'Yes, manually approve edits', 'Tell Claude what to change'],
+      selected: 0,
+    };
+    /** A run whose agent handed over a plan; Esc closes its prompt unless `stuck`. */
+    function planned(id: string, stuck = false) {
+      seedRun({ id, ...worktree(id, { 'app.js': 'x\n' }), hold: null, ended: false });
+      t.db.update(runs).set({ state: 'waiting_input' }).where(eq(runs.id, id)).run();
+      event(id, 'PreToolUse', { tool_name: 'ExitPlanMode', plan: PLAN });
+      event(
+        id,
+        'Notification',
+        { notification_type: 'permission_prompt', message: 'Claude Code needs your approval for the plan' },
+        'waiting_input',
+      );
+      const calls: string[] = [];
+      let open = true;
+      vi.spyOn(t.runs, 'permissionPrompt').mockImplementation(async () => (open ? prompt : null));
+      vi.spyOn(t.runs, 'sendKeys').mockImplementation(async (_id, keys) => {
+        calls.push(`keys:${JSON.stringify(keys)}`);
+        open = stuck;
+      });
+      vi.spyOn(t.runs, 'prompt').mockImplementation(async (rid, text) => {
+        calls.push(`prompt:${text}`);
+        return t.runs.getRun(rid);
+      });
+      return calls;
+    }
+
+    it('comes with the question, and its choices are picked by number', async () => {
+      const calls = planned('pl1');
+      expect((await get('/api/runs/pl1/question')).json()).toMatchObject({
+        kind: 'permission',
+        text: 'Would you like to proceed?',
+        plan: PLAN,
+        // What to change is written, not picked.
+        options: [{ label: 'Yes, and use auto mode' }, { label: 'Yes, manually approve edits' }],
+      });
+      const res = await post('/api/runs/pl1/answer', {
+        option: 1,
+        optionLabel: 'Yes, manually approve edits',
+      });
+      expect(res.statusCode).toBe(200);
+      expect(calls).toEqual(['keys:"2"']);
+    });
+
+    it('goes back with what to change, once its prompt is closed', async () => {
+      const calls = planned('pl2');
+      expect((await post('/api/runs/pl2/answer', { text: 'Two lines, please' })).statusCode).toBe(200);
+      expect(calls).toEqual(['keys:"\\u001b"', 'prompt:Two lines, please']);
+    });
+
+    it('types nothing while the prompt stays open', async () => {
+      const calls = planned('pl3', true);
+      const res = await post('/api/runs/pl3/answer', { text: 'Two lines, please' });
+      expect([res.statusCode, res.json().error]).toEqual([409, 'plan_open']);
+      expect(calls).toEqual(['keys:"\\u001b"']);
+    });
+
+    it('is not offered for a permission asked later', async () => {
+      planned('pl4');
+      event('pl4', 'PostToolUse', { tool_name: 'ExitPlanMode' });
+      expect(t.runs.openPlan('pl4')).toBeNull();
+      event('pl4', 'PreToolUse', { tool_name: 'ExitPlanMode', plan: PLAN });
+      expect(t.runs.openPlan('pl4')).toBe(PLAN);
+      event('pl4', 'PreToolUse', { tool_name: 'Bash' });
+      expect(t.runs.openPlan('pl4')).toBeNull();
+    });
+  });
+
   it('a picker of several questions or several choices takes no option, only text', async () => {
     const cases: [string, PickerQuestion[]][] = [
       ['m1', [COLOUR, { question: 'Size?', multiSelect: false }]],

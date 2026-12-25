@@ -165,6 +165,8 @@ export function buildSecondaryCliLaunchSpec(options: SecondaryCliLaunchOptions):
     prompt: options.prompt,
     command: cliCmd,
     autoApprove,
+    // agy's output goes through a script of ours, which knows what agy said last.
+    writesAnswer: options.agent === 'antigravity',
     // Antigravity reads its MCP servers from a file of its own: `emberline-cli-seed` adds them there.
     browserTools: options.browserTools && options.agent !== 'aider',
     // Aider reports a failed login and still exits 0.

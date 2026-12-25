@@ -320,6 +320,7 @@ export function timelineFromHooks(
 const weight = (turn: TimelineTurn) =>
   (turn.prompt?.length ?? 0) +
   (turn.answer?.length ?? 0) +
+  (turn.plan?.length ?? 0) +
   turn.steps.reduce((sum, step) => sum + step.text.length + (step.output?.length ?? 0) + 120, 200);
 
 /** States in which the agent has an open turn. */

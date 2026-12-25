@@ -24,6 +24,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **Work that nothing checked waits for you.** When a task changed code and the project has no build, lint or test for it, such as a Terraform or Helm project without `checks`, it no longer merges by itself: it says **Nothing was checked**, and you merge it or ask the agent to add checks. Changes to texts, styles, data and pictures merge as before. Turn it off for everything under **Settings → Checks**, or for one project in its settings.
 - **The next message.** While an agent works you can write what it should do next: it gets the message when it has finished its turn, and until then you can change it, send it now or remove it, from any device. This also works for Codex, Antigravity, Copilot, OpenCode and Aider, which take no message while they work. The turn before it is not merged; the one after it is.
 - **Codex shows its steps.** Activity lists each command Codex runs with how it ended, the files it edits, its searches and tool calls, and what it says between them.
+- **A finished plan is there to read.** When Claude has made a plan and asks to go on, the plan stands in Activity and in the answer window. Accept it there, or write what to change, and it goes on planning. The answers and plans of Antigravity show as well, no longer only in the terminal.
 
 ### Changed
 

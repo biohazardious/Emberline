@@ -1313,6 +1313,8 @@ const tr: Catalog = {
   "Couldn't store {name} in the run's worktree. Try again, or send the answer without it.":
     "{name} çalıştırmanın worktree'sine kaydedilemedi. Yeniden deneyin ya da yanıtı onsuz gönderin.",
   'This question has no open picker any more.': 'Bu sorunun artık açık bir seçicisi yok.',
+  'The plan could not be sent back. Answer it in the terminal.':
+    'Plan geri gönderilemedi. Terminalde yanıtlayın.',
   "Answer this question by typing; its options can't be picked from here.":
     'Bu soruyu yazarak yanıtlayın; seçenekleri buradan seçilemez.',
   'That option is not offered.': 'Böyle bir seçenek sunulmuyor.',

@@ -30,6 +30,8 @@ export const RunQuestion = z.object({
    * the picker listed in order. Otherwise the options only fill the answer box.
    */
   pickerChips: z.boolean(),
+  /** The plan the agent wants accepted, as Markdown: untrusted. Typed text sends it back to planning. */
+  plan: z.string().nullable().optional(),
   suggest: z.object({ available: z.boolean(), reason: z.string().nullable() }),
 });
 export type RunQuestion = z.infer<typeof RunQuestion>;

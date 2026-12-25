@@ -45,7 +45,7 @@ export function AskPanel({
           />
         )}
         {merge.notice}
-        {answerable && <AnswerBox run={run} hasOwnText={held} prepared={prepared} />}
+        {answerable && <AnswerBox run={run} hasOwnText={held} prepared={prepared} planShown={onRunPage} />}
       </>
     );
   }

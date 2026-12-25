@@ -37,6 +37,8 @@ export interface TimelineTurn {
   counts: Partial<Record<TimelineStepKind, number>>;
   /** The agent's words after its last step, as Markdown. */
   answer: string | null;
+  /** The plan it made for a person to accept. */
+  plan?: string;
   /** Why the turn ended without an answer: a provider's or the CLI's error. */
   error: string | null;
   /** Files the turn's edits name. */
@@ -158,6 +160,13 @@ export class TimelineBuilder {
     // Words after the end belong to the turn that ended: a log splits one message over lines.
     const turn = this.current(at);
     turn.answer = head(turn.answer ? `${turn.answer}\n\n${words}` : words, TIMELINE_LIMITS.answer);
+  }
+
+  /** The plan the agent made, for a person to accept. A new one replaces it. */
+  plan(text: string): void {
+    const turn = this.turns.at(-1);
+    const plan = this.clean(text.trim());
+    if (turn && plan) turn.plan = head(plan, TIMELINE_LIMITS.answer);
   }
 
   /** The size of the conversation as the model last had it. */

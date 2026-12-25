@@ -43,6 +43,17 @@ describe('permissionFromScreen', () => {
     });
   });
 
+  // Claude Code 2.1.358 asking for a plan: its footer follows the choices without an empty line.
+  it('leaves the footer out of the last choice', () => {
+    const plan =
+      ' Would you like to proceed?\n\n ❯ 1. Yes, and use auto mode\n   2. Yes, manually approve edits\n   3. Tell Claude what to change\n      shift+tab to approve with this feedback\n ↑ 6 more lines\n esc to cancel';
+    expect(permissionFromScreen(plan)).toEqual({
+      text: 'Would you like to proceed?',
+      options: ['Yes, and use auto mode', 'Yes, manually approve edits', 'Tell Claude what to change'],
+      selected: 0,
+    });
+  });
+
   it.each([
     ['a numbered list in an answer', 'Next steps:\n1. Test\n2. Ship\n\n❯ '],
     ['choices that do not start at 1', 'Proceed?\n❯ 2. Yes\n  3. No'],

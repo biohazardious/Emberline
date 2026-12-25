@@ -149,6 +149,29 @@ describe('the run page: one action per status', () => {
     await waitFor(() => expect(posts[0]?.path).toBe('/api/runs/a/stop'));
   });
 
+  it('a plan is read in the activity and sent back with what to change', async () => {
+    question = {
+      ...question,
+      kind: 'permission',
+      text: 'Would you like to proceed?',
+      source: 'screen',
+      options: [{ label: 'Yes, and use auto mode', detail: null }],
+      picker: true,
+      pickerChips: true,
+      plan: '# The plan',
+    };
+    timeline.turns[0] = { ...timeline.turns[0]!, answer: null, endedAt: null, plan: '# The plan' };
+    await open({
+      status: { kind: 'needs_you', reason: 'permission' },
+      attention: { reason: 'permission', detail: null, since: '2026-12-01T10:00:00.000Z', occurrence: 'a:1' },
+    });
+    await waitFor(() => getButton(/Yes, and use auto mode/));
+    // Once: beside the answer box it can be read already.
+    const headings = [...document.querySelectorAll('h1, h2, h3, h4')];
+    expect(headings.filter((h) => h.textContent === 'The plan')).toHaveLength(1);
+    expect(document.querySelector('textarea')?.placeholder).toBe('Say what to change in the plan');
+  });
+
   it('a question is answered from the pin, with the options the agent gave', async () => {
     await open({
       state: 'waiting_input',

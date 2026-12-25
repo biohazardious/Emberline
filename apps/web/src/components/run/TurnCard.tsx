@@ -134,6 +134,11 @@ export function TurnCard({
             {step.output && <pre tabIndex={0}>{step.output}</pre>}
           </section>
         ))}
+      {turn.plan && (
+        <section className="turn-plan" aria-label={t('Plan')}>
+          <Markdown text={turn.plan} />
+        </section>
+      )}
       {turn.answer && <Markdown text={turn.answer} />}
       {turn.error && (
         <p className="turn-failed turn-error" role="note">

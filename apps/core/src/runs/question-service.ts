@@ -71,6 +71,7 @@ export class QuestionService {
       pendingAsk,
       lastMessage: reason === 'question' ? this.lastMessage(run.id, attention.since) : null,
       notification: reason === 'question' || reason === 'permission' ? attention.detail : null,
+      plan: reason === 'permission' ? this.runs.openPlan(run.id) : null,
       permissionPrompt: reason === 'permission' ? await this.runs.permissionPrompt(run.id) : null,
       holdWhy: reason === 'held' ? ((await this.recovery.get(run.id))?.why ?? attention.detail) : null,
     });
@@ -103,8 +104,9 @@ export class QuestionService {
         ? this.answerPermission(runId, question, body.option, body.optionLabel)
         : this.answerPicker(runId, question, body.option);
     }
-    // Nothing is typed into a permission prompt: Enter or text there would allow or deny it.
-    if (question.kind === 'permission')
+    // Nothing is typed into a permission prompt: Enter or text there would allow or deny it. That of a
+    // plan is closed first, which leaves the agent planning.
+    if (question.kind === 'permission' && !question.plan)
       throw new HttpError(
         409,
         'permission_prompt',
@@ -167,6 +169,12 @@ export class QuestionService {
       if (question.picker) {
         await this.runs.sendKeys(run.id, ESC);
         await new Promise((resolve) => setTimeout(resolve, this.opts.cancelWaitMs()));
+        if (question.plan && (await this.runs.permissionPrompt(run.id)))
+          throw new HttpError(
+            409,
+            'plan_open',
+            'The plan could not be sent back. Answer it in the terminal.',
+          );
       }
       await this.runs.prompt(run.id, text);
       return { delivery: 'session', attachments: paths };

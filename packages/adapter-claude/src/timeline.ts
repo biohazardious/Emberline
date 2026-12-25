@@ -42,6 +42,8 @@ const TOOL_KINDS: Record<string, TimelineStepKind> = {
 
 /** What a browser step was about, best first. */
 const BROWSER_TEXT = ['element', 'url', 'key', 'text', 'filename'];
+const PLAN_TOOL = 'ExitPlanMode';
+const PLAN_FILE = /\/\.claude\/plans\/[^/]+\.md$/;
 const TOOL_TEXT = ['file_path', 'notebook_path', 'command', 'pattern', 'query', 'url', 'description', 'path'];
 
 /** `mcp__playwright__browser_click` reads as "playwright browser click". */
@@ -139,11 +141,17 @@ class ClaudeTimelineReader implements TimelineReader {
       if (part.type !== 'tool_use' || !str(part.id)) continue;
       const name = str(part.name);
       const input = isObject(part.input) ? part.input : {};
+      const file = str(input.file_path) || str(input.notebook_path);
+      // In plan mode Claude writes the plan to a file of its own, then hands it over with this tool.
+      if (name === PLAN_TOOL && str(input.plan)) {
+        this.builder.plan(str(input.plan));
+        continue;
+      }
+      if (PLAN_FILE.test(file)) continue;
       const browser = isBrowserTool(name);
       const kind = browser ? 'browser' : Object.hasOwn(TOOL_KINDS, name) ? TOOL_KINDS[name]! : 'tool';
       const detail = TOOL_TEXT.map((key) => str(input[key])).find(Boolean);
       const asked = name === 'AskUserQuestion' ? askedOf(input) : '';
-      const file = str(input.file_path) || str(input.notebook_path);
       this.builder.step(
         {
           id: str(part.id),
@@ -184,6 +192,6 @@ class ClaudeTimelineReader implements TimelineReader {
 }
 
 export const claudeTimeline: TimelineFormat = {
-  version: 3,
+  version: 4,
   createReader: (options) => new ClaudeTimelineReader(options),
 };
