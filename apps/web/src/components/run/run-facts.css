@@ -33,8 +33,9 @@
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 8px;
-  margin-inline: -8px;
-  padding: 5px 8px;
+  /* As far as the panel's own padding: any further and it scrolls sideways. */
+  margin-inline: -8px -4px;
+  padding: 5px 4px 5px 8px;
   border-radius: var(--radius-sm);
   color: var(--text);
   font-size: var(--text-xs);
