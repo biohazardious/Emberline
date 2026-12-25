@@ -3979,8 +3979,6 @@ const tr: Catalog = {
   'Message to the assistant': 'Asistana mesaj',
   'Write a message': 'Bir mesaj yazın',
   'What next?': 'Sırada ne var?',
-  'Finished work is merged into main when its checks pass.':
-    "Biten iş, kontrolleri geçince main'e birleştirilir.",
   'Finished work waits for your review before it is merged.':
     'Biten iş, birleştirilmeden önce incelemenizi bekler.',
   'Then main is pushed.': 'Ardından main push edilir.',
@@ -4208,6 +4206,93 @@ const tr: Catalog = {
   'Start the work': 'İşe başlat',
   'What the agent reported': 'Ajanın bildirdiği',
   'allowed to do more than before': 'öncekinden fazlasına izin verildi',
+
+  // Settings changed in the chat (components/assistant/SettingsCard.tsx, settingWords.ts)
+  'Or change a setting: ask me before anything is merged.':
+    'Ya da bir ayarı değiştirin: birleştirmeden önce bana sor.',
+  'Emberline took a password or key out of this message, so nobody reads it here. Enter it in the field of a card.':
+    'Emberline bu mesajdan bir parolayı ya da anahtarı çıkardı, böylece burada kimse okuyamaz. Onu kartın alanına girin.',
+  'Merge without asking me': 'Bana sormadan birleştir',
+  'Wait for my review before the merge': 'Birleştirmeden önce incelememi bekle',
+  'Only for this request': 'Yalnızca bu istek için',
+  'Always in {project}': 'Her zaman, {project} projesinde',
+  'Always in all projects': 'Her zaman, tüm projelerde',
+  'Agents still save their work in their own copy of the project. Nothing reaches main before you merge it.':
+    "Ajanlar işlerini yine projenin kendilerine ait kopyasına kaydeder. Siz birleştirmeden main'e hiçbir şey ulaşmaz.",
+  'Finished work goes into main by itself once its checks pass.':
+    "Biten iş, kontrolleri geçince kendiliğinden main'e girer.",
+  'Only you can turn this off again, in the settings of the project.':
+    'Bunu yalnızca siz, projenin ayarlarından yeniden kapatabilirsiniz.',
+  'Agents can use it. It runs: {command}': 'Ajanlar bunu kullanabilir. Çalıştırdığı: {command}',
+  'Replaces {url}.': '{url} adresinin yerine geçer.',
+  'There is one already. It stays as it is.': 'Zaten bir tane var. Olduğu gibi kalır.',
+  'Emberline makes the key itself. You then copy its public half to your Git server.':
+    'Emberline anahtarı kendisi oluşturur. Ardından açık yarısını Git sunucunuza kopyalarsınız.',
+  'Every agent can use it, so add only what you trust.':
+    'Her ajan bunu kullanabilir, bu yüzden yalnızca güvendiğiniz şeyleri ekleyin.',
+  'Every agent and check can use its programs, so add only what you trust.':
+    'Her ajan ve kontrol programlarını kullanabilir, bu yüzden yalnızca güvendiğiniz şeyleri ekleyin.',
+  'Emberline makes a key for it. You then copy its public half to the server.':
+    'Emberline bunun için bir anahtar oluşturur. Ardından açık yarısını sunucuya kopyalarsınız.',
+  'You did not write this: the assistant filled it in. Check that it is right.':
+    'Bunu siz yazmadınız: asistan doldurdu. Doğru olduğunu kontrol edin.',
+  '{field} (optional)': '{field} (isteğe bağlı)',
+  'What you enter here goes straight to Emberline. The assistant does not see it.':
+    "Buraya girdiğiniz doğrudan Emberline'a gider. Asistan onu görmez.",
+  'This address has no encryption (http). Send the token to it all the same.':
+    'Bu adres şifreli değil (http). Token yine de oraya gönderilsin.',
+  'Add this line to ~/.ssh/authorized_keys on the server. Then check the connection in Settings.':
+    "Bu satırı sunucudaki ~/.ssh/authorized_keys dosyasına ekleyin. Sonra bağlantıyı Ayarlar'da kontrol edin.",
+  'It is being installed. This can take a few minutes.': 'Kuruluyor. Bu birkaç dakika sürebilir.',
+  'Deleted project': 'Silinmiş proje',
+  'Open Settings: {page}': "Ayarlar'ı aç: {page}",
+  'Proposed changes': 'Önerilen değişiklikler',
+  Changed: 'Değiştirildi',
+  'After:': 'Sonra:',
+  Where: 'Nerede',
+  'In {project}': '{project} projesinde',
+  'Also for the projects with a setting of their own: {names}':
+    'Kendi ayarı olan projeler için de geçerli: {names}',
+  'Left out': 'Dışarıda bırakıldı',
+  Apply: 'Uygula',
+  'New tasks at a usage limit': 'Kullanım limitinde yeni görevler',
+  'Running tasks at a usage limit': 'Kullanım limitinde çalışan görevler',
+  'When an agent fails or is not signed in': 'Bir ajan başarısız olduğunda ya da oturumu açık olmadığında',
+  'Token limit for each task': 'Her görev için token sınırı',
+  'Push main after each merge': "Her birleştirmeden sonra main'i gönder",
+  'Fetch new commits automatically': "Yeni commit'leri otomatik al",
+  'Tell me when an agent needs me': 'Bir ajanın bana ihtiyacı olduğunda haber ver',
+  'Tell me when work is ready to review': 'İş incelemeye hazır olduğunda haber ver',
+  'Tell me when an agent reaches its usage limit': 'Bir ajan kullanım limitine ulaştığında haber ver',
+  'Tell me when a usage limit is over': 'Bir kullanım limiti sona erdiğinde haber ver',
+  'Tell me when a pull stops or a release finishes':
+    'Bir pull durduğunda ya da bir sürüm tamamlandığında haber ver',
+  'Tokens a day for the assistant': 'Asistan için günlük token',
+  'Look for updates': 'Güncellemeleri ara',
+  'Wait for it': 'Onu bekle',
+  '{n} tokens': '{n} token',
+  'Every day at {time}': 'Her gün {time}',
+  'Every week, {day} at {time}': 'Her hafta {day} {time}',
+  'Who answers for the assistant': 'Asistan adına yanıtlayan',
+  'Agent for {persona}': '{persona} için ajan',
+  'MCP server {name}': 'MCP sunucusu {name}',
+  'Skill {name}': 'Beceri {name}',
+  'Add a Git account: {provider}': 'Git hesabı ekle: {provider}',
+  'Connect {project} to a repository': '{project} projesini bir depoya bağla',
+  "Show Emberline's SSH key": "Emberline'ın SSH anahtarını göster",
+  'Make an SSH key': 'SSH anahtarı oluştur',
+  'Show the SSH key of {project}': '{project} projesinin SSH anahtarını göster',
+  'Make an SSH key for {project}': '{project} projesi için SSH anahtarı oluştur',
+  'Add an MCP server': 'MCP sunucusu ekle',
+  'Send messages to ntfy': "Mesajları ntfy'ye gönder",
+  'Send messages to a webhook': "Mesajları bir webhook'a gönder",
+  'Add an API key: {vendor}': 'API anahtarı ekle: {vendor}',
+  'Add a test account for {project}': '{project} projesi için test hesabı ekle',
+  'Address of the server': 'Sunucunun adresi',
+  'Address of the repository': 'Deponun adresi',
+  'Command or address': 'Komut ya da adres',
+  'User name': 'Kullanıcı adı',
+  Port: 'Port',
 };
 
 export default tr;

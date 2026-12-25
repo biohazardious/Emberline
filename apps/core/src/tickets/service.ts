@@ -164,7 +164,7 @@ import {
 import { type MergeHeal, mergeRunBranch, mergeTarget } from '../runs/worktree.js';
 import { sendWithFiles } from '../runs/prompt-files.js';
 import { providerAdapter } from '../runs/providers.js';
-import { mergeAgreed } from '../assistant/requests.js';
+import { mergeAgreed, mergeWaits } from '../assistant/requests.js';
 import { currentRoute, routingTag, withRouteTag } from '../runs/route.js';
 import { stoppedWithoutSignIn } from '../runs/cut-off.js';
 import { isRunnerGone } from '../command-exec.js';
@@ -2234,11 +2234,16 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const browserCheck = Boolean(ticketRow) && !isFactoryOrchestratorTicket && isBrowserCheck(run);
     if (browserCheck && !stale() && (await this.settleBrowserCheck(run, projectRow.path, stale))) return;
 
-    // The person's yes to a request of the assistant covers the merge, whatever the project does.
-    const agreed =
-      run.ticketId !== null && ticketRow?.status !== 'done' && mergeAgreed(this.db, run.ticketId);
     const projectSettings = effectiveFactorySettings(this.db, run.projectId);
-    const fSettings = agreed ? { ...projectSettings, mergeWhenChecksPass: true } : projectSettings;
+    // The person asked to see this work first, whatever the project does.
+    const waits = run.ticketId !== null && mergeWaits(this.db, run.ticketId);
+    // Or their yes to a request of the assistant covers the merge.
+    const agreed =
+      run.ticketId !== null &&
+      ticketRow?.status !== 'done' &&
+      !waits &&
+      mergeAgreed(this.db, run.ticketId, projectSettings.mergeWhenChecksPass);
+    const fSettings = agreed || waits ? { ...projectSettings, mergeWhenChecksPass: agreed } : projectSettings;
     const projectTickets = this.db.select().from(tickets).where(eq(tickets.projectId, run.projectId)).all();
     const hasFactoryPipeline =
       fSettings.autoPickupReady &&

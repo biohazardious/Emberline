@@ -1,4 +1,10 @@
-import type { AssistantMessage, AssistantView, Project, ProjectGroup } from '@emberline/protocol';
+import {
+  type AssistantMessage,
+  type AssistantView,
+  HIDDEN_SECRET,
+  type Project,
+  type ProjectGroup,
+} from '@emberline/protocol';
 import { MessageCircle, Paperclip, X } from 'lucide-react';
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -220,6 +226,7 @@ export function Assistant({
             messages={chat.data}
             error={chat.error}
             groups={groups}
+            projects={projects}
             draft={draft}
             setDraft={setDraft}
             files={files}
@@ -352,6 +359,7 @@ function Chat({
   messages,
   error: loadError,
   groups,
+  projects,
   draft,
   setDraft,
   files,
@@ -363,6 +371,7 @@ function Chat({
   messages: AssistantMessage[] | undefined;
   error: unknown;
   groups: readonly ProjectGroup[];
+  projects: readonly Project[];
   draft: string;
   setDraft: (text: string) => void;
   files: ChatFiles;
@@ -436,6 +445,7 @@ function Chat({
             <p className="muted small">
               {t('For example: add a theme with a background color, and test it.')}
             </p>
+            <p className="muted small">{t('Or change a setting: ask me before anything is merged.')}</p>
             <p className="muted small">
               {ready
                 ? t('One of your agents answers. It counts toward your usage limit, only while you write.')
@@ -463,6 +473,13 @@ function Chat({
             ) : message.role === 'person' ? (
               <>
                 {message.text && <p className="assistant-said">{message.text}</p>}
+                {message.text.includes(HIDDEN_SECRET) && (
+                  <p className="muted small">
+                    {t(
+                      'Emberline took a password or key out of this message, so nobody reads it here. Enter it in the field of a card.',
+                    )}
+                  </p>
+                )}
                 <FileChips files={message.files} />
               </>
             ) : (
@@ -490,7 +507,7 @@ function Chat({
                     })}
                   </p>
                 )}
-                <ProposalCard message={message} groups={groups} onChanged={changed} />
+                <ProposalCard message={message} groups={groups} projects={projects} onChanged={changed} />
               </>
             )}
           </div>

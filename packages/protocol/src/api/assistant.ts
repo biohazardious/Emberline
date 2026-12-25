@@ -1,10 +1,17 @@
 /** API contracts: the built-in assistant (`/api/assistant`), a chat that starts tasks. */
 import { z } from 'zod';
+import {
+  ASSISTANT_CHANGES_MAX,
+  AssistantChange,
+  AssistantChangeYes,
+  AssistantSettingsPage,
+} from './assistant-changes.js';
+import { AssistantRoute } from './assistant-route.js';
 import { DeployBody, Deployment } from './deploy.js';
 import { AgentPersona } from './personas.js';
 import { type MaterialLimits, ProjectMaterialInput } from './project-materials.js';
 import { RunStatus } from './run-status.js';
-import { AgentId, AgentModelId } from './runs.js';
+import { AgentId } from './runs.js';
 import { TicketStatus } from './tickets.js';
 
 export const ASSISTANT_TEXT_MAX = 4_000;
@@ -36,10 +43,6 @@ export const ASSISTANT_AGENTS: readonly AgentId[] = [
   'opencode',
 ];
 export const ASSISTANT_FALLBACKS_MAX = 3;
-
-/** Who answers. OpenCode names a local model. */
-export const AssistantRoute = z.object({ agent: AgentId, model: AgentModelId }).strict();
-export type AssistantRoute = z.infer<typeof AssistantRoute>;
 
 export const AssistantSettings = z.object({
   /** Off hides the button. */
@@ -104,6 +107,10 @@ export const AssistantTask = z.object({
 });
 export type AssistantTask = z.infer<typeof AssistantTask>;
 
+/** How long a wish about merging holds: for this request, for its project from now on, or everywhere. */
+export const AssistantMergeScope = z.enum(['request', 'project', 'all']);
+export type AssistantMergeScope = z.infer<typeof AssistantMergeScope>;
+
 export const AssistantProposal = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('tasks'),
@@ -112,6 +119,10 @@ export const AssistantProposal = z.discriminatedUnion('kind', [
     /** The person asked for the merge into main, or for the push: it is ticked on the card. */
     merge: z.boolean().optional(),
     push: z.boolean().optional(),
+    /** The person wants to look at the work before it is merged, whatever the project does. */
+    review: z.boolean().optional(),
+    /** How long the wish about merging holds; without it, for this request. */
+    mergeFor: AssistantMergeScope.optional(),
     /** The person is asked to deploy once all of it is merged. */
     deploy: z.boolean().optional(),
   }),
@@ -123,6 +134,13 @@ export const AssistantProposal = z.discriminatedUnion('kind', [
     groupId: z.string(),
     request: z.string(),
     files: z.array(z.string()).optional(),
+  }),
+  /** Settings, and things to add. Never applied without the person's press. */
+  z.object({
+    kind: z.literal('settings'),
+    changes: z.array(AssistantChange),
+    /** Where in Settings the person does what cannot be done from the chat. */
+    pages: z.array(AssistantSettingsPage),
   }),
 ]);
 export type AssistantProposal = z.infer<typeof AssistantProposal>;
@@ -236,6 +254,8 @@ export const AssistantMessage = z.object({
       open: z.boolean(),
       stopped: z.boolean(),
       merge: z.boolean(),
+      /** Its work waits for the person before it is merged, whatever the project does. */
+      hold: z.boolean(),
       pushTo: AssistantPushTarget.nullable(),
       deploy: z.boolean(),
     })
@@ -293,13 +313,23 @@ export const StartAssistantProposalBody = z
       .min(1)
       .max(ASSISTANT_TASKS_MAX)
       .optional(),
-    /** The yes covers merging what passes its checks, and pushing once all of it is merged. */
+    /**
+     * True: the yes covers merging what passes its checks. False: the person looks at it first, whatever
+     * the project does. Without it, the project's own way.
+     */
     merge: z.boolean().optional(),
+    /** Beyond this request, `merge` becomes the setting of the project or of all of them. */
+    mergeFor: AssistantMergeScope.optional(),
+    /** The yes covers pushing once all of it is merged. */
     push: z.boolean().optional(),
     /** For tasks: ask to deploy once all of it is merged. */
     deploy: z.boolean().optional(),
     /** For a deploy: the commit and the place the person has seen. */
     seen: DeployBody.optional(),
+    /** For settings: one entry for each change. */
+    changes: z.array(AssistantChangeYes).max(ASSISTANT_CHANGES_MAX).optional(),
+    /** The browser's, for quiet hours. */
+    timeZone: z.string().max(100).optional(),
   })
   .strict();
 export type StartAssistantProposalBody = z.input<typeof StartAssistantProposalBody>;

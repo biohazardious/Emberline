@@ -41,20 +41,36 @@ const RUNNER_MS = 5_000;
 /** Key in `told` of a task that could not start. */
 const START = 'start';
 
-/** The person's yes covers the merge of this task's work. */
-export const mergeAgreed = (db: Db, ticketId: string): boolean =>
+const holdsTask = (ticketId: string) =>
+  sql`EXISTS (SELECT 1 FROM json_each(${assistantRequests.ticketIds}) WHERE value = ${ticketId})`;
+
+/**
+ * The person's yes covers the merge of this task's work. In a project that merges by itself
+ * (`projectMerges`) every yes does: its card said so.
+ */
+export const mergeAgreed = (db: Db, ticketId: string, projectMerges = false): boolean =>
   db
     .select({ id: assistantRequests.id })
     .from(assistantRequests)
     .where(
       and(
         eq(assistantRequests.state, 'open'),
-        eq(assistantRequests.merge, true),
-        sql`EXISTS (SELECT 1 FROM json_each(${assistantRequests.ticketIds}) WHERE value = ${ticketId})`,
+        projectMerges ? eq(assistantRequests.hold, false) : eq(assistantRequests.merge, true),
+        holdsTask(ticketId),
       ),
     )
     .limit(1)
     .get() !== undefined;
+
+/** The person wants to see this task's work before it is merged, also once nobody follows the request. */
+export const mergeWaits = (db: Db, ticketId: string): boolean =>
+  db
+    .select({ hold: assistantRequests.hold })
+    .from(assistantRequests)
+    .where(holdsTask(ticketId))
+    .orderBy(desc(assistantRequests.id))
+    .limit(1)
+    .get()?.hold === true;
 
 /** Where a push of this project would go; null without a connected repository. */
 export function pushTargetOf(db: Db, projectId: string): AssistantPushTarget | null {
@@ -146,7 +162,7 @@ export class Requests {
 
   /** The person's yes: stored together with the tasks it made. */
   add(
-    row: Pick<RequestRow, 'chatId' | 'projectId' | 'ticketIds' | 'merge' | 'pushTo' | 'deploy'>,
+    row: Pick<RequestRow, 'chatId' | 'projectId' | 'ticketIds' | 'merge' | 'hold' | 'pushTo' | 'deploy'>,
   ): RequestRow {
     const request = this.deps.db
       .insert(assistantRequests)
@@ -158,7 +174,11 @@ export class Requests {
   }
 
   /** More tasks for a request that is still followed, with the yes that started them. */
-  extend(id: number, ticketIds: string[], yes: Pick<RequestRow, 'merge' | 'pushTo' | 'deploy'>): RequestRow {
+  extend(
+    id: number,
+    ticketIds: string[],
+    yes: Pick<RequestRow, 'merge' | 'hold' | 'pushTo' | 'deploy'>,
+  ): RequestRow {
     const request = this.deps.db
       .update(assistantRequests)
       .set({ ...yes, ticketIds: [...new Set([...this.row(id)!.ticketIds, ...ticketIds])] })
@@ -178,6 +198,18 @@ export class Requests {
   /** The person takes the yes back: nothing more starts, is merged or pushed because of it. */
   end(id: number): void {
     if (this.row(id)?.state === 'open') this.save(id, { state: 'stopped' });
+  }
+
+  /**
+   * The person switched merging in the chat. What they said before about single requests gives way: off
+   * takes back each yes to a merge, on no longer keeps work for them.
+   */
+  mergeSwitched(projectId: string | null, on: boolean): void {
+    this.deps.db
+      .update(assistantRequests)
+      .set(on ? { hold: false } : { merge: false })
+      .where(projectId === null ? undefined : eq(assistantRequests.projectId, projectId))
+      .run();
   }
 
   row(id: number): RequestRow | undefined {
@@ -201,8 +233,8 @@ export class Requests {
   private readonly onPlanAdded = (planId: string, made: string[]): void => {
     for (const request of this.open())
       if (request.ticketIds.includes(planId)) {
-        const { merge, pushTo, deploy } = request;
-        this.extend(request.id, made, { merge, pushTo, deploy });
+        const { merge, hold, pushTo, deploy } = request;
+        this.extend(request.id, made, { merge, hold, pushTo, deploy });
       }
   };
 

@@ -797,6 +797,8 @@ export const assistantRequests = sqliteTable(
     ticketIds: text('ticket_ids', { mode: 'json' }).$type<string[]>().notNull(),
     /** The yes covers the merge of work that passes its checks. */
     merge: integer('merge', { mode: 'boolean' }).notNull().default(false),
+    /** The person looks at the work before it is merged, whatever the project does. */
+    hold: integer('hold', { mode: 'boolean' }).notNull().default(false),
     /** The yes covers this push, once everything is merged. */
     pushTo: text('push_to', { mode: 'json' }).$type<AssistantPushTarget>(),
     /** The person is asked to deploy it once everything is merged. */

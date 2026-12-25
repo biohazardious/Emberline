@@ -272,10 +272,12 @@ describe('the assistant', () => {
     await show();
     await open();
     const text = () => document.querySelector('.assistant-card')?.textContent;
-    await waitFor(() => expect(text()).toContain('merged into main'));
-    expect(text()).not.toContain('Merge into main when the checks pass');
+    const box = () => document.querySelector<HTMLInputElement>('.assistant-card input[type="checkbox"]');
+    await waitFor(() => expect(box()?.checked).toBe(true));
+    expect(text()).not.toContain('waits for your review');
     answer({ [CHAT]: [{ ...proposal, aftermath: { merges: false, pushes: false, pushTo: null } }] });
-    await waitFor(() => expect(text()).toContain('Merge into main when the checks pass'), 5_000);
+    await waitFor(() => expect(box()?.checked).toBe(false), 5_000);
+    expect(text()).toContain('Finished work waits for your review');
   });
 
   it('sends what is written about the project of the page', async () => {
@@ -492,7 +494,7 @@ describe('the assistant', () => {
       ...proposal,
       decision: 'started',
       aftermath: null,
-      request: { open: true, stopped: false, merge: true, pushTo: null, deploy: false },
+      request: { open: true, stopped: false, merge: true, hold: false, pushTo: null, deploy: false },
       tickets: [
         made({ status: 'done' }),
         made({ id: 't2', key: 'SHO-2', title: 'Check the app in the browser', waitsFor: ['SHO-1'] }),
@@ -561,7 +563,7 @@ describe('the assistant', () => {
     await waitFor(() => expect(document.body.textContent).toContain('After step 1'));
     // Who does it is there before the yes.
     expect(document.querySelector('.assistant-card li')!.textContent).toContain('· Claude Opus');
-    expect(document.body.textContent).toContain('Finished work is merged into main when its checks pass.');
+    expect(document.body.textContent).toContain('Merge into main when the checks pass');
     expect(document.body.textContent).toContain('A task that waits starts by itself.');
     expect(sent()).toEqual([]);
     await click(getButton('Start'));
@@ -578,8 +580,112 @@ describe('the assistant', () => {
     answer({ [CHAT]: [{ ...proposal, proposal: apart }] });
     await show();
     await open();
-    await waitFor(() => expect(document.body.textContent).toContain('Finished work is merged'));
+    await waitFor(() => expect(document.body.textContent).toContain('Merge into main'));
     expect(document.body.textContent).not.toContain('that waits');
+  });
+
+  it('keeps work for the person where they ask for that, for as long as they say', async () => {
+    const review = { ...proposal, proposal: { ...(proposal.proposal as object), review: true } };
+    answer({ [CHAT]: [review], 'POST /api/assistant/messages/2/start': review });
+    await show();
+    await open();
+    await waitFor(() => expect(document.body.textContent).toContain('Finished work waits for your review'));
+    const box = document.querySelector<HTMLInputElement>('.assistant-card input[type="checkbox"]')!;
+    expect(box.checked).toBe(false);
+    await click(getButton('Start'));
+    await choose(document.querySelector<HTMLButtonElement>('.assistant-card .field button')!, 'all');
+    await click(getButton('Start'));
+    expect(sent().map(([, , body]) => body)).toEqual([{ merge: false }, { merge: false, mergeFor: 'all' }]);
+  });
+
+  describe('proposing settings', () => {
+    const change = (fields: object) => ({ state: 'open', error: null, ...fields });
+    const merge = change({
+      kind: 'setting',
+      setting: 'merge',
+      projectId: null,
+      from: 'on',
+      to: 'off',
+      now: { '': 'on', p1: 'off' },
+      differing: [],
+    });
+    const account = change({
+      kind: 'add',
+      what: 'git_account',
+      projectId: null,
+      choice: 'gitea',
+      fields: { url: 'http://git.lan' },
+      secrets: [{ name: 'token', optional: false }],
+      unsaid: ['url'],
+      exists: false,
+      publicKey: null,
+    });
+    const card = (changes: object[], more: object = {}) =>
+      message({
+        id: 2,
+        decision: 'open',
+        proposal: { kind: 'settings', changes, pages: [] },
+        ...more,
+      } as never);
+    const section = () => document.querySelector('.assistant-card')!;
+
+    it('shows the old and the new value, and where the change holds', async () => {
+      answer({ [CHAT]: [card([merge])], 'POST /api/assistant/messages/2/start': card([merge]) });
+      await show();
+      await open();
+      await waitFor(() => expect(section()).toBeTruthy());
+      expect(section().querySelector('.assistant-values')!.textContent).toBe('Before: On→After: Off');
+      expect(section().textContent).toContain('Nothing reaches main before you merge it.');
+      await choose(section().querySelector<HTMLButtonElement>('.field button')!, 'p1');
+      expect(section().querySelector('.assistant-values')!.textContent).toBe('Before: Off→After: Off');
+      await click(getButton('Apply'));
+      expect(sent()[0]![2]).toMatchObject({ changes: [{ use: true, projectId: 'p1' }] });
+    });
+
+    it('takes a token in its own field, and applies only what is ticked and filled in', async () => {
+      const failed = card([
+        { ...merge, state: 'done' },
+        { ...account, error: 'Fill in every field first.' },
+      ]);
+      answer({ [CHAT]: [card([merge, account])] });
+      await show();
+      await open();
+      await waitFor(() => expect(section()).toBeTruthy());
+      expect(section().textContent).toContain('You did not write this');
+      expect(getButton('Apply').disabled).toBe(true);
+      await typeInto(section().querySelector<HTMLInputElement>('input[type="password"]')!, 'tok');
+      // An address without encryption takes a yes of its own.
+      expect(getButton('Apply').disabled).toBe(true);
+      const boxes = [...section().querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+      expect(boxes).toHaveLength(3);
+      await click(boxes[2]!);
+      answer({ [CHAT]: [failed], 'POST /api/assistant/messages/2/start': failed });
+      await click(getButton('Apply'));
+      expect(sent()[0]![2]).toMatchObject({
+        changes: [{ use: true }, { use: true, secrets: { token: 'tok' }, allowHttp: true }],
+      });
+      await waitFor(() => expect(section().textContent).toContain('Fill in every field first.'));
+    });
+
+    it('shows the public key to copy, and a link where the person goes on', async () => {
+      const key = { ...account, what: 'ssh_key', choice: null, fields: {}, secrets: [], unsaid: [] };
+      answer({
+        [CHAT]: [
+          card([{ ...key, state: 'done', publicKey: 'ssh-ed25519 AAAA emberline' }], { decision: 'started' }),
+          card([], {
+            id: 3,
+            decision: null,
+            proposal: { kind: 'settings', changes: [], pages: ['backups'] },
+          }),
+        ],
+      });
+      await show();
+      await open();
+      await waitFor(() => expect(section()).toBeTruthy());
+      expect(section().textContent).toContain('ssh-ed25519 AAAA emberline');
+      expect(queryButton('Apply')).toBeNull();
+      expect(document.querySelector('.assistant-links a')!.getAttribute('href')).toContain('backups');
+    });
   });
 
   it("starts what the person kept, in the person's words", async () => {

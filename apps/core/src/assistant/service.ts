@@ -47,6 +47,7 @@ import {
   routeUsable,
 } from '../factory/settings.js';
 import type { RepositoryService } from '../repository/service.js';
+import { knownSecrets } from '../secrets/known.js';
 import type { RunService } from '../runs/service.js';
 import type { TicketService } from '../tickets/service.js';
 import { askInWords } from './agents.js';
@@ -68,6 +69,7 @@ import {
   existingTask,
   readAssistantAnswer,
 } from './prompt.js';
+import { Changes, type ChangeServices, changeText } from './changes.js';
 import { CHECK_HEADING, type NextProposal, pushTargetOf, type RequestRow, Requests } from './requests.js';
 import {
   addUsage,
@@ -77,6 +79,7 @@ import {
   updateAssistantSettings,
   usageToday,
 } from './settings.js';
+import { hideTypedSecrets } from './typed-secrets.js';
 import { Workers } from './workers.js';
 
 const ANSWER_TIMEOUT_MS = 2 * 60_000;
@@ -136,6 +139,8 @@ export interface AssistantServiceDeps {
   runs: RunService;
   repository: Pick<RepositoryService, 'pushMainQuietly'>;
   deploy: DeployService;
+  /** What a change of a setting goes through. */
+  settings: ChangeServices;
   takingOver: (runId: string) => boolean;
   runnerReady: () => boolean;
   /** Pages the person about the end of a request, unless they turned that off. */
@@ -162,6 +167,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   private readonly files: AssistantFiles;
   private readonly workers: Workers;
   private readonly requests: Requests;
+  private readonly changes: Changes;
 
   constructor(private readonly deps: AssistantServiceDeps) {
     super();
@@ -181,6 +187,9 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     });
     this.files = new AssistantFiles(deps.dataDir, path.join(deps.workspacesDir, FOLDER));
     this.workers = new Workers(deps.db, deps.installed, deps.windows);
+    this.changes = new Changes(deps.settings, this.workers, deps.installed, (projectId, on) =>
+      this.requests.mergeSwitched(projectId, on),
+    );
     deps.db
       .update(assistantMessages)
       .set({ state: 'failed', text: 'Emberline restarted before the answer came.' })
@@ -238,7 +247,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   /** News of a request, as a message of its chat. */
   private report(request: RequestRow, report: AssistantReport, next: NextProposal | null): void {
     const { db } = this.deps;
-    const { chatId, projectId, merge, pushTo, deploy } = request;
+    const { chatId, projectId, merge, hold, pushTo, deploy } = request;
     const about = report.ticket?.projectId ?? projectId;
     db.insert(assistantMessages)
       .values({
@@ -258,6 +267,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
                       projectId,
                       tasks: next.tasks,
                       ...(merge ? { merge } : {}),
+                      ...(hold ? { review: true } : {}),
                       ...(pushTo ? { push: true } : {}),
                       ...(deploy ? { deploy } : {}),
                     },
@@ -323,7 +333,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   /** Stores the message and answers in the background: the person may close the page meanwhile. */
   send(body: SendAssistantMessageBody): AssistantMessage[] {
     const { db } = this.deps;
-    const { projectId, text, files = [] } = SendAssistantMessageBody.parse(body);
+    const { projectId, text: typed, files = [] } = SendAssistantMessageBody.parse(body);
     if (projectId !== null && !db.select().from(projects).where(eq(projects.id, projectId)).get())
       throw new HttpError(404, 'not_found', 'project not found');
     if (!readAssistantSettings(db).enabled)
@@ -332,6 +342,8 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     if (before.some((row) => row.state === 'thinking'))
       throw conflict('The assistant still answers your last message.', 'assistant_busy');
     const decoded = decodeFiles(files);
+    // A password or key goes into the field of a card, never into a chat that is kept and told to a model.
+    const text = hideTypedSecrets(typed, knownSecrets(db));
     const createdAt = new Date();
     const answer = db.transaction((tx) => {
       const add = (row: Pick<Row, 'role' | 'state' | 'text'> & Partial<Row>) =>
@@ -414,6 +426,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
           projectId: null,
           ticketIds: [ticket.id],
           merge: false,
+          hold: false,
           pushTo: null,
           deploy: false,
         });
@@ -426,6 +439,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
           }),
         );
       }
+      if (proposal.kind === 'settings') return await this.applyChanges(row, proposal, body);
       if (proposal.kind === 'deploy') {
         if (!body.seen)
           throw conflict('Look at what is deployed first, then say yes to it.', 'assistant_deploy_unseen');
@@ -450,7 +464,15 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         throw conflict('Connect a repository first, or start without the push.', 'no_remote');
       if (body.deploy && this.deps.deploy.serverName(proposal.projectId) === null)
         throw conflict('Choose a server for this project first.', 'deploy_no_target');
-      const yes = { merge: body.merge === true, pushTo, deploy: body.deploy === true };
+      const merge = body.merge ?? (proposal.review ? false : undefined);
+      const yes = {
+        merge: merge === true,
+        hold: merge === false,
+        pushTo,
+        deploy: body.deploy === true,
+      };
+      if (merge !== undefined && body.mergeFor && body.mergeFor !== 'request')
+        this.changes.setMerge(body.mergeFor === 'all' ? null : proposal.projectId, merge);
       let requestId = 0;
       const { language } = getFactorySettings(this.deps.db);
       const { ticketIds, startError } = await this.deps.tickets.startInOrder(
@@ -489,6 +511,35 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     } finally {
       this.deciding.delete(id);
     }
+  }
+
+  /** One after the other, as they stand on the card. The first that fails ends it, and the card stays open. */
+  private async applyChanges(
+    row: Row,
+    proposal: Extract<NonNullable<Row['proposal']>, { kind: 'settings' }>,
+    { changes: yes, timeZone }: StartAssistantProposalBody,
+  ): Promise<AssistantMessage> {
+    if (yes?.length !== proposal.changes.length)
+      throw conflict('This proposal has changed. Look at it again.', 'proposal_changed');
+    if (!proposal.changes.some((change, i) => change.state === 'open' && yes[i]!.use))
+      throw conflict('Choose at least one change.', 'assistant_no_change');
+    const changes = [...proposal.changes];
+    let now = row;
+    const save = (patch: Partial<Row> = {}) => {
+      now = this.change(row, { proposal: { ...proposal, changes: [...changes] }, ...patch });
+    };
+    for (const [i, change] of changes.entries()) {
+      if (change.state !== 'open' || !yes[i]!.use) continue;
+      const next = await this.changes.apply(change, yes[i]!, timeZone ?? null);
+      changes[i] = next;
+      // What is done stays done, also when a later one fails or Emberline stops in between.
+      save();
+      if (next.state !== 'done') return this.shown(now);
+    }
+    for (const [i, change] of changes.entries())
+      if (change.state === 'open') changes[i] = { ...change, state: 'left_out', error: null };
+    save({ decision: 'started' });
+    return this.shown(now);
   }
 
   /** The files the person gave in this chat, the newest first. */
@@ -576,17 +627,22 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         unseen: said.unseen,
         proposal: said.proposal,
         refused: said.refused,
-        decision: said.proposal ? 'open' : null,
+        // A card that only leads to a page has nothing to say yes to.
+        decision:
+          said.proposal && !(said.proposal.kind === 'settings' && said.proposal.changes.length === 0)
+            ? 'open'
+            : null,
         localOnly: said.localOnly,
       });
       // Words in a file could ask for work: only the person says yes after one.
       if (!next.proposal || said.readFiles || !readAssistantSettings(this.deps.db).startWithoutAsking) return;
       // A merge or a push that the project does not do by itself, and each deploy, has its yes on the card.
-      if (next.proposal.kind === 'deploy') return;
+      // So has each setting, whatever it is: "Start without asking" is about tasks.
+      if (next.proposal.kind === 'deploy' || next.proposal.kind === 'settings') return;
       if (next.proposal.kind === 'tasks') {
         const { merges, pushes, pushTo } = this.aftermath(next.proposal.projectId);
-        const { merge, push, deploy } = next.proposal;
-        if (deploy || (merge && !merges) || (push && !pushes && pushTo)) return;
+        const { merge, push, deploy, mergeFor } = next.proposal;
+        if (deploy || mergeFor || (merge && !merges) || (push && !pushes && pushTo)) return;
       }
       try {
         await this.start(row.id);
@@ -690,6 +746,13 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
               { known: present.map((file) => file.id), fresh },
               (...task) => this.workers.named(...task),
               (projectId, key) => existingTask(db, projectId, key),
+              (drafts) =>
+                this.changes.read(
+                  drafts,
+                  scope,
+                  row.projectId,
+                  told.filter((m) => m.role === 'person').map((m) => m.text),
+                ),
             )
           : null;
         return { said, answer, wrongForm: said.ok ? !answer : said.wrongForm };
@@ -738,6 +801,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       history: told.map((m) => ({ role: m.role, text: `${m.text}${outcome(m)}${attached(m)}`.trim() })),
       files,
       workers: this.workers.facts(row.projectId),
+      settings: this.changes.facts(scope, row.projectId),
       unseen,
       runs: this.deps.runs.list(),
       windows: this.deps.windows(),
@@ -870,6 +934,10 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     const request = row.decision === 'started' && requestId !== null ? this.requests.row(requestId) : null;
     return {
       ...rest,
+      proposal:
+        proposal?.kind === 'settings' && row.decision === 'open'
+          ? { ...proposal, changes: proposal.changes.map((change) => this.changes.fresh(change)) }
+          : proposal,
       files: knownFiles(row.id, row.files).map(shownFile),
       unseen: row.unseen ?? [],
       given: this.filesNamed(row, handedOn(row)).map(shownFile),
@@ -887,6 +955,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
             open: request.state === 'open',
             stopped: request.state === 'stopped',
             merge: request.merge,
+            hold: request.hold,
             pushTo: request.pushTo,
             deploy: request.deploy,
           }
@@ -931,8 +1000,11 @@ const handedOn = ({ proposal }: Row): string[] =>
 
 /** What came of a proposal, so a later answer knows; the assistant never sees the card itself. */
 function outcome({ proposal, decision, refused, report }: Row): string {
-  if (refused) return '\n(Emberline refused what you proposed here.)';
-  if (!proposal) return '';
+  if (!proposal) return refused ? '\n(Emberline refused what you proposed here.)' : '';
+  if (proposal.kind === 'settings')
+    return proposal.changes.length === 0
+      ? ''
+      : `\n(You proposed: ${proposal.changes.map(changeText).join('; ')}. ${decision === 'dismissed' ? 'The person turned down what is not done.' : ''})`;
   const what =
     proposal.kind === 'tasks'
       ? proposal.tasks.map((task) => task.title).join('; ')

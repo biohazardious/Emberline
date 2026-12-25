@@ -28,6 +28,12 @@ export interface Worker {
 const nameOf = (agent: AgentId): string => PROVIDER_REGISTRY[agent].shortLabel;
 const modelName = (agent: AgentId, model: string): string =>
   isLocalModel(model) ? localModelName(model) : modelLabel(agent, model);
+/** An agent and its model, as a card names them. */
+export function routeName(route: AssistantRoute): string {
+  const [agent, model] = [nameOf(route.agent), modelName(route.agent, route.model)];
+  if (route.model === 'auto') return agent;
+  return model.startsWith(agent) ? model : `${agent}, ${model}`;
+}
 const isNamed = (said: string, ...names: string[]): boolean =>
   names.some((name) => name.toLowerCase() === said.trim().toLowerCase());
 
@@ -70,6 +76,16 @@ export class Workers {
    * else is taken in their place: the person asked for this one.
    */
   named(projectId: string, persona: AgentPersona, agent: string, model: string): AssistantRoute | string {
+    const route = this.find(projectId, agent, model);
+    if (typeof route === 'string') return route;
+    const [first] = resolveRunRoutes(this.db, resolvePersona(persona), route);
+    if (first && this.atLimit(first))
+      return `${nameOf(route.agent)} is at its usage limit. Ask for another agent, or try again later.`;
+    return route;
+  }
+
+  /** The agent and model by the words that name them, or why there is none; null for no single project. */
+  find(projectId: string | null, agent: string, model: string): AssistantRoute | string {
     const ready = this.ready(projectId);
     const wanted = AgentId.options.find((id) =>
       isNamed(agent, id, PROVIDER_REGISTRY[id].label.split(' (')[0]!, PROVIDER_REGISTRY[id].shortLabel),
@@ -81,14 +97,10 @@ export class Workers {
         : w.models.find((m) => isNamed(model, m.id, m.label, modelName(w.agent, m.id)))?.id;
     const able = wanted ? ready.filter((w) => w.agent === wanted) : ready;
     if (wanted && able.length === 0)
-      return `${nameOf(wanted)} is not ready for this project. Set it up in Settings, under Agents, or ask for another agent.`;
+      return `${nameOf(wanted)} is not ready${projectId === null ? '' : ' for this project'}. Set it up in Settings, under Agents, or ask for another agent.`;
     const found = able.find((w) => picked(w) !== undefined);
     if (!found) return `No agent that is ready offers the model ${model}.`;
-    const route = { agent: found.agent, model: picked(found)! };
-    const [first] = resolveRunRoutes(this.db, resolvePersona(persona), route);
-    if (first && this.atLimit(first))
-      return `${nameOf(found.agent)} is at its usage limit. Ask for another agent, or try again later.`;
-    return route;
+    return { agent: found.agent, model: picked(found)! };
   }
 
   /** Who starts on a task, as the card names them; null when nobody can. */
@@ -106,9 +118,7 @@ export class Workers {
       ? routes[0]
       : (routes.find((r) => able.has(r.agent) && routeUsable(this.db, r) && !this.atLimit(r)) ?? routes[0]);
     if (!first) return null;
-    const [agent, model] = [nameOf(first.agent), modelName(first.agent, first.model)];
-    if (first.model === 'auto') return agent;
-    return model.startsWith(agent) ? model : `${agent}, ${model}`;
+    return routeName(first);
   }
 
   private atLimit(route: Route): boolean {

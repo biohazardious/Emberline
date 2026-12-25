@@ -518,9 +518,10 @@ These seven are predefined. A person can edit them and put them back, and add pe
 
       | AC     | Given / when / then                                                                                                                                   | Guard   |
       | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-      | AC-8.1 | Nothing starts before the owner agrees to the card, unless they turned that on; the assistant can't delete, roll back or change settings.             | `core/src/assistant.test.ts`, `web/src/assistant.test.ts` |
+      | AC-8.1 | Nothing starts before the owner agrees to the card, unless they turned that on; the assistant can't delete or roll back. | `core/src/assistant.test.ts`, `web/src/assistant.test.ts` |
       | AC-8.2 | A step that is not on the fixed list, or names a project or task that does not exist, is refused, whatever the model or a text it read says.            | `core/src/assistant.test.ts` |
       | AC-8.3 | No password, token or key is in a prompt of the assistant, and a project that allows only local models is never told to a cloud model.                | `core/src/assistant.test.ts` |
       | AC-8.4 | A request goes on after a restart of core, and no step of it runs twice.                                                                               | `core/src/assistant-requests.test.ts` |
       | AC-8.5 | A server changes only after a yes to that commit, server and folder; when the new version does not start, the one from before comes back.          | `core/src/deploy.test.ts`, `core/src/assistant-requests.test.ts` |
       | AC-8.6 | A server's address, user and key never reach the runner, ops, an agent or a model, and its private key never the browser.                            | `core/src/deploy.test.ts`, `core/src/assistant.test.ts` |
+      | AC-8.7 | A setting changes only after the owner's press on the card that shows the old and the new value; secrets are never in the chat or a prompt, and what gives agents more access can't be proposed. | `core/src/assistant-changes.test.ts`, `web/src/assistant.test.ts` |

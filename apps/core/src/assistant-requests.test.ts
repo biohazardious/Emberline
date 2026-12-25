@@ -203,6 +203,25 @@ describe('a request the assistant follows', () => {
     await expect.poll(() => runOf(b)?.id, { timeout: TIMEOUT }).toBeTruthy();
   }, 60_000);
 
+  it('merges the last task too where the project merges by itself, as the card said', async () => {
+    updateFactorySettings(h.t.db, { autoPickupReady: true, mergeWhenChecksPass: true });
+    const { tickets: made } = await yes(card([step('a')]));
+    await work(made[0]!.id, 'a.txt');
+    await done(made[0]!.id);
+  });
+
+  it('keeps the work for the person who asked to look first, though the project merges by itself', async () => {
+    updateFactorySettings(h.t.db, { mergeWhenChecksPass: true });
+    const { tickets: made } = await yes(card([step('a'), step('b')]), { merge: false });
+    await work(made[0]!.id, 'a.txt');
+    await expect.poll(async () => (await reports()).at(-1)?.kind, { timeout: TIMEOUT }).toBe('ready');
+    expect(status(made[0]!.id)).toBe('review');
+    // Taking the wish back lets the other one through.
+    new Requests({ db: h.t.db } as never).mergeSwitched(null, true);
+    await work(made[1]!.id, 'b.txt');
+    await done(made[1]!.id);
+  }, 60_000);
+
   it('asks for the deploy once the work is merged, and deploys exactly what the card showed', async () => {
     const ssh = await startSshServer();
     try {

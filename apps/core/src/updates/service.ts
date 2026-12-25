@@ -404,7 +404,7 @@ export class UpdateService {
     return version;
   }
 
-  private config(): { autoCheck: boolean; githubToken: string | null } {
+  config(): { autoCheck: boolean; githubToken: string | null } {
     const stored = this.readSetting<StoredConfig>(CONFIG_KEY) ?? {};
     return { autoCheck: stored.autoCheck ?? true, githubToken: stored.githubToken ?? null };
   }

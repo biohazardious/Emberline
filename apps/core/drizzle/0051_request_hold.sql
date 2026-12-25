@@ -1,0 +1,1 @@
+ALTER TABLE `assistant_requests` ADD `hold` integer DEFAULT false NOT NULL;

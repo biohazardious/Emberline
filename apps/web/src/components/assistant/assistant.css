@@ -520,6 +520,54 @@
   margin-top: 3px;
 }
 
+.assistant-changes {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.assistant-changes > li {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.assistant-changes > li + li {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.assistant-changes p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.assistant-changes .input,
+.assistant-card > .field .input {
+  width: 100%;
+}
+
+.assistant-arrow {
+  margin: 0 6px;
+}
+
+.assistant-changes .btn {
+  justify-self: start;
+}
+
+.assistant-guess {
+  color: var(--warn);
+}
+
+.assistant-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+}
+
 .assistant-report {
   display: grid;
   gap: 8px;

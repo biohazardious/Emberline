@@ -1,4 +1,10 @@
-import { type AssistantMessage, type AssistantTask, type ProjectGroup } from '@emberline/protocol';
+import type {
+  AssistantMergeScope,
+  AssistantMessage,
+  AssistantTask,
+  Project,
+  ProjectGroup,
+} from '@emberline/protocol';
 import { useId, useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../../api';
@@ -9,6 +15,8 @@ import { Disclosure } from '../ui/Disclosure';
 import { DeployProgress, DeployStep, useDeployStep } from './DeployStep';
 import { FileChips } from './FileChips';
 import { MadeTasks, serverName, titleOf } from './RequestNews';
+import { Select } from '../ui/Select';
+import { SettingsCard } from './SettingsCard';
 import { t, tServer } from '../../i18n';
 
 /** What becomes of the work after Start, in the words of this project's settings. */
@@ -18,12 +26,8 @@ function aftermathText(
 ): string | null {
   if (!aftermath) return null;
   const parts = [
-    ...(aftermath.merges
-      ? [t('Finished work is merged into main when its checks pass.')]
-      : // The ticked box says it already.
-        merge
-        ? []
-        : [t('Finished work waits for your review before it is merged.')]),
+    // The ticked box says it already.
+    ...(merge ? [] : [t('Finished work waits for your review before it is merged.')]),
   ];
   if (aftermath.pushes) parts.push(t('Then main is pushed.'));
   if (someWait) parts.push(t('A task that waits starts by itself.'));
@@ -33,11 +37,16 @@ function aftermathText(
 interface CardProps {
   message: AssistantMessage;
   groups: readonly ProjectGroup[];
+  projects: readonly Project[];
   onChanged: (message: AssistantMessage) => void;
 }
 
 /** A deploy, which needs a yes to exactly the version and the place that the card shows. */
-function DeployCard({ message, projectId, onChanged }: Omit<CardProps, 'groups'> & { projectId: string }) {
+function DeployCard({
+  message,
+  projectId,
+  onChanged,
+}: Omit<CardProps, 'groups' | 'projects'> & { projectId: string }) {
   const id = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -93,6 +102,7 @@ function DeployCard({ message, projectId, onChanged }: Omit<CardProps, 'groups'>
 /** What the assistant proposes. Nothing exists or changes before the person's yes. */
 export function ProposalCard(props: CardProps) {
   const { proposal } = props.message;
+  if (proposal?.kind === 'settings') return <SettingsCard {...props} />;
   return proposal?.kind === 'deploy' ? (
     <DeployCard {...props} projectId={proposal.projectId} />
   ) : (
@@ -100,17 +110,22 @@ export function ProposalCard(props: CardProps) {
   );
 }
 
-function StepsCard({ message, groups, onChanged }: CardProps) {
+function StepsCard({ message, groups, projects, onChanged }: CardProps) {
   const id = useId();
   const [busy, setBusy] = useState<'start' | 'dismiss' | 'stop'>();
   const [error, setError] = useState<string>();
   const [draft, setDraft] = useState<AssistantTask[]>();
   const { proposal, decision, given, doneBy, aftermath, request } = message;
   const wanted = proposal?.kind === 'tasks' ? proposal : null;
-  const [merge, setMerge] = useState(wanted?.merge === true);
+  // Until the person ticks or unticks it: what they asked for, or else what the project does.
+  const [mergePicked, setMerge] = useState(wanted?.review ? false : wanted?.merge);
+  const [mergeFor, setMergeFor] = useState<AssistantMergeScope>(wanted?.mergeFor ?? 'request');
+  const merge = mergePicked ?? aftermath?.merges === true;
+  /** Another way than the project's own, so how long it holds matters. */
+  const otherWay = aftermath !== null && merge !== aftermath.merges;
   const [push, setPush] = useState(wanted?.push === true);
   const [deploy, setDeploy] = useState(wanted?.deploy === true);
-  if (!proposal || proposal.kind === 'deploy') return null;
+  if (!proposal || proposal.kind === 'deploy' || proposal.kind === 'settings') return null;
   const original = wanted?.tasks ?? [];
   const tasks = draft ?? original;
   const group = proposal.kind === 'group_plan' ? groups.find((g) => g.id === proposal.groupId) : undefined;
@@ -129,7 +144,7 @@ function StepsCard({ message, groups, onChanged }: CardProps) {
   const start = () =>
     void send('start', {
       ...(draft ? { tasks: draft.map(({ id, title, body }) => ({ id, title, body })) } : {}),
-      ...(merge ? { merge } : {}),
+      ...(otherWay || mergeFor === 'all' ? { merge, ...(mergeFor === 'request' ? {} : { mergeFor }) } : {}),
       ...(push && aftermath?.pushTo && !aftermath.pushes ? { push } : {}),
       ...(deploy && aftermath?.deployTo ? { deploy } : {}),
     });
@@ -233,10 +248,26 @@ function StepsCard({ message, groups, onChanged }: CardProps) {
       {decision === 'open' && after && <p className="muted small">{after}</p>}
       {decision === 'open' && wanted && aftermath && (
         <>
-          {!aftermath.merges && (
-            <label className="assistant-yes">
-              <input type="checkbox" checked={merge} onChange={(e) => setMerge(e.target.checked)} />
-              <span>{t('Merge into main when the checks pass')}</span>
+          <label className="assistant-yes">
+            <input type="checkbox" checked={merge} onChange={(e) => setMerge(e.target.checked)} />
+            <span>{t('Merge into main when the checks pass')}</span>
+          </label>
+          {(otherWay || mergeFor !== 'request') && (
+            <label className="field">
+              <span>{merge ? t('Merge without asking me') : t('Wait for my review before the merge')}</span>
+              <Select
+                className="input"
+                value={mergeFor}
+                onChange={(value) => setMergeFor(value as AssistantMergeScope)}
+              >
+                <option value="request">{t('Only for this request')}</option>
+                <option value="project">
+                  {t('Always in {project}', {
+                    project: projects.find((p) => p.id === wanted.projectId)?.name ?? '',
+                  })}
+                </option>
+                <option value="all">{t('Always in all projects')}</option>
+              </Select>
             </label>
           )}
           {!aftermath.pushes && aftermath.pushTo && (

@@ -2979,6 +2979,42 @@ const tr: Catalog = {
     'İstediğiniz yalnızca plansa görevi Bitti yapar.',
   'This run may change files already. Write to the agent instead.':
     'Bu çalıştırma zaten dosya değiştirebilir. Bunun yerine ajana yazın.',
+
+  // Settings changed from the assistant's chat (core assistant/changes.ts, setting-list.ts)
+  'Settings cannot be changed here.': 'Ayarlar buradan değiştirilemez.',
+  'It named a page of Settings that does not exist.': "Ayarlar'da var olmayan bir sayfayı adlandırdı.",
+  'It proposed too many changes at once.': 'Bir seferde çok fazla değişiklik önerdi.',
+  'Ask for the change of settings once more, on its own.':
+    'Ayar değişikliğini bir kez daha, tek başına isteyin.',
+  'It is set that way already.': 'Zaten böyle ayarlı.',
+  'It named a setting that cannot be changed from this chat.':
+    'Bu sohbetten değiştirilemeyen bir ayarı adlandırdı.',
+  'Say which project this is for.': 'Bunun hangi proje için olduğunu söyleyin.',
+  'It named a value that this setting does not have.': 'Bu ayarda olmayan bir değeri adlandırdı.',
+  'This agent cannot answer for the assistant.': 'Bu ajan asistan adına yanıt veremez.',
+  'It named an MCP server that does not exist.': 'Var olmayan bir MCP sunucusunu adlandırdı.',
+  'It named a skill that does not exist.': 'Var olmayan bir beceriyi adlandırdı.',
+  'There is an account for {host} already. Change its token in Settings, under Git accounts.':
+    "{host} için zaten bir hesap var. Token'ını Ayarlar'da, Git hesapları altında değiştirin.",
+  'Emberline does not have this SDK.': "Emberline'da bu SDK yok.",
+  'Emberline has no place for a key of this company.': "Emberline'da bu şirketin anahtarı için bir yer yok.",
+  'Fill in every field first.': 'Önce her alanı doldurun.',
+  'This persona does not exist any more.': 'Bu persona artık yok.',
+  'It does not exist any more.': 'Artık yok.',
+  'This address is not complete.': 'Bu adres eksik.',
+  'Write a name with letters or digits.': 'Harf ya da rakam içeren bir ad yazın.',
+  'There is an MCP server named {name} already.': '{name} adında bir MCP sunucusu zaten var.',
+  '{agent} is not ready. Set it up in Settings, under Agents, or ask for another agent.':
+    "{agent} hazır değil. Ayarlar'da, Ajanlar altında kurun ya da başka bir ajan isteyin.",
+  'Choose at least one change.': 'En az bir değişiklik seçin.',
+  'Starting ready tasks automatically is off for all projects. Turn it on there first.':
+    'Hazır görevlerin otomatik başlaması tüm projelerde kapalı. Önce orada açın.',
+  'Only you can let a project use other models again. Do it in the settings of the project.':
+    'Bir projenin yeniden başka modeller kullanmasına yalnızca siz izin verebilirsiniz. Bunu projenin ayarlarından yapın.',
+  'This project has no Git server yet. Connect a repository first.':
+    'Bu projenin henüz Git sunucusu yok. Önce bir depo bağlayın.',
+  'Say first where messages go: an ntfy topic, or a webhook such as Discord.':
+    'Önce mesajların nereye gideceğini söyleyin: bir ntfy konusu ya da Discord gibi bir webhook.',
 };
 
 export default tr;
