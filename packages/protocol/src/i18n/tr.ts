@@ -13,6 +13,11 @@ const tr: Catalog = {
     '"{host}" sunucu adına izin verilmiyor. EMBERLINE_ALLOWED_HOSTS\'a ekleyin.',
   'cross-origin request rejected': 'başka bir siteden gelen istek reddedildi',
   'login required': 'oturum açmanız gerekiyor',
+  'This message has just been sent to the agent.': 'Bu mesaj az önce ajana gönderildi.',
+  'Another message already waits for this agent. Change that one instead.':
+    'Bu ajanı bekleyen bir mesaj zaten var. Onu değiştirin.',
+  'The agent has finished, so the message can be sent right away.':
+    'Ajan bitirdi, mesaj hemen gönderilebilir.',
   'Fix what the browser check found': 'Tarayıcı denemesinde bulunanları düzelt',
   'A check of the app in the browser found these problems. Find the cause of each and fix it. A line that only says what works is no problem: keep it as it is.':
     'Uygulamanın tarayıcıdaki denemesi şu sorunları buldu. Her birinin nedenini bul ve düzelt. Yalnızca neyin çalıştığını söyleyen bir satır sorun değildir: onu olduğu gibi bırak.',

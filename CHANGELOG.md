@@ -22,6 +22,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - Tests can start their own databases and queues with **Testcontainers**, in agents' runs and in the checks. With the bundled Docker engine nothing has to be set.
 - A project's `worktree.yml` can give single services of its preview more memory, such as `memory: { oracle: 3072 }`, up to 4 GB or `EMBERLINE_PREVIEW_MEMORY_MAX_MB`.
 - **Work that nothing checked waits for you.** When a task changed code and the project has no build, lint or test for it, such as a Terraform or Helm project without `checks`, it no longer merges by itself: it says **Nothing was checked**, and you merge it or ask the agent to add checks. Changes to texts, styles, data and pictures merge as before. Turn it off for everything under **Settings → Checks**, or for one project in its settings.
+- **The next message.** While an agent works you can write what it should do next: it gets the message when it has finished its turn, and until then you can change it, send it now or remove it, from any device. This also works for Codex, Antigravity, Copilot, OpenCode and Aider, which take no message while they work. The turn before it is not merged; the one after it is.
 
 ### Changed
 

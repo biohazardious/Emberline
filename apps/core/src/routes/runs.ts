@@ -11,6 +11,8 @@ import {
   GitStageBody,
   HandoffBody,
   HookEnvelope,
+  NextMessageBody,
+  NextMessageRef,
   type PruneWorktreeResponse,
   RecoverRequest,
   type RecoverResponse,
@@ -31,6 +33,7 @@ import {
 } from '@emberline/protocol';
 import type { FastifyInstance } from 'fastify';
 import { badRequest } from '../errors.js';
+import type { NextMessages } from '../runs/next-message.js';
 import type { QuestionService } from '../runs/question-service.js';
 import { sendWithFiles } from '../runs/prompt-files.js';
 import type { RecoveryService } from '../runs/recovery-service.js';
@@ -59,6 +62,7 @@ export function registerRunRoutes(
   timelines: TimelineService,
   tokenLimit: TokenLimitService,
   branches: RunBranches,
+  nextMessages: NextMessages,
 ): void {
   app.get('/api/runs', async (): Promise<Run[]> => runs.list());
 
@@ -170,6 +174,22 @@ export function registerRunRoutes(
         return runs.prompt(id, message);
       });
     },
+  );
+
+  /** Keeps a message for the agent's next turn, or changes the one that waits. */
+  app.put<{ Params: { id: string } }>(
+    '/api/runs/:id/next-message',
+    { bodyLimit: ANSWER_BODY_LIMIT },
+    async (request): Promise<Run> =>
+      nextMessages.set(request.params.id, NextMessageBody.parse(request.body ?? {})),
+  );
+
+  app.post<{ Params: { id: string } }>('/api/runs/:id/next-message/send', async (request): Promise<Run> =>
+    nextMessages.sendNow(request.params.id, NextMessageRef.parse(request.body ?? {}).id),
+  );
+
+  app.delete<{ Params: { id: string } }>('/api/runs/:id/next-message', async (request): Promise<Run> =>
+    nextMessages.remove(request.params.id, NextMessageRef.parse(request.query ?? {}).id),
   );
 
   /** Per-run git diff summary against base branch (`branch`), `unstaged`, or `staged`. */

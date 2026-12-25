@@ -14,6 +14,7 @@ import { useRunRecovery } from '../HoldRecovery';
 import { HandoffMenu } from '../QuotaLanes';
 import { AskPanel } from './AskPanel';
 import { MessageBox, takesMessage, takesMessageLater } from './MessageBox';
+import { NextMessageCard } from './NextMessageCard';
 import { t } from '../../i18n';
 
 /** What a waiting run waits for, with the way to not wait. */
@@ -78,8 +79,10 @@ export function RunDock({
     reason === 'handed_off' || reason === 'superseded'
       ? (run.handedOffTo ?? runs?.find((r) => r.predecessorRunId === run.id)?.id)
       : undefined;
-  const message = !asks && !next && (takesMessage(run) || takesMessageLater(run));
-  if (!needsYou && !waits && !next && !message && !handoff) return null;
+  const held = next ? undefined : run.nextMessage;
+  // One message waits at a time: while no other could be sent, the waiting one is changed instead.
+  const message = !asks && !next && (takesMessage(run) || (takesMessageLater(run) && !held));
+  if (!needsYou && !waits && !next && !message && !held && !handoff) return null;
 
   return (
     <div className="run-dock">
@@ -103,6 +106,9 @@ export function RunDock({
             {t('Open it')}
           </Link>
         </p>
+      )}
+      {held && (
+        <NextMessageCard key={held.id} run={run} message={held} prepared={message ? undefined : prepared} />
       )}
       {message && <MessageBox key={run.id} run={run} onTask={onTask} prepared={prepared} />}
     </div>

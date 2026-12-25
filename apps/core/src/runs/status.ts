@@ -85,7 +85,7 @@ export function failureText(
 type StatusRun = Pick<
   Run,
   'state' | 'stateChangedAt' | 'attention' | 'autoRetry' | 'cancelled' | 'handedOffTo' | 'ticketId'
-> & { model?: Run['model']; contender?: Run['contender'] };
+> & { model?: Run['model']; contender?: Run['contender']; nextMessage?: Run['nextMessage'] };
 
 /**
  * The one status people see (docs/DESIGN.md §3.4). Pure. `attention` is computed first and stays the
@@ -149,6 +149,8 @@ export function computeStatus(run: StatusRun, facts: StatusFacts = NO_STATUS_FAC
         if (facts.ticket?.status !== 'review' && facts.ticket?.status !== 'in_progress')
           return make('done', 'closed');
       }
+      // What a person wrote meanwhile is about to reach the agent.
+      if (run.nextMessage && !run.nextMessage.error) return make('working', 'running');
       if (run.contender && run.ticketId)
         return facts.ticket?.status === 'review' ? make('ready', 'compare') : make('waiting', 'other_agent');
       if (facts.checking) return make('working', 'checks');

@@ -731,6 +731,98 @@ describe('gate re-prompts and the completion tool', () => {
   });
 });
 
+describe('the next message', () => {
+  const put = (run: Run, body: { text: string; replaces?: string }) =>
+    api('PUT', `/api/runs/${run.id}/next-message`, body);
+  const waitingOf = (run: Run) => t.runs.getRun(run.id).nextMessage;
+
+  it('waits for the end of the turn, reaches the agent, and only the turn after it is merged', async () => {
+    const { ticket, run } = await factoryTicket();
+    const passes = trackPipelines();
+    await begin(run);
+    const first = (await put(run, { text: 'also add B' })).json() as Run;
+    expect(first.nextMessage).toMatchObject({ text: 'also add B', error: null });
+    expect((await put(run, { text: 'second' })).json().error).toBe('message_waits');
+    await put(run, { text: 'also add C', replaces: first.nextMessage!.id });
+    expect(followups(run)).toEqual([]);
+
+    const statuses: string[] = [];
+    t.runs.on('run', (r) => statuses.push(t.runs.attentionOf(r).status.kind));
+    await stop(run, { summary: 'did A' });
+    await expect.poll(() => followups(run), { timeout: 10_000 }).toEqual(['also add C']);
+    await expect.poll(() => waitingOf(run)).toBeUndefined();
+    // Nobody is called to a result that is not the last one.
+    expect(statuses).not.toContain('ready');
+    expect(passes).toHaveLength(0);
+    expect(await statusOf(ticket.id)).toBe('in_progress');
+    expect((await put(run, { text: 'late', replaces: first.nextMessage!.id })).json().error).toBe(
+      'message_gone',
+    );
+
+    await nextTurn(run, { summary: 'did A and C' });
+    await expect.poll(() => statusOf(ticket.id), { timeout: 10_000 }).toBe('done');
+  });
+
+  it('can be taken back, and the finished turn is then merged as usual', async () => {
+    const { ticket, run } = await factoryTicket();
+    await begin(run);
+    const { nextMessage } = (await put(run, { text: 'also add B' })).json() as Run;
+    const removed = await api('DELETE', `/api/runs/${run.id}/next-message?id=${nextMessage!.id}`);
+    expect((removed.json() as Run).nextMessage).toBeUndefined();
+    await stop(run, { summary: 'did A' });
+    await expect.poll(() => statusOf(ticket.id), { timeout: 10_000 }).toBe('done');
+    expect(followups(run)).toEqual([]);
+  });
+
+  it('continues an agent that exits after its turn', async () => {
+    process.env.EMBERLINE_COPILOT_COMMAND = t.config.claudeCommand;
+    try {
+      const project = await createProject();
+      const ticket = await createTicket(project.id, { title: 'By hand' });
+      const { run } = (await api('POST', `/api/tickets/${ticket.id}/start`, {})).json() as { run: Run };
+      const token = await begin(run, { tool: false });
+      t.db.update(runs).set({ agent: 'copilot', permissionMode: 'auto' }).where(eq(runs.id, run.id)).run();
+      await put(run, { text: 'one more thing' });
+      await hook(run.id, 'Stop', token);
+      // Still open: typed now, the message would be lost.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(waitingOf(run)).toMatchObject({ text: 'one more thing', error: null });
+      await oneShotExited(run);
+      await t.runs.reconcile();
+      await expect.poll(() => eventTypes(run), { timeout: 10_000 }).toContain('respawning');
+      await expect.poll(() => waitingOf(run)).toBeUndefined();
+    } finally {
+      delete process.env.EMBERLINE_COPILOT_COMMAND;
+    }
+  });
+
+  it('stays with the reason when it cannot be delivered, and nothing is merged behind it', async () => {
+    const { ticket, run } = await factoryTicket();
+    await begin(run);
+    await put(run, { text: 'also add B' });
+    vi.spyOn(t.runs, 'prompt').mockRejectedValue(new Error('no agent session to continue'));
+    await stop(run, { summary: 'did A' });
+    await expect
+      .poll(() => waitingOf(run), { timeout: 10_000 })
+      .toMatchObject({ text: 'also add B', error: 'no agent session to continue' });
+    expect(t.runs.get(run.id).status.kind).toBe('ready');
+    expect(await statusOf(ticket.id)).toBe('review');
+    expect(await eventTypes(run)).not.toContain('merged_to_main');
+    vi.mocked(t.runs.prompt).mockRestore();
+    await api('POST', `/api/runs/${run.id}/next-message/send`, { id: waitingOf(run)!.id });
+    await expect.poll(() => followups(run), { timeout: 10_000 }).toEqual(['also add B']);
+  });
+
+  it('is refused once the agent has finished', async () => {
+    const project = await createProject();
+    const ticket = await createTicket(project.id, { title: 'By hand' });
+    const { run } = (await api('POST', `/api/tickets/${ticket.id}/start`, {})).json() as { run: Run };
+    await begin(run);
+    await stop(run);
+    expect((await put(run, { text: 'late' })).json().error).toBe('agent_finished');
+  });
+});
+
 describe('dependency context in the dependent prompt', () => {
   const setCompletion = (id: string, summary: string, handoff: string, at: string) =>
     t.db

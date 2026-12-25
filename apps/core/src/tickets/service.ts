@@ -453,8 +453,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
           )
           .catch(() => undefined);
       }
-      if (stateChanged && run.state === 'done' && run.projectId && !run.contender)
-        this.completeRunWhenSettled(run);
+      if (stateChanged && run.state === 'done') this.turnFinished(run);
       if (
         stateChanged &&
         run.state === 'failed' &&
@@ -492,6 +491,11 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     for (const timer of this.settlingRuns.values()) clearTimeout(timer);
     for (const id of this.settlingRuns.keys()) this.runs.pipelineBusy(id, false);
     this.settlingRuns.clear();
+  }
+
+  /** An agent finished its turn: its work is checked, unless a person's next message waits for it. */
+  turnFinished(run: Run): void {
+    if (run.projectId && !run.contender && !run.nextMessage) this.completeRunWhenSettled(run);
   }
 
   /**
@@ -1795,6 +1799,8 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       } catch {
         return; // removed meanwhile
       }
+      // More work is asked for: the turn that message starts is the one to check.
+      if (fresh.nextMessage) return;
       await this.runPipeline(fresh, opts, turn);
     };
     const ahead = this.pipelineTails.get(run.id);

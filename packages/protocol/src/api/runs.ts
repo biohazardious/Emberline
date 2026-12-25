@@ -210,6 +210,26 @@ export type RecoverRequest = z.input<typeof RecoverRequest>;
 export const Contender = z.enum(['a', 'b']);
 export type Contender = z.infer<typeof Contender>;
 
+/** A message kept for a working agent until it has finished its turn. */
+export const NextMessage = z.object({
+  id: z.string(),
+  text: z.string(),
+  at: z.string(),
+  /** Why it could not be delivered; it then waits for a person. */
+  error: z.string().nullable(),
+});
+export type NextMessage = z.infer<typeof NextMessage>;
+
+export const NextMessageBody = z.object({
+  text: z.string().trim().min(1).max(20_000),
+  /** The id of the waiting message this one is the new text of; refused once that one was sent. */
+  replaces: z.string().optional(),
+});
+export type NextMessageBody = z.infer<typeof NextMessageBody>;
+
+/** The waiting message to send now or to remove. */
+export const NextMessageRef = z.object({ id: z.string() });
+
 export const Run = z.object({
   id: z.string(),
   projectId: z.string(),
@@ -239,6 +259,8 @@ export const Run = z.object({
    * the run has ended.
    */
   oneShot: z.literal(true).optional(),
+  /** What a person wrote for its next turn, until the agent gets it. */
+  nextMessage: NextMessage.optional(),
   /** The user stopped this run; it ended as `failed` (or `done` if its work was finished) and never resumes. */
   cancelled: z.boolean(),
   /**

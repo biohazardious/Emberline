@@ -639,6 +639,7 @@ const plainRun = (row: RunRow): Omit<Run, 'status'> => ({
   predecessorRunId: row.predecessorRunId,
   handedOffTo: row.handedOffTo,
   contender: row.contender,
+  ...(row.nextMessage ? { nextMessage: row.nextMessage } : {}),
   attention: null,
   reviewReady: false,
 });
@@ -1864,6 +1865,15 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       message: `Took over from ${routeName({ agent: row.agent, model: runModel(row) ?? 'auto' })}: ${opts.reason}`,
     });
     const latest = this.row(id);
+    // What a person wrote for the next turn goes to the run that has it.
+    if (latest.nextMessage) {
+      this.db
+        .update(runs)
+        .set({ nextMessage: { ...latest.nextMessage, error: null } })
+        .where(eq(runs.id, successor.id))
+        .run();
+      this.db.update(runs).set({ nextMessage: null }).where(eq(runs.id, id)).run();
+    }
     const sessionId = latest.ptydSessionId && !latest.endedAt ? latest.ptydSessionId : null;
     this.record(row.id, {
       source: opts.source,

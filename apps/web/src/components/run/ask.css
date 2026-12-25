@@ -70,6 +70,36 @@
   resize: none;
 }
 
+.next-message {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.next-message textarea {
+  width: 100%;
+  field-sizing: content;
+  max-height: 30vh;
+  resize: none;
+}
+
+.next-message-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 0;
+}
+
+.next-message-text {
+  max-height: 20vh;
+  margin: 0;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 640px) {
   .ask-form textarea {
     flex-basis: 100%;

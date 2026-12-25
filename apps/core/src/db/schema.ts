@@ -10,6 +10,7 @@ import type {
   Deployment,
   EndpointModel,
   GroupPlanTask,
+  NextMessage,
   PermissionMode,
   Route,
   TicketCompletion,
@@ -358,6 +359,8 @@ export const runs = sqliteTable(
     /** The run's work as it was when a person last asked for changes (review/snapshot.ts). */
     reviewedCommit: text('reviewed_commit'),
     reviewedAt: integer('reviewed_at', { mode: 'timestamp_ms' }),
+    /** What a person wrote for the agent's next turn, until it is delivered (runs/next-message.ts). */
+    nextMessage: text('next_message', { mode: 'json' }).$type<NextMessage>(),
   },
   (t) => [
     // A project's runs by age (usage by day); its prefix serves every project_id lookup.

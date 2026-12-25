@@ -35,6 +35,7 @@ import { PresenceRegistry } from './notifications/presence.js';
 import { NotificationService } from './notifications/service.js';
 import { registerOpsRoutes } from './ops.js';
 import { opsBridgeOf, type PtydBridge, type RunnerStartProblem } from './ptyd-bridge.js';
+import { NextMessages } from './runs/next-message.js';
 import { KeepMainPushed } from './repository/keep-pushed.js';
 import { RepositoryService } from './repository/service.js';
 import { registerBackupRoutes } from './routes/backups.js';
@@ -328,6 +329,12 @@ export async function buildServer(
     new RecoveryService(deps.db, deps.runs, deps.scheduler, {
       completionReminder: (run) => deps.tickets.completionReminder(run, '\n\n'),
     });
+  const nextMessages = new NextMessages(deps.db, deps.runs, {
+    runnerConnected: () => deps.ptyd.status === 'connected',
+    personContinues: (runId) => tokenLimit.personContinues(runId),
+    finished: (run) => deps.tickets.turnFinished(run),
+    log: (message, err) => app.log.warn({ err }, message),
+  });
   const timelines = new TimelineService(deps.db, deps.config.transcriptsDir);
   const branches = new RunBranches(deps.db, deps.runs, deps.tickets, timelines);
   const questions = new QuestionService(deps.db, deps.runs, recovery, {
@@ -342,6 +349,7 @@ export async function buildServer(
   notifications.start();
   void ticketUsage.start();
   tokenLimit.start();
+  nextMessages.start();
   review.start();
   updates.start();
   backups.start();
@@ -401,6 +409,7 @@ export async function buildServer(
     cron.stop();
     notifications.stop();
     tokenLimit.stop();
+    nextMessages.stop();
     ticketUsage.stop();
     review.stop();
     updates.stop();
@@ -455,7 +464,17 @@ export async function buildServer(
   registerWorktreeConfigRoutes(app, deps);
   registerContainerPreviewRoutes(app, deps);
   registerTerminalRoutes(app, deps);
-  registerRunRoutes(app, deps.runs, deps.scheduler, recovery, questions, timelines, tokenLimit, branches);
+  registerRunRoutes(
+    app,
+    deps.runs,
+    deps.scheduler,
+    recovery,
+    questions,
+    timelines,
+    tokenLimit,
+    branches,
+    nextMessages,
+  );
   // The runner's git with a forge account (`/api/internal/git/<capability>/…`): core adds the credential.
   deps.runs.gitGateway.register(app);
   registerBuildOutputRoutes(app, deps.db, deps.runs.outputs);

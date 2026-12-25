@@ -86,6 +86,8 @@ export function settleRestored(db: Db, now: Date, defaultTimeZone: string): void
       patch: { endedAt: run.endedAt ?? now, cancelledAt: now, ptydSessionId: null, autoRetryAt: null },
     });
   }
+  // A message that waited for its agent is not sent to one that is gone.
+  db.update(runs).set({ nextMessage: null }).where(isNotNull(runs.nextMessage)).run();
   db.update(assistantRequests).set({ state: 'stopped' }).where(eq(assistantRequests.state, 'open')).run();
   db.update(deployments)
     .set({

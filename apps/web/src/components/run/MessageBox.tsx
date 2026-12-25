@@ -2,7 +2,7 @@ import type { Run } from '@emberline/protocol';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { clearDraft, loadDraft, saveDraft } from '../../answer';
-import { api, errorMessage } from '../../api';
+import { api, ApiRequestError, errorMessage } from '../../api';
 import { liveKeys } from '../../hooks/liveData';
 import { MoreMenu } from '../ui/MoreMenu';
 import { STAGE_TEMPLATES } from './runEvents';
@@ -12,11 +12,11 @@ import { t } from '../../i18n';
 export const takesMessage = (run: Run): boolean =>
   (!run.endedAt && !run.oneShot && run.state !== 'queued' && run.state !== 'starting') || run.resumable;
 
-/** Its agent takes a message once it has finished; until then one can be written, but not sent. */
+/** Its agent takes a message only once it has finished; until then it is kept as its next message. */
 export const takesMessageLater = (run: Run): boolean => Boolean(run.oneShot) && run.status.kind === 'working';
 
 function placeholder(run: Run): string {
-  if (takesMessageLater(run)) return t('Write a message now and send it when the agent has finished');
+  if (takesMessageLater(run)) return t('Write a message; the agent gets it when it has finished');
   if (run.status.reason === 'first_message') return t('Write the first message');
   if (run.status.kind === 'working') return t('Send a message; the agent reads it after this step');
   if (run.status.kind === 'done') return t('Continue this task');
@@ -41,6 +41,8 @@ export function MessageBox({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const later = takesMessageLater(run);
+  // A working agent that reads along can also be left alone until it has finished.
+  const canWait = !later && run.state === 'working' && !run.nextMessage;
   // A session that ended can also just go on, without a word.
   const canContinue = Boolean(run.endedAt) && run.resumable && run.status.kind !== 'ready';
   const setText = (value: string) => {
@@ -57,13 +59,14 @@ export function MessageBox({
     boxRef.current?.focus();
   }, [prepared]);
 
-  const send = async () => {
+  const send = async (wait = later) => {
     const message = text.trim();
-    if (busy || later || (!message && !canContinue)) return;
+    if (!message && (wait || !canContinue)) return;
     setBusy(true);
     setError(undefined);
     try {
       if (!message) await api(`/api/runs/${run.id}/resume`, 'POST', {});
+      else if (wait) await api(`/api/runs/${run.id}/next-message`, 'PUT', { text: message });
       // Through its task, so a task that was in review or done is in progress again.
       else if (onTask) await api(`/api/tickets/${run.ticketId}/prompt`, 'POST', { text: message });
       else await api(`/api/runs/${run.id}/prompt`, 'POST', { text: message });
@@ -72,6 +75,8 @@ export function MessageBox({
       void client.invalidateQueries({ queryKey: liveKeys.runs });
       void client.invalidateQueries({ queryKey: ['run-timeline', run.id] });
     } catch (e) {
+      // It finished meanwhile: nothing to wait for any more.
+      if (wait && e instanceof ApiRequestError && e.code === 'agent_finished') return void send(false);
       setError(errorMessage(e));
     } finally {
       setBusy(false);
@@ -82,7 +87,7 @@ export function MessageBox({
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        void send();
+        if (!busy) void send();
       }}
     >
       <div className="ask-form">
@@ -99,17 +104,24 @@ export function MessageBox({
           onKeyDown={(e) => {
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
-              void send();
+              if (!busy) void send();
             }
           }}
         />
-        <button
-          type="submit"
-          className="btn btn-sm"
-          disabled={busy || later || (!text.trim() && !canContinue)}
-        >
-          {busy ? t('Sending…') : text.trim() || !canContinue ? t('Send') : t('Continue')}
+        <button type="submit" className="btn btn-sm" disabled={busy || (!text.trim() && !canContinue)}>
+          {busy
+            ? t('Sending…')
+            : later
+              ? t('Send when finished')
+              : text.trim() || !canContinue
+                ? t('Send')
+                : t('Continue')}
         </button>
+        {canWait && text.trim() && (
+          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void send(true)}>
+            {t('Send when finished')}
+          </button>
+        )}
         <MoreMenu
           label={t('Prepared')}
           ariaLabel={t('Prepared messages')}
