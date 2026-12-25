@@ -167,8 +167,8 @@ describe('a restart in the middle of a task', () => {
     await loseSession(run.id);
     await due(run.id);
     const args = await h.waitFile(`args-${run.id}`);
-    expect(args).toContain(CUT_OFF_PROMPT);
-    expect(args).toContain('fix the build');
+    // The person's words first, or the page would call the message Emberline's.
+    expect(args).toContain(`fix the build\n\n${CUT_OFF_PROMPT}`);
   });
 
   it('a terminal core lost track of is ended first, so two agents never share the folder', async () => {

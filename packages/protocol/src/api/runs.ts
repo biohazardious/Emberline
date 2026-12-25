@@ -183,6 +183,7 @@ const EMBERLINE_REQUESTS = [
   '[Cross-Provider Review ',
   '[Code Audit ',
   '[Review by ',
+  'You were cut off in the middle of this task because Emberline restarted',
 ];
 
 /** Whether Emberline wrote this message to the agent, not the person. */

@@ -1916,7 +1916,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     if (cutOff) {
       await this.endStraySessions(id);
       instruction ??= unreadRequest(this.db, id);
-      if (mode === 'session') text = [CUT_OFF_PROMPT, instruction].filter(Boolean).join('\n\n');
+      // The person's words come first: the page and the search tell by its opening whose message it is.
+      if (mode === 'session') text = [instruction, CUT_OFF_PROMPT].filter(Boolean).join('\n\n');
     }
     if (!row.agentSessionId && mode === 'session') {
       if (row.state === 'done') {
@@ -1947,7 +1948,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       const context = buildHandoffPrompt(await this.handoffContext(row, reason, true));
       // The turn that was cut off may have been a follow-up, which the ticket does not tell.
       if (paused || cutOff) instruction ??= this.lastInstruction(id);
-      respawnPrompt = [context, cutOff && CUT_OFF_PROMPT, instruction].filter(Boolean).join('\n\n');
+      respawnPrompt = [context, instruction, cutOff && CUT_OFF_PROMPT].filter(Boolean).join('\n\n');
     }
     const run = await this.spawnAgent(row, {
       prompt: respawnPrompt,

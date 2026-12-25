@@ -30,6 +30,7 @@ import {
   type FinishedDependency,
 } from './tickets/dependency-context.js';
 import { TicketService } from './tickets/service.js';
+import { CUT_OFF_PROMPT } from './runs/cut-off.js';
 import { START_WORK } from './runs/recovery.js';
 
 const NUDGE =
@@ -1929,6 +1930,7 @@ describe('a run that changed nothing', () => {
 it('knows its own requests from a message of the person', () => {
   expect(isEmberlineRequest(NUDGE)).toBe(true);
   expect(isEmberlineRequest(START_WORK)).toBe(true);
+  expect(isEmberlineRequest(CUT_OFF_PROMPT)).toBe(true);
   expect(isEmberlineRequest('The plan is accepted, but use tabs')).toBe(false);
   expect(isEmberlineRequest('You stopped too early, go on')).toBe(false);
 });
