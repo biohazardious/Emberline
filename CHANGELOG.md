@@ -4,6 +4,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-25
+
 ### Fixed
 
 - With **Merge when checks pass** off, a finished task of Claude Code waits for your review and can go on. Before, it said that it was stopped.
@@ -1164,7 +1166,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.18.1...HEAD
+[0.18.1]: https://github.com/biohazardious/emberline/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/biohazardious/emberline/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/biohazardious/emberline/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/biohazardious/emberline/compare/v0.15.0...v0.16.0
