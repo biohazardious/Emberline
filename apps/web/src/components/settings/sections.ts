@@ -220,7 +220,9 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     label: t('Project SDKs'),
     icon: Package,
     level: 'advanced',
-    settings: [{ label: t('Project SDKs'), also: t('android flutter java rust go toolchain install') }],
+    settings: [
+      { label: t('Project SDKs'), also: t('android flutter java rust go toolchain install custom stm32') },
+    ],
   },
   {
     id: 'certificates',

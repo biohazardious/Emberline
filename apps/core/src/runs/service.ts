@@ -262,6 +262,7 @@ import {
   TEARDOWN_TIMEOUT_MS,
   unignoredSecretsNote,
 } from '../worktree-config/lifecycle.js';
+import { customSdkPrompt } from '../toolchain/custom-sdks.js';
 import { ensureSetupPackageManager, type ProvisionOutcome } from '../toolchain/package-manager.js';
 import { approvedPreviewService, loadApprovedWorktreeConfig } from '../worktree-config/load.js';
 import {
@@ -2204,13 +2205,14 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const personaPrompt =
       options.type === 'spawned' && task ? provider.decoratePrompt(task, personaBrief(persona)) : task;
     // A fresh start with a task learns once what its project's group asks of every agent, in which
-    // language to write and about the Docker engine; a resumed session already knows.
+    // language to write, about the Docker engine and the SDKs a person added; a resumed session already knows.
     const told =
       options.type === 'spawned'
         ? [
             task && (await this.groupGuidance(row)),
             writingInstruction(getFactorySettings(this.db).language),
             dockerEnv.DOCKER_HOST ? DOCKER_PROMPT_PARAGRAPH : null,
+            customSdkPrompt(this.db),
           ]
         : [];
     const decorated = personaPrompt && [personaPrompt, ...told.filter(Boolean)].join('\n\n');

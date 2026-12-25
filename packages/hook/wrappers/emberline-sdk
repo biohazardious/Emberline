@@ -6,6 +6,11 @@
 #   emberline-sdk status <id>           prints the installed version, exit 1 when missing
 #   emberline-sdk install|update <id>   (re)installs the pinned version
 #   emberline-sdk uninstall <id>
+#   emberline-sdk suggest <name> <https address> <sha256> <program folder> [NAME=value ...]
+#                                       an agent asks for an SDK this list does not have
+#
+# An SDK a person added in Settings comes through install-custom, uninstall-custom and dismiss, which core
+# runs with what that person approved. It is unpacked to sdk/custom/<id>, and sdk/bin links its programs.
 #
 # Downloads are pinned and checked against their checksum; `pnpm tools` finds and writes newer ones. Core runs this through ptyd; agents may
 # run it themselves.
@@ -214,6 +219,122 @@ uninstall_esp_qemu() {
   rm -rf "${SDK_DIR}/esp-qemu"
 }
 
+# --- SDKs a person added in Settings -------------------------------------------------------------------
+
+CUSTOM_DIR="${SDK_DIR}/custom"
+CUSTOM_MARKERS="${CUSTOM_DIR}/.installed"
+CUSTOM_BIN="${SDK_DIR}/bin"
+SUGGESTED="${CUSTOM_DIR}/.suggested"
+# sdk/bin comes before the system's programs, so an SDK can bring a newer compiler. These are what the
+# agents' own CLIs start with: another version of them would break every agent.
+KEPT_PROGRAMS=" node npm npx corepack git sh bash env python python3 pip pip3 pipx "
+
+check_custom_id() { [[ "$1" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || die "'$1' is not the id of an SDK"; }
+
+# Makes sdk/bin afresh from every SDK that is there; the first one to have a program keeps its name. A
+# script finds its own folder through $0, so it gets a script that calls it; anything else a link.
+link_custom_programs() {
+  local fresh="${SDK_DIR}/.bin.new" marker id dir file name
+  rm -rf "$fresh"
+  mkdir -p "$fresh"
+  for marker in "$CUSTOM_MARKERS"/*; do
+    [ -f "$marker" ] || continue
+    id="$(basename "$marker")"
+    dir="${CUSTOM_DIR}/${id}/$(sed -n 3p "$marker")"
+    for file in "$dir"/*; do
+      [ -f "$file" ] && [ -x "$file" ] || continue
+      name="$(basename "$file")"
+      if [[ "$KEPT_PROGRAMS" == *" ${name} "* ]]; then
+        echo "Not linked: ${name} (${id}). The agents need the one that is there; call this one by its path."
+      elif [ -e "${fresh}/${name}" ]; then
+        echo "Not linked: ${name} (${id}). Another SDK you added has it too."
+      elif [ "$(head -c 2 "$file" | tr -d '\0')" = '#!' ]; then
+        printf '#!/bin/bash\nexec %q "$@"\n' "$file" >"${fresh}/${name}"
+        chmod 755 "${fresh}/${name}"
+      else
+        ln -s "$file" "${fresh}/${name}"
+      fi
+    done
+  done
+  rm -rf "$CUSTOM_BIN"
+  mv "$fresh" "$CUSTOM_BIN"
+}
+
+# Some archives hold folders without write permission.
+remove_custom_files() {
+  [ ! -d "${CUSTOM_DIR}/$1" ] || chmod -R u+w "${CUSTOM_DIR}/$1"
+  rm -rf "${CUSTOM_DIR:?}/$1"
+}
+
+# install_custom <id> <name> <https address> <sha256> <program folder>
+install_custom() {
+  local id="$1" name="$2" url="$3" sha="$4" bin="$5" tmp root entries
+  check_custom_id "$id"
+  tmp="$(fresh_tmp)"
+  trap 'rm -rf "${SDK_DIR}/.tmp"' EXIT
+  echo "Downloading ${url}"
+  curl -fL --proto '=https' --proto-redir '=https' --retry 3 --progress-bar -o "${tmp}/archive" -- "$url"
+  local actual
+  actual="$(sha256sum "${tmp}/archive" | cut -d' ' -f1)"
+  [ "$actual" = "$sha" ] || die "the checksum does not match, so nothing was installed.
+  expected: ${sha}
+  the file: ${actual}"
+  echo "The checksum matches. Unpacking…"
+  mkdir "${tmp}/files"
+  if [ "$(head -c 2 "${tmp}/archive" | tr -d '\0')" = PK ]; then
+    unzip -q "${tmp}/archive" -d "${tmp}/files"
+  else
+    tar -xf "${tmp}/archive" -C "${tmp}/files" --no-same-owner ||
+      die "this is not an archive Emberline can unpack (.zip, .tar.gz, .tar.xz, .tar.bz2)"
+  fi
+  rm "${tmp}/archive"
+  # Most archives hold one folder with everything in it: that folder is the SDK.
+  root="${tmp}/files"
+  mapfile -t entries < <(find "$root" -mindepth 1 -maxdepth 1)
+  if [ "${#entries[@]}" -eq 1 ] && [ -d "${entries[0]}" ] && [ ! -L "${entries[0]}" ] &&
+    { [ "$bin" = . ] || [ ! -e "${root}/${bin}" ]; }; then root="${entries[0]}"; fi
+  if [ -z "$(find "${root}/${bin}/" -maxdepth 1 ! -type d -executable -print -quit 2>/dev/null)" ]; then
+    echo "Folders with programs in this archive:"
+    (cd "$root" && find . -type f -executable -printf '%h\n' | sed 's|^\./||' | sort -u |
+      awk '/(^|\/)bin$/ { bin = bin "  " $0 "\n" } n++ < 20 { all = all "  " $0 "\n" } END { printf "%s", bin ? bin : all }')
+    die "there are no programs in the folder '${bin}', so nothing was installed"
+  fi
+  mkdir -p "$CUSTOM_MARKERS"
+  remove_custom_files "$id"
+  mv "$root" "${CUSTOM_DIR}/${id}"
+  printf '%s\n' "$name" "$sha" "$bin" >"${CUSTOM_MARKERS}/${id}"
+  link_custom_programs
+  echo "Installed ${name} in ${CUSTOM_DIR}/${id}."
+}
+
+uninstall_custom() {
+  check_custom_id "$1"
+  rm -f "${CUSTOM_MARKERS}/$1"
+  [ ! -d "$CUSTOM_BIN" ] || link_custom_programs
+  remove_custom_files "$1"
+  echo "Removed $1."
+}
+
+# suggest <name> <https address> <sha256> <program folder> [NAME=value ...]
+suggest() {
+  [ $# -ge 4 ] || die "usage: emberline-sdk suggest <name> <https address> <sha256> <program folder> [NAME=value ...]"
+  local id
+  id="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-//; s/-$//')"
+  check_custom_id "$id"
+  mkdir -p "$SUGGESTED"
+  jq -n --arg name "$1" --arg url "$2" --arg sha256 "$3" --arg programs "$4" \
+    '{name: $name, url: $url, sha256: $sha256, programs: $programs,
+      variables: ($ARGS.positional | map(capture("^(?<name>[^=]+)=(?<value>.*)$")))}' \
+    --args "${@:5}" >"${SUGGESTED}/${id}.json"
+  echo "Suggested ${1}. A person can add it in Settings, under Project SDKs; it is not installed until then."
+}
+
+lock_sdks() {
+  mkdir -p "$SDK_DIR"
+  exec 9>"${SDK_DIR}/.lock"
+  flock -n 9 || die "another SDK install is running"
+}
+
 cmd="${1:-list}"
 id="${2:-}"
 
@@ -222,6 +343,27 @@ case "$cmd" in
     for sdk in "${SDK_IDS[@]}"; do
       printf '%-12s pinned: %-45s installed: %s\n' "$sdk" "$(pinned_version "$sdk")" "$(installed_version "$sdk" || true)"
     done
+    for marker in "$CUSTOM_MARKERS"/*; do
+      [ -f "$marker" ] || continue
+      sdk="$(basename "$marker")"
+      printf '%-12s added in Settings: %s, in %s\n' "$sdk" "$(sed -n 1p "$marker")" "${CUSTOM_DIR}/${sdk}"
+    done
+    ;;
+  suggest)
+    suggest "${@:2}"
+    ;;
+  dismiss)
+    check_custom_id "$id"
+    rm -f "${SUGGESTED}/${id}.json"
+    ;;
+  install-custom)
+    [ $# -eq 6 ] || die "usage: emberline-sdk install-custom <id> <name> <https address> <sha256> <program folder>"
+    lock_sdks
+    install_custom "${@:2}"
+    ;;
+  uninstall-custom)
+    lock_sdks
+    uninstall_custom "$id"
     ;;
   status)
     [ -n "$id" ] || die "usage: emberline-sdk status <id>"
@@ -234,8 +376,7 @@ case "$cmd" in
     [ -n "$id" ] || die "usage: emberline-sdk $cmd <id>"
     pinned_version "$id" >/dev/null
     mkdir -p "$MARKERS"
-    exec 9>"${SDK_DIR}/.lock"
-    flock -n 9 || die "another SDK install is running"
+    lock_sdks
     fn="${id//-/_}"
     if [ "$cmd" = "uninstall" ]; then
       "uninstall_${fn}"
@@ -248,6 +389,6 @@ case "$cmd" in
     fi
     ;;
   *)
-    die "usage: emberline-sdk list | status <id> | install|update|uninstall <id>"
+    die "usage: emberline-sdk list | status <id> | install|update|uninstall <id> | suggest <name> <https address> <sha256> <program folder> [NAME=value ...]"
     ;;
 esac

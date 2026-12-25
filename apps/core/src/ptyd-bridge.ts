@@ -50,12 +50,19 @@ type ConfineFor = (cwd: string) => Confine | undefined;
 
 /**
  * The client with every `spawn` and `exec` confined by the folder it starts in, so no caller has to
- * think of it. A service user's process is core's own and is left alone.
+ * think of it, and with the variables of the SDKs a person added. A service user's process is core's
+ * own and is left alone; one that inherits nothing gets no variables.
  */
-function confining(client: PtydClient, confineFor: ConfineFor, takesEffect: () => boolean): PtydClient {
-  const confined = <P extends { cwd: string; runAs?: string; env?: Record<string, string> }>(
-    params: P,
-  ): P => {
+function confining(
+  client: PtydClient,
+  confineFor: ConfineFor,
+  takesEffect: () => boolean,
+  sdkEnv: () => Record<string, string>,
+): PtydClient {
+  type Start = { cwd: string; runAs?: string; env?: Record<string, string>; inheritEnv?: boolean };
+  const confined = <P extends Start>(given: P): P => {
+    const own = given.runAs === undefined && given.inheritEnv !== false ? sdkEnv() : {};
+    const params = Object.keys(own).length > 0 ? { ...given, env: { ...own, ...given.env } } : given;
     const confine = params.runAs === undefined ? confineFor(params.cwd) : undefined;
     if (!confine) return params;
     // Without the sandbox pnpm finds its store by itself.
@@ -93,6 +100,8 @@ export interface PtydBridgeOptions {
   confineFor?: ConfineFor;
   /** The certificates a person added, as PEM: ptyd gets them before it is used, on every connection. */
   certificates?: () => string;
+  /** The runner's bridge: the variables of the SDKs a person added, for what agents and checks start. */
+  sdkEnv?: () => Record<string, string>;
 }
 
 /**
@@ -117,6 +126,7 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
   private readonly ops: PtydBridge | null;
   private readonly confineFor: ConfineFor | undefined;
   private readonly certificates: (() => string) | undefined;
+  private readonly sdkEnv: () => Record<string, string>;
   /** The connected ptyd has the latest {@link PtydBridgeOptions.certificates}. */
   private _hasCertificates = false;
   private _confines: boolean | undefined;
@@ -129,7 +139,14 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
 
   constructor(
     private readonly socketPath: string,
-    { mode = 'runner', requireSecured = false, ops = null, confineFor, certificates }: PtydBridgeOptions = {},
+    {
+      mode = 'runner',
+      requireSecured = false,
+      ops = null,
+      confineFor,
+      certificates,
+      sdkEnv = () => ({}),
+    }: PtydBridgeOptions = {},
   ) {
     super();
     this.mode = mode;
@@ -137,6 +154,7 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
     this.ops = ops;
     this.confineFor = confineFor;
     this.certificates = certificates;
+    this.sdkEnv = sdkEnv;
   }
 
   get status(): PtydStatus {
@@ -369,7 +387,7 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
         this._confines = hello?.confines;
         await this.giveCertificates(client);
         this.client = this.confineFor
-          ? confining(client, this.confineFor, () => this._confines === true)
+          ? confining(client, this.confineFor, () => this._confines === true, this.sdkEnv)
           : client;
         this.setStatus('connected');
         await new Promise<void>((resolve) => client.once('close', resolve));

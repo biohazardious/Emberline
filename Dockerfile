@@ -326,7 +326,7 @@ RUN set -eu; \
 ENV JAVA_HOME=/opt/ai-tools/sdk/jdk \
     ANDROID_HOME=/opt/ai-tools/sdk/android \
     ANDROID_SDK_ROOT=/opt/ai-tools/sdk/android \
-    PATH="/opt/emberline/wrappers:/opt/ai-tools/bin:/opt/ai-tools/npm/bin:/opt/ai-tools/sdk/jdk/bin:/opt/ai-tools/sdk/maven/bin:/opt/ai-tools/sdk/dotnet:/opt/ai-tools/sdk/android/cmdline-tools/latest/bin:/opt/ai-tools/sdk/android/platform-tools:/opt/ai-tools/sdk/flutter/bin:/opt/ai-tools/sdk/esp-qemu/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    PATH="/opt/emberline/wrappers:/opt/ai-tools/bin:/opt/ai-tools/npm/bin:/opt/ai-tools/sdk/jdk/bin:/opt/ai-tools/sdk/maven/bin:/opt/ai-tools/sdk/dotnet:/opt/ai-tools/sdk/android/cmdline-tools/latest/bin:/opt/ai-tools/sdk/android/platform-tools:/opt/ai-tools/sdk/flutter/bin:/opt/ai-tools/sdk/esp-qemu/bin:/opt/ai-tools/sdk/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 # Gradle and .NET keep build servers running that the next build of any project uses. Here such a server
 # is kept inside the project it was started in, so it could not read another one: every build has its own.
 ENV GRADLE_OPTS=-Dorg.gradle.daemon=false \

@@ -16,6 +16,7 @@ import {
   DEFAULT_PREVIEW_PORTS,
 } from './config.js';
 import { certificatesPem } from './certificates/service.js';
+import { customSdkEnv } from './toolchain/custom-sdks.js';
 import { type OpenedDb, openDb } from './db/index.js';
 import { PostMergeJobs } from './factory/post-merge.js';
 import { deriveApiUrl, insertAccount, normalizeServerUrl } from './forge/account-store.js';
@@ -132,6 +133,7 @@ export async function createTestApp(
     ops,
     confineFor: confineForProjects(opened.db, config.workspacesDir),
     certificates,
+    sdkEnv: () => customSdkEnv(opened.db),
   });
   const runs = new RunService(opened.db, config, ptyd);
   // No periodic ticks in tests: event-driven kicks plus explicit tick() calls.

@@ -77,6 +77,7 @@ export const sdksFixture: SdkStatus[] = [
     version: '6.1.16',
     installing: false,
     terminalId: null,
+    custom: null,
   },
   {
     id: 'android',
@@ -87,6 +88,7 @@ export const sdksFixture: SdkStatus[] = [
     version: null,
     installing: false,
     terminalId: null,
+    custom: null,
   },
 ];
 
@@ -104,6 +106,7 @@ export function makeToolchain(overrides: Partial<ToolchainStatusResponse> = {}):
       makeTool('aider', 'Aider', 'aider', true, '0.68.0'),
     ],
     sdks: sdksFixture,
+    suggestedSdks: [],
     ...overrides,
   };
 }
