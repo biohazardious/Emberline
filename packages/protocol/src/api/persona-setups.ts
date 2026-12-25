@@ -3,7 +3,6 @@
  * Pure functions over the model catalog, so the web app can show a setup before anything is saved.
  */
 import { z } from 'zod';
-import { Language } from '../i18n/translate.js';
 import type { FactorySettings } from './factory-settings.js';
 import { offeredModels, selectProviderModelByRank } from './model-catalog.js';
 import { isLocalModel } from './model-endpoints.js';
@@ -176,14 +175,11 @@ function localChain(agents: readonly ReadyAgent[], strength: number): Route[] {
     .map(({ agent, model }) => ({ agent, model: model.id, credential: 'login' }));
 }
 
-export const SuggestSetupBody = z
-  .object({
-    /** What the person wants from it, in their own words. */
-    wish: z.string().trim().max(500).default(''),
-    /** The language of the page that asks: each browser has its own. Absent: the one in Settings. */
-    language: Language.optional(),
-  })
-  .strict();
+/** Not strict: a page from before 0.19.0 that is still open also sends its language. */
+export const SuggestSetupBody = z.object({
+  /** What the person wants from it, in their own words. */
+  wish: z.string().trim().max(500).default(''),
+});
 export type SuggestSetupBody = z.input<typeof SuggestSetupBody>;
 
 /** An AI's suggestion: only shown; nothing is stored until a person saves it. */

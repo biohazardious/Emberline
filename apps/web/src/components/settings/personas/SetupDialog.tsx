@@ -12,7 +12,7 @@ import {
 import { Gauge, Layers, type LucideIcon, PiggyBank, Rocket, Server, Sparkles, Split } from 'lucide-react';
 import { useId, useState } from 'react';
 import { api, errorMessage } from '../../../api';
-import { language, t } from '../../../i18n';
+import { t } from '../../../i18n';
 import { personaMeta } from '../../PersonaBadge';
 import { Modal } from '../../ui/Modal';
 import { sameRouteChain } from '../settingsDraft';
@@ -103,7 +103,7 @@ export function SetupDialog({
     setAsking(true);
     setError(undefined);
     try {
-      const said = await api<SuggestedSetup>('/api/personas/suggest-setup', 'POST', { wish, language });
+      const said = await api<SuggestedSetup>('/api/personas/suggest-setup', 'POST', { wish });
       show({
         by: said.by,
         routes: Object.fromEntries(said.choices.map((c) => [c.persona, c.chain])),

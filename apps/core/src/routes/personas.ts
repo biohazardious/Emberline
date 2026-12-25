@@ -111,7 +111,8 @@ export function registerPersonaRoutes(
   );
 
   app.post('/api/personas/suggest-setup', async (request): Promise<SuggestedSetup> => {
-    const { wish, language = getFactorySettings(db).language } = SuggestSetupBody.parse(request.body ?? {});
+    const { wish } = SuggestSetupBody.parse(request.body ?? {});
+    const { language } = getFactorySettings(db);
     if (suggesting?.wish === wish && suggesting.language === language) return suggesting.answer;
     const answer = suggestSetup(db, {
       wish,

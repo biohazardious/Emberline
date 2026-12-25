@@ -2024,8 +2024,10 @@ const tr: Catalog = {
   'Commits by agents and by Emberline carry this name, unless a project has its own.':
     "Kendi adı olan projeler dışında, ajanların ve Emberline'ın commit'leri bu adı taşır.",
   'Could not save the language: {error}': 'Dil kaydedilemedi: {error}',
-  'Also the language of notifications. What agents write stays as they wrote it.':
-    'Bildirimlerin dili de budur. Ajanların yazdıkları olduğu gibi kalır.',
+  'On all your devices and in notifications. What agents write stays as they wrote it.':
+    'Bütün cihazlarınızda ve bildirimlerde geçerlidir. Ajanların yazdıkları olduğu gibi kalır.',
+  'The language was changed to {language}. Reload this page to see it.':
+    'Dil {language} olarak değiştirildi. Görmek için bu sayfayı yenileyin.',
   Appearance: 'Görünüm',
   Theme: 'Tema',
   Dark: 'Koyu',

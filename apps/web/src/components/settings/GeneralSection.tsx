@@ -9,7 +9,7 @@ import { SettingsGroup } from './fields';
 import { UpdatesSection } from './UpdatesSection';
 import { switchLanguage, t } from '../../i18n';
 
-/** The language of this browser's pages and of Emberline's notifications. */
+/** The one language of Emberline: its pages on every device, its notifications and what agents write to you. */
 function LanguageRow() {
   const [saving, setSaving] = useState(false);
   const choose = async (next: Language) => {
@@ -25,7 +25,7 @@ function LanguageRow() {
   return (
     <SettingRow
       label={t('Language')}
-      summary={t('Also the language of notifications. What agents write stays as they wrote it.')}
+      summary={t('On all your devices and in notifications. What agents write stays as they wrote it.')}
       control={<LanguageChoice disabled={saving} onChoose={(next) => void choose(next)} />}
     />
   );

@@ -2,7 +2,7 @@
 
 English is the source language: the code holds the English texts, and a language is a catalog from each English text to its translation. A text that a catalog lacks shows in English, so nothing breaks while a translation is unfinished. Turkish is the first translation.
 
-People choose the language under **Settings → General** or on the sign-in page. The choice is saved on the server, and notifications use it too.
+People choose the language under **Settings → General** or on the sign-in page. The choice is saved on the server and is the same for every device; notifications use it too. A browser keeps a copy only to show the right language before it has asked the server, and on the sign-in page.
 
 ## What is translated
 

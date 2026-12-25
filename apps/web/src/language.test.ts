@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 async function pageIn(stored: string | null) {
   vi.resetModules();
   localStorage.clear();
+  sessionStorage.clear();
   if (stored) localStorage.setItem('emberline.language', stored);
   return await import('./i18n');
 }
@@ -17,8 +18,11 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   reload.mockClear();
   localStorage.clear();
+  sessionStorage.clear();
+  document.body.replaceChildren();
 });
 
 describe('the language of the interface', () => {
@@ -153,24 +157,65 @@ describe('the language of the interface', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('picked before signing in is saved on the server afterwards', async () => {
+  it('picked before signing in becomes the setting once signed in, only from that tab', async () => {
     (await pageIn(null)).switchLanguage('tr', false);
     vi.resetModules();
     const { syncLanguage } = await import('./i18n');
     const save = vi.fn(async () => undefined);
-    syncLanguage('en', save);
+    expect(syncLanguage('en', save)).toBe(false);
     expect(save).toHaveBeenCalledWith('tr');
-    await vi.waitFor(() => expect(localStorage.getItem('emberline.language.unsaved')).toBeNull());
+    await vi.waitFor(() => expect(sessionStorage.length).toBe(0));
     expect(reload).toHaveBeenCalledTimes(1);
+
+    // Picked, but the tab was closed without signing in: the setting counts.
+    (await pageIn(null)).switchLanguage('tr', false);
+    sessionStorage.clear();
+    vi.resetModules();
+    save.mockClear();
+    (await import('./i18n')).syncLanguage('en', save);
+    expect(save).not.toHaveBeenCalled();
+    expect(localStorage.getItem('emberline.language')).toBe('en');
   });
 
-  it('follows the server in a browser that never picked one, and only there', async () => {
-    (await pageIn(null)).syncLanguage('tr', vi.fn());
+  it('follows Settings when the page is opened, also in a browser that had another language', async () => {
+    for (const before of [null, 'en']) {
+      reload.mockClear();
+      expect((await pageIn(before)).syncLanguage('tr', vi.fn())).toBe(false);
+      expect(localStorage.getItem('emberline.language')).toBe('tr');
+      expect(reload).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('asks for a reload instead when the page is in use', async () => {
+    const { syncLanguage } = await pageIn('en');
+    expect(syncLanguage('en', vi.fn())).toBe(false);
+    expect(syncLanguage('tr', vi.fn())).toBe(true);
     expect(localStorage.getItem('emberline.language')).toBe('tr');
-    expect(reload).toHaveBeenCalledTimes(1);
-    reload.mockClear();
-    (await pageIn('en')).syncLanguage('tr', vi.fn());
-    expect(localStorage.getItem('emberline.language')).toBe('en');
+    expect(syncLanguage('en', vi.fn())).toBe(false);
+
+    const typed = await pageIn('en');
+    const field = document.createElement('textarea');
+    document.body.append(field);
+    field.value = 'Half a sentence';
+    field.focus();
+    expect(typed.syncLanguage('tr', vi.fn())).toBe(true);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('never reloads again and again', async () => {
+    // Its texts did not load, so the page is in English although Turkish is stored.
+    const { syncLanguage } = await pageIn(null);
+    localStorage.setItem('emberline.language', 'tr');
+    expect(syncLanguage('tr', vi.fn())).toBe(true);
+
+    const blocked = await pageIn(null);
+    vi.stubGlobal('localStorage', {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('blocked');
+      },
+    });
+    expect(blocked.syncLanguage('tr', vi.fn())).toBe(false);
     expect(reload).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,6 @@
 import {
   type FactorySettings,
+  type Language,
   type Project,
   type Run,
   setPersonas,
@@ -97,9 +98,11 @@ function Shell() {
   const { scheduler } = useScheduler();
   const [theme, applyTheme] = useShellTheme(factorySettings.data, useQueryClient());
   const serverLanguage = factorySettings.data?.language;
+  const [newLanguage, setNewLanguage] = useState<Language>();
   useEffect(() => {
-    if (serverLanguage)
-      syncLanguage(serverLanguage, (language) => api('/api/factory/settings', 'PATCH', { language }));
+    if (!serverLanguage) return;
+    const save = (language: Language) => api('/api/factory/settings', 'PATCH', { language });
+    setNewLanguage(syncLanguage(serverLanguage, save) ? serverLanguage : undefined);
   }, [serverLanguage]);
   const { activeId, selectProject } = useActiveProject(projects.data, location);
   // A run of another project than the last one opened belongs to its own.
@@ -167,7 +170,7 @@ function Shell() {
 
         <div className="workbench-main">
           <PhoneProjectNav location={location} projects={projectList} />
-          <SystemLine system={system.data} />
+          <SystemLine system={system.data} newLanguage={newLanguage} />
 
           <div className="workbench-stage">
             <main ref={content} className="content">

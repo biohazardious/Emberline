@@ -1,4 +1,4 @@
-import { API_VERSION, type Notice, type SystemStatus } from '@emberline/protocol';
+import { API_VERSION, type Language, LANGUAGES, type Notice, type SystemStatus } from '@emberline/protocol';
 import { type ReactNode, useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../api';
@@ -112,8 +112,31 @@ function NoticeBanner({ notice, onDismiss }: { notice: Notice; onDismiss: () => 
   );
 }
 
+/** The language was changed on another device while this page was open. */
+function LanguageBanner({ language }: { language: Language }) {
+  return (
+    <div className="banner banner-info" role="status">
+      <span>
+        {t('The language was changed to {language}. Reload this page to see it.', {
+          language: LANGUAGES.find((l) => l.id === language)?.label ?? language,
+        })}
+      </span>
+      <button type="button" className="btn btn-sm" onClick={() => window.location.reload()}>
+        {t('Reload')}
+      </button>
+    </div>
+  );
+}
+
 /** The one place for messages about Emberline itself: the most urgent, with the others one click away. */
-export function SystemLine({ system }: { system: SystemStatus | undefined }) {
+export function SystemLine({
+  system,
+  newLanguage,
+}: {
+  system: SystemStatus | undefined;
+  /** The language in Settings, when this page has to be reloaded to show it. */
+  newLanguage?: Language;
+}) {
   const plainHttp = usePlainHttpWarning();
   const notices = useApi<Notice[]>('/api/notices', false);
   const { scheduler } = useScheduler();
@@ -129,6 +152,7 @@ export function SystemLine({ system }: { system: SystemStatus | undefined }) {
       ? [{ id: 'finishing', node: <FinishingBanner finishing={scheduler.finishing} /> }]
       : []),
     ...systemMessages(system, plainHttp),
+    ...(newLanguage ? [{ id: 'language', node: <LanguageBanner language={newLanguage} /> }] : []),
     ...openNotices(notices.data).map((n) => ({
       id: `notice-${n.id}`,
       node: <NoticeBanner notice={n} onDismiss={() => dismiss(n)} />,

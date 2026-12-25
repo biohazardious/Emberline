@@ -768,6 +768,26 @@ await scenario(
   },
 );
 
+await scenario('language: one setting, and an open page is not reloaded by itself', async (page) => {
+  const heading = (name) => page.getByRole('heading', { name, exact: true });
+  await page.goto(`${origin(page)}/settings?tab=general`);
+  await page.getByRole('radio', { name: 'English' }).waitFor();
+  try {
+    // As from another device.
+    await api('PATCH', '/api/factory/settings', { language: 'tr' });
+    await page.getByText('The language was changed to Türkçe.').waitFor();
+    assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+    await page.getByRole('button', { name: 'Reload', exact: true }).click();
+    await heading('Görünüm').waitFor();
+    await api('PATCH', '/api/factory/settings', { language: 'en' });
+    await page.goto(`${origin(page)}/settings?tab=general`);
+    await heading('Appearance').waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('emberline.language')), 'en');
+  } finally {
+    await api('PATCH', '/api/factory/settings', { language: 'en' });
+  }
+});
+
 await scenario('git page: commits, then release', async (page) => {
   await page.goto(`${origin(page)}/projects/${project.id}/git`);
   // The first scenario's agent commit, with its file and diff.

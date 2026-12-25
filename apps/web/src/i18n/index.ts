@@ -15,9 +15,13 @@ import {
 } from '@emberline/protocol';
 import { cloneElement, createElement, Fragment, isValidElement, type ReactNode } from 'react';
 
+/** This browser's copy of the language in Settings: for the first paint and the sign-in page. */
 const STORAGE_KEY = 'emberline.language';
-/** Set when the language was picked before signing in, so the server does not know it yet. */
-const UNSAVED_KEY = 'emberline.language.unsaved';
+/**
+ * Set for this tab when the language was picked on the sign-in page, so the server does not know it
+ * yet. A pick that no sign-in follows ends with the tab.
+ */
+const PICKED_KEY = 'emberline.language.picked';
 
 /** What a language needs, loaded only when it is used. English is the source text. */
 const CATALOGS: Record<Exclude<Language, 'en'>, () => Promise<Catalog[]>> = {
@@ -116,27 +120,64 @@ export const dateLocale: string | undefined = language === 'en' ? undefined : la
 export const fold = (text: string): string =>
   text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/ı/g, 'i');
 
-/** Remembers `next` for this browser and opens the page again in it. */
+/** Opens the page again in `next`, chosen in Settings or, not `savedOnServer`, on the sign-in page. */
 export function switchLanguage(next: Language, savedOnServer: boolean): void {
   try {
+    if (savedOnServer) sessionStorage.removeItem(PICKED_KEY);
+    else sessionStorage.setItem(PICKED_KEY, '1');
     localStorage.setItem(STORAGE_KEY, next);
-    if (savedOnServer) localStorage.removeItem(UNSAVED_KEY);
-    else localStorage.setItem(UNSAVED_KEY, '1');
   } catch {
     return; // Without storage the page would come back in the old language.
   }
   window.location.reload();
 }
 
+function pickedBeforeSignIn(): boolean {
+  try {
+    return sessionStorage.getItem(PICKED_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** Whether a reload now would take away what someone is typing. */
+function typing(): boolean {
+  const field = document.activeElement;
+  if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) return field.value !== '';
+  return field instanceof HTMLElement && field.isContentEditable;
+}
+
+let opened = false;
+
 /**
- * Settles the browser's language with the server's once signed in: one picked on the sign-in page is
- * saved with `save`; a browser that never picked one takes the server's.
+ * Follows the language in Settings once signed in; it is the one for every device. One picked on the
+ * sign-in page is chosen by a person who then signed in, so it is stored there with `save`.
+ *
+ * The page opens again by itself only for the first answer after it was opened, when there is nothing
+ * to lose yet. Returns whether it still has to be reloaded to show the language in Settings.
  */
-export function syncLanguage(server: Language, save: (language: Language) => Promise<unknown>): void {
-  if (stored(UNSAVED_KEY)) {
+export function syncLanguage(server: Language, save: (language: Language) => Promise<unknown>): boolean {
+  const first = !opened;
+  opened = true;
+  if (pickedBeforeSignIn()) {
     save(language).then(
-      () => localStorage.removeItem(UNSAVED_KEY),
-      () => undefined, // Tried again on the next visit.
+      () => sessionStorage.removeItem(PICKED_KEY),
+      () => undefined, // Tried again when the page is opened again.
     );
-  } else if (stored(STORAGE_KEY) === null && server !== language) switchLanguage(server, true);
+    return false;
+  }
+  // Already stored and still another language: its texts did not load, or another tab stored it.
+  // Reloading by itself could go on forever.
+  const known = stored(STORAGE_KEY) === server;
+  if (!known) {
+    try {
+      localStorage.setItem(STORAGE_KEY, server);
+    } catch {
+      return false; // Without storage a reload would not change the language.
+    }
+  }
+  if (server === language) return false;
+  if (known || !first || typing()) return true;
+  window.location.reload();
+  return false;
 }

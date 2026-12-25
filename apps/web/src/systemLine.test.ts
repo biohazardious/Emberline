@@ -82,6 +82,14 @@ describe('systemMessages', () => {
 });
 
 describe('SystemLine', () => {
+  it('offers a reload when the language was changed on another device', async () => {
+    const { container } = await renderDom(
+      createElement(SystemLine, { system: healthy, newLanguage: 'tr' as const }),
+    );
+    await waitFor(() => expect(container.textContent).toContain('The language was changed to Türkçe.'));
+    expect(getButton('Reload', container)).toBeTruthy();
+  });
+
   it('shows the most urgent message and keeps the others behind a button', async () => {
     const { container } = await renderDom(
       createElement(SystemLine, { system: { ...healthy, ptyd: 'disconnected' as never } }),

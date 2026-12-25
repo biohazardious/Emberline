@@ -118,7 +118,7 @@ describe('Settings: agent per persona', () => {
     let fail = true;
     const container = await open(makeSettings(), {
       'POST /api/personas/suggest-setup': (body) => {
-        expect(body).toEqual({ wish: '', language: 'en' });
+        expect(body).toEqual({ wish: '' });
         if (fail) throw new Error('No suggestion came back');
         return {
           by: 'Claude Opus',
