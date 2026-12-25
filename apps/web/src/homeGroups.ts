@@ -23,12 +23,15 @@ const time = (run: Run) => Date.parse(run.status.since);
 /** Work that was merged without anyone looking comes first until someone has. */
 const unseenMerge = (run: Run) => run.status.reason === 'merged_automatically' && !run.status.seen;
 
+/** What waits for a person: first what holds up the most tasks, then the oldest. */
+const waitingFirst = (a: Run, b: Run) => (b.holdsUp ?? 0) - (a.holdsUp ?? 0) || time(a) - time(b);
+
 /** A run another one took over from is that one's history, and a result nobody kept is gone. */
 const replaced = (run: Run) => ['handed_off', 'superseded', 'not_kept'].includes(run.status.reason);
 
 /**
- * The groups that have runs, most urgent first. What needs you is oldest first, so nothing waits
- * forever; finished work is newest first.
+ * The groups that have runs, most urgent first. What waits for you begins with what holds up the most
+ * tasks, then the oldest, so nothing waits forever; finished work is newest first.
  */
 export function homeGroups(runs: readonly Run[], projectId?: string | null): HomeGroup[] {
   const scoped = runs.filter((r) => (!projectId || r.projectId === projectId) && !replaced(r));
@@ -39,7 +42,7 @@ export function homeGroups(runs: readonly Run[], projectId?: string | null): Hom
       .sort((a, b) =>
         kind === 'done'
           ? Number(unseenMerge(b)) - Number(unseenMerge(a)) || time(b) - time(a)
-          : time(a) - time(b),
+          : waitingFirst(a, b),
       ),
   })).filter((g) => g.runs.length > 0);
 }
@@ -63,7 +66,7 @@ export const asksYou = ({ status }: Run): boolean =>
 
 /** The one count: runs that only a person can move on, in every project. */
 export const needsYouRuns = (runs: readonly Run[]): Run[] =>
-  runs.filter((r) => r.status.kind === 'needs_you').sort((a, b) => time(a) - time(b));
+  runs.filter((r) => r.status.kind === 'needs_you').sort(waitingFirst);
 
 /** The runs an agent is working on now, also while it waits for your answer: the Running page and its count. */
 export const liveRuns = (runs: readonly Run[]): Run[] =>

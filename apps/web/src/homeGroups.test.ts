@@ -29,6 +29,19 @@ describe('homeGroups', () => {
     expect(ids('done', runs)).toEqual(['late', 'early']);
   });
 
+  it('puts what holds up the most tasks before older ones', () => {
+    const review = (id: string, hour: number, holdsUp?: number) =>
+      testRun(id, {
+        status: { kind: 'ready', reason: 'finished', since: at(hour) },
+        ...(holdsUp ? { holdsUp } : {}),
+      });
+    expect(ids('ready', [review('old', 1), review('one', 5, 1), review('three', 9, 3)])).toEqual([
+      'three',
+      'one',
+      'old',
+    ]);
+  });
+
   it('keeps an automatic merge on top of Done until someone has seen it', () => {
     const auto = (id: string, seen: boolean) =>
       testRun(id, { status: { kind: 'done', reason: 'merged_automatically', since: at(1), seen } });

@@ -280,6 +280,11 @@
   text-underline-offset: 3px;
 }
 
+.home-row-holds {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .home-row-meta {
   display: flex;
   flex-wrap: wrap;

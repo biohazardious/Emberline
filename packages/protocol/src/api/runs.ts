@@ -294,6 +294,8 @@ export const Run = z.object({
   attention: RunAttention.nullable().default(null),
   /** Done, its ticket waits in Review and nothing holds it. */
   reviewReady: z.boolean().default(false),
+  /** How many open tasks wait for this one's task, directly or through others; only while a person can move it on. */
+  holdsUp: z.number().int().optional(),
   /** The one status people see, derived from everything above; computed by core per read. */
   status: RunStatus,
   /** Token & tool execution telemetry (no monetary pricing). */

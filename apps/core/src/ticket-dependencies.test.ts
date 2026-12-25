@@ -9,6 +9,7 @@ import { setSetting } from './db/index.js';
 import { runEvents, runs, settings, tickets as ticketRows } from './db/schema.js';
 import type * as FactoryService from './factory/service.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
+import { waitingBehind } from './tickets/dependencies.js';
 import { CONFLICT_ATTEMPT_CAP, TicketService } from './tickets/service.js';
 
 /** A critic verdict for the next pipelines to get instead of running the real critic (null: the real one). */
@@ -378,6 +379,23 @@ describe('ticket dependencies', () => {
     const cleared = (await api('PATCH', `/api/tickets/${c.id}`, { dependsOn: [] })).json() as Ticket;
     expect(cleared.dependsOn).toEqual([]);
     expect(cleared.blockedBy).toEqual([]);
+  });
+
+  it('counts the open tickets behind a review, directly and through others', async () => {
+    const project = await createProject('behind');
+    const make = (title: string) => createTicket(project.id, { title });
+    const [a, b, c, d] = [await make('A'), await make('B'), await make('C'), await make('D')];
+    await api('PATCH', `/api/tickets/${b.id}`, { dependsOn: [a.key] });
+    await api('PATCH', `/api/tickets/${c.id}`, { dependsOn: [b.key, a.key] });
+    await api('PATCH', `/api/tickets/${d.id}`, { dependsOn: [a.key] });
+    expect(waitingBehind(t.db, [a.id, b.id, c.id])).toEqual(
+      new Map([
+        [a.id, 3],
+        [b.id, 1],
+      ]),
+    );
+    t.db.update(ticketRows).set({ status: 'done' }).where(eq(ticketRows.id, d.id)).run();
+    expect(waitingBehind(t.db, [a.id]).get(a.id)).toBe(2);
   });
 
   it('drops a blocker from blockedBy once the dependency is done', async () => {

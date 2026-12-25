@@ -6,7 +6,7 @@ import {
   type Ticket,
   type TicketStatus,
 } from '@emberline/protocol';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../db/index.js';
 import { projectGroupMembers, projects, ticketDependencies, tickets } from '../db/schema.js';
@@ -222,6 +222,32 @@ export function dependentIds(db: Db, id: string): string[] {
     .where(eq(ticketDependencies.dependsOnId, id))
     .all()
     .map((r) => r.ticketId);
+}
+
+/** For each of `ids`, how many open tickets wait for it, directly or through others; none are left out. */
+export function waitingBehind(db: Db, ids: readonly string[]): Map<string, number> {
+  const result = new Map<string, number>();
+  if (ids.length === 0) return result;
+  const behind = new Map<string, string[]>();
+  for (const { ticketId, dependsOnId } of db
+    .select({ ticketId: ticketDependencies.ticketId, dependsOnId: ticketDependencies.dependsOnId })
+    .from(ticketDependencies)
+    .innerJoin(tickets, eq(tickets.id, ticketDependencies.ticketId))
+    .where(ne(tickets.status, 'done'))
+    .all())
+    behind.set(dependsOnId, [...(behind.get(dependsOnId) ?? []), ticketId]);
+  for (const id of ids) {
+    const seen = new Set<string>([id]);
+    const next = [id];
+    for (let at = next.pop(); at !== undefined; at = next.pop())
+      for (const waiting of behind.get(at) ?? [])
+        if (!seen.has(waiting)) {
+          seen.add(waiting);
+          next.push(waiting);
+        }
+    if (seen.size > 1) result.set(id, seen.size - 1);
+  }
+  return result;
 }
 
 /** Of `ids`, those blocked in `before` that nothing blocks any more. */

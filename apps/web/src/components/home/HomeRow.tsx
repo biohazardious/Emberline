@@ -97,6 +97,13 @@ export function HomeRow({
             </span>
           )}
           <span className="home-row-when">{statusLine(run.status, now)}</span>
+          {run.holdsUp !== undefined && (
+            <span className="home-row-holds">
+              {run.holdsUp === 1
+                ? t('1 task waits for it')
+                : t('{count} tasks wait for it', { count: run.holdsUp })}
+            </span>
+          )}
           {agent && <span>{agent}</span>}
         </p>
       </div>

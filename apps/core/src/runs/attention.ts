@@ -21,6 +21,7 @@ import { currentHold, decidePipelineOutcome, PIPELINE_OUTCOME_EVENTS } from './h
 import { providerAdapter } from './providers.js';
 import { computeStatus, failureText } from './status.js';
 import { readFinishing } from '../scheduler/finishing.js';
+import { waitingBehind } from '../tickets/dependencies.js';
 
 /** A failure stays in front of a person this long after the run ended. */
 export const FAILURE_WINDOW_MS = 24 * 60 * 60_000;
@@ -416,7 +417,7 @@ export function attachAttention(
   const isLatest = (run: Run) =>
     run.contender ? !run.handedOffTo : latestRun.get(run.ticketId as string) === run.id;
 
-  return list.map((plain) => {
+  const read = list.map((plain): Run => {
     const run = withReview(plain);
     const f = facts.get(run.id);
     const types = (f?.pipeline ?? []).map((e) => e.type);
@@ -458,6 +459,19 @@ export function attachAttention(
         resolution: mark?.resolution ?? null,
       }),
     };
+  });
+
+  // What a person's answer or merge would let go on.
+  const yours = (run: Run) =>
+    run.ticketId !== null &&
+    (['needs_you', 'ready'].includes(run.status.kind) || run.status.reason === 'reminder');
+  const behind = waitingBehind(
+    db,
+    read.filter(yours).map((run) => run.ticketId as string),
+  );
+  return read.map((run) => {
+    const holdsUp = yours(run) ? behind.get(run.ticketId as string) : undefined;
+    return holdsUp ? { ...run, holdsUp } : run;
   });
 
   function withReview(run: Run): Run {
