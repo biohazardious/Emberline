@@ -18,7 +18,7 @@ import { Switch } from './ui/Switch';
 import '../pages/dashboard-ux.css';
 import { runPath } from '../projectPaths';
 import { Select } from './ui/Select';
-import { t } from '../i18n';
+import { t, tServer } from '../i18n';
 
 interface Props {
   projects: Project[];
@@ -224,8 +224,13 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
                     {t('last run')}
                   </Link>
                 )}
+                {job.lastError && (
+                  <span className="row-meta scheduled-job-why">
+                    {t('The last start failed: {reason}', { reason: tServer(job.lastError) })}
+                  </span>
+                )}
                 {job.pausedReason && (
-                  <span className="row-meta">
+                  <span className="row-meta scheduled-job-why">
                     {t('Paused: {pausedReason}.', { pausedReason: job.pausedReason })}
                   </span>
                 )}

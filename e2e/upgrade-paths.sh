@@ -83,7 +83,7 @@ for version in $VERSIONS; do
   docker run --rm -i --user root -v "$WS:/workspaces" \
     -v "${project}_ptyd-socket:/run/emberline" -v "${project}_runner-logs:/var/log/emberline" \
     -v "${project}_runner-home:/home/node" -v "${project}_runner-tools:/opt/ai-tools" \
-    "$RUNNER" bash -s < e2e/seed-0.6-volumes.sh
+    "$RUNNER" bash -s < <(cat e2e/seed-0.6-volumes.sh; echo 'install -d -o node -g node /workspaces/upgrade-project')
   seed_run seed /old "$version"
   chown_data
 

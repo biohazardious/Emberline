@@ -63,6 +63,10 @@ export type DockerEngineStatus = z.infer<typeof DockerEngineStatus>;
  */
 export const UPGRADE_NOTES_URL = 'https://github.com/biohazardious/Emberline/releases/tag/v0.7.0';
 
+/** A disk with little room left; `full`: saving and starting fail, or are about to. */
+export const DiskStatus = z.object({ full: z.boolean(), freeBytes: z.number() });
+export type DiskStatus = z.infer<typeof DiskStatus>;
+
 export const SystemStatus = z.object({
   version: z.string(),
   apiVersion: z.number().int(),
@@ -101,6 +105,8 @@ export const SystemStatus = z.object({
    */
   sshKeyMissing: z.array(SshKeyMissingProject),
   docker: DockerEngineStatus,
+  /** The disk Emberline keeps its data and projects on, while it has too little room; null otherwise. */
+  disk: DiskStatus.nullable(),
 });
 export type SystemStatus = z.infer<typeof SystemStatus>;
 

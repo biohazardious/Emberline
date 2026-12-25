@@ -115,7 +115,7 @@ export class JobHookService {
       await this.cron.dispatchJobRun(job, now, promptWithCallerText(job.prompt, callerText));
     } catch (error) {
       onFailure(error);
-      throw unavailable('not_started', 'the job could not be started; the log of Emberline says why');
+      throw unavailable('not_started', 'the job could not be started; its row under Schedules says why');
     }
   }
 }

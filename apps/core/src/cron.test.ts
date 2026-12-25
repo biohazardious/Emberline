@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { ScheduledJob } from '@emberline/protocol';
 import { PtydServer } from '@emberline/ptyd/server';
@@ -255,6 +255,40 @@ describe('cron jobs', () => {
     const fixed = await api('PATCH', `/api/cron/${plan.id}`, { enabled: true, permissionMode: 'auto' });
     expect(fixed.statusCode).toBe(200);
     expect(fixed.json()).toMatchObject({ enabled: true, permissionMode: 'auto', pausedReason: null });
+  });
+
+  it('says why a job could not start, starts the others, and forgets it once one worked', async () => {
+    const { api, projectId } = await start();
+    const { project: gone } = (await api('POST', '/api/projects', { name: 'Moved away' })).json();
+    const cron = new CronService(t.db, t.runs, t.scheduler, 'UTC');
+    const job = async (owner: string, name: string): Promise<ScheduledJob> =>
+      (await api('POST', '/api/cron', { projectId: owner, name, cronExpr: '0 3 * * *', prompt: 'p' })).json();
+    const broken = await job(gone.id, 'broken');
+    const unplanned = await job(projectId, 'unplanned');
+    const fine = await job(projectId, 'fine');
+    const change = (id: string, patch: object) =>
+      t.db.update(scheduledJobs).set(patch).where(eq(scheduledJobs.id, id)).run();
+    const due = () =>
+      t.db
+        .update(scheduledJobs)
+        .set({ nextRunAt: new Date(Date.now() - 60_000) })
+        .run();
+    const read = (id: string) => cron.list().find((j) => j.id === id)!;
+    renameSync(gone.path, `${gone.path}-away`);
+    change(unplanned.id, { timeZone: 'Mars/Olympus' });
+    due();
+    expect((await cron.tick()).map((r) => r.projectId)).toEqual([projectId]);
+    expect(read(fine.id)).toMatchObject({ lastError: null, enabled: true });
+    expect(read(broken.id)).toMatchObject({ enabled: true, lastRunId: null });
+    expect(read(broken.id).lastError).toBeTruthy();
+    expect(new Date(read(broken.id).nextRunAt).getTime()).toBeGreaterThan(Date.now());
+    // Without a next time it would start at every look: it is turned off.
+    expect(read(unplanned.id)).toMatchObject({ enabled: false });
+    expect(read(unplanned.id).lastError).toMatch(/time zone/);
+
+    renameSync(`${gone.path}-away`, gone.path);
+    await cron.triggerNow(broken.id);
+    expect(read(broken.id).lastError).toBeNull();
   });
 
   it('pauses stored jobs with a prompting mode when the scheduler starts (R5)', async () => {

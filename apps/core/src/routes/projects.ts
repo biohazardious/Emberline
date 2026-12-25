@@ -283,10 +283,12 @@ export function registerProjectRoutes(
     postMerge,
     gitPage,
     toolchain,
+    onDeleted,
   }: CoreDeps & {
     postMerge: PostMergeJobs;
     gitPage?: GitPageService;
     toolchain: ToolchainService;
+    onDeleted?: () => void;
   },
 ): void {
   // The import clone holds a capability: it runs in the ops container, out of the agents' sight (the
@@ -1818,94 +1820,100 @@ export function registerProjectRoutes(
       if (!row) throw notFound('no such project');
       // Tasks of other projects may wait for one of this project's: asked before anything stops.
       edgesToDrop(db, [projectId], { agreed: request.query.dropWaits === '1', deleted: true });
-
-      tickets.setAutoChain(projectId, false);
-      runs.gitGateway.forgetClone(projectId);
-      // Live runs stop first (a run in setup gets its setup command killed): a teardown must not
-      // take services down under a working agent.
-      for (const run of runs.list()) {
-        if (run.projectId === projectId && !run.endedAt) {
-          await runs.stop(run.id, { reason: 'project removed' }).catch(() => undefined);
-        }
-      }
-      // worktree.yml teardown (e.g. `docker compose down`) before the worktrees go; best effort,
-      // waited for a bounded time.
-      const teardown = await runs.teardownProjectWorktrees(projectId).catch((err: unknown) => {
-        request.log.warn({ err, projectId }, 'worktree.yml teardown before deleting the project failed');
-        return {
-          finished: true,
-          settled: Promise.resolve(),
-          composeDownDone: false,
-          failedDowns: new Set<string>(),
-        };
-      });
+      // Another device may start a task meanwhile, or delete the project too.
+      const deletionEnded = await runs.deletionBegins(projectId, row.path);
       try {
-        // A teardown that finished took the compose projects down already, and one still running
-        // takes them all down itself: not a second time beside it. Only a finished one's failed downs are retried.
-        const composeDone = teardown.composeDownDone || !teardown.finished;
-        const failedDowns = teardown.finished ? teardown.failedDowns : new Set<string>();
+        tickets.setAutoChain(projectId, false);
+        runs.gitGateway.forgetClone(projectId);
+        // Live runs stop first (a run in setup gets its setup command killed): a teardown must not
+        // take services down under a working agent.
         for (const run of runs.list()) {
-          if (run.projectId === projectId) {
-            await runs.remove(run.id, { composeDone, failedDowns }).catch(() => {});
+          if (run.projectId === projectId && !run.endedAt) {
+            await runs.stop(run.id, { reason: 'project removed' }).catch(() => undefined);
           }
         }
+        // worktree.yml teardown (e.g. `docker compose down`) before the worktrees go; best effort,
+        // waited for a bounded time.
+        const teardown = await runs.teardownProjectWorktrees(projectId).catch((err: unknown) => {
+          request.log.warn({ err, projectId }, 'worktree.yml teardown before deleting the project failed');
+          return {
+            finished: true,
+            settled: Promise.resolve(),
+            composeDownDone: false,
+            failedDowns: new Set<string>(),
+          };
+        });
+        try {
+          // A teardown that finished took the compose projects down already, and one still running
+          // takes them all down itself: not a second time beside it. Only a finished one's failed downs are retried.
+          const composeDone = teardown.composeDownDone || !teardown.finished;
+          const failedDowns = teardown.finished ? teardown.failedDowns : new Set<string>();
+          for (const run of runs.list()) {
+            if (run.projectId === projectId) {
+              await runs.remove(run.id, { composeDone, failedDowns }).catch(() => {});
+            }
+          }
 
-        // A pull's heal or a release's checks a crash left: their teardown and compose project
-        // first, while the worktrees and the project are still there.
-        await gitPage?.sweepLeftovers(projectId).catch(() => undefined);
-        // Never pull the worktrees out from under a teardown that still runs: they go once it ended.
-        const worktreeSlugDir = path.join(config.workspacesDir, '.worktrees', row.slug);
-        // Files the Docker engine's containers left may need handing back first (runs.removeTree).
-        const removeWorktrees = () => runs.removeTree(worktreeSlugDir);
-        if (teardown.finished) await removeWorktrees();
-        else void teardown.settled.then(removeWorktrees);
+          // A pull's heal or a release's checks a crash left: their teardown and compose project
+          // first, while the worktrees and the project are still there.
+          await gitPage?.sweepLeftovers(projectId).catch(() => undefined);
+          // Never pull the worktrees out from under a teardown that still runs: they go once it ended.
+          const worktreeSlugDir = path.join(config.workspacesDir, '.worktrees', row.slug);
+          // Files the Docker engine's containers left may need handing back first (runs.removeTree).
+          const removeWorktrees = () => runs.removeTree(worktreeSlugDir);
+          if (teardown.finished) await removeWorktrees();
+          else void teardown.settled.then(removeWorktrees);
 
-        // A folder registered in place is the user's own repository: only an explicit request deletes it.
-        const flag = request.query.deleteFiles;
-        const shouldDeleteFiles =
-          readImportSource(db, projectId) === 'folder'
-            ? flag === '1' || flag === 'true'
-            : flag !== '0' && flag !== 'false';
-        const resolvedWorkspace = path.resolve(row.path);
-        const resolvedRoot = path.resolve(config.workspacesDir);
-        if (
-          shouldDeleteFiles &&
-          resolvedWorkspace.startsWith(resolvedRoot + path.sep) &&
-          resolvedWorkspace !== resolvedRoot
-        ) {
-          // The worktrees point into this `.git`: a teardown still running may need it.
-          if (teardown.finished) await runs.removeTree(resolvedWorkspace);
-          else void teardown.settled.then(() => runs.removeTree(resolvedWorkspace));
+          // A folder registered in place is the user's own repository: only an explicit request deletes it.
+          const flag = request.query.deleteFiles;
+          const shouldDeleteFiles =
+            readImportSource(db, projectId) === 'folder'
+              ? flag === '1' || flag === 'true'
+              : flag !== '0' && flag !== 'false';
+          const resolvedWorkspace = path.resolve(row.path);
+          const resolvedRoot = path.resolve(config.workspacesDir);
+          if (
+            shouldDeleteFiles &&
+            resolvedWorkspace.startsWith(resolvedRoot + path.sep) &&
+            resolvedWorkspace !== resolvedRoot
+          ) {
+            // The worktrees point into this `.git`: a teardown still running may need it.
+            if (teardown.finished) await runs.removeTree(resolvedWorkspace);
+            else void teardown.settled.then(() => runs.removeTree(resolvedWorkspace));
+          }
+
+          // Archived build outputs go with the project (rows and files).
+          await runs.outputs.removeProject(projectId).catch((err: unknown) => {
+            request.log.warn(
+              { err, projectId },
+              'removing the archived build outputs of a deleted project failed',
+            );
+          });
+          await fileOperations.removeProject(projectId).catch((err: unknown) => {
+            request.log.warn({ err, projectId }, 'removing the deleted files of a deleted project failed');
+          });
+          const waited = edgesToDrop(db, [projectId], { agreed: true, deleted: true }).map((e) => e.ticketId);
+          db.delete(projects).where(eq(projects.id, projectId)).run();
+          void browserTabs.forget(projectId).catch(() => undefined);
+          tickets.forgetProject(projectId);
+          onDeleted?.();
+          tickets.publishTickets([...new Set(waited)]);
+        } catch (err) {
+          // The project stays: its main preview must not be treated as a deleted project's (now, or
+          // once a teardown still running gets to it).
+          const cancel = () => runs.mainPreviews.cancelRemove(projectId);
+          cancel();
+          void teardown.settled.then(cancel);
+          throw err;
         }
 
-        // Archived build outputs go with the project (rows and files).
-        await runs.outputs.removeProject(projectId).catch((err: unknown) => {
-          request.log.warn(
-            { err, projectId },
-            'removing the archived build outputs of a deleted project failed',
-          );
-        });
-        await fileOperations.removeProject(projectId).catch((err: unknown) => {
-          request.log.warn({ err, projectId }, 'removing the deleted files of a deleted project failed');
-        });
-        const waited = edgesToDrop(db, [projectId], { agreed: true, deleted: true }).map((e) => e.ticketId);
-        db.delete(projects).where(eq(projects.id, projectId)).run();
-        void browserTabs.forget(projectId).catch(() => undefined);
-        tickets.forgetProject(projectId);
-        tickets.publishTickets([...new Set(waited)]);
-      } catch (err) {
-        // The project stays: its main preview must not be treated as a deleted project's (now, or
-        // once a teardown still running gets to it).
-        const cancel = () => runs.mainPreviews.cancelRemove(projectId);
-        cancel();
-        void teardown.settled.then(cancel);
-        throw err;
+        const nextFirst = db.select().from(projects).orderBy(asc(projects.createdAt)).get();
+        saveActiveProjectId(nextFirst?.id ?? null);
+
+        return { ok: true, deletedProjectId: projectId, nextActiveProjectId: nextFirst?.id ?? null };
+      } finally {
+        deletionEnded();
       }
-
-      const nextFirst = db.select().from(projects).orderBy(asc(projects.createdAt)).get();
-      saveActiveProjectId(nextFirst?.id ?? null);
-
-      return { ok: true, deletedProjectId: projectId, nextActiveProjectId: nextFirst?.id ?? null };
     },
   );
 

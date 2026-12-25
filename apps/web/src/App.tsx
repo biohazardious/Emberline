@@ -170,7 +170,7 @@ function Shell() {
 
         <div className="workbench-main">
           <PhoneProjectNav location={location} projects={projectList} />
-          <SystemLine system={system.data} newLanguage={newLanguage} />
+          <SystemLine system={system.data} error={system.error} newLanguage={newLanguage} />
 
           <div className="workbench-stage">
             <main ref={content} className="content">

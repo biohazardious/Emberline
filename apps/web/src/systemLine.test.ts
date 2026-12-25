@@ -2,7 +2,7 @@
 import { API_VERSION, type Notice, type SchedulerState, type SystemStatus } from '@emberline/protocol';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api } from './api';
+import { api, UnreachableError } from './api';
 import type * as ApiModule from './api';
 import { FinishButton } from './components/Finishing';
 import { openNotices, SystemLine, systemMessages } from './components/SystemLine';
@@ -76,6 +76,13 @@ describe('systemMessages', () => {
     ).toEqual(['ops', 'runner', 'reload', 'docker', 'runner-update']);
   });
 
+  it('says that the disk is full first, and that it is almost full after what stops agents', () => {
+    const down = { ptyd: 'disconnected' as never };
+    expect(ids({ ...down, disk: { full: true, freeBytes: 0 } })).toEqual(['disk', 'runner']);
+    expect(ids({ ...down, disk: { full: false, freeBytes: 3e8 } })).toEqual(['runner', 'disk']);
+    expect(ids({ disk: null })).toEqual([]);
+  });
+
   it('says that agents are not kept inside their project where the kernel cannot do it', () => {
     expect(ids({ runnerCannotConfine: true })).toEqual(['runner-cannot-confine']);
   });
@@ -134,6 +141,21 @@ describe('SystemLine', () => {
     await click(getButton('Start tasks again', container));
     await waitFor(() => expect(getButton('Finish this, then stop', container)).toBeTruthy());
     expect(container.textContent).not.toContain('still run');
+  });
+
+  it('says that Emberline cannot be reached until it answers again, and how to free a full disk', async () => {
+    notices = [];
+    const line = (props: object) => createElement(SystemLine, { system: healthy, ...props });
+    const { container, rerender } = await renderDom(line({ error: new UnreachableError() }));
+    expect(container.textContent).toContain('Emberline cannot be reached right now');
+    await rerender(line({ error: undefined }));
+    expect(container.querySelector('.system-line')).toBeNull();
+    await rerender(line({ system: { ...healthy, disk: { full: true, freeBytes: 0 } } }));
+    expect(container.textContent).toContain('The disk of the server is full.');
+    expect([...container.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+      '/settings?tab=uploads',
+      '/settings?tab=docker',
+    ]);
   });
 
   it('dismisses a notice for good, and then takes no room', async () => {

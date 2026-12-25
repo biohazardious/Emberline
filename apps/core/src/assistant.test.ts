@@ -36,7 +36,7 @@ import {
   wordsCommand,
 } from './assistant/agents.js';
 import { AssistantFiles, officeText } from './assistant/files.js';
-import { addUsage, readAssistantSettings } from './assistant/settings.js';
+import { addUsage, readAssistantSettings, updateAssistantSettings } from './assistant/settings.js';
 import { localCommandExecutor, RUNNER_BIN, setCommandExecutor } from './command-exec.js';
 import { setSetting } from './db/index.js';
 import { writeProjectSettings } from './db/project-settings.js';
@@ -830,6 +830,57 @@ describe('the chat', () => {
     expect([(await chat()).length, (await chat(null)).length]).toEqual([2, 0]);
     h.t.db.delete(projects).where(eq(projects.id, shop)).run();
     expect(h.t.db.select().from(assistantMessages).all()).toEqual([]);
+  });
+
+  it('starts nothing for a project or a group that was deleted since', async () => {
+    await enable();
+    const task = {
+      id: 'a',
+      kind: 'task',
+      project: 'shop-web',
+      persona: 'coder',
+      title: 'Menu',
+      body: 'Add.',
+    };
+    answers({ reply: 'Ok.', tasks: [task] });
+    const card = await say('Add a menu', null);
+    expect(card).toMatchObject({ decision: 'open', gone: null });
+    expect((await h.api('DELETE', `/api/projects/${shop}`)).statusCode).toBe(200);
+    const left = (await chat(null)).at(-1)!;
+    expect(left).toMatchObject({ gone: 'project', aftermath: null, doneBy: [] });
+    const pressed = await h.api('POST', `/api/assistant/messages/${card.id}/start`, {});
+    expect(pressed.json()).toMatchObject({
+      error: 'proposal_gone',
+      message: 'This project does not exist any more.',
+    });
+    expect(board()).toEqual([]);
+    // It is no work in progress for the next answer either.
+    answers({ reply: 'Ok.', tasks: [] });
+    await say('And now?', null);
+    expect(asked()).toContain('what it was for was deleted since');
+  });
+
+  it('never thinks forever when the answer cannot be saved', async () => {
+    await enable();
+    answers({ reply: 'Ok.', tasks: [] });
+    const full = h.t.db.$client;
+    const res = h.api('POST', '/api/assistant/messages', { projectId: shop, text: 'Hello' });
+    expect((await res).statusCode).toBe(201);
+    full.exec(`CREATE TRIGGER disk_full BEFORE UPDATE ON assistant_messages
+      BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END`);
+    await vi.waitFor(async () => expect((await chat()).at(-1)!.state).toBe('failed'), 10_000);
+    expect((await chat()).at(-1)!.text).toContain('The disk of the server is full');
+    // Once there is room again, it can be asked again.
+    full.exec('DROP TRIGGER disk_full');
+    const again = await h.api('POST', `/api/assistant/messages/${(await chat()).at(-1)!.id}/retry`);
+    expect(again.statusCode, again.body).toBe(200);
+    await vi.waitFor(async () => expect((await chat()).at(-1)!.text).toBe('Ok.'), 10_000);
+  });
+
+  it('says when the server of its local model was removed', async () => {
+    await settings({ enabled: true });
+    updateAssistantSettings(h.t.db, { route: { agent: 'opencode', model: 'local/desk/coder' } });
+    expect((await say('Hello')).text).toContain('the model server of coder was removed');
   });
 
   describe('with files', () => {

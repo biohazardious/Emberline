@@ -163,6 +163,18 @@ describe('two agents on one task', () => {
     expect(existsSync(path.join(project.path, 'b.txt'))).toBe(false);
   });
 
+  it('goes on with the one that is left when the other was deleted', async () => {
+    const { ticket, a, b } = await two();
+    await finishes(a, 'a.txt');
+    await finishes(b, 'b.txt');
+    await expect.poll(() => get(a.id).status.reason).toBe('compare');
+    const removed = await h.api('DELETE', `/api/runs/${b.id}`);
+    expect(removed.statusCode, removed.body).toBe(200);
+    expect(get(a.id)).toMatchObject({ contender: null, ticketId: ticket.id });
+    expect((await h.api('GET', `/api/tickets/${ticket.id}/two-agents`)).json()).toEqual({ results: [] });
+    await expect.poll(() => get(a.id).status.kind).toBe('ready');
+  });
+
   it('merges by itself only what was kept, where that is turned on', async () => {
     await h.api('PATCH', '/api/factory/settings', {
       mergeWhenChecksPass: true,

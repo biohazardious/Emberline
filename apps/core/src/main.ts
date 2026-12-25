@@ -12,6 +12,7 @@ import { applyPendingRestore } from './backups/restore.js';
 import { certificatesPem } from './certificates/service.js';
 import { customSdkEnv } from './toolchain/custom-sdks.js';
 import { loadConfig } from './config.js';
+import { DiskReserve } from './disk.js';
 import { DockerEngine } from './docker/engine.js';
 import { openDb } from './db/index.js';
 import { confineForProjects } from './project-confine.js';
@@ -30,6 +31,10 @@ import { TicketService } from './tickets/service.js';
 import { ToolchainService } from './toolchain/service.js';
 
 const config = loadConfig();
+// Before the database is opened, which needs room to start on a disk that is full.
+const reserve = new DiskReserve(config.dataDir);
+await reserve.check();
+reserve.start();
 const restored = applyPendingRestore(config.dataDir);
 const { db, close: closeDb } = openDb(path.join(config.dataDir, 'emberline.db'));
 // Before any service reads a secret: a wrong or missing key stops here and nothing is written.
@@ -115,6 +120,7 @@ const app = await buildServer(
     toolchain,
     discovery,
     restart: () => shutdown(),
+    onDiskFull: () => void reserve.check(),
   },
   { logger: { level: config.logLevel } },
 );
@@ -209,6 +215,7 @@ let stopping = false;
 function shutdown(): void {
   if (stopping) return;
   stopping = true;
+  reserve.stop();
   void app.close().finally(() => {
     tickets.dispose();
     runs.dispose();

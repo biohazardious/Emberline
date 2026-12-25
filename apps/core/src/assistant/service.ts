@@ -18,10 +18,12 @@ import {
   laneOf,
   localModelName,
   modelLabel,
+  parseLocalModel,
   PROVIDER_REGISTRY,
   type QuotaWindow,
   readyAgents,
   resolveCliModel,
+  resolvePersona,
   RUN_STATUS_LABELS,
   selectSmallModel,
   type Route,
@@ -32,12 +34,13 @@ import {
 import { asc, desc, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { readRepositorySettings } from '../db/project-settings.js';
-import { assistantMessages, deployments, projects } from '../db/schema.js';
+import { assistantMessages, deployments, projectGroups, projects } from '../db/schema.js';
 import type { DeploymentRow, DeployService } from '../deploy/service.js';
+import { plainReason } from '../disk.js';
 import { askLocalModel, projectIsLocalOnly } from '../endpoints/local-only.js';
-import { answeringModels, answeringRoute } from '../endpoints/store.js';
+import { answeringModels, answeringRoute, endpointRow } from '../endpoints/store.js';
 import { languageName } from '../i18n.js';
-import { conflict, HttpError } from '../errors.js';
+import { conflict, HttpError, PROJECT_GONE } from '../errors.js';
 import type { NotificationMessage } from '../notifications/service.js';
 import { runStructuredCommand, structuredCommand } from '../factory/rival-critic.js';
 import {
@@ -164,6 +167,8 @@ const estimate = (...texts: string[]): number =>
  */
 export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   private readonly deciding = new Set<number>();
+  /** Answers that failed and could not be stored either, as on a full disk: nobody waits for them. */
+  private readonly unsaved = new Map<number, Pick<Row, 'state' | 'text'>>();
   private readonly files: AssistantFiles;
   private readonly workers: Workers;
   private readonly requests: Requests;
@@ -300,6 +305,12 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     });
   }
 
+  /** A project was deleted: the files of its chat go, and cards about it in the chat about all say so. */
+  projectDeleted(): void {
+    this.sweepFiles();
+    this.emit('change', null);
+  }
+
   /** Removes the files of messages that are gone, also with their project. */
   private sweepFiles(): void {
     const kept = this.deps.db
@@ -414,6 +425,8 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     const body = StartAssistantProposalBody.parse(input);
     const row = this.open(id);
     const proposal = row.proposal!;
+    const gone = this.goneOf(row);
+    if (gone) throw conflict(GONE[gone], 'proposal_gone');
     this.deciding.add(id);
     try {
       if (proposal.kind === 'group_plan') {
@@ -448,7 +461,11 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         });
         return this.shown(this.row(id));
       }
-      const tasks = body.tasks ? this.edited(proposal.tasks, body.tasks) : proposal.tasks;
+      const tasks = (body.tasks ? this.edited(proposal.tasks, body.tasks) : proposal.tasks).map((task) => ({
+        ...task,
+        // A persona that was deleted since has a stand-in.
+        persona: resolvePersona(task.persona),
+      }));
       for (const { persona, route: named } of tasks) {
         // It was ready when it was proposed; a look now, because the person may say yes days later.
         const now = named && this.workers.named(proposal.projectId, persona, named.agent, named.model);
@@ -521,9 +538,10 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   ): Promise<AssistantMessage> {
     if (yes?.length !== proposal.changes.length)
       throw conflict('This proposal has changed. Look at it again.', 'proposal_changed');
-    if (!proposal.changes.some((change, i) => change.state === 'open' && yes[i]!.use))
+    // One for a project that was deleted meanwhile does not keep the others from being done.
+    const changes = proposal.changes.map((change, i) => this.changes.withoutGone(change, yes[i]!.projectId));
+    if (!changes.some((change, i) => change.state === 'open' && yes[i]!.use))
       throw conflict('Choose at least one change.', 'assistant_no_change');
-    const changes = [...proposal.changes];
     let now = row;
     const save = (patch: Partial<Row> = {}) => {
       now = this.change(row, { proposal: { ...proposal, changes: [...changes] }, ...patch });
@@ -570,7 +588,9 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       .from(assistantMessages)
       .where(or(isNotNull(assistantMessages.files), eq(assistantMessages.decision, 'open')))
       .all();
-    const handed = new Set(rows.flatMap((row) => (row.decision === 'open' ? handedOn(row) : [])));
+    const handed = new Set(
+      rows.flatMap((row) => (row.decision === 'open' && !this.goneOf(row) ? handedOn(row) : [])),
+    );
     return rows.flatMap(({ id, files, projectId, createdAt }) =>
       knownFiles(id, files)
         .filter((file) => !file.gone)
@@ -608,6 +628,21 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       body: words.get(task.id)!.body,
       title: task.kind === 'browser_check' ? BROWSER_CHECK_TITLE : words.get(task.id)!.title,
     }));
+  }
+
+  /** What an open proposal is about and was deleted since; the chat about all projects outlives them. */
+  private goneOf({ decision, proposal }: Row): AssistantMessage['gone'] {
+    if (decision !== 'open' || !proposal) return null;
+    if (proposal.kind === 'settings')
+      return proposal.changes.some((change) => this.changes.withoutGone(change).state !== 'left_out')
+        ? null
+        : 'project';
+    const { db } = this.deps;
+    if (proposal.kind === 'group_plan')
+      return db.select().from(projectGroups).where(eq(projectGroups.id, proposal.groupId)).get()
+        ? null
+        : 'group';
+    return db.select().from(projects).where(eq(projects.id, proposal.projectId)).get() ? null : 'project';
   }
 
   private open(id: number): Row {
@@ -648,13 +683,29 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         await this.start(row.id);
       } catch (error) {
         // The card stays open, and says why.
-        this.change(next, { startError: (error as Error).message });
+        this.change(next, { startError: plainReason(error) });
       }
     } catch (error) {
+      this.unsaved.set(row.id, { state: 'failed', text: plainReason(error) });
+      this.saveFailed();
+    }
+  }
+
+  /** Stores the failed answers that are not stored yet. */
+  private saveFailed(): void {
+    for (const [id, failed] of this.unsaved) {
       try {
-        this.change(row, { state: 'failed', text: (error as Error).message });
+        const known = this.deps.db
+          .update(assistantMessages)
+          .set(failed)
+          .where(eq(assistantMessages.id, id))
+          .returning()
+          .get();
+        this.unsaved.delete(id);
+        // Without a row the project or the chat was deleted: nobody waits for this answer.
+        if (known) this.emit('change', known.projectId);
       } catch {
-        // The project was deleted, or core stops: nobody waits for this answer.
+        // Tried again with the next look at a chat, which shows it as failed until then.
       }
     }
   }
@@ -709,6 +760,10 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
             : localModelName(route.model);
       if (cloud && limit !== null && usageToday(db).tokens >= limit) {
         failures.push('the assistant reached its token limit for today');
+        continue;
+      }
+      if (!cloud && !endpointRow(db, parseLocalModel(route.model)?.endpointId ?? '')) {
+        failures.push(`the model server of ${name} was removed, so choose another model for the assistant`);
         continue;
       }
       if (
@@ -798,7 +853,10 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     return buildAssistantPrompt(db, {
       scope,
       projectId: row.projectId,
-      history: told.map((m) => ({ role: m.role, text: `${m.text}${outcome(m)}${attached(m)}`.trim() })),
+      history: told.map((m) => ({
+        role: m.role,
+        text: `${m.text}${outcome(m, this.goneOf(m) !== null)}${attached(m)}`.trim(),
+      })),
       files,
       workers: this.workers.facts(row.projectId),
       settings: this.changes.facts(scope, row.projectId),
@@ -902,18 +960,20 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   }
 
   private rows(projectId: string | null): Row[] {
+    this.saveFailed();
     return this.deps.db
       .select()
       .from(assistantMessages)
       .where(inChat(projectId))
       .orderBy(asc(assistantMessages.id))
-      .all();
+      .all()
+      .map((row) => ({ ...row, ...this.unsaved.get(row.id) }));
   }
 
   private row(id: number): Row {
     const row = this.deps.db.select().from(assistantMessages).where(eq(assistantMessages.id, id)).get();
     if (!row) throw new HttpError(404, 'not_found', 'This message does not exist any more.');
-    return row;
+    return { ...row, ...this.unsaved.get(id) };
   }
 
   private change({ id }: Row, patch: Partial<Row>): Row {
@@ -932,8 +992,11 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     const { ticketIds, requestId, deploymentId, localOnly: _, createdAt, ...rest } = row;
     const { proposal } = row;
     const request = row.decision === 'started' && requestId !== null ? this.requests.row(requestId) : null;
+    const gone = this.goneOf(row);
+    const isOpen = row.decision === 'open' && !gone;
     return {
       ...rest,
+      gone,
       proposal:
         proposal?.kind === 'settings' && row.decision === 'open'
           ? { ...proposal, changes: proposal.changes.map((change) => this.changes.fresh(change)) }
@@ -941,12 +1004,9 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       files: knownFiles(row.id, row.files).map(shownFile),
       unseen: row.unseen ?? [],
       given: this.filesNamed(row, handedOn(row)).map(shownFile),
-      aftermath:
-        row.decision === 'open' && row.proposal?.kind === 'tasks'
-          ? this.aftermath(row.proposal.projectId)
-          : null,
+      aftermath: isOpen && row.proposal?.kind === 'tasks' ? this.aftermath(row.proposal.projectId) : null,
       doneBy:
-        row.decision === 'open' && proposal?.kind === 'tasks'
+        isOpen && proposal?.kind === 'tasks'
           ? proposal.tasks.map((task) => this.workers.whoDoes(proposal.projectId, task.persona, task.route))
           : [],
       tickets: (ticketIds ?? []).flatMap((id) => this.made(id)),
@@ -987,6 +1047,11 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   }
 }
 
+const GONE = {
+  project: PROJECT_GONE,
+  group: 'This group does not exist any more.',
+};
+
 const inChat = (projectId: string | null) =>
   projectId === null ? isNull(assistantMessages.projectId) : eq(assistantMessages.projectId, projectId);
 
@@ -999,7 +1064,7 @@ const handedOn = ({ proposal }: Row): string[] =>
       : undefined) ?? [];
 
 /** What came of a proposal, so a later answer knows; the assistant never sees the card itself. */
-function outcome({ proposal, decision, refused, report }: Row): string {
+function outcome({ proposal, decision, refused, report }: Row, gone: boolean): string {
   if (!proposal) return refused ? '\n(Emberline refused what you proposed here.)' : '';
   if (proposal.kind === 'settings')
     return proposal.changes.length === 0
@@ -1012,7 +1077,7 @@ function outcome({ proposal, decision, refused, report }: Row): string {
         ? 'a plan for the group'
         : 'the deploy';
   const became = { open: 'not decided yet', started: 'started by the person', dismissed: 'turned down' };
-  return `\n(${report ? 'Emberline' : 'You'} proposed: ${what}. ${became[decision ?? 'open']}.)`;
+  return `\n(${report ? 'Emberline' : 'You'} proposed: ${what}. ${gone ? 'never decided, and what it was for was deleted since' : became[decision ?? 'open']}.)`;
 }
 
 /** The app's own words for a check in the browser, with what to look at. */

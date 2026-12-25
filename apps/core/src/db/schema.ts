@@ -569,6 +569,8 @@ export const scheduledJobs = sqliteTable(
     hookLastUsedAt: integer('hook_last_used_at', { mode: 'timestamp_ms' }),
     lastRunId: text('last_run_id').references(() => runs.id, { onDelete: 'set null' }),
     lastRunAt: integer('last_run_at', { mode: 'timestamp_ms' }),
+    /** Why its last start failed; null once one worked again. */
+    lastError: text('last_error'),
     nextRunAt: integer('next_run_at', { mode: 'timestamp_ms' }).notNull(),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   },

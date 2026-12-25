@@ -4293,6 +4293,22 @@ const tr: Catalog = {
   'Command or address': 'Komut ya da adres',
   'User name': 'Kullanıcı adı',
   Port: 'Port',
+  'Emberline cannot be reached. Check your connection, then try again.':
+    "Emberline'a ulaşılamıyor. Bağlantınızı kontrol edip yeniden deneyin.",
+  'The server answered with error {status}.': 'Sunucu {status} hatasıyla yanıt verdi.',
+  'The last start failed: {reason}': 'Son başlatma başarısız oldu: {reason}',
+  'The disk of the server is full. Nothing can be saved, and agents cannot work, until there is room.':
+    'Sunucunun diski dolu. Yer açılana kadar hiçbir şey kaydedilemez ve ajanlar çalışamaz.',
+  'The disk of the server is almost full: {size} left. Free some space before saving fails.':
+    'Sunucunun diski neredeyse dolu: {size} kaldı. Kaydetme başarısız olmadan önce biraz yer açın.',
+  'Delete uploads': 'Yüklenen dosyaları sil',
+  'Clean up Docker': "Docker'ı temizle",
+  'Emberline cannot be reached right now, so this page may be out of date. It goes on by itself once the server answers.':
+    "Şu anda Emberline'a ulaşılamıyor, bu yüzden bu sayfa eski kalmış olabilir. Sunucu yanıt verince kendiliğinden devam eder.",
+  'This group was deleted, so there is nothing to start any more.':
+    'Bu grup silindi, bu yüzden artık başlatılacak bir şey yok.',
+  'This project was deleted, so there is nothing to start any more.':
+    'Bu proje silindi, bu yüzden artık başlatılacak bir şey yok.',
 };
 
 export default tr;

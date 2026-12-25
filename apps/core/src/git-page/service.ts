@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { lstat, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import {
@@ -28,7 +29,7 @@ import {
   writeRepositorySettings,
 } from '../db/project-settings.js';
 import { projects } from '../db/schema.js';
-import { badRequest, conflict, notFound } from '../errors.js';
+import { badRequest, conflict, notFound, PROJECT_FOLDER_MISSING } from '../errors.js';
 import type { buildWorkspaceDemo } from '../factory/demo.js';
 import { credentialAccountForRemote } from '../forge/account-store.js';
 import { parseForgeRemote, type ForgeService } from '../forge/service.js';
@@ -137,6 +138,13 @@ export class GitPageService {
   }
 
   private project(projectId: string) {
+    const row = this.row(projectId);
+    if (!existsSync(row.path)) throw conflict(PROJECT_FOLDER_MISSING, 'project_folder_missing');
+    return row;
+  }
+
+  /** Also of a project whose folder is gone. */
+  private row(projectId: string) {
     const row = this.db.select().from(projects).where(eq(projects.id, projectId)).get();
     if (!row) throw notFound('no such project');
     return row;
@@ -271,7 +279,7 @@ export class GitPageService {
   private async sweep(projectId?: string): Promise<void> {
     if (this.heals.stopped) return;
     const rows = projectId
-      ? [this.project(projectId)]
+      ? [this.row(projectId)]
       : this.db.select({ id: projects.id, path: projects.path, slug: projects.slug }).from(projects).all();
     const inUse = (dir: string) => this.heals.uses(dir) || this.releases.uses(dir);
     for (const row of rows) {

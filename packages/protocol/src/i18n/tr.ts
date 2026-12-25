@@ -13,7 +13,8 @@ const tr: Catalog = {
     '"{host}" sunucu adına izin verilmiyor. EMBERLINE_ALLOWED_HOSTS\'a ekleyin.',
   'cross-origin request rejected': 'başka bir siteden gelen istek reddedildi',
   'login required': 'oturum açmanız gerekiyor',
-  'This message has just been sent to the agent.': 'Bu mesaj az önce ajana gönderildi.',
+  'This message no longer waits: the agent got it, or it was removed on another device.':
+    'Bu mesaj artık beklemiyor: ajana ulaştı ya da başka bir cihazda silindi.',
   'Another message already waits for this agent. Change that one instead.':
     'Bu ajanı bekleyen bir mesaj zaten var. Onu değiştirin.',
   'The agent has finished, so the message can be sent right away.':
@@ -1238,8 +1239,6 @@ const tr: Catalog = {
     "Commit öncesi gizli bilgi koruması commit'i engelledi ({secretLeakCount} gizli bilgi sızıntısı bulundu) — {file}:{line}: {message}",
   'Pre-Commit Secret Guard blocked commit ({secretLeakCount} secret leak(s) detected)':
     "Commit öncesi gizli bilgi koruması commit'i engelledi ({secretLeakCount} gizli bilgi sızıntısı bulundu)",
-  'project directory does not exist (is the clone still running, or did it fail?)':
-    'proje klasörü yok (klonlama hâlâ sürüyor mu, yoksa başarısız mı oldu?)',
   'repository has no commits yet, or the clone is still running':
     'depoda henüz commit yok ya da klonlama hâlâ sürüyor',
   'git worktree add failed: {stderr}': 'git worktree add başarısız oldu: {stderr}',
@@ -2849,6 +2848,8 @@ const tr: Catalog = {
   'No answer came: {reason}.': 'Yanıt gelmedi: {reason}.',
   'the assistant reached its token limit for today': 'asistan bugünkü token limitine ulaştı',
   '{model} is at its usage limit or not ready': '{model} kullanım limitinde ya da hazır değil',
+  'the model server of {model} was removed, so choose another model for the assistant':
+    '{model} modelinin sunucusu kaldırıldı, bu yüzden asistan için başka bir model seçin',
   '{agent} cannot answer here': '{agent} burada yanıt veremez',
   '{agent} used a tool, so its answer was left out': '{agent} bir araç kullandı, bu yüzden yanıtı alınmadı',
   'It named a group that does not exist.': 'Var olmayan bir grubu adlandırdı.',
@@ -3015,6 +3016,13 @@ const tr: Catalog = {
     'Bu projenin henüz Git sunucusu yok. Önce bir depo bağlayın.',
   'Say first where messages go: an ntfy topic, or a webhook such as Discord.':
     'Önce mesajların nereye gideceğini söyleyin: bir ntfy konusu ya da Discord gibi bir webhook.',
+  'This project does not exist any more.': 'Bu proje artık yok.',
+  'This group does not exist any more.': 'Bu grup artık yok.',
+  'This project is being deleted.': 'Bu proje siliniyor.',
+  'The folder of this project is not on the server. If it is not still being cloned, put it back or remove the project.':
+    'Bu projenin klasörü sunucuda değil. Klonlama sürmüyorsa klasörü geri koyun ya da projeyi kaldırın.',
+  'The disk of the server is full, so this could not be saved. Free some space, then try again.':
+    'Sunucunun diski dolu, bu yüzden bu kaydedilemedi. Biraz yer açıp yeniden deneyin.',
 };
 
 export default tr;

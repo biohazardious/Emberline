@@ -53,6 +53,9 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue>({ logout: async () => {} });
 export const useAuth = () => useContext(AuthContext);
 
+/** How often a server that did not answer is asked again. */
+const RETRY_MS = 5_000;
+
 /** Renders first-run setup, login, or the app depending on auth state. */
 export function AuthGate({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>();
@@ -94,7 +97,15 @@ export function AuthGate({ children }: { children: ReactNode }) {
     }
   }, [refresh]);
 
-  if (error) {
+  // A page that is open stays as it is, with what was typed: its own banner says that the server is away.
+  const unreachable = error !== undefined;
+  useEffect(() => {
+    if (!unreachable) return;
+    const timer = setInterval(() => void refresh(), RETRY_MS);
+    return () => clearInterval(timer);
+  }, [unreachable, refresh]);
+
+  if (error && !state) {
     return (
       <AuthLayout title={t("Can't reach Emberline")} subtitle={t('The core service did not answer.')}>
         <p className="auth-error" role="alert">

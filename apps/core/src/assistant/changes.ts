@@ -28,7 +28,8 @@ import { eq } from 'drizzle-orm';
 import { z, ZodError } from 'zod';
 import { projects } from '../db/schema.js';
 import type { DeployService } from '../deploy/service.js';
-import { badRequest, HttpError, notFound } from '../errors.js';
+import { plainReason } from '../disk.js';
+import { badRequest, notFound, PROJECT_GONE } from '../errors.js';
 import { saveFactorySettings } from '../factory/save-settings.js';
 import { getFactorySettings, resolveRunRoutes } from '../factory/settings.js';
 import type { ForgeAccountsService } from '../forge/accounts.js';
@@ -448,17 +449,30 @@ export class Changes {
       : (getFactorySettings(db).personaRoutes[persona]?.[0] ?? null);
   }
 
+  /**
+   * An open change for a project that was deleted since is left out, and says so. `chosen`: where the
+   * person wants it instead.
+   */
+  withoutGone(change: AssistantChange, chosen?: string | null): AssistantChange {
+    if (change.state !== 'open' || (change.kind !== 'setting' && change.kind !== 'add')) return change;
+    const elsewhere = change.kind === 'setting' && ASSISTANT_SETTING_SCOPE[change.setting] === 'both';
+    const projectId = elsewhere && chosen !== undefined ? chosen : change.projectId;
+    return projectId === null || this.exists(projectId)
+      ? change
+      : { ...change, state: 'left_out', error: PROJECT_GONE };
+  }
+
   /** An open card tells what is so now, not when it was proposed. */
-  fresh(change: AssistantChange): AssistantChange {
+  fresh(proposed: AssistantChange): AssistantChange {
+    const change = this.withoutGone(proposed);
     if (change.state !== 'open') return change;
     if (change.kind === 'setting') {
       const setting = SETTINGS[change.setting];
       const { db } = this.services;
       const read = (id: string | null) => setting.read(this.c, id);
-      const gone = change.projectId !== null && !this.exists(change.projectId);
       return {
         ...change,
-        from: gone ? change.from : read(change.projectId),
+        from: read(change.projectId),
         differing: setting.differing?.(this.c, change.to) ?? [],
         ...(ASSISTANT_SETTING_SCOPE[change.setting] === 'both'
           ? {
@@ -498,8 +512,8 @@ export class Changes {
     try {
       return { ...(await this.save(change, yes, timeZone)), state: 'done', error: null };
     } catch (error) {
-      if (!(error instanceof HttpError || error instanceof ZodError)) throw error;
-      let message = error instanceof ZodError ? (error.issues[0]?.message ?? error.message) : error.message;
+      let message =
+        error instanceof ZodError ? (error.issues[0]?.message ?? error.message) : plainReason(error);
       for (const value of Object.values(secrets))
         if (value.trim()) message = message.split(value.trim()).join(HIDDEN_SECRET);
       return { ...withFields(change, yes), state: 'open', error: message };
@@ -525,7 +539,7 @@ export class Changes {
           ASSISTANT_SETTING_SCOPE[change.setting] === 'both' && yes.projectId !== undefined
             ? yes.projectId
             : change.projectId;
-        if (projectId !== null && !this.exists(projectId)) throw notFound('no such project');
+        if (projectId !== null && !this.exists(projectId)) throw notFound(PROJECT_GONE);
         const refused = setting.refuse?.(this.c, change.to, projectId);
         if (refused) throw badRequest(refused);
         const { now: _, differing: __, ...rest } = change;
@@ -545,7 +559,7 @@ export class Changes {
         for (const [name, value] of Object.entries(change.fields))
           if (!(yes.fields?.[name] ?? value).trim() && !spare.includes(name))
             throw badRequest('Fill in every field first.');
-        if (change.projectId !== null && !this.exists(change.projectId)) throw notFound('no such project');
+        if (change.projectId !== null && !this.exists(change.projectId)) throw notFound(PROJECT_GONE);
         const values = { ...change.fields, ...pick(yes.fields, Object.keys(change.fields)) };
         const publicKey = await this.add(change, values, yes);
         // What the person typed may hold a key of its own: the message keeps none.

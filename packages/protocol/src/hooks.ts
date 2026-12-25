@@ -37,6 +37,8 @@ export const HookEnvelope = z.object({
   runId: z.string().min(1),
   event: HookEventName,
   receivedAt: z.string(),
+  /** Core did not answer when it happened: sent again since (packages/hook/src/main.ts). */
+  late: z.boolean().optional(),
   payload: HookPayload,
 });
 export type HookEnvelope = z.infer<typeof HookEnvelope>;

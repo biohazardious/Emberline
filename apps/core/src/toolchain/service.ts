@@ -19,6 +19,7 @@ import {
 } from '@emberline/protocol';
 import { type Db, getSetting, setSetting } from '../db/index.js';
 import { badRequest, conflict, notFound } from '../errors.js';
+import { KeyedMutex } from '../keyed-mutex.js';
 import { getFactorySettings } from '../factory/service.js';
 import { shellQuote } from '../factory/toolchains.js';
 import type { PtydBridge } from '../ptyd-bridge.js';
@@ -167,8 +168,7 @@ const GEMINI_CLI_PACKAGE = '@google/gemini-cli';
 export class ToolchainService {
   private readonly toolsDir: string;
   private readonly state = new Map<AgentId, ToolRuntimeState>();
-  /** Runner terminal of each SDK's last action. */
-  private readonly sdkTerminals = new Map<string, string>();
+  private readonly sdkActions = new KeyedMutex();
   private readonly sdkCommand = process.env.EMBERLINE_SDK_COMMAND ?? 'emberline-sdk';
   private readonly installedListeners = new Set<(provider: AgentId) => void>();
 
@@ -374,7 +374,11 @@ export class ToolchainService {
   async getSdkStatuses(): Promise<SdkStatus[]> {
     const sessions = this.ptyd.status === 'connected' ? (await this.ptyd.get().list()).sessions : [];
     const lastAction = (id: string) => {
-      const session = sessions.find((s) => s.id === this.sdkTerminals.get(id));
+      // The session names its SDK, so an install that runs is known after Emberline restarted.
+      const session = sessions
+        .filter((s) => s.meta.sdk === id)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+        .at(-1);
       return { installing: session?.status === 'running', terminalId: session?.id ?? null };
     };
     const known = (Object.keys(SDK_SPECS) as SdkId[]).map((id): SdkStatus => {
@@ -460,7 +464,12 @@ export class ToolchainService {
    * Runs `emberline-sdk` for one SDK in a runner terminal and returns right away: downloads take
    * minutes, and the UI follows the terminal. Only one SDK or CLI action runs at a time.
    */
-  async executeSdkAction(id: string, body: SdkActionBody): Promise<SdkActionResponse> {
+  executeSdkAction(id: string, body: SdkActionBody): Promise<SdkActionResponse> {
+    // One after the other: a second press at the same moment sees that the first one runs.
+    return this.sdkActions.run('sdk', () => this.startSdkAction(id, body));
+  }
+
+  private async startSdkAction(id: string, body: SdkActionBody): Promise<SdkActionResponse> {
     const action = body.action ?? 'install';
     const { label, args } = this.sdkCall(id, action);
     await this.assertNothingInstalls();
@@ -475,9 +484,8 @@ export class ToolchainService {
       args: ['-c', script],
       cwd: this.workspacesDir,
       cols: 160,
-      meta: { kind: 'shell', title: `SDK ${action} · ${label}` },
+      meta: { kind: 'shell', title: `SDK ${action} · ${label}`, sdk: id },
     });
-    this.sdkTerminals.set(id, session.id);
     const sdk = (await this.getSdkStatuses()).find((s) => s.id === id)!;
     return {
       sdk,

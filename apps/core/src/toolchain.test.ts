@@ -233,6 +233,20 @@ describe('ToolchainService', () => {
       .toMatchObject({ installed: true, version: '9.9.9', installing: false });
   });
 
+  it('runs one when two devices press Install at the same moment', async () => {
+    const toolchain = new ToolchainService(t.db, t.ptyd, t.config.workspacesDir);
+    writeFileSync(path.join(t.dir, 'sdk-gate-armed'), '');
+    try {
+      const pressed = await Promise.allSettled([
+        toolchain.executeSdkAction('flutter', { action: 'install' }),
+        toolchain.executeSdkAction('flutter', { action: 'install' }),
+      ]);
+      expect(pressed.map((p) => p.status)).toEqual(['fulfilled', 'rejected']);
+    } finally {
+      writeFileSync(path.join(t.dir, 'sdk-gate'), '');
+    }
+  });
+
   it('runs one SDK action at a time', async () => {
     writeFileSync(path.join(t.dir, 'sdk-gate-armed'), '');
     const toolchain = new ToolchainService(t.db, t.ptyd, t.config.workspacesDir);
@@ -240,6 +254,15 @@ describe('ToolchainService', () => {
       await toolchain.executeSdkAction('flutter', { action: 'install' });
       expect((await toolchain.getSdkStatuses()).find((s) => s.id === 'flutter')?.installing).toBe(true);
       await expect(toolchain.executeSdkAction('android', { action: 'install' })).rejects.toMatchObject({
+        statusCode: 409,
+      });
+      // Also after Emberline restarted while it went on.
+      const restarted = new ToolchainService(t.db, t.ptyd, t.config.workspacesDir);
+      expect((await restarted.getSdkStatuses()).find((s) => s.id === 'flutter')).toMatchObject({
+        installing: true,
+        terminalId: expect.any(String),
+      });
+      await expect(restarted.executeSdkAction('flutter', { action: 'install' })).rejects.toMatchObject({
         statusCode: 409,
       });
     } finally {

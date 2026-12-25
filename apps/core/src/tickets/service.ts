@@ -498,6 +498,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       // After the settle wait above was set: a finished turn still counts until merged or held.
       if (stateChanged && run.projectId && !this.busyForOverlap(run)) this.releaseOverlapWaits(run.projectId);
     });
+    runs.on('removed', () => this.keepWhatIsLeft());
     scheduler.on('signedIn', (since) => this.chainsSignedIn(since));
     // A prompt typed into the agent's session that it has not answered yet: the ticket is worked on
     // again. One the CLI took and finished before it was recorded changed the state, which decided.
@@ -935,6 +936,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
    */
   async resumeChains(): Promise<void> {
     this.contenders.resume();
+    this.keepWhatIsLeft();
     const known = new Set(
       this.db
         .select({ id: projects.id })
@@ -3484,6 +3486,13 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     this.followRun(id, kept.state);
     if (kept.state === 'done') this.completeRunWhenSettled(kept);
     return this.publish(this.row(id));
+  }
+
+  /** One of two results was deleted with its run: the task goes on with the other. */
+  private keepWhatIsLeft(): void {
+    for (const { ticketId, run } of this.contenders.leftAlone())
+      if (!this.startingTickets.has(ticketId) && !this.runs.isBeingDeleted(run.projectId))
+        this.keepResult(ticketId, run.id);
   }
 
   /** The task follows both agents: it is in review once neither is at work any more. */

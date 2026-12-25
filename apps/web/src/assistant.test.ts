@@ -59,6 +59,7 @@ const message = (patch: Partial<AssistantMessage> = {}): AssistantMessage => ({
   proposal: null,
   refused: null,
   decision: null,
+  gone: null,
   aftermath: null,
   doneBy: [],
   tickets: [],
@@ -278,6 +279,34 @@ describe('the assistant', () => {
     answer({ [CHAT]: [{ ...proposal, aftermath: { merges: false, pushes: false, pushTo: null } }] });
     await waitFor(() => expect(box()?.checked).toBe(false), 5_000);
     expect(text()).toContain('Finished work waits for your review');
+  });
+
+  it('offers nothing to press on a card whose project or group was deleted', async () => {
+    answer({ [CHAT]: [{ ...proposal, gone: 'project', aftermath: null, doneBy: [] }] });
+    await show();
+    await open();
+    await waitFor(() => expect(document.querySelector('.assistant-card')).toBeTruthy());
+    const card = document.querySelector('.assistant-card')!;
+    expect(card.textContent).toContain('Add a theme');
+    expect(card.textContent).toContain('This project was deleted, so there is nothing to start any more.');
+    expect(card.querySelectorAll('button, input')).toHaveLength(0);
+  });
+
+  it('does not say that the person stopped a request whose tasks were deleted', async () => {
+    const request = { open: false, stopped: true, merge: true, hold: false, pushTo: null, deploy: false };
+    answer({ [CHAT]: [{ ...proposal, decision: 'started', tickets: [], request }] });
+    await show();
+    await open();
+    await waitFor(() => expect(document.querySelector('.assistant-card')).toBeTruthy());
+    expect(document.body.textContent).not.toContain('You stopped this request.');
+  });
+
+  it('leads from an answer that failed to the choice of who answers', async () => {
+    answer({ [CHAT]: [message({ state: 'failed', text: 'No answer came.' })] });
+    await show();
+    await open();
+    await waitFor(() => expect(queryButton('Try again')).toBeTruthy());
+    expect(document.querySelector('.assistant-log a[href="/settings?tab=assistant"]')).toBeTruthy();
   });
 
   it('sends what is written about the project of the page', async () => {
@@ -676,6 +705,22 @@ describe('the assistant', () => {
         changes: [{ use: true }, { use: true, secrets: { token: 'tok' }, allowHttp: true }],
       });
       await waitFor(() => expect(section().textContent).toContain('Fill in every field first.'));
+    });
+
+    it('says what was deleted since, and applies the rest or nothing', async () => {
+      const left = { ...merge, state: 'left_out', error: 'This project does not exist any more.' };
+      answer({ [CHAT]: [card([merge, left])], 'POST /api/assistant/messages/2/start': card([merge, left]) });
+      const shown = await show();
+      await open();
+      await waitFor(() => expect(section()).toBeTruthy());
+      expect(section().textContent).toContain('Left out: This project does not exist any more.');
+      expect(section().querySelectorAll('input[type="checkbox"]').length).toBeLessThan(2);
+      await click(getButton('Apply'));
+      expect(sent()).toHaveLength(1);
+      answer({ [CHAT]: [card([left], { gone: 'project' })] });
+      await shown.client.invalidateQueries();
+      await waitFor(() => expect(queryButton('Apply')).toBeNull());
+      expect(section().textContent).toContain('Left out: This project does not exist any more.');
     });
 
     it('shows the public key to copy, and a link where the person goes on', async () => {

@@ -39,6 +39,8 @@ export const ScheduledJob = z.object({
   hookLastUsedAt: z.string().nullable(),
   lastRunId: z.string().nullable(),
   lastRunAt: z.string().nullable(),
+  /** Why its last start failed; null once one worked again. */
+  lastError: z.string().nullable(),
   nextRunAt: z.string(),
   createdAt: z.string(),
   /**

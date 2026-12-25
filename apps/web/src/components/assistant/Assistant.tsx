@@ -74,7 +74,7 @@ export function Assistant({
   const projectId = projects.some((p) => p.id === chosen) ? chosen : null;
   // An open card says what a yes covers, and that depends on settings which can change meanwhile.
   const chat = useApi<AssistantMessage[]>(assistantChatUrl(projectId), (list) =>
-    list?.some((m) => m.state === 'thinking' || (open && m.decision === 'open')) ? 3_000 : false,
+    list?.some((m) => m.state === 'thinking' || (open && m.decision === 'open' && !m.gone)) ? 3_000 : false,
   );
   const last = chat.data?.at(-1);
   const answered = last?.role === 'assistant' && last.state !== 'thinking' ? last.id : 0;
@@ -465,9 +465,14 @@ function Chat({
               <>
                 <p className="form-error">{tServer(message.text)}</p>
                 {message.id === last?.id && (
-                  <button type="button" className="btn btn-sm" onClick={() => void retry(message.id)}>
-                    {t('Try again')}
-                  </button>
+                  <div className="assistant-card-actions">
+                    <button type="button" className="btn btn-sm" onClick={() => void retry(message.id)}>
+                      {t('Try again')}
+                    </button>
+                    <Link href={settingsPath('assistant')} className="btn btn-sm btn-ghost">
+                      {t('Choose who answers')}
+                    </Link>
+                  </div>
                 )}
               </>
             ) : message.role === 'person' ? (

@@ -11,7 +11,8 @@ type Row = typeof runs.$inferSelect;
 /** What no run event tells about (the runner came back, core restarted) is looked at this often. */
 const AGAIN_MS = 10_000;
 
-export const MESSAGE_GONE = 'This message has just been sent to the agent.';
+export const MESSAGE_GONE =
+  'This message no longer waits: the agent got it, or it was removed on another device.';
 export const MESSAGE_WAITS = 'Another message already waits for this agent. Change that one instead.';
 export const AGENT_FINISHED = 'The agent has finished, so the message can be sent right away.';
 

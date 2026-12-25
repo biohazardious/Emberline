@@ -259,7 +259,7 @@ import {
   resolveSafeWorktreePath,
   stageWorktreeFiles,
 } from './git.js';
-import { doneStarting } from './starting.js';
+import { doneStarting, startingWorktrees } from './starting.js';
 import {
   buildHandoffPrompt,
   type HandoffPromptInput,
@@ -550,6 +550,7 @@ const STALL_SCREEN_SAMPLE_MS = 60_000;
 /** Screen lines hashed by the stall watchdog. */
 const STALL_SCREEN_LINES = 50;
 /** 409 `session_closing`: a one-shot CLI is in its turn or exiting after it; a prompt respawns it once gone. */
+const BEING_DELETED = 'This project is being deleted.';
 const SESSION_CLOSING = 'The agent is finishing its turn; try again in a moment.';
 /** 409 `agent_removed`: the run's agent is gone from Emberline; only a handoff carries its work on. */
 export const AGENT_REMOVED = 'Gemini CLI is no longer supported. Hand this run off to another agent.';
@@ -799,6 +800,10 @@ export class RunService extends EventEmitter<RunServiceEvents> {
   /** Auto-GC's last verdict on a kept worktree, by run id (the keptWorktrees' cache). */
   private readonly keptWorktreeChecks: KeptWorktrees['checks'];
   private readonly handoffLock = new KeyedMutex();
+  /** When the last hook of each run happened, on the runner's clock. */
+  private readonly lastHookAt = new Map<string, string>();
+  /** Projects that are being deleted. */
+  private readonly deleting = new Set<string>();
   /** Where a run can be branched. */
   readonly points: RunPoints;
   /** Per run: typing a prompt into its session (and recording it) and closing the session never interleave. */
@@ -1652,6 +1657,26 @@ export class RunService extends EventEmitter<RunServiceEvents> {
   }
 
   /**
+   * The project is being deleted: nothing new starts in it until the returned function is called. A
+   * start that is under way ends first, so that its worktree is not left behind.
+   */
+  async deletionBegins(projectId: string, mainPath: string): Promise<() => void> {
+    if (this.deleting.has(projectId)) throw conflict(BEING_DELETED, 'project_deleting');
+    this.deleting.add(projectId);
+    for (let i = 0; i < 100 && startingWorktrees(mainPath).length > 0; i += 1)
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    return () => this.deleting.delete(projectId);
+  }
+
+  isBeingDeleted(projectId: string): boolean {
+    return this.deleting.has(projectId);
+  }
+
+  private refuseWhileDeleted(projectId: string): void {
+    if (this.isBeingDeleted(projectId)) throw conflict(BEING_DELETED, 'project_deleting');
+  }
+
+  /**
    * Prepares the worktree and records the run as `queued`. Nothing is spawned yet; the
    * scheduler calls {@link launch} once a slot and quota are available.
    */
@@ -1659,6 +1684,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const body = CreateRunBodySchema.parse(input);
     const project = this.db.select().from(projects).where(eq(projects.id, body.projectId)).get();
     if (!project) throw notFound('no such project');
+    this.refuseWhileDeleted(project.id);
     const { persona, routes, routeIndex, route, prompt } = this.startRoute(input, body, origin);
     // Before the worktree exists, so a refused start leaves nothing behind.
     if (!origin?.routes) {
@@ -1688,6 +1714,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         ...(origin?.point ? { point: origin.point } : {}),
       });
 
+      this.refuseWhileDeleted(project.id);
       // A person may have chosen between two agents while the worktree was prepared.
       const before = origin?.predecessor ? this.row(origin.predecessor.id) : undefined;
       if (before?.resolution === 'not_kept') throw conflict('the result of this run was not kept');
@@ -2822,6 +2849,10 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     if (!row || !token || !tokenMatches(token, row.hookTokenHash)) {
       throw new HttpError(401, 'unauthorized', 'invalid hook token');
     }
+    // One sent again tells nothing new once the agent went on, or when it did arrive the first time.
+    const lastHookAt = this.lastHookAt.get(row.id);
+    if (envelope.late && lastHookAt && envelope.receivedAt <= lastHookAt) return toRun(row);
+    this.lastHookAt.set(row.id, envelope.receivedAt);
     const payload = envelope.payload as Record<string, unknown>;
     const patch: Partial<RunRow> = {};
     if (typeof payload.session_id === 'string' && payload.session_id !== row.agentSessionId) {
@@ -5094,6 +5125,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       );
     if (project) await this.points.forget(id, project.path);
     deleteRunRow(this.db, this.get(id), this.getTelemetry(id), { news: automatic });
+    this.lastHookAt.delete(id);
     this.emit('removed', id);
   }
 

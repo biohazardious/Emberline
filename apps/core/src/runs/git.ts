@@ -18,7 +18,7 @@ import {
   type RunDiffSummary,
   type RunFileDiff,
 } from '@emberline/protocol';
-import { badRequest, conflict, HttpError, notFound } from '../errors.js';
+import { badRequest, conflict, HttpError, notFound, PROJECT_FOLDER_MISSING } from '../errors.js';
 import { SCRATCH_EXCLUDES, unstageScratchFiles, withMainWorkspaceLock } from '../factory/merge.js';
 import { doneStarting, markStarting } from './starting.js';
 import { pictureSide, pictureType } from './pictures.js';
@@ -70,7 +70,7 @@ export async function prepareWorkspace(
   from = 'HEAD',
 ): Promise<Workspace> {
   if (!existsSync(projectPath)) {
-    throw conflict('project directory does not exist (is the clone still running, or did it fail?)');
+    throw conflict(PROJECT_FOLDER_MISSING, 'project_folder_missing');
   }
   if (!existsSync(path.join(projectPath, '.git'))) return { path: projectPath, branch: null };
 

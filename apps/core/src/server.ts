@@ -77,6 +77,8 @@ import { registerReviewRoutes } from './routes/review.js';
 import { registerBuildOutputRoutes } from './routes/build-outputs.js';
 import { registerRunRoutes } from './routes/runs.js';
 import type { probeEndpoint } from './endpoints/probe.js';
+import { diskStatus } from './disk.js';
+import { runnerToolsDir } from './toolchain/package-manager.js';
 import { registerSchedulerRoutes } from './routes/scheduler.js';
 import { registerTerminalRoutes } from './routes/terminals.js';
 import { registerTicketRoutes } from './routes/tickets.js';
@@ -130,6 +132,8 @@ export interface CoreDeps {
    * starts its own): a test server reads no CLI unless asked.
    */
   discovery?: ModelDiscovery;
+  /** A save failed for want of room: gives up what is kept for that. */
+  onDiskFull?: () => void;
   /** How soon the assistant looks at a request it follows; tests do not wait. */
   assistantFollowMs?: { settleMs: number; graceMs: number };
   /** How soon a deploy looks at the server again; tests do not wait. */
@@ -424,7 +428,7 @@ export async function buildServer(
     await mainPush.stop();
   });
 
-  installErrorHandler(app);
+  installErrorHandler(app, deps.onDiskFull);
   installSecurityHeaders(app, deps.config.previewPorts);
   await app.register(cookie);
   // Browsers offer `emberline` plus `emberline.key.<key>` (the per-login key, see auth/plugin.ts);
@@ -462,8 +466,15 @@ export async function buildServer(
     opsMissing: opsShownMissing(deps),
     sshKeyMissing: sshKeyMissingProjects(deps.db),
     docker: deps.runs.docker.status,
+    disk: await diskStatus([deps.config.dataDir, deps.config.workspacesDir, runnerToolsDir()]),
   }));
-  registerProjectRoutes(app, { ...deps, postMerge, gitPage, toolchain });
+  registerProjectRoutes(app, {
+    ...deps,
+    postMerge,
+    gitPage,
+    toolchain,
+    onDeleted: () => assistant.projectDeleted(),
+  });
   registerProjectImportRoutes(app, deps);
   registerWorktreeConfigRoutes(app, deps);
   registerContainerPreviewRoutes(app, deps);

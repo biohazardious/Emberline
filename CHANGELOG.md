@@ -37,6 +37,9 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **Checks that could not run are tried again**, up to three times: when a restart cut them off or the runner was away. Before, the task waited for you, and a build that a restart cut off went back to the agent as failed.
 - **Run the checks again.** When a task waits because its checks failed, a button runs them on the work as it is now, and the task goes on when they pass. The box names the error, not only the exit code, and opens what the checks printed.
 - **Find and tidy up your uploads.** **Settings → Uploads** has a search and filters for the kind of file, the project, where it was given and whether something still needs it. Pick several files, on a phone by resting a finger on one, and download them as one ZIP file or delete them. Before they go, you see how many there are and which of them an unfinished task or a proposal still needs, and can keep those.
+- **A full disk is no dead end.** Emberline warns on every page before the server's disk is full and leads to what you can delete. It keeps 64 MB aside, in the file `reserve` of its data folder, and gives them up when nothing else is left, so you can still sign in and make room.
+- **Every page says when Emberline cannot be reached**, for example while it restarts or when your connection is gone, and goes on by itself afterwards. What you were writing stays where it is.
+- A schedule that could not start says why, under **Project settings → Schedules**.
 
 ### Changed
 
@@ -62,6 +65,15 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Fixed
 
+- On a full disk, some changes looked saved and were not. Now each one either is saved or says that the disk is full.
+- An agent that finishes or asks something while Emberline restarts is no longer shown as working for another 20 minutes: Emberline hears of it as soon as it is back.
+- The assistant's cards for a project or a group that was deleted say so, and have nothing to press any more. One for several projects leaves out the deleted one and applies the rest. An answer that could not be saved no longer says **Thinking…** forever.
+- When the model server the assistant uses was removed, it says so and leads to the choice of another model.
+- Deleting a project while another device starts work in it no longer leaves a folder or a run behind.
+- A project whose folder is gone from the server says so on its Git page and when a task starts, not "internal server error".
+- One schedule that cannot start no longer keeps the others from starting.
+- When one of two results for a task is deleted, the task goes on with the other. Before, it kept asking you to compare two.
+- An SDK that is being installed still says so after Emberline restarts, and two devices cannot start the same installation at once.
 - On a phone, long search results no longer lie over each other, the way back on a project group's page is no longer cut off, and the branch on the Git page keeps its name in Turkish.
 - The check of a Go project no longer leaves the program it built in the project's folder, where a commit could pick it up.
 - Right after an import, a project no longer says that its `worktree.yml` changed: it says that the file is not approved yet.

@@ -190,7 +190,7 @@ export function SettingsCard({
   const { proposal, decision } = message;
   if (proposal?.kind !== 'settings') return null;
   const { changes, pages } = proposal;
-  const isOpen = decision === 'open';
+  const isOpen = decision === 'open' && !message.gone;
   const yesOf = (i: number): Yes => ({ use: true, ...said[i] });
   const chosen = changes.filter((change, i) => change.state === 'open' && yesOf(i).use);
   const ready =
@@ -228,7 +228,11 @@ export function SettingsCard({
   return (
     <section className="assistant-card" data-decision={decision} aria-labelledby={id}>
       <h3 id={id}>
-        {isOpen ? t('Proposed changes') : decision === 'dismissed' ? t('Turned down') : t('Changed')}
+        {isOpen || message.gone
+          ? t('Proposed changes')
+          : decision === 'dismissed'
+            ? t('Turned down')
+            : t('Changed')}
       </h3>
       <ul className="assistant-changes">
         {changes.map((change, i) => {
@@ -346,7 +350,11 @@ export function SettingsCard({
                   </button>
                 )}
               {change.kind === 'add' && change.state === 'done' && <Afterwards change={change} />}
-              {change.state === 'left_out' && <p className="muted small">{t('Left out')}</p>}
+              {change.state === 'left_out' && (
+                <p className="muted small">
+                  {change.error ? `${t('Left out')}: ${tServer(change.error)}` : t('Left out')}
+                </p>
+              )}
               {change.state === 'done' && isOpen && <p className="muted small">{t('Done')}</p>}
               {active && change.error && (
                 <p className="form-error" role="alert">

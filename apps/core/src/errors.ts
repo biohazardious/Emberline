@@ -1,6 +1,7 @@
 import { MATERIALS_ERROR_CODE, UPGRADE_NOTES_URL } from '@emberline/protocol';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { DISK_FULL, isDiskFull } from './disk.js';
 
 /**
  * Errors thrown from route handlers; rendered as `{ error, message }` with the given status, plus
@@ -22,6 +23,11 @@ export const badRequest = (message: string) => new HttpError(400, 'bad_request',
 export const notFound = (message: string) => new HttpError(404, 'not_found', message);
 export const conflict = (message: string, code = 'conflict') => new HttpError(409, code, message);
 export const unavailable = (code: string, message: string) => new HttpError(503, code, message);
+/** What a request about a project that was deleted meanwhile is told, where a person reads it. */
+export const PROJECT_GONE = 'This project does not exist any more.';
+/** Deleted, moved or not mounted outside Emberline. */
+export const PROJECT_FOLDER_MISSING =
+  'The folder of this project is not on the server. If it is not still being cloned, put it back or remove the project.';
 /**
  * The bridges' refusal: the runner or ops cannot run commands now (`ops_missing`, `ptyd_unavailable`,
  * `runner_outdated`, `runner_not_secured`). Never a command's own failure: callers that tolerate a
@@ -63,7 +69,14 @@ export const RUNNER_NOT_ANSWERING =
 export const OPS_MISSING = `Update the compose file: the \`ops\` service is missing. Emberline runs its own commands (git, merges, the Docker CLI) in it, and until it answers Emberline starts no agent and runs no command. See the upgrade notes: ${UPGRADE_NOTES_URL}`;
 export const opsMissing = () => unavailable('ops_missing', OPS_MISSING);
 
-export function installErrorHandler(app: FastifyInstance): void {
+/** Sentences of our own (`custom`) as they are; what a malformed request lacks, with the field's name. */
+export function zodMessage(error: z.ZodError): string {
+  return error.issues.every((issue) => issue.code === 'custom')
+    ? [...new Set(error.issues.map((issue) => issue.message))].join(' ')
+    : z.prettifyError(error);
+}
+
+export function installErrorHandler(app: FastifyInstance, onDiskFull?: () => void): void {
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof z.ZodError) {
       // Reference files and links get a plain sentence and the code the wizard shows next to the area.
@@ -75,7 +88,13 @@ export function installErrorHandler(app: FastifyInstance): void {
           message: first.message,
         });
       }
-      return reply.code(400).send({ error: 'bad_request', message: z.prettifyError(error) });
+      return reply.code(400).send({ error: 'bad_request', message: zodMessage(error) });
+    }
+    // Whatever failed first, such as a git command, this is what a person can do something about.
+    if (isDiskFull(error)) {
+      request.log.error(error);
+      onDiskFull?.();
+      return reply.code(507).send({ error: 'disk_full', message: DISK_FULL });
     }
     if (error instanceof HttpError) {
       return reply

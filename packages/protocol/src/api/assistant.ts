@@ -234,6 +234,8 @@ export const AssistantMessage = z.object({
   /** Why Emberline left out what the assistant proposed. */
   refused: z.string().nullable(),
   decision: z.enum(['open', 'started', 'dismissed']).nullable(),
+  /** Nobody can say yes to the proposal any more: what it is about was deleted. Null once it is decided. */
+  gone: z.enum(['project', 'group']).nullable(),
   /** With an open proposal of tasks. */
   aftermath: AssistantAftermath.nullable(),
   /** Who starts on each task of an open proposal, in its order; null when no agent can. */

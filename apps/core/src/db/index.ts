@@ -19,10 +19,25 @@ export interface OpenedDb {
   close(): void;
 }
 
+/**
+ * better-sqlite3's `get` of a write that returns its row (`update … returning`) drops an error of the
+ * commit: on a full disk it handed out the new row, and nothing was saved. `all` throws it.
+ */
+export function throwFailedCommits(sqlite: Database.Database): void {
+  const prepare = sqlite.prepare.bind(sqlite);
+  sqlite.prepare = ((source: string) => {
+    const statement = prepare(source);
+    if (!statement.readonly && statement.reader)
+      statement.get = (...params: unknown[]) => statement.all(...params)[0];
+    return statement;
+  }) as typeof sqlite.prepare;
+}
+
 /** Opens (or creates) the database and applies pending migrations. Pass `:memory:` for tests. */
 export function openDb(file: string): OpenedDb {
   if (file !== ':memory:') mkdirSync(path.dirname(file), { recursive: true });
   const sqlite = new Database(file);
+  throwFailedCommits(sqlite);
   sqlite.pragma('journal_mode = WAL');
   sqlite.pragma('foreign_keys = ON');
   sqlite.pragma('busy_timeout = 5000');

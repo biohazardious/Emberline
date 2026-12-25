@@ -129,6 +129,19 @@ export class TaskContenders {
     return this.runService.getRun(kept.id);
   }
 
+  /** Results whose other side was deleted with its run: there is nothing left to choose from. */
+  leftAlone(): { ticketId: string; run: Run }[] {
+    const open = this.db
+      .selectDistinct({ ticketId: runs.ticketId })
+      .from(runs)
+      .where(and(isNotNull(runs.ticketId), isNotNull(runs.contender)))
+      .all();
+    return open.flatMap(({ ticketId }) => {
+      const [run, other] = this.current(ticketId!);
+      return run && !other ? [{ ticketId: ticketId!, run }] : [];
+    });
+  }
+
   /** The run becomes the first of two agents, with the ones it took over from: a branch of it starts. */
   pair(runId: string): void {
     this.mark(runId, 'a');

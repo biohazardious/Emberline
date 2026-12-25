@@ -44,6 +44,7 @@ const JOB: ScheduledJob = {
   nextRunAt: '2026-12-24T02:00:00.000Z',
   createdAt: '2026-12-22T10:00:00.000Z',
   pausedReason: null,
+  lastError: null,
 };
 
 beforeEach(() => {
@@ -94,6 +95,11 @@ const field = <T extends HTMLElement>(page: ParentNode, label: string): T =>
 const dialog = () => document.querySelector<HTMLElement>('#job-hook');
 
 describe('Project settings → Schedules', () => {
+  it('says why the last start failed', async () => {
+    jobs = [{ ...JOB, lastError: 'This project is being deleted.' }];
+    expect((await open()).textContent).toContain('The last start failed: This project is being deleted.');
+  });
+
   it('changes the agent of a job that exists', async () => {
     const page = await open();
     await click(getButton('Edit', page));

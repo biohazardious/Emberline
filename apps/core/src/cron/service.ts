@@ -16,6 +16,7 @@ import {
 import { and, asc, eq, notInArray } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { projects, runs as runsTable, scheduledJobs } from '../db/schema.js';
+import { plainReason } from '../disk.js';
 import { badRequest, notFound } from '../errors.js';
 import { refuseUnknownRunModel } from '../factory/settings.js';
 import { assertTimeZone, computeNextCronDate, previewCronRuns } from './schedule.js';
@@ -56,6 +57,7 @@ function toScheduledJob(row: ScheduledJobRow, defaultTimeZone: string): Schedule
     hookLastUsedAt: row.hookLastUsedAt?.toISOString() ?? null,
     lastRunId: row.lastRunId,
     lastRunAt: row.lastRunAt?.toISOString() ?? null,
+    lastError: row.lastError,
     nextRunAt: row.nextRunAt.toISOString(),
     createdAt: row.createdAt.toISOString(),
     pausedReason: !row.enabled && !isUnattendedMode(row.permissionMode) ? UNATTENDED_MODE_REQUIRED : null,
@@ -193,6 +195,7 @@ export class CronService {
       hookLastUsedAt: null,
       lastRunId: null,
       lastRunAt: null,
+      lastError: null,
       nextRunAt,
       createdAt: now,
     };
@@ -317,22 +320,22 @@ export class CronService {
           this.pause(row.id);
           continue;
         }
-        if (row.overlapPolicy === 'skip' && this.previousRunStillGoing(row)) {
-          // B13: a long run must not pile up new worktrees every interval.
-          this.db
-            .update(scheduledJobs)
-            .set({ nextRunAt: this.next(row, now) })
-            .where(eq(scheduledJobs.id, row.id))
-            .run();
-          continue;
-        }
+        // One job that cannot start never keeps the others from starting.
         try {
-          const run = await this.dispatchJobRun(row, now);
-          spawned.push(run);
-        } catch {
-          // Advance nextRunAt even if spawning failed (e.g. missing repo) so we don't spin every tick
+          // Before the run starts, so that one that fails (e.g. a missing repo) is not tried every tick.
           const nextRunAt = this.next(row, now);
           this.db.update(scheduledJobs).set({ nextRunAt }).where(eq(scheduledJobs.id, row.id)).run();
+        } catch (error) {
+          // Without a next time it would start again and again: it waits for a person.
+          this.failed(row.id, error, { enabled: false });
+          continue;
+        }
+        // B13: a long run must not pile up new worktrees every interval.
+        if (row.overlapPolicy === 'skip' && this.previousRunStillGoing(row)) continue;
+        try {
+          spawned.push(await this.dispatchJobRun(row, now));
+        } catch {
+          // The job keeps why (see dispatchJobRun).
         }
       }
     } finally {
@@ -353,11 +356,27 @@ export class CronService {
     this.db.update(scheduledJobs).set({ enabled: false }).where(eq(scheduledJobs.id, id)).run();
   }
 
+  /** Keeps why a job did not start, for its row on the page. */
+  private failed(id: string, error: unknown, patch: Partial<ScheduledJobRow> = {}): void {
+    try {
+      this.db
+        .update(scheduledJobs)
+        .set({ ...patch, lastError: plainReason(error) })
+        .where(eq(scheduledJobs.id, id))
+        .run();
+    } catch {
+      // A disk that is full keeps nothing; the page says so itself.
+    }
+  }
+
   /** Submits the job's run; `prompt` replaces the job's own when a caller's text goes with it. */
   async dispatchJobRun(row: ScheduledJobRow, now: Date, prompt = row.prompt): Promise<Run> {
     this.starting.set(row.id, row.projectId);
     try {
       return await this.submitJobRun(row, now, prompt);
+    } catch (error) {
+      this.failed(row.id, error);
+      throw error;
     } finally {
       this.starting.delete(row.id);
     }
@@ -380,6 +399,7 @@ export class CronService {
       .set({
         lastRunId: run.id,
         lastRunAt: now,
+        lastError: null,
         nextRunAt,
       })
       .where(eq(scheduledJobs.id, row.id))

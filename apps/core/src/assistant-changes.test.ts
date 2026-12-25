@@ -417,6 +417,36 @@ describe('settings changed in the chat', () => {
     ]);
   });
 
+  it('leaves out what was deleted since, and says so', async () => {
+    const both = {
+      changes: [
+        { kind: 'setting', id: 'merge', value: 'off', project: 'shop-web' },
+        { kind: 'setting', id: 'merge', value: 'off', project: 'bank' },
+      ],
+    };
+    const card = await say('Ask me first in Shop web and in Bank', both, null);
+    const only = await say(
+      'Ask me first in Bank',
+      { changes: [{ kind: 'setting', id: 'merge', value: 'off', project: 'bank' }] },
+      null,
+    );
+    expect((await h.api('DELETE', `/api/projects/${bank}`)).statusCode).toBe(200);
+    const messages = await chat(null);
+    const shown = messages.find((m) => m.id === card.id)!;
+    const gone = messages.find((m) => m.id === only.id)!;
+    expect(shown).toMatchObject({ decision: 'open', gone: null });
+    expect(gone).toMatchObject({ gone: 'project' });
+    expect(changesOf(shown)).toMatchObject([
+      { state: 'open' },
+      { state: 'left_out', error: 'This project does not exist any more.' },
+    ]);
+    // A press from a card that was drawn before the project went applies the rest only.
+    const { message: after } = await press(card, [{ use: true }, { use: true }]);
+    expect(changesOf(after)).toMatchObject([{ state: 'done' }, { state: 'left_out' }]);
+    expect(readProjectGates(h.t.db, shop)).toMatchObject({ mergeWhenChecksPass: false });
+    expect(await press(only, [{ use: true }])).toMatchObject({ status: 409 });
+  });
+
   it('puts work and settings on one card each', async () => {
     const changes = [{ kind: 'setting', id: 'theme', value: 'light' }];
     const task = {

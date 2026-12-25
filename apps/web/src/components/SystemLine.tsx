@@ -1,7 +1,8 @@
 import { API_VERSION, type Language, LANGUAGES, type Notice, type SystemStatus } from '@emberline/protocol';
 import { type ReactNode, useState } from 'react';
 import { Link } from 'wouter';
-import { api, errorMessage } from '../api';
+import { api, errorMessage, UnreachableError } from '../api';
+import { formatBytes } from '../buildOutputs';
 import { dockerEngineLine } from '../dockerEngine';
 import { useScheduler } from '../hooks/liveData';
 import { useApi } from '../hooks/useApi';
@@ -43,6 +44,29 @@ function LanguageBanner({ language }: { language: Language }) {
   );
 }
 
+function DiskBanner({ disk, docker }: { disk: NonNullable<SystemStatus['disk']>; docker: boolean }) {
+  return (
+    <div className={`banner ${disk.full ? 'banner-error' : 'banner-warn'}`} role="status">
+      <span>
+        {disk.full
+          ? t(
+              'The disk of the server is full. Nothing can be saved, and agents cannot work, until there is room.',
+            )
+          : t('The disk of the server is almost full: {size} left. Free some space before saving fails.', {
+              size: formatBytes(disk.freeBytes),
+            })}{' '}
+        <Link href="/settings?tab=uploads">{t('Delete uploads')}</Link>
+        {docker && (
+          <>
+            {' · '}
+            <Link href="/settings?tab=docker">{t('Clean up Docker')}</Link>
+          </>
+        )}
+      </span>
+    </div>
+  );
+}
+
 /**
  * What is wrong with Emberline itself, most urgent first: what stops agents, then what only limits
  * them, then news. One entry each, so the page shows the first and keeps the others behind a button.
@@ -51,12 +75,25 @@ export function systemMessages(
   system: SystemStatus | undefined,
   plainHttp: { shown: boolean; dismiss: () => void },
   newLanguage?: Language,
+  /** Emberline did not answer the last time: what `system` says is from before. */
+  unreachable = false,
 ): { id: string; node: ReactNode }[] {
   const list: { id: string; node: ReactNode }[] = [];
   const add = (id: string, on: unknown, node: ReactNode) => {
     if (on) list.push({ id, node });
   };
+  add(
+    'unreachable',
+    unreachable,
+    <div className="banner banner-warn" role="status">
+      {t(
+        'Emberline cannot be reached right now, so this page may be out of date. It goes on by itself once the server answers.',
+      )}
+    </div>,
+  );
   if (system) {
+    if (system.disk?.full)
+      add('disk', true, <DiskBanner disk={system.disk} docker={Boolean(system.docker?.available)} />);
     add('ops', system.opsMissing, <OpsMissingBanner missing />);
     add('runner-outdated', system.runnerOutdated, <RunnerSecurityUpdateBanner outdated />);
     add('runner-not-secured', system.runnerNotSecured, <RunnerNotSecuredBanner notSecured />);
@@ -82,6 +119,8 @@ export function systemMessages(
         </button>
       </div>,
     );
+    if (system.disk && !system.disk.full)
+      add('disk', true, <DiskBanner disk={system.disk} docker={Boolean(system.docker?.available)} />);
     add('runner-cannot-confine', system.runnerCannotConfine, <RunnerCannotConfineBanner cannot />);
     add(
       'docker',
@@ -133,9 +172,12 @@ function NoticeBanner({ notice, onDismiss }: { notice: Notice; onDismiss: () => 
 /** The one place for messages about Emberline itself: the most urgent, with the others one click away. */
 export function SystemLine({
   system,
+  error,
   newLanguage,
 }: {
   system: SystemStatus | undefined;
+  /** Why the last look at it failed. */
+  error?: unknown;
   /** The language in Settings, when this page has to be reloaded to show it. */
   newLanguage?: Language;
 }) {
@@ -149,11 +191,12 @@ export function SystemLine({
       .then(() => notices.refresh())
       .catch((e: unknown) => toastError(errorMessage(e)));
   };
+  const unreachable = error instanceof UnreachableError;
   const messages = [
-    ...(scheduler?.finishing
+    ...(scheduler?.finishing && !unreachable
       ? [{ id: 'finishing', node: <FinishingBanner finishing={scheduler.finishing} /> }]
       : []),
-    ...systemMessages(system, plainHttp, newLanguage),
+    ...systemMessages(system, plainHttp, newLanguage, unreachable),
     ...openNotices(notices.data).map((n) => ({
       id: `notice-${n.id}`,
       node: <NoticeBanner notice={n} onDismiss={() => dismiss(n)} />,

@@ -78,6 +78,11 @@
 }
 
 /* The buttons move under the job where both do not fit. */
+.row-meta.scheduled-job-why {
+  flex-basis: 100%;
+  white-space: normal;
+}
+
 .scheduled-job-row > .row-main {
   flex: 1 1 280px;
 }

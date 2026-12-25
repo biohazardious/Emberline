@@ -99,9 +99,37 @@ function DeployCard({
   );
 }
 
+/** A proposal nobody can say yes to any more. What it proposed can still be read. */
+function GoneCard({ message: { proposal, gone } }: Pick<CardProps, 'message'>) {
+  const id = useId();
+  return (
+    <section className="assistant-card" aria-labelledby={id}>
+      <h3 id={id}>{proposal?.kind === 'deploy' ? t('Deploy') : t('Proposed steps')}</h3>
+      {proposal?.kind === 'tasks' && (
+        <ol>
+          {proposal.tasks.map((task, i) => (
+            <li key={task.id}>
+              <span className="assistant-step" aria-hidden="true">
+                {i + 1}
+              </span>
+              <p className="assistant-task muted">{titleOf(task.title)}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="muted small">
+        {gone === 'group'
+          ? t('This group was deleted, so there is nothing to start any more.')
+          : t('This project was deleted, so there is nothing to start any more.')}
+      </p>
+    </section>
+  );
+}
+
 /** What the assistant proposes. Nothing exists or changes before the person's yes. */
 export function ProposalCard(props: CardProps) {
-  const { proposal } = props.message;
+  const { proposal, gone } = props.message;
+  if (gone && proposal?.kind !== 'settings') return <GoneCard message={props.message} />;
   if (proposal?.kind === 'settings') return <SettingsCard {...props} />;
   return proposal?.kind === 'deploy' ? (
     <DeployCard {...props} projectId={proposal.projectId} />
@@ -298,7 +326,7 @@ function StepsCard({ message, groups, projects, onChanged }: CardProps) {
           )}
         </>
       )}
-      {request && (request.open || request.stopped) && (
+      {request && (request.open || (request.stopped && message.tickets.length > 0)) && (
         <p className="muted small">
           {request.stopped
             ? t('You stopped this request. Nothing more starts, is merged or is pushed because of it.')

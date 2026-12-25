@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api, ApiRequestError, withTimeout } from './api';
+import { api, ApiRequestError, UnreachableError, withTimeout } from './api';
 
 const respond = (status: number, statusText: string, body: string) =>
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body, { status, statusText })));
@@ -12,6 +12,21 @@ describe('api errors', () => {
     await expect(api('/api/projects', 'POST', {})).rejects.toEqual(
       new ApiRequestError(413, 'http_error', 'Payload Too Large'),
     );
+  });
+  it('says in words that Emberline cannot be reached: no connection, or a proxy without it', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    await expect(api('/api/projects')).rejects.toThrow('Emberline cannot be reached.');
+    for (const status of [502, 503, 504]) {
+      respond(status, '', '<html><body>Bad gateway</body></html>');
+      await expect(api('/api/projects')).rejects.toBeInstanceOf(UnreachableError);
+    }
+    // Emberline itself says 503 too, for something that is not ready.
+    respond(503, '', JSON.stringify({ error: 'runner_down', message: 'The runner is away' }));
+    await expect(api('/api/projects')).rejects.toMatchObject({ code: 'runner_down' });
+  });
+  it('is never empty where the connection sends no words with a status', async () => {
+    respond(500, '', '<html></html>');
+    await expect(api('/api/projects')).rejects.toThrow('The server answered with error 500.');
   });
   it('a JSON error body keeps its code and message', async () => {
     respond(409, 'Conflict', JSON.stringify({ error: 'name_taken', message: 'Taken' }));

@@ -110,6 +110,7 @@ const system: SystemStatus = {
   runnerCannotConfine: false,
   runnerProblem: null,
   opsMissing: false,
+  disk: null,
   sshKeyMissing: [],
   docker: { enabled: true, checked: true, available: true, version: '27.0' },
 };

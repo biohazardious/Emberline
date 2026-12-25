@@ -1,17 +1,15 @@
 import { timingSafeEqual } from 'node:crypto';
 import { constants as fsConstants } from 'node:fs';
-import { access, stat, statfs } from 'node:fs/promises';
+import { access, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { PTYD_MIN_PROTOCOL_VERSION, PTYD_PROTOCOL_VERSION } from '@emberline/protocol';
 import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { runs, tickets } from './db/schema.js';
+import { freeBytes, MIN_FREE_BYTES } from './disk.js';
 import { OPS_MISSING, RUNNER_NOT_ANSWERING, RUNNER_NOT_SECURED, RUNNER_SECURITY_UPDATE } from './errors.js';
 import type { PtydBridge } from './ptyd-bridge.js';
 import type { CoreDeps } from './server.js';
-
-/** Below this much free space a volume is reported as degraded. */
-const MIN_FREE_BYTES = 512 * 1024 * 1024;
 
 interface CheckResult {
   ok: boolean;
@@ -173,11 +171,8 @@ export function registerOpsRoutes(app: FastifyInstance, deps: CoreDeps, startedA
       ['diskData', deps.config.dataDir],
       ['diskWorkspaces', deps.config.workspacesDir],
     ] as const) {
-      result[name] = await statfs(dir).then(
-        (fs) => {
-          const free = fs.bavail * fs.bsize;
-          return { ok: free >= MIN_FREE_BYTES, detail: `${Math.round(free / 1024 / 1024)} MiB free` };
-        },
+      result[name] = await freeBytes(dir).then(
+        (free) => ({ ok: free >= MIN_FREE_BYTES, detail: `${Math.round(free / 1024 / 1024)} MiB free` }),
         (error: Error) => ({ ok: false, detail: error.message }),
       );
     }
