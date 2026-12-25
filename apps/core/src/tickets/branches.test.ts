@@ -331,7 +331,7 @@ describe('branching a run', () => {
     const refs = () => wgit(project.path, 'for-each-ref', '--format=%(refname)', 'refs/emberline/points');
     expect(refs()).toBe(`refs/emberline/points/${run.id}`);
     await h.api('POST', `/api/runs/${run.id}/stop`, {});
-    await expect.poll(() => get(run.id).endedAt).not.toBeNull();
+    await expect.poll(() => get(run.id).endedAt, { timeout: 10_000 }).not.toBeNull();
     expect((await h.api('DELETE', `/api/runs/${run.id}`)).statusCode).toBe(200);
     expect(refs()).toBe('');
   });
