@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { Project, ScheduledJob } from '@emberline/protocol';
-import { createElement } from 'react';
+import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
@@ -95,6 +95,21 @@ const field = <T extends HTMLElement>(page: ParentNode, label: string): T =>
 const dialog = () => document.querySelector<HTMLElement>('#job-hook');
 
 describe('Project settings → Schedules', () => {
+  it('shows by itself what became of a schedule while the page is open', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      const { container } = await renderDom(
+        createElement(ScheduledJobsPanel, { projects: [{ id: 'p1', name: 'Shop' } as Project] }),
+      );
+      await waitFor(() => expect(container.textContent).toContain('nightly'));
+      jobs = [{ ...JOB, lastError: 'No agent is ready.' }];
+      await act(async () => void vi.advanceTimersByTime(15_000));
+      await waitFor(() => expect(container.textContent).toContain('No agent is ready.'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('says why the last start failed', async () => {
     jobs = [{ ...JOB, lastError: 'This project is being deleted.' }];
     expect((await open()).textContent).toContain('The last start failed: This project is being deleted.');

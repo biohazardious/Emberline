@@ -33,6 +33,9 @@ const MODE_LABELS: Record<ScheduledJob['permissionMode'], string> = {
   plan: t('Plan only'),
 };
 
+/** The clock and other devices start jobs too, so an open page looks again. */
+const LOOK_AGAIN_MS = 15_000;
+
 export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
   const [jobs, setJobs] = useState<ScheduledJob[]>([]);
   /** The job being edited, or `new`. */
@@ -45,17 +48,26 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  /** Counts what was changed here: a list asked for before the last change does not take it back. */
+  const changes = useRef(0);
+  const change = (next: (prev: ScheduledJob[]) => ScheduledJob[]) => {
+    changes.current += 1;
+    setJobs(next);
+  };
   const loadJobs = useCallback(async () => {
+    const before = changes.current;
     try {
       const list = await api<ScheduledJob[]>('/api/cron');
-      setJobs(Array.isArray(list) ? list : []);
+      if (before === changes.current) setJobs(Array.isArray(list) ? list : []);
     } catch {
-      // ignore initial load error
+      // Asked again soon.
     }
   }, []);
 
   useEffect(() => {
     void loadJobs();
+    const timer = setInterval(() => void loadJobs(), LOOK_AGAIN_MS);
+    return () => clearInterval(timer);
   }, [loadJobs]);
 
   // What was typed for a job before another page was opened comes back with its form.
@@ -74,7 +86,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
   const visibleJobs = jobs.filter((j) => projects.some((p) => p.id === j.projectId));
 
   const hookJob = jobs.find((j) => j.id === hookId);
-  const replaceJob = (job: ScheduledJob) => setJobs((prev) => prev.map((j) => (j.id === job.id ? job : j)));
+  const replaceJob = (job: ScheduledJob) => change((prev) => prev.map((j) => (j.id === job.id ? job : j)));
 
   const handleSaved = (job: ScheduledJob) => {
     setEditing(null);
@@ -84,7 +96,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
       setNotice(t('Saved "{name}".', { name: job.name }));
       return;
     }
-    setJobs((prev) => [...prev, job]);
+    change((prev) => [...prev, job]);
     if (job.onSchedule) {
       setNotice(t('Scheduled "{name}" ({cronExpr}).', { name: job.name, cronExpr: job.cronExpr }));
     } else {
@@ -121,6 +133,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
       onRunCreated?.(res.run);
     } catch (err) {
       setError(errorMessage(err));
+      void loadJobs();
     } finally {
       setBusyId(null);
     }
@@ -132,7 +145,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
     try {
       await api<void>(`/api/cron/${job.id}`, 'DELETE');
       keep(jobForm(projects, job.id), null);
-      setJobs((prev) => prev.filter((j) => j.id !== job.id));
+      change((prev) => prev.filter((j) => j.id !== job.id));
     } catch (err) {
       setError(errorMessage(err));
     } finally {
