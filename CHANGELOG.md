@@ -9,7 +9,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - Get both images, core and runner. The compose file needs no change.
 - The agents' sign-ins and saved conversations move from the `runner-home` volume to the `runner-tools` volume at the runner's first start. Nobody has to sign in again. With many saved conversations this takes a few minutes, in which Emberline says that the runner is not reachable. The disk needs room for a copy of them for that time.
 - From now on, deleting the `runner-tools` volume also deletes the sign-ins and the saved conversations. Include it in your backups.
-- Going back to 0.18.0 works without signing in again. The usage card can stay empty there, and the activity of runs made with this version can be missing.
+- Going back to 0.18.1 works without signing in again. The usage card can stay empty there, and the activity of runs made with this version can be missing.
 
 ### Added
 
@@ -39,14 +39,19 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - The check of a Go project no longer leaves the program it built in the project's folder, where a commit could pick it up.
 - Right after an import, a project no longer says that its `worktree.yml` changed: it says that the file is not approved yet.
 - With many projects in the sidebar, the page no longer scrolls as a whole and moves its header out of view.
-- With **Merge when checks pass** off, a finished task of Claude Code waits for your review and can go on. Before, it said that it was stopped.
 - What Codex answers is shown under **Activity**, and the search finds it. Before, it was only on its last screen.
-- **Plan only** keeps every agent from changing files. Codex works behind a lock on the project's folder, and Antigravity and Aider in their own planning modes; on a server whose kernel can't lock, Codex says so and does not start. Antigravity no longer ends without an answer at the first command it may not run, and if it ever gives up without one, the run counts as failed.
-- After restoring a backup, requests to the assistant and deploys that were under way when it was made no longer go on by themselves.
 - The models of your own server no longer say they were first seen decades ago under **Settings → Agents**.
-- While an agent works that takes no message before it has finished, you can write one and send it afterwards. Before, sending it failed.
 - Gradle builds of two projects no longer get in each other's way. Gradle keeps a build server running that the next build uses, and since 0.17.0 that server can only read the project it was started in, so the build of a second project failed. Every build now has its own, .NET's too.
 - A Gradle project that is no Android app, such as Spring Boot, is built with `gradlew build`. Before, it was taken for an Android app and its checks always failed.
+
+## [0.18.1] - 2026-12-25
+
+### Fixed
+
+- With **Merge when checks pass** off, a finished task of Claude Code waits for your review and can go on. Before, it said that it was stopped.
+- **Plan only** keeps every agent from changing files. Codex works behind a lock on the project's folder, and Antigravity and Aider in their own planning modes; on a server whose kernel can't lock, Codex says so and does not start. Antigravity no longer ends without an answer at the first command it may not run, and if it ever gives up without one, the run counts as failed.
+- After restoring a backup, requests to the assistant and deploys that were under way when it was made no longer go on by themselves.
+- While an agent works that takes no message before it has finished, you can write one and send it afterwards. Before, sending it failed.
 
 ## [0.18.0] - 2026-12-24
 
@@ -1201,7 +1206,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.18.1...HEAD
+[0.18.1]: https://github.com/biohazardious/emberline/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/biohazardious/emberline/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/biohazardious/emberline/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/biohazardious/emberline/compare/v0.15.0...v0.16.0
