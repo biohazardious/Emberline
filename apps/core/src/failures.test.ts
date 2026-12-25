@@ -25,6 +25,8 @@ describe('a full disk', () => {
       expect(plainReason(error)).toBe(DISK_FULL);
     }
     expect(isDiskFull(coded('ENOENT'))).toBe(false);
+    // Another server's disk, such as the one a push goes to.
+    expect(isDiskFull(new Error('push failed\nremote: fatal: No space left on device'))).toBe(false);
     expect(plainReason(new Error('no such branch'))).toBe('no such branch');
   });
 

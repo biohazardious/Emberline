@@ -14,8 +14,8 @@ export const DISK_FULL =
   'The disk of the server is full, so this could not be saved. Free some space, then try again.';
 
 const FULL_CODES = new Set(['SQLITE_FULL', 'ENOSPC', 'EDQUOT']);
-/** What programs print of it, such as git. */
-const FULL_WORDS = /no space left on device|disk quota exceeded|database or disk is full/i;
+/** What programs print of it, such as git. Its `remote:` lines tell of the Git server's disk. */
+const FULL_WORDS = /^(?!remote:).*(?:no space left on device|disk quota exceeded|database or disk is full)/im;
 
 /** Whether `error`, or what caused it, is a disk without room. */
 export function isDiskFull(error: unknown): boolean {
