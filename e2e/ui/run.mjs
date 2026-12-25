@@ -799,7 +799,7 @@ await scenario('local models: a task goes through its checks without the cloud',
   await page.getByRole('button', { name: 'Check qwen3-coder:30b' }).click();
   await page.getByText(/^Works with OpenCode, Codex, Aider and Claude Code/).waitFor();
 
-  await page.goto(`${origin(page)}/projects/${project.id}/settings`);
+  await page.goto(`${origin(page)}/projects/${project.id}/settings?tab=agents`);
   await page.getByRole('switch', { name: 'Use only local models' }).click();
   await page.getByText(/not a network block/).waitFor();
   await api('PATCH', `/api/projects/${project.id}/settings`, { gates: { crossProviderCritic: true } });
@@ -1098,6 +1098,9 @@ await scenario('responsive: 390px viewport has no horizontal overflow', async (p
     `${own}/code?view=browser`,
     `${own}/git`,
     `${own}/settings`,
+    ...['repository', 'checks', 'agents', 'preview', 'schedules', 'usage', 'remove'].map(
+      (tab) => `${own}/settings?tab=${tab}`,
+    ),
     ...['general', 'providers', 'local-models', 'quota', 'autopilot', 'git', 'notifications', 'backups'].map(
       settings,
     ),

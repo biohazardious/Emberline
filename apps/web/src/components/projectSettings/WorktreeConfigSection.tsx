@@ -14,6 +14,7 @@ import {
   worktreeBanner,
   worktreeEditAvailable,
 } from '../../projectSettings';
+import { projectSettingsPath } from '../../projectSettingsSections';
 import { WorktreeEditor } from '../WorktreeEditor';
 import { Disclosure } from '../ui/Disclosure';
 import { t, tServer, tx } from '../../i18n';
@@ -132,7 +133,7 @@ export function WorktreeConfigBanner({ project }: { project: Project }) {
     <section className="banner banner-warn worktree-banner" aria-label={t('worktree.yml review')}>
       <div className="worktree-banner-head">
         <strong>{banner.title}</strong>
-        <Link href={`/projects/${project.id}/settings`}>{t('Project settings')}</Link>
+        <Link href={projectSettingsPath(project.id, 'checks')}>{t('Project settings')}</Link>
         <button type="button" className="btn btn-sm" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           {open ? t('Hide') : t('Review')}
         </button>

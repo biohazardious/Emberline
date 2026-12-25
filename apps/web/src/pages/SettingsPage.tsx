@@ -23,14 +23,11 @@ import { sectionOf, SETTINGS_SECTIONS, type SettingsTab } from '../components/se
 import { SettingsNav } from '../components/settings/SettingsNav';
 import { type SettingsForm, useSettingsForm } from '../components/settings/useSettingsForm';
 import { PageHeader } from '../components/ui/PageHeader';
-import { useMediaQuery } from '../hooks/mediaQuery';
+import { SETTINGS_NARROW, useMediaQuery } from '../hooks/mediaQuery';
 import { useOverlayParam } from '../hooks/navigation';
 import { useScrollTurns } from '../hooks/scrollTurns';
 import { DockerPage } from './DockerPage';
 import { t } from '../i18n';
-
-/** Where the sections and an open one do not fit beside each other; settings-page.css uses the same width. */
-const SETTINGS_NARROW = '(max-width: 860px)';
 
 /** Brings the setting that the address names into view, once its section has loaded. */
 function useShownSetting(setting: string | null, section: SettingsTab) {

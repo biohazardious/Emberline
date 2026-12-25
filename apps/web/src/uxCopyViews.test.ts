@@ -443,7 +443,7 @@ describe('AC-6.6 rendered UX copy & chrome guards', () => {
   it('checks ProjectSettingsPage chrome', async () => {
     mockDefaultApi();
     const view = await renderDom(createElement(ProjectSettingsPage, { projectId: 'p1' }), {
-      path: '/projects/p1/settings',
+      path: '/projects/p1/settings?tab=checks',
     });
     // The title is there while the sections still load; they are checked too.
     await waitFor(() => expect(view.container.textContent).toContain('Build and test before a merge'));

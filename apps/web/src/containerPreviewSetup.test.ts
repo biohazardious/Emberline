@@ -111,7 +111,7 @@ describe('copy', () => {
     expect(declaredPortsLine('web', [8080])).toBe('web declares port 8080.');
     expect(declaredPortsLine('web', [8080, 9229])).toBe('web declares ports 8080, 9229.');
     expect(declaredPortsLine('job', [])).toBe('job declares no port. Enter the one its app listens on.');
-    expect(containerPreviewSettingsHref('p1')).toBe('/projects/p1/settings#container-preview');
+    expect(containerPreviewSettingsHref('p1')).toBe('/projects/p1/settings?tab=preview#container-preview');
   });
 });
 

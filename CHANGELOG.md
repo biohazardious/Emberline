@@ -34,6 +34,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Changed
 
+- **Project settings show one section at a time**: repository, checks, agents, preview and test accounts, schedules, usage, and removing the project. On a phone the list comes first. Scheduled jobs are called schedules now.
 - **Home starts with what holds up the most.** The question or review that most tasks wait for stands first, and says how many wait for it.
 - **On a phone, a task's changes are one list to scroll**: every file under the other with its changed lines, and no editor to load. Tap a line to comment on it.
 - Settings say in one line what happens when an agent reaches its limit or fails, and who answers when the assistant's model fails. The choices open with **Change**. A persona shows its agent and how many fallbacks it has.

@@ -83,7 +83,7 @@ export function declaredPortsLine(service: string, ports: readonly number[]): st
 }
 
 export function containerPreviewSettingsHref(projectId: string): string {
-  return `/projects/${projectId}/settings#${CONTAINER_PREVIEW_ANCHOR}`;
+  return `/projects/${projectId}/settings?tab=preview#${CONTAINER_PREVIEW_ANCHOR}`;
 }
 
 function defaultStorage(): FlagStorage | null {

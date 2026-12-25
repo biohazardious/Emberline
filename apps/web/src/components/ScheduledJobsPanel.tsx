@@ -129,7 +129,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
     <section className="panel" aria-labelledby="cron-title">
       <header className="panel-head">
         <div className="budget-heading-row">
-          <h2 id="cron-title">{t('Scheduled jobs')}</h2>
+          <h2 id="cron-title">{t('Schedules')}</h2>
           <HelpHint topic={t('scheduled jobs')}>
             {t(
               'Recurring maintenance, nightly test runs, and audits. Pauses automatically during usage limits.',
@@ -148,7 +148,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
             onClick={() => setEditing((v) => (v ? null : 'new'))}
             disabled={projects.length === 0}
           >
-            {editing ? t('Cancel') : t('Add job')}
+            {editing ? t('Cancel') : t('Add schedule')}
           </button>
         </div>
       </header>

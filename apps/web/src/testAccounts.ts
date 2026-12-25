@@ -13,7 +13,7 @@ import { projectPath } from './projectPaths';
 export const TEST_ACCOUNTS_VIEW = 'test-accounts';
 
 export const testAccountsPath = (projectId: string): string =>
-  projectPath(projectId, 'settings', { view: TEST_ACCOUNTS_VIEW });
+  projectPath(projectId, 'settings', { tab: 'preview', view: TEST_ACCOUNTS_VIEW });
 
 export const useTestAccounts = (projectId: string): ApiQuery<TestAccount[]> =>
   useApi<TestAccount[]>(`/api/projects/${projectId}/test-accounts`, 15_000);

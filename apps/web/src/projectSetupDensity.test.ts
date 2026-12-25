@@ -43,10 +43,6 @@ export const PROJECT_SETUP_093_BASELINE_WORDS = {
 } as const;
 
 export const PROJECT_SETUP_WORD_BUDGET_RATIO = 0.75;
-/** Test accounts, a section 0.9.3 did not have: its title, its button and one sentence. */
-const TEST_ACCOUNTS_WORDS = 15;
-/** The choice to wait for a person when nothing was checked, a later gate: its name, hint and options. */
-const UNCHECKED_GATE_WORDS = 18;
 
 const project: Project = {
   id: 'p1',
@@ -252,17 +248,14 @@ describe('AC-6.5 Project settings and Wizard summary density budget (at most 75%
     const view = await renderDom(createElement(ProjectSettingsPage, { projectId: 'p1' }), {
       path: '/projects/p1/settings',
     });
-    await waitFor(() => expect(view.container.textContent).toContain('Build and test before a merge'));
     await waitFor(() => expect(view.container.textContent).toContain('https://github.com/alice/shop.git'));
     await waitFor(() => expect(view.container.textContent).toContain('SHA256:shared'));
-
-    await waitFor(() => expect(view.container.textContent).toContain('Add test account'));
 
     const words = visibleWordCount(view.container);
     const budget = Math.floor(
       PROJECT_SETUP_093_BASELINE_WORDS.projectSettingsPage * PROJECT_SETUP_WORD_BUDGET_RATIO,
     );
-    expect(words).toBeLessThanOrEqual(budget + TEST_ACCOUNTS_WORDS + UNCHECKED_GATE_WORDS);
+    expect(words).toBeLessThanOrEqual(budget);
   });
 
   it('keeps the wizard StepSummary default view at or below 75% of 0.9.3 words', async () => {
@@ -307,7 +300,6 @@ describe('Project settings and Wizard interactive flows and disclosures', () => 
     const view = await renderDom(createElement(ProjectSettingsPage, { projectId: 'p1' }), {
       path: '/projects/p1/settings',
     });
-    await waitFor(() => expect(view.container.textContent).toContain('Build and test before a merge'));
     await waitFor(() => expect(view.container.textContent).toContain('https://github.com/alice/shop.git'));
 
     // PageHeader has single h1 and project name meta without an eyebrow
@@ -315,18 +307,25 @@ describe('Project settings and Wizard interactive flows and disclosures', () => 
     expect(view.container.querySelector('h1')?.textContent).toBe('Project settings');
     expect(view.container.querySelector('.eyebrow')).toBeNull();
 
-    // All sections exist
-    const headings = [...view.container.querySelectorAll('h2')].map((h) => h.textContent?.trim());
-    expect(headings).toEqual([
-      'Repository',
-      'Checks',
-      'Project summary',
-      'Models',
-      'Worktree config',
-      'Test accounts',
-      'Scheduled jobs',
-      'Danger zone',
-    ]);
+    // One section at a time, the repository first
+    const headings = () => [...view.container.querySelectorAll('h2')].map((h) => h.textContent?.trim());
+    const open = (name: string) =>
+      click(
+        [...view.container.querySelectorAll<HTMLAnchorElement>('.settings-nav a')].find((a) =>
+          a.querySelector('.settings-nav-label')?.textContent?.startsWith(name),
+        )!,
+      );
+    expect(headings()).toEqual(['Repository']);
+    for (const [name, inside] of [
+      ['Agents', ['Project summary', 'Models']],
+      ['Preview and test accounts', ['Test accounts']],
+      ['Schedules', ['Schedules']],
+      ['Checks', ['Checks', 'Worktree config']],
+    ] as const) {
+      await open(name);
+      await waitFor(() => expect(headings()).toEqual(inside));
+    }
+    await waitFor(() => expect(view.container.textContent).toContain('Build and test before a merge'));
 
     // One row per check: the default, or a choice for this project
     const off = view.container.querySelectorAll<HTMLInputElement>(
@@ -336,6 +335,8 @@ describe('Project settings and Wizard interactive flows and disclosures', () => 
     await waitFor(() => expect(gatePatches).toEqual([{ gates: { selfHealingBuildGate: false } }]));
 
     // Edit commit identity row
+    await open('Repository');
+    await waitFor(() => expect(view.container.textContent).toContain('https://github.com/alice/shop.git'));
     await click(
       view.container.querySelector<HTMLButtonElement>('button[aria-label="Edit commit identity"]')!,
     );
@@ -346,6 +347,7 @@ describe('Project settings and Wizard interactive flows and disclosures', () => 
     expect(view.container.textContent).toContain('Keep pushed pushes to');
 
     // Danger zone opens ProjectDeleteConfirm and cancels cleanly
+    await open('Remove project');
     await click(getButton('Remove project', view.container));
     expect(view.container.textContent).toContain('Remove “Shop”?');
     await click(getButton('Cancel', view.container));

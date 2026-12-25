@@ -63,7 +63,7 @@ export function PhoneProjectNav({ location, projects }: { location: string; proj
             href={href}
             aria-current={location === href ? 'page' : page.id === inside ? 'true' : undefined}
           >
-            {page.id === 'settings' ? t('Settings') : page.label}
+            {page.id === 'settings' ? t('Project') : page.label}
           </Link>
         );
       })}

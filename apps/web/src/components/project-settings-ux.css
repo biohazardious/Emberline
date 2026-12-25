@@ -188,6 +188,29 @@
   font-size: var(--text-xs);
 }
 
+.settings-nav .settings-nav-danger {
+  margin-top: 12px;
+}
+
+.settings-nav .settings-nav-danger a {
+  color: var(--bad);
+}
+
+@media (max-width: 860px) {
+  .settings-nav .settings-nav-danger {
+    margin-top: 0;
+  }
+
+  /* The page's title already names the section. */
+  .project-settings-stack #cron-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 @media (max-width: 640px) {
   .project-settings-section {
     padding: 12px;

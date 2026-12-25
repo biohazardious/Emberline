@@ -70,7 +70,7 @@ describe('ContainerPreviewHint', () => {
     vi.stubGlobal('localStorage', { getItem: () => null, setItem() {} });
     const html = hint();
     expect(html).toContain('This project has compose.yaml.');
-    expect(html).toContain('href="/projects/p1/settings#container-preview"');
+    expect(html).toContain('href="/projects/p1/settings?tab=preview#container-preview"');
     expect(html).toContain('>Dismiss</button>');
   });
 

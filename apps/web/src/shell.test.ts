@@ -158,7 +158,7 @@ describe('the phone bars', () => {
       'Projects',
       'Settings',
     ]);
-    expect(labels(container, '.phone-project a')).toEqual(['Tasks', 'Code', 'Git', 'Settings']);
+    expect(labels(container, '.phone-project a')).toEqual(['Tasks', 'Code', 'Git', 'Project']);
     expect(labels(container, '[aria-current="page"]')).toEqual(['Projects', 'Code']);
   });
 

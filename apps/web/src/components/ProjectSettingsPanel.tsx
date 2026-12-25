@@ -1,4 +1,14 @@
-import type { Project } from '@emberline/protocol';
+import type { Project, ProjectUsageResponse, ScheduledJob } from '@emberline/protocol';
+import { ChevronRight } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Link } from 'wouter';
+import { overlayState } from '../hooks/navigation';
+import { useApi } from '../hooks/useApi';
+import {
+  PROJECT_SETTINGS_SECTIONS,
+  projectSettingsPath,
+  type ProjectSettingsTab,
+} from '../projectSettingsSections';
 import { BudgetPanel } from './BudgetPanel';
 import { ContainerPreviewBox } from './ContainerPreviewBox';
 import './project-settings-ux.css';
@@ -12,26 +22,101 @@ import { TokenLimitSection } from './projectSettings/TokenLimitSection';
 import { WorktreeConfigBanner, WorktreeConfigSection } from './projectSettings/WorktreeConfigSection';
 import { RepositoryPanel } from './RepositoryPanel';
 import { ScheduledJobsPanel } from './ScheduledJobsPanel';
+import './settings/settings-page.css';
 import { t } from '../i18n';
 
 export { GateRadios, WorktreeConfigBanner };
 
-/** Per-project settings: how its code is kept, checked and run, its scheduled jobs and its budget. */
-export function ProjectSettingsPanel({ project }: { project: Project }) {
+/** So that Back returns from a section to the list of them. */
+const OPENED = overlayState('tab');
+
+/** What the list says under a section on a phone: its state where it has one, else what is in it. */
+function useHints(projectId: string): Partial<Record<ProjectSettingsTab, string>> {
+  const jobs = useApi<ScheduledJob[]>('/api/cron', 30_000).data;
+  const usage = useApi<ProjectUsageResponse>(`/api/projects/${projectId}/usage?days=7`, 30_000).data;
+  const on = Array.isArray(jobs) ? jobs.filter((j) => j.projectId === projectId && j.enabled).length : 0;
+  const tasks = Array.isArray(usage?.days) ? usage.days.reduce((sum, day) => sum + day.runs, 0) : 0;
+  return {
+    ...(on > 0 ? { schedules: t('{count} on', { count: on }) } : {}),
+    ...(tasks > 0
+      ? {
+          usage:
+            tasks === 1
+              ? t('{count} run in the last 7 days', { count: tasks })
+              : t('{count} runs in the last 7 days', { count: tasks }),
+        }
+      : {}),
+  };
+}
+
+/** The sections of a project's settings. On a phone they are the page, and a section opens over them. */
+export function ProjectSettingsNav({ projectId, active }: { projectId: string; active: ProjectSettingsTab }) {
+  const hints = useHints(projectId);
   return (
-    <div className="project-settings-stack" aria-label={t('Project settings')}>
+    <nav className="settings-nav" aria-label={t('Project settings')}>
+      <ul>
+        {PROJECT_SETTINGS_SECTIONS.map(({ id, label, hint }) => (
+          <li key={id} className={id === 'remove' ? 'settings-nav-danger' : undefined}>
+            <Link
+              href={projectSettingsPath(projectId, id)}
+              state={OPENED}
+              aria-current={active === id ? 'page' : undefined}
+            >
+              <span className="settings-nav-label">
+                {label}
+                {hint && <span className="muted settings-nav-hint">{hints[id] ?? hint}</span>}
+              </span>
+              <ChevronRight className="icon settings-nav-go" aria-hidden />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+const SECTIONS: Record<ProjectSettingsTab, (project: Project) => ReactNode> = {
+  repository: (project) => (
+    <>
       <RepositoryPanel project={project} />
+      <PrFeedbackSection project={project} />
+    </>
+  ),
+  checks: (project) => (
+    <>
       <ProjectGatesSection project={project} />
-      <ProjectSummarySection key={project.id} project={project} />
-      <TokenLimitSection key={`limit-${project.id}`} project={project} />
-      <PrFeedbackSection key={`pr-${project.id}`} project={project} />
-      <LocalOnlySection project={project} />
       <WorktreeConfigSection project={project} />
+    </>
+  ),
+  agents: (project) => (
+    <>
+      <ProjectSummarySection project={project} />
+      <TokenLimitSection project={project} />
+      <LocalOnlySection project={project} />
+    </>
+  ),
+  preview: (project) => (
+    <>
       <ContainerPreviewBox project={project} />
-      <TestAccountsSection key={`accounts-${project.id}`} project={project} />
-      <ScheduledJobsPanel projects={[project]} />
-      <BudgetPanel project={project} />
-      <ProjectDangerSection project={project} />
+      <TestAccountsSection project={project} />
+    </>
+  ),
+  schedules: (project) => <ScheduledJobsPanel projects={[project]} />,
+  usage: (project) => <BudgetPanel project={project} />,
+  remove: (project) => <ProjectDangerSection project={project} />,
+};
+
+/** One section of a project's settings. */
+export function ProjectSettingsPanel({ project, tab }: { project: Project; tab: ProjectSettingsTab }) {
+  return (
+    <div
+      key={`${project.id} ${tab}`}
+      className="project-settings-stack settings-content"
+      role="region"
+      aria-label={PROJECT_SETTINGS_SECTIONS.find((s) => s.id === tab)!.label}
+      data-section={tab}
+    >
+      {SECTIONS[tab](project)}
     </div>
   );
 }

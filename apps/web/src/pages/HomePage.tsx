@@ -85,7 +85,11 @@ export function HomePage({
         .filter((g) => g.runs.length > 0)
     : allGroups;
   const asking = groups.find((g) => g.kind === 'needs_you')?.runs ?? [];
-  const openAsk = groups.flatMap((g) => g.runs).find((r) => r.id === expanded && asksYou(r)) ?? asking[0];
+  const live = useMemo(() => liveRuns(scoped), [scoped]);
+  const liveAsking = live.filter(asksYou);
+  const openAsk =
+    groups.flatMap((g) => g.runs).find((r) => r.id === expanded && asksYou(r)) ??
+    (running ? liveAsking : asking)[0];
   const menu = useHomeMenu(scoped, shownProjects, project?.name ?? group?.name);
 
   const names = useTicketNames(scoped);
@@ -122,8 +126,6 @@ export function HomePage({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
-
-  const live = useMemo(() => liveRuns(scoped), [scoped]);
 
   // The agents' logs do not say which project they worked on, so it shows only where all of them do.
   const usage = !running && !shownProjects && !only && (runs?.length ?? 0) > 0 && <UsageCard now={now} />;
@@ -260,15 +262,23 @@ export function HomePage({
             </section>
           )}
 
-          {running && live.length > 0 && (
+          {/* What asks for you is answered here; a terminal would only show the question. */}
+          {running && (narrow ? live : liveAsking).length > 0 && (
+            <section
+              className="home-group"
+              aria-label={narrow ? t('Running agents') : t(RUN_STATUS_LABELS.needs_you)}
+            >
+              <ul className="home-rows home-card ui-card">
+                {(narrow ? live : liveAsking).map((r) => row(r, r.id === openAsk?.id))}
+              </ul>
+            </section>
+          )}
+          {running && !narrow && live.length > liveAsking.length && (
             <section className="home-group" aria-label={t('Running agents')}>
-              {narrow ? (
-                <ul className="home-rows home-card ui-card">
-                  {live.map((r) => row(r, r.id === openAsk?.id))}
-                </ul>
-              ) : (
-                <div className="watch-grid">
-                  {live.map((run) => (
+              <div className="watch-grid">
+                {live
+                  .filter((run) => !asksYou(run))
+                  .map((run) => (
                     <WatchPane
                       key={run.id}
                       run={run}
@@ -276,8 +286,7 @@ export function HomePage({
                       onOpen={() => onOpenRun(run)}
                     />
                   ))}
-                </div>
-              )}
+              </div>
             </section>
           )}
 

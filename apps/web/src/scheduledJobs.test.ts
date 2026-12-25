@@ -93,7 +93,7 @@ const field = <T extends HTMLElement>(page: ParentNode, label: string): T =>
     .querySelector<T>('input, .ui-select')!;
 const dialog = () => document.querySelector<HTMLElement>('#job-hook');
 
-describe('Project settings → Scheduled jobs', () => {
+describe('Project settings → Schedules', () => {
   it('changes the agent of a job that exists', async () => {
     const page = await open();
     await click(getButton('Edit', page));
@@ -131,7 +131,7 @@ describe('Project settings → Scheduled jobs', () => {
 
   it('adds a job without a schedule and leads to its web address', async () => {
     const page = await open();
-    await click(getButton('Add job', page));
+    await click(getButton('Add schedule', page));
     await typeInto(field(page, 'Job name'), 'alert');
     await choose(field(page, 'Starts'), 'hook');
     expect(page.textContent).not.toContain('Time zone');
