@@ -1,6 +1,7 @@
-import { type AssistantFile, formatMaterialSize } from '@emberline/protocol';
+import type { AssistantFile } from '@emberline/protocol';
 import { FileText, FileX } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useState } from 'react';
+import { formatBytes } from '../../buildOutputs';
 import { t } from '../../i18n';
 import type { ViewedFile } from './FileViewer';
 import { opensIn } from './viewable';
@@ -86,7 +87,7 @@ export function FileChips({ files }: { files: readonly AssistantFile[] }) {
                     <FileText className="icon" aria-hidden />
                   )}
                   <span className="assistant-file-name">{name}</span>
-                  <span className="muted small">{formatMaterialSize(sizeBytes)}</span>
+                  <span className="muted small">{formatBytes(sizeBytes)}</span>
                 </FileLink>
               )}
             </li>

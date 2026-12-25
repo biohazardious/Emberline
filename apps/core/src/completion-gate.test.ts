@@ -30,6 +30,7 @@ import {
   type FinishedDependency,
 } from './tickets/dependency-context.js';
 import { TicketService } from './tickets/service.js';
+import { START_WORK } from './runs/recovery.js';
 
 const NUDGE =
   'You stopped without calling `ticket_complete`. If the ticket is finished, call it now with a summary and handoff. If something blocks you, call it with `blockers`. If you need an answer from a person, ask the question plainly and stop.';
@@ -1925,8 +1926,10 @@ describe('a run that changed nothing', () => {
   });
 });
 
-it('knows its own request to finish from a message of the person', () => {
+it('knows its own requests from a message of the person', () => {
   expect(isEmberlineRequest(NUDGE)).toBe(true);
+  expect(isEmberlineRequest(START_WORK)).toBe(true);
+  expect(isEmberlineRequest('The plan is accepted, but use tabs')).toBe(false);
   expect(isEmberlineRequest('You stopped too early, go on')).toBe(false);
 });
 

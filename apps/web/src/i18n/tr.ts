@@ -2599,7 +2599,9 @@ const tr: Catalog = {
   '{name} would take the files over {maxTotalBytes} MB.': "{name} ile dosyalar {maxTotalBytes} MB'ı aşar.",
   '{count} of {maxFiles} files, {total} of {maxTotalBytes} MB':
     "{maxFiles} dosyadan {count}, {maxTotalBytes} MB'tan {total}",
-  '{materialTypeLabel}, {materialSize}, not previewed': '{materialTypeLabel}, {materialSize}, önizlenmiyor',
+  File: 'Dosya',
+  '{format} image': '{format} resmi',
+  '{type}, {size}, not previewed': '{type}, {size}, önizlenmiyor',
   'Line {i}: {problem}': 'Satır {i}: {problem}',
   'Use at most {REFERENCE_URLS_MAX} links; there are {count}.':
     'En çok {REFERENCE_URLS_MAX} bağlantı kullanın; şu an {count} tane var.',

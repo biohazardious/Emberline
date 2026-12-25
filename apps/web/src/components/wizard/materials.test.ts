@@ -125,9 +125,9 @@ describe('cap line and details', () => {
     expect(capLine([])).toBe('0 of 20 files, 0.0 of 30 MB');
   });
   it('says type and size; SVG is never previewed', () => {
-    expect(materialDetail(material('a.png', 108, 'image/png', 'image'))).toBe('PNG image, 108 bytes');
+    expect(materialDetail(material('a.png', 108, 'image/png', 'image'))).toBe('PNG image, 108 B');
     expect(materialDetail(material('logo.svg', 41, 'image/svg+xml', 'svg'))).toBe(
-      'SVG image, 41 bytes, not previewed',
+      'SVG image, 41 B, not previewed',
     );
   });
 });

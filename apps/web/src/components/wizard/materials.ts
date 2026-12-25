@@ -1,6 +1,5 @@
 /** The wizard's reference files and links: kinds, caps, problems, thumbnails (no React). */
 import {
-  formatMaterialSize,
   MATERIAL_LIMITS,
   MATERIAL_MIME_TYPE_MAX,
   MATERIALS_ERROR_CODE,
@@ -14,6 +13,7 @@ import {
   type ReferenceUrl,
   referenceUrlProblem,
 } from '@emberline/protocol';
+import { formatBytes } from '../../buildOutputs';
 import { t } from '../../i18n';
 
 const MB = 1024 * 1024;
@@ -144,13 +144,17 @@ export function capLine(
   });
 }
 
+/** "PNG image", "PDF" or "File", in the person's language. */
+function typeWords(mimeType: string): string {
+  const [format, image] = materialTypeLabel(mimeType).split(' ');
+  if (image) return t('{format} image', { format });
+  return format === 'File' ? t('File') : format!;
+}
+
 export function materialDetail(m: WizardMaterial): string {
-  return m.kind === 'svg'
-    ? t('{materialTypeLabel}, {materialSize}, not previewed', {
-        materialTypeLabel: materialTypeLabel(m.mimeType),
-        materialSize: formatMaterialSize(m.sizeBytes),
-      })
-    : `${materialTypeLabel(m.mimeType)}, ${formatMaterialSize(m.sizeBytes)}`;
+  const type = typeWords(m.mimeType);
+  const size = formatBytes(m.sizeBytes);
+  return m.kind === 'svg' ? t('{type}, {size}, not previewed', { type, size }) : `${type}, ${size}`;
 }
 
 /** One link per line, a note after the first space; problems name their line. */

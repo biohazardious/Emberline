@@ -173,6 +173,7 @@ export const CHECKS_FAILED_REQUEST =
 /** Openings of the requests Emberline writes to an agent by itself. */
 const EMBERLINE_REQUESTS = [
   CHECKS_FAILED_REQUEST,
+  'The plan is accepted. You may change files and run commands now',
   '[Worktree config check]',
   '[Worktree commands]',
   'You stopped without calling `ticket_complete`.',

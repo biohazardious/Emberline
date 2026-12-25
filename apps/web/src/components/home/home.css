@@ -298,6 +298,9 @@
   grid-column: 2 / -1;
   min-width: 0;
   padding-top: 4px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
 }
 
 .home-confirm {
