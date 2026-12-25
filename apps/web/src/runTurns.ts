@@ -70,10 +70,11 @@ export const failedSteps = (
     .map((turn) => ({ turn, steps: turn.steps.filter((s) => s.state === 'failed') }))
     .filter(({ steps }) => steps.length > 0);
 
+/** The commands the agent ran itself. Emberline runs the project's checks after it, and those may fail. */
 const CHECK_TEXTS = {
-  test: { ok: t('Tests passed'), failed: t('Tests failed') },
-  build: { ok: t('Build passed'), failed: t('Build failed') },
-  lint: { ok: t('Lint passed'), failed: t('Lint failed') },
+  test: { ok: t('Tests passed for the agent'), failed: t('Tests failed') },
+  build: { ok: t('Build passed for the agent'), failed: t('Build failed') },
+  lint: { ok: t('Lint passed for the agent'), failed: t('Lint failed') },
 } as const;
 
 export interface TurnCheck {

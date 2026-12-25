@@ -1396,9 +1396,8 @@ const tr: Catalog = {
   'the checks failed': 'kontroller başarısız oldu',
   'Fix the checks': 'Kontrolleri düzelt',
   'Ask the agent to make the checks pass.': 'Ajandan kontrolleri geçirmesini isteyin.',
-  'Run Build & Verify': "Derle ve doğrula'yı çalıştır",
-  "Run the checks again from the run's Build & Verify panel to see the current result.":
-    'Güncel sonucu görmek için kontrolleri çalıştırmanın Derle ve doğrula panelinden yeniden çalıştırın.',
+  'Runs them on this work as it is now. When they pass, the task goes on.':
+    'Kontrolleri bu işin şimdiki hâlinde çalıştırır. Geçerlerse görev devam eder.',
   'the bootstrap left .emberline/worktree.yml without setup, build, lint or test commands':
     'başlangıç görevi .emberline/worktree.yml dosyasını kurulum, derleme, lint ya da test komutları olmadan bıraktı',
   "the run's .emberline/worktree.yml is not valid: {first}":

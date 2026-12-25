@@ -2,7 +2,7 @@ import { and, desc, eq, gt, inArray, lt } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { runEvents, runs } from '../db/schema.js';
 import { predecessorChain } from './handoff-chain.js';
-import { HOLD_ENDING_EVENTS, HOLD_EVENTS } from './hold-events.js';
+import { CHECKS_RERUN_EVENT, HOLD_ENDING_EVENTS, HOLD_EVENTS } from './hold-events.js';
 
 /** Notes the completion pipeline writes after a run's switch to `done`; they decide its outcome. */
 export const PIPELINE_OUTCOME_EVENTS: readonly string[] = [
@@ -10,22 +10,29 @@ export const PIPELINE_OUTCOME_EVENTS: readonly string[] = [
   'merged_to_main',
   'completion_accepted',
   'review_unblocked',
+  CHECKS_RERUN_EVENT,
   'ticket_removed',
 ];
 
 export type PipelineOutcome = 'held' | 'merged';
 
-/** `review_blocked` holds that a later `review_unblocked` lifted no longer count (the other notes stay). */
+/** The notes that lift earlier holds, and which ones. */
+const LIFTS: ReadonlyMap<string, readonly string[]> = new Map([
+  ['review_unblocked', ['review_blocked']],
+  [CHECKS_RERUN_EVENT, ['build_gate_failed', 'build_gate_error']],
+]);
+
+/** Holds that a later note lifted (LIFTS) no longer count; the other notes stay. */
 export function withoutUnblocked<T>(
   items: readonly T[],
   typeOf: (item: T) => string = (item) => item as string,
 ): readonly T[] {
-  let lifted = false;
+  const lifted = new Set<string>();
   const kept: T[] = [];
   for (let i = items.length - 1; i >= 0; i--) {
     const type = typeOf(items[i] as T);
-    if (type === 'review_unblocked') lifted = true;
-    else if (type === 'review_blocked' && lifted) continue;
+    if (lifted.has(type)) continue;
+    for (const hold of LIFTS.get(type) ?? []) lifted.add(hold);
     kept.unshift(items[i] as T);
   }
   return kept;

@@ -479,6 +479,7 @@ export async function buildServer(
     branches,
     nextMessages,
     reminders,
+    (runId) => deps.tickets.recheck(runId),
   );
   // The runner's git with a forge account (`/api/internal/git/<capability>/…`): core adds the credential.
   deps.runs.gitGateway.register(app);

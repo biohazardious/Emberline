@@ -276,15 +276,16 @@ describe('buildRecovery: merge_failed while a conflict resolution is in flight',
 });
 
 describe('buildRecovery: the other holds', () => {
-  it('build_gate_failed: Fix the checks with the stored output, Run Build & Verify', () => {
+  it('build_gate_failed: Fix the checks with the stored output, Run the checks again', () => {
     const r = buildRecovery(
       input('build_gate_failed', { output: 'src/a.ts(3,1): error TS2304\nFound 1 error.\n' }),
     );
     expectWellFormed('build_gate_failed', r);
-    expect(r.why).toBe('the checks failed: Found 1 error.');
+    expect(r.why).toBe('the checks failed: src/a.ts(3,1): error TS2304');
+    expect(r.output).toContain('Found 1 error.');
     expect(r.suggestions.map((s) => [s.kind, s.id])).toEqual([
       ['prompt', 'fix_checks'],
-      ['manual', 'run_checks'],
+      ['run_checks', 'run_checks'],
     ]);
     expect(r.suggestions[0]!.prompt).toContain('error TS2304');
   });
@@ -300,7 +301,7 @@ describe('buildRecovery: the other holds', () => {
     const r = buildRecovery(input('build_gate_error', { message: 'spawn npm ENOENT' }));
     expectWellFormed('build_gate_error', r);
     expect(r.why).toBe('the checks could not run: spawn npm ENOENT');
-    expect(r.suggestions.map((s) => s.kind)).toEqual(['prompt', 'manual']);
+    expect(r.suggestions.map((s) => s.kind)).toEqual(['prompt', 'run_checks']);
     expect(r.suggestions[0]!.prompt).toContain('spawn npm ENOENT');
   });
 
@@ -452,7 +453,7 @@ describe('buildRecovery: the worktree config holds', () => {
     output: '.emberline/worktree.yml is not valid:\nchecks: Unrecognized key: "container"',
   };
 
-  it('build_gate_failed from the worktree config check: its own label and suggestions, no Build & Verify', () => {
+  it('build_gate_failed from the worktree config check: its own label and suggestions, no button for the checks', () => {
     const r = buildRecovery(input('build_gate_failed', yml));
     expect(r.label).toBe('Worktree config is not valid');
     expect(r.why).toBe(
@@ -481,7 +482,7 @@ describe('buildRecovery: the worktree config holds', () => {
     expect(r.suggestions.map((s) => s.id)).toEqual(['fix_worktree_yml', 'open_review', 'discard']);
   });
 
-  it('an ordinary failed build still offers Build & Verify', () => {
+  it('an ordinary failed build still offers to run the checks again', () => {
     const r = buildRecovery(input('build_gate_failed', { output: 'boom' }));
     expect(r.label).toBe('Build checks failed');
     expect(r.suggestions.map((s) => s.id)).toEqual(['fix_checks', 'run_checks']);

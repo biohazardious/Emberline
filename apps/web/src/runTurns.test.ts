@@ -70,7 +70,10 @@ describe('turnChecks', () => {
       check('c', 'ok'),
       check('d', 'running'),
     ];
-    expect(turnChecks(turn({ steps })).map((c) => c.text)).toEqual(['Tests passed', 'Build failed']);
+    expect(turnChecks(turn({ steps })).map((c) => c.text)).toEqual([
+      'Tests passed for the agent',
+      'Build failed',
+    ]);
   });
 });
 

@@ -1,4 +1,9 @@
-import { type TimelineStep, type TimelineTurn, withoutProjectSummary } from '@emberline/protocol';
+import {
+  isEmberlineRequest,
+  type TimelineStep,
+  type TimelineTurn,
+  withoutProjectSummary,
+} from '@emberline/protocol';
 import { GitBranch } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'wouter';
@@ -128,7 +133,11 @@ export function TurnCard({
     <article className="turn">
       {turn.prompt && (
         <div className="turn-prompt">
-          <span className="sr-only">{t('You:')} </span>
+          {isEmberlineRequest(turn.prompt) ? (
+            <span className="turn-prompt-from">{t('Emberline asked the agent')}</span>
+          ) : (
+            <span className="sr-only">{t('You:')} </span>
+          )}
           <Prompt text={turn.prompt} />
         </div>
       )}

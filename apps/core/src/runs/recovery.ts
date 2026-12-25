@@ -1,5 +1,6 @@
 import { holdLabelOf, type RecoverySuggestion, type RunRecovery, worktreeCheckOf } from '@emberline/protocol';
 import type { MergeProbeResult } from '../factory/merge-probe.js';
+import { failureLine } from '../factory/failure-output.js';
 import { conflictResolutionPrompt } from '../factory/merge.js';
 
 /** What one held run's recovery is built from; gathered by RecoveryService. */
@@ -271,10 +272,10 @@ function mergeFailedBody(input: RecoveryInput): { why: string; suggestions: Reco
 function buildGate(
   input: RecoveryInput,
   couldNotRun: boolean,
-): { why: string; suggestions: RecoverySuggestion[] } {
+): { why: string; output: string | null; suggestions: RecoverySuggestion[] } {
   const payload = input.hold.payload;
   const output = text(payload, couldNotRun ? 'message' : 'output');
-  const last = output ? lastLine(output) : null;
+  const last = output ? (couldNotRun ? lastLine(output) : failureLine(output)) : null;
   const prompt = couldNotRun
     ? output
       ? `The project's checks could not run on your branch (${last}). Find out why, fix it, run the checks until they pass, commit, and finish.`
@@ -283,6 +284,7 @@ function buildGate(
       ? `The project's checks failed on your branch. Their output ended with:\n\n\`\`\`\n${output}\n\`\`\`\n\nFix every failure, run the checks again until they pass, commit, and finish.`
       : "Run the project's checks and fix every failure, then commit and finish.";
   return {
+    output: output && output !== last ? output : null,
     why: couldNotRun
       ? last
         ? `the checks could not run: ${last}`
@@ -300,9 +302,9 @@ function buildGate(
       }),
       suggestion({
         id: 'run_checks',
-        kind: 'manual',
-        label: 'Run Build & Verify',
-        detail: "Run the checks again from the run's Build & Verify panel to see the current result.",
+        kind: 'run_checks',
+        label: 'Run the checks again',
+        detail: 'Runs them on this work as it is now. When they pass, the task goes on.',
       }),
     ],
   };
@@ -535,10 +537,15 @@ function browserCheck(input: RecoveryInput): { why: string; suggestions: Recover
 export function buildRecovery(input: RecoveryInput): Recovery {
   const { type, payload } = input.hold;
   const label = holdLabelOf(type, payload);
-  const done = (body: { why: string; suggestions: RecoverySuggestion[] }): Recovery => ({
+  const done = (body: {
+    why: string;
+    output?: string | null;
+    suggestions: RecoverySuggestion[];
+  }): Recovery => ({
     hold: type,
     label,
     why: body.why,
+    ...(body.output ? { output: body.output } : {}),
     suggestions: body.suggestions.slice(0, 3),
   });
   const ask = (id: string, button: string, detail: string, prompt: string) =>

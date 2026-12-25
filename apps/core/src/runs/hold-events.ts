@@ -45,3 +45,10 @@ export const HOLD_ENDING_EVENTS: readonly string[] = [
   'ticket_removed',
   'group_plan_decided',
 ];
+
+/**
+ * A person had a held run's checks run again on its work as it is: it lifts the build holds before it
+ * in the same turn, and the pass it starts holds the run anew when they still fail. A later turn still
+ * counts the run as held work (hold-outcome's stillHeld leaves it out). Protected from pruning.
+ */
+export const CHECKS_RERUN_EVENT = 'checks_rerun';

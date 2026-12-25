@@ -66,6 +66,7 @@ export function registerRunRoutes(
   branches: RunBranches,
   nextMessages: NextMessages,
   reminders: Reminders,
+  recheck: (runId: string) => Run,
 ): void {
   app.get('/api/runs', async (): Promise<Run[]> => runs.list());
 
@@ -164,6 +165,11 @@ export function registerRunRoutes(
     await tokenLimit.personContinues(request.params.id);
     return recovery.recover(request.params.id, text);
   });
+
+  /** Runs the checks again on a run whose build failed; it goes on when they pass. */
+  app.post<{ Params: { id: string } }>('/api/runs/:id/run-checks', async (request): Promise<Run> =>
+    recheck(request.params.id),
+  );
 
   /** Sends a follow-up prompt into a live run (or resumes an ended session with that prompt). */
   app.post<{ Params: { id: string } }>(

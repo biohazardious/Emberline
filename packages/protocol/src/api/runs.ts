@@ -161,11 +161,22 @@ export function holdLabelOf(type: string, payload: unknown): string {
   return HOLD_LABELS[type] ?? 'Held for review';
 }
 
+/** First line of the request that goes to an agent whose work failed the project's checks. */
+export const CHECKS_FAILED_REQUEST =
+  "Emberline ran the project's checks (build, lint and tests) on your work, and they failed:";
+
+/** Openings of the requests Emberline writes to an agent by itself. */
+const EMBERLINE_REQUESTS = [CHECKS_FAILED_REQUEST, '[Worktree config check]', '[Worktree commands]'];
+
+/** Whether Emberline wrote this message to the agent, not the person. */
+export const isEmberlineRequest = (prompt: string): boolean =>
+  EMBERLINE_REQUESTS.some((opening) => prompt.startsWith(opening));
+
 /** One way out of a hold, best first (apps/core/src/runs/recovery.ts). */
 export const RecoverySuggestion = z.object({
   /** Stable per kind, e.g. `resolve_conflicts`. */
   id: z.string(),
-  kind: z.enum(['prompt', 'discard', 'merge', 'manual', 'open_review']),
+  kind: z.enum(['prompt', 'discard', 'merge', 'manual', 'open_review', 'run_checks']),
   /** Button text. */
   label: z.string(),
   /** One line under the button. */
@@ -191,6 +202,8 @@ export const RunRecovery = z.object({
   label: z.string(),
   /** One plain sentence. */
   why: z.string(),
+  /** What the failed checks printed, shortened around their errors. */
+  output: z.string().optional(),
   /** The branch a merge goes into, as `why` names it. */
   mainBranch: z.string().optional(),
   delivery: RecoveryDelivery,

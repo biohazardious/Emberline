@@ -136,6 +136,7 @@ import { slugify } from '../routes/projects.js';
 import {
   branchMergedBefore,
   continuesHeldWork,
+  currentHold,
   isAutoFixHold,
   latestDoneEventId,
   latestHold,
@@ -147,7 +148,7 @@ import {
   stillHeld,
 } from '../runs/hold-outcome.js';
 import { PENDING_PIPELINES_KEY } from '../runs/attention.js';
-import { HOLD_EVENTS } from '../runs/hold-events.js';
+import { CHECKS_RERUN_EVENT, HOLD_EVENTS } from '../runs/hold-events.js';
 import {
   buildGateRequest,
   buildGate,
@@ -165,7 +166,7 @@ import { sendWithFiles } from '../runs/prompt-files.js';
 import { providerAdapter } from '../runs/providers.js';
 import { mergeAgreed } from '../assistant/requests.js';
 import { routingTag, withRouteTag } from '../runs/route.js';
-import type { RunOrigin, RunService } from '../runs/service.js';
+import { isHeldRun, type RunOrigin, type RunService } from '../runs/service.js';
 import type { Scheduler } from '../scheduler/service.js';
 
 type TicketRow = typeof tickets.$inferSelect;
@@ -496,6 +497,32 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   /** An agent finished its turn: its work is checked, unless a person's next message waits for it. */
   turnFinished(run: Run): void {
     if (run.projectId && !run.contender && !run.nextMessage) this.completeRunWhenSettled(run);
+  }
+
+  /**
+   * A person has the checks run again on a run that its build held, on the work as it is now: the hold
+   * is lifted and the pass runs once more, in the way that held it. It holds the run anew when the
+   * checks still fail, and goes on (to the merge, for a factory run) when they pass.
+   */
+  recheck(runId: string): Run {
+    const run = this.runs.getRun(runId);
+    if (this.settlingRuns.has(run.id) || this.pipelineRuns.has(run.id))
+      throw new HttpError(409, 'run_busy', 'the checks of this run are running already');
+    const hold = isHeldRun(run)
+      ? currentHold(this.runs.loadAttentionFacts([run.id]).get(run.id)?.pipeline ?? [])
+      : null;
+    if (run.state !== 'done' || (hold?.type !== 'build_gate_failed' && hold?.type !== 'build_gate_error'))
+      throw new HttpError(409, 'not_held', 'no failed checks hold this run any more');
+    if (!run.worktreePath || !existsSync(run.worktreePath))
+      throw new HttpError(409, 'worktree_missing', "this run's worktree was removed; start a new run");
+    this.runs.note(run.id, CHECKS_RERUN_EVENT, {});
+    this.completeRun(run, { finalizing: !startedByHand(this.db, run.id) });
+    return this.runs.getRun(run.id);
+  }
+
+  /** Whether a person had the checks of the run's current turn run again. */
+  private recheckAsked(runId: string): boolean {
+    return this.eventsOfThisTurn(runId, [CHECKS_RERUN_EVENT]).some((e) => e.type === CHECKS_RERUN_EVENT);
   }
 
   /**
@@ -2186,6 +2213,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       closeAndGoOn: () => this.closeAndGoOn(run),
       completionReminder: (separator) => this.completionReminder(run, separator),
       dockerEnv: () => this.runs.dockerEnvFor(run),
+      recheck: this.recheckAsked(run.id),
     };
     const blockedBy = new Set<'secret_guard' | 'review' | 'unchecked'>();
     for (const gate of [worktreeYmlGate, worktreeCommandsGate, buildGate, slopGate, criticGate]) {
@@ -2301,8 +2329,10 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     settings: FactorySettings,
     stale: () => boolean,
   ): Promise<void> {
-    if (!settings.selfHealingBuildGate || !run.worktreePath || run.worktreePath === projectPath) return;
-    if (settings.requireCompletionSignal && this.hasCompletionTool(run)) {
+    const recheck = this.recheckAsked(run.id);
+    if (!run.worktreePath || run.worktreePath === projectPath) return;
+    if (!settings.selfHealingBuildGate && !recheck) return;
+    if (!recheck && settings.requireCompletionSignal && this.hasCompletionTool(run)) {
       const signal = this.runs.latestCompletion(run.id);
       if (!signal || signal.blockers.length > 0) return;
     }
@@ -2322,6 +2352,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       closeAndGoOn: () => this.closeAndGoOn(run),
       completionReminder: (separator) => this.completionReminder(run, separator),
       dockerEnv: () => this.runs.dockerEnvFor(run),
+      recheck,
     });
     // Ends the hold of an earlier build that failed; no merge does it here.
     if (gate.kind === 'pass' && !stale() && this.stillHeld(run.id))

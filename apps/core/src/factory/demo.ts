@@ -41,6 +41,7 @@ import {
   detectDemoEntryRelPath,
   inspectWorkspaceProject,
 } from './workspace-status.js';
+import { failureExcerpt } from './failure-output.js';
 
 /**
  * Build, lint and test steps run the workspace's own scripts (package.json, Makefile, ...), so they
@@ -545,7 +546,7 @@ async function runWorkspaceBuild(params: BuildWorkspaceDemoParams): Promise<Buil
       targetId,
       demoEntryRelPath: fallbackEntry,
       demoUrl: fallbackEntry ? `/api/projects/${projectId}/demo/${targetId}/` : null,
-      output: logs.join('\n').slice(-4000),
+      output: failureExcerpt(logs.join('\n'), 4000),
     };
   }
 

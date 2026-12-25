@@ -250,7 +250,7 @@ import {
   summarizeRecentTools,
 } from './handoff.js';
 import { latestDoneEventId, STARTED_BY_HAND_EVENT } from './hold-outcome.js';
-import { HOLD_ENDING_EVENTS, HOLD_EVENTS } from './hold-events.js';
+import { CHECKS_RERUN_EVENT, HOLD_ENDING_EVENTS, HOLD_EVENTS } from './hold-events.js';
 import { providerAdapter, runAdapter } from './providers.js';
 import { routeName } from './route.js';
 import { adapterEndpoint, localOnlyRoutes, projectIsLocalOnly } from '../endpoints/local-only.js';
@@ -417,6 +417,7 @@ export const PRUNE_PROTECTED_EVENT_TYPES = [
   STARTED_BY_HAND_EVENT,
   ...HOLD_EVENTS,
   ...HOLD_ENDING_EVENTS,
+  CHECKS_RERUN_EVENT,
   // What is left of the run's merges in main is told from these (git-page/merge-line.ts).
   'merge_undone',
   'merge_restored',

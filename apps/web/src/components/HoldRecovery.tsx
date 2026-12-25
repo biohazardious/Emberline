@@ -110,6 +110,16 @@ function HoldRecoveryBlock({
     }
   };
 
+  /** The run says "Running checks" until they are done; it is held anew when they fail. */
+  const runChecks = async () => {
+    await api<Run>(`/api/runs/${run.id}/run-checks`, 'POST');
+    await Promise.all([
+      client.invalidateQueries({ queryKey: ['run-recovery', run.id] }),
+      client.invalidateQueries({ queryKey: ['runs'] }),
+      client.invalidateQueries({ queryKey: ['run', run.id] }),
+    ]);
+  };
+
   const copy = async (key: string, value: string) => {
     if (await copyText(value)) {
       setCopied(key);
@@ -145,6 +155,13 @@ function HoldRecoveryBlock({
         <strong>{tServer(rec.label)}</strong>
         <span className="muted small">{asSentence(tServer(rec.why), rec.mainBranch)}</span>
       </div>
+      {rec.output && (
+        <Disclosure label={t('What the checks printed')}>
+          <pre className="hold-recovery-output" tabIndex={0}>
+            {rec.output}
+          </pre>
+        </Disclosure>
+      )}
       {!canDeliver && <p className="muted small hold-recovery-none">{recoverErrorText('no_session', '')}</p>}
       <ul className="hold-recovery-list">
         {rec.suggestions.map((s) => {
@@ -221,6 +238,16 @@ function HoldRecoveryBlock({
                     {tServer(s.label)}
                   </button>
                 ))}
+              {s.kind === 'run_checks' && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={busy}
+                  onClick={() => void guarded(runChecks)}
+                >
+                  {tServer(s.label)}
+                </button>
+              )}
               {s.kind === 'merge' && (
                 <button
                   type="button"

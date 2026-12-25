@@ -30,6 +30,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **Pictures before and after.** A changed picture stands in a task's changes and on the Git page as it was and as it is, with its size. A changed drawing (`.svg`) does too, and its lines are one click away.
 - **Finish this, then stop.** On **Running**, or from the search: agents finish what they do and nothing new starts, so you can update or restart the server. You get a notification when the last one is done, a line on every page says that new tasks wait, and after the restart tasks start again by themselves.
 - **What failed, in one tap.** Activity has a button that lists only a run's failed steps, each with its output and the message it belongs to.
+- **Run the checks again.** When a task waits because its checks failed, a button runs them on the work as it is now, and the task goes on when they pass. The box names the error, not only the exit code, and opens what the checks printed.
 
 ### Changed
 
@@ -53,6 +54,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - With many projects in the sidebar, the page no longer scrolls as a whole and moves its header out of view.
 - A link to one file of a task's changes opens that file. Before, it opened the first one.
 - CMake's own test programs are no longer listed among what a task built.
+- The end of a long build no longer pushes out the error that stopped it: the agent that has to fix it, and you, see the error first.
 - What Codex answers is shown under **Activity**, and the search finds it. Before, it was only on its last screen.
 - The models of your own server no longer say they were first seen decades ago under **Settings → Agents**.
 - Gradle builds of two projects no longer get in each other's way. Gradle keeps a build server running that the next build uses, and since 0.17.0 that server can only read the project it was started in, so the build of a second project failed. Every build now has its own, .NET's too.

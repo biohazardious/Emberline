@@ -159,7 +159,7 @@ await scenario('ticket: the card follows the agent from Backlog to Done', async 
   await page.getByRole('link', { name: 'Activity', exact: true }).click();
   const turn = page.locator('.run-activity');
   await turn.getByText('Finished work.').waitFor();
-  await turn.getByText('Tests passed').waitFor();
+  await turn.getByText('Tests passed for the agent').waitFor();
   await turn.getByText(/^Worked for/).click();
   await turn.getByText('npm test').first().waitFor();
   await mergeRun(page, title);

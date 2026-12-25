@@ -1,4 +1,10 @@
-import { type FactorySettings, type Run, WORKTREE_YML_INVALID, worktreeCheckOf } from '@emberline/protocol';
+import {
+  CHECKS_FAILED_REQUEST,
+  type FactorySettings,
+  type Run,
+  WORKTREE_YML_INVALID,
+  worktreeCheckOf,
+} from '@emberline/protocol';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { localReviewer } from '../factory/rival-critic.js';
 import type { Db } from '../db/index.js';
@@ -6,6 +12,7 @@ import { readRepositorySettings, readWizardTickets } from '../db/project-setting
 import { runEvents } from '../db/schema.js';
 import { conflict } from '../errors.js';
 import type { HealGate } from '../factory/conflict-heal.js';
+import { failureExcerpt } from '../factory/failure-output.js';
 import { runChangedFiles } from '../factory/merge.js';
 import { needsCheck } from '../factory/toolchains.js';
 import {
@@ -30,9 +37,9 @@ export const BUILD_CHECKED_EVENT = 'build_gate_checked';
 const HOLD_PAYLOAD_MAX = 4_000;
 export const holdText = (text: string): string => text.slice(0, HOLD_PAYLOAD_MAX);
 
-/** What the build gate asks the agent when the checks failed (`excerpt`: the end of their output). */
+/** What the build gate asks the agent when the checks failed (`excerpt`: the errors and the end of their output). */
 export const buildFixPrompt = (excerpt: string): string =>
-  `[Self-Healing Build, Lint & Test Gate] Automated verification (build / lint / unit tests) failed:\n\n\`\`\`\n${excerpt}\n\`\`\`\n\nPlease fix the compiler, linter, or unit test failures above and verify all checks pass cleanly before finishing.`;
+  `${CHECKS_FAILED_REQUEST}\n\n\`\`\`\n${excerpt}\n\`\`\`\n\nFix every failure above, run the checks again until they pass, then finish.`;
 
 /** Which check a `build_gate_failed` note is about: a worktree config check (worktreeCheckOf), else the build gate's. */
 export const fixCheckOf = (payload: unknown): FixCheck =>
@@ -72,6 +79,8 @@ export interface GatePass {
   /** What closes a gate's request to an agent that has the completion tool. */
   completionReminder(separator: string): string;
   dockerEnv(): Promise<Record<string, string>>;
+  /** A person had the checks run again: they run also where they would be skipped, or nothing goes on. */
+  recheck?: boolean;
 }
 
 /**
@@ -322,7 +331,7 @@ async function uncheckedCode(pass: GatePass): Promise<{ files: string[]; propose
  */
 export async function buildGate(pass: GatePass): Promise<GateOutcome> {
   const { db, run, settings } = pass;
-  if (!settings.selfHealingBuildGate || !takesPrompt(run)) return PASS;
+  if (!pass.recheck && (!settings.selfHealingBuildGate || !takesPrompt(run))) return PASS;
   const buildRes = await runBuildChecks(pass);
   if (buildRes === null) {
     const { files, proposed } = await uncheckedCode(pass);
@@ -347,7 +356,7 @@ export async function buildGate(pass: GatePass): Promise<GateOutcome> {
     return PASS;
   }
   if (pass.stale()) return HALT;
-  const errorExcerpt = buildRes.output.slice(-2_400);
+  const errorExcerpt = failureExcerpt(buildRes.output, 2_400);
   const gateNote = { output: holdText(errorExcerpt) };
   if (askedToFix(db, run.id, 'build')) {
     pass.note('build_gate_failed', { autoFix: false, ...gateNote });

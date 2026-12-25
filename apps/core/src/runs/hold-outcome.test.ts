@@ -47,3 +47,12 @@ describe('pruning', () => {
     expect(PRUNE_PROTECTED_EVENT_TYPES).toContain('tickets_imported');
   });
 });
+
+describe('checks_rerun', () => {
+  it('lifts the build holds before it, and no other hold', () => {
+    expect(decidePipelineOutcome(['build_gate_failed', 'checks_rerun'])).toBeNull();
+    expect(decidePipelineOutcome(['build_gate_error', 'checks_rerun', 'merged_to_main'])).toBe('merged');
+    expect(decidePipelineOutcome(['build_gate_failed', 'checks_rerun', 'build_gate_failed'])).toBe('held');
+    expect(decidePipelineOutcome(['review_blocked', 'checks_rerun'])).toBe('held');
+  });
+});

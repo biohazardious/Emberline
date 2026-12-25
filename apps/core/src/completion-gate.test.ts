@@ -1907,6 +1907,68 @@ describe('a run that changed nothing', () => {
   });
 });
 
+describe('running the checks again', () => {
+  const recheck = (run: Run) => api('POST', `/api/runs/${run.id}/run-checks`);
+  const recovery = async (run: Run) =>
+    (await api('GET', `/api/runs/${run.id}/recovery`)).json() as RunRecovery | null;
+
+  /** A ticket run whose tests fail twice, so that a person has to look at it. */
+  async function heldByChecks() {
+    const project = await createProject();
+    const ticket = await createTicket(project.id, { title: 'T', status: 'ready' });
+    await t.tickets.dispatchNextReadyTicket(project.id);
+    const run = runsFor(ticket.id)[0] as Run;
+    writeFileSync(path.join(run.worktreePath, '.gitignore'), 'node_modules\n');
+    mkdirSync(path.join(run.worktreePath, 'node_modules'));
+    writeFileSync(
+      path.join(run.worktreePath, 'package.json'),
+      JSON.stringify({ name: 'app', scripts: { test: 'node check.js' } }),
+    );
+    writeFileSync(path.join(run.worktreePath, 'check.js'), 'throw new TypeError("no total");\n');
+    wgit(run.worktreePath, 'add', '-A');
+    wgit(run.worktreePath, 'commit', '-q', '-m', 'work');
+    const passes = trackPipelines();
+    await begin(run);
+    await stop(run, { summary: 'done' });
+    await settled(passes, 1);
+    await nextTurn(run, { summary: 'done again' });
+    await settled(passes, 2);
+    return { project, ticket, run, passes };
+  }
+
+  it('names the error, not only the exit code, and goes on to the merge once they pass', async () => {
+    const { project, ticket, run, passes } = await heldByChecks();
+    const held = await recovery(run);
+    expect(held?.why).toBe('the checks failed: TypeError: no total');
+    expect(held?.output).toContain('$ npm run test');
+    expect(held?.suggestions.map((s) => s.kind)).toEqual(['prompt', 'run_checks']);
+
+    // Still broken: held again, without another request to the agent.
+    expect((await recheck(run)).statusCode).toBe(200);
+    await settled(passes, 3);
+    expect((await recovery(run))?.why).toBe('the checks failed: TypeError: no total');
+    expect(await statusOf(ticket.id)).toBe('review');
+
+    // The person repairs it in the worktree.
+    writeFileSync(path.join(run.worktreePath, 'check.js'), '');
+    expect((await recheck(run)).statusCode).toBe(200);
+    await settled(passes, 4);
+    expect(await statusOf(ticket.id)).toBe('done');
+    expect(existsSync(path.join(project.path, 'check.js'))).toBe(true);
+    expect(await recovery(run)).toBeNull();
+    expect((await recheck(run)).json()).toMatchObject({ error: 'not_held' });
+  });
+
+  it('never merges unchecked work: the checks run also with the setting off since', async () => {
+    const { ticket, run, passes } = await heldByChecks();
+    await api('PATCH', '/api/factory/settings', { selfHealingBuildGate: false });
+    expect((await recheck(run)).statusCode).toBe(200);
+    await settled(passes, 3);
+    expect(await statusOf(ticket.id)).toBe('review');
+    expect(await eventTypes(run)).not.toContain('merged_to_main');
+  });
+});
+
 describe('the worktree config check before the merge', () => {
   const YML = '.emberline/worktree.yml';
   const INVALID = 'version: 1\nchecks:\n  container: npm run test:container\n';
