@@ -3,20 +3,27 @@
  * folder, and those of tasks, in the folder of their project. What an agent made of a file in the
  * project is the project's own and not touched here.
  */
+import { randomBytes } from 'node:crypto';
 import { lstat, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { type Upload, type UploadsResponse } from '@emberline/protocol';
+import type {
+  DeleteUploadsResponse,
+  Upload,
+  UploadDownloadResponse,
+  UploadsResponse,
+} from '@emberline/protocol';
 import { eq, like } from 'drizzle-orm';
 import type { AssistantService } from '../assistant/service.js';
 import { readAssistantSettings } from '../assistant/settings.js';
 import type { Db } from '../db/index.js';
 import { projects, tickets } from '../db/schema.js';
-import { HttpError } from '../errors.js';
+import { badRequest, HttpError, notFound } from '../errors.js';
 import { mimeTypeOf } from '../factory/files.js';
 import { matchesDeclaredType } from '../factory/materials.js';
 import { TASK_ATTACHMENTS_DIR } from '../factory/orchestration.js';
 import { isMissing, openFileUnder, realDirUnder, SafeRoot, UnsafePathError } from '../outputs/safe-fs.js';
 import type { TicketService } from '../tickets/service.js';
+import { zip } from './zip.js';
 
 /** `<time>-<number>-<name>`, as persistTaskAttachments writes it. */
 const STORED = /^(\d{13})-\d+-([A-Za-z0-9._-]+)$/;
@@ -24,16 +31,24 @@ const VIEW_TYPES: readonly string[] = ['image/png', 'image/jpeg', 'image/webp', 
 /** A larger picture is not loaded only to show it small. */
 const VIEW_BYTES_MAX = 2 * 1024 * 1024;
 
+const CHAT_FILE = /^\/api\/assistant\/messages\/(\d+)\/files\/(\d+)$/;
+const TASK_FILE = /^\/api\/uploads\/tasks\/([^/]+)\/([^/]+)$/;
+/** A ZIP file as written here ends at 4 GB. */
+const ZIP_BYTES_MAX = 2 * 1024 ** 3;
+const DOWNLOAD_LINK_MS = 5 * 60_000;
+
 const gone = () => new HttpError(404, 'not_found', 'This file does not exist any more.');
 
 export interface UploadServiceDeps {
   db: Db;
   tickets: Pick<TicketService, 'forgetAttachment'>;
-  assistant: Pick<AssistantService, 'uploads'>;
+  assistant: Pick<AssistantService, 'uploads' | 'file' | 'deleteFile'>;
   workspacesDir: string;
 }
 
 export class UploadService {
+  private readonly links = new Map<string, { files: Upload[]; until: number }>();
+
   constructor(private readonly deps: UploadServiceDeps) {}
 
   async list(): Promise<UploadsResponse> {
@@ -58,6 +73,65 @@ export class UploadService {
     const ofTasks = await Promise.all(all.map((project) => this.ofProject(project, naming)));
     const uploads = [...chats, ...ofTasks.flat()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return { uploads, chats: readAssistantSettings(db).enabled };
+  }
+
+  /** A link to one ZIP file with these uploads. */
+  async downloadLink(urls: readonly string[], now = Date.now()): Promise<UploadDownloadResponse> {
+    const files = await this.chosen(urls);
+    if (files.length === 0) throw gone();
+    if (files.reduce((sum, file) => sum + file.sizeBytes, 0) > ZIP_BYTES_MAX)
+      throw badRequest('These files are larger than 2 GB together. Choose fewer.');
+    for (const [token, link] of this.links) if (link.until <= now) this.links.delete(token);
+    const token = randomBytes(24).toString('base64url');
+    this.links.set(token, { files, until: now + DOWNLOAD_LINK_MS });
+    return { url: `/api/uploads/download/${token}`, missing: new Set(urls).size - files.length };
+  }
+
+  linkedZip(token: string, now = Date.now()): { name: string; content: AsyncIterable<Buffer> } {
+    const link = this.links.get(token);
+    if (!link || link.until <= now) throw notFound('this download link has expired');
+    const content = zip(
+      link.files.map(({ name, createdAt, url }) => ({
+        name,
+        modified: new Date(createdAt),
+        read: () => this.read(url).catch(nullIfGone),
+      })),
+    );
+    return { name: `emberline-uploads-${new Date(now).toISOString().slice(0, 10)}.zip`, content };
+  }
+
+  /** Deletes these uploads. One that fails does not keep the others. */
+  async deleteAll(urls: readonly string[]): Promise<DeleteUploadsResponse> {
+    const files = await this.chosen(urls);
+    const failed: string[] = [];
+    for (const { url, name } of files) {
+      try {
+        await this.delete(url).catch(nullIfGone);
+      } catch {
+        failed.push(name);
+      }
+    }
+    return { deleted: new Set(urls).size - failed.length, failed };
+  }
+
+  /** Only what the list has: an address from outside leads nowhere else. */
+  private async chosen(urls: readonly string[]): Promise<Upload[]> {
+    const wanted = new Set(urls);
+    return (await this.list()).uploads.filter((upload) => wanted.has(upload.url));
+  }
+
+  private async read(url: string): Promise<Buffer> {
+    const [, message, n] = CHAT_FILE.exec(url) ?? [];
+    if (message) return this.deps.assistant.file(Number(message), Number(n) - 1, 'original').bytes;
+    const [, projectId, stored] = TASK_FILE.exec(url)!;
+    return (await this.taskFile(projectId!, stored!, false)).bytes;
+  }
+
+  private async delete(url: string): Promise<void> {
+    const [, message, n] = CHAT_FILE.exec(url) ?? [];
+    if (message) return this.deps.assistant.deleteFile(Number(message), Number(n) - 1);
+    const [, projectId, stored] = TASK_FILE.exec(url)!;
+    await this.deleteTaskFile(projectId!, stored!);
   }
 
   /** The file of a task to download; `view`: only a picture small enough to show in the list. */
@@ -176,6 +250,11 @@ export class UploadService {
     return found.filter((upload) => upload !== null);
   }
 }
+
+const nullIfGone = (error: unknown): null => {
+  if (error instanceof HttpError && error.statusCode === 404) return null;
+  throw error;
+};
 
 const hasView = (mimeType: string, sizeBytes: number): boolean =>
   VIEW_TYPES.includes(mimeType) && sizeBytes <= VIEW_BYTES_MAX;

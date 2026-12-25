@@ -1084,15 +1084,43 @@ const tr: Catalog = {
   '{tasks} is not finished and still needs this file.': '{tasks} bitmedi ve bu dosyaya hâlâ ihtiyacı var.',
   'Work that the assistant proposed, and that you have not started yet, needs this file.':
     'Asistanın önerdiği ve henüz başlatmadığınız iş bu dosyayı kullanıyor.',
-  'Delete {name}? It cannot be brought back.': '{name} silinsin mi? Geri getirilemez.',
   'Could not load the uploads': 'Yüklenen dosyalar alınamadı',
   'Loading the uploads…': 'Yüklenen dosyalar alınıyor…',
   'The files you gave the assistant and your tasks. Deleting one here leaves what agents already copied into a project.':
     'Asistana ve görevlerinize verdiğiniz dosyalar. Buradan silmek, ajanların bir projeye kopyaladıklarına dokunmaz.',
   'There are no uploads yet.': 'Henüz yüklenen dosya yok.',
-  'Delete {count} files ({size}) that are older than {days} days and that no unfinished task needs? They cannot be brought back.':
-    '{days} günden eski olan ve bitmemiş hiçbir görevin ihtiyaç duymadığı {count} dosya ({size}) silinsin mi? Geri getirilemezler.',
-  'Old files deleted.': 'Eski dosyalar silindi.',
+  'Delete {count} files ({size})?': '{count} dosya ({size}) silinsin mi?',
+  'Older than {days} days, and no unfinished task needs them.':
+    '{days} günden eskiler ve bitmemiş hiçbir görevin bunlara ihtiyacı yok.',
+  'Still needed: {count} of {total} files.': 'Hâlâ gerekli: {total} dosyadan {count} tanesi.',
+  'All of these files are still needed.': 'Bu dosyaların hepsi hâlâ gerekli.',
+  'It cannot be brought back. Its chat or task stays.':
+    'Geri getirilemez. Ait olduğu sohbet veya görev kalır.',
+  'They cannot be brought back. Their chats and tasks stay.':
+    'Geri getirilemezler. Ait oldukları sohbetler ve görevler kalır.',
+  'Keep what is needed, delete {count}': 'Gerekli olanlar kalsın, {count} dosyayı sil',
+  'Delete all {count}': '{count} dosyanın hepsini sil',
+  '{count} files deleted.': '{count} dosya silindi.',
+  'These files could not be deleted: {files}': 'Bu dosyalar silinemedi: {files}',
+  'Files that do not exist any more, and are not in the download: {count}':
+    'Artık var olmayan ve indirmede bulunmayan dosya sayısı: {count}',
+  '{shown} of {total} files': '{total} dosyadan {shown} tanesi',
+  '{count} not in this list': '{count} tanesi bu listede değil',
+  'Search uploads': 'Yüklenen dosyalarda ara',
+  'Name, project or task': 'Ad, proje veya görev',
+  'Any kind of file': 'Her tür dosya',
+  'Filter by kind of file': 'Dosya türüne göre filtrele',
+  Documents: 'Belgeler',
+  'Other files': 'Diğer dosyalar',
+  'Chats and tasks': 'Sohbetler ve görevler',
+  'Filter by where a file was given': 'Dosyanın verildiği yere göre filtrele',
+  'Any project': 'Herhangi bir proje',
+  'Filter by project': 'Projeye göre filtrele',
+  'Chat about all projects': 'Tüm projelerle ilgili sohbet',
+  'Needed or not': 'Gerekli veya değil',
+  'Filter by whether a file is still needed': 'Dosyanın hâlâ gerekli olup olmadığına göre filtrele',
+  'Still needed': 'Hâlâ gerekli',
+  'Not needed any more': 'Artık gerekli değil',
   'Delete old files…': 'Eski dosyaları sil…',
   'File deleted.': 'Dosya silindi.',
   '{name} is only on origin, and fully merged, so its commits stay in the history. Deleting it removes it from origin; nothing here changes.':

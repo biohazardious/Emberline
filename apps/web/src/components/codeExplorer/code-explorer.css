@@ -266,41 +266,17 @@
   height: 24px;
 }
 
-.code-select-bar {
-  display: grid;
-  gap: 4px;
+/* Beside the editor there is only room for the pictures; each button has its name as a label. */
+@media (min-width: 821px) {
+  .code-tree-panel .select-bar-action > span {
+    display: none;
+  }
 }
 
-.code-select-head,
-.code-select-actions,
 .code-tree-notice {
   display: flex;
   align-items: center;
   gap: 4px;
-}
-
-.code-select-head > span {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--text-xs);
-}
-
-.code-select-actions {
-  justify-content: space-between;
-}
-
-.code-select-action {
-  flex: 1;
-  justify-content: center;
-  padding-inline: 4px;
-}
-
-/* Beside the editor there is only room for the pictures; each button has its name as a label. */
-.code-select-action > span {
-  display: none;
-}
-
-.code-tree-notice {
   padding: 6px 6px 6px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -696,8 +672,7 @@
     flex-shrink: 0;
   }
 
-  /* The page scrolls, and what can be done with the picked files stays above the bottom bar. */
-  .code-select-bar,
+  /* Where the bar for the picked files was. */
   .code-tree-notice {
     position: sticky;
     bottom: 8px;
@@ -708,22 +683,6 @@
     border-radius: var(--radius);
     background: var(--bg-elevated);
     box-shadow: var(--shadow-md);
-  }
-
-  .code-select-action {
-    flex: 1 1 0;
-    min-width: 0;
-    flex-direction: column;
-    justify-content: flex-start;
-    white-space: normal;
-    gap: 2px;
-    min-height: 48px;
-    padding: 4px 2px;
-    font-size: var(--text-xs);
-  }
-
-  .code-select-action > span {
-    display: block;
   }
 
   /* The files and an open one take turns. */
@@ -751,7 +710,6 @@
   }
 
   .code-tree-header .icon-btn,
-  .code-select-head .icon-btn,
   .code-tree-notice .icon-btn {
     width: 44px;
     height: 44px;

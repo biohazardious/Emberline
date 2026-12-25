@@ -149,8 +149,111 @@
   list-style: none;
 }
 
-/* The file and its button on one line, what is known of it below. */
+.upload-actions,
+.upload-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.upload-filter {
+  margin: 4px 0 8px;
+}
+
+.upload-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.upload-list > .btn {
+  align-self: flex-start;
+}
+
+@media (min-width: 821px) {
+  .upload-list > .select-bar {
+    position: sticky;
+    top: calc(var(--bar-height) + 8px);
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    padding: 6px 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-md);
+  }
+
+  .upload-list .select-bar-head {
+    flex: 1;
+  }
+
+  /* Leaving comes last. */
+  .upload-list .select-bar-actions {
+    order: -1;
+  }
+}
+
+.upload-check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--bg);
+  color: var(--on-accent);
+}
+
+.upload-check svg {
+  width: 14px;
+  height: 14px;
+}
+
+.upload[data-picked] {
+  background: color-mix(in srgb, var(--ember-1) 12%, transparent);
+}
+
+.upload[data-picked] .upload-check {
+  border-color: var(--ember-1);
+  background: var(--ember-1);
+}
+
+.upload:has(.upload-check) {
+  cursor: pointer;
+}
+
+.upload:has(.upload-check) > p {
+  margin-left: 80px;
+}
+
+.upload-delete {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.upload-delete p {
+  margin: 0;
+}
+
+.upload-delete li {
+  overflow-wrap: anywhere;
+}
+
+.upload-needed {
+  color: var(--warn);
+}
+
+li > .upload-needed {
+  display: block;
+}
+
+/* The file and its button on one line, what is known of it below. A long press picks it, not its text. */
 .upload {
+  user-select: none;
+  -webkit-touch-callout: none;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
