@@ -12,6 +12,10 @@ export interface ZipEntry {
 
 const deflate = promisify(deflateRaw);
 const VERSION = 20;
+/** Written as on Unix: `unzip` reads the names of a file from MS-DOS in an old alphabet, whatever the flag says. */
+const MADE_ON_UNIX = (3 << 8) | VERSION;
+/** An ordinary file that its owner may change and everyone may read. */
+const FILE_MODE = 0o100644 * 0x10000;
 const NAMES_ARE_UTF8 = 0x0800;
 const STORED = 0;
 const DEFLATED = 8;
@@ -40,11 +44,12 @@ export async function* zip(entries: Iterable<ZipEntry>): AsyncGenerator<Buffer> 
     facts.writeUInt16LE(nameBytes.length, 22);
 
     const local = Buffer.concat([Buffer.from('PK\x03\x04', 'latin1'), facts, nameBytes]);
-    // Comment, disk and attributes are all zero.
+    // Comment and disk are zero.
     const rest = Buffer.alloc(14);
+    rest.writeUInt32LE(FILE_MODE, 6);
     rest.writeUInt32LE(offset, 10);
     directory.push(
-      Buffer.concat([Buffer.from('PK\x01\x02', 'latin1'), uint16(VERSION), facts, rest, nameBytes]),
+      Buffer.concat([Buffer.from('PK\x01\x02', 'latin1'), uint16(MADE_ON_UNIX), facts, rest, nameBytes]),
     );
     offset += local.length + data.length;
     yield local;

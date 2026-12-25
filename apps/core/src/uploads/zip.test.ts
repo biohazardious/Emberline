@@ -21,6 +21,9 @@ function unzip(file: Buffer): Record<string, string> {
   let at = file.readUInt32LE(end + 16);
   for (let n = file.readUInt16LE(end + 10); n > 0; n--) {
     expect(file.readUInt32LE(at)).toBe(0x02014b50);
+    // From Unix, or `unzip` garbles names such as özet.txt; and then the file's rights count.
+    expect(file[at + 5]).toBe(3);
+    expect(file.readUInt16LE(at + 40).toString(8)).toBe('100644');
     const nameLength = file.readUInt16LE(at + 28);
     const name = file.subarray(at + 46, at + 46 + nameLength).toString();
     const local = file.readUInt32LE(at + 42);
