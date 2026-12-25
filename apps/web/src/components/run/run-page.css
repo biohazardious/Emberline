@@ -441,12 +441,11 @@
   }
 }
 
-/* Stays in reach however far down the reader is. */
+/* Above what scrolls, so it stays in reach and covers nothing. */
 .run-failed-only {
-  position: sticky;
-  z-index: 1;
-  top: 4px;
-  justify-self: start;
+  flex: none;
+  align-self: flex-start;
+  margin-bottom: 8px;
 }
 
 .turn-failed-steps > p {
