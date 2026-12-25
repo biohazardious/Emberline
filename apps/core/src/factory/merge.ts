@@ -500,17 +500,24 @@ export function conflictResolutionPrompt(branch: string, conflicts: string[]): s
  * that was never committed to still points at a commit of main's own line; one with commits of its
  * own is reached by main only through a merge's second parent (merges are `--no-ff`), or not at all.
  * So no base commit has to be stored, and older runs are judged the same way. True whenever it
- * cannot tell: a worktree that is gone, or git failing.
+ * cannot tell: a worktree that is gone, or git failing. With `commitsOnly`, loose files do not count:
+ * a project's own setup leaves some (a lock file).
  */
-export async function runProducedChanges(worktreePath: string, mainWorkspacePath: string): Promise<boolean> {
+export async function runProducedChanges(
+  worktreePath: string,
+  mainWorkspacePath: string,
+  commitsOnly = false,
+): Promise<boolean> {
   if (!existsSync(worktreePath)) return true;
   try {
     const inWorktree = { cwd: worktreePath };
-    const status = await execGitFile(
-      ['status', '--porcelain', '--untracked-files=all', '--', '.', ...RUN_OUTPUT_EXCLUDES],
-      inWorktree,
-    );
-    if (status.stdout.trim()) return true;
+    if (!commitsOnly) {
+      const status = await execGitFile(
+        ['status', '--porcelain', '--untracked-files=all', '--', '.', ...RUN_OUTPUT_EXCLUDES],
+        inWorktree,
+      );
+      if (status.stdout.trim()) return true;
+    }
     const tip = (await execGitFile(['rev-parse', 'HEAD'], inWorktree)).stdout.trim();
     // Main's first-parent line down to where the branch started: the walk stops at the tip's parents.
     const mainLine = await execGitFile(['rev-list', '--first-parent', 'HEAD', '--not', `${tip}^@`], {

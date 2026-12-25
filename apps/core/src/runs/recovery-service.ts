@@ -14,9 +14,16 @@ import { mainMoversFor, type MergeProbeResult, probeMerge, supersedingFor } from
 import { mainWorkspaceBranch, runChangedFiles, runProducedChanges } from '../factory/merge.js';
 import { KeyedMutex } from '../keyed-mutex.js';
 import type { Scheduler } from '../scheduler/service.js';
+import { holdPayload } from './attention.js';
 import { currentHold, handoffChain } from './hold-outcome.js';
 import { CHECK_FIX_REQUESTED } from '../tickets/browser-check.js';
-import { buildRecovery, type ConflictInFlight, FIX_FINDINGS, type RecoveryInput } from './recovery.js';
+import {
+  buildRecovery,
+  type ConflictInFlight,
+  FIX_FINDINGS,
+  type RecoveryInput,
+  START_WORK,
+} from './recovery.js';
 import { isHeldRun, refuseRemovedAgent, type RunService } from './service.js';
 
 /** The handoff reason of a held run that continues in a successor. */
@@ -85,7 +92,7 @@ export class RecoveryService {
     }
 
     const recovery = buildRecovery({
-      hold: { type: hold.type, payload: hold.payload },
+      hold: { type: hold.type, payload: holdPayload(run.permissionMode, hold) },
       ticketKey,
       mainBranch,
       worktreePath: run.worktreePath,
@@ -166,6 +173,30 @@ export class RecoveryService {
       });
       await this.scheduler.tick();
       return { delivery, run: this.runs.getRun(successor.id) };
+    });
+  }
+
+  /**
+   * A person lets a run that only planned do the work: it leaves Plan only for good, and its agent is
+   * asked to carry out the plan, with what the person adds. Nothing else lifts Plan only: a message
+   * alone may be about the plan.
+   */
+  async startWork(runId: string, added: string): Promise<Run> {
+    return this.delivering.run(runId, async () => {
+      const run = this.runs.getRun(runId);
+      refuseRemovedAgent(run);
+      if (BUSY_STATES.has(run.state)) throw busy(run);
+      if (this.deliveryFor(run) !== 'session') throw this.refusal(run);
+      const prompt = START_WORK + this.opts.completionReminder(run);
+      const started = await this.runs.startWork(run.id, added ? `${prompt}\n\n${added}` : prompt);
+      // Another run of the ticket, started by the queue or by a retry, works as well.
+      if (run.ticketId)
+        this.db
+          .update(tickets)
+          .set({ permissionMode: 'auto' })
+          .where(and(eq(tickets.id, run.ticketId), eq(tickets.permissionMode, 'plan')))
+          .run();
+      return started;
     });
   }
 

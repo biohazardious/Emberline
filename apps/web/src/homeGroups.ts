@@ -2,6 +2,7 @@
 import {
   BROWSER_CHECK_HOLDS,
   HOLD_LABELS,
+  PLAN_ONLY_HOLD,
   holdLabelOf,
   type Run,
   RUN_STATUS_KINDS,
@@ -76,9 +77,14 @@ export const liveRuns = (runs: readonly Run[]): Run[] =>
 export function askLabel({ status, attention }: Run): string {
   if (status.reason === 'reminder')
     return attention?.reason === 'question' || attention?.reason === 'permission' ? t('Answer') : t('Decide');
+  if (status.cause) return t('Fix');
   if (runStatusAction(status) === 'answer') return t('Answer');
   if (status.reason === 'token_limit') return t('Decide');
-  if (status.reason === 'held' && status.detail === HOLD_LABELS.group_plan_ready) return t('Decide');
+  if (
+    status.reason === 'held' &&
+    (status.detail === HOLD_LABELS.group_plan_ready || status.detail === PLAN_ONLY_HOLD)
+  )
+    return t('Decide');
   const checked = status.reason === 'held' && BROWSER_CHECK_HOLDS.has(status.detail ?? '');
   return checked && status.detail !== holdLabelOf('browser_check', { outcome: 'problems' })
     ? t('Decide')
@@ -88,3 +94,11 @@ export function askLabel({ status, attention }: Run): string {
 /** Whether a waiting run can be told to go on now instead of at its time. */
 export const canResumeNow = (run: Run): boolean =>
   run.status.kind === 'waiting' && ['usage_limit', 'server_away', 'retry'].includes(run.status.reason);
+
+/** Whether its agent only planned and a person can let it do the work now. */
+export const canStartWork = (run: Run): boolean =>
+  run.permissionMode === 'plan' &&
+  run.state === 'done' &&
+  !run.cancelled &&
+  !run.handedOffTo &&
+  (!run.endedAt || run.resumable);

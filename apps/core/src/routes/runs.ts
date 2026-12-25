@@ -29,6 +29,7 @@ import {
   type RunRecovery,
   type RunTimeline,
   type SuggestAnswerResponse,
+  StartWorkBody,
   type TicketCompleteBody,
   TicketPromptBody,
 } from '@emberline/protocol';
@@ -165,6 +166,20 @@ export function registerRunRoutes(
     await tokenLimit.personContinues(request.params.id);
     return recovery.recover(request.params.id, text);
   });
+
+  /** Lets a run that only planned do the work, with what the person adds. */
+  app.post<{ Params: { id: string } }>(
+    '/api/runs/:id/start-work',
+    { bodyLimit: ANSWER_BODY_LIMIT },
+    async (request): Promise<Run> => {
+      const { text, attachments } = StartWorkBody.parse(request.body ?? {});
+      const { id, worktreePath } = runs.getRun(request.params.id);
+      return sendWithFiles(worktreePath, text, attachments, async (added) => {
+        await tokenLimit.personContinues(id);
+        return recovery.startWork(id, added.trim());
+      });
+    },
+  );
 
   /** Runs the checks again on a run whose build failed; it goes on when they pass. */
   app.post<{ Params: { id: string } }>('/api/runs/:id/run-checks', async (request): Promise<Run> =>

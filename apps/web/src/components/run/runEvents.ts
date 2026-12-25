@@ -74,7 +74,6 @@ export function extractFailureDetails(
 ): {
   reason: string;
   exitCode?: number;
-  needsAuth: boolean;
 } {
   let reason = '';
   let exitCode: number | undefined;
@@ -100,17 +99,6 @@ export function extractFailureDetails(
       }
     }
   }
-  const lower = reason.toLowerCase();
-  const needsAuth =
-    exitCode === 41 ||
-    lower.includes('api_key') ||
-    lower.includes('api key') ||
-    lower.includes('not authenticated') ||
-    lower.includes('authentication') ||
-    lower.includes('login') ||
-    lower.includes('oauth') ||
-    lower.includes('credentials');
-
   if (!reason || reason === `${agent ?? 'Agent'} exited with non-zero code`) {
     if (exitCode === 41) {
       reason = t(
@@ -126,7 +114,7 @@ export function extractFailureDetails(
       reason = t('{agentDisplayName} execution failed.', { agentDisplayName: formatAgentDisplayName(agent) });
     }
   }
-  return { reason: tServer(reason), exitCode, needsAuth };
+  return { reason: tServer(reason), exitCode };
 }
 
 /**

@@ -28,6 +28,8 @@ interface Props {
   /** Closes the task without merging. */
   onDiscard: () => Promise<void> | void;
   onMerge: () => Promise<void> | void;
+  /** Lets a run that only planned do the work. */
+  onStartWork?: () => Promise<void> | void;
   /** Conflicts of a merge a person asked for, on a run that is not held. */
   conflictFallback?: ConflictHoldFallback | null;
 }
@@ -82,6 +84,7 @@ function HoldRecoveryBlock({
   onAnswer,
   onDiscard,
   onMerge,
+  onStartWork,
 }: Omit<Props, 'conflictFallback'> & { rec: RunRecovery }) {
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -244,6 +247,16 @@ function HoldRecoveryBlock({
                   className="btn btn-sm"
                   disabled={busy}
                   onClick={() => void guarded(runChecks)}
+                >
+                  {tServer(s.label)}
+                </button>
+              )}
+              {s.kind === 'start_work' && onStartWork && canDeliver && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  disabled={busy}
+                  onClick={() => void guarded(onStartWork)}
                 >
                   {tServer(s.label)}
                 </button>

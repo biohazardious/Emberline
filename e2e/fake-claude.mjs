@@ -10,6 +10,7 @@
  *   [e2e:review]  commits a file and waits for the file `.e2e-go` in the worktree, so a test can review first
  *   [e2e:append:NAME] appends a `NAME` target to Makefile and a `NAME` section to PROJECT.md (both files exist in main)
  *   [e2e:limit]   hits a usage limit once; after the reset it gets "Continue where you left off." and finishes
+ *   [e2e:plan]    changes nothing and finishes with a plan, as in Plan only; what it is told next has no marker
  *   [e2e:garbled] works like [e2e:work] and keeps its session log in a format Emberline does not know
  *
  * It keeps a session log where Claude Code keeps its own, so a run's Activity has turns, steps and an answer.
@@ -53,7 +54,7 @@ const token = process.env.EMBERLINE_HOOK_TOKEN ?? '';
 const core = process.env.EMBERLINE_CORE_URL ?? '';
 const argv = process.argv.slice(2);
 const prompt = argv.includes('--') ? argv.slice(argv.indexOf('--') + 1).join(' ') : '';
-const marker = /\[e2e:(work|ask|review|limit|append|garbled)(?::([a-z0-9-]+))?\]/.exec(prompt);
+const marker = /\[e2e:(work|ask|review|limit|append|plan|garbled)(?::([a-z0-9-]+))?\]/.exec(prompt);
 const mode = marker?.[1] ?? 'work';
 const appendName = marker?.[2] ?? 'extra';
 const resumed = argv.includes('--resume');
@@ -197,6 +198,13 @@ async function main() {
     await hook('PostToolUse', { tool_name: 'AskUserQuestion' });
     commitFile(`${path.parse(fileName).name}-answered.txt`, `${answer.replace(/\s+/g, ' ').trim()}\n`);
     await finish('Used the answer');
+    return;
+  }
+
+  if (mode === 'plan') {
+    const plan = '1. Add the file\n2. Commit it';
+    say(plan);
+    await hook('Stop', { last_assistant_message: plan });
     return;
   }
 

@@ -645,6 +645,22 @@ done`,
       expect(calls).toEqual(['keys:"2"']);
     });
 
+    it('lets the agent work also when it is started again later', async () => {
+      const mode = (id: string) => t.runs.getRun(id).permissionMode;
+      const accept = async (id: string, option: number) => {
+        planned(id);
+        t.db.update(runs).set({ permissionMode: 'plan' }).where(eq(runs.id, id)).run();
+        await post(`/api/runs/${id}/answer`, { option, optionLabel: prompt.options[option] });
+        return mode(id);
+      };
+      expect(await accept('pm1', 0)).toBe('auto');
+      expect(await accept('pm2', 1)).toBe('default');
+      planned('pm3');
+      t.db.update(runs).set({ permissionMode: 'plan' }).where(eq(runs.id, 'pm3')).run();
+      await post('/api/runs/pm3/answer', { text: 'Two lines, please' });
+      expect(mode('pm3')).toBe('plan');
+    });
+
     it('goes back with what to change, once its prompt is closed', async () => {
       const calls = planned('pl2');
       expect((await post('/api/runs/pl2/answer', { text: 'Two lines, please' })).statusCode).toBe(200);

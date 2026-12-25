@@ -10,21 +10,13 @@
   gap: 6px;
 }
 
-.run-failure-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 .run-failure-title {
   color: var(--bad);
   font-size: var(--text-sm);
 }
 
-.run-failure-auth-link {
-  text-decoration: none;
+.run-failure-said {
+  margin: 0;
 }
 
 .run-failure-reason {

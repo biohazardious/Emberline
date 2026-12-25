@@ -2736,6 +2736,15 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       payload: summary,
       patch,
     });
+    // The plan was accepted, maybe in the terminal: an agent started again later must not be back to
+    // planning. How far the person went is not known here, so it then asks before each change.
+    if (
+      live &&
+      envelope.event === 'PostToolUse' &&
+      payload.tool_name === 'ExitPlanMode' &&
+      row.permissionMode === 'plan'
+    )
+      this.setPermissionMode(row.id, 'default');
     const { retry } = step;
     if (retry.kind === 'scheduled') {
       const max = AUTO_RETRY_DELAYS_MS.length;
@@ -3162,6 +3171,39 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     if (row.ptydSessionId && !row.endedAt) return this.sendPrompt(id, text, opts);
     if (!row.agentSessionId) throw conflict('no agent session to continue; start a new run');
     return this.resume(id, text);
+  }
+
+  /**
+   * Takes a finished run out of Plan only and continues it with `text`. The mode belongs to the agent's
+   * session, so an open one is closed first and the agent starts again, free to work.
+   */
+  async startWork(id: string, text: string): Promise<Run> {
+    let row = await this.afterOneShotExit(this.row(id));
+    if (row.permissionMode !== 'plan')
+      throw conflict('This run may change files already. Write to the agent instead.', 'not_plan_only');
+    if (row.state !== 'done' && row.state !== 'failed')
+      throw conflict(`the agent is ${row.state}; send your prompt once it is waiting`);
+    if (!row.endedAt) {
+      await this.closeHeldSession(id);
+      row = this.row(id);
+      if (!row.endedAt) throw conflict(SESSION_CLOSING, 'session_closing');
+    }
+    this.setPermissionMode(id, 'auto');
+    try {
+      return await this.resume(id, text);
+    } catch (error) {
+      // Refused before the agent was started again: the run is as it was.
+      if (this.row(id).state === row.state) this.setPermissionMode(id, 'plan');
+      throw error;
+    }
+  }
+
+  /** What a person allowed the run's agent from now on, also when it is started again later. */
+  setPermissionMode(id: string, mode: PermissionMode): void {
+    const from = this.row(id).permissionMode;
+    if (from === mode) return;
+    this.db.update(runs).set({ permissionMode: mode }).where(eq(runs.id, id)).run();
+    this.note(id, 'mode_changed', { from, to: mode });
   }
 
   /** Raw keys into a live session (an open picker); no paste brackets, no submit. */

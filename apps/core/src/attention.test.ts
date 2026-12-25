@@ -256,6 +256,15 @@ describe('computeAttention rules', () => {
     ).toMatchObject({ reason: 'question', detail: 'Which db?' });
   });
 
+  it('a turn that ended in an error says which', () => {
+    const run = baseRun({ lastEvent: 'StopFailure' });
+    const failed = ev(5, 'StopFailure', { error: 'server_error', last_assistant_message: 'API Error: 500' });
+    expect(computeAttention(run, facts({ enteredId: 5, waiting: [failed] }), NOW)).toMatchObject({
+      reason: 'question',
+      detail: 'API Error: 500',
+    });
+  });
+
   it('a wait entered without a Notification (StopFailure) stays one occurrence when an idle reminder follows', () => {
     const run = baseRun({ lastEvent: 'StopFailure' });
     const before = computeAttention(run, facts({ enteredId: 5 }), NOW);

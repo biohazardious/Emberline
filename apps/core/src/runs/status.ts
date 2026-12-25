@@ -1,4 +1,4 @@
-import { isLocalModel, type Run, type RunStatus } from '@emberline/protocol';
+import { isLocalModel, type Run, type RunCause, type RunStatus } from '@emberline/protocol';
 import type { RunResolution, StoredReminder } from '../db/schema.js';
 
 /** What the run's status needs beyond the run itself; loaded in batches by attachAttention. */
@@ -15,6 +15,8 @@ export interface StatusFacts {
   ticketRemoved: boolean;
   /** Why it failed, as text for a person; null when nothing but the failure itself is known. */
   failure: string | null;
+  /** What kept its agent from working, when a person can solve it. */
+  cause?: RunCause | null;
   /** The open window that blocks the run's lane: a usage limit, or its model server not answering. */
   window: { resumeAt: Date; resetsAt: Date | null; message?: string | null } | null;
   /** The model server the run is for, when every place on it is taken; null for a run in the cloud. */
@@ -66,18 +68,65 @@ export function closingLines(output: string): string[] {
   );
 }
 
+/** An event that ended a run or a turn, as far as its cause is read. */
+type FailureEvent = { type: string; payload?: unknown };
+
+/** The exit code of agy's wrapper when agy is not signed in. */
+const NOT_SIGNED_IN = 41;
+
+const SIGN_IN =
+  /\bnot (?:signed|logged) in\b|\brun [`'"]?\/login|log ?in (?:is )?required|unauthenticated|authentication[_ ](?:failed|error|required)|not able to authenticate|no authentication information|invalid[ _](?:x-)?api[-_ ]?key|(?:oauth|access|refresh|auth) token (?:has |is )?(?:been )?(?:expired|revoked|invalid)|(?:sign-?in|login|credentials) (?:has |have |is )?(?:been )?(?:expired|revoked)|\b401\b.{0,20}unauthori[sz]ed|unauthori[sz]ed.{0,20}\b401\b/i;
+const NO_USAGE_LEFT =
+  /credit balance|insufficient[_ ]quota|payment required|billing (?:hard limit|details|is not)/i;
+const MODEL_GONE =
+  /\bmodel\b[^\n]{0,80}(?:not found|does(?:n't| not) exist|(?:is )?not (?:available|supported|offered|recognized)|no longer (?:available|supported|offered)|has been (?:retired|deprecated))|(?:unknown|invalid|unsupported) model\b|model_not_found|issue with the selected model/i;
+const SERVER_AWAY =
+  /ECONNREFUSED|ETIMEDOUT|EHOSTUNREACH|ENOTFOUND|connection (?:refused|error)|fetch failed/i;
+
+/** What a person can do something about, from how a run or a turn ended; null for any other failure. */
+export function failureCause(event: FailureEvent | null | undefined, local: boolean): RunCause | null {
+  if (!event) return null;
+  if (event.type === 'agent_not_signed_in') return 'sign_in';
+  if (event.type === 'local_model_refused') return 'model_server';
+  if (event.type !== 'process_exited' && event.type !== 'StopFailure') return null;
+  const payload = (event.payload ?? {}) as Record<string, unknown>;
+  if (payload.exitCode === COMMAND_NOT_FOUND) return 'not_installed';
+  const text = ['message', 'reason', 'error', 'error_details', 'last_assistant_message']
+    .map((key) => payload[key])
+    .filter((value) => typeof value === 'string')
+    .join('\n');
+  // A key or a limit of a model server of one's own is set where the server is.
+  if (local)
+    return SIGN_IN.test(text) || MODEL_GONE.test(text) || SERVER_AWAY.test(text) ? 'model_server' : null;
+  if (payload.exitCode === NOT_SIGNED_IN || SIGN_IN.test(text)) return 'sign_in';
+  if (NO_USAGE_LEFT.test(text)) return 'no_usage_left';
+  return MODEL_GONE.test(text) ? 'model_gone' : null;
+}
+
+/** What happened and what helps, for a person who never opens a terminal. */
+export function causeText(agentName: string, cause: RunCause): string {
+  switch (cause) {
+    case 'sign_in':
+      return `${agentName} is not signed in, or its sign-in has expired. Sign in again, then try again.`;
+    case 'not_installed':
+      return `${agentName} is not installed on the runner. Install it in Settings, or continue with another agent.`;
+    case 'no_usage_left':
+      return `${agentName}'s account has no usage left. Continue with another agent, or add credit to the account and try again.`;
+    case 'model_gone':
+      return `${agentName} does not offer the chosen model any more. Continue with another agent or model.`;
+    case 'model_server':
+      return 'Your model server could not be used. Check that it is on and has the model, then try again.';
+  }
+}
+
 /** What ended a failed run, in words: from its final event (attention's `failure` fact). */
-export function failureText(
-  agentName: string,
-  event: { type: string; payload?: unknown } | null | undefined,
-): string | null {
+export function failureText(agentName: string, event: FailureEvent | null | undefined): string | null {
   if (!event) return null;
   const { exitCode, message } = (event.payload ?? {}) as { exitCode?: unknown; message?: unknown };
   const said = typeof message === 'string' && message.trim() ? message.trim() : null;
   switch (event.type) {
     case 'process_exited':
-      if (exitCode === COMMAND_NOT_FOUND)
-        return `${agentName} is not installed on the runner. Install it in Settings, or continue with another agent.`;
+      if (exitCode === COMMAND_NOT_FOUND) return causeText(agentName, 'not_installed');
       return said ?? `${agentName} stopped with exit code ${String(exitCode ?? 'unknown')}.`;
     case 'waiting_input_timeout':
       return 'Nobody answered in time, so it was stopped.';
@@ -105,7 +154,7 @@ export function computeStatus(run: StatusRun, facts: StatusFacts = NO_STATUS_FAC
   const make = (
     kind: RunStatus['kind'],
     reason: RunStatus['reason'],
-    extra: Partial<Pick<RunStatus, 'detail' | 'since' | 'until'>> = {},
+    extra: Partial<Pick<RunStatus, 'detail' | 'since' | 'until' | 'cause'>> = {},
   ): RunStatus => ({ kind, reason, detail: null, since: run.stateChangedAt, until: null, seen, ...extra });
 
   if (run.handedOffTo) return make('done', 'handed_off');
@@ -123,6 +172,7 @@ export function computeStatus(run: StatusRun, facts: StatusFacts = NO_STATUS_FAC
     return make('needs_you', attention.reason, {
       detail: attention.reason === 'failed' ? facts.failure : attention.detail,
       since: attention.since,
+      ...(facts.cause ? { cause: facts.cause } : {}),
     });
 
   if (facts.finishing && (run.state === 'queued' || run.state === 'rate_limited'))

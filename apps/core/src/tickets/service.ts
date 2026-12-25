@@ -2114,6 +2114,27 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
         (this.stillHeld(run.id) ||
           reviewUnblockPending(this.db, run.id) ||
           continuesHeldWork(this.db, run.id)));
+    // A run started to plan only cannot change anything, whatever its agent reports: its plan waits for
+    // a person, who starts the work or is done with it, also where nothing merges by itself.
+    if (
+      run.permissionMode === 'plan' &&
+      ticketRow &&
+      ticketRow.status !== 'done' &&
+      !browserCheck &&
+      !isFactoryOrchestratorTicket &&
+      !this.runs.hasEvent(run.id, 'tickets_imported') &&
+      (!run.worktreePath ||
+        run.worktreePath === projectRow.path ||
+        // Loose files are of the project's setup, or of the run this one took over from.
+        !(await runProducedChanges(run.worktreePath, projectRow.path, !run.predecessorRunId)))
+    ) {
+      if (stale()) return;
+      this.runs.note(run.id, 'no_changes', { autoFix: false, planOnly: true });
+      // Like any other run started by hand, it keeps its session open for the person.
+      if (isFactoryRun) await this.closeAndGoOn(run);
+      return;
+    }
+
     if (!isFactoryRun) {
       if (ticketRow && ticketRow.status !== 'done' && !browserCheck)
         await this.checkByHandRun(run, projectRow.path, ticketRow, fSettings, stale);

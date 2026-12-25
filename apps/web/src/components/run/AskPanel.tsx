@@ -1,6 +1,6 @@
 import type { Run } from '@emberline/protocol';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { answerOffered } from '../../answer';
 import { api, errorMessage } from '../../api';
@@ -10,6 +10,7 @@ import { runPath } from '../../projectPaths';
 import { statusDetail } from '../../runStatus';
 import { HoldRecovery, useRunRecovery } from '../HoldRecovery';
 import { AnswerBox } from './AnswerBox';
+import { CauseActions } from './CauseActions';
 import { RemindLater } from './RemindLater';
 import { RunFailureBanner } from './RunFailureBanner';
 import { useRunMerge } from './useRunMerge';
@@ -32,6 +33,8 @@ export function AskPanel({
   const recovery = useRunRecovery(run);
   const merge = useRunMerge(run, (text) => setPrepared({ text }));
   const answerable = answerOffered(run, recovery.data);
+  const startWork = useRef<(() => Promise<void>) | null>(null);
+  const { cause } = run.status;
 
   if (answerable || held) {
     return (
@@ -43,10 +46,26 @@ export function AskPanel({
             onAnswer={(text) => setPrepared({ text })}
             onDiscard={merge.discard}
             onMerge={() => merge.merge()}
+            onStartWork={() => startWork.current?.()}
           />
         )}
         {merge.notice}
-        {answerable && <AnswerBox run={run} hasOwnText={held} prepared={prepared} planShown={onRunPage} />}
+        {cause && (
+          <div className="ask">
+            <p className="ask-text">{statusDetail(run.status)}</p>
+            <CauseActions run={run} cause={cause} />
+          </div>
+        )}
+        {/* An agent that cannot work reads no answer. */}
+        {answerable && !cause && (
+          <AnswerBox
+            run={run}
+            hasOwnText={held}
+            prepared={prepared}
+            planShown={onRunPage}
+            startWork={startWork}
+          />
+        )}
         <RemindLater run={run} />
       </>
     );
@@ -71,6 +90,7 @@ export function AskPanel({
   return (
     <div className="ask">
       {failed && onRunPage ? <RunFailureBanner run={run} /> : detail && <p className="ask-text">{detail}</p>}
+      {failed && cause && <CauseActions run={run} cause={cause} />}
       <p className="ask-row">
         {paused && (
           <>
@@ -87,7 +107,7 @@ export function AskPanel({
             </button>
           </>
         )}
-        {run.resumable && (
+        {run.resumable && !cause && (
           <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void act('resume')}>
             {t('Try again')}
           </button>

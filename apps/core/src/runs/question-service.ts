@@ -4,6 +4,7 @@ import {
   type AnswerRequestParsed,
   type AnswerResponse,
   type AskUserQuestionSummary,
+  type PermissionMode,
   type Run,
   type RunQuestion,
   type SuggestAnswerResponse,
@@ -42,6 +43,14 @@ const noQuestion = () => new HttpError(404, 'no_question', 'This run is not wait
 const ANSWERABLE = new Set(['question', 'permission', 'held', 'blocked']);
 
 const ESC = '\x1b';
+
+/** What accepting Claude's plan with this choice allows from then on; null when it keeps planning. */
+export function acceptedMode(label: string): PermissionMode | null {
+  if (!/^yes\b/i.test(label)) return null;
+  if (/bypass/i.test(label)) return 'bypassPermissions';
+  if (/accept edits/i.test(label)) return 'acceptEdits';
+  return /auto mode/i.test(label) ? 'auto' : 'default';
+}
 
 export class QuestionService {
   /** Runs with a suggestion being written (one at a time per run). */
@@ -281,6 +290,9 @@ export class QuestionService {
       before.selected !== option
     )
       await this.runs.sendKeys(runId, '\r');
+    else if (after && before && after.text === before.text) return { delivery: 'picker', attachments: [] };
+    const mode = question.plan ? acceptedMode(chosen.label) : null;
+    if (mode) this.runs.setPermissionMode(runId, mode);
     return { delivery: 'picker', attachments: [] };
   }
 
