@@ -3,6 +3,8 @@ import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync
 import path from 'node:path';
 import {
   BROWSER_CHECK_TITLE,
+  HANDOFF_CLOSING,
+  HANDOFF_SAME_AGENT,
   isEmberlineRequest,
   IssueSyncSettings,
   type ProjectSummaryResponse,
@@ -1932,6 +1934,11 @@ it('knows its own requests from a message of the person', () => {
   expect(isEmberlineRequest(START_WORK)).toBe(true);
   expect(isEmberlineRequest(CUT_OFF_PROMPT)).toBe(true);
   expect(isEmberlineRequest('The plan is accepted, but use tabs')).toBe(false);
+  // A handoff is Emberline's; what a person asked for after it is theirs.
+  const handoff = `${HANDOFF_SAME_AGENT} (it was cut off).\n\n## Task\n\nT-1: Build it\n\n${HANDOFF_CLOSING}`;
+  expect(isEmberlineRequest(handoff)).toBe(true);
+  expect(isEmberlineRequest(`${handoff}\n\n${CUT_OFF_PROMPT}`)).toBe(true);
+  expect(isEmberlineRequest(`${handoff}\n\nUse tabs`)).toBe(false);
   expect(isEmberlineRequest('You stopped too early, go on')).toBe(false);
 });
 

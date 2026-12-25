@@ -59,6 +59,14 @@ describe("Claude Code's session log as turns", () => {
     expect(read(accepted).turns).toMatchObject([{ plan, answer: 'Done.', files: ['/w/b.md'] }]);
   });
 
+  it('leaves out what Claude Code writes by itself for a turn that was cut off', () => {
+    const cut = [
+      entry('user', 'Build it'),
+      entry('assistant', [{ type: 'text', text: 'No response requested.' }], { model: '<synthetic>' }),
+    ];
+    expect(read(cut).turns).toMatchObject([{ prompt: 'Build it', answer: null }]);
+  });
+
   it('gives the same turns when the log arrives in two parts', () => {
     const reader = claudeTimeline.createReader();
     for (const line of session.slice(0, 7)) reader.push(line);

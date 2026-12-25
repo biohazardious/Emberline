@@ -42,6 +42,8 @@ const TOOL_KINDS: Record<string, TimelineStepKind> = {
 
 /** What a browser step was about, best first. */
 const BROWSER_TEXT = ['element', 'url', 'key', 'text', 'filename'];
+/** What Claude Code itself writes for the turn that was cut off, when it opens a conversation again. */
+const NO_RESPONSE = 'No response requested.';
 const PLAN_TOOL = 'ExitPlanMode';
 const PLAN_FILE = /\/\.claude\/plans\/[^/]+\.md$/;
 const TOOL_TEXT = ['file_path', 'notebook_path', 'command', 'pattern', 'query', 'url', 'description', 'path'];
@@ -137,7 +139,8 @@ class ClaudeTimelineReader implements TimelineReader {
     if (!Array.isArray(message.content)) return;
     for (const part of message.content) {
       if (!isObject(part)) continue;
-      if (part.type === 'text') this.builder.say(str(part.text), at);
+      if (part.type === 'text' && !(message.model === '<synthetic>' && part.text === NO_RESPONSE))
+        this.builder.say(str(part.text), at);
       if (part.type !== 'tool_use' || !str(part.id)) continue;
       const name = str(part.name);
       const input = isObject(part.input) ? part.input : {};

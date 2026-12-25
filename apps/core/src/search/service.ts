@@ -1,5 +1,6 @@
 import {
   isEmberlineRequest,
+  successorExtra,
   SEARCH_MIN_LENGTH,
   type SearchHit,
   withoutProjectSummary,
@@ -126,8 +127,8 @@ export function search(db: Db, query: string): SearchHit[] {
     .all();
   for (const m of matches) {
     if (answers.length >= PER_KIND) break;
-    const text = m.type === 'Stop' ? m.said : withoutProjectSummary(m.said);
-    if (m.type !== 'Stop' && isEmberlineRequest(text)) continue;
+    const text = m.type === 'Stop' ? m.said : successorExtra(withoutProjectSummary(m.said).trim());
+    if (m.type !== 'Stop' && (!text || isEmberlineRequest(text))) continue;
     if (!has(text) || !isNew(m)) continue;
     answers.push({
       kind: 'answer',

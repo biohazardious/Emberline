@@ -3,15 +3,16 @@ import { existsSync } from 'node:fs';
 import {
   BRANCH_HEADING,
   isBrowserCheck,
+  isEmberlineRequest,
   isKnownAgent,
   RUN_PROMPT_MAX,
   type RunTimeline,
+  successorExtra,
   withoutProjectSummary,
 } from '@emberline/protocol';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { projects, runEvents, type runs, tickets } from '../db/schema.js';
-import { successorExtra } from './handoff.js';
 import { clipText } from '../text/control-chars.js';
 
 /** Noted on a branch's run when it starts; its payload is {@link BranchedNote}. */
@@ -85,7 +86,8 @@ export function branchPrompt(input: {
   for (const [back, turn] of [...input.turns].reverse().entries()) {
     const first = back === input.turns.length - 1;
     // The first message is the task.
-    const person = first ? '' : successorExtra(withoutProjectSummary(turn.prompt ?? '').trim());
+    const words = first ? '' : successorExtra(withoutProjectSummary(turn.prompt ?? '').trim());
+    const person = isEmberlineRequest(words) ? '' : words;
     const text = [
       person ? `The person: ${clipText(person, TURN_MAX)}` : '',
       turn.answer ? `The agent: ${clipText(turn.answer.trim(), TURN_MAX)}` : '',

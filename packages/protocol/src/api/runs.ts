@@ -186,9 +186,25 @@ const EMBERLINE_REQUESTS = [
   'You were cut off in the middle of this task because Emberline restarted',
 ];
 
+/** How a prompt begins that carries a task over to a new session, and to another agent. */
+export const HANDOFF_SAME_AGENT = 'Your previous session on this task ended';
+export const HANDOFF_OTHER_AGENT = 'You are taking over a task from another agent';
+/** The last paragraph of such a prompt; what a person asked for comes after it. */
+export const HANDOFF_CLOSING =
+  'Check the current state of the files first, keep the work that is already done, do not redo finished steps, and complete the task.';
+
+/** What follows the handoff in such a prompt, empty when nothing does; any other prompt as it is. */
+export function successorExtra(prompt: string): string {
+  if (!prompt.startsWith(HANDOFF_SAME_AGENT) && !prompt.startsWith(HANDOFF_OTHER_AGENT)) return prompt;
+  const closing = prompt.lastIndexOf(HANDOFF_CLOSING);
+  return closing < 0 ? prompt : prompt.slice(closing + HANDOFF_CLOSING.length).trim();
+}
+
 /** Whether Emberline wrote this message to the agent, not the person. */
-export const isEmberlineRequest = (prompt: string): boolean =>
-  EMBERLINE_REQUESTS.some((opening) => prompt.startsWith(opening));
+export function isEmberlineRequest(prompt: string): boolean {
+  const words = successorExtra(prompt);
+  return (!words && prompt !== '') || EMBERLINE_REQUESTS.some((opening) => words.startsWith(opening));
+}
 
 /** One way out of a hold, best first (apps/core/src/runs/recovery.ts). */
 export const RecoverySuggestion = z.object({

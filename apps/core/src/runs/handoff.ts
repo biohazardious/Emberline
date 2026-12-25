@@ -1,4 +1,9 @@
-import { RUN_PROMPT_MAX } from '@emberline/protocol';
+import {
+  HANDOFF_CLOSING,
+  HANDOFF_OTHER_AGENT,
+  HANDOFF_SAME_AGENT,
+  RUN_PROMPT_MAX,
+} from '@emberline/protocol';
 import { HttpError } from '../errors.js';
 import { clipText } from '../text/control-chars.js';
 
@@ -35,13 +40,6 @@ export function summarizeRecentTools(calls: { name: string; detail: string }[]):
   return lines.map((l) => (l.count > 1 ? `${l.text} ×${l.count}` : l.text));
 }
 
-/** How the handoff prompt begins. */
-const SAME_AGENT = 'Your previous session on this task ended';
-const OTHER_AGENT = 'You are taking over a task from another agent';
-/** The handoff prompt's last paragraph; it always stays. */
-const CLOSING =
-  'Check the current state of the files first, keep the work that is already done, do not redo finished steps, and complete the task.';
-
 /** `text` cut to its last `max` characters, marked with a leading ellipsis when cut. */
 const clipStart = (text: string, max: number): string =>
   text.length <= max ? text : `…${text.slice(text.length - Math.max(0, max - 1))}`;
@@ -58,8 +56,8 @@ export function buildHandoffPrompt(input: HandoffPromptInput, max = Number.POSIT
     ? `${input.ticket.key}: ${input.ticket.title}${input.ticket.body.trim() ? `\n\n${input.ticket.body.trim()}` : ''}`
     : input.originalPrompt;
   const opening = input.sameAgent
-    ? `${SAME_AGENT} (${input.reason}). You are in the same worktree; continue the task.`
-    : `${OTHER_AGENT}, ${who}, which stopped: ${input.reason}. You are in the same worktree and branch it was working in.`;
+    ? `${HANDOFF_SAME_AGENT} (${input.reason}). You are in the same worktree; continue the task.`
+    : `${HANDOFF_OTHER_AGENT}, ${who}, which stopped: ${input.reason}. You are in the same worktree and branch it was working in.`;
   const tree = [input.gitStatus.trim(), input.diffStat.trim()].filter(Boolean).join('\n\n');
   // In prompt order; `rank` is the order in which they give way, `shorten` how.
   const sections: {
@@ -86,7 +84,8 @@ export function buildHandoffPrompt(input: HandoffPromptInput, max = Number.POSIT
     const body = input.recentTools.map((t) => `- ${t}`).join('\n');
     sections.push({ heading: '## Recent tool calls (oldest first)', body, rank: 2, shorten: clipStart });
   }
-  const render = () => [opening, ...sections.map((s) => `${s.heading}\n\n${s.body}`), CLOSING].join('\n\n');
+  const render = () =>
+    [opening, ...sections.map((s) => `${s.heading}\n\n${s.body}`), HANDOFF_CLOSING].join('\n\n');
   let text = render();
   for (const section of [...sections].sort((a, b) => a.rank - b.rank)) {
     const over = text.length - max;
@@ -109,13 +108,6 @@ export function successorPrompt(input: HandoffPromptInput, extra: string, max = 
   if (!extra) return buildHandoffPrompt(input, max);
   assertSuccessorExtraFits(extra, max);
   return `${buildHandoffPrompt(input, max - extra.length - 2)}\n\n${extra}`;
-}
-
-/** The person's text in a prompt of {@link successorPrompt}, empty when it has none; any other prompt as it is. */
-export function successorExtra(prompt: string): string {
-  if (!prompt.startsWith(SAME_AGENT) && !prompt.startsWith(OTHER_AGENT)) return prompt;
-  const closing = prompt.lastIndexOf(CLOSING);
-  return closing < 0 ? prompt : prompt.slice(closing + CLOSING.length).trim();
 }
 
 /** {@link successorPrompt}'s 400 `prompt_too_long`, for a caller that checks before acting. */

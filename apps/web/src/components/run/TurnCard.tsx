@@ -1,5 +1,6 @@
 import {
   isEmberlineRequest,
+  successorExtra,
   type TimelineStep,
   type TimelineTurn,
   withoutProjectSummary,
@@ -71,7 +72,10 @@ function LiveSteps({ turn, now }: { turn: TimelineTurn; now: number }) {
 /** What the person wrote. What Emberline told the agent about the project and its group is a press away. */
 function Prompt({ text }: { text: string }) {
   const [all, setAll] = useState(false);
-  const own = withoutProjectSummary(text);
+  const task = withoutProjectSummary(text);
+  // What a new session was told about the work before it comes first, anything else after.
+  const own = successorExtra(task);
+  const added = [task.slice(0, task.length - own.length), text.slice(task.length)];
   if (!own || own === text) return <ExpandableText text={text} className="turn-prompt-text" />;
   return (
     <>
@@ -79,7 +83,14 @@ function Prompt({ text }: { text: string }) {
       <button type="button" className="link-btn" aria-expanded={all} onClick={() => setAll(!all)}>
         {all ? t('Hide what Emberline added') : t('Show what Emberline added')}
       </button>
-      {all && <p className="turn-prompt-text turn-prompt-added">{text.slice(own.length).trim()}</p>}
+      {all && (
+        <p className="turn-prompt-text turn-prompt-added">
+          {added
+            .map((part) => part.trim())
+            .filter(Boolean)
+            .join('\n\n')}
+        </p>
+      )}
     </>
   );
 }

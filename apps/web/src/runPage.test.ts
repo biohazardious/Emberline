@@ -3,6 +3,8 @@ import {
   type DiffFile,
   GROUP_CONTEXT_HEADING,
   GROUP_CONTEXT_INTRO,
+  HANDOFF_CLOSING,
+  HANDOFF_SAME_AGENT,
   PROJECT_SUMMARY_HEADING,
   type Run,
   type RunQuestion,
@@ -217,6 +219,20 @@ describe('the run page: one action per status', () => {
     expect(text()).not.toContain('A shop.');
     await click(getButton('Show what Emberline added'));
     expect(text()).toContain('A shop.');
+  });
+
+  it('shows what a person asked of a new session, and names a handoff alone as from Emberline', async () => {
+    const handoff = `${HANDOFF_SAME_AGENT} (the session ended).\n\n## Task\n\nT-1\n\n${HANDOFF_CLOSING}`;
+    timeline.turns[0]!.prompt = `${handoff}\n\nUse tabs`;
+    const { client } = await open({ status: ready });
+    await waitFor(() => expect(text()).toContain('Use tabs'));
+    expect(text()).not.toContain(HANDOFF_SAME_AGENT);
+    expect(text()).not.toContain('Emberline asked the agent');
+    await click(getButton('Show what Emberline added'));
+    expect(text()).toContain(HANDOFF_SAME_AGENT);
+    timeline.turns[0]!.prompt = handoff;
+    await client.invalidateQueries();
+    await waitFor(() => expect(text()).toContain('Emberline asked the agent'));
   });
 
   it('counts what it told about the group as added by Emberline, also without a project summary', async () => {
