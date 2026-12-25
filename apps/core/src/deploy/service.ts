@@ -347,7 +347,7 @@ export class DeployService extends EventEmitter<DeployEvents> {
    * before. `link` stores whose yes it was in one step with it, so that a restart repeats nothing.
    */
   async deploy(projectId: string, input: unknown, link?: (id: number) => void): Promise<Deployment> {
-    const { commit, serverId, folder } = DeployBody.parse(input);
+    const { commit, serverId, folder, command } = DeployBody.parse(input);
     return this.deciding.run(projectId, async () => {
       this.assertIdle(projectId);
       const { path, slug, defaultBranch } = this.project(projectId);
@@ -355,6 +355,8 @@ export class DeployService extends EventEmitter<DeployEvents> {
       if (!target) throw conflict('Choose a server for this project first.', 'deploy_no_target');
       if (target.serverId !== serverId || target.folder !== folder)
         throw conflict('The place has changed since you looked. Look at it again.', 'deploy_moved');
+      if (command !== undefined && target.command !== command)
+        throw conflict('The command has changed since you looked. Look at it again.', 'deploy_moved');
       const tip = await this.tip(projectId);
       const earlier = this.db
         .select()

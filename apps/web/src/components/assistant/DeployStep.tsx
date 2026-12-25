@@ -12,6 +12,7 @@ export interface SeenDeploy {
   commit: string;
   serverId: string;
   folder: string;
+  command: string;
 }
 
 /** What a yes would deploy, as it stands now; null while it is not known or not possible. */
@@ -20,7 +21,12 @@ export function useDeployStep(projectId: string) {
   const target = data?.target;
   const seen: SeenDeploy | null =
     target && data.next
-      ? { commit: data.next.commit, serverId: target.serverId, folder: target.folder }
+      ? {
+          commit: data.next.commit,
+          serverId: target.serverId,
+          folder: target.folder,
+          command: target.command,
+        }
       : null;
   return { view: data, error, seen };
 }
@@ -61,6 +67,14 @@ export function DeployStep({
           ? t('This version runs there already.')
           : t('If it fails, the version from before comes back.')}
       </p>
+      {target.command ? (
+        <div className="assistant-deploy-command">
+          <p className="muted small">{t('Then this runs in that folder:')}</p>
+          <pre tabIndex={0}>{target.command}</pre>
+        </div>
+      ) : (
+        <p className="muted small">{t('No command runs there afterwards.')}</p>
+      )}
     </>
   );
 }

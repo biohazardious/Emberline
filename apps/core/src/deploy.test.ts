@@ -341,6 +341,9 @@ describe('deploying to a server of the person', { timeout: 40_000 }, () => {
     await expect(
       service.deploy(shop.id, { commit: now, serverId: server.id, folder: '/srv/other' }),
     ).rejects.toThrow('The place has changed');
+    await expect(
+      service.deploy(shop.id, { commit: now, serverId: server.id, folder: '~/shop', command: 'sleep 2' }),
+    ).rejects.toThrow('The command has changed');
     const { id } = await begin(now);
     await expect(begin(now)).rejects.toThrow('being deployed already');
     await expect(place()).rejects.toThrow('being deployed already');

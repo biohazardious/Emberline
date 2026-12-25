@@ -617,3 +617,24 @@
     padding-bottom: calc(12px + env(safe-area-inset-bottom));
   }
 }
+
+.assistant-deploy-command {
+  display: grid;
+  gap: 4px;
+}
+
+.assistant-deploy-command > p {
+  margin: 0;
+}
+
+.assistant-deploy-command > pre {
+  max-height: 160px;
+  overflow: auto;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

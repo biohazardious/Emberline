@@ -179,6 +179,7 @@ function DeployDialog({
         commit: version.commit,
         serverId,
         folder,
+        command,
       });
       onClose(true);
     } catch (e) {

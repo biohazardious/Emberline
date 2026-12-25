@@ -149,9 +149,15 @@ export const DeployView = z.object({
 });
 export type DeployView = z.infer<typeof DeployView>;
 
-/** The person's yes to exactly this: the commit, and the server and folder they saw. */
+/** The person's yes to exactly this: the commit, and the server, folder and command they saw. */
 export const DeployBody = z
-  .object({ commit: z.string().regex(/^[0-9a-f]{40,64}$/), serverId: z.string(), folder: z.string() })
+  .object({
+    commit: z.string().regex(/^[0-9a-f]{40,64}$/),
+    serverId: z.string(),
+    folder: z.string(),
+    /** Left out where no command was shown. */
+    command: z.string().optional(),
+  })
   .strict();
 export type DeployBody = z.infer<typeof DeployBody>;
 
