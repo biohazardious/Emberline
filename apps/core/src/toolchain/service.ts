@@ -6,9 +6,11 @@ import {
   type CliInstallMethod,
   type CliToolStatus,
   PROVIDER_REGISTRY,
+  type CustomSdk,
+  customSdkId,
   type SdkActionBody,
   type SdkActionResponse,
-  type SdkId,
+  SdkId,
   type SdkStatus,
   type TerminalInfo,
   type ToolchainActionBody,
@@ -16,10 +18,20 @@ import {
   type ToolchainStatusResponse,
 } from '@emberline/protocol';
 import { type Db, getSetting, setSetting } from '../db/index.js';
-import { conflict } from '../errors.js';
+import { badRequest, conflict, notFound } from '../errors.js';
 import { getFactorySettings } from '../factory/service.js';
+import { shellQuote } from '../factory/toolchains.js';
 import type { PtydBridge } from '../ptyd-bridge.js';
 import { installedAgyVersion } from './agy-version.js';
+import {
+  addCustomSdk,
+  CUSTOM_SDK_PREFIX,
+  customSdkInstalled,
+  customSdks,
+  findCustomSdk,
+  forgetCustomSdk,
+  suggestedSdks,
+} from './custom-sdks.js';
 
 interface ToolSpec {
   provider: AgentId;
@@ -156,7 +168,7 @@ export class ToolchainService {
   private readonly toolsDir: string;
   private readonly state = new Map<AgentId, ToolRuntimeState>();
   /** Runner terminal of each SDK's last action. */
-  private readonly sdkTerminals = new Map<SdkId, string>();
+  private readonly sdkTerminals = new Map<string, string>();
   private readonly sdkCommand = process.env.EMBERLINE_SDK_COMMAND ?? 'emberline-sdk';
   private readonly installedListeners = new Set<(provider: AgentId) => void>();
 
@@ -345,6 +357,7 @@ export class ToolchainService {
       autoInstallEnabled: true,
       tools,
       sdks: await this.getSdkStatuses(),
+      suggestedSdks: await suggestedSdks(this.db),
     };
   }
 
@@ -360,38 +373,99 @@ export class ToolchainService {
 
   async getSdkStatuses(): Promise<SdkStatus[]> {
     const sessions = this.ptyd.status === 'connected' ? (await this.ptyd.get().list()).sessions : [];
-    return (Object.keys(SDK_SPECS) as SdkId[]).map((id) => {
-      const terminalId = this.sdkTerminals.get(id) ?? null;
-      const session = terminalId ? sessions.find((s) => s.id === terminalId) : undefined;
+    const lastAction = (id: string) => {
+      const session = sessions.find((s) => s.id === this.sdkTerminals.get(id));
+      return { installing: session?.status === 'running', terminalId: session?.id ?? null };
+    };
+    const known = (Object.keys(SDK_SPECS) as SdkId[]).map((id): SdkStatus => {
       const version = this.readSdkVersion(id);
       return {
         id,
         ...SDK_SPECS[id],
         installed: version !== null,
         version,
-        installing: session?.status === 'running',
-        terminalId: session ? terminalId : null,
+        ...lastAction(id),
+        custom: null,
       };
     });
+    const added = customSdks(this.db).map((custom): SdkStatus => {
+      const id = `${CUSTOM_SDK_PREFIX}${customSdkId(custom.name)}`;
+      return {
+        id,
+        label: custom.name,
+        description: '',
+        sizeHint: '',
+        installed: customSdkInstalled(custom),
+        version: null,
+        ...lastAction(id),
+        custom,
+      };
+    });
+    return [...known, ...added];
   }
 
-  /**
-   * Runs `emberline-sdk <action> <id>` in a runner terminal and returns right away: downloads take
-   * minutes, and the UI follows the terminal. Only one SDK or CLI action runs at a time.
-   */
-  async executeSdkAction(id: SdkId, body: SdkActionBody): Promise<SdkActionResponse> {
-    const action = body.action ?? 'install';
+  /** What `emberline-sdk` is called with for this SDK; what a person approved goes along as arguments. */
+  private sdkCall(id: string, action: 'install' | 'update' | 'uninstall'): { label: string; args: string[] } {
+    if (!id.startsWith(CUSTOM_SDK_PREFIX)) {
+      const known = SdkId.parse(id);
+      return { label: SDK_SPECS[known].label, args: [action, known] };
+    }
+    const customId = id.slice(CUSTOM_SDK_PREFIX.length);
+    const { name, url, sha256, programs } = findCustomSdk(this.db, customId);
+    return {
+      label: name,
+      args:
+        action === 'uninstall'
+          ? ['uninstall-custom', customId]
+          : ['install-custom', customId, name, url, sha256, programs],
+    };
+  }
+
+  private async assertNothingInstalls(): Promise<void> {
     const busyCli = [...this.state.entries()].find(([, state]) => state.installing);
     if (busyCli)
       throw conflict(
         `${PROVIDER_REGISTRY[busyCli[0]].label} CLI install is still running; wait for it to finish`,
       );
     const busySdk = (await this.getSdkStatuses()).find((sdk) => sdk.installing);
-    if (busySdk) throw conflict(`${busySdk.label} ${action} is still running; wait for it to finish`);
+    if (busySdk) throw conflict(`${busySdk.label} install is still running; wait for it to finish`);
+  }
 
-    const label = SDK_SPECS[id].label;
+  /** Keeps an SDK Emberline does not know, as a person approved it. It is installed like any other. */
+  addCustomSdk(sdk: CustomSdk): void {
+    addCustomSdk(this.db, sdk);
+  }
+
+  /** Deletes the files of an SDK a person added, then forgets it. */
+  async removeCustomSdk(customId: string): Promise<void> {
+    findCustomSdk(this.db, customId);
+    await this.assertNothingInstalls();
+    await this.runSdkCommand(['uninstall-custom', customId]);
+    forgetCustomSdk(this.db, customId);
+  }
+
+  /** Deletes what an agent asked for. */
+  async dismissSuggestedSdk(customId: string): Promise<void> {
+    if (!/^[a-z0-9-]+$/.test(customId)) throw notFound('no such SDK');
+    await this.runSdkCommand(['dismiss', customId]);
+  }
+
+  private async runSdkCommand(args: string[]): Promise<void> {
+    const command = [this.sdkCommand, ...args].map(shellQuote).join(' ');
+    const { exitCode, output } = await this.runInRunner(command, 'SDKs', 5 * 60_000);
+    if (exitCode !== 0) throw badRequest(output.split('\n').at(-1) || 'The runner could not do this.');
+  }
+
+  /**
+   * Runs `emberline-sdk` for one SDK in a runner terminal and returns right away: downloads take
+   * minutes, and the UI follows the terminal. Only one SDK or CLI action runs at a time.
+   */
+  async executeSdkAction(id: string, body: SdkActionBody): Promise<SdkActionResponse> {
+    const action = body.action ?? 'install';
+    const { label, args } = this.sdkCall(id, action);
+    await this.assertNothingInstalls();
     const script = [
-      `${this.sdkCommand} ${action} ${id}`,
+      [this.sdkCommand, ...args].map(shellQuote).join(' '),
       'STATUS=$?',
       `if [ $STATUS -eq 0 ]; then printf "\\n\\033[1;32m✓ ${label} ${action} finished.\\033[0m\\n"; else printf "\\n\\033[1;31m✗ ${label} ${action} failed (exit $STATUS).\\033[0m\\n"; fi`,
       'exit $STATUS',

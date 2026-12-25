@@ -63,9 +63,9 @@ import {
   type ProviderLoginResponse,
   RunCrossCriticBody,
   type RunTelemetry,
+  CustomSdkInput,
   SdkActionBody,
   type SdkActionResponse,
-  SdkId,
   type SlopAuditReport,
   SetProjectAutoStartBody,
   SyncWorktreeBody,
@@ -1237,7 +1237,29 @@ export function registerProjectRoutes(
   app.post<{ Params: { id: string } }>(
     '/api/toolchain/sdk/:id/action',
     async (request): Promise<SdkActionResponse> =>
-      toolchain.executeSdkAction(SdkId.parse(request.params.id), SdkActionBody.parse(request.body ?? {})),
+      toolchain.executeSdkAction(request.params.id, SdkActionBody.parse(request.body ?? {})),
+  );
+
+  // An SDK Emberline does not know: added here, then installed with the action above.
+  app.post('/api/toolchain/custom-sdks', async (request): Promise<ToolchainStatusResponse> => {
+    const sdk = CustomSdkInput.safeParse(request.body);
+    if (!sdk.success) throw badRequest(sdk.error.issues[0]?.message ?? 'invalid SDK');
+    toolchain.addCustomSdk(sdk.data);
+    return toolchain.getStatus();
+  });
+  app.delete<{ Params: { id: string } }>(
+    '/api/toolchain/custom-sdks/:id',
+    async (request): Promise<ToolchainStatusResponse> => {
+      await toolchain.removeCustomSdk(request.params.id);
+      return toolchain.getStatus();
+    },
+  );
+  app.delete<{ Params: { id: string } }>(
+    '/api/toolchain/suggested-sdks/:id',
+    async (request): Promise<ToolchainStatusResponse> => {
+      await toolchain.dismissSuggestedSdk(request.params.id);
+      return toolchain.getStatus();
+    },
   );
 
   app.post('/api/toolchain/update-all', async () => {

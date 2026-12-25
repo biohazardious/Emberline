@@ -28,8 +28,83 @@ export type CliToolStatus = z.infer<typeof CliToolStatus>;
 export const SdkId = z.enum(['java', 'dotnet', 'platformio', 'android', 'flutter', 'esp-qemu']);
 export type SdkId = z.infer<typeof SdkId>;
 
+/** Variables that would change every program in the runner, not only what uses the SDK. */
+const RESERVED_VARIABLES = [
+  'PATH|HOME|USER|LOGNAME|SHELL|LANG|TERM|TZ|TMPDIR|ENV|IFS|PWD|EDITOR|PAGER|CI|PORT|CLASSPATH',
+  '(HTTP|HTTPS|ALL|NO)_PROXY|(JAVA|ANDROID)_HOME|ANDROID_SDK_ROOT|JAVA_TOOL_OPTIONS|(JDK)?_JAVA_OPTIONS|PROMPT_COMMAND|TESTCONTAINERS_.*|(MAVEN|GRADLE)_OPTS',
+  // What a native module of any project is compiled with.
+  'CC|CXX|CPP|LD|AR|AS|RANLIB|STRIP|(C|CXX|CPP|LD)FLAGS|RUSTFLAGS|RUSTC(_.*)?|RUBY(OPT|LIB)|(PYTHON|PERL5).*',
+  '(LD|LC|DYLD|BASH|GIT|SSH|SSL|NODE|NPM|PNPM|PIP|PIPX|CURL|XDG|CMAKE|CARGO|DOTNET|DOCKER|PLAYWRIGHT)_.*',
+  '(EMBERLINE|ANTHROPIC|CLAUDE|OPENAI|CODEX|GEMINI|GOOGLE|ANTIGRAVITY|COPILOT|GITHUB|GH|OPENCODE|AIDER|AWS)_.*',
+];
+const RESERVED_VARIABLE = new RegExp(`^(${RESERVED_VARIABLES.join('|')})$`, 'i');
+
+/** What stands for the folder an SDK was unpacked to in the value of its variables. */
+export const SDK_FOLDER = '{folder}';
+
+export const SdkVariable = z.object({
+  name: z
+    .string()
+    .trim()
+    .max(100)
+    .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, 'Write the variable as NAME=value.')
+    .refine((name) => !RESERVED_VARIABLE.test(name), 'An SDK cannot set this variable.'),
+  value: z
+    .string()
+    .trim()
+    .max(500)
+    .regex(/^[^\p{Cc}]*$/u, 'Write the variable as NAME=value.'),
+});
+export type SdkVariable = z.infer<typeof SdkVariable>;
+
+function isPlainHttpsAddress(text: string): boolean {
+  if (!URL.canParse(text)) return false;
+  const url = new URL(text);
+  return url.protocol === 'https:' && !url.username && !url.password;
+}
+
+/** An SDK Emberline does not know: an archive a person (or an agent, for a person to approve) names. */
+export const CustomSdkInput = z.object({
+  name: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9 ._+-]{0,39}$/, 'Write a name of up to 40 letters, digits and spaces.'),
+  url: z
+    .string()
+    .trim()
+    .max(2000)
+    .regex(/^[^\s\p{Cc}]*$/u, 'Write the address of the archive, beginning with https://.')
+    .refine(isPlainHttpsAddress, 'Write the address of the archive, beginning with https://.'),
+  sha256: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[0-9a-f]{64}$/, 'A SHA-256 checksum has 64 characters, 0 to 9 and a to f.'),
+  /** The folder in the archive that holds the programs; `.` for the archive's top folder. */
+  programs: z
+    .string()
+    .trim()
+    .max(200)
+    .transform((folder) => folder.replace(/^(\.\/)+(?=.)|\/+$/g, '') || '.')
+    .refine(
+      (folder) => /^[A-Za-z0-9 ._+/-]+$/.test(folder) && !/^[/-]|(^|\/)\.\.(\/|$)/.test(folder),
+      'Write the program folder as it is in the archive, such as bin.',
+    ),
+  variables: z.array(SdkVariable).max(20).default([]),
+});
+export type CustomSdkInput = z.input<typeof CustomSdkInput>;
+export type CustomSdk = z.output<typeof CustomSdkInput>;
+
+/** What an SDK a person added is called in ids and folders; empty when the name has nothing for one. */
+export const customSdkId = (name: string): string =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
 export const SdkStatus = z.object({
-  id: SdkId,
+  /** One of {@link SdkId}, or `custom-` and the {@link customSdkId} of one a person added. */
+  id: z.string(),
   label: z.string(),
   description: z.string(),
   /** Rough download and disk footprint, for the UI. */
@@ -41,6 +116,8 @@ export const SdkStatus = z.object({
   installing: z.boolean(),
   /** The runner terminal of the last action, if it still exists. */
   terminalId: z.string().nullable().default(null),
+  /** Set for an SDK a person added. */
+  custom: CustomSdkInput.nullable().default(null),
 });
 export type SdkStatus = z.infer<typeof SdkStatus>;
 
@@ -51,6 +128,8 @@ export const ToolchainStatusResponse = z.object({
   autoInstallEnabled: z.boolean().default(true),
   tools: z.array(CliToolStatus),
   sdks: z.array(SdkStatus).default([]),
+  /** SDKs agents asked for, which nobody has added yet. */
+  suggestedSdks: z.array(CustomSdkInput).default([]),
 });
 export type ToolchainStatusResponse = z.infer<typeof ToolchainStatusResponse>;
 

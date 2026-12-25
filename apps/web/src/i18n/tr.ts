@@ -620,6 +620,27 @@ const tr: Catalog = {
   'Optional toolchains for Java, .NET, desktop, mobile and embedded projects.':
     'Java, .NET, masaüstü, mobil ve gömülü projeler için isteğe bağlı araç zincirleri.',
   'No project SDKs registered.': "Kayıtlı proje SDK'sı yok.",
+  'Add an SDK': 'SDK ekle',
+  'Add and install': 'Ekle ve kur',
+  'Check and add': 'İncele ve ekle',
+  'Suggested by an agent: {name}': 'Bir ajan önerdi: {name}',
+  'For a toolchain that comes as a Linux archive. Every agent and check can use its programs, so add only what you trust.':
+    'Linux arşivi olarak gelen bir araç zinciri için. Programlarını tüm ajanlar ve kontroller kullanabilir; bu yüzden yalnızca güvendiğinizi ekleyin.',
+  'Archive address': 'Arşiv adresi',
+  'A .zip or .tar file that downloads without signing in.':
+    'Oturum açmadan indirilebilen bir .zip ya da .tar dosyası.',
+  'SHA-256 checksum': 'SHA-256 sağlama toplamı',
+  'Copy it from the publisher’s own page. A file that differs is not installed.':
+    'Yayıncının kendi sayfasından kopyalayın. Farklı olan bir dosya kurulmaz.',
+  'Program folder': 'Program klasörü',
+  'Where its programs are in the archive. Write a dot for the top folder.':
+    'Programların arşivdeki yeri. En üst klasör için nokta yazın.',
+  Variables: 'Değişkenler',
+  'Variables (optional)': 'Değişkenler (isteğe bağlı)',
+  'One on each line. {folder} stands for where the SDK is unpacked.':
+    "Her satıra bir tane. {folder}, SDK'nın açıldığı klasörün yerine geçer.",
+  'Remove {name} and delete its files from the runner?':
+    "{name} kaldırılsın ve dosyaları runner'dan silinsin mi?",
   Installed: 'Kurulu',
   'Not installed': 'Kurulu değil',
   'Show progress': 'İlerlemeyi göster',
@@ -2267,7 +2288,8 @@ const tr: Catalog = {
   'archive storage gb apk installer': 'arşiv depolama gb apk kurulum dosyası',
   'Tools and skills': 'Araçlar ve beceriler',
   'plugins instructions': 'eklentiler talimatlar',
-  'android flutter java rust go toolchain install': 'android flutter java rust go araç zinciri kur',
+  'android flutter java rust go toolchain install custom stm32':
+    'android flutter java rust go araç zinciri kur özel stm32',
   'containers images volumes engine disk prune': 'konteynerler imajlar birimler motor disk temizle',
   'Install failed': 'Kurulum başarısız',
   Off: 'Kapalı',

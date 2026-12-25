@@ -1681,8 +1681,6 @@ const tr: Catalog = {
   'timed out after {round}s': '{round} sn sonra zaman aşımına uğradı',
   '{label} CLI install is still running; wait for it to finish':
     '{label} CLI hâlâ kuruluyor; bitmesini bekleyin',
-  '{label} {note} is still running; wait for it to finish':
-    '{label} {note} işlemi hâlâ sürüyor; bitmesini bekleyin',
   '{label} CLI {note} is still running; wait for it to finish':
     '{label} CLI {note} işlemi hâlâ sürüyor; bitmesini bekleyin',
   'CLI {note} failed for {label}: {details}': '{label} için CLI {note} işlemi başarısız oldu: {details}',
@@ -2930,6 +2928,22 @@ const tr: Catalog = {
     'http:// ya da https:// ile başlayan bir adres yazın.',
   'Write a name or an IPv4 address, such as 192.168.1.20.':
     'Bir ad ya da IPv4 adresi yazın, örneğin 192.168.1.20.',
+  'Write a name of up to 40 letters, digits and spaces.':
+    'En çok 40 harf, rakam ve boşluktan oluşan bir ad yazın.',
+  'Write the address of the archive, beginning with https://.':
+    'Arşivin https:// ile başlayan adresini yazın.',
+  'A SHA-256 checksum has 64 characters, 0 to 9 and a to f.':
+    "SHA-256 sağlama toplamı, 0-9 ve a-f'den oluşan 64 karakterdir.",
+  'Write the program folder as it is in the archive, such as bin.':
+    'Program klasörünü arşivde olduğu gibi yazın, örneğin bin.',
+  'Write the variable as NAME=value.': 'Değişkeni AD=değer biçiminde yazın.',
+  'An SDK cannot set this variable.': 'Bir SDK bu değişkeni ayarlayamaz.',
+  'There is an SDK named {name} already. Remove it first.':
+    '{name} adında bir SDK zaten var. Önce onu kaldırın.',
+  'Another SDK sets {name} already.': '{name} değişkenini başka bir SDK zaten ayarlıyor.',
+  '{label} install is still running; wait for it to finish': '{label} hâlâ kuruluyor; bitmesini bekleyin',
+  'The runner could not do this.': 'Runner bunu yapamadı.',
+  'no such SDK': 'böyle bir SDK yok',
   'Write the name you sign in to the server with.': 'Sunucuya girdiğiniz kullanıcı adını yazın.',
 };
 

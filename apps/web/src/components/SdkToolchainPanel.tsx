@@ -1,9 +1,10 @@
-import type { SdkActionResponse, SdkId, SdkStatus } from '@emberline/protocol';
+import type { CustomSdk, SdkActionResponse, SdkStatus } from '@emberline/protocol';
 import {
   Check,
   CircuitBoard,
   Coffee,
   Hash,
+  Package,
   CircleOff,
   Download,
   LoaderCircle,
@@ -16,12 +17,14 @@ import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { api, errorMessage } from '../api';
 import { ico } from './SectionState';
+import { AddSdk } from './settings/AddSdk';
+import { CustomSdkDetails } from './settings/CustomSdkDetails';
 import './settings/providers/providers.css';
 import { Disclosure } from './ui/Disclosure';
 import { HelpHint } from './ui/HelpHint';
 import { t, tServer, tx } from '../i18n';
 
-const SDK_ICONS: Record<SdkId, typeof CircuitBoard> = {
+const SDK_ICONS: Record<string, typeof CircuitBoard> = {
   java: Coffee,
   dotnet: Hash,
   platformio: CircuitBoard,
@@ -36,17 +39,20 @@ const SDK_ICONS: Record<SdkId, typeof CircuitBoard> = {
  */
 export function SdkToolchainPanel({
   sdks,
+  suggested = [],
   onChanged,
 }: {
   sdks: SdkStatus[];
+  /** What agents asked for and nobody added yet. */
+  suggested?: CustomSdk[];
   onChanged: () => Promise<void> | void;
 }) {
   const [, setLocation] = useLocation();
-  const [busy, setBusy] = useState<SdkId | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const anyInstalling = sdks.some((sdk) => sdk.installing);
 
-  const run = async (id: SdkId, action: 'install' | 'update' | 'uninstall') => {
+  const run = async (id: string, action: 'install' | 'update' | 'uninstall') => {
     setBusy(id);
     setError(null);
     try {
@@ -99,7 +105,7 @@ export function SdkToolchainPanel({
       ) : (
         <div className="sdk-list" role="list" aria-label={t('Project SDKs')}>
           {sdks.map((sdk) => {
-            const Icon = SDK_ICONS[sdk.id];
+            const Icon = SDK_ICONS[sdk.id] ?? Package;
             const disabled = busy !== null || anyInstalling;
             const statusClass = sdk.installing
               ? 'sdk-status-installing'
@@ -116,7 +122,7 @@ export function SdkToolchainPanel({
                     {sdk.installed && sdk.version && (
                       <span className="muted sdk-row-meta">{sdk.version}</span>
                     )}
-                    <span className="muted sdk-row-meta">{tServer(sdk.sizeHint)}</span>
+                    {!sdk.custom && <span className="muted sdk-row-meta">{tServer(sdk.sizeHint)}</span>}
                     <span className={`badge provider-status ${statusClass}`}>
                       {sdk.installing ? ico(LoaderCircle, true) : sdk.installed ? ico(Check) : ico(CircleOff)}
                       <span>
@@ -162,32 +168,42 @@ export function SdkToolchainPanel({
                 </div>
 
                 <Disclosure label={t('Details')}>
-                  <div className="sdk-details-body">
-                    <p className="muted">{t(sdk.description)}</p>
-                    <p className="mono muted">
-                      <code>{sdk.id}</code>, {tServer(sdk.sizeHint)}
-                      {sdk.version ? `, v${sdk.version}` : ''},{' '}
-                      <code>{t('emberline-sdk install {id}', { id: sdk.id })}</code>
-                    </p>
-                    {sdk.installed && !sdk.installing && (
-                      <div>
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-ghost danger"
-                          disabled={disabled}
-                          onClick={() => void run(sdk.id, 'uninstall')}
-                        >
-                          <Trash2 className="icon" aria-hidden="true" /> {t('Uninstall')}
-                        </button>
-                      </div>
-                    )}
-                  </div>
+                  {sdk.custom ? (
+                    <CustomSdkDetails sdk={sdk.custom} disabled={disabled} onRemoved={onChanged} />
+                  ) : (
+                    <div className="sdk-details-body">
+                      <p className="muted">{t(sdk.description)}</p>
+                      <p className="mono muted">
+                        <code>{sdk.id}</code>, {tServer(sdk.sizeHint)}
+                        {sdk.version ? `, v${sdk.version}` : ''},{' '}
+                        <code>{t('emberline-sdk install {id}', { id: sdk.id })}</code>
+                      </p>
+                      {sdk.installed && !sdk.installing && (
+                        <div>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-ghost danger"
+                            disabled={disabled}
+                            onClick={() => void run(sdk.id, 'uninstall')}
+                          >
+                            <Trash2 className="icon" aria-hidden="true" /> {t('Uninstall')}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </Disclosure>
               </div>
             );
           })}
         </div>
       )}
+      <AddSdk
+        suggested={suggested}
+        disabled={busy !== null || anyInstalling}
+        onChanged={onChanged}
+        onInstall={(id) => run(id, 'install')}
+      />
     </section>
   );
 }

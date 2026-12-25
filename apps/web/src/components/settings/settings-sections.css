@@ -243,3 +243,31 @@
 .certificate-add > p {
   margin: 0;
 }
+
+/* Settings, Project SDKs: adding one Emberline does not know, below the list. */
+.sdk-add,
+.sdk-form {
+  display: grid;
+  gap: 12px;
+}
+.sdk-add {
+  padding-top: 16px;
+}
+.sdk-form {
+  max-width: 560px;
+}
+.sdk-form > :is(h3, p) {
+  margin: 0;
+}
+.sdk-facts {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+.sdk-facts > dt {
+  color: var(--muted);
+}
+.sdk-facts > dd {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}

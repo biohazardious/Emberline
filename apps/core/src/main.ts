@@ -10,6 +10,7 @@ import {
 } from './command-exec.js';
 import { applyPendingRestore } from './backups/restore.js';
 import { certificatesPem } from './certificates/service.js';
+import { customSdkEnv } from './toolchain/custom-sdks.js';
 import { loadConfig } from './config.js';
 import { DockerEngine } from './docker/engine.js';
 import { openDb } from './db/index.js';
@@ -70,6 +71,7 @@ const ptyd = new PtydBridge(config.ptydSocket, {
   ops,
   confineFor: confineForProjects(db, config.workspacesDir),
   certificates,
+  sdkEnv: () => customSdkEnv(db),
 });
 // git, builds and tests for workspaces run in the ops and runner containers, never here.
 setCommandExecutor(ptydCommandExecutor({ runner: ptyd, ops }));
