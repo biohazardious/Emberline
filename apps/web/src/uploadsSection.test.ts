@@ -6,7 +6,18 @@ import { api } from './api';
 import type * as ApiModule from './api';
 import { onOpenAssistantChat } from './assistantChat';
 import { UploadsSection } from './components/settings/UploadsSection';
-import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, typeInto, waitFor } from './domRender';
+import {
+  apiRoutes,
+  choices,
+  choose,
+  cleanup,
+  click,
+  getButton,
+  queryButton,
+  renderDom,
+  typeInto,
+  waitFor,
+} from './domRender';
 import { matchingUploads, type UploadFilter } from './uploadFilter';
 
 vi.mock('./api', async (original) => ({ ...(await original<typeof ApiModule>()), api: vi.fn() }));
@@ -140,6 +151,24 @@ it('finds files by name, project or task, and by one choice of each kind', async
   expect(found({ kind: 'document', from: 'chat' })).toEqual(['notes-3.txt']);
   expect(found({ project: 'all' })).toEqual(['notes-3.txt']);
   expect(found({ use: 'needed' })).toEqual(['a.txt']);
+});
+
+it('offers only the needed files also when nothing is needed', async () => {
+  uploads = uploads.map((x) => ({ ...x, neededBy: [], proposed: false }));
+  const page = await show();
+  await click(getButton('Filter', page));
+  const field = page.querySelector<HTMLButtonElement>(
+    '[aria-label="Filter by whether a file is still needed"]',
+  )!;
+  expect((await choices(field)).map((x) => x.label)).toEqual([
+    'Needed or not',
+    'Only needed',
+    'Only not needed',
+  ]);
+  await choose(field, 'needed');
+  expect(page.textContent).toContain('No files match the filter.');
+  await choose(field, 'free');
+  expect(names(page)).toHaveLength(3);
 });
 
 it('downloads the picked files together, and keeps them picked while another search goes on', async () => {

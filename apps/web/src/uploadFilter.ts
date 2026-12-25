@@ -50,7 +50,7 @@ export function matchingUploads(uploads: readonly Upload[], filter: UploadFilter
   });
 }
 
-/** The choices that the list has files for, and the chosen one. */
+/** The choices that the list has files for, and the chosen one; needed or not can always be asked. */
 export function uploadFilterFields(uploads: readonly Upload[], filter: UploadFilter) {
   const projects = new Map(uploads.flatMap(({ project }) => (project ? [[project.id, project.name]] : [])));
   const options = (name: UploadChoice, all: readonly { value: string; label: string }[]) => {
@@ -92,10 +92,11 @@ export function uploadFilterFields(uploads: readonly Upload[], filter: UploadFil
       name: 'use' as const,
       any: t('Needed or not'),
       label: t('Filter by whether a file is still needed'),
-      options: options('use', [
-        { value: 'needed', label: t('Still needed') },
-        { value: 'free', label: t('Not needed any more') },
-      ]),
+      // Both always: that nothing is needed any more is an answer too.
+      options: [
+        { value: 'needed', label: t('Only needed') },
+        { value: 'free', label: t('Only not needed') },
+      ],
     },
   ];
 }
