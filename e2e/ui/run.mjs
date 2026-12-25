@@ -835,7 +835,7 @@ await scenario('local models: a task goes through its checks without the cloud',
   await page.getByText('OpenCode, qwen3-coder:30b on your server').waitFor();
   await page.getByRole('link', { name: 'Activity', exact: true }).click();
   await page.getByText('Done on your own server.').waitFor();
-  await page.getByText(/^Read [\d,]+ tokens and wrote/).waitFor();
+  await page.getByText(/^[\d.]+K? tokens read · [\d.]+K? written/).waitFor();
   // Started by hand, so the second agent is asked by hand too; it works on the same server.
   await openChanges(page, title);
   await page.getByRole('button', { name: 'More for these changes' }).click();
