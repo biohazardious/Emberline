@@ -3,6 +3,7 @@ import {
   BROWSER_CHECK_HOLDS,
   GROUP_PLAN_HOLDS,
   parseTokenLimitDetail,
+  PLAN_ONLY_HOLD,
   RUN_STATUS_LABELS,
   type RunStatus,
 } from '@emberline/protocol';
@@ -48,6 +49,7 @@ export function statusLine(status: RunStatus, now = Date.now()): string {
   const ago = timeAgo(status.since, now);
   switch (status.reason) {
     case 'question':
+      if (status.cause) return t('Could not go on {ago}', { ago });
       return t('Asked a question {ago}', { ago });
     case 'permission':
       return t('Asked for permission {ago}', { ago });
@@ -56,7 +58,9 @@ export function statusLine(status: RunStatus, now = Date.now()): string {
     case 'token_limit':
       return t('Paused at its token limit {ago}', { ago });
     case 'held':
-      return BROWSER_CHECK_HOLDS.has(status.detail ?? '') || GROUP_PLAN_HOLDS.has(status.detail ?? '')
+      return BROWSER_CHECK_HOLDS.has(status.detail ?? '') ||
+        GROUP_PLAN_HOLDS.has(status.detail ?? '') ||
+        status.detail === PLAN_ONLY_HOLD
         ? t('{result}, {ago}', { result: holdLabel(status.detail!), ago })
         : t('Held before the merge {ago}', { ago });
     case 'blocked':

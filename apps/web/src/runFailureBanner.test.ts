@@ -12,12 +12,20 @@ const run = (over: Partial<Run>) =>
     state: 'failed',
     cancelled: false,
     stateChangedAt: '2026-10-22T00:00:00Z',
+    status: { reason: 'failed', detail: null },
     ...over,
   }) as Run;
 
 describe('RunFailureBanner', () => {
   it('shows the failure of a run that failed by itself', () => {
     expect(renderStatic(createElement(RunFailureBanner, { run: run({}) }))).toContain('run-failure-banner');
+  });
+
+  it('says in words what happened when a person can solve it', () => {
+    const status = { reason: 'failed', cause: 'sign_in', detail: 'Codex is not signed in.' } as Run['status'];
+    const html = renderStatic(createElement(RunFailureBanner, { run: run({ status }) }));
+    expect(html).toContain('Codex is not signed in.');
+    expect(html).toContain('What the agent reported');
   });
 
   it('shows nothing for a run the person stopped (failed + cancelled)', () => {

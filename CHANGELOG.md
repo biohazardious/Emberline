@@ -67,6 +67,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - The models of your own server no longer say they were first seen decades ago under **Settings → Agents**.
 - Gradle builds of two projects no longer get in each other's way. Gradle keeps a build server running that the next build uses, and since 0.17.0 that server can only read the project it was started in, so the build of a second project failed. Every build now has its own, .NET's too.
 - A Gradle project that is no Android app, such as Spring Boot, is built with `gradlew build`. Before, it was taken for an Android app and its checks always failed.
+- **A task started as Plan only can do its work.** The agent stayed blocked from changing files for good, also after **Do the ticket** or a message that told it to start, and the page only said that it finished without changes. Now it says that the task was planned, and **Start the work** lifts the block and has the agent carry out the plan, with what you add. A plan of Claude that you accepted also stays accepted when its session is opened again. A message alone still only changes the plan.
+- **A run whose agent could not work says why and what to press.** An expired sign-in, an account without usage left, a model that is no longer offered, an agent that is not installed and a model server of your own that is off are each named in plain words, with a button to where it is solved, **Try again** and the choice of another agent. What the agent printed is one click away.
 
 ## [0.18.1] - 2026-12-25
 

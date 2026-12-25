@@ -85,7 +85,7 @@ export function useAnswer({ run, onSent }: { run: Run; onSent?: () => void }) {
   };
 
   // Busy from the first moment, so reading large files does not leave Send and the chips clickable.
-  const post = async (body: () => Promise<AnswerRequest>) => {
+  const post = async (body: () => Promise<AnswerRequest>, path: 'answer' | 'start-work' = 'answer') => {
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
@@ -94,10 +94,11 @@ export function useAnswer({ run, onSent }: { run: Run; onSent?: () => void }) {
     try {
       const request = await body();
       filesSent = (request.attachments?.length ?? 0) > 0;
-      const res = await api<AnswerResponse>(`/api/runs/${run.id}/answer`, 'POST', request);
+      const res = await api<AnswerResponse | Run>(`/api/runs/${run.id}/${path}`, 'POST', request);
       closed.current = true;
       clearDraft(run.id);
-      toastInfo(res.delivery === 'picker' ? t('Answer sent.') : `${deliveryNote(res.delivery)}.`);
+      const delivery = 'delivery' in res ? res.delivery : 'session';
+      toastInfo(delivery === 'picker' ? t('Answer sent.') : `${deliveryNote(delivery)}.`);
       onSent?.();
     } catch (e) {
       setError(errorText(e, filesSent));
@@ -193,5 +194,8 @@ export function useAnswer({ run, onSent }: { run: Run; onSent?: () => void }) {
       setProblems([]);
     },
     onSend: () => void send(),
+    /** The agent starts the work it planned, with what is written here. */
+    onStartWork: () =>
+      post(async () => ({ text: text.trim(), attachments: await encodeMaterials(files) }), 'start-work'),
   };
 }

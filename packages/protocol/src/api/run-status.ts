@@ -52,11 +52,21 @@ export const RunStatusReason = z.enum([
 ]);
 export type RunStatusReason = z.infer<typeof RunStatusReason>;
 
+/**
+ * Why an agent could not work, where Emberline knows what a person can do about it: its sign-in is
+ * missing or expired, its CLI is not on the runner, its account has nothing left, the chosen model is
+ * not offered, or the person's own model server cannot be used.
+ */
+export const RunCause = z.enum(['sign_in', 'not_installed', 'no_usage_left', 'model_gone', 'model_server']);
+export type RunCause = z.infer<typeof RunCause>;
+
 export const RunStatus = z.object({
   kind: RunStatusKind,
   reason: RunStatusReason,
   /** The question, permission text, hold label, blockers or failure; what a waiting run waits for. */
   detail: z.string().nullable(),
+  /** What kept the agent from working, when it is one a person can solve. */
+  cause: RunCause.optional(),
   /** ISO time the run got this status. */
   since: z.string(),
   /** ISO time a waiting run goes on by itself; null when nobody knows. */

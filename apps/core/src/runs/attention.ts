@@ -19,7 +19,7 @@ import { openBlockingCounts } from '../review/blocking.js';
 import { clipText } from '../text/control-chars.js';
 import { currentHold, decidePipelineOutcome, PIPELINE_OUTCOME_EVENTS } from './hold-outcome.js';
 import { providerAdapter } from './providers.js';
-import { computeStatus, failureText } from './status.js';
+import { causeText, computeStatus, failureCause, failureText } from './status.js';
 import { readFinishing } from '../scheduler/finishing.js';
 import { waitingBehind } from '../tickets/dependencies.js';
 
@@ -40,7 +40,7 @@ export interface AttentionEvent {
 export interface AttentionFacts {
   /** Id of the event that moved the run into its current state (the newest one carrying a state). */
   enteredId: number | null;
-  /** Notification / stall_detected / token_limit_reached / Stop events from that moment on, ascending. */
+  /** Notification / stall_detected / token_limit_reached / Stop / StopFailure events from that moment on, ascending. */
   waiting: AttentionEvent[];
   /** Pipeline notes (holds, merged_to_main) after the run's latest switch to `done`, ascending. */
   pipeline: AttentionEvent[];
@@ -53,7 +53,15 @@ type AttentionRun = Pick<
   'id' | 'state' | 'lastEvent' | 'autoRetry' | 'cancelled' | 'handedOffTo' | 'endedAt' | 'stateChangedAt'
 > & {
   ticketId?: string | null;
+  permissionMode?: Run['permissionMode'];
 };
+
+/** A hold's payload; that of a run without changes says whether it could make any, also from before 0.19. */
+export const holdPayload = (
+  mode: Run['permissionMode'] | undefined,
+  hold: { type: string; payload: Record<string, unknown> | null },
+): Record<string, unknown> | null =>
+  hold.type === 'no_changes' && mode === 'plan' ? { ...hold.payload, planOnly: true } : hold.payload;
 
 /** Where a ticket run's ticket stands: a hold is attention only for its latest run while it is in Review. */
 export interface AttentionTicket {
@@ -62,7 +70,7 @@ export interface AttentionTicket {
   latest: boolean;
 }
 
-const WAITING_TYPES = ['Notification', 'stall_detected', 'token_limit_reached', 'Stop'];
+const WAITING_TYPES = ['Notification', 'stall_detected', 'token_limit_reached', 'Stop', 'StopFailure'];
 /** States whose attention needs the run's events. */
 const FACT_STATES: ReadonlySet<string> = new Set(['waiting_input', 'rate_limited', 'failed', 'done']);
 /**
@@ -98,6 +106,13 @@ const make = (
   since,
   occurrence: `${run.id}:${reason}:${eventId === null ? `t${Date.parse(run.stateChangedAt)}` : eventId}`,
 });
+
+/** The error that ended the turn after which the run waits; null when the agent itself stopped to ask. */
+function turnError(facts: AttentionFacts | undefined): AttentionEvent | null {
+  const entered = facts?.waiting.find((e) => e.id === facts.enteredId);
+  if (entered?.type !== 'StopFailure') return null;
+  return facts!.waiting.some((e) => e.type === 'Stop' && e.id > entered.id) ? null : entered;
+}
 
 const clipDetail = (text: string) => clipText(text, DETAIL_MAX);
 
@@ -174,9 +189,15 @@ export function computeAttention(
       const said = stops.at(-1)?.payload?.last_assistant_message;
       const trimmed = typeof said === 'string' ? said.trim() : '';
       const lastMessage = trimmed ? clipDetail(trimmed) : null;
+      const error = turnError(facts)?.payload;
+      const failed = [error?.last_assistant_message, error?.message, error?.error_details].find(
+        (text): text is string => typeof text === 'string' && text.trim().length > 0,
+      );
       return at(
         'question',
-        lastMessage ?? message(asked ?? (entered?.type === 'Notification' ? entered : undefined)),
+        lastMessage ??
+          (failed ? clipDetail(failed.trim()) : null) ??
+          message(asked ?? (entered?.type === 'Notification' ? entered : undefined)),
       );
     }
     case 'rate_limited':
@@ -208,7 +229,9 @@ export function computeAttention(
       return make(
         run,
         'held',
-        Object.hasOwn(HOLD_LABELS, hold.type) ? holdLabelOf(hold.type, hold.payload) : hold.type,
+        Object.hasOwn(HOLD_LABELS, hold.type)
+          ? holdLabelOf(hold.type, holdPayload(run.permissionMode, hold))
+          : hold.type,
         since,
         hold.id,
       );
@@ -423,6 +446,8 @@ export function attachAttention(
     const types = (f?.pipeline ?? []).map((e) => e.type);
     const outcome = decidePipelineOutcome(types);
     const mark = marks.get(run.id);
+    const agentName = providerAdapter(run.agent).displayName;
+    const cause = causeOf(run, f);
     return {
       ...run,
       status: computeStatus(run, {
@@ -449,7 +474,12 @@ export function attachAttention(
             Boolean(run.ticketId) &&
             status.get(run.ticketId as string) === 'done'),
         ticketRemoved: types.includes('ticket_removed'),
-        failure: failureText(providerAdapter(run.agent).displayName, f?.failure),
+        failure:
+          // What core refuses to start says more than its kind does.
+          cause && f?.failure?.type === 'process_exited'
+            ? causeText(agentName, cause)
+            : failureText(agentName, f?.failure),
+        cause,
         window: windowOf(run),
         serverBusy: serverBusy(run),
         finishing,
@@ -474,20 +504,34 @@ export function attachAttention(
     return holdsUp ? { ...run, holdsUp } : run;
   });
 
-  function withReview(run: Run): Run {
-    const f = facts.get(run.id);
-    const ticket: AttentionTicket | undefined = run.ticketId
+  function causeOf(run: Run, f: AttentionFacts | undefined) {
+    const event = run.state === 'failed' ? f?.failure : run.state === 'waiting_input' ? turnError(f) : null;
+    return failureCause(event, isLocalModel(run.model));
+  }
+
+  function ticket(run: Run): AttentionTicket | undefined {
+    return run.ticketId
       ? { inReview: status.get(run.ticketId) === 'review', latest: isLatest(run) }
       : undefined;
+  }
+
+  function withReview(run: Run): Run {
+    const f = facts.get(run.id);
+    const attention = computeAttention(run, f, now, ticket(run));
+    const cause = attention?.reason === 'question' ? causeOf(run, f) : null;
+    const own = ticket(run);
     return {
       ...run,
-      attention: computeAttention(run, f, now, ticket),
+      attention:
+        attention && cause
+          ? { ...attention, detail: causeText(providerAdapter(run.agent).displayName, cause) }
+          : attention,
       reviewReady:
         run.state === 'done' &&
         !run.contender &&
-        ticket !== undefined &&
-        ticket.inReview &&
-        ticket.latest &&
+        own !== undefined &&
+        own.inReview &&
+        own.latest &&
         pipelineClear(f) &&
         !blocking.has(run.id),
     };

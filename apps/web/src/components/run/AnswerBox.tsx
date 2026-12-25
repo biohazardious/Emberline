@@ -1,7 +1,7 @@
-import type { Run } from '@emberline/protocol';
+import { PLAN_ONLY_HOLD, type Run } from '@emberline/protocol';
 import { useQueryClient } from '@tanstack/react-query';
 import { Paperclip } from 'lucide-react';
-import { type DragEvent, useEffect, useRef } from 'react';
+import { type DragEvent, type RefObject, useEffect, useRef } from 'react';
 import { Link } from 'wouter';
 import { canSend, pickerNote, refreshAfterAnswer } from '../../answer';
 import { isTyping } from '../../newTask';
@@ -19,6 +19,7 @@ export function AnswerBox({
   hasOwnText,
   prepared,
   planShown = false,
+  startWork,
 }: {
   run: Run;
   /** The recovery block above already says what the agent needs. */
@@ -27,12 +28,15 @@ export function AnswerBox({
   prepared?: { text: string };
   /** A plan to accept can be read beside this box already. */
   planShown?: boolean;
+  /** Set to what starts the planned work, with the text and files of this box. */
+  startWork?: RefObject<(() => Promise<void>) | null>;
 }) {
   const client = useQueryClient();
   const state = useAnswer({ run, onSent: () => refreshAfterAnswer(client, run.id) });
   const { question, onFill } = state;
   const permission = (question?.kind ?? run.status.reason) === 'permission';
   const plan = question?.plan;
+  const planOnly = run.attention?.detail === PLAN_ONLY_HOLD;
   const text = question?.text || statusDetail(run.status) || t('The agent did not say what it needs.');
 
   const fill = useRef(onFill);
@@ -40,6 +44,10 @@ export function AnswerBox({
   useEffect(() => {
     if (prepared) fill.current(prepared.text);
   }, [prepared]);
+
+  useEffect(() => {
+    if (startWork) startWork.current = state.onStartWork;
+  });
 
   // 1, 2 and 3 go to an option and Enter sends it, so that a stray key never answers for you.
   const options = useRef<HTMLDivElement>(null);
@@ -121,7 +129,7 @@ export function AnswerBox({
               aria-label={t('Your answer')}
               title={(!plan && question && pickerNote(question)) || undefined}
               placeholder={
-                plan
+                plan || planOnly
                   ? t('Say what to change in the plan')
                   : question?.options.length
                     ? t('Write another answer')

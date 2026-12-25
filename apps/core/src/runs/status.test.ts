@@ -6,7 +6,14 @@ import { setSetting } from '../db/index.js';
 import { projects, quotaWindows, runs, tickets } from '../db/schema.js';
 import { createTestApp, type TestApp } from '../test-utils.js';
 import { PENDING_PIPELINES_KEY } from './attention.js';
-import { closingLines, computeStatus, failureText, NO_STATUS_FACTS, type StatusFacts } from './status.js';
+import {
+  closingLines,
+  computeStatus,
+  failureCause,
+  failureText,
+  NO_STATUS_FACTS,
+  type StatusFacts,
+} from './status.js';
 
 const T0 = '2026-12-01T10:00:00.000Z';
 const later = new Date(Date.parse(T0) + 60_000);
@@ -135,6 +142,42 @@ describe('failureText', () => {
     expect(failureText('Aider', exited(1, 'bad key'))).toBe('bad key');
     expect(failureText('Aider', exited(2))).toBe('Aider stopped with exit code 2.');
     expect(failureText('Aider', { type: 'unknown_event' })).toBeNull();
+  });
+});
+
+describe('failureCause', () => {
+  const exited = (message: string, exitCode = 1) => ({
+    type: 'process_exited',
+    payload: { exitCode, message },
+  });
+  it.each([
+    ['Please run /login · API Error: 401 authentication_error', 'sign_in'],
+    ['Error: No authentication information found.', 'sign_in'],
+    ['OAuth token has expired', 'sign_in'],
+    ['Invalid API key · Fix external API key', 'sign_in'],
+    ['Credit balance is too low', 'no_usage_left'],
+    ['You exceeded your current quota: insufficient_quota', 'no_usage_left'],
+    ['There is an issue with the selected model (claude-x). It may not exist', 'model_gone'],
+    ['The model `gpt-9` does not exist or you do not have access to it', 'model_gone'],
+    ['error: the login page test failed', null],
+    ['bad key', null],
+    ['TypeError: cannot read properties of the data model', null],
+  ])('%s', (message, cause) => expect(failureCause(exited(message), false)).toBe(cause));
+
+  it("reads exit codes, turn errors and core's own refusals", () => {
+    expect(failureCause(exited('', 41), false)).toBe('sign_in');
+    expect(failureCause(exited('', 127), false)).toBe('not_installed');
+    expect(failureCause({ type: 'StopFailure', payload: { error: 'authentication_failed' } }, false)).toBe(
+      'sign_in',
+    );
+    expect(failureCause({ type: 'agent_not_signed_in' }, false)).toBe('sign_in');
+    expect(failureCause({ type: 'local_model_refused' }, true)).toBe('model_server');
+    expect(failureCause({ type: 'session_lost' }, false)).toBeNull();
+  });
+
+  it('sends every such problem of an own model server to that server', () => {
+    for (const text of ['connect ECONNREFUSED 10.0.0.2:8080', 'model not found', 'Invalid API key'])
+      expect(failureCause(exited(text), true)).toBe('model_server');
   });
 });
 

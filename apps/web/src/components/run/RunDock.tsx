@@ -5,13 +5,14 @@ import { Link } from 'wouter';
 import { answerOffered } from '../../answer';
 import { api, errorMessage } from '../../api';
 import { recoveryApplies } from '../../holdRecovery';
-import { asksYou, canResumeNow } from '../../homeGroups';
+import { asksYou, canResumeNow, canStartWork } from '../../homeGroups';
 import { liveKeys, useRuns } from '../../hooks/liveData';
 import { runPath } from '../../projectPaths';
 import { statusLine } from '../../runStatus';
 import { useNow } from '../../time';
 import { useRunRecovery } from '../HoldRecovery';
 import { HandoffMenu } from '../QuotaLanes';
+import { settingsPath } from '../settings/sections';
 import { AskPanel } from './AskPanel';
 import { MessageBox, takesMessage, takesMessageLater } from './MessageBox';
 import { NextMessageCard } from './NextMessageCard';
@@ -43,7 +44,44 @@ function WaitRow({ run }: { run: Run }) {
           {t('Resume now')}
         </button>
       )}
+      {run.status.reason === 'server_away' && (
+        <Link href={settingsPath('local-models')} className="btn btn-sm">
+          {t('Check the model server')}
+        </Link>
+      )}
       <HandoffMenu run={run} />
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** A finished plan that nothing holds: its agent changes nothing until a person lets it. */
+function StartWorkRow({ run }: { run: Run }) {
+  const client = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const start = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await api(`/api/runs/${run.id}/start-work`, 'POST', {});
+      await client.invalidateQueries({ queryKey: liveKeys.runs });
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="run-wait">
+      <p>{t('This run was started as Plan only, so its agent changes nothing yet.')}</p>
+      <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => void start()}>
+        {t('Start the work')}
+      </button>
       {error && (
         <p className="form-error" role="alert">
           {error}
@@ -83,7 +121,8 @@ export function RunDock({
   const held = next ? undefined : run.nextMessage;
   // One message waits at a time: while no other could be sent, the waiting one is changed instead.
   const message = !asks && !next && (takesMessage(run) || (takesMessageLater(run) && !held));
-  if (!needsYou && !waits && !next && !message && !held && !handoff) return null;
+  const planned = !needsYou && !next && canStartWork(run);
+  if (!needsYou && !waits && !next && !message && !held && !handoff && !planned) return null;
 
   return (
     <div className="run-dock">
@@ -99,6 +138,7 @@ export function RunDock({
         </div>
       )}
       {waits && <WaitRow run={run} />}
+      {planned && <StartWorkRow run={run} />}
       {handoff && !waits && <HandoffMenu run={run} />}
       {next && (
         <p className="run-wait">

@@ -35,6 +35,10 @@ export type ConflictInFlight = { by: 'agent' } | { by: 'resolver'; runId: string
 
 type Recovery = Omit<RunRecovery, 'delivery'>;
 
+/** What an agent that only planned is told when a person lets it do the work. */
+export const START_WORK =
+  "The plan is accepted. You may change files and run commands now, which you could not do before in this session. Do the work the ticket asks for as you planned it, run the project's checks, commit, and finish.";
+
 /** Files named in a why line before "and N more". */
 const WHY_FILES = 3;
 
@@ -629,6 +633,24 @@ export function buildRecovery(input: RecoveryInput): Recovery {
     case 'review_blocked':
       return done(reviewBlocked(input));
     case 'no_changes': {
+      if (payload?.planOnly === true)
+        return done({
+          why: 'this task was started as Plan only, so the agent could look at the project but not change it',
+          suggestions: [
+            suggestion({
+              id: 'start_work',
+              kind: 'start_work',
+              label: 'Start the work',
+              detail: 'Lets the agent change files and run commands, and asks it to carry out the plan.',
+              prompt: START_WORK + input.completionReminder,
+            }),
+            suggestion({
+              ...markDone(input.ticketKey),
+              label: 'Mark done',
+              detail: `Move ${input.ticketKey ?? 'the ticket'} to Done, if the plan is all you wanted.`,
+            }),
+          ],
+        });
       // An agent without the completion tool (completionReminder is '') cannot register an explanation:
       // its reply is the explanation, and a person marks the ticket done.
       const canComplete = input.completionReminder !== '';

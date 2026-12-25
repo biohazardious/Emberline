@@ -101,22 +101,17 @@ describe('extractFailureDetails', () => {
   const note = event('model_unresolved', null, { message: 'Copilot does not list the model opus' });
 
   it('names the runner restart, not an earlier note, when the session was lost', () => {
-    const { reason, needsAuth } = extractFailureDetails(
-      [note, event('session_lost', 'failed', {})],
-      'copilot',
-    );
+    const { reason } = extractFailureDetails([note, event('session_lost', 'failed', {})], 'copilot');
     expect(reason).toBe('Its session ended when the runner restarted.');
-    expect(needsAuth).toBe(false);
   });
 
   it('leaves tool calls and notes out of the reason', () => {
     const tool = event('PostToolUse', null, { message: 'read_file: src/login.ts' });
-    const { reason, needsAuth } = extractFailureDetails(
+    const { reason } = extractFailureDetails(
       [note, tool, event('process_exited', 'failed', { exitCode: 1 })],
       'copilot',
     );
     expect(reason).toBe('GitHub Copilot process exited unexpectedly with exit code 1.');
-    expect(needsAuth).toBe(false);
   });
 
   it('reads what the agent said when it failed, and the exit code that followed', () => {

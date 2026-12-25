@@ -77,5 +77,13 @@ export const AnswerResponse = z.object({
 });
 export type AnswerResponse = z.infer<typeof AnswerResponse>;
 
+/** A person lets a run that only planned do the work, with what they want to add. */
+export const StartWorkBody = z.object({
+  text: z.string().trim().max(20_000).default(''),
+  /** Stored in the run's worktree; the message names them. */
+  attachments: z.array(ProjectMaterialInput).max(ANSWER_LIMITS.maxFiles).default([]),
+});
+export type StartWorkBody = z.input<typeof StartWorkBody>;
+
 export const SuggestAnswerResponse = z.object({ answer: z.string() });
 export type SuggestAnswerResponse = z.infer<typeof SuggestAnswerResponse>;

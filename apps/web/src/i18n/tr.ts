@@ -1883,7 +1883,6 @@ const tr: Catalog = {
   '{agentDisplayName} run failed (exit code {exitCode})':
     '{agentDisplayName} çalıştırması başarısız oldu (çıkış kodu {exitCode})',
   '{agentDisplayName} run failed': '{agentDisplayName} çalıştırması başarısız oldu',
-  'Configure auth': 'Oturumu yapılandır',
   'Files this run made': 'Bu çalıştırmanın oluşturduğu dosyalar',
   ', not in git': ", git'te değil",
   'Copy the path of {name}': '{name} yolunu kopyala',
@@ -4158,6 +4157,14 @@ const tr: Catalog = {
     'Kullanım limitinde de hatadan sonra da görev bekler.',
   'and 1 fallback': 've 1 yedek',
   'and {count} fallbacks': 've {count} yedek',
+  'Install the agent': 'Ajanı kur',
+  'Could not go on {ago}': '{ago} devam edemedi',
+  'Check the model server': 'Model sunucusunu kontrol et',
+  'This run was started as Plan only, so its agent changes nothing yet.':
+    'Bu çalıştırma Yalnızca plan olarak başlatıldı, bu yüzden ajanı henüz hiçbir şeyi değiştirmez.',
+  'Start the work': 'İşe başlat',
+  'What the agent reported': 'Ajanın bildirdiği',
+  'allowed to do more than before': 'öncekinden fazlasına izin verildi',
 };
 
 export default tr;

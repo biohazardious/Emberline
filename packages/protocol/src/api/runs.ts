@@ -146,6 +146,9 @@ export const GROUP_PLAN_HOLDS: ReadonlySet<string> = new Set([
   HOLD_LABELS.group_plan_missing!,
 ]);
 
+/** The label of a run that was started to plan only and has: it may not change anything yet. */
+export const PLAN_ONLY_HOLD = 'Planned, nothing changed yet';
+
 /**
  * A hold's label: the worktree config checks (both are `build_gate_failed` notes) and the outcomes of a
  * browser check have their own; every other hold uses HOLD_LABELS.
@@ -154,6 +157,8 @@ export function holdLabelOf(type: string, payload: unknown): string {
   const check = worktreeCheckOf(type, payload);
   if (check === 'worktree_yml') return 'Worktree config is not valid';
   if (check === 'worktree_commands') return 'Worktree commands are missing';
+  if (type === 'no_changes' && (payload as { planOnly?: unknown } | null)?.planOnly === true)
+    return PLAN_ONLY_HOLD;
   if (type === 'browser_check') {
     const outcome = String((payload as { outcome?: unknown } | null)?.outcome);
     if (Object.hasOwn(BROWSER_CHECK_LABELS, outcome)) return BROWSER_CHECK_LABELS[outcome]!;
@@ -187,7 +192,7 @@ export const isEmberlineRequest = (prompt: string): boolean =>
 export const RecoverySuggestion = z.object({
   /** Stable per kind, e.g. `resolve_conflicts`. */
   id: z.string(),
-  kind: z.enum(['prompt', 'discard', 'merge', 'manual', 'open_review', 'run_checks']),
+  kind: z.enum(['prompt', 'discard', 'merge', 'manual', 'open_review', 'run_checks', 'start_work']),
   /** Button text. */
   label: z.string(),
   /** One line under the button. */

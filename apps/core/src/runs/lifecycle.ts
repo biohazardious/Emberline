@@ -77,6 +77,8 @@ const BOOKKEEPING_EVENT_TYPES = new Set([
   'build_outputs_archive_shared',
   // A person let the run's task go on past its token limit.
   'token_limit_raised',
+  // A person allowed its agent more than before.
+  'mode_changed',
 ]);
 
 /** One event of a run, with the state it moves the run to and the columns it changes. */

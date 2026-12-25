@@ -2946,6 +2946,26 @@ const tr: Catalog = {
   'The runner could not do this.': 'Runner bunu yapamadı.',
   'no such SDK': 'böyle bir SDK yok',
   'Write the name you sign in to the server with.': 'Sunucuya girdiğiniz kullanıcı adını yazın.',
+  'Planned, nothing changed yet': 'Planladı, henüz bir şey değişmedi',
+  'this task was started as Plan only, so the agent could look at the project but not change it':
+    'bu görev Yalnızca plan olarak başlatıldı; ajan projeye bakabildi ama onu değiştiremedi',
+  'Start the work': 'İşe başlat',
+  'Lets the agent change files and run commands, and asks it to carry out the plan.':
+    'Ajanın dosyaları değiştirmesine ve komut çalıştırmasına izin verir ve ondan planı uygulamasını ister.',
+  'Move {ticketKey} to Done, if the plan is all you wanted.':
+    'İstediğiniz yalnızca plansa {ticketKey} görevini Bitti yapar.',
+  '{agentName} is not signed in, or its sign-in has expired. Sign in again, then try again.':
+    '{agentName} için oturum açılmamış ya da oturumun süresi dolmuş. Yeniden oturum açın, sonra yeniden deneyin.',
+  "{agentName}'s account has no usage left. Continue with another agent, or add credit to the account and try again.":
+    '{agentName} hesabında kullanım hakkı kalmadı. Başka bir ajanla devam edin ya da hesaba kredi ekleyip yeniden deneyin.',
+  '{agentName} does not offer the chosen model any more. Continue with another agent or model.':
+    '{agentName} seçilen modeli artık sunmuyor. Başka bir ajan ya da modelle devam edin.',
+  'Your model server could not be used. Check that it is on and has the model, then try again.':
+    'Model sunucunuz kullanılamadı. Açık olduğunu ve modelin içinde bulunduğunu kontrol edin, sonra yeniden deneyin.',
+  'Move the ticket to Done, if the plan is all you wanted.':
+    'İstediğiniz yalnızca plansa görevi Bitti yapar.',
+  'This run may change files already. Write to the agent instead.':
+    'Bu çalıştırma zaten dosya değiştirebilir. Bunun yerine ajana yazın.',
 };
 
 export default tr;

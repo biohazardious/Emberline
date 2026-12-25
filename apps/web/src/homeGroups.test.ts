@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { askLabel, byDay, canResumeNow, homeGroups, needsYouRuns } from './homeGroups';
+import { askLabel, byDay, canResumeNow, canStartWork, homeGroups, needsYouRuns } from './homeGroups';
 import { testRun } from './testRun';
 
 const at = (hour: number) => `2026-12-01T${String(hour).padStart(2, '0')}:00:00.000Z`;
@@ -91,6 +91,11 @@ describe('what a row offers', () => {
     expect(needs('token_limit')).toBe('Decide');
   });
 
+  it('says Fix, not Answer, for an agent that could not work', () => {
+    const status = { kind: 'needs_you', reason: 'question', cause: 'sign_in' } as const;
+    expect(askLabel(testRun('a', { status }))).toBe('Fix');
+  });
+
   it('says Decide for a check of the app that found no problem to fix', () => {
     const held = (detail: string) =>
       askLabel(testRun('a', { status: { kind: 'needs_you', reason: 'held', detail } }));
@@ -111,4 +116,15 @@ describe('what a row offers', () => {
       false,
     ]);
   });
+});
+
+it('offers to start the work only for a finished plan that can go on', () => {
+  const plan = (over: object) =>
+    canStartWork(testRun('a', { permissionMode: 'plan', state: 'done', cancelled: false, ...over }));
+  expect(plan({ endedAt: null })).toBe(true);
+  expect(plan({ endedAt: '2026-12-25T10:00:00Z', resumable: true })).toBe(true);
+  expect(plan({ endedAt: '2026-12-25T10:00:00Z', resumable: false })).toBe(false);
+  expect(plan({ endedAt: null, state: 'working' })).toBe(false);
+  expect(plan({ endedAt: null, handedOffTo: 'b' })).toBe(false);
+  expect(plan({ endedAt: null, permissionMode: 'auto' })).toBe(false);
 });

@@ -1720,6 +1720,23 @@ describe('a run that changed nothing', () => {
     expect(await statusOf(ticket.id)).toBe('review');
   });
 
+  it.each([
+    ['without a report', undefined],
+    ['also when it reported completion', 'Here is the plan.'],
+  ])('a run that only planned waits for a person %s', async (_name, summary) => {
+    const { ticket, run } = await emptyFactoryTicket();
+    t.db.update(runs).set({ permissionMode: 'plan' }).where(eq(runs.id, run.id)).run();
+    // What the project's setup left is no work of the agent.
+    writeFileSync(path.join(run.worktreePath, 'package-lock.json'), '{}\n');
+    const passes = trackPipelines();
+    await begin(run);
+    await stop(run, summary ? { summary } : undefined);
+    await settled(passes, 1);
+    expect(await eventPayload(run, 'no_changes')).toEqual({ autoFix: false, planOnly: true });
+    expect(await statusOf(ticket.id)).toBe('review');
+    expect((await runDetail(run)).attention?.detail).toBe('Planned, nothing changed yet');
+  });
+
   it('a Claude run without the completion gate and without changes is held too', async () => {
     await api('PATCH', '/api/factory/settings', { requireCompletionSignal: false });
     const { ticket, run } = await emptyFactoryTicket();

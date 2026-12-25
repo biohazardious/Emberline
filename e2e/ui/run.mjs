@@ -690,6 +690,29 @@ await scenario('activity: a session log Emberline cannot read is said, not hidde
   await seeInColumn(page, title, 'done');
 });
 
+await scenario('plan only: the page says so, and one button starts the work', async (page) => {
+  const title = 'Plan a file [e2e:plan]';
+  await addTicket(page, title);
+  const { id } = await ticketByTitle(title);
+  const started = await api('POST', `/api/tickets/${id}/start`, { permissionMode: 'plan' });
+  assert.equal(started.status, 201, started.text);
+  const run = await latestRun(id);
+  await until(
+    async () => (await latestRun(id)).status.detail === 'Planned, nothing changed yet',
+    'the plan was never held for a person',
+  );
+  await page.goto(`${origin(page)}/runs/${run.id}`);
+  await page.getByText('Planned, nothing changed yet').first().waitFor();
+  await page.getByRole('textbox', { name: 'Your answer' }).fill('Name it well');
+  await page.getByRole('button', { name: 'Start the work' }).click();
+  await until(async () => {
+    const now = await latestRun(id);
+    return now.id === run.id && now.permissionMode === 'auto' && now.state === 'done';
+  }, 'the planned work was never done');
+  assert.match((await api('GET', `/api/runs/${run.id}/diff`)).text, /e2e-work\.txt/);
+  await api('DELETE', `/api/tickets/${id}`);
+});
+
 await scenario('quota: a usage limit pauses the run and it resumes by itself', async (page) => {
   const title = 'Hit the limit [e2e:limit]';
   const card = await addTicket(page, title);

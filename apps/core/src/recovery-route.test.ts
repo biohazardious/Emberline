@@ -6,7 +6,7 @@ import type { RecoverResponse, Run, RunRecovery } from '@emberline/protocol';
 import { PtydServer } from '@emberline/ptyd/server';
 import { desc, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { projects, reviewComments, runEvents, runs, tickets } from './db/schema.js';
+import { modelEndpoints, projects, reviewComments, runEvents, runs, tickets } from './db/schema.js';
 import * as gitExec from './git-exec.js';
 import { setSetting } from './db/index.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
@@ -74,7 +74,7 @@ function worktree(id: string, files: Record<string, string>): { worktreePath: st
   git(main, 'worktree', 'add', '-q', '-b', branch, worktreePath, 'main');
   for (const [name, body] of Object.entries(files)) write(worktreePath, name, body);
   git(worktreePath, 'add', '-A');
-  git(worktreePath, 'commit', '-q', '-m', `feat(${id}): work`);
+  git(worktreePath, 'commit', '-q', '--allow-empty', '-m', `feat(${id}): work`);
   return { worktreePath, branch };
 }
 
@@ -96,7 +96,7 @@ interface RunSeed {
   /** The hold note after the run's switch to done; null for none. */
   hold?: { type: string; payload: Record<string, unknown> } | null;
   completionTool?: boolean;
-  permissionMode?: 'default' | 'acceptEdits' | 'auto';
+  permissionMode?: 'default' | 'acceptEdits' | 'auto' | 'plan';
 }
 
 function seedRun(seed: RunSeed): string {
@@ -474,6 +474,120 @@ describe('delivering a recovery prompt', () => {
   const resumedWith = async (runId: string) =>
     (await argsOf(runId)).split('--resume\nsess\n--\n').at(-1)!.replace(/\n$/, '');
   const successorsOf = (id: string) => t.db.select().from(runs).where(eq(runs.predecessorRunId, id)).all();
+
+  describe('POST /api/runs/:id/start-work', () => {
+    const planned = {
+      permissionMode: 'plan' as const,
+      hold: { type: 'no_changes', payload: { autoFix: false } },
+    };
+    const commands = ['ANTIGRAVITY', 'CODEX', 'COPILOT', 'OPENCODE', 'AIDER'].map(
+      (a) => `EMBERLINE_${a}_COMMAND`,
+    );
+    /** What the terminal service was asked to start, latest last. */
+    const spawned = () => {
+      const spy = vi.spyOn(t.ptyd.get(), 'spawn');
+      return () => {
+        const { file, args, env, confine } = spy.mock.calls.at(-1)![0];
+        return { started: JSON.stringify([file, args, env]).replaceAll('\\', ''), confine };
+      };
+    };
+    beforeEach(() => {
+      for (const name of commands) vi.stubEnv(name, t.config.claudeCommand);
+    });
+    afterEach(() => vi.unstubAllEnvs());
+
+    /** OpenCode only runs on a model server of one's own. */
+    const onOwnServer = (id: string) => {
+      const now = new Date();
+      t.db
+        .insert(modelEndpoints)
+        .values({
+          id: 'desk',
+          name: 'Desk',
+          kind: 'llamacpp',
+          baseUrl: 'http://127.0.0.1:9',
+          apiKey: null,
+          apis: ['chat', 'messages'],
+          models: [
+            { contextTokens: 64_000, contextLoaded: true, name: 'coder', toolApis: ['chat', 'messages'] },
+          ],
+          maxParallel: 1,
+          lastCheck: null,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .run();
+      t.db.update(runs).set({ model: 'local/desk/coder' }).where(eq(runs.id, id)).run();
+    };
+
+    /** How each agent is started to plan, and how to work. */
+    const STARTS: Record<string, { plan: RegExp; work: RegExp }> = {
+      claude: { plan: /"--permission-mode","plan"/, work: /"--permission-mode","auto"/ },
+      antigravity: { plan: /--mode plan/, work: /^(?!.*--mode plan).*"EMBERLINE_AUTO_APPROVE":"1"/ },
+      codex: { plan: /^(?!.*--dangerously-bypass)/, work: /--dangerously-bypass-approvals-and-sandbox/ },
+      copilot: { plan: /^(?!.*--allow-all)/, work: /--allow-all/ },
+      opencode: { plan: /"action":"glob"/, work: /^(?!.*"action":"glob")/ },
+      aider: { plan: /--chat-mode ask/, work: /^(?!.*--chat-mode)/ },
+    };
+
+    it.each(Object.keys(STARTS))(
+      '%s leaves Plan only for good, and a message alone does not lift it',
+      async (agent) => {
+        seedRun({ id: 'r1', agent, ...worktree('r1', { 'a.txt': 'x\n' }), ...planned });
+        if (agent === 'opencode') onOwnServer('r1');
+        const last = spawned();
+        await t.runs.resume('r1', 'Shorter, please');
+        const before = last();
+        expect(t.runs.getRun('r1').permissionMode).toBe('plan');
+        expect(before.started).toMatch(STARTS[agent]!.plan);
+        // Codex has no such mode of its own: its folder is locked instead.
+        if (agent === 'codex') expect(before.confine).toBeDefined();
+        // Its turn is over again.
+        t.db.update(runs).set({ state: 'done', endedAt: new Date(), ptydSessionId: null }).run();
+
+        const res = await post('/api/runs/r1/start-work', { text: 'Use tabs' });
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toMatchObject({ id: 'r1', state: 'starting', permissionMode: 'auto' });
+        const after = last();
+        expect(after.started).toMatch(STARTS[agent]!.work);
+        expect(after.confine).toBeUndefined();
+        expect(after.started).toContain('The plan is accepted.');
+        expect(after.started).toContain('Use tabs');
+        expect(t.runs.get('r1').events.find((e) => e.type === 'mode_changed')?.payload).toEqual({
+          from: 'plan',
+          to: 'auto',
+        });
+        expect(successorsOf('r1')).toHaveLength(0);
+      },
+    );
+
+    it('offers it for a plan, also one held before this version, and lets the ticket work too', async () => {
+      seedRun({ id: 'r1', ...worktree('r1', {}), ...planned });
+      t.db.update(tickets).set({ permissionMode: 'plan' }).run();
+      const { body } = await recovery('r1');
+      expect(body!.label).toBe('Planned, nothing changed yet');
+      expect(body!.suggestions.map((s) => s.kind)).toEqual(['start_work', 'merge']);
+      expect(t.runs.getRun('r1').status.detail).toBe('Planned, nothing changed yet');
+      expect((await post('/api/runs/r1/start-work')).statusCode).toBe(200);
+      expect(t.db.select().from(tickets).get()!.permissionMode).toBe('auto');
+    });
+
+    it('is refused for a run that may work already, and for one that was stopped', async () => {
+      seedRun({ id: 'r1', ...worktree('r1', {}) });
+      const res = await post('/api/runs/r1/start-work');
+      expect([res.statusCode, res.json().error]).toEqual([409, 'not_plan_only']);
+      seedRun({ id: 'r2', ...worktree('r2', {}), ...planned, stops: [{ source: 'user' }] });
+      expect((await post('/api/runs/r2/start-work')).json().error).toBe('run_stopped_by_you');
+      expect(t.runs.getRun('r2').permissionMode).toBe('plan');
+    });
+
+    it('stays Plan only when the agent could not be started', async () => {
+      seedRun({ id: 'r1', ...worktree('r1', {}), ...planned });
+      vi.spyOn(t.runs, 'resume').mockRejectedValue(new Error('refused'));
+      expect((await post('/api/runs/r1/start-work')).statusCode).toBe(500);
+      expect(t.runs.getRun('r1').permissionMode).toBe('plan');
+    });
+  });
 
   describe('POST /api/runs/:id/recover', () => {
     it('a held resumable run gets the prompt in its own session', async () => {
