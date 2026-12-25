@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync
 import path from 'node:path';
 import {
   BROWSER_CHECK_TITLE,
+  isEmberlineRequest,
   IssueSyncSettings,
   type ProjectSummaryResponse,
   type Run,
@@ -1905,6 +1906,11 @@ describe('a run that changed nothing', () => {
     await expect.poll(() => statusOf(po.id), { timeout: 10_000 }).toBe('done');
     expect(await eventTypes(run)).not.toContain('no_changes');
   });
+});
+
+it('knows its own request to finish from a message of the person', () => {
+  expect(isEmberlineRequest(NUDGE)).toBe(true);
+  expect(isEmberlineRequest('You stopped too early, go on')).toBe(false);
 });
 
 describe('running the checks again', () => {

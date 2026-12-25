@@ -166,7 +166,18 @@ export const CHECKS_FAILED_REQUEST =
   "Emberline ran the project's checks (build, lint and tests) on your work, and they failed:";
 
 /** Openings of the requests Emberline writes to an agent by itself. */
-const EMBERLINE_REQUESTS = [CHECKS_FAILED_REQUEST, '[Worktree config check]', '[Worktree commands]'];
+const EMBERLINE_REQUESTS = [
+  CHECKS_FAILED_REQUEST,
+  '[Worktree config check]',
+  '[Worktree commands]',
+  'You stopped without calling `ticket_complete`.',
+  'Autonomous Factory Mode: ',
+  '🚨 [PRE-COMMIT SECRET & CREDENTIAL GUARD BLOCK',
+  '[Anti-AI-Slop & Code Hygiene Gate',
+  '[Cross-Provider Review ',
+  '[Code Audit ',
+  '[Review by ',
+];
 
 /** Whether Emberline wrote this message to the agent, not the person. */
 export const isEmberlineRequest = (prompt: string): boolean =>

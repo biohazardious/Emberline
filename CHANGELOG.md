@@ -62,6 +62,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - A link to one file of a task's changes opens that file. Before, it opened the first one.
 - CMake's own test programs are no longer listed among what a task built.
 - The end of a long build no longer pushes out the error that stopped it: the agent that has to fix it, and you, see the error first.
+- Activity no longer says that a build or its tests passed when the agent's command could not tell, as in `npm test | tail`.
 - What Codex answers is shown under **Activity**, and the search finds it. Before, it was only on its last screen.
 - The models of your own server no longer say they were first seen decades ago under **Settings → Agents**.
 - Gradle builds of two projects no longer get in each other's way. Gradle keeps a build server running that the next build uses, and since 0.17.0 that server can only read the project it was started in, so the build of a second project failed. Every build now has its own, .NET's too.

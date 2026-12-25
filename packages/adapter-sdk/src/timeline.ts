@@ -105,8 +105,29 @@ export function browserStepText(name: string, detail: string): string {
   return `${name.replace(BROWSER_TOOL, '').replaceAll('_', ' ')} ${detail}`.trim();
 }
 
+/**
+ * Whether what follows a check in its command decides how the command ends: `npm test | tail` and
+ * `make; echo done` end well also when the check failed.
+ */
+function endsOtherwise(rest: string, pipefail: boolean): boolean {
+  let after = rest
+    .replace(/\\\n/g, ' ')
+    .replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, '')
+    .replace(/&>|[<>]&/g, '')
+    .replaceAll('&&', '')
+    .replace(/[;\s]+$/, '');
+  if (pipefail) after = after.replace(/(?<!\|)\|(?!\|)/g, '');
+  return /[;|&\n]/.test(after);
+}
+
+/** The check a command runs, when the way the command ends says how the check went. */
 export function checkKindOf(command: string): TimelineCheckKind | null {
-  return CHECKS.find(([, pattern]) => pattern.test(command))?.[0] ?? null;
+  const pipefail = /\bpipefail\b/.test(command);
+  for (const [kind, pattern] of CHECKS) {
+    const last = [...command.matchAll(new RegExp(pattern, 'g'))].at(-1);
+    if (last && !endsOtherwise(command.slice(last.index + last[0].length), pipefail)) return kind;
+  }
+  return null;
 }
 
 /** Folds prompts, words, steps and results into turns within the limits. */

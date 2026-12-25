@@ -192,6 +192,6 @@ class ClaudeTimelineReader implements TimelineReader {
 }
 
 export const claudeTimeline: TimelineFormat = {
-  version: 4,
+  version: 5,
   createReader: (options) => new ClaudeTimelineReader(options),
 };

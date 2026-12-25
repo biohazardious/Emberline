@@ -13,6 +13,16 @@ describe('checkKindOf', () => {
     ['cat test.txt', null],
     ['git commit -m "make it nice"', null],
     ['ls build', null],
+    ['npm test && git commit -m "a; b"', 'test'],
+    ['npm test 2>&1', 'test'],
+    ['set -o pipefail; npm test 2>&1 | tail -20', 'test'],
+    ['npm run build; npm test;', 'test'],
+    ['npm test; npx eslint .', 'lint'],
+    // The command ends well whatever the check did.
+    ['pio run -d app > /tmp/build.log 2>&1; echo "exit $?"', null],
+    ['npm test 2>&1 | tail -20', null],
+    ['npm test || true', null],
+    ['npm test\necho done', null],
   ])('%s is %s', (command, kind) => {
     expect(checkKindOf(command)).toBe(kind);
   });

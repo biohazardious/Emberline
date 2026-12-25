@@ -105,6 +105,6 @@ class OpenCodeTimelineReader implements TimelineReader {
 }
 
 export const openCodeTimeline: TimelineFormat = {
-  version: 2,
+  version: 3,
   createReader: (options) => new OpenCodeTimelineReader(options),
 };
