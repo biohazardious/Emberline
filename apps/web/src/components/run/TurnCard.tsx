@@ -79,6 +79,33 @@ function Prompt({ text }: { text: string }) {
   );
 }
 
+/** Only what failed, under the message it belongs to, each with its output open. */
+export function FailedSteps({ failed }: { failed: { turn: TimelineTurn; steps: TimelineStep[] }[] }) {
+  return failed.map(({ turn, steps }) => (
+    <section key={turn.id} className="turn turn-failed-steps" aria-label={t('Failed steps')}>
+      {turn.prompt && <p className="muted">{clip(withoutProjectSummary(turn.prompt) || turn.prompt)}</p>}
+      {steps.map((step) => (
+        <div key={step.id} className="turn-check">
+          <p>
+            <strong className="turn-failed">{stepWord(step)}</strong> <code>{step.text}</code>
+          </p>
+          {step.output ? (
+            <pre tabIndex={0}>{step.output}</pre>
+          ) : (
+            <p className="muted">{t('It left no output.')}</p>
+          )}
+        </div>
+      ))}
+    </section>
+  ));
+}
+
+/** The first line of a message, enough to know which one it was. */
+const clip = (text: string) => {
+  const line = text.trim().split('\n')[0]!;
+  return line.length > 120 ? `${line.slice(0, 119)}…` : line;
+};
+
 /** One message to the agent and everything that came of it. */
 export function TurnCard({
   runId,

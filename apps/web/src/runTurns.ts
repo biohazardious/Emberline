@@ -62,6 +62,14 @@ export function liveSteps(
   return { steps, quietFor: quiet >= QUIET_MS ? quiet : null };
 }
 
+/** The steps that failed, by the message they belong to; messages without one are left out. */
+export const failedSteps = (
+  turns: readonly TimelineTurn[],
+): { turn: TimelineTurn; steps: TimelineStep[] }[] =>
+  turns
+    .map((turn) => ({ turn, steps: turn.steps.filter((s) => s.state === 'failed') }))
+    .filter(({ steps }) => steps.length > 0);
+
 const CHECK_TEXTS = {
   test: { ok: t('Tests passed'), failed: t('Tests failed') },
   build: { ok: t('Build passed'), failed: t('Build failed') },

@@ -6,13 +6,14 @@ import {
   type TimelineTurn,
 } from '@emberline/protocol';
 import { type UseQueryResult, useQuery } from '@tanstack/react-query';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { TriangleAlert } from 'lucide-react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { formatAgentDisplayName } from '../../agentLabel';
 import { api } from '../../api';
 import { localUsage, switchedFrom } from '../../localModels';
 import { runPath } from '../../projectPaths';
-import { unreadableText } from '../../runTurns';
+import { failedSteps, unreadableText } from '../../runTurns';
 import { useNow } from '../../time';
 import { ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
 import { LastScreen } from '../RunOutcome';
@@ -21,7 +22,7 @@ import { AttemptChain } from './AttemptChain';
 import { BranchDialog } from './BranchDialog';
 import { RunEventTimeline } from './RunEventTimeline';
 import { RunFiles } from './RunFiles';
-import { TurnCard } from './TurnCard';
+import { FailedSteps, TurnCard } from './TurnCard';
 import { t, tx } from '../../i18n';
 
 /** How often Activity reads on while the agent works. */
@@ -58,14 +59,19 @@ export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryRes
   const following = useRef(true);
   const [branching, setBranching] = useState<TimelineTurn>();
   const { data } = timeline;
+  const failed = useMemo(() => failedSteps(data?.turns ?? []), [data]);
+  const [failedOnly, setFailedOnly] = useState(false);
+  // A step that ran again and is gone from the log takes the short list with it.
+  const onlyFailed = failedOnly && failed.length > 0;
+  const failures = failed.reduce((n, { steps }) => n + steps.length, 0);
   const working = run.status.kind === 'working';
   const switched = switchedFrom(run);
 
   // Reading along: new steps push the end down only while the reader is at the end.
   useLayoutEffect(() => {
     const el = scroller.current;
-    if (el && following.current) el.scrollTop = el.scrollHeight;
-  }, [data]);
+    if (el && following.current && !onlyFailed) el.scrollTop = el.scrollHeight;
+  }, [data, onlyFailed]);
 
   // A pause at the token limit closes the session too.
   const closed = !run.terminalId && (Boolean(run.endedAt) || run.status.reason === 'token_limit');
@@ -86,7 +92,7 @@ export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryRes
       tabIndex={0}
       onScroll={(e) => {
         const el = e.currentTarget;
-        following.current = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_END_PX;
+        if (!onlyFailed) following.current = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_END_PX;
       }}
     >
       <div className="run-turns">
@@ -97,6 +103,25 @@ export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryRes
             error={timeline.error}
             onRetry={async () => void (await timeline.refetch())}
           />
+        )}
+        {failures > 0 && (
+          <button
+            type="button"
+            className="btn btn-sm run-failed-only"
+            onClick={() => {
+              // The list is read from its top, and so is the first failure in the whole.
+              following.current = false;
+              if (scroller.current) scroller.current.scrollTop = 0;
+              setFailedOnly(!onlyFailed);
+            }}
+          >
+            <TriangleAlert className="icon" aria-hidden />
+            {onlyFailed
+              ? t('Show everything')
+              : failures === 1
+                ? t('Show the failed step')
+                : t('Show the {count} failed steps', { count: failures })}
+          </button>
         )}
         <AttemptChain run={run} />
         {switched && <p className="muted">{switched}</p>}
@@ -116,7 +141,8 @@ export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryRes
                 )}
               </p>
             )}
-            {data.turns.map((turn, i) => (
+            {onlyFailed && <FailedSteps failed={failed} />}
+            {(onlyFailed ? [] : data.turns).map((turn, i) => (
               <TurnCard
                 key={turn.id}
                 runId={run.id}

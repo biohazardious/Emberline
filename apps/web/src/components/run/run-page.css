@@ -433,3 +433,15 @@
     padding: 12px;
   }
 }
+
+/* Stays in reach however far down the reader is. */
+.run-failed-only {
+  position: sticky;
+  z-index: 1;
+  top: 4px;
+  justify-self: start;
+}
+
+.turn-failed-steps > p {
+  margin: 0;
+}

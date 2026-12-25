@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
 import { RunActivity } from './components/run/RunActivity';
-import { apiRoutes, cleanup, renderDom, waitFor } from './domRender';
+import { apiRoutes, cleanup, click, getButton, renderDom, waitFor } from './domRender';
 import { testRun } from './testRun';
 
 vi.mock('./api', async (importOriginal) => ({
@@ -46,4 +46,50 @@ it('says what a local run used, also when a live update brought the run without 
   } as unknown as UseQueryResult<RunTimeline>;
   const { container } = await renderDom(createElement(RunActivity, { run, timeline }));
   await waitFor(() => expect(container.textContent).toContain('Read 800 tokens and wrote 100.'));
+});
+
+it('lists only the steps that failed, and all of them again', async () => {
+  const step = (id: string, state: string, text: string, output: string | null) => ({
+    id,
+    kind: 'command',
+    state,
+    text,
+    output,
+  });
+  const turn = (id: string, prompt: string, steps: unknown[]) => ({
+    id,
+    prompt,
+    steps,
+    stepsOmitted: 0,
+    counts: {},
+    answer: `Answer ${id}`,
+    error: null,
+    files: [],
+    contextTokens: null,
+    point: null,
+    startedAt: null,
+    endedAt: null,
+  });
+  const timeline = {
+    data: {
+      turns: [
+        turn('1', 'Fix the prices', [
+          step('a', 'ok', 'ls', null),
+          step('b', 'failed', 'npm test', 'expected 2 to be 3'),
+        ]),
+        turn('2', 'Now the colours', [step('c', 'ok', 'cat a.css', null)]),
+      ],
+      turnsOmitted: 0,
+    },
+    isPending: false,
+    error: null,
+  } as unknown as UseQueryResult<RunTimeline>;
+  const { container } = await renderDom(createElement(RunActivity, { run, timeline }));
+  await click(getButton('Show the failed step', container));
+  expect(container.querySelectorAll('.turn-failed-steps')).toHaveLength(1);
+  expect(container.textContent).toContain('Fix the prices');
+  expect(container.textContent).toContain('expected 2 to be 3');
+  expect(container.textContent).not.toContain('Now the colours');
+  await click(getButton('Show everything', container));
+  expect(container.textContent).toContain('Now the colours');
 });
