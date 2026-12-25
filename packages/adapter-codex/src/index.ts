@@ -118,7 +118,7 @@ export function buildCodexLaunchSpec(options: CodexLaunchOptions): LaunchSpec {
   const trust =
     '-c "projects.\\"$(dirname "$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || pwd)")\\".trust_level=\\"trusted\\"" ';
   const command = options.prompt
-    ? `${credentials}${bin} exec ${noUpdate}${access}--skip-git-repo-check -o "$EMBERLINE_ANSWER_FILE" ${browser}${codexModel}"$EMBERLINE_PROMPT"`
+    ? `${credentials}EMBERLINE_STEP_HOOK="${options.hookCommand ?? 'emberline-hook'}" emberline-codex.mjs ${bin} exec --json ${noUpdate}${access}--skip-git-repo-check -o "$EMBERLINE_ANSWER_FILE" ${browser}${codexModel}"$EMBERLINE_PROMPT"`
     : `${credentials}${bin} ${noUpdate}${trust}${autoApprove ? '--dangerously-bypass-approvals-and-sandbox ' : ''}${browser}${codexModel}`.trim();
   return buildWrappedCliLaunchSpec({
     agent: CODEX_ADAPTER_ID,
@@ -135,6 +135,7 @@ export function buildCodexLaunchSpec(options: CodexLaunchOptions): LaunchSpec {
     browserTools: options.browserTools,
     transcriptProbe: CODEX_TRANSCRIPT_PROBE,
     writesAnswer: true,
+    reportsSteps: true,
     extraEnv: options.extraEnv,
     ...(endpoint
       ? {

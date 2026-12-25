@@ -27,7 +27,12 @@ it('Codex on a model server has a home without a login, and the server for every
   });
   spawnSync(spec.file, spec.args, {
     cwd: dir,
-    env: { PATH: process.env.PATH ?? '', HOME: dir, OPENAI_API_KEY: 'cloud-key', ...spec.env },
+    env: {
+      PATH: `${path.resolve(import.meta.dirname, '../../hook/wrappers')}:${process.env.PATH}`,
+      HOME: dir,
+      OPENAI_API_KEY: 'cloud-key',
+      ...spec.env,
+    },
     timeout: 15_000,
   });
   const args = readFileSync(path.join(dir, 'args'), 'utf8').split('\n');

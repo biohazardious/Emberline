@@ -100,6 +100,33 @@ describe('a timeline from hooks', () => {
     expect(turns).toHaveLength(2);
   });
 
+  it('shows the steps of Codex with how each ended, and what it said between them', () => {
+    const { turns } = timelineFromHooks({ agent: 'codex', prompt: 'Fix it' }, [
+      event('launching'),
+      event('AgentMessage', { message: 'I look first.' }),
+      event('PreToolUse', { tool_name: 'Bash', message: 'Bash: cat a', tool_input_summary: 'cat a' }, 1),
+      event('PostToolUse', {
+        tool_name: 'Bash',
+        message: 'Bash: cat a',
+        tool_failed: true,
+        tool_output: 'cat: a: No such file',
+      }),
+      event('PreToolUse', { tool_name: 'Edit', message: 'Edit: /w/b.txt' }, 2),
+      event('PostToolUse', { tool_name: 'Edit', message: 'Edit: /w/b.txt' }),
+      event('Stop', { last_assistant_message: 'Made b.txt.' }),
+    ]);
+    expect(turns).toHaveLength(1);
+    expect(turns[0]).toMatchObject({
+      steps: [
+        { kind: 'note', text: 'I look first.' },
+        { kind: 'command', text: 'cat a', state: 'failed', output: 'cat: a: No such file' },
+        { kind: 'edit', text: '/w/b.txt', state: 'ok' },
+      ],
+      answer: 'Made b.txt.',
+      files: ['/w/b.txt'],
+    });
+  });
+
   it('finishes the step a hook names when several run at once and the hooks arrive out of order', () => {
     const read = (type: string, file: string, id = 0) =>
       event(type, { tool_name: 'read_file', message: `read_file: {"Path":"${file}"}` }, id);

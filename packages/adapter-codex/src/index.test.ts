@@ -5,6 +5,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildCodexLaunchSpec, codexAdapter } from './index.js';
 
+/** Where the runner image has the scripts of the CLIs. */
+const wrappers = path.resolve(import.meta.dirname, '../../hook/wrappers');
 const base = { runId: 'r1234567', hookToken: 't', coreUrl: 'http://core:7420', prompt: 'do it' };
 const script = (spec: { args: string[] }) => spec.args[1] ?? '';
 
@@ -13,7 +15,7 @@ describe('buildCodexLaunchSpec', () => {
     const auto = buildCodexLaunchSpec({ ...base, permissionMode: 'auto' });
     expect(script(auto)).not.toContain('--full-auto');
     expect(script(auto)).toContain(
-      'exec -c check_for_update_on_startup=false --dangerously-bypass-approvals-and-sandbox',
+      'emberline-codex.mjs codex exec --json -c check_for_update_on_startup=false --dangerously-bypass-approvals-and-sandbox',
     );
     expect(auto.env.EMBERLINE_AUTO_APPROVE).toBe('1');
     const ask = buildCodexLaunchSpec({ ...base, permissionMode: 'default' });
@@ -96,7 +98,13 @@ describe('the wrapped codex run', () => {
     const spec = buildCodexLaunchSpec({ ...base, prompt, command: fake, hookCommand: hook });
     const res = spawnSync(spec.file, spec.args, {
       cwd: dir,
-      env: { PATH: process.env.PATH ?? '', HOME: aux, SESSIONS: day, RECORD: recordFile, ...spec.env },
+      env: {
+        PATH: `${wrappers}:${process.env.PATH}`,
+        HOME: aux,
+        SESSIONS: day,
+        RECORD: recordFile,
+        ...spec.env,
+      },
       encoding: 'utf8',
       timeout: 15_000,
     });

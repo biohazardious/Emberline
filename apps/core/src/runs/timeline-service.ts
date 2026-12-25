@@ -19,6 +19,7 @@ const HOOK_EVENT_TYPES = [
   'UserPromptSubmit',
   'PreToolUse',
   'PostToolUse',
+  'AgentMessage',
   'Stop',
   'StopFailure',
 ];

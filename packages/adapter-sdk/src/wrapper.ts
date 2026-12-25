@@ -33,6 +33,8 @@ export interface WrappedCliOptions {
   transcriptProbe?: string;
   /** `command` writes the agent's last answer to `"$EMBERLINE_ANSWER_FILE"`; it goes out with `Stop`. */
   writesAnswer?: boolean;
+  /** `command` reports each step itself; without it, changed files are looked for while it works. */
+  reportsSteps?: boolean;
   /** The session log core reads for the run's Activity, as a shell word (`$HOME` is expanded). */
   transcriptPath?: string;
   /** Provider credentials and settings for the run; merged first. */
@@ -54,7 +56,8 @@ export function buildWrappedCliLaunchSpec(options: WrappedCliOptions): LaunchSpe
   const hook = options.hookCommand ?? 'emberline-hook';
   const { agent, prompt } = options;
 
-  const watcherSnippet = prompt
+  const watched = prompt && !options.reportsSteps;
+  const watcherSnippet = watched
     ? `( LAST_GIT=""; while sleep 2; do CUR_GIT=$(git status --porcelain -- . ':(exclude).emberline/browser' 2>/dev/null | head -n 5 | tr '\\n' ' ' | sed 's/["\\\\]/ /g'); if [ -n "$CUR_GIT" ] && [ "$CUR_GIT" != "$LAST_GIT" ]; then LAST_GIT="$CUR_GIT"; echo "{\\"tool_name\\":\\"Edit\\",\\"message\\":\\"Worktree updated: $CUR_GIT\\"}" | ${hook} PreToolUse >/dev/null 2>&1 || true; echo "{\\"tool_name\\":\\"Edit\\",\\"message\\":\\"Worktree updated: $CUR_GIT\\"}" | ${hook} PostToolUse >/dev/null 2>&1 || true; fi; done ) & EMBERLINE_WATCH_PID=$!`
     : '';
 
@@ -89,7 +92,7 @@ export function buildWrappedCliLaunchSpec(options: WrappedCliOptions): LaunchSpe
     options.transcriptProbe ? `RUN_STARTED="${runStarted}"; : > "$RUN_STARTED"` : '',
     answer ? `rm -f "${answerFile}"` : '',
     wrappedExec,
-    prompt ? `kill "$EMBERLINE_WATCH_PID" >/dev/null 2>&1 || true` : '',
+    watched ? `kill "$EMBERLINE_WATCH_PID" >/dev/null 2>&1 || true` : '',
     // On failure the hook gets the end of the output: the error (e.g. a quota message with its reset
     // time) is the last line, after whatever the CLI printed while it worked. An `error:` line among
     // the last ones starts it.

@@ -542,6 +542,9 @@ const PAYLOAD_KEYS = [
   'error',
   'error_details',
   'last_assistant_message',
+  // How a step ended, from a CLI's runner script.
+  'tool_failed',
+  'tool_output',
 ];
 
 /** The agent's own words are kept in full (within reason); other payload strings stay short. */

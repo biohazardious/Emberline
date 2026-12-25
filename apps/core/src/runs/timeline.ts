@@ -214,7 +214,7 @@ export function timelineFromHooks(
   let openSteps: { id: string; tool: string; message: string }[] = [];
   /** Ends that arrived before their start; the CLI sends each hook on its own. */
   let endedEarly: string[] = [];
-  const finish = (tool: string, message: string) => {
+  const finish = (tool: string, message: string, ok: boolean, output: string) => {
     const exact = openSteps.find((step) => step.tool === tool && step.message === message);
     if (!exact && message.startsWith(`${tool}: `)) {
       endedEarly.push(message);
@@ -223,7 +223,7 @@ export function timelineFromHooks(
     const step = exact ?? openSteps.findLast((open) => open.tool === tool) ?? openSteps.at(-1);
     if (!step) return;
     openSteps = openSteps.filter((open) => open !== step);
-    builder.result(step.id, true, '');
+    builder.result(step.id, ok, output);
   };
   const text = (payload: HookPayloadLike, key: string) => {
     const value = payload[key];
@@ -269,6 +269,7 @@ export function timelineFromHooks(
         const changed = message.startsWith(CHANGED) ? message.slice(CHANGED.length) : '';
         const kind = toolKind(tool);
         const id = String(event.id);
+        const about = messageDetail(tool, message);
         builder.step(
           {
             id,
@@ -276,10 +277,8 @@ export function timelineFromHooks(
             text:
               kind === 'browser'
                 ? browserStepText(tool, browserDetail(detail))
-                : changed ||
-                  detail ||
-                  messageDetail(tool, message) ||
-                  tool.replace(/^mcp__/, '').replaceAll('_', ' '),
+                : changed || detail || about || tool.replace(/^mcp__/, '').replaceAll('_', ' '),
+            files: tool === 'Edit' && about ? [about] : [],
           },
           at,
         );
@@ -291,7 +290,15 @@ export function timelineFromHooks(
         break;
       }
       case 'PostToolUse':
-        finish(text(payload, 'tool_name'), text(payload, 'message'));
+        finish(
+          text(payload, 'tool_name'),
+          text(payload, 'message'),
+          payload.tool_failed !== true,
+          text(payload, 'tool_output'),
+        );
+        break;
+      case 'AgentMessage':
+        builder.say(text(payload, 'message'), at);
         break;
       case 'Stop':
         builder.say(text(payload, 'last_assistant_message'), at);

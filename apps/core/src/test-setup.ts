@@ -37,6 +37,8 @@ for (const name of INHERITED_ENV) delete process.env[name];
 const absent = path.join(tmpdir(), `emberline-test-absent-${process.pid}`);
 process.env.EMBERLINE_RUNNER_HOME = path.join(absent, 'home');
 process.env.EMBERLINE_TOOLS_DIR = path.join(absent, 'ai-tools');
+// The runner image has the scripts that start the CLIs on its path; last, so that none hides a CLI.
+process.env.PATH += `:${path.resolve(import.meta.dirname, '../../../packages/hook/wrappers')}`;
 
 setCommandExecutor(localCommandExecutor);
 setCommandCanceller(localCommandCanceller);

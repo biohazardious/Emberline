@@ -12,6 +12,8 @@ export const HookEventName = z.enum([
   'UserPromptSubmit',
   'PreToolUse',
   'PostToolUse',
+  /** What the agent said between two steps, from a CLI's runner script. */
+  'AgentMessage',
   'Notification',
   'Stop',
   /** Replaces `Stop` when the turn ended on an API error; `error` is e.g. `rate_limit`. */
