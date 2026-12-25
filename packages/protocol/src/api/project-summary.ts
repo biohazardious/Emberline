@@ -9,6 +9,9 @@ export const PROJECT_SUMMARY_HEADING = '## Project summary';
 /** First line of what a branch is told about the work before it; the person's message comes first. */
 export const BRANCH_HEADING = '## Where this branch starts';
 
+/** First line of what an agent is told that may only plan and has no planning mode of its own. */
+export const PLAN_ONLY_HEADING = '## Plan only';
+
 /** The longest summary a prompt carries, in characters. */
 export const PROJECT_SUMMARY_MAX = 4_000;
 export const PROJECT_NOTES_MAX = 1_500;
@@ -60,10 +63,10 @@ export const ProjectSummaryResponse = ProjectSummarySettings.extend({
 });
 export type ProjectSummaryResponse = z.infer<typeof ProjectSummaryResponse>;
 
-/** A run's prompt without the project summary, what its group adds and where a branch starts: only the task and what belongs to it. */
+/** A run's prompt without the project summary, what its group adds, where a branch starts and that it may only plan: only the task and what belongs to it. */
 export const withoutProjectSummary = (stored: string): string => {
   const prompt = withoutGroupContext(withoutGroupGuidance(stored));
-  const cuts = [PROJECT_SUMMARY_HEADING, BRANCH_HEADING]
+  const cuts = [PROJECT_SUMMARY_HEADING, BRANCH_HEADING, PLAN_ONLY_HEADING]
     .map((heading) => prompt.indexOf(`\n\n${heading}\n`))
     .filter((at) => at !== -1);
   return cuts.length === 0 ? prompt : prompt.slice(0, Math.min(...cuts));

@@ -7,6 +7,7 @@ import {
   type ProjectGroup,
   withoutProjectSummary,
 } from '@emberline/protocol';
+import { PLAN_ONLY } from '@emberline/adapter-opencode';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { currentGuidance, guidanceText, placeSkills } from './project-groups/guidance.js';
@@ -58,6 +59,7 @@ describe('instruction files of a group', () => {
     expect(text).toContain('Each is here in full; the project has no such file to open.');
     expect(text).toContain('### style.md\n\nTabs, not spaces.\n\n### api.md\n\n# API\n\nPrices in cents.');
     expect(withoutProjectSummary(`My task\n\n${text}\n\nWrite in Turkish.`)).toBe('My task');
+    expect(withoutProjectSummary(`My task\n\n${PLAN_ONLY}`)).toBe('My task');
 
     await guide('PATCH', `/files/${files[0]!.id}`, { enabled: false });
     await guide('PATCH', `/files/${files[1]!.id}`, { name: 'rules.md', content: 'Euros.' });

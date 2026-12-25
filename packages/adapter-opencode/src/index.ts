@@ -121,9 +121,12 @@ const ownState =
   `${LOCAL_DIR_SETUP}export OPENCODE_CONFIG_DIR="$EMBERLINE_LOCAL_DIR/opencode" ` +
   'OPENCODE_DB="$EMBERLINE_LOCAL_DIR/opencode.db"; mkdir -p "$OPENCODE_CONFIG_DIR"; ';
 
-/** Without these words a small model looks for the missing tools again and again, and never ends. */
-const PLAN_ONLY =
-  'Plan only: in this session you have no tools to change files or to run commands. Read what you need, do not try to do the work, and end with the plan.';
+/**
+ * Without these words a small model looks for the missing tools again and again, and never ends. They come
+ * under the heading that the protocol's `withoutProjectSummary` knows, so nobody takes them for the person's.
+ */
+export const PLAN_ONLY =
+  '## Plan only\nIn this session you have no tools to change files or to run commands. Read what you need, do not try to do the work, and end with the plan.';
 
 export function buildOpenCodeLaunchSpec(ctx: ProviderLaunchContext): LaunchSpec {
   const { endpoint } = ctx;
@@ -141,7 +144,7 @@ export function buildOpenCodeLaunchSpec(ctx: ProviderLaunchContext): LaunchSpec 
     hookToken: ctx.hookToken,
     coreUrl: ctx.coreUrl,
     hookCommand: ctx.hookCommand,
-    prompt: ctx.prompt && access === 'read' ? `${PLAN_ONLY}\n\n${ctx.prompt}` : ctx.prompt,
+    prompt: ctx.prompt && access === 'read' ? `${ctx.prompt}\n\n${PLAN_ONLY}` : ctx.prompt,
     command: ctx.prompt
       ? `${ownState}EMBERLINE_OPENCODE_LOG="${log}" ${RUNNER_SCRIPT} ${model}`
       : `${ownState}${bin} --standalone --auto ${model}`,

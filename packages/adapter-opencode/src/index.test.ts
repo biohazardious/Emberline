@@ -144,7 +144,7 @@ describe('an OpenCode run', () => {
   }, 30_000);
 
   it('is told when it may only plan: it has no tools for the work, and would look for them forever', () => {
-    expect(run(EVENTS, { plan: true }).input).toMatch(/^Plan only: .+\n\ncreate hello\.txt/);
+    expect(run(EVENTS, { plan: true }).input).toMatch(/^create hello\.txt[^]*\n\n## Plan only\n.+/);
     expect(run(EVENTS).input).not.toContain('Plan only');
   }, 30_000);
 
