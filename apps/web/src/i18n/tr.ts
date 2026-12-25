@@ -2062,7 +2062,7 @@ const tr: Catalog = {
   'Tell me when': 'Şu durumlarda haber ver',
   'Nothing is sent about a run you are looking at.': 'Baktığınız bir çalıştırma için bildirim gönderilmez.',
   'An agent needs you': 'Bir ajanın size ihtiyacı var',
-  'It asks something, failed or stopped, or a schedule could not start.':
+  'It asks, failed or stopped, or a schedule could not start.':
     'Bir şey soruyor, başarısız oldu ya da durdu; ya da bir zamanlama başlayamadı.',
   'Quiet hours': 'Sessiz saatler',
   'Holds messages back, then sends one.': 'Mesajları bekletir, sonra tek mesaj gönderir.',
