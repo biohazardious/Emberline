@@ -14,6 +14,7 @@ import {
   RUNNER_BIN,
   runnerSystemCommand,
   failureReason,
+  isRunnerGone,
 } from '../command-exec.js';
 import type { Db } from '../db/index.js';
 import { notFound } from '../errors.js';
@@ -375,6 +376,7 @@ export async function runApprovedSetup(
       undefined,
       env,
     );
+    if (outcome.unanswered) throw outcome.unanswered;
     if (!outcome.ok) {
       const how = outcome.timedOut
         ? `timed out after ${Math.round(outcome.timeoutMs / 60_000)} min`
@@ -507,7 +509,10 @@ async function runWorkspaceBuild(params: BuildWorkspaceDemoParams): Promise<Buil
         // A missing toolchain fails the gate: passing it would ship firmware or apps nobody compiled.
         const present = await runWorkspaceCommand('sh', ['-c', `command -v ${step.requires.binary}`]).then(
           () => true,
-          () => false,
+          (error: unknown) => {
+            if (isRunnerGone(error)) throw error;
+            return false;
+          },
         );
         if (!present) {
           throw new Error(
@@ -528,6 +533,8 @@ async function runWorkspaceBuild(params: BuildWorkspaceDemoParams): Promise<Buil
     }
     buildCommandSucceeded = true;
   } catch (err) {
+    // Nothing ran to its end, so nothing failed: a build cut off by a runner restart has no result.
+    if (isRunnerGone(err)) throw err;
     const execErr = err as { stdout?: string; stderr?: string; message?: string };
     if (typeof execErr.stdout === 'string' && execErr.stdout.trim()) logs.push(execErr.stdout);
     if (typeof execErr.stderr === 'string' && execErr.stderr.trim()) logs.push(execErr.stderr);

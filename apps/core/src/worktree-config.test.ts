@@ -646,7 +646,7 @@ describe('run worktree lifecycle', () => {
       expect(existsSync(path.join(run.worktreePath, 'setup-ran'))).toBe(true);
     });
 
-    it('the watchdog still fails a stuck spawn that is not in setup', async () => {
+    it('the watchdog still notices a stuck spawn that is not in setup', async () => {
       const project = await createProject(setupYml('true'));
       const queued = await t.runs.enqueue({ projectId: project.id, prompt: 'x' });
       t.db
@@ -674,7 +674,7 @@ describe('run worktree lifecycle', () => {
       expect(existsSync(path.join(t.dir, `token-${run.id}`))).toBe(false);
     });
 
-    it('at boot, a run left in setup is failed and its setup command in the runner is cancelled', async () => {
+    it('at boot, a run left in setup waits to start again and its setup command in the runner is cancelled', async () => {
       const held = holdSetup();
       const project = await createProject(setupYml('echo slow-setup > setup-ran'));
       await approveHead(project.id);
@@ -696,7 +696,13 @@ describe('run worktree lifecycle', () => {
       expect(await typesOf(inSetup.id)).toContain('spawn_lost');
       expect(await typesOf(plain.id)).toContain('spawn_lost');
       await expect.poll(() => cancelled).toEqual([`setup-${inSetup.id}`]);
+      // Both start again by themselves, the setup from its beginning.
+      expect(t.runs.getRun(inSetup.id)).toMatchObject({ state: 'queued', endedAt: null });
       held.release();
+      // The old process's setup sees that the run is no longer its own, before the database closes.
+      await expect.poll(() => existsSync(path.join(inSetup.worktreePath, 'setup-ran'))).toBe(true);
+      await new Promise((r) => setTimeout(r, 300));
+      expect(t.runs.getRun(inSetup.id).terminalId).toBeNull();
     });
 
     it('a stop during setup kills the running setup command', async () => {

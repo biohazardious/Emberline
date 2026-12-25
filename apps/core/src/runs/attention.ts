@@ -433,7 +433,7 @@ export function attachAttention(
     return server && server.busy >= server.maxParallel ? server.name : null;
   };
   const due = list.some((r) => r.state === 'done')
-    ? getSetting<Record<string, unknown>>(db, PENDING_PIPELINES_KEY)
+    ? getSetting<Record<string, { retryAt?: string } | null>>(db, PENDING_PIPELINES_KEY)
     : null;
 
   // Two agents on one task stand side by side: neither replaces the other.
@@ -463,6 +463,7 @@ export function attachAttention(
         checking:
           (outcome === 'held' && currentHold(f?.pipeline ?? []) === null) ||
           (outcome === null && Boolean(due && Object.hasOwn(due, run.id))),
+        checksRetryAt: outcome === null ? due?.[run.id]?.retryAt : undefined,
         mergedAutomatically:
           outcome === 'merged'
             ? (f?.pipeline.findLast((e) => e.type === 'merged_to_main')?.ts ?? null)

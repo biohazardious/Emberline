@@ -52,3 +52,10 @@ export const HOLD_ENDING_EVENTS: readonly string[] = [
  * counts the run as held work (hold-outcome's stillHeld leaves it out). Protected from pruning.
  */
 export const CHECKS_RERUN_EVENT = 'checks_rerun';
+
+/**
+ * A finished run's checks could not run or were cut off (never: they failed), and the pass is made
+ * again by itself at `retryAt`. No hold: nothing waits for a person. Counted per turn, so protected
+ * from pruning.
+ */
+export const CHECKS_RETRY_EVENT = 'checks_retry';

@@ -7,6 +7,8 @@ export interface StatusFacts {
   ticket?: { status: string; latest: boolean };
   /** Its completion checks are due or running, or the agent was asked to fix what they found. */
   checking: boolean;
+  /** When checks that could not run are tried again. */
+  checksRetryAt?: string;
   /** When the pipeline merged it by itself since it finished; null when it did not. */
   mergedAutomatically: Date | null;
   /** Its work was merged by itself, or accepted without one: the factory then closes its session. */
@@ -107,7 +109,7 @@ export function failureCause(event: FailureEvent | null | undefined, local: bool
 export function causeText(agentName: string, cause: RunCause): string {
   switch (cause) {
     case 'sign_in':
-      return `${agentName} is not signed in, or its sign-in has expired. Sign in again, then try again.`;
+      return `${agentName} is not signed in, or its sign-in has expired. Sign in again, and this task goes on by itself.`;
     case 'not_installed':
       return `${agentName} is not installed on the runner. Install it in Settings, or continue with another agent.`;
     case 'no_usage_left':
@@ -131,7 +133,7 @@ export function failureText(agentName: string, event: FailureEvent | null | unde
     case 'waiting_input_timeout':
       return 'Nobody answered in time, so it was stopped.';
     case 'session_lost':
-      return 'Its session ended when the runner restarted.';
+      return said ?? 'Its session ended when the runner restarted.';
     default:
       return said;
   }
@@ -189,7 +191,9 @@ export function computeStatus(run: StatusRun, facts: StatusFacts = NO_STATUS_FAC
         ? make('waiting', 'server_busy', { detail: facts.serverBusy })
         : make('waiting', 'slot');
     case 'rate_limited':
-      return run.autoRetry ? make('waiting', 'retry', { until: run.autoRetry.at }) : limited();
+      return run.autoRetry
+        ? make('waiting', run.autoRetry.attempt === 0 ? 'goes_on' : 'retry', { until: run.autoRetry.at })
+        : limited();
     case 'starting':
       return make('working', 'starting');
     case 'working':
@@ -213,7 +217,10 @@ export function computeStatus(run: StatusRun, facts: StatusFacts = NO_STATUS_FAC
       if (run.nextMessage && !run.nextMessage.error) return make('working', 'running');
       if (run.contender && run.ticketId)
         return facts.ticket?.status === 'review' ? make('ready', 'compare') : make('waiting', 'other_agent');
-      if (facts.checking) return make('working', 'checks');
+      if (facts.checking)
+        return facts.checksRetryAt
+          ? make('waiting', 'checks_retry', { until: facts.checksRetryAt })
+          : make('working', 'checks');
       // A prompt was typed into its session; the agent's own report of it is still on the way.
       if (facts.ticket?.status === 'in_progress') return make('working', 'running');
       return make('ready', 'finished');

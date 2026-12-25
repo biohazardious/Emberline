@@ -2259,6 +2259,7 @@ describe('the worktree config check before the merge', () => {
           }
         : localCommandExecutor(request),
     );
+    (t.tickets as unknown as { checkRetryDelaysMs: number[] }).checkRetryDelaysMs = [];
     try {
       const passes = trackPipelines();
       await begin(run);

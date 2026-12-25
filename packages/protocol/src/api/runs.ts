@@ -299,7 +299,8 @@ export const Run = z.object({
   cancelled: z.boolean(),
   /**
    * Set while the run waits (as `rate_limited`) to retry a turn that died on a temporary provider
-   * error: the attempt number (1-based), the most attempts made and when it retries.
+   * error: the attempt number (1-based), the most attempts made and when it retries. Attempt 0: no error,
+   * it goes on by itself after a restart or once its agent is signed in again.
    */
   autoRetry: z
     .object({ attempt: z.number().int(), max: z.number().int(), at: z.string() })

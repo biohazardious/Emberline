@@ -79,6 +79,8 @@ export interface GatePass {
   /** What closes a gate's request to an agent that has the completion tool. */
   completionReminder(separator: string): string;
   dockerEnv(): Promise<Record<string, string>>;
+  /** A check could not run: whether the pass is made again by itself later, so nothing is held yet. */
+  tryAgainLater(message: string): boolean;
   /** A person had the checks run again: they run also where they would be skipped, or nothing goes on. */
   recheck?: boolean;
 }
@@ -195,7 +197,7 @@ export async function worktreeYmlGate(pass: GatePass): Promise<GateOutcome> {
   } catch (error) {
     if (pass.stale()) return HALT;
     const message = `.emberline/worktree.yml could not be checked: ${(error as Error).message ?? ''}`;
-    pass.note('build_gate_error', { message: message.slice(0, 500) });
+    if (!pass.tryAgainLater(message)) pass.note('build_gate_error', { message: message.slice(0, 500) });
     return HALT;
   }
   if (!problems) return PASS;
@@ -348,7 +350,8 @@ export async function buildGate(pass: GatePass): Promise<GateOutcome> {
   // B17: a gate that could not run is not a pass; leave the ticket for a person.
   if (buildRes instanceof Error) {
     if (pass.stale()) return HALT;
-    pass.note('build_gate_error', { message: buildRes.message?.slice(0, 500) });
+    if (!pass.tryAgainLater(buildRes.message))
+      pass.note('build_gate_error', { message: buildRes.message?.slice(0, 500) });
     return HALT;
   }
   if (buildRes.ok) {
