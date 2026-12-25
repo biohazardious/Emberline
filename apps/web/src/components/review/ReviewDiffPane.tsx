@@ -1,5 +1,5 @@
 import type { ReviewComment, RunFileDiff } from '@emberline/protocol';
-import { ArrowLeft, MessageSquarePlus } from 'lucide-react';
+import { MessageSquarePlus } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { detectLanguage } from '../../diffLanguage';
 import type { CommentDraft } from '../../reviewDrafts';
@@ -18,8 +18,6 @@ interface Props {
   activeFileDiff: RunFileDiff | null;
   loadingFile: boolean;
   renderSideBySide: boolean;
-  /** Back to the list, where the file took its place (a phone). */
-  onBack: (() => void) | null;
   draft: Line | 'file' | null;
   onDraftChange: (next: Line | 'file' | null) => void;
   commentBusy: boolean;
@@ -38,7 +36,6 @@ export function ReviewDiffPane({
   activeFileDiff,
   loadingFile,
   renderSideBySide,
-  onBack,
   draft,
   onDraftChange,
   commentBusy,
@@ -66,11 +63,6 @@ export function ReviewDiffPane({
   return (
     <div className="diff-pane">
       <div className="diff-head">
-        {onBack && (
-          <button type="button" className="icon-btn" aria-label={t('Back to the files')} onClick={onBack}>
-            <ArrowLeft className="icon" aria-hidden />
-          </button>
-        )}
         <code data-testid="active-diff-path">{selectedFile}</code>
         {drawing && <DrawingSwitch lines={lines} onChange={setLines} />}
         <button

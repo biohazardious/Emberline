@@ -30,7 +30,6 @@ const pane = (activeFileDiff: RunFileDiff) =>
     activeFileDiff,
     loadingFile: false,
     renderSideBySide: true,
-    onBack: null,
     draft: null,
     onDraftChange: none,
     commentBusy: false,

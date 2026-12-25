@@ -242,13 +242,13 @@ await scenario('phone: answer, review and merge at 390 px', async (page) => {
 
   const ready = homeRow(page, title, 'ready');
   await ready.getByRole('link', { name: 'Review', exact: true }).click();
-  await page.locator('[data-file-path]', { hasText: 'e2e-ask-sofa.txt' }).first().waitFor();
+  const changed = page.locator('.phone-file', { hasText: 'e2e-ask-sofa.txt' }).first();
+  await changed.waitFor();
+  // The changes are one list; a tap on a line opens a comment there.
+  await changed.getByRole('button', { name: 'Comment on line 1', exact: true }).click();
+  await changed.getByRole('textbox', { name: 'Comment on line 1' }).waitFor();
   await fitsWidth(page, 'the review');
-  // A file opens over the list and Back returns to it.
-  await page.locator('[data-file-path]', { hasText: 'e2e-ask-sofa.txt' }).first().click();
-  await page.getByRole('button', { name: 'Back to the files' }).waitFor();
-  await fitsWidth(page, 'a changed file');
-  await page.getByRole('button', { name: 'Back to the files' }).click();
+  await changed.getByRole('button', { name: 'Cancel', exact: true }).click();
 
   await page.getByRole('link', { name: 'Activity', exact: true }).click();
   await page.getByRole('textbox', { name: 'Message to the agent' }).waitFor();

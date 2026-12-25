@@ -406,29 +406,65 @@ describe('ChangesView', () => {
     await waitFor(() => expect(document.querySelector('#comment-body')).toBeNull());
   });
 
-  it('on a phone shows the list, then one file, and Back returns to the list', async () => {
+  it('opens with the file its link names', async () => {
+    await open(`/runs/r-300?view=changes&file=${encodeURIComponent(files[4]!.path)}`);
+    await waitFor(() => expect(fileDiffRequests).toContain(files[4]!.path));
+    await waitFor(() =>
+      expect(document.querySelector('[data-testid="active-diff-path"]')?.textContent).toBe(files[4]!.path),
+    );
+  });
+
+  describe('on a phone', () => {
     const wide = window.matchMedia;
-    window.matchMedia = ((query: string) => ({
-      matches: query.includes('820px'),
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    })) as unknown as typeof window.matchMedia;
-    try {
-      await open();
-      await waitFor(() => expect(document.querySelector('[data-file-path]')).not.toBeNull());
-      expect(document.querySelector('.diff-pane')).toBeNull();
-      await click(document.querySelector(`[data-file-path="${files[1]!.path}"]`)!);
-      await waitFor(() =>
-        expect(document.querySelector('[data-testid="active-diff-path"]')?.textContent).toBe(files[1]!.path),
-      );
-      expect(new URLSearchParams(window.location.search).get('file')).toBe(files[1]!.path);
-      expect(document.querySelector('.verdict')).toBeNull();
-      expect(document.querySelector('.files')).toBeNull();
-      await click(document.querySelector('[aria-label="Back to the files"]')!);
-      expect(document.querySelector('.files')).not.toBeNull();
-      expect(document.querySelector('.verdict')).not.toBeNull();
-    } finally {
+    beforeEach(() => {
+      window.matchMedia = ((query: string) => ({
+        matches: query.includes('820px'),
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      })) as unknown as typeof window.matchMedia;
+      files.splice(3);
+    });
+    afterEach(() => {
       window.matchMedia = wide;
-    }
+    });
+    const section = (at: number) => document.querySelector<HTMLElement>(`[data-file="${files[at]!.path}"]`)!;
+    const line = (at: number, name: string) =>
+      section(at).querySelector<HTMLButtonElement>(`[aria-label="${name}"]`);
+
+    it('lists every file with its lines, and comments on the line that is tapped', async () => {
+      comments = [{ ...comments[0]!, line: 2, currentLine: 2 }, comments[1]!];
+      const file = `/runs/r-300?view=changes&file=${encodeURIComponent(files[1]!.path)}`;
+      await open(file);
+      expect(document.querySelectorAll('.phone-file')).toHaveLength(3);
+      expect(document.querySelector('.diff-pane')).toBeNull();
+      // A comment stands under its line; one whose line is not shown stands above them.
+      await click(section(0).querySelector('.phone-file-viewed input')!);
+      await click(section(0).querySelector('.phone-file-name')!);
+      await waitFor(() => expect(line(1, 'Comment on line 2')).not.toBeNull());
+      expect(line(1, 'Comment on line 2 of the old version')).not.toBeNull();
+
+      await click(line(1, 'Comment on line 2')!);
+      expect(section(1).querySelector('.comment-composer')?.textContent).toContain('Comment on line 2');
+      await typeInto(document.querySelector<HTMLTextAreaElement>('#comment-body')!, 'Why 2?');
+      await click(getButton('Add comment'));
+      await waitFor(() =>
+        expect(comments.at(-1)).toMatchObject({ body: 'Why 2?', filePath: files[1]!.path }),
+      );
+      const post = vi.mocked(api).mock.calls.find(([, method]) => method === 'POST');
+      expect(post?.[2]).toMatchObject({ filePath: files[1]!.path, line: 2, side: 'modified' });
+      await waitFor(() => expect(document.querySelector('#comment-body')).toBeNull());
+    });
+
+    it('goes to the comment that blocks the merge', async () => {
+      await open();
+      const seen = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+      await waitFor(() => expect(document.querySelector('.verdict-links button')).not.toBeNull());
+      await click(document.querySelector('.verdict-links button')!);
+      await waitFor(() =>
+        expect(seen.mock.contexts.map((el) => (el as HTMLElement).id)).toContain('review-comment-c-block-2'),
+      );
+      expect(section(2).textContent).toContain('Blocking leak');
+      seen.mockRestore();
+    });
   });
 });

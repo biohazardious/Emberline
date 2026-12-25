@@ -14,8 +14,10 @@ export function useReviewDiffLoader(params: {
   selectedFile: string | null;
   setSelectedFile: (updater: (prev: string | null) => string | null) => void;
   setError: (msg: string | null) => void;
+  /** The files load themselves: only the list is wanted here. */
+  listOnly?: boolean;
 }) {
-  const { runId, scope, selectedFile, setSelectedFile, setError } = params;
+  const { runId, scope, selectedFile, setSelectedFile, setError, listOnly = false } = params;
   const queryClient = useQueryClient();
   const [summary, setSummary] = useState<RunDiffSummary | null>(null);
   const [loaded, setLoaded] = useState<{ key: string; diff: RunFileDiff } | null>(null);
@@ -100,20 +102,15 @@ export function useReviewDiffLoader(params: {
         setSummary(res);
         const treeOrder = orderedTreeFiles(buildReviewTree(res.files, EMPTY_COUNTS, EMPTY_VIEWED));
         const defaultFirst = treeOrder[0]?.path ?? null;
-        if (!keepSelection && defaultFirst) {
-          void loadFile(defaultFirst, targetScope);
-        }
-        setSelectedFile((prev) => {
-          if (keepSelection && prev && res.files.some((f) => f.path === prev)) return prev;
-          return defaultFirst;
-        });
+        // A file chosen before, or named by the link that opened this, stays; it loads on its own.
+        setSelectedFile((prev) => (prev && res.files.some((f) => f.path === prev) ? prev : defaultFirst));
       } catch (e) {
         setError(errorMessage(e));
       } finally {
         setLoadingDiff(false);
       }
     },
-    [runId, queryClient, loadFile, setError, setSelectedFile],
+    [runId, queryClient, setError, setSelectedFile],
   );
 
   useEffect(() => {
@@ -121,8 +118,8 @@ export function useReviewDiffLoader(params: {
   }, [scope, loadSummary]);
 
   useEffect(() => {
-    if (selectedFile) void loadFile(selectedFile, scope);
-  }, [selectedFile, scope, loadFile]);
+    if (selectedFile && !listOnly) void loadFile(selectedFile, scope);
+  }, [selectedFile, scope, loadFile, listOnly]);
 
   // A diff already fetched is served on the render that selects its file, not an effect later.
   const fileDiff =

@@ -4,9 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { formatAgentDisplayName } from '../../agentLabel';
 import { api, errorMessage } from '../../api';
+import type { LinePlace } from '../../diffLines';
 import { askLabel } from '../../homeGroups';
 import { NARROW, useMediaQuery } from '../../hooks/mediaQuery';
-import { useOverlayParam } from '../../hooks/navigation';
+import { useQueryParam } from '../../hooks/navigation';
 import { runPath } from '../../projectPaths';
 import { commentsOffDiff, requestTargets } from '../../reviewComments';
 import { draftPlaceIn, lastDraftPlace } from '../../reviewDrafts';
@@ -18,6 +19,7 @@ import {
 } from '../../reviewTree';
 import { toastInfo } from '../../toast';
 import type { RunMerge } from '../run/useRunMerge';
+import { Disclosure } from '../ui/Disclosure';
 import { ColumnResizer } from '../ui/ColumnResizer';
 import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
 import { MergeUndoDialog, mergeUndoLabel } from '../git/MergeUndoDialog';
@@ -29,6 +31,7 @@ import { ReviewFileTree } from './ReviewFileTree';
 import { ReviewShortcutSheet } from './ReviewShortcutSheet';
 import { useReviewCommentsController } from './useReviewCommentsController';
 import { useReviewDiffLoader } from './useReviewDiffLoader';
+import { PhoneChanges } from './PhoneChanges';
 import { PrFeedbackPanel } from './PrFeedbackPanel';
 import { useRunTools } from './useRunTools';
 import { Verdict } from './Verdict';
@@ -40,8 +43,11 @@ import { t, tx } from '../../i18n';
 export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
   const client = useQueryClient();
   const narrow = useMediaQuery(NARROW);
-  // On a phone the list and a file take turns, so the open file is in the address and Back works.
-  const [fileParam, openFileParam, closeFileParam] = useOverlayParam('file');
+  const [fileParam] = useQueryParam('file');
+  /** Where the one list of a phone goes: the file a link, the file list or a comment names. */
+  const [jump, setJump] = useState<{ path: string; nonce: number } | null>(() =>
+    fileParam ? { path: fileParam, nonce: 0 } : null,
+  );
   const [scope, setScope] = useState<DiffScope>('branch');
   const [selectedFile, setSelectedFile] = useState<string | null>(
     () => fileParam ?? lastDraftPlace(run.id)?.filePath ?? null,
@@ -60,7 +66,14 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
     placeholderData: keepPreviousData,
   });
 
-  const diff = useReviewDiffLoader({ runId: run.id, scope, selectedFile, setSelectedFile, setError });
+  const diff = useReviewDiffLoader({
+    runId: run.id,
+    scope,
+    selectedFile,
+    setSelectedFile,
+    setError,
+    listOnly: narrow,
+  });
   const { loadSummary } = diff;
   const refresh = useCallback(() => {
     void loadSummary(scope, true);
@@ -77,13 +90,10 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
   }, [version, merge.busy, refresh]);
 
   const resetFocusRef = useRef<(path: string) => void>(() => undefined);
-  const openFile = useCallback(
-    (path: string) => {
-      setSelectedFile(path);
-      if (narrow) openFileParam(path);
-    },
-    [narrow, openFileParam],
-  );
+  const openFile = useCallback((path: string) => {
+    setSelectedFile(path);
+    setJump((last) => ({ path, nonce: (last?.nonce ?? 0) + 1 }));
+  }, []);
   const selectFile = useCallback(
     (path: string, viaKeyboard = false) => {
       openFile(path);
@@ -93,8 +103,8 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
     [openFile],
   );
   useEffect(() => {
-    if (fileParam) setSelectedFile(fileParam);
-  }, [fileParam]);
+    if (fileParam) openFile(fileParam);
+  }, [fileParam, openFile]);
 
   const visiblePathsRef = useRef<string[]>([]);
   const ctrl = useReviewCommentsController({
@@ -118,6 +128,12 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
   resetFocusRef.current = (path) => {
     ctrl.resetFileFocus();
     setDraft(draftPlaceIn(run.id, path)?.target ?? null);
+  };
+  /** A tap in the phone's list: a comment there, and the list stays where it is. */
+  const commentAt = (path: string, target: LinePlace | 'file') => {
+    setSelectedFile(path);
+    ctrl.resetFileFocus();
+    setDraft(target);
   };
   // A comment begun before a reload is there again.
   useEffect(() => {
@@ -269,7 +285,10 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
     { id: 'refresh', label: t('Refresh'), onSelect: refresh },
   ];
 
-  const fileOpen = narrow && fileParam !== null;
+  const listed = useMemo(() => {
+    const byPath = new Map(files.map((f) => [f.path, f]));
+    return order('', 'all').flatMap((path) => byPath.get(path) ?? []);
+  }, [files, order]);
   const added = files.reduce((n, f) => n + f.additions, 0);
   const deleted = files.reduce((n, f) => n + f.deletions, 0);
   const reviewedAt = check.data?.reviewedAt;
@@ -277,81 +296,95 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
   // A run whose working copy was removed lists nothing either, in a project that is a repository.
   const removed = unlisted && check.data?.reasons.every((r) => r.code !== 'no_repository') === true;
 
+  const tree = (
+    <ReviewFileTree
+      files={files}
+      loading={diff.loadingDiff}
+      selectedFile={narrow ? null : selectedFile}
+      keyboardFocusedFile={keyboardFocusedFile}
+      commentIndex={ctrl.commentIndex}
+      viewedByPath={ctrl.viewedByPath}
+      filterQuery={filterQuery}
+      onFilterQueryChange={setFilterQuery}
+      filterMode={filterMode}
+      onFilterModeChange={setFilterMode}
+      onSelectFile={selectFile}
+      onToggleViewed={ctrl.handleToggleViewed}
+    />
+  );
   const moreMenu = <MoreMenu items={more} ariaLabel={t('More for these changes')} className="changes-more" />;
 
   return (
-    <div className="changes" data-file-open={fileOpen || undefined}>
-      {!fileOpen && (
-        <div className="changes-summary">
-          {check.error && !check.data ? (
-            <div className="verdict">
-              <p className="form-error" role="alert">
-                {errorMessage(check.error)}
-              </p>
-              {moreMenu}
-            </div>
-          ) : (
-            <Verdict
-              run={run}
-              check={check.data}
-              blocking={blocking}
-              busy={ctrl.commentBusy}
-              onOpenComment={ctrl.jumpToComment}
-              onVerifyCarried={ctrl.handleVerifyCarried}
-              actions={
-                <>
-                  {actions}
-                  {moreMenu}
-                </>
-              }
-            />
-          )}
-          <CheckSummary
-            key={check.data?.checks.some((c) => c.state === 'failed') ? 'failed' : 'fine'}
-            checks={check.data?.checks ?? []}
-            onFix={run.status.kind === 'done' ? null : askToFix}
-          />
-          <div className="changes-bar">
-            {reviewedAt && (
-              <div className="segmented" role="radiogroup" aria-label={t('Which changes to show')}>
-                {(
-                  [
-                    ['branch', t('All changes')],
-                    ['review', t('Since my last review')],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    role="radio"
-                    aria-checked={scope === id}
-                    className={scope === id ? 'active' : undefined}
-                    onClick={() => setScope(id)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
-            {files.length > 0 && (
-              <span className="changes-stats">
-                {files.length === 1 ? t('1 file') : t('{count} files', { count: files.length })}{' '}
-                <span className="diff-added">+{added}</span> <span className="diff-deleted">−{deleted}</span>
-              </span>
-            )}
-            {tools.status}
+    <div className="changes">
+      <div className="changes-summary">
+        {check.error && !check.data ? (
+          <div className="verdict">
+            <p className="form-error" role="alert">
+              {errorMessage(check.error)}
+            </p>
+            {moreMenu}
           </div>
-          {tools.pullRequest?.provider === 'github' && tools.pullRequest.state === 'open' && (
-            <PrFeedbackPanel run={run} say={toastInfo} />
+        ) : (
+          <Verdict
+            run={run}
+            check={check.data}
+            blocking={blocking}
+            busy={ctrl.commentBusy}
+            onOpenComment={ctrl.jumpToComment}
+            onVerifyCarried={ctrl.handleVerifyCarried}
+            actions={
+              <>
+                {actions}
+                {moreMenu}
+              </>
+            }
+          />
+        )}
+        <CheckSummary
+          key={check.data?.checks.some((c) => c.state === 'failed') ? 'failed' : 'fine'}
+          checks={check.data?.checks ?? []}
+          onFix={run.status.kind === 'done' ? null : askToFix}
+        />
+        <div className="changes-bar">
+          {reviewedAt && (
+            <div className="segmented" role="radiogroup" aria-label={t('Which changes to show')}>
+              {(
+                [
+                  ['branch', t('All changes')],
+                  ['review', t('Since my last review')],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={scope === id}
+                  className={scope === id ? 'active' : undefined}
+                  onClick={() => setScope(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           )}
+          {files.length > 0 && (
+            <span className="changes-stats">
+              {files.length === 1 ? t('1 file') : t('{count} files', { count: files.length })}{' '}
+              <span className="diff-added">+{added}</span> <span className="diff-deleted">−{deleted}</span>
+            </span>
+          )}
+          {tools.status}
         </div>
-      )}
+        {tools.pullRequest?.provider === 'github' && tools.pullRequest.state === 'open' && (
+          <PrFeedbackPanel run={run} say={toastInfo} />
+        )}
+      </div>
       {error && (
         <p className="form-error" role="alert">
           {error}
         </p>
       )}
-      {!fileOpen && offDiff.length > 0 && (
+      {offDiff.length > 0 && (
         <section className="off-diff" aria-labelledby="off-diff-title">
           <h3 id="off-diff-title">{t('Comments on files that are no longer changed')}</h3>
           {offDiff.map((c, i) => (
@@ -381,45 +414,55 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
               ? t('Everything this run changed is merged.')
               : t('No files are changed.')}
         </p>
+      ) : narrow ? (
+        <>
+          {files.length > 1 && (
+            <Disclosure label={t('Go to a file')} className="phone-file-list">
+              {tree}
+            </Disclosure>
+          )}
+          {!diff.summary && diff.loadingDiff && (
+            <p className="changes-none muted">{t('Loading the changes…')}</p>
+          )}
+          <PhoneChanges
+            runId={run.id}
+            scope={scope}
+            files={listed}
+            comments={ctrl.comments.filter((c) => c.status !== 'resolved' || c.carriedTo)}
+            viewedByPath={ctrl.viewedByPath}
+            selectedFile={selectedFile}
+            jump={jump}
+            draft={ctrl.draft}
+            onCloseDraft={() => ctrl.setDraft(null)}
+            onPick={commentAt}
+            commentBusy={ctrl.commentBusy}
+            onAddComment={ctrl.handleAddComment}
+            renderChip={chip}
+            focusedId={ctrl.focusedId}
+            onToggleViewed={ctrl.handleToggleViewed}
+          />
+        </>
       ) : (
         <div className="changes-files">
-          {!fileOpen && (
-            <ReviewFileTree
-              files={files}
-              loading={diff.loadingDiff}
-              selectedFile={narrow ? null : selectedFile}
-              keyboardFocusedFile={keyboardFocusedFile}
-              commentIndex={ctrl.commentIndex}
-              viewedByPath={ctrl.viewedByPath}
-              filterQuery={filterQuery}
-              onFilterQueryChange={setFilterQuery}
-              filterMode={filterMode}
-              onFilterModeChange={setFilterMode}
-              onSelectFile={selectFile}
-              onToggleViewed={ctrl.handleToggleViewed}
-            />
-          )}
-          {!narrow && <ColumnResizer id="changes-files" label={t('Width of the file list')} initial={300} />}
-          {(!narrow || fileOpen) && (
-            <ReviewDiffPane
-              runId={run.id}
-              selectedFile={selectedFile}
-              activeFileDiff={diff.fileDiff}
-              loadingFile={diff.loadingFile}
-              renderSideBySide={sideBySide && !narrow}
-              onBack={fileOpen ? () => closeFileParam() : null}
-              draft={ctrl.draft}
-              onDraftChange={ctrl.setDraft}
-              commentBusy={ctrl.commentBusy}
-              onAddComment={ctrl.handleAddComment}
-              fileComments={inFile.filter((c) => c.status !== 'resolved')}
-              fileChips={inFile.filter((c) => c.status !== 'resolved' || c.carriedTo)}
-              renderChip={chip}
-              onFocusComment={ctrl.setFocusedId}
-              onActiveLineChange={ctrl.setActiveLine}
-              revealTarget={ctrl.revealTarget}
-            />
-          )}
+          {tree}
+          <ColumnResizer id="changes-files" label={t('Width of the file list')} initial={300} />
+          <ReviewDiffPane
+            runId={run.id}
+            selectedFile={selectedFile}
+            activeFileDiff={diff.fileDiff}
+            loadingFile={diff.loadingFile}
+            renderSideBySide={sideBySide}
+            draft={ctrl.draft}
+            onDraftChange={ctrl.setDraft}
+            commentBusy={ctrl.commentBusy}
+            onAddComment={ctrl.handleAddComment}
+            fileComments={inFile.filter((c) => c.status !== 'resolved')}
+            fileChips={inFile.filter((c) => c.status !== 'resolved' || c.carriedTo)}
+            renderChip={chip}
+            onFocusComment={ctrl.setFocusedId}
+            onActiveLineChange={ctrl.setActiveLine}
+            revealTarget={ctrl.revealTarget}
+          />
         </div>
       )}
       {ctrl.requestOpen && (

@@ -1,0 +1,117 @@
+/* A run's changes on a phone: one list of files with their changed lines. */
+
+.phone-changes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.phone-changes > p {
+  margin: 0;
+}
+
+.phone-file {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  /* Clips the corners, and unlike hidden keeps the name in reach. */
+  overflow: clip;
+  scroll-margin-top: 8px;
+}
+
+.phone-file > header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px 0 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.phone-file-name {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  padding: 8px 4px 8px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+.phone-file-name code {
+  overflow-wrap: anywhere;
+}
+
+.phone-file-name .files-stats {
+  font-size: var(--text-xs);
+}
+
+.phone-file-viewed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.phone-hunk > p {
+  margin: 0;
+  padding: 4px 12px;
+  background: var(--surface-2);
+  font-size: var(--text-xs);
+}
+
+.phone-line {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: stretch;
+  line-height: 1.5;
+}
+
+.phone-line[data-kind='added'] {
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+}
+
+.phone-line[data-kind='deleted'] {
+  background: color-mix(in srgb, var(--bad) 12%, transparent);
+}
+
+.phone-line > button {
+  padding: 3px 8px 3px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-align: right;
+  user-select: none;
+}
+
+.phone-line > code {
+  padding: 3px 8px 3px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+}
+
+.phone-comments {
+  display: grid;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.phone-file .comment-composer {
+  padding: 8px 12px 12px;
+}
+
+.phone-more {
+  margin: 8px 12px;
+}
