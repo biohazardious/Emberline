@@ -4,6 +4,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-26
+
 ### Before you update
 
 - Get both images, core and runner. The compose file needs no change.
@@ -57,6 +59,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - Settings say in one line what happens when an agent reaches its limit or fails, and who answers when the assistant's model fails. The choices open with **Change**. A persona shows its agent and how many fallbacks it has.
 - The assistant's card for a deploy shows the command that runs on the server, and deploys only with the command you saw.
 - **Tasks you start by hand are built and tested too**, when the project's settings ask for it, and a failure goes back to the agent. Merging them stays with you. Before, they came to Review unchecked when no other task was Ready.
+- **All tasks you let the assistant start are merged by themselves** when **Merge when checks pass** is on. Before, the last one waited for you in Review. Say "show me before you commit" to look first.
 - An import recognises .NET and Java projects, projects made of several packages, and more databases and test tools. Its summary names all it found, not only how the project is deployed.
 - **Settings → Docker** says when the Docker engine does not enforce the memory and CPU limits of previews, as the bundled one does not.
 - **Each agent has its sign-in to itself.** Claude, Codex, Copilot and Antigravity each keep their sign-in, settings and saved conversations in a folder of their own, and a run can open only the folder of its own agent. Builds, previews, checks and setup commands can open none. Terminals you open yourself still reach all of them. As with the rest of the sandbox, this needs Landlock on the Docker host; [SECURITY.md](SECURITY.md#kept-inside-the-project) says what it does not stop.
@@ -1258,7 +1261,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.18.1...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/biohazardious/emberline/compare/v0.18.1...v0.19.0
 [0.18.1]: https://github.com/biohazardious/emberline/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/biohazardious/emberline/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/biohazardious/emberline/compare/v0.16.0...v0.17.0
