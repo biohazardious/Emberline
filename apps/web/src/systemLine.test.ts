@@ -88,6 +88,8 @@ describe('SystemLine', () => {
     );
     await waitFor(() => expect(container.textContent).toContain('The language was changed to Türkçe.'));
     expect(getButton('Reload', container)).toBeTruthy();
+    const plainHttp = { shown: true, dismiss: () => undefined };
+    expect(systemMessages(healthy, plainHttp, 'tr').map((m) => m.id)).toEqual(['language', 'http']);
   });
 
   it('shows the most urgent message and keeps the others behind a button', async () => {

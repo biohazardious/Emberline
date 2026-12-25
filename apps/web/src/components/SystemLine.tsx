@@ -27,6 +27,22 @@ export const openNotices = (list: Notice[] | undefined): Notice[] =>
 const dockerDown = (docker: SystemStatus['docker']): boolean =>
   Boolean(docker?.enabled && docker.checked && !docker.available);
 
+/** The language was changed on another device while this page was open. */
+function LanguageBanner({ language }: { language: Language }) {
+  return (
+    <div className="banner banner-info" role="status">
+      <span>
+        {t('The language was changed to {language}. Reload this page to see it.', {
+          language: LANGUAGES.find((l) => l.id === language)?.label ?? language,
+        })}
+      </span>
+      <button type="button" className="btn btn-sm" onClick={() => window.location.reload()}>
+        {t('Reload')}
+      </button>
+    </div>
+  );
+}
+
 /**
  * What is wrong with Emberline itself, most urgent first: what stops agents, then what only limits
  * them, then news. One entry each, so the page shows the first and keeps the others behind a button.
@@ -34,6 +50,7 @@ const dockerDown = (docker: SystemStatus['docker']): boolean =>
 export function systemMessages(
   system: SystemStatus | undefined,
   plainHttp: { shown: boolean; dismiss: () => void },
+  newLanguage?: Language,
 ): { id: string; node: ReactNode }[] {
   const list: { id: string; node: ReactNode }[] = [];
   const add = (id: string, on: unknown, node: ReactNode) => {
@@ -93,6 +110,7 @@ export function systemMessages(
       </div>,
     );
   }
+  if (newLanguage) add('language', true, <LanguageBanner language={newLanguage} />);
   add('http', plainHttp.shown, <PlainHttpBanner onDismiss={plainHttp.dismiss} />);
   return list;
 }
@@ -107,22 +125,6 @@ function NoticeBanner({ notice, onDismiss }: { notice: Notice; onDismiss: () => 
       </span>
       <button type="button" className="btn btn-sm btn-ghost" onClick={onDismiss}>
         {t('Dismiss')}
-      </button>
-    </div>
-  );
-}
-
-/** The language was changed on another device while this page was open. */
-function LanguageBanner({ language }: { language: Language }) {
-  return (
-    <div className="banner banner-info" role="status">
-      <span>
-        {t('The language was changed to {language}. Reload this page to see it.', {
-          language: LANGUAGES.find((l) => l.id === language)?.label ?? language,
-        })}
-      </span>
-      <button type="button" className="btn btn-sm" onClick={() => window.location.reload()}>
-        {t('Reload')}
       </button>
     </div>
   );
@@ -151,8 +153,7 @@ export function SystemLine({
     ...(scheduler?.finishing
       ? [{ id: 'finishing', node: <FinishingBanner finishing={scheduler.finishing} /> }]
       : []),
-    ...systemMessages(system, plainHttp),
-    ...(newLanguage ? [{ id: 'language', node: <LanguageBanner language={newLanguage} /> }] : []),
+    ...systemMessages(system, plainHttp, newLanguage),
     ...openNotices(notices.data).map((n) => ({
       id: `notice-${n.id}`,
       node: <NoticeBanner notice={n} onDismiss={() => dismiss(n)} />,
