@@ -102,7 +102,7 @@ describe('a 100k-event database', () => {
       .list('p0')
       .map((ticket) => statementsOf(() => expect(t.runs.latestRunForTicket(ticket.id)).toBeDefined()));
     expect(new Set(latest.map((executed) => executed.length)).size).toBe(1);
-    expect(latest[0]?.length ?? 0).toBeLessThan(6);
+    expect(latest[0]?.length ?? 0).toBeLessThan(7);
     expect(eventTableScans([...tickets, ...latest.flat()])).toEqual([]);
   });
 

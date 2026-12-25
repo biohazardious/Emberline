@@ -1738,7 +1738,6 @@ const tr: Catalog = {
   'Sending…': 'Gönderiliyor…',
   'Send to the agent': 'Ajana gönder',
   'Pick a file to see its changes.': 'Değişikliklerini görmek için bir dosya seçin.',
-  'Back to the files': 'Dosyalara dön',
   'Comment on file': 'Dosyaya yorum yap',
   'This is not a text file, so there are no lines to compare.':
     'Bu bir metin dosyası değil, bu yüzden karşılaştırılacak satır yok.',
@@ -3979,8 +3978,6 @@ const tr: Catalog = {
   'Who answers': 'Kim yanıtlar',
   'A small model is fast and uses little.': 'Küçük bir model hızlıdır ve az harcar.',
   'If that fails': 'O yanıtlayamazsa',
-  'Another model or another agent, asked in this order.':
-    'Başka bir model ya da başka bir ajan; bu sırayla sorulur.',
   'Add another': 'Bir tane daha ekle',
   Nobody: 'Hiç kimse',
   'Tokens a day': 'Günlük token',
