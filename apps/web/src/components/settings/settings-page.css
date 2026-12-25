@@ -154,14 +154,22 @@
 /* Takes no room until something was saved. */
 .settings-saved {
   position: fixed;
-  right: 24px;
+  /* In the middle: the assistant's button starts in the corner. */
+  right: 0;
   bottom: 24px;
+  left: 0;
   z-index: 20;
-  margin: 0;
+  width: fit-content;
+  margin: 0 auto;
   padding: 8px 14px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--bg-elevated);
+}
+
+/* A field that gets the focus is not left under the bar with Save. */
+.settings-stack .input {
+  scroll-margin-block: 80px 160px;
 }
 
 .settings-saved:empty {
@@ -283,9 +291,8 @@
   }
 
   .settings-saved {
-    right: 16px;
     bottom: 80px;
-    left: 16px;
+    max-width: calc(100% - 160px);
     text-align: center;
   }
 }

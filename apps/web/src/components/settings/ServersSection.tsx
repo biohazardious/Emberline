@@ -2,6 +2,7 @@ import type { DeployServer, DeployServerCheck } from '@emberline/protocol';
 import { type FormEvent, useState } from 'react';
 import { api } from '../../api';
 import { useApi } from '../../hooks/useApi';
+import { isKept, keep, useKeptForm } from '../../keptDrafts';
 import { t, tServer } from '../../i18n';
 import { ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
 import { SshKeyLine } from '../SshKeyLine';
@@ -10,6 +11,9 @@ import { useAct } from './notifications/useAct';
 import './settings-panels.css';
 
 const URL = '/api/deploy/servers';
+
+/** Where what is typed for a server, or for a new one, is kept. */
+const serverForm = (id = 'new') => `settings/servers/${id}`;
 
 type Fields = Pick<DeployServer, 'name' | 'host' | 'port' | 'user'>;
 
@@ -24,10 +28,13 @@ function ServerForm({
   onSave: (fields: Fields) => void;
   onCancel?: () => void;
 }) {
-  const [name, setName] = useState(server?.name ?? '');
-  const [host, setHost] = useState(server?.host ?? '');
-  const [port, setPort] = useState(String(server?.port ?? 22));
-  const [user, setUser] = useState(server?.user ?? '');
+  const form = useKeptForm(serverForm(server?.id), {
+    name: server?.name ?? '',
+    host: server?.host ?? '',
+    port: String(server?.port ?? 22),
+    user: server?.user ?? '',
+  });
+  const { name, host, port, user } = form.values;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     onSave({ name, host, port: Number(port), user });
@@ -43,7 +50,7 @@ function ServerForm({
             maxLength={80}
             placeholder={t('Home server')}
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => form.set({ name: e.target.value })}
           />
         </label>
         <label className="field">
@@ -54,7 +61,7 @@ function ServerForm({
             maxLength={64}
             placeholder="deploy"
             value={user}
-            onChange={(e) => setUser(e.target.value)}
+            onChange={(e) => form.set({ user: e.target.value })}
           />
         </label>
       </div>
@@ -68,7 +75,7 @@ function ServerForm({
             maxLength={253}
             placeholder="192.168.1.20"
             value={host}
-            onChange={(e) => setHost(e.target.value)}
+            onChange={(e) => form.set({ host: e.target.value })}
           />
         </label>
         <label className="field">
@@ -80,7 +87,7 @@ function ServerForm({
             min={1}
             max={65_535}
             value={port}
-            onChange={(e) => setPort(e.target.value)}
+            onChange={(e) => form.set({ port: e.target.value })}
           />
         </label>
       </div>
@@ -158,7 +165,11 @@ function CheckResult({
 
 function ServerRow({ server, onChanged }: { server: DeployServer; onChanged: () => Promise<void> }) {
   const { act, busy, message } = useAct();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(() => isKept(serverForm(server.id)));
+  const close = () => {
+    keep(serverForm(server.id), null);
+    setEditing(false);
+  };
   const [check, setCheck] = useState<DeployServerCheck>();
   const [showKey, setShowKey] = useState(server.hostKey === null);
   const url = `${URL}/${server.id}`;
@@ -208,6 +219,7 @@ function ServerRow({ server, onChanged }: { server: DeployServer; onChanged: () 
     if (!window.confirm(ask)) return;
     void act(async () => {
       await api(url, 'DELETE');
+      keep(serverForm(server.id), null);
       await onChanged();
       return null;
     });
@@ -242,7 +254,7 @@ function ServerRow({ server, onChanged }: { server: DeployServer; onChanged: () 
             type="button"
             className="btn btn-sm btn-ghost"
             aria-expanded={editing}
-            onClick={() => setEditing(!editing)}
+            onClick={() => (editing ? close() : setEditing(true))}
           >
             {t('Edit')}
           </button>
@@ -281,13 +293,13 @@ function ServerRow({ server, onChanged }: { server: DeployServer; onChanged: () 
         <ServerForm
           server={server}
           busy={busy}
-          onCancel={() => setEditing(false)}
+          onCancel={close}
           onSave={(fields) =>
             void act(async () => {
               await api(url, 'PATCH', fields);
               setCheck(undefined);
               await onChanged();
-              setEditing(false);
+              close();
               return t('Saved.');
             })
           }
@@ -310,7 +322,11 @@ function ServerRow({ server, onChanged }: { server: DeployServer; onChanged: () 
 export function ServersSection() {
   const { data: servers, error, refresh } = useApi<DeployServer[]>(URL, 60_000);
   const { act, busy, message } = useAct();
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(() => isKept(serverForm()));
+  const closeNew = () => {
+    keep(serverForm(), null);
+    setAdding(false);
+  };
   if (!servers)
     return error ? (
       <ViewErrorBanner label={t('Could not load the servers')} error={error} onRetry={refresh} />
@@ -335,7 +351,7 @@ export function ServersSection() {
               type="button"
               className="btn btn-sm"
               aria-expanded={adding}
-              onClick={() => setAdding(!adding)}
+              onClick={() => (adding ? closeNew() : setAdding(true))}
             >
               {adding ? t('Cancel') : t('Add server')}
             </button>
@@ -349,7 +365,7 @@ export function ServersSection() {
             void act(async () => {
               await api<DeployServer>(URL, 'POST', fields);
               await refresh();
-              setAdding(false);
+              closeNew();
               return null;
             })
           }

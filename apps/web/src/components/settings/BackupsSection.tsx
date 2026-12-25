@@ -7,15 +7,16 @@ import type {
 } from '@emberline/protocol';
 import { MAX_KEPT_BACKUPS } from '@emberline/protocol';
 import { useId, useState } from 'react';
-import { api } from '../../api';
+import { api, errorMessage } from '../../api';
 import { formatBytes } from '../../buildOutputs';
+import { saySaved } from '../../savedNotice';
 import { useApi } from '../../hooks/useApi';
 import { dateLocale, t } from '../../i18n';
 import { ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
 import { MoreMenu } from '../ui/MoreMenu';
 import { SettingRow } from '../ui/SettingRow';
 import { RestoreDialog } from './backups/RestoreDialog';
-import { NumberRow, SettingsGroup, useCommitted } from './fields';
+import { NumberRow, SettingsGroup, TypedForm, useTypedFields } from './fields';
 import { Select } from '../ui/Select';
 import { useAct } from './notifications/useAct';
 
@@ -37,82 +38,96 @@ const when = (iso: string, timeZone?: string) =>
 
 const backupPath = (backup: Backup) => `/api/backups/${encodeURIComponent(backup.name)}`;
 
-function TimeField({ value, onSave }: { value: string; onSave: (time: string) => Promise<boolean> }) {
-  const field = useCommitted(value, async (time) => (time ? onSave(time) : false));
-  return <input type="time" className="input" aria-label={t('Time of the backup')} {...field} />;
-}
-
 function ScheduleGroup({
   data,
   save,
+  error,
 }: {
   data: BackupsResponse;
+  error: string | null;
   save: (patch: UpdateBackupScheduleBody) => Promise<boolean>;
 }) {
   const id = useId();
   const { schedule, nextAt, timeZone, lastError } = data;
+  const fields = useTypedFields(
+    'settings/backups/schedule',
+    { time: schedule.time, keep: String(schedule.keep) },
+    ({ time, keep }) => save({ ...(time && { time }), ...(keep && { keep: Number(keep) }) }),
+  );
   return (
-    <SettingsGroup title={t('Schedule')}>
-      <SettingRow
-        className="backup-schedule-row"
-        label={t('Back up automatically')}
-        htmlFor={id}
-        summary={
-          nextAt
-            ? t('Next: {time} ({timeZone}).', { time: when(nextAt, timeZone), timeZone })
-            : t('Emberline makes no backups by itself.')
-        }
-        control={
-          <div className="backup-schedule">
-            <Select
-              id={id}
-              className="input"
-              value={schedule.every}
-              onChange={(chosen) => void save({ every: chosen as typeof schedule.every })}
-            >
-              <option value="off">{t('Off')}</option>
-              <option value="day">{t('Every day')}</option>
-              <option value="week">{t('Every week')}</option>
-            </Select>
-            {schedule.every === 'week' && (
+    <TypedForm fields={fields} error={error}>
+      <SettingsGroup title={t('Schedule')}>
+        <SettingRow
+          className="backup-schedule-row"
+          label={t('Back up automatically')}
+          htmlFor={id}
+          summary={
+            nextAt
+              ? t('Next: {time} ({timeZone}).', { time: when(nextAt, timeZone), timeZone })
+              : t('Emberline makes no backups by itself.')
+          }
+          control={
+            <div className="backup-schedule">
               <Select
+                id={id}
                 className="input"
-                aria-label={t('Day of the backup')}
-                value={schedule.weekday}
-                onChange={(chosen) => void save({ weekday: Number(chosen) })}
+                value={schedule.every}
+                onChange={(chosen) => void save({ every: chosen as typeof schedule.every })}
               >
-                {weekdays().map((name, day) => (
-                  <option key={name} value={day}>
-                    {name}
-                  </option>
-                ))}
+                <option value="off">{t('Off')}</option>
+                <option value="day">{t('Every day')}</option>
+                <option value="week">{t('Every week')}</option>
               </Select>
-            )}
-            {schedule.every !== 'off' && (
-              <TimeField value={schedule.time} onSave={(time) => save({ time })} />
-            )}
-          </div>
-        }
-      />
-      {schedule.every !== 'off' && (
-        <NumberRow
-          label={t('Scheduled backups to keep')}
-          summary={t('Older ones are deleted. Backups you make yourself do not count.')}
-          value={schedule.keep}
-          min={1}
-          max={MAX_KEPT_BACKUPS}
-          onSave={(keep) => save({ keep })}
+              {schedule.every === 'week' && (
+                <Select
+                  className="input"
+                  aria-label={t('Day of the backup')}
+                  value={schedule.weekday}
+                  onChange={(chosen) => void save({ weekday: Number(chosen) })}
+                >
+                  {weekdays().map((name, day) => (
+                    <option key={name} value={day}>
+                      {name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+              {schedule.every !== 'off' && (
+                <input
+                  type="time"
+                  className="input"
+                  required
+                  aria-label={t('Time of the backup')}
+                  {...fields.field('time')}
+                />
+              )}
+            </div>
+          }
         />
-      )}
-      {lastError && (
-        <p className="banner banner-error" role="alert">
-          {t('The scheduled backup of {time} failed: {error}', {
-            time: when(lastError.at),
-            error: lastError.message,
-          })}
-        </p>
-      )}
-    </SettingsGroup>
+        {schedule.every !== 'off' && (
+          <NumberRow
+            label={t('Scheduled backups to keep')}
+            summary={t('Older ones are deleted. Backups you make yourself do not count.')}
+            field={fields.field('keep')}
+            min={1}
+            max={MAX_KEPT_BACKUPS}
+          />
+        )}
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        {lastError && (
+          <p className="banner banner-error" role="alert">
+            {t('The scheduled backup of {time} failed: {error}', {
+              time: when(lastError.at),
+              error: lastError.message,
+            })}
+          </p>
+        )}
+      </SettingsGroup>
+    </TypedForm>
   );
 }
 
@@ -120,6 +135,7 @@ function ScheduleGroup({
 export function BackupsSection() {
   const query = useApi<BackupsResponse>('/api/backups', 30_000);
   const { act, busy, message } = useAct();
+  const [error, setError] = useState<string | null>(null);
   const [restoring, setRestoring] = useState<Backup | null>(null);
   const data = query.data;
 
@@ -132,13 +148,15 @@ export function BackupsSection() {
   }
 
   const save = async (patch: UpdateBackupScheduleBody) => {
-    let saved = false;
-    await act(async () => {
+    setError(null);
+    try {
       query.setData(await api<BackupsResponse>('/api/backups/schedule', 'PATCH', patch));
-      saved = true;
-      return null;
-    });
-    return saved;
+      saySaved();
+      return true;
+    } catch (e) {
+      setError(errorMessage(e));
+      return false;
+    }
   };
 
   const backUp = () =>
@@ -165,7 +183,7 @@ export function BackupsSection() {
 
   return (
     <>
-      <ScheduleGroup data={data} save={save} />
+      <ScheduleGroup data={data} save={save} error={error} />
       <SettingsGroup
         title={t('Backups')}
         help={t(

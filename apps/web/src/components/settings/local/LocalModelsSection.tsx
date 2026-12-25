@@ -13,7 +13,8 @@ import { contextText, contextTooSmall, modelSummary } from '../../../localModels
 import { timeAgo } from '../../../time';
 import { SectionState } from '../../SectionState';
 import { MoreMenu } from '../../ui/MoreMenu';
-import { EndpointForm } from './EndpointForm';
+import { isKept } from '../../../keptDrafts';
+import { endpointForm, EndpointForm } from './EndpointForm';
 import './local-models.css';
 import { t, tServer, tx } from '../../../i18n';
 
@@ -21,7 +22,7 @@ import { t, tServer, tx } from '../../../i18n';
 export function LocalModelsSection() {
   const list = useModelEndpoints();
   const settings = useApi<FactorySettings>('/api/factory/settings', 15_000);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(() => isKept(endpointForm()));
   const [testing, setTesting] = useState<string | null>(null);
   const [error, setError] = useState<string>();
 
@@ -145,7 +146,7 @@ function Server({
   onChanged: () => Promise<unknown>;
   onError: (message: string | undefined) => void;
 }) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(() => isKept(endpointForm(server.id)));
   const check = server.lastCheck;
   const state =
     testing === server.id

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FactorySettings } from '@emberline/protocol';
-import { createElement } from 'react';
+import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
@@ -15,6 +15,7 @@ import {
   click,
   deferred,
   getButton,
+  queryButton,
   renderDom,
   typeInto,
   waitFor,
@@ -252,7 +253,9 @@ describe('the settings page', () => {
     await click(toggle(container, 'Merge when checks pass'));
     await waitFor(() => expect(patches).toEqual([{ mergeWhenChecksPass: true }]));
     expect(container.querySelector('.settings-saved')?.textContent).toBe('Saved.');
-    expect(toggle(container, 'Merge when checks pass').getAttribute('aria-checked')).toBe('true');
+    await waitFor(() =>
+      expect(toggle(container, 'Merge when checks pass').getAttribute('aria-checked')).toBe('true'),
+    );
   });
 
   it('moves a switch when it is pressed, and back when it could not be saved', async () => {
@@ -270,20 +273,57 @@ describe('the settings page', () => {
     await waitFor(() => expect(state()).toBe('false'));
   });
 
-  it('saves a number when the field is left, as the nearest one allowed, and puts back what is none', async () => {
+  const limit = (root: Element) => root.querySelector<HTMLInputElement>('input[type="number"]')!;
+  const submit = (root: Element) =>
+    act(
+      async () =>
+        void limit(root).form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
+    );
+
+  it('keeps a typed number until Save is pressed, and says that it is not saved', async () => {
     const { container, patches } = await editing('checks');
-    const field = [...container.querySelectorAll<HTMLInputElement>('input[type="number"]')][0]!;
-    expect(field.value).toBe('2');
-    const leave = async (text: string) => {
-      await typeInto(field, text);
-      field.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
-    };
-    await leave('9');
+    expect(limit(container).value).toBe('2');
+    expect(queryButton('Save', container)).toBeNull();
+    await typeInto(limit(container), '4');
+    limit(container).dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    expect(getButton('Save', container).type).toBe('submit');
+    expect(container.querySelector('.settings-nav-unsaved')?.textContent).toBe('Not saved');
+    expect(patches).toEqual([]);
+    await submit(container);
     await waitFor(() => expect(patches).toEqual([{ maxParallelTicketsPerProject: 4 }]));
-    await waitFor(() => expect(field.value).toBe('4'));
-    await leave('');
-    await waitFor(() => expect(field.value).toBe('4'));
-    expect(patches).toHaveLength(1);
+    await waitFor(() => expect(queryButton('Save', container)).toBeNull());
+    expect(limit(container).value).toBe('4');
+    expect(container.querySelector('.settings-saved')?.textContent).toBe('Saved.');
+    expect(container.querySelector('.settings-nav-unsaved')).toBeNull();
+  });
+
+  it('has the typed number still after another page, until it is discarded', async () => {
+    const first = await editing('checks');
+    await typeInto(limit(first.container), '3');
+    await cleanup();
+    const { container, patches } = await editing('checks');
+    expect(limit(container).value).toBe('3');
+    await click(getButton('Discard', container));
+    expect(limit(container).value).toBe('2');
+    expect(queryButton('Discard', container)).toBeNull();
+    expect(patches).toEqual([]);
+  });
+
+  it('keeps what was typed when saving fails, and says why beside Save', async () => {
+    vi.mocked(api).mockImplementation(
+      defaultRoutes(makeSettings(), () => {
+        throw new Error('core is not reachable');
+      }),
+    );
+    const { container } = await open('/settings?tab=checks');
+    await waitFor(() => expect(limit(container)).not.toBeNull());
+    await typeInto(limit(container), '3');
+    await submit(container);
+    await waitFor(() =>
+      expect(container.querySelector('.ui-save-bar')?.textContent).toContain('core is not reachable'),
+    );
+    expect(limit(container).value).toBe('3');
+    await click(getButton('Discard', container));
   });
 
   it('says why a change was refused and keeps the old value', async () => {

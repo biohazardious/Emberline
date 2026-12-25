@@ -182,6 +182,7 @@ function makeForm(settings: FactorySettings): SettingsForm {
   return {
     settings,
     save: () => Promise.resolve(true),
+    error: null,
     setSettings: () => undefined,
     setNotice: () => undefined,
     setError: () => undefined,

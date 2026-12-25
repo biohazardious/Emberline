@@ -1,6 +1,9 @@
-import { type ReactNode, useEffect, useId, useState } from 'react';
+import { type FormEvent, type ReactNode, useId, useState } from 'react';
 import { t } from '../../i18n';
+import { type KeptForm, useKeptForm } from '../../keptDrafts';
+import { sayNotice } from '../../savedNotice';
 import { Disclosure } from '../ui/Disclosure';
+import { SaveBar } from '../ui/SaveBar';
 import { SettingRow } from '../ui/SettingRow';
 import { Switch } from '../ui/Switch';
 
@@ -63,54 +66,104 @@ export function SwitchRow({
   );
 }
 
-/** Text that is saved when the person leaves the field or presses Enter, and put back when it is refused. */
-export function useCommitted(value: string, commit: (next: string) => Promise<boolean> | void) {
-  const [text, setText] = useState(value);
-  useEffect(() => setText(value), [value]);
-  const done = async () => {
-    if (text === value) return;
-    if ((await commit(text)) === false) setText(value);
+export interface TypedFields<T extends Record<string, string>> {
+  form: KeptForm<T>;
+  saving: boolean;
+  /** The last try did not work. */
+  failed: boolean;
+  submit: (event: FormEvent) => void;
+  discard: () => void;
+  /** The value and handler of one input. */
+  field: (name: keyof T) => { value: string; onChange: (e: { target: { value: string } }) => void };
+}
+
+/**
+ * What is typed waits for Save, and stays where it is while another page is open. `save` gets only what
+ * was changed and says whether it worked. The key starts with `settings/<section>/`, which marks the section.
+ */
+export function useTypedFields<T extends Record<string, string>>(
+  key: string,
+  saved: T,
+  save: (changed: Partial<T>) => Promise<boolean>,
+): TypedFields<T> {
+  const form = useKeptForm(key, saved);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const { changed, dirty, values } = form;
+  const submit = async () => {
+    if (!dirty || saving) return;
+    setSaving(true);
+    setFailed(false);
+    const worked = await save(changed);
+    if (worked) form.forget(changed);
+    setFailed(!worked);
+    setSaving(false);
   };
   return {
-    value: text,
-    onChange: (e: { target: { value: string } }) => setText(e.target.value),
-    onBlur: () => void done(),
-    onKeyDown: (e: { key: string; preventDefault: () => void }) => {
-      if (e.key !== 'Enter') return;
-      e.preventDefault();
-      void done();
+    form,
+    saving,
+    failed,
+    submit: (event) => {
+      event.preventDefault();
+      void submit();
     },
+    discard: () => {
+      setFailed(false);
+      form.forget();
+    },
+    field: (name) => ({
+      value: values[name] ?? '',
+      onChange: (e) => {
+        sayNotice(null);
+        form.set({ [name]: e.target.value } as Partial<T>);
+      },
+    }),
   };
 }
 
-/** A number between `min` and `max`; anything else becomes the nearest one that is allowed. */
+/** The form around typed settings, with Save and Discard while something is not saved. */
+export function TypedForm<T extends Record<string, string>>({
+  fields,
+  error,
+  children,
+}: {
+  fields: TypedFields<T>;
+  /** Why saving did not work. */
+  error?: string | null;
+  children: ReactNode;
+}) {
+  return (
+    <form className="settings-stack" onSubmit={fields.submit}>
+      {children}
+      <SaveBar
+        dirty={fields.form.dirty}
+        saving={fields.saving}
+        message={fields.failed && error ? error : undefined}
+        onDiscard={fields.discard}
+      />
+    </form>
+  );
+}
+
+/** A number between `min` and `max`. The browser says what is wrong with another one. */
 export function NumberRow({
   label,
   summary,
   details,
-  value,
   min,
   max,
   whole = true,
-  onSave,
+  field,
 }: {
   label: string;
   summary: string;
   details?: ReactNode;
-  value: number;
   min: number;
   max: number;
   whole?: boolean;
-  onSave: (next: number) => Promise<boolean>;
+  field: ReturnType<TypedFields<Record<string, string>>['field']>;
 }) {
   const id = useId();
-  const field = useCommitted(String(value), async (text) => {
-    const typed = whole ? Math.round(Number(text)) : Number(text);
-    if (text.trim() === '' || !Number.isFinite(typed)) return false;
-    const next = Math.min(max, Math.max(min, typed));
-    if (next === value) return false;
-    return onSave(next);
-  });
   return (
     <SettingRow
       label={label}
@@ -122,6 +175,7 @@ export function NumberRow({
           id={id}
           type="number"
           className="input settings-number-input"
+          required
           min={min}
           max={max}
           step={whole ? 1 : 'any'}

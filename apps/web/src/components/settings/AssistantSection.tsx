@@ -10,13 +10,14 @@ import {
 } from '@emberline/protocol';
 import { useState } from 'react';
 import { api, errorMessage } from '../../api';
+import { saySaved } from '../../savedNotice';
 import { useApi } from '../../hooks/useApi';
 import { formatTokensCompact } from '../quota/QuotaUsageDetails';
 import { agentName } from '../composer/StartNotice';
 import { ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
 import { Select } from '../ui/Select';
 import { SettingRow } from '../ui/SettingRow';
-import { NumberRow, SettingsGroup, SwitchRow } from './fields';
+import { NumberRow, SettingsGroup, SwitchRow, TypedForm, useTypedFields } from './fields';
 import { t } from '../../i18n';
 
 /** The model an agent answers with until another is chosen. Automatic is Claude's small, fast one. */
@@ -131,6 +132,7 @@ export function AssistantSection() {
     setError(null);
     try {
       query.setData(await api<AssistantView>('/api/assistant', 'PATCH', patch));
+      saySaved();
       return true;
     } catch (e) {
       setError(errorMessage(e));
@@ -149,12 +151,32 @@ export function AssistantSection() {
       <ViewLoadingState label={t('Loading the settings…')} />
     );
 
+  return <AssistantSettings view={view} save={save} error={error} />;
+}
+
+function AssistantSettings({
+  view,
+  save,
+  error,
+}: {
+  view: AssistantView;
+  save: (patch: UpdateAssistantSettingsBody) => Promise<boolean>;
+  error: string | null;
+}) {
+  const fields = useTypedFields(
+    'settings/assistant/limit',
+    { dailyTokenLimit: String(view.dailyTokenLimit ?? 0) },
+    ({ dailyTokenLimit }) => {
+      const next = Number(dailyTokenLimit);
+      return save({ dailyTokenLimit: next === 0 ? null : Math.max(10_000, next) });
+    },
+  );
   const { today } = view;
   const asked = [view.route, ...view.fallbacks].filter((r) => r !== null);
   const more =
     view.fallbacks.length === 0 || view.ready.some((agent) => newRoute(agent, asked, view.localModels));
   return (
-    <>
+    <TypedForm fields={fields} error={error}>
       <SettingsGroup title={t('Assistant')}>
         <SwitchRow
           label={t('Show the assistant')}
@@ -222,10 +244,9 @@ export function AssistantSection() {
                     })
                   : t('0 for no limit. Used today: {tokens}.', { tokens: formatTokensCompact(today.tokens) })
               }
-              value={view.dailyTokenLimit ?? 0}
+              field={fields.field('dailyTokenLimit')}
               min={0}
               max={100_000_000}
-              onSave={(next) => save({ dailyTokenLimit: next === 0 ? null : Math.max(10_000, next) })}
             />
             <SwitchRow
               label={t('Start without asking')}
@@ -243,6 +264,6 @@ export function AssistantSection() {
           {error}
         </p>
       )}
-    </>
+    </TypedForm>
   );
 }

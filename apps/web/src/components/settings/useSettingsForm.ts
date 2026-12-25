@@ -6,11 +6,11 @@ import {
 } from '@emberline/protocol';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, errorMessage } from '../../api';
+import { saySaved, sayNotice } from '../../savedNotice';
 import { useFactorySettings } from '../../hooks/useFactorySettings';
-import { keep, readKept } from '../../keptDrafts';
+import { keep, readKept, useUnsaved } from '../../keptDrafts';
 import type { SettingsTab } from './sections';
 import { isMcpDraftDirty, type McpDraft, samePersonaRoutes } from './settingsDraft';
-import { t } from '../../i18n';
 
 /** What is edited as a whole and saved with a button; null while nothing is changed. */
 export interface SettingsDrafts {
@@ -23,6 +23,8 @@ export interface SettingsForm {
   /** Saves these fields and nothing else; resolves to whether it worked. A failure is shown on the page. */
   save: (patch: UpdateFactorySettingsBody) => Promise<boolean>;
   setSettings: (next: FactorySettings) => void;
+  /** Why the last save did not work. */
+  error: string | null;
   setNotice: (next: string | null) => void;
   setError: (next: string | null) => void;
   drafts: SettingsDrafts;
@@ -40,7 +42,6 @@ export function useSettingsForm() {
   const query = useFactorySettings(10_000);
   const { data: settings, setData, refresh } = query;
   if (settings) setPersonas(settings.personas);
-  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<SettingsDrafts>(() => readKept(DRAFTS) ?? NO_DRAFTS);
 
@@ -49,7 +50,7 @@ export function useSettingsForm() {
   const save = useCallback(
     async (patch: UpdateFactorySettingsBody): Promise<boolean> => {
       setError(null);
-      setNotice(null);
+      sayNotice(null);
       const mine = ++lastSave.current;
       // A switch moves when it is pressed, not when the server has answered; a failure moves it back.
       const flipped = Object.entries(patch).filter(([, value]) => typeof value === 'boolean');
@@ -60,7 +61,7 @@ export function useSettingsForm() {
         const saved = await api<FactorySettings>('/api/factory/settings', 'PATCH', patch);
         // Pressed again meanwhile: the answer to the later one decides.
         if (mine === lastSave.current) setData(saved);
-        setNotice(t('Saved.'));
+        saySaved();
         return true;
       } catch (e) {
         put(flipped.map(([key, value]) => [key, !value]));
@@ -72,7 +73,7 @@ export function useSettingsForm() {
     [setData, refresh],
   );
   const setDraft = useCallback((patch: Partial<SettingsDrafts>) => {
-    setNotice(null);
+    sayNotice(null);
     setDrafts((prev) => ({ ...prev, ...patch }));
     // Also when the answer to a save comes after another page was opened.
     const left = { ...(readKept<SettingsDrafts>(DRAFTS) ?? NO_DRAFTS), ...patch };
@@ -89,12 +90,12 @@ export function useSettingsForm() {
     const left = { routes: routesUnsaved ? routes : null, tools: toolsUnsaved ? tools : null };
     keep(DRAFTS, left.routes || left.tools ? left : null);
   }, [loaded, routes, tools, routesUnsaved, toolsUnsaved]);
-  const unsaved: SettingsTab[] = [];
+  const unsaved = useUnsaved('settings/') as SettingsTab[];
   if (routesUnsaved) unsaved.push('routing');
   if (toolsUnsaved) unsaved.push('mcp_plugins');
 
   const form: SettingsForm | null = settings
-    ? { settings, save, setSettings: setData, setNotice, setError, drafts, setDraft }
+    ? { settings, save, setSettings: setData, error, setNotice: sayNotice, setError, drafts, setDraft }
     : null;
-  return { query, form, notice, error, unsaved, setNotice, setError };
+  return { query, form, error, unsaved, setError };
 }

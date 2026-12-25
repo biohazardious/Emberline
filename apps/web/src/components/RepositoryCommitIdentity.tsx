@@ -1,5 +1,6 @@
 import type { RepositoryStatus, UpdateRepositoryBody } from '@emberline/protocol';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useState } from 'react';
+import { useKeptForm } from '../keptDrafts';
 import { identityText } from '../repository';
 import { SettingRow } from './ui/SettingRow';
 import { t, tx } from '../i18n';
@@ -8,25 +9,28 @@ type Save = (key: string, patch: UpdateRepositoryBody) => void;
 
 /** Project settings → Repository: the project's own commit identity, or the factory's. */
 export function CommitIdentityFields({
+  projectId,
   s,
   busy,
   onSave,
 }: {
+  projectId: string;
   s: RepositoryStatus;
   busy: boolean;
   onSave: Save;
 }) {
   const shown = s.commitIdentity ?? s.factoryCommitIdentity;
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(shown.name);
-  const [email, setEmail] = useState(shown.email);
-  useEffect(() => {
-    setName(shown.name);
-    setEmail(shown.email);
-  }, [shown.name, shown.email]);
+  const form = useKeptForm(`project/${projectId}/repository/identity`, {
+    name: shown.name,
+    email: shown.email,
+  });
+  const { name, email } = form.values;
+  const [editing, setEditing] = useState(form.dirty);
   const save = (e: FormEvent) => {
     e.preventDefault();
-    onSave('identity', { commitIdentity: { name: name.trim(), email: email.trim() } });
+    const identity = { name: name.trim(), email: email.trim() };
+    form.set(identity);
+    onSave('identity', { commitIdentity: identity });
   };
   return (
     <>
@@ -44,7 +48,10 @@ export function CommitIdentityFields({
             className="btn btn-sm btn-ghost"
             aria-expanded={editing}
             aria-label={t('Edit commit identity')}
-            onClick={() => setEditing((v) => !v)}
+            onClick={() => {
+              form.forget();
+              setEditing((v) => !v);
+            }}
           >
             {editing ? t('Close') : t('Edit')}
           </button>
@@ -70,7 +77,7 @@ export function CommitIdentityFields({
                 maxLength={100}
                 autoComplete="off"
                 disabled={busy}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => form.set({ name: e.target.value })}
               />
             </label>
             <label className="field">
@@ -82,7 +89,7 @@ export function CommitIdentityFields({
                 maxLength={254}
                 autoComplete="off"
                 disabled={busy}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => form.set({ email: e.target.value })}
               />
             </label>
             <div className="repo-actions">
@@ -94,7 +101,10 @@ export function CommitIdentityFields({
                   type="button"
                   className="btn btn-sm btn-ghost"
                   disabled={busy}
-                  onClick={() => onSave('identity', { commitIdentity: null })}
+                  onClick={() => {
+                    form.forget();
+                    onSave('identity', { commitIdentity: null });
+                  }}
                 >
                   {t("Use the factory's")}
                 </button>

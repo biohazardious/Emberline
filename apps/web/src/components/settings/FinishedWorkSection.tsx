@@ -1,17 +1,17 @@
-import { SettingsGroup, SwitchRow, useCommitted } from './fields';
+import { SettingsGroup, SwitchRow, TypedForm, useTypedFields } from './fields';
 import type { SettingsForm } from './useSettingsForm';
 import { t } from '../../i18n';
 
-export function FinishedWorkSection({ form: { settings, save } }: { form: SettingsForm }) {
+export function FinishedWorkSection({ form: { settings, save, error } }: { form: SettingsForm }) {
   const { commitIdentity } = settings;
-  const name = useCommitted(commitIdentity.name, (text) =>
-    save({ commitIdentity: { ...commitIdentity, name: text.trim() } }),
-  );
-  const email = useCommitted(commitIdentity.email, (text) =>
-    save({ commitIdentity: { ...commitIdentity, email: text.trim() } }),
+  const fields = useTypedFields(
+    'settings/autopilot/identity',
+    { name: commitIdentity.name, email: commitIdentity.email },
+    ({ name = commitIdentity.name, email = commitIdentity.email }) =>
+      save({ commitIdentity: { name: name.trim(), email: email.trim() } }),
   );
   return (
-    <>
+    <TypedForm fields={fields} error={error}>
       <SettingsGroup title={t('When an agent finishes')}>
         <SwitchRow
           label={t('Merge when checks pass')}
@@ -41,14 +41,21 @@ export function FinishedWorkSection({ form: { settings, save } }: { form: Settin
         <div className="settings-commit-grid">
           <label className="field">
             {t('Name')}
-            <input className="input" maxLength={100} autoComplete="off" {...name} />
+            <input className="input" maxLength={100} autoComplete="off" required {...fields.field('name')} />
           </label>
           <label className="field">
             {t('Email')}
-            <input className="input" type="email" maxLength={254} autoComplete="off" {...email} />
+            <input
+              className="input"
+              type="email"
+              maxLength={254}
+              autoComplete="off"
+              required
+              {...fields.field('email')}
+            />
           </label>
         </div>
       </SettingsGroup>
-    </>
+    </TypedForm>
   );
 }

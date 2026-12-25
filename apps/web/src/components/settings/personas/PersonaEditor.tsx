@@ -9,6 +9,7 @@ import {
 import { type FormEvent, useState } from 'react';
 import { api, errorMessage } from '../../../api';
 import { t } from '../../../i18n';
+import { useKeptForm } from '../../../keptDrafts';
 import { personaMeta } from '../../PersonaBadge';
 import { Select } from '../../ui/Select';
 import { Modal } from '../../ui/Modal';
@@ -52,6 +53,9 @@ const copyOf = (persona: Persona): Fields => ({
   shortLabel: '',
 });
 
+/** Where what is typed for a persona is kept. */
+export const personaForm = (id: string) => `settings/routing/${id}`;
+
 /** Adds a persona or changes one. Saved with its own button; the agents on the page stay a draft. */
 export function PersonaEditor({
   persona,
@@ -66,23 +70,22 @@ export function PersonaEditor({
   onSaved: (settings: FactorySettings) => void;
   onClose: () => void;
 }) {
-  const [source, setSource] = useState(copy?.id ?? '');
-  const [fields, setFields] = useState<Fields>(() =>
-    persona ? fieldsOf(persona) : copy ? copyOf(copy) : BLANK,
-  );
+  // Escape and the X keep what was typed; Cancel drops it.
+  const form = useKeptForm(personaForm(persona?.id ?? (copy ? `copy-${copy.id}` : 'new')), {
+    ...(persona ? fieldsOf(persona) : copy ? copyOf(copy) : BLANK),
+    source: copy?.id ?? '',
+  });
+  const { source, ...fields } = form.values;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const set = (patch: Partial<Fields>) => setFields((prev) => ({ ...prev, ...patch }));
+  const { set } = form;
   const sources = activePersonas().filter((p) => p.basedOn !== 'product_owner');
 
   const startFrom = (id: string) => {
-    setSource(id);
     const from = sources.find((p) => p.id === id);
     // A name already typed is the person's; the rest comes from the persona picked.
-    setFields((prev) => {
-      const next = from ? copyOf(from) : BLANK;
-      return { ...next, label: prev.label || next.label, shortLabel: prev.shortLabel };
-    });
+    const next = from ? copyOf(from) : BLANK;
+    set({ ...next, source: id, label: fields.label || next.label, shortLabel: fields.shortLabel });
   };
 
   const submit = async (event: FormEvent) => {
@@ -107,6 +110,7 @@ export function PersonaEditor({
         };
         onSaved(await api<FactorySettings>('/api/personas', 'POST', body));
       }
+      form.forget();
       onClose();
     } catch (e) {
       setError(errorMessage(e));
@@ -236,7 +240,14 @@ export function PersonaEditor({
           <button type="submit" className="btn btn-primary" disabled={busy}>
             {busy ? t('Saving…') : persona ? t('Save') : t('Add persona')}
           </button>
-          <button type="button" className="btn btn-ghost" onClick={onClose}>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              form.forget();
+              onClose();
+            }}
+          >
             {t('Cancel')}
           </button>
         </div>

@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'wouter';
 import { overlayState } from '../hooks/navigation';
+import { useUnsaved } from '../keptDrafts';
 import { useApi } from '../hooks/useApi';
 import {
   PROJECT_SETTINGS_SECTIONS,
@@ -52,6 +53,7 @@ function useHints(projectId: string): Partial<Record<ProjectSettingsTab, string>
 /** The sections of a project's settings. On a phone they are the page, and a section opens over them. */
 export function ProjectSettingsNav({ projectId, active }: { projectId: string; active: ProjectSettingsTab }) {
   const hints = useHints(projectId);
+  const unsaved = useUnsaved(`project/${projectId}/`);
   return (
     <nav className="settings-nav" aria-label={t('Project settings')}>
       <ul>
@@ -66,6 +68,7 @@ export function ProjectSettingsNav({ projectId, active }: { projectId: string; a
                 {label}
                 {hint && <span className="muted settings-nav-hint">{hints[id] ?? hint}</span>}
               </span>
+              {unsaved.includes(id) && <span className="settings-nav-unsaved">{t('Not saved')}</span>}
               <ChevronRight className="icon settings-nav-go" aria-hidden />
             </Link>
           </li>

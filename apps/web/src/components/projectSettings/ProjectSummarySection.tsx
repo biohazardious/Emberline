@@ -11,6 +11,7 @@ import { api, errorMessage } from '../../api';
 import { formatAgentDisplayName } from '../../agentLabel';
 import { useApi } from '../../hooks/useApi';
 import { t } from '../../i18n';
+import { saySaved } from '../../savedNotice';
 import { useKeptText } from '../../keptDrafts';
 import { formatTokensCompact } from '../quota/QuotaUsageDetails';
 import { Disclosure } from '../ui/Disclosure';
@@ -22,7 +23,7 @@ export function ProjectSummarySection({ project }: { project: Project }) {
   const url = `/api/projects/${project.id}/summary`;
   const summary = useApi<ProjectSummaryResponse>(url, 60_000);
   /** Null while the stored notes are shown unchanged. */
-  const [draft, setDraft] = useKeptText(`project-notes\n${project.id}`);
+  const [draft, setDraft] = useKeptText(`project/${project.id}/agents/notes`);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
   const { data } = summary;
@@ -33,6 +34,7 @@ export function ProjectSummarySection({ project }: { project: Project }) {
     try {
       summary.setData(await api<ProjectSummaryResponse>(url, 'PATCH', patch));
       if (patch.notes !== undefined) setDraft(null);
+      saySaved();
     } catch (e) {
       setError(errorMessage(e));
     }

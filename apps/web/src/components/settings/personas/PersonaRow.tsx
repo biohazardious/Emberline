@@ -11,6 +11,7 @@ import {
 import { ChevronRight, Copy, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { useId } from 'react';
 import { t } from '../../../i18n';
+import { useUnsaved } from '../../../keptDrafts';
 import { personaMeta } from '../../PersonaBadge';
 import { RouteChainEditor } from '../../RouteChainEditor';
 import { ico } from '../../SectionState';
@@ -41,6 +42,7 @@ export function PersonaRow({
   onAction: (action: PersonaAction) => void;
 }) {
   const detailsId = useId();
+  const unsaved = useUnsaved('settings/routing/').includes(persona.id);
   const { label, hint } = personaMeta(persona.id);
   const first = chain[0];
   const model = first && getModelInfoForProvider(first.agent, first.model);
@@ -82,6 +84,7 @@ export function PersonaRow({
             <strong>{label}</strong>
             {!persona.builtIn && <span className="badge">{t('Yours')}</span>}
             {persona.edited && <span className="badge">{t('Edited')}</span>}
+            {unsaved && <span className="badge badge-warn">{t('Not saved')}</span>}
           </div>
           {hint && <p className="persona-row-hint muted">{hint}</p>}
           <ChainSummary chain={chain} ready={ready} brief />

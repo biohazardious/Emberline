@@ -1,8 +1,9 @@
 import type { CertificatesResponse, TrustedCertificate } from '@emberline/protocol';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { api } from '../../api';
 import { certificateText } from '../../certificateFile';
 import { useApi } from '../../hooks/useApi';
+import { useKeptText } from '../../keptDrafts';
 import { dateLocale, t } from '../../i18n';
 import { ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
 import { SettingRow } from '../ui/SettingRow';
@@ -21,7 +22,8 @@ function about({ issuer, validTo, expired }: TrustedCertificate): string {
 export function CertificatesSection() {
   const query = useApi<CertificatesResponse>('/api/certificates', 30_000);
   const { act, busy, message } = useAct();
-  const [pasted, setPasted] = useState('');
+  const [kept, setPasted] = useKeptText('settings/certificates/new');
+  const pasted = kept ?? '';
   const files = useRef<HTMLInputElement>(null);
   const { data } = query;
   if (!data)
@@ -38,7 +40,7 @@ export function CertificatesSection() {
   const add = (read: () => Promise<string>) =>
     act(async () => {
       await api('/api/certificates', 'POST', { pem: await read() });
-      setPasted('');
+      setPasted(null);
       await query.refresh();
       return t('Added. What starts from now on trusts it.');
     });
@@ -96,7 +98,7 @@ export function CertificatesSection() {
             spellCheck={false}
             placeholder="-----BEGIN CERTIFICATE-----"
             value={pasted}
-            onChange={(e) => setPasted(e.target.value)}
+            onChange={(e) => setPasted(e.target.value, '')}
           />
         </label>
         <div className="settings-form-actions">

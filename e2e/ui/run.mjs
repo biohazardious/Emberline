@@ -885,7 +885,7 @@ await scenario('local models: a task goes through its checks without the cloud',
 });
 
 await scenario(
-  'settings: found by search, a switch saves at once, persona routes save together',
+  'settings: found by search, a switch saves at once, typed values and persona routes with Save',
   async (page) => {
     // Presets need an agent that is signed in. The key is only stored: nothing runs on it here.
     await api('PATCH', '/api/factory/settings', { anthropicApiKey: 'e2e-not-a-real-key' });
@@ -903,6 +903,21 @@ await scenario(
     assert.notEqual(await gate.getAttribute('aria-checked'), before, 'the switch is saved');
     await gate.click();
     await page.getByText('Saved.', { exact: true }).waitFor();
+
+    // A typed number waits for Save, also while another page is open.
+    const depth = page.getByRole('spinbutton', { name: 'Tasks that agents add' });
+    const stored = async () => (await api('GET', '/api/factory/settings')).json.maxTicketDepth;
+    const old = await stored();
+    const next = old === 5 ? 6 : 5;
+    await depth.fill(String(next));
+    await page.getByRole('link', { name: 'General', exact: true }).click();
+    await page.getByRole('link', { name: /Checks and limits\s*Not saved/ }).click();
+    assert.equal(await depth.inputValue(), String(next), 'the typed number is kept');
+    assert.equal(await stored(), old, 'and not saved yet');
+    await page.locator('.ui-save-bar').getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByText('Saved.', { exact: true }).waitFor();
+    assert.equal(await stored(), next);
+    await api('PATCH', '/api/factory/settings', { maxTicketDepth: old });
 
     await page.getByRole('link', { name: 'Agents', exact: true }).click();
     const rows = page.locator('.provider-row');

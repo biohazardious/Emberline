@@ -15,6 +15,7 @@ import { t } from '../../i18n';
 import { personaMeta } from '../PersonaBadge';
 import { Disclosure } from '../ui/Disclosure';
 import { HelpHint } from '../ui/HelpHint';
+import { saySaved } from '../../savedNotice';
 import { SaveBar } from '../ui/SaveBar';
 import { SettingsGroup, SwitchRow } from './fields';
 import { DeletePersona } from './personas/DeletePersona';
@@ -104,7 +105,7 @@ function TakeOver({
 
 /** The personas, and which agents work for each. Agents are edited as a whole, then saved. */
 export function RoutingSection({ form }: { form: SettingsForm }) {
-  const { settings, save, setSettings, setNotice, setError, drafts, setDraft } = form;
+  const { settings, save, setSettings, setError, drafts, setDraft } = form;
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState<Open | null>(null);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
@@ -139,7 +140,7 @@ export function RoutingSection({ form }: { form: SettingsForm }) {
     });
   const saved = (next: FactorySettings) => {
     setSettings(next);
-    setNotice(t('Saved.'));
+    saySaved();
   };
   const change = async (persona: Persona, how: 'reset' | 'restore') => {
     setError(null);

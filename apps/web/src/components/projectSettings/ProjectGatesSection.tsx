@@ -1,6 +1,7 @@
 import type { Project, ProjectSettingsResponse } from '@emberline/protocol';
 import { useState } from 'react';
 import { api, errorMessage } from '../../api';
+import { saySaved } from '../../savedNotice';
 import { useApi } from '../../hooks/useApi';
 import { type GateChoice, gateChoices, gateUpdate } from '../../projectSettings';
 import { HelpHint } from '../ui/HelpHint';
@@ -53,6 +54,7 @@ export function ProjectGatesSection({ project }: { project: Project }) {
     try {
       await api(`/api/projects/${project.id}/settings`, 'PATCH', gateUpdate(key, choice));
       await settings.refresh();
+      saySaved();
     } catch (err) {
       setError(errorMessage(err));
     } finally {

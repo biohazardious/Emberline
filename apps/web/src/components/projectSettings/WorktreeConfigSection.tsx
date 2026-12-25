@@ -15,7 +15,8 @@ import {
   worktreeEditAvailable,
 } from '../../projectSettings';
 import { projectSettingsPath } from '../../projectSettingsSections';
-import { WorktreeEditor } from '../WorktreeEditor';
+import { isKept } from '../../keptDrafts';
+import { worktreeDraft, WorktreeEditor } from '../WorktreeEditor';
 import { Disclosure } from '../ui/Disclosure';
 import { t, tServer, tx } from '../../i18n';
 
@@ -154,7 +155,7 @@ export function WorktreeConfigBanner({ project }: { project: Project }) {
 export function WorktreeConfigSection({ project }: { project: Project }) {
   const status = useApi<WorktreeConfigStatusResponse>(`/api/projects/${project.id}/worktree-config`, 30_000);
   const banner = worktreeBanner(status.data);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(() => isKept(worktreeDraft(project.id)));
   const [savedNote, setSavedNote] = useState<string | null>(null);
   const search = useSearch();
   const openedFromLink = useRef(false);

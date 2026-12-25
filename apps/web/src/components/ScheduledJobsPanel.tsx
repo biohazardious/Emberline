@@ -6,12 +6,13 @@ import {
   type ScheduledJob,
 } from '@emberline/protocol';
 import { X } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../api';
 import { agentName } from './composer/StartNotice';
 import { JobHookDialog } from './JobHookDialog';
-import { formatInZone, ScheduledJobForm } from './ScheduledJobForm';
+import { isKept, keep } from '../keptDrafts';
+import { formatInZone, jobForm, ScheduledJobForm } from './ScheduledJobForm';
 import { HelpHint } from './ui/HelpHint';
 import { Switch } from './ui/Switch';
 import '../pages/dashboard-ux.css';
@@ -35,7 +36,9 @@ const MODE_LABELS: Record<ScheduledJob['permissionMode'], string> = {
 export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
   const [jobs, setJobs] = useState<ScheduledJob[]>([]);
   /** The job being edited, or `new`. */
-  const [editing, setEditing] = useState<ScheduledJob | 'new' | null>(null);
+  const [editing, setEditing] = useState<ScheduledJob | 'new' | null>(() =>
+    isKept(jobForm(projects)) ? 'new' : null,
+  );
   /** The job whose web address is open. */
   const [hookId, setHookId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -54,6 +57,19 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
   useEffect(() => {
     void loadJobs();
   }, [loadJobs]);
+
+  // What was typed for a job before another page was opened comes back with its form.
+  const returned = useRef(false);
+  useEffect(() => {
+    if (returned.current || jobs.length === 0) return;
+    returned.current = true;
+    const typed = jobs.find((job) => isKept(jobForm(projects, job.id)));
+    if (typed) setEditing((now) => now ?? typed);
+  }, [jobs, projects]);
+  const closeForm = () => {
+    if (editing) keep(jobForm(projects, editing === 'new' ? undefined : editing.id), null);
+    setEditing(null);
+  };
 
   const visibleJobs = jobs.filter((j) => projects.some((p) => p.id === j.projectId));
 
@@ -115,6 +131,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
     setError(null);
     try {
       await api<void>(`/api/cron/${job.id}`, 'DELETE');
+      keep(jobForm(projects, job.id), null);
       setJobs((prev) => prev.filter((j) => j.id !== job.id));
     } catch (err) {
       setError(errorMessage(err));
@@ -145,7 +162,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
           <button
             type="button"
             className="btn btn-sm"
-            onClick={() => setEditing((v) => (v ? null : 'new'))}
+            onClick={() => (editing ? closeForm() : setEditing('new'))}
             disabled={projects.length === 0}
           >
             {editing ? t('Cancel') : t('Add schedule')}

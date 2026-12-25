@@ -1,6 +1,7 @@
 import { PR_FEEDBACK_ROUNDS, type PrFeedbackSettings, type Project } from '@emberline/protocol';
 import { useState } from 'react';
 import { api, errorMessage } from '../../api';
+import { saySaved } from '../../savedNotice';
 import { useApi } from '../../hooks/useApi';
 import { t } from '../../i18n';
 import { Disclosure } from '../ui/Disclosure';
@@ -20,6 +21,7 @@ export function PrFeedbackSection({ project }: { project: Project }) {
     setError(undefined);
     try {
       settings.setData(await api<PrFeedbackSettings>(url, 'PUT', { automatic }));
+      saySaved();
     } catch (e) {
       setError(errorMessage(e));
     }

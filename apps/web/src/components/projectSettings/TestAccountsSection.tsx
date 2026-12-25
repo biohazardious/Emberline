@@ -3,25 +3,33 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useSearch } from 'wouter';
 import { api, errorMessage } from '../../api';
 import { t } from '../../i18n';
+import { firstKept, keep, useKeptForm } from '../../keptDrafts';
+import { saySaved } from '../../savedNotice';
 import { TEST_ACCOUNTS_VIEW, useTestAccounts } from '../../testAccounts';
 import { SettingRow } from '../ui/SettingRow';
 
 function TestAccountForm({
   url,
+  keptAs,
   account,
   onSaved,
   onCancel,
 }: {
   url: string;
+  /** Where what is typed is kept. */
+  keptAs: string;
   /** The account being changed; none for a new one. */
   account?: TestAccount;
   onSaved: () => Promise<void>;
   onCancel: () => void;
 }) {
-  const [name, setName] = useState(account?.name ?? '');
-  const [username, setUsername] = useState(account?.username ?? '');
+  const form = useKeptForm(keptAs, {
+    name: account?.name ?? '',
+    username: account?.username ?? '',
+    note: account?.note ?? '',
+  });
+  const { name, username, note } = form.values;
   const [password, setPassword] = useState('');
-  const [note, setNote] = useState(account?.note ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const keepsPassword = account?.hasPassword ?? false;
@@ -37,6 +45,8 @@ function TestAccountForm({
         note,
         ...(password ? { password } : {}),
       });
+      form.forget();
+      saySaved();
       await onSaved();
     } catch (err) {
       setError(errorMessage(err));
@@ -55,7 +65,7 @@ function TestAccountForm({
           maxLength={60}
           placeholder={t('Admin')}
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => form.set({ name: e.target.value })}
         />
       </label>
       <label>
@@ -68,7 +78,7 @@ function TestAccountForm({
           autoCapitalize="none"
           spellCheck={false}
           value={username}
-          onChange={(e) => setUsername(e.target.value)}
+          onChange={(e) => form.set({ username: e.target.value })}
         />
       </label>
       <label>
@@ -92,7 +102,7 @@ function TestAccountForm({
           maxLength={500}
           placeholder={t('Can approve leave requests')}
           value={note}
-          onChange={(e) => setNote(e.target.value)}
+          onChange={(e) => form.set({ note: e.target.value })}
         />
       </label>
       <p className="muted small">
@@ -107,7 +117,15 @@ function TestAccountForm({
         <button type="submit" className="btn btn-sm btn-primary" disabled={busy}>
           {busy ? t('Saving…') : t('Save')}
         </button>
-        <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={onCancel}>
+        <button
+          type="button"
+          className="btn btn-sm btn-ghost"
+          disabled={busy}
+          onClick={() => {
+            form.forget();
+            onCancel();
+          }}
+        >
           {t('Cancel')}
         </button>
       </div>
@@ -120,7 +138,8 @@ export function TestAccountsSection({ project }: { project: Project }) {
   const url = `/api/projects/${project.id}/test-accounts`;
   const accounts = useTestAccounts(project.id);
   /** The account being changed, or `new`. */
-  const [editing, setEditing] = useState<string | null>(null);
+  const kept = `project/${project.id}/preview/test-account-`;
+  const [editing, setEditing] = useState<string | null>(() => firstKept(kept));
   const [deleting, setDeleting] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -147,6 +166,7 @@ export function TestAccountsSection({ project }: { project: Project }) {
     setError(undefined);
     try {
       await api(`${url}/${id}`, 'DELETE');
+      keep(`${kept}${id}`, null);
       await accounts.refresh();
       setDeleting(null);
     } catch (e) {
@@ -169,12 +189,15 @@ export function TestAccountsSection({ project }: { project: Project }) {
         )}
       </div>
       <p className="muted small">{t('Agents sign in with these when they check the app.')}</p>
-      {editing === 'new' && <TestAccountForm url={url} onSaved={saved} onCancel={() => setEditing(null)} />}
+      {editing === 'new' && (
+        <TestAccountForm url={url} keptAs={`${kept}new`} onSaved={saved} onCancel={() => setEditing(null)} />
+      )}
       {list?.map((account) =>
         editing === account.id ? (
           <TestAccountForm
             key={account.id}
             url={url}
+            keptAs={`${kept}${account.id}`}
             account={account}
             onSaved={saved}
             onCancel={() => setEditing(null)}

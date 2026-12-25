@@ -24,7 +24,16 @@ import {
 import { MonacoEditor } from './MonacoEditor';
 import './project-settings-ux.css';
 import { Disclosure } from './ui/Disclosure';
+import { keep, readKept } from '../keptDrafts';
 import { t, tServer, tx } from '../i18n';
+
+interface WorktreeDraft {
+  start: ReturnType<typeof worktreeEditorStart>;
+  content: string;
+}
+
+/** Where an edit of the file that is not saved is kept. */
+export const worktreeDraft = (projectId: string) => `project/${projectId}/checks/worktree`;
 
 /** Edits .emberline/worktree.yml: validated as you type, saved as one commit on main and approved. */
 export function WorktreeEditor({
@@ -40,8 +49,20 @@ export function WorktreeEditor({
   const queryClient = useQueryClient();
   const themeMode = useThemeMode();
   const statusUrl = `/api/projects/${project.id}/worktree-config`;
-  const [start, setStart] = useState(() => worktreeEditorStart(status));
-  const [content, setContent] = useState(start.content);
+  const keptAs = worktreeDraft(project.id);
+  // With the version it was typed over: a file that changed meanwhile is still noticed when saving.
+  const [{ start, content }, setText] = useState<WorktreeDraft>(() => {
+    const start = worktreeEditorStart(status);
+    return readKept<WorktreeDraft>(keptAs) ?? { start, content: start.content };
+  });
+  const setContent = (next: string) => {
+    setText({ start, content: next });
+    keep(keptAs, next === start.content ? null : { start, content: next });
+  };
+  const close = (note?: string) => {
+    keep(keptAs, null);
+    onClose(note);
+  };
   const [errors, setErrors] = useState<string[]>([]);
   const [checkError, setCheckError] = useState<string | null>(null);
   const [validating, setValidating] = useState(true);
@@ -84,7 +105,7 @@ export function WorktreeEditor({
       });
       queryClient.setQueryData(['api', statusUrl], saved);
       await refreshWorktreeConfigViews(queryClient, project.id);
-      onClose(saved.ignoredByGitignore ? WORKTREE_YML_IGNORED_NOTE : undefined);
+      close(saved.ignoredByGitignore ? WORKTREE_YML_IGNORED_NOTE : undefined);
     } catch (err) {
       setFailure(worktreeSaveFailure(err));
     } finally {
@@ -101,8 +122,8 @@ export function WorktreeEditor({
       const fresh = await api<WorktreeConfigStatusResponse>(statusUrl);
       queryClient.setQueryData(['api', statusUrl], fresh);
       const next = worktreeEditorStart(fresh);
-      setStart(next);
-      setContent(next.content);
+      setText({ start: next, content: next.content });
+      keep(keptAs, null);
       setFailure(null);
       setReloadWarned(false);
     } catch (err) {
@@ -175,7 +196,7 @@ export function WorktreeEditor({
         >
           {busy ? t('Saving…') : WORKTREE_SAVE_LABEL}
         </button>
-        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onClose()}>
+        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => close()}>
           {t('Cancel')}
         </button>
       </div>

@@ -1,5 +1,6 @@
 import type { McpServerEntry, McpServerTransport, SkillPluginEntry } from '@emberline/protocol';
 import { type FormEvent, useState } from 'react';
+import { useKeptForm } from '../../keptDrafts';
 import { HelpHint } from '../ui/HelpHint';
 import { SaveBar } from '../ui/SaveBar';
 import { McpServerRow, parseEnvLines } from './automation/McpServerRow';
@@ -27,15 +28,22 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
     if (await save(current)) setDraft({ tools: null });
     setSaving(false);
   };
-  const [showAddMcp, setShowAddMcp] = useState(false);
-  const [mcpId, setMcpId] = useState('');
-  const [mcpName, setMcpName] = useState('');
-  const [mcpDesc, setMcpDesc] = useState('');
-  const [mcpTransport, setMcpTransport] = useState<McpServerTransport>('stdio');
-  const [mcpCommand, setMcpCommand] = useState('npx');
-  const [mcpArgs, setMcpArgs] = useState('-y @modelcontextprotocol/server-everything');
-  const [mcpUrl, setMcpUrl] = useState('');
-  const [mcpEnv, setMcpEnv] = useState('');
+  const mcp = useKeptForm('settings/mcp_plugins/new-server', {
+    mcpId: '',
+    mcpName: '',
+    mcpDesc: '',
+    mcpTransport: 'stdio' as McpServerTransport,
+    mcpCommand: 'npx',
+    mcpArgs: '-y @modelcontextprotocol/server-everything',
+    mcpUrl: '',
+    mcpEnv: '',
+  });
+  const { mcpId, mcpName, mcpDesc, mcpTransport, mcpCommand, mcpArgs, mcpUrl, mcpEnv } = mcp.values;
+  const [showAddMcp, setShowAddMcp] = useState(mcp.dirty);
+  const closeAddMcp = () => {
+    mcp.forget();
+    setShowAddMcp(false);
+  };
 
   const toggleMcpEnabled = (id: string) => {
     onChangeMcpServers(servers.map((s) => (s.id === id ? { ...s, enabled: !s.enabled } : s)));
@@ -74,11 +82,7 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
     };
 
     onChangeMcpServers([...servers.filter((s) => s.id !== slug), entry]);
-    setMcpId('');
-    setMcpName('');
-    setMcpDesc('');
-    setMcpEnv('');
-    setShowAddMcp(false);
+    closeAddMcp();
   };
 
   const activeMcpCount = servers.filter((s) => s.enabled).length;
@@ -103,7 +107,7 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
             type="button"
             className="btn btn-sm"
             aria-expanded={showAddMcp}
-            onClick={() => setShowAddMcp((v) => !v)}
+            onClick={() => (showAddMcp ? closeAddMcp() : setShowAddMcp(true))}
           >
             {showAddMcp ? t('Cancel') : t('Add server')}
           </button>
@@ -119,7 +123,7 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
                   className="input"
                   placeholder={t('Stripe')}
                   value={mcpName}
-                  onChange={(e) => setMcpName(e.target.value)}
+                  onChange={(e) => mcp.set({ mcpName: e.target.value })}
                 />
               </label>
               <label className="field">
@@ -129,7 +133,7 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
                   className="input mono"
                   placeholder="stripe-mcp"
                   value={mcpId}
-                  onChange={(e) => setMcpId(e.target.value)}
+                  onChange={(e) => mcp.set({ mcpId: e.target.value })}
                 />
               </label>
               <label className="field">
@@ -137,7 +141,7 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
                 <Select
                   className="input"
                   value={mcpTransport}
-                  onChange={(chosen) => setMcpTransport(chosen as McpServerTransport)}
+                  onChange={(chosen) => mcp.set({ mcpTransport: chosen as McpServerTransport })}
                 >
                   <option value="stdio">{t('stdio')}</option>
                   <option value="sse">{t('sse')}</option>
@@ -155,7 +159,7 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
                     className="input mono"
                     placeholder={t('npx')}
                     value={mcpCommand}
-                    onChange={(e) => setMcpCommand(e.target.value)}
+                    onChange={(e) => mcp.set({ mcpCommand: e.target.value })}
                   />
                 </label>
                 <label className="field">
@@ -165,7 +169,7 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
                     className="input mono"
                     placeholder={t('-y @upstash/context7-mcp')}
                     value={mcpArgs}
-                    onChange={(e) => setMcpArgs(e.target.value)}
+                    onChange={(e) => mcp.set({ mcpArgs: e.target.value })}
                   />
                 </label>
               </div>
@@ -177,7 +181,7 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
                   className="input mono"
                   placeholder="http://localhost:8080/mcp"
                   value={mcpUrl}
-                  onChange={(e) => setMcpUrl(e.target.value)}
+                  onChange={(e) => mcp.set({ mcpUrl: e.target.value })}
                 />
               </label>
             )}
@@ -189,7 +193,7 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
                 rows={2}
                 placeholder="KEY=value"
                 value={mcpEnv}
-                onChange={(e) => setMcpEnv(e.target.value)}
+                onChange={(e) => mcp.set({ mcpEnv: e.target.value })}
               />
             </label>
 
@@ -200,7 +204,7 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
                 className="input"
                 placeholder={t('Tools provided to agents')}
                 value={mcpDesc}
-                onChange={(e) => setMcpDesc(e.target.value)}
+                onChange={(e) => mcp.set({ mcpDesc: e.target.value })}
               />
             </label>
 

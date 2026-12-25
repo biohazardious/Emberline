@@ -40,6 +40,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Changed
 
+- **Settings you type are saved with Save.** Numbers, times, names and texts in Settings no longer save by themselves when you leave the field: a bar says that something is not saved, with **Save** and **Discard**. Switches and lists still save at once and say **Saved.** When you open another page first, what you typed is still there when you come back, and its section says **Not saved**, also in a project's settings. Passwords and tokens are the exception: they are not kept.
 - **Project settings show one section at a time**: repository, checks, agents, preview and test accounts, schedules, usage, and removing the project. On a phone the list comes first. Scheduled jobs are called schedules now.
 - **Running shows an agent's question with its answers**, above the agents that work. Before, a computer showed only its terminal there.
 - On a phone, the tops of a task, **Running** and **Git** take less of the screen, and a project's tab for its settings is called **Project**.

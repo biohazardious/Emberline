@@ -10,6 +10,7 @@ import { SETTINGS_NARROW, useMediaQuery } from '../hooks/mediaQuery';
 import { useOverlayParam } from '../hooks/navigation';
 import { useScrollTurns } from '../hooks/scrollTurns';
 import { useApi } from '../hooks/useApi';
+import { SavedNotice } from '../savedNotice';
 import { t } from '../i18n';
 import { PROJECT_SETTINGS_SECTIONS, projectSettingsTab } from '../projectSettingsSections';
 
@@ -68,6 +69,7 @@ export function ProjectSettingsPage({ projectId }: { projectId: string }) {
       ) : project ? (
         <div className="settings-layout">
           <ProjectSettingsNav projectId={project.id} active={active} />
+          <SavedNotice />
           <ProjectSettingsPanel project={project} tab={active} />
         </div>
       ) : !projects.error ? (

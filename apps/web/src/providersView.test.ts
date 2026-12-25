@@ -300,12 +300,13 @@ describe('Settings: agents, agent per persona and project SDKs (AC-6.2, AC-6.3, 
 
     await click(ackCheckbox);
     await click(agySwitch);
-    expect(agySwitch.getAttribute('aria-checked')).toBe('true');
+    await waitFor(() => expect(agySwitch.getAttribute('aria-checked')).toBe('true'));
 
     await click(agySwitch);
+    await waitFor(() => expect(agySwitch.getAttribute('aria-checked')).toBe('false'));
     const codexRow = container.querySelector<HTMLElement>('[data-provider-row="codex"]')!;
     await click(codexRow.querySelector<HTMLButtonElement>('[role="switch"]')!);
-    expect(container.textContent).toContain('1 of 6 on');
+    await waitFor(() => expect(container.textContent).toContain('1 of 6 on'));
 
     const claudeRow = container.querySelector<HTMLElement>('[data-provider-row="claude"]')!;
     const claudeSwitch = claudeRow.querySelector<HTMLButtonElement>('[role="switch"]')!;

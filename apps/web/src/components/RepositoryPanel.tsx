@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { api, ApiRequestError, errorMessage } from '../api';
 import { FORGE_ACCOUNTS_HREF } from '../forgeAccounts';
+import { saySaved } from '../savedNotice';
 import { useApi } from '../hooks/useApi';
 import {
   accountText,
@@ -78,7 +79,11 @@ export function RepositoryPanel({ project }: { project: Project }) {
     if (last) void act(last.key, last.send);
   };
   const saveSettings = (key: string, patch: UpdateRepositoryBody) =>
-    void act(key, () => api<RepositoryStatus>(base, 'PATCH', patch));
+    void act(key, async () => {
+      const next = await api<RepositoryStatus>(base, 'PATCH', patch);
+      saySaved();
+      return next;
+    });
   const help = (form: RepoForm) =>
     error?.form === form ? <SshProblemHelp error={error} onTrusted={again} /> : null;
 
@@ -237,8 +242,12 @@ export function RepositoryPanel({ project }: { project: Project }) {
                 }
               />
             )}
-            {s.isGitRepo && <PushTargetFields s={s} busy={busy !== null} onSave={saveSettings} />}
-            {s.isGitRepo && <CommitIdentityFields s={s} busy={busy !== null} onSave={saveSettings} />}
+            {s.isGitRepo && (
+              <PushTargetFields projectId={project.id} s={s} busy={busy !== null} onSave={saveSettings} />
+            )}
+            {s.isGitRepo && (
+              <CommitIdentityFields projectId={project.id} s={s} busy={busy !== null} onSave={saveSettings} />
+            )}
           </div>
           {credentials && (
             <p className="banner banner-warn" role="alert">

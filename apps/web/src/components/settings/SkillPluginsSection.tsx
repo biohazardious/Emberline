@@ -1,5 +1,6 @@
 import type { SkillPluginCategory, SkillPluginEntry } from '@emberline/protocol';
 import { useState } from 'react';
+import { useKeptForm } from '../../keptDrafts';
 import { HelpHint } from '../ui/HelpHint';
 import { SkillPluginRow } from './automation/SkillPluginRow';
 import './settings-sections.css';
@@ -13,11 +14,18 @@ export function SkillPluginsSection({
   skills: SkillPluginEntry[];
   onChangeSkillPlugins: (next: SkillPluginEntry[]) => void;
 }) {
-  const [showAddSkill, setShowAddSkill] = useState(false);
-  const [skillName, setSkillName] = useState('');
-  const [skillDesc, setSkillDesc] = useState('');
-  const [skillCategory, setSkillCategory] = useState<SkillPluginCategory>('custom');
-  const [skillInstructions, setSkillInstructions] = useState('');
+  const form = useKeptForm('settings/mcp_plugins/new-skill', {
+    skillName: '',
+    skillDesc: '',
+    skillCategory: 'custom' as SkillPluginCategory,
+    skillInstructions: '',
+  });
+  const { skillName, skillDesc, skillCategory, skillInstructions } = form.values;
+  const [showAddSkill, setShowAddSkill] = useState(form.dirty);
+  const closeAdd = () => {
+    form.forget();
+    setShowAddSkill(false);
+  };
 
   const toggleSkillEnabled = (id: string) => {
     onChangeSkillPlugins(skills.map((sk) => (sk.id === id ? { ...sk, enabled: !sk.enabled } : sk)));
@@ -54,10 +62,7 @@ export function SkillPluginsSection({
     };
 
     onChangeSkillPlugins([...skills.filter((s) => s.id !== slug), entry]);
-    setSkillName('');
-    setSkillDesc('');
-    setSkillInstructions('');
-    setShowAddSkill(false);
+    closeAdd();
   };
 
   const activeSkillCount = skills.filter((s) => s.enabled).length;
@@ -80,7 +85,7 @@ export function SkillPluginsSection({
           type="button"
           className="btn btn-sm"
           aria-expanded={showAddSkill}
-          onClick={() => setShowAddSkill((v) => !v)}
+          onClick={() => (showAddSkill ? closeAdd() : setShowAddSkill(true))}
         >
           {showAddSkill ? t('Cancel') : t('Add skill')}
         </button>
@@ -96,7 +101,7 @@ export function SkillPluginsSection({
                 className="input"
                 placeholder={t('Hexagonal domain architecture')}
                 value={skillName}
-                onChange={(e) => setSkillName(e.target.value)}
+                onChange={(e) => form.set({ skillName: e.target.value })}
               />
             </label>
             <label className="field">
@@ -104,7 +109,7 @@ export function SkillPluginsSection({
               <Select
                 className="input"
                 value={skillCategory}
-                onChange={(chosen) => setSkillCategory(chosen as SkillPluginCategory)}
+                onChange={(chosen) => form.set({ skillCategory: chosen as SkillPluginCategory })}
               >
                 <option value="custom">{t('Custom')}</option>
                 <option value="ui_ux">{t('UI and design')}</option>
@@ -121,7 +126,7 @@ export function SkillPluginsSection({
                 className="input"
                 placeholder={t('One-line summary')}
                 value={skillDesc}
-                onChange={(e) => setSkillDesc(e.target.value)}
+                onChange={(e) => form.set({ skillDesc: e.target.value })}
               />
             </label>
           </div>
@@ -133,7 +138,7 @@ export function SkillPluginsSection({
               rows={3}
               placeholder={t('Write engineering or design rules for agents to follow…')}
               value={skillInstructions}
-              onChange={(e) => setSkillInstructions(e.target.value)}
+              onChange={(e) => form.set({ skillInstructions: e.target.value })}
             />
           </label>
 

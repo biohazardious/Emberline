@@ -1,6 +1,7 @@
 import type { Project, TokenLimitSettings } from '@emberline/protocol';
 import { useState } from 'react';
 import { api, errorMessage } from '../../api';
+import { saySaved } from '../../savedNotice';
 import { useApi } from '../../hooks/useApi';
 import { t } from '../../i18n';
 import { Disclosure } from '../ui/Disclosure';
@@ -28,6 +29,7 @@ export function TokenLimitSection({ project }: { project: Project }) {
     setError(undefined);
     try {
       limit.setData(await api<TokenLimitSettings>(url, 'PUT', { tokens }));
+      saySaved();
     } catch (e) {
       setError(errorMessage(e));
     }

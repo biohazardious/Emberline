@@ -10,6 +10,7 @@ import type {
 import { type FormEvent, useEffect, useState } from 'react';
 import { api, errorMessage } from '../api';
 import { dateLocale, t } from '../i18n';
+import { useKeptForm } from '../keptDrafts';
 import { Select } from './ui/Select';
 import { AgentModelFields } from './composer/AgentModelFields';
 
@@ -40,6 +41,10 @@ export const formatInZone = (iso: string, timeZone: string) => {
   }
 };
 
+/** Where what is typed for a job, or for a new one, is kept. */
+export const jobForm = (projects: Project[], id = 'new') =>
+  `project/${projects[0]?.id ?? ''}/schedules/${id}`;
+
 /** Adds a scheduled job, or edits `job`. */
 export function ScheduledJobForm({
   projects,
@@ -50,19 +55,33 @@ export function ScheduledJobForm({
   job?: ScheduledJob;
   onSaved: (job: ScheduledJob) => void;
 }) {
-  const [projectId, setProjectId] = useState(job?.projectId ?? projects[0]?.id ?? '');
-  const [name, setName] = useState(job?.name ?? '');
-  const [onSchedule, setOnSchedule] = useState(job?.onSchedule ?? true);
-  const [cronExpr, setCronExpr] = useState(job?.cronExpr ?? '0 2 * * *');
-  const [timeZone, setTimeZone] = useState(() => job?.timeZone ?? browserTimeZone());
-  const [prompt, setPrompt] = useState(job?.prompt ?? '');
-  const [agent, setAgent] = useState<AgentId | undefined>(job?.agent ?? undefined);
-  const [model, setModel] = useState<AgentModelId>(job?.model ?? 'auto');
-  const [overlapPolicy, setOverlapPolicy] = useState<CronOverlapPolicy>(job?.overlapPolicy ?? 'skip');
-  // A job from an older version may hold a mode that asks; it is paused, and saving gives it Autonomous.
-  const [permissionMode, setPermissionMode] = useState<CronPermissionMode>(
-    job?.permissionMode === 'bypassPermissions' ? 'bypassPermissions' : 'auto',
-  );
+  const form = useKeptForm(jobForm(projects, job?.id), {
+    projectId: job?.projectId ?? projects[0]?.id ?? '',
+    name: job?.name ?? '',
+    onSchedule: job?.onSchedule ?? true,
+    cronExpr: job?.cronExpr ?? '0 2 * * *',
+    timeZone: job?.timeZone ?? browserTimeZone(),
+    prompt: job?.prompt ?? '',
+    agent: (job?.agent ?? undefined) as AgentId | undefined,
+    model: (job?.model ?? 'auto') as AgentModelId,
+    overlapPolicy: (job?.overlapPolicy ?? 'skip') as CronOverlapPolicy,
+    // A job from an older version may hold a mode that asks; it is paused, and saving gives it Autonomous.
+    permissionMode: (job?.permissionMode === 'bypassPermissions'
+      ? 'bypassPermissions'
+      : 'auto') as CronPermissionMode,
+  });
+  const {
+    projectId,
+    name,
+    onSchedule,
+    cronExpr,
+    timeZone,
+    prompt,
+    agent,
+    model,
+    overlapPolicy,
+    permissionMode,
+  } = form.values;
   const [preview, setPreview] = useState<{ runs: string[]; error: string | null }>({ runs: [], error: null });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -105,11 +124,11 @@ export function ScheduledJobForm({
       ...(onSchedule ? { cronExpr: cronExpr.trim(), timeZone: timeZone.trim() || undefined } : {}),
     };
     try {
-      onSaved(
-        job
-          ? await api<ScheduledJob>(`/api/cron/${job.id}`, 'PATCH', body)
-          : await api<ScheduledJob>('/api/cron', 'POST', { cronExpr: '0 2 * * *', ...body, projectId }),
-      );
+      const saved = job
+        ? await api<ScheduledJob>(`/api/cron/${job.id}`, 'PATCH', body)
+        : await api<ScheduledJob>('/api/cron', 'POST', { cronExpr: '0 2 * * *', ...body, projectId });
+      form.forget();
+      onSaved(saved);
     } catch (err) {
       setError(errorMessage(err));
       setSaving(false);
@@ -127,9 +146,8 @@ export function ScheduledJobForm({
               type="button"
               className="btn btn-sm btn-ghost"
               onClick={() => {
-                setName(preset.name);
-                setCronExpr(preset.cronExpr);
-                setPrompt(preset.prompt);
+                const { name, cronExpr, prompt } = preset;
+                form.set({ name, cronExpr, prompt });
               }}
             >
               {preset.label}
@@ -142,7 +160,12 @@ export function ScheduledJobForm({
         {!job && projects.length > 1 && (
           <label>
             {t('Project')}
-            <Select className="input" value={projectId} onChange={(chosen) => setProjectId(chosen)} required>
+            <Select
+              className="input"
+              value={projectId}
+              onChange={(chosen) => form.set({ projectId: chosen })}
+              required
+            >
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -158,7 +181,7 @@ export function ScheduledJobForm({
             className="input"
             placeholder={t('Job name (e.g. Nightly test and lint)')}
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => form.set({ name: e.target.value })}
             autoFocus
             required
           />
@@ -168,7 +191,7 @@ export function ScheduledJobForm({
           <Select
             className="input"
             value={onSchedule ? 'schedule' : 'hook'}
-            onChange={(chosen) => setOnSchedule(chosen === 'schedule')}
+            onChange={(chosen) => form.set({ onSchedule: chosen === 'schedule' })}
           >
             <option value="schedule">{t('On a schedule')}</option>
             <option value="hook">{t('Only through its web address')}</option>
@@ -183,7 +206,7 @@ export function ScheduledJobForm({
                 className="input mono"
                 placeholder={t('Cron (e.g. 0 2 * * * or @daily)')}
                 value={cronExpr}
-                onChange={(e) => setCronExpr(e.target.value)}
+                onChange={(e) => form.set({ cronExpr: e.target.value })}
                 required
               />
             </label>
@@ -194,7 +217,7 @@ export function ScheduledJobForm({
                 className="input mono"
                 placeholder={t('Time zone (e.g. UTC)')}
                 value={timeZone}
-                onChange={(e) => setTimeZone(e.target.value)}
+                onChange={(e) => form.set({ timeZone: e.target.value })}
               />
             </label>
           </>
@@ -202,8 +225,7 @@ export function ScheduledJobForm({
         <AgentModelFields
           value={{ agent, model }}
           onChange={(choice) => {
-            setAgent(choice.agent);
-            setModel(choice.model);
+            form.set({ agent: choice.agent, model: choice.model });
           }}
         />
         <label>
@@ -211,7 +233,7 @@ export function ScheduledJobForm({
           <Select
             className="input"
             value={overlapPolicy}
-            onChange={(chosen) => setOverlapPolicy(chosen as CronOverlapPolicy)}
+            onChange={(chosen) => form.set({ overlapPolicy: chosen as CronOverlapPolicy })}
           >
             <option value="skip">{t('Skip if still running')}</option>
             <option value="queue">{t('Queue another run')}</option>
@@ -222,7 +244,7 @@ export function ScheduledJobForm({
           <Select
             className="input"
             value={permissionMode}
-            onChange={(chosen) => setPermissionMode(chosen as CronPermissionMode)}
+            onChange={(chosen) => form.set({ permissionMode: chosen as CronPermissionMode })}
           >
             <option value="auto">{t('Autonomous')}</option>
             <option value="bypassPermissions">{t('Bypass permissions')}</option>
@@ -253,7 +275,7 @@ export function ScheduledJobForm({
         aria-label={t('What the agent should do')}
         placeholder={t('What should the agent do each time?')}
         value={prompt}
-        onChange={(e) => setPrompt(e.target.value)}
+        onChange={(e) => form.set({ prompt: e.target.value })}
         required
       />
 

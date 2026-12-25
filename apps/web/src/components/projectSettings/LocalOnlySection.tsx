@@ -2,6 +2,7 @@ import type { ModelEndpoint, Project, ProjectSettingsResponse } from '@emberline
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../../api';
+import { saySaved } from '../../savedNotice';
 import { useApi } from '../../hooks/useApi';
 import { SettingRow } from '../ui/SettingRow';
 import { Switch } from '../ui/Switch';
@@ -22,6 +23,7 @@ export function LocalOnlySection({ project }: { project: Project }) {
     try {
       await api(`/api/projects/${project.id}/settings`, 'PATCH', { localOnly });
       await settings.refresh();
+      saySaved();
     } catch (e) {
       setError(errorMessage(e));
     }

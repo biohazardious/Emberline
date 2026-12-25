@@ -1,5 +1,6 @@
 import type { RepositoryStatus, UpdateRepositoryBody } from '@emberline/protocol';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useState } from 'react';
+import { useKeptForm } from '../keptDrafts';
 import { hasWorkingBranch, keepPushedText } from '../repository';
 import { SettingRow } from './ui/SettingRow';
 import { Switch } from './ui/Switch';
@@ -8,12 +9,23 @@ import { t, tx } from '../i18n';
 type Save = (key: string, patch: UpdateRepositoryBody) => void;
 
 /** Project settings → Repository: where Keep pushed sends the factory's merges. */
-export function PushTargetFields({ s, busy, onSave }: { s: RepositoryStatus; busy: boolean; onSave: Save }) {
-  const [editing, setEditing] = useState(false);
-  const [branch, setBranch] = useState(s.integrationBranch);
-  useEffect(() => setBranch(s.integrationBranch), [s.integrationBranch]);
+export function PushTargetFields({
+  projectId,
+  s,
+  busy,
+  onSave,
+}: {
+  projectId: string;
+  s: RepositoryStatus;
+  busy: boolean;
+  onSave: Save;
+}) {
+  const form = useKeptForm(`project/${projectId}/repository/branch`, { branch: s.integrationBranch });
+  const { branch } = form.values;
+  const [editing, setEditing] = useState(form.dirty);
   const saveBranch = (e: FormEvent) => {
     e.preventDefault();
+    form.set({ branch: branch.trim() });
     onSave('push-target', { pushTarget: 'integration_branch', integrationBranch: branch.trim() });
   };
   // When a working branch is active, the Working branch row shows the push summary and Keep pushed switch.
@@ -41,7 +53,10 @@ export function PushTargetFields({ s, busy, onSave }: { s: RepositoryStatus; bus
               className="btn btn-sm btn-ghost"
               aria-expanded={editing}
               aria-label={t('Edit push target')}
-              onClick={() => setEditing((v) => !v)}
+              onClick={() => {
+                form.forget();
+                setEditing((v) => !v);
+              }}
             >
               {editing ? t('Close') : t('Edit')}
             </button>
@@ -68,9 +83,9 @@ export function PushTargetFields({ s, busy, onSave }: { s: RepositoryStatus; bus
               value={branch}
               maxLength={200}
               disabled={busy}
-              onChange={(e) => setBranch(e.target.value)}
+              onChange={(e) => form.set({ branch: e.target.value })}
             />
-            {branch.trim() !== s.integrationBranch && (
+            {form.dirty && (
               <button type="submit" className="btn btn-sm" disabled={busy || !branch.trim()}>
                 {t('Save branch')}
               </button>

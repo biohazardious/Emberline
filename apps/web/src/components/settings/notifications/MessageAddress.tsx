@@ -6,12 +6,15 @@ import type {
 } from '@emberline/protocol';
 import { type FormEvent, useId, useState } from 'react';
 import { api } from '../../../api';
+import { isKept, keep, useKeptForm } from '../../../keptDrafts';
 import { SettingRow } from '../../ui/SettingRow';
 import { Switch } from '../../ui/Switch';
 import { SettingsGroup } from '../fields';
 import { useAct } from './useAct';
 import { Select } from '../../ui/Select';
 import { t } from '../../../i18n';
+
+const ADDRESS_FORM = 'settings/notifications/address';
 
 const NAMES: Record<NotificationProvider, string> = { ntfy: 'ntfy', webhook: t('Webhook') };
 
@@ -23,7 +26,7 @@ export function MessageAddress({
   settings: NotificationSettingsView;
   save: (patch: UpdateNotificationSettingsBody) => Promise<boolean>;
 }) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(() => isKept(ADDRESS_FORM));
   const { act, busy, message } = useAct();
   const configured = Boolean(settings.url.trim());
 
@@ -80,10 +83,14 @@ export function MessageAddress({
         <AddressForm
           settings={settings}
           busy={busy}
-          onCancel={() => setEditing(false)}
+          onCancel={() => {
+            keep(ADDRESS_FORM, null);
+            setEditing(false);
+          }}
           onSave={(patch) =>
             void act(async () => {
               if (!(await save(patch))) return null;
+              keep(ADDRESS_FORM, null);
               setEditing(false);
               return t('Address saved.');
             })
@@ -107,11 +114,14 @@ function AddressForm({
   onCancel: () => void;
 }) {
   const id = useId();
-  const [provider, setProvider] = useState(settings.provider);
-  const [url, setUrl] = useState(settings.url);
+  const form = useKeptForm(ADDRESS_FORM, {
+    provider: settings.provider,
+    url: settings.url,
+    baseUrl: settings.baseUrl || window.location.origin,
+    forget: false,
+  });
+  const { provider, url, baseUrl, forget } = form.values;
   const [token, setToken] = useState('');
-  const [baseUrl, setBaseUrl] = useState(settings.baseUrl || window.location.origin);
-  const [forget, setForget] = useState(false);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -132,7 +142,7 @@ function AddressForm({
         id={`${id}-kind`}
         className="input"
         value={provider}
-        onChange={(chosen) => setProvider(chosen as NotificationProvider)}
+        onChange={(chosen) => form.set({ provider: chosen as NotificationProvider })}
       >
         <option value="ntfy">{t('ntfy')}</option>
         <option value="webhook">{t('Webhook (Discord, Slack or your own)')}</option>
@@ -149,7 +159,7 @@ function AddressForm({
             : 'https://discord.com/api/webhooks/…'
         }
         value={url}
-        onChange={(e) => setUrl(e.target.value)}
+        onChange={(e) => form.set({ url: e.target.value })}
       />
       <label htmlFor={`${id}-token`}>{t('Token, if it asks for one')}</label>
       <input
@@ -163,7 +173,7 @@ function AddressForm({
       />
       {settings.tokenConfigured && (
         <label className="review-checkbox-label">
-          <input type="checkbox" checked={forget} onChange={(e) => setForget(e.target.checked)} />
+          <input type="checkbox" checked={forget} onChange={(e) => form.set({ forget: e.target.checked })} />
           {t('Delete the saved token')}
         </label>
       )}
@@ -174,7 +184,7 @@ function AddressForm({
         className="input"
         aria-describedby={`${id}-base-help`}
         value={baseUrl}
-        onChange={(e) => setBaseUrl(e.target.value)}
+        onChange={(e) => form.set({ baseUrl: e.target.value })}
       />
       <p id={`${id}-base-help`} className="muted small">
         {t('Messages link to the run here, so use an address your phone can open.')}

@@ -178,7 +178,7 @@ describe('quiet hours', () => {
   const time = (root: Element, n: number) =>
     root.querySelectorAll<HTMLInputElement>('input[type="time"]')[n]!;
 
-  it("start in this browser's time zone and save a time when the field is left", async () => {
+  it("start in this browser's time zone and save a typed time with Save", async () => {
     settings.quietHours = { ...quietHours, enabled: false, timeZone: 'Asia/Tokyo' };
     const root = await open();
     expect(time(root, 0)).toBeUndefined();
@@ -187,7 +187,7 @@ describe('quiet hours', () => {
     expect(root.textContent).toContain(`Time zone: ${here}`);
     await typeInto(time(root, 1), '07:30');
     expect(sent).toHaveLength(1);
-    time(root, 1).dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    time(root, 1).form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent.map((s) => s.body)).toEqual([{ quietHours }, { quietHours: { ...quietHours, to: '07:30' } }]);
   });

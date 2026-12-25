@@ -5,6 +5,7 @@ import {
   type ModelEndpoint,
   type UpdateModelEndpointBody,
 } from '@emberline/protocol';
+import { useKeptForm } from '../../../keptDrafts';
 import { type FormEvent, useState } from 'react';
 import { api, errorMessage } from '../../../api';
 import { Select } from '../../ui/Select';
@@ -23,6 +24,9 @@ const NOT_A_SIGN_IN = {
   'data-form-type': 'other',
 };
 
+/** Where what is typed for a server, or for a new one, is kept. */
+export const endpointForm = (id = 'new') => `settings/local-models/${id}`;
+
 /** Adds a server, or changes one. Its saved key is never shown: an empty field keeps it. */
 export function EndpointForm({
   endpoint,
@@ -33,12 +37,15 @@ export function EndpointForm({
   onDone: (saved: ModelEndpoint) => void;
   onCancel?: () => void;
 }) {
-  const [kind, setKind] = useState<EndpointKind>(endpoint?.kind ?? 'ollama');
-  const [name, setName] = useState(endpoint?.name ?? '');
-  const [baseUrl, setBaseUrl] = useState(endpoint?.baseUrl ?? '');
+  const form = useKeptForm(endpointForm(endpoint?.id), {
+    kind: endpoint?.kind ?? ('ollama' as EndpointKind),
+    name: endpoint?.name ?? '',
+    baseUrl: endpoint?.baseUrl ?? '',
+    removeKey: false,
+    maxParallel: endpoint?.maxParallel ?? 1,
+  });
+  const { kind, name, baseUrl, removeKey, maxParallel } = form.values;
   const [apiKey, setApiKey] = useState('');
-  const [removeKey, setRemoveKey] = useState(false);
-  const [maxParallel, setMaxParallel] = useState(endpoint?.maxParallel ?? 1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -55,7 +62,9 @@ export function EndpointForm({
           maxParallel,
           ...(removeKey ? { apiKey: '' } : apiKey ? { apiKey } : {}),
         };
-        onDone(await api<ModelEndpoint>(`/api/model-endpoints/${endpoint.id}`, 'PATCH', body));
+        const saved = await api<ModelEndpoint>(`/api/model-endpoints/${endpoint.id}`, 'PATCH', body);
+        form.forget();
+        onDone(saved);
       } else {
         const body: CreateModelEndpointBody = {
           name: label,
@@ -64,7 +73,9 @@ export function EndpointForm({
           maxParallel,
           ...(apiKey ? { apiKey } : {}),
         };
-        onDone(await api<ModelEndpoint>('/api/model-endpoints', 'POST', body));
+        const added = await api<ModelEndpoint>('/api/model-endpoints', 'POST', body);
+        form.forget();
+        onDone(added);
       }
     } catch (e) {
       setError(errorMessage(e));
@@ -77,7 +88,11 @@ export function EndpointForm({
       {!endpoint && (
         <label className="field">
           {t('Server software')}
-          <Select className="input" value={kind} onChange={(chosen) => setKind(chosen as EndpointKind)}>
+          <Select
+            className="input"
+            value={kind}
+            onChange={(chosen) => form.set({ kind: chosen as EndpointKind })}
+          >
             {KINDS.map(([id, { label }]) => (
               <option key={id} value={id}>
                 {label}
@@ -97,7 +112,7 @@ export function EndpointForm({
           spellCheck={false}
           placeholder={ENDPOINT_KINDS[kind].exampleUrl}
           value={baseUrl}
-          onChange={(e) => setBaseUrl(e.target.value)}
+          onChange={(e) => form.set({ baseUrl: e.target.value })}
         />
         <span className="muted">
           {t(
@@ -115,7 +130,7 @@ export function EndpointForm({
           autoComplete="off"
           placeholder={ENDPOINT_KINDS[kind].label}
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => form.set({ name: e.target.value })}
         />
       </label>
       <label className="field">
@@ -134,7 +149,11 @@ export function EndpointForm({
       </label>
       {endpoint?.keyConfigured && (
         <label className="local-check">
-          <input type="checkbox" checked={removeKey} onChange={(e) => setRemoveKey(e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={removeKey}
+            onChange={(e) => form.set({ removeKey: e.target.checked })}
+          />
           {t('Remove the saved key')}
         </label>
       )}
@@ -146,7 +165,7 @@ export function EndpointForm({
           min={1}
           max={8}
           value={maxParallel}
-          onChange={(e) => setMaxParallel(Number(e.target.value))}
+          onChange={(e) => form.set({ maxParallel: Number(e.target.value) })}
         />
         <span className="muted">
           {t('Most home computers manage one. These tasks take none of the places for cloud agents.')}
@@ -162,7 +181,14 @@ export function EndpointForm({
           {endpoint ? t('Save server') : busy ? t('Adding…') : t('Add and test')}
         </button>
         {onCancel && (
-          <button type="button" className="btn btn-sm btn-ghost" onClick={onCancel}>
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost"
+            onClick={() => {
+              form.forget();
+              onCancel();
+            }}
+          >
             {t('Cancel')}
           </button>
         )}

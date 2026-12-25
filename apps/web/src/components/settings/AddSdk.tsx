@@ -2,11 +2,14 @@ import { type CustomSdk, type CustomSdkInput, customSdkId } from '@emberline/pro
 import { Plus } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { api } from '../../api';
+import { useKeptForm } from '../../keptDrafts';
 import { t } from '../../i18n';
 import { SettingRow } from '../ui/SettingRow';
 import { useAct } from './notifications/useAct';
 
 type Draft = Omit<CustomSdk, 'variables'> & { variables: string };
+
+const SDK_FORM = 'settings/sdks/new';
 
 const EMPTY: Draft = { name: '', url: '', sha256: '', programs: 'bin', variables: '' };
 
@@ -39,15 +42,21 @@ export function AddSdk({
   onChanged: () => Promise<void> | void;
   onInstall: (id: string) => Promise<void>;
 }) {
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const form = useKeptForm(SDK_FORM, EMPTY);
+  const [open, setOpen] = useState(form.dirty);
+  const draft = open ? form.values : null;
+  const close = () => {
+    form.forget();
+    setOpen(false);
+  };
   const { act, busy, message } = useAct();
-  const set = (change: Partial<Draft>) => setDraft((now) => now && { ...now, ...change });
+  const { set } = form;
 
   const add = (event: FormEvent, sdk: Draft) => {
     event.preventDefault();
     void act(async () => {
       await api('/api/toolchain/custom-sdks', 'POST', sdkOf(sdk));
-      setDraft(null);
+      close();
       await onInstall(`custom-${customSdkId(sdk.name)}`);
       return null;
     });
@@ -77,7 +86,14 @@ export function AddSdk({
                 >
                   {t('Dismiss')}
                 </button>
-                <button type="button" className="btn btn-sm" onClick={() => setDraft(draftOf(sdk))}>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    set(draftOf(sdk));
+                    setOpen(true);
+                  }}
+                >
                   {t('Check and add')}
                 </button>
               </span>
@@ -156,7 +172,7 @@ export function AddSdk({
             </small>
           </label>
           <div className="settings-form-actions">
-            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setDraft(null)}>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={close}>
               {t('Cancel')}
             </button>
             <button type="submit" className="btn btn-sm btn-primary" disabled={busy || disabled}>
@@ -166,7 +182,7 @@ export function AddSdk({
         </form>
       ) : (
         <div>
-          <button type="button" className="btn btn-sm" onClick={() => setDraft(EMPTY)}>
+          <button type="button" className="btn btn-sm" onClick={() => setOpen(true)}>
             <Plus className="icon" aria-hidden="true" /> {t('Add an SDK')}
           </button>
         </div>

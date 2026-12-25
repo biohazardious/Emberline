@@ -26,6 +26,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { SETTINGS_NARROW, useMediaQuery } from '../hooks/mediaQuery';
 import { useOverlayParam } from '../hooks/navigation';
 import { useScrollTurns } from '../hooks/scrollTurns';
+import { SavedNotice, sayNotice } from '../savedNotice';
 import { DockerPage } from './DockerPage';
 import { t } from '../i18n';
 
@@ -83,13 +84,13 @@ export function SettingsPage({
   const [tab, , closeSection] = useOverlayParam('tab');
   const active = sectionOf(tab, params.get('view'));
   const label = SETTINGS_SECTIONS.find((s) => s.id === active)?.label;
-  const { query, form, notice, error, unsaved, setNotice, setError } = useSettingsForm();
+  const { query, form, error, unsaved, setError } = useSettingsForm();
   const contentRef = useShownSetting(params.get('setting'), active);
 
   useEffect(() => {
-    setNotice(null);
+    sayNotice(null);
     setError(null);
-  }, [active, setNotice, setError]);
+  }, [active, setError]);
 
   // On a phone the list of sections and an open section take turns.
   const sectionPage = useMediaQuery(SETTINGS_NARROW) && tab !== null;
@@ -128,9 +129,7 @@ export function SettingsPage({
               {error}
             </div>
           )}
-          <p className="settings-saved" role="status">
-            {notice}
-          </p>
+          <SavedNotice />
           {active === 'general' && <GeneralSection theme={theme} onChangeTheme={onChangeTheme} />}
           {active === 'local-models' && <LocalModelsSection />}
           {active === 'assistant' && <AssistantSection />}

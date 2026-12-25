@@ -1,10 +1,21 @@
-import { NumberRow, SettingsGroup, SwitchRow } from './fields';
+import { NumberRow, SettingsGroup, SwitchRow, TypedForm, useTypedFields } from './fields';
 import type { SettingsForm } from './useSettingsForm';
 import { t, tx } from '../../i18n';
 
-export function ChecksSection({ form: { settings, save } }: { form: SettingsForm }) {
+export function ChecksSection({ form: { settings, save, error } }: { form: SettingsForm }) {
+  const fields = useTypedFields(
+    'settings/checks/limits',
+    {
+      maxParallelTicketsPerProject: String(settings.maxParallelTicketsPerProject),
+      maxAutoRunsPerProjectPerDay: String(settings.maxAutoRunsPerProjectPerDay),
+      maxTicketDepth: String(settings.maxTicketDepth),
+      buildOutputsQuotaGb: String(settings.buildOutputsQuotaGb),
+    },
+    (changed) =>
+      save(Object.fromEntries(Object.entries(changed).map(([name, typed]) => [name, Number(typed)]))),
+  );
   return (
-    <>
+    <TypedForm fields={fields} error={error}>
       <SettingsGroup title={t('Checks')} help={t('A project can turn each of these on or off for itself.')}>
         <SwitchRow
           label={t('Build, lint and test')}
@@ -109,26 +120,23 @@ export function ChecksSection({ form: { settings, save } }: { form: SettingsForm
         <NumberRow
           label={t('Tasks per project at the same time')}
           summary={t('Tasks that wait for another one never start early.')}
-          value={settings.maxParallelTicketsPerProject}
+          field={fields.field('maxParallelTicketsPerProject')}
           min={1}
           max={4}
-          onSave={(maxParallelTicketsPerProject) => save({ maxParallelTicketsPerProject })}
         />
         <NumberRow
           label={t('Automatic starts per project and day')}
           summary={t('0 means no limit, and tasks you start yourself do not count.')}
-          value={settings.maxAutoRunsPerProjectPerDay}
+          field={fields.field('maxAutoRunsPerProjectPerDay')}
           min={0}
           max={1000}
-          onSave={(maxAutoRunsPerProjectPerDay) => save({ maxAutoRunsPerProjectPerDay })}
         />
         <NumberRow
           label={t('Tasks that agents add')}
           summary={t('How many times a task added by an agent may lead to further ones.')}
-          value={settings.maxTicketDepth}
+          field={fields.field('maxTicketDepth')}
           min={1}
           max={10}
-          onSave={(maxTicketDepth) => save({ maxTicketDepth })}
         />
       </SettingsGroup>
 
@@ -136,13 +144,12 @@ export function ChecksSection({ form: { settings, save } }: { form: SettingsForm
         <NumberRow
           label={t('Space for build outputs')}
           summary={t('Gigabytes per project; the oldest builds you have not pinned are deleted beyond it.')}
-          value={settings.buildOutputsQuotaGb}
+          field={fields.field('buildOutputsQuotaGb')}
           min={0.5}
           max={1000}
           whole={false}
-          onSave={(buildOutputsQuotaGb) => save({ buildOutputsQuotaGb })}
         />
       </SettingsGroup>
-    </>
+    </TypedForm>
   );
 }
