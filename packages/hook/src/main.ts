@@ -16,10 +16,10 @@ import { HookEnvelope, HookEventName, HookPayload } from '@emberline/protocol';
 
 const TIMEOUT_MS = 2_000;
 /**
- * What tells that the agent waits. Lost while core restarts, the run would show as working until the
- * stall watchdog, so these are sent again until core answers.
+ * What tells that the agent got a prompt, or that it waits. Lost while core restarts, the run would
+ * show the wrong state until the stall watchdog, so these are sent again until core answers.
  */
-const TURN_ENDS = new Set<HookEventName>(['Stop', 'StopFailure', 'Notification']);
+const SENT_AGAIN = new Set<HookEventName>(['UserPromptSubmit', 'Stop', 'StopFailure', 'Notification']);
 const LATER = '--later';
 const LATER_EVERY_MS = 3_000;
 /** Longer than an update or a restore of core takes. */
@@ -74,7 +74,7 @@ async function main(): Promise<void> {
     );
 
   if (!later) {
-    if (!(await send(envelope)) && TURN_ENDS.has(envelope.event)) await sendLater(envelope);
+    if (!(await send(envelope)) && SENT_AGAIN.has(envelope.event)) await sendLater(envelope);
     return;
   }
   for (const until = Date.now() + LATER_FOR_MS; Date.now() < until;) {

@@ -1884,6 +1884,7 @@ const tr: Catalog = {
   'Send now': 'Şimdi gönder',
   'The agent gets it when it has finished this turn': 'Ajan bu turu bitirince alır',
   'Not sent': 'Gönderilmedi',
+  'Maybe sent': 'Gönderilmiş olabilir',
   'Send a message; the agent reads it after this step': 'Mesaj gönderin; ajan bu adımdan sonra okur',
   'Continue this task': 'Bu göreve devam et',
   'Ask for a change or a follow-up': 'Bir değişiklik ya da ek iş isteyin',
@@ -2061,8 +2062,8 @@ const tr: Catalog = {
   'Tell me when': 'Şu durumlarda haber ver',
   'Nothing is sent about a run you are looking at.': 'Baktığınız bir çalıştırma için bildirim gönderilmez.',
   'An agent needs you': 'Bir ajanın size ihtiyacı var',
-  'It asks a question, wants a permission, failed or stopped moving.':
-    'Soru soruyor, izin istiyor, başarısız oldu ya da ilerlemeyi bıraktı.',
+  'It asks something, failed or stopped, or a schedule could not start.':
+    'Bir şey soruyor, başarısız oldu ya da durdu; ya da bir zamanlama başlayamadı.',
   'Quiet hours': 'Sessiz saatler',
   'Holds messages back, then sends one.': 'Mesajları bekletir, sonra tek mesaj gönderir.',
   'Time zone: {timeZone}': 'Saat dilimi: {timeZone}',

@@ -39,7 +39,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **Find and tidy up your uploads.** **Settings → Uploads** has a search and filters for the kind of file, the project, where it was given and whether something still needs it. Pick several files, on a phone by resting a finger on one, and download them as one ZIP file or delete them. Before they go, you see how many there are and which of them an unfinished task or a proposal still needs, and can keep those.
 - **A full disk is no dead end.** Emberline warns on every page before the server's disk is full and leads to what you can delete. It keeps 64 MB aside, in the file `reserve` of its data folder, and gives them up when nothing else is left, so you can still sign in and make room.
 - **Every page says when Emberline cannot be reached**, for example while it restarts or when your connection is gone, and goes on by itself afterwards. What you were writing stays where it is.
-- A schedule that could not start says why, under **Project settings → Schedules**.
+- A schedule that could not start says why, under **Project settings → Schedules**, and sends a notification that leads there: one for each problem, not one for each missed start. It comes with **An agent needs you** under **Settings → Notifications**, and keeps to your quiet hours.
 
 ### Changed
 
@@ -67,6 +67,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 - On a full disk, some changes looked saved and were not. Now each one either is saved or says that the disk is full.
 - An agent that finishes or asks something while Emberline restarts is no longer shown as working for another 20 minutes: Emberline hears of it as soon as it is back.
+- A next message is neither lost nor sent twice when Emberline is stopped while it sends it. When it cannot tell whether the agent got it, the message says so, and you send it again or remove it.
 - The assistant's cards for a project or a group that was deleted say so, and have nothing to press any more. One for several projects leaves out the deleted one and applies the rest. An answer that could not be saved no longer says **Thinking…** forever.
 - When the model server the assistant uses was removed, it says so and leads to the choice of another model.
 - Deleting a project while another device starts work in it no longer leaves a folder or a run behind.

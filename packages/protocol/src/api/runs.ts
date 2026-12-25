@@ -264,6 +264,11 @@ export const NextMessage = z.object({
   at: z.string(),
   /** Why it could not be delivered; it then waits for a person. */
   error: z.string().nullable(),
+  /**
+   * Set right before it is handed over, to the run's newest event then. Still there with nobody handing
+   * it over, it may have reached the agent: it is never sent again without a person.
+   */
+  handedOverAfter: z.number().optional(),
 });
 export type NextMessage = z.infer<typeof NextMessage>;
 

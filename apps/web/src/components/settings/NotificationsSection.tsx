@@ -74,7 +74,7 @@ function Notifications({
         <SettingsGroup title={t('Tell me when')} help={t('Nothing is sent about a run you are looking at.')}>
           <SwitchRow
             label={t('An agent needs you')}
-            summary={t('It asks a question, wants a permission, failed or stopped moving.')}
+            summary={t('It asks something, failed or stopped, or a schedule could not start.')}
             {...event('onWaitingInput')}
           />
           <SwitchRow

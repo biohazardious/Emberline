@@ -254,7 +254,9 @@ export async function buildServer(
   });
   const forge = deps.forge ?? new ForgeService(deps.db, deps.runs);
   void forge.accounts.start((message) => app.log.warn(message));
-  const cron = new CronService(deps.db, deps.runs, deps.scheduler, deps.config.timeZone);
+  const cron = new CronService(deps.db, deps.runs, deps.scheduler, deps.config.timeZone, (job) =>
+    notifications.notifySchedule(job),
+  );
   const backups = new BackupService(deps.db, deps.ptyd, {
     dataDir: deps.config.dataDir,
     timeZone: deps.config.timeZone,

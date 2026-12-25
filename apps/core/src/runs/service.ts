@@ -2061,7 +2061,13 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     if (latest.nextMessage) {
       this.db
         .update(runs)
-        .set({ nextMessage: { ...latest.nextMessage, error: null } })
+        // One the agent may already have still waits for a person.
+        .set({
+          nextMessage:
+            latest.nextMessage.handedOverAfter === undefined
+              ? { ...latest.nextMessage, error: null }
+              : latest.nextMessage,
+        })
         .where(eq(runs.id, successor.id))
         .run();
       this.db.update(runs).set({ nextMessage: null }).where(eq(runs.id, id)).run();
@@ -2851,9 +2857,19 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     }
     // One sent again tells nothing new once the agent went on, or when it did arrive the first time.
     const lastHookAt = this.lastHookAt.get(row.id);
-    if (envelope.late && lastHookAt && envelope.receivedAt <= lastHookAt) return toRun(row);
-    this.lastHookAt.set(row.id, envelope.receivedAt);
     const payload = envelope.payload as Record<string, unknown>;
+    if (envelope.late && lastHookAt && envelope.receivedAt <= lastHookAt) {
+      // Except that the agent got a prompt: a message that waits is settled by it (next-message.ts).
+      // Under a name of its own, for it begins no turn now.
+      if (envelope.event === 'UserPromptSubmit')
+        this.note(
+          row.id,
+          'prompt_taken',
+          summarizePayload(payload, projectPasswordMask(this.db, row.projectId)),
+        );
+      return this.getRun(row.id);
+    }
+    this.lastHookAt.set(row.id, envelope.receivedAt);
     const patch: Partial<RunRow> = {};
     if (typeof payload.session_id === 'string' && payload.session_id !== row.agentSessionId) {
       patch.agentSessionId = payload.session_id;

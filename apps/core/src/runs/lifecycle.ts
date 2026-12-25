@@ -60,6 +60,8 @@ export const idleTtlMs = (row: Pick<RunRow, 'agentSessionId'>): number =>
 const BOOKKEEPING_EVENT_TYPES = new Set([
   'last_screen',
   'completion_tool_ready',
+  // Core heard late that the agent got a prompt.
+  'prompt_taken',
   // The issue write-back reports on the run; it is not something the run did.
   'issue_commented',
   'issue_comment_failed',

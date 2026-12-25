@@ -15,6 +15,10 @@ const tr: Catalog = {
   'login required': 'oturum açmanız gerekiyor',
   'This message no longer waits: the agent got it, or it was removed on another device.':
     'Bu mesaj artık beklemiyor: ajana ulaştı ya da başka bir cihazda silindi.',
+  'Emberline stopped while it was sending this message, and cannot tell whether the agent got it. Look at its last answer, then send the message again or remove it.':
+    'Emberline bu mesajı gönderirken durdu ve ajana ulaşıp ulaşmadığını bilemiyor. Ajanın son yanıtına bakın, sonra mesajı yeniden gönderin ya da silin.',
+  'The agent did not start again, so it did not get this message.':
+    'Ajan yeniden başlamadı, bu yüzden bu mesajı almadı.',
   'Another message already waits for this agent. Change that one instead.':
     'Bu ajanı bekleyen bir mesaj zaten var. Onu değiştirin.',
   'The agent has finished, so the message can be sent right away.':
@@ -1004,6 +1008,7 @@ const tr: Catalog = {
   'Run "{label}" (prompt) is waiting for your input or permission.':
     '"{label}" çalıştırması (istem) yanıtınızı ya da izninizi bekliyor.',
   'Factory paused: {label}': 'Fabrika duraklatıldı: {label}',
+  'Schedule could not start: {name}': 'Zamanlama başlayamadı: {name}',
   'Resets at {toLocaleTimeString}.': 'Sıfırlanma saati: {toLocaleTimeString}.',
   'Reset time unknown; probing again at {resumeAt}.':
     'Sıfırlanma zamanı bilinmiyor; {resumeAt} saatinde yeniden yoklanacak.',

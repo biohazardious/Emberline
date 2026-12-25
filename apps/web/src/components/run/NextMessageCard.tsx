@@ -60,9 +60,11 @@ export function NextMessageCard({
       <p className="next-message-head">
         <strong>{t('Next message')}</strong>
         <span className="muted">
-          {message.error || run.cancelled
-            ? t('Not sent')
-            : t('The agent gets it when it has finished this turn')}
+          {message.error && message.handedOverAfter !== undefined
+            ? t('Maybe sent')
+            : message.error || run.cancelled
+              ? t('Not sent')
+              : t('The agent gets it when it has finished this turn')}
         </span>
       </p>
       {editing ? (

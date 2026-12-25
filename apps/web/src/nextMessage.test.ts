@@ -51,6 +51,10 @@ describe('a message for the next turn', () => {
     await renderDom(createElement(NextMessageCard, { run: working, message }));
     expect(document.body.textContent).toContain('Not sent');
     expect(document.body.textContent).toContain('no session');
+    await cleanup();
+    const cutOff = { ...message, handedOverAfter: 3 };
+    await renderDom(createElement(NextMessageCard, { run: working, message: cutOff }));
+    expect(document.body.textContent).toContain('Maybe sent');
     await click(getButton('Edit'));
     await typeInto(document.querySelector('textarea')!, 'also add C');
     await click(getButton('Save'));

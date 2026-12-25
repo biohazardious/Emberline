@@ -112,7 +112,7 @@ export class JobHookService {
     // counts too, for it may have cost a worktree.
     this.cron.setHook(job.id, { hookLastUsedAt: now });
     try {
-      await this.cron.dispatchJobRun(job, now, promptWithCallerText(job.prompt, callerText));
+      await this.cron.dispatchJobRun(job, now, { prompt: promptWithCallerText(job.prompt, callerText) });
     } catch (error) {
       onFailure(error);
       throw unavailable('not_started', 'the job could not be started; its row under Schedules says why');

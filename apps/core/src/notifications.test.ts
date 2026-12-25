@@ -2,8 +2,9 @@ import { createServer, type IncomingHttpHeaders } from 'node:http';
 import type { NotificationSettings } from '@emberline/protocol';
 import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { type Db, openDb } from './db/index.js';
-import { notificationLog, runEvents } from './db/schema.js';
+import { type Db, getSetting, openDb } from './db/index.js';
+import { CronService } from './cron/service.js';
+import { notificationLog, projects, runEvents, scheduledJobs } from './db/schema.js';
 import { updateFactorySettings } from './factory/settings.js';
 import { PresenceRegistry } from './notifications/presence.js';
 import { isQuiet } from './notifications/quiet-hours.js';
@@ -572,6 +573,41 @@ describe('quiet hours', () => {
         priority: 'high',
       },
     ]);
+  });
+
+  it('keeps back that a schedule could not start, and drops it when that is over by the morning', async () => {
+    const h = await night();
+    h.db.insert(projects).values({ id: 'p1', name: 'P', slug: 'p', path: '/p', createdAt: new Date() }).run();
+    const cron = new CronService(h.db, {} as never);
+    const job = (name: string) => {
+      const { id } = cron.create({ projectId: 'p1', name, cronExpr: '0 3 * * *', prompt: 'p' });
+      h.db.update(scheduledJobs).set({ lastError: 'No room.' }).where(eq(scheduledJobs.id, id)).run();
+      h.service.notifySchedule(cron.list().find((j) => j.id === id)!);
+      return id;
+    };
+    const over = job('Backup');
+    job('Report');
+    await h.flush();
+    expect(h.sent).toEqual([]);
+    expect(getSetting(h.db, 'notifications.held')).toMatchObject([
+      { message: { path: '/projects/p1/settings?tab=schedules' } },
+      {},
+    ]);
+    h.db.update(scheduledJobs).set({ lastError: null }).where(eq(scheduledJobs.id, over)).run();
+    h.at(MORNING);
+    h.service.releaseHeld();
+    await h.flush();
+    expect(h.sent).toMatchObject([
+      {
+        event: 'schedule_failed',
+        title: 'Schedule could not start: Report',
+        body: 'No room.',
+      },
+    ]);
+    h.set({ onWaitingInput: false });
+    job('Off');
+    await h.flush();
+    expect(h.sent).toHaveLength(1);
   });
 
   it('leaves out what no longer holds: answered, seen, switched off, open on a screen', async () => {

@@ -76,6 +76,8 @@ export class CronService {
     private readonly scheduler?: Scheduler,
     /** Zone for jobs without their own (core's EMBERLINE_TIMEZONE / TZ). */
     private readonly defaultTimeZone = 'UTC',
+    /** A job could not start and nobody was there to see it: once for each reason, until it worked again. */
+    private readonly couldNotStart?: (job: ScheduledJob) => void,
   ) {}
 
   private zoneOf(row: Pick<ScheduledJobRow, 'timeZone'>): string {
@@ -292,7 +294,7 @@ export class CronService {
       this.pause(row.id);
       throw badRequest(UNATTENDED_MODE_REQUIRED);
     }
-    const run = await this.dispatchJobRun(row, now);
+    const run = await this.dispatchJobRun(row, now, { watched: true });
     const updated = this.db.select().from(scheduledJobs).where(eq(scheduledJobs.id, id)).get()!;
     return { job: toScheduledJob(updated, this.defaultTimeZone), run };
   }
@@ -321,13 +323,19 @@ export class CronService {
           continue;
         }
         // One job that cannot start never keeps the others from starting.
+        let nextRunAt: Date;
         try {
-          // Before the run starts, so that one that fails (e.g. a missing repo) is not tried every tick.
-          const nextRunAt = this.next(row, now);
-          this.db.update(scheduledJobs).set({ nextRunAt }).where(eq(scheduledJobs.id, row.id)).run();
+          nextRunAt = this.next(row, now);
         } catch (error) {
           // Without a next time it would start again and again: it waits for a person.
-          this.failed(row.id, error, { enabled: false });
+          this.tell(this.failed(row.id, error, { enabled: false }));
+          continue;
+        }
+        try {
+          // Before the run starts, so that one that fails (e.g. a missing repo) is not tried every tick.
+          this.db.update(scheduledJobs).set({ nextRunAt }).where(eq(scheduledJobs.id, row.id)).run();
+        } catch {
+          // A full disk, say: the job is still due, and nothing of it has started.
           continue;
         }
         // B13: a long run must not pile up new worktrees every interval.
@@ -356,26 +364,46 @@ export class CronService {
     this.db.update(scheduledJobs).set({ enabled: false }).where(eq(scheduledJobs.id, id)).run();
   }
 
-  /** Keeps why a job did not start, for its row on the page. */
-  private failed(id: string, error: unknown, patch: Partial<ScheduledJobRow> = {}): void {
+  private tell(news: ScheduledJobRow | undefined): void {
+    if (news) this.couldNotStart?.(toScheduledJob(news, this.defaultTimeZone));
+  }
+
+  /** Keeps why a job did not start, for its row on the page. The job, when that reason is a new one. */
+  private failed(
+    id: string,
+    error: unknown,
+    patch: Partial<ScheduledJobRow> = {},
+  ): ScheduledJobRow | undefined {
     try {
+      const before = this.find(id)?.lastError;
       this.db
         .update(scheduledJobs)
         .set({ ...patch, lastError: plainReason(error) })
         .where(eq(scheduledJobs.id, id))
         .run();
+      const row = this.find(id);
+      return row?.lastError !== before ? row : undefined;
     } catch {
       // A disk that is full keeps nothing; the page says so itself.
+      return undefined;
     }
   }
 
-  /** Submits the job's run; `prompt` replaces the job's own when a caller's text goes with it. */
-  async dispatchJobRun(row: ScheduledJobRow, now: Date, prompt = row.prompt): Promise<Run> {
+  /**
+   * Submits the job's run; `prompt` replaces the job's own when a caller's text goes with it.
+   * `watched`: a person started it and sees the answer.
+   */
+  async dispatchJobRun(
+    row: ScheduledJobRow,
+    now: Date,
+    { prompt = row.prompt, watched = false }: { prompt?: string; watched?: boolean } = {},
+  ): Promise<Run> {
     this.starting.set(row.id, row.projectId);
     try {
       return await this.submitJobRun(row, now, prompt);
     } catch (error) {
-      this.failed(row.id, error);
+      const news = this.failed(row.id, error);
+      if (!watched) this.tell(news);
       throw error;
     } finally {
       this.starting.delete(row.id);

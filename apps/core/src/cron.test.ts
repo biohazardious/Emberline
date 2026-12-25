@@ -260,7 +260,8 @@ describe('cron jobs', () => {
   it('says why a job could not start, starts the others, and forgets it once one worked', async () => {
     const { api, projectId } = await start();
     const { project: gone } = (await api('POST', '/api/projects', { name: 'Moved away' })).json();
-    const cron = new CronService(t.db, t.runs, t.scheduler, 'UTC');
+    const told: string[] = [];
+    const cron = new CronService(t.db, t.runs, t.scheduler, 'UTC', (j) => void told.push(j.name));
     const job = async (owner: string, name: string): Promise<ScheduledJob> =>
       (await api('POST', '/api/cron', { projectId: owner, name, cronExpr: '0 3 * * *', prompt: 'p' })).json();
     const broken = await job(gone.id, 'broken');
@@ -285,10 +286,41 @@ describe('cron jobs', () => {
     // Without a next time it would start at every look: it is turned off.
     expect(read(unplanned.id)).toMatchObject({ enabled: false });
     expect(read(unplanned.id).lastError).toMatch(/time zone/);
+    expect(told.sort()).toEqual(['broken', 'unplanned']);
+
+    // Told once for a problem, not at each missed start.
+    due();
+    await cron.tick();
+    expect(told).toHaveLength(2);
 
     renameSync(`${gone.path}-away`, gone.path);
     await cron.triggerNow(broken.id);
     expect(read(broken.id).lastError).toBeNull();
+
+    // A person who starts it sees the answer; the next problem that nobody sees is told again.
+    renameSync(gone.path, `${gone.path}-away`);
+    await expect(cron.triggerNow(broken.id)).rejects.toThrow();
+    expect(told).toHaveLength(2);
+    change(broken.id, { lastError: null, lastRunId: null });
+    due();
+    await cron.tick();
+    expect(told).toHaveLength(3);
+  });
+
+  it('stays due, and on, when the disk is full at its time', async () => {
+    const { api, projectId } = await start();
+    const cron = new CronService(t.db, t.runs, t.scheduler, 'UTC');
+    const { id }: ScheduledJob = (
+      await api('POST', '/api/cron', { projectId, name: 'n', cronExpr: '0 3 * * *', prompt: 'p' })
+    ).json();
+    const past = new Date(Date.now() - 60_000);
+    t.db.update(scheduledJobs).set({ nextRunAt: past }).run();
+    t.db.$client.exec(`CREATE TRIGGER full BEFORE UPDATE OF next_run_at ON scheduled_jobs
+      BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END`);
+    expect(await cron.tick()).toEqual([]);
+    expect(cron.find(id)).toMatchObject({ enabled: true });
+    t.db.$client.exec('DROP TRIGGER full');
+    expect(await cron.tick()).toHaveLength(1);
   });
 
   it('pauses stored jobs with a prompting mode when the scheduler starts (R5)', async () => {

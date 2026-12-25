@@ -5,6 +5,7 @@ import {
   type QuotaWindow,
   type Run,
   RUN_STATUS_LABELS,
+  type ScheduledJob,
   type SchedulerState,
   type TestNotificationResponse,
   type UpdateNotificationSettingsBody,
@@ -12,7 +13,7 @@ import {
 } from '@emberline/protocol';
 import { and, eq, isNotNull, lt, max } from 'drizzle-orm';
 import { type Db, getSetting, setSetting } from '../db/index.js';
-import { notificationLog, runEvents, runs } from '../db/schema.js';
+import { notificationLog, runEvents, runs, scheduledJobs } from '../db/schema.js';
 import { badRequest } from '../errors.js';
 import { speakerOf } from '../i18n.js';
 import { providerAdapter } from '../runs/providers.js';
@@ -44,6 +45,7 @@ export interface NotificationMessage {
     | 'all_finished'
     | 'git_pull_stopped'
     | 'release_finished'
+    | 'schedule_failed'
     | 'quiet_hours_over'
     | 'test';
   title: string;
@@ -135,6 +137,8 @@ export interface Page {
   on?: NotificationSwitch;
   /** Set when `occurrence` is the run's `attention.occurrence`: a retry then needs it to be current. */
   attention?: boolean;
+  /** The schedule the page is about. */
+  scheduleId?: string;
   /** The usage limit the page is about. */
   quota?: { window: string; lane: string };
 }
@@ -294,6 +298,29 @@ export class NotificationService {
       if (cfg[on] && this.anyone(cfg)) this.send(cfg, { occurrence, on, message });
     } catch (error) {
       this.log('notification: paging about a request failed', error);
+    }
+  }
+
+  /** A schedule could not start; a page kept back is dropped when it started since. */
+  notifySchedule(job: ScheduledJob): void {
+    try {
+      const cfg = this.getSettings();
+      if (!cfg.onWaitingInput || !this.anyone(cfg)) return;
+      this.send(cfg, {
+        occurrence: `schedule:${job.id}:${this.now()}`,
+        scheduleId: job.id,
+        on: 'onWaitingInput',
+        message: {
+          event: 'schedule_failed',
+          title: `Schedule could not start: ${job.name}`,
+          body: job.lastError ?? '',
+          priority: 'high',
+          tags: ['x', 'emberline'],
+          path: `/projects/${encodeURIComponent(job.projectId)}/settings?tab=schedules`,
+        },
+      });
+    } catch (error) {
+      this.log('notification: paging about a schedule failed', error);
     }
   }
 
@@ -506,6 +533,7 @@ export class NotificationService {
       const limited = this.lastWindows.some((w) => w.id === window || laneKey(w) === lane);
       return limited === (page.message.event === 'rate_limited');
     }
+    if (page.scheduleId !== undefined) return this.scheduleFails(page.scheduleId);
     if (page.runId === undefined) return true;
     if (this.presence?.isWatched(page.runId)) return false;
     let run: Run | undefined;
@@ -517,6 +545,11 @@ export class NotificationService {
     if (page.attention) return stillAsks(run, page);
     if (page.on === 'onRunFinished') return run?.status.kind === 'ready' && !run.status.seen;
     return true;
+  }
+
+  private scheduleFails(id: string): boolean {
+    const job = this.db.select().from(scheduledJobs).where(eq(scheduledJobs.id, id)).get();
+    return Boolean(job?.lastError);
   }
 
   /** Sends a page now, and once more after {@link PAGE_RETRY_MS} over the ways that failed. */
@@ -582,6 +615,7 @@ export class NotificationService {
       this.held.add(page);
       return;
     }
+    if (page.scheduleId !== undefined && !this.scheduleFails(page.scheduleId)) return;
     if (page.attention && page.runId !== undefined) {
       try {
         if (!stillAsks(this.runs?.getRun(page.runId), page)) return;

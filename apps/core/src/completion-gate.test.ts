@@ -16,11 +16,12 @@ import {
 } from '@emberline/protocol';
 import { PtydServer } from '@emberline/ptyd/server';
 import { eq } from 'drizzle-orm';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { localCommandExecutor, setCommandExecutor } from './command-exec.js';
 import { writeIssueSync, writeWizardTickets } from './db/project-settings.js';
 import { projects, runEvents, runs, tickets } from './db/schema.js';
 import { HOLD_EVENTS } from './runs/hold-events.js';
+import { MAYBE_SENT, NextMessages, NOT_STARTED } from './runs/next-message.js';
 import { PRUNE_PROTECTED_EVENT_TYPES } from './runs/service.js';
 import { rmTemp } from './test-rm.js';
 import { authHeaders, createTestApp, seedForgeAccount, setupAndLogin, type TestApp } from './test-utils.js';
@@ -836,6 +837,94 @@ describe('the next message', () => {
     vi.mocked(t.runs.prompt).mockRestore();
     await api('POST', `/api/runs/${run.id}/next-message/send`, { id: waitingOf(run)!.id });
     await expect.poll(() => followups(run), { timeout: 10_000 }).toEqual(['also add B']);
+  });
+
+  describe('when Emberline is killed while it sends it', () => {
+    /** Kills it there: `prompt` never returns, and another process looks after the message. */
+    async function killed(ticketed: Awaited<ReturnType<typeof factoryTicket>>, typed: boolean) {
+      const { run } = ticketed;
+      await begin(run);
+      await put(run, { text: 'also add B' });
+      const prompt = t.runs.prompt.bind(t.runs);
+      let handedOver = false;
+      vi.spyOn(t.runs, 'prompt').mockImplementation(async (...args) => {
+        if (typed) await prompt(...args);
+        handedOver = true;
+        return new Promise<Run>(() => {});
+      });
+      await stop(run, { summary: 'did A' });
+      await expect.poll(() => handedOver, { timeout: 10_000 }).toBe(true);
+      vi.mocked(t.runs.prompt).mockRestore();
+      const finished: string[] = [];
+      const next = new NextMessages(t.db, t.runs, {
+        runnerConnected: () => true,
+        personContinues: () => Promise.resolve(),
+        finished: (r) => void finished.push(r.id),
+      });
+      next.start();
+      onTestFinished(() => next.stop());
+      return { run, next, finished };
+    }
+
+    it('knows from the events of the run that the agent has it, and does not send it again', async () => {
+      const { run, finished } = await killed(await factoryTicket(), true);
+      expect(waitingOf(run)).toBeUndefined();
+      expect(followups(run)).toEqual(['also add B']);
+      expect(finished).toEqual([]);
+    });
+
+    it('asks a person when it cannot know, and sends it once when they say so', async () => {
+      const { run, next } = await killed(await factoryTicket(), false);
+      expect(waitingOf(run)).toMatchObject({ text: 'also add B', error: MAYBE_SENT });
+      // Nothing sends it by itself, whatever the run does.
+      t.runs.republish(run.id);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(followups(run)).toEqual([]);
+      await next.sendNow(run.id, waitingOf(run)!.id);
+      await expect.poll(() => followups(run), { timeout: 10_000 }).toEqual(['also add B']);
+      expect(waitingOf(run)).toBeUndefined();
+    });
+
+    it('takes back the question once it hears late that the agent got it', async () => {
+      const { run, finished } = await killed(await factoryTicket(), false);
+      expect(waitingOf(run)?.error).toBe(MAYBE_SENT);
+      const token = await waitFile(`token-${run.id}`);
+      const at = Date.now();
+      const late = (event: string, after: number, payload: object) =>
+        t.app.inject({
+          method: 'POST',
+          url: '/api/internal/hooks',
+          headers: { authorization: `Bearer ${token}` },
+          payload: {
+            runId: run.id,
+            event,
+            receivedAt: new Date(at + after).toISOString(),
+            late: true,
+            payload,
+          },
+        });
+      // The end of that turn was told first.
+      await late('Stop', 2_000, {});
+      await late('UserPromptSubmit', 1_000, { prompt: 'also add B' });
+      await expect.poll(() => waitingOf(run)).toBeUndefined();
+      expect(t.runs.get(run.id).state).toBe('done');
+      expect(finished).toEqual([run.id]);
+      expect(followups(run)).toEqual([]);
+    });
+  });
+
+  it('is not lost when the agent does not start again', async () => {
+    const { run } = await factoryTicket();
+    await begin(run);
+    await put(run, { text: 'also add B' });
+    vi.spyOn(t.runs, 'prompt').mockImplementation((id) =>
+      Promise.resolve({ ...t.runs.getRun(id), state: 'failed' }),
+    );
+    await stop(run, { summary: 'did A' });
+    await expect
+      .poll(() => waitingOf(run), { timeout: 10_000 })
+      .toMatchObject({ text: 'also add B', error: NOT_STARTED });
+    expect(waitingOf(run)).not.toHaveProperty('handedOverAfter');
   });
 
   it('is refused once the agent has finished', async () => {
