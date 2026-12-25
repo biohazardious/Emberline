@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PictureChange } from './review.js';
 
 /** How a local branch stands against its counterpart on origin. */
 export const BranchRemoteState = z.enum([
@@ -91,6 +92,8 @@ export const GitFileDiff = z.object({
   modified: z.string(),
   binary: z.boolean(),
   truncated: z.boolean(),
+  /** A binary file the browser can draw. */
+  picture: PictureChange.optional(),
 });
 export type GitFileDiff = z.infer<typeof GitFileDiff>;
 

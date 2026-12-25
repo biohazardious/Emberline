@@ -1,4 +1,5 @@
 import type {
+  PictureSide,
   GitCommitDetail,
   GitCommitsPage,
   GitCommitSummary,
@@ -17,7 +18,9 @@ import { MERGE_NOTES, MERGE_UNDO_NOTES } from '../factory/post-merge.js';
 import { isRunnerUnavailable } from '../command-exec.js';
 import { realGit } from '../repository/git.js';
 import { FULL_OID } from '../repository/service.js';
+import { execGitFile } from '../git-exec.js';
 import { resolveSafeWorktreePath } from '../runs/git.js';
+import { MAX_PICTURE_BYTES, pictureSide, pictureType } from '../runs/pictures.js';
 
 export const COMMITS_PAGE = 50;
 /** Each side of a file diff is sent up to this size; a bigger side is left out and the diff says so. */
@@ -297,7 +300,7 @@ async function readSide(
   mainPath: string,
   rev: string | null,
   path: string,
-): Promise<{ text: string; binary: boolean; truncated: boolean }> {
+): Promise<{ text: string; binary: boolean; truncated: boolean; picture?: PictureSide }> {
   const empty = { text: '', binary: false, truncated: false };
   if (rev === null) return empty;
   // Decide "not there" explicitly: ls-tree prints nothing for a path the tree lacks and fails for
@@ -305,6 +308,17 @@ async function readSide(
   const entry = await realGit(['ls-tree', '-z', rev, '--', path], mainPath).then((r) => r.stdout);
   if (!/^\d+ blob /.test(entry)) return empty;
   const size = Number((await realGit(['cat-file', '-s', `${rev}:${path}`], mainPath)).stdout.trim());
+  const type = pictureType(path);
+  if (type) {
+    if (size > MAX_PICTURE_BYTES) return { ...empty, binary: true, picture: { url: null, sizeBytes: size } };
+    const { stdout } = await execGitFile(['cat-file', 'blob', `${rev}:${path}`], {
+      cwd: mainPath,
+      encoding: 'buffer',
+      maxBuffer: MAX_PICTURE_BYTES * 2,
+    });
+    // A pointer to a picture stored elsewhere (Git LFS) is text.
+    if (stdout.includes(0)) return { ...empty, binary: true, picture: pictureSide(type, stdout) };
+  }
   if (size > SIDE_CAP) return { text: '', binary: false, truncated: true };
   const text = (await realGit(['cat-file', 'blob', `${rev}:${path}`], mainPath)).stdout;
   if (text.slice(0, BINARY_PROBE).includes('\0')) return { text: '', binary: true, truncated: false };
@@ -331,6 +345,9 @@ async function fileDiff(
     modified: modified.text,
     binary: original.binary || modified.binary,
     truncated: original.truncated || modified.truncated,
+    ...(original.picture || modified.picture
+      ? { picture: { before: original.picture ?? null, after: modified.picture ?? null } }
+      : {}),
   };
 }
 

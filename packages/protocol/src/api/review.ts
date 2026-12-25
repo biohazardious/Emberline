@@ -46,6 +46,18 @@ export const RunDiffSummary = z.object({
 });
 export type RunDiffSummary = z.infer<typeof RunDiffSummary>;
 
+/** One side of a changed picture. */
+export const PictureSide = z.object({
+  /** The picture as a data URL; null for one too large to send. */
+  url: z.string().nullable(),
+  sizeBytes: z.number().int().nonnegative(),
+});
+export type PictureSide = z.infer<typeof PictureSide>;
+
+/** A changed picture; a side is null where the file did not exist. */
+export const PictureChange = z.object({ before: PictureSide.nullable(), after: PictureSide.nullable() });
+export type PictureChange = z.infer<typeof PictureChange>;
+
 export const RunFileDiff = z.object({
   path: z.string(),
   scope: DiffScope,
@@ -54,6 +66,8 @@ export const RunFileDiff = z.object({
   original: z.string(),
   modified: z.string(),
   patch: z.string(),
+  /** A binary file the browser can draw. */
+  picture: PictureChange.optional(),
 });
 export type RunFileDiff = z.infer<typeof RunFileDiff>;
 

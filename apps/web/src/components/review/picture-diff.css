@@ -1,0 +1,50 @@
+.picture-diff {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 16px;
+  padding: 16px;
+}
+
+.picture-side {
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* A checkerboard shows which parts of a picture are transparent, on a light and a dark page. */
+.picture-paper {
+  flex: 1;
+  min-height: 200px;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: repeating-conic-gradient(var(--bg-elevated) 0% 25%, transparent 0% 50%) 0 0 / 20px 20px;
+}
+
+.picture-paper > img {
+  max-width: 100%;
+  max-height: 70dvh;
+  object-fit: contain;
+}
+
+.picture-paper > iframe {
+  width: 100%;
+  height: 100%;
+  min-height: 200px;
+  border: 0;
+  background: white;
+  color-scheme: light;
+}
+
+.picture-paper > p {
+  margin: 0;
+  padding: 4px 10px;
+  background: var(--bg);
+}

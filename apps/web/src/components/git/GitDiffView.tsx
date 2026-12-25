@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { errorMessage } from '../../api';
 import { isEditableShortcutTarget } from '../../reviewShortcuts';
 import { MonacoDiff } from '../MonacoDiff';
+import { DrawingDiff, DrawingSwitch, isDrawing, PictureDiff } from '../review/PictureDiff';
 import { detectLanguage } from '../../diffLanguage';
 import { t, tx } from '../../i18n';
 
@@ -23,6 +24,7 @@ export function GitDiffView({
   // The diff remembers the loader that read it: the same path in another commit or compare is not it.
   const [loaded, setLoaded] = useState<{ source: typeof loadFile; diff: GitFileDiff } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [lines, setLines] = useState(false);
   // The Review page keeps no stored preference, only side by side as its starting view.
   const sideBySide = true;
 
@@ -85,14 +87,23 @@ export function GitDiffView({
         ))}
       </ul>
       <div className="git-diff-pane">
+        {shown && isDrawing(shown.path) && !shown.binary && !shown.truncated && (
+          <div>
+            <DrawingSwitch lines={lines} onChange={setLines} />
+          </div>
+        )}
         {error !== null ? (
           <p className="muted">{t('Could not load this file: {error}', { error })}</p>
         ) : shown === null ? (
           <p className="muted">{t('Loading…')}</p>
+        ) : shown.picture ? (
+          <PictureDiff path={shown.path} picture={shown.picture} />
         ) : shown.binary ? (
           <p className="muted">{t('Binary file')}</p>
         ) : shown.truncated ? (
           <p className="muted">{t('Too large to show (over 1 MiB)')}</p>
+        ) : isDrawing(shown.path) && !lines ? (
+          <DrawingDiff {...shown} />
         ) : (
           <MonacoDiff
             filePath={shown.path}

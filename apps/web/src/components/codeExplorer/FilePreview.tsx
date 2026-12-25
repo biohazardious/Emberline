@@ -64,7 +64,7 @@ export function FilePreview({
  * is not Emberline's. Each text gets a frame of its own, because a new document in the same one would
  * add a step to the browser's history.
  */
-function PreviewFrame({ page, path }: { page: string; path: string }) {
+export function PreviewFrame({ page, path }: { page: string; path: string }) {
   return (
     <iframe
       key={page}

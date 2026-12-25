@@ -5,6 +5,7 @@ import { detectLanguage } from '../../diffLanguage';
 import type { CommentDraft } from '../../reviewDrafts';
 import { MonacoDiff } from '../MonacoDiff';
 import { CommentComposer } from './CommentComposer';
+import { DrawingDiff, DrawingSwitch, isDrawing, PictureDiff } from './PictureDiff';
 import { t } from '../../i18n';
 
 const NO_COMMENTS: ReviewComment[] = [];
@@ -52,6 +53,8 @@ export function ReviewDiffPane({
   // One Monaco diff editor lives for the whole pane: a file switch swaps its models (pooled in
   // MonacoDiff) instead of rebuilding it. While the next diff loads, or while the selected file is
   // binary, the editor keeps the last text diff it showed, covered or hidden.
+  const [lines, setLines] = useState(false);
+  const drawing = activeFileDiff && !activeFileDiff.binary && isDrawing(activeFileDiff.path);
   const textDiff = selectedFile && activeFileDiff && !activeFileDiff.binary ? activeFileDiff : null;
   const [editorDiff, setEditorDiff] = useState<RunFileDiff | null>(textDiff);
   if (textDiff && textDiff !== editorDiff) setEditorDiff(textDiff);
@@ -69,6 +72,7 @@ export function ReviewDiffPane({
           </button>
         )}
         <code data-testid="active-diff-path">{selectedFile}</code>
+        {drawing && <DrawingSwitch lines={lines} onChange={setLines} />}
         <button
           type="button"
           className="btn btn-sm btn-ghost"
@@ -110,10 +114,13 @@ export function ReviewDiffPane({
           onActiveLineChange={showsSelected ? onActiveLineChange : undefined}
           revealTarget={showsSelected ? revealTarget : null}
           pending={!showsSelected && loadingFile}
-          hidden={!showsSelected && !loadingFile}
+          hidden={(!showsSelected && !loadingFile) || Boolean(drawing && !lines)}
         />
       )}
-      {activeFileDiff?.binary ? (
+      {drawing && !lines && <DrawingDiff {...activeFileDiff} />}
+      {activeFileDiff?.picture ? (
+        <PictureDiff path={activeFileDiff.path} picture={activeFileDiff.picture} />
+      ) : activeFileDiff?.binary ? (
         <p className="changes-none muted">
           {t('This is not a text file, so there are no lines to compare.')}
         </p>

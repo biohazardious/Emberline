@@ -71,6 +71,33 @@ describe('git history', () => {
     }
   });
 
+  it('gives a changed picture as it was and as it is, and a pointer to one as text', async () => {
+    const before = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 0xff]);
+    const after = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 2, 0xfe]);
+    const add = (file: string, content: Buffer | string) => {
+      writeFileSync(path.join(projectPath, file), content);
+      git(projectPath, 'add', file);
+      git(projectPath, 'commit', '-q', '-m', file);
+      return git(projectPath, 'rev-parse', 'HEAD');
+    };
+    const diff = async (sha: string, file: string) =>
+      (await send('GET', `/api/projects/${projectId}/git/commits/${sha}/file?path=${file}`)).json();
+    const url = (bytes: Buffer) => `data:image/png;base64,${bytes.toString('base64')}`;
+    expect(await diff(add('logo.png', before), 'logo.png')).toMatchObject({
+      binary: true,
+      picture: { before: null, after: { url: url(before), sizeBytes: 7 } },
+    });
+    expect(await diff(add('logo.png', after), 'logo.png')).toMatchObject({
+      picture: { before: { url: url(before) }, after: { url: url(after) } },
+    });
+    const large = await diff(add('large.png', Buffer.alloc(8 * 1024 * 1024 + 1)), 'large.png');
+    expect(large.picture.after).toEqual({ url: null, sizeBytes: 8 * 1024 * 1024 + 1 });
+    const pointer = await diff(add('lfs.png', 'version https://git-lfs.github.com/spec/v1\n'), 'lfs.png');
+    expect(pointer.binary).toBe(false);
+    expect(pointer.picture).toBeUndefined();
+    expect(pointer.modified).toContain('git-lfs');
+  });
+
   it('answers 404 for an unknown project, ref or commit', async () => {
     expect((await send('GET', '/api/projects/nope/git/commits')).statusCode).toBe(404);
     expect((await send('GET', `/api/projects/${projectId}/git/commits?ref=nothing`)).statusCode).toBe(404);

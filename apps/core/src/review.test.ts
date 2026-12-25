@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { rmSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type {
   GitCommitResponse,
@@ -106,6 +106,21 @@ describe('M6 review, git commit/push, and artifacts', () => {
     expect(fileDiff.original).toBe('# Hello\nLine 2\n');
     expect(fileDiff.modified).toBe('# Hello World\nLine 2\nLine 3\n');
     expect(fileDiff.binary).toBe(false);
+
+    // A picture comes as it was and as it is; other binary files without content
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0xff]);
+    for (const name of ['logo.png', 'data.bin']) writeFileSync(path.join(run.worktreePath, name), png);
+    const binaryDiff = async (name: string): Promise<RunFileDiff> =>
+      (await api('GET', `/api/runs/${run.id}/diff/file?path=${name}&scope=branch`)).json();
+    expect(await binaryDiff('logo.png')).toMatchObject({
+      binary: true,
+      picture: {
+        before: null,
+        after: { url: `data:image/png;base64,${png.toString('base64')}`, sizeBytes: 6 },
+      },
+    });
+    expect((await binaryDiff('data.bin')).picture).toBeUndefined();
+    for (const name of ['logo.png', 'data.bin']) rmSync(path.join(run.worktreePath, name));
 
     // 3. Stage src/index.ts
     const stageRes = await api('POST', `/api/runs/${run.id}/git/stage`, {

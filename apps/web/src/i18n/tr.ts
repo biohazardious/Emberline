@@ -1803,6 +1803,12 @@ const tr: Catalog = {
   'This task will wait: the agents finish what they do and nothing new starts.':
     'Bu görev bekleyecek: ajanlar işlerini bitiriyor ve yeni bir şey başlamıyor.',
   'Waits until you let new work start again': 'Yeni işlerin başlamasına izin vermenizi bekliyor',
+  'This picture is too large to show here.': 'Bu resim burada gösterilemeyecek kadar büyük.',
+  'The browser cannot show this picture.': 'Tarayıcı bu resmi gösteremiyor.',
+  'There was no picture here.': 'Burada resim yoktu.',
+  'The picture was deleted.': 'Resim silindi.',
+  'Show the picture': 'Resmi göster',
+  'Show the lines': 'Satırları göster',
   'Say what to change in the plan': 'Planda neyin değişeceğini yazın',
   'Write another answer': 'Başka bir yanıt yazın',
   'Write your answer': 'Yanıtınızı yazın',

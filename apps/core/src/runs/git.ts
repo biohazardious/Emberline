@@ -21,6 +21,7 @@ import {
 import { badRequest, conflict, HttpError, notFound } from '../errors.js';
 import { SCRATCH_EXCLUDES, unstageScratchFiles, withMainWorkspaceLock } from '../factory/merge.js';
 import { doneStarting, markStarting } from './starting.js';
+import { pictureSide, pictureType } from './pictures.js';
 import { execGitFile, NO_SUBMODULES } from '../git-exec.js';
 import { describeGitError, type KnownSecrets, redactGitText } from '../git-gateway/gateway.js';
 import { type GatewayRemote, gatewayHttpCredential, gatewayPushBranch } from '../git-gateway/remote-git.js';
@@ -611,17 +612,21 @@ export async function inspectDiff(
   };
 }
 
-async function readGitBlob(
-  worktreePath: string,
-  spec: string,
-): Promise<{ text: string; binary: boolean } | null> {
+/** A file on one side of a diff; `bytes` of a binary one. */
+interface FileSide {
+  text: string;
+  binary: boolean;
+  bytes?: Buffer;
+}
+
+async function readGitBlob(worktreePath: string, spec: string): Promise<FileSide | null> {
   try {
     const { stdout } = await execGitFile(['-C', worktreePath, 'show', spec], {
       timeout: 15_000,
       maxBuffer: 16 * 1024 * 1024,
       encoding: 'buffer',
     });
-    if (isBinaryBuffer(stdout)) return { text: '', binary: true };
+    if (isBinaryBuffer(stdout)) return { text: '', binary: true, bytes: stdout };
     const slice = stdout.length > MAX_TEXT_BYTES ? stdout.subarray(0, MAX_TEXT_BYTES) : stdout;
     return { text: slice.toString('utf8'), binary: false };
   } catch {
@@ -629,12 +634,12 @@ async function readGitBlob(
   }
 }
 
-async function readWorktreeFile(absPath: string): Promise<{ text: string; binary: boolean } | null> {
+async function readWorktreeFile(absPath: string): Promise<FileSide | null> {
   try {
     const info = await stat(absPath);
     if (!info.isFile()) return null;
     const buf = await readFile(absPath);
-    if (isBinaryBuffer(buf)) return { text: '', binary: true };
+    if (isBinaryBuffer(buf)) return { text: '', binary: true, bytes: buf };
     const slice = buf.length > MAX_TEXT_BYTES ? buf.subarray(0, MAX_TEXT_BYTES) : buf;
     return { text: slice.toString('utf8'), binary: false };
   } catch {
@@ -657,8 +662,8 @@ export async function inspectFileDiff(
   const { abs, rel } = resolveSafeWorktreePath(worktreePath, relPath);
   const baseRef = await resolveBaseRef(worktreePath, baseBranch);
 
-  let origBlob: { text: string; binary: boolean } | null = null;
-  let modBlob: { text: string; binary: boolean } | null = null;
+  let origBlob: FileSide | null = null;
+  let modBlob: FileSide | null = null;
   let patch = '';
 
   if (scope === 'staged') {
@@ -678,6 +683,9 @@ export async function inspectFileDiff(
   }
 
   const binary = Boolean(origBlob?.binary || modBlob?.binary);
+  const type = pictureType(rel);
+  const drawn = (side: FileSide | null) => (type && side?.bytes ? pictureSide(type, side.bytes) : null);
+  const picture = { before: drawn(origBlob), after: drawn(modBlob) };
   const status: DiffFileStatus =
     !origBlob && modBlob ? 'added' : origBlob && !modBlob ? 'deleted' : 'modified';
 
@@ -689,6 +697,7 @@ export async function inspectFileDiff(
     original: binary ? '' : (origBlob?.text ?? ''),
     modified: binary ? '' : (modBlob?.text ?? ''),
     patch: patch.slice(0, MAX_TEXT_BYTES),
+    ...(picture.before || picture.after ? { picture } : {}),
   };
 }
 
