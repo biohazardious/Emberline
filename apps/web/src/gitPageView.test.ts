@@ -188,7 +188,7 @@ describe('Git page', () => {
     serve(status({ hasOrigin: false }));
     const view = await open();
     await waitFor(() => expect(view.container.textContent).toContain('No origin yet.'));
-    expect(view.container.querySelector('a[href="/projects/p1/settings"]')).not.toBeNull();
+    expect(view.container.querySelector('a[href="/projects/p1/settings?tab=repository"]')).not.toBeNull();
     expect(getButton('Pull').disabled).toBe(true);
   });
 

@@ -432,6 +432,14 @@ describe('Running', () => {
     expect(textOf()).not.toContain('Run c');
   });
 
+  it('shows a question with its answers above the agents that work', async () => {
+    await renderDom(page([asks('a'), testRun('b')], { running: true }), { path: '/running' });
+    await waitFor(() => expect(textOf()).toContain('Which database?'));
+    expect(getButton('Remind me later')).toBeTruthy();
+    expect(document.querySelectorAll('.watch-pane')).toHaveLength(1);
+    expect(document.querySelector('.watch-pane')?.textContent).toContain('Run b');
+  });
+
   it('is a list with the agent of each run on a phone', async () => {
     const wide = window.matchMedia;
     window.matchMedia = ((query: string) => ({

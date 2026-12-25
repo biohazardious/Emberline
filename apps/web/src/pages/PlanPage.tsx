@@ -1,4 +1,4 @@
-import type { Run } from '@emberline/protocol';
+import { OTHER_TASKS_MILESTONE, type Run } from '@emberline/protocol';
 import { type FormEvent, useMemo, useState } from 'react';
 import { Link } from 'wouter';
 import { Ideas } from '../components/plan/Ideas';
@@ -120,6 +120,13 @@ export function PlanPage({ projectId }: { projectId: string }) {
       {isFiltering(filter) && shown.length === 0 && (
         <p className="muted">{t('Nothing in the plan matches.')}</p>
       )}
+      {milestones.length === 0 && (
+        <p className="muted plan-empty">
+          {t(
+            'Nothing is planned yet. Add a task or a milestone above, or let Emberline write the plan with "Write the plan".',
+          )}
+        </p>
+      )}
       {shown.map(({ milestone, items }) => (
         <MilestoneSection
           key={milestone.id}
@@ -129,7 +136,7 @@ export function PlanPage({ projectId }: { projectId: string }) {
           items={items}
           runs={latestRun}
           enabled={enabled}
-          removable={milestones.length > 1}
+          removable={milestone.id !== OTHER_TASKS_MILESTONE}
         />
       ))}
 
@@ -169,7 +176,9 @@ function AddToPlan({ plan }: { plan: Plan }) {
         className="input"
         aria-label={what === NEW_MILESTONE ? t('New milestone') : t('New task')}
         placeholder={
-          what === NEW_MILESTONE ? t('Name the milestone') : t('Add a task; it goes to the milestone it fits')
+          what === NEW_MILESTONE
+            ? t('Name the milestone')
+            : t('Add a task; it goes to the milestone you are on')
         }
         value={text}
         onChange={(e) => setText(e.target.value)}

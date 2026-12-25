@@ -27,6 +27,9 @@ export const RoadmapItem = z.object({
 });
 export type RoadmapItem = z.infer<typeof RoadmapItem>;
 
+/** The group of tasks that belong to no milestone; it is there only while it holds some. */
+export const OTHER_TASKS_MILESTONE = 'ms-other';
+
 export const RoadmapMilestone = z.object({
   id: z.string(),
   code: z.string(),
@@ -48,7 +51,8 @@ export const BrainstormSuggestion = z.object({
   persona: AgentPersona,
   preferredAgent: AgentId,
   preferredModel: AgentModelId,
-  suggestedMilestoneCode: z.string().default('M2'),
+  /** Empty when it fits none. */
+  suggestedMilestoneCode: z.string().default(''),
 });
 export type BrainstormSuggestion = z.infer<typeof BrainstormSuggestion>;
 

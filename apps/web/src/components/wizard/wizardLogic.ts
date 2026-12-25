@@ -126,7 +126,7 @@ export function initialWizardState(): WizardState {
   return {
     step: 'start',
     furthest: 0,
-    source: null,
+    source: 'preset',
     name: '',
     nameError: null,
     appType: null,
@@ -810,7 +810,12 @@ export interface WizardDraft {
 }
 
 /** Anything the person entered; an import that registered its project counts too. */
-export const isDirty = (s: WizardState) => s.source !== null || s.importProjectId !== null;
+export function isDirty(s: WizardState): boolean {
+  const fresh = initialWizardState();
+  return (Object.keys(fresh) as (keyof WizardState)[]).some(
+    (key) => key !== 'step' && JSON.stringify(s[key]) !== JSON.stringify(fresh[key]),
+  );
+}
 
 /** The draft to keep, or null (nothing entered, or an import whose project already exists). */
 export function draftOf(s: WizardState): WizardDraft | null {
@@ -868,7 +873,7 @@ export function parseDraft(raw: string | null): WizardDraft | null {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
   const d = data as Record<string, unknown>;
   if (d.v !== 1 && d.v !== 2) return null;
-  const base = draftOf({ ...initialWizardState(), source: 'preset' })!;
+  const base = initialWizardState();
   for (const f of STRING_FIELDS) {
     if (d[f] !== undefined && typeof d[f] !== 'string') return null;
   }

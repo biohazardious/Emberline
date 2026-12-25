@@ -79,7 +79,7 @@ export function StepStart({
       <fieldset className="wizard-fieldset">
         <legend className="wizard-legend">{t('How do you want to start?')}</legend>
         <div className="wizard-cards wizard-cards-2">
-          {sources.map((s, i) => (
+          {sources.map((s) => (
             <label key={s.id} className="wizard-card">
               <input
                 type="radio"
@@ -87,7 +87,7 @@ export function StepStart({
                 value={s.id}
                 checked={state.source === s.id}
                 disabled={state.importProjectId !== null}
-                data-autofocus={state.source === s.id || (state.source === null && i === 0) ? '' : undefined}
+                data-autofocus={state.source === s.id ? '' : undefined}
                 onChange={() => dispatch({ type: 'source', source: s.id })}
               />
               <span className="wizard-card-title">{s.label}</span>

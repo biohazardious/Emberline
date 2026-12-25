@@ -99,10 +99,12 @@ export function GroupPage({
 
   return (
     <div className="home">
-      <Link href="/projects" className="phone-only group-back">
-        ← {t('Projects')}
-      </Link>
       <PageHeader
+        back={
+          <Link href="/projects" className="phone-only group-back">
+            ← {t('Projects')}
+          </Link>
+        }
         title={group.name}
         meta={
           <span className="muted">

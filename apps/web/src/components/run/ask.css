@@ -35,7 +35,11 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: 8px;
+}
+
+/* The place for problems takes no room of its own while there are none. */
+.ask > [role='status']:empty {
+  position: absolute;
 }
 
 .btn.ask-option {

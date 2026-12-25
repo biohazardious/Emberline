@@ -35,6 +35,11 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 ### Changed
 
 - **Project settings show one section at a time**: repository, checks, agents, preview and test accounts, schedules, usage, and removing the project. On a phone the list comes first. Scheduled jobs are called schedules now.
+- **Running shows an agent's question with its answers**, above the agents that work. Before, a computer showed only its terminal there.
+- On a phone, the tops of a task, **Running** and **Git** take less of the screen, and a project's tab for its settings is called **Project**.
+- **A project's plan starts empty**, or with the checklists of its `PROJECT.md`, not with four milestones that every project got. The ones of older versions go away while nothing is in them. A new task goes to the milestone you are working on, and without one to **Tasks without a milestone**. A plan that Emberline or an agent writes no longer renames milestones you added.
+- The search lists a task once, and no longer finds tasks by the background that Emberline adds to their prompts.
+- **New project** starts with its first choice selected.
 - **Home starts with what holds up the most.** The question or review that most tasks wait for stands first, and says how many wait for it.
 - **On a phone, a task's changes are one list to scroll**: every file under the other with its changed lines, and no editor to load. Tap a line to comment on it.
 - Settings say in one line what happens when an agent reaches its limit or fails, and who answers when the assistant's model fails. The choices open with **Change**. A persona shows its agent and how many fallbacks it has.
@@ -50,6 +55,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Fixed
 
+- On a phone, long search results no longer lie over each other, the way back on a project group's page is no longer cut off, and the branch on the Git page keeps its name in Turkish.
 - The check of a Go project no longer leaves the program it built in the project's folder, where a commit could pick it up.
 - Right after an import, a project no longer says that its `worktree.yml` changed: it says that the file is not approved yet.
 - With many projects in the sidebar, the page no longer scrolls as a whole and moves its header out of view.

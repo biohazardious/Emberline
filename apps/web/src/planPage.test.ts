@@ -349,7 +349,14 @@ describe('the Plan', () => {
         roadmap: clonePlan(),
         agentRun: null,
       })),
-      'POST /api/projects/p1/roadmap/items': answer('add', clonePlan),
+      'POST /api/projects/p1/roadmap/items': answer('add', () => {
+        const next = clonePlan();
+        next.milestones[1]!.items.push({
+          ...next.milestones[0]!.items[0]!,
+          title: 'Add offline leaderboard cache',
+        });
+        return next;
+      }),
       'DELETE /api/projects/p1/roadmap/items/s1': answer('drop', clonePlan),
     });
     const container = await open();

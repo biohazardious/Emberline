@@ -62,7 +62,16 @@ describe('roadmap.json', () => {
     const stored = JSON.parse(readFileSync(file, 'utf8')) as {
       milestones: { items: Record<string, unknown>[] }[];
     };
-    stored.milestones[0]!.items.push({
+    const items: Record<string, unknown>[] = [];
+    stored.milestones.push({
+      id: 'ms-x',
+      code: 'M1',
+      title: 'Shop',
+      description: '',
+      status: 'planned',
+      items,
+    } as never);
+    items.push({
       id: 'item-gemini',
       milestoneId: 'x',
       title: 'Old Gemini item',
@@ -105,6 +114,114 @@ describe('roadmap.json', () => {
     expect(second.statusCode).toBe(200);
     expect(second.json().createdTickets).toHaveLength(1);
     expect(second.json().createdTickets[0].id).not.toBe(ticketId);
+  });
+});
+
+describe('a plan without ready-made milestones', () => {
+  const read = async (id: string) =>
+    (await api('GET', `/api/projects/${id}/roadmap`)).json() as ProjectRoadmapState;
+  const outline = (state: ProjectRoadmapState) =>
+    state.milestones.map((m) => [m.title, ...m.items.map((i) => i.title)]);
+  const add = (id: string, what: 'items' | 'milestones', title: string) =>
+    api('POST', `/api/projects/${id}/roadmap/${what}`, { title });
+
+  it('starts empty, and keeps tasks apart until there is a milestone', async () => {
+    const project = await createProject();
+    expect((await read(project.id)).milestones).toEqual([]);
+
+    await add(project.id, 'items', 'Print larger numbers');
+    expect(outline(await read(project.id))).toEqual([['Tasks without a milestone', 'Print larger numbers']]);
+
+    await add(project.id, 'milestones', 'Open the shop');
+    await add(project.id, 'items', 'Take card payments');
+    const ticket = await api('POST', `/api/projects/${project.id}/tickets`, { title: 'Show opening hours' });
+    expect(ticket.statusCode).toBeLessThan(300);
+    const state = await read(project.id);
+    expect(outline(state)).toEqual([
+      ['Open the shop', 'Take card payments', 'Show opening hours'],
+      ['Tasks without a milestone', 'Print larger numbers'],
+    ]);
+
+    // The last milestone can go; its tasks stay.
+    const shop = state.milestones[0]!;
+    const removed = await api('DELETE', `/api/projects/${project.id}/roadmap/milestones/${shop.id}`);
+    expect(removed.statusCode).toBe(200);
+    expect(outline(await read(project.id))).toEqual([
+      ['Tasks without a milestone', 'Print larger numbers', 'Take card payments', 'Show opening hours'],
+    ]);
+  });
+
+  it('reads the checklists of PROJECT.md under their headings, without the ones of the template', async () => {
+    const project = await createProject();
+    writeFileSync(
+      path.join(project.path, 'PROJECT.md'),
+      [
+        '## 6. Milestones & Delivery Checklist',
+        '- [ ] **M1 — Foundation & Architecture:** Core repository skeleton, build pipeline, and domain contracts.',
+        '## 7. Winter sale',
+        '- [x] Mark the reduced prices',
+        '- [ ] Count down to the last day',
+      ].join('\n'),
+    );
+    const state = await read(project.id);
+    expect(outline(state)).toEqual([
+      ['Winter sale', 'Mark the reduced prices', 'Count down to the last day'],
+    ]);
+  });
+
+  it('drops the empty ready-made milestones of an older version and leaves the used ones', async () => {
+    const project = await createProject();
+    await read(project.id);
+    const file = path.join(project.path, '.emberline', 'roadmap.json');
+    const ready = (id: string, title: string, items: object[] = []) => ({
+      id,
+      code: id.slice(3).toUpperCase(),
+      title,
+      description: '',
+      status: 'planned',
+      items,
+    });
+    const item = {
+      ...(await api('POST', `/api/projects/${project.id}/roadmap/items`, { title: 'Old task' })).json(),
+    }.milestones[0].items[0];
+    writeFileSync(
+      file,
+      JSON.stringify({
+        milestones: [
+          ready('ms-m1', 'An older name — Architecture, Data Schema & Core Setup'),
+          ready('ms-m2', 'Core Domain Logic, Services & Primary Workflows', [item]),
+          ready('ms-m3', 'Interactive UI/UX, Views & Responsive Polish'),
+          { ...ready('ms-m5', 'My own'), id: 'ms-12345678' },
+        ],
+        suggestions: [],
+        updatedAt: '',
+      }),
+    );
+    await add(project.id, 'items', 'New task');
+    expect(outline(await read(project.id))).toEqual([
+      ['Core Domain Logic, Services & Primary Workflows', 'Old task'],
+      ['My own', 'New task'],
+    ]);
+  });
+
+  it('writes a plan beside the milestones of the person, not over them', async () => {
+    const project = await createProject();
+    await add(project.id, 'milestones', 'Open the shop');
+    writeFileSync(
+      path.join(project.path, '.emberline', 'roadmap-generated.json'),
+      JSON.stringify({
+        milestones: [
+          { code: 'M1', title: 'Bookings', items: [{ title: 'Calendar', description: 'Slots.' }] },
+        ],
+      }),
+    );
+    expect(outline(await read(project.id))).toEqual([['Open the shop'], ['Bookings', 'Calendar']]);
+
+    const res = await api('POST', `/api/projects/${project.id}/roadmap/auto-generate`, { mode: 'instant' });
+    expect(res.statusCode).toBe(200);
+    const state = await read(project.id);
+    expect(outline(state).slice(0, 2)).toEqual([['Open the shop'], ['Bookings', 'Calendar']]);
+    expect(new Set(state.milestones.map((m) => m.code)).size).toBe(state.milestones.length);
   });
 });
 

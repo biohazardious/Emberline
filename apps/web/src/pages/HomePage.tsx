@@ -89,8 +89,8 @@ export function HomePage({
   const liveAsking = live.filter(asksYou);
   const openAsk =
     groups.flatMap((g) => g.runs).find((r) => r.id === expanded && asksYou(r)) ??
-    (running ? liveAsking : asking)[0];
-  const menu = useHomeMenu(scoped, shownProjects, project?.name ?? group?.name);
+    (running ? liveAsking.filter((r) => r.status.kind === 'needs_you') : asking)[0];
+  const menu = useHomeMenu(scoped, shownProjects, project?.name ?? group?.name, { narrow, running });
 
   const names = useTicketNames(scoped);
   const projectName = (id: string) => projects?.find((p) => p.id === id)?.name;
@@ -201,7 +201,7 @@ export function HomePage({
             <button type="button" className="icon-btn phone-only" aria-label={t('Search')} onClick={onSearch}>
               <Search className="icon" aria-hidden />
             </button>
-            {running && <FinishButton />}
+            {running && !narrow && <FinishButton />}
             {scoped.length > 0 && menu.menu}
             {(runs?.length ?? 0) > 0 && (
               <button type="button" className="btn btn-sm btn-primary phone-only" onClick={onNewTask}>

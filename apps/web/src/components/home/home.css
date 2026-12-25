@@ -445,3 +445,34 @@
     grid-column: 1 / -1;
   }
 }
+
+/* On a phone the choice of a project says where you are, as the tab below does: it stands in the title's place. */
+@media (max-width: 820px) {
+  .home > .ui-page-header > .page-bar:has(.home-project) {
+    flex-wrap: nowrap;
+  }
+
+  .home > .ui-page-header > .page-bar:has(.home-project) > .ui-page-header-main {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .home > .ui-page-header > .page-bar > .ui-page-actions:has(.home-project) {
+    flex: 1;
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+
+  .home .ui-page-actions > .btn {
+    flex: none;
+  }
+
+  .home .input.home-project {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+}

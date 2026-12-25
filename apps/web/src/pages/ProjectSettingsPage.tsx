@@ -34,7 +34,12 @@ export function ProjectSettingsPage({ projectId }: { projectId: string }) {
 
   const label = PROJECT_SETTINGS_SECTIONS.find((s) => s.id === active)!.label;
   return (
-    <div ref={pageRef} className="project-settings-page settings-page" data-open={opened !== null}>
+    <div
+      ref={pageRef}
+      className="project-settings-page settings-page"
+      data-open={opened !== null}
+      data-section={active}
+    >
       <div className="settings-head">
         {sectionPage && project && (
           <button

@@ -1,4 +1,10 @@
-import type { RoadmapCategory, RoadmapItem, RoadmapMilestone, Run } from '@emberline/protocol';
+import {
+  OTHER_TASKS_MILESTONE,
+  type RoadmapCategory,
+  type RoadmapItem,
+  type RoadmapMilestone,
+  type Run,
+} from '@emberline/protocol';
 import { t } from './i18n';
 import {
   isFiltering,
@@ -15,6 +21,10 @@ export const CATEGORY_LABELS: Record<RoadmapCategory, string> = {
   performance: t('Performance'),
   qa_security: t('QA and security'),
 };
+
+/** The rest group is Emberline's own, so its name follows the language. */
+export const milestoneTitle = (milestone: RoadmapMilestone): string =>
+  milestone.id === OTHER_TASKS_MILESTONE ? t('Tasks without a milestone') : milestone.title;
 
 /** The one status a row shows; an item without a task is in the plan only. */
 export function planItemStatus(item: RoadmapItem, run: Run | undefined): TaskStatusKey {
@@ -36,7 +46,7 @@ export function planItemFacts(
       item.ticketKey ?? '',
       CATEGORY_LABELS[item.category],
       milestone.code,
-      milestone.title,
+      milestoneTitle(milestone),
     ].join(' '),
     statuses: [planItemStatus(item, run)],
     persona: item.persona,

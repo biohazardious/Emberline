@@ -23,6 +23,7 @@ import {
   type DispatchRoadmapItemsResponse,
   type FactorySettings,
   GeneratedRoadmapFile,
+  OTHER_TASKS_MILESTONE,
   type Project,
   type ProjectRoadmapState,
   type RoadmapCategory,
@@ -38,9 +39,12 @@ import { keepRejected, parseAgentFile } from './agent-files.js';
 import type { TicketService } from '../tickets/service.js';
 import { listWorkspaceFilesFlat, readProjectBlueprint } from './service.js';
 
+/** `own`: the person named it, so no generated plan gives it another name. */
+type StoredMilestone = RoadmapMilestone & { own?: boolean };
+
 interface StoredRoadmapFile {
   visionSummary?: string;
-  milestones: RoadmapMilestone[];
+  milestones: StoredMilestone[];
   suggestions: BrainstormSuggestion[];
   updatedAt: string;
 }
@@ -198,14 +202,16 @@ const LEGACY_STATIC_SUGGESTION_TITLES = new Set([
   'performance telemetry overlay (fps / frame-time graph) & object pooling',
 ]);
 
-type PrimaryDomain =
-  | 'game_interactive'
-  | 'embedded_iot'
-  | 'cli_tool'
-  | 'mobile_desktop'
-  | 'ai_agents'
-  | 'api_service'
-  | 'fullstack';
+const PRIMARY_DOMAINS = [
+  'game_interactive',
+  'embedded_iot',
+  'cli_tool',
+  'mobile_desktop',
+  'ai_agents',
+  'api_service',
+  'fullstack',
+] as const;
+type PrimaryDomain = (typeof PRIMARY_DOMAINS)[number];
 
 function detectPrimaryProjectDomain(
   project: Project,
@@ -594,7 +600,13 @@ function buildDomainMilestones(
   blueprintContent: string,
   fileNamesLower = '',
 ): Array<{ id: string; code: string; title: string; description: string }> {
-  const domain = detectPrimaryProjectDomain(project, blueprintContent, fileNamesLower);
+  return milestonesOfDomain(project, detectPrimaryProjectDomain(project, blueprintContent, fileNamesLower));
+}
+
+function milestonesOfDomain(
+  project: Project,
+  domain: PrimaryDomain,
+): Array<{ id: string; code: string; title: string; description: string }> {
   if (domain === 'game_interactive') {
     return [
       {
@@ -793,96 +805,159 @@ function buildDomainMilestones(
   ];
 }
 
-async function seedInitialRoadmap(
+/** What a ready-made title says after the project's name, which may have changed since. */
+const afterName = (title: string) =>
+  title
+    .replace(/^.* — /, '')
+    .trim()
+    .toLowerCase();
+
+let readyMadeTitles: Set<string> | undefined;
+
+/** Whether Emberline named this milestone from the kind of project, not the person or an agent. */
+function isReadyMade(project: Project, ms: StoredMilestone): boolean {
+  readyMadeTitles ??= new Set([
+    ...GENERIC_LEGACY_MS_TITLES,
+    ...PRIMARY_DOMAINS.flatMap((d) => milestonesOfDomain(project, d).map((m) => afterName(m.title))),
+  ]);
+  return !ms.own && readyMadeTitles.has(afterName(ms.title));
+}
+
+const isOver = (ms: StoredMilestone) => ms.items.length > 0 && ms.items.every((i) => i.status === 'done');
+
+function otherTasks(stored: StoredRoadmapFile): StoredMilestone {
+  let ms = stored.milestones.find((m) => m.id === OTHER_TASKS_MILESTONE);
+  if (!ms) {
+    ms = {
+      id: OTHER_TASKS_MILESTONE,
+      code: 'OTHER',
+      title: 'Tasks without a milestone',
+      description: '',
+      status: 'planned',
+      items: [],
+    };
+    stored.milestones.push(ms);
+  }
+  return ms;
+}
+
+/**
+ * Where a task goes that names no milestone: the one being worked on, else the first that is not done.
+ * The milestones older versions made for every project only count where there are no others.
+ */
+function milestoneForTask(
   project: Project,
-  blueprintContent: string,
-  projectTickets: Ticket[],
-  fSettings?: FactorySettings,
-): Promise<StoredRoadmapFile> {
-  const now = new Date().toISOString();
-  const files = await listWorkspaceFilesFlat(project.path).catch(() => []);
-  const fileNamesLower = files.map((f) => f.path.toLowerCase()).join(' ');
-  const defs = buildDomainMilestones(project, blueprintContent, fileNamesLower);
-  const milestones: RoadmapMilestone[] = defs.map((d) => ({
-    ...d,
+  stored: StoredRoadmapFile,
+  persona: AgentPersona,
+): StoredMilestone {
+  const named = stored.milestones.filter((m) => m.id !== OTHER_TASKS_MILESTONE);
+  const chosen = named.filter((m) => !isReadyMade(project, m));
+  const open = chosen.filter((m) => !isOver(m));
+  const active = open.find((m) => m.items.some((i) => i.status === 'in_progress' || i.status === 'done'));
+  if (open.length > 0) return active ?? open[0]!;
+  if (chosen.length === 0 && named.length > 0) {
+    return named[milestoneIndexForPersona(persona)] ?? named[0]!;
+  }
+  return otherTasks(stored);
+}
+
+function nextCode(stored: StoredRoadmapFile): string {
+  let n = stored.milestones.filter((m) => m.id !== OTHER_TASKS_MILESTONE).length + 1;
+  while (stored.milestones.some((m) => m.code === `M${n}`)) n++;
+  return `M${n}`;
+}
+
+function addMilestone(
+  stored: StoredRoadmapFile,
+  input: { code?: string; title: string; description?: string; own?: boolean },
+): StoredMilestone {
+  const free = input.code && !stored.milestones.some((m) => m.code === input.code);
+  const ms: StoredMilestone = {
+    id: `ms-${randomUUID().slice(0, 8)}`,
+    code: free ? input.code! : nextCode(stored),
+    title: input.title,
+    description: input.description ?? '',
     status: 'planned',
     items: [],
-  }));
+    ...(input.own ? { own: true } : {}),
+  };
+  stored.milestones.push(ms);
+  return ms;
+}
 
-  const seenTitles = new Set<string>();
+const sameTitle = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-  // 1. Map existing Kanban tickets into milestones so the roadmap immediately reflects real work
-  for (const t of projectTickets) {
-    if (
-      t.title.startsWith('[Factory] Brainstorm & Roadmap Expansion') ||
-      t.title.startsWith('[Brainstorm]') ||
-      t.title.startsWith('[Roadmap]')
-    ) {
+/** The four milestones a new PROJECT.md starts with; they say nothing about this project. */
+const TEMPLATE_CHECKLIST =
+  /^M[1-4] — (Foundation & Architecture|Core Domain & Data Layer|User Interface \/ API Surface|QA, Security & Polish):/;
+const TEMPLATE_CHECKLIST_HEADING = 'Milestones & Delivery Checklist';
+
+/** Adds the checklists of PROJECT.md, each under a milestone named as the heading above it. */
+function addChecklists(
+  project: Project,
+  stored: StoredRoadmapFile,
+  blueprintContent: string,
+  seenTitles: Set<string>,
+  fSettings?: FactorySettings,
+): void {
+  let heading = '';
+  for (const line of blueprintContent.split('\n')) {
+    const headingMatch = /^#{1,6}\s+(.+?)\s*#*\s*$/.exec(line);
+    if (headingMatch) {
+      heading = headingMatch[1]!
+        .replace(/\*\*/g, '')
+        .replace(/^\d+(\.\d+)*[.)]\s+/, '')
+        .trim()
+        .slice(0, 200);
       continue;
     }
-    const msIdx = milestoneIndexForPersona(t.persona);
-    const ms = milestones[msIdx] ?? milestones[1]!;
-    const routing = defaultRoutingForPersona(t.persona, fSettings);
-    const itemStatus =
-      t.status === 'done'
-        ? 'done'
-        : t.status === 'in_progress' || t.status === 'review'
-          ? 'in_progress'
-          : 'planned';
-    seenTitles.add(t.title.trim().toLowerCase());
-    ms.items.push({
-      id: `item-${t.id.slice(0, 8)}`,
-      milestoneId: ms.id,
-      title: t.title,
-      description: t.body || t.title,
-      category: categoryForPersona(t.persona),
-      persona: t.persona,
-      preferredAgent: routing.preferredAgent,
-      preferredModel: routing.preferredModel,
-      priority: t.priority,
-      status: itemStatus,
-      ticketId: t.id,
-      ticketKey: t.key,
-      createdAt: t.createdAt,
-    });
-  }
-
-  // 2. Also extract any markdown checklist items (`- [ ] ...` or `- [x] ...`) from PROJECT.md
-  const checklistRegex = /^[\t ]*[-*]\s+\[([ xX])\]\s+(.+)$/gm;
-  let match: RegExpExecArray | null;
-  while ((match = checklistRegex.exec(blueprintContent)) !== null) {
-    const isChecked = (match[1] ?? '').toLowerCase() === 'x';
-    const rawLine = (match[2] ?? '').replace(/\*\*/g, '').trim();
-    if (rawLine.length < 6 || rawLine.length > 150) continue;
-    if (seenTitles.has(rawLine.toLowerCase())) continue;
-    seenTitles.add(rawLine.toLowerCase());
-    const inferred = inferPersonaAndCategoryFromText(rawLine);
-    const msIdx = milestoneIndexForPersona(inferred.persona);
-    const ms = milestones[msIdx] ?? milestones[1]!;
+    const match = /^[\t ]*[-*]\s+\[([ xX])\]\s+(.+)$/.exec(line);
+    if (!match) continue;
+    const title = match[2]!.replace(/\*\*/g, '').trim();
+    if (title.length < 6 || title.length > 150 || TEMPLATE_CHECKLIST.test(title)) continue;
+    if (seenTitles.has(title.toLowerCase())) continue;
+    seenTitles.add(title.toLowerCase());
+    const inferred = inferPersonaAndCategoryFromText(title);
+    const ms =
+      heading && heading !== TEMPLATE_CHECKLIST_HEADING
+        ? (stored.milestones.find((m) => sameTitle(m.title, heading)) ??
+          addMilestone(stored, { title: heading, own: true }))
+        : milestoneForTask(project, stored, inferred.persona);
     const routing = defaultRoutingForPersona(inferred.persona, fSettings);
     ms.items.push({
       id: `item-${randomUUID().slice(0, 8)}`,
       milestoneId: ms.id,
-      title: rawLine.slice(0, 110),
-      description: `Specification item from PROJECT.md: "${rawLine}". Implement and verify against the project build gate.`,
+      title: title.slice(0, 110),
+      description: `Specification item from PROJECT.md: "${title}". Implement and verify against the project build gate.`,
       category: inferred.category,
       persona: inferred.persona,
       preferredAgent: routing.preferredAgent,
       preferredModel: routing.preferredModel,
       priority: inferred.priority,
-      status: isChecked ? 'done' : 'planned',
+      status: match[1]!.toLowerCase() === 'x' ? 'done' : 'planned',
       ticketId: null,
       ticketKey: null,
-      createdAt: now,
+      createdAt: new Date().toISOString(),
     });
   }
+}
 
-  return {
+/** A plan starts with what is there: the checklists of PROJECT.md. The board's tasks are added on reading. */
+function seedInitialRoadmap(
+  project: Project,
+  blueprintContent: string,
+  projectTickets: Ticket[],
+  fSettings?: FactorySettings,
+): StoredRoadmapFile {
+  const stored: StoredRoadmapFile = {
     visionSummary: extractVisionFromBlueprint(project, blueprintContent),
-    milestones,
+    milestones: [],
     suggestions: [],
-    updatedAt: now,
+    updatedAt: new Date().toISOString(),
   };
+  const onBoard = new Set(projectTickets.map((t) => t.title.trim().toLowerCase()));
+  addChecklists(project, stored, blueprintContent, onBoard, fSettings);
+  return stored;
 }
 
 /**
@@ -926,27 +1001,9 @@ async function readOrInitRoadmapFile(
     }
   }
 
-  if (!stored || !Array.isArray(stored.milestones) || stored.milestones.length === 0) {
-    stored = await seedInitialRoadmap(project, blueprint.content, projectTickets, fSettings);
+  if (!stored || !Array.isArray(stored.milestones)) {
+    stored = seedInitialRoadmap(project, blueprint.content, projectTickets, fSettings);
     dirty = true;
-  } else {
-    // Automatically upgrade legacy generic milestone titles to domain-tailored titles
-    const hasLegacyGenericTitles = stored.milestones.some((m) =>
-      GENERIC_LEGACY_MS_TITLES.has(m.title.trim().toLowerCase()),
-    );
-    if (hasLegacyGenericTitles) {
-      const files = await listWorkspaceFilesFlat(project.path).catch(() => []);
-      const fileNamesLower = files.map((f) => f.path.toLowerCase()).join(' ');
-      const defs = buildDomainMilestones(project, blueprint.content, fileNamesLower);
-      for (const def of defs) {
-        const ms = stored.milestones.find((m) => m.code === def.code);
-        if (ms && GENERIC_LEGACY_MS_TITLES.has(ms.title.trim().toLowerCase())) {
-          ms.title = def.title;
-          ms.description = def.description;
-          dirty = true;
-        }
-      }
-    }
   }
 
   // An item given to a persona deleted since belongs to its stand-in.
@@ -995,17 +1052,12 @@ async function readOrInitRoadmapFile(
         for (let idx = 0; idx < parsed.milestones.length; idx++) {
           const genMs = parsed.milestones[idx]!;
           const code = genMs.code || `M${idx + 1}`;
-          let targetMs = stored.milestones.find((m) => m.code === code);
+          const title = genMs.title || `Milestone ${code}`;
+          let targetMs =
+            stored.milestones.find((m) => sameTitle(m.title, title)) ??
+            stored.milestones.find((m) => m.code === code && !m.own);
           if (!targetMs) {
-            targetMs = {
-              id: `ms-${randomUUID().slice(0, 8)}`,
-              code,
-              title: genMs.title || `Milestone ${code}`,
-              description: genMs.description ?? '',
-              status: 'planned',
-              items: [],
-            };
-            stored.milestones.push(targetMs);
+            targetMs = addMilestone(stored, { code, title, description: genMs.description });
           } else {
             if (genMs.title) targetMs.title = genMs.title;
             if (genMs.description) targetMs.description = genMs.description;
@@ -1109,7 +1161,7 @@ async function readOrInitRoadmapFile(
           persona,
           preferredAgent: validAgent,
           preferredModel: validModel,
-          suggestedMilestoneCode: s.suggestedMilestoneCode ?? 'M2',
+          suggestedMilestoneCode: s.suggestedMilestoneCode ?? '',
         });
         existingSuggestionTitles.add(s.title.toLowerCase());
         dirty = true;
@@ -1168,9 +1220,7 @@ async function readOrInitRoadmapFile(
     ) {
       continue;
     }
-    const msIdx = milestoneIndexForPersona(t.persona);
-    const ms = stored.milestones[msIdx] ?? stored.milestones[0];
-    if (!ms) continue;
+    const ms = milestoneForTask(project, stored, t.persona);
     const routing = defaultRoutingForPersona(t.persona, fSettings);
     const routeTagMatch = ROUTE_TAG.exec(t.body ?? '');
     const taggedAgent = AgentId.safeParse(routeTagMatch?.[1]?.toLowerCase()).data;
@@ -1200,6 +1250,15 @@ async function readOrInitRoadmapFile(
       ticketKey: t.key,
       createdAt: t.createdAt,
     });
+    dirty = true;
+  }
+
+  // The ready-made milestones of older versions go once nothing is in them, and so does the rest group.
+  const kept = stored.milestones.filter(
+    (m) => m.items.length > 0 || (m.id !== OTHER_TASKS_MILESTONE && !isReadyMade(project, m)),
+  );
+  if (kept.length !== stored.milestones.length) {
+    stored.milestones = kept;
     dirty = true;
   }
 
@@ -1252,7 +1311,11 @@ function toRoadmapState(project: Project, stored: StoredRoadmapFile): ProjectRoa
     totalItems,
     completedItems,
     completionPercent,
-    milestones: stored.milestones,
+    // The tasks without a milestone come last.
+    milestones: [
+      ...stored.milestones.filter((m) => m.id !== OTHER_TASKS_MILESTONE),
+      ...stored.milestones.filter((m) => m.id === OTHER_TASKS_MILESTONE && m.items.length > 0),
+    ],
     suggestions: stored.suggestions ?? [],
     updatedAt: stored.updatedAt,
   };
@@ -1272,16 +1335,11 @@ async function addRoadmapMilestoneUnlocked(
   input: CreateMilestoneBody,
 ): Promise<ProjectRoadmapState> {
   const stored = await readOrInitRoadmapFile(project, ticketService);
-  const nextIndex = stored.milestones.length + 1;
-  const code = input.code?.trim() || `M${nextIndex}`;
-  stored.milestones.push({
-    id: `ms-${randomUUID().slice(0, 8)}`,
-    code,
+  addMilestone(stored, {
+    code: input.code?.trim(),
     title: input.title.trim(),
-    description:
-      input.description?.trim() || `Delivery milestone ${code} for ${project.name}: ${input.title.trim()}.`,
-    status: 'planned',
-    items: [],
+    description: input.description?.trim(),
+    own: true,
   });
   await saveRoadmapFile(project, stored);
   return toRoadmapState(project, stored);
@@ -1293,16 +1351,13 @@ async function deleteRoadmapMilestoneUnlocked(
   milestoneId: string,
 ): Promise<ProjectRoadmapState> {
   const stored = await readOrInitRoadmapFile(project, ticketService);
-  if (stored.milestones.length <= 1) {
-    throw new Error('Cannot delete the only remaining milestone');
-  }
   const idx = stored.milestones.findIndex((m) => m.id === milestoneId || m.code === milestoneId);
   if (idx === -1) {
     throw new Error('Milestone not found');
   }
   const [removed] = stored.milestones.splice(idx, 1);
   if (removed && removed.items.length > 0) {
-    const fallbackMs = stored.milestones[Math.max(0, idx - 1)] ?? stored.milestones[0]!;
+    const fallbackMs = stored.milestones[Math.max(0, idx - 1)] ?? otherTasks(stored);
     for (const item of removed.items) {
       item.milestoneId = fallbackMs.id;
       fallbackMs.items.push(item);
@@ -1323,15 +1378,9 @@ async function addRoadmapItemUnlocked(
   const category: RoadmapCategory = input.category ?? inferred.category;
   const priority = input.priority ?? inferred.priority;
 
-  const autoMsIdx = milestoneIndexForPersona(persona);
   const targetMs =
-    (!input.milestoneId || input.milestoneId === 'auto'
-      ? (stored.milestones[autoMsIdx] ?? stored.milestones[0])
-      : stored.milestones.find((m) => m.id === input.milestoneId || m.code === input.milestoneId)) ??
-    stored.milestones[0];
-  if (!targetMs) {
-    throw new Error('No milestone found in project roadmap');
-  }
+    stored.milestones.find((m) => m.id === input.milestoneId || m.code === input.milestoneId) ??
+    milestoneForTask(project, stored, persona);
 
   const fSettings = ticketService.factorySettings();
   const routing = defaultRoutingForPersona(persona, fSettings);
@@ -1406,53 +1455,22 @@ async function autoGenerateProjectRoadmapUnlocked(
 
   // Instant mode: refresh milestone definitions + extract PROJECT.md checklists + synthesize domain tasks
   const defs = buildDomainMilestones(project, blueprint.content, fileNamesLower);
+  // Codes of the ready-made milestones, which ideas and tasks below name, to the ones in this plan.
+  const byCode = new Map<string, StoredMilestone>();
   for (const def of defs) {
-    let ms = stored.milestones.find((m) => m.code === def.code);
-    if (!ms) {
-      ms = {
-        ...def,
-        status: 'planned',
-        items: [],
-      };
-      stored.milestones.push(ms);
-    } else {
-      ms.title = def.title;
-      ms.description = def.description;
-    }
+    let ms = stored.milestones.find((m) => m.code === def.code && isReadyMade(project, m));
+    if (!ms) ms = addMilestone(stored, def);
+    ms.title = def.title;
+    ms.description = def.description;
+    byCode.set(def.code, ms);
   }
 
   const existingTitles = new Set(
     stored.milestones.flatMap((m) => m.items.map((i) => i.title.trim().toLowerCase())),
   );
 
-  // 1. Extract any markdown checklist items (`- [ ] ...`) from PROJECT.md
-  const checklistRegex = /^[\t ]*[-*]\s+\[([ xX])\]\s+(.+)$/gm;
-  let match: RegExpExecArray | null;
-  while ((match = checklistRegex.exec(blueprint.content)) !== null) {
-    const isChecked = (match[1] ?? '').toLowerCase() === 'x';
-    const rawLine = (match[2] ?? '').replace(/\*\*/g, '').trim();
-    if (rawLine.length < 6 || rawLine.length > 150) continue;
-    if (existingTitles.has(rawLine.toLowerCase())) continue;
-    existingTitles.add(rawLine.toLowerCase());
-    const inferred = inferPersonaAndCategoryFromText(rawLine);
-    const ms = stored.milestones[milestoneIndexForPersona(inferred.persona)] ?? stored.milestones[0]!;
-    const routing = defaultRoutingForPersona(inferred.persona, fSettings);
-    ms.items.push({
-      id: `item-${randomUUID().slice(0, 8)}`,
-      milestoneId: ms.id,
-      title: rawLine.slice(0, 110),
-      description: `Specification item from PROJECT.md: "${rawLine}".`,
-      category: inferred.category,
-      persona: inferred.persona,
-      preferredAgent: routing.preferredAgent,
-      preferredModel: routing.preferredModel,
-      priority: inferred.priority,
-      status: isChecked ? 'done' : 'planned',
-      ticketId: null,
-      ticketKey: null,
-      createdAt: new Date().toISOString(),
-    });
-  }
+  // 1. The checklists of PROJECT.md
+  addChecklists(project, stored, blueprint.content, existingTitles, fSettings);
 
   // 2. Synthesize domain-specific roadmap items and place them directly into their target milestones
   const synthesized = await synthesizeBrainstormSuggestions(
@@ -1466,10 +1484,7 @@ async function autoGenerateProjectRoadmapUnlocked(
   for (const sug of synthesized) {
     if (existingTitles.has(sug.title.toLowerCase())) continue;
     existingTitles.add(sug.title.toLowerCase());
-    const targetMs =
-      stored.milestones.find((m) => m.code === sug.suggestedMilestoneCode) ??
-      stored.milestones[milestoneIndexForPersona(sug.persona)] ??
-      stored.milestones[0]!;
+    const targetMs = byCode.get(sug.suggestedMilestoneCode) ?? milestoneForTask(project, stored, sug.persona);
     targetMs.items.push({
       id: `item-${randomUUID().slice(0, 8)}`,
       milestoneId: targetMs.id,
@@ -1642,6 +1657,8 @@ async function runProjectBrainstormUnlocked(
       .flatMap((m) => m.items.map((i) => `- ${i.title}`))
       .slice(0, 30)
       .join('\n');
+    const named = stored.milestones.filter((m) => m.id !== OTHER_TASKS_MILESTONE);
+    const milestoneCodes = named.map((m) => m.code).join('|');
     const focusClause = input.focus?.trim()
       ? `Focus specifically on: "${input.focus.trim()}".`
       : `Analyze what features, architectural improvements, UI/UX enhancements, or QA checks would be most valuable next for **${project.name}**.`;
@@ -1653,7 +1670,10 @@ async function runProjectBrainstormUnlocked(
         ? `2. Avoid duplicating already completed/planned roadmap items:\n${existingItemTitles}`
         : `2. Propose new, non-duplicate ideas tailored strictly to this project.`,
       `3. Write 4 to 6 concrete, project-specific suggestions to \`${project.path}/.emberline/brainstorm-suggestions.json\` with the exact JSON format:`,
-      `{"suggestions": [{"title": "...", "rationale": "Why this improves ${project.name}", "implementationPrompt": "Detailed instructions for the specialist agent", "category": "feature|ui_ux|architecture|performance|qa_security", "impact": "high|medium", "effort": "small|medium|large", "persona": "${personaChoices()}", "preferredAgent": "claude", "preferredModel": "fable|opus|sonnet", "suggestedMilestoneCode": "M2|M3|M4"}]}`,
+      `{"suggestions": [{"title": "...", "rationale": "Why this improves ${project.name}", "implementationPrompt": "Detailed instructions for the specialist agent", "category": "feature|ui_ux|architecture|performance|qa_security", "impact": "high|medium", "effort": "small|medium|large", "persona": "${personaChoices()}", "preferredAgent": "claude", "preferredModel": "fable|opus|sonnet"${milestoneCodes ? `, "suggestedMilestoneCode": "${milestoneCodes}"` : ''}}]}`,
+      ...(named.length > 0
+        ? [`   The milestones: ${named.map((m) => `${m.code} is "${m.title}"`).join(', ')}.`]
+        : []),
       `4. IMPORTANT: Every suggestion MUST be 100% relevant to **${project.name}**. Do NOT modify source files or create \`.emberline/new-tickets.json\`—only write \`${project.path}/.emberline/brainstorm-suggestions.json\`.`,
     ].join('\n');
 
@@ -1678,6 +1698,11 @@ async function runProjectBrainstormUnlocked(
 
     const seen = new Set<string>();
     const merged: BrainstormSuggestion[] = [];
+    // The ready-made ideas name ready-made milestones; a person's own M2 is not the one they mean.
+    for (const s of freshSuggestions) {
+      const meant = stored.milestones.find((m) => m.code === s.suggestedMilestoneCode);
+      if (!meant || !isReadyMade(project, meant)) s.suggestedMilestoneCode = '';
+    }
     for (const s of [...freshSuggestions, ...stored.suggestions]) {
       const key = s.title.toLowerCase();
       if (seen.has(key) || existingTitles.has(key)) continue;
@@ -1718,28 +1743,25 @@ async function dispatchRoadmapItemsUnlocked(
             )
           : undefined) ??
         stored.milestones.find((m) => m.code === sug.suggestedMilestoneCode) ??
-        stored.milestones[1] ??
-        stored.milestones[0];
+        milestoneForTask(project, stored, sug.persona);
 
-      if (targetMs) {
-        const newItemId = `item-${randomUUID().slice(0, 8)}`;
-        targetMs.items.push({
-          id: newItemId,
-          milestoneId: targetMs.id,
-          title: sug.title,
-          description: `${sug.rationale}\n\n---\nImplementation Spec:\n${sug.implementationPrompt}`,
-          category: sug.category,
-          persona: sug.persona,
-          preferredAgent: sug.preferredAgent,
-          preferredModel: sug.preferredModel,
-          priority: sug.impact === 'high' ? 3 : sug.impact === 'medium' ? 2 : 1,
-          status: 'planned',
-          ticketId: null,
-          ticketKey: null,
-          createdAt: new Date().toISOString(),
-        });
-        itemIdsToDispatch.add(newItemId);
-      }
+      const newItemId = `item-${randomUUID().slice(0, 8)}`;
+      targetMs.items.push({
+        id: newItemId,
+        milestoneId: targetMs.id,
+        title: sug.title,
+        description: `${sug.rationale}\n\n---\nImplementation Spec:\n${sug.implementationPrompt}`,
+        category: sug.category,
+        persona: sug.persona,
+        preferredAgent: sug.preferredAgent,
+        preferredModel: sug.preferredModel,
+        priority: sug.impact === 'high' ? 3 : sug.impact === 'medium' ? 2 : 1,
+        status: 'planned',
+        ticketId: null,
+        ticketKey: null,
+        createdAt: new Date().toISOString(),
+      });
+      itemIdsToDispatch.add(newItemId);
     }
     stored.suggestions = remainingSuggestions;
   }

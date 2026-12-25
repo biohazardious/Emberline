@@ -202,7 +202,13 @@
   }
 
   /* The page's title already names the section. */
-  .project-settings-stack #cron-title {
+  .project-settings-page[data-open='true']:is(
+      [data-section='repository'],
+      [data-section='checks'],
+      [data-section='schedules']
+    )
+    .settings-head
+    .ui-page-title {
     position: absolute;
     width: 1px;
     height: 1px;

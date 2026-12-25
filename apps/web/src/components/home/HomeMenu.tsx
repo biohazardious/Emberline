@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { api, errorMessage } from '../../api';
 import { keptWorktreesSummary } from '../../gcSummary';
 import { toastError, toastInfo } from '../../toast';
+import { useFinishing } from '../Finishing';
 import { MoreMenu } from '../ui/MoreMenu';
 import { t } from '../../i18n';
 
@@ -13,9 +14,12 @@ export function useHomeMenu(
   runs: readonly Run[],
   projectIds: readonly string[] | null,
   name: string | undefined,
+  /** On a phone the bar keeps one row: what is a button on a wide screen is in here. */
+  { narrow = false, running = false }: { narrow?: boolean; running?: boolean } = {},
 ) {
   const [ask, setAsk] = useState<Ask>();
   const [busy, setBusy] = useState(false);
+  const { scheduler, busy: finishBusy, set: setFinishing } = useFinishing();
   const live = runs.filter((r) => !r.endedAt);
   const where = name ? t('in {projectName}', { projectName: name }) : t('in every project');
 
@@ -66,7 +70,18 @@ export function useHomeMenu(
     menu: (
       <MoreMenu
         ariaLabel={t('More actions on Home')}
+        compact={narrow}
         items={[
+          ...(narrow && running && scheduler && !scheduler.finishing
+            ? [
+                {
+                  id: 'home-finish',
+                  label: t('Finish this, then stop'),
+                  disabled: finishBusy,
+                  onSelect: () => void setFinishing(true),
+                },
+              ]
+            : []),
           { id: 'home-clean', label: t('Clean up finished runs'), onSelect: () => setAsk('clean') },
           {
             id: 'home-stop',

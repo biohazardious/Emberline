@@ -2,6 +2,7 @@ import type { AgentId, RoadmapItem, RoadmapMilestone, Run } from '@emberline/pro
 import { ChevronRight } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import type { Plan } from '../../hooks/usePlan';
+import { milestoneTitle } from '../../planFilter';
 import { MoreMenu } from '../ui/MoreMenu';
 import { PlanItemRow } from './PlanItemRow';
 import { t } from '../../i18n';
@@ -24,6 +25,7 @@ export function MilestoneSection({
   enabled: readonly AgentId[];
   removable: boolean;
 }) {
+  const name = milestoneTitle(milestone);
   const [open, setOpen] = useState(true);
   const [title, setTitle] = useState('');
   const total = milestone.items.length;
@@ -49,7 +51,7 @@ export function MilestoneSection({
             onClick={() => setOpen(!open)}
           >
             <ChevronRight className={`icon${open ? ' plan-chevron-open' : ''}`} aria-hidden />
-            {milestone.title}
+            {name}
           </button>
         </h2>
         {total > 0 && <progress className="plan-progress" value={done} max={total} aria-hidden="true" />}
@@ -61,7 +63,7 @@ export function MilestoneSection({
             type="button"
             className="btn btn-sm"
             disabled={busy}
-            aria-label={t('Start {title}', { title: milestone.title })}
+            aria-label={t('Start {title}', { title: name })}
             onClick={() =>
               void plan.sendItems(
                 milestone.id,
@@ -76,7 +78,7 @@ export function MilestoneSection({
         {removable && (
           <MoreMenu
             compact
-            ariaLabel={t('More for {title}', { title: milestone.title })}
+            ariaLabel={t('More for {title}', { title: name })}
             items={[
               {
                 id: `plan-remove-${milestone.id}`,
@@ -110,7 +112,7 @@ export function MilestoneSection({
           <form className="plan-add" onSubmit={(e) => void add(e)}>
             <input
               className="input"
-              aria-label={t('New task in {title}', { title: milestone.title })}
+              aria-label={t('New task in {title}', { title: name })}
               placeholder={t('Add a task')}
               value={title}
               onChange={(e) => setTitle(e.target.value)}

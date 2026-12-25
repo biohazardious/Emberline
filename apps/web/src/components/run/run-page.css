@@ -452,3 +452,34 @@
 .turn-failed-steps > p {
   margin: 0;
 }
+
+/* On a phone the head is the title and one line; what does not fit in the line is a swipe away. */
+@media (max-width: 820px) {
+  .run-page .page-frame {
+    gap: 8px;
+  }
+
+  .run-page .page-frame-head {
+    padding-block: 0;
+  }
+
+  .run-page .page-frame-title {
+    gap: 0;
+  }
+
+  .run-page .ui-page-title {
+    font-size: var(--text-lg);
+  }
+
+  .run-meta {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    white-space: nowrap;
+  }
+
+  .run-meta > * {
+    flex: none;
+  }
+}

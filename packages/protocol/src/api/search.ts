@@ -7,6 +7,8 @@ export const SearchHit = z.object({
   /** The task's or the run's id. */
   id: z.string(),
   projectId: z.string(),
+  /** The task a run works on; absent for a task itself. */
+  ticketId: z.string().nullish(),
   title: z.string(),
   /** The words around the match; null when the title itself matched. */
   excerpt: z.string().nullable(),

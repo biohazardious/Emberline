@@ -1,4 +1,4 @@
-import type { SearchHit, SearchResponse } from '@emberline/protocol';
+import { PROJECT_SUMMARY_HEADING, type SearchHit, type SearchResponse } from '@emberline/protocol';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { projects, runEvents, runs, tickets } from './db/schema.js';
 import { excerptOf } from './search/service.js';
@@ -37,7 +37,7 @@ beforeEach(async () => {
         updatedAt: new Date(at.getTime() + n),
       })
       .run();
-  const run = (id: string, title: string | null, prompt: string) =>
+  const run = (id: string, title: string | null, prompt: string, ticketId: string | null = null) =>
     t.db
       .insert(runs)
       .values({
@@ -45,6 +45,7 @@ beforeEach(async () => {
         projectId: 'p1',
         agent: 'claude',
         title,
+        ticketId,
         prompt,
         state: 'done',
         createdAt: at,
@@ -64,6 +65,14 @@ beforeEach(async () => {
     last_assistant_message: 'The tax lookup runs once per line item.\nCaching it helps.',
   });
   event('r2', 'UserPromptSubmit', { prompt: 'Use Redis for that' });
+  run(
+    'r3',
+    'SHOP-3 Give 100% refunds',
+    `Refund the card.\n\n${PROJECT_SUMMARY_HEADING}\nA shop with a wishlist.`,
+    't3',
+  );
+  run('r4', 'SHOP-3 Give 100% refunds', 'Refund the voucher too.', 't3');
+  event('r4', 'Stop', { last_assistant_message: 'The voucher keeps its number.' });
   event('r2', 'PreToolUse', { tool_name: 'Bash', tool_input_summary: 'grep zanzibar' });
 });
 afterEach(() => t.close());
@@ -97,6 +106,12 @@ describe('GET /api/search', () => {
     });
     expect(hit!.excerpt).toBe('The tax lookup runs once per line item. Caching it helps.');
     expect(brief(await find('redis'))).toEqual(['answer r2']);
+  });
+
+  it('lists a task once, and not for what Emberline added to its prompt', async () => {
+    expect(brief(await find('wishlist'))).toEqual([]);
+    expect(brief(await find('refund'))).toEqual(['task t3']);
+    expect(brief(await find('voucher'))).toEqual(['run r4']);
   });
 
   it('wants every word, and leaves out what an agent only did', async () => {

@@ -603,3 +603,29 @@
     white-space: nowrap;
   }
 }
+
+/* The branch with its actions, then its state with the switch. */
+@media (max-width: 640px) {
+  .git-strip {
+    padding: 10px 12px;
+  }
+
+  .git-strip-item:has(.git-branch-select) {
+    flex: 1 1 140px;
+  }
+
+  .git-strip-item > .git-branch-select {
+    min-width: 88px;
+  }
+
+  .git-strip-actions {
+    order: 1;
+    flex: none;
+    flex-wrap: nowrap;
+    width: auto;
+  }
+
+  .git-strip-item:not(:has(.git-branch-select)) {
+    order: 2;
+  }
+}

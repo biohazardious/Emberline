@@ -1,4 +1,9 @@
-import { SEARCH_MIN_LENGTH, type SearchHit } from '@emberline/protocol';
+import {
+  isEmberlineRequest,
+  SEARCH_MIN_LENGTH,
+  type SearchHit,
+  withoutProjectSummary,
+} from '@emberline/protocol';
 import { and, desc, eq, inArray, like, type SQL, sql } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { projects, runEvents, runs, tickets } from '../db/schema.js';
@@ -6,7 +11,9 @@ import { projects, runEvents, runs, tickets } from '../db/schema.js';
 /** Hits per kind: enough to choose from, few enough to read. */
 const PER_KIND = 8;
 /** A long session says a word often; past this many matches the older ones add no new run. */
-const SAID_SCAN = 200;
+const SAID_SCAN = 400;
+/** Runs whose stored prompt has the words, before what Emberline added to it is left out. */
+const RUN_SCAN = 400;
 const EXCERPT = 120;
 const MAX_WORDS = 8;
 
@@ -52,17 +59,32 @@ export function search(db: Db, query: string): SearchHit[] {
       };
     });
 
+  // A task is one result, however many runs it had and however often its words were said.
+  const listed = new Set(taskHits.map((t) => t.id));
+  const isNew = (r: { id: string; ticketId: string | null }) => {
+    const about = r.ticketId ?? r.id;
+    if (listed.has(about)) return false;
+    listed.add(about);
+    return true;
+  };
+  const has = (text: string) => {
+    const lower = text.toLowerCase();
+    return words.every((w) => lower.includes(w));
+  };
+
   const runTitle = (r: { title: string | null; prompt: string; projectName: string }) =>
-    r.title ?? (excerptOf(r.prompt, []) || r.projectName);
+    r.title ?? (excerptOf(withoutProjectSummary(r.prompt), []) || r.projectName);
   const runColumns = {
     id: runs.id,
     projectId: runs.projectId,
+    ticketId: runs.ticketId,
     title: runs.title,
     prompt: runs.prompt,
     branch: runs.branch,
     projectName: projects.name,
   };
-  const runHits = db
+  const runHits: SearchHit[] = [];
+  const matchingRuns = db
     .select(runColumns)
     .from(runs)
     .innerJoin(projects, eq(projects.id, runs.projectId))
@@ -70,22 +92,31 @@ export function search(db: Db, query: string): SearchHit[] {
       all(sql`coalesce(${runs.title}, '') || ' ' || coalesce(${runs.branch}, '') || ' ' || ${runs.prompt}`),
     )
     .orderBy(desc(runs.createdAt))
-    .limit(PER_KIND)
-    .all()
-    .map((r): SearchHit => {
-      const title = runTitle(r);
-      const excerpt = inTitle(title) ? null : excerptOf(`${r.branch ?? ''} ${r.prompt}`, words);
-      return { kind: 'run', id: r.id, projectId: r.projectId, title, excerpt };
+    .limit(RUN_SCAN)
+    .all();
+  for (const r of matchingRuns) {
+    if (runHits.length >= PER_KIND) break;
+    const text = `${r.branch ?? ''} ${withoutProjectSummary(r.prompt)}`;
+    if (!has(`${r.title ?? ''} ${text}`) || !isNew(r)) continue;
+    const title = runTitle(r);
+    runHits.push({
+      kind: 'run',
+      id: r.id,
+      projectId: r.projectId,
+      ticketId: r.ticketId,
+      title,
+      excerpt: inTitle(title) ? null : excerptOf(text, words),
     });
+  }
 
   // What the agent said at the end of a turn, and what it was told.
   const said = sql<string>`case ${runEvents.type}
     when 'Stop' then json_extract(${runEvents.payload}, '$.last_assistant_message')
     when 'prompt_sent' then json_extract(${runEvents.payload}, '$.text')
     else json_extract(${runEvents.payload}, '$.prompt') end`;
-  const answers = new Map<string, SearchHit>();
+  const answers: SearchHit[] = [];
   const matches = db
-    .select({ ...runColumns, said })
+    .select({ ...runColumns, type: runEvents.type, said })
     .from(runEvents)
     .innerJoin(runs, eq(runs.id, runEvents.runId))
     .innerJoin(projects, eq(projects.id, runs.projectId))
@@ -93,17 +124,19 @@ export function search(db: Db, query: string): SearchHit[] {
     .orderBy(desc(runEvents.id))
     .limit(SAID_SCAN)
     .all();
-  const listed = new Set(runHits.map((r) => r.id));
   for (const m of matches) {
-    if (answers.size >= PER_KIND) break;
-    if (answers.has(m.id) || listed.has(m.id)) continue;
-    answers.set(m.id, {
+    if (answers.length >= PER_KIND) break;
+    const text = m.type === 'Stop' ? m.said : withoutProjectSummary(m.said);
+    if (m.type !== 'Stop' && isEmberlineRequest(text)) continue;
+    if (!has(text) || !isNew(m)) continue;
+    answers.push({
       kind: 'answer',
       id: m.id,
       projectId: m.projectId,
+      ticketId: m.ticketId,
       title: runTitle(m),
-      excerpt: excerptOf(m.said, words),
+      excerpt: excerptOf(text, words),
     });
   }
-  return [...taskHits, ...runHits, ...answers.values()];
+  return [...taskHits, ...runHits, ...answers];
 }

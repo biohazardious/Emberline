@@ -5,7 +5,7 @@ import { useScheduler } from '../hooks/liveData';
 import { t } from '../i18n';
 import { toastError } from '../toast';
 
-function useFinishing() {
+export function useFinishing() {
   const { scheduler, setScheduler } = useScheduler();
   const [busy, setBusy] = useState(false);
   const set = async (finishing: boolean) => {

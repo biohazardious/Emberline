@@ -90,7 +90,7 @@
 }
 
 .group-back {
-  margin-bottom: -16px;
+  flex: 0 0 100%;
   color: var(--muted);
   font-size: var(--text-sm);
 }

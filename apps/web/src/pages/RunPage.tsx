@@ -22,7 +22,7 @@ import { MoreMenu, type MoreMenuItem } from '../components/ui/MoreMenu';
 import { PageFrame } from '../components/ui/PageFrame';
 import { HANDOFF_STATES } from '../handoffCandidates';
 import { askLabel, homeGroups } from '../homeGroups';
-import { useMediaQuery } from '../hooks/mediaQuery';
+import { NARROW, useMediaQuery } from '../hooks/mediaQuery';
 import { clearPresenceRun, setPresenceRun } from '../hooks/eventHub';
 import { liveKeys, runQuery, useProjectTicket, useRuns } from '../hooks/liveData';
 import { useQueryParam } from '../hooks/navigation';
@@ -259,7 +259,9 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
 
   const panel = view === 'activity' && browser?.shown ? browser : undefined;
   const facts = useMediaQuery(FACTS_FIT) && view === 'activity' && !panel;
+  const narrow = useMediaQuery(NARROW);
   const persona = personaMeta(run.persona);
+  const taskLink = ticket && <Link href={taskPath(run.projectId, ticket.id)}>{ticket.key}</Link>;
   const { title } = inboxHeading(run, new Map(ticket ? [[ticket.id, ticket]] : []));
   return (
     <div className="run-page" data-view={view}>
@@ -274,16 +276,18 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
               <StatusLabel status={run.status} />
             )}
             <span>{statusLine(run.status, now)}</span>
+            {narrow && taskLink}
             <span title={persona.hint}>{persona.label}</span>
             <span>{runsOn(run)}</span>
-            {ticket && <Link href={taskPath(run.projectId, ticket.id)}>{ticket.key}</Link>}
-            {projectName && <Link href={projectPath(run.projectId)}>{projectName}</Link>}
+            {!narrow && taskLink}
+            {/* On a phone the project's own pages stand above. */}
+            {!narrow && projectName && <Link href={projectPath(run.projectId)}>{projectName}</Link>}
           </span>
         }
         actions={
           <>
             {primary}
-            <MoreMenu items={more} ariaLabel={t('More actions for this run')} />
+            <MoreMenu items={more} ariaLabel={t('More actions for this run')} compact={narrow} />
           </>
         }
         views={RUN_VIEWS.map((v) => ({

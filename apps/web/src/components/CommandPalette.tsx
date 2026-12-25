@@ -67,6 +67,8 @@ interface CommandItem {
   excerpt?: string;
   badge?: string;
   keywords?: string;
+  /** The task a run works on. */
+  ticketId?: string | null;
   run: () => void | Promise<void>;
 }
 
@@ -146,6 +148,7 @@ export function CommandPalette({
       group,
       label: inboxHeading(r, new Map()).title,
       meta: projectName.get(r.projectId),
+      ticketId: r.ticketId,
       badge: statusName(r.status),
       keywords: t('run agent {branch}', { branch: r.branch ?? '' }),
       run: () => onOpenRun(r),
@@ -266,17 +269,26 @@ export function CommandPalette({
   const filtered = useMemo(() => {
     const terms = fold(query.trim()).split(/\s+/).filter(Boolean);
     if (terms.length === 0) return items;
+    const about = new Set<string>();
     const local = items.filter((item) => {
       const haystack = fold(
         [item.label, item.group, item.meta ?? '', item.badge ?? '', item.keywords ?? ''].join(' '),
       );
-      return terms.every((term) => haystack.includes(term));
+      if (!terms.every((term) => haystack.includes(term))) return false;
+      // A task is one result: its run that waits, else its newest.
+      if (!item.ticketId) return true;
+      if (about.has(item.ticketId)) return false;
+      about.add(item.ticketId);
+      return true;
     });
     const projectName = new Map(projects.map((p) => [p.id, p.name]));
     const known = new Set(local.map((item) => item.id));
     const hits = found.hits
-      // A run that is listed by its title already needs no second line.
-      .filter((hit) => !known.has(`run-${hit.id}`))
+      // What is listed by its title already needs no second line.
+      .filter(
+        (hit) =>
+          !known.has(`run-${hit.id}`) && !about.has((hit.kind === 'task' ? hit.id : hit.ticketId) ?? ''),
+      )
       .map((hit): CommandItem => ({
         id: `${hit.kind}-${hit.id}`,
         group: HIT_GROUP[hit.kind],

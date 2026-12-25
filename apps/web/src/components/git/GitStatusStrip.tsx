@@ -12,7 +12,9 @@ import {
   tagsDifferText,
   tagsLikeBranchesText,
 } from '../../gitPage';
+import { NARROW, useMediaQuery } from '../../hooks/mediaQuery';
 import { taskPath } from '../../projectPaths';
+import { projectSettingsPath } from '../../projectSettingsSections';
 import { timeAgo } from '../../time';
 import { HelpHint, MoreMenu, Switch } from '../ui';
 import {
@@ -42,6 +44,7 @@ export function GitStatusStrip({
   onOpenRelease: () => void;
 }) {
   const client = useQueryClient();
+  const narrow = useMediaQuery(NARROW);
   const base = `/api/projects/${projectId}/git`;
   const [busy, setBusy] = useState<Action | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -204,6 +207,7 @@ export function GitStatusStrip({
           )}
           <MoreMenu
             ariaLabel={t('More Git actions')}
+            compact={narrow}
             items={[
               ...(hasBannerAction
                 ? [
@@ -238,7 +242,7 @@ export function GitStatusStrip({
       {!status.hasOrigin && (
         <p className="muted small">
           {tx('No origin yet. Connect one in <link>Project settings → Repository</link>.', {
-            link: <Link href={`/projects/${projectId}/settings`} />,
+            link: <Link href={projectSettingsPath(projectId, 'repository')} />,
           })}
         </p>
       )}

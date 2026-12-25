@@ -15,6 +15,7 @@ import { useEffect, useState } from 'react';
 import { api, errorMessage } from '../api';
 import { useRuns } from './liveData';
 import { useApi } from './useApi';
+import { milestoneTitle } from '../planFilter';
 import { t } from '../i18n';
 
 const PLANNING_TITLES = ['[Brainstorm]', '[Roadmap]', 'Brainstorm & Roadmap'];
@@ -123,9 +124,8 @@ export function usePlan(projectId: string) {
     addIdea: (idea: BrainstormSuggestion) =>
       act(idea.id, async () => {
         const milestones = query.data?.milestones ?? [];
-        const target =
-          milestones.find((m) => m.code === idea.suggestedMilestoneCode) ?? milestones[1] ?? milestones[0];
-        await change('items', 'POST', {
+        const target = milestones.find((m) => m.code === idea.suggestedMilestoneCode);
+        const added = await api<ProjectRoadmapState>(`${root}/items`, 'POST', {
           milestoneId: target?.id ?? 'auto',
           title: idea.title,
           description: `${idea.rationale}\n\n---\nImplementation Spec:\n${idea.implementationPrompt}`,
@@ -137,7 +137,10 @@ export function usePlan(projectId: string) {
           status: 'planned',
         });
         await change(`items/${idea.id}`, 'DELETE');
-        return target ? t('Added to {title}, not on the board yet.', { title: target.title }) : undefined;
+        const place = added.milestones.find((m) => m.items.some((i) => i.title === idea.title));
+        return place
+          ? t('Added to {title}, not on the board yet.', { title: milestoneTitle(place) })
+          : undefined;
       }),
   };
 }

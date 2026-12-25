@@ -59,6 +59,8 @@ dialog.cmd-dialog::backdrop {
   overflow-y: auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  /* Not `auto`: a row with a least height of its own would be cut to that. */
+  grid-auto-rows: max-content;
   gap: 2px;
 }
 

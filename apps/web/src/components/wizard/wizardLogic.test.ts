@@ -75,10 +75,10 @@ describe('stepsFor', () => {
 });
 
 describe('per-step validation', () => {
-  it('needs a source on the start step', () => {
+  it('starts with the first way chosen, so that Next works at once', () => {
     const s = initialWizardState();
-    expect(isStepValid(s, 'start')).toBe(false);
-    expect(isStepValid(wizardReducer(s, { type: 'source', source: 'preset' }), 'start')).toBe(true);
+    expect(s.source).toBe('preset');
+    expect(isStepValid(s, 'start')).toBe(true);
   });
 
   it('needs a name with a letter or digit, a type and a preset for new projects', () => {
