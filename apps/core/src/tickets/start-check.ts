@@ -17,7 +17,7 @@ import { endpointBusy, endpointRow } from '../endpoints/store.js';
 import { getFactorySettings, resolveRunRoutes, routeUsable } from '../factory/settings.js';
 
 export interface StartCheckScheduler {
-  state(): Pick<SchedulerState, 'busy' | 'maxConcurrentRuns' | 'windows' | 'finishing'>;
+  state(): Pick<SchedulerState, 'busy' | 'maxConcurrentRuns' | 'windows' | 'finishing' | 'waitsForDisk'>;
   startable(chain: readonly Route[]): { open: Route | null; limitedUntil: Date | null | undefined };
 }
 export interface StartCheckTools {
@@ -90,6 +90,8 @@ export function startCheck(
   if (!signedIn(route)) return { route: shown(route), problem: { kind: 'signed_out' }, instead: instead() };
   if (scheduler.state().finishing)
     return { route: shown(route), problem: { kind: 'finishing' }, instead: null };
+  if (scheduler.state().waitsForDisk)
+    return { route: shown(route), problem: { kind: 'disk' }, instead: null };
   const server = endpointRow(db, parseLocalModel(route.model)?.endpointId ?? '');
   if (server) {
     const away = scheduler.state().windows.find((w) => laneCovers(w, laneOf(route)));

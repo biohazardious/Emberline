@@ -29,6 +29,8 @@ export const RunStatusReason = z.enum([
   'slot',
   /** Nothing new starts until a person allows it again. */
   'finishing',
+  /** The server's disk is almost full; it starts by itself once there is room. */
+  'disk',
   'usage_limit',
   'server_away',
   'server_busy',

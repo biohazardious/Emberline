@@ -58,6 +58,18 @@ export interface Workspace {
   branch: string | null;
 }
 
+/** Whether a run in this project works in a folder of its own; refuses one that nothing can start in. */
+export async function runsGetWorktrees(projectPath: string): Promise<boolean> {
+  if (!existsSync(projectPath)) throw conflict(PROJECT_FOLDER_MISSING, 'project_folder_missing');
+  if (!existsSync(path.join(projectPath, '.git'))) return false;
+  try {
+    await git(projectPath, ['rev-parse', '--verify', '--quiet', 'HEAD']);
+  } catch {
+    throw conflict('repository has no commits yet, or the clone is still running');
+  }
+  return true;
+}
+
 /**
  * Gives a run an isolated git worktree on a fresh branch (docs/DESIGN.md §3.4).
  * Projects that are plain directories (no `.git`) run in place.
@@ -69,16 +81,7 @@ export async function prepareWorkspace(
   /** The commit to start from; what is checked out in the project without it. */
   from = 'HEAD',
 ): Promise<Workspace> {
-  if (!existsSync(projectPath)) {
-    throw conflict(PROJECT_FOLDER_MISSING, 'project_folder_missing');
-  }
-  if (!existsSync(path.join(projectPath, '.git'))) return { path: projectPath, branch: null };
-
-  try {
-    await git(projectPath, ['rev-parse', '--verify', '--quiet', 'HEAD']);
-  } catch {
-    throw conflict('repository has no commits yet, or the clone is still running');
-  }
+  if (!(await runsGetWorktrees(projectPath))) return { path: projectPath, branch: null };
 
   await mkdir(path.dirname(worktreePath), { recursive: true });
   // Under the main-workspace lock: the worktree branches from what is checked out, so a switch of

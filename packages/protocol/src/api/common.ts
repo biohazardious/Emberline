@@ -64,7 +64,12 @@ export type DockerEngineStatus = z.infer<typeof DockerEngineStatus>;
 export const UPGRADE_NOTES_URL = 'https://github.com/biohazardious/Emberline/releases/tag/v0.7.0';
 
 /** A disk with little room left; `full`: saving and starting fail, or are about to. */
-export const DiskStatus = z.object({ full: z.boolean(), freeBytes: z.number() });
+export const DiskStatus = z.object({
+  full: z.boolean(),
+  freeBytes: z.number(),
+  /** So little is left that new tasks wait; they start by themselves once this much is free. */
+  startsAtBytes: z.number().nullable(),
+});
 export type DiskStatus = z.infer<typeof DiskStatus>;
 
 export const SystemStatus = z.object({

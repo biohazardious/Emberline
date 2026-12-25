@@ -79,6 +79,8 @@ export function statusLine(status: RunStatus, now = Date.now()): string {
       return t('Running its checks');
     case 'finishing':
       return t('Waits until you let new work start again');
+    case 'disk':
+      return t("Waits for room on the server's disk");
     case 'slot':
       return t('Waits for a free slot');
     case 'usage_limit':

@@ -25,6 +25,8 @@ export interface StatusFacts {
   serverBusy: string | null;
   /** A person let the agents finish: nothing new starts. */
   finishing: boolean;
+  /** It has not begun, and waits for room on the server's disk. */
+  waitsForDisk: boolean;
   /** A person let its question rest; null once that time has come. */
   reminder: StoredReminder | null;
   seenAt: Date | null;
@@ -41,6 +43,7 @@ export const NO_STATUS_FACTS: StatusFacts = {
   window: null,
   serverBusy: null,
   finishing: false,
+  waitsForDisk: false,
   reminder: null,
   seenAt: null,
   resolvedAt: null,
@@ -179,6 +182,7 @@ export function computeStatus(run: StatusRun, facts: StatusFacts = NO_STATUS_FAC
 
   if (facts.finishing && (run.state === 'queued' || run.state === 'rate_limited'))
     return make('waiting', 'finishing');
+  if (facts.waitsForDisk) return make('waiting', 'disk');
   const until = facts.window ? facts.window.resumeAt.toISOString() : null;
   const limited = () =>
     isLocalModel(run.model)

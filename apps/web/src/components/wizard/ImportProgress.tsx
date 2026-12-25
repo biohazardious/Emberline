@@ -38,6 +38,7 @@ export function ImportProgress({
   onRecreated,
   onCancelled,
   keepProject = false,
+  again = false,
   confirmCancel,
 }: {
   source: 'import_url' | 'import_folder';
@@ -49,6 +50,8 @@ export function ImportProgress({
   onRecreated: (projectId: string) => void;
   onCancelled: (failure?: { message: string; onName: boolean }) => void;
   keepProject?: boolean;
+  /** The project was there before and its folder is cloned again: nothing here removes the project. */
+  again?: boolean;
   confirmCancel?: string;
 }) {
   const [phase, setPhase] = useState<ImportPhase>(
@@ -218,30 +221,35 @@ export function ImportProgress({
       setActionError(
         !leftover
           ? errorMessage(err)
-          : keepProject
-            ? hasOwnKey
-              ? t(
-                  "The failed clone left files in the project's folder ({message}); Emberline never clones into them or removes them. Remove what is in the folder (from a terminal, say), then try again. Cancel removes the project with its folder and its own key.",
-                  { message: err.message },
-                )
-              : t(
-                  "The failed clone left files in the project's folder ({message}); Emberline never clones into them or removes them. Remove what is in the folder (from a terminal, say), then try again. Cancel removes the project with its folder.",
-                  { message: err.message },
-                )
-            : ownKey
+          : again
+            ? t(
+                "There are files in the project's folder ({message}). Emberline never clones over them: move them away, then try again.",
+                { message: err.message },
+              )
+            : keepProject
               ? hasOwnKey
                 ? t(
-                    "The failed clone left files in the project's folder ({message}). Cancel removes the project and its own key; then import it again.",
+                    "The failed clone left files in the project's folder ({message}); Emberline never clones into them or removes them. Remove what is in the folder (from a terminal, say), then try again. Cancel removes the project with its folder and its own key.",
                     { message: err.message },
                   )
                 : t(
-                    "The failed clone left files in the project's folder ({message}). Cancel removes the project; then import it again.",
+                    "The failed clone left files in the project's folder ({message}); Emberline never clones into them or removes them. Remove what is in the folder (from a terminal, say), then try again. Cancel removes the project with its folder.",
                     { message: err.message },
                   )
-              : t(
-                  "The failed clone left files in the project's folder ({message}). Try again in a moment, or Cancel removes the project; then import it again.",
-                  { message: err.message },
-                ),
+              : ownKey
+                ? hasOwnKey
+                  ? t(
+                      "The failed clone left files in the project's folder ({message}). Cancel removes the project and its own key; then import it again.",
+                      { message: err.message },
+                    )
+                  : t(
+                      "The failed clone left files in the project's folder ({message}). Cancel removes the project; then import it again.",
+                      { message: err.message },
+                    )
+                : t(
+                    "The failed clone left files in the project's folder ({message}). Try again in a moment, or Cancel removes the project; then import it again.",
+                    { message: err.message },
+                  ),
       );
       setPhase(before);
     }
@@ -387,7 +395,7 @@ export function ImportProgress({
           {actionError}
         </p>
       )}
-      {(failed || waiting || phase.kind === 'cloning') && (
+      {(failed || waiting || (phase.kind === 'cloning' && !again)) && (
         <div className="actions">
           {failed && !trustOffered && (
             <button
@@ -413,16 +421,18 @@ export function ImportProgress({
               {t('Clone now')}
             </button>
           )}
-          <button ref={cancelRef} type="button" className="btn btn-sm" onClick={() => void cancel()}>
-            {source === 'import_folder'
-              ? t('Cancel (keeps the folder)')
-              : waiting
-                ? t('Cancel and remove the project')
-                : t('Cancel and remove the clone')}
-          </button>
+          {!again && (
+            <button ref={cancelRef} type="button" className="btn btn-sm" onClick={() => void cancel()}>
+              {source === 'import_folder'
+                ? t('Cancel (keeps the folder)')
+                : waiting
+                  ? t('Cancel and remove the project')
+                  : t('Cancel and remove the clone')}
+            </button>
+          )}
         </div>
       )}
-      {source === 'import_url' && hasOwnKey && (failed || waiting || phase.kind === 'cloning') && (
+      {source === 'import_url' && !again && hasOwnKey && (failed || waiting || phase.kind === 'cloning') && (
         <p className="muted small">
           {t(
             'Cancel removes the project and its own key. If you already added the key to the repository, remove the deploy key there too.',

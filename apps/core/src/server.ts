@@ -77,8 +77,6 @@ import { registerReviewRoutes } from './routes/review.js';
 import { registerBuildOutputRoutes } from './routes/build-outputs.js';
 import { registerRunRoutes } from './routes/runs.js';
 import type { probeEndpoint } from './endpoints/probe.js';
-import { diskStatus } from './disk.js';
-import { runnerToolsDir } from './toolchain/package-manager.js';
 import { registerSchedulerRoutes } from './routes/scheduler.js';
 import { registerTerminalRoutes } from './routes/terminals.js';
 import { registerTicketRoutes } from './routes/tickets.js';
@@ -468,7 +466,7 @@ export async function buildServer(
     opsMissing: opsShownMissing(deps),
     sshKeyMissing: sshKeyMissingProjects(deps.db),
     docker: deps.runs.docker.status,
-    disk: await diskStatus([deps.config.dataDir, deps.config.workspacesDir, runnerToolsDir()]),
+    disk: await deps.scheduler.disk(),
   }));
   registerProjectRoutes(app, {
     ...deps,

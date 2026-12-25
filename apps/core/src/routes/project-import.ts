@@ -71,7 +71,8 @@ export function registerProjectImportRoutes(
     '/api/projects/:id/import-status',
     async (request): Promise<ImportStatusResponse> => {
       const project = projectOr404(request.params.id);
-      if (readImportClone(db, project.id)?.awaitingKey) {
+      const clone = readImportClone(db, project.id);
+      if (clone?.awaitingKey) {
         // Its own key is to be added on the forge first: no clone has run (Ruling 21).
         const key = getPublicKey(db, { projectId: project.id });
         return {
@@ -82,7 +83,7 @@ export function registerProjectImportRoutes(
           sshKey: key ? { publicKey: key.publicKey, fingerprint: key.fingerprint } : null,
         };
       }
-      const status = await importStatus(clones, project);
+      const status = await importStatus(clones, project, clone?.again);
       if (status.status !== 'cloning') {
         // A clone through the gateway: release its capability and point origin at the real URL (once).
         const outcome = await finishGatewayClone(runs.gitGateway, project, status.status === 'ready');

@@ -1,6 +1,8 @@
 import { t } from './i18n';
 /** Run timeline labels for the worktree lifecycle events (worktree.yml copy, setup, teardown, prune). */
 export const WORKTREE_EVENT_LABELS: Record<string, string> = {
+  worktree_waits_for_disk: t('files are made once the disk has room'),
+  worktree_made: t('files made'),
   worktree_copied: t('files copied into the worktree'),
   worktree_copy_skipped: t('copy skipped'),
   worktree_setup_pending: t('worktree setup queued'),

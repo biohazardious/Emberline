@@ -1,11 +1,13 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Run, RunDetail, SchedulerState } from '@emberline/protocol';
 import { PtydServer } from '@emberline/ptyd/server';
 import { eq } from 'drizzle-orm';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { quotaWindows, runs as runsTable } from './db/schema.js';
 import { Scheduler } from './scheduler/service.js';
+import { startCheck } from './tickets/start-check.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
 
 let t: TestApp;
@@ -176,6 +178,79 @@ describe('scheduler', () => {
       expect(res.json().finishing.quietAt).not.toBeNull();
       t.scheduler.start();
       expect(await finishing()).toBeNull();
+    });
+  });
+
+  describe('a disk that is almost full', () => {
+    const low = { full: false, freeBytes: 1e8, startsAtBytes: 5e8 };
+    let disk: typeof low | null;
+    const setDisk = async (value: typeof disk) => {
+      disk = value;
+      await expect.poll(async () => (await scheduler()).waitsForDisk).toBe(value !== null);
+    };
+
+    beforeEach(async () => {
+      await ptydServer.close();
+      await t.close();
+      disk = null;
+      await start({ tickMs: 50, disk: () => Promise.resolve(disk) });
+      t.scheduler.start();
+    });
+
+    it('lets running work go on, keeps new tasks waiting without their files, and starts them by itself', async () => {
+      const a = await submit();
+      const tokenA = await work(a);
+      await setDisk(low);
+      const b = await submit();
+      expect(b).toMatchObject({ state: 'queued', status: { kind: 'waiting', reason: 'disk' } });
+      expect(existsSync(b.worktreePath)).toBe(false);
+      expect((await getRun(a.id)).state).toBe('working');
+      await hook(a.id, 'Stop', tokenA);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      expect((await getRun(b.id)).state).toBe('queued');
+
+      await setDisk(null);
+      await expect.poll(async () => (await getRun(b.id)).state, { timeout: 5_000 }).toBe('starting');
+      await waitFile(`token-${b.id}`);
+      const head = execFileSync('git', ['branch', '--show-current'], { cwd: b.worktreePath });
+      expect(head.toString().trim()).toBe(b.branch);
+    });
+
+    it('says so before a task is started, and keeps a scheduled one waiting too', async () => {
+      await submit();
+      await setDisk(low);
+      vi.stubEnv('ANTHROPIC_API_KEY', 'test');
+      onTestFinished(() => void vi.unstubAllEnvs());
+      const tools = { presence: () => ({ installed: true, installing: false, error: null }) };
+      const check = startCheck(t.db, t.scheduler, tools, { persona: 'coder', projectId });
+      expect(check.problem).toEqual({ kind: 'disk' });
+      const nightly = await t.scheduler.submit({ projectId, prompt: 'nightly' }, { unattended: 'cron' });
+      expect(nightly.status).toMatchObject({ reason: 'disk' });
+    });
+
+    it('hands work that began before over to another agent at once', async () => {
+      const a = await submit();
+      const token = await work(a);
+      await setDisk(low);
+      await hook(a.id, 'Notification', token, { notification_type: 'permission_prompt', message: 'May I?' });
+      const route = { agent: 'claude', model: 'opus', credential: 'login' } as const;
+      const next = await t.scheduler.handOff(a.id, route);
+      expect(next.state).toBe('starting');
+    });
+
+    it('a waiting task can be stopped, and one whose project folder went away meanwhile says so', async () => {
+      await submit();
+      await setDisk(low);
+      const stopped = await submit();
+      expect((await api('POST', `/api/runs/${stopped.id}/stop`)).statusCode).toBe(200);
+      const lost = await submit();
+      renameSync(path.join(t.dir, 'sched'), path.join(t.dir, 'elsewhere'));
+      await setDisk(null);
+      await expect.poll(async () => (await getRun(lost.id)).state, { timeout: 5_000 }).toBe('failed');
+      expect((await getRun(lost.id)).status.detail).toContain(
+        'The folder of this project is not on the server',
+      );
+      expect(existsSync(stopped.worktreePath)).toBe(false);
     });
   });
 

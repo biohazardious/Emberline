@@ -72,6 +72,11 @@ export const Project = z.object({
    * or failed): only then does the web read its import status (which finishes the import).
    */
   importUnfinished: z.boolean().optional(),
+  /**
+   * The project's folder is not on the server: `missing`, or `cloning` once a person let it be cloned
+   * again (it runs, or failed). Its import status then tells how that goes. Absent while it is there.
+   */
+  folder: z.enum(['missing', 'cloning']).optional(),
 });
 export type Project = z.infer<typeof Project>;
 
@@ -232,7 +237,10 @@ export const ImportStatusResponse = z.object({
 });
 export type ImportStatusResponse = z.infer<typeof ImportStatusResponse>;
 
-/** `POST /api/projects/:id/import-clone`: the clone terminal it started. */
+/**
+ * `POST /api/projects/:id/import-clone`: the clone terminal it started. For an import that was never
+ * cloned, and for a project whose folder is gone.
+ */
 export const ImportCloneResponse = z.object({ terminalId: z.string() });
 export type ImportCloneResponse = z.infer<typeof ImportCloneResponse>;
 

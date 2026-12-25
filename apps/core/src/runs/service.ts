@@ -172,7 +172,7 @@ import {
   type RunEventCompaction,
   storedUsage,
 } from './event-retention.js';
-import { badRequest, conflict, HttpError, notFound } from '../errors.js';
+import { BEING_DELETED, badRequest, conflict, HttpError, notFound } from '../errors.js';
 import { writingInstruction } from '../i18n.js';
 import { accountForGitRemote } from '../forge/account-store.js';
 import { gatewayRemoteFor } from '../ssh-keys/remote.js';
@@ -228,6 +228,7 @@ import {
   assertNothingToLose,
   KeptWorktrees,
   lazyMergeTarget,
+  type PreparedRunWorkspace,
   prepareRunWorkspace,
   runWorktreePath,
   pruneWithReclaim,
@@ -254,11 +255,15 @@ import {
   readReviewSide,
   listBuildOutputs,
   listWorktreeArtifacts,
+  pruneWorktree,
   pushWorktreeBranch,
   readWorktreeArtifact,
   resolveSafeWorktreePath,
+  runsGetWorktrees,
   stageWorktreeFiles,
 } from './git.js';
+import { newTasksWaitForDisk } from '../scheduler/disk-hold.js';
+import { plainReason } from '../disk.js';
 import { doneStarting, startingWorktrees } from './starting.js';
 import {
   buildHandoffPrompt,
@@ -402,6 +407,10 @@ export interface RunOrigin {
 /** Delay between pasting a prompt and pressing Enter, so the TUI has consumed the paste. */
 const SUBMIT_DELAY_MS = 150;
 
+/** A run was queued without its files, for the disk was almost full, and got them later. */
+const FILES_LATER = 'worktree_waits_for_disk';
+const FILES_READY = 'worktree_made';
+
 const RECONCILE_INTERVAL_MS = 3_000;
 /** How often previews that ran for others are checked for whether one still needs them. */
 const LINKED_RELEASE_INTERVAL_MS = 30_000;
@@ -473,6 +482,9 @@ export const PRUNE_PROTECTED_EVENT_TYPES = [
   'preview_stopped',
   'preview_ready',
   'preview_failed',
+  // launch reads whether a run still has to get its files.
+  FILES_LATER,
+  FILES_READY,
   // launch reads the setup a fresh worktree still needs.
   'worktree_setup_pending',
   // The first prompt's note on copied secrets (launch can come long after enqueue), and what a copy skipped.
@@ -550,7 +562,6 @@ const STALL_SCREEN_SAMPLE_MS = 60_000;
 /** Screen lines hashed by the stall watchdog. */
 const STALL_SCREEN_LINES = 50;
 /** 409 `session_closing`: a one-shot CLI is in its turn or exiting after it; a prompt respawns it once gone. */
-const BEING_DELETED = 'This project is being deleted.';
 const SESSION_CLOSING = 'The agent is finishing its turn; try again in a moment.';
 /** 409 `agent_removed`: the run's agent is gone from Emberline; only a handoff carries its work on. */
 export const AGENT_REMOVED = 'Gemini CLI is no longer supported. Hand this run off to another agent.';
@@ -818,6 +829,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
    * `starting` without a terminal on purpose, so the starting watchdog leaves them alone.
    */
   private readonly settingUp = new Set<string>();
+  /** Queued runs that get their files right now (see {@link prepareLate}). */
+  private readonly preparing = new Map<string, Promise<boolean>>();
   /** Runs whose completion pipeline (settle wait, checks, merge) is going; counted, passes can overlap. */
   private readonly pipelineBusyRuns = new Map<string, number>();
   /** Background teardown-then-prune jobs by worktree, and the prune lock (see WorktreeTeardowns). */
@@ -1704,15 +1717,29 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         ? await this.copyConversation(origin.conversationOf, origin.point, worktree, project.path)
         : null;
     try {
-      const { workspace, lifecycle, copied, notIgnored } = await prepareRunWorkspace({
-        db: this.db,
-        workspacesDir: this.config.workspacesDir,
-        project,
-        runShort: short,
-        ...(origin?.branch ? { branch: origin.branch } : {}),
-        ...(origin?.worktree ? { shared: origin.worktree } : {}),
-        ...(origin?.point ? { point: origin.point } : {}),
-      });
+      // Its files would take the room it waits for: it gets them when it starts (see launch).
+      const filesLater =
+        newTasksWaitForDisk(this.db) &&
+        !origin?.worktree &&
+        !origin?.point &&
+        (await runsGetWorktrees(project.path));
+      const prepared: PreparedRunWorkspace = filesLater
+        ? {
+            workspace: { path: worktree, branch: origin?.branch ?? `emberline/run-${short}` },
+            lifecycle: null,
+            copied: null,
+            notIgnored: null,
+          }
+        : await prepareRunWorkspace({
+            db: this.db,
+            workspacesDir: this.config.workspacesDir,
+            project,
+            runShort: short,
+            ...(origin?.branch ? { branch: origin.branch } : {}),
+            ...(origin?.worktree ? { shared: origin.worktree } : {}),
+            ...(origin?.point ? { point: origin.point } : {}),
+          });
+      const { workspace } = prepared;
 
       this.refuseWhileDeleted(project.id);
       // A person may have chosen between two agents while the worktree was prepared.
@@ -1748,19 +1775,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         })
         .run();
       // Synchronous with the insert: no dispatch can launch the run before its setup is on record.
-      if (lifecycle && copied) {
-        this.note(id, 'worktree_copied', {
-          sha256: lifecycle.sha256,
-          entries: copied,
-          ...(notIgnored ? { notIgnored } : {}),
-        });
-        for (const entry of copied.filter(overCopyCap)) {
-          this.note(id, 'worktree_copy_skipped', { path: entry.path, reason: entry.reason });
-        }
-      }
-      if (lifecycle && lifecycle.config.setup.length > 0) {
-        this.note(id, 'worktree_setup_pending', { sha256: lifecycle.sha256, setup: lifecycle.config.setup });
-      }
+      if (filesLater) this.note(id, FILES_LATER);
+      this.notePrepared(id, prepared);
       const run = this.record(id, {
         source: 'system',
         type: 'queued',
@@ -1771,6 +1787,75 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       return run;
     } finally {
       doneStarting(project.path, worktree);
+    }
+  }
+
+  /** What was copied into a new worktree, and the setup that runs in it at the start. */
+  private notePrepared(id: string, { lifecycle, copied, notIgnored }: PreparedRunWorkspace): void {
+    if (lifecycle && copied) {
+      this.note(id, 'worktree_copied', {
+        sha256: lifecycle.sha256,
+        entries: copied,
+        ...(notIgnored ? { notIgnored } : {}),
+      });
+      for (const entry of copied.filter(overCopyCap)) {
+        this.note(id, 'worktree_copy_skipped', { path: entry.path, reason: entry.reason });
+      }
+    }
+    if (lifecycle && lifecycle.config.setup.length > 0) {
+      this.note(id, 'worktree_setup_pending', { sha256: lifecycle.sha256, setup: lifecycle.config.setup });
+    }
+  }
+
+  /**
+   * The files of a run that was put into the queue while the disk was almost full. False when it was
+   * stopped, or its project deleted, meanwhile; a failure ends the run and says why.
+   */
+  private async prepareLate(row: RunRow): Promise<boolean> {
+    const project = this.db.select().from(projects).where(eq(projects.id, row.projectId)).get();
+    if (!project) throw notFound('no such project');
+    try {
+      // What a try that was cut off left.
+      if (existsSync(row.worktreePath)) await pruneWorktree(project.path, row.worktreePath);
+      const prepared = await prepareRunWorkspace({
+        db: this.db,
+        workspacesDir: this.config.workspacesDir,
+        project,
+        runShort: row.id.slice(0, 8),
+        ...(row.branch ? { branch: row.branch } : {}),
+      });
+      const { workspace } = prepared;
+      const now = this.db.select().from(runs).where(eq(runs.id, row.id)).get();
+      if (now?.state !== 'queued' || now.cancelledAt || this.isBeingDeleted(project.id)) {
+        if (workspace.path !== project.path) {
+          await pruneWorktree(project.path, workspace.path).catch(() => undefined);
+          if (workspace.branch)
+            await git(project.path, ['branch', '-D', workspace.branch]).catch(() => undefined);
+        }
+        return false;
+      }
+      this.db
+        .update(runs)
+        .set({ branch: workspace.branch, worktreePath: workspace.path })
+        .where(eq(runs.id, row.id))
+        .run();
+      this.notePrepared(row.id, prepared);
+      this.note(row.id, FILES_READY);
+      return true;
+    } catch (error) {
+      // Without the runner it stays in the queue.
+      const now = this.db.select().from(runs).where(eq(runs.id, row.id)).get();
+      if (now?.state === 'queued' && !isRunnerGone(error))
+        this.record(row.id, {
+          source: 'system',
+          type: 'spawn_failed',
+          state: 'failed',
+          payload: { message: plainReason(error) },
+          patch: { endedAt: new Date() },
+        });
+      throw error;
+    } finally {
+      doneStarting(project.path, row.worktreePath);
     }
   }
 
@@ -1883,9 +1968,21 @@ export class RunService extends EventEmitter<RunServiceEvents> {
 
   /** Spawns a queued run's agent with its initial prompt. */
   async launch(id: string): Promise<Run> {
-    const row = this.row(id);
+    let row = this.row(id);
     if (row.state !== 'queued') throw conflict(`run is ${row.state}, not queued`);
     refuseRemovedAgent(row);
+    if (this.hasEvent(id, FILES_LATER) && !this.hasEvent(id, FILES_READY)) {
+      this.ptyd.assertCanStart();
+      // A person can start it while the scheduler does.
+      let preparing = this.preparing.get(id);
+      if (!preparing) {
+        preparing = this.prepareLate(row).finally(() => this.preparing.delete(id));
+        this.preparing.set(id, preparing);
+      }
+      if (!(await preparing)) return this.getRun(id);
+      row = this.row(id);
+      if (row.state !== 'queued') return this.getRun(id);
+    }
     if (waitsAfterCutOff(this.db, id)) await this.endStraySessions(id);
     // A branch opens its copy of the conversation (see enqueue); any other run has none before its start.
     const branched = row.agentSessionId !== null;

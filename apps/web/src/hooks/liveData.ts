@@ -55,12 +55,16 @@ export function LiveEvents(): null {
             const before = client.getQueryData<SchedulerState>(liveKeys.scheduler);
             client.setQueryData(liveKeys.scheduler, event.scheduler);
             // A limit that starts, moves or ends changes until when the paused runs wait, and so does
-            // letting the agents finish.
+            // letting the agents finish, and a disk that is almost full.
             if (
               JSON.stringify(before?.windows) !== JSON.stringify(event.scheduler.windows) ||
-              !before?.finishing !== !event.scheduler.finishing
+              !before?.finishing !== !event.scheduler.finishing ||
+              !before?.waitsForDisk !== !event.scheduler.waitsForDisk
             )
               void client.invalidateQueries({ queryKey: liveKeys.runs });
+            // The banner tells of it, and /api/system is read only now and then.
+            if (!before?.waitsForDisk !== !event.scheduler.waitsForDisk)
+              void client.invalidateQueries({ queryKey: ['api', '/api/system'] });
           }
           break;
         case 'notices':

@@ -6,6 +6,7 @@ import {
   SYSTEM_PATH,
   systemCommand,
 } from './command-exec.js';
+import { conflict } from './errors.js';
 
 /**
  * Core runs git inside repositories that agents control: worktrees share the main repo's
@@ -197,6 +198,12 @@ export async function assertSafeGitConfig(cwd: string, { remote = false } = {}):
   if (res.exitCode !== 0) {
     // Outside a repository this still succeeds (system/global config are disabled), so a failure
     // means config git cannot parse, e.g. an include pointing at a non-config file. Fail closed.
+    // Or the folder is a task's, and the repository it was made from is gone or was cloned again.
+    if (/not a git repository: .*\/worktrees\//.test(res.stderr))
+      throw conflict(
+        `The repository this task's folder belongs to is gone, so Git cannot read it. Its files are still in ${cwd}. To go on, start the task again.`,
+        'worktree_orphaned',
+      );
     throw new UnsafeGitConfigError([res.stderr.trim().split('\n')[0] || 'unreadable config']);
   }
   const blocked = res.stdout

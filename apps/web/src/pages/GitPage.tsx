@@ -7,6 +7,7 @@ import { DeployTab } from '../components/deploy/DeployTab';
 import { GitBranchesTab } from '../components/git/GitBranchesTab';
 import { GitCommitsTab } from '../components/git/GitCommitsTab';
 import { GitReleaseTab } from '../components/git/GitReleaseTab';
+import { MissingFolder } from '../components/MissingFolder';
 import { GitStatusStrip } from '../components/git/GitStatusStrip';
 import { PageHeader } from '../components/ui/PageHeader';
 import { useProject } from '../hooks/useProjects';
@@ -70,7 +71,9 @@ export function GitPage({ projectId }: { projectId: string }) {
   return (
     <div className="page-fill git-page">
       <PageHeader title={t('Git')} context={project?.name} />
-      {data === undefined ? (
+      {project?.folder ? (
+        <MissingFolder project={project} />
+      ) : data === undefined ? (
         <SectionState
           loading={status.isPending}
           error={status.error ?? undefined}

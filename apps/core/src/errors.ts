@@ -25,9 +25,10 @@ export const conflict = (message: string, code = 'conflict') => new HttpError(40
 export const unavailable = (code: string, message: string) => new HttpError(503, code, message);
 /** What a request about a project that was deleted meanwhile is told, where a person reads it. */
 export const PROJECT_GONE = 'This project does not exist any more.';
+export const BEING_DELETED = 'This project is being deleted.';
 /** Deleted, moved or not mounted outside Emberline. */
 export const PROJECT_FOLDER_MISSING =
-  'The folder of this project is not on the server. If it is not still being cloned, put it back or remove the project.';
+  'The folder of this project is not on the server. The project settings, under Repository, say how to get it back.';
 /**
  * The bridges' refusal: the runner or ops cannot run commands now (`ops_missing`, `ptyd_unavailable`,
  * `runner_outdated`, `runner_not_secured`). Never a command's own failure: callers that tolerate a

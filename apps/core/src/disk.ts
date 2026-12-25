@@ -30,14 +30,36 @@ export const plainReason = (error: unknown): string =>
 
 export const freeBytes = (dir: string): Promise<number> => statfs(dir).then((fs) => fs.bavail * fs.bsize);
 
-/** The volume with the least room, when it has too little; null while there is enough. */
-export async function diskStatus(dirs: readonly string[]): Promise<DiskStatus | null> {
-  const known = (await Promise.all(dirs.map((dir) => freeBytes(dir).catch(() => null)))).filter(
-    (free) => free !== null,
-  );
-  const least = Math.min(...known);
-  if (least >= MIN_FREE_BYTES) return null;
-  return { full: least < FULL_BYTES, freeBytes: least };
+/**
+ * With less than this no new task starts. Above what {@link DiskReserve} gives back, so that tasks do
+ * not start on that room.
+ */
+const HOLD_BYTES = 256 * 1024 * 1024;
+
+/** How much room the volumes Emberline writes to have, and whether new tasks wait for more. */
+export class DiskWatch {
+  private holding = false;
+
+  constructor(
+    private readonly dirs: readonly string[],
+    private readonly free: (dir: string) => Promise<number> = freeBytes,
+  ) {}
+
+  /** The volume with the least room, when it has too little; null while there is enough. */
+  async status(): Promise<DiskStatus | null> {
+    const known = (await Promise.all(this.dirs.map((dir) => this.free(dir).catch(() => null)))).filter(
+      (free) => free !== null,
+    );
+    const least = Math.min(...known);
+    if (least >= MIN_FREE_BYTES) this.holding = false;
+    else if (least < HOLD_BYTES) this.holding = true;
+    if (least >= MIN_FREE_BYTES) return null;
+    return {
+      full: least < FULL_BYTES,
+      freeBytes: least,
+      startsAtBytes: this.holding ? MIN_FREE_BYTES : null,
+    };
+  }
 }
 
 /** More than {@link FULL_BYTES}, so that giving it up is enough to save again. */

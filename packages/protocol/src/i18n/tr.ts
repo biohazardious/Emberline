@@ -3024,8 +3024,14 @@ const tr: Catalog = {
   'This project does not exist any more.': 'Bu proje artık yok.',
   'This group does not exist any more.': 'Bu grup artık yok.',
   'This project is being deleted.': 'Bu proje siliniyor.',
-  'The folder of this project is not on the server. If it is not still being cloned, put it back or remove the project.':
-    'Bu projenin klasörü sunucuda değil. Klonlama sürmüyorsa klasörü geri koyun ya da projeyi kaldırın.',
+  'The folder of this project is not on the server. The project settings, under Repository, say how to get it back.':
+    'Bu projenin klasörü sunucuda değil. Nasıl geri alınacağı proje ayarlarında, Depo başlığı altında yazıyor.',
+  "The repository this task's folder belongs to is gone, so Git cannot read it. Its files are still in {cwd}. To go on, start the task again.":
+    'Bu görevin klasörünün bağlı olduğu depo artık yok, bu yüzden Git onu okuyamıyor. Dosyaları hâlâ {cwd} içinde. Devam etmek için görevi yeniden başlatın.',
+  'This project has no Git address, so there is nothing to clone it from.':
+    'Bu projenin Git adresi yok, bu yüzden klonlanacak bir yer de yok.',
+  'The repository has no branch "{branch}", so that one was never pushed. Try again to get its default branch instead.':
+    'Depoda "{branch}" dalı yok, yani bu dal hiç push edilmemiş. Bunun yerine varsayılan dalı almak için yeniden deneyin.',
   'The disk of the server is full, so this could not be saved. Free some space, then try again.':
     'Sunucunun diski dolu, bu yüzden bu kaydedilemedi. Biraz yer açıp yeniden deneyin.',
 };

@@ -6,6 +6,7 @@ import { ViewErrorBanner, ViewLoadingState } from '../components/ErrorBoundary';
 import '../components/home/home.css';
 import { GroupDialog } from '../components/groups/GroupDialog';
 import { UnfinishedImportNote } from '../components/ImportRecovery';
+import { MissingFolderNote } from '../components/MissingFolder';
 import { ProjectTile } from '../components/ProjectTile';
 import { StatusMark } from '../components/RunStatus';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -55,6 +56,9 @@ export function ProjectsPage({
       />
       {projects?.map((p) => (
         <UnfinishedImportNote key={p.id} project={p} />
+      ))}
+      {projects?.map((p) => (
+        <MissingFolderNote key={p.id} project={p} />
       ))}
       {!projects &&
         (error ? (

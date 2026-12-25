@@ -19,6 +19,7 @@ import {
 } from '../repository';
 import { hostKeyOf } from '../sshKeys';
 import { ImportRecovery } from './ImportRecovery';
+import { MissingFolder } from './MissingFolder';
 import { ProjectSshKey } from './ProjectSshKey';
 import './project-settings-ux.css';
 import {
@@ -102,6 +103,7 @@ export function RepositoryPanel({ project }: { project: Project }) {
         </h2>
       </div>
       <ImportRecovery project={project} />
+      <MissingFolder project={project} />
       {status.error !== undefined && !s && (
         <p className="banner banner-error" role="alert">
           {errorMessage(status.error)}{' '}
@@ -110,7 +112,7 @@ export function RepositoryPanel({ project }: { project: Project }) {
           </button>
         </p>
       )}
-      {s && (
+      {s && !project.folder && (
         <>
           <div className="project-settings-rows">
             <SettingRow

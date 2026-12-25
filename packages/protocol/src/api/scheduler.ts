@@ -48,6 +48,8 @@ export const SchedulerState = z.object({
     })
     .nullable()
     .optional(),
+  /** The server's disk is almost full: new tasks wait until there is room. */
+  waitsForDisk: z.boolean().optional(),
 });
 export type SchedulerState = z.infer<typeof SchedulerState>;
 

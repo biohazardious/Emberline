@@ -5,6 +5,7 @@ import type { RateLimitInfo } from '@emberline/adapter-sdk';
 import {
   type AgentId,
   type CreateRunBody,
+  type DiskStatus,
   ENDPOINT_LANE,
   isKnownAgent,
   isLocalModel,
@@ -40,6 +41,7 @@ import { stoppedWithoutSignIn } from '../runs/cut-off.js';
 import { cliModelOf, currentRoute, routeName, runRoutes } from '../runs/route.js';
 import type { RunOrigin, RunService } from '../runs/service.js';
 import { onKnownAgent } from '../tickets/columns.js';
+import { holdForDisk, newTasksWaitForDisk, waitsForDisk } from './disk-hold.js';
 import { readFinishing, writeFinishing } from './finishing.js';
 import { MAX_TIMER_MS, nextWakeAt } from './next-wake.js';
 
@@ -62,6 +64,8 @@ export interface SchedulerOptions {
   probe: typeof probeEndpoint;
   /** Whether an agent's CLI is on the runner. */
   installed: (agent: AgentId) => boolean;
+  /** The server's disk, when it has little room. */
+  disk: () => Promise<DiskStatus | null>;
 }
 
 export const DEFAULT_SCHEDULER_OPTIONS: SchedulerOptions = {
@@ -74,6 +78,7 @@ export const DEFAULT_SCHEDULER_OPTIONS: SchedulerOptions = {
   quietMs: 10_000,
   probe: probeEndpoint,
   installed: () => true,
+  disk: () => Promise.resolve(null),
 };
 
 /** A model server that answered is not asked again for this long. */
@@ -245,6 +250,11 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
     return this.runs.getRun(run.id);
   }
 
+  /** The server's disk, when it has little room. */
+  disk(): Promise<DiskStatus | null> {
+    return this.options.disk();
+  }
+
   state(): SchedulerState {
     const windows = this.openWindows().map(toWindow);
     const counts = this.db
@@ -269,6 +279,7 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
       window: windows[0] ?? null,
       windows,
       finishing: finishing && { ...finishing, ...this.runs.activity() },
+      waitsForDisk: newTasksWaitForDisk(this.db),
     };
   }
 
@@ -396,6 +407,7 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
         do {
           this.tickAgain = false;
           await this.goOnSignedIn().catch(() => undefined);
+          await this.lookAtDisk();
           await this.dispatch();
         } while (this.tickAgain);
         this.watchQuiet();
@@ -406,6 +418,16 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
       }
     })();
     return this.ticking;
+  }
+
+  /** Holds new tasks back while the disk is almost full; an unreadable one changes nothing. */
+  private async lookAtDisk(): Promise<void> {
+    try {
+      const disk = await this.options.disk();
+      holdForDisk(this.db, disk?.startsAtBytes != null);
+    } catch {
+      // The next pass looks again.
+    }
   }
 
   /** While the agents finish: tells once when the last one is done, and again after one went on. */
@@ -463,6 +485,7 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
       // A run on an agent that is gone (Gemini CLI) is refused on every resume. The upgrade ended the
       // open ones (retire-gemini); one an older core wrote since is skipped and holds no slot either.
       if (!row || row.handedOffTo || !isKnownAgent(row.agent)) continue;
+      if (waitsForDisk(this.db, row)) continue;
       let route = currentRoute(row);
       let index = -1;
       if (candidate.state === 'queued' && policy.failed === 'fallback' && !this.agentReady(route)) {

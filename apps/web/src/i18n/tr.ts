@@ -4302,6 +4302,31 @@ const tr: Catalog = {
     'Sunucunun diski dolu. Yer açılana kadar hiçbir şey kaydedilemez ve ajanlar çalışamaz.',
   'The disk of the server is almost full: {size} left. Free some space before saving fails.':
     'Sunucunun diski neredeyse dolu: {size} kaldı. Kaydetme başarısız olmadan önce biraz yer açın.',
+  'The disk of the server is almost full: {size} left. New tasks wait and start by themselves once {needed} is free; what already runs goes on.':
+    'Sunucunun diski neredeyse dolu: {size} kaldı. Yeni görevler bekler ve {needed} boş yer olunca kendiliğinden başlar; çalışanlar devam eder.',
+  "This task will wait: the server's disk is almost full. It starts by itself once there is room.":
+    'Bu görev bekleyecek: sunucunun diski neredeyse dolu. Yer açılınca kendiliğinden başlar.',
+  "Waits for room on the server's disk": 'Sunucunun diskinde yer açılmasını bekliyor',
+  'files are made once the disk has room': 'dosyalar diskte yer açılınca oluşturulacak',
+  'files made': 'dosyalar oluşturuldu',
+  "The project's folder is gone": 'Projenin klasörü yok',
+  'This project has no Git address, so Emberline cannot get its files back. If you have a copy, put it at <code>{path}</code> on the server, and the project works again. Otherwise you can only remove the project.':
+    'Bu projenin Git adresi yok, bu yüzden Emberline dosyalarını geri getiremez. Bir kopyası varsa sunucuda <code>{path}</code> konumuna koyun, proje yeniden çalışır. Yoksa projeyi kaldırmaktan başka yol yok.',
+  'Emberline can clone it again from <code>{url}</code>.':
+    'Emberline onu <code>{url}</code> adresinden yeniden klonlayabilir.',
+  'What was pushed comes back. The tasks, their chats and the settings are still here.':
+    'Push edilenler geri gelir. Görevler, sohbetleri ve ayarlar hâlâ burada.',
+  'Work that was never pushed does not come back, and neither do files Git ignores, such as .env. Unfinished tasks have to start again.':
+    "Hiç push edilmemiş işler geri gelmez; .env gibi Git'in yok saydığı dosyalar da gelmez. Bitmemiş görevlerin baştan başlaması gerekir.",
+  'Clone it again': 'Yeniden klonla',
+  "There are files in the project's folder ({message}). Emberline never clones over them: move them away, then try again.":
+    'Projenin klasöründe dosyalar var ({message}). Emberline asla onların üzerine klonlamaz: başka yere taşıyın, sonra yeniden deneyin.',
+  'The folder of {name} is not on the server, so no task can start in it. <link>Get it back in Project settings → Repository</link>.':
+    '{name} projesinin klasörü sunucuda değil, bu yüzden içinde görev başlayamaz. <link>Proje ayarları → Depo bölümünden geri alın</link>.',
+  'The folder of {name} could not be cloned again. <link>See why in Project settings → Repository</link>.':
+    '{name} projesinin klasörü yeniden klonlanamadı. <link>Nedeni Proje ayarları → Depo bölümünde</link>.',
+  'The folder of {name} is being cloned again. <link>See how it goes in Project settings → Repository</link>.':
+    '{name} projesinin klasörü yeniden klonlanıyor. <link>Gidişatı Proje ayarları → Depo bölümünde görün</link>.',
   'Delete uploads': 'Yüklenen dosyaları sil',
   'Clean up Docker': "Docker'ı temizle",
   'Emberline cannot be reached right now, so this page may be out of date. It goes on by itself once the server answers.':

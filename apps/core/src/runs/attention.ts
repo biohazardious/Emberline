@@ -20,6 +20,7 @@ import { clipText } from '../text/control-chars.js';
 import { currentHold, decidePipelineOutcome, PIPELINE_OUTCOME_EVENTS } from './hold-outcome.js';
 import { providerAdapter } from './providers.js';
 import { causeText, computeStatus, failureCause, failureText } from './status.js';
+import { waitsForDisk } from '../scheduler/disk-hold.js';
 import { readFinishing } from '../scheduler/finishing.js';
 import { waitingBehind } from '../tickets/dependencies.js';
 
@@ -484,6 +485,7 @@ export function attachAttention(
         window: windowOf(run),
         serverBusy: serverBusy(run),
         finishing,
+        waitsForDisk: waitsForDisk(db, run),
         reminder: mark?.reminder && Date.parse(mark.reminder.at) > now ? mark.reminder : null,
         seenAt: mark?.seenAt ?? null,
         resolvedAt: mark?.resolvedAt ?? null,

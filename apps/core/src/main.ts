@@ -12,7 +12,7 @@ import { applyPendingRestore } from './backups/restore.js';
 import { certificatesPem } from './certificates/service.js';
 import { customSdkEnv } from './toolchain/custom-sdks.js';
 import { loadConfig } from './config.js';
-import { DiskReserve } from './disk.js';
+import { DiskReserve, DiskWatch } from './disk.js';
 import { DockerEngine } from './docker/engine.js';
 import { openDb } from './db/index.js';
 import { confineForProjects } from './project-confine.js';
@@ -28,6 +28,7 @@ import { noticeFableRoutes } from './factory/fable-routes.js';
 import { retireGemini } from './factory/retire-gemini.js';
 import { NoticeService } from './notices/service.js';
 import { TicketService } from './tickets/service.js';
+import { runnerToolsDir } from './toolchain/package-manager.js';
 import { ToolchainService } from './toolchain/service.js';
 
 const config = loadConfig();
@@ -90,9 +91,11 @@ const docker = new DockerEngine(config.dockerHost, {
   onChange: (status) => logDocker(status),
 });
 const runs = new RunService(db, config, ptyd, docker);
+const disk = new DiskWatch([config.dataDir, config.workspacesDir, runnerToolsDir()]);
 const scheduler = new Scheduler(db, runs, ptyd, config, {
   // Asked only once runs start, when the toolchain below is there.
   installed: (agent) => toolchain.presence(agent).installed,
+  disk: () => disk.status(),
 });
 const tickets = new TicketService(db, runs, scheduler);
 const toolchain = new ToolchainService(db, ptyd, config.workspacesDir);

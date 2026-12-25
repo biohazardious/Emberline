@@ -72,6 +72,10 @@ export function startProblemText({ route, problem }: StartCheck, now = Date.now(
           });
     case 'finishing':
       return t('This task will wait: the agents finish what they do and nothing new starts.');
+    case 'disk':
+      return t(
+        "This task will wait: the server's disk is almost full. It starts by itself once there is room.",
+      );
     case 'no_slot':
       return problem.max === 1
         ? t('This task will wait for a free slot. The only one is in use.')
@@ -160,6 +164,11 @@ export function StartNotice({
             onClick={() => void fix(() => api('/api/scheduler', 'PATCH', { finishing: false }))}
           >
             {t('Start tasks again')}
+          </button>
+        )}
+        {problem.kind === 'disk' && (
+          <button type="button" className="btn btn-sm" onClick={() => navigate('/?clean=runs')}>
+            {t('Clean up finished runs')}
           </button>
         )}
         {problem.kind === 'no_slot' && problem.canRaise && (

@@ -52,9 +52,16 @@ function DiskBanner({ disk, docker }: { disk: NonNullable<SystemStatus['disk']>;
           ? t(
               'The disk of the server is full. Nothing can be saved, and agents cannot work, until there is room.',
             )
-          : t('The disk of the server is almost full: {size} left. Free some space before saving fails.', {
-              size: formatBytes(disk.freeBytes),
-            })}{' '}
+          : disk.startsAtBytes === null
+            ? t('The disk of the server is almost full: {size} left. Free some space before saving fails.', {
+                size: formatBytes(disk.freeBytes),
+              })
+            : t(
+                'The disk of the server is almost full: {size} left. New tasks wait and start by themselves once {needed} is free; what already runs goes on.',
+                { size: formatBytes(disk.freeBytes), needed: formatBytes(disk.startsAtBytes) },
+              )}{' '}
+        <Link href="/?clean=runs">{t('Clean up finished runs')}</Link>
+        {' · '}
         <Link href="/settings?tab=uploads">{t('Delete uploads')}</Link>
         {docker && (
           <>

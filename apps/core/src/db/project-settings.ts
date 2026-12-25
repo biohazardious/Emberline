@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import {
   CommitIdentity,
   GitSync,
@@ -56,12 +57,14 @@ export function readImportSource(db: Db, projectId: string): ProjectImportSource
 /**
  * An `import_url` project's clone: the branch it was asked for (null: the remote's default),
  * whether it waits for its own SSH key to be added on the forge before the first clone (Ruling 21),
- * and whether import-status has seen it finish (Ruling 24; absent: not yet).
+ * and whether import-status has seen it finish (Ruling 24; absent: not yet). `again`: the clone of a
+ * project, of any source, whose folder was gone.
  */
 export const ImportClone = z.object({
   branch: z.string().nullable(),
   awaitingKey: z.boolean(),
   cloned: z.boolean().optional(),
+  again: z.boolean().optional(),
 });
 export type ImportClone = z.infer<typeof ImportClone>;
 
@@ -78,7 +81,17 @@ export function readImportClone(db: Db, projectId: string): ImportClone | null {
  */
 export function readImportUnfinished(db: Db, projectId: string): boolean {
   const clone = readImportClone(db, projectId);
-  return clone !== null && clone.cloned !== true;
+  return clone !== null && clone.cloned !== true && !clone.again;
+}
+
+/** Whether the project's folder is not on the server, although the project was there before. */
+export function readProjectFolder(
+  db: Db,
+  project: { id: string; path: string },
+): 'missing' | 'cloning' | undefined {
+  const clone = readImportClone(db, project.id);
+  if (clone?.again && clone.cloned !== true) return 'cloning';
+  return existsSync(project.path) || readImportUnfinished(db, project.id) ? undefined : 'missing';
 }
 
 /** import-status saw the clone finish: the project list stops calling the import unfinished. */

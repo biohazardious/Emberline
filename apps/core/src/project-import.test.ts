@@ -28,7 +28,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { type ExecRequest, localCommandExecutor, setCommandExecutor, RUNNER_BIN } from './command-exec.js';
 import type * as GitExec from './git-exec.js';
-import { HARDENED_GIT_ARGS } from './git-exec.js';
+import { execGitFile, HARDENED_GIT_ARGS } from './git-exec.js';
 import { parseWorktreeYml } from './worktree-config/load.js';
 import { projects, projectWorktreeConfig } from './db/schema.js';
 import { readProjectSettings } from './db/project-settings.js';
@@ -1243,6 +1243,103 @@ describe('GET /api/projects/:id/import-status', () => {
     const failed = await status(project.id);
     expect(failed.reason).toBeUndefined();
     expect(JSON.stringify(failed)).not.toContain("runner's known_hosts");
+  });
+
+  describe('a project whose folder is gone', () => {
+    const listed = async (id: string) =>
+      ((await api('GET', '/api/projects')).json() as Project[]).find((p) => p.id === id);
+    const cloneAgain = (id: string) => api('POST', `/api/projects/${id}/import-clone`);
+    /** Lets every clone copy `source`, with the branch core asks for. */
+    const cloneFrom = (source: string) => {
+      const client = t.ptyd.get();
+      const spawn = client.spawn.bind(client);
+      vi.spyOn(client, 'spawn').mockImplementation((params) => {
+        const args = params.args ?? [];
+        const at = args.indexOf('--branch');
+        return spawn({
+          ...params,
+          file: 'git',
+          args: ['clone', ...(at < 0 ? [] : args.slice(at, at + 2)), '--', source, args.at(-1)!],
+        });
+      });
+    };
+    const register = async (name: string, repoUrl: string | null) => {
+      const { project } = (await api('POST', '/api/projects', { name })).json() as CreateProjectResponse;
+      t.db.update(projects).set({ repoUrl }).where(eq(projects.id, project.id)).run();
+      return project;
+    };
+    const gone = async (name: string, repoUrl: string | null = 'https://example.com/x.git') => {
+      const project = await register(name, repoUrl);
+      rmSync(project.path, { recursive: true });
+      return project;
+    };
+    const ends = (id: string, as: string) =>
+      vi.waitFor(async () => expect((await status(id)).status).toBe(as), { timeout: 10_000 });
+
+    it('is cloned again on its own branch, whatever it came from, and then is a project like before', async () => {
+      const project = await gone('Gone');
+      const source = fixture('gone-source', STATIC_SITE);
+      git(source, 'checkout', '-q', '-b', 'other');
+      cloneFrom(source);
+      expect(await listed(project.id)).toMatchObject({ folder: 'missing', importUnfinished: false });
+      expect((await cloneAgain(project.id)).statusCode).toBe(200);
+      expect(await listed(project.id)).toMatchObject({ folder: 'cloning', importUnfinished: false });
+      await ends(project.id, 'ready');
+      expect((await listed(project.id))?.folder).toBeUndefined();
+      expect(git(project.path, 'branch', '--show-current').trim()).toBe('main');
+      expect((await cloneAgain(project.id)).statusCode).toBe(409);
+
+      // It can go away once more.
+      rmSync(project.path, { recursive: true });
+      expect((await listed(project.id))?.folder).toBe('missing');
+      expect((await cloneAgain(project.id)).statusCode).toBe(200);
+      await ends(project.id, 'ready');
+    });
+
+    it('takes the default branch at the second try when its own was never pushed', async () => {
+      const project = await gone('Unpushed');
+      cloneFrom(fixture('trunk-source', STATIC_SITE, { branch: 'trunk' }));
+      await cloneAgain(project.id);
+      await ends(project.id, 'failed');
+      expect((await status(project.id)).reason).toContain('"main", so that one was never pushed');
+      expect((await cloneAgain(project.id)).statusCode).toBe(200);
+      await ends(project.id, 'ready');
+      expect((await listed(project.id))?.defaultBranch).toBe('trunk');
+    });
+
+    it('never clones over a folder that is there, and is well again when a person put it back', async () => {
+      const project = await gone('Back');
+      cloneFrom(path.join(ws, 'no-such-repository'));
+      await cloneAgain(project.id);
+      await ends(project.id, 'failed');
+      mkdirSync(project.path);
+      writeFileSync(path.join(project.path, 'mine.txt'), 'mine');
+      const refused = await cloneAgain(project.id);
+      expect(refused.json()).toMatchObject({ error: 'directory_exists' });
+      expect(readdirSync(project.path)).toEqual(['mine.txt']);
+      git(project.path, 'init', '-q', '-b', 'main');
+      git(project.path, 'add', '-A');
+      git(project.path, 'commit', '-q', '-m', 'mine');
+      await ends(project.id, 'ready');
+      expect((await listed(project.id))?.folder).toBeUndefined();
+    });
+
+    it('says of the folder of a task from before that its repository is gone', async () => {
+      const source = fixture('orphan-source', STATIC_SITE);
+      const worktree = path.join(ws, 'orphan');
+      git(source, 'worktree', 'add', '-q', '-b', 'task', worktree);
+      rmSync(source, { recursive: true });
+      const refused = await execGitFile(['status'], { cwd: worktree }).catch((e: unknown) => e);
+      expect(refused).toMatchObject({ code: 'worktree_orphaned', statusCode: 409 });
+      expect(existsSync(path.join(worktree, 'index.html'))).toBe(true);
+    });
+
+    it('says that there is nothing to clone without a Git address', async () => {
+      const project = await gone('Local', null);
+      const refused = await cloneAgain(project.id);
+      expect(refused.statusCode).toBe(409);
+      expect(refused.json()).toMatchObject({ error: 'no_address' });
+    });
   });
 
   it("once cloned, the default branch is the clone's checked-out branch (runs merge into it)", async () => {

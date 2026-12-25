@@ -1,4 +1,5 @@
 import { UnfinishedImportNote } from '../components/ImportRecovery';
+import { MissingFolderNote } from '../components/MissingFolder';
 import { PageFrame } from '../components/ui/PageFrame';
 import { useQueryParam } from '../hooks/navigation';
 import { useProject } from '../hooks/useProjects';
@@ -23,6 +24,7 @@ export function TasksPage({ projectId }: { projectId: string }) {
       ]}
     >
       {project && <UnfinishedImportNote project={project} />}
+      {project && <MissingFolderNote project={project} />}
       {plan ? <PlanPage projectId={projectId} /> : <BoardPage projectId={projectId} />}
     </PageFrame>
   );

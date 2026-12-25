@@ -107,13 +107,14 @@ import {
   REMOTE_PROTOCOL_ARGS,
 } from '../git-exec.js';
 import { projects, projectSettings, projectWorktreeConfig, settings } from '../db/schema.js';
-import { badRequest, conflict, HttpError, notFound } from '../errors.js';
+import { BEING_DELETED, badRequest, conflict, HttpError, notFound } from '../errors.js';
 import {
   factoryWorkingBranch,
   type ImportClone,
   readImportClone,
   readImportSource,
   readImportUnfinished,
+  readProjectFolder,
   writeProjectSettings,
   writeWizardTickets,
 } from '../db/project-settings.js';
@@ -181,7 +182,12 @@ import {
   writeWorkspaceFileContent,
 } from '../factory/service.js';
 import { FileOperations } from '../factory/file-operations.js';
-import { importStatus, inspectImportFolder, resolveWorkspaceFolder } from '../factory/project-import.js';
+import {
+  importStatus,
+  inspectImportFolder,
+  lacksBranch,
+  resolveWorkspaceFolder,
+} from '../factory/project-import.js';
 import { opsBridgeOf } from '../ptyd-bridge.js';
 import { homeOf } from '../sign-ins.js';
 import { decodeMaterials, writeMaterials } from '../factory/materials.js';
@@ -345,6 +351,7 @@ export function registerProjectRoutes(
         ...projectResponse(row),
         importSource: readImportSource(db, row.id),
         importUnfinished: readImportUnfinished(db, row.id),
+        folder: readProjectFolder(db, row),
       })),
   );
 
@@ -847,25 +854,35 @@ export function registerProjectRoutes(
   /**
    * Starts, or starts again, the clone of an import that has no successful clone yet (it waits for
    * its own key, or its clone failed), keeping the project and its SSH key (Ruling 21). The same
-   * checks as the create's clone: a missing key, and nothing runs.
+   * checks as the create's clone: a missing key, and nothing runs. Any project whose folder is gone
+   * is cloned again the same way, from the repository it is connected to.
    */
   app.post<{ Params: { id: string } }>(
     '/api/projects/:id/import-clone',
     async (request): Promise<ImportCloneResponse> => {
       const row = db.select().from(projects).where(eq(projects.id, request.params.id)).get();
       if (!row) throw notFound('no such project');
-      if (readImportSource(db, row.id) !== 'url' || !row.repoUrl)
+      if (runs.isBeingDeleted(row.id)) throw conflict(BEING_DELETED, 'project_deleting');
+      const folder = readProjectFolder(db, row);
+      if (folder && !row.repoUrl)
+        throw conflict(
+          'This project has no Git address, so there is nothing to clone it from.',
+          'no_address',
+        );
+      if ((readImportSource(db, row.id) !== 'url' && !folder) || !row.repoUrl)
         throw conflict('This project was not imported from a repository address.', 'not_an_import');
       if (startingClone.has(row.id)) throw conflict('The clone is being started.', 'clone_running');
       startingClone.add(row.id);
       try {
         const state = readImportClone(db, row.id);
+        let branch = folder === 'missing' ? row.defaultBranch : (state?.branch ?? null);
         if (!state?.awaitingKey) {
-          const current = await importStatus(clones, toProject(row));
+          const current = await importStatus(clones, toProject(row), folder !== undefined);
           if (current.status === 'cloning')
             throw conflict('The repository is still being cloned.', 'clone_running');
           if (current.status === 'ready')
             throw conflict('The repository is already cloned.', 'already_cloned');
+          if (folder === 'cloning' && lacksBranch(current)) branch = null;
         }
         // What a failed clone left (a tag checked out, say) is never cloned into or removed.
         if (existsSync(row.path) && (await readdir(row.path)).length > 0)
@@ -875,7 +892,6 @@ export function registerProjectRoutes(
           );
         const credential = gatewayCredentialFor(db, row, row.repoUrl);
         if (credential === 'ssh_key_missing') throw sshKeyMissing();
-        const branch = state?.branch ?? null;
         runs.gitGateway.forgetClone(row.id); // an earlier clone's capability, if still held
         const terminalId = await startClone({
           id: row.id,
@@ -885,7 +901,9 @@ export function registerProjectRoutes(
           branch,
           credential,
         });
-        writeProjectSettings(db, row.id, { importClone: { branch, awaitingKey: false } });
+        writeProjectSettings(db, row.id, {
+          importClone: { branch, awaitingKey: false, ...(folder ? { again: true } : {}) },
+        });
         return { terminalId };
       } finally {
         startingClone.delete(row.id);

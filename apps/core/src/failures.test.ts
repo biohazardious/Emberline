@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { z } from 'zod';
 import { openDb } from './db/index.js';
 import { projects, runs } from './db/schema.js';
-import { DISK_FULL, DiskReserve, diskStatus, isDiskFull, MIN_FREE_BYTES, plainReason } from './disk.js';
+import { DISK_FULL, DiskReserve, DiskWatch, isDiskFull, MIN_FREE_BYTES, plainReason } from './disk.js';
 import { zodMessage } from './errors.js';
 import { type AgentHarness, startAgentHarness } from './test-agent-harness.js';
 
@@ -31,9 +31,25 @@ describe('a full disk', () => {
   });
 
   it('is no matter while there is room, and a folder that is not there says nothing', async () => {
-    expect(await diskStatus(['/no/such/folder'])).toBeNull();
-    const status = await diskStatus([import.meta.dirname]);
+    expect(await new DiskWatch(['/no/such/folder']).status()).toBeNull();
+    const status = await new DiskWatch([import.meta.dirname]).status();
     if (status) expect(status.freeBytes).toBeLessThan(MIN_FREE_BYTES);
+  });
+
+  it('holds new tasks back below 256 MB, and until the warning is over', async () => {
+    const MB = 2 ** 20;
+    let free = 300 * MB;
+    const watch = new DiskWatch(['/data', '/low'], (dir) => Promise.resolve(dir === '/low' ? free : 1e12));
+    const startsAt = async () => (await watch.status())?.startsAtBytes ?? null;
+    expect(await watch.status()).toEqual({ full: false, freeBytes: free, startsAtBytes: null });
+    free = 200 * MB;
+    expect(await startsAt()).toBe(512 * MB);
+    free = 400 * MB;
+    expect(await startsAt()).toBe(512 * MB);
+    free = 512 * MB;
+    expect(await watch.status()).toBeNull();
+    free = 400 * MB;
+    expect(await startsAt()).toBeNull();
   });
 
   it('never hands out a row that was not saved', () => {

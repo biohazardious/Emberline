@@ -78,8 +78,14 @@ describe('systemMessages', () => {
 
   it('says that the disk is full first, and that it is almost full after what stops agents', () => {
     const down = { ptyd: 'disconnected' as never };
-    expect(ids({ ...down, disk: { full: true, freeBytes: 0 } })).toEqual(['disk', 'runner']);
-    expect(ids({ ...down, disk: { full: false, freeBytes: 3e8 } })).toEqual(['runner', 'disk']);
+    expect(ids({ ...down, disk: { full: true, freeBytes: 0, startsAtBytes: 5e8 } })).toEqual([
+      'disk',
+      'runner',
+    ]);
+    expect(ids({ ...down, disk: { full: false, freeBytes: 3e8, startsAtBytes: null } })).toEqual([
+      'runner',
+      'disk',
+    ]);
     expect(ids({ disk: null })).toEqual([]);
   });
 
@@ -97,6 +103,14 @@ describe('SystemLine', () => {
     expect(getButton('Reload', container)).toBeTruthy();
     const plainHttp = { shown: true, dismiss: () => undefined };
     expect(systemMessages(healthy, plainHttp, 'tr').map((m) => m.id)).toEqual(['language', 'http']);
+  });
+
+  it('says that new tasks wait for the disk, until how much is free, and what can be cleaned up', async () => {
+    const disk = { full: false, freeBytes: 200 * 2 ** 20, startsAtBytes: 512 * 2 ** 20 };
+    const { container } = await renderDom(createElement(SystemLine, { system: { ...healthy, disk } }));
+    await waitFor(() =>
+      expect(container.textContent).toMatch(/200\S* \S+ left\. New tasks wait .* once 512\S* \S+ is free/),
+    );
   });
 
   it('shows the most urgent message and keeps the others behind a button', async () => {
@@ -150,9 +164,10 @@ describe('SystemLine', () => {
     expect(container.textContent).toContain('Emberline cannot be reached right now');
     await rerender(line({ error: undefined }));
     expect(container.querySelector('.system-line')).toBeNull();
-    await rerender(line({ system: { ...healthy, disk: { full: true, freeBytes: 0 } } }));
+    await rerender(line({ system: { ...healthy, disk: { full: true, freeBytes: 0, startsAtBytes: 5e8 } } }));
     expect(container.textContent).toContain('The disk of the server is full.');
     expect([...container.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+      '/?clean=runs',
       '/settings?tab=uploads',
       '/settings?tab=docker',
     ]);

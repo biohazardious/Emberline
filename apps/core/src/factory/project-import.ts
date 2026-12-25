@@ -199,7 +199,12 @@ export async function assertNotCloning(ptyd: PtydBridge, projectId: string): Pro
  * `failed` otherwise. A project without a clone terminal (registered in place, or ptyd forgot it)
  * is judged by its folder alone.
  */
-export async function importStatus(ptyd: PtydBridge, project: Project): Promise<ImportStatusResponse> {
+export async function importStatus(
+  ptyd: PtydBridge,
+  project: Project,
+  /** The project's folder was gone and is cloned again. */
+  again = false,
+): Promise<ImportStatusResponse> {
   let sessions;
   try {
     sessions = (await ptyd.get().list()).sessions;
@@ -236,16 +241,27 @@ export async function importStatus(ptyd: PtydBridge, project: Project): Promise<
       status: 'failed',
       reason: 'The repository has no commit yet, so there is nothing to import.',
     };
+  // A clone that fails takes its folder away, so a person has put this one back meanwhile.
+  if (again && !/checkout failed/i.test(output) && (await hasHeadCommit(project.path)))
+    return readyUnlessTag(project, base);
   // git, run with LC_ALL=C when a branch is given: "fatal: Remote branch <name> not found in upstream origin".
   const missing = /Remote branch (\S+) not found in upstream/.exec(output)?.[1];
   if (missing)
     return {
       ...base,
       status: 'failed',
-      reason: branchProblemText(`The repository has no branch "${missing}".`),
+      reason: again
+        ? noBranchAgain(missing)
+        : branchProblemText(`The repository has no branch "${missing}".`),
     };
   return { ...base, status: 'failed' };
 }
+
+/** The next try takes the default branch: see {@link lacksBranch}. */
+const noBranchAgain = (branch: string) =>
+  `The repository has no branch "${branch}", so that one was never pushed. Try again to get its default branch instead.`;
+export const lacksBranch = (status: ImportStatusResponse): boolean =>
+  /^The repository has no branch /.test(status.reason ?? '');
 
 const branchProblemText = (what: string) =>
   `${what} Try again with a branch that exists, or leave Default branch empty to use the repository's default branch.`;

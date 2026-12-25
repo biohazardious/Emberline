@@ -1,7 +1,9 @@
 import type { GarbageCollectRunsResponse, Run } from '@emberline/protocol';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearch } from 'wouter';
 import { api, errorMessage } from '../../api';
 import { keptWorktreesSummary } from '../../gcSummary';
+import { useUpdateQuery } from '../../hooks/navigation';
 import { toastError, toastInfo } from '../../toast';
 import { useFinishing } from '../Finishing';
 import { MoreMenu } from '../ui/MoreMenu';
@@ -19,6 +21,14 @@ export function useHomeMenu(
 ) {
   const [ask, setAsk] = useState<Ask>();
   const [busy, setBusy] = useState(false);
+  // `?clean=runs`: the messages about a full disk lead here.
+  const asked = new URLSearchParams(useSearch()).get('clean') === 'runs';
+  const updateQuery = useUpdateQuery();
+  useEffect(() => {
+    if (!asked) return;
+    setAsk('clean');
+    updateQuery({ clean: null });
+  }, [asked, updateQuery]);
   const { scheduler, busy: finishBusy, set: setFinishing } = useFinishing();
   const live = runs.filter((r) => !r.endedAt);
   const where = name ? t('in {projectName}', { projectName: name }) : t('in every project');
