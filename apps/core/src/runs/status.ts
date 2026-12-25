@@ -19,6 +19,8 @@ export interface StatusFacts {
   window: { resumeAt: Date; resetsAt: Date | null; message?: string | null } | null;
   /** The model server the run is for, when every place on it is taken; null for a run in the cloud. */
   serverBusy: string | null;
+  /** A person let the agents finish: nothing new starts. */
+  finishing: boolean;
   seenAt: Date | null;
   resolvedAt: Date | null;
   resolution: RunResolution | null;
@@ -32,6 +34,7 @@ export const NO_STATUS_FACTS: StatusFacts = {
   failure: null,
   window: null,
   serverBusy: null,
+  finishing: false,
   seenAt: null,
   resolvedAt: null,
   resolution: null,
@@ -117,6 +120,8 @@ export function computeStatus(run: StatusRun, facts: StatusFacts = NO_STATUS_FAC
       since: attention.since,
     });
 
+  if (facts.finishing && (run.state === 'queued' || run.state === 'rate_limited'))
+    return make('waiting', 'finishing');
   const until = facts.window ? facts.window.resumeAt.toISOString() : null;
   const limited = () =>
     isLocalModel(run.model)

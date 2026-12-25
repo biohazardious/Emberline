@@ -1784,6 +1784,25 @@ const tr: Catalog = {
   'Answer in the terminal': 'Terminalde yanıtla',
   "This prompt is answered in the agent's terminal.": 'Bu soru ajanın terminalinde yanıtlanır.',
   'Your answer': 'Yanıtınız',
+  'Finish this, then stop': 'Bunları bitir, sonra dur',
+  'Start tasks again': 'Görevleri yeniden başlat',
+  'Agents finish what they do; nothing new starts': 'Ajanlar işlerini bitirir; yeni bir şey başlamaz',
+  'pause stop queue maintenance update restart': 'duraklat durdur sıra kuyruk bakım güncelle yeniden başlat',
+  'The agents finish what they do and nothing new starts. You get a notification when the last one is done.':
+    'Ajanlar yaptıkları işi bitirir ve yeni bir şey başlamaz. Sonuncusu bitince bildirim alırsınız.',
+  'Nothing new starts. One task still runs, and you get a notification when it is done.':
+    'Yeni bir şey başlamıyor. Bir görev hâlâ sürüyor; bitince bildirim alırsınız.',
+  'Nothing new starts. {working} tasks still run, and you get a notification when they are done.':
+    'Yeni bir şey başlamıyor. {working} görev hâlâ sürüyor; bitince bildirim alırsınız.',
+  'One agent waits for your answer; a restart ends its session.':
+    'Bir ajan yanıtınızı bekliyor; yeniden başlatma onun oturumunu kapatır.',
+  '{asking} agents wait for your answer; a restart ends their sessions.':
+    '{asking} ajan yanıtınızı bekliyor; yeniden başlatma onların oturumunu kapatır.',
+  'Nothing runs and nothing new starts. You can update or restart the server now; after that, tasks start again by themselves.':
+    'Çalışan bir şey yok ve yeni bir şey başlamıyor. Sunucuyu şimdi güncelleyebilir ya da yeniden başlatabilirsiniz; sonrasında görevler kendiliğinden yeniden başlar.',
+  'This task will wait: the agents finish what they do and nothing new starts.':
+    'Bu görev bekleyecek: ajanlar işlerini bitiriyor ve yeni bir şey başlamıyor.',
+  'Waits until you let new work start again': 'Yeni işlerin başlamasına izin vermenizi bekliyor',
   'Say what to change in the plan': 'Planda neyin değişeceğini yazın',
   'Write another answer': 'Başka bir yanıt yazın',
   'Write your answer': 'Yanıtınızı yazın',

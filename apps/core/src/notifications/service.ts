@@ -41,6 +41,7 @@ export interface NotificationMessage {
     | 'waiting_input'
     | 'run_finished'
     | 'factory_paused'
+    | 'all_finished'
     | 'git_pull_stopped'
     | 'release_finished'
     | 'quiet_hours_over'
@@ -178,6 +179,7 @@ export class NotificationService {
       scheduler.on('state', (state) => {
         void this.onSchedulerState(state);
       });
+      scheduler.on('quiet', (finishing) => this.onQuiet(finishing));
     }
     if (runs) {
       runs.on('run', (emitted) => {
@@ -206,6 +208,29 @@ export class NotificationService {
   /** Whether a message would reach anything at all. */
   private anyone(cfg: NotificationSettings): boolean {
     return cfg.enabled || this.push.any();
+  }
+
+  /** The last agent is done, as a person asked to be told: under no switch, and quiet hours still hold it. */
+  private onQuiet(finishing: { quietAt: string | null; asking: number }): void {
+    try {
+      const cfg = this.getSettings();
+      if (!this.anyone(cfg)) return;
+      this.send(cfg, {
+        occurrence: `finishing:${finishing.quietAt}`,
+        message: {
+          event: 'all_finished',
+          title: 'All agents have finished',
+          body:
+            finishing.asking > 0
+              ? 'Nothing works and nothing new starts. Some agents still wait for your answer; a restart ends their sessions.'
+              : 'Nothing works and nothing new starts. You can update or restart the server now.',
+          tags: ['white_check_mark', 'emberline'],
+          path: '/running',
+        },
+      });
+    } catch (error) {
+      this.log('notification: telling that all agents have finished failed', error);
+    }
   }
 
   private onFactoryPaused(run: Run, payload: unknown): void {

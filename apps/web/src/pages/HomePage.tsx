@@ -7,6 +7,7 @@ import '../components/home/home.css';
 import { AwaySummary, useAwayNews } from '../components/home/AwaySummary';
 import { FirstSteps } from '../components/home/FirstSteps';
 import { useHomeMenu } from '../components/home/HomeMenu';
+import { FinishButton } from '../components/Finishing';
 import { AskRow } from '../components/home/AskRow';
 import { UsageCard } from '../components/home/UsageCard';
 import { WatchPane } from '../components/home/WatchPane';
@@ -198,6 +199,7 @@ export function HomePage({
             <button type="button" className="icon-btn phone-only" aria-label={t('Search')} onClick={onSearch}>
               <Search className="icon" aria-hidden />
             </button>
+            {running && <FinishButton />}
             {scoped.length > 0 && menu.menu}
             {(runs?.length ?? 0) > 0 && (
               <button type="button" className="btn btn-sm btn-primary phone-only" onClick={onNewTask}>

@@ -125,6 +125,60 @@ describe('scheduler', () => {
     await expect.poll(async () => (await getRun(b.id)).state, { timeout: 5_000 }).toBe('starting');
   });
 
+  describe('finish this, then stop', () => {
+    const finishing = async () => (await scheduler()).finishing;
+
+    it('lets the running agent finish, starts nothing new, and tells once when it is quiet', async () => {
+      await ptydServer.close();
+      await t.close();
+      await start({ quietMs: 50, tickMs: 50 });
+      t.scheduler.start();
+      const quiet = vi.fn();
+      t.scheduler.on('quiet', quiet);
+
+      const a = await submit();
+      const tokenA = await work(a);
+      const res = await api('PATCH', '/api/scheduler', { finishing: true });
+      expect(res.json()).toMatchObject({ finishing: { quietAt: null, working: 1, asking: 0 } });
+      const b = await submit();
+      expect(b).toMatchObject({ state: 'queued', status: { kind: 'waiting', reason: 'finishing' } });
+
+      // An answer to what already runs still reaches it.
+      await hook(a.id, 'Notification', tokenA, { notification_type: 'permission_prompt', message: 'May I?' });
+      await expect.poll(finishing).toMatchObject({ working: 0, asking: 1 });
+      await hook(a.id, 'PreToolUse', tokenA, { tool_name: 'Bash' });
+      await expect.poll(finishing).toMatchObject({ working: 1, quietAt: null });
+      quiet.mockClear();
+
+      await hook(a.id, 'Stop', tokenA);
+      await expect.poll(() => quiet.mock.calls.length, { timeout: 5_000 }).toBe(1);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      expect(quiet).toHaveBeenCalledTimes(1);
+      expect((await getRun(b.id)).state).toBe('queued');
+
+      await api('PATCH', '/api/scheduler', { finishing: false });
+      expect(await finishing()).toBeNull();
+      await expect.poll(async () => (await getRun(b.id)).state, { timeout: 5_000 }).toBe('starting');
+    });
+
+    it('is over after a restart once everything had finished, and lasts through one before', async () => {
+      expect((await api('PATCH', '/api/scheduler', {})).statusCode).toBe(400);
+      const a = await submit();
+      const tokenA = await work(a);
+      await api('PATCH', '/api/scheduler', { finishing: true });
+      t.scheduler.start();
+      expect(await finishing()).not.toBeNull();
+
+      await hook(a.id, 'Stop', tokenA);
+      await api('PATCH', '/api/scheduler', { finishing: false });
+      // Nobody works: quiet from the start, with nothing to tell.
+      const res = await api('PATCH', '/api/scheduler', { finishing: true });
+      expect(res.json().finishing.quietAt).not.toBeNull();
+      t.scheduler.start();
+      expect(await finishing()).toBeNull();
+    });
+  });
+
   it('starts nothing on a runner that needs a security update, and starts normally once it is current', async () => {
     await api('PATCH', '/api/scheduler', { maxConcurrentRuns: 1 });
     const a = await submit();

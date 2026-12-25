@@ -3,8 +3,10 @@ import { type ReactNode, useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../api';
 import { dockerEngineLine } from '../dockerEngine';
+import { useScheduler } from '../hooks/liveData';
 import { useApi } from '../hooks/useApi';
 import { toastError } from '../toast';
+import { FinishingBanner } from './Finishing';
 import {
   OpsMissingBanner,
   PlainHttpBanner,
@@ -114,6 +116,7 @@ function NoticeBanner({ notice, onDismiss }: { notice: Notice; onDismiss: () => 
 export function SystemLine({ system }: { system: SystemStatus | undefined }) {
   const plainHttp = usePlainHttpWarning();
   const notices = useApi<Notice[]>('/api/notices', false);
+  const { scheduler } = useScheduler();
   const [open, setOpen] = useState(false);
 
   const dismiss = (notice: Notice) => {
@@ -122,6 +125,9 @@ export function SystemLine({ system }: { system: SystemStatus | undefined }) {
       .catch((e: unknown) => toastError(errorMessage(e)));
   };
   const messages = [
+    ...(scheduler?.finishing
+      ? [{ id: 'finishing', node: <FinishingBanner finishing={scheduler.finishing} /> }]
+      : []),
     ...systemMessages(system, plainHttp),
     ...openNotices(notices.data).map((n) => ({
       id: `notice-${n.id}`,

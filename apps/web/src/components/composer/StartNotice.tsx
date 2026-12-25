@@ -70,6 +70,8 @@ export function startProblemText({ route, problem }: StartCheck, now = Date.now(
             name: problem.name,
             max: problem.max,
           });
+    case 'finishing':
+      return t('This task will wait: the agents finish what they do and nothing new starts.');
     case 'no_slot':
       return problem.max === 1
         ? t('This task will wait for a free slot. The only one is in use.')
@@ -148,6 +150,16 @@ export function StartNotice({
         {(problem.kind === 'no_local_model' || problem.kind === 'server_away') && (
           <button type="button" className="btn btn-sm" onClick={() => navigate('/settings?tab=local-models')}>
             {t('Local models')}
+          </button>
+        )}
+        {problem.kind === 'finishing' && (
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={busy}
+            onClick={() => void fix(() => api('/api/scheduler', 'PATCH', { finishing: false }))}
+          >
+            {t('Start tasks again')}
           </button>
         )}
         {problem.kind === 'no_slot' && problem.canRaise && (

@@ -27,6 +27,8 @@ export const RunStatusReason = z.enum([
   'checks',
   // waiting: what for
   'slot',
+  /** Nothing new starts until a person allows it again. */
+  'finishing',
   'usage_limit',
   'server_away',
   'server_busy',

@@ -73,6 +73,8 @@ export function statusLine(status: RunStatus, now = Date.now()): string {
       return t('Working for {duration}', { duration: timeSince(status.since, now) });
     case 'checks':
       return t('Running its checks');
+    case 'finishing':
+      return t('Waits until you let new work start again');
     case 'slot':
       return t('Waits for a free slot');
     case 'usage_limit':

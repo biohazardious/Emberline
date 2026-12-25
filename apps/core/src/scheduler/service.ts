@@ -25,7 +25,7 @@ import {
 } from '@emberline/protocol';
 import { and, asc, desc, eq, isNull, lte, or, sql } from 'drizzle-orm';
 import type { CoreConfig } from '../config.js';
-import type { Db } from '../db/index.js';
+import { type Db, setSetting } from '../db/index.js';
 import { quotaWindows, runs, settings, tickets } from '../db/schema.js';
 import { HttpError } from '../errors.js';
 import { withLocalModel } from '../endpoints/local-only.js';
@@ -38,6 +38,7 @@ import { providerListRead } from '../models/catalog.js';
 import { cliModelOf, currentRoute, routeName, runRoutes } from '../runs/route.js';
 import type { RunOrigin, RunService } from '../runs/service.js';
 import { onKnownAgent } from '../tickets/columns.js';
+import { readFinishing, writeFinishing } from './finishing.js';
 import { MAX_TIMER_MS, nextWakeAt } from './next-wake.js';
 
 type WindowRow = typeof quotaWindows.$inferSelect;
@@ -53,6 +54,8 @@ export interface SchedulerOptions {
   tickMs: number;
   /** Wait before reading the screen after a limit hook, so the banner has been rendered. */
   screenSettleMs: number;
+  /** No agent worked for this long: a finished run's checks or merge would have begun by then. */
+  quietMs: number;
   /** Asks whether a model server answers, before a run starts on it. */
   probe: typeof probeEndpoint;
   /** Whether an agent's CLI is on the runner. */
@@ -66,6 +69,7 @@ export const DEFAULT_SCHEDULER_OPTIONS: SchedulerOptions = {
   reopenWithinMs: 5 * 60_000,
   tickMs: 5_000,
   screenSettleMs: 1_500,
+  quietMs: 10_000,
   probe: probeEndpoint,
   installed: () => true,
 };
@@ -104,6 +108,8 @@ const toWindow = (row: WindowRow): QuotaWindow => ({
 
 interface SchedulerEvents {
   state: [state: SchedulerState];
+  /** The last agent is done, while nothing new starts. */
+  quiet: [finishing: NonNullable<SchedulerState['finishing']>];
 }
 
 /**
@@ -135,6 +141,8 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
   private ticking?: Promise<void>;
   private tickAgain = false;
   private lastPublished = '';
+  /** Since when no agent works, while they finish; undefined while one does. */
+  private quietSince?: number;
   /** `runId|route` pairs already noted as `route_skipped`. */
   private readonly skipped = new Set<string>();
   /**
@@ -196,6 +204,8 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
   }
 
   start(): void {
+    // What the pause was for is done: Emberline was restarted once everything had finished.
+    if (readFinishing(this.db)?.quietAt) writeFinishing(this.db, null);
     this.timer = setInterval(() => this.kick(), this.options.tickMs);
     this.timer.unref();
     this.kick();
@@ -234,6 +244,7 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
       .groupBy(runs.state)
       .all();
     const count = (state: string) => counts.find((c) => c.state === state)?.n ?? 0;
+    const finishing = readFinishing(this.db);
     return {
       maxConcurrentRuns: this.maxConcurrentRuns(),
       busy: this.busyCount(),
@@ -247,6 +258,7 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
           .get()?.n ?? 0,
       window: windows[0] ?? null,
       windows,
+      finishing: finishing && { ...finishing, ...this.runs.activity() },
     };
   }
 
@@ -264,12 +276,15 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
   }
 
   update(input: UpdateSchedulerBody): SchedulerState {
-    const { maxConcurrentRuns } = UpdateSchedulerBodySchema.parse(input);
-    this.db
-      .insert(settings)
-      .values({ key: MAX_CONCURRENCY_KEY, value: maxConcurrentRuns })
-      .onConflictDoUpdate({ target: settings.key, set: { value: maxConcurrentRuns } })
-      .run();
+    const { maxConcurrentRuns, finishing } = UpdateSchedulerBodySchema.parse(input);
+    if (maxConcurrentRuns !== undefined) setSetting(this.db, MAX_CONCURRENCY_KEY, maxConcurrentRuns);
+    if (finishing !== undefined && finishing !== (readFinishing(this.db) !== null)) {
+      const now = new Date().toISOString();
+      this.quietSince = undefined;
+      // With nobody at work there is no end to tell of.
+      const quietAt = this.runs.activity().working === 0 ? now : null;
+      writeFinishing(this.db, finishing ? { since: now, quietAt } : null);
+    }
     this.kick();
     return this.publish(true);
   }
@@ -372,6 +387,7 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
           this.tickAgain = false;
           await this.dispatch();
         } while (this.tickAgain);
+        this.watchQuiet();
       } finally {
         this.ticking = undefined;
         this.armWake();
@@ -379,6 +395,24 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
       }
     })();
     return this.ticking;
+  }
+
+  /** While the agents finish: tells once when the last one is done, and again after one went on. */
+  private watchQuiet(): void {
+    const finishing = readFinishing(this.db);
+    if (!finishing) return;
+    const activity = this.runs.activity();
+    if (activity.working > 0) {
+      this.quietSince = undefined;
+      if (finishing.quietAt) writeFinishing(this.db, { ...finishing, quietAt: null });
+      return;
+    }
+    if (finishing.quietAt) return;
+    this.quietSince ??= Date.now();
+    if (Date.now() - this.quietSince < this.options.quietMs) return;
+    const quiet = { ...finishing, quietAt: new Date().toISOString() };
+    writeFinishing(this.db, quiet);
+    this.emit('quiet', { ...quiet, ...activity });
   }
 
   /** Re-arms the one wake timer for the next stored resume or retry time (none: no timer). */
@@ -405,6 +439,8 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
     // An outdated or not secured runner starts nothing (fail closed), nor does any while the ops
     // service is missing: queued runs wait for it.
     if (this.ptyd.status !== 'connected' || this.ptyd.startRefusal()) return;
+    // Neither the queue nor a run whose usage limit has reset: both would start an agent.
+    if (readFinishing(this.db)) return;
 
     const policy = getQuotaPolicy(this.db);
     await this.moveWaitingRuns(policy.inFlight === 'fallback');

@@ -135,6 +135,8 @@ export const StartCheck = z.object({
       /** The task waits until the model server answers, or has a free place. */
       z.object({ kind: z.literal('server_away'), reason: z.string() }),
       z.object({ kind: z.literal('server_busy'), name: z.string(), max: z.number().int() }),
+      /** A person let the agents finish and nothing new starts. */
+      z.object({ kind: z.literal('finishing') }),
       z.object({ kind: z.literal('no_slot'), max: z.number().int(), canRaise: z.boolean() }),
     ])
     .nullable(),

@@ -33,6 +33,11 @@ const tr: Catalog = {
   'Done: your request for a group of projects': 'Tamam: bir proje grubu için isteğiniz',
   'Merged but not pushed: {project}': 'Birleştirildi ama push edilmedi: {project}',
   'A task could not start: {project}': 'Bir görev başlatılamadı: {project}',
+  'All agents have finished': 'Bütün ajanlar bitirdi',
+  'Nothing works and nothing new starts. You can update or restart the server now.':
+    'Çalışan bir şey yok ve yeni bir şey başlamıyor. Sunucuyu şimdi güncelleyebilir ya da yeniden başlatabilirsiniz.',
+  'Nothing works and nothing new starts. Some agents still wait for your answer; a restart ends their sessions.':
+    'Çalışan bir şey yok ve yeni bir şey başlamıyor. Bazı ajanlar hâlâ yanıtınızı bekliyor; yeniden başlatma onların oturumunu kapatır.',
   'All of its tasks are done.': 'Bütün görevleri bitti.',
   'setup already completed': 'kurulum zaten tamamlanmış',
   "the admin password cannot be set from one of Emberline's own containers":

@@ -145,6 +145,7 @@ Files of a message are kept in `<data>/assistant-files/<message>`, and go when t
 - When any run hits a usage limit (Claude Code's `StopFailure` hook, or a limit banner on screen), the run turns `rate_limited`, a quota window opens and dispatch pauses.
 - The reset time is parsed from the hook message or the screen, time-zone aware. If none can be read, Emberline retries every 15 minutes.
 - At reset plus 30 to 120 seconds of jitter, rate-limited runs resume first, then the queue continues, ordered by ticket priority and age. A limit within 5 minutes of a resume reopens the same window.
+- "Finish this, then stop" (`scheduler/finishing.ts`) stops dispatch while running agents go on: the queue and runs at a limit wait. Once nothing has worked for 10 seconds it tells the person, and core's next start after that switches it off.
 - Quota windows and scheduled jobs live in SQLite, so a core restart keeps every timer.
 
 - Each model server is a lane of its own with its own number of places (default 1). Its runs take none of the global slots, and a provider's usage limit does not hold them up. A server that does not answer closes its lane: its runs wait with that reason, and Emberline asks again after 30 seconds, then less and less often, at most every 15 minutes.

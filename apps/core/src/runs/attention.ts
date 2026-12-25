@@ -20,6 +20,7 @@ import { clipText } from '../text/control-chars.js';
 import { currentHold, decidePipelineOutcome, PIPELINE_OUTCOME_EVENTS } from './hold-outcome.js';
 import { providerAdapter } from './providers.js';
 import { computeStatus, failureText } from './status.js';
+import { readFinishing } from '../scheduler/finishing.js';
 
 /** A failure stays in front of a person this long after the run ended. */
 export const FAILURE_WINDOW_MS = 24 * 60 * 60_000;
@@ -397,6 +398,7 @@ export function attachAttention(
     );
   };
   const servers = list.some((r) => r.state === 'queued' && isLocalModel(r.model)) ? listEndpoints(db) : [];
+  const finishing = readFinishing(db) !== null;
   const serverBusy = (run: Run) => {
     const id = run.state === 'queued' ? parseLocalModel(run.model)?.endpointId : undefined;
     const server = servers.find((s) => s.id === id);
@@ -445,6 +447,7 @@ export function attachAttention(
         failure: failureText(providerAdapter(run.agent).displayName, f?.failure),
         window: windowOf(run),
         serverBusy: serverBusy(run),
+        finishing,
         seenAt: mark?.seenAt ?? null,
         resolvedAt: mark?.resolvedAt ?? null,
         resolution: mark?.resolution ?? null,

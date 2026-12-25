@@ -24,6 +24,7 @@ import {
 import { conflict } from '../errors.js';
 import { PENDING_PIPELINES_KEY } from '../runs/attention.js';
 import { applyRunEvent } from '../runs/lifecycle.js';
+import { writeFinishing } from '../scheduler/finishing.js';
 import { SecretsKeyError } from '../secrets/box.js';
 import { assertSecretsReadable, encryptStoredSecrets } from '../secrets/startup.js';
 import { ACTIVE_CHAINS_KEY, AUTO_START_KEY } from '../tickets/service.js';
@@ -102,6 +103,7 @@ export function settleRestored(db: Db, now: Date, defaultTimeZone: string): void
   setSetting(db, ACTIVE_CHAINS_KEY, []);
   setSetting(db, AUTO_START_KEY, []);
   setSetting(db, PENDING_PIPELINES_KEY, {});
+  writeFinishing(db, null);
   for (const { id } of db.select({ id: projects.id }).from(projects).all()) {
     if (readRepositorySettings(db, id).pendingMainPush) {
       writeRepositorySettings(db, id, { pendingMainPush: null });

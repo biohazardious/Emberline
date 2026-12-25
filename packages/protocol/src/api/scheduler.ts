@@ -35,6 +35,19 @@ export const SchedulerState = z.object({
   window: QuotaWindow.nullable(),
   /** Every exhausted lane; work on other lanes keeps running. */
   windows: z.array(QuotaWindow),
+  /** Agents finish what they do and nothing new starts; null while everything starts as usual. */
+  finishing: z
+    .object({
+      since: z.string(),
+      /** When the last agent was done; null while one works. */
+      quietAt: z.string().nullable(),
+      /** Runs an agent works on, or whose checks run. */
+      working: z.number().int(),
+      /** Agents that wait for a person's answer. */
+      asking: z.number().int(),
+    })
+    .nullable()
+    .optional(),
 });
 export type SchedulerState = z.infer<typeof SchedulerState>;
 
@@ -44,7 +57,12 @@ export const ResumeSchedulerBody = z
   .partial();
 export type ResumeSchedulerBody = z.input<typeof ResumeSchedulerBody>;
 
-export const UpdateSchedulerBody = z.object({
-  maxConcurrentRuns: z.number().int().min(1).max(MAX_CONCURRENCY),
-});
+export const UpdateSchedulerBody = z
+  .object({
+    maxConcurrentRuns: z.number().int().min(1).max(MAX_CONCURRENCY),
+    /** True: finish what runs and start nothing new. False: start as usual again. */
+    finishing: z.boolean(),
+  })
+  .partial()
+  .refine((body) => Object.values(body).some((value) => value !== undefined), 'nothing to change');
 export type UpdateSchedulerBody = z.input<typeof UpdateSchedulerBody>;

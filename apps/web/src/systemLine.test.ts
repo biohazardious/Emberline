@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import { API_VERSION, type Notice, type SystemStatus } from '@emberline/protocol';
+import { API_VERSION, type Notice, type SchedulerState, type SystemStatus } from '@emberline/protocol';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
+import { FinishButton } from './components/Finishing';
 import { openNotices, SystemLine, systemMessages } from './components/SystemLine';
 import { apiRoutes, cleanup, click, getButton, renderDom, waitFor } from './domRender';
 
@@ -90,6 +91,39 @@ describe('SystemLine', () => {
     expect(container.textContent).not.toContain('Antigravity');
     await click(getButton('1 more message', container));
     expect(container.textContent).toContain('Antigravity has 2 new models');
+  });
+
+  it('lets the agents finish, says so first on every page, and starts tasks again', async () => {
+    let finishing: SchedulerState['finishing'] = null;
+    const state = () => ({ windows: [], finishing }) as unknown as SchedulerState;
+    vi.mocked(api).mockImplementation(
+      apiRoutes({
+        'GET /api/notices': () => [],
+        'GET /api/scheduler': state,
+        'PATCH /api/scheduler': (body) => {
+          const on = (body as { finishing: boolean }).finishing;
+          finishing = on ? { since: '2026-12-25T00:00:00.000Z', quietAt: null, working: 2, asking: 1 } : null;
+          return state();
+        },
+      }),
+    );
+    const { container } = await renderDom(
+      createElement(
+        'div',
+        null,
+        createElement(SystemLine, { system: { ...healthy, ptyd: 'disconnected' as never } }),
+        createElement(FinishButton),
+      ),
+    );
+    await waitFor(() => expect(getButton('Finish this, then stop', container)).toBeTruthy());
+    await click(getButton('Finish this, then stop', container));
+    await waitFor(() => expect(container.textContent).toContain('2 tasks still run'));
+    expect(container.textContent).toContain('One agent waits for your answer');
+    expect(container.textContent).not.toContain('Finish this, then stop');
+    expect(container.textContent).not.toContain('The runner is not connected');
+    await click(getButton('Start tasks again', container));
+    await waitFor(() => expect(getButton('Finish this, then stop', container)).toBeTruthy());
+    expect(container.textContent).not.toContain('still run');
   });
 
   it('dismisses a notice for good, and then takes no room', async () => {

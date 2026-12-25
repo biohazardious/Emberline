@@ -54,8 +54,12 @@ export function LiveEvents(): null {
           {
             const before = client.getQueryData<SchedulerState>(liveKeys.scheduler);
             client.setQueryData(liveKeys.scheduler, event.scheduler);
-            // A limit that starts, moves or ends changes until when the paused runs wait.
-            if (JSON.stringify(before?.windows) !== JSON.stringify(event.scheduler.windows))
+            // A limit that starts, moves or ends changes until when the paused runs wait, and so does
+            // letting the agents finish.
+            if (
+              JSON.stringify(before?.windows) !== JSON.stringify(event.scheduler.windows) ||
+              !before?.finishing !== !event.scheduler.finishing
+            )
               void client.invalidateQueries({ queryKey: liveKeys.runs });
           }
           break;

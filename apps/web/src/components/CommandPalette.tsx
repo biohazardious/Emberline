@@ -215,6 +215,20 @@ export function CommandPalette({
         .filter((r) => r.status.kind !== 'needs_you')
         .slice(0, 12)
         .map((r) => run(r, t('Runs'))),
+      ...(scheduler
+        ? [
+            {
+              id: 'act-finishing',
+              group: t('Do'),
+              label: scheduler.finishing ? t('Start tasks again') : t('Finish this, then stop'),
+              meta: scheduler.finishing ? undefined : t('Agents finish what they do; nothing new starts'),
+              keywords: t('pause stop queue maintenance update restart'),
+              run: async () => {
+                await api('/api/scheduler', 'PATCH', { finishing: !scheduler.finishing });
+              },
+            },
+          ]
+        : []),
       ...(scheduler?.window
         ? [
             {

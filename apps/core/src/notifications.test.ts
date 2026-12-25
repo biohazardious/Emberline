@@ -654,6 +654,33 @@ describe('quiet hours', () => {
     ]);
   });
 
+  it('hold back that all agents have finished, which is told under no switch', async () => {
+    const { EventEmitter } = await import('node:events');
+    const scheduler = Object.assign(new EventEmitter(), { state: () => ({ windows: [] }) });
+    let now = NIGHT;
+    const service = new NotificationService(openDb(':memory:').db, undefined, scheduler as never, {
+      now: () => now,
+    });
+    service.getSettings = () => ({ ...CFG, onWaitingInput: false, onRunFinished: false, quietHours });
+    const sent: string[] = [];
+    service.dispatch = async (_cfg, msg) => {
+      sent.push(`${msg.title}: ${msg.body}`);
+      return { ok: true, status: 200, error: null };
+    };
+    const flush = () => new Promise((resolve) => setImmediate(resolve));
+    scheduler.emit('quiet', { quietAt: '2026-10-18T21:00:00.000Z', asking: 0 });
+    await flush();
+    expect(sent).toEqual([]);
+    now = MORNING;
+    service.releaseHeld();
+    await flush();
+    scheduler.emit('quiet', { quietAt: '2026-10-19T09:00:00.000Z', asking: 1 });
+    await flush();
+    expect(sent).toHaveLength(2);
+    expect(sent[0]).toContain('All agents have finished');
+    expect(sent[1]).toContain('Some agents still wait for your answer');
+  });
+
   it('are off by default, are checked, and do not stop a test message', async () => {
     const service = new NotificationService(openDb(':memory:').db, undefined, undefined, {
       now: () => NIGHT,

@@ -94,6 +94,7 @@ import {
   lt,
   ne,
   notInArray,
+  or,
   sql,
 } from 'drizzle-orm';
 import type { CoreConfig } from '../config.js';
@@ -560,6 +561,8 @@ const BROWSER_STEPS_RECENT = 8;
 /** Scrollback lines kept as a run's last screen when its terminal closes. */
 const LAST_SCREEN_LINES = 200;
 const LAST_SCREEN_MAX = 64 * 1024;
+/** Checks of a run that finished longer ago are over. */
+const CHECKS_WITHIN_MS = 24 * 60 * 60_000;
 
 export { AUTO_RETRY_DELAYS_MS, minutesOf, STALL_WATCHDOG_MS, WAITING_INPUT_TIMEOUT_MS } from './lifecycle.js';
 
@@ -1034,6 +1037,26 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         telemetry: this.computeTelemetryForRow(row, toolCountByRun.get(row.id) ?? 0, compactions.get(row.id)),
       })),
     );
+  }
+
+  /** How many runs an agent or their checks work on, and how many agents wait for a person's answer. */
+  activity(): { working: number; asking: number } {
+    const rows = this.db
+      .select()
+      .from(runs)
+      .where(
+        or(
+          inArray(runs.state, ['starting', 'working', 'waiting_input']),
+          // The checks of a finished run.
+          and(eq(runs.state, 'done'), gte(runs.stateChangedAt, new Date(Date.now() - CHECKS_WITHIN_MS))),
+        ),
+      )
+      .all();
+    const list = this.withAttention(rows.map((row) => toRun(row)));
+    return {
+      working: list.filter((run) => run.status.kind === 'working').length,
+      asking: list.filter((run) => run.state === 'waiting_input' && run.status.kind === 'needs_you').length,
+    };
   }
 
   /** The events behind attention for these runs, in a fixed number of statements (see attention.ts). */
