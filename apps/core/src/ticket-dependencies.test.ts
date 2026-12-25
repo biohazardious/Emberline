@@ -1381,6 +1381,8 @@ describe('factory chain robustness', () => {
       await hook(run.id, 'SessionStart', token, { session_id: `s-${run.id}` });
       await hook(run.id, 'UserPromptSubmit', token);
       const sessionId = t.runs.get(run.id).terminalId as string;
+      // A person closed it, so it does not go on by itself.
+      t.runs.terminalClosing(sessionId);
       await t.ptyd.get().remove(sessionId);
       await expect.poll(() => settledState(run.id), { timeout: 10_000 }).toBe('failed');
       expect(await eventTypes(run)).toContain('session_lost');

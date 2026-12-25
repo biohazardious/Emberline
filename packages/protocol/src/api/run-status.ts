@@ -33,6 +33,10 @@ export const RunStatusReason = z.enum([
   'server_away',
   'server_busy',
   'retry',
+  /** It was cut off by a restart, or its agent is signed in again, and it goes on by itself. */
+  'goes_on',
+  /** Its checks could not run and are tried again. */
+  'checks_retry',
   'dependency',
   'first_message',
   /** A person asked to be reminded of its question later. */

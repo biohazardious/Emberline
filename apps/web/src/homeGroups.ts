@@ -93,7 +93,8 @@ export function askLabel({ status, attention }: Run): string {
 
 /** Whether a waiting run can be told to go on now instead of at its time. */
 export const canResumeNow = (run: Run): boolean =>
-  run.status.kind === 'waiting' && ['usage_limit', 'server_away', 'retry'].includes(run.status.reason);
+  run.status.kind === 'waiting' &&
+  ['usage_limit', 'server_away', 'retry', 'goes_on'].includes(run.status.reason);
 
 /** Whether its agent only planned and a person can let it do the work now. */
 export const canStartWork = (run: Run): boolean =>

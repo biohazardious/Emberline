@@ -14,7 +14,7 @@
 import { lstat, mkdir, opendir, realpath, rm, symlink } from 'node:fs/promises';
 import path from 'node:path';
 import type { WorktreeCopyEntry } from '@emberline/protocol';
-import { CommandFailedError, execCommand } from '../command-exec.js';
+import { CommandFailedError, execCommand, isRunnerGone } from '../command-exec.js';
 import { execGitFile } from '../git-exec.js';
 import {
   copyBetweenHandles,
@@ -319,6 +319,8 @@ export interface CommandOutcome {
    * events and an agent's prompt.
    */
   tail: string;
+  /** The runner went away before the command ended (a restart): it neither passed nor failed. */
+  unanswered?: Error;
 }
 
 const cleanOutput = (text: string) => stripControlChars(text.replace(/\r\n?/g, '\n')).trimEnd();
@@ -365,6 +367,7 @@ export async function runWorktreeCommand(
       cancelled: false,
       timeoutMs,
       tail: cleanOutput((error as Error).message).slice(-SETUP_TAIL_CHARS),
+      ...(isRunnerGone(error) ? { unanswered: error as Error } : {}),
     };
   }
 }

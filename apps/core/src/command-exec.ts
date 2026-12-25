@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { MAX_EXEC_OUTPUT_BYTES, type PtydResult } from '@emberline/protocol';
 import { PtydClientError } from '@emberline/ptyd/client';
-import { HttpError, unavailable } from './errors.js';
+import { HttpError, isCommandsUnavailable, unavailable } from './errors.js';
 import { redactCapabilityUrls, withoutUrlCredentials } from './git-gateway/redact-text.js';
 import { isOutdatedRunner, type PtydBridge } from './ptyd-bridge.js';
 import type { SignIn } from './sign-ins.js';
@@ -407,6 +407,19 @@ export function runnerUnavailableCause(error: unknown): Error | undefined {
 export function isRunnerTimeout(error: unknown): boolean {
   for (let e = error, depth = 0; e instanceof Error && depth < 5; e = e.cause, depth++) {
     if (e instanceof PtydClientError && e.code === 'timeout') return true;
+  }
+  return false;
+}
+
+/**
+ * Whether a command got no answer because the runner (or ops) went away or was not there, e.g. in a
+ * restart: it says nothing about the command. A timeout is the command's own.
+ */
+export function isRunnerGone(error: unknown): boolean {
+  if (isRunnerTimeout(error)) return false;
+  for (let e = error, depth = 0; e instanceof Error && depth < 5; e = e.cause, depth++) {
+    if (isCommandsUnavailable(e)) return true;
+    if (e instanceof PtydClientError && e.code === 'disconnected') return true;
   }
   return false;
 }

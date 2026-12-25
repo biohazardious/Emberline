@@ -2954,8 +2954,19 @@ const tr: Catalog = {
     'Ajanın dosyaları değiştirmesine ve komut çalıştırmasına izin verir ve ondan planı uygulamasını ister.',
   'Move {ticketKey} to Done, if the plan is all you wanted.':
     'İstediğiniz yalnızca plansa {ticketKey} görevini Bitti yapar.',
-  '{agentName} is not signed in, or its sign-in has expired. Sign in again, then try again.':
-    '{agentName} için oturum açılmamış ya da oturumun süresi dolmuş. Yeniden oturum açın, sonra yeniden deneyin.',
+  '{agentName} is not signed in, or its sign-in has expired. Sign in again, and this task goes on by itself.':
+    '{agentName} için oturum açılmamış ya da oturumun süresi dolmuş. Yeniden oturum açın; bu görev kendiliğinden devam eder.',
+  'A restart cut this task off. It goes on by itself.':
+    'Bir yeniden başlatma bu görevi yarıda kesti. Görev kendiliğinden devam ediyor.',
+  'Restarts cut this task off several times in a row, so it no longer goes on by itself.':
+    'Yeniden başlatmalar bu görevi art arda birkaç kez yarıda kesti; artık kendiliğinden devam etmiyor.',
+  'You closed its terminal, so the agent stopped.': 'Terminalini kapattınız, bu yüzden ajan durdu.',
+  'The agent is signed in again. This task goes on by itself.':
+    'Ajan için yeniden oturum açıldı. Bu görev kendiliğinden devam ediyor.',
+  'The agent is signed in again, so the factory goes on by itself.':
+    'Ajan için yeniden oturum açıldı; fabrika kendiliğinden devam ediyor.',
+  'The checks could not run and are tried again by themselves: {message}':
+    'Kontroller çalıştırılamadı ve kendiliğinden yeniden denenecek: {message}',
   "{agentName}'s account has no usage left. Continue with another agent, or add credit to the account and try again.":
     '{agentName} hesabında kullanım hakkı kalmadı. Başka bir ajanla devam edin ya da hesaba kredi ekleyip yeniden deneyin.',
   '{agentName} does not offer the chosen model any more. Continue with another agent or model.':

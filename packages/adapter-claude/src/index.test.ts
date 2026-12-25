@@ -250,7 +250,9 @@ describe('nextStateFromHook', () => {
   });
 
   it('treats the end of a live session as done, but keeps a limit wait', () => {
-    expect(nextStateFromHook('working', 'SessionEnd', { reason: 'other' })).toBe('done');
+    expect(nextStateFromHook('working', 'SessionEnd', { reason: 'logout' })).toBe('done');
+    // Also what a killed CLI says: the end of its process decides.
+    expect(nextStateFromHook('working', 'SessionEnd', { reason: 'other' })).toBeUndefined();
     expect(nextStateFromHook('waiting_input', 'SessionEnd', { reason: 'prompt_input_exit' })).toBe('done');
     expect(nextStateFromHook('rate_limited', 'SessionEnd')).toBeUndefined();
   });

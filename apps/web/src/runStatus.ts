@@ -97,6 +97,12 @@ export function statusLine(status: RunStatus, now = Date.now()): string {
       return status.until
         ? t('Provider error, tries again at {clockTime}', { clockTime: clockTime(status.until, now) })
         : t('Provider error, tries again soon');
+    case 'checks_retry':
+      return status.until
+        ? t('Checks could not run, tries again at {clockTime}', { clockTime: clockTime(status.until, now) })
+        : t('Checks could not run, tries again soon');
+    case 'goes_on':
+      return t('Goes on by itself in a moment');
     case 'dependency':
       return status.detail
         ? t('Starts after {detail}', { detail: status.detail })

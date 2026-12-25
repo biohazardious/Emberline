@@ -482,7 +482,7 @@ describe('runs', () => {
     expect((await api('GET', '/api/terminals')).json()).toHaveLength(0);
   });
 
-  it('fails runs stuck in starting without a terminal (watchdog)', async () => {
+  it('starts runs stuck in starting without a terminal again (watchdog)', async () => {
     const project = await createProject('Stuck', false);
     const queued = await t.runs.enqueue({ projectId: project.id, prompt: 'x' });
     t.db
@@ -492,8 +492,7 @@ describe('runs', () => {
       .run();
     await t.runs.reconcile();
     const after = t.runs.get(queued.id);
-    expect(after).toMatchObject({ state: 'failed' });
-    expect(after.endedAt).not.toBeNull();
+    expect(after).toMatchObject({ state: 'queued', endedAt: null });
     expect(after.events.map((e) => e.type)).toContain('spawn_lost');
   });
 
@@ -1472,7 +1471,11 @@ describe('runs', () => {
 
     it('treats SessionEnd of a live session as done', async () => {
       const { run, token } = await working('Session end');
+      // `other` is also a CLI that was killed: how its process ended decides.
       expect((await hook(run.id, 'SessionEnd', token, { reason: 'other' })).json()).toMatchObject({
+        state: 'working',
+      });
+      expect((await hook(run.id, 'SessionEnd', token, { reason: 'logout' })).json()).toMatchObject({
         state: 'done',
       });
     });

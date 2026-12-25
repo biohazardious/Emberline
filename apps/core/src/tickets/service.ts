@@ -148,7 +148,7 @@ import {
   stillHeld,
 } from '../runs/hold-outcome.js';
 import { PENDING_PIPELINES_KEY } from '../runs/attention.js';
-import { CHECKS_RERUN_EVENT, HOLD_EVENTS } from '../runs/hold-events.js';
+import { CHECKS_RERUN_EVENT, CHECKS_RETRY_EVENT, HOLD_EVENTS } from '../runs/hold-events.js';
 import {
   buildGateRequest,
   buildGate,
@@ -165,7 +165,10 @@ import { type MergeHeal, mergeRunBranch, mergeTarget } from '../runs/worktree.js
 import { sendWithFiles } from '../runs/prompt-files.js';
 import { providerAdapter } from '../runs/providers.js';
 import { mergeAgreed } from '../assistant/requests.js';
-import { routingTag, withRouteTag } from '../runs/route.js';
+import { currentRoute, routingTag, withRouteTag } from '../runs/route.js';
+import { stoppedWithoutSignIn } from '../runs/cut-off.js';
+import { isRunnerGone } from '../command-exec.js';
+import { signInOf } from '../factory/sign-in-watch.js';
 import { isHeldRun, type RunOrigin, type RunService } from '../runs/service.js';
 import type { Scheduler } from '../scheduler/service.js';
 
@@ -192,6 +195,18 @@ const INGESTED_TICKET_FILES_MAX = 50;
 
 /** Settings key of the projects whose factory chain is on (JSON array of project ids). */
 export const ACTIVE_CHAINS_KEY = 'factory.activeChains';
+/**
+ * Chains paused because an agent was signed out (JSON object by project id): they go on once that
+ * sign-in works again. Any switch of the chain in between, a person's above all, drops the entry.
+ */
+const SIGN_IN_PAUSES_KEY = 'factory.signInPauses';
+interface SignInPause {
+  signIn: string;
+  at: number;
+  runId: string;
+  /** The person's own switch was on. */
+  switchedOn: boolean;
+}
 /** Projects whose "Start ready tasks automatically" switch a person turned on. */
 export const AUTO_START_KEY = 'factory.autoStartProjects';
 
@@ -220,7 +235,14 @@ interface PipelineOptions {
 /** A pipeline marked as due in {@link PENDING_PIPELINES_KEY}, with the mode of its latest pass. */
 interface PendingPipeline {
   finalizing: boolean;
+  /** ISO time of the next pass, while checks that could not run wait to be tried again. */
+  retryAt?: string;
 }
+
+/** The waits before checks that could not run are tried again; then a person has to look. */
+export const CHECK_RETRY_DELAYS_MS: readonly number[] = [15_000, 60_000, 5 * 60_000];
+/** How soon to look again while the runner is away; that is no try. */
+const RUNNER_AWAY_MS = 5_000;
 
 /**
  * How long a finished turn must stay finished before its gates and merge run (R8): a CLI may wake up
@@ -231,6 +253,8 @@ export const PIPELINE_SETTLE_MS = 20_000;
 export interface TicketServiceOptions {
   /** See {@link PIPELINE_SETTLE_MS}. */
   pipelineSettleMs: number;
+  /** See {@link CHECK_RETRY_DELAYS_MS}. */
+  checkRetryDelaysMs: readonly number[];
 }
 
 /** A forge issue a ticket is created from. */
@@ -389,6 +413,9 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   /** Finished runs waiting out the settle window before their pipeline (R8). */
   private readonly settlingRuns = new Map<string, NodeJS.Timeout>();
   private readonly pipelineSettleMs: number;
+  private readonly checkRetryDelaysMs: readonly number[];
+  /** Finished runs whose checks could not run, until the next try. */
+  private readonly checkRetries = new Map<string, NodeJS.Timeout>();
   /** Files each busy run's branch changed, cached per branch tip (overlap-aware dispatch). */
   private readonly branchFootprints = new BranchFootprints();
   /** Per project: ready tickets a dispatch deferred for overlap -> the ticket they wait for. */
@@ -417,6 +444,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     super();
     this.setMaxListeners(0);
     this.pipelineSettleMs = options.pipelineSettleMs ?? PIPELINE_SETTLE_MS;
+    this.checkRetryDelaysMs = options.checkRetryDelaysMs ?? CHECK_RETRY_DELAYS_MS;
     this.autoChainProjects = this.loadActiveChains();
     this.conflictLadder = new ConflictLadder({
       db,
@@ -470,6 +498,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       // After the settle wait above was set: a finished turn still counts until merged or held.
       if (stateChanged && run.projectId && !this.busyForOverlap(run)) this.releaseOverlapWaits(run.projectId);
     });
+    scheduler.on('signedIn', (since) => this.chainsSignedIn(since));
     // A prompt typed into the agent's session that it has not answered yet: the ticket is worked on
     // again. One the CLI took and finished before it was recorded changed the state, which decided.
     runs.on('prompted', (run) => {
@@ -492,6 +521,8 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     for (const timer of this.settlingRuns.values()) clearTimeout(timer);
     for (const id of this.settlingRuns.keys()) this.runs.pipelineBusy(id, false);
     this.settlingRuns.clear();
+    for (const timer of this.checkRetries.values()) clearTimeout(timer);
+    this.checkRetries.clear();
   }
 
   /** An agent finished its turn: its work is checked, unless a person's next message waits for it. */
@@ -506,7 +537,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
    */
   recheck(runId: string): Run {
     const run = this.runs.getRun(runId);
-    if (this.settlingRuns.has(run.id) || this.pipelineRuns.has(run.id))
+    if (this.passGoingOn(run.id))
       throw new HttpError(409, 'run_busy', 'the checks of this run are running already');
     const hold = isHeldRun(run)
       ? currentHold(this.runs.loadAttentionFacts([run.id]).get(run.id)?.pipeline ?? [])
@@ -533,6 +564,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
    */
   private completeRunWhenSettled(run: Run): void {
     this.stopSettling(run.id);
+    this.dropCheckRetry(run.id);
     this.markPipelinePending(run.id);
     if (this.pipelineSettleMs <= 0 || run.endedAt) {
       this.completeRun(run);
@@ -581,7 +613,11 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const pending = new Map<string, PendingPipeline>();
     if (value && typeof value === 'object' && !Array.isArray(value)) {
       for (const [runId, mode] of Object.entries(value as Record<string, unknown>)) {
-        pending.set(runId, { finalizing: (mode as PendingPipeline | null)?.finalizing === true });
+        const { finalizing, retryAt } = (mode ?? {}) as Partial<PendingPipeline>;
+        pending.set(runId, {
+          finalizing: finalizing === true,
+          ...(typeof retryAt === 'string' ? { retryAt } : {}),
+        });
       }
     }
     return pending;
@@ -594,14 +630,20 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   /** Marks the run's pipeline as due, in the mode of the pass about to run (a resumed one keeps it). */
   private markPipelinePending(runId: string, { finalizing = false }: PipelineOptions = {}): void {
     const pending = this.pendingPipelineRuns();
-    if (pending.get(runId)?.finalizing === finalizing) return;
+    const now = pending.get(runId);
+    if (now?.finalizing === finalizing && !now.retryAt) return;
     pending.set(runId, { finalizing });
     this.savePendingPipelines(pending);
   }
 
+  /** Whether a pass of the run goes on, or is about to: after its settle wait, or once its checks are tried again. */
+  private passGoingOn(runId: string): boolean {
+    return this.settlingRuns.has(runId) || this.pipelineRuns.has(runId) || this.checkRetries.has(runId);
+  }
+
   /** Clears the run's mark unless a settle wait or a pass of it still goes on. */
   private releasePipelinePending(runId: string): void {
-    if (this.settlingRuns.has(runId) || this.pipelineRuns.has(runId)) return;
+    if (this.passGoingOn(runId)) return;
     const pending = this.pendingPipelineRuns();
     if (!pending.delete(runId)) return;
     this.savePendingPipelines(pending);
@@ -612,10 +654,84 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   /** Runs the completion pipeline in the background; it is best effort per run. */
   private completeRun(run: Run, opts: PipelineOptions = {}): void {
     this.markPipelinePending(run.id, opts);
+    const turn = this.turnOf(run.id);
     this.handleRunCompleted(run, opts).catch((error: unknown) => {
+      const message = (error as Error).message?.slice(0, 500);
+      if (isRunnerGone(error) && this.turnIsCurrent(run.id, turn) && this.pipelineOutcome(run.id) === null) {
+        const finalizing = opts.finalizing || this.autoChainProjects.has(run.projectId);
+        if (!this.tryChecksAgain(run, { finalizing }, message))
+          this.runs.note(run.id, 'build_gate_error', { message });
+        return;
+      }
       // Record why it stopped instead of crashing core.
-      this.runs.note(run.id, 'pipeline_failed', { message: (error as Error).message?.slice(0, 500) });
+      this.runs.note(run.id, 'pipeline_failed', { message });
     });
+  }
+
+  /**
+   * The checks of a finished run could not run, or were cut off: its pass is made again after a wait,
+   * a few times per turn. False when a person has to look now. The mark stays meanwhile, so a restart
+   * makes the pass at once.
+   */
+  private tryChecksAgain(run: Run, opts: PipelineOptions, message: string): boolean {
+    if (run.worktreePath && !existsSync(run.worktreePath)) return false;
+    const before = this.eventsOfThisTurn(run.id, [CHECKS_RETRY_EVENT]).filter(
+      (e) => e.type === CHECKS_RETRY_EVENT,
+    ).length;
+    const delay = this.checkRetryDelaysMs[before];
+    if (delay === undefined) return false;
+    const retryAt = new Date(Date.now() + delay).toISOString();
+    this.dropCheckRetry(run.id);
+    this.armCheckRetry(run.id, this.turnOf(run.id), opts, delay);
+    this.savePendingPipelines(
+      this.pendingPipelineRuns().set(run.id, { finalizing: opts.finalizing === true, retryAt }),
+    );
+    this.runs.note(run.id, CHECKS_RETRY_EVENT, {
+      attempt: before + 1,
+      max: this.checkRetryDelaysMs.length,
+      retryAt,
+      message: `The checks could not run and are tried again by themselves: ${message}`.slice(0, 500),
+    });
+    return true;
+  }
+
+  private armCheckRetry(runId: string, turn: number | undefined, opts: PipelineOptions, delay: number): void {
+    const timer = setTimeout(() => {
+      if (this.checkRetries.get(runId) !== timer) return;
+      const run = this.checkRetryStands(runId, turn);
+      if (run && !this.runs.runnerReady()) return this.armCheckRetry(runId, turn, opts, RUNNER_AWAY_MS);
+      this.checkRetries.delete(runId);
+      if (run) this.completeRun(run, { ...opts, resumed: true });
+      else this.releasePipelinePending(runId);
+    }, delay);
+    timer.unref();
+    this.checkRetries.set(runId, timer);
+  }
+
+  /** The run whose checks are still to be tried again; undefined once a person or the agent went on with it. */
+  private checkRetryStands(runId: string, turn: number | undefined): Run | undefined {
+    let run: Run;
+    try {
+      run = this.runs.getRun(runId);
+    } catch {
+      return undefined; // removed meanwhile
+    }
+    if (run.state !== 'done' || run.cancelled || run.handedOffTo) return undefined;
+    if (!this.turnIsCurrent(runId, turn) || this.pipelineOutcome(runId) !== null) return undefined;
+    if (this.eventsOfThisTurn(runId, ['merged_by_person']).some((e) => e.type === 'merged_by_person'))
+      return undefined;
+    if (!run.ticketId) return run;
+    const ticket = this.db
+      .select({ status: tickets.status })
+      .from(tickets)
+      .where(eq(tickets.id, run.ticketId))
+      .get();
+    return ticket?.status === 'review' ? run : undefined;
+  }
+
+  private dropCheckRetry(runId: string): void {
+    clearTimeout(this.checkRetries.get(runId));
+    this.checkRetries.delete(runId);
   }
 
   /**
@@ -641,7 +757,16 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const neverWorked = !this.reachedWork(run.id);
     if (inARow >= 2 || neverWorked) {
       this.failedInARow.delete(projectId);
+      const switchedOn = this.switchedOn(projectId);
       this.chainOff(projectId);
+      const row = this.db.select().from(runs).where(eq(runs.id, run.id)).get();
+      if (row && stoppedWithoutSignIn(this.db, row))
+        this.saveSignInPause(projectId, {
+          signIn: signInOf(row.agent, currentRoute(row).credential),
+          at: Date.now(),
+          runId: run.id,
+          switchedOn,
+        });
       this.runs.note(run.id, 'factory_chain_paused', {
         reason: neverWorked ? 'failed_before_working' : 'failed_in_a_row',
         message: neverWorked
@@ -655,14 +780,14 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
 
   /** Whether the run ended because its session was gone (a ptyd or core restart), not because it crashed. */
   private sessionLost(runId: string): boolean {
-    return Boolean(
-      this.db
-        .select({ id: runEvents.id })
-        .from(runEvents)
-        .where(and(eq(runEvents.runId, runId), eq(runEvents.type, 'session_lost')))
-        .limit(1)
-        .get(),
-    );
+    const end = this.db
+      .select({ type: runEvents.type })
+      .from(runEvents)
+      .where(and(eq(runEvents.runId, runId), eq(runEvents.state, 'failed')))
+      .orderBy(desc(runEvents.id))
+      .limit(1)
+      .get();
+    return end?.type === 'session_lost';
   }
 
   /** Whether the run ever got to work (or further) before it ended. */
@@ -722,7 +847,33 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     return factory !== undefined && factory.status !== 'done';
   }
 
+  private signInPauses(): Record<string, SignInPause> {
+    return getSetting<Record<string, SignInPause>>(this.db, SIGN_IN_PAUSES_KEY) ?? {};
+  }
+
+  private saveSignInPause(projectId: string, pause: SignInPause | null): void {
+    const { [projectId]: known, ...others } = this.signInPauses();
+    if (!pause && !known) return;
+    setSetting(this.db, SIGN_IN_PAUSES_KEY, pause ? { ...others, [projectId]: pause } : others);
+  }
+
+  /** An agent is signed in again: the chains that paused for want of it go on. */
+  private chainsSignedIn(since: ReadonlyMap<string, number>): void {
+    for (const [projectId, pause] of Object.entries(this.signInPauses())) {
+      if ((since.get(pause.signIn) ?? 0) < pause.at) continue;
+      this.saveSignInPause(projectId, null);
+      if (!effectiveFactorySettings(this.db, projectId).autoPickupReady) continue;
+      this.chainOn(projectId);
+      if (pause.switchedOn) this.setSwitchedOn(projectId, true);
+      this.runs.note(pause.runId, 'factory_chain_resumed', {
+        message: 'The agent is signed in again, so the factory goes on by itself.',
+      });
+      void this.dispatchNextReadyTicket(projectId).catch(() => undefined);
+    }
+  }
+
   private chainOn(projectId: string): void {
+    this.saveSignInPause(projectId, null);
     if (this.autoChainProjects.has(projectId)) return;
     this.autoChainProjects.add(projectId);
     this.saveActiveChains();
@@ -730,6 +881,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
 
   /** Ends the chain, and with it the person's switch: what the board shows is what happens. */
   private chainOff(projectId: string): void {
+    this.saveSignInPause(projectId, null);
     this.setSwitchedOn(projectId, false);
     if (!this.autoChainProjects.delete(projectId)) return;
     this.saveActiveChains();
@@ -887,7 +1039,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
         ? this.db.select().from(tickets).where(eq(tickets.id, run.ticketId)).get()
         : undefined;
       if (ticket?.status !== 'review' || this.runs.latestRunForTicket(ticket.id)?.id !== run.id) continue;
-      if (this.pipelineRuns.has(run.id) || this.settlingRuns.has(run.id) || marked.has(run.id)) continue;
+      if (this.passGoingOn(run.id) || marked.has(run.id)) continue;
       if (!this.mayBeCutOff(run)) continue;
       this.runs.note(run.id, 'pipeline_interrupted', {});
     }
@@ -910,8 +1062,8 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
         run.ticketId ||
         run.state !== 'done' ||
         run.handedOffTo ||
-        this.pipelineRuns.has(run.id) ||
-        this.settlingRuns.has(run.id) ||
+        run.cancelled ||
+        this.passGoingOn(run.id) ||
         this.resumedPipelines.has(run.id)
       )
         continue;
@@ -955,8 +1107,9 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
         !(wasCutOff || (liftedHolds && reviewHoldLiftedIsCurrent(this.db, latestRun.id))) ||
         latestRun.state !== 'done' ||
         latestRun.handedOffTo ||
-        this.pipelineRuns.has(latestRun.id) ||
-        this.settlingRuns.has(latestRun.id)
+        // A person stopped it after it finished: a restart does not go on with it.
+        (wasCutOff && latestRun.cancelled) ||
+        this.passGoingOn(latestRun.id)
       ) {
         continue;
       }
@@ -1377,10 +1530,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   private planState(ticketId: string): { runId: string | null; status: 'saved' | 'planning' | 'stopped' } {
     const run = this.runs.latestRunForTicket(ticketId);
     if (!run) return { runId: null, status: this.startingTickets.has(ticketId) ? 'planning' : 'saved' };
-    const working =
-      !['done', 'failed'].includes(run.state) ||
-      this.pipelineRuns.has(run.id) ||
-      this.settlingRuns.has(run.id);
+    const working = !['done', 'failed'].includes(run.state) || this.passGoingOn(run.id);
     return { runId: run.id, status: working ? 'planning' : 'stopped' };
   }
 
@@ -2234,6 +2384,8 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       closeAndGoOn: () => this.closeAndGoOn(run),
       completionReminder: (separator) => this.completionReminder(run, separator),
       dockerEnv: () => this.runs.dockerEnvFor(run),
+      // A factory step stays one, also when the queue ends meanwhile.
+      tryAgainLater: (message) => this.tryChecksAgain(run, { finalizing: true }, message),
       recheck: this.recheckAsked(run.id),
     };
     const blockedBy = new Set<'secret_guard' | 'review' | 'unchecked'>();
@@ -2373,6 +2525,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       closeAndGoOn: () => this.closeAndGoOn(run),
       completionReminder: (separator) => this.completionReminder(run, separator),
       dockerEnv: () => this.runs.dockerEnvFor(run),
+      tryAgainLater: (message) => this.tryChecksAgain(run, {}, message),
       recheck,
     });
     // Ends the hold of an earlier build that failed; no merge does it here.
@@ -2656,7 +2809,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
    */
   private busyForOverlap(run: Pick<Run, 'id' | 'ticketId' | 'handedOffTo' | 'state'>): boolean {
     if (!run.ticketId || run.handedOffTo) return false;
-    return occupiesTicketSlot(run.state) || this.settlingRuns.has(run.id) || this.pipelineRuns.has(run.id);
+    return occupiesTicketSlot(run.state) || this.passGoingOn(run.id);
   }
 
   /**
@@ -2665,7 +2818,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
    * attention, which a full run list loads for every run of every project).
    */
   private overlapBusyRuns(projectId: string): OverlapRun[] {
-    const pending = [...this.settlingRuns.keys(), ...this.pipelineRuns.keys()];
+    const pending = [...this.settlingRuns.keys(), ...this.pipelineRuns.keys(), ...this.checkRetries.keys()];
     const busyState = inArray(runs.state, [...ACTIVE_RUN_STATES]);
     return this.db
       .select({

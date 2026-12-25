@@ -23,7 +23,7 @@ import {
   type UpdateSchedulerBody,
   UpdateSchedulerBody as UpdateSchedulerBodySchema,
 } from '@emberline/protocol';
-import { and, asc, desc, eq, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import type { CoreConfig } from '../config.js';
 import { type Db, setSetting } from '../db/index.js';
 import { quotaWindows, runs, settings, tickets } from '../db/schema.js';
@@ -32,9 +32,11 @@ import { withLocalModel } from '../endpoints/local-only.js';
 import { probeEndpoint, unreachableReason } from '../endpoints/probe.js';
 import { endpointBusy, endpointRow, HOLDS_A_SLOT } from '../endpoints/store.js';
 import { getFactorySettings, getQuotaPolicy, routeUsable } from '../factory/settings.js';
+import { signInOf, watchSignIns } from '../factory/sign-in-watch.js';
 import type { PtydBridge } from '../ptyd-bridge.js';
 import { runAdapter } from '../runs/providers.js';
 import { providerListRead } from '../models/catalog.js';
+import { stoppedWithoutSignIn } from '../runs/cut-off.js';
 import { cliModelOf, currentRoute, routeName, runRoutes } from '../runs/route.js';
 import type { RunOrigin, RunService } from '../runs/service.js';
 import { onKnownAgent } from '../tickets/columns.js';
@@ -80,6 +82,9 @@ const SERVER_ANSWERED_MS = 60_000;
 const SERVER_RETRY_MIN_MS = 30_000;
 const SERVER_RETRY_MAX_MS = 15 * 60_000;
 
+/** A run that stopped without a sign-in longer ago is not started again by itself. */
+const SIGN_IN_WAIT_MS = 7 * 24 * 60 * 60_000;
+
 const MAX_CONCURRENCY_KEY = 'scheduler.maxConcurrentRuns';
 
 /** Runs a person may hand to another route: stuck on a limit, failed, or waiting for an answer. */
@@ -108,6 +113,8 @@ const toWindow = (row: WindowRow): QuotaWindow => ({
 
 interface SchedulerEvents {
   state: [state: SchedulerState];
+  /** These sign-ins ({@link signInOf}) are new or work again since the given times (ms). */
+  signedIn: [since: ReadonlyMap<string, number>];
   /** The last agent is done, while nothing new starts. */
   quiet: [finishing: NonNullable<SchedulerState['finishing']>];
 }
@@ -157,6 +164,9 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
   private readonly options: SchedulerOptions;
   /** When each model server last answered, or since when it does not. */
   private readonly servers = new Map<string, { answeredAt: number } | { awaySince: number }>();
+
+  /** When each sign-in last changed, of those already acted on. */
+  private readonly signInsSeen = new Map<string, number>();
 
   constructor(
     private readonly db: Db,
@@ -385,6 +395,7 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
       try {
         do {
           this.tickAgain = false;
+          await this.goOnSignedIn().catch(() => undefined);
           await this.dispatch();
         } while (this.tickAgain);
         this.watchQuiet();
@@ -719,6 +730,54 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
     if (!isKnownAgent(route.agent) || !this.options.installed(route.agent)) return false;
     if (isLocalModel(route.model)) return true;
     return getFactorySettings(this.db).providerAuth?.[route.agent].authenticated ?? true;
+  }
+
+  /**
+   * After a person signed an agent in again: the runs that stopped for want of it go on, each on the
+   * same agent and the same way to pay. A sign-in is looked at once, so a run it did not help waits
+   * for the next one or for its person.
+   */
+  private async goOnSignedIn(): Promise<void> {
+    const changed = new Map(
+      [...watchSignIns(this.db)].filter(([key, at]) => at > (this.signInsSeen.get(key) ?? 0)),
+    );
+    if (changed.size === 0) return;
+    for (const [key, at] of changed) this.signInsSeen.set(key, at);
+    const stopped = this.db
+      .select()
+      .from(runs)
+      .where(
+        and(
+          inArray(runs.state, ['failed', 'waiting_input']),
+          isNull(runs.cancelledAt),
+          isNull(runs.handedOffTo),
+          lte(runs.stateChangedAt, new Date(Math.max(...changed.values()))),
+          gte(runs.stateChangedAt, new Date(Date.now() - SIGN_IN_WAIT_MS)),
+        ),
+      )
+      .orderBy(asc(runs.stateChangedAt))
+      .all();
+    for (const row of stopped) {
+      const signedInAt = changed.get(signInOf(row.agent, currentRoute(row).credential));
+      if (signedInAt === undefined || signedInAt < row.stateChangedAt.getTime()) continue;
+      // Closed by a person, or its ticket went on without it.
+      if (row.resolvedAt && row.resolvedAt >= row.stateChangedAt) continue;
+      if (!this.stillWorksOnTicket(row) || this.handingOff.has(row.id)) continue;
+      if (!stoppedWithoutSignIn(this.db, row)) continue;
+      await this.runs.goOnSignedIn(row.id).catch(() => null);
+    }
+    this.emit('signedIn', changed);
+  }
+
+  private stillWorksOnTicket(row: typeof runs.$inferSelect): boolean {
+    if (!row.ticketId) return true;
+    const ticket = this.db
+      .select({ status: tickets.status })
+      .from(tickets)
+      .where(eq(tickets.id, row.ticketId))
+      .get();
+    if (ticket?.status !== 'in_progress') return false;
+    return Boolean(row.contender) || this.runs.latestRunForTicket(row.ticketId)?.id === row.id;
   }
 
   /** Whether another agent is taking over from this failed run right now, so nobody needs to hear of it. */

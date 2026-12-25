@@ -69,7 +69,9 @@ export function nextStateFromHookWith(
       else next = payload.error === 'cli_exit' ? undefined : 'waiting_input';
       break;
     case 'SessionEnd':
-      next = current === 'rate_limited' ? undefined : 'done';
+      // `other` is also what a CLI says when it is killed, as in a runner restart: how its process ended
+      // decides whether the turn did.
+      next = current === 'rate_limited' || payload.reason === 'other' ? undefined : 'done';
       break;
     default:
       next = undefined;

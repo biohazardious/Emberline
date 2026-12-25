@@ -140,6 +140,23 @@ import { composeEngineOffMessage, composePreviewLabel, MainPreviews } from './ma
 import { previewUrl } from './preview-url.js';
 import { type AttentionFacts, attachAttention, loadAttentionFacts } from './attention.js';
 import { BRANCH_NOTE } from './branching.js';
+import {
+  CUT_OFF_DELAYS_MS,
+  CUT_OFF_EVENTS,
+  CUT_OFF_PROMPT,
+  endedOnError,
+  goesOnPayload,
+  goOnAs,
+  SIGNED_IN_EVENT,
+  SIGN_IN_TRIES,
+  startedOnRequest,
+  TERMINAL_CLOSED_EVENT,
+  terminalClosed,
+  timesGoneOn,
+  unreadRequest,
+  waitsAfterCutOff,
+  type CutOffEvent,
+} from './cut-off.js';
 import { refuseContender } from './contender.js';
 import { type RunPoint, RunPoints } from './points.js';
 import { copySession } from './session-copy.js';
@@ -250,13 +267,13 @@ import {
   summarizeRecentTools,
 } from './handoff.js';
 import { latestDoneEventId, STARTED_BY_HAND_EVENT } from './hold-outcome.js';
-import { CHECKS_RERUN_EVENT, HOLD_ENDING_EVENTS, HOLD_EVENTS } from './hold-events.js';
+import { CHECKS_RERUN_EVENT, CHECKS_RETRY_EVENT, HOLD_ENDING_EVENTS, HOLD_EVENTS } from './hold-events.js';
 import { providerAdapter, runAdapter } from './providers.js';
 import { routeName } from './route.js';
 import { adapterEndpoint, localOnlyRoutes, projectIsLocalOnly } from '../endpoints/local-only.js';
 import { localRoute } from '../endpoints/store.js';
 import { detectPreviewCommand } from './preview-command.js';
-import { cancelCommand } from '../command-exec.js';
+import { cancelCommand, isRunnerGone } from '../command-exec.js';
 import {
   type CopyOutcome,
   runWorktreeCommand,
@@ -410,7 +427,8 @@ export const PRUNE_PROTECTED_EVENT_TYPES = [
   // The turn boundary latestCompletion compares the signal with.
   'UserPromptSubmit',
   'auto_nudged',
-  'session_lost',
+  ...CUT_OFF_EVENTS,
+  SIGNED_IN_EVENT,
   // Tickets the run's tickets file created: a later pass of a run without changes is not empty.
   'tickets_imported',
   // Its checks do not merge it, also after a hold (tickets/service.ts).
@@ -418,6 +436,7 @@ export const PRUNE_PROTECTED_EVENT_TYPES = [
   ...HOLD_EVENTS,
   ...HOLD_ENDING_EVENTS,
   CHECKS_RERUN_EVENT,
+  CHECKS_RETRY_EVENT,
   // What is left of the run's merges in main is told from these (git-page/merge-line.ts).
   'merge_undone',
   'merge_restored',
@@ -976,16 +995,110 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       .where(and(eq(runs.state, 'starting'), isNull(runs.ptydSessionId), isNull(runs.endedAt)))
       .all()
       .filter((row) => row.stateChangedAt.getTime() <= cutoff && !this.settingUp.has(row.id));
-    for (const row of stuck) {
-      this.record(row.id, {
-        source: 'system',
-        type: 'spawn_lost',
-        state: 'failed',
-        payload: { reason: 'the agent never got a terminal' },
-        patch: { endedAt: new Date() },
-      });
-    }
+    for (const row of stuck)
+      this.recordCutOff(row, 'spawn_lost', { reason: 'the agent never got a terminal' });
     return stuck;
+  }
+
+  /**
+   * Records that a restart took the run's agent away. The run waits and goes on by itself, unless a
+   * person ended it, it waited for nothing the agent can go on with, or it was cut off too often.
+   */
+  private recordCutOff(row: RunRow, type: CutOffEvent, payload: Record<string, unknown>): Run {
+    const open =
+      row.state === 'starting' ||
+      row.state === 'working' ||
+      (row.state === 'waiting_input' &&
+        !endedOnError(this.db, row.id) &&
+        (Boolean(this.waitingReason(row.id)) || !startedOnRequest(this.db, row.id)));
+    const before = timesGoneOn(this.db, row.id, CUT_OFF_EVENTS);
+    const delay = CUT_OFF_DELAYS_MS[before];
+    const closed = terminalClosed(this.db, row.id);
+    const next =
+      open && delay !== undefined && !closed ? goOnAs(this.db, row, new Date(Date.now() + delay)) : null;
+    if (next)
+      return this.record(row.id, {
+        source: 'system',
+        type,
+        state: next.state,
+        payload: {
+          ...payload,
+          ...goesOnPayload(
+            before + 1,
+            CUT_OFF_DELAYS_MS.length,
+            'A restart cut this task off. It goes on by itself.',
+          ),
+        },
+        patch: next.patch,
+      });
+    return this.record(row.id, {
+      source: 'system',
+      type,
+      state: 'failed',
+      payload: closed
+        ? { ...payload, message: 'You closed its terminal, so the agent stopped.' }
+        : open && delay === undefined
+          ? {
+              ...payload,
+              message:
+                'Restarts cut this task off several times in a row, so it no longer goes on by itself.',
+            }
+          : payload,
+      patch: { endedAt: new Date(), ptydSessionId: null },
+    });
+  }
+
+  /**
+   * The agent's sign-in works again: a run that stopped without one goes on by itself. Its open
+   * session, if any, still has the old sign-in, so it is closed first. Null when the run cannot go on.
+   */
+  async goOnSignedIn(id: string): Promise<Run | null> {
+    return this.sessionLock.run(id, async () => {
+      const row = this.row(id);
+      const before = timesGoneOn(this.db, id, [SIGNED_IN_EVENT]);
+      if (before >= SIGN_IN_TRIES || (row.state !== 'failed' && row.state !== 'waiting_input')) return null;
+      const next = goOnAs(this.db, row, new Date());
+      if (!next) return null;
+      const sessionId = row.ptydSessionId;
+      const run = this.record(id, {
+        source: 'system',
+        type: SIGNED_IN_EVENT,
+        state: next.state,
+        payload: goesOnPayload(
+          before + 1,
+          SIGN_IN_TRIES,
+          'The agent is signed in again. This task goes on by itself.',
+        ),
+        // The closing agent's last hooks no longer get in.
+        patch: { ...next.patch, hookTokenHash: sha256(randomBytes(32).toString('base64url')) },
+      });
+      if (sessionId)
+        await this.ptyd
+          .get()
+          .remove(sessionId)
+          .catch(() => undefined);
+      return run;
+    });
+  }
+
+  /** A person closed the terminal `sessionId`: a run at work in it does not go on by itself. */
+  terminalClosing(sessionId: string): void {
+    const row = this.db
+      .select({ id: runs.id })
+      .from(runs)
+      .where(and(eq(runs.ptydSessionId, sessionId), isNull(runs.endedAt)))
+      .get();
+    if (row) this.note(row.id, TERMINAL_CLOSED_EVENT, {});
+  }
+
+  /** Ends terminals of the run that core lost track of, so two agents never share its worktree. */
+  private async endStraySessions(id: string): Promise<void> {
+    if (this.ptyd.status !== 'connected') return;
+    const { sessions } = await this.ptyd.get().list();
+    const current = this.row(id).ptydSessionId;
+    for (const session of sessions)
+      if (session.meta.runId === id && session.meta.kind === 'agent' && session.id !== current)
+        await this.ptyd.get().remove(session.id);
   }
 
   /**
@@ -1746,6 +1859,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const row = this.row(id);
     if (row.state !== 'queued') throw conflict(`run is ${row.state}, not queued`);
     refuseRemovedAgent(row);
+    if (waitsAfterCutOff(this.db, id)) await this.endStraySessions(id);
     // A branch opens its copy of the conversation (see enqueue); any other run has none before its start.
     const branched = row.agentSessionId !== null;
     return this.spawnAgent(row, {
@@ -1763,6 +1877,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
   async resume(id: string, text: string = CONTINUE_PROMPT): Promise<Run> {
     let row = this.row(id);
     if (row.cancelledAt) throw conflict('this run was stopped; start a new run');
+    const cutOff = !row.ptydSessionId && waitsAfterCutOff(this.db, id);
     if (row.handedOffTo)
       throw conflict(`this run was handed off to run ${row.handedOffTo.slice(0, 8)}; continue that one`);
     // After those two: a stopped or handed-off run cannot be handed off, so it is not told to.
@@ -1796,8 +1911,13 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const paused = isPaused(row);
     let mode = PROVIDER_RUNTIME[row.agent as AgentId]?.resumeMode ?? 'session';
     // agy notes a conversation as the folder's latest only when it ends, and a pause cut it off.
-    if (paused && mode === 'continue_latest') mode = 'fresh';
+    if ((paused || cutOff) && mode === 'continue_latest') mode = 'fresh';
     let instruction = text === CONTINUE_PROMPT ? undefined : text;
+    if (cutOff) {
+      await this.endStraySessions(id);
+      instruction ??= unreadRequest(this.db, id);
+      if (mode === 'session') text = [CUT_OFF_PROMPT, instruction].filter(Boolean).join('\n\n');
+    }
     if (!row.agentSessionId && mode === 'session') {
       if (row.state === 'done') {
         // B19: a finished run's result stands; only this follow-up is impossible.
@@ -1819,11 +1939,15 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     // then the text (a bare "continue" adds nothing to it).
     let respawnPrompt = text;
     if (mode === 'fresh') {
-      const reason = paused ? 'it was paused at its token limit' : 'the session ended';
+      const reason = paused
+        ? 'it was paused at its token limit'
+        : cutOff
+          ? 'it was cut off by a restart or an ended sign-in'
+          : 'the session ended';
       const context = buildHandoffPrompt(await this.handoffContext(row, reason, true));
       // The turn that was cut off may have been a follow-up, which the ticket does not tell.
-      if (paused) instruction ??= this.lastInstruction(id);
-      respawnPrompt = instruction ? `${context}\n\n${instruction}` : context;
+      if (paused || cutOff) instruction ??= this.lastInstruction(id);
+      respawnPrompt = [context, cutOff && CUT_OFF_PROMPT, instruction].filter(Boolean).join('\n\n');
     }
     const run = await this.spawnAgent(row, {
       prompt: respawnPrompt,
@@ -2126,7 +2250,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
             },
           }
         : {}),
-      patch: { hookTokenHash: sha256(hookToken), endedAt: null },
+      patch: { hookTokenHash: sha256(hookToken), endedAt: null, autoRetryAt: null },
     });
 
     // A fresh worktree's approved setup runs first, in the background: the caller (the scheduler's
@@ -2225,6 +2349,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         );
         // Stopped meanwhile (its command was killed): nothing failed, and no agent starts.
         if (outcome.cancelled || !this.setupGoesOn(row.id)) return;
+        // A restart took the runner away: the run goes on by itself, with its setup from the start.
+        if (outcome.unanswered) throw outcome.unanswered;
         if (!outcome.ok) {
           this.note(row.id, 'worktree_setup_failed', {
             command,
@@ -2247,15 +2373,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     } catch (error) {
       // spawnTerminal records its own spawn failures; anything else ends the run here, not in 3 min.
       const current = this.db.select().from(runs).where(eq(runs.id, row.id)).get();
-      if (current && !current.endedAt && !current.ptydSessionId) {
-        this.record(row.id, {
-          source: 'system',
-          type: 'spawn_failed',
-          state: 'failed',
-          payload: { message: (error as Error).message },
-          patch: { endedAt: new Date() },
-        });
-      }
+      if (current && !current.endedAt && !current.ptydSessionId) this.recordSpawnFailure(current, error);
     } finally {
       this.settingUp.delete(row.id);
     }
@@ -2462,15 +2580,23 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       }
       return run;
     } catch (error) {
+      this.recordSpawnFailure(this.row(row.id), error);
+      throw error;
+    }
+  }
+
+  /** A start that failed because the runner went away meanwhile is a restart's doing, not the agent's. */
+  private recordSpawnFailure(row: RunRow, error: unknown): void {
+    const payload = { message: (error as Error).message };
+    if (isRunnerGone(error)) this.recordCutOff(row, 'spawn_failed', payload);
+    else
       this.record(row.id, {
         source: 'system',
         type: 'spawn_failed',
         state: 'failed',
-        payload: { message: (error as Error).message },
+        payload,
         patch: { endedAt: new Date() },
       });
-      throw error;
-    }
   }
 
   /** What the project's group gives every agent, with its skills put into the worktree. */
@@ -3140,6 +3266,11 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const session = sessions.find((s) => s.id === sessionId);
     if (session?.status !== 'running') await this.recordSessionEnd(row.id, sessionId, session);
     return this.row(row.id);
+  }
+
+  /** Whether the runner takes commands now. */
+  runnerReady(): boolean {
+    return this.ptyd.status === 'connected' && !this.ptyd.startRefusal();
   }
 
   /** Whether the run's completion pipeline (settle wait, checks, merge) is going. */
@@ -5518,6 +5649,10 @@ export class RunService extends EventEmitter<RunServiceEvents> {
           .get()
           .remove(sessionId)
           .catch(() => undefined);
+      }
+      if (exit.event === 'session_lost' && exit.state === 'failed') {
+        this.recordCutOff(row, 'session_lost', {});
+        return;
       }
       this.record(runId, {
         source: 'system',

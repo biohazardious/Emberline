@@ -82,7 +82,10 @@ export async function terminalBridge(id: string, runner: PtydBridge, ops: PtydBr
   return (await cloneSessions(ops)).some((s) => s.id === id) ? ops : runner;
 }
 
-export function registerTerminalRoutes(app: FastifyInstance, { db, config, ptyd, opsPtyd }: CoreDeps): void {
+export function registerTerminalRoutes(
+  app: FastifyInstance,
+  { db, config, ptyd, opsPtyd, runs }: CoreDeps,
+): void {
   const ops = opsBridgeOf({ ptyd, opsPtyd });
   app.get('/api/terminals', async (): Promise<TerminalInfo[]> => {
     const { sessions } = await ptyd.get().list();
@@ -121,7 +124,9 @@ export function registerTerminalRoutes(app: FastifyInstance, { db, config, ptyd,
   });
 
   app.delete<{ Params: { id: string } }>('/api/terminals/:id', async (request) => {
-    await (await terminalBridge(request.params.id, ptyd, ops)).get().remove(request.params.id);
+    const bridge = await terminalBridge(request.params.id, ptyd, ops);
+    runs.terminalClosing(request.params.id);
+    await bridge.get().remove(request.params.id);
     return { ok: true };
   });
 
