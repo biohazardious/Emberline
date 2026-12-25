@@ -29,9 +29,14 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **Remind me later.** An agent's question can rest for 15 minutes, for an hour or until tomorrow at 9:00. It leaves what needs you, then comes back with a new notification. You can answer it before that, and an unattended agent is not stopped while its question rests.
 - **Pictures before and after.** A changed picture stands in a task's changes and on the Git page as it was and as it is, with its size. A changed drawing (`.svg`) does too, and its lines are one click away.
 - **Finish this, then stop.** On **Running**, or from the search: agents finish what they do and nothing new starts, so you can update or restart the server. You get a notification when the last one is done, a line on every page says that new tasks wait, and after the restart tasks start again by themselves.
+- **What failed, in one tap.** Activity has a button that lists only a run's failed steps, each with its output and the message it belongs to.
 
 ### Changed
 
+- **Home starts with what holds up the most.** The question or review that most tasks wait for stands first, and says how many wait for it.
+- **On a phone, a task's changes are one list to scroll**: every file under the other with its changed lines, and no editor to load. Tap a line to comment on it.
+- Settings say in one line what happens when an agent reaches its limit or fails, and who answers when the assistant's model fails. The choices open with **Change**. A persona shows its agent and how many fallbacks it has.
+- The assistant's card for a deploy shows the command that runs on the server, and deploys only with the command you saw.
 - **Tasks you start by hand are built and tested too**, when the project's settings ask for it, and a failure goes back to the agent. Merging them stays with you. Before, they came to Review unchecked when no other task was Ready.
 - An import recognises .NET and Java projects, projects made of several packages, and more databases and test tools. Its summary names all it found, not only how the project is deployed.
 - **Settings → Docker** says when the Docker engine does not enforce the memory and CPU limits of previews, as the bundled one does not.
@@ -46,6 +51,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - The check of a Go project no longer leaves the program it built in the project's folder, where a commit could pick it up.
 - Right after an import, a project no longer says that its `worktree.yml` changed: it says that the file is not approved yet.
 - With many projects in the sidebar, the page no longer scrolls as a whole and moves its header out of view.
+- A link to one file of a task's changes opens that file. Before, it opened the first one.
+- CMake's own test programs are no longer listed among what a task built.
 - What Codex answers is shown under **Activity**, and the search finds it. Before, it was only on its last screen.
 - The models of your own server no longer say they were first seen decades ago under **Settings → Agents**.
 - Gradle builds of two projects no longer get in each other's way. Gradle keeps a build server running that the next build uses, and since 0.17.0 that server can only read the project it was started in, so the build of a second project failed. Every build now has its own, .NET's too.

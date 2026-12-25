@@ -1,4 +1,6 @@
 import { type ReactNode, useEffect, useId, useState } from 'react';
+import { t } from '../../i18n';
+import { Disclosure } from '../ui/Disclosure';
 import { SettingRow } from '../ui/SettingRow';
 import { Switch } from '../ui/Switch';
 
@@ -6,18 +8,33 @@ import { Switch } from '../ui/Switch';
 export function SettingsGroup({
   title,
   help,
+  now,
   children,
 }: {
   title: string;
   help?: string;
+  /** What is chosen, said in one line: the rows stay closed until they are asked for. */
+  now?: string;
   children: ReactNode;
 }) {
   const id = useId();
   return (
     <section className="settings-group" aria-labelledby={id}>
       <h2 id={id}>{title}</h2>
-      {help && <p className="settings-group-help muted">{help}</p>}
-      <div className="settings-group-rows">{children}</div>
+      {now === undefined ? (
+        <>
+          {help && <p className="settings-group-help muted">{help}</p>}
+          <div className="settings-group-rows">{children}</div>
+        </>
+      ) : (
+        <>
+          <p className="settings-group-help muted">{now}</p>
+          <Disclosure label={t('Change')}>
+            {help && <p className="settings-group-help muted">{help}</p>}
+            <div className="settings-group-rows">{children}</div>
+          </Disclosure>
+        </>
+      )}
     </section>
   );
 }

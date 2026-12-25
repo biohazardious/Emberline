@@ -3594,8 +3594,8 @@ const tr: Catalog = {
   'routing model fallback chain preset AI suggest strength':
     'yönlendirme model yedek zincir hazır ayar yapay zekâ öneri güç',
   'role custom instructions edit delete': 'persona özel talimat düzenle sil',
-  'fallback agent takes over usage limit not signed in':
-    'yedek ajan devralır kullanım limiti oturum açık değil',
+  'when it fails fallback agent takes over usage limit not signed in':
+    'başarısız olursa yedek ajan devralır kullanım limiti oturum açık değil',
   // Project settings: the project summary
   'Project summary': 'Proje özeti',
   'Give it to tasks': 'Görevlere ver',
@@ -4110,6 +4110,40 @@ const tr: Catalog = {
   'Choose a file…': 'Dosya seçin…',
   'ca tls ssl https root authority self signed trust company':
     'ca tls ssl https kök kurum yetkili kendinden imzalı güven şirket',
+  'Then this runs in that folder:': 'Ardından o klasörde bu çalışır:',
+  'No command runs there afterwards.': 'Ardından orada komut çalışmaz.',
+  '1 task waits for it': '1 görev bunu bekliyor',
+  '{count} tasks wait for it': '{count} görev bunu bekliyor',
+  'Go to a file': 'Bir dosyaya git',
+  'Comment on line {line} of the old version': 'Eski sürümün {line}. satırına yorum yap',
+  'Comment on line {line}': '{line}. satıra yorum yap',
+  'Added:': 'Eklendi:',
+  'Deleted:': 'Silindi:',
+  'Comment on {path}': '{path} dosyasına yorum yap',
+  'No line changed.': 'Hiçbir satır değişmedi.',
+  'Line {line}': '{line}. satır',
+  'Show all {count} lines': '{count} satırın tümünü göster',
+  'Tap a line to comment on it.': 'Yorum yapmak için bir satıra dokunun.',
+  'Show everything': 'Hepsini göster',
+  'Show the failed step': 'Başarısız adımı göster',
+  'Show the {count} failed steps': '{count} başarısız adımı göster',
+  'Failed steps': 'Başarısız adımlar',
+  'It left no output.': 'Çıktı bırakmadı.',
+  'Nobody answers instead.': 'Yerine kimse yanıt vermez.',
+  '1 other is asked.': '1 başkasına sorulur.',
+  '{count} others are asked, in this order.': 'Sırayla {count} başkasına sorulur.',
+  'Its tasks continue on another agent.': 'Görevleri başka bir ajanda devam eder.',
+  'Its tasks wait until it resets.': 'Görevleri limit sıfırlanana kadar bekler.',
+  'The next agent goes on at a usage limit and after a failure.':
+    'Kullanım limitinde ve bir hatadan sonra sıradaki ajan devam eder.',
+  'The next agent goes on at a usage limit. After a failure, the task waits for you.':
+    'Kullanım limitinde sıradaki ajan devam eder. Bir hatadan sonra görev sizi bekler.',
+  'The next agent goes on after a failure. At a usage limit, the task waits.':
+    'Bir hatadan sonra sıradaki ajan devam eder. Kullanım limitinde görev bekler.',
+  'The task waits, at a usage limit and after a failure.':
+    'Kullanım limitinde de hatadan sonra da görev bekler.',
+  'and 1 fallback': 've 1 yedek',
+  'and {count} fallbacks': 've {count} yedek',
 };
 
 export default tr;

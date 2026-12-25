@@ -84,7 +84,7 @@ export function PersonaRow({
             {persona.edited && <span className="badge">{t('Edited')}</span>}
           </div>
           {hint && <p className="persona-row-hint muted">{hint}</p>}
-          <ChainSummary chain={chain} ready={ready} />
+          <ChainSummary chain={chain} ready={ready} brief />
         </div>
         <div className="persona-row-controls">
           <StrengthBars strength={model?.rank ?? personaStrength(persona.id)} />

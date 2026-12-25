@@ -304,6 +304,9 @@ describe('the settings page', () => {
   it('asks one question about limits for new and running tasks', async () => {
     vi.mocked(api).mockImplementation(defaultRoutes());
     const { container, patches } = await editing('quota');
+    expect(container.textContent).toContain('Its tasks wait until it resets.');
+    expect(container.querySelector('#setting-limit-policy')).toBeNull();
+    await click(getButton('Change', container));
     const choice = container.querySelector<HTMLButtonElement>('#setting-limit-policy')!;
     expect(choice.value).toBe('wait');
     await choose(choice, 'fallback');

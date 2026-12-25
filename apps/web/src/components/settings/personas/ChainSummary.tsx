@@ -21,8 +21,23 @@ export const unlistedModelText = (route: Route): string =>
     model: getModelInfoForProvider(route.agent, route.model)?.label ?? route.model,
   });
 
-/** The agents of a persona in the order they take over. One that can't start now, or not on its model, is marked. */
-export function ChainSummary({ chain, ready }: { chain: readonly Route[]; ready: readonly ReadyAgent[] }) {
+/**
+ * The agents of a persona in the order they take over. One that can't start now, or not on its model, is
+ * marked. `brief` names the first one, and of the others only how many there are and what is wrong.
+ */
+export function ChainSummary({
+  chain: all,
+  ready,
+  brief = false,
+}: {
+  chain: readonly Route[];
+  ready: readonly ReadyAgent[];
+  brief?: boolean;
+}) {
+  const fine = (route: Route) =>
+    ready.some((r) => r.agent === route.agent) && isModelOffered(route.agent, route.model);
+  const chain = brief ? all.filter((route, i) => i === 0 || !fine(route)) : all;
+  const unnamed = all.length - chain.length;
   return (
     <ol className="persona-chain">
       {chain.map((route, index) => {
@@ -54,6 +69,11 @@ export function ChainSummary({ chain, ready }: { chain: readonly Route[]; ready:
           </li>
         );
       })}
+      {unnamed > 0 && (
+        <li className="muted">
+          {unnamed === 1 ? t('and 1 fallback') : t('and {count} fallbacks', { count: unnamed })}
+        </li>
+      )}
     </ol>
   );
 }

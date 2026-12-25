@@ -17,7 +17,18 @@ function LimitPolicy({ form: { settings, save } }: { form: SettingsForm }) {
   const extra = useClaudeUsage(30_000).data?.extraUsage;
   const choice = choiceOf(settings.quotaPolicy);
   return (
-    <SettingsGroup title={t('When an agent reaches its limit')}>
+    <SettingsGroup
+      title={t('When an agent reaches its limit')}
+      now={
+        choice === 'fallback'
+          ? t('Its tasks continue on another agent.')
+          : choice === 'wait'
+            ? t('Its tasks wait until it resets.')
+            : settings.quotaPolicy.newRuns === 'fallback'
+              ? t('New tasks switch, running ones wait')
+              : t('New tasks wait, running ones switch')
+      }
+    >
       <SettingRow
         label={t('Its tasks')}
         htmlFor="setting-limit-policy"

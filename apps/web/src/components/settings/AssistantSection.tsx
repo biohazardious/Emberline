@@ -178,8 +178,15 @@ export function AssistantSection() {
             />
             <SettingRow
               label={t('If that fails')}
-              summary={t('Another model or another agent, asked in this order.')}
-              control={
+              summary={
+                view.fallbacks.length === 0
+                  ? t('Nobody answers instead.')
+                  : view.fallbacks.length === 1
+                    ? t('1 other is asked.')
+                    : t('{count} others are asked, in this order.', { count: view.fallbacks.length })
+              }
+              detailsLabel={t('Change')}
+              details={
                 <div className="settings-routes">
                   {[...view.fallbacks, ...(more ? [null] : [])]
                     .slice(0, ASSISTANT_FALLBACKS_MAX)

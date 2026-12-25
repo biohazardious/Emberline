@@ -51,6 +51,15 @@ function TakeOver({
   return (
     <SettingsGroup
       title={t("When an agent can't go on")}
+      now={
+        atLimit && onFailure
+          ? t('The next agent goes on at a usage limit and after a failure.')
+          : atLimit
+            ? t('The next agent goes on at a usage limit. After a failure, the task waits for you.')
+            : onFailure
+              ? t('The next agent goes on after a failure. At a usage limit, the task waits.')
+              : t('The task waits, at a usage limit and after a failure.')
+      }
       help={t('Which agent is next is the order in the list above.')}
     >
       <SwitchRow

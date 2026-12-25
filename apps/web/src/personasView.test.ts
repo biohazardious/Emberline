@@ -209,6 +209,8 @@ describe('Settings: agent per persona', () => {
         return makeSettings({ quotaPolicy: { failed: 'fallback' } });
       },
     });
+    expect(container.textContent).toContain('The task waits, at a usage limit and after a failure.');
+    await click(getButton('Change', container));
     await click(container.querySelector<HTMLElement>('[role="switch"][aria-label="When it fails"]')!);
     await waitFor(() => expect(patches).toEqual([{ quotaPolicy: { failed: 'fallback' } }]));
     // Nobody has a second agent yet, and there is one to add.

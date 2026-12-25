@@ -202,7 +202,10 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     settings: [
       { label: t('Agent per persona'), also: t('routing model fallback chain preset AI suggest strength') },
       { label: t('Add persona'), also: t('role custom instructions edit delete') },
-      { label: t('When it fails'), also: t('fallback agent takes over usage limit not signed in') },
+      {
+        label: t("When an agent can't go on"),
+        also: t('when it fails fallback agent takes over usage limit not signed in'),
+      },
     ],
   },
   {

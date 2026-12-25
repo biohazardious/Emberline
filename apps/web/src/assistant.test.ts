@@ -450,7 +450,8 @@ describe('the assistant', () => {
       createdAt: '2026-12-24T08:00:00.000Z',
       finishedAt: '2026-12-24T08:01:00.000Z',
     };
-    const target = { serverId: 's1', folder: '/srv/shop', command: '', checkUrl: null };
+    const command = 'docker compose up -d';
+    const target = { serverId: 's1', folder: '/srv/shop', command, checkUrl: null };
     answer({
       [CHAT]: [asked],
       'GET /api/projects/p1/deploy': {
@@ -468,10 +469,15 @@ describe('the assistant', () => {
     await open();
     await waitFor(() => expect(document.body.textContent).toContain('Goes to Home, into /srv/shop.'));
     expect(document.querySelector('.assistant-card')!.textContent).toContain('a1b2c3d4 Add a theme');
+    expect(document.querySelector('.assistant-card pre')!.textContent).toBe(command);
     expect(sent()).toEqual([]);
     await click(getButton('Deploy'));
     expect(sent()).toEqual([
-      ['/api/assistant/messages/2/start', 'POST', { seen: { commit, serverId: 's1', folder: '/srv/shop' } }],
+      [
+        '/api/assistant/messages/2/start',
+        'POST',
+        { seen: { commit, serverId: 's1', folder: '/srv/shop', command } },
+      ],
     ]);
     await waitFor(() =>
       expect(document.body.textContent).toContain('The version from before is back and runs.'),
@@ -655,6 +661,13 @@ describe('the assistant', () => {
 });
 
 describe('its settings', () => {
+  /** Who answers instead stays closed until it is asked for. */
+  const openFallbacks = async () => {
+    await waitFor(() => expect(queryButton('Change')).toBeTruthy());
+    expect(document.querySelector('.settings-routes')).toBeNull();
+    await click(getButton('Change'));
+  };
+
   it('offer only the agents that can answer, and save a change at once', async () => {
     answer({ 'PATCH /api/assistant': view({ startWithoutAsking: true }) });
     await renderDom(createElement(AssistantSection));
@@ -671,6 +684,7 @@ describe('its settings', () => {
       'PATCH /api/assistant': view(),
     });
     await renderDom(createElement(AssistantSection));
+    await openFallbacks();
     await waitFor(() => expect(document.querySelectorAll('.settings-routes .settings-pair')).toHaveLength(2));
     const add = document.querySelector<HTMLButtonElement>(
       '.settings-routes .settings-pair:last-child button',
@@ -693,6 +707,7 @@ describe('its settings', () => {
     const fallbacks = [{ agent: 'opencode' as const, model: id }];
     answer({ 'GET /api/assistant': view({ ready: ['claude', 'opencode'], localModels, fallbacks }) });
     await renderDom(createElement(AssistantSection));
+    await openFallbacks();
     await waitFor(() => expect(document.querySelectorAll('.settings-pair button')[3]).toBeTruthy());
     const [, cloud, , own] = document.querySelectorAll<HTMLButtonElement>('.settings-pair button');
     expect((await choices(cloud!)).map((x) => x.value)).not.toContain(id);
@@ -707,6 +722,7 @@ describe('its settings', () => {
     const auto = { agent: 'copilot' as const, model: 'auto' };
     answer({ 'GET /api/assistant': view({ ready: ['copilot'], route: auto }) });
     await renderDom(createElement(AssistantSection));
+    await openFallbacks();
     await waitFor(() => expect(document.querySelectorAll('.settings-routes .settings-pair')).toHaveLength(1));
     const add = document.querySelector<HTMLButtonElement>('.settings-routes .settings-pair button')!;
     expect((await choices(add)).map((x) => x.value)).toEqual(['']);
