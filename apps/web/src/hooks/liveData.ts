@@ -1,5 +1,12 @@
 import type { AwayState, Run, RunDetail, SchedulerState, Ticket } from '@emberline/protocol';
-import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type Query,
+  type QueryClient,
+  type QueryFilters,
+  queryOptions,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { api } from '../api';
 import { ticketEventRecomputesAttention } from '../attention';
@@ -19,6 +26,33 @@ export const liveKeys = {
 export const assistantChatUrl = (projectId: string | null): string =>
   `/api/assistant/messages${projectId === null ? '' : `?projectId=${encodeURIComponent(projectId)}`}`;
 
+/** Queries that are read once more when the read on its way is there. */
+const readingAgain = new WeakSet<Query>();
+
+/** Reads the matching queries that are being read once more afterwards: the answer may be from before now. */
+function readAfterwards(client: QueryClient, filters: QueryFilters): void {
+  for (const query of client.getQueryCache().findAll({ ...filters, fetchStatus: 'fetching' })) {
+    if (readingAgain.has(query)) continue;
+    readingAgain.add(query);
+    void Promise.resolve(query.promise)
+      .catch(() => undefined)
+      .then(() => {
+        readingAgain.delete(query);
+        return client.invalidateQueries({ queryKey: query.queryKey, exact: true });
+      });
+  }
+}
+
+/** Reads the matching queries again now. A first read on its way is not replaced by that: TanStack keeps it. */
+function readAgain(client: QueryClient, filters: QueryFilters): void {
+  const { predicate = () => true } = filters;
+  readAfterwards(client, {
+    ...filters,
+    predicate: (query) => query.state.data === undefined && predicate(query),
+  });
+  void client.invalidateQueries(filters);
+}
+
 /**
  * Mounted once (inside the authenticated shell): applies pushed events to the query cache and
  * refetches live data after every reconnect, so no update is missed while disconnected.
@@ -30,10 +64,12 @@ export function LiveEvents(): null {
       switch (event.type) {
         case 'run':
           client.setQueryData<Run[]>(liveKeys.runs, (list) => (list ? upsert(list, event.run) : list));
+          readAfterwards(client, { queryKey: liveKeys.runs });
           void client.invalidateQueries({ queryKey: ['run-recovery', event.run.id] });
           break;
         case 'run_removed':
           client.setQueryData<Run[]>(liveKeys.runs, (list) => list?.filter((r) => r.id !== event.id));
+          readAfterwards(client, { queryKey: liveKeys.runs });
           break;
         case 'ticket': {
           const key = liveKeys.tickets(event.ticket.projectId);
@@ -41,19 +77,22 @@ export function LiveEvents(): null {
           // starting it) changes held attention, which only core computes.
           const recompute = ticketEventRecomputesAttention(client.getQueryData<Ticket[]>(key), event.ticket);
           client.setQueryData<Ticket[]>(key, (list) => (list ? upsert(list, event.ticket) : list));
-          if (recompute) void client.invalidateQueries({ queryKey: liveKeys.runs });
+          readAfterwards(client, { queryKey: key });
+          if (recompute) readAgain(client, { queryKey: liveKeys.runs });
           break;
         }
         case 'ticket_removed':
           client.setQueryData<Ticket[]>(liveKeys.tickets(event.projectId), (list) =>
             list?.filter((t) => t.id !== event.id),
           );
-          void client.invalidateQueries({ queryKey: liveKeys.runs });
+          readAfterwards(client, { queryKey: liveKeys.tickets(event.projectId) });
+          readAgain(client, { queryKey: liveKeys.runs });
           break;
         case 'scheduler':
           {
             const before = client.getQueryData<SchedulerState>(liveKeys.scheduler);
             client.setQueryData(liveKeys.scheduler, event.scheduler);
+            readAfterwards(client, { queryKey: liveKeys.scheduler });
             // A limit that starts, moves or ends changes until when the paused runs wait, and so does
             // letting the agents finish, and a disk that is almost full.
             if (
@@ -61,7 +100,7 @@ export function LiveEvents(): null {
               !before?.finishing !== !event.scheduler.finishing ||
               !before?.waitsForDisk !== !event.scheduler.waitsForDisk
             )
-              void client.invalidateQueries({ queryKey: liveKeys.runs });
+              readAgain(client, { queryKey: liveKeys.runs });
             // The banner tells of it, and /api/system is read only now and then.
             if (!before?.waitsForDisk !== !event.scheduler.waitsForDisk)
               void client.invalidateQueries({ queryKey: ['api', '/api/system'] });
@@ -69,6 +108,7 @@ export function LiveEvents(): null {
           break;
         case 'notices':
           client.setQueryData(['api', '/api/notices'], event.notices);
+          readAfterwards(client, { queryKey: ['api', '/api/notices'] });
           break;
         case 'away': {
           const { type: _, ...state } = event;
@@ -101,13 +141,13 @@ export function LiveEvents(): null {
       }
     },
     () => {
-      void client.invalidateQueries({ queryKey: liveKeys.runs });
-      void client.invalidateQueries({ queryKey: ['tickets'] });
-      void client.invalidateQueries({ queryKey: ['run-recovery'] });
-      void client.invalidateQueries({ queryKey: liveKeys.scheduler });
-      void client.invalidateQueries({ queryKey: ['api', '/api/notices'] });
-      void client.invalidateQueries({ queryKey: ['api', '/api/away'] });
-      void client.invalidateQueries({
+      readAgain(client, { queryKey: liveKeys.runs });
+      readAgain(client, { queryKey: ['tickets'] });
+      readAgain(client, { queryKey: ['run-recovery'] });
+      readAgain(client, { queryKey: liveKeys.scheduler });
+      readAgain(client, { queryKey: ['api', '/api/notices'] });
+      readAgain(client, { queryKey: ['api', '/api/away'] });
+      readAgain(client, {
         predicate: ({ queryKey: [, url] }) =>
           typeof url === 'string' && (url.startsWith('/api/assistant') || url.endsWith('/deploy')),
       });

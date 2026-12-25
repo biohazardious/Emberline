@@ -79,6 +79,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - A project whose folder is gone from the server says so on its Git page and when a task starts, not "internal server error".
 - One schedule that cannot start no longer keeps the others from starting.
 - When one of two results for a task is deleted, the task goes on with the other. Before, it kept asking you to compare two.
+- A page you open at the very moment an agent asks something, or a task changes, shows it at once. Before, it could miss the change until the next one.
 - An SDK that is being installed still says so after Emberline restarts, and two devices cannot start the same installation at once.
 - On a phone, long search results no longer lie over each other, the way back on a project group's page is no longer cut off, and the branch on the Git page keeps its name in Turkish.
 - The check of a Go project no longer leaves the program it built in the project's folder, where a commit could pick it up.
