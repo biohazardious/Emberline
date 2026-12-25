@@ -71,6 +71,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - The models of your own server no longer say they were first seen decades ago under **Settings → Agents**.
 - Gradle builds of two projects no longer get in each other's way. Gradle keeps a build server running that the next build uses, and since 0.17.0 that server can only read the project it was started in, so the build of a second project failed. Every build now has its own, .NET's too.
 - A Gradle project that is no Android app, such as Spring Boot, is built with `gradlew build`. Before, it was taken for an Android app and its checks always failed.
+- The keys you enter for an MCP server reach Claude Code through its environment and are no longer part of its command line.
 - **The language is one setting for every device.** Each browser kept its own, so a phone stayed in Turkish after you chose English on the computer. Now every device follows the language in **Settings → General** the next time it opens Emberline; a page that is open offers to reload. A language you choose on the sign-in page becomes the setting once you have signed in.
 - **OpenCode with Plan only ends with a plan.** It wasn't told that it may only plan, and could look for the missing tools until someone stopped it.
 - **The token line of a local model is easier to read**: `1.42M tokens read · 5.9K written · 20 per second`. Point at it or press it for the exact numbers.
