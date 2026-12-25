@@ -322,10 +322,16 @@ suggest() {
   id="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-//; s/-$//')"
   check_custom_id "$id"
   mkdir -p "$SUGGESTED"
-  jq -n --arg name "$1" --arg url "$2" --arg sha256 "$3" --arg programs "$4" \
-    '{name: $name, url: $url, sha256: $sha256, programs: $programs,
-      variables: ($ARGS.positional | map(capture("^(?<name>[^=]+)=(?<value>.*)$")))}' \
-    --args "${@:5}" >"${SUGGESTED}/${id}.json"
+  node -e '
+    const [name, url, sha256, programs, ...given] = process.argv.slice(1);
+    const variables = given.map((text) => {
+      const at = text.indexOf("=");
+      if (at < 1) process.exit(1);
+      return { name: text.slice(0, at), value: text.slice(at + 1) };
+    });
+    console.log(JSON.stringify({ name, url, sha256, programs, variables }));' -- "$@" >"${SUGGESTED}/.${id}.new" 2>/dev/null ||
+    { rm -f "${SUGGESTED}/.${id}.new"; die "a variable is written NAME=value"; }
+  mv "${SUGGESTED}/.${id}.new" "${SUGGESTED}/${id}.json"
   echo "Suggested ${1}. A person can add it in Settings, under Project SDKs; it is not installed until then."
 }
 

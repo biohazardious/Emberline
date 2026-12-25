@@ -177,6 +177,9 @@ it("shows an agent's suggestion until a person adds or dismisses it", async () =
     execFileSync(command, ['suggest', name, url, sdk.sha256, 'bin', 'CHIP_HOME={folder}/lib']);
   suggest(sdk.name);
   suggest('Second');
+  expect(() =>
+    execFileSync(command, ['suggest', 'Third', sdk.url, sdk.sha256, 'bin', 'none'], { stdio: 'pipe' }),
+  ).toThrow('NAME=value');
   suggest('Not allowed', 'http://example.com/a.zip');
   writeFileSync(path.join(tools, 'sdk/custom/.suggested/broken.json'), '{');
   const names = async () => (await call('GET', 'status')).body.suggestedSdks.map(({ name }) => name);
