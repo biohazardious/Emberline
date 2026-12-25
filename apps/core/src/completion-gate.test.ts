@@ -1137,7 +1137,9 @@ describe('the project summary in a starting task', () => {
     expect(off.run.prompt).not.toContain('Use SQLite.');
     expect(await eventPayload(off.run, 'project_summary')).toEqual({ length: 0 });
     // Ended, so the next two find a free slot.
-    const end = (run: Run) => t.db.update(runs).set({ state: 'done' }).where(eq(runs.id, run.id)).run();
+    // With the time, for the duration of an open run goes on growing.
+    const end = (run: Run) =>
+      t.db.update(runs).set({ state: 'done', endedAt: new Date() }).where(eq(runs.id, run.id)).run();
     end(off.run);
 
     await patch({ mode: 'half' });
