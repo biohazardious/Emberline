@@ -160,7 +160,7 @@ describe('picking files', () => {
     await click(getButton('Select all'));
     expect(pickedNames()).toEqual(['docs', 'src', 'a.md', 'b.md', 'c.md']);
     await key(document.body, 'Escape');
-    expect(document.querySelector('.code-select-bar')).toBeNull();
+    expect(document.querySelector('.select-bar')).toBeNull();
   });
 
   it('works by touch: resting on a row picks it, and a folder still opens', async () => {

@@ -31,6 +31,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **Finish this, then stop.** On **Running**, or from the search: agents finish what they do and nothing new starts, so you can update or restart the server. You get a notification when the last one is done, a line on every page says that new tasks wait, and after the restart tasks start again by themselves.
 - **What failed, in one tap.** Activity has a button that lists only a run's failed steps, each with its output and the message it belongs to.
 - **Run the checks again.** When a task waits because its checks failed, a button runs them on the work as it is now, and the task goes on when they pass. The box names the error, not only the exit code, and opens what the checks printed.
+- **Find and tidy up your uploads.** **Settings → Uploads** has a search and filters for the kind of file, the project, where it was given and whether something still needs it. Pick several files, on a phone by resting a finger on one, and download them as one ZIP file or delete them. Before they go, you see how many there are and which of them an unfinished task or a proposal still needs, and can keep those.
 
 ### Changed
 

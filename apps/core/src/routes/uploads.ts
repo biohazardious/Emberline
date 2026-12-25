@@ -1,4 +1,10 @@
-import type { UploadsResponse } from '@emberline/protocol';
+import { Readable } from 'node:stream';
+import {
+  type DeleteUploadsResponse,
+  type UploadDownloadResponse,
+  UploadSelectionBody,
+  type UploadsResponse,
+} from '@emberline/protocol';
 import type { FastifyInstance } from 'fastify';
 import { contentDisposition, UNTRUSTED_CONTENT_CSP } from '../security-headers.js';
 import type { UploadService } from '../uploads/service.js';
@@ -8,6 +14,25 @@ export function registerUploadRoutes(app: FastifyInstance, uploads: UploadServic
   type File = { Params: { projectId: string; file: string } };
 
   app.get('/api/uploads', async (): Promise<UploadsResponse> => uploads.list());
+
+  /** The choice can be too long for an address, so the ZIP file has a link of its own. */
+  app.post('/api/uploads/download-link', async (request): Promise<UploadDownloadResponse> =>
+    uploads.downloadLink(UploadSelectionBody.parse(request.body ?? {}).urls),
+  );
+
+  app.get<{ Params: { token: string } }>('/api/uploads/download/:token', async (request, reply) => {
+    const { name, content } = uploads.linkedZip(request.params.token);
+    return reply
+      .header('Content-Type', 'application/zip')
+      .header('Content-Disposition', contentDisposition('attachment', name))
+      .header('Cache-Control', 'no-store')
+      .header('X-Content-Type-Options', 'nosniff')
+      .send(Readable.from(content));
+  });
+
+  app.post('/api/uploads/delete', async (request): Promise<DeleteUploadsResponse> =>
+    uploads.deleteAll(UploadSelectionBody.parse(request.body ?? {}).urls),
+  );
 
   /** The original to download, with `inline` a PDF for the browser's own viewer, with `view` a picture to show. */
   app.get<File & { Querystring: { view?: string; inline?: string } }>(

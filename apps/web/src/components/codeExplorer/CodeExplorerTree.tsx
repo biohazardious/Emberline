@@ -24,13 +24,13 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type MouseEvent,
-  type PointerEvent,
   type ReactNode,
   useEffect,
   useRef,
   useState,
 } from 'react';
 import { canChange, folderOf, rangeBetween } from '../../fileSelection';
+import { useLongPress } from '../../hooks/useLongPress';
 import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
 import { SearchInput } from '../ui/SearchInput';
 import { ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
@@ -40,27 +40,6 @@ import { FileSelectBar } from './FileSelectBar';
 import { t } from '../../i18n';
 
 export const FILE_SEARCH_ID = 'code-file-search';
-/** A finger that rests this long on a row picks it. */
-const LONG_PRESS_MS = 450;
-const LONG_PRESS_SLIP_PX = 10;
-/**
- * Lifting the finger after a long press may click what is under it by then, such as the bar that has
- * just appeared there. The next press counts again.
- */
-function ignoreNextClick(): void {
-  const swallow = (event: Event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    stop();
-  };
-  const stop = () => {
-    window.removeEventListener('click', swallow, true);
-    window.removeEventListener('pointerdown', stop, true);
-  };
-  window.addEventListener('click', swallow, true);
-  window.addEventListener('pointerdown', stop, true);
-}
-
 const ROW_NAME = '.code-tree-row-name';
 
 export function CodeExplorerTree({
@@ -129,9 +108,6 @@ export function CodeExplorerTree({
   const listRef = useRef<HTMLDivElement>(null);
   /** The row picked last: Shift picks from here. */
   const anchor = useRef<string | null>(null);
-  const hold = useRef<{ timer: number; x: number; y: number } | null>(null);
-  /** The press under way picked its row by resting on it. */
-  const held = useRef(false);
 
   const fileCount = allEntries.filter((f) => f.kind === 'file').length;
   const rows = visibleEntries.filter((entry) => canChange(entry.path)).map((entry) => entry.path);
@@ -185,23 +161,8 @@ export function CodeExplorerTree({
     return () => document.removeEventListener('keydown', onKey);
   }, [selecting]);
 
-  const endHold = () => {
-    if (hold.current) window.clearTimeout(hold.current.timer);
-    hold.current = null;
-  };
-  useEffect(() => endHold, []);
-  const startHold = (e: PointerEvent, path: string) => {
-    held.current = false;
-    endHold();
-    if (e.pointerType !== 'touch' || selecting) return;
-    const timer = window.setTimeout(() => {
-      hold.current = null;
-      held.current = true;
-      ignoreNextClick();
-      toggle(path);
-    }, LONG_PRESS_MS);
-    hold.current = { timer, x: e.clientX, y: e.clientY };
-  };
+  /** A finger that rests on a row picks it. */
+  const onHold = useLongPress(selecting);
 
   const press = (e: MouseEvent, entry: WorkspaceFileEntry) => {
     if (e.shiftKey) return extend(entry.path);
@@ -519,18 +480,7 @@ export function CodeExplorerTree({
               data-picked={isPicked || undefined}
               style={{ paddingLeft: `${6 + (filterText.trim() ? 0 : depth) * 12}px` }}
               onClick={(e) => press(e, entry)}
-              onPointerDown={(e) => startHold(e, entry.path)}
-              onPointerMove={(e) => {
-                const from = hold.current;
-                if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > LONG_PRESS_SLIP_PX)
-                  endHold();
-              }}
-              onPointerUp={endHold}
-              onPointerCancel={endHold}
-              onContextMenu={(e) => {
-                // A phone's own menu for a long press.
-                if (hold.current || held.current) e.preventDefault();
-              }}
+              {...onHold(() => toggle(entry.path))}
             >
               {selecting && (
                 <span className="code-tree-check" data-off={!pickable || undefined} aria-hidden>

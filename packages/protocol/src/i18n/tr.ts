@@ -2838,6 +2838,8 @@ const tr: Catalog = {
   'This proposal is not open any more.': 'Bu öneri artık açık değil.',
   'This message does not exist any more.': 'Bu mesaj artık yok.',
   'This file does not exist any more.': 'Bu dosya artık yok.',
+  'These files are larger than 2 GB together. Choose fewer.':
+    'Bu dosyalar birlikte 2 GB’tan büyük. Daha az dosya seçin.',
   'Write a message or attach a file.': 'Bir mesaj yazın veya dosya ekleyin.',
   '{name} is not a picture that can be shown.': '{name} gösterilebilecek bir resim değil.',
   '{name} is no longer there. Attach it again.': '{name} artık yok. Yeniden ekleyin.',

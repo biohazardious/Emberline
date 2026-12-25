@@ -36,3 +36,23 @@ export const UploadsResponse = z.object({
   chats: z.boolean(),
 });
 export type UploadsResponse = z.infer<typeof UploadsResponse>;
+
+/** Several uploads at once, each by its `url`. */
+export const UploadSelectionBody = z.object({ urls: z.array(z.string().max(500)).min(1).max(5000) });
+export type UploadSelectionBody = z.infer<typeof UploadSelectionBody>;
+
+export const UploadDownloadResponse = z.object({
+  /** One ZIP file with all of them; works for a few minutes. */
+  url: z.string(),
+  /** How many of the chosen files do not exist any more, and are not in it. */
+  missing: z.number().int(),
+});
+export type UploadDownloadResponse = z.infer<typeof UploadDownloadResponse>;
+
+export const DeleteUploadsResponse = z.object({
+  /** How many are gone now, those included that already were. */
+  deleted: z.number().int(),
+  /** The names of those that are still there, because deleting them failed. */
+  failed: z.array(z.string()),
+});
+export type DeleteUploadsResponse = z.infer<typeof DeleteUploadsResponse>;

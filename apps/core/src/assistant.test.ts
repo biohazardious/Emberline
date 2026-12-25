@@ -1059,6 +1059,42 @@ describe('the chat', () => {
       expect(asked()).toContain('"logo.png" (deleted by the person)');
     });
 
+    it('gives several uploads as one ZIP file, and deletes several at once', async () => {
+      await enable();
+      answers({ reply: 'Ok.', tasks: [] });
+      await say('Look', shop, [logo, file('notes.txt', 'text/plain', 'Hi')]);
+      const [first] = await chat();
+      answers({ reply: 'Ok.', tasks: [task({ files: [first!.files[0]!.id] })] });
+      const proposed = await say('Use the logo');
+      await h.api('POST', `/api/assistant/messages/${proposed.id}/start`, {});
+      const uploads = async () => (await h.api('GET', '/api/uploads')).json<UploadsResponse>().uploads;
+      const all = await uploads();
+      expect(all.map((x) => x.name).sort()).toEqual(['logo.png', 'logo.png', 'notes.txt']);
+      const outside = '/api/uploads/tasks/other/1766500000000-1-notes.txt';
+      const urls = [...all.map((x) => x.url), outside];
+
+      const link = await h.api('POST', '/api/uploads/download-link', { urls });
+      expect(link.json()).toMatchObject({ missing: 1 });
+      const zip = await h.api('GET', link.json().url);
+      expect(zip.headers['content-type']).toBe('application/zip');
+      expect(zip.headers['content-disposition']).toMatch(/^attachment; filename="emberline-uploads-.*\.zip"/);
+      const text = zip.rawPayload.toString('latin1');
+      for (const name of ['logo.png', 'logo (2).png', 'notes.txt']) expect(text).toContain(name);
+      expect((await h.api('GET', '/api/uploads/download/other')).statusCode).toBe(404);
+      expect((await h.api('POST', '/api/uploads/download-link', { urls: [outside] })).statusCode).toBe(404);
+      expect((await h.api('POST', '/api/uploads/delete', { urls: [] })).statusCode).toBe(400);
+
+      const kept = all.find((x) => x.name === 'notes.txt')!;
+      const rest = urls.filter((url) => url !== kept.url);
+      expect((await h.api('POST', '/api/uploads/delete', { urls: rest })).json()).toEqual({
+        deleted: 3,
+        failed: [],
+      });
+      expect((await uploads()).map((x) => x.url)).toEqual([kept.url]);
+      expect(board()[0]!.body).toContain('- logo.png: deleted by the person.');
+      expect((await chat())[0]!.files).toMatchObject([{ gone: true }, { name: 'notes.txt' }]);
+    });
+
     it('follows no link that stands in the place of an upload', async () => {
       const { path: at } = h.t.db.select().from(projects).where(eq(projects.id, shop)).get()!;
       const dir = path.join(at, '.emberline', 'attachments');
