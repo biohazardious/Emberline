@@ -5,6 +5,7 @@ import type { AssistantChange, AssistantMessage } from '@emberline/protocol';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { mergeAgreed, mergeWaits } from './assistant/requests.js';
+import { changeText } from './assistant/changes.js';
 import { hideTypedSecrets } from './assistant/typed-secrets.js';
 import { writeProjectSettings } from './db/project-settings.js';
 import { assistantMessages, assistantRequests, projects } from './db/schema.js';
@@ -16,11 +17,29 @@ import { startFakeForge } from './test-fake-forge.js';
 const KEY = 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789';
 const TOKEN = 'kp-token-93f1a7';
 
+it('leaves the email address of commits out of what a later answer is told', () => {
+  const told = changeText({
+    kind: 'setting',
+    setting: 'commits_by',
+    projectId: null,
+    from: 'Ada <ada@example.com>',
+    to: 'Grace <grace@example.com>',
+    state: 'done',
+    error: null,
+  });
+  expect(told).toContain('from Ada to Grace');
+  expect(told).not.toContain('@');
+});
+
 describe('what a person types as a secret', () => {
   it.each([
     ['my github token is ghp_abcdefghijklmnopqrstuvwxyz0123456789'],
     ['password: hunter2secret'],
     ['şifrem kedi1234köpek'],
+    ['the password for the app: correcthorse'],
+    ['password=correcthorsebattery'],
+    ['the password is 73519046'],
+    ['parolam: 73519046'],
     ['post to https://discord.com/api/webhooks/123456789012345678/AbCdEfGhIjKlMnOp'],
     ['use the api key a8f5f167f44f4964e6c998dee827110c please'],
   ])('is taken out of "%s"', (text) => {
@@ -33,6 +52,9 @@ describe('what a person types as a secret', () => {
     ['add my key ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIG me@desk'],
     ['connect https://github.com/me/shop.git, I have no token yet'],
     ['show the password field in settings/PasswordField.tsx'],
+    ['fix this error: password: undefined'],
+    ['read it with password: process.env.DB_PASSWORD'],
+    ['say so when the password is incorrect'],
   ])('leaves "%s" as it is', (text) => {
     expect(hideTypedSecrets(text, [])).toBe(text);
   });

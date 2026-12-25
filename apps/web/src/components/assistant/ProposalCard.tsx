@@ -144,7 +144,10 @@ function StepsCard({ message, groups, projects, onChanged }: CardProps) {
   const start = () =>
     void send('start', {
       ...(draft ? { tasks: draft.map(({ id, title, body }) => ({ id, title, body })) } : {}),
-      ...(otherWay || mergeFor === 'all' ? { merge, ...(mergeFor === 'request' ? {} : { mergeFor }) } : {}),
+      // Work they asked to see first waits, unless this says otherwise.
+      ...(otherWay || mergeFor === 'all' || wanted?.review
+        ? { merge, ...(mergeFor === 'request' ? {} : { mergeFor }) }
+        : {}),
       ...(push && aftermath?.pushTo && !aftermath.pushes ? { push } : {}),
       ...(deploy && aftermath?.deployTo ? { deploy } : {}),
     });

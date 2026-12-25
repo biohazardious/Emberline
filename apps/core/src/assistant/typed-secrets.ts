@@ -15,6 +15,12 @@ const NAMED = new RegExp(
   `((?<!\\p{L})(?:${NAMES})\\p{L}*['’]?\\p{L}*\\s*(?:(?:is|as|to|şu|su|olarak)\\s+|[:=]\\s*|\\s))(["'\`]?)([^\\s"'\`]{8,})`,
   'giu',
 );
+/** A password may be a plain word or a number: `password: x` is enough for one, `the password is 123456` too. */
+const PASSWORD =
+  /((?<!\p{L})(?:pass(?:word|wort|phrase|code)|parola|şifre|sifre)\p{L}*(?:\s+\p{L}+){0,4}?\s*)([:=]\s*|(?:is|şu|su)\s+(?=\S*\d))(["'`]?)([^\s"'`]{6,})/giu;
+/** Code or an error that only speaks of one. */
+const CODE =
+  /^(?:undefined|string|required|missing|invalid|boolean|process\.|import\.|env[.(]|os\.|[$<[({*])/i;
 const LONG_CODE = /(?<![\w./:@+=-])[\w+=-]{20,}(?![\w/@+=-]|\.\w)/g;
 
 const digits = (text: string): number => text.replace(/\D/g, '').length;
@@ -31,6 +37,9 @@ export function hideTypedSecrets(text: string, known: readonly string[]): string
   const out = maskSecrets(text, known).replace(WEBHOOKS, HIDDEN_SECRET).replace(JWT, HIDDEN_SECRET);
   if (!ABOUT_ONE.test(out)) return out;
   return out
+    .replace(PASSWORD, (all: string, name: string, sep: string, quote: string, word: string) =>
+      harmless(word) || CODE.test(word) ? all : `${name}${sep}${quote}${HIDDEN_SECRET}`,
+    )
     .replace(NAMED, (all: string, name: string, quote: string, word: string) =>
       harmless(word) || digits(word) === 0 || !/\p{L}/u.test(word) ? all : `${name}${quote}${HIDDEN_SECRET}`,
     )

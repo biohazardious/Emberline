@@ -501,7 +501,7 @@ export class Changes {
       if (!(error instanceof HttpError || error instanceof ZodError)) throw error;
       let message = error instanceof ZodError ? (error.issues[0]?.message ?? error.message) : error.message;
       for (const value of Object.values(secrets))
-        if (value) message = message.split(value).join(HIDDEN_SECRET);
+        if (value.trim()) message = message.split(value.trim()).join(HIDDEN_SECRET);
       return { ...withFields(change, yes), state: 'open', error: message };
     }
   }
@@ -744,9 +744,12 @@ function about(change: AssistantChange): string {
 
 /** A change in the words that a later answer is told. */
 export function changeText(change: AssistantChange): string {
+  // Of the name on commits, the email address stays out, as in `facts`.
+  const value = (text: string) =>
+    change.kind === 'setting' && change.setting === 'commits_by' ? text.split(' <')[0] : text;
   const what =
     change.kind === 'setting'
-      ? `\`${change.setting}\`${change.projectId === null ? '' : ' of one project'} from ${change.from} to ${change.to}`
+      ? `\`${change.setting}\`${change.projectId === null ? '' : ' of one project'} from ${value(change.from)} to ${value(change.to)}`
       : change.kind === 'agent'
         ? `\`${change.persona}\` from ${change.from} to ${change.to}`
         : change.kind === 'tool'

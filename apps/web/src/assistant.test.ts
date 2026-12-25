@@ -598,6 +598,17 @@ describe('the assistant', () => {
     expect(sent().map(([, , body]) => body)).toEqual([{ merge: false }, { merge: false, mergeFor: 'all' }]);
   });
 
+  it('merges by itself where the person ticks it after all, also in a project that does', async () => {
+    const review = { ...proposal, proposal: { ...(proposal.proposal as object), review: true } };
+    answer({ [CHAT]: [review], 'POST /api/assistant/messages/2/start': review });
+    await show();
+    await open();
+    await waitFor(() => expect(document.body.textContent).toContain('Finished work waits for your review'));
+    await click(document.querySelector<HTMLInputElement>('.assistant-card input[type="checkbox"]')!);
+    await click(getButton('Start'));
+    expect(sent().map(([, , body]) => body)).toEqual([{ merge: true }]);
+  });
+
   describe('proposing settings', () => {
     const change = (fields: object) => ({ state: 'open', error: null, ...fields });
     const merge = change({
