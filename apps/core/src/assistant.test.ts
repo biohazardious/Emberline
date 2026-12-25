@@ -154,6 +154,11 @@ describe('what the assistant may propose', () => {
       request: 'Delivery dates',
     });
     expect(read([], { group_plan: { group: 'Bank', request: 'x' } })?.refused).toBeTruthy();
+    // An empty plan beside a question is none, and nothing to tell the person about.
+    expect(read([], { group_plan: { group: '', request: ' ' } })).toMatchObject({
+      proposal: null,
+      refused: null,
+    });
     expect(readAssistantAnswer({ tasks: [] }, SHOP)).toBeNull();
   });
 
