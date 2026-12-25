@@ -84,102 +84,104 @@ export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryRes
   const usage = localUsage({ model: run.model, telemetry: detail.data?.telemetry ?? run.telemetry });
 
   return (
-    <div
-      ref={scroller}
-      className="run-activity"
-      role="region"
-      aria-label={t('Activity')}
-      tabIndex={0}
-      onScroll={(e) => {
-        const el = e.currentTarget;
-        if (!onlyFailed) following.current = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_END_PX;
-      }}
-    >
-      <div className="run-turns">
-        {timeline.error && !data && (
-          <ViewErrorBanner
-            compact
-            label={t('Could not load the activity')}
-            error={timeline.error}
-            onRetry={async () => void (await timeline.refetch())}
-          />
-        )}
-        {failures > 0 && (
-          <button
-            type="button"
-            className="btn btn-sm run-failed-only"
-            onClick={() => {
-              // The list is read from its top, and so is the first failure in the whole.
-              following.current = false;
-              if (scroller.current) scroller.current.scrollTop = 0;
-              setFailedOnly(!onlyFailed);
-            }}
-          >
-            <TriangleAlert className="icon" aria-hidden />
-            {onlyFailed
-              ? t('Show everything')
-              : failures === 1
-                ? t('Show the failed step')
-                : t('Show the {count} failed steps', { count: failures })}
-          </button>
-        )}
-        <AttemptChain run={run} />
-        {switched && <p className="muted">{switched}</p>}
-        {timeline.isPending && <ViewLoadingState label={t('Loading the activity…')} />}
-        {data && (
-          <>
-            {data.turnsOmitted > 0 && (
-              <p className="muted">
-                {t('{turnsOmitted} earlier messages are not shown.', { turnsOmitted: data.turnsOmitted })}
-                {run.terminalId && (
-                  <>
-                    {' '}
-                    {tx('<link>Open the terminal</link> for all of it.', {
-                      link: <Link href={runPath(run.id, 'terminal')} />,
-                    })}
-                  </>
-                )}
-              </p>
-            )}
-            {onlyFailed && <FailedSteps failed={failed} />}
-            {(onlyFailed ? [] : data.turns).map((turn, i) => (
-              <TurnCard
-                key={turn.id}
-                runId={run.id}
-                turn={turn}
-                active={working && i === data.turns.length - 1 && !turn.endedAt}
-                now={now}
-                {...(turn.point !== null ? { onBranch: () => setBranching(turn) } : {})}
-              />
-            ))}
-            {branching && (
-              <BranchDialog
-                run={run}
-                turn={branching}
-                kind={data.branch}
-                onClose={() => setBranching(undefined)}
-              />
-            )}
-            {data.turns.length === 0 && (
-              <p className="muted">
-                {run.status.reason === 'first_message'
-                  ? t('The agent waits for your first message.')
-                  : run.endedAt
-                    ? t('The agent did nothing in this run.')
-                    : t('Nothing yet.')}
-              </p>
-            )}
-          </>
-        )}
-        {usage && <p className="muted">{usage}</p>}
-        <RunFiles runId={run.id} refreshKey={run.stateChangedAt} />
-        {closed && detail.data?.lastScreen && <LastScreen text={detail.data.lastScreen} />}
-        {!timeline.isPending && (
-          <Disclosure label={t('Event log')}>
-            <RunEventTimeline run={run} />
-          </Disclosure>
-        )}
+    <>
+      {failures > 0 && (
+        <button
+          type="button"
+          className="btn btn-sm run-failed-only"
+          onClick={() => {
+            // The short list is read from its top; the whole opens at its end, as always.
+            following.current = true;
+            if (scroller.current) scroller.current.scrollTop = 0;
+            setFailedOnly(!onlyFailed);
+          }}
+        >
+          <TriangleAlert className="icon" aria-hidden />
+          {onlyFailed
+            ? t('Show everything')
+            : failures === 1
+              ? t('Show the failed step')
+              : t('Show the {count} failed steps', { count: failures })}
+        </button>
+      )}
+      <div
+        ref={scroller}
+        className="run-activity"
+        role="region"
+        aria-label={t('Activity')}
+        tabIndex={0}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          if (!onlyFailed) following.current = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_END_PX;
+        }}
+      >
+        <div className="run-turns">
+          {timeline.error && !data && (
+            <ViewErrorBanner
+              compact
+              label={t('Could not load the activity')}
+              error={timeline.error}
+              onRetry={async () => void (await timeline.refetch())}
+            />
+          )}
+          <AttemptChain run={run} />
+          {switched && <p className="muted">{switched}</p>}
+          {timeline.isPending && <ViewLoadingState label={t('Loading the activity…')} />}
+          {data && (
+            <>
+              {data.turnsOmitted > 0 && (
+                <p className="muted">
+                  {t('{turnsOmitted} earlier messages are not shown.', { turnsOmitted: data.turnsOmitted })}
+                  {run.terminalId && (
+                    <>
+                      {' '}
+                      {tx('<link>Open the terminal</link> for all of it.', {
+                        link: <Link href={runPath(run.id, 'terminal')} />,
+                      })}
+                    </>
+                  )}
+                </p>
+              )}
+              {onlyFailed && <FailedSteps failed={failed} />}
+              {(onlyFailed ? [] : data.turns).map((turn, i) => (
+                <TurnCard
+                  key={turn.id}
+                  runId={run.id}
+                  turn={turn}
+                  active={working && i === data.turns.length - 1 && !turn.endedAt}
+                  now={now}
+                  {...(turn.point !== null ? { onBranch: () => setBranching(turn) } : {})}
+                />
+              ))}
+              {branching && (
+                <BranchDialog
+                  run={run}
+                  turn={branching}
+                  kind={data.branch}
+                  onClose={() => setBranching(undefined)}
+                />
+              )}
+              {data.turns.length === 0 && (
+                <p className="muted">
+                  {run.status.reason === 'first_message'
+                    ? t('The agent waits for your first message.')
+                    : run.endedAt
+                      ? t('The agent did nothing in this run.')
+                      : t('Nothing yet.')}
+                </p>
+              )}
+            </>
+          )}
+          {usage && <p className="muted">{usage}</p>}
+          <RunFiles runId={run.id} refreshKey={run.stateChangedAt} />
+          {closed && detail.data?.lastScreen && <LastScreen text={detail.data.lastScreen} />}
+          {!timeline.isPending && (
+            <Disclosure label={t('Event log')}>
+              <RunEventTimeline run={run} />
+            </Disclosure>
+          )}
+        </div>
       </div>
-    </div>
+    </>
   );
 }
