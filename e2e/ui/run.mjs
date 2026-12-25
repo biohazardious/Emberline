@@ -703,13 +703,14 @@ await scenario('plan only: the page says so, and one button starts the work', as
   );
   await page.goto(`${origin(page)}/runs/${run.id}`);
   await page.getByText('Planned, nothing changed yet').first().waitFor();
-  await page.getByRole('textbox', { name: 'Your answer' }).fill('Name it well');
+  // A file of its own: main has e2e-work.txt from an earlier scenario, and there would be nothing to commit.
+  await page.getByRole('textbox', { name: 'Your answer' }).fill('Name it well [e2e:work:planned]');
   await page.getByRole('button', { name: 'Start the work' }).click();
   await until(async () => {
     const now = await latestRun(id);
     return now.id === run.id && now.permissionMode === 'auto' && now.state === 'done';
   }, 'the planned work was never done');
-  assert.match((await api('GET', `/api/runs/${run.id}/diff`)).text, /e2e-work\.txt/);
+  assert.match((await api('GET', `/api/runs/${run.id}/diff`)).text, /e2e-work-planned\.txt/);
   await api('DELETE', `/api/tickets/${id}`);
 });
 
