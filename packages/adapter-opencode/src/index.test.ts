@@ -57,7 +57,7 @@ const retry = (attempt: number) => ({
 });
 
 /** Runs a prompt with a stand-in for OpenCode that prints `events` and then waits, or ends. */
-function run(events: object[], { hangs = false, question = false } = {}) {
+function run(events: object[], { hangs = false, question = false, plan = false } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'opencode-'));
   execFileSync('git', ['init', '-q', dir]);
   writeFileSync(path.join(dir, 'events'), events.map((e) => JSON.stringify(e)).join('\n') + '\n');
@@ -80,7 +80,7 @@ function run(events: object[], { hangs = false, question = false } = {}) {
           hookToken: 't',
           coreUrl: 'http://core:7420',
           hookCommand: hook,
-          permissionMode: 'auto',
+          permissionMode: plan ? 'plan' : 'auto',
           prompt: 'create hello.txt',
           extraEnv: {},
           endpoint,
@@ -141,6 +141,11 @@ describe('an OpenCode run', () => {
     ]);
     // The key travels in the environment only: the settings may end up in a log.
     expect(JSON.stringify(config)).not.toContain('the-servers-key');
+  }, 30_000);
+
+  it('is told when it may only plan: it has no tools for the work, and would look for them forever', () => {
+    expect(run(EVENTS, { plan: true }).input).toMatch(/^Plan only: .+\n\ncreate hello\.txt/);
+    expect(run(EVENTS).input).not.toContain('Plan only');
   }, 30_000);
 
   it('shows its work, and logs it where Emberline reads turns, the answer and tokens', () => {
