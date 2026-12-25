@@ -1119,8 +1119,8 @@ const tr: Catalog = {
   'Chat about all projects': 'Tüm projelerle ilgili sohbet',
   'Needed or not': 'Gerekli veya değil',
   'Filter by whether a file is still needed': 'Dosyanın hâlâ gerekli olup olmadığına göre filtrele',
-  'Still needed': 'Hâlâ gerekli',
-  'Not needed any more': 'Artık gerekli değil',
+  'Only needed': 'Yalnızca gerekli olanlar',
+  'Only not needed': 'Yalnızca gerekli olmayanlar',
   'Delete old files…': 'Eski dosyaları sil…',
   'File deleted.': 'Dosya silindi.',
   '{name} is only on origin, and fully merged, so its commits stay in the history. Deleting it removes it from origin; nothing here changes.':
