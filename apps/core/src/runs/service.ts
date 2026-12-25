@@ -2737,9 +2737,11 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       patch,
     });
     // The plan was accepted, maybe in the terminal: an agent started again later must not be back to
-    // planning. How far the person went is not known here, so it then asks before each change.
+    // planning. How far the person went is not known here, so it then asks before each change. Only
+    // Claude has that prompt; from another agent, which holds the token too, it would lift its own block.
     if (
       live &&
+      row.agent === 'claude' &&
       envelope.event === 'PostToolUse' &&
       payload.tool_name === 'ExitPlanMode' &&
       row.permissionMode === 'plan'

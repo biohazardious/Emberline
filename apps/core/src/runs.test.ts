@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import {
   existsSync,
@@ -313,6 +314,20 @@ describe('runs', () => {
       'working',
       'done',
     ]);
+  });
+
+  it('takes an accepted plan only from Claude, whose own prompt a person answers', async () => {
+    const project = await createProject('Accepted', true);
+    const accepted = async (agent: AgentId) => {
+      const run: Run = (await api('POST', '/api/runs', { projectId: project.id })).json();
+      const token = await tokenFor(run.id);
+      t.db.update(runs).set({ agent, permissionMode: 'plan' }).where(eq(runs.id, run.id)).run();
+      await hook(run.id, 'PostToolUse', token, { tool_name: 'ExitPlanMode' });
+      return t.runs.getRun(run.id).permissionMode;
+    };
+    expect(await accepted('claude')).toBe('default');
+    // Any agent holds its run's token, so another one could send this to lift its own block.
+    expect(await accepted('codex')).toBe('plan');
   });
 
   it('keeps the AskUserQuestion input compactly on its PreToolUse event', async () => {
@@ -1791,11 +1806,13 @@ describe('runs', () => {
     };
 
     /** Respawns a finished one-shot run of `agent` on `model`; resolves with the launch script and its notes. */
-    async function launch(id: string, agent: AgentId, model: string) {
+    async function launch(name: string, agent: AgentId, model: string) {
+      // The wrapper's files in /tmp carry the run's id: a fixed one meets those of another user's tests.
+      const id = `${name}-${randomUUID()}`;
       const env = COMMAND_ENV[agent]!;
       process.env[env] = t.config.claudeCommand;
       try {
-        const project = await createProject(`Launch ${id}`, true);
+        const project = await createProject(`Launch ${name}`, true);
         t.db
           .insert(runs)
           .values({
