@@ -1263,6 +1263,7 @@ describe('runs', () => {
     put('node_modules/some-dep/fixture.apk', 10);
     put('notes/data.bin', 10); // a .bin outside build directories is not a deliverable
     put('.pio/build/esp32dev/firmware.bin', 512);
+    put('build/CMakeFiles/4.1.2/CompilerIdC/a.bin', 10); // CMake's own probe of the compiler
     execFileSync('git', ['-C', wt, 'add', '.gitignore', 'public/downloads/game.apk']);
 
     const res = (await api('GET', `/api/runs/${run.id}/build-outputs`)).json() as RunBuildOutputsResponse;

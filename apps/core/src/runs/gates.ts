@@ -302,13 +302,16 @@ const UNCHECKED_FILES_MAX = 20;
 
 /**
  * The code files an automatic merge would bring to main although the project has nothing to check
- * them with; empty when nothing would merge by itself, or the person wants such work merged.
+ * them with; empty when nothing would merge by itself, or the person wants such work merged. `proposed`:
+ * the run changed `.emberline/worktree.yml`, which counts only once a person approved it.
  */
-async function uncheckedCode(pass: GatePass): Promise<string[]> {
+async function uncheckedCode(pass: GatePass): Promise<{ files: string[]; proposed: boolean }> {
+  const none = { files: [], proposed: false };
   const { run, settings, projectPath } = pass;
-  if (!settings.holdUncheckedWork || !settings.mergeWhenChecksPass || pass.orchestrator) return [];
-  if (!run.worktreePath || run.worktreePath === projectPath) return [];
-  return (await runChangedFiles(run.worktreePath, projectPath)).filter(needsCheck);
+  if (!settings.holdUncheckedWork || !settings.mergeWhenChecksPass || pass.orchestrator) return none;
+  if (!run.worktreePath || run.worktreePath === projectPath) return none;
+  const changed = await runChangedFiles(run.worktreePath, projectPath);
+  return { files: changed.filter(needsCheck), proposed: changed.includes('.emberline/worktree.yml') };
 }
 
 /**
@@ -322,11 +325,15 @@ export async function buildGate(pass: GatePass): Promise<GateOutcome> {
   if (!settings.selfHealingBuildGate || !takesPrompt(run)) return PASS;
   const buildRes = await runBuildChecks(pass);
   if (buildRes === null) {
-    const files = await uncheckedCode(pass);
+    const { files, proposed } = await uncheckedCode(pass);
     if (files.length > 0 && pass.stale()) return HALT;
     pass.note(BUILD_CHECKED_EVENT, { ran: false });
     if (files.length === 0) return PASS;
-    pass.note('build_unchecked', { files: files.slice(0, UNCHECKED_FILES_MAX), count: files.length });
+    pass.note('build_unchecked', {
+      files: files.slice(0, UNCHECKED_FILES_MAX),
+      count: files.length,
+      ...(proposed ? { proposed } : {}),
+    });
     return { kind: 'merge_blocked', by: 'unchecked', count: files.length };
   }
   // B17: a gate that could not run is not a pass; leave the ticket for a person.

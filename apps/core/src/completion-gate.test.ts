@@ -296,6 +296,26 @@ describe('completion gate', () => {
     expect(existsSync(path.join(project.path, 'A.txt'))).toBe(false);
   });
 
+  it('says so when the work itself brings the checks, instead of asking for them again', async () => {
+    const held = await factoryTicket();
+    const passes = trackPipelines();
+    writeFileSync(path.join(held.run.worktreePath, 'main.tf'), 'x\n');
+    mkdirSync(path.join(held.run.worktreePath, '.emberline'), { recursive: true });
+    writeFileSync(
+      path.join(held.run.worktreePath, '.emberline/worktree.yml'),
+      'version: 1\nchecks:\n  build: terraform validate\n',
+    );
+    await begin(held.run);
+    await stop(held.run, { summary: 'did it' });
+    await settled(passes, 1);
+    expect(await eventPayload(held.run, 'build_unchecked')).toEqual({
+      files: ['main.tf'],
+      count: 1,
+      proposed: true,
+    });
+    expect(await eventTypes(held.run)).not.toContain('merged_to_main');
+  });
+
   it('code that nothing could check waits for a person; the person can merge it', async () => {
     const held = await factoryTicket();
     const passes = trackPipelines();

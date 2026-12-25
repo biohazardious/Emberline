@@ -553,6 +553,12 @@ export function buildRecovery(input: RecoveryInput): Recovery {
       return done(buildGate(input, true));
     case 'build_unchecked': {
       const files = strings(payload, 'files');
+      // Asking the agent for checks it already named would go round in circles.
+      if (payload?.proposed === true)
+        return done({
+          why: 'this work brings the checks of the project, and they run once it is merged and you approved them in the project settings',
+          suggestions: [openReview()],
+        });
       return done({
         why:
           files.length > 0

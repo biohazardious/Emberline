@@ -1927,6 +1927,8 @@ const tr: Catalog = {
   'Quality guard blocked': 'Kalite koruması engelledi',
   'Code audit asked for changes': 'Kod denetimi değişiklik istedi',
   'Nothing was checked': 'Hiçbir şey kontrol edilmedi',
+  'this work brings the checks of the project, and they run once it is merged and you approved them in the project settings':
+    'projenin kontrollerini bu iş getiriyor; birleştirilip proje ayarlarında onayladığınızda çalışırlar',
   'the project has no build, lint or test for: {list}':
     'projede şunlar için derleme, lint ya da test yok: {list}',
   'the project has no build, lint or test for this code': 'projede bu kod için derleme, lint ya da test yok',
@@ -2891,6 +2893,8 @@ const tr: Catalog = {
   'Choose a server for this project first.': 'Önce bu proje için bir sunucu seçin.',
   'The place has changed since you looked. Look at it again.':
     'Siz baktıktan sonra yer değişti. Yeniden bakın.',
+  'The command has changed since you looked. Look at it again.':
+    'Siz baktıktan sonra komut değişti. Yeniden bakın.',
   '{branch} has changed since you looked. Look at it again.':
     'Siz baktıktan sonra {branch} değişti. Yeniden bakın.',
   'The files could not be written to the server. Check that this login may write to the folder, and that there is space.':

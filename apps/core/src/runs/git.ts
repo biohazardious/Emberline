@@ -997,6 +997,7 @@ const BUILD_OUTPUT_SKIP_DIRS = new Set([
   'deps',
   'incremental',
   '.fingerprint',
+  'CMakeFiles',
 ]);
 const MAX_BUILD_OUTPUTS = 50;
 const MAX_BUILD_OUTPUT_DIRS = 5000;
