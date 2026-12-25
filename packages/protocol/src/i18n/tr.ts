@@ -397,9 +397,7 @@ const tr: Catalog = {
   '{reviewer} has no non-interactive review mode': '{reviewer} etkileşimsiz inceleme kipine sahip değil',
   '{reviewer} returned no valid structured review':
     '{reviewer} geçerli bir yapılandırılmış inceleme döndürmedi',
-  'Cannot delete the only remaining milestone': 'Kalan tek kilometre taşı silinemez',
   'Milestone not found': 'Kilometre taşı bulunamadı',
-  'No milestone found in project roadmap': 'Projenin planında kilometre taşı yok',
   'Roadmap item not found': 'Plan maddesi bulunamadı',
   'Claude OAuth Active': 'Claude OAuth etkin',
   'Anthropic API Key': 'Anthropic API anahtarı',

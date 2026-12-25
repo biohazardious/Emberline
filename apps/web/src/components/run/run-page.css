@@ -476,6 +476,8 @@
     overflow-x: auto;
     scrollbar-width: none;
     white-space: nowrap;
+    mask-image: linear-gradient(to right, black calc(100% - 24px), transparent);
+    padding-right: 24px;
   }
 
   .run-meta > * {

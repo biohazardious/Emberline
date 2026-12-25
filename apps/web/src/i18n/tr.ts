@@ -3002,8 +3002,7 @@ const tr: Catalog = {
   Milestone: 'Kilometre taşı',
   'New milestone': 'Yeni kilometre taşı',
   'Name the milestone': 'Kilometre taşına ad verin',
-  'Add a task; it goes to the milestone you are on':
-    'Bir görev ekleyin; üzerinde çalıştığınız kilometre taşına gider',
+  'Add a task; it goes to the milestone you are on': 'Görev ekleyin; şimdiki kilometre taşına gider',
   'Tasks without a milestone': 'Kilometre taşı olmayan görevler',
   'Nothing is planned yet. Add a task or a milestone above, or let Emberline write the plan with "Write the plan".':
     'Henüz planlanmış bir şey yok. Yukarıdan bir görev veya kilometre taşı ekleyin ya da "Planı yaz" ile planı Emberline yazsın.',
