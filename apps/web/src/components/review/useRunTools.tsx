@@ -1,10 +1,11 @@
-import type {
-  CrossCriticResult,
-  GitPushResponse,
-  Run,
-  ForgePullRequest,
-  RunForgeStatus,
-  RunPreviewStatus,
+import {
+  appPageUrl,
+  type CrossCriticResult,
+  type GitPushResponse,
+  type Run,
+  type ForgePullRequest,
+  type RunForgeStatus,
+  type RunPreviewStatus,
 } from '@emberline/protocol';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -145,7 +146,7 @@ export function useRunTools(
         </a>
       )}
       {preview?.status === 'running' && preview.url && (
-        <a href={preview.url} target="_blank" rel="noreferrer">
+        <a href={appPageUrl(preview.url, preview.pages?.path)} target="_blank" rel="noreferrer">
           {t('Open preview')}
         </a>
       )}

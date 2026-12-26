@@ -2732,6 +2732,18 @@ const tr: Catalog = {
   '{previewError}. There is nothing else to open yet.': '{previewError}. Henüz açılacak başka bir şey yok.',
   'Nothing to open yet: {note}.': 'Henüz açılacak bir şey yok: {note}.',
   'build the project or start its preview first': 'projeyi derleyin ya da önce önizlemesini başlatın',
+  'Address in the app': 'Uygulamadaki adres',
+  'Put a value in place of the part in braces.': 'Süslü parantezli yerin yerine bir değer yazın.',
+  Endpoints: 'Endpointler',
+  'Endpoints ({count})': 'Endpointler ({count})',
+  'Only GET addresses open here. The others can change data, so they are only listed.':
+    'Burada yalnızca GET adresleri açılır. Ötekiler veri değiştirebilir, bu yüzden sadece listelenir.',
+  'Can change data, so it is only listed': 'Veri değiştirebilir, bu yüzden sadece listelenir',
+  'Needs a value in the address': 'Adreste bir değer ister',
+  'The app runs, but it shows nothing at its root address, and none of its endpoints answered by itself. Pick one above or type an address.':
+    'Uygulama çalışıyor ama ana adresinde bir şey göstermiyor ve endpointlerinden hiçbiri kendiliğinden yanıt vermedi. Yukarıdan birini seçin ya da bir adres yazın.',
+  'The app runs, but it shows nothing at its root address. Type the address of a page or an endpoint above, such as /api/time.':
+    'Uygulama çalışıyor ama ana adresinde bir şey göstermiyor. Yukarıya bir sayfanın ya da endpointin adresini yazın, örneğin /api/time.',
   "An agent of this project is using the browser, so this shows its tab. The project's own tab comes back when it stops.":
     'Bu projenin bir ajanı tarayıcıyı kullanıyor, bu yüzden onun sekmesi gösteriliyor. Ajan durunca projenin kendi sekmesi geri gelir.',
   'An agent is using the browser.': 'Bir ajan tarayıcıyı kullanıyor.',

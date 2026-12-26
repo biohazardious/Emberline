@@ -1,4 +1,4 @@
-import { type AssistantMessage, type MainPreviewStatus, NO_APP } from '@emberline/protocol';
+import { appPageUrl, type AssistantMessage, type MainPreviewStatus, NO_APP } from '@emberline/protocol';
 import { ExternalLink } from 'lucide-react';
 import { useState } from 'react';
 import { api, errorMessage } from '../../api';
@@ -75,7 +75,9 @@ export function AppStatus({
     return <p className="muted small">{unread === undefined ? t('Loading…') : errorMessage(unread)}</p>;
 
   if (app.status === 'running' && app.url) {
-    const address = app.url.replace(/\/$/, '') + path;
+    // The address the assistant named may not exist; one that is known to answer is better.
+    const known = !app.pages || app.pages.endpoints.some((e) => e.method === 'GET' && e.path === path);
+    const address = appPageUrl(app.url, path && known ? path : (app.pages?.path ?? path));
     return (
       <div className="assistant-app">
         <p role="status">

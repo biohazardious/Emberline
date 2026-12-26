@@ -1,5 +1,6 @@
 import {
   type BrowserActionBody,
+  type AppEndpoint,
   type BrowserConsoleEntry,
   type BrowserKeyPress,
   type BrowserUrlResponse,
@@ -34,6 +35,7 @@ import { LiveBrowserViewport } from './liveBrowser/LiveBrowserViewport';
 import { type PointedElement, PointPanel } from './liveBrowser/PointPanel';
 import { QaCheckNote, useQaCheck } from './liveBrowser/QaCheckNote';
 import { previewApiPath } from './PreviewAndBuildView';
+import { needsValue } from './PreviewPageBar';
 import './liveBrowser/live-browser.css';
 import { language, t } from '../i18n';
 
@@ -66,6 +68,12 @@ export function LiveBrowserStudio({
   /** Grows with every stop: an answer still on its way then selects nothing any more. */
   const pointingStops = useRef(0);
   const systemPoll = useApi<SystemStatus>('/api/system', 5_000);
+  const previewPath = previewApiPath(project.id, {
+    id: targetId,
+    kind: targetId === 'main' ? 'main' : 'worktree',
+  });
+  /** For the endpoints of the target's app. */
+  const app = useApi<PreviewLike>(previewPath, 8_000);
   const newTask = useNewTask();
 
   const qaCheck = useQaCheck(project.id);
@@ -150,10 +158,7 @@ export function LiveBrowserStudio({
   };
 
   const targetBrowserUrl = async (): Promise<string | null> => {
-    const path = previewApiPath(project.id, {
-      id: targetId,
-      kind: targetId === 'main' ? 'main' : 'worktree',
-    });
+    const path = previewPath;
     const first = await api<PreviewLike>(path).catch(() => undefined);
     const container =
       choosePrimaryView(
@@ -199,6 +204,26 @@ export function LiveBrowserStudio({
       setEditingUrl(false);
       setUrlInput(url);
       await sendAction({ action: 'navigate', url });
+    } catch (err) {
+      setBanner({ kind: 'err', text: errorMessage(err) });
+    } finally {
+      setActing(false);
+    }
+  };
+
+  /** Opens an endpoint of the target's app; one that still needs a value goes to the address field. */
+  const handleOpenEndpoint = async (endpoint: AppEndpoint) => {
+    setActing(true);
+    setBanner(undefined);
+    try {
+      const root = await targetBrowserUrl();
+      if (!root) return;
+      const url = new URL(root).origin + endpoint.path;
+      setUrlInput(url);
+      setEditingUrl(needsValue(endpoint));
+      if (needsValue(endpoint))
+        setBanner({ kind: 'info', text: t('Put a value in place of the part in braces.') });
+      else await sendAction({ action: 'navigate', url });
     } catch (err) {
       setBanner({ kind: 'err', text: errorMessage(err) });
     } finally {
@@ -354,6 +379,8 @@ export function LiveBrowserStudio({
         pointing={pointing}
         onTogglePointing={() => (pointing ? stopPointing() : setPointing(true))}
         onOpenProjectDemo={() => void handleOpenProjectDemo()}
+        endpoints={app.data?.status === 'running' ? (app.data.pages?.endpoints ?? []) : []}
+        onOpenEndpoint={(endpoint) => void handleOpenEndpoint(endpoint)}
         onRunQaCheck={() => void handleRunQaBrowserCheck()}
         onRefreshSnapshot={() => void fetchSnapshot(false)}
         onChangeDeviceSize={setDeviceSize}

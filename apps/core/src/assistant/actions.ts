@@ -300,6 +300,7 @@ export class Actions {
     };
     switch (action.id) {
       case 'run_app': {
+        if (fields.path) await call('POST', `${project}/preview/page`, { path: fields.path });
         const { status } = await call<MainPreviewStatus>('GET', `${project}/preview?app=1`);
         if (status !== 'running' && status !== 'starting')
           await call('POST', `${project}/preview/start`, { app: true });

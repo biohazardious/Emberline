@@ -1,4 +1,4 @@
-import type { BrowserTabInfo, BrowserViewportSnapshot } from '@emberline/protocol';
+import type { AppEndpoint, BrowserTabInfo, BrowserViewportSnapshot } from '@emberline/protocol';
 import {
   ArrowLeft,
   ArrowRight,
@@ -16,12 +16,14 @@ import {
   Square,
   Tablet,
   Target,
+  Waypoints,
   X,
   Zap,
 } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
 import { t } from '../../i18n';
+import { isOpenable, needsValue } from '../PreviewPageBar';
 
 export type BrowserDeviceSize = 'desktop' | 'tablet' | 'mobile';
 
@@ -51,6 +53,9 @@ export interface LiveBrowserToolbarProps {
   pointing: boolean;
   onTogglePointing: () => void;
   onOpenProjectDemo: () => void;
+  /** What the app of the target answers while its preview runs. */
+  endpoints: readonly AppEndpoint[];
+  onOpenEndpoint: (endpoint: AppEndpoint) => void;
   onRunQaCheck: () => void;
   onRefreshSnapshot: () => void;
   onChangeDeviceSize: (size: BrowserDeviceSize) => void;
@@ -84,6 +89,8 @@ export function LiveBrowserToolbar({
   pointing,
   onTogglePointing,
   onOpenProjectDemo,
+  endpoints,
+  onOpenEndpoint,
   onRunQaCheck,
   onRefreshSnapshot,
   onChangeDeviceSize,
@@ -298,6 +305,24 @@ export function LiveBrowserToolbar({
         <button type="submit" className="btn btn-sm btn-primary" disabled={acting}>
           {t('Go')}
         </button>
+        {endpoints.length > 0 && (
+          <MoreMenu
+            icon={Waypoints}
+            className="live-browser-endpoints"
+            label={t('Endpoints')}
+            items={endpoints.map((endpoint) => ({
+              id: `${endpoint.method} ${endpoint.path}`,
+              label: <span className="mono">{`${endpoint.method} ${endpoint.path}`}</span>,
+              description: !isOpenable(endpoint)
+                ? t('Can change data, so it is only listed')
+                : needsValue(endpoint)
+                  ? t('Needs a value in the address')
+                  : undefined,
+              disabled: acting || !isOpenable(endpoint),
+              onSelect: () => onOpenEndpoint(endpoint),
+            }))}
+          />
+        )}
 
         <button
           type="button"

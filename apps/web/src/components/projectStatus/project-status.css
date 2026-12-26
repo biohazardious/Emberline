@@ -380,6 +380,65 @@
   text-align: center;
 }
 
+.preview-page-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.preview-page-bar p {
+  margin: 0;
+}
+
+.preview-page-bar form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.preview-page-bar label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: var(--text-xs);
+}
+
+.preview-page-bar input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.preview-endpoints {
+  max-height: 14rem;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.preview-endpoints li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+.preview-endpoints [aria-current] {
+  font-weight: 600;
+}
+
+.preview-endpoint-method {
+  flex: none;
+  width: 4rem;
+  color: var(--muted);
+}
+
 .container-preview-refused {
   display: flex;
   flex-direction: column;

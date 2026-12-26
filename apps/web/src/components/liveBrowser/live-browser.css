@@ -644,6 +644,13 @@
     gap: 0;
   }
 
+  .live-browser-endpoints > .ui-more-trigger {
+    width: 40px;
+    justify-content: center;
+    gap: 0;
+  }
+
+  .live-browser-endpoints > .ui-more-trigger > span,
   .live-browser-point-toggle > span {
     position: absolute;
     width: 1px;

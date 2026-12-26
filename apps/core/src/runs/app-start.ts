@@ -160,13 +160,36 @@ function springStart(dir: string): AppStart | null {
   return null;
 }
 
+const SERVER = /^(?:express|fastify|koa|hono|@hapi\/hapi|@nestjs\/core)$/;
+const PAGES =
+  /^(?:react|preact|vue|svelte|solid-js|next|nuxt|astro|vite|webpack|parcel|@angular\/core|@sveltejs\/kit|@remix-run\/.+|react-scripts)$/;
+
+/** Whether a package.json's app has pages: not when it brings a web server and nothing that makes any. */
+function nodePages(dir: string): boolean {
+  if (['index.html', 'public/index.html', 'src/index.html'].some((f) => isFile(path.join(dir, f))))
+    return true;
+  try {
+    const { dependencies, devDependencies } = JSON.parse(read(dir, 'package.json')) as Record<string, object>;
+    const names = Object.keys({ ...dependencies, ...devDependencies });
+    return !names.some((name) => SERVER.test(name)) || names.some((name) => PAGES.test(name));
+  } catch {
+    return true;
+  }
+}
+
 /** Null when nothing in the workspace says how. */
 export function detectAppStart(dir: string): AppStart | null {
   const has = (name: string) => isFile(path.join(dir, name));
   if (read(dir, START_SCRIPT))
-    return { command: `bash ${START_SCRIPT}`, install: [], build: [], pages: has('package.json') };
+    return {
+      command: `bash ${START_SCRIPT}`,
+      install: [],
+      build: [],
+      pages: has('package.json') && nodePages(dir),
+    };
   const script = has('package.json') ? detectPreviewCommand(dir) : null;
-  if (script) return { command: withAddress(dir, script), install: nodeInstall(dir), build: [], pages: true };
+  if (script)
+    return { command: withAddress(dir, script), install: nodeInstall(dir), build: [], pages: nodePages(dir) };
   const web = dotnetWebProject(dir);
   if (web) {
     const project = shellQuote(web);

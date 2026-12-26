@@ -35,6 +35,16 @@ describe('how an app is started', () => {
   });
 
   it.each([
+    ['Express', { express: '5' }, {}, false],
+    ['NestJS', { '@nestjs/core': '11' }, {}, false],
+    ['Express with React', { express: '5', react: '19' }, {}, true],
+    ['Express with plain pages', { express: '5' }, { 'public/index.html': '<p>' }, true],
+  ])('knows whether %s has pages to build', (_, dependencies, more, pages) => {
+    files({ 'package.json': JSON.stringify({ scripts: { start: 'node .' }, dependencies }), ...more });
+    expect(detectAppStart(dir)).toMatchObject({ command: 'npm run start', pages });
+  });
+
+  it.each([
     ['vite', 'vite', 'npm run dev -- --host 0.0.0.0 --port "$PORT" --strictPort'],
     ['a server of its own', 'node server.mjs', 'npm run dev'],
   ])('starts the script of %s', (_, dev, command) => {

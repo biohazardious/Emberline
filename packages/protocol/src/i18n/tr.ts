@@ -1231,6 +1231,8 @@ const tr: Catalog = {
   Shell: 'Kabuk',
   'runner disconnected': 'runner bağlantısı kesildi',
   'no such run in this project': 'bu projede böyle bir çalıştırma yok',
+  'the app runs, but nothing answers at its root address: open one of its endpoints':
+    'uygulama çalışıyor ama ana adresinde bir şey yok: endpointlerinden birini açın',
   'the container preview is still starting; this is the static build':
     'konteyner önizlemesi hâlâ başlıyor; bu statik derleme',
   'no preview is running and there is no demo build yet: run Build & Verify':

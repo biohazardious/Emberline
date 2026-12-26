@@ -16,7 +16,7 @@ import { t, tServer } from './i18n';
 /** The fields of a run's or main's preview status these helpers read (`unavailable`: main only). */
 export type PreviewLike = Pick<
   RunPreviewStatus,
-  'status' | 'kind' | 'port' | 'url' | 'error' | 'command' | 'detectedCommand' | 'framing' | 'uses'
+  'status' | 'kind' | 'port' | 'url' | 'error' | 'command' | 'detectedCommand' | 'framing' | 'uses' | 'pages'
 > & {
   unavailable?: string;
 };

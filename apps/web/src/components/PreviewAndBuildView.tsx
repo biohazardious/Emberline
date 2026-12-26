@@ -1,11 +1,12 @@
-import type {
-  ContainerPreviewOptionsResponse,
-  MainPreviewStatus,
-  PreviewUse,
-  Project,
-  RunPreviewStatus,
-  StartPreviewBody,
-  WorkspaceDemoTarget,
+import {
+  appPageUrl,
+  type ContainerPreviewOptionsResponse,
+  type MainPreviewStatus,
+  type PreviewUse,
+  type Project,
+  type RunPreviewStatus,
+  type StartPreviewBody,
+  type WorkspaceDemoTarget,
 } from '@emberline/protocol';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { targetLabel } from './projectStatus/targetLabel';
@@ -39,6 +40,7 @@ import {
 import { useApi } from '../hooks/useApi';
 import { projectPath } from '../projectPaths';
 import { DEMO_IFRAME_SANDBOX } from '../sandbox';
+import { PreviewPageBar } from './PreviewPageBar';
 import { Disclosure } from './ui/Disclosure';
 import './projectStatus/project-status.css';
 import { t, tServer } from '../i18n';
@@ -173,6 +175,7 @@ export function PreviewAndBuildView({
       ) : (
         <ContainerPreview
           key={path}
+          projectId={project.id}
           status={poll.data}
           label={targetLabel(target)}
           path={path}
@@ -185,12 +188,14 @@ export function PreviewAndBuildView({
 }
 
 function ContainerPreview({
+  projectId,
   status,
   label,
   path,
   targetSelect,
   refresh,
 }: {
+  projectId: string;
   status: PreviewStatus;
   label: string;
   path: string;
@@ -226,11 +231,11 @@ function ContainerPreview({
     status.runId && status.kind === 'command' && status.command && status.port
       ? { command: status.command, port: status.port }
       : {};
-  const post = async (url: string, body: StartPreviewBody = {}) => {
+  const post = async (url: string, body: object = {}) => {
     setBusy(true);
     setActionError(undefined);
     try {
-      await api<PreviewStatus>(url, 'POST', body);
+      await api(url, 'POST', body);
     } catch (err) {
       setActionError(errorMessage(err));
     } finally {
@@ -258,6 +263,17 @@ function ContainerPreview({
   };
 
   const framing = framingView(status);
+
+  // What a person asked for is shown whatever it answers; core opens it from now on when it answers.
+  const [asked, setAsked] = useState<string>();
+  const pages = status.status === 'running' && status.url ? status.pages : undefined;
+  const page = asked ?? (pages ? pages.path : '/');
+  const address = status.url && page !== null ? appPageUrl(status.url, page) : null;
+  const openPage = (next: string) => {
+    setAsked(next);
+    setNonce((n) => n + 1);
+    void post(`/api/projects/${projectId}/preview/page`, { path: next });
+  };
 
   return (
     <div className="container-preview">
@@ -308,8 +324,8 @@ function ContainerPreview({
               >
                 <RotateCw className="icon" aria-hidden /> {reloading ? t('Reloading…') : t('Reload')}
               </button>
-              {headerOpenShown(framing, frameMode) && (
-                <a href={status.url} target="_blank" rel="noreferrer" className="btn btn-sm">
+              {address && headerOpenShown(framing, frameMode) && (
+                <a href={address} target="_blank" rel="noreferrer" className="btn btn-sm">
                   <ExternalLink className="icon" aria-hidden /> {t('Open')}
                 </a>
               )}
@@ -372,21 +388,32 @@ function ContainerPreview({
         </p>
       )}
 
-      {status.status === 'running' && status.url && frameMode && !frameMode.frame ? (
+      {pages && <PreviewPageBar pages={pages} shown={page} onOpen={openPage} />}
+      {pages && !address ? (
+        <p className="muted small container-preview-empty" role="status">
+          {pages.endpoints.length > 0
+            ? t(
+                'The app runs, but it shows nothing at its root address, and none of its endpoints answered by itself. Pick one above or type an address.',
+              )
+            : t(
+                'The app runs, but it shows nothing at its root address. Type the address of a page or an endpoint above, such as /api/time.',
+              )}
+        </p>
+      ) : address && frameMode && !frameMode.frame && status.status === 'running' ? (
         <p className="muted small container-preview-empty" role="status">
           {frameMode.note}{' '}
-          <a href={status.url} target="_blank" rel="noreferrer">
+          <a href={address} target="_blank" rel="noreferrer">
             {t('Open the preview')}
           </a>
         </p>
-      ) : status.status === 'running' && status.url && framing === 'refused' ? (
+      ) : status.status === 'running' && address && framing === 'refused' ? (
         <div className="container-preview-empty container-preview-refused" role="status">
           <p>{framingRefusedText(status.framing?.reason ?? null)}</p>
-          <a className="btn btn-sm btn-primary" href={status.url} target="_blank" rel="noreferrer">
+          <a className="btn btn-sm btn-primary" href={address} target="_blank" rel="noreferrer">
             <ExternalLink className="icon" aria-hidden /> {OPEN_IN_NEW_TAB}
           </a>
         </div>
-      ) : status.status === 'running' && status.url ? (
+      ) : status.status === 'running' && address ? (
         <>
           {frameMode?.note && <p className="muted small container-preview-note">{frameMode.note}</p>}
           {/* The frame has no origin of its own (sandbox.ts), so the app's requests are cross-origin. */}
@@ -403,7 +430,7 @@ function ContainerPreview({
           <iframe
             key={nonce}
             className="container-preview-frame"
-            src={status.url}
+            src={address}
             sandbox={DEMO_IFRAME_SANDBOX}
             referrerPolicy="no-referrer"
             // Cookies ignore ports: without this the preview's server (the agent's code) would get

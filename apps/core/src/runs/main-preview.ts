@@ -25,6 +25,7 @@ import {
   type WorktreeComposeService,
   withHint,
   NO_APP,
+  PreviewPageBody,
 } from '@emberline/protocol';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -58,6 +59,15 @@ import { previewUrl } from './preview-url.js';
 
 /** The project settings key of the main preview's state. */
 export const MAIN_PREVIEW_KEY = 'mainPreview';
+
+/** The project settings key of the address in the app that its previews open. */
+const PREVIEW_PAGE_KEY = 'previewPage';
+
+/** The address a person chose, for the previews of main and of tasks. */
+export function chosenPage(db: Db, projectId: string): string | undefined {
+  const page = PreviewPageBody.shape.path.safeParse(readProjectSettings(db, projectId)[PREVIEW_PAGE_KEY]);
+  return page.success ? page.data : undefined;
+}
 
 const MainPreviewState = z.object({
   /** Absent: compose. */
@@ -290,12 +300,13 @@ export class MainPreviews {
     });
     if (engineRuns(engine.state)) {
       if (!port) return { ...base, status: 'running' };
-      const framing = await this.deps.framing.get(
+      const seen = await this.deps.framing.look(
         `main:${projectId}`,
         startKeyOf(state),
         runnerPreviewUrl('compose', port, this.deps.config.dockerHost),
+        { dir: this.project(projectId).path, chosen: chosenPage(this.deps.db, projectId) },
       );
-      return { ...base, status: 'running', framing };
+      return { ...base, status: 'running', ...seen };
     }
     // `starting` without a job here: a restart left it and the engine could not be asked yet.
     if (state.status === 'starting') return { ...base, status: 'failed', error: RESTARTED };
@@ -360,12 +371,19 @@ export class MainPreviews {
     if (runs === null) return { ...base, status: 'exited', error: 'the runner is not reachable' };
     if (!runs) return { ...base, status: 'exited', error: 'the preview command is not running' };
     if (!port) return { ...base, status: 'running' };
-    const framing = await this.deps.framing.get(
+    const seen = await this.deps.framing.look(
       `main:${projectId}`,
       startKeyOf(state),
       runnerPreviewUrl('command', port, this.deps.config.dockerHost),
+      { dir: this.project(projectId).path, chosen: chosenPage(this.deps.db, projectId) },
     );
-    return { ...base, status: 'running', framing };
+    return { ...base, status: 'running', ...seen };
+  }
+
+  /** What its previews open from now on; the assistant and a person choose it. */
+  choosePage(projectId: string, page: string): void {
+    this.project(projectId);
+    writeProjectSettings(this.deps.db, projectId, { [PREVIEW_PAGE_KEY]: page });
   }
 
   /** Probes the running preview's headers again (the app may have changed since the last probe). */

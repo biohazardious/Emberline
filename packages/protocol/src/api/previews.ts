@@ -53,6 +53,35 @@ export function previewUrlVariables(
   );
 }
 
+/** An address the app answers; `{name}` in it stands for a value the caller fills in. */
+export const AppEndpoint = z.object({
+  method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
+  path: z.string(),
+});
+export type AppEndpoint = z.infer<typeof AppEndpoint>;
+
+/** Which address of a running app to open: null when it has none at its root and none was found. */
+export const PreviewPages = z.object({
+  path: z.string().nullable(),
+  /** Read from its source or its OpenAPI document: untrusted, and not always all of them. */
+  endpoints: z.array(AppEndpoint),
+});
+export type PreviewPages = z.infer<typeof PreviewPages>;
+
+/** An address below the app's own, never another host. */
+export const PreviewPageBody = z.object({
+  path: z
+    .string()
+    .trim()
+    .max(300)
+    .regex(/^\/(?!\/)[^\s\\\p{Cc}]*$/u),
+});
+export type PreviewPageBody = z.infer<typeof PreviewPageBody>;
+
+/** The address to open of an app that answers at `url` (its root). */
+export const appPageUrl = (url: string, page: string | null | undefined): string =>
+  page && page !== '/' ? url.replace(/\/$/, '') + page : url;
+
 /**
  * A run's preview. `command` previews run a dev server in the runner (a terminal); `compose`
  * previews (worktree.yml v2) start a service of the project's compose file in the Docker engine,
@@ -75,6 +104,8 @@ export const RunPreviewStatus = z.object({
   note: z.string().optional(),
   /** Whether the app allows framing; present only while `status` is 'running'. */
   framing: PreviewFraming.optional(),
+  /** For an app with endpoints, or with nothing at its root; present only while `status` is 'running'. */
+  pages: PreviewPages.optional(),
   /**
    * True on a `failed` compose preview whose containers could not be taken down: they may still
    * run and its port stays taken, so Stop is offered again.
@@ -134,6 +165,8 @@ export const BrowserUrlKind = z.enum(['compose', 'command', 'static']);
 export type BrowserUrlKind = z.infer<typeof BrowserUrlKind>;
 
 export const BrowserUrlResponse = z.object({
+  /** Of a running preview: what else it answers. */
+  endpoints: z.array(AppEndpoint).optional(),
   url: z.string().nullable(),
   kind: BrowserUrlKind,
   /** Why it is not the container preview, or why there is no URL (Emberline's words). */

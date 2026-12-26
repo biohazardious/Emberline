@@ -136,7 +136,7 @@ import {
   resolveDockerOwner,
 } from '../docker/inventory.js';
 import { LinkedPreviews, type PreviewRoom, serverMemory, shortOfMemory } from './linked-previews.js';
-import { composeEngineOffMessage, composePreviewLabel, MainPreviews } from './main-preview.js';
+import { chosenPage, composeEngineOffMessage, composePreviewLabel, MainPreviews } from './main-preview.js';
 import { previewUrl } from './preview-url.js';
 import { type AttentionFacts, attachAttention, loadAttentionFacts } from './attention.js';
 import { BRANCH_NOTE } from './branching.js';
@@ -4635,7 +4635,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         env: await this.dockerEnvFor(row),
       });
       if (state === 'running' || state === 'starting' || state === 'unknown') {
-        return { ...base, status: 'running', ...(await this.framingOf(id, lastPreview.id, 'compose', port)) };
+        return { ...base, status: 'running', ...(await this.lookAt(row, lastPreview.id, 'compose', port)) };
       }
       return { ...base, status: 'exited', error: `the "${p.service}" container is not running` };
     }
@@ -4660,25 +4660,19 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       port,
       url,
       ...(typeof p.note === 'string' ? { note: p.note } : {}),
-      ...(status === 'running' ? await this.framingOf(id, lastPreview.id, 'command', port) : {}),
+      ...(status === 'running' ? await this.lookAt(row, lastPreview.id, 'command', port) : {}),
     };
   }
 
-  /** `{ framing }` of a running run preview (probed once per start), nothing without a port. */
-  private async framingOf(
-    id: string,
-    startEventId: number,
-    kind: 'compose' | 'command',
-    port: number | null,
-  ) {
+  /** `framing` and `pages` of a running run preview (looked at once per start), nothing without a port. */
+  private async lookAt(row: RunRow, startEventId: number, kind: 'compose' | 'command', port: number | null) {
     if (!port) return {};
-    return {
-      framing: await this.framing.get(
-        `run:${id}`,
-        String(startEventId),
-        runnerPreviewUrl(kind, port, this.config.dockerHost),
-      ),
-    };
+    return this.framing.look(
+      `run:${row.id}`,
+      String(startEventId),
+      runnerPreviewUrl(kind, port, this.config.dockerHost),
+      { dir: row.worktreePath, chosen: chosenPage(this.db, row.projectId) },
+    );
   }
 
   /** Probes the running preview's headers again. */

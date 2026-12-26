@@ -49,6 +49,7 @@ import {
   StartCheckQuery,
   type FactorySettings,
   type MainPreviewStatus,
+  PreviewPageBody,
   StartMainPreviewBody,
   type Project,
   type ProjectAppType,
@@ -1086,6 +1087,12 @@ export function registerProjectRoutes(
     async (request): Promise<MainPreviewStatus> =>
       runs.mainPreviews.recheckFraming(request.params.id, request.host),
   );
+
+  // Which address of the app its previews open, those of tasks too.
+  app.post<{ Params: { id: string } }>('/api/projects/:id/preview/page', async (request) => {
+    runs.mainPreviews.choosePage(request.params.id, PreviewPageBody.parse(request.body ?? {}).path);
+    return { ok: true };
+  });
 
   app.post<{ Params: { id: string } }>(
     '/api/projects/:id/preview/start',
