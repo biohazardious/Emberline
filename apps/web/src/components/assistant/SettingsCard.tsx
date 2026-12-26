@@ -186,7 +186,10 @@ export function SettingsCard({
   const [error, setError] = useState<string>();
   const [said, setSaid] = useState<Record<number, Partial<Yes>>>({});
   /** Pressed on this page: an older card says nothing about the language of today. */
-  const [pressed, setPressed] = useState(false);
+  const [pressed, setPressed] = useState(
+    // Without a press, in Half or Full auto, it changed just now.
+    () => Date.now() - Date.parse(message.createdAt) < 600_000,
+  );
   const { proposal, decision } = message;
   if (proposal?.kind !== 'settings') return null;
   const { changes, pages } = proposal;

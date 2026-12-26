@@ -2939,6 +2939,7 @@ const tr: Catalog = {
   'Deployed: {name}': 'Yayınlandı: {name}',
   'Could not deploy: {name}': 'Yayınlanamadı: {name}',
   'The new version runs on {server}.': 'Yeni sürüm {server} üzerinde çalışıyor.',
+  'All of its tasks are done. It is being deployed now.': 'Bütün görevleri bitti. Şimdi yayınlanıyor.',
   'All of its tasks are done. The deploy waits for your yes.':
     'Tüm görevleri bitti. Yayın onayınızı bekliyor.',
   'Write the folder with its full path, such as /srv/shop or ~/shop.':

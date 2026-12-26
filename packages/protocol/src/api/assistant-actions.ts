@@ -28,12 +28,15 @@ export const AssistantActionId = z.enum([
 ]);
 export type AssistantActionId = z.infer<typeof AssistantActionId>;
 
-/** What cannot be taken back. The card says so, and nothing but a person's press starts it. */
+/** What cannot be taken back. The card says so, and only Full auto does it without a press. */
 export const GRAVE_ACTIONS: ReadonlySet<AssistantActionId> = new Set([
   'delete_task',
   'delete_schedule',
   'delete_project',
 ]);
+
+/** What Half auto still asks about: also a cleanup of Docker, which removes the data of old containers. */
+export const HALF_AUTO_ASKS: ReadonlySet<AssistantActionId> = new Set([...GRAVE_ACTIONS, 'clean_docker']);
 
 export const AssistantAction = z.object({
   id: AssistantActionId,

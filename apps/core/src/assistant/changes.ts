@@ -125,6 +125,21 @@ function isRepositoryUrl(url: string): boolean {
   return /\.git\/?$/.test(pathname) || (known && pathname.split('/').filter(Boolean).length > 1);
 }
 
+/**
+ * Whether a change can be made without anything from the person: no secret, no empty field. `unsaid`: also
+ * with a value that they never wrote.
+ */
+export function needsNobody(change: AssistantChange, unsaid: boolean): boolean {
+  if (change.kind !== 'add' && change.kind !== 'tool') return true;
+  if (change.secrets.some((secret) => !secret.optional)) return false;
+  if (change.kind === 'tool') return true;
+  const spare = ASSISTANT_OPTIONAL_FIELDS[change.what] ?? [];
+  return (
+    (unsaid || change.unsaid.length === 0) &&
+    Object.entries(change.fields).every(([name, value]) => spare.includes(name) || value.trim() !== '')
+  );
+}
+
 export class Changes {
   private readonly c: SettingContext;
 

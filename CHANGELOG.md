@@ -10,7 +10,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **An introduction for a new install.** Five short steps explain how Emberline works and what is where, sign in the first agent, ask who merges finished work, and begin the first project, by yourself or with the assistant. It opens once by itself, can be skipped, and stays reachable from Help. If only another agent than the preset one is signed in, new tasks go to that one.
 - **The assistant runs your app.** Say "run the app so I can open it" and press **Do it**: Emberline starts the app from main and the card shows an address that opens on your phone too, also for an API, with **Open**, **Copy** and **Stop**. It finds out by itself how to start Node, .NET, Spring Boot, FastAPI, Flask and Go projects and plain pages. When an app does not start, the card says why, and **Let an agent fix it** has it repaired; the app then starts again by itself. Before, the assistant told you to start it on your own computer.
 - **The assistant brings a project up in Docker.** Say "run it in Docker": when the Dockerfile and compose file are missing, an agent writes them, then the preview switches to the container, starts by itself, and the card shows the address. It never starts the app without Docker instead, and it says so when the Docker engine is off.
-- **The assistant does what you ask in Emberline.** After one press it starts, changes and deletes tasks, answers and stops agents, merges or undoes a merge, pushes and pulls, sets up schedules, makes a backup, updates the agents and cleans up Docker. What needs work in the project's files goes to an agent as before. A deletion says that it cannot be undone and always waits for your press.
+- **The assistant does what you ask in Emberline.** After one press it starts, changes and deletes tasks, answers and stops agents, merges or undoes a merge, pushes and pulls, sets up schedules, makes a backup, updates the agents and cleans up Docker. What needs work in the project's files goes to an agent as before. A deletion says that it cannot be undone and waits for your press, except in Full auto.
+- **Three modes for the assistant**, on a button under the message box: **Plan** shows the steps and waits for your yes, as before. **Half auto** does them at once, also merging, pushing and changing settings, and asks before it deletes something or changes the live site. **Full auto** asks nothing. They take the place of **Start without asking**; where that was on, the assistant is now in Half auto.
 - **The assistant looks before it answers.** It can read a project's files, its Git state, tasks and what their agents said, the app's output, schedules, backups and Docker, instead of asking you. Files that hold keys are never shown to it.
 - **Code → Preview** starts apps without pages of their own, such as an API in .NET, Python or Node, also when they do not belong to a group.
 - **Preview opens an address that answers.** An API with nothing at its root showed only a 404. **Code → Preview** now finds the app's endpoints, opens one that answers, and lists all of them to pick from, or takes an address you type. The live browser has the same list. By themselves they only ever open GET addresses.
@@ -19,6 +20,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 - **A check installs .NET or Java itself when it is missing.** Before, the check of a finished task failed and told the agent to install it.
 - **The talk about a new project goes with it.** When the assistant creates a project, the messages that led to it move into the chat of that project, and you go on there. The chat they come from says where they went. Before, the project's chat began empty.
+
+### Fixed
+
+- A numbered list under **What the agent is told** on the assistant's card is readable again. Its text was squeezed into a narrow column.
 
 ## [0.19.3] - 2026-12-26
 

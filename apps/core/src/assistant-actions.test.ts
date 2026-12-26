@@ -70,7 +70,11 @@ const answers = (...outputs: object[]) => {
 };
 const asked = (n: number) => readFileSync(path.join(h.t.dir, `asked-${n}`), 'utf8');
 const say = async (projectId: string | null = shop): Promise<AssistantMessage> => {
-  const res = await h.api('POST', '/api/assistant/messages', { projectId, text: 'Do it' });
+  const res = await h.api('POST', '/api/assistant/messages', {
+    projectId,
+    text: 'Do it',
+    timeZone: 'Europe/Istanbul',
+  });
   expect(res.statusCode, res.body).toBe(201);
   return vi.waitFor(async () => {
     const all = (
@@ -80,6 +84,16 @@ const say = async (projectId: string | null = shop): Promise<AssistantMessage> =
     return all.at(-1)!;
   }, 10_000);
 };
+/** Emberline did it without a press. */
+const decided = async ({ id, projectId }: AssistantMessage): Promise<AssistantMessage> =>
+  vi.waitFor(async () => {
+    const all = (await h.api('GET', `/api/assistant/messages?projectId=${projectId}`)).json<
+      AssistantMessage[]
+    >();
+    const card = all.find((m) => m.id === id)!;
+    expect(card).toMatchObject({ decision: 'started' });
+    return card;
+  }, 10_000);
 const press = (id: number, what = 'start', body: object = { timeZone: 'Europe/Istanbul' }) =>
   h.api('POST', `/api/assistant/messages/${id}/${what}`, body);
 const newTask = async (title: string) =>
@@ -161,8 +175,8 @@ describe('what the assistant does itself', () => {
     expect(asked(2)).toContain('Your answer could not be used');
   });
 
-  it('asks before it deletes, also where tasks start without asking', async () => {
-    await h.api('PATCH', '/api/assistant', { startWithoutAsking: true });
+  it('asks before it deletes, also in Half auto', async () => {
+    await h.api('PATCH', '/api/assistant', { mode: 'half_auto' });
     const task = await newTask('A');
     answers({ actions: [{ do: 'delete_task', task: task.key }] });
     expect((await say()).decision).toBe('open');
@@ -179,11 +193,35 @@ describe('what the assistant does itself', () => {
     });
     expect(h.t.db.select().from(projects).all()).toEqual([]);
   });
+
+  it('does the rest at once in Half auto, in the time zone of the person', async () => {
+    await h.api('PATCH', '/api/assistant', { mode: 'half_auto' });
+    answers({
+      actions: [
+        { do: 'back_up' },
+        { do: 'add_schedule', name: 'Nightly', value: '0 3 * * *', text: 'Look for broken links.' },
+      ],
+    });
+    const card = await decided(await say());
+    expect(card.proposal).toMatchObject({ actions: [{ state: 'done' }, { state: 'done' }] });
+    expect((await h.api('GET', '/api/cron')).json()).toMatchObject([{ timeZone: 'Europe/Istanbul' }]);
+    expect(asked(1)).toContain('The person chose "Half auto".');
+    answers({ actions: [{ do: 'clean_docker' }] });
+    expect((await say()).decision).toBe('open');
+  });
+
+  it('deletes without a press only in Full auto', async () => {
+    const task = await newTask('A');
+    await h.api('PATCH', '/api/assistant', { mode: 'full_auto' });
+    answers({ actions: [{ do: 'delete_task', task: task.key }] });
+    await decided(await say());
+    expect(board()).toEqual([]);
+    expect(asked(1)).toContain('The person chose "Full auto".');
+  });
 });
 
 describe('what the assistant looks at', () => {
-  it('reads files and tasks before it answers, but no file with keys, and starts nothing by itself then', async () => {
-    await h.api('PATCH', '/api/assistant', { startWithoutAsking: true });
+  it('reads files and tasks before it answers, but no file with keys', async () => {
     const task = await newTask('A');
     commit({ 'README.md': `The time is at /api/time. ${KEY}`, '.env': 'TOKEN=plain-words' });
     answers(
@@ -380,6 +418,20 @@ describe('running the app in Docker', () => {
       decision: 'started',
       proposal: { actions: [{ id: 'run_in_docker', state: 'done', fields: { path: '/roll' } }] },
     });
+  });
+
+  it('needs no press in Half auto, and no review of the files where the project waits for one', async () => {
+    await h.api('PATCH', `/api/factory/settings`, { mergeWhenChecksPass: false });
+    answers(wanted);
+    const plan = await say();
+    expect(plan.proposal).toMatchObject({ actions: [{ fields: { step: 'files', waits: '1' } }] });
+    await press(plan.id, 'dismiss', {});
+    await h.api('PATCH', '/api/assistant', { mode: 'half_auto' });
+    answers(wanted);
+    const { proposal } = await decided(await say());
+    expect(proposal).toMatchObject({ actions: [{ fields: { step: 'files' } }] });
+    expect(JSON.stringify(proposal)).not.toContain('waits');
+    expect((await chat()).at(-1)).toMatchObject({ decision: 'started', request: { merge: true } });
   });
 
   it('starts nothing else when the files never came to main', async () => {

@@ -4057,13 +4057,25 @@ const tr: Catalog = {
   'Tokens a day': 'Günlük token',
   '0 for no limit. Used today: about {tokens}.': 'Sınırsız için 0. Bugün harcanan: yaklaşık {tokens}.',
   '0 for no limit. Used today: {tokens}.': 'Sınırsız için 0. Bugün harcanan: {tokens}.',
-  'Start without asking': 'Sormadan başlat',
-  'Its tasks start at once, without your yes. It still asks after it read a file of yours, for a new project, for a merge or a push that the project does not do by itself, and for every deploy.':
-    'Görevleri onayınız olmadan hemen başlar. Eklediğiniz bir dosyayı okuduysa, yeni bir proje için, projenin kendiliğinden yapmadığı bir birleştirme ya da push için ve her yayında yine sorar.',
+  Mode: 'Mod',
+  'Mode: {mode}': 'Mod: {mode}',
+  'Half auto': 'Yarı otomatik',
+  'Full auto': 'Tam otomatik',
+  'Shows the steps and waits for your yes.': 'Adımları gösterir ve onayınızı bekler.',
+  'Does it at once. Asks before it deletes something or changes the live site.':
+    'Hemen yapar. Bir şey silmeden ve yayındaki siteyi değiştirmeden önce sorar.',
+  'Asks nothing, also not before it deletes or deploys.':
+    'Hiçbir şey sormaz; silmeden ve yayınlamadan önce de.',
+  'Turn on Full auto?': 'Tam otomatik açılsın mı?',
+  'The assistant then also deletes tasks, schedules and whole projects, and puts new versions on your server, without asking you. What it deletes cannot be brought back.':
+    'Asistan o zaman görevleri, zamanlamaları ve bütün projeleri de size sormadan siler ve yeni sürümleri sormadan sunucunuza koyar. Sildikleri geri getirilemez.',
+  'It still never sees your passwords and keys. The chat shows what it did.':
+    'Parolalarınızı ve anahtarlarınızı yine hiç görmez. Yaptıkları sohbette görünür.',
   'chat button talk suggestions': 'sohbet düğme konuş öneri',
   'model fallback claude antigravity local': 'model yedek claude antigravity yerel',
   'limit budget usage': 'limit bütçe kullanım',
-  'card approve automatic': 'kart onay otomatik',
+  'plan half full auto automatic start without asking approve card':
+    'plan yarı tam oto otomatik sormadan başlat onay kart',
   'There is no commit on {branch} yet.': '{branch} üzerinde henüz commit yok.',
   'This project has no server to deploy to yet.': 'Bu projenin henüz yayınlanacağı bir sunucu yok.',
   'Open the Deploy page': 'Yayınla sayfasını aç',

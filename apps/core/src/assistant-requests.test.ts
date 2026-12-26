@@ -271,6 +271,51 @@ describe('a request the assistant follows', () => {
     }
   }, 60_000);
 
+  it.each(['half_auto', 'full_auto'])(
+    'deploys once the work is merged, in %s',
+    async (mode) => {
+      const ssh = await startSshServer();
+      try {
+        const server = (
+          await h.api('POST', '/api/deploy/servers', {
+            name: 'Home',
+            host: '127.0.0.1',
+            port: ssh.port,
+            user: 'me',
+          })
+        ).json();
+        ssh.authorize(server.publicKey);
+        const { hostKey } = (await h.api('POST', `/api/deploy/servers/${server.id}/check`)).json();
+        const { keyType, key } = hostKey;
+        await h.api('POST', `/api/deploy/servers/${server.id}/trust`, { keyType, key });
+        const folder = '~/shop';
+        const target = { serverId: server.id, folder, command: 'cp theme.txt live.txt', checkUrl: null };
+        await h.api('PUT', `/api/projects/${shop.id}/deploy`, { target });
+
+        await h.api('PATCH', '/api/assistant', { mode });
+
+        const { tickets: made } = await yes(card([step('theme')]), { merge: true, deploy: true });
+        await work(made[0]!.id, 'theme.txt');
+        await done(made[0]!.id);
+        await expect.poll(async () => (await chat()).length, { timeout: TIMEOUT }).toBe(2);
+        if (mode === 'half_auto') {
+          // The live site has a yes of its own.
+          await new Promise((resolve) => setTimeout(resolve, 200));
+          expect((await chat()).at(-1)).toMatchObject({ decision: 'open', deployment: null });
+          return;
+        }
+        await expect
+          .poll(async () => (await chat()).at(-1)?.deployment?.state, { timeout: TIMEOUT })
+          .toBe('live');
+        expect((await chat()).at(-1)).toMatchObject({ decision: 'started', report: { deploy: 'ask' } });
+        expect(readFileSync(path.join(ssh.home, 'shop', 'live.txt'), 'utf8')).toBe('theme.txt\n');
+      } finally {
+        await ssh.close();
+      }
+    },
+    60_000,
+  );
+
   it('starts a task that waits for one the project had already', async () => {
     const old = h.t.tickets.create(shop.id, { title: 'Old work', status: 'backlog' });
     const gone = h.t.tickets.create(shop.id, { title: 'Finished', status: 'done' });
@@ -323,6 +368,21 @@ describe('a request the assistant follows', () => {
     const res = await h.api('POST', `/api/assistant/messages/${news.id}/start`, {});
     expect(res.statusCode).toBe(409);
   }, 60_000);
+
+  it('fixes what the check found by itself in Half auto, but not without end', async () => {
+    await h.api('PATCH', '/api/assistant', { mode: 'half_auto' });
+    let { tickets: made } = await yes(card([check([])]), { merge: true });
+    for (const [round, decision] of ['started', 'started', 'open'].entries()) {
+      await looked(made.at(-1)!.id, { outcome: 'problems', findings: [`Problem ${round}`] });
+      const found = async () => (await chat()).filter((m) => m.report?.kind === 'problems');
+      await expect.poll(async () => (await found()).length, { timeout: TIMEOUT }).toBe(round + 1);
+      await expect.poll(async () => (await found()).at(-1)!.decision, { timeout: TIMEOUT }).toBe(decision);
+      if (decision === 'open') break;
+      made = (await found()).at(-1)!.tickets;
+      await work(made[0]!.id, `fix-${round}.txt`);
+      await done(made[0]!.id);
+    }
+  }, 90_000);
 
   it('ends when the person takes the yes back: nothing more starts or is merged for it', async () => {
     const id = card([step('a'), step('b', { after: ['a'] })]);

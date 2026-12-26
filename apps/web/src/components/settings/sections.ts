@@ -97,7 +97,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
       { label: t('Assistant'), also: t('chat button talk suggestions') },
       { label: t('Who answers'), also: t('model fallback claude antigravity local') },
       { label: t('Tokens a day'), also: t('limit budget usage') },
-      { label: t('Start without asking'), also: t('card approve automatic') },
+      { label: t('Mode'), also: t('plan half full auto automatic start without asking approve card') },
     ],
   },
   {

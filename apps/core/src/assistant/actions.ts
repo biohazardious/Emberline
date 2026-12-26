@@ -84,7 +84,7 @@ export const ACTIONS: Record<AssistantActionId, Spec> = {
   },
   run_in_docker: {
     on: 'project',
-    does: 'the same in Docker, as a container: for every wish to run or start the app that says Docker, container or compose. When the project has no files for Docker yet, an agent writes them as part of this and the app then starts by itself, so propose no task for them. "path" as for run_app',
+    does: 'the same in Docker, as a container: for every wish that says Docker, container or compose, whether to run the app or to dockerize or containerize the project. When the project has no files for Docker yet, an agent writes them as part of this and the app then starts by itself, so never propose a task for them. "path" as for run_app',
   },
   stop_app: { on: 'project', does: 'stops the running app' },
   start_task: { on: 'task', does: 'lets an agent start on a task that is there already' },
