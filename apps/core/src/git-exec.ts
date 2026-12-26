@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import {
   execCommand,
   execFileChecked,
@@ -181,6 +183,14 @@ export class UnsafeGitConfigError extends Error {
   }
 }
 
+/** Older Git names the repository it misses; newer Git only names the folder's `.git` file. */
+async function belongsToGoneRepository(cwd: string, stderr: string): Promise<boolean> {
+  if (/not a git repository: .*\/worktrees\//.test(stderr)) return true;
+  if (!stderr.includes('gitfile does not point to a valid repository')) return false;
+  const pointer = await readFile(path.join(cwd, '.git'), 'utf8').catch(() => '');
+  return /^gitdir: .*\/worktrees\//.test(pointer);
+}
+
 /**
  * Throws when the repository config (including files it includes) sets a blocked key; `remote`: also
  * an `http.*` key a command that reaches a remote does not allow.
@@ -199,7 +209,7 @@ export async function assertSafeGitConfig(cwd: string, { remote = false } = {}):
     // Outside a repository this still succeeds (system/global config are disabled), so a failure
     // means config git cannot parse, e.g. an include pointing at a non-config file. Fail closed.
     // Or the folder is a task's, and the repository it was made from is gone or was cloned again.
-    if (/not a git repository: .*\/worktrees\//.test(res.stderr))
+    if (await belongsToGoneRepository(cwd, res.stderr))
       throw conflict(
         `The repository this task's folder belongs to is gone, so Git cannot read it. Its files are still in ${cwd}. To go on, start the task again.`,
         'worktree_orphaned',
