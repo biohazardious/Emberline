@@ -11,6 +11,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 ### Fixed
 
 - The assistant knows which SDKs are installed. Before, it could offer to install one that was there already.
+- The assistant's window keeps its header in view in a long chat. Moving to a button with the keyboard could push it out.
 
 ## [0.19.0] - 2026-12-26
 

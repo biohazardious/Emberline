@@ -421,6 +421,11 @@ describe('the files of the shell and Home', () => {
     expect(/^\.sidebar \{([^}]*)\}/m.exec(css)?.[1]).toMatch(/position: relative/);
   });
 
+  it('keeps the hidden labels of a long chat inside its list, so its header stays in view', () => {
+    const css = readFileSync(resolve(HERE, 'components/assistant/assistant.css'), 'utf8');
+    expect(/^\.assistant-log \{([^}]*)\}/m.exec(css)?.[1]).toMatch(/position: relative/);
+  });
+
   it.each([
     'components/sidebar/sidebar.css',
     'components/composer/composer.css',

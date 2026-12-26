@@ -274,6 +274,8 @@
   padding: 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* Holds the labels for screen readers: placed in the window, they would let it scroll itself. */
+  position: relative;
 }
 
 /* The strip that resizes the chat on this side stands beside the scroll bar, not on it. */
