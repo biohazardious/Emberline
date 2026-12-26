@@ -144,8 +144,10 @@ export function ActionsCard({
   const isOpen = decision === 'open' && !message.gone;
   const grave = actions.some((action) => action.state === 'open' && GRAVE_ACTIONS.has(action.id));
   const failed = actions.some((action) => action.error !== null);
-  const projectName = (projectId: string | null) =>
-    projects.find((p) => p.id === projectId)?.name ?? t('Deleted project');
+  const projectName = ({ id, projectId, fields }: AssistantAction) =>
+    projects.find((p) => p.id === projectId)?.name ??
+    (id === 'delete_project' ? fields.name : undefined) ??
+    t('Deleted project');
 
   const send = async (what: 'start' | 'dismiss') => {
     setBusy(true);
@@ -174,7 +176,7 @@ export function ActionsCard({
     <section className="assistant-card" data-decision={decision} aria-labelledby={id}>
       <h3 id={id}>
         {onlyApp && decision !== 'dismissed'
-          ? actionTitle(actions[0]!, projectName(actions[0]!.projectId))
+          ? actionTitle(actions[0]!, projectName(actions[0]!))
           : decision === 'started'
             ? t('Done')
             : decision === 'dismissed'
@@ -191,7 +193,7 @@ export function ActionsCard({
             <li key={i} data-state={action.state}>
               {!(onlyApp && decision !== 'dismissed') && (
                 <p className="assistant-task">
-                  {actionTitle(action, projectName(action.projectId))}
+                  {actionTitle(action, projectName(action))}
                   {action.state === 'done' && decision !== 'started' && ` · ${t('Done')}`}
                 </p>
               )}

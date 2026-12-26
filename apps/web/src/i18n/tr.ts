@@ -4514,11 +4514,17 @@ const tr: Catalog = {
     '“Fırınım için küçük bir web sitesine ihtiyacım var.” İlk görevleriyle birlikte yeni bir proje önerir.',
   '“Add a dark theme, but show me before you merge.” It proposes a task that waits for you.':
     '“Koyu tema ekle ama birleştirmeden önce bana göster.” Sizi bekleyen bir görev önerir.',
+  '“Run the app so I can open it.” It starts the app and shows an address that opens on your phone too.':
+    '“Uygulamayı çalıştır da açayım.” Uygulamayı başlatır ve telefonunuzda da açılan bir adres gösterir.',
+  '“Merge the finished task and push it.” It does the steps itself, one after the other.':
+    '“Biten görevi birleştir ve gönder.” Adımları sırayla kendisi yapar.',
+  'It looks into files, tasks and Git by itself before it answers, but never into files that hold passwords or keys.':
+    "Yanıtlamadan önce dosyalara, görevlere ve Git'e kendisi bakar, ama parola ya da anahtar içeren dosyalara hiç bakmaz.",
   '“What should I do next?” It names what waits for you.': '“Şimdi ne yapmalıyım?” Sizi bekleyenleri söyler.',
   '“No messages at night.” It proposes the setting.': '“Geceleri mesaj gelmesin.” Bu ayarı önerir.',
   'Nothing happens without your yes': 'Onayınız olmadan hiçbir şey olmaz',
-  'It shows a card with what it would do. Change what you like, then press <b>Start</b> or <b>Apply</b>.':
-    'Ne yapacağını bir kartta gösterir. İstediğinizi değiştirin, sonra <b>Başlat</b> ya da <b>Uygula</b> düğmesine basın.',
+  'It shows a card with what it would do. Change what you like, then press <b>Start</b>, <b>Apply</b> or <b>Do it</b>. What cannot be undone, such as deleting a task, says so on the card.':
+    'Ne yapacağını bir kartta gösterir. İstediğinizi değiştirin, sonra <b>Başlat</b>, <b>Uygula</b> ya da <b>Yap</b> düğmesine basın. Görev silmek gibi geri alınamayan işler kartta belirtilir.',
   'Then it follows the work and writes when something needs you or is done.':
     'Sonra işi izler; bir şey sizi beklediğinde ya da bittiğinde yazar.',
   'It never asks for passwords in the chat. The card has a field of its own for them.':

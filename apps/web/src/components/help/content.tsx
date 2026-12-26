@@ -388,6 +388,10 @@ export const HELP: Readonly<Record<HelpTopicId, HelpContent>> = {
         text: [
           t('“I need a small website for my bakery.” It proposes a new project with its first tasks.'),
           t('“Add a dark theme, but show me before you merge.” It proposes a task that waits for you.'),
+          t(
+            '“Run the app so I can open it.” It starts the app and shows an address that opens on your phone too.',
+          ),
+          t('“Merge the finished task and push it.” It does the steps itself, one after the other.'),
           t('“What should I do next?” It names what waits for you.'),
           t('“No messages at night.” It proposes the setting.'),
         ],
@@ -396,12 +400,15 @@ export const HELP: Readonly<Record<HelpTopicId, HelpContent>> = {
         heading: t('Nothing happens without your yes'),
         text: [
           tx(
-            'It shows a card with what it would do. Change what you like, then press <b>Start</b> or <b>Apply</b>.',
+            'It shows a card with what it would do. Change what you like, then press <b>Start</b>, <b>Apply</b> or <b>Do it</b>. What cannot be undone, such as deleting a task, says so on the card.',
             {
               b,
             },
           ),
           t('Then it follows the work and writes when something needs you or is done.'),
+          t(
+            'It looks into files, tasks and Git by itself before it answers, but never into files that hold passwords or keys.',
+          ),
           t('It never asks for passwords in the chat. The card has a field of its own for them.'),
         ],
       },

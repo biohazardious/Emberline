@@ -169,7 +169,12 @@ describe('what the assistant does itself', () => {
     answers({ actions: [{ do: 'delete_project', project: 'shop-web' }] });
     const card = await say(null);
     expect(card.decision).toBe('open');
-    expect((await press(card.id)).json()).toMatchObject({ decision: 'started' });
+    // Its name stays on the card: the project itself is not there to ask any more.
+    expect((await press(card.id)).json()).toMatchObject({
+      decision: 'started',
+      gone: null,
+      proposal: { actions: [{ state: 'done', fields: { name: 'Shop web' } }] },
+    });
     expect(h.t.db.select().from(projects).all()).toEqual([]);
   });
 });
@@ -200,6 +205,28 @@ describe('what the assistant looks at', () => {
     expect(second).not.toContain('plain-words');
     expect(second).not.toContain('root:x');
     expect(second).not.toContain(KEY);
+  });
+
+  it('hides a file with keys however its path is written, and the folders that hold them', async () => {
+    commit({ '.env': 'TOKEN=plain-words', 'prod.tfvars': 'word = "plain-words"', 'notes.md': 'Open words.' });
+    for (const dir of ['.ssh', 'sub']) mkdirSync(path.join(folder, dir));
+    writeFileSync(path.join(folder, '.ssh', 'config'), 'plain-words');
+    writeFileSync(path.join(folder, '.git-credentials'), 'https://me:plain-words@git.example');
+    execFileSync('git', ['config', 'remote.other.url', 'https://me:plain-words@git.example/a'], {
+      cwd: folder,
+    });
+    const hidden = ['.env/', '.env/.', 'sub/../.env/', './/.env//', '.git/config', '.GIT/config'];
+    for (const paths of [
+      hidden.slice(0, 3),
+      hidden.slice(3),
+      ['.ssh/config', '.git-credentials', 'prod.tfvars'],
+    ]) {
+      answers({ look: [...paths, './notes.md'].map((p) => ({ what: 'file', path: p })) }, {});
+      await say();
+      expect(asked(2)).toContain('Open words.');
+      expect(asked(2).match(/it is not shown/g)).toHaveLength(paths.length);
+      expect(asked(2)).not.toContain('plain-words');
+    }
   });
 
   it('is told to answer when it only ever wants to look', async () => {

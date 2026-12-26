@@ -24,6 +24,7 @@ import {
   type WorkspaceFileContentResponse,
   type WorkspaceFileListResponse,
 } from '@emberline/protocol';
+import path from 'node:path';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../db/index.js';
@@ -131,16 +132,25 @@ const LOOKS_MAX = 5;
 const LOOK_CHARS = 6_000;
 /** Files that hold keys: never told to a model, whoever asks. */
 const SECRET_FILE =
-  /(?:^|\/)(?:\.env(?!\.(?:example|sample|template)$)[^/]*|\.npmrc|\.netrc|\.pypirc|id_[a-z0-9]+|[^/]*\.(?:pem|key|p12|pfx|jks|keystore)|(?:credentials|secrets?)(?:\.[^/]*)?)$/i;
+  /(?:^|\/)(?:\.env(?!\.(?:example|sample|template)$)[^/]*|\.npmrc|\.netrc|\.pypirc|\.htpasswd|\.git-credentials|kubeconfig|id_[a-z0-9]+|[^/]*\.(?:pem|key|p12|pfx|jks|keystore|tfvars|tfstate)|(?:credentials|secrets?)(?:\.[^/]*)?)$/i;
+/** Folders that do: an address in .git/config can have a token in it. */
+const SECRET_FOLDER = /(?:^|\/)\.(?:git|ssh|aws|azure|gnupg|kube|docker)(?:\/|$)/i;
+
+/** Asked of the file that is opened in the end, not of the words that lead to it. */
+const holdsKeys = (file: string): boolean => SECRET_FILE.test(file) || SECRET_FOLDER.test(file);
+
+/** A path below the project's folder in its shortest form: "sub/../.env/" is ".env". */
+const plainPath = (value: string): string =>
+  path.posix.normalize(value.replaceAll('\\', '/')).replace(/^\/+|\/+$/g, '');
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** A path of the app itself: never another address. */
 export function appPath(value: string): string {
-  const path = value.trim();
-  if (!path || path.length > 300 || /[\s\\\p{Cc}]/u.test(path)) return '';
-  const own = path.startsWith('/') ? path : `/${path}`;
-  return own.startsWith('//') || own === '/' || path.includes('://') ? '' : own;
+  const page = value.trim();
+  if (!page || page.length > 300 || /[\s\\\p{Cc}]/u.test(page)) return '';
+  const own = page.startsWith('/') ? page : `/${page}`;
+  return own.startsWith('//') || own === '/' || page.includes('://') ? '' : own;
 }
 
 export const actionRules = (): string =>
@@ -213,6 +223,8 @@ export class Actions {
         const project = this.project(scope, draft.project);
         if (!project) return 'It named a project that this chat is not about.';
         action.projectId = project.id;
+        // The card still says which one it was when it is gone.
+        if (action.id === 'delete_project') action.fields.name = project.name;
       }
       if (on === 'task') {
         const task = this.task(scope, draft.task);
@@ -241,8 +253,8 @@ export class Actions {
     const name = oneLine(draft.name, 200);
     switch (id) {
       case 'run_app': {
-        const path = appPath(draft.path);
-        if (path) fields.path = path;
+        const page = appPath(draft.path);
+        if (page) fields.path = page;
         return null;
       }
       case 'tell_agent':
@@ -466,13 +478,13 @@ export class Actions {
         );
       }
       case 'file': {
-        const path = draft.path.replace(/^\.?\/+/, '');
-        if (SECRET_FILE.test(path)) return 'This file can hold passwords or keys, so it is not shown.';
-        const file = await call<WorkspaceFileContentResponse>(
+        const file = plainPath(draft.path);
+        if (holdsKeys(file)) return 'This file can hold passwords or keys, so it is not shown.';
+        const { binary, content } = await call<WorkspaceFileContentResponse>(
           'GET',
-          `${base}/files/content?path=${encodeURIComponent(path)}`,
+          `${base}/files/content?path=${encodeURIComponent(file)}`,
         );
-        return file.binary ? 'This file is not text.' : file.content;
+        return binary ? 'This file is not text.' : content;
       }
       case 'git': {
         const [status, { commits }] = await Promise.all([

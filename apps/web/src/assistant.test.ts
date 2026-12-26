@@ -195,6 +195,14 @@ describe('what it does itself', () => {
     await waitFor(() => expect(sent().map(([url]) => url)).toEqual(['/api/assistant/messages/2/fix-app']));
   });
 
+  it('still names a project that it deleted', async () => {
+    const gone = step({ id: 'delete_project', state: 'done', projectId: 'p9', fields: { name: 'Bakery' } });
+    answer({ [CHAT]: [card(gone, { projectId: null, decision: 'started' })] });
+    await show();
+    await open();
+    await waitFor(() => expect(text()).toContain('Delete the project Bakery'));
+  });
+
   it('says that a deletion cannot be undone', async () => {
     const task = { id: 't1', key: 'SHO-1', title: 'Old' };
     answer({ [CHAT]: [card(step({ id: 'delete_task', task, fields: {} }))] });
