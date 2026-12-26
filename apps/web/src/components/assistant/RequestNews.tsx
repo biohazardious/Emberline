@@ -3,6 +3,7 @@ import {
   type AssistantReport,
   BROWSER_CHECK_TITLE,
   GROUP_PLAN_HOLDS,
+  type Project,
 } from '@emberline/protocol';
 import { Link } from 'wouter';
 import { openAssistantChat } from '../../assistantChat';
@@ -65,7 +66,15 @@ export function MadeTasks({ message: { tickets, request } }: { message: Assistan
 }
 
 /** News of a request: what happened, and the way to the page where the person goes on. */
-export function ReportText({ report, projectId }: { report: AssistantReport; projectId: string | null }) {
+export function ReportText({
+  report,
+  projectId,
+  projects,
+}: {
+  report: AssistantReport;
+  projectId: string | null;
+  projects: readonly Project[];
+}) {
   const { kind, ticket, runId, reason, findings, groupId, merged, pushedTo, deploy, movedTo } = report;
   const task = ticket ? `${ticket.key} ${titleOf(ticket.title)}` : '';
   const plan = groupId !== null && GROUP_PLAN_HOLDS.has(report.detail ?? '');
@@ -73,8 +82,11 @@ export function ReportText({ report, projectId }: { report: AssistantReport; pro
     reason !== null
       ? statusDetail({ reason, detail: report.detail })
       : report.detail && tServer(report.detail);
+  const movedThere = projects.some((p) => p.id === movedTo?.projectId);
   const words = {
-    moved: t('{project} is created. This talk goes on in its own chat.', { project: movedTo?.name ?? '' }),
+    moved: movedThere
+      ? t('{project} is created. This talk goes on in its own chat.', { project: movedTo?.name ?? '' })
+      : t('{project} was created here, and deleted later.', { project: movedTo?.name ?? '' }),
     needs_you: plan
       ? t('The plan for the group is ready. You decide on it on its page.')
       : t('{task} waits for you.', { task }),
@@ -128,7 +140,7 @@ export function ReportText({ report, projectId }: { report: AssistantReport; pro
   return (
     <div className="assistant-report">
       <p>{words}</p>
-      {movedTo && (
+      {movedTo && movedThere && (
         <p>
           <button type="button" className="btn btn-sm" onClick={() => openAssistantChat(movedTo.projectId)}>
             {t('Open that chat')}

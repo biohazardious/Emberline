@@ -4020,6 +4020,7 @@ const tr: Catalog = {
   'Proposed steps': 'Önerilen adımlar',
   '{project} is created. This talk goes on in its own chat.':
     '{project} oluşturuldu. Bu konuşma kendi sohbetinde sürüyor.',
+  '{project} was created here, and deleted later.': '{project} burada oluşturuldu, sonra silindi.',
   'Open that chat': 'O sohbeti aç',
   'These tasks do not exist any more.': 'Bu görevler artık yok.',
   "An agent plans the tasks for its projects. You decide on that plan on the group's page.":

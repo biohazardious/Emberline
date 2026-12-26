@@ -653,6 +653,17 @@ describe('the assistant', () => {
     await waitFor(() => expect(document.body.textContent).toContain('I can make it.'));
   });
 
+  it('offers no way to the chat of a new project that was deleted since', async () => {
+    const report = { kind: 'moved', findings: [], movedTo: { projectId: 'gone', name: 'Bank API' } };
+    answer({ [CHAT]: [message({ report: report as never })] });
+    await show();
+    await open();
+    await waitFor(() =>
+      expect(document.body.textContent).toContain('Bank API was created here, and deleted later.'),
+    );
+    expect(queryButton('Open that chat')).toBeFalsy();
+  });
+
   it('says nothing of tasks that wait when none does', async () => {
     const steps = proposal.proposal as { tasks: { after: string[] }[] };
     const apart = { ...steps, tasks: steps.tasks.map((task) => ({ ...task, after: [] })) };

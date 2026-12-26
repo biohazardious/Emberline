@@ -490,7 +490,7 @@ function Chat({
             ) : (
               <>
                 {message.report ? (
-                  <ReportText report={message.report} projectId={message.projectId} />
+                  <ReportText report={message.report} projectId={message.projectId} projects={projects} />
                 ) : (
                   <Markdown text={message.text} />
                 )}
