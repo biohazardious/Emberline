@@ -4,6 +4,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.19.3] - 2026-12-26
+
 ### Fixed
 
 - **The live browser's buttons stay where they are while it connects.** The row of tabs appeared only then and pushed everything below it down, so a tap at that moment missed. The status and the picture keep their place from the start as well.
@@ -1283,7 +1285,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.19.2...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.19.3...HEAD
+[0.19.3]: https://github.com/biohazardious/emberline/compare/v0.19.2...v0.19.3
 [0.19.2]: https://github.com/biohazardious/emberline/compare/v0.19.1...v0.19.2
 [0.19.1]: https://github.com/biohazardious/emberline/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/biohazardious/emberline/compare/v0.18.1...v0.19.0
