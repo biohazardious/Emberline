@@ -1,67 +1,27 @@
-import {
-  type AgentId,
-  type FactorySettings,
-  PROVIDER_REGISTRY,
-  type ProviderLoginResponse,
-  type ToolchainActionResponse,
-  type ToolchainStatusResponse,
-} from '@emberline/protocol';
+import { type AgentId, PROVIDER_REGISTRY, type ToolchainStatusResponse } from '@emberline/protocol';
 import { useState } from 'react';
-import { useLocation } from 'wouter';
 import { api, errorMessage } from '../../api';
-import { useToolchainStatus } from '../../hooks/useSettingsQueries';
 import { SettingRow } from '../ui/SettingRow';
 import { SettingsGroup } from './fields';
 import { AgentsView } from './providers/AgentsView';
+import { useAgentActions } from './providers/useAgentActions';
 import type { SettingsForm } from './useSettingsForm';
 import { Select } from '../ui/Select';
 import { t } from '../../i18n';
 
 /** Which agents work here: on or off, installed, signed in, and which one takes new tasks. */
 export function AgentsSection({ form }: { form: SettingsForm }) {
-  const { settings, save, setSettings, setNotice, setError } = form;
+  const { settings, save, setNotice, setError } = form;
   const { enabledProviders } = settings;
-  const [, setLocation] = useLocation();
-  const toolchainQuery = useToolchainStatus(true);
+  const {
+    toolchainQuery,
+    busyToolProvider,
+    launchingLoginProvider,
+    handleToolchainAction,
+    handleStartProviderLogin,
+  } = useAgentActions(form);
   const toolchain = toolchainQuery.data;
-  const [busyToolProvider, setBusyToolProvider] = useState<AgentId | null>(null);
   const [updatingAllTools, setUpdatingAllTools] = useState(false);
-  const [launchingLoginProvider, setLaunchingLoginProvider] = useState<AgentId | null>(null);
-
-  const handleToolchainAction = async (
-    providerId: AgentId,
-    action: 'install' | 'update' | 'uninstall',
-    spawnTerminal = false,
-  ) => {
-    setBusyToolProvider(providerId);
-    setNotice(null);
-    setError(null);
-    try {
-      const res = await api<ToolchainActionResponse>(`/api/toolchain/${providerId}/action`, 'POST', {
-        action,
-        spawnTerminal,
-      });
-      await toolchainQuery.refresh();
-      if (res.terminal) {
-        setLocation(`/terminals/${res.terminal.id}`);
-        return;
-      }
-      setNotice(
-        res.tool.version
-          ? t('{label} CLI {action} completed ({version}).', {
-              label: PROVIDER_REGISTRY[providerId].label,
-              action,
-              version: res.tool.version,
-            })
-          : t('{label} CLI {action} completed.', { label: PROVIDER_REGISTRY[providerId].label, action }),
-      );
-    } catch (err) {
-      setError(errorMessage(err));
-      await toolchainQuery.refresh();
-    } finally {
-      setBusyToolProvider(null);
-    }
-  };
 
   const handleUpdateAllTools = async () => {
     setUpdatingAllTools(true);
@@ -89,31 +49,6 @@ export function AgentsSection({ form }: { form: SettingsForm }) {
       setError(errorMessage(err));
     } finally {
       setUpdatingAllTools(false);
-    }
-  };
-
-  const handleStartProviderLogin = async (providerId: AgentId) => {
-    setLaunchingLoginProvider(providerId);
-    setNotice(null);
-    setError(null);
-    try {
-      if (providerId === 'antigravity' && !settings.antigravityTermsAcknowledged) {
-        setSettings(
-          await api<FactorySettings>('/api/factory/settings', 'PATCH', {
-            antigravityTermsAcknowledged: true,
-          }),
-        );
-      }
-      const res = await api<ProviderLoginResponse>('/api/factory/provider-login', 'POST', {
-        provider: providerId,
-      });
-      if (!enabledProviders.includes(providerId))
-        await save({ enabledProviders: [...enabledProviders, providerId] });
-      setLocation(`/terminals/${res.terminal.id}`);
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setLaunchingLoginProvider(null);
     }
   };
 

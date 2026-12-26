@@ -41,6 +41,7 @@ engine) is absent; they run in the `make ci` stage.
 | Run page, timeline, New task (AC-7.6–7.10)                  | `apps/web/src/{runPage,runTurns,newTask}.test.ts`, `apps/core/src/tickets/create-task.test.ts`, `packages/adapter-claude/src/timeline.test.ts`                  |
 | Changes and local models (AC-7.11–7.14)                     | `apps/web/src/changesView.test.ts`, `apps/core/src/local-models.test.ts`, `packages/adapter-{claude,codex,opencode}/src/*.test.ts`                              |
 | Settings, first steps, search, notifications (AC-7.15–7.18) | `apps/web/src/{settingsShell,homePage,shell,notificationsSection}.test.ts`, `apps/core/src/{search,web-push}.test.ts`                                           |
+| Help and the introduction                                   | `apps/web/src/{helpPage,welcomePage}.test.ts`                                                                                                                   |
 | Whole stack                                                 | `e2e/smoke.mjs`                                                                                                                                                 |
 | Runner, ops and ptyd isolation                              | `e2e/isolation.sh`, `e2e/isolation/run.mjs` (below)                                                                                                             |
 

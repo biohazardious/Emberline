@@ -11,6 +11,7 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
+  CircleHelp,
   FileCode,
   GitBranch,
   House,
@@ -24,7 +25,7 @@ import {
   SquareKanban,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-import { Link } from 'wouter';
+import { Link, useSearch } from 'wouter';
 import { groupOf } from '../hooks/useProjectGroups';
 import {
   groupPath,
@@ -37,6 +38,7 @@ import {
 } from '../projectPaths';
 import { projectRollup } from '../projectRollup';
 import { BrandLogo } from './BrandLogo';
+import { helpPath, helpTopicFor } from './help/topics';
 import { InstanceBadge } from './InstanceBadge';
 import { ProjectTile } from './ProjectTile';
 import { StatusMark } from './RunStatus';
@@ -138,6 +140,7 @@ export function AppSidebar({
     setFolded(next);
     writeStorage(FOLDED_STORAGE_KEY, next.join(' ').trim() || null);
   };
+  const search = useSearch();
   const inProject = projectIdFromPath(location);
   const collapseLabel = collapsed ? t('Expand sidebar') : t('Collapse sidebar');
   const updatesLabel =
@@ -323,6 +326,12 @@ export function AppSidebar({
         )}
         {/* The assistant's button on a page that needs its lower edge. */}
         <div id="assistant-side" />
+        <NavLink
+          href={helpPath(helpTopicFor(location, search))}
+          label={t('Help')}
+          icon={<CircleHelp className="icon" aria-hidden />}
+          current={location === '/help'}
+        />
         <NavLink
           href="/settings"
           label={t('Settings')}

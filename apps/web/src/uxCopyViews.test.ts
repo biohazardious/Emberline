@@ -264,7 +264,7 @@ describe('AC-6.6 rendered UX copy & chrome guards', () => {
     await waitFor(() => expect(view.container.textContent).toContain('Agent for new tasks'));
     assertPageChrome(view.container, 'SettingsPage');
 
-    const tabs = Array.from(view.container.querySelectorAll('.settings-nav-list a'));
+    const tabs = Array.from(view.container.querySelectorAll('.settings-nav-list a:not([href^="/help"])'));
     expect(tabs.length).toBe(17);
     for (const tab of tabs) {
       assertLabelRules(

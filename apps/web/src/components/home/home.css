@@ -352,6 +352,10 @@
   font-weight: 400;
 }
 
+.first-steps .first-steps-help {
+  margin-top: 12px;
+}
+
 .first-step-mark {
   display: grid;
   place-items: center;

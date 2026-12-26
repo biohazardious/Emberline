@@ -4,6 +4,11 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **Help.** A page in the menu explains how to use Emberline in plain words: what a run, a persona or a branch is, where to find what, what each status means, and what to do when something is stuck. It opens at the topic of the page you are on, can be searched, and leads to the page or the setting it speaks of. Search (`Ctrl+K`) finds its topics too. On a phone it stands at the top of Settings.
+- **An introduction for a new install.** Five short steps explain how Emberline works and what is where, sign in the first agent, ask who merges finished work, and begin the first project, by yourself or with the assistant. It opens once by itself, can be skipped, and stays reachable from Help. If only another agent than the preset one is signed in, new tasks go to that one.
+
 ## [0.19.3] - 2026-12-26
 
 ### Fixed

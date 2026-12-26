@@ -1,4 +1,4 @@
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, CircleHelp } from 'lucide-react';
 import { type KeyboardEvent as ReactKeyboardEvent, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { overlayState } from '../../hooks/navigation';
@@ -104,6 +104,15 @@ export function SettingsNav({ active, unsaved }: { active: SettingsTab; unsaved:
       ) : (
         <>
           <div className="settings-nav-list">
+            {/* A phone has no sidebar, where Help stands otherwise. */}
+            <Link href="/help" className="settings-nav-phone-help">
+              {ico(CircleHelp)}
+              <span className="settings-nav-label">
+                {t('Help')}
+                <span className="muted settings-nav-hint">{t('What each part is for')}</span>
+              </span>
+              <ChevronRight className="icon settings-nav-go" aria-hidden />
+            </Link>
             {LEVELS.map(({ id, label }) => (
               <section key={id} aria-label={label}>
                 <h2>{label}</h2>

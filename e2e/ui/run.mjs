@@ -147,6 +147,39 @@ await scenario(
   },
 );
 
+await scenario('introduction: a new install explains itself once, and Help stays', async (page) => {
+  const empty = (route) => route.fulfill({ json: [] });
+  await page.route('**/api/runs', empty);
+  await page.route('**/api/projects', empty);
+  await page.routeWebSocket('**/api/events', () => undefined);
+  const setSeen = async (introSeen) =>
+    assert.equal((await api('PATCH', '/api/factory/settings', { introSeen })).status, 200);
+  await setSeen(false);
+  try {
+    await page.goto(`${origin(page)}/`);
+    await page.getByRole('heading', { level: 2, name: 'Welcome to Emberline' }).waitFor();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await page.getByRole('heading', { level: 2, name: 'What is where' }).waitFor();
+    await until(
+      async () => (await api('GET', '/api/factory/settings')).json.introSeen,
+      'the introduction was never noted as seen',
+    );
+    await page.getByRole('link', { name: 'Skip', exact: true }).click();
+    const steps = page.getByRole('region', { name: 'Three steps to your first task' });
+    await steps.waitFor();
+    await page.goto(`${origin(page)}/`);
+    await steps.waitFor();
+  } finally {
+    await setSeen(true);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${origin(page)}/help`);
+  await page.getByRole('searchbox', { name: 'Search help' }).fill('glossary');
+  await page.getByRole('link', { name: 'What is what' }).click();
+  await page.getByRole('heading', { name: 'What is what' }).waitFor();
+  await fitsWidth(page, 'Help');
+});
+
 await scenario('ticket: the card follows the agent from Backlog to Done', async (page) => {
   const title = 'Follow the agent [e2e:work]';
   const card = await addTicket(page, title);
