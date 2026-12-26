@@ -4868,6 +4868,8 @@ const tr: Catalog = {
   'The app could not start: {reason}': 'Uygulama başlatılamadı: {reason}',
   'What it printed last': 'Son yazdıkları',
   'Let an agent fix it': 'Bir ajan düzeltsin',
+  'The app runs. This address opens only on this computer. For your phone, open Emberline by the address of the server first.':
+    "Uygulama çalışıyor. Bu adres yalnızca bu bilgisayarda açılır. Telefonunuz için önce Emberline'ı sunucunun adresiyle açın.",
 };
 
 export default tr;
