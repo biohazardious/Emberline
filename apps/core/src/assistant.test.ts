@@ -584,6 +584,57 @@ describe('the chat', () => {
       expect(all()).toHaveLength(2);
     });
 
+    it('puts an answer right that forgot half of it, before the person sees it', async () => {
+      await enable();
+      // As in a chat from before the update, where it had said that it cannot do this.
+      const createdAt = new Date();
+      h.t.db
+        .insert(assistantMessages)
+        .values(
+          Array.from({ length: 12 }, (_, i) => ({
+            role: i % 2 === 0 ? ('person' as const) : ('assistant' as const),
+            state: 'answered' as const,
+            text: i % 2 === 0 ? 'Make a new project.' : 'I cannot create projects.',
+            createdAt,
+          })),
+        )
+        .run();
+      const forgot = { reply: 'Here it is.', tasks: [task({ project: 'time-random-api' })] };
+      const cli = process.env.EMBERLINE_CLAUDE_COMMAND!;
+      const file = (name: string, output: object) => {
+        writeFileSync(path.join(h.t.dir, name), JSON.stringify({ structured_output: output }));
+        return path.join(h.t.dir, name);
+      };
+      const stand = (first: string, second: string) =>
+        writeFileSync(
+          cli,
+          `#!/bin/sh\n{ printf '%s\\n' "$@"; cat; } > "${h.t.dir}/asked"\necho x >> "${h.t.dir}/times"\n` +
+            `if grep -q 'Your answer could not be used' "${h.t.dir}/asked"; then cat "${second}"; else cat "${first}"; fi\n`,
+          { mode: 0o755 },
+        );
+      stand(file('forgot', forgot), file('right', wanted));
+      const card = await say('Will you try again?', null);
+      expect(card).toMatchObject({
+        text: wanted.reply,
+        refused: null,
+        decision: 'open',
+        proposal: { newProject: { name: 'Shop web 2' } },
+      });
+      expect(readFileSync(path.join(h.t.dir, 'times'), 'utf8')).toBe('x\nx\n');
+      expect(asked()).toContain('They can be from before Emberline was updated.');
+
+      // It says the same again: the project it names is the new one.
+      stand(path.join(h.t.dir, 'forgot'), path.join(h.t.dir, 'forgot'));
+      const guessed = await say('And again?', null);
+      expect(guessed).toMatchObject({ refused: null, proposal: { newProject: { name: 'time-random-api' } } });
+      expect((await press(guessed.id)).statusCode).toBe(200);
+      expect(all().map((p) => p.slug)).toEqual(['shop-web', 'time-random-api']);
+
+      // One that is there, only not in this chat, is never made a second time.
+      const other = await say('And again?', shop);
+      expect(other).toMatchObject({ proposal: null, refused: expect.any(String) });
+    });
+
     it('takes the name the person gives it, and leaves the card open when that is taken', async () => {
       await enable();
       answers(wanted);

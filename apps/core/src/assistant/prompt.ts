@@ -47,6 +47,8 @@ export interface AssistantScope {
   groups: { id: string; name: string }[];
   /** The chat is about a project that uses only local models: nothing of it goes into a new one. */
   localOnly?: boolean;
+  /** The short names of the projects this chat is not about. Never told to a model. */
+  elsewhere?: string[];
 }
 
 /**
@@ -75,6 +77,9 @@ export function assistantScope(
       .filter((g) => projectId === null || g.projects.some((p) => p.projectId === projectId))
       .map((g) => ({ id: g.id, name: g.name })),
     localOnly: projectId !== null && projectIsLocalOnly(db, projectId),
+    elsewhere: all
+      .filter((p) => hidden.has(p.id) || (projectId !== null && p.id !== projectId))
+      .map((p) => p.slug),
   };
 }
 
@@ -162,7 +167,7 @@ How to answer:
 A task is worked on by one coding agent in its own copy of the project. Its work is checked, reviewed by the person or merged into main; committing is part of that, so never make a task for it.
 - "kind": "task" for work on the project, "browser_check" for an agent that opens the app and tries it like a person. When the person wants it tested, add a "browser_check" after the tasks it checks. Automatic tests belong into the task that writes the code.
 - "project": the short name in backticks. All tasks of one answer are in the same project; for a new project it is "new".
-- "new_project": only when the person wants a new project, app or repository, or something that clearly stands on its own and belongs to none of their projects: then propose it at once, and never put that work into an existing project instead. "name": short, as the person would call it, or the name they gave. "description": in a few sentences what it is, for whom, and which language or framework they want. It always comes with "tasks": the first one sets the project up in the empty folder and builds what they asked for, with its tests, and names that language or framework. Emberline makes the folder and its Git repository, so never tell an agent to do that, and never ask the person to create the project themselves. When you do not know yet what it should do, ask that first and leave both out. When it needs one of the SDKs that Emberline can install, say in "reply" that it has to be installed for that, and that you do it if they ask. A project that exists already on a Git server or in a folder is not a new one: the person imports it with New project.
+- "new_project": only when the person wants a new project, app or repository, or something that clearly stands on its own and belongs to none of their projects: then propose it at once, and never put that work into an existing project instead. "name": short, as the person would call it, or the name they gave. "description": in a few sentences what it is, for whom, and which language or framework they want. It always comes with "tasks" in the same answer, for example "new_project": {"name": "Clock API", "description": "A small .NET API that returns the time."} beside a task with "project": "new"; one without the other makes no card. The first task sets the project up in the empty folder and builds what they asked for, with its tests, and names that language or framework. Emberline makes the folder and its Git repository, so never tell an agent to do that, and never ask the person to create the project themselves. When you do not know yet what it should do, ask that first and leave both out. An SDK that is not installed never holds this up: the agent installs what it needs by itself, so do not ask about it. A project that exists already on a Git server or in a folder is not a new one: the person imports it with New project.
 - "persona": who does it, by the id in backticks. A "browser_check" has "qa".
 - "title": short, in the person's language. "body": everything the agent needs, because it does not see this chat: what to build, how the person wants it, and how to tell that it is done. For a "browser_check": what to try.
 - "id": a short name inside your answer. "after": what must be merged first: the ids of tasks of your answer, or the key of an open task of the same project, such as ABC-12, when the new work needs it or would change the same things. A task starts by itself once those are done.
@@ -272,6 +277,11 @@ function filesPart(files: readonly FileContent[]): string {
 const unseenPart = (names: readonly string[]): string =>
   `# What you did not see\n\nYou were not shown what is in ${names.map((name) => JSON.stringify(oneLine(name, 120))).join(', ')}. Say that first in "reply". Do not describe it, and do not guess from its name or from the chat before what it shows.`;
 
+/** Said last as well: a chat outlives an update, and a model repeats what it said before. */
+const EARLIER = `# Your earlier messages
+
+They can be from before Emberline was updated. Where they say that you cannot do something that the rules above allow, such as creating a project, they are wrong: do it now. The card is not in your words: it comes only from the fields, so when "reply" speaks of a new project or a task, "new_project" and "tasks" are filled in with it.`;
+
 export function buildAssistantPrompt(
   db: Db,
   input: {
@@ -359,6 +369,7 @@ export function buildAssistantPrompt(
     ...facts.filter(Boolean),
     ...(input.files?.length ? [filesPart(input.files)] : []),
     `# The chat so far; answer the last message\n\n${chat.join('\n\n')}`,
+    ...(input.history.some((m) => m.role === 'assistant') ? [EARLIER] : []),
     ...(input.unseen?.length ? [unseenPart(input.unseen)] : []),
   ].join('\n\n');
   const passwords = scope.projects.flatMap((p) => projectPasswords(db, p.id));
@@ -401,6 +412,8 @@ export interface AssistantAnswer {
   proposal: AssistantProposal | null;
   /** Why the proposal was left out. */
   refused: string | null;
+  /** What to tell the model so that it can put it right. */
+  fix?: string;
 }
 
 /** A task of the project that a new one can wait for; a finished one is nothing to wait for. */
@@ -421,11 +434,32 @@ export function existingTask(db: Db, projectId: string, key: string): ExistingTa
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
+const WHICH_PROJECT =
+  'For work in an existing project use its short name from the list as "project" of every task, and leave "new_project" out. For a new project fill in "new_project" with a name and a description, and give every task "project": "new".';
+
+/** The name of the project that tasks are for which none of the known ones has; empty when it is no new one. */
+function newProjectOf(
+  drafts: readonly { project: string; title: string }[],
+  { projects: there, elsewhere = [] }: AssistantScope,
+): string {
+  const [first] = drafts;
+  if (!first || drafts.some((d) => !same(d.project, first.project))) return '';
+  const name = oneLine(first.project, ASSISTANT_PROJECT_NAME_MAX);
+  if (!slugify(name) || there.some((p) => same(p.slug, name) || p.id === name)) return '';
+  if (elsewhere.some((slug) => slug === slugify(name))) return '';
+  return same(name, 'new') ? oneLine(first.title, 40) : name;
+}
+
+/** The same question once more, with what was wrong about the first answer. */
+export const promptAgain = (prompt: string, output: unknown, { refused, fix }: AssistantAnswer): string =>
+  `${prompt}\n\n# Your answer could not be used\n\nYou just answered this, and the person has not seen it:\n${clipText(JSON.stringify(output) ?? '', 6_000)}\n\nWhat was wrong: ${refused} ${fix}\nAnswer the person's last message again, in full, and do not mention this.`;
+
 /**
  * The answer, with its proposal only when every step of it can be carried out; null when it is no
  * answer. `files`: those a task may get, and which of them came with the message it answers. `named`:
  * the agent and model a task asks for, or why it cannot have them. `existing`: the project's task with
- * this key. `changes`: the settings it asks for, as the card shows them.
+ * this key. `changes`: the settings it asks for, as the card shows them. `guess`: tasks for a project
+ * that does not exist are the first ones of a new project, also when the model forgot to say so.
  */
 export function readAssistantAnswer(
   output: unknown,
@@ -435,6 +469,7 @@ export function readAssistantAnswer(
   existing: (projectId: string, key: string) => ExistingTask | null = () => null,
   changes: (drafts: readonly DraftChange[]) => ReturnType<Changes['read']> = () =>
     'Settings cannot be changed here.',
+  guess = false,
 ): AssistantAnswer | null {
   const parsed = Answer.safeParse(output);
   if (!parsed.success) return null;
@@ -442,10 +477,15 @@ export function readAssistantAnswer(
   const drafts = parsed.data.tasks ?? [];
   const reply = clean(parsed.data.reply);
   const refuse = (refused: string): AssistantAnswer => ({ reply, proposal: null, refused });
+  /** A slip that the model can put right when it is told of it. */
+  const slip = (refused: string, fix = 'Use only what is listed above.'): AssistantAnswer => ({
+    ...refuse(refused),
+    fix,
+  });
   const { changes: wanted, ...work } = parsed.data;
   if (wanted?.length) {
     // One card holds one kind of thing, and the work comes first.
-    const other = readAssistantAnswer(work, scope, files, named, existing);
+    const other = readAssistantAnswer(work, scope, files, named, existing, undefined, guess);
     if (other?.proposal)
       return { ...other, refused: 'Ask for the change of settings once more, on its own.' };
     const read = changes(wanted);
@@ -455,14 +495,16 @@ export function readAssistantAnswer(
   // Some models fill in every field and leave an unused plan without a request.
   if (plan?.request.trim() && drafts.length === 0) {
     const group = scope.groups.find((g) => same(g.name, plan.group));
-    if (!group) return refuse('It named a group that does not exist.');
+    if (!group) return slip('It named a group that does not exist.');
     const request = clipText(clean(plan.request), ASSISTANT_BODY_MAX);
-    if (!request) return refuse('It proposed a step without saying what to do.');
+    if (!request)
+      return slip('It proposed a step without saying what to do.', 'Give every task a title and a body.');
     const given = files.fresh.length > 0 ? { files: [...files.fresh] } : {};
     return { reply, proposal: { kind: 'group_plan', groupId: group.id, request, ...given }, refused: null };
   }
   // Some models write an empty name for none.
-  const newName = clipText(oneLine(parsed.data.new_project?.name ?? '', 200), ASSISTANT_PROJECT_NAME_MAX);
+  const said = clipText(oneLine(parsed.data.new_project?.name ?? '', 200), ASSISTANT_PROJECT_NAME_MAX);
+  const newName = said || (guess ? newProjectOf(drafts, scope) : '');
   const isNew = newName !== '' && drafts.length > 0;
   const toDeploy = isNew ? undefined : parsed.data.deploy?.trim();
   const onServer = scope.projects.filter((p) => p.server && same(p.server, toDeploy ?? ''));
@@ -470,18 +512,22 @@ export function readAssistantAnswer(
     ? (scope.projects.find((p) => same(p.slug, toDeploy) || p.id === toDeploy) ??
       (onServer.length === 1 ? onServer[0] : undefined))
     : null;
-  if (deployed === undefined) return refuse('It named a project that this chat is not about.');
+  if (newName && !isNew && !deployed)
+    return slip(
+      'A new project starts with its first task. Say what it should do.',
+      'Put its first task into "tasks", with "project": "new". When you do not know yet what it should do, ask that and leave "new_project" out.',
+    );
+  if (deployed === undefined) return slip('It named a project that this chat is not about.', WHICH_PROJECT);
   if (deployed && !deployed.server)
     return refuse('This project has no server to deploy to yet. Choose one on its Git page, under Deploy.');
-  if (newName && !isNew && !deployed)
-    return refuse('A new project starts with its first task. Say what it should do.');
   if (drafts.length === 0)
     return {
       reply,
       proposal: deployed ? { kind: 'deploy', projectId: deployed.id } : null,
       refused: null,
     };
-  if (drafts.length > ASSISTANT_TASKS_MAX) return refuse('It proposed too many tasks at once.');
+  if (drafts.length > ASSISTANT_TASKS_MAX)
+    return slip('It proposed too many tasks at once.', `At most ${ASSISTANT_TASKS_MAX}.`);
   const first = drafts[0]!;
   const inScope = (name: string) => scope.projects.find((p) => same(p.slug, name) || p.id === name);
   if (isNew) {
@@ -492,11 +538,11 @@ export function readAssistantAnswer(
     if (!slugify(newName)) return refuse('name must contain at least one letter or digit');
     // Work for an existing project never lands in a new one, nor the other way round.
     if (drafts.some((d) => !same(d.project, 'new') && inScope(d.project)))
-      return refuse('It was not clear whether the work is for a new project. Say it once more.');
+      return slip('It was not clear whether the work is for a new project. Say it once more.', WHICH_PROJECT);
   }
   const project = isNew ? { id: randomUUID() } : inScope(first.project);
   if (!project || (!isNew && drafts.some((d) => !same(d.project, first.project))))
-    return refuse('It named a project that this chat is not about.');
+    return slip('It named a project that this chat is not about.', WHICH_PROJECT);
   if (deployed && deployed.id !== project.id)
     return refuse('It named a project that this chat is not about.');
   const personas = new Set(activePersonas().map((p) => p.id));
@@ -507,17 +553,18 @@ export function readAssistantAnswer(
     if (found) there.set(key, found);
   }
   if (known.size !== drafts.length || drafts.some((d) => d.after.some((x) => !known.has(x) && !there.has(x))))
-    return refuse('It named a task that does not exist.');
+    return slip('It named a task that does not exist.');
   const tasks: AssistantTask[] = [];
   for (const draft of drafts) {
     if (draft.kind !== 'task' && draft.kind !== 'browser_check')
-      return refuse('It proposed a step that Emberline does not know.');
+      return slip('It proposed a step that Emberline does not know.');
     const check = draft.kind === 'browser_check';
     const persona = check && personas.has('qa') ? 'qa' : draft.persona;
     if (!personas.has(persona) || persona === 'product_owner')
-      return refuse('It named a persona that does not exist.');
+      return slip('It named a persona that does not exist.');
     const title = check ? BROWSER_CHECK_TITLE : oneLine(draft.title, ASSISTANT_TITLE_MAX);
-    if (!title) return refuse('It proposed a step without saying what to do.');
+    if (!title)
+      return slip('It proposed a step without saying what to do.', 'Give every task a title and a body.');
     const route = draft.agent || draft.model ? named(project.id, persona, draft.agent, draft.model) : null;
     if (typeof route === 'string') return refuse(route);
     const before = new Map(draft.after.flatMap((x) => there.get(x) ?? []).map((x) => [x.id, x]));
@@ -542,7 +589,7 @@ export function readAssistantAnswer(
     const next = tasks.find(
       (task) => !ordered.includes(task) && task.after.every((id) => ordered.some((o) => o.id === id)),
     );
-    if (!next) return refuse('Its tasks wait for each other in a circle.');
+    if (!next) return slip('Its tasks wait for each other in a circle.', 'Put "after" right.');
     ordered.push(next);
   }
   const { push, review_first: review, merge_for: mergeFor } = parsed.data;
@@ -557,7 +604,10 @@ export function readAssistantAnswer(
         ? {
             newProject: {
               name: newName,
-              description: clipText(clean(parsed.data.new_project?.description ?? '').trim(), 4_000),
+              description: clipText(
+                clean(parsed.data.new_project?.description ?? '').trim() || ordered[0]!.title,
+                4_000,
+              ),
             },
           }
         : {}),

@@ -71,6 +71,7 @@ import {
   assistantScope,
   buildAssistantPrompt,
   existingTask,
+  promptAgain,
   readAssistantAnswer,
 } from './prompt.js';
 import { Changes, type ChangeServices, changeText } from './changes.js';
@@ -817,7 +818,23 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         .map((f) => f.name);
       const prompt = await this.promptFor(row, told, scope, contents, unseen);
       let asked: Route = route;
-      const ask = async () => {
+      const read = (output: unknown, guess = false) =>
+        readAssistantAnswer(
+          output,
+          scope,
+          { known: present.map((file) => file.id), fresh },
+          (...task) => this.workers.named(...task),
+          (projectId, key) => existingTask(db, projectId, key),
+          (drafts) =>
+            this.changes.read(
+              drafts,
+              scope,
+              row.projectId,
+              told.filter((m) => m.role === 'person').map((m) => m.text),
+            ),
+          guess,
+        );
+      const ask = async (prompt: string) => {
         let said = await this.askRoute(asked, prompt, pictures, small);
         if (small && asked === route && !said.ok && MODEL_REFUSED.test(said.reason)) {
           // The list is older than what Claude offers: its own default answers instead.
@@ -825,28 +842,24 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
           asked = { ...route, model: 'auto' };
           said = await this.askRoute(asked, prompt, pictures);
         }
-        const answer = said.ok
-          ? readAssistantAnswer(
-              said.output,
-              scope,
-              { known: present.map((file) => file.id), fresh },
-              (...task) => this.workers.named(...task),
-              (projectId, key) => existingTask(db, projectId, key),
-              (drafts) =>
-                this.changes.read(
-                  drafts,
-                  scope,
-                  row.projectId,
-                  told.filter((m) => m.role === 'person').map((m) => m.text),
-                ),
-            )
-          : null;
+        const answer = said.ok ? read(said.output) : null;
         return { said, answer, wrongForm: said.ok ? !answer : said.wrongForm };
       };
-      let { said, answer, wrongForm } = await ask();
+      let { said, answer, wrongForm } = await ask(prompt);
+      const mayAskAgain = () => !(cloud && limit !== null && usageToday(db).tokens >= limit);
       // A model that missed the form once often finds it the second time.
-      if (wrongForm && !(cloud && limit !== null && usageToday(db).tokens >= limit))
-        ({ said, answer, wrongForm } = await ask());
+      if (wrongForm && mayAskAgain()) ({ said, answer, wrongForm } = await ask(prompt));
+      if (said.ok && answer?.fix) {
+        // A slip is put right between the two of them: the person would only see that no card came.
+        const again = mayAskAgain() ? await ask(promptAgain(prompt, said.output, answer)) : null;
+        const outputs = [...(again?.said.ok ? [again.said.output] : []), said.output];
+        if (again?.answer && !again.answer.fix) answer = again.answer;
+        else
+          answer =
+            outputs.map((output) => read(output, true)).find((guessed) => guessed?.proposal) ??
+            again?.answer ??
+            answer;
+      }
       if (!answer) {
         failures.push(said.ok ? `${name} did not answer in the form asked for` : said.reason);
         continue;
@@ -1096,7 +1109,10 @@ const handedOn = ({ proposal }: Row): string[] =>
 
 /** What came of a proposal, so a later answer knows; the assistant never sees the card itself. */
 function outcome({ proposal, decision, refused, report }: Row, gone: boolean): string {
-  if (!proposal) return refused ? '\n(Emberline refused what you proposed here.)' : '';
+  if (!proposal)
+    return refused
+      ? `\n(The person got no card for what you said here: ${refused} It can be proposed again.)`
+      : '';
   if (proposal.kind === 'settings')
     return proposal.changes.length === 0
       ? ''

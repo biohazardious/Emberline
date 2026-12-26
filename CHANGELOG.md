@@ -4,6 +4,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- **The assistant shows the card for a new project.** It could describe the new project and then say "It named a project that this chat is not about", most of all in a chat from before the update. An answer that misses a part is now put right before you see it, what it said in an older chat no longer keeps it from creating projects, and it no longer asks about an SDK that the agent installs by itself.
+
 ## [0.19.1] - 2026-12-26
 
 ### Added
