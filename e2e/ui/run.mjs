@@ -176,7 +176,7 @@ await scenario('introduction: a new install explains itself once, and Help stays
   await page.goto(`${origin(page)}/help`);
   await page.getByRole('searchbox', { name: 'Search help' }).fill('glossary');
   await page.getByRole('link', { name: 'What is what' }).click();
-  await page.getByRole('heading', { name: 'What is what' }).waitFor();
+  await page.getByRole('heading', { level: 1, name: 'What is what' }).waitFor();
   await fitsWidth(page, 'Help');
 });
 
