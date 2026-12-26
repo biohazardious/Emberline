@@ -76,7 +76,7 @@ interface Spec {
 export const ACTIONS: Record<AssistantActionId, Spec> = {
   run_app: {
     on: 'project',
-    does: 'starts the app of the project from main and gives the person an address that opens on their phone and other devices, also for an API. "path": what to open first, such as /api/time, when you know it',
+    does: 'starts the app of the project from main, also after it was stopped, and gives the person an address that opens on their phone and other devices, also for an API. "path": what to open first, such as /api/time; leave it out for an app with pages',
   },
   stop_app: { on: 'project', does: 'stops the running app' },
   start_task: { on: 'task', does: 'lets an agent start on a task that is there already' },
@@ -158,13 +158,15 @@ export const actionRules = (): string =>
     '# What you can do yourself',
     '"actions": what Emberline does right after the person\'s press on the card, for wishes that need no work in the files of a project. Each has "do" and the fields it names; "project" is the short name in backticks, "task" the key such as ABC-12. Fill the list as soon as the person wants one of these, in the order they have to happen, and leave "tasks" and "changes" empty with it. Say in "reply" in one sentence what will happen; the card has the button, so do not ask.',
     ...AssistantActionId.options.map((id) => `- ${id}: ${ACTIONS[id].does}.`),
-    'Never tell the person to run a command, open a terminal or use localhost: when they want to see, try or reach their app, that is run_app. The address stands on the card, so do not write one.',
+    'Never tell the person to run a command, open a terminal or use localhost: when they want to see, try or reach their app, that is run_app. The address stands on the card and you do not know it, so never write one, not even one with localhost, and do not say that the app runs unless you looked.',
     'Whatever is not on this list and not a setting but can be done with the files of a project, such as changing, fixing, explaining in depth or adding something, is a task for an agent: propose that. Say that something cannot be done only when neither fits, and then what comes closest.',
+    'The bare address of an API shows only an error. So before run_app for an API, or for an app you know nothing about, find a path that answers a plain GET: with "look", first the "file" README.md and the "files", then the file with its routes. Only when that shows none, go without.',
     '',
     '# What you can look at',
     `"look": when you need to know more before you can answer or propose something, ask for it here instead of guessing or asking the person: a list of at most ${LOOKS_MAX}, each with "what" and its fields. Leave everything else empty then and "reply" short: the person does not see it, and you are asked again with what was found. Leave it out as soon as you know enough.`,
     ...Object.entries(LOOKS).map(([what, does]) => `- ${what}: ${does}.`),
     'Files that hold passwords or keys are never shown.',
+    'Never say from memory or from a name what is in a file, what the app printed or what an agent said: look first, also when the chat spoke of it before.',
   ].join('\n');
 
 export class Actions {

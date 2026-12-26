@@ -1344,7 +1344,7 @@ function outcome({ proposal, decision, refused, report }: Row, gone: boolean): s
       ? ''
       : `\n(You proposed: ${proposal.changes.map(changeText).join('; ')}. ${decision === 'dismissed' ? 'The person turned down what is not done.' : ''})`;
   if (proposal.kind === 'actions')
-    return `\n(You proposed: ${proposal.actions.map((a) => `${actionText(a)}${a.error ? `, which failed: ${a.error}` : a.state === 'done' ? ', done' : ''}`).join('; ')}. ${gone ? 'What it was for was deleted since' : became[decision ?? 'open']}.)`;
+    return `\n(You proposed: ${proposal.actions.map((a) => `${actionText(a)}${a.error ? `, which failed: ${a.error}` : a.state === 'done' ? (a.id === 'run_app' ? ', done; the card shows its address and whether it still runs' : ', done') : ''}`).join('; ')}. ${gone ? 'What it was for was deleted since' : became[decision ?? 'open']}.)`;
   const what =
     proposal.kind === 'tasks'
       ? `${proposal.newProject ? `a new project ${JSON.stringify(proposal.newProject.name)} with ` : ''}${proposal.tasks.map((task) => task.title).join('; ')}`
