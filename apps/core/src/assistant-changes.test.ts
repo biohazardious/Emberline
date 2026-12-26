@@ -311,6 +311,23 @@ describe('settings changed in the chat', () => {
     await vi.waitFor(() => expect(factory().mcpServers.map((s) => s.name)).toContain('Docs'));
   });
 
+  it('asks in Half auto before a setting that deletes old backups or builds', async () => {
+    await h.api('PATCH', '/api/assistant', { mode: 'half_auto' });
+    const keep = (value: string) => ({ changes: [{ kind: 'setting', id: 'backups_kept', value }] });
+    const kept = async () => (await h.api('GET', '/api/backups')).json().schedule.keep;
+    const before = await kept();
+    expect((await say('Keep one backup', keep('1'))).decision).toBe('open');
+    expect(await kept()).toBe(before);
+    await say('Keep more backups', keep(String(before + 1)));
+    await vi.waitFor(async () => expect(await kept()).toBe(before + 1));
+    const builds = { changes: [{ kind: 'setting', id: 'outputs_gb', value: '0.5' }] };
+    expect((await say('Less space for builds', builds)).decision).toBe('open');
+
+    await h.api('PATCH', '/api/assistant', { mode: 'full_auto' });
+    await say('Keep one backup', keep('1'));
+    await vi.waitFor(async () => expect(await kept()).toBe(1));
+  });
+
   it('adds a Git account with the token of the card only', async () => {
     const forge = await startFakeForge({ token: TOKEN, username: 'alice' });
     onTestFinished(() => forge.close());

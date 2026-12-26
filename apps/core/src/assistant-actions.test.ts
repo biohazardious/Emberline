@@ -69,6 +69,7 @@ const answers = (...outputs: object[]) => {
     rmSync(path.join(h.t.dir, `answer-${i}.json`), { force: true });
 };
 const asked = (n: number) => readFileSync(path.join(h.t.dir, `asked-${n}`), 'utf8');
+/** Its answer: by itself it may have begun already, and told about that in a message after it. */
 const say = async (projectId: string | null = shop): Promise<AssistantMessage> => {
   const res = await h.api('POST', '/api/assistant/messages', {
     projectId,
@@ -76,12 +77,14 @@ const say = async (projectId: string | null = shop): Promise<AssistantMessage> =
     timeZone: 'Europe/Istanbul',
   });
   expect(res.statusCode, res.body).toBe(201);
+  const asked = res.json<AssistantMessage[]>().at(-1)!.id;
   return vi.waitFor(async () => {
     const all = (
       await h.api('GET', `/api/assistant/messages${projectId ? `?projectId=${projectId}` : ''}`)
     ).json<AssistantMessage[]>();
-    expect(all.at(-1)!.state).not.toBe('thinking');
-    return all.at(-1)!;
+    const answer = all.find((m) => m.id === asked)!;
+    expect(answer.state).not.toBe('thinking');
+    return answer;
   }, 10_000);
 };
 /** Emberline did it without a press. */

@@ -433,7 +433,11 @@ describe('the assistant', () => {
     await typeInto(document.querySelector<HTMLTextAreaElement>('.assistant-ask textarea')!, 'Add a theme');
     await click(getButton('Send'));
     expect(sent()).toEqual([
-      ['/api/assistant/messages', 'POST', { projectId: 'p1', text: 'Add a theme', timeZone: 'UTC' }],
+      [
+        '/api/assistant/messages',
+        'POST',
+        { projectId: 'p1', text: 'Add a theme', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+      ],
     ]);
     await waitFor(() => expect(document.body.textContent).toContain('Thinking…'));
     expect(getButton('What next?').disabled).toBe(true);
@@ -495,7 +499,7 @@ describe('the assistant', () => {
     expect(sent()[0]![2]).toEqual({
       projectId: 'p1',
       text: '',
-      timeZone: 'UTC',
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       files: [{ file: { name: 'notes.txt', mimeType: 'text/plain', dataBase64 }, view: null }],
     });
     await waitFor(() => expect(names()).toEqual([]));

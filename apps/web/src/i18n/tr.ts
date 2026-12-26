@@ -4546,11 +4546,18 @@ const tr: Catalog = {
     "Yanıtlamadan önce dosyalara, görevlere ve Git'e kendisi bakar, ama parola ya da anahtar içeren dosyalara hiç bakmaz.",
   '“What should I do next?” It names what waits for you.': '“Şimdi ne yapmalıyım?” Sizi bekleyenleri söyler.',
   '“No messages at night.” It proposes the setting.': '“Geceleri mesaj gelmesin.” Bu ayarı önerir.',
-  'Nothing happens without your yes': 'Onayınız olmadan hiçbir şey olmaz',
-  'It shows a card with what it would do. Change what you like, then press <b>Start</b>, <b>Apply</b> or <b>Do it</b>. What cannot be undone, such as deleting a task, says so on the card.':
-    'Ne yapacağını bir kartta gösterir. İstediğinizi değiştirin, sonra <b>Başlat</b>, <b>Uygula</b> ya da <b>Yap</b> düğmesine basın. Görev silmek gibi geri alınamayan işler kartta belirtilir.',
-  'Then it follows the work and writes when something needs you or is done.':
-    'Sonra işi izler; bir şey sizi beklediğinde ya da bittiğinde yazar.',
+  'How much it asks': 'Ne kadar sorar',
+  'The button under the message box says how far it goes without you:':
+    'Mesaj kutusunun altındaki düğme, size sormadan ne kadar ilerleyeceğini söyler:',
+  '<b>Plan</b>: it shows a card with what it would do, and nothing happens before your yes. Change what you like, then press <b>Start</b>, <b>Apply</b> or <b>Do it</b>. This is how it begins.':
+    '<b>Plan</b>: ne yapacağını bir kartta gösterir, onayınız olmadan hiçbir şey olmaz. İstediğinizi değiştirin, sonra <b>Başlat</b>, <b>Uygula</b> ya da <b>Yap</b> düğmesine basın. Başlangıçta böyledir.',
+  '<b>Half auto</b>: it works right away, also when it merges or pushes. It still asks before it deletes something or changes the live site.':
+    '<b>Yarı otomatik</b>: birleştirme ve gönderme dahil, hemen yapar. Bir şeyi silmeden ya da canlı siteyi değiştirmeden önce yine sorar.',
+  '<b>Full auto</b>: it asks nothing, also not before it deletes or deploys. Only you can turn it on.':
+    '<b>Tam otomatik</b>: hiçbir şey sormaz, silmeden ya da canlıya almadan önce de. Yalnızca siz açabilirsiniz.',
+  'What it does and what it leaves alone': 'Ne yapar, neye dokunmaz',
+  'It follows the work and writes when something needs you or is done.':
+    'İşi izler; bir şey sizi beklediğinde ya da bittiğinde yazar.',
   'It never asks for passwords in the chat. The card has a field of its own for them.':
     'Sohbette asla parola istemez. Kartta parolalar için ayrı bir alan vardır.',
   'The button can be dragged to another edge. Which AI answers, and how much it may use a day, is in Settings.':

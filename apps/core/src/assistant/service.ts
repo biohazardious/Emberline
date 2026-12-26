@@ -81,7 +81,7 @@ import {
   readAssistantAnswer,
   withActions,
 } from './prompt.js';
-import { Changes, needsNobody, type ChangeServices, changeText } from './changes.js';
+import { Changes, deletesOld, needsNobody, type ChangeServices, changeText } from './changes.js';
 import {
   CHECK_HEADING,
   type NextProposal,
@@ -1010,7 +1010,9 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       case 'settings':
         // An address nobody wrote can come from a file that was read: then a person looks at it.
         return proposal.changes.length > 0 &&
-          proposal.changes.every((change) => needsNobody(change, full && !readFiles))
+          proposal.changes.every(
+            (change) => needsNobody(change, full && !readFiles) && (full || !deletesOld(change)),
+          )
           ? { changes: proposal.changes.map(() => ({ use: true })), ...timeZone }
           : null;
       case 'deploy': {

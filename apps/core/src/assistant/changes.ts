@@ -140,6 +140,11 @@ export function needsNobody(change: AssistantChange, unsaid: boolean): boolean {
   );
 }
 
+/** Settings whose smaller value deletes what is beyond it, for good. */
+const KEEPS: ReadonlySet<string> = new Set(['backups_kept', 'outputs_gb']);
+export const deletesOld = (change: AssistantChange): boolean =>
+  change.kind === 'setting' && KEEPS.has(change.setting) && !(Number(change.to) >= Number(change.from));
+
 export class Changes {
   private readonly c: SettingContext;
 

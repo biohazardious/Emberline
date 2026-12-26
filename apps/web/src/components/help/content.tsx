@@ -397,15 +397,27 @@ export const HELP: Readonly<Record<HelpTopicId, HelpContent>> = {
         ],
       },
       {
-        heading: t('Nothing happens without your yes'),
+        heading: t('How much it asks'),
         text: [
+          t('The button under the message box says how far it goes without you:'),
           tx(
-            'It shows a card with what it would do. Change what you like, then press <b>Start</b>, <b>Apply</b> or <b>Do it</b>. What cannot be undone, such as deleting a task, says so on the card.',
-            {
-              b,
-            },
+            '<b>Plan</b>: it shows a card with what it would do, and nothing happens before your yes. Change what you like, then press <b>Start</b>, <b>Apply</b> or <b>Do it</b>. This is how it begins.',
+            { b },
           ),
-          t('Then it follows the work and writes when something needs you or is done.'),
+          tx(
+            '<b>Half auto</b>: it works right away, also when it merges or pushes. It still asks before it deletes something or changes the live site.',
+            { b },
+          ),
+          tx(
+            '<b>Full auto</b>: it asks nothing, also not before it deletes or deploys. Only you can turn it on.',
+            { b },
+          ),
+        ],
+      },
+      {
+        heading: t('What it does and what it leaves alone'),
+        text: [
+          t('It follows the work and writes when something needs you or is done.'),
           t(
             'It looks into files, tasks and Git by itself before it answers, but never into files that hold passwords or keys.',
           ),
