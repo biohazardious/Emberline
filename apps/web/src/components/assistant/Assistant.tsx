@@ -1,10 +1,12 @@
 import {
   type AssistantMessage,
+  type AssistantMode,
   type AssistantView,
   HIDDEN_SECRET,
   type Project,
   type ProjectGroup,
 } from '@emberline/protocol';
+import { useQueryClient } from '@tanstack/react-query';
 import { MessageCircle, Paperclip, X } from 'lucide-react';
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -26,6 +28,7 @@ import { FileChips, useFileViewer } from './FileChips';
 import { opensIn } from './viewable';
 import { type ChatFiles, useChatFiles } from './files';
 import { panelBeside, useMovable } from './movable';
+import { ModeMenu } from './ModeMenu';
 import { PanelResizer, usePanelSize } from './PanelResizer';
 import { ProposalCard } from './ProposalCard';
 import { ReportText } from './RequestNews';
@@ -233,6 +236,8 @@ export function Assistant({
             setMessages={chat.setData}
             refresh={chat.refresh}
             ready={view.data.ready.length > 0}
+            mode={view.data.mode}
+            setMode={async (mode) => view.setData(await api('/api/assistant', 'PATCH', { mode }))}
           />
         </Panel>
       )}
@@ -366,6 +371,8 @@ function Chat({
   setMessages,
   refresh,
   ready,
+  mode,
+  setMode,
 }: {
   projectId: string | null;
   messages: AssistantMessage[] | undefined;
@@ -381,6 +388,8 @@ function Chat({
   refresh: () => Promise<void>;
   /** An agent can answer. */
   ready: boolean;
+  mode: AssistantMode;
+  setMode: (mode: AssistantMode) => Promise<void>;
 }) {
   const log = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -400,6 +409,19 @@ function Chat({
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [messages?.length, last?.state]);
 
+  // What it did without a press shows on every open page, as after one.
+  const client = useQueryClient();
+  const done = messages
+    ?.filter((m) => m.decision === 'started' && ['settings', 'actions'].includes(m.proposal?.kind ?? ''))
+    .at(-1)?.id;
+  const known = useRef<number | null>(null);
+  const loaded = messages !== undefined;
+  useEffect(() => {
+    if (!loaded) return;
+    if (known.current !== null && (done ?? 0) > known.current) void client.invalidateQueries();
+    known.current = done ?? 0;
+  }, [client, loaded, done]);
+
   const send = async (text: string) => {
     const own = text === draft;
     const attached = own && files.files.length > 0;
@@ -411,6 +433,7 @@ function Chat({
         await api<AssistantMessage[]>('/api/assistant/messages', 'POST', {
           projectId,
           text,
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           ...(attached ? { files: await files.encode() } : {}),
         }),
       );
@@ -604,6 +627,13 @@ function Chat({
             </button>
           )}
         </div>
+        <ModeMenu
+          mode={mode}
+          onChange={(next) => {
+            setError(undefined);
+            setMode(next).catch((e: unknown) => setError(errorMessage(e)));
+          }}
+        />
       </form>
     </>
   );

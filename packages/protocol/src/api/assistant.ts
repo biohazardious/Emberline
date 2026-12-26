@@ -46,6 +46,13 @@ export const ASSISTANT_AGENTS: readonly AgentId[] = [
 ];
 export const ASSISTANT_FALLBACKS_MAX = 3;
 
+/**
+ * What waits for the person's press. `plan`: everything. `half_auto`: only what cannot be taken back and
+ * what changes the live site. `full_auto`: nothing.
+ */
+export const AssistantMode = z.enum(['plan', 'half_auto', 'full_auto']);
+export type AssistantMode = z.infer<typeof AssistantMode>;
+
 export const AssistantSettings = z.object({
   /** Off hides the button. */
   enabled: z.boolean().default(true),
@@ -55,8 +62,7 @@ export const AssistantSettings = z.object({
   fallbacks: z.array(AssistantRoute).max(ASSISTANT_FALLBACKS_MAX).default([]),
   /** Null: no limit. */
   dailyTokenLimit: z.number().int().min(10_000).max(100_000_000).nullable().default(ASSISTANT_DAILY_TOKENS),
-  /** What it proposes starts at once, without a look at the card. */
-  startWithoutAsking: z.boolean().default(false),
+  mode: AssistantMode.default('plan'),
 });
 export type AssistantSettings = z.infer<typeof AssistantSettings>;
 
@@ -66,7 +72,7 @@ export const UpdateAssistantSettingsBody = z
     route: AssistantRoute,
     fallbacks: AssistantSettings.shape.fallbacks.unwrap(),
     dailyTokenLimit: AssistantSettings.shape.dailyTokenLimit.unwrap(),
-    startWithoutAsking: z.boolean(),
+    mode: AssistantMode,
   })
   .partial()
   .strict();
@@ -313,6 +319,8 @@ export const SendAssistantMessageBody = z
       )
       .max(ASSISTANT_FILE_LIMITS.maxFiles)
       .optional(),
+    /** The browser's, for a schedule that is set up without a press. */
+    timeZone: z.string().max(100).optional(),
   })
   .strict()
   .refine((b) => b.text || b.files?.length, 'Write a message or attach a file.');

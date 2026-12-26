@@ -21,12 +21,20 @@ const USAGE_KEY = 'assistant.usage';
 type Installed = (agent: AgentId) => boolean;
 
 export function readAssistantSettings(db: Db): AssistantSettings {
-  // Written before it was on from the start and could have more than one to fall back on.
-  const stored = getSetting<{ enabled?: unknown; fallback?: unknown; fallbacks?: unknown }>(db, SETTINGS_KEY);
+  // Written before it was on from the start, could have more than one to fall back on, and had modes.
+  const stored = getSetting<{
+    enabled?: unknown;
+    fallback?: unknown;
+    fallbacks?: unknown;
+    mode?: unknown;
+    startWithoutAsking?: unknown;
+  }>(db, SETTINGS_KEY);
   const parsed = AssistantSettings.safeParse({
     ...stored,
     enabled: stored?.enabled ?? true,
     fallbacks: stored?.fallbacks ?? (stored?.fallback ? [stored.fallback] : []),
+    // Whoever let it start without asking never agreed to deletions: that is no Full auto.
+    mode: stored?.mode ?? (stored?.startWithoutAsking === true ? 'half_auto' : 'plan'),
   });
   return parsed.success ? tidy(parsed.data) : AssistantSettings.parse({});
 }

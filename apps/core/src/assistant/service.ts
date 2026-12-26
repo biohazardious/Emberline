@@ -15,6 +15,7 @@ import {
   chosenAssistantTasks,
   type MainPreviewStatus,
   type FactoryAttachmentInput,
+  HALF_AUTO_ASKS,
   isLocalModel,
   laneCovers,
   laneOf,
@@ -80,7 +81,7 @@ import {
   readAssistantAnswer,
   withActions,
 } from './prompt.js';
-import { Changes, type ChangeServices, changeText } from './changes.js';
+import { Changes, needsNobody, type ChangeServices, changeText } from './changes.js';
 import {
   CHECK_HEADING,
   type NextProposal,
@@ -109,14 +110,8 @@ const LOOK_ROUNDS = 4;
 const RUNS_APP: ReadonlySet<string> = new Set(['run_app', 'run_in_docker']);
 /** An app that was up sooner is seen by the person who waits for it. */
 const TELL_AFTER_MS = 20_000;
-/** What "Start without asking" covers besides tasks. */
-const FREE_ACTIONS: ReadonlySet<string> = new Set([
-  'run_app',
-  'stop_app',
-  'start_task',
-  'check_again',
-  'back_up',
-]);
+/** How often a request has what its browser check found fixed without a press: a check can go on finding. */
+const FIXES_BY_ITSELF = 2;
 /** Messages told again with a new one; older ones are only shown. */
 const HISTORY = 8;
 /** Messages kept in each chat. */
@@ -205,6 +200,8 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   private readonly requests: Requests;
   private readonly changes: Changes;
   private readonly actions: Actions;
+  /** The person's, as their browser said it last. */
+  private timeZone: string | null = null;
 
   constructor(private readonly deps: AssistantServiceDeps) {
     super();
@@ -282,12 +279,19 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     });
   };
 
+  /** Its browser check keeps finding problems: the person decides whether that goes on. */
+  private fixedOften({ id, chatId }: RequestRow): boolean {
+    const found = this.rows(chatId).filter((m) => m.requestId === id && m.report?.kind === 'problems');
+    return found.length > FIXES_BY_ITSELF && found.at(-1)?.decision === 'open';
+  }
+
   /** News of a request, as a message of its chat. */
   private report(request: RequestRow, report: AssistantReport, next: NextProposal | null): void {
     const { db } = this.deps;
     const { chatId, projectId, merge, hold, pushTo, deploy } = request;
     const about = report.ticket?.projectId ?? projectId;
-    db.insert(assistantMessages)
+    const row = db
+      .insert(assistantMessages)
       .values({
         projectId: chatId,
         role: 'assistant',
@@ -315,7 +319,11 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         localOnly: about !== null && projectIsLocalOnly(db, about),
         createdAt: new Date(),
       })
-      .run();
+      .returning()
+      .get();
+    // Once the transaction it is called in has ended.
+    if (next && !this.fixedOften(request))
+      setImmediate(() => void this.startByItself(row).catch(() => undefined));
     if (report.kind === 'done') this.goOnWithApp(request);
     this.emit('change', chatId);
     if (report.kind !== 'done' && report.kind !== 'push_failed' && report.kind !== 'not_started') return;
@@ -331,7 +339,9 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       body:
         report.detail ??
         (report.deploy === 'ask'
-          ? 'All of its tasks are done. The deploy waits for your yes.'
+          ? readAssistantSettings(db).mode === 'full_auto'
+            ? 'All of its tasks are done. It is being deployed now.'
+            : 'All of its tasks are done. The deploy waits for your yes.'
           : 'All of its tasks are done.'),
       priority: report.kind === 'done' ? 'default' : 'high',
       tags: [report.kind === 'done' ? 'white_check_mark' : 'x', 'emberline'],
@@ -380,7 +390,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   /** Stores the message and answers in the background: the person may close the page meanwhile. */
   send(body: SendAssistantMessageBody): AssistantMessage[] {
     const { db } = this.deps;
-    const { projectId, text: typed, files = [] } = SendAssistantMessageBody.parse(body);
+    const { projectId, text: typed, files = [], timeZone } = SendAssistantMessageBody.parse(body);
     if (projectId !== null && !db.select().from(projects).where(eq(projects.id, projectId)).get())
       throw new HttpError(404, 'not_found', 'project not found');
     if (!readAssistantSettings(db).enabled)
@@ -389,6 +399,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     if (before.some((row) => row.state === 'thinking'))
       throw conflict('The assistant still answers your last message.', 'assistant_busy');
     const decoded = decodeFiles(files);
+    if (timeZone) this.timeZone = timeZone;
     // A password or key goes into the field of a card, never into a chat that is kept and told to a model.
     const text = hideTypedSecrets(typed, knownSecrets(db));
     const createdAt = new Date();
@@ -670,7 +681,8 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       if (action.state === 'done') continue;
       try {
         const first = await this.actions.apply(action, timeZone);
-        if (first) await this.sendAgent(row.projectId, action.projectId!, first);
+        // Without `waits` nobody was told to look at that work first, so it goes into main by itself.
+        if (first) await this.sendAgent(row.projectId, action.projectId!, first, !action.fields.waits);
         actions[i] = { ...action, state: 'done', error: null };
       } catch (error) {
         actions[i] = { ...action, error: plainReason(error) };
@@ -743,6 +755,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     chatId: string | null,
     projectId: string,
     task: AssistantTask,
+    merge = false,
   ): Promise<AssistantMessage> {
     const { db, tickets } = this.deps;
     const busy = this.rows(chatId).some(
@@ -775,7 +788,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       .get();
     this.emit('change', chatId);
     try {
-      return await this.start(made.id);
+      return await this.start(made.id, merge && !this.aftermath(projectId).merges ? { merge } : {});
     } catch (error) {
       // The card that was pressed says why, and its press can be tried again.
       if (this.row(made.id).decision === 'open')
@@ -960,29 +973,66 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
             : null,
         localOnly: said.localOnly,
       });
-      // Words in a file could ask for work: only the person says yes after one.
-      if (!next.proposal || said.readFiles || !readAssistantSettings(this.deps.db).startWithoutAsking) return;
-      // A merge or a push that the project does not do by itself, and each deploy, has its yes on the card.
-      // So has a new project, whose name the person sees first.
-      // So has each setting, whatever it is: "Start without asking" is about tasks.
-      if (next.proposal.kind === 'deploy' || next.proposal.kind === 'settings') return;
-      // Starting and stopping the app, a task or a check can be taken back; the rest waits for a press.
-      if (next.proposal.kind === 'actions' && !next.proposal.actions.every((a) => FREE_ACTIONS.has(a.id)))
-        return;
-      if (next.proposal.kind === 'tasks') {
-        const { merges, pushes, pushTo } = this.aftermath(next.proposal.projectId);
-        const { merge, push, deploy, mergeFor, newProject } = next.proposal;
-        if (newProject || deploy || mergeFor || (merge && !merges) || (push && !pushes && pushTo)) return;
-      }
-      try {
-        await this.start(row.id);
-      } catch (error) {
-        // The card stays open, and says why.
-        this.change(next, { startError: plainReason(error) });
-      }
+      await this.startByItself(next, said.readFiles);
     } catch (error) {
       this.unsaved.set(row.id, { state: 'failed', text: plainReason(error) });
       this.saveFailed();
+    }
+  }
+
+  /** What the person let it do without a press starts now; any other card waits. */
+  private async startByItself(row: Row, readFiles = false): Promise<void> {
+    if (row.decision !== 'open' || !row.proposal) return;
+    try {
+      const yes = await this.yesByMode(row.proposal, readFiles);
+      if (yes) await this.start(row.id, yes);
+    } catch (error) {
+      // The card stays open, and says why.
+      const now = this.deps.db.select().from(assistantMessages).where(eq(assistantMessages.id, row.id)).get();
+      if (now?.decision === 'open') this.change(now, { startError: plainReason(error) });
+    }
+  }
+
+  /** The yes that a press on this card would say; null when the mode leaves it to the person. */
+  private async yesByMode(
+    proposal: NonNullable<Row['proposal']>,
+    readFiles: boolean,
+  ): Promise<StartAssistantProposalBody | null> {
+    const { mode } = readAssistantSettings(this.deps.db);
+    if (mode === 'plan') return null;
+    const full = mode === 'full_auto';
+    const timeZone = this.timeZone ? { timeZone: this.timeZone } : {};
+    switch (proposal.kind) {
+      case 'group_plan':
+        return {};
+      case 'actions':
+        return full || !proposal.actions.some((a) => HALF_AUTO_ASKS.has(a.id)) ? timeZone : null;
+      case 'settings':
+        // An address nobody wrote can come from a file that was read: then a person looks at it.
+        return proposal.changes.length > 0 &&
+          proposal.changes.every((change) => needsNobody(change, full && !readFiles))
+          ? { changes: proposal.changes.map(() => ({ use: true })), ...timeZone }
+          : null;
+      case 'deploy': {
+        if (!full) return null;
+        const { target, next } = await this.deps.deploy.view(proposal.projectId);
+        if (!target || !next) return null;
+        const { serverId, folder, command } = target;
+        return { seen: { commit: next.commit, serverId, folder, command } };
+      }
+      case 'tasks': {
+        const { merges, pushes, pushTo, deployTo } = this.aftermath(proposal.projectId);
+        const { push, deploy, mergeFor = 'request', review } = proposal;
+        const merge = review ? false : proposal.merge;
+        return {
+          ...(merge !== undefined && (merge !== merges || mergeFor === 'all' || review)
+            ? { merge, ...(mergeFor === 'request' ? {} : { mergeFor }) }
+            : {}),
+          ...(push && pushTo && !pushes ? { push } : {}),
+          // The server itself is asked about once the work is merged, or not at all in Full auto.
+          ...(deploy && deployTo ? { deploy } : {}),
+        };
+      }
     }
   }
 
@@ -1105,7 +1155,12 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         // The card says when the agent's work is not merged by itself.
         if (typeof actions !== 'string')
           for (const { fields, projectId } of actions)
-            if (fields.step === 'files' && !this.aftermath(projectId!).merges) fields.waits = '1';
+            if (
+              fields.step === 'files' &&
+              !this.aftermath(projectId!).merges &&
+              readAssistantSettings(db).mode === 'plan'
+            )
+              fields.waits = '1';
         return withActions(answer, actions);
       };
       const ask = async (prompt: string) => {
@@ -1195,6 +1250,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       runs: this.deps.runs.list(),
       windows: this.deps.windows(),
       languageName: languageName(language),
+      mode: readAssistantSettings(db).mode,
     });
   }
 
@@ -1458,7 +1514,7 @@ function reportText({ kind, ticket, reason, tasks, pushedTo, deploy, movedTo }: 
     problems: `${task}: the check in the browser found problems`,
     not_started: `${task} could not start`,
     push_failed: 'the request is done and merged, but the push failed',
-    done: `the request is done (tasks: ${tasks})${pushedTo ? ` and pushed to ${pushedTo.branch}` : ''}${deploy === 'ask' ? '; the deploy waits for their yes' : ''}`,
+    done: `the request is done (tasks: ${tasks})${pushedTo ? ` and pushed to ${pushedTo.branch}` : ''}${deploy === 'ask' ? '; the deploy comes next' : ''}`,
   }[kind];
   return `Emberline told the person: ${news}.`;
 }

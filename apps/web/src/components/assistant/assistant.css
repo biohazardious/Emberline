@@ -454,7 +454,7 @@
   font-size: var(--text-sm);
 }
 
-.assistant-card ol,
+.assistant-card > ol,
 .assistant-made {
   display: grid;
   gap: 12px;
@@ -463,20 +463,20 @@
   list-style: none;
 }
 
-.assistant-card ol > li {
+.assistant-card > ol > li {
   display: grid;
   grid-template-columns: 22px minmax(0, 1fr);
   gap: 10px;
 }
 
-.assistant-card ol > li > div {
+.assistant-card > ol > li > div {
   display: grid;
   justify-items: start;
   gap: 6px;
   min-width: 0;
 }
 
-.assistant-card ol > li > div > :is(.input, .ui-disclosure) {
+.assistant-card > ol > li > div > :is(.input, .ui-disclosure) {
   width: 100%;
 }
 
@@ -600,6 +600,23 @@
   gap: 8px;
   padding: 12px;
   border-top: 1px solid var(--line);
+}
+
+/* Which mode it is in, under the message box. */
+.assistant-mode .ui-more-trigger {
+  color: var(--muted);
+}
+
+.assistant-mode .ui-more-menu {
+  max-width: min(340px, calc(100vw - 32px));
+}
+
+/* Nothing waits for a yes: that has to be seen at a glance. */
+.assistant-mode[data-mode='full_auto'] .ui-more-trigger {
+  border-color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 12%, transparent);
+  color: var(--bad);
+  font-weight: 600;
 }
 
 .assistant-ask {

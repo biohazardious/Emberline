@@ -1,4 +1,4 @@
-import { type LucideIcon, MoreHorizontal } from 'lucide-react';
+import { Check, type LucideIcon, MoreHorizontal } from 'lucide-react';
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
@@ -21,6 +21,8 @@ export interface MoreMenuItem {
   rel?: string;
   danger?: boolean;
   disabled?: boolean;
+  /** For a menu that is a choice: whether this is the one that holds. */
+  selected?: boolean;
 }
 
 export interface MoreMenuProps {
@@ -57,7 +59,7 @@ export function MoreMenu({
 
   const focusItem = (index: number) => {
     setActiveIndex(index);
-    const elements = menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]');
+    const elements = menuRef.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]');
     elements?.[index]?.focus();
   };
 
@@ -65,9 +67,11 @@ export function MoreMenu({
 
   useEffect(() => {
     if (!open) return;
-    const elements = menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]');
+    const elements = menuRef.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]');
     if (elements) {
-      const firstIdx = [...elements].findIndex((el) => !el.hasAttribute('disabled'));
+      const all = [...elements];
+      const selected = all.findIndex((el) => el.getAttribute('aria-checked') === 'true');
+      const firstIdx = selected >= 0 ? selected : all.findIndex((el) => !el.hasAttribute('disabled'));
       const targetIdx = firstIdx >= 0 ? firstIdx : 0;
       setActiveIndex(targetIdx);
       elements[targetIdx]?.focus();
@@ -181,6 +185,7 @@ export function MoreMenu({
                   <span className="ui-more-item-label">{item.label}</span>
                   {item.description && <span className="ui-more-item-desc muted">{item.description}</span>}
                 </span>
+                {item.selected && <Check className="icon" aria-hidden="true" />}
               </>
             );
             const itemClass = `ui-more-item${item.danger ? ' danger' : ''}${
@@ -209,7 +214,8 @@ export function MoreMenu({
               <button
                 key={item.id ?? index}
                 type="button"
-                role="menuitem"
+                role={item.selected === undefined ? 'menuitem' : 'menuitemradio'}
+                aria-checked={item.selected}
                 disabled={item.disabled}
                 tabIndex={activeIndex === index ? 0 : -1}
                 className={itemClass}

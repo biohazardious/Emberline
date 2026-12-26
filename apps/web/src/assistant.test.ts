@@ -39,7 +39,7 @@ const view = (patch: Partial<AssistantView> = {}): AssistantView => ({
   fallbacks: [],
   latest: null,
   dailyTokenLimit: 300_000,
-  startWithoutAsking: false,
+  mode: 'plan',
   ready: ['claude', 'antigravity'],
   localModels: [],
   today: { messages: 1, tokens: 2_600, estimated: false },
@@ -424,9 +424,33 @@ describe('the assistant', () => {
     await waitFor(() => expect(document.querySelector('.assistant-ask textarea')).toBeTruthy());
     await typeInto(document.querySelector<HTMLTextAreaElement>('.assistant-ask textarea')!, 'Add a theme');
     await click(getButton('Send'));
-    expect(sent()).toEqual([['/api/assistant/messages', 'POST', { projectId: 'p1', text: 'Add a theme' }]]);
+    expect(sent()).toEqual([
+      ['/api/assistant/messages', 'POST', { projectId: 'p1', text: 'Add a theme', timeZone: 'UTC' }],
+    ]);
     await waitFor(() => expect(document.body.textContent).toContain('Thinking…'));
     expect(getButton('What next?').disabled).toBe(true);
+  });
+
+  it('names its mode under the message box, and warns before Full auto', async () => {
+    answer({ [CHAT]: [], 'GET /api/assistant': view(), 'PATCH /api/assistant': view({ mode: 'full_auto' }) });
+    await show();
+    await open();
+    const button = (name: string) =>
+      document.querySelector<HTMLButtonElement>(`[aria-label="Mode: ${name}"]`);
+    await waitFor(() => expect(button('Plan')).toBeTruthy());
+    const pick = async (n: number) => {
+      await click(button('Plan')!);
+      await click(document.querySelectorAll('[role="menuitemradio"]')[n]!);
+    };
+    await pick(2);
+    expect(document.querySelector('dialog')!.textContent).toContain('without asking you');
+    await click(getButton('Cancel'));
+    expect(document.querySelector('dialog')).toBeNull();
+    expect(sent()).toEqual([]);
+    await pick(2);
+    await click(getButton('Turn on'));
+    expect(sent()).toEqual([['/api/assistant', 'PATCH', { mode: 'full_auto' }]]);
+    await waitFor(() => expect(button('Full auto')).toBeTruthy());
   });
 
   it('takes files that are picked, dropped or pasted, and sends them without a word', async () => {
@@ -463,6 +487,7 @@ describe('the assistant', () => {
     expect(sent()[0]![2]).toEqual({
       projectId: 'p1',
       text: '',
+      timeZone: 'UTC',
       files: [{ file: { name: 'notes.txt', mimeType: 'text/plain', dataBase64 }, view: null }],
     });
     await waitFor(() => expect(names()).toEqual([]));
@@ -989,13 +1014,14 @@ describe('its settings', () => {
   };
 
   it('offer only the agents that can answer, and save a change at once', async () => {
-    answer({ 'PATCH /api/assistant': view({ startWithoutAsking: true }) });
+    answer({ 'PATCH /api/assistant': view({ mode: 'half_auto' }) });
     await renderDom(createElement(AssistantSection));
     await waitFor(() => expect(document.body.textContent).toContain('Used today: 2.6K'));
     const [agent] = document.querySelectorAll<HTMLButtonElement>('.settings-pair button');
     expect((await choices(agent!)).map((x) => x.value)).toEqual(['claude', 'antigravity']);
-    await click(document.querySelector('[aria-label="Start without asking"]')!);
-    expect(sent()).toEqual([['/api/assistant', 'PATCH', { startWithoutAsking: true }]]);
+    await click(document.querySelector('[aria-label="Mode: Plan"]')!);
+    await click(document.querySelectorAll('[role="menuitemradio"]')[1]!);
+    expect(sent()).toEqual([['/api/assistant', 'PATCH', { mode: 'half_auto' }]]);
   });
 
   it('ask another model of the same agent when the first fails', async () => {

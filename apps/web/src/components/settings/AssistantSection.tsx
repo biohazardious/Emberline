@@ -14,6 +14,7 @@ import { saySaved } from '../../savedNotice';
 import { useApi } from '../../hooks/useApi';
 import { formatTokensCompact } from '../quota/QuotaUsageDetails';
 import { agentName } from '../composer/StartNotice';
+import { ModeMenu, modeText } from '../assistant/ModeMenu';
 import { ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
 import { Select } from '../ui/Select';
 import { SettingRow } from '../ui/SettingRow';
@@ -249,13 +250,10 @@ function AssistantSettings({
               min={0}
               max={100_000_000}
             />
-            <SwitchRow
-              label={t('Start without asking')}
-              summary={t(
-                'Its tasks start at once, without your yes. It still asks after it read a file of yours, for a new project, for a merge or a push that the project does not do by itself, and for every deploy.',
-              )}
-              checked={view.startWithoutAsking}
-              onChange={(startWithoutAsking) => void save({ startWithoutAsking })}
+            <SettingRow
+              label={t('Mode')}
+              summary={modeText(view.mode)}
+              control={<ModeMenu mode={view.mode} align="right" onChange={(mode) => void save({ mode })} />}
             />
           </>
         )}
