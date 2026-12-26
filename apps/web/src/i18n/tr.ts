@@ -4888,6 +4888,18 @@ const tr: Catalog = {
   'Let an agent fix it': 'Bir ajan düzeltsin',
   'The app runs. This address opens only on this computer. For your phone, open Emberline by the address of the server first.':
     "Uygulama çalışıyor. Bu adres yalnızca bu bilgisayarda açılır. Telefonunuz için önce Emberline'ı sunucunun adresiyle açın.",
+  'Run {project} in Docker': "{project} uygulamasını Docker'da çalıştır",
+  'It starts in Docker on this server, and you get an address that opens on your phone too.':
+    'Bu sunucuda Docker içinde başlar ve telefonunuzdan da açılan bir adres alırsınız.',
+  'An agent writes the files for Docker. Once they are in main, the app starts by itself, and its address appears in this chat.':
+    "Docker dosyalarını bir ajan yazar. Dosyalar main'e girince uygulama kendiliğinden başlar ve adresi bu sohbette görünür.",
+  'This project has no complete files for Docker yet, so an agent writes them first. You look at its work and merge it; then the app starts in Docker by itself.':
+    "Bu projenin Docker dosyaları henüz yok ya da eksik, bu yüzden önce bir ajan onları yazar. Siz işine bakıp birleştirirsiniz; ardından uygulama kendiliğinden Docker'da başlar.",
+  'This project has no complete files for Docker yet, so an agent writes them first. Emberline merges them when the checks pass and starts the app in Docker.':
+    "Bu projenin Docker dosyaları henüz yok ya da eksik, bu yüzden önce bir ajan onları yazar. Emberline, kontroller geçince bunları birleştirir ve uygulamayı Docker'da başlatır.",
+  'It runs in Docker.': "Docker'da çalışıyor.",
+  'It runs without Docker now.': 'Şu an Docker olmadan çalışıyor.',
+  'Start in Docker': "Docker'da başlat",
 };
 
 export default tr;

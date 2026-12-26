@@ -5,6 +5,7 @@ export const ASSISTANT_ACTIONS_MAX = 10;
 
 export const AssistantActionId = z.enum([
   'run_app',
+  'run_in_docker',
   'stop_app',
   'start_task',
   'tell_agent',
@@ -45,6 +46,11 @@ export const AssistantAction = z.object({
   task: z.object({ id: z.string(), key: z.string(), title: z.string() }).nullable(),
   /** The schedule it is about. */
   schedule: z.object({ id: z.string(), name: z.string() }).nullable(),
+  /**
+   * `run_in_docker`: `step`: `files` when an agent writes the Docker files first, `switch` when the preview
+   * moves to the container, else `start`; `waits`: that agent's work waits for a review; `again`: it goes
+   * on after an agent's work.
+   */
   /** `path`: what to open of the app. `text`: what an agent is told. `title`, `status`, `name`, `cron`, `on`. */
   fields: z.record(z.string(), z.string()),
 });

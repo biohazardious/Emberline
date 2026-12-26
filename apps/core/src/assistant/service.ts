@@ -57,7 +57,7 @@ import { knownSecrets } from '../secrets/known.js';
 import { maskSecrets } from '../secrets/patterns.js';
 import type { RunService } from '../runs/service.js';
 import type { TicketService } from '../tickets/service.js';
-import { APP_FIX, appFixTask } from './app-fix.js';
+import { APP_FIX, appFixTask, DOCKER_FILES, dockerFilesTask } from './app-fix.js';
 import { Actions, actionText, type Call } from './actions.js';
 import { askInWords } from './agents.js';
 import {
@@ -105,6 +105,8 @@ const ANSWER_TIMEOUT_MS = 2 * 60_000;
 const LOCAL_TIMEOUT_MS = 5 * 60_000;
 /** How often a model may look at something before it answers. */
 const LOOK_ROUNDS = 4;
+/** These end with an app that runs. */
+const RUNS_APP: ReadonlySet<string> = new Set(['run_app', 'run_in_docker']);
 /** An app that was up sooner is seen by the person who waits for it. */
 const TELL_AFTER_MS = 20_000;
 /** What "Start without asking" covers besides tasks. */
@@ -314,6 +316,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         createdAt: new Date(),
       })
       .run();
+    if (report.kind === 'done') this.goOnWithApp(request);
     this.emit('change', chatId);
     if (report.kind !== 'done' && report.kind !== 'push_failed' && report.kind !== 'not_started') return;
     const name = projectId && db.select().from(projects).where(eq(projects.id, projectId)).get()?.name;
@@ -666,7 +669,8 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     for (const [i, action] of actions.entries()) {
       if (action.state === 'done') continue;
       try {
-        await this.actions.apply(action, timeZone);
+        const first = await this.actions.apply(action, timeZone);
+        if (first) await this.sendAgent(row.projectId, action.projectId!, first);
         actions[i] = { ...action, state: 'done', error: null };
       } catch (error) {
         actions[i] = { ...action, error: plainReason(error) };
@@ -674,21 +678,24 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         return this.shown(now);
       }
       save();
-      if (action.id === 'run_app') void this.tellWhenUp(action.projectId!).catch(() => undefined);
+      if (RUNS_APP.has(action.id) && action.fields.step !== 'files')
+        void this.tellWhenUp(action).catch(() => undefined);
     }
     save({ decision: 'started' });
     return this.shown(now);
   }
 
   /** A first start takes minutes: whoever put the phone away meanwhile is told how it ended. */
-  private async tellWhenUp(projectId: string): Promise<void> {
+  private async tellWhenUp({ id, projectId, fields }: AssistantAction): Promise<void> {
+    if (!projectId) return;
     const { db, runs, call } = this.deps;
     const asked = Date.now();
     await runs.mainPreviews.settled(projectId, () => false);
-    if (Date.now() - asked < TELL_AFTER_MS) return;
+    // After an agent's work nobody waits in front of the chat.
+    if (!fields.again && Date.now() - asked < TELL_AFTER_MS) return;
     const { status, error } = await call<MainPreviewStatus>(
       'GET',
-      `/api/projects/${projectId}/preview?app=1`,
+      `/api/projects/${projectId}/preview${id === 'run_in_docker' ? '' : '?app=1'}`,
     );
     const name = db.select().from(projects).where(eq(projects.id, projectId)).get()?.name;
     if (!name || (status !== 'running' && status !== 'failed')) return;
@@ -707,22 +714,42 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
 
   /** The press on "Let an agent fix it" under an app that did not start: a task with what it said. */
   async fixApp(id: number): Promise<AssistantMessage> {
-    const { db, call, tickets } = this.deps;
+    const { db, call } = this.deps;
     const row = this.row(id);
     const { proposal } = row;
     const action =
-      proposal?.kind === 'actions' ? proposal.actions.find((a) => a.id === 'run_app') : undefined;
+      proposal?.kind === 'actions' ? proposal.actions.find((a) => RUNS_APP.has(a.id)) : undefined;
     if (!action?.projectId || !this.actions.exists(action.projectId))
       throw conflict('This proposal is not open any more.', 'proposal_closed');
     const { projectId } = action;
-    const app = await call<MainPreviewStatus>('GET', `/api/projects/${projectId}/preview?app=1`);
-    if (app.status === 'running' || app.status === 'starting')
+    const app = await call<MainPreviewStatus>(
+      'GET',
+      `/api/projects/${projectId}/preview${action.id === 'run_in_docker' ? '' : '?app=1'}`,
+    );
+    const docker = action.id === 'run_in_docker';
+    if ((!docker || app.kind === 'compose') && (app.status === 'running' || app.status === 'starting'))
       throw conflict('The app runs already.', 'app_runs');
-    const busy = this.rows(row.projectId).some(
+    const mask = (text: string) => maskSecrets(text, knownSecrets(db));
+    const { language } = getFactorySettings(db);
+    return this.sendAgent(
+      row.projectId,
+      projectId,
+      docker ? dockerFilesTask(app, language, mask) : appFixTask(app, language, mask),
+    );
+  }
+
+  /** Lets an agent start on a task that the person's press on a card covers. */
+  private async sendAgent(
+    chatId: string | null,
+    projectId: string,
+    task: AssistantTask,
+  ): Promise<AssistantMessage> {
+    const { db, tickets } = this.deps;
+    const busy = this.rows(chatId).some(
       (m) =>
         m.proposal?.kind === 'tasks' &&
         m.proposal.projectId === projectId &&
-        m.proposal.tasks.some((task) => task.id === APP_FIX) &&
+        m.proposal.tasks.some(({ id }) => id === task.id) &&
         m.ticketIds?.some((ticket) => {
           try {
             return tickets.get(ticket).status !== 'done';
@@ -732,13 +759,10 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         }),
     );
     if (busy) throw conflict('An agent takes care of this already.', 'app_fix_running');
-    const task = appFixTask(app, getFactorySettings(db).language, (text) =>
-      maskSecrets(text, knownSecrets(db)),
-    );
     const made = db
       .insert(assistantMessages)
       .values({
-        projectId: row.projectId,
+        projectId: chatId,
         role: 'assistant',
         state: 'answered',
         text: '',
@@ -749,8 +773,70 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       })
       .returning()
       .get();
-    this.emit('change', row.projectId);
-    return this.start(made.id);
+    this.emit('change', chatId);
+    try {
+      return await this.start(made.id);
+    } catch (error) {
+      // The card that was pressed says why, and its press can be tried again.
+      if (this.row(made.id).decision === 'open')
+        db.delete(assistantMessages).where(eq(assistantMessages.id, made.id)).run();
+      this.emit('change', chatId);
+      throw error;
+    }
+  }
+
+  /**
+   * An agent did what the app needed before it could start: now it starts, as the person asked. The card
+   * is stored with the request's last message, so after a crash it still waits there for a press.
+   */
+  private goOnWithApp({ id, chatId, projectId }: RequestRow): void {
+    const { db } = this.deps;
+    const rows = this.rows(chatId);
+    const tasks = rows.flatMap((m) =>
+      m.requestId === id && m.proposal?.kind === 'tasks' ? m.proposal.tasks.map((task) => task.id) : [],
+    );
+    const action = tasks.includes(DOCKER_FILES)
+      ? 'run_in_docker'
+      : tasks.includes(APP_FIX)
+        ? 'run_app'
+        : null;
+    if (!action || !projectId) return;
+    const before = rows
+      .flatMap((m) => (m.proposal?.kind === 'actions' ? m.proposal.actions : []))
+      .findLast((a) => a.id === action && a.projectId === projectId);
+    const card = db
+      .insert(assistantMessages)
+      .values({
+        projectId: chatId,
+        role: 'assistant',
+        state: 'answered',
+        text: '',
+        proposal: {
+          kind: 'actions',
+          actions: [
+            {
+              id: action,
+              state: 'open',
+              error: null,
+              projectId,
+              task: null,
+              schedule: null,
+              fields: {
+                again: '1',
+                ...(before?.fields.path ? { path: before.fields.path } : {}),
+                ...(action === 'run_in_docker' ? { step: 'start' } : {}),
+              },
+            },
+          ],
+        },
+        decision: 'open',
+        localOnly: projectIsLocalOnly(db, projectId),
+        createdAt: new Date(),
+      })
+      .returning()
+      .get();
+    // Once the transaction it is called in has ended.
+    setImmediate(() => void this.start(card.id).catch(() => undefined));
   }
 
   /** The files the person gave in this chat, the newest first. */
@@ -1014,9 +1100,13 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         );
       const readAll = async (output: unknown, guess = false) => {
         const answer = read(output, guess);
-        return answer?.actions
-          ? withActions(answer, await this.actions.read(answer.actions, scope, row.projectId))
-          : answer;
+        if (!answer?.actions) return answer;
+        const actions = await this.actions.read(answer.actions, scope, row.projectId);
+        // The card says when the agent's work is not merged by itself.
+        if (typeof actions !== 'string')
+          for (const { fields, projectId } of actions)
+            if (fields.step === 'files' && !this.aftermath(projectId!).merges) fields.waits = '1';
+        return withActions(answer, actions);
       };
       const ask = async (prompt: string) => {
         let said = await this.askRoute(asked, prompt, pictures, small);

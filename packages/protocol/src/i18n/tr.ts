@@ -3066,6 +3066,10 @@ const tr: Catalog = {
   'The app could not start: {name}': 'Uygulama başlatılamadı: {name}',
   'Its address is in the chat with the assistant.': 'Adresi asistanla sohbette.',
   'Open the chat to have it fixed.': 'Düzelttirmek için sohbeti açın.',
+  'The files for Docker are not in main, so the app was not started.':
+    "Docker dosyaları main'de değil, bu yüzden uygulama başlatılmadı.",
+  'The files for Docker are gone or incomplete. An agent has to write them first.':
+    'Docker dosyaları artık yok ya da eksik. Önce bir ajanın onları yazması gerekiyor.',
 };
 
 export default tr;

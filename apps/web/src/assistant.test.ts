@@ -203,6 +203,33 @@ describe('what it does itself', () => {
     await waitFor(() => expect(text()).toContain('Delete the project Bakery'));
   });
 
+  it('never says Docker over an app that runs without it', async () => {
+    const DOCKER = 'GET /api/projects/p1/preview';
+    const url = 'http://192.168.1.2:4300';
+    const done = card(step({ id: 'run_in_docker', state: 'done' }), { decision: 'started' });
+    answer({ [CHAT]: [done], [DOCKER]: app({ status: 'running', url }) });
+    const shown = await show();
+    await open();
+    await waitFor(() => expect(text()).toContain('It runs without Docker now.'));
+    expect(queryButton('Start in Docker')).toBeTruthy();
+    answer({ [CHAT]: [done], [DOCKER]: app({ status: 'running', kind: 'compose', url }) });
+    await shown.client.invalidateQueries();
+    await waitFor(() => expect(text()).toContain('It runs in Docker.'));
+    expect(queryButton('Start in Docker')).toBeFalsy();
+  });
+
+  it('says before the press that an agent writes the files for Docker first', async () => {
+    const DOCKER = 'GET /api/projects/p1/preview';
+    answer({
+      [CHAT]: [card(step({ id: 'run_in_docker', fields: { step: 'files', waits: '1' } }))],
+      [DOCKER]: app({}),
+    });
+    await show();
+    await open();
+    await waitFor(() => expect(text()).toContain('You look at its work and merge it'));
+    expect(queryButton('Do it')).toBeTruthy();
+  });
+
   it('says that a deletion cannot be undone', async () => {
     const task = { id: 't1', key: 'SHO-1', title: 'Old' };
     answer({ [CHAT]: [card(step({ id: 'delete_task', task, fields: {} }))] });

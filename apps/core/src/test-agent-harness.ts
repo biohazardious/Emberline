@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { PtydServer } from '@emberline/ptyd/server';
 import { expect } from 'vitest';
+import type { CoreConfig } from './config.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
 
 /**
@@ -55,8 +56,10 @@ export interface AgentHarness {
   close: () => Promise<void>;
 }
 
-export async function startAgentHarness(opts: { standIn?: string } = {}): Promise<AgentHarness> {
-  const t = await createTestApp();
+export async function startAgentHarness(
+  opts: { standIn?: string; config?: Partial<CoreConfig> } = {},
+): Promise<AgentHarness> {
+  const t = await createTestApp(opts.config);
   t.config.claudeCommand = opts.standIn ?? writeStandIn(t.dir);
   const ptydServer = new PtydServer({ socketPath: t.config.ptydSocket });
   await ptydServer.listen();

@@ -132,6 +132,8 @@ export const NO_APP = 'Emberline found nothing in main that it can start';
 export const StartMainPreviewBody = StartPreviewBody.pick({ alone: true, fresh: true }).extend({
   /** The app itself, also of a project whose main shows its static build otherwise. */
   app: z.boolean().optional(),
+  /** In Docker or not at all: no plain command stands in for the container. */
+  docker: z.boolean().optional(),
 });
 export type StartMainPreviewBody = z.infer<typeof StartMainPreviewBody>;
 
