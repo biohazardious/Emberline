@@ -231,37 +231,41 @@ async function verify(label) {
   const current = journalOf(CURRENT_MIGRATIONS);
   const applied = lastMigration(DB_FILE);
   assert.equal(applied.n, current.length, 'every migration of this release is applied');
-  const backups = snapshots(DATA);
-  assert.ok(
-    backups.length > 0,
-    `no pre-migration snapshot in ${DATA}: the upgrade ran migrations unprotected`,
-  );
-  const newest = backups[backups.length - 1];
-  const snap = lastMigration(path.join(DATA, newest));
-  assert.equal(snap.last, m.seededLast, 'the snapshot holds the database as the old release left it');
   const pending = current.filter((e) => e.when > m.seededLast);
-  assert.ok(pending.length > 0, 'the old release has migrations to run');
+  const newest = snapshots(DATA).at(-1);
+  // A release that changes nothing in the database has nothing to protect either.
+  if (pending.length === 0) assert.equal(newest, undefined, 'a snapshot, although no migration ran');
+  else {
+    assert.ok(newest, `no pre-migration snapshot in ${DATA}: the upgrade ran migrations unprotected`);
+    const snap = lastMigration(path.join(DATA, newest));
+    assert.equal(snap.last, m.seededLast, 'the snapshot holds the database as the old release left it');
+    const snapDb = new Database(path.join(DATA, newest), { readonly: true });
+    assertRows(snapDb, m.rows, 'snapshot');
+    snapDb.close();
+  }
   const sqlite = new Database(DB_FILE, { readonly: true });
   assertRows(sqlite, m.rows, 'upgraded database');
   sqlite.close();
-  const snapDb = new Database(path.join(DATA, newest), { readonly: true });
-  assertRows(snapDb, m.rows, 'snapshot');
-  snapDb.close();
   if (m.sealed) {
     const digest = createHash('sha256').update(readFileSync(KEY_FILE)).digest('hex');
     assert.equal(digest, m.keyDigest, 'the secrets key file is unchanged');
   }
   assert.equal(await openSecret(), SECRET_PLAIN, 'the secret opens to the same value with the same key');
-  console.log(`verified ${label}: ${pending.length} migrations ran after ${newest}; rows and secrets intact`);
+  console.log(
+    `verified ${label}: ${newest ? `${pending.length} migrations ran after ${newest}` : 'no migrations to run'}; rows and secrets intact`,
+  );
 }
 
 function restore(oldDir, label) {
   const m = manifest();
   assert.equal(m.label, label);
-  const backups = snapshots(DATA);
-  assert.ok(backups.length > 0, 'nothing to restore: no pre-migration snapshot');
-  for (const suffix of ['', '-wal', '-shm']) rmSync(`${DB_FILE}${suffix}`, { force: true });
-  copyFileSync(path.join(DATA, backups[0]), DB_FILE);
+  // Without migrations between the two, the previous release takes the database as it is.
+  if (m.seededLast < Math.max(...journalOf(CURRENT_MIGRATIONS).map((e) => e.when))) {
+    const [oldest] = snapshots(DATA);
+    assert.ok(oldest, 'nothing to restore: no pre-migration snapshot');
+    for (const suffix of ['', '-wal', '-shm']) rmSync(`${DB_FILE}${suffix}`, { force: true });
+    copyFileSync(path.join(DATA, oldest), DB_FILE);
+  }
   const sqlite = new Database(DB_FILE);
   // The previous release's startup is its migrator over its own migrations: with the snapshot in
   // place, it finds nothing pending and changes nothing.
