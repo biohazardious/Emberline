@@ -4,6 +4,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-12-26
+
 ### Added
 
 - **The assistant creates projects.** Say "I need a new .NET project" and what it should do, and the card shows the name of the new project and its first task. One press creates the project and starts the task; **Edit** changes the name first. Before, it said that it could not, and offered to put the work into another project.
@@ -1271,7 +1273,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.19.1...HEAD
+[0.19.1]: https://github.com/biohazardious/emberline/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/biohazardious/emberline/compare/v0.18.1...v0.19.0
 [0.18.1]: https://github.com/biohazardious/emberline/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/biohazardious/emberline/compare/v0.17.0...v0.18.0
