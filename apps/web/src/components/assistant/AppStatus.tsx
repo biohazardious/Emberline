@@ -1,0 +1,160 @@
+import { type AssistantMessage, type MainPreviewStatus, NO_APP } from '@emberline/protocol';
+import { ExternalLink } from 'lucide-react';
+import { useState } from 'react';
+import { api, errorMessage } from '../../api';
+import { copyText } from '../../clipboard';
+import { useApi } from '../../hooks/useApi';
+import { t, tServer } from '../../i18n';
+import { CopyFallback } from '../CopyFallback';
+import { Disclosure } from '../ui/Disclosure';
+
+const appUrl = (projectId: string) => `/api/projects/${projectId}/preview`;
+
+/** The project's app as it is now. Every card about the same app asks once. */
+export const useApp = (projectId: string) =>
+  useApi<MainPreviewStatus>(`${appUrl(projectId)}?app=1`, (data) =>
+    data?.status === 'starting' ? 2_000 : 10_000,
+  );
+
+/** Where the app opens on any device, or why it does not run and what helps. */
+export function AppStatus({
+  message,
+  projectId,
+  path = '',
+  problem,
+  onFixing,
+}: {
+  message: AssistantMessage;
+  projectId: string;
+  /** What to open first, such as `/api/time`. */
+  path?: string | undefined;
+  /** Why Emberline could not even try to start it. */
+  problem?: string | null;
+  /** An agent was sent to look into it. */
+  onFixing: () => void;
+}) {
+  const { data: app, error: unread, refresh } = useApp(projectId);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [copied, setCopied] = useState(false);
+  const [byHand, setByHand] = useState(false);
+  const send = async (url: string, body: object = {}) => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await api(url, 'POST', body);
+      await refresh();
+      return true;
+    } catch (e) {
+      setError(errorMessage(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const start = () => void send(`${appUrl(projectId)}/start`, { app: true });
+  const stop = (
+    <button
+      type="button"
+      className="btn btn-sm btn-ghost"
+      disabled={busy}
+      onClick={() => void send(`${appUrl(projectId)}/stop`)}
+    >
+      {t('Stop')}
+    </button>
+  );
+  const wrong = error && (
+    <p className="form-error" role="alert">
+      {error}
+    </p>
+  );
+  if (!app)
+    return <p className="muted small">{unread === undefined ? t('Loading…') : errorMessage(unread)}</p>;
+
+  if (app.status === 'running' && app.url) {
+    const address = app.url.replace(/\/$/, '') + path;
+    return (
+      <div className="assistant-app">
+        <p role="status">{t('The app runs. This address opens on every device in your network:')}</p>
+        <a className="assistant-address" href={address} target="_blank" rel="noreferrer">
+          {address}
+        </a>
+        <div className="assistant-card-actions">
+          <a className="btn btn-sm btn-primary" href={address} target="_blank" rel="noreferrer">
+            <ExternalLink className="icon" aria-hidden="true" />
+            {t('Open')}
+          </a>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() =>
+              void copyText(address).then((ok) => {
+                setCopied(ok);
+                setByHand(!ok);
+              })
+            }
+          >
+            {copied ? t('Copied.') : t('Copy')}
+          </button>
+          {stop}
+        </div>
+        {byHand && <CopyFallback text={address} what={t('address')} onClose={() => setByHand(false)} />}
+        {wrong}
+      </div>
+    );
+  }
+  if (app.status === 'starting')
+    return (
+      <div className="assistant-app">
+        <p role="status">
+          {t('The app is starting. The first time takes a few minutes. Its address appears here.')}
+        </p>
+        <div className="assistant-card-actions">{stop}</div>
+        {wrong}
+      </div>
+    );
+
+  const reason = problem ?? (app.status === 'stopped' ? null : (app.error ?? app.unavailable));
+  if (!reason)
+    return (
+      <div className="assistant-app">
+        <p className="muted">{t('The app does not run now.')}</p>
+        <div className="assistant-card-actions">
+          <button type="button" className="btn btn-sm" disabled={busy} onClick={start}>
+            {busy ? t('Starting…') : t('Start again')}
+          </button>
+        </div>
+        {wrong}
+      </div>
+    );
+  return (
+    <div className="assistant-app">
+      <p className="form-error" role="alert">
+        {reason === NO_APP
+          ? t('Emberline does not see how this app is started. An agent can set that up.')
+          : t('The app could not start: {reason}', { reason: tServer(reason) })}
+      </p>
+      {app.logs && (
+        <Disclosure label={t('What it printed last')}>
+          <pre tabIndex={0}>{app.logs}</pre>
+        </Disclosure>
+      )}
+      <div className="assistant-card-actions">
+        <button
+          type="button"
+          className="btn btn-sm btn-primary"
+          disabled={busy}
+          onClick={() =>
+            void send(`/api/assistant/messages/${message.id}/fix-app`).then((ok) => ok && onFixing())
+          }
+        >
+          {t('Let an agent fix it')}
+        </button>
+        <button type="button" className="btn btn-sm" disabled={busy} onClick={start}>
+          {t('Try again')}
+        </button>
+      </div>
+      {wrong}
+    </div>
+  );
+}

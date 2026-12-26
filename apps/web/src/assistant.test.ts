@@ -125,6 +125,87 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe('what it does itself', () => {
+  const APP = 'GET /api/projects/p1/preview?app=1';
+  const app = (patch: object) => ({
+    status: 'stopped',
+    kind: 'command',
+    url: null,
+    error: null,
+    logs: null,
+    detectedCommand: null,
+    ...patch,
+  });
+  const step = (patch: object = {}) => ({
+    id: 'run_app' as const,
+    state: 'open' as const,
+    error: null,
+    projectId: 'p1',
+    task: null,
+    schedule: null,
+    fields: { path: '/api/time' } as Record<string, string>,
+    ...patch,
+  });
+  const card = (action: ReturnType<typeof step>, patch: Partial<AssistantMessage> = {}) =>
+    message({ decision: 'open', proposal: { kind: 'actions', actions: [action] }, ...patch });
+  const text = () => document.querySelector('.assistant-card')?.textContent ?? '';
+
+  it('runs the app after one press, and gives an address to open on a phone', async () => {
+    const done = card(step({ state: 'done' }), { decision: 'started' });
+    const START = 'POST /api/assistant/messages/2/start';
+    answer({ [CHAT]: [card(step())], [APP]: app({}), [START]: done });
+    await show();
+    await open();
+    await waitFor(() => expect(text()).toContain('Run Shop web'));
+    expect(sent()).toEqual([]);
+    answer({
+      [CHAT]: [done],
+      [APP]: app({ status: 'running', url: 'http://192.168.1.2:4300/' }),
+      [START]: done,
+    });
+    await click(getButton('Do it'));
+    await waitFor(() => expect(text()).toContain('The app runs.'));
+    expect(document.querySelector('.assistant-address')?.getAttribute('href')).toBe(
+      'http://192.168.1.2:4300/api/time',
+    );
+    expect(sent()[0]?.[2]).toMatchObject({ timeZone: expect.any(String) });
+  });
+
+  it('shows the address at once when the app runs already', async () => {
+    answer({ [CHAT]: [card(step())], [APP]: app({ status: 'running', url: 'http://192.168.1.2:4300' }) });
+    await show();
+    await open();
+    await waitFor(() => expect(document.querySelector('.assistant-address')).toBeTruthy());
+    expect(queryButton('Do it')).toBeFalsy();
+  });
+
+  it('says why it did not start, and sends an agent with one press', async () => {
+    const FIX = 'POST /api/assistant/messages/2/fix-app';
+    answer({
+      [CHAT]: [card(step({ state: 'done' }), { decision: 'started' })],
+      [APP]: app({ status: 'failed', error: 'it did not answer', logs: 'no database here' }),
+      [FIX]: message({ id: 3 }),
+    });
+    await show();
+    await open();
+    await waitFor(() => expect(text()).toContain('The app could not start: it did not answer'));
+    // What it printed is there for those who want it, folded away.
+    expect(text()).not.toContain('no database here');
+    await click(getButton('Let an agent fix it'));
+    await waitFor(() => expect(sent().map(([url]) => url)).toEqual(['/api/assistant/messages/2/fix-app']));
+  });
+
+  it('says that a deletion cannot be undone', async () => {
+    const task = { id: 't1', key: 'SHO-1', title: 'Old' };
+    answer({ [CHAT]: [card(step({ id: 'delete_task', task, fields: {} }))] });
+    await show();
+    await open();
+    await waitFor(() => expect(text()).toContain('Delete SHO-1'));
+    expect(text()).toContain('This cannot be undone.');
+    expect(getButton('Yes, delete').className).toContain('btn-danger');
+  });
+});
+
 describe('the assistant', () => {
   it('has no button once a person hid it', async () => {
     answer({ 'GET /api/assistant': view({ enabled: false }), [CHAT]: [] });

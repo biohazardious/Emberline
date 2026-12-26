@@ -4338,6 +4338,47 @@ const tr: Catalog = {
     'Bu grup silindi, bu yüzden artık başlatılacak bir şey yok.',
   'This project was deleted, so there is nothing to start any more.':
     'Bu proje silindi, bu yüzden artık başlatılacak bir şey yok.',
+  'Run {project}': '{project} uygulamasını çalıştır',
+  'Stop {project}': '{project} uygulamasını durdur',
+  'Let an agent start on {key}': '{key} görevini bir ajana başlat',
+  'Tell the agent of {key}': '{key} görevinin ajanına yaz',
+  'Stop the agent of {key}': '{key} görevinin ajanını durdur',
+  'Run the checks of {key} again': '{key} görevinin kontrollerini yeniden çalıştır',
+  'Merge {key} into main': "{key} görevini main'e birleştir",
+  'Undo merging {key}': '{key} görevinin birleştirmesini geri al',
+  'Change {key}': '{key} görevini değiştir',
+  'Delete {key}': '{key} görevini sil',
+  'Push {project}': '{project} projesini Git sunucusuna gönder',
+  'Pull what is new into {project}': '{project} projesine Git sunucusundaki yenilikleri al',
+  'New schedule in {project}: {name}': '{project} için yeni zamanlama: {name}',
+  'Start the schedule {name} now': '{name} zamanlamasını şimdi başlat',
+  'Turn the schedule {name} on': '{name} zamanlamasını aç',
+  'Turn the schedule {name} off': '{name} zamanlamasını kapat',
+  'Delete the schedule {name}': '{name} zamanlamasını sil',
+  'Back up Emberline': "Emberline'ı yedekle",
+  'Update all agents': 'Tüm ajanları güncelle',
+  'Remove what Docker does not need any more': "Docker'ın artık kullanmadıklarını temizle",
+  'Delete the project {project}': '{project} projesini sil',
+  'Next: {times}': 'Sıradaki: {times}',
+  'New title: {title}': 'Yeni başlık: {title}',
+  'Goes to {column}': '{column} sütununa geçer',
+  'New description': 'Yeni açıklama',
+  'Emberline does this': 'Emberline bunu yapacak',
+  'This cannot be undone.': 'Bu geri alınamaz.',
+  'It starts on this server, and you get an address that opens on your phone too.':
+    'Bu sunucuda başlar ve telefonunuzdan da açılan bir adres alırsınız.',
+  'Yes, delete': 'Evet, sil',
+  'The app runs. This address opens on every device in your network:':
+    'Uygulama çalışıyor. Bu adres ağınızdaki her cihazdan açılır:',
+  'The app is starting. The first time takes a few minutes. Its address appears here.':
+    'Uygulama başlıyor. İlk seferi birkaç dakika sürer. Adresi burada görünecek.',
+  'The app does not run now.': 'Uygulama şu an çalışmıyor.',
+  'Start again': 'Yeniden başlat',
+  'Emberline does not see how this app is started. An agent can set that up.':
+    'Emberline bu uygulamanın nasıl başlatılacağını bulamadı. Bunu bir ajan ayarlayabilir.',
+  'The app could not start: {reason}': 'Uygulama başlatılamadı: {reason}',
+  'What it printed last': 'Son yazdıkları',
+  'Let an agent fix it': 'Bir ajan düzeltsin',
 };
 
 export default tr;

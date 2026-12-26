@@ -7,7 +7,8 @@
  *
  * A project linked to another one of its group can also have a command preview (main-command.ts), and
  * its preview can run for others (linked-previews.ts): `usedBy` names them, and one that was started
- * only for them stops with the last of them.
+ * only for them stops with the last of them. So can a project whose app has no pages to show without a
+ * server, such as an API, and any other one when a person asks for the app itself (`app`).
  */
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -23,6 +24,7 @@ import {
   type StartMainPreviewBody,
   type WorktreeComposeService,
   withHint,
+  NO_APP,
 } from '@emberline/protocol';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -50,7 +52,7 @@ import type { PtydBridge } from '../ptyd-bridge.js';
 import { approvedPreviewService, loadApprovedWorktreeConfig } from '../worktree-config/load.js';
 import { runnerPreviewUrl } from './browser-url.js';
 import { closeTerminal, runMainCommand, terminalRuns } from './main-command.js';
-import { detectPreviewCommand } from './preview-command.js';
+import { type AppStart, detectAppStart } from './app-start.js';
 import type { PreviewFramingCache } from './preview-framing.js';
 import { previewUrl } from './preview-url.js';
 
@@ -80,6 +82,8 @@ const MainPreviewState = z.object({
   usedBy: z.array(z.string()).optional(),
   /** Started for those only, by no person. */
   linked: z.boolean().optional(),
+  /** A person asked for the app itself, where main shows its static build otherwise. */
+  app: z.boolean().optional(),
 });
 type MainPreviewState = z.infer<typeof MainPreviewState>;
 
@@ -121,7 +125,10 @@ function missingComposeFile(file: string): string {
 }
 
 /** What main's preview runs. */
-type Target = { kind: 'compose'; service: WorktreeComposeService } | { kind: 'command'; command: string };
+type Target =
+  | { kind: 'compose'; service: WorktreeComposeService }
+  /** `app`: what it needs first; null for a command of the approved worktree.yml. */
+  | { kind: 'command'; command: string; app: AppStart | null };
 
 /** The other projects of the group a preview needs (linked-previews.ts). */
 export interface PreviewLinks {
@@ -208,8 +215,13 @@ export class MainPreviews {
    * reconciled first, and a `running` whose containers vanished is released, both under the
    * project's lock (`held`: the caller holds it already); nothing else changes the stored state.
    */
-  async status(projectId: string, requestHost?: string): Promise<MainPreviewStatus> {
-    const own = await this.ownStatus(projectId, requestHost);
+  async status(
+    projectId: string,
+    requestHost?: string,
+    /** What a start of the app itself does, also where main shows its static build. */
+    app = false,
+  ): Promise<MainPreviewStatus> {
+    const own = await this.ownStatus(projectId, requestHost, false, app);
     const links = this.deps.links();
     const uses = await links.uses(projectId, `main:${projectId}`, requestHost);
     const usedBy = links.holderNames(this.read(projectId)?.usedBy ?? []);
@@ -217,7 +229,12 @@ export class MainPreviews {
   }
 
   /** {@link status} without the projects it uses and the previews it runs for. */
-  async ownStatus(projectId: string, requestHost?: string, held = false): Promise<MainPreviewStatus> {
+  async ownStatus(
+    projectId: string,
+    requestHost?: string,
+    held = false,
+    app = false,
+  ): Promise<MainPreviewStatus> {
     const project = this.project(projectId);
     if (this.interrupted(projectId)) {
       // `held`: the caller holds the lock already (KeyedMutex is not re-entrant).
@@ -226,12 +243,13 @@ export class MainPreviews {
         : this.lock.run(projectId, () => this.reconcileHeld(projectId)));
     }
     const state = this.read(projectId);
-    const target = this.target(projectId, state?.kind === 'command' && isUp(state));
+    const asked = app || askedFor(state);
+    const target = this.target(projectId, asked || (state?.kind === 'command' && isUp(state)));
     if ((isUp(state) ? state?.kind : target?.kind) === 'command')
       return this.commandStatus(projectId, state, target, requestHost);
     const service = this.composeService(projectId);
     const label = service ? composePreviewLabel(service) : null;
-    const unavailable = await this.unavailableReason(project.path, service);
+    const unavailable = asked && !target ? NO_APP : await this.unavailableReason(project.path, service);
     const idle: MainPreviewStatus = {
       runId: null,
       targetId: 'main',
@@ -385,7 +403,7 @@ export class MainPreviews {
   async start(
     projectId: string,
     requestHost?: string,
-    { alone = false, fresh = false }: StartMainPreviewBody = {},
+    { alone = false, fresh = false, app = false }: StartMainPreviewBody = {},
   ): Promise<MainPreviewStatus> {
     this.project(projectId);
     const links = this.deps.links();
@@ -398,6 +416,7 @@ export class MainPreviews {
         urls: {},
         usedBy: this.read(projectId)?.usedBy ?? [],
         linked: false,
+        app: app || askedFor(this.read(projectId)),
       }),
     );
     const state = this.read(projectId);
@@ -437,6 +456,7 @@ export class MainPreviews {
         urls: this.deps.links().stillAllowed(projectId, urls),
         usedBy,
         linked: true,
+        app: askedFor(state),
       });
       return true;
     });
@@ -485,6 +505,7 @@ export class MainPreviews {
         urls,
         usedBy,
         linked: !isUp(before) || before?.linked === true,
+        app: askedFor(before),
       });
     });
   }
@@ -543,11 +564,13 @@ export class MainPreviews {
       urls: Record<string, string>;
       usedBy: string[];
       linked: boolean;
+      app: boolean;
     },
   ): Promise<void> {
     const project = this.project(projectId);
-    const target = this.target(projectId);
+    const target = this.target(projectId, opts.app);
     if (!target) {
+      if (opts.app) throw conflict(NO_APP, 'no_app');
       throw new HttpError(409, 'no_compose_preview', NO_COMPOSE_SERVICE, {
         hint: 'add a service with `compose:` and `preview: true` to .emberline/worktree.yml and approve it',
       });
@@ -566,7 +589,7 @@ export class MainPreviews {
     const portBefore = this.read(projectId)?.port;
     await this.stopHeld(projectId);
     const env = await this.deps.envForMain(projectId);
-    const { linking, fresh, urls, usedBy, linked } = opts;
+    const { linking, fresh, urls, usedBy, linked, app } = opts;
     const port = await this.deps.withPorts(async () => {
       const port = await this.deps.allocatePort(projectId, target.kind, new Set(), portBefore);
       this.write(projectId, {
@@ -583,6 +606,7 @@ export class MainPreviews {
         ...(Object.keys(urls).length > 0 ? { urls } : {}),
         ...(usedBy.length > 0 ? { usedBy } : {}),
         ...(linked ? { linked } : {}),
+        ...(app ? { app } : {}),
       });
       return port;
     });
@@ -791,6 +815,8 @@ export class MainPreviews {
             workspacesDir: this.deps.config.workspacesDir,
             config: loadApprovedWorktreeConfig(this.deps.db, projectId)?.config ?? null,
             command: what.command,
+            app: what.app,
+            open: !this.deps.links().linked(projectId),
             port: hostPort,
             setupEnv: env,
             urls: addresses,
@@ -1019,21 +1045,25 @@ export class MainPreviews {
   }
 
   /**
-   * What main's preview runs. A plain command counts only for a project linked to another one of its
-   * group (or with `command`, for a preview that runs already); any other project keeps the static
-   * build of main. As for a run, the command stands in while the compose file is not there yet.
+   * What main's preview runs. A plain command counts for a project linked to another one of its group,
+   * for an app without pages to show by themselves, such as an API, and with `command`: when a person
+   * asked for the app, or for a preview that runs already. Any other project keeps the static build of
+   * main. As for a run, the command stands in while the compose file is not there yet; for an app that
+   * was asked for, also while the Docker engine is not there.
    */
   private target(projectId: string, command = false): Target | null {
     const service = this.composeService(projectId);
     const { path: main } = this.project(projectId);
-    const linked = command || this.deps.links().linked(projectId);
-    if (service && (!linked || existsSync(path.join(main, service.compose.file))))
+    const linked = this.deps.links().linked(projectId);
+    const there = service && existsSync(path.join(main, service.compose.file));
+    if (service && (linked || command ? there && (linked || this.deps.docker.status.available) : true))
       return { kind: 'compose', service };
-    if (!linked) return null;
+    const app = detectAppStart(main);
+    if (!linked && !command && (!app || app.pages)) return null;
     const services = loadApprovedWorktreeConfig(this.deps.db, projectId)?.config.services ?? [];
     const own = services.find((s) => s.preview && s.command) ?? (service && services.find((s) => s.command));
-    const found = own?.command ?? detectPreviewCommand(main);
-    if (found) return { kind: 'command', command: found };
+    if (own?.command) return { kind: 'command', command: own.command, app: null };
+    if (app) return { kind: 'command', command: app.command, app };
     return service ? { kind: 'compose', service } : null;
   }
 
@@ -1074,6 +1104,11 @@ export class MainPreviews {
     if (!this.hasProject(projectId)) return;
     writeProjectSettings(this.deps.db, projectId, { [MAIN_PREVIEW_KEY]: state });
   }
+}
+
+/** Whether a person asked for the app itself, and has not stopped it since. */
+function askedFor(state: MainPreviewState | null): boolean {
+  return state?.app === true && state.status !== 'stopped';
 }
 
 /** Whether it holds its port: starting or running. */

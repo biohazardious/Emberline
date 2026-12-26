@@ -95,13 +95,20 @@ export const StartPreviewBody = z.object({
 });
 export type StartPreviewBody = z.input<typeof StartPreviewBody>;
 
-export const StartMainPreviewBody = StartPreviewBody.pick({ alone: true, fresh: true });
+/** Why a person's wish to run the app cannot be done: nothing in main says how. An agent can add it. */
+export const NO_APP = 'Emberline found nothing in main that it can start';
+
+export const StartMainPreviewBody = StartPreviewBody.pick({ alone: true, fresh: true }).extend({
+  /** The app itself, also of a project whose main shows its static build otherwise. */
+  app: z.boolean().optional(),
+});
 export type StartMainPreviewBody = z.infer<typeof StartMainPreviewBody>;
 
 /**
  * The preview of a project's main workspace: the approved worktree.yml's compose preview service,
  * started from main in project `emberline-main-<p8>-preview`. A project that uses another one of its
- * group, or is used by one, can also have a `command` preview: a dev server in the runner.
+ * group, or is used by one, can also have a `command` preview: a dev server in the runner. So can an
+ * app without pages of its own, such as an API, and any app that a person asked to run.
  * The same shape as a run's, with `runId` null and `targetId` 'main'.
  */
 export const MainPreviewStatus = RunPreviewStatus.extend({

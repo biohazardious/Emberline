@@ -1074,9 +1074,11 @@ export function registerProjectRoutes(
   );
 
   // The container preview of the project's main workspace (compose; same shape as a run's preview).
-  app.get<{ Params: { id: string } }>(
+  // With `app`: what a start of the app itself does, where main shows its static build otherwise.
+  app.get<{ Params: { id: string }; Querystring: { app?: string } }>(
     '/api/projects/:id/preview',
-    async (request): Promise<MainPreviewStatus> => runs.mainPreviews.status(request.params.id, request.host),
+    async (request): Promise<MainPreviewStatus> =>
+      runs.mainPreviews.status(request.params.id, request.host, request.query.app !== undefined),
   );
 
   app.post<{ Params: { id: string } }>(

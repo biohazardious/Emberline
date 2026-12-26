@@ -3042,6 +3042,28 @@ const tr: Catalog = {
     'Depoda "{branch}" dalı yok, yani bu dal hiç push edilmemiş. Bunun yerine varsayılan dalı almak için yeniden deneyin.',
   'The disk of the server is full, so this could not be saved. Free some space, then try again.':
     'Sunucunun diski dolu, bu yüzden bu kaydedilemedi. Biraz yer açıp yeniden deneyin.',
+  'Emberline found nothing in main that it can start': "Emberline main'de başlatabileceği bir şey bulamadı",
+  'the app answers only on the server itself, so no other device can open it; it has to listen on 0.0.0.0':
+    'uygulama yalnızca sunucunun kendisine yanıt veriyor, bu yüzden başka hiçbir cihaz onu açamaz; 0.0.0.0 üzerinde dinlemesi gerekiyor',
+  'It proposed too many steps at once.': 'Bir kerede çok fazla adım önerdi.',
+  'It named a schedule that does not exist.': 'Var olmayan bir zamanlama söyledi.',
+  'A project is deleted from the chat about all projects, because its own chat goes with it.':
+    'Bir proje, tüm projeler sohbetinden silinir, çünkü kendi sohbeti de onunla birlikte silinir.',
+  'It proposed a schedule without its name, its time or what to do.':
+    'Adı, zamanı ya da yapılacak işi eksik bir zamanlama önerdi.',
+  'No agent has worked on this task yet.': 'Bu görevde henüz hiçbir ajan çalışmadı.',
+  'This merge was undone already.': 'Bu birleştirme zaten geri alındı.',
+  'Later work changed the same places, so it cannot be undone by itself.':
+    'Sonraki işler aynı yerleri değiştirdi, bu yüzden tek başına geri alınamıyor.',
+  'The work of this task is not ready to merge. Open the task to see why.':
+    'Bu görevin işi birleştirilmeye hazır değil. Nedenini görmek için görevi açın.',
+  'Ask for the other steps once more, once this is done.': 'Bu bitince diğer adımları bir kez daha isteyin.',
+  'The app runs already.': 'Uygulama zaten çalışıyor.',
+  'An agent takes care of this already.': 'Bununla zaten bir ajan ilgileniyor.',
+  'The app runs: {name}': 'Uygulama çalışıyor: {name}',
+  'The app could not start: {name}': 'Uygulama başlatılamadı: {name}',
+  'Its address is in the chat with the assistant.': 'Adresi asistanla sohbette.',
+  'Open the chat to have it fixed.': 'Düzelttirmek için sohbeti açın.',
 };
 
 export default tr;

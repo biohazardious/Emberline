@@ -6,6 +6,7 @@ import {
   AssistantChangeYes,
   AssistantSettingsPage,
 } from './assistant-changes.js';
+import { AssistantAction } from './assistant-actions.js';
 import { AssistantRoute } from './assistant-route.js';
 import { DeployBody, Deployment } from './deploy.js';
 import { AgentPersona } from './personas.js';
@@ -154,6 +155,8 @@ export const AssistantProposal = z.discriminatedUnion('kind', [
     /** Where in Settings the person does what cannot be done from the chat. */
     pages: z.array(AssistantSettingsPage),
   }),
+  /** Steps that Emberline does itself, one after the other. */
+  z.object({ kind: z.literal('actions'), actions: z.array(AssistantAction) }),
 ]);
 export type AssistantProposal = z.infer<typeof AssistantProposal>;
 

@@ -1,0 +1,532 @@
+/**
+ * What the assistant can do and look at in Emberline itself. A model only names an entry of these two
+ * lists: what it wants to see is read here and told to it, what it wants done stands on a card, and the
+ * person's press carries it out through the API's own routes, with the checks a press on the page has.
+ * What needs work in the project's files is a task for an agent instead.
+ */
+import {
+  type AssistantAction,
+  AssistantActionId,
+  ASSISTANT_ACTIONS_MAX,
+  type BackupsResponse,
+  type DockerOverview,
+  type GitCommitsPage,
+  type GitPageStatus,
+  type MainPreviewStatus,
+  type Run,
+  type RunMergeUndo,
+  type RunRecovery,
+  type RunTimeline,
+  type ScheduledJob,
+  type SearchResponse,
+  type SyncWorktreeResponse,
+  type Ticket,
+  type WorkspaceFileContentResponse,
+  type WorkspaceFileListResponse,
+} from '@emberline/protocol';
+import { eq } from 'drizzle-orm';
+import { z } from 'zod';
+import type { Db } from '../db/index.js';
+import { projects } from '../db/schema.js';
+import { plainReason } from '../disk.js';
+import { conflict, notFound, PROJECT_GONE } from '../errors.js';
+import type { RunService } from '../runs/service.js';
+import { knownSecrets } from '../secrets/known.js';
+import { maskSecrets } from '../secrets/patterns.js';
+import { clipText } from '../text/control-chars.js';
+import { clean, oneLine } from '../tickets/project-summary.js';
+import type { TicketService } from '../tickets/service.js';
+import type { AssistantScope } from './prompt.js';
+
+/** One request to the API; throws with its message when it is refused. */
+export type Call = <T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, body?: object) => Promise<T>;
+
+export interface ActionServices {
+  db: Db;
+  runs: RunService;
+  tickets: TicketService;
+  call: Call;
+}
+
+const text = z
+  .union([z.string(), z.number(), z.boolean()])
+  .transform((v) => String(v).trim())
+  .catch('')
+  .default('');
+export const DraftAction = z.object({
+  do: z.string(),
+  project: text,
+  task: text,
+  name: text,
+  text,
+  value: text,
+  path: text,
+});
+export type DraftAction = z.infer<typeof DraftAction>;
+export const DraftLook = z.object({ what: z.string(), project: text, task: text, path: text, text });
+export type DraftLook = z.infer<typeof DraftLook>;
+
+interface Spec {
+  /** For the model: what it does, and which fields it reads. */
+  does: string;
+  on: 'project' | 'task' | 'schedule' | 'emberline';
+}
+
+export const ACTIONS: Record<AssistantActionId, Spec> = {
+  run_app: {
+    on: 'project',
+    does: 'starts the app of the project from main and gives the person an address that opens on their phone and other devices, also for an API. "path": what to open first, such as /api/time, when you know it',
+  },
+  stop_app: { on: 'project', does: 'stops the running app' },
+  start_task: { on: 'task', does: 'lets an agent start on a task that is there already' },
+  tell_agent: {
+    on: 'task',
+    does: 'answers the agent of a task, or tells it something more. "text": the message, in the person\'s sense',
+  },
+  stop_agent: { on: 'task', does: 'stops the agent of a task; its files stay' },
+  check_again: { on: 'task', does: 'runs the checks of a task again after they failed' },
+  merge_task: { on: 'task', does: 'merges the finished work of a task into main and closes the task' },
+  undo_merge: { on: 'task', does: 'takes the merged work of a task out of main again; later work stays' },
+  change_task: {
+    on: 'task',
+    does: 'changes a task: "name" its new title, "text" its new description, "value" where it goes: backlog, ready or done (closed without a merge). Leave out what stays',
+  },
+  delete_task: { on: 'task', does: 'deletes a task for good' },
+  push: { on: 'project', does: 'pushes main to its Git server' },
+  pull: { on: 'project', does: 'brings what is new on the Git server into the project' },
+  add_schedule: {
+    on: 'project',
+    does: 'lets an agent do something again and again. "name": a short name, "value": when, as a cron expression with five fields in the person\'s time, "text": everything the agent needs to know each time',
+  },
+  run_schedule: { on: 'schedule', does: 'starts a schedule once now. "name": its name' },
+  switch_schedule: {
+    on: 'schedule',
+    does: 'turns a schedule on or off. "name": its name, "value": on or off',
+  },
+  delete_schedule: { on: 'schedule', does: 'deletes a schedule for good. "name": its name' },
+  back_up: { on: 'emberline', does: 'makes a backup of Emberline now' },
+  update_agents: { on: 'emberline', does: 'updates the programs of all agents to their newest version' },
+  clean_docker: { on: 'emberline', does: 'removes containers, images and build leftovers that nothing uses' },
+  delete_project: {
+    on: 'project',
+    does: 'deletes a project with its tasks and files for good; only in the chat about all projects',
+  },
+};
+
+export const LOOKS = {
+  app: 'whether the app of "project" runs, and what it printed when it failed',
+  task: 'the task with the key "task": its description, how far it is, what its agent said last and why it waits',
+  files: 'the names of the files of "project", below the folder "path" when you give one',
+  file: 'what stands in the file "path" of "project"',
+  git: 'the branches of "project", what is not pushed or pulled, and its last commits',
+  schedules: 'what runs again and again in "project"',
+  docker: 'the containers of Emberline, and what takes disk space',
+  backups: 'the backups of Emberline',
+  search: 'finds "text" in all tasks and in what agents said',
+} as const;
+type Look = keyof typeof LOOKS;
+
+/** In one answer. */
+const LOOKS_MAX = 5;
+const LOOK_CHARS = 6_000;
+/** Files that hold keys: never told to a model, whoever asks. */
+const SECRET_FILE =
+  /(?:^|\/)(?:\.env(?!\.(?:example|sample|template)$)[^/]*|\.npmrc|\.netrc|\.pypirc|id_[a-z0-9]+|[^/]*\.(?:pem|key|p12|pfx|jks|keystore)|(?:credentials|secrets?)(?:\.[^/]*)?)$/i;
+
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** A path of the app itself: never another address. */
+export function appPath(value: string): string {
+  const path = value.trim();
+  if (!path || path.length > 300 || /[\s\\\p{Cc}]/u.test(path)) return '';
+  const own = path.startsWith('/') ? path : `/${path}`;
+  return own.startsWith('//') || own === '/' || path.includes('://') ? '' : own;
+}
+
+export const actionRules = (): string =>
+  [
+    '# What you can do yourself',
+    '"actions": what Emberline does right after the person\'s press on the card, for wishes that need no work in the files of a project. Each has "do" and the fields it names; "project" is the short name in backticks, "task" the key such as ABC-12. Fill the list as soon as the person wants one of these, in the order they have to happen, and leave "tasks" and "changes" empty with it. Say in "reply" in one sentence what will happen; the card has the button, so do not ask.',
+    ...AssistantActionId.options.map((id) => `- ${id}: ${ACTIONS[id].does}.`),
+    'Never tell the person to run a command, open a terminal or use localhost: when they want to see, try or reach their app, that is run_app. The address stands on the card, so do not write one.',
+    'Whatever is not on this list and not a setting but can be done with the files of a project, such as changing, fixing, explaining in depth or adding something, is a task for an agent: propose that. Say that something cannot be done only when neither fits, and then what comes closest.',
+    '',
+    '# What you can look at',
+    `"look": when you need to know more before you can answer or propose something, ask for it here instead of guessing or asking the person: a list of at most ${LOOKS_MAX}, each with "what" and its fields. Leave everything else empty then and "reply" short: the person does not see it, and you are asked again with what was found. Leave it out as soon as you know enough.`,
+    ...Object.entries(LOOKS).map(([what, does]) => `- ${what}: ${does}.`),
+    'Files that hold passwords or keys are never shown.',
+  ].join('\n');
+
+export class Actions {
+  constructor(private readonly s: ActionServices) {}
+
+  private task(scope: AssistantScope, key: string): Ticket | null {
+    for (const project of scope.projects) {
+      const found = this.s.tickets.list(project.id).find((ticket) => same(ticket.key, key));
+      if (found) return found;
+    }
+    return null;
+  }
+
+  private project(scope: AssistantScope, name: string): AssistantScope['projects'][number] | undefined {
+    if (!name && scope.projects.length === 1) return scope.projects[0];
+    return scope.projects.find((p) => same(p.slug, name) || same(p.name, name) || p.id === name);
+  }
+
+  private async schedule(
+    scope: AssistantScope,
+    { name, project }: Pick<DraftAction, 'name' | 'project'>,
+  ): Promise<ScheduledJob | null> {
+    const all = await this.s.call<ScheduledJob[]>('GET', '/api/cron');
+    const only = project ? this.project(scope, project)?.id : undefined;
+    const found = all.filter(
+      (job) =>
+        same(job.name, name) &&
+        scope.projects.some((p) => p.id === job.projectId) &&
+        (!only || job.projectId === only),
+    );
+    return found.length === 1 ? found[0]! : null;
+  }
+
+  /** The steps of a card, or what was wrong with them, for the model to put right. */
+  async read(
+    drafts: readonly DraftAction[],
+    scope: AssistantScope,
+    chatId: string | null,
+  ): Promise<AssistantAction[] | string> {
+    if (drafts.length > ASSISTANT_ACTIONS_MAX) return 'It proposed too many steps at once.';
+    const out: AssistantAction[] = [];
+    for (const draft of drafts) {
+      const id = AssistantActionId.safeParse(draft.do);
+      if (!id.success) return 'It proposed a step that Emberline does not know.';
+      const { on } = ACTIONS[id.data];
+      const action: AssistantAction = {
+        id: id.data,
+        state: 'open',
+        error: null,
+        projectId: null,
+        task: null,
+        schedule: null,
+        fields: {},
+      };
+      if (on === 'project') {
+        const project = this.project(scope, draft.project);
+        if (!project) return 'It named a project that this chat is not about.';
+        action.projectId = project.id;
+      }
+      if (on === 'task') {
+        const task = this.task(scope, draft.task);
+        if (!task) return 'It named a task that does not exist.';
+        action.projectId = task.projectId;
+        action.task = { id: task.id, key: task.key, title: task.title };
+      }
+      if (on === 'schedule') {
+        const job = await this.schedule(scope, draft);
+        if (!job) return 'It named a schedule that does not exist.';
+        action.projectId = job.projectId;
+        action.schedule = { id: job.id, name: job.name };
+      }
+      const missing = this.fill(action, draft);
+      if (missing) return missing;
+      if (action.id === 'delete_project' && chatId !== null)
+        return 'A project is deleted from the chat about all projects, because its own chat goes with it.';
+      out.push(action);
+    }
+    return out;
+  }
+
+  /** Fills in the fields; a text when one is missing. */
+  private fill({ id, fields }: AssistantAction, draft: DraftAction): string | null {
+    const words = clipText(clean(draft.text).trim(), 8_000);
+    const name = oneLine(draft.name, 200);
+    switch (id) {
+      case 'run_app': {
+        const path = appPath(draft.path);
+        if (path) fields.path = path;
+        return null;
+      }
+      case 'tell_agent':
+        if (!words) return 'It proposed a step without saying what to do.';
+        fields.text = words;
+        return null;
+      case 'change_task': {
+        const status = draft.value.toLowerCase();
+        if (name) fields.title = name;
+        if (words) fields.text = words;
+        if (['backlog', 'ready', 'done'].includes(status)) fields.status = status;
+        return Object.keys(fields).length > 0 ? null : 'It proposed a step without saying what to do.';
+      }
+      case 'add_schedule':
+        if (!name || !words || draft.value.split(/\s+/).length !== 5)
+          return 'It proposed a schedule without its name, its time or what to do.';
+        Object.assign(fields, { name, text: words, cron: draft.value.split(/\s+/).join(' ') });
+        return null;
+      case 'switch_schedule':
+        if (!['on', 'off'].includes(draft.value.toLowerCase()))
+          return 'It proposed a step without saying what to do.';
+        fields.on = draft.value.toLowerCase();
+        return null;
+      default:
+        return null;
+    }
+  }
+
+  /** The person's press on one step. Throws with the reason when it cannot be done. */
+  async apply(action: AssistantAction, timeZone: string | null): Promise<void> {
+    const { call } = this.s;
+    const { projectId, fields } = action;
+    if (projectId !== null && !this.exists(projectId)) throw conflict(PROJECT_GONE, 'proposal_gone');
+    const project = `/api/projects/${projectId}`;
+    const ticket = `/api/tickets/${action.task?.id}`;
+    const job = `/api/cron/${action.schedule?.id}`;
+    const run = () => {
+      const found = this.s.runs.latestRunForTicket(action.task!.id);
+      if (!found) throw conflict('No agent has worked on this task yet.');
+      return found;
+    };
+    switch (action.id) {
+      case 'run_app': {
+        const { status } = await call<MainPreviewStatus>('GET', `${project}/preview?app=1`);
+        if (status !== 'running' && status !== 'starting')
+          await call('POST', `${project}/preview/start`, { app: true });
+        return;
+      }
+      case 'stop_app':
+        await call('POST', `${project}/preview/stop`);
+        return;
+      case 'start_task':
+        await call('POST', `${ticket}/start`, { permissionMode: 'auto' });
+        return;
+      case 'tell_agent': {
+        const { id, status, endedAt } = run();
+        const asks = status.kind === 'needs_you' && ['question', 'permission'].includes(status.reason);
+        const to = asks ? 'answer' : endedAt ? 'resume' : 'prompt';
+        await call('POST', `/api/runs/${id}/${to}`, { text: fields.text });
+        return;
+      }
+      case 'stop_agent':
+        await call('POST', `/api/runs/${run().id}/stop`);
+        return;
+      case 'check_again':
+        await call('POST', `/api/runs/${run().id}/run-checks`);
+        return;
+      case 'merge_task':
+        await this.merge(run(), ticket);
+        return;
+      case 'undo_merge': {
+        const url = `/api/runs/${run().id}/merge-undo`;
+        const { action: next, head, conflicts } = await call<RunMergeUndo>('GET', url);
+        if (next !== 'undo') throw conflict('This merge was undone already.');
+        if (conflicts.length > 0)
+          throw conflict('Later work changed the same places, so it cannot be undone by itself.');
+        await call('POST', url, { action: next, head });
+        return;
+      }
+      case 'change_task':
+        await call('PATCH', ticket, {
+          ...(fields.title ? { title: fields.title } : {}),
+          ...(fields.text ? { body: fields.text } : {}),
+          ...(fields.status ? { status: fields.status } : {}),
+        });
+        return;
+      case 'delete_task':
+        await call('DELETE', ticket);
+        return;
+      case 'push':
+        await call('POST', `${project}/repository/push-main`);
+        return;
+      case 'pull':
+        await call('POST', `${project}/git/pull`);
+        return;
+      case 'add_schedule':
+        await call('POST', '/api/cron', {
+          projectId,
+          name: fields.name,
+          cronExpr: fields.cron,
+          prompt: fields.text,
+          ...(timeZone ? { timeZone } : {}),
+        });
+        return;
+      case 'run_schedule':
+        await call('POST', `${job}/trigger`);
+        return;
+      case 'switch_schedule':
+        await call('PATCH', job, { enabled: fields.on === 'on' });
+        return;
+      case 'delete_schedule':
+        await call('DELETE', job);
+        return;
+      case 'back_up':
+        await call('POST', '/api/backups');
+        return;
+      case 'update_agents':
+        await call('POST', '/api/toolchain/update-all');
+        return;
+      case 'clean_docker':
+        await call('POST', '/api/docker/cleanup');
+        return;
+      case 'delete_project':
+        await call('DELETE', project);
+        return;
+    }
+  }
+
+  /** As on the run's page: only what may be merged, and the task is closed with it. */
+  private async merge(run: Run, ticket: string): Promise<void> {
+    if (run.status.kind !== 'ready' && run.status.kind !== 'done')
+      throw conflict('The work of this task is not ready to merge. Open the task to see why.');
+    const merged = await this.s.call<SyncWorktreeResponse>(
+      'POST',
+      `/api/projects/${run.projectId}/sync-worktree`,
+      { runId: run.id },
+    );
+    if (!merged.ok) throw conflict(merged.summary);
+    if ((await this.s.call<Ticket>('GET', ticket)).status !== 'done')
+      await this.s.call('PATCH', ticket, { status: 'done' });
+  }
+
+  exists(projectId: string): boolean {
+    return Boolean(
+      this.s.db.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId)).get(),
+    );
+  }
+
+  /** What was found, for the next question to the model. A look that fails says why. */
+  async look(drafts: readonly DraftLook[], scope: AssistantScope): Promise<string> {
+    const parts = await Promise.all(
+      drafts.slice(0, LOOKS_MAX).map(async (draft) => {
+        const title = [draft.what, draft.project, draft.task, draft.path, draft.text]
+          .filter(Boolean)
+          .join(' ');
+        const found = await this.see(draft, scope).catch(
+          (error: unknown) => `Not possible: ${plainReason(error)}`,
+        );
+        const told = maskSecrets(clean(found), knownSecrets(this.s.db)).replaceAll(/<(?=\/?found\b)/gi, '‹');
+        return `<found for="${oneLine(title, 200).replaceAll('"', "'")}">\n${clipText(told, LOOK_CHARS)}\n</found>`;
+      }),
+    );
+    return parts.join('\n\n');
+  }
+
+  private async see(draft: DraftLook, scope: AssistantScope): Promise<string> {
+    const { call } = this.s;
+    const what = draft.what as Look;
+    if (!Object.hasOwn(LOOKS, what)) return 'There is nothing of this name to look at.';
+    if (what === 'task') return this.seeTask(draft.task, scope);
+    if (what === 'docker') {
+      const { projects: stacks, disk, error } = await call<DockerOverview>('GET', '/api/docker');
+      // Names of other projects can stand there: only for the chat about all of them.
+      return (
+        error ??
+        JSON.stringify({ containers: scope.elsewhere?.length ? stacks.length : stacks, disk: disk.rows })
+      );
+    }
+    if (what === 'backups') {
+      const { backups, nextAt, lastError } = await call<BackupsResponse>('GET', '/api/backups');
+      return JSON.stringify({ backups: backups.slice(0, 10), nextAt, lastError });
+    }
+    if (what === 'search') {
+      const { hits } = await call<SearchResponse>('GET', `/api/search?q=${encodeURIComponent(draft.text)}`);
+      return (
+        hits
+          .filter((hit) => scope.projects.some((p) => p.id === hit.projectId))
+          .map(
+            (hit) =>
+              `- ${hit.kind}: ${oneLine(hit.title, 160)}${hit.excerpt ? ` (${oneLine(hit.excerpt, 300)})` : ''}`,
+          )
+          .join('\n') || 'Nothing was found.'
+      );
+    }
+    const project = this.project(scope, draft.project);
+    if (!project) throw notFound('It named a project that this chat is not about.');
+    const base = `/api/projects/${project.id}`;
+    switch (what) {
+      case 'app': {
+        const { status, command, detectedCommand, error, logs, unavailable } = await call<MainPreviewStatus>(
+          'GET',
+          `${base}/preview?app=1`,
+        );
+        return JSON.stringify({
+          status,
+          command: command ?? detectedCommand,
+          error,
+          unavailable,
+          output: logs,
+        });
+      }
+      case 'files': {
+        const { entries } = await call<WorkspaceFileListResponse>('GET', `${base}/files`);
+        const folder = draft.path.replace(/^\.?\/+|\/+$/g, '');
+        return (
+          entries
+            .filter((e) => e.kind === 'file' && (!folder || e.path.startsWith(`${folder}/`)))
+            .slice(0, 300)
+            .map((e) => e.path)
+            .join('\n') || 'There are no files.'
+        );
+      }
+      case 'file': {
+        const path = draft.path.replace(/^\.?\/+/, '');
+        if (SECRET_FILE.test(path)) return 'This file can hold passwords or keys, so it is not shown.';
+        const file = await call<WorkspaceFileContentResponse>(
+          'GET',
+          `${base}/files/content?path=${encodeURIComponent(path)}`,
+        );
+        return file.binary ? 'This file is not text.' : file.content;
+      }
+      case 'git': {
+        const [status, { commits }] = await Promise.all([
+          call<GitPageStatus>('GET', `${base}/git`),
+          call<GitCommitsPage>('GET', `${base}/git/commits`),
+        ]);
+        const { defaultBranch, workingBranch, hasOrigin, mainCounts, workingCounts, latestTag, sync } =
+          status;
+        return `${JSON.stringify({ defaultBranch, workingBranch, hasOrigin, mainCounts, workingCounts, latestTag, sync })}\nLast commits:\n${commits
+          .slice(0, 15)
+          .map((c) => `- ${c.shortSha} ${c.authoredAt} ${oneLine(c.subject, 160)}`)
+          .join('\n')}`;
+      }
+      case 'schedules': {
+        const jobs = await call<ScheduledJob[]>('GET', `/api/cron?projectId=${project.id}`);
+        return (
+          jobs
+            .map(
+              (job) =>
+                `- ${oneLine(job.name, 200)}: ${job.enabled ? 'on' : 'off'}, ${job.cronExpr} (${job.timeZone}), next ${job.nextRunAt}, last ${job.lastRunAt ?? 'never'}${job.lastError ? `, failed: ${oneLine(job.lastError, 300)}` : ''}. ${oneLine(job.prompt, 300)}`,
+            )
+            .join('\n') || 'There are none.'
+        );
+      }
+    }
+  }
+
+  private async seeTask(key: string, scope: AssistantScope): Promise<string> {
+    const { call, runs } = this.s;
+    const task = this.task(scope, key);
+    if (!task) return 'There is no task with this key.';
+    const run = runs.latestRunForTicket(task.id);
+    const lines = [
+      `${task.key}: ${oneLine(task.title, 200)} (${task.status})`,
+      clipText(clean(task.body), 1_500),
+    ];
+    if (!run) return [...lines, 'No agent has worked on it yet.'].join('\n');
+    const { status } = run;
+    lines.push(
+      `Its agent (${run.agent}): ${status.kind}, ${status.reason}${status.detail ? `: ${status.detail}` : ''}`,
+    );
+    const [recovery, timeline] = await Promise.all([
+      call<RunRecovery | null>('GET', `/api/runs/${run.id}/recovery`).catch(() => null),
+      call<RunTimeline>('GET', `/api/runs/${run.id}/timeline`).catch(() => null),
+    ]);
+    if (recovery) lines.push(`Why it is held: ${recovery.why}`, clipText(recovery.output ?? '', 1_500));
+    const last = timeline?.turns.at(-1);
+    if (last?.files.length) lines.push(`Files it changed last: ${last.files.slice(0, 30).join(', ')}`);
+    if (last?.answer) lines.push(`What it said last:\n${clipText(last.answer, 2_500)}`);
+    if (last?.error) lines.push(`Its error: ${last.error}`);
+    return lines.filter(Boolean).join('\n');
+  }
+}
+
+/** For a later answer: the step in words, without what a person or agent wrote into it. */
+export const actionText = ({ id, task, schedule }: AssistantAction): string =>
+  [id.replaceAll('_', ' '), task?.key, schedule && JSON.stringify(schedule.name)].filter(Boolean).join(' ');

@@ -14,6 +14,7 @@ import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyServerOptions } from 'fastify';
 import { z } from 'zod';
+import { callInside } from './auth/inside.js';
 import { registerAuth } from './auth/plugin.js';
 import type { CoreConfig } from './config.js';
 import { manualKeep } from './backups/files.js';
@@ -564,6 +565,7 @@ export async function buildServer(
       accounts: forge.accounts,
       deploy,
     },
+    call: callInside(app),
     takingOver: (runId) => deps.scheduler.takingOver(runId),
     notify: (occurrence, message) => notifications.notifyRequest(occurrence, message),
     runnerReady: () => deps.ptyd.status === 'connected' && ops.status === 'connected',

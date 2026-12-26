@@ -16,6 +16,7 @@ import { groupPath, projectPath } from '../../projectPaths';
 import { Markdown } from '../Markdown';
 import { personaMeta } from '../PersonaBadge';
 import { Disclosure } from '../ui/Disclosure';
+import { ActionsCard } from './ActionsCard';
 import { DeployProgress, DeployStep, useDeployStep } from './DeployStep';
 import { FileChips } from './FileChips';
 import { MadeTasks, serverName, titleOf } from './RequestNews';
@@ -133,8 +134,10 @@ function GoneCard({ message: { proposal, gone } }: Pick<CardProps, 'message'>) {
 /** What the assistant proposes. Nothing exists or changes before the person's yes. */
 export function ProposalCard(props: CardProps) {
   const { proposal, gone } = props.message;
-  if (gone && proposal?.kind !== 'settings') return <GoneCard message={props.message} />;
+  if (gone && proposal?.kind !== 'settings' && proposal?.kind !== 'actions')
+    return <GoneCard message={props.message} />;
   if (proposal?.kind === 'settings') return <SettingsCard {...props} />;
+  if (proposal?.kind === 'actions') return <ActionsCard {...props} actions={proposal.actions} />;
   return proposal?.kind === 'deploy' ? (
     <DeployCard {...props} projectId={proposal.projectId} />
   ) : (
@@ -159,7 +162,7 @@ function StepsCard({ message, groups, projects, onChanged }: CardProps) {
   const otherWay = aftermath !== null && merge !== aftermath.merges;
   const [push, setPush] = useState(wanted?.push === true);
   const [deploy, setDeploy] = useState(wanted?.deploy === true);
-  if (!proposal || proposal.kind === 'deploy' || proposal.kind === 'settings') return null;
+  if (proposal?.kind !== 'tasks' && proposal?.kind !== 'group_plan') return null;
   const original = wanted?.tasks ?? [];
   const tasks = draft ?? original;
   const newProject = wanted?.newProject;

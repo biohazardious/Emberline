@@ -1,0 +1,255 @@
+import {
+  type AssistantAction,
+  type AssistantMessage,
+  type CronPreviewResponse,
+  GRAVE_ACTIONS,
+  type Project,
+} from '@emberline/protocol';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useId, useState } from 'react';
+import { api, errorMessage } from '../../api';
+import { assistantChatUrl } from '../../hooks/liveData';
+import { dateLocale, t, tServer } from '../../i18n';
+import { Markdown } from '../Markdown';
+import { Disclosure } from '../ui/Disclosure';
+import { AppStatus, useApp } from './AppStatus';
+
+const when = (iso: string) =>
+  new Date(iso).toLocaleString(dateLocale, { dateStyle: 'medium', timeStyle: 'short' });
+const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** One step in a few plain words. */
+function actionTitle({ id, task, schedule, fields }: AssistantAction, project: string): string {
+  const key = task?.key ?? '';
+  const name = schedule?.name ?? fields.name ?? '';
+  switch (id) {
+    case 'run_app':
+      return t('Run {project}', { project });
+    case 'stop_app':
+      return t('Stop {project}', { project });
+    case 'start_task':
+      return t('Let an agent start on {key}', { key });
+    case 'tell_agent':
+      return t('Tell the agent of {key}', { key });
+    case 'stop_agent':
+      return t('Stop the agent of {key}', { key });
+    case 'check_again':
+      return t('Run the checks of {key} again', { key });
+    case 'merge_task':
+      return t('Merge {key} into main', { key });
+    case 'undo_merge':
+      return t('Undo merging {key}', { key });
+    case 'change_task':
+      return t('Change {key}', { key });
+    case 'delete_task':
+      return t('Delete {key}', { key });
+    case 'push':
+      return t('Push {project}', { project });
+    case 'pull':
+      return t('Pull what is new into {project}', { project });
+    case 'add_schedule':
+      return t('New schedule in {project}: {name}', { project, name });
+    case 'run_schedule':
+      return t('Start the schedule {name} now', { name });
+    case 'switch_schedule':
+      return fields.on === 'on'
+        ? t('Turn the schedule {name} on', { name })
+        : t('Turn the schedule {name} off', { name });
+    case 'delete_schedule':
+      return t('Delete the schedule {name}', { name });
+    case 'back_up':
+      return t('Back up Emberline');
+    case 'update_agents':
+      return t('Update all agents');
+    case 'clean_docker':
+      return t('Remove what Docker does not need any more');
+    case 'delete_project':
+      return t('Delete the project {project}', { project });
+  }
+}
+
+const COLUMNS: Record<string, () => string> = {
+  backlog: () => t('Backlog'),
+  ready: () => t('Ready'),
+  done: () => t('Done'),
+};
+
+/** When a new schedule would run: a cron expression says nothing to most people. */
+function NextTimes({ cron }: { cron: string }) {
+  const { data, error } = useQuery({
+    queryKey: ['cron-preview', cron],
+    queryFn: () =>
+      api<CronPreviewResponse>('/api/cron/preview', 'POST', { cronExpr: cron, timeZone: timeZone() }),
+    staleTime: 60_000,
+  });
+  if (error) return <p className="form-error">{errorMessage(error)}</p>;
+  if (!data) return null;
+  return (
+    <p className="muted small">
+      {t('Next: {times}', { times: data.nextRuns.slice(0, 3).map(when).join(' · ') })}
+    </p>
+  );
+}
+
+function ActionDetails({ action: { id, task, fields } }: { action: AssistantAction }) {
+  return (
+    <>
+      {task && <p className="muted small">{task.title}</p>}
+      {fields.title && <p>{t('New title: {title}', { title: fields.title })}</p>}
+      {fields.status && (
+        <p>{t('Goes to {column}', { column: COLUMNS[fields.status]?.() ?? fields.status })}</p>
+      )}
+      {fields.cron && <NextTimes cron={fields.cron} />}
+      {fields.text &&
+        (id === 'tell_agent' ? (
+          <Markdown text={fields.text} />
+        ) : (
+          <Disclosure label={id === 'change_task' ? t('New description') : t('What the agent is told')}>
+            <Markdown text={fields.text} />
+          </Disclosure>
+        ))}
+    </>
+  );
+}
+
+/** Whether the app of a card that waits for a yes runs already: then it shows the address at once. */
+function RunsAlready({
+  projectId,
+  children,
+}: {
+  projectId: string;
+  children: (runs: boolean) => React.ReactNode;
+}) {
+  const { data } = useApp(projectId);
+  return children(data?.status === 'running' || data?.status === 'starting');
+}
+
+/** Steps that Emberline does itself. One press does all of them, in this order. */
+export function ActionsCard({
+  message,
+  actions,
+  projects,
+  onChanged,
+}: {
+  message: AssistantMessage;
+  actions: readonly AssistantAction[];
+  projects: readonly Project[];
+  onChanged: (message: AssistantMessage) => void;
+}) {
+  const id = useId();
+  const client = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const { decision } = message;
+  const isOpen = decision === 'open' && !message.gone;
+  const grave = actions.some((action) => action.state === 'open' && GRAVE_ACTIONS.has(action.id));
+  const failed = actions.some((action) => action.error !== null);
+  const projectName = (projectId: string | null) =>
+    projects.find((p) => p.id === projectId)?.name ?? t('Deleted project');
+
+  const send = async (what: 'start' | 'dismiss') => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      onChanged(
+        await api<AssistantMessage>(
+          `/api/assistant/messages/${message.id}/${what}`,
+          'POST',
+          what === 'start' ? { timeZone: timeZone() } : {},
+        ),
+      );
+      // Every open page shows what is there now.
+      if (what === 'start') void client.invalidateQueries();
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+    setBusy(false);
+  };
+  const onFixing = () =>
+    void client.invalidateQueries({ queryKey: ['api', assistantChatUrl(message.projectId)] });
+
+  const card = (runs: boolean) => (
+    <section className="assistant-card" data-decision={decision} aria-labelledby={id}>
+      <h3 id={id}>
+        {decision === 'started'
+          ? t('Done')
+          : decision === 'dismissed'
+            ? t('Turned down')
+            : t('Emberline does this')}
+      </h3>
+      <ul className="assistant-changes">
+        {actions.map((action, i) => {
+          const app =
+            action.id === 'run_app' && action.projectId && !message.gone && decision !== 'dismissed'
+              ? action.projectId
+              : null;
+          return (
+            <li key={i} data-state={action.state}>
+              <p className="assistant-task">
+                {actionTitle(action, projectName(action.projectId))}
+                {action.state === 'done' && decision !== 'started' && ` · ${t('Done')}`}
+              </p>
+              <ActionDetails action={action} />
+              {isOpen && action.state === 'open' && GRAVE_ACTIONS.has(action.id) && (
+                <p className="small assistant-grave">{t('This cannot be undone.')}</p>
+              )}
+              {app && (action.state === 'done' || action.error || runs) ? (
+                <AppStatus
+                  message={message}
+                  projectId={app}
+                  path={action.fields.path}
+                  problem={action.state === 'open' ? action.error : null}
+                  onFixing={onFixing}
+                />
+              ) : (
+                <>
+                  {action.error && (
+                    <p className="form-error" role="alert">
+                      {tServer(action.error)}
+                    </p>
+                  )}
+                  {app && isOpen && (
+                    <p className="muted small">
+                      {t('It starts on this server, and you get an address that opens on your phone too.')}
+                    </p>
+                  )}
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {message.gone && (
+        <p className="muted small">{t('This project was deleted, so there is nothing to start any more.')}</p>
+      )}
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      {/* An app that runs, or that says itself what helps, needs no second Start. */}
+      {isOpen && !(actions.length === 1 && actions[0]!.id === 'run_app' && (runs || failed)) && (
+        <div className="assistant-card-actions">
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost"
+            disabled={busy}
+            onClick={() => void send('dismiss')}
+          >
+            {t('No, thanks')}
+          </button>
+          <button
+            type="button"
+            className={`btn btn-sm ${grave ? 'btn-danger' : 'btn-primary'}`}
+            disabled={busy}
+            onClick={() => void send('start')}
+          >
+            {busy ? t('Working…') : failed ? t('Try again') : grave ? t('Yes, delete') : t('Do it')}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+  const asks = isOpen ? actions.find((action) => action.id === 'run_app')?.projectId : undefined;
+  return asks ? <RunsAlready projectId={asks}>{card}</RunsAlready> : card(false);
+}
