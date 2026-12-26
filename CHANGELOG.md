@@ -4,6 +4,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.19.2] - 2026-12-26
+
 ### Fixed
 
 - **The assistant shows the card for a new project.** It could describe the new project and then say "It named a project that this chat is not about", most of all in a chat from before the update. An answer that misses a part is now put right before you see it, what it said in an older chat no longer keeps it from creating projects, and it no longer asks about an SDK that the agent installs by itself.
@@ -1277,7 +1279,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.19.1...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.19.2...HEAD
+[0.19.2]: https://github.com/biohazardious/emberline/compare/v0.19.1...v0.19.2
 [0.19.1]: https://github.com/biohazardious/emberline/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/biohazardious/emberline/compare/v0.18.1...v0.19.0
 [0.18.1]: https://github.com/biohazardious/emberline/compare/v0.18.0...v0.18.1
