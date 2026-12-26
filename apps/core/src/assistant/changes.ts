@@ -142,8 +142,9 @@ export class Changes {
   }
 
   /** What the assistant is told of the settings. No address, key or value of a variable is among it. */
-  facts(scope: AssistantScope, projectId: string | null): string {
+  async facts(scope: AssistantScope, projectId: string | null): Promise<string> {
     const { db } = this.services;
+    const sdks = await this.services.toolchain.getSdkStatuses();
     const settings = getFactorySettings(db);
     const one = projectId !== null && scope.projects.some((p) => p.id === projectId) ? projectId : null;
     const lines = AssistantSettingId.options.map((id) => {
@@ -174,7 +175,12 @@ export class Changes {
       `Who starts on the tasks of each persona: ${starts.join(', ')}. You, the \`assistant\`, answer with ${answers ? routeName(answers) : 'nobody'}.`,
       `MCP servers: ${tools(settings.mcpServers)}.`,
       `Skills: ${tools(settings.skillPlugins)}.`,
-      `SDKs Emberline can install: ${[...SdkId.options, ...customSdks(db).map((s) => oneLine(s.name, 40))].join(', ')}.`,
+      `SDKs: ${sdks
+        .map(({ id, custom, installed, installing }) => {
+          const state = installing ? 'being installed' : installed ? 'installed' : 'not installed';
+          return `${custom ? oneLine(custom.name, 40) : id} (${state})`;
+        })
+        .join(', ')}.`,
       `Git accounts: ${
         this.services.accounts
           .list()

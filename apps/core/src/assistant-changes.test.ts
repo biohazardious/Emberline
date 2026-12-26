@@ -13,6 +13,7 @@ import { projectIsLocalOnly } from './endpoints/local-only.js';
 import { getFactorySettings, readProjectGates, updateFactorySettings } from './factory/settings.js';
 import { type AgentHarness, startAgentHarness } from './test-agent-harness.js';
 import { startFakeForge } from './test-fake-forge.js';
+import { ToolchainService } from './toolchain/service.js';
 
 const KEY = 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789';
 const TOKEN = 'kp-token-93f1a7';
@@ -243,6 +244,22 @@ describe('settings changed in the chat', () => {
     await say('Thanks', {}, null);
     expect(asked()).toContain('Now Ada Lovelace.');
     expect(asked().split('Settings you can change')[1]!.split('Person:')[0]).not.toContain('Ada@example.com');
+  });
+
+  it('is told which SDKs are there, so it offers to install only the others', async () => {
+    const { getSdkStatuses } = ToolchainService.prototype;
+    const state: Record<string, object> = { dotnet: { installed: true }, java: { installing: true } };
+    const spy = vi.spyOn(ToolchainService.prototype, 'getSdkStatuses').mockImplementation(async function (
+      this: ToolchainService,
+    ) {
+      const all = await getSdkStatuses.call(this);
+      return all.map((sdk) => ({ ...sdk, installed: false, installing: false, ...state[sdk.id] }));
+    });
+    onTestFinished(() => spy.mockRestore());
+    await say('I need a .NET project', {}, null);
+    expect(asked()).toContain('dotnet (installed)');
+    expect(asked()).toContain('java (being installed)');
+    expect(asked()).toContain('flutter (not installed)');
   });
 
   it.each([

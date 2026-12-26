@@ -815,7 +815,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       const unseen = contents
         .filter((f) => fresh.includes(f.id) && f.text === undefined && !f.picture)
         .map((f) => f.name);
-      const prompt = this.promptFor(row, told, scope, contents, unseen);
+      const prompt = await this.promptFor(row, told, scope, contents, unseen);
       let asked: Route = route;
       const ask = async () => {
         let said = await this.askRoute(asked, prompt, pictures, small);
@@ -872,13 +872,13 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       .slice(-HISTORY);
   }
 
-  private promptFor(
+  private async promptFor(
     row: Row,
     told: readonly Row[],
     scope: ReturnType<typeof assistantScope>,
     files: readonly FileContent[],
     unseen: readonly string[],
-  ): string {
+  ): Promise<string> {
     const { db } = this.deps;
     const { language } = getFactorySettings(db);
     return buildAssistantPrompt(db, {
@@ -890,7 +890,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       })),
       files,
       workers: this.workers.facts(row.projectId),
-      settings: this.changes.facts(scope, row.projectId),
+      settings: await this.changes.facts(scope, row.projectId),
       unseen,
       runs: this.deps.runs.list(),
       windows: this.deps.windows(),
