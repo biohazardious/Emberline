@@ -14,8 +14,8 @@ const onlyHere = (address: string) => /^https?:\/\/(?:localhost|127\.|\[::1\])/.
 const appUrl = (projectId: string) => `/api/projects/${projectId}/preview`;
 
 /** The project's app as it is now. Every card about the same app asks once. */
-export const useApp = (projectId: string) =>
-  useApi<MainPreviewStatus>(`${appUrl(projectId)}?app=1`, (data) =>
+export const useApp = (projectId: string, docker = false) =>
+  useApi<MainPreviewStatus>(`${appUrl(projectId)}${docker ? '' : '?app=1'}`, (data) =>
     data?.status === 'starting' ? 2_000 : 10_000,
   );
 
@@ -25,6 +25,7 @@ export function AppStatus({
   projectId,
   path = '',
   problem,
+  docker = false,
   onFixing,
 }: {
   message: AssistantMessage;
@@ -33,10 +34,12 @@ export function AppStatus({
   path?: string | undefined;
   /** Why Emberline could not even try to start it. */
   problem?: string | null;
+  /** The person asked for it in Docker: anything else is not what they wanted. */
+  docker?: boolean;
   /** An agent was sent to look into it. */
   onFixing: () => void;
 }) {
-  const { data: app, error: unread, refresh } = useApp(projectId);
+  const { data: app, error: unread, refresh } = useApp(projectId, docker);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [copied, setCopied] = useState(false);
@@ -55,7 +58,7 @@ export function AppStatus({
       setBusy(false);
     }
   };
-  const start = () => void send(`${appUrl(projectId)}/start`, { app: true });
+  const start = () => void send(`${appUrl(projectId)}/start`, docker ? { docker: true } : { app: true });
   const stop = (
     <button
       type="button"
@@ -85,6 +88,11 @@ export function AppStatus({
               )
             : t('The app runs. This address opens on every device in your network:')}
         </p>
+        {(docker || app.kind === 'compose') && (
+          <p className="muted small">
+            {app.kind === 'compose' ? t('It runs in Docker.') : t('It runs without Docker now.')}
+          </p>
+        )}
         <a className="assistant-address" href={address} target="_blank" rel="noreferrer">
           {address}
         </a>
@@ -105,6 +113,11 @@ export function AppStatus({
           >
             {copied ? t('Copied.') : t('Copy')}
           </button>
+          {docker && app.kind !== 'compose' && (
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={start}>
+              {t('Start in Docker')}
+            </button>
+          )}
           {stop}
         </div>
         {byHand && <CopyFallback text={address} what={t('address')} onClose={() => setByHand(false)} />}
@@ -149,16 +162,19 @@ export function AppStatus({
         </Disclosure>
       )}
       <div className="assistant-card-actions">
-        <button
-          type="button"
-          className="btn btn-sm btn-primary"
-          disabled={busy}
-          onClick={() =>
-            void send(`/api/assistant/messages/${message.id}/fix-app`).then((ok) => ok && onFixing())
-          }
-        >
-          {t('Let an agent fix it')}
-        </button>
+        {/* No agent can turn the Docker engine on. */}
+        {(!app.unavailable || reason === NO_APP) && (
+          <button
+            type="button"
+            className="btn btn-sm btn-primary"
+            disabled={busy}
+            onClick={() =>
+              void send(`/api/assistant/messages/${message.id}/fix-app`).then((ok) => ok && onFixing())
+            }
+          >
+            {t('Let an agent fix it')}
+          </button>
+        )}
         <button type="button" className="btn btn-sm" disabled={busy} onClick={start}>
           {t('Try again')}
         </button>

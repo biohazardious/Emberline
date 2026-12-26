@@ -12,6 +12,8 @@ import {
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { appPath } from './assistant/actions.js';
 import { appFixTask } from './assistant/app-fix.js';
+import { appService } from './assistant/in-docker.js';
+import { localCommandExecutor, RUNNER_BIN, setCommandExecutor } from './command-exec.js';
 import { projects, tickets } from './db/schema.js';
 import { type AgentHarness, startAgentHarness } from './test-agent-harness.js';
 import { CSRF } from './test-utils.js';
@@ -33,7 +35,7 @@ beforeEach(async () => {
   const cli = path.join(tools, 'bin', 'claude');
   vi.stubEnv('EMBERLINE_TOOLS_DIR', tools);
   vi.stubEnv('ANTHROPIC_API_KEY', KEY);
-  h = await startAgentHarness();
+  h = await startAgentHarness({ config: { dockerHost: 'tcp://docker:2376' } });
   // Answers the first question from answer-1.json and so on, the last file again and again.
   writeFileSync(
     cli,
@@ -268,6 +270,136 @@ describe('running the app', () => {
     expect(
       ['/api/time', 'api/time', '//evil.example', 'https://evil.example', '/a b', '/'].map(appPath),
     ).toEqual(['/api/time', '/api/time', '', '', '', '']);
+  });
+});
+
+describe('running the app in Docker', () => {
+  /** What the stand-in of `docker` was asked to do. */
+  let docker: { up: boolean; ran: string[]; services: object };
+  beforeEach(async () => {
+    docker = {
+      up: true,
+      ran: [],
+      services: { db: { expose: ['5432'] }, web: { ports: [{ target: 8080 }] } },
+    };
+    const ok = (stdout = '') => ({
+      exitCode: 0,
+      signal: null,
+      stdout,
+      stderr: '',
+      timedOut: false,
+      truncated: false,
+    });
+    setCommandExecutor(async (request) => {
+      const line = [request.file, ...request.args].join(' ');
+      if (request.file === RUNNER_BIN.docker && request.args[0] === 'version')
+        return docker.up ? ok('"29.8.2"\n') : { ...ok(), exitCode: 1, stderr: 'Cannot connect' };
+      if (
+        request.file === RUNNER_BIN.docker ||
+        (request.file === RUNNER_BIN.sh && line.includes(RUNNER_BIN.docker))
+      ) {
+        docker.ran.push(line);
+        if (/ config\b/.test(line)) return ok(JSON.stringify({ services: docker.services }));
+        return ok(/ ps\b/.test(line) ? JSON.stringify({ Service: 'web', State: 'running' }) : '');
+      }
+      if (request.file === RUNNER_BIN.curl) return ok('200');
+      return localCommandExecutor(request);
+    });
+    onTestFinished(() => setCommandExecutor(localCommandExecutor));
+    await h.t.runs.docker.probe();
+  });
+  const COMPOSE = 'services:\n  web:\n    build: .\n    ports: ["8080:8080"]\n';
+  const wanted = { actions: [{ do: 'run_in_docker', path: '/roll' }] };
+  const state = async () => (await h.api('GET', `/api/projects/${shop}/preview`)).json<MainPreviewStatus>();
+  const chat = async () =>
+    (await h.api('GET', `/api/assistant/messages?projectId=${shop}`)).json<AssistantMessage[]>();
+  const running = () =>
+    vi.waitFor(
+      async () => expect(await state()).toMatchObject({ kind: 'compose', status: 'running' }),
+      15_000,
+    );
+
+  it('switches the preview to the container and starts it with one press', async () => {
+    commit({ 'compose.yaml': COMPOSE });
+    answers(wanted);
+    const card = await say();
+    expect(card).toMatchObject({ decision: 'open', proposal: { actions: [{ fields: { step: 'switch' } }] } });
+    expect(docker.ran.some((line) => / up\b/.test(line))).toBe(false);
+    const pressed = await press(card.id);
+    expect(pressed.json(), pressed.body).toMatchObject({ decision: 'started' });
+    await running();
+    expect(readFileSync(path.join(folder, '.emberline/worktree.yml'), 'utf8')).toContain('service: web');
+    // Asked again, it is there already.
+    answers(wanted);
+    expect(await say()).toMatchObject({ proposal: { actions: [{ fields: { step: 'start' } }] } });
+  });
+
+  it('has an agent write the files first, then starts it by itself', async () => {
+    answers(wanted);
+    const card = await say();
+    expect(card).toMatchObject({ proposal: { actions: [{ fields: { step: 'files' } }] } });
+    expect(board()).toEqual([]);
+    expect((await press(card.id)).json()).toMatchObject({ decision: 'started' });
+    const [task] = board();
+    expect(task).toMatchObject({ title: 'Make the app run in Docker' });
+    expect(task!.body).toContain('compose.yaml');
+    expect((await state()).status).toBe('stopped');
+
+    commit({ 'compose.yaml': COMPOSE });
+    expect((await h.api('PATCH', `/api/tickets/${task!.id}`, { status: 'done' })).statusCode).toBe(200);
+    await running();
+    const last = (await chat()).at(-1)!;
+    expect(last).toMatchObject({
+      decision: 'started',
+      proposal: { actions: [{ id: 'run_in_docker', state: 'done', fields: { path: '/roll' } }] },
+    });
+  });
+
+  it('starts nothing else when the files never came to main', async () => {
+    answers(wanted);
+    await press((await say()).id);
+    await h.api('PATCH', `/api/tickets/${board()[0]!.id}`, { status: 'done' });
+    await vi.waitFor(async () =>
+      expect((await chat()).at(-1)).toMatchObject({
+        decision: 'open',
+        proposal: { actions: [{ error: expect.stringContaining('not in main') }] },
+      }),
+    );
+    expect(board()).toHaveLength(1);
+  });
+
+  it('says when Docker is off, and never starts the app without it instead', async () => {
+    commit({
+      'compose.yaml': COMPOSE,
+      'server.mjs': API,
+      'package.json': JSON.stringify({ scripts: { dev: 'node server.mjs' } }),
+    });
+    answers(wanted);
+    const card = await say();
+    docker.up = false;
+    await h.t.runs.docker.probe();
+    expect((await press(card.id)).json()).toMatchObject({
+      decision: 'open',
+      proposal: { actions: [{ error: expect.stringContaining('Docker engine is not reachable') }] },
+    });
+    expect((await state()).status).toBe('stopped');
+    answers(wanted);
+    expect(await say()).toMatchObject({
+      proposal: null,
+      refused: expect.stringContaining('Docker engine is not reachable'),
+    });
+  });
+
+  it('opens the service of the app, not its database', () => {
+    const db = { name: 'db', ports: [5432] };
+    expect(appService([db, { name: 'roll', ports: [8080, 8081] }])).toEqual({ service: 'roll', port: 8080 });
+    expect(
+      appService([
+        { name: 'admin', ports: [81] },
+        { name: 'api', ports: [80] },
+      ])?.service,
+    ).toBe('api');
+    expect(appService([db, { name: 'web', ports: [] }])).toBeNull();
   });
 });
 

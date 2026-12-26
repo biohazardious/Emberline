@@ -25,6 +25,8 @@ function actionTitle({ id, task, schedule, fields }: AssistantAction, project: s
   switch (id) {
     case 'run_app':
       return t('Run {project}', { project });
+    case 'run_in_docker':
+      return t('Run {project} in Docker', { project });
     case 'stop_app':
       return t('Stop {project}', { project });
     case 'start_task':
@@ -66,6 +68,27 @@ function actionTitle({ id, task, schedule, fields }: AssistantAction, project: s
     case 'delete_project':
       return t('Delete the project {project}', { project });
   }
+}
+
+const RUNS_APP: ReadonlySet<string> = new Set(['run_app', 'run_in_docker']);
+
+/** What a press on the card of an app does, and what an agent does for it meanwhile. */
+function appText({ id, state, fields }: AssistantAction): string {
+  if (fields.step !== 'files')
+    return id === 'run_in_docker'
+      ? t('It starts in Docker on this server, and you get an address that opens on your phone too.')
+      : t('It starts on this server, and you get an address that opens on your phone too.');
+  if (state === 'done')
+    return t(
+      'An agent writes the files for Docker. Once they are in main, the app starts by itself, and its address appears in this chat.',
+    );
+  return fields.waits
+    ? t(
+        'This project has no complete files for Docker yet, so an agent writes them first. You look at its work and merge it; then the app starts in Docker by itself.',
+      )
+    : t(
+        'This project has no complete files for Docker yet, so an agent writes them first. Emberline merges them when the checks pass and starts the app in Docker.',
+      );
 }
 
 const COLUMNS: Record<string, () => string> = {
@@ -115,13 +138,17 @@ function ActionDetails({ action: { id, task, fields } }: { action: AssistantActi
 /** Whether the app of a card that waits for a yes runs already: then it shows the address at once. */
 function RunsAlready({
   projectId,
+  docker,
   children,
 }: {
   projectId: string;
+  docker: boolean;
   children: (runs: boolean) => React.ReactNode;
 }) {
-  const { data } = useApp(projectId);
-  return children(data?.status === 'running' || data?.status === 'starting');
+  const { data } = useApp(projectId, docker);
+  return children(
+    (data?.status === 'running' || data?.status === 'starting') && (!docker || data.kind === 'compose'),
+  );
 }
 
 /** Steps that Emberline does itself. One press does all of them, in this order. */
@@ -169,7 +196,7 @@ export function ActionsCard({
     void client.invalidateQueries({ queryKey: ['api', assistantChatUrl(message.projectId)] });
 
   /** "Done" would be wrong over an app that still starts, or could not. */
-  const onlyApp = actions.length === 1 && actions[0]!.id === 'run_app';
+  const onlyApp = actions.length === 1 && RUNS_APP.has(actions[0]!.id);
   const card = (runs: boolean) => (
     <section className="assistant-card" data-decision={decision} aria-labelledby={id}>
       <h3 id={id}>
@@ -184,7 +211,7 @@ export function ActionsCard({
       <ul className="assistant-changes">
         {actions.map((action, i) => {
           const app =
-            action.id === 'run_app' && action.projectId && !message.gone && decision !== 'dismissed'
+            RUNS_APP.has(action.id) && action.projectId && !message.gone && decision !== 'dismissed'
               ? action.projectId
               : null;
           return (
@@ -199,11 +226,15 @@ export function ActionsCard({
               {isOpen && action.state === 'open' && GRAVE_ACTIONS.has(action.id) && (
                 <p className="small assistant-grave">{t('This cannot be undone.')}</p>
               )}
-              {app && (action.state === 'done' || action.error || runs) ? (
+              {app &&
+              ((action.state === 'done' && action.fields.step !== 'files') ||
+                (action.error && action.id === 'run_app') ||
+                runs) ? (
                 <AppStatus
                   message={message}
                   projectId={app}
                   path={action.fields.path}
+                  docker={action.id === 'run_in_docker'}
                   problem={action.state === 'open' ? action.error : null}
                   onFixing={onFixing}
                 />
@@ -214,10 +245,8 @@ export function ActionsCard({
                       {tServer(action.error)}
                     </p>
                   )}
-                  {app && isOpen && (
-                    <p className="muted small">
-                      {t('It starts on this server, and you get an address that opens on your phone too.')}
-                    </p>
+                  {app && (isOpen || action.fields.step === 'files') && (
+                    <p className="muted small">{appText(action)}</p>
                   )}
                 </>
               )}
@@ -234,7 +263,7 @@ export function ActionsCard({
         </p>
       )}
       {/* An app that runs, or that says itself what helps, needs no second Start. */}
-      {isOpen && !(onlyApp && (runs || failed)) && (
+      {isOpen && !(onlyApp && (runs || (failed && actions[0]!.id === 'run_app'))) && (
         <div className="assistant-card-actions">
           <button
             type="button"
@@ -256,6 +285,12 @@ export function ActionsCard({
       )}
     </section>
   );
-  const asks = isOpen ? actions.find((action) => action.id === 'run_app')?.projectId : undefined;
-  return asks ? <RunsAlready projectId={asks}>{card}</RunsAlready> : card(false);
+  const asks = isOpen ? actions.find((action) => RUNS_APP.has(action.id)) : undefined;
+  return asks?.projectId ? (
+    <RunsAlready projectId={asks.projectId} docker={asks.id === 'run_in_docker'}>
+      {card}
+    </RunsAlready>
+  ) : (
+    card(false)
+  );
 }

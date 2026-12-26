@@ -7,6 +7,7 @@
 import {
   type AssistantAction,
   AssistantActionId,
+  type AssistantTask,
   ASSISTANT_ACTIONS_MAX,
   type BackupsResponse,
   type DockerOverview,
@@ -29,6 +30,7 @@ import { z } from 'zod';
 import type { Db } from '../db/index.js';
 import { projects } from '../db/schema.js';
 import { plainReason } from '../disk.js';
+import { getFactorySettings } from '../factory/settings.js';
 import { conflict, notFound, PROJECT_GONE } from '../errors.js';
 import type { RunService } from '../runs/service.js';
 import { knownSecrets } from '../secrets/known.js';
@@ -36,6 +38,8 @@ import { maskSecrets } from '../secrets/patterns.js';
 import { clipText } from '../text/control-chars.js';
 import { clean, oneLine } from '../tickets/project-summary.js';
 import type { TicketService } from '../tickets/service.js';
+import { dockerFilesTask } from './app-fix.js';
+import { planDocker, startInDocker } from './in-docker.js';
 import type { AssistantScope } from './prompt.js';
 
 /** One request to the API; throws with its message when it is refused. */
@@ -75,7 +79,11 @@ interface Spec {
 export const ACTIONS: Record<AssistantActionId, Spec> = {
   run_app: {
     on: 'project',
-    does: 'starts the app of the project from main and gives the person an address that opens on their phone and other devices, also for an API. "path": what to open first, such as /api/time, when you know it',
+    does: 'starts the app of the project from main and gives the person an address that opens on their phone and other devices, also for an API. "path": what to open first, such as /api/time, when you know it. Never say that this runs in Docker',
+  },
+  run_in_docker: {
+    on: 'project',
+    does: 'the same in Docker, as a container: for every wish to run or start the app that says Docker, container or compose. When the project has no files for Docker yet, an agent writes them as part of this and the app then starts by itself, so propose no task for them. "path" as for run_app',
   },
   stop_app: { on: 'project', does: 'stops the running app' },
   start_task: { on: 'task', does: 'lets an agent start on a task that is there already' },
@@ -228,6 +236,12 @@ export class Actions {
       }
       const missing = this.fill(action, draft);
       if (missing) return missing;
+      if (action.id === 'run_in_docker')
+        try {
+          action.fields.step = (await this.dockerPlan(action.projectId!)).step;
+        } catch (error) {
+          return plainReason(error);
+        }
       if (action.id === 'delete_project' && chatId !== null)
         return 'A project is deleted from the chat about all projects, because its own chat goes with it.';
       out.push(action);
@@ -240,7 +254,8 @@ export class Actions {
     const words = clipText(clean(draft.text).trim(), 8_000);
     const name = oneLine(draft.name, 200);
     switch (id) {
-      case 'run_app': {
+      case 'run_app':
+      case 'run_in_docker': {
         const path = appPath(draft.path);
         if (path) fields.path = path;
         return null;
@@ -271,8 +286,38 @@ export class Actions {
     }
   }
 
-  /** The person's press on one step. Throws with the reason when it cannot be done. */
-  async apply(action: AssistantAction, timeZone: string | null): Promise<void> {
+  private dockerPlan(projectId: string) {
+    const { db, runs, call } = this.s;
+    const { path } = db
+      .select({ path: projects.path })
+      .from(projects)
+      .where(eq(projects.id, projectId))
+      .get()!;
+    return planDocker({ db, docker: runs.docker, call }, { id: projectId, path });
+  }
+
+  /** Null when it is there to start; else what an agent has to do first. */
+  private async runInDocker({ projectId, fields }: AssistantAction): Promise<AssistantTask | null> {
+    const plan = await this.dockerPlan(projectId!);
+    if (plan.step !== 'files') {
+      fields.step = plan.step;
+      await startInDocker(this.s.call, projectId!, plan);
+      return null;
+    }
+    if (fields.again) throw conflict('The files for Docker are not in main, so the app was not started.');
+    if (fields.step !== 'files') {
+      // The person agreed to a start, not to an agent's work.
+      fields.step = 'files';
+      throw conflict('The files for Docker are gone or incomplete. An agent has to write them first.');
+    }
+    return dockerFilesTask(null, getFactorySettings(this.s.db).language);
+  }
+
+  /**
+   * The person's press on one step. Throws with the reason when it cannot be done; answers with a task
+   * when an agent has to do that first.
+   */
+  async apply(action: AssistantAction, timeZone: string | null): Promise<AssistantTask | void> {
     const { call } = this.s;
     const { projectId, fields } = action;
     if (projectId !== null && !this.exists(projectId)) throw conflict(PROJECT_GONE, 'proposal_gone');
@@ -291,6 +336,8 @@ export class Actions {
           await call('POST', `${project}/preview/start`, { app: true });
         return;
       }
+      case 'run_in_docker':
+        return (await this.runInDocker(action)) ?? undefined;
       case 'stop_app':
         await call('POST', `${project}/preview/stop`);
         return;
@@ -442,12 +489,11 @@ export class Actions {
     const base = `/api/projects/${project.id}`;
     switch (what) {
       case 'app': {
-        const { status, command, detectedCommand, error, logs, unavailable } = await call<MainPreviewStatus>(
-          'GET',
-          `${base}/preview?app=1`,
-        );
+        const { status, kind, command, detectedCommand, error, logs, unavailable } =
+          await call<MainPreviewStatus>('GET', `${base}/preview?app=1`);
         return JSON.stringify({
           status,
+          inDocker: kind === 'compose',
           command: command ?? detectedCommand,
           error,
           unavailable,

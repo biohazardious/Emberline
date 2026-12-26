@@ -403,7 +403,7 @@ export class MainPreviews {
   async start(
     projectId: string,
     requestHost?: string,
-    { alone = false, fresh = false, app = false }: StartMainPreviewBody = {},
+    { alone = false, fresh = false, app = false, docker = false }: StartMainPreviewBody = {},
   ): Promise<MainPreviewStatus> {
     this.project(projectId);
     const links = this.deps.links();
@@ -416,7 +416,8 @@ export class MainPreviews {
         urls: {},
         usedBy: this.read(projectId)?.usedBy ?? [],
         linked: false,
-        app: app || askedFor(this.read(projectId)),
+        app: !docker && (app || askedFor(this.read(projectId))),
+        docker,
       }),
     );
     const state = this.read(projectId);
@@ -565,10 +566,14 @@ export class MainPreviews {
       usedBy: string[];
       linked: boolean;
       app: boolean;
+      docker?: boolean;
     },
   ): Promise<void> {
     const project = this.project(projectId);
-    const target = this.target(projectId, opts.app);
+    const service = opts.docker ? this.composeService(projectId) : null;
+    const target: Target | null = opts.docker
+      ? service && { kind: 'compose', service }
+      : this.target(projectId, opts.app);
     if (!target) {
       if (opts.app) throw conflict(NO_APP, 'no_app');
       throw new HttpError(409, 'no_compose_preview', NO_COMPOSE_SERVICE, {
