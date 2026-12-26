@@ -17,6 +17,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Changed
 
+- **A check installs .NET or Java itself when it is missing.** Before, the check of a finished task failed and told the agent to install it.
 - **The talk about a new project goes with it.** When the assistant creates a project, the messages that led to it move into the chat of that project, and you go on there. The chat they come from says where they went. Before, the project's chat began empty.
 
 ## [0.19.3] - 2026-12-26

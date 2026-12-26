@@ -133,6 +133,27 @@ describe('build gate execution', () => {
     expect(seen.some((r) => r.args.includes('pio run'))).toBe(false);
   });
 
+  it.each([
+    ['installs .NET by itself, as the run of an app does, and then checks', 0],
+    ['says what to do when that install does not work', 1],
+  ])('%s', async (_, installExit) => {
+    files({ 'Api.csproj': '<Project Sdk="Microsoft.NET.Sdk.Web">' });
+    let installed = false;
+    const seen: string[] = [];
+    setCommandExecutor(async (request) => {
+      seen.push(request.args[1] ?? '');
+      const install = request.args[1] === 'emberline-sdk install dotnet';
+      if (install) installed = installExit === 0;
+      const exitCode = install ? installExit : request.args[1] === 'command -v dotnet' && !installed ? 1 : 0;
+      return { exitCode, signal: null, stdout: '', stderr: '', timedOut: false, truncated: false };
+    });
+    const res = await buildWorkspaceDemo({ projectId: 'p', targetId: 'main', workspacePath: ws });
+    expect(res.ok).toBe(installExit === 0);
+    expect(seen).toContain('emberline-sdk install dotnet');
+    expect(seen.some((command) => command.startsWith('dotnet build'))).toBe(installExit === 0);
+    if (installExit) expect(res.output).toContain('`dotnet` is not installed in the runner');
+  });
+
   it('runs every planned step once the toolchain is there', async () => {
     files({ 'platformio.ini': '[env:esp32dev]\nplatform = espressif32\n' });
     const seen: string[] = [];

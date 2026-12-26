@@ -80,7 +80,12 @@ export interface GateStep {
   timeout: number;
   env?: Record<string, string>;
   /** A binary the step needs, and how to get it when the runner lacks it. */
-  requires?: { binary: string; hint: string };
+  requires?: {
+    binary: string;
+    hint: string;
+    /** Emberline installs this one by itself. */
+    sdk?: 'dotnet' | 'java';
+  };
 }
 
 const sh = (display: string, cwd: string, timeout: number, requires?: GateStep['requires']): GateStep => ({
@@ -107,14 +112,17 @@ const ANDROID = {
 const JAVA = {
   binary: 'java',
   hint: 'Install Java with `emberline-sdk install java`, then verify again.',
+  sdk: 'java' as const,
 };
 const MAVEN = {
   binary: 'mvn',
   hint: 'Install Java and Maven with `emberline-sdk install java`, then verify again.',
+  sdk: 'java' as const,
 };
 const DOTNET = {
   binary: 'dotnet',
   hint: 'Install .NET with `emberline-sdk install dotnet`, then verify again.',
+  sdk: 'dotnet' as const,
 };
 const CARGO = { binary: 'cargo', hint: 'Rust ships with the runner image; rebuild the runner.' };
 const GO = { binary: 'go', hint: 'Go ships with the runner image; rebuild the runner.' };
@@ -507,13 +515,20 @@ async function runWorkspaceBuild(params: BuildWorkspaceDemoParams): Promise<Buil
     for (const step of steps) {
       if (step.requires && !checkedBinaries.has(step.requires.binary)) {
         // A missing toolchain fails the gate: passing it would ship firmware or apps nobody compiled.
-        const present = await runWorkspaceCommand('sh', ['-c', `command -v ${step.requires.binary}`]).then(
-          () => true,
-          (error: unknown) => {
-            if (isRunnerGone(error)) throw error;
-            return false;
-          },
-        );
+        const { binary, sdk } = step.requires;
+        const works = (command: string, timeout?: number) =>
+          runWorkspaceCommand('sh', ['-c', command], timeout ? { timeout } : {}).then(
+            () => true,
+            (error: unknown) => {
+              if (isRunnerGone(error)) throw error;
+              return false;
+            },
+          );
+        const present =
+          (await works(`command -v ${binary}`)) ||
+          (sdk !== undefined &&
+            (await works(`emberline-sdk install ${sdk}`, SETUP_TIMEOUT_MS)) &&
+            (await works(`command -v ${binary}`)));
         if (!present) {
           throw new Error(
             `\`${step.requires.binary}\` is not installed in the runner, so \`${step.display}\` cannot run. ${step.requires.hint}`,
