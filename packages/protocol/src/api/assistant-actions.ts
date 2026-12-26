@@ -1,0 +1,51 @@
+/** API contracts: what the assistant does in Emberline itself after one press, as a person would by hand. */
+import { z } from 'zod';
+
+export const ASSISTANT_ACTIONS_MAX = 10;
+
+export const AssistantActionId = z.enum([
+  'run_app',
+  'stop_app',
+  'start_task',
+  'tell_agent',
+  'stop_agent',
+  'check_again',
+  'merge_task',
+  'undo_merge',
+  'change_task',
+  'delete_task',
+  'push',
+  'pull',
+  'add_schedule',
+  'run_schedule',
+  'switch_schedule',
+  'delete_schedule',
+  'back_up',
+  'update_agents',
+  'clean_docker',
+  'delete_project',
+]);
+export type AssistantActionId = z.infer<typeof AssistantActionId>;
+
+/** What cannot be taken back. The card says so, and nothing but a person's press starts it. */
+export const GRAVE_ACTIONS: ReadonlySet<AssistantActionId> = new Set([
+  'delete_task',
+  'delete_schedule',
+  'delete_project',
+]);
+
+export const AssistantAction = z.object({
+  id: AssistantActionId,
+  state: z.enum(['open', 'done']),
+  /** Why it could not be done; the card stays open for another try. */
+  error: z.string().nullable(),
+  /** Null for what belongs to no project. */
+  projectId: z.string().nullable(),
+  /** The task it is about, as it was named when it was proposed. */
+  task: z.object({ id: z.string(), key: z.string(), title: z.string() }).nullable(),
+  /** The schedule it is about. */
+  schedule: z.object({ id: z.string(), name: z.string() }).nullable(),
+  /** `path`: what to open of the app. `text`: what an agent is told. `title`, `status`, `name`, `cron`, `on`. */
+  fields: z.record(z.string(), z.string()),
+});
+export type AssistantAction = z.infer<typeof AssistantAction>;

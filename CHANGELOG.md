@@ -8,6 +8,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 - **Help.** A page in the menu explains how to use Emberline in plain words: what a run, a persona or a branch is, where to find what, what each status means, and what to do when something is stuck. It opens at the topic of the page you are on, can be searched, and leads to the page or the setting it speaks of. Search (`Ctrl+K`) finds its topics too. On a phone it stands at the top of Settings.
 - **An introduction for a new install.** Five short steps explain how Emberline works and what is where, sign in the first agent, ask who merges finished work, and begin the first project, by yourself or with the assistant. It opens once by itself, can be skipped, and stays reachable from Help. If only another agent than the preset one is signed in, new tasks go to that one.
+- **The assistant runs your app.** Say "run the app so I can open it" and press **Do it**: Emberline starts the app from main and the card shows an address that opens on your phone too, also for an API, with **Open**, **Copy** and **Stop**. It finds out by itself how to start Node, .NET, Spring Boot, FastAPI, Flask and Go projects and plain pages. When an app does not start, the card says why, and **Let an agent fix it** has it repaired. Before, the assistant told you to start it on your own computer.
+- **The assistant does what you ask in Emberline.** After one press it starts, changes and deletes tasks, answers and stops agents, merges or undoes a merge, pushes and pulls, sets up schedules, makes a backup, updates the agents and cleans up Docker. What needs work in the project's files goes to an agent as before. A deletion says that it cannot be undone and always waits for your press.
+- **The assistant looks before it answers.** It can read a project's files, its Git state, tasks and what their agents said, the app's output, schedules, backups and Docker, instead of asking you. Files that hold keys are never shown to it.
+- **Code → Preview** starts apps without pages of their own, such as an API, also when they do not belong to a group.
 
 ### Changed
 

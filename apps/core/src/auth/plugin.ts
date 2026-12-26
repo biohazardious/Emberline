@@ -18,6 +18,7 @@ import { type Db, getSetting, setSetting } from '../db/index.js';
 import { conflict, HttpError } from '../errors.js';
 import type { PtydBridge } from '../ptyd-bridge.js';
 import { ContainerAddresses } from './container-addresses.js';
+import { isInside } from './inside.js';
 import { SessionStore } from './sessions.js';
 
 /**
@@ -215,6 +216,8 @@ export function registerAuth(
       return reply.code(403).send({ error: 'csrf', message: `missing ${CSRF_HEADER} header` });
     }
     if (PUBLIC_ROUTES.has(route)) return;
+    // Core itself, for a step a signed-in person said yes to (auth/inside.ts).
+    if (isInside(request.headers)) return;
     const needsKey = !SAFE_METHODS.has(request.method) || isUpgrade(request);
     const session = await sessionState(request, needsKey ? (presentedKey(request) ?? null) : undefined);
     if (session === 'from_container') {

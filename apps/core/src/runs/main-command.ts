@@ -25,6 +25,7 @@ import {
   runWorktreeCommand,
   SETUP_TIMEOUT_MS,
 } from '../worktree-config/lifecycle.js';
+import { type AppStart, nodeInstall, sdkStep } from './app-start.js';
 import { pruneWorktree } from './git.js';
 
 const GIT_TIMEOUT_MS = 120_000;
@@ -34,6 +35,10 @@ export interface MainCommandTarget {
   workspacesDir: string;
   config: Pick<WorktreeConfig, 'copy' | 'setup'> | null;
   command: string;
+  /** What the command needs first, when Emberline found it in the project's files. */
+  app: AppStart | null;
+  /** A person opens it by its address: one that answers only inside the runner is no use to them. */
+  open: boolean;
   port: number;
   /** The Docker engine's variables for the setup commands, as in a run's worktree. */
   setupEnv: Record<string, string>;
@@ -79,31 +84,38 @@ async function checkout({ project, workspacesDir, config }: MainCommandTarget): 
   return dir;
 }
 
-/** The approved setup, else the install a package.json needs. */
-function setupCommands(dir: string, config: MainCommandTarget['config']): readonly string[] {
-  if (config && config.setup.length > 0) return config.setup;
-  const has = (name: string) => existsSync(path.join(dir, name));
-  if (!has('package.json')) return [];
-  if (has('pnpm-lock.yaml')) return ['pnpm install'];
-  return [has('yarn.lock') ? 'yarn install' : 'npm install --no-audit --no-fund'];
+/** The SDK, the approved setup or else the install the project needs, then its build. */
+function setupCommands(dir: string, { config, app }: MainCommandTarget): readonly string[] {
+  return [
+    ...(app?.sdk ? [sdkStep(app.sdk)] : []),
+    ...(config && config.setup.length > 0 ? config.setup : (app?.install ?? nodeInstall(dir))),
+    ...(app?.build ?? []),
+  ];
 }
 
-async function answers(port: number): Promise<boolean> {
+/** The runner's name on the compose network, which leads to the address that is published. */
+const RUNNER_HOST = 'runner';
+/** curl's exit code for a refused connection. */
+const REFUSED = 7;
+
+/** `refused`: nothing listens there. */
+async function asks(port: number, host = 'localhost'): Promise<'answers' | 'refused' | 'unknown'> {
   try {
     const result = await execCommand(
       runnerSystemCommand({
         file: RUNNER_BIN.curl,
         args: [
           ...['-q', '-s', '--noproxy', '*', '-o', '/dev/null', '-m', '5', '-w', '%{http_code}'],
-          `http://localhost:${port}/`,
+          `http://${host}:${port}/`,
         ],
         cwd: '/',
         timeoutMs: 10_000,
       }),
     );
-    return answeredHttp(result.stdout);
+    if (answeredHttp(result.stdout)) return 'answers';
+    return result.exitCode === REFUSED ? 'refused' : 'unknown';
   } catch {
-    return false;
+    return 'unknown';
   }
 }
 
@@ -142,14 +154,14 @@ export async function runMainCommand(
   timing: ComposePreviewTiming,
   control: { execId: string; cancelled: () => boolean; started: (terminalId: string) => void },
 ): Promise<ComposePreviewOutcome> {
-  const { command, port, project, config } = target;
+  const { command, port, project } = target;
   let dir: string;
   try {
     dir = await checkout(target);
   } catch (error) {
     return { ok: false, error: `main could not be checked out: ${(error as Error).message}`, logs: null };
   }
-  const setup = setupCommands(dir, config);
+  const setup = setupCommands(dir, target);
   if (setup.length > 0) await ensureSetupPackageManager(dir, setup, { env: target.setupEnv });
   for (const step of setup) {
     if (control.cancelled()) return { ok: false, cancelled: true };
@@ -185,7 +197,13 @@ export async function runMainCommand(
     }
     if ((await terminalRuns(ptyd, session.id)) === false)
       return failed(`the command ${inlineCode(command)} stopped`);
-    if (await answers(port)) return { ok: true };
+    if ((await asks(port)) === 'answers') {
+      if (target.open && (await asks(port, RUNNER_HOST)) === 'refused')
+        return failed(
+          'the app answers only on the server itself, so no other device can open it; it has to listen on 0.0.0.0',
+        );
+      return { ok: true };
+    }
     if (Date.now() >= deadline)
       return failed(
         `the command ${inlineCode(command)} did not answer HTTP on port ${port} within ${Math.round(timing.readyTimeoutMs / 1000)} s; it has to listen on the port in $PORT`,

@@ -695,3 +695,34 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.assistant-app {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.assistant-app > .assistant-card-actions {
+  justify-content: flex-start;
+}
+
+.assistant-address {
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+.assistant-app pre {
+  max-height: 240px;
+  overflow: auto;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.assistant-grave {
+  color: var(--bad);
+}
