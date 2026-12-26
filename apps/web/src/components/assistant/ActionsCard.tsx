@@ -168,14 +168,18 @@ export function ActionsCard({
   const onFixing = () =>
     void client.invalidateQueries({ queryKey: ['api', assistantChatUrl(message.projectId)] });
 
+  /** "Done" would be wrong over an app that still starts, or could not. */
+  const onlyApp = actions.length === 1 && actions[0]!.id === 'run_app';
   const card = (runs: boolean) => (
     <section className="assistant-card" data-decision={decision} aria-labelledby={id}>
       <h3 id={id}>
-        {decision === 'started'
-          ? t('Done')
-          : decision === 'dismissed'
-            ? t('Turned down')
-            : t('Emberline does this')}
+        {onlyApp && decision !== 'dismissed'
+          ? actionTitle(actions[0]!, projectName(actions[0]!.projectId))
+          : decision === 'started'
+            ? t('Done')
+            : decision === 'dismissed'
+              ? t('Turned down')
+              : t('Emberline does this')}
       </h3>
       <ul className="assistant-changes">
         {actions.map((action, i) => {
@@ -185,10 +189,12 @@ export function ActionsCard({
               : null;
           return (
             <li key={i} data-state={action.state}>
-              <p className="assistant-task">
-                {actionTitle(action, projectName(action.projectId))}
-                {action.state === 'done' && decision !== 'started' && ` · ${t('Done')}`}
-              </p>
+              {!(onlyApp && decision !== 'dismissed') && (
+                <p className="assistant-task">
+                  {actionTitle(action, projectName(action.projectId))}
+                  {action.state === 'done' && decision !== 'started' && ` · ${t('Done')}`}
+                </p>
+              )}
               <ActionDetails action={action} />
               {isOpen && action.state === 'open' && GRAVE_ACTIONS.has(action.id) && (
                 <p className="small assistant-grave">{t('This cannot be undone.')}</p>
@@ -228,7 +234,7 @@ export function ActionsCard({
         </p>
       )}
       {/* An app that runs, or that says itself what helps, needs no second Start. */}
-      {isOpen && !(actions.length === 1 && actions[0]!.id === 'run_app' && (runs || failed)) && (
+      {isOpen && !(onlyApp && (runs || failed)) && (
         <div className="assistant-card-actions">
           <button
             type="button"

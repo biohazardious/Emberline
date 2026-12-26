@@ -8,6 +8,9 @@ import { t, tServer } from '../../i18n';
 import { CopyFallback } from '../CopyFallback';
 import { Disclosure } from '../ui/Disclosure';
 
+/** Emberline is open on the server's own computer, so the address leads nowhere from a phone. */
+const onlyHere = (address: string) => /^https?:\/\/(?:localhost|127\.|\[::1\])/.test(address);
+
 const appUrl = (projectId: string) => `/api/projects/${projectId}/preview`;
 
 /** The project's app as it is now. Every card about the same app asks once. */
@@ -75,7 +78,13 @@ export function AppStatus({
     const address = app.url.replace(/\/$/, '') + path;
     return (
       <div className="assistant-app">
-        <p role="status">{t('The app runs. This address opens on every device in your network:')}</p>
+        <p role="status">
+          {onlyHere(address)
+            ? t(
+                'The app runs. This address opens only on this computer. For your phone, open Emberline by the address of the server first.',
+              )
+            : t('The app runs. This address opens on every device in your network:')}
+        </p>
         <a className="assistant-address" href={address} target="_blank" rel="noreferrer">
           {address}
         </a>
