@@ -18,7 +18,12 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ProviderMark } from '../../ProviderMark';
 import { ico } from '../../SectionState';
 import { Switch } from '../../ui/Switch';
-import { OAUTH_LOGIN_PROVIDERS, providerStatus, type ProviderStatusKind } from '../settingsMeta';
+import {
+  keyConfigured,
+  OAUTH_LOGIN_PROVIDERS,
+  providerStatus,
+  type ProviderStatusKind,
+} from '../settingsMeta';
 import type { SettingsForm } from '../useSettingsForm';
 import { ProviderRowDetails } from './ProviderRowDetails';
 import './providers.css';
@@ -83,16 +88,7 @@ export function ProviderRow({
   const isToolBusy = busyToolProvider === providerId || Boolean(toolStatus?.installing);
   const supportsOAuthLogin = OAUTH_LOGIN_PROVIDERS.includes(providerId);
 
-  const isKeyConfigured =
-    providerId === 'claude'
-      ? Boolean(settings.anthropicKeyConfigured)
-      : providerId === 'codex'
-        ? Boolean(settings.openaiKeyConfigured)
-        : providerId === 'aider'
-          ? Boolean(
-              settings.anthropicKeyConfigured || settings.openaiKeyConfigured || settings.geminiKeyConfigured,
-            )
-          : false;
+  const isKeyConfigured = keyConfigured(settings, providerId);
 
   const isKeyStored =
     providerId === 'claude'

@@ -1,8 +1,19 @@
-import { type AgentId, type CliToolStatus, type ProviderAuthStatus } from '@emberline/protocol';
+import type { AgentId, CliToolStatus, FactorySettings, ProviderAuthStatus } from '@emberline/protocol';
 import { t, tServer } from '../../i18n';
 
 export const ALL_PROVIDER_IDS: AgentId[] = ['claude', 'codex', 'antigravity', 'copilot', 'aider', 'opencode'];
 export const OAUTH_LOGIN_PROVIDERS: AgentId[] = ['claude', 'antigravity', 'codex', 'copilot'];
+
+/** Whether an API key is there that this agent works with. */
+export function keyConfigured(
+  settings: Pick<FactorySettings, 'anthropicKeyConfigured' | 'openaiKeyConfigured' | 'geminiKeyConfigured'>,
+  id: AgentId,
+): boolean {
+  const { anthropicKeyConfigured, openaiKeyConfigured, geminiKeyConfigured } = settings;
+  if (id === 'claude') return Boolean(anthropicKeyConfigured);
+  if (id === 'codex') return Boolean(openaiKeyConfigured);
+  return id === 'aider' && Boolean(anthropicKeyConfigured || openaiKeyConfigured || geminiKeyConfigured);
+}
 
 export type ProviderStatusKind = 'installing' | 'error' | 'off' | 'not_installed' | 'not_signed_in' | 'ready';
 

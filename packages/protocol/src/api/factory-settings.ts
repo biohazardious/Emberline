@@ -228,6 +228,8 @@ export const FactorySettings = z.object({
    * enabled keep running without it.
    */
   antigravityTermsAcknowledged: z.boolean().default(false),
+  /** The introduction was opened once, on any device: a new install does not open it by itself again. */
+  introSeen: z.boolean().default(false),
   /** Per persona: the route to use first and the fallbacks after it. */
   personaRoutes: PersonaRouteMap,
   /** Every persona, deleted ones too; changed through `/api/personas`. */
@@ -297,6 +299,7 @@ export const UpdateFactorySettingsBody = z
     defaultAgent: AgentId,
     enabledProviders: z.array(AgentId).min(1),
     antigravityTermsAcknowledged: z.boolean(),
+    introSeen: z.boolean(),
     personaRoutes: PersonaRouteMap,
     quotaPolicy: QuotaPolicyPatch,
     autoPickupReady: z.boolean(),

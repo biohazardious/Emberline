@@ -39,7 +39,7 @@ export function PhoneTabBar({
         <FolderGit2 className="icon" aria-hidden />
         {t('Projects')}
       </Link>
-      <Link href="/settings" aria-current={current(location === '/settings')}>
+      <Link href="/settings" aria-current={current(location === '/settings' || location === '/help')}>
         <Settings className="icon" aria-hidden />
         {t('Settings')}
       </Link>

@@ -78,6 +78,9 @@ export async function signInApi() {
     async () => (await api('GET', '/api/system')).json?.ptyd === 'connected',
     'ptyd never connected',
   );
+  // A new install opens the introduction once; its own scenario asks for it.
+  const seen = await api('PATCH', '/api/factory/settings', { introSeen: true });
+  assert.equal(seen.status, 200, seen.text);
 }
 
 /** The forge account every scenario's repositories use; created once. */

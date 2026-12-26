@@ -108,7 +108,7 @@ describe('the sidebar', () => {
       { path },
     );
 
-  it('has four destinations, and the pages of the open project only', async () => {
+  it('has four destinations, Help about the open page, and the pages of the open project only', async () => {
     const { container } = await sidebar('/projects/p1/git');
     const links = [...container.querySelectorAll<HTMLAnchorElement>('nav a')].map((a) =>
       a.getAttribute('href'),
@@ -123,6 +123,7 @@ describe('the sidebar', () => {
       '/projects/p1/git',
       '/projects/p1/settings',
       '/projects/p2/git',
+      '/help?topic=git',
       '/settings',
     ]);
     expect(labels(container, '.nav-sub .nav-label')).toEqual(['Tasks', 'Code', 'Git', 'Project settings']);
@@ -231,6 +232,12 @@ describe('search', () => {
     const { container } = await palette();
     await typeInto(container.querySelector<HTMLInputElement>('#cmd-input')!, word);
     expect(labels(container, '.cmd-label')).toEqual(expected);
+  });
+
+  it('finds what Help explains', async () => {
+    const { container } = await palette();
+    await typeInto(container.querySelector<HTMLInputElement>('#cmd-input')!, 'glossary');
+    expect(labels(container, '.cmd-label')).toEqual(['What is what']);
   });
 });
 

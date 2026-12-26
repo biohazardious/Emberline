@@ -354,3 +354,15 @@
     gap: 4px;
   }
 }
+
+/* Help stands in the sidebar, which a phone does not have. */
+.settings-nav a.settings-nav-phone-help {
+  display: none;
+}
+
+@media (max-width: 820px) {
+  .settings-nav a.settings-nav-phone-help {
+    display: flex;
+    margin-bottom: 16px;
+  }
+}

@@ -1,0 +1,247 @@
+/* The introduction: one step at a time, with the way through it on top. */
+
+.welcome {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.welcome > :not(.ui-page-header) {
+  width: 100%;
+  max-width: 920px;
+}
+
+.welcome :is(h2, h3, p, ol, ul) {
+  margin: 0;
+}
+
+.welcome :is(ol, ul) {
+  padding: 0;
+  list-style: none;
+}
+
+.welcome-steps {
+  display: flex;
+  gap: 8px;
+}
+
+.welcome-steps li {
+  flex: 1;
+  min-width: 0;
+}
+
+.welcome-steps a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  border-bottom: 2px solid var(--border);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.welcome-steps a:hover,
+.welcome-steps a[aria-current] {
+  color: var(--text);
+}
+
+.welcome-steps [data-done] a {
+  border-color: var(--ok);
+}
+
+.welcome-steps a[aria-current] {
+  border-color: var(--text);
+  font-weight: 600;
+}
+
+.welcome-step-mark {
+  display: grid;
+  place-items: center;
+  min-width: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.welcome-steps [data-done] .welcome-step-mark {
+  color: var(--ok);
+}
+
+.welcome-step-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.welcome-body {
+  display: grid;
+  gap: 20px;
+}
+
+.welcome-body h2 {
+  font-size: var(--text-xl);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.welcome-body h2:focus {
+  outline: none;
+}
+
+.welcome-body h3 {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.welcome-body p {
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.welcome-lead {
+  max-width: 68ch;
+  margin-top: -8px;
+  font-size: var(--text-lg);
+}
+
+.welcome-flow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.welcome-flow li {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 20px;
+}
+
+.welcome-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius);
+  background: var(--surface-hover);
+}
+
+.welcome-looks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.welcome-rows li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 16px 20px;
+}
+
+.welcome-rows li + li {
+  border-top: 1px solid var(--line);
+}
+
+.welcome-ready {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.welcome-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.welcome-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px;
+  cursor: pointer;
+}
+
+.welcome-choice:has(:checked) {
+  border-color: var(--text);
+}
+
+.welcome-choice:has(:focus-visible) {
+  outline: 2px solid var(--ember-2);
+  outline-offset: 2px;
+}
+
+.welcome-choice > span {
+  display: grid;
+  gap: 6px;
+  line-height: 1.55;
+}
+
+.welcome-foot {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 820px) {
+  .welcome-flow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .welcome {
+    gap: 20px;
+    /* So that the last buttons can be scrolled out from under the assistant's round one. */
+    padding-bottom: 80px;
+  }
+
+  /* Only the open step has room for its name; the heading says it anyway. */
+  .welcome-steps a {
+    justify-content: center;
+    min-height: 44px;
+  }
+
+  .welcome-step-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  .welcome-flow,
+  .welcome-choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .welcome-flow li {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 2px 14px;
+    padding: 14px 16px;
+  }
+
+  .welcome-flow .welcome-icon {
+    grid-row: span 2;
+  }
+
+  .welcome-rows li {
+    padding: 14px 16px;
+  }
+
+  .welcome-rows .actions {
+    grid-column: 2;
+  }
+
+  .welcome-rows .actions:empty {
+    display: none;
+  }
+
+  .welcome-foot .btn {
+    flex: 1;
+    justify-content: center;
+    min-height: 44px;
+  }
+}

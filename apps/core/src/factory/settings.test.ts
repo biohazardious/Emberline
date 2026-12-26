@@ -11,6 +11,15 @@ afterEach(async () => {
   await t.close();
 });
 
+describe('the introduction', () => {
+  it('counts as not seen until its page says so, and stays seen', () => {
+    expect(getFactorySettings(t.db).introSeen).toBe(false);
+    updateFactorySettings(t.db, { introSeen: true });
+    updateFactorySettings(t.db, { theme: 'light' });
+    expect(getFactorySettings(t.db).introSeen).toBe(true);
+  });
+});
+
 describe('conflict self-heal settings', () => {
   it('reads true for both flags from a stored row written before they existed', () => {
     const value = { mergeWhenChecksPass: true, maxParallelTicketsPerProject: 3 };

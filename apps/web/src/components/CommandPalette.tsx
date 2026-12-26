@@ -16,6 +16,7 @@ import { projectPath, runPath, taskPath } from '../projectPaths';
 import { statusName } from '../runStatus';
 import { toastError } from '../toast';
 import './command-palette.css';
+import { helpPath, searchHelp } from './help/topics';
 import { searchSettings, settingsPath } from './settings/sections';
 import { fold, t } from '../i18n';
 
@@ -185,6 +186,7 @@ export function CommandPalette({
       go('running', t('Running'), '/running', t('fleet watch several agents terminals live')),
       go('projects', t('Projects'), '/projects', t('list repositories')),
       go('settings', t('Settings'), '/settings', t('theme providers updates')),
+      go('help', t('Help'), '/help', t('guide documentation how to introduction')),
       go('docker', 'Docker', '/settings?tab=docker', t('settings engine compose containers')),
       ...projects.flatMap((p) => {
         const page = (id: string, label: string, to: string, keywords: string): CommandItem => ({
@@ -308,9 +310,15 @@ export function CommandPalette({
       meta: section.label,
       run: () => navigate(settingsPath(section.id, label)),
     }));
+    const help = searchHelp(query).map(({ id, label }): CommandItem => ({
+      id: `help-${id}`,
+      group: t('Help'),
+      label,
+      run: () => navigate(helpPath(id)),
+    }));
     // What was typed most likely names work; pages and actions come after it.
     const isRun = (item: CommandItem) => item.id.startsWith('run-');
-    return [...local.filter(isRun), ...hits, ...local.filter((item) => !isRun(item)), ...settings];
+    return [...local.filter(isRun), ...hits, ...local.filter((item) => !isRun(item)), ...settings, ...help];
   }, [items, query, found.hits, projects, navigate]);
 
   useEffect(() => setChosen(null), [query]);

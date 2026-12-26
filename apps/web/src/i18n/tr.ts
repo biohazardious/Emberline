@@ -4338,6 +4338,494 @@ const tr: Catalog = {
     'Bu grup silindi, bu yüzden artık başlatılacak bir şey yok.',
   'This project was deleted, so there is nothing to start any more.':
     'Bu proje silindi, bu yüzden artık başlatılacak bir şey yok.',
+  Help: 'Yardım',
+  'guide documentation how to introduction': 'rehber belge nasıl kılavuz tanıtım yardım',
+  'You say what should be done. An AI agent does it on your server, and you decide what stays.':
+    'Ne yapılacağını siz söylersiniz. Bir yapay zeka ajanı işi sunucunuzda yapar, neyin kalacağına siz karar verirsiniz.',
+  'From a wish to finished work': 'İstekten biten işe',
+  'Press <b>New task</b> and describe in a few sentences what you want.':
+    '<b>Yeni görev</b> düğmesine basın ve ne istediğinizi birkaç cümleyle anlatın.',
+  'An agent works on it in its own copy of the project. Your files stay as they are meanwhile.':
+    'Bir ajan, projenin kendine ait bir kopyasında çalışır. Bu sırada sizin dosyalarınız değişmez.',
+  'When it has a question, it asks. You answer on Home, also from your phone.':
+    'Bir sorusu olursa sorar. Ana sayfada yanıtlarsınız, telefonunuzdan da.',
+  'Emberline builds and tests the result where the project has checks.':
+    'Projede kontroller varsa Emberline sonucu derler ve test eder.',
+  'You look at the changes and press <b>Merge</b>. Only then do they become part of your project.':
+    'Değişikliklere bakar ve <b>Birleştir</b> düğmesine basarsınız. Ancak o zaman projenizin parçası olurlar.',
+  'What you need once': 'Bir kez gerekenler',
+  'An agent that is signed in, under <b>Settings</b>, <b>Agents</b>, and a project for it to work on.':
+    '<b>Ayarlar</b>, <b>Ajanlar</b> altında oturum açmış bir ajan ve üzerinde çalışacağı bir proje.',
+  'You can close the browser at any time. Agents keep working on the server.':
+    'Tarayıcıyı istediğiniz zaman kapatabilirsiniz. Ajanlar sunucuda çalışmaya devam eder.',
+  'How to describe a task well': 'Bir görev nasıl iyi anlatılır',
+  'Say what you want to see at the end, not how to program it. Name the page or the part it is about.':
+    'Nasıl programlanacağını değil, sonunda ne görmek istediğinizi yazın. Hangi sayfa ya da bölümle ilgili olduğunu belirtin.',
+  'Example: “On the order page, add a button that exports the list as a CSV file. It should keep the filter that is set.”':
+    'Örnek: “Sipariş sayfasına, listeyi CSV dosyası olarak dışa aktaran bir düğme ekle. Seçili filtre korunsun.”',
+  'One wish per task is easier to check than five at once. Pictures and files can be attached.':
+    'Görev başına tek istek, aynı anda beş istekten daha kolay kontrol edilir. Resim ve dosya ekleyebilirsiniz.',
+  'Open introduction': 'Tanıtımı aç',
+  'The words you meet in Emberline, in plain language.':
+    "Emberline'da karşılaşacağınız sözcükler, sade bir dille.",
+  'One app or repository, with its files, tasks and settings.':
+    'Bir uygulama ya da depo; dosyaları, görevleri ve ayarlarıyla.',
+  Group: 'Grup',
+  'Several projects that belong together, such as an app and its server.':
+    'Birbirine ait birkaç proje, örneğin bir uygulama ve sunucusu.',
+  'One thing that should be done. It has a key such as SHOP-12.':
+    'Yapılacak tek bir iş. SHOP-12 gibi bir anahtarı vardır.',
+  'The AI program that does the work, such as Claude Code or Codex. It uses your own account.':
+    'İşi yapan yapay zeka programı, örneğin Claude Code ya da Codex. Sizin hesabınızı kullanır.',
+  'The AI behind an agent. Large ones think better, small ones are faster and use less.':
+    'Ajanın arkasındaki yapay zeka. Büyükler daha iyi düşünür, küçükler daha hızlıdır ve daha az kullanır.',
+  'The part an agent plays, such as Coder, Architect or QA. It decides which agent and model a task gets.':
+    'Ajanın üstlendiği rol, örneğin kodlayıcı, mimar ya da QA. Bir görevi hangi ajanın ve modelin alacağını belirler.',
+  'help|Run': 'Çalıştırma',
+  'One try of an agent at a task. A task can have several.':
+    'Bir ajanın bir görevi bir kez denemesi. Bir görevin birden fazla çalıştırması olabilir.',
+  'The chat behind the round button. It turns your words into tasks and settings.':
+    'Yuvarlak düğmenin arkasındaki sohbet. Söylediklerinizi görevlere ve ayarlara çevirir.',
+  'A copy of the project beside the main one. Every run has its own, so nothing gets in the way.':
+    'Projenin, ana kopyanın yanındaki bir kopyası. Her çalıştırmanın kendi dalı vardır, böylece işler birbirine karışmaz.',
+  'The real state of your project. What is merged is in it.':
+    'Projenizin asıl hali. Birleştirilen her şey oradadır.',
+  'To take the work of a run into the project.': 'Bir çalıştırmanın yaptığı işi projeye almak.',
+  'help|Commit': 'Commit',
+  'A saved step in the history of the project, with a short description.':
+    'Projenin geçmişinde, kısa bir açıklamayla kaydedilmiş bir adım.',
+  Push: 'Push',
+  'To send the project to its Git server, such as GitHub. Merging alone does not do that.':
+    'Projeyi GitHub gibi bir Git sunucusuna göndermek. Birleştirmek tek başına bunu yapmaz.',
+  'What runs before a merge: build, tests, and a look for passwords and unfinished code.':
+    'Birleştirmeden önce çalışanlar: derleme, testler ve parola ya da yarım kalmış kod araması.',
+  'The unit AI use is counted in, about three quarters of an English word.':
+    'Yapay zeka kullanımının sayıldığı birim, İngilizcede bir sözcüğün yaklaşık dörtte üçü.',
+  'Usage limit': 'Kullanım limiti',
+  'How much your subscription lets an agent do in a few hours or a week.':
+    'Aboneliğinizin bir ajana birkaç saatte ya da bir haftada ne kadar iş yaptırdığı.',
+  'Every page has one job. On a computer they are in the menu on the left, on a phone at the bottom.':
+    'Her sayfanın tek bir işi vardır. Bilgisayarda soldaki menüde, telefonda alttadırlar.',
+  'What needs you, what is ready to review, and what is finished, in all projects.':
+    'Tüm projelerde sizi bekleyenler, incelemeye hazır olanlar ve bitenler.',
+  'The agents that work right now, on a computer with their terminals.':
+    'Şu anda çalışan ajanlar, bilgisayarda terminalleriyle birlikte.',
+  'All your projects, and the button to add one.': 'Tüm projeleriniz ve yenisini ekleme düğmesi.',
+  'What holds for all projects: agents, limits, notifications, backups.':
+    'Tüm projeler için geçerli olanlar: ajanlar, limitler, bildirimler, yedekler.',
+  'Inside a project': 'Bir projenin içinde',
+  'The board with all tasks, and the plan with milestones and ideas.':
+    'Tüm görevlerin olduğu pano ile kilometre taşları ve fikirlerin olduğu plan.',
+  'The files, a preview of the app, and a browser that you share with agents.':
+    'Dosyalar, uygulamanın önizlemesi ve ajanlarla ortak kullandığınız bir tarayıcı.',
+  'History, branches, pull and push, releases, and deploying.':
+    'Geçmiş, dallar, pull ve push, sürümler ve sunucuya yayınlama.',
+  'What holds for this project only: its repository, checks and schedules.':
+    'Yalnızca bu proje için geçerli olanlar: deposu, kontrolleri ve zamanlamaları.',
+  'Find anything': 'Her şeyi bulun',
+  '<b>Search</b>, or <kbd>Ctrl K</kbd>, finds tasks, runs, answers of agents, settings and help.':
+    '<b>Ara</b> ya da <kbd>Ctrl K</kbd> görevleri, çalıştırmaları, ajanların yanıtlarını, ayarları ve yardımı bulur.',
+  'Home shows what waits for you first. If it is empty, you have nothing to do.':
+    'Ana sayfa önce sizi bekleyenleri gösterir. Bekleyen yoksa yapmanız gereken bir şey de yoktur.',
+  'What the statuses mean': 'Durumlar ne anlama gelir',
+  'The agent asked something, or could not go on. Answer it, or press the button beside it.':
+    'Ajan bir şey sordu ya da devam edemedi. Yanıtlayın veya yanındaki düğmeye basın.',
+  'The work is finished. Look at it and merge it.': 'İş bitti. Bakın ve birleştirin.',
+  'An agent is on it. You have nothing to do.': 'Bir ajan üzerinde çalışıyor. Yapmanız gereken bir şey yok.',
+  'It goes on by itself. The row says what it waits for, such as a free place or a usage limit.':
+    'Kendiliğinden devam eder. Satırda neyi beklediği yazar, örneğin boş bir yer ya da kullanım limiti.',
+  'Merged, closed or stopped.': 'Birleştirildi, kapatıldı ya da durduruldu.',
+  'A question that can wait: press <b>Remind me later</b>.':
+    'Bekleyebilecek bir soru için <b>Sonra hatırlat</b> düğmesine basın.',
+  'Before you restart the server: <b>Finish this, then stop</b> on Running lets agents finish and starts nothing new.':
+    'Sunucuyu yeniden başlatmadan önce: Çalışıyor sayfasındaki <b>Bunları bitir, sonra dur</b> ajanların işini bitirmesini bekler ve yeni iş başlatmaz.',
+  'The board shows every task of a project, from left to right as it gets done.':
+    'Pano, bir projenin tüm görevlerini yapıldıkça soldan sağa ilerleyecek şekilde gösterir.',
+  'Starting a task': 'Görev başlatmak',
+  'Press <b>New task</b>, or the key <kbd>N</kbd>.':
+    '<b>Yeni görev</b> düğmesine ya da <kbd>N</kbd> tuşuna basın.',
+  'Write what should be done. The first line becomes the title.':
+    'Ne yapılacağını yazın. İlk satır başlık olur.',
+  'Press <b>Start</b> to begin now, or <b>Save for later</b> to put it on the board.':
+    'Hemen başlamak için <b>Başlat</b>, panoya koymak için <b>Sonrası için kaydet</b> düğmesine basın.',
+  'The columns': 'Sütunlar',
+  'Ideas and work for later.': 'Fikirler ve sonraya kalan işler.',
+  'Can be started. Agents may take it by themselves if you allow that.':
+    'Başlatılabilir. İzin verirseniz ajanlar bunları kendiliğinden alır.',
+  'An agent works on it. Dropping a task here starts one.':
+    'Bir ajan üzerinde çalışıyor. Buraya bir görev bırakmak bir ajan başlatır.',
+  'Finished, and waiting for your look.': 'Bitti ve sizin bakmanızı bekliyor.',
+  'Merged or closed.': 'Birleştirildi ya da kapatıldı.',
+  'Larger plans': 'Daha büyük planlar',
+  'Under <b>Plan</b> an agent can write a plan with milestones or suggest ideas. You choose what becomes a task.':
+    '<b>Plan</b> altında bir ajan kilometre taşlarıyla bir plan yazabilir ya da fikir önerebilir. Neyin görev olacağını siz seçersiniz.',
+  'With <b>Plan this as several tasks first</b> in New task, one large wish is split into small tasks.':
+    'Yeni görevde <b>Bunu önce birkaç görev olarak planla</b> seçeneği büyük bir isteği küçük görevlere böler.',
+  'Issues from GitHub, GitLab or Gitea come in with <b>Import issues</b> in the menu of the board.':
+    "GitHub, GitLab ya da Gitea issue'ları, panonun menüsündeki <b>Issue'ları içe aktar</b> ile gelir.",
+  'When you are not sure which agent is better': 'Hangi ajanın daha iyi olduğundan emin değilseniz',
+  'Open a task and choose <b>Let two agents try it</b>. You compare the results and keep one.':
+    'Bir görev açın ve <b>İki ajana denet</b> seçeneğini kullanın. Sonuçları karşılaştırır, birini tutarsınız.',
+  'Open board': 'Panoyu aç',
+  'Open plan': 'Planı aç',
+  'Every run has a page of its own. Looking at it never disturbs the agent.':
+    'Her çalıştırmanın kendi sayfası vardır. Bakmanız ajanı hiçbir zaman rahatsız etmez.',
+  'What the agent did and said, as a readable story.':
+    'Ajanın ne yaptığı ve ne söylediği, okunabilir bir öykü olarak.',
+  'Which files it changed, line by line.': 'Hangi dosyaları değiştirdiği, satır satır.',
+  "The agent's own screen, for when you want to see everything.":
+    'Ajanın kendi ekranı; her şeyi görmek istediğinizde.',
+  'Talking to the agent': 'Ajanla konuşmak',
+  'When it asks something, choose one of its answers or write your own.':
+    'Bir şey sorduğunda yanıtlarından birini seçin ya da kendinizinkini yazın.',
+  'You can write at any time. A message during the work is read at the next step, or when it has finished.':
+    'İstediğiniz zaman yazabilirsiniz. Çalışırken gönderilen mesaj sonraki adımda ya da iş bitince okunur.',
+  'Not what you meant? <b>Branch from here</b> in Activity starts a second try from that point, and the first one stays.':
+    'İstediğiniz bu değil miydi? Etkinlik altındaki <b>Buradan dallan</b> o noktadan ikinci bir deneme başlatır, ilki de kalır.',
+  'Stopping it': 'Durdurmak',
+  '<b>Stop run</b> is in the menu of the page. What the agent wrote so far is kept, and <b>Continue</b> goes on with it.':
+    '<b>Çalıştırmayı durdur</b> sayfanın menüsündedir. Ajanın o ana kadar yazdıkları saklanır, <b>Devam et</b> oradan sürdürür.',
+  'See running agents': 'Çalışan ajanları gör',
+  'Nothing you want to look at first gets into your project without your yes.':
+    'Önce bakmak istediğiniz hiçbir şey, siz onaylamadan projenize girmez.',
+  'Looking at finished work': 'Biten işe bakmak',
+  'Open the run from Home and go to <b>Changes</b>. Green lines are new, red ones are gone.':
+    'Çalıştırmayı Ana sayfadan açın ve <b>Değişiklikler</b> görünümüne geçin. Yeşil satırlar yeni, kırmızılar silinmiştir.',
+  'Try it: a preview, or the <b>Browser</b> on the Code page, shows the app.':
+    'Deneyin: önizleme ya da Kod sayfasındaki <b>Tarayıcı</b> uygulamayı gösterir.',
+  'Good? Press <b>Merge</b>.': 'İyi mi? <b>Birleştir</b> düğmesine basın.',
+  'Not yet? Write a comment on a line and press <b>Request changes</b>, or just send a message. The agent goes on.':
+    'Henüz değil mi? Bir satıra yorum yazıp <b>Değişiklik iste</b> düğmesine basın ya da sadece mesaj gönderin. Ajan devam eder.',
+  'Good to know': 'Bilmekte fayda var',
+  "You don't have to understand the code. Read the agent's summary, try the app, and ask the agent when something is unclear.":
+    'Kodu anlamanız gerekmez. Ajanın özetini okuyun, uygulamayı deneyin ve anlaşılmayanı ajana sorun.',
+  'If a check failed, the page says which one. The agent has already tried to repair it once.':
+    'Bir kontrol başarısız olduysa sayfa hangisi olduğunu söyler. Ajan onu bir kez onarmayı zaten denemiştir.',
+  'When two tasks changed the same place, <b>Resolve and merge</b> lets an agent put both together.':
+    'İki görev aynı yeri değiştirdiyse <b>Çöz ve birleştir</b> ikisini bir ajana birleştirtir.',
+  'Merged by mistake?': 'Yanlışlıkla mı birleştirildi?',
+  'Open the run and choose <b>Undo merge</b> in its menu. You see beforehand what changes, and can bring it back later.':
+    'Çalıştırmayı açın ve menüsünden <b>Birleştirmeyi geri al</b> seçeneğini kullanın. Neyin değişeceğini önceden görürsünüz, sonra geri de getirebilirsiniz.',
+  'The round button opens a chat. Say what you want in your own words, in your own language.':
+    'Yuvarlak düğme bir sohbet açar. Ne istediğinizi kendi sözlerinizle, kendi dilinizde söyleyin.',
+  'What you can say': 'Neler söyleyebilirsiniz',
+  '“I need a small website for my bakery.” It proposes a new project with its first tasks.':
+    '“Fırınım için küçük bir web sitesine ihtiyacım var.” İlk görevleriyle birlikte yeni bir proje önerir.',
+  '“Add a dark theme, but show me before you merge.” It proposes a task that waits for you.':
+    '“Koyu tema ekle ama birleştirmeden önce bana göster.” Sizi bekleyen bir görev önerir.',
+  '“What should I do next?” It names what waits for you.': '“Şimdi ne yapmalıyım?” Sizi bekleyenleri söyler.',
+  '“No messages at night.” It proposes the setting.': '“Geceleri mesaj gelmesin.” Bu ayarı önerir.',
+  'Nothing happens without your yes': 'Onayınız olmadan hiçbir şey olmaz',
+  'It shows a card with what it would do. Change what you like, then press <b>Start</b> or <b>Apply</b>.':
+    'Ne yapacağını bir kartta gösterir. İstediğinizi değiştirin, sonra <b>Başlat</b> ya da <b>Uygula</b> düğmesine basın.',
+  'Then it follows the work and writes when something needs you or is done.':
+    'Sonra işi izler; bir şey sizi beklediğinde ya da bittiğinde yazar.',
+  'It never asks for passwords in the chat. The card has a field of its own for them.':
+    'Sohbette asla parola istemez. Kartta parolalar için ayrı bir alan vardır.',
+  'The button can be dragged to another edge. Which AI answers, and how much it may use a day, is in Settings.':
+    "Düğme başka bir kenara sürüklenebilir. Hangi yapay zekanın yanıtladığı ve günde ne kadar kullanabileceği Ayarlar'dadır.",
+  'Look into the project, change something yourself, or see the app run.':
+    'Projenin içine bakın, bir şeyi kendiniz değiştirin ya da uygulamayı çalışırken görün.',
+  'All files, to read and edit. A deleted file can be brought back with Undo.':
+    'Okumak ve düzenlemek için tüm dosyalar. Silinen bir dosya Geri al ile geri getirilebilir.',
+  'Starts the app, so that you can open it beside the page.':
+    'Uygulamayı başlatır; sayfanın yanında açabilirsiniz.',
+  'A browser on the server that you and the agents share. You can watch an agent click, and take over.':
+    'Sunucuda, sizin ve ajanların ortak kullandığı bir tarayıcı. Ajanın tıklamalarını izleyebilir ve kontrolü alabilirsiniz.',
+  'Installers, packages and other files that a build made, to download.':
+    'Bir derlemenin ürettiği kurulum dosyaları, paketler ve diğer dosyalar; indirmek için.',
+  'The copies that agents work in. Emberline cleans up finished ones.':
+    'Ajanların içinde çalıştığı kopyalar. Bitenleri Emberline temizler.',
+  'A command line in the project, if you like to type commands.':
+    'Projede bir komut satırı, komut yazmayı seviyorsanız.',
+  'Let an agent test the app': 'Uygulamayı bir ajana test ettirin',
+  'In <b>Browser</b>, <b>Run QA check</b> starts an agent that uses the app like a person and reports what is wrong.':
+    '<b>Tarayıcı</b> altındaki <b>QA kontrolü çalıştır</b>, uygulamayı bir insan gibi kullanan ve hataları bildiren bir ajan başlatır.',
+  'With <b>Select element</b> you point at a part of the page and say what should change there.':
+    '<b>Öğe seç</b> ile sayfanın bir yerini gösterir ve orada neyin değişeceğini söylersiniz.',
+  'Open files': 'Dosyaları aç',
+  'Open browser': 'Tarayıcıyı aç',
+  "Git keeps the history of your project. For daily work you don't need this page.":
+    'Git, projenizin geçmişini tutar. Günlük işler için bu sayfaya ihtiyacınız yoktur.',
+  'What it is good for': 'Ne işe yarar',
+  '<b>Commits</b> shows what was changed when, and by which task. From there you can also roll back.':
+    "<b>Commit'ler</b> neyin ne zaman ve hangi görevle değiştiğini gösterir. Oradan eski bir hale de dönebilirsiniz.",
+  '<b>Pull</b> brings in what others changed on the Git server. With <b>Auto-pull</b> that happens by itself.':
+    '<b>Pull</b>, başkalarının Git sunucusunda yaptığı değişiklikleri getirir. <b>Otomatik pull</b> açıkken bu kendiliğinden olur.',
+  '<b>Release</b> gives the present state a version number, writes notes and publishes it.':
+    '<b>Sürüm</b> şimdiki hale bir sürüm numarası verir, notları yazar ve yayımlar.',
+  'Connecting GitHub or another server': 'GitHub ya da başka bir sunucuyu bağlamak',
+  'Add your account under <b>Settings</b>, <b>Git accounts</b>.':
+    'Hesabınızı <b>Ayarlar</b>, <b>Git hesapları</b> altında ekleyin.',
+  'Open <b>Project settings</b>, <b>Repository</b>, and connect a repository or create one.':
+    '<b>Proje ayarları</b>, <b>Depo</b> bölümünü açın ve bir depo bağlayın ya da oluşturun.',
+  'Choose there whether every merge is pushed by itself.':
+    'Her birleştirmenin kendiliğinden push edilip edilmeyeceğini orada seçin.',
+  'Open Git page': 'Git sayfasını aç',
+  'Emberline has no AI of its own. It runs the agents you have an account, a key or a server for.':
+    "Emberline'ın kendi yapay zekası yoktur. Hesabınız, anahtarınız ya da sunucunuz olan ajanları çalıştırır.",
+  'Signing in an agent': 'Bir ajanda oturum açmak',
+  'Open <b>Settings</b>, <b>Agents</b>, and press <b>Install</b> if it is not there yet.':
+    '<b>Ayarlar</b>, <b>Ajanlar</b> bölümünü açın; ajan henüz yoksa <b>Kur</b> düğmesine basın.',
+  'Press <b>Sign in</b>. A terminal opens and shows a link.':
+    '<b>Oturum aç</b> düğmesine basın. Bir terminal açılır ve bir bağlantı gösterir.',
+  'Open the link, allow the access, and paste the code back into the terminal if it asks for one.':
+    'Bağlantıyı açın, erişime izin verin ve kod isterse kodu terminale yapıştırın.',
+  'Press <b>Back</b>. The agent is now marked as ready.':
+    '<b>Geri</b> düğmesine basın. Ajan artık hazır olarak görünür.',
+  'With an API key instead': 'Bunun yerine API anahtarıyla',
+  'Open the details of the agent and save the key there. A key is billed by use.':
+    'Ajanın ayrıntılarını açıp anahtarı oraya kaydedin. Anahtar, kullandığınız kadar ücretlendirilir.',
+  'Models on your own computer': 'Kendi bilgisayarınızdaki modeller',
+  'Ollama, LM Studio, llama.cpp and vLLM work too. Add the address under <b>Settings</b>, <b>Local models</b>, and press <b>Check</b> on a model.':
+    'Ollama, LM Studio, llama.cpp ve vLLM de çalışır. Adresi <b>Ayarlar</b>, <b>Yerel modeller</b> altında ekleyin ve bir modelde <b>Kontrol et</b> düğmesine basın.',
+  'Who does what': 'Kim ne yapar',
+  'Under <b>Agent per persona</b> you choose who plans, codes and tests, and who takes over when one fails.':
+    '<b>Rol başına ajan</b> altında kimin planlayacağını, kod yazacağını, test edeceğini ve biri başaramazsa kimin devralacağını seçersiniz.',
+  'Subscriptions let an agent do only so much in a few hours. Emberline waits and goes on by itself.':
+    'Abonelikler bir ajana birkaç saatte ancak belli bir miktar iş yaptırır. Emberline bekler ve kendiliğinden devam eder.',
+  'When a limit is reached': 'Bir limite ulaşıldığında',
+  "The run shows Waiting and the time it continues. You don't have to do anything.":
+    'Çalıştırma Bekliyor durumunu ve devam edeceği saati gösterir. Bir şey yapmanız gerekmez.',
+  'If you would rather have another agent take over, choose that under <b>Usage limits</b>.':
+    'Başka bir ajanın devralmasını isterseniz bunu <b>Kullanım limitleri</b> altında seçin.',
+  'Using less': 'Daha az kullanmak',
+  'Small, clear tasks use less than one large, vague one.':
+    'Küçük ve net görevler, büyük ve belirsiz tek bir görevden daha az kullanır.',
+  'Let fewer tasks run at the same time, or give simple work to a smaller model.':
+    'Aynı anda daha az görev çalıştırın ya da basit işleri daha küçük bir modele verin.',
+  'In <b>Project settings</b>, <b>Agents</b>, a <b>Token limit</b> pauses a task and asks before it goes on.':
+    '<b>Proje ayarları</b>, <b>Ajanlar</b> altındaki <b>Token sınırı</b> bir görevi duraklatır ve devam etmeden önce sorar.',
+  'How much was used is on Home under <b>Usage</b>, and on each task.':
+    'Ne kadar kullanıldığı Ana sayfada <b>Kullanım</b> altında ve her görevde yazar.',
+  'You choose how much Emberline does without asking.':
+    "Emberline'ın sormadan ne kadarını yapacağını siz seçersiniz.",
+  'Work the assistant, a plan or the board started is merged once its checks pass. A task you started yourself still waits for you.':
+    'Asistanın, bir planın ya da panonun başlattığı iş, kontrolleri geçince birleştirilir. Kendi başlattığınız görev yine sizi bekler.',
+  'Agents take the next task in Ready as soon as there is room.':
+    'Yer açılır açılmaz ajanlar Hazır sütunundaki sonraki görevi alır.',
+  'A task that starts at fixed times, such as every Monday, under Project settings.':
+    'Belirli zamanlarda, örneğin her pazartesi başlayan bir görev; Proje ayarları altında.',
+  'What must pass before a merge. If one fails, the agent repairs it once, then it waits for you.':
+    'Birleştirmeden önce geçmesi gerekenler. Biri başarısız olursa ajan bir kez onarır, sonra sizi bekler.',
+  'If you want to see everything first': 'Önce her şeyi görmek isterseniz',
+  'Turn off <b>Merge when checks pass</b>. Agents still work, but nothing is merged before you say so.':
+    '<b>Kontroller geçince birleştir</b> ayarını kapatın. Ajanlar yine çalışır ama siz söylemeden hiçbir şey birleştirilmez.',
+  'Each project can differ from this, in its own settings.':
+    'Her proje kendi ayarlarında bundan farklı olabilir.',
+  'Start tasks, answer questions and merge from your phone, and get told when something needs you.':
+    'Telefonunuzdan görev başlatın, soruları yanıtlayın, birleştirin; bir şey sizi beklediğinde haberiniz olsun.',
+  'Like an app': 'Uygulama gibi',
+  "Open Emberline in the phone's browser and choose <b>Install app</b> or <b>Add to Home Screen</b> in its menu.":
+    "Emberline'ı telefonun tarayıcısında açın ve menüsünden <b>Uygulamayı yükle</b> ya da <b>Ana ekrana ekle</b> seçeneğini kullanın.",
+  'Browsers offer that only when the address begins with https.':
+    'Tarayıcılar bunu yalnızca adres https ile başlıyorsa sunar.',
+  'Getting messages': 'Mesaj almak',
+  'With https: turn on <b>Notify this browser</b> under Notifications, on each device.':
+    'https ile: Bildirimler altında <b>Bu tarayıcıya bildir</b> ayarını her cihazda açın.',
+  'Without https: install the free app <b>ntfy</b> on your phone and enter your topic on the same page.':
+    'https olmadan: telefonunuza ücretsiz <b>ntfy</b> uygulamasını kurun ve konunuzu aynı sayfaya girin.',
+  'With <b>Quiet hours</b> your nights stay silent. What still matters comes in one message afterwards.':
+    '<b>Sessiz saatler</b> ile geceleriniz sessiz geçer. Hâlâ önemli olanlar sonrasında tek mesajda gelir.',
+  'Away from home': 'Ev dışında',
+  "Use a VPN such as Tailscale or WireGuard. Don't open Emberline to the internet without protection.":
+    "Tailscale ya da WireGuard gibi bir VPN kullanın. Emberline'ı korumasız olarak internete açmayın.",
+  'Emberline can put your project on your own server and start it there.':
+    'Emberline projenizi kendi sunucunuza koyup orada başlatabilir.',
+  'Add the server under <b>Settings</b>, <b>Servers</b>. Emberline shows one line to copy to it.':
+    'Sunucuyu <b>Ayarlar</b>, <b>Sunucular</b> altında ekleyin. Emberline, sunucuya kopyalamanız gereken tek bir satır gösterir.',
+  'Press <b>Check</b>. It says what is missing.': '<b>Kontrol et</b> düğmesine basın. Eksik olanı söyler.',
+  "On the project's Git page, open <b>Deploy</b> and choose the server, a folder and the command that starts the app.":
+    'Projenin Git sayfasında <b>Yayınla</b> sekmesini açın; sunucuyu, bir klasörü ve uygulamayı başlatan komutu seçin.',
+  'Press <b>Deploy</b>, or tell the assistant.': '<b>Yayınla</b> düğmesine basın ya da asistana söyleyin.',
+  'If the new version does not start, the one before comes back by itself.':
+    'Yeni sürüm başlamazsa önceki sürüm kendiliğinden geri gelir.',
+  'The assistant always asks again before the server changes.':
+    'Asistan, sunucu değişmeden önce her seferinde yeniden sorar.',
+  'Open Deploy': 'Yayınla sekmesini aç',
+  'Emberline can change code and use your accounts. Treat it like the key to your server.':
+    'Emberline kod değiştirebilir ve hesaplarınızı kullanabilir. Ona sunucunuzun anahtarı gibi davranın.',
+  'Protect it': 'Koruyun',
+  'Keep it in your own network or behind a VPN, and choose a strong password.':
+    'Kendi ağınızda ya da bir VPN arkasında tutun ve güçlü bir parola seçin.',
+  "Agents share one work area and can see each other's projects. Don't add a project you don't trust beside your own.":
+    'Ajanlar ortak bir çalışma alanını paylaşır ve birbirlerinin projelerini görebilir. Güvenmediğiniz bir projeyi kendinizinkilerin yanına eklemeyin.',
+  'Previews have no password. Anyone in your network can open them while they run.':
+    'Önizlemelerin parolası yoktur. Çalıştıkları sürece ağınızdaki herkes açabilir.',
+  'Turn on <b>Back up automatically</b>. It keeps tasks, runs and settings.':
+    '<b>Otomatik yedekle</b> ayarını açın. Görevleri, çalıştırmaları ve ayarları saklar.',
+  'Your code is not in it. Push it to a Git server, so that it is in a second place.':
+    'Kodunuz yedekte yoktur. İkinci bir yerde de bulunması için bir Git sunucusuna push edin.',
+  'Forgot your password?': 'Parolanızı mı unuttunuz?',
+  'Someone with access to the server can reset it. On the sign-in page, <b>Reset password</b> shows the command. Projects and tasks stay.':
+    'Sunucuya erişimi olan biri sıfırlayabilir. Giriş sayfasındaki <b>Parolayı sıfırla</b> gereken komutu gösterir. Projeler ve görevler kalır.',
+  'Password and updates': 'Parola ve güncellemeler',
+  'Most problems name their own solution: look for the button beside the message.':
+    'Çoğu sorun çözümünü kendisi söyler: mesajın yanındaki düğmeye bakın.',
+  'A task does not start': 'Bir görev başlamıyor',
+  'Its row says what it waits for. If all places are taken, raise <b>Tasks at the same time</b> under Usage limits, or stop a run.':
+    'Satırında neyi beklediği yazar. Tüm yerler doluysa Kullanım limitleri altındaki <b>Aynı anda çalışan görevler</b> sayısını artırın ya da bir çalıştırmayı durdurun.',
+  'If someone pressed <b>Finish this, then stop</b>, nothing new starts until you press <b>Start tasks again</b>.':
+    'Biri <b>Bunları bitir, sonra dur</b> düğmesine bastıysa, siz <b>Görevleri yeniden başlat</b> diyene kadar yeni bir şey başlamaz.',
+  'The agent is signed out': 'Ajanın oturumu kapanmış',
+  'Press <b>Sign in again</b> on the run. Work that was cut off goes on afterwards.':
+    'Çalıştırmada <b>Yeniden oturum aç</b> düğmesine basın. Yarıda kalan iş sonrasında devam eder.',
+  'An agent runs in circles': 'Bir ajan aynı yerde dönüp duruyor',
+  'Send it a message that says what is wrong, as you would tell a person. If that does not help, stop it and start again with a clearer task.':
+    'Neyin yanlış olduğunu bir insana anlatır gibi mesajla yazın. İşe yaramazsa durdurun ve daha net bir görevle yeniden başlatın.',
+  '<b>Hand off to another agent</b> lets someone else go on with what is there.':
+    '<b>Başka bir ajana devret</b> ile işi, kaldığı yerden başkası sürdürür.',
+  'Checks fail again and again': 'Kontroller tekrar tekrar başarısız oluyor',
+  'Open the run and read what failed. Ask the agent to explain it, or to repair it.':
+    'Çalıştırmayı açıp neyin başarısız olduğunu okuyun. Ajandan açıklamasını ya da onarmasını isteyin.',
+  'If the check itself is wrong, change the commands under <b>Project settings</b>, <b>Checks</b>.':
+    'Yanlış olan kontrolün kendisiyse komutları <b>Proje ayarları</b>, <b>Kontroller</b> altında değiştirin.',
+  'The result is wrong': 'Sonuç yanlış',
+  'Not merged yet: request changes, or <b>Close without merging</b>. Already merged: <b>Undo merge</b>.':
+    'Henüz birleştirilmediyse: değişiklik isteyin ya da <b>Birleştirmeden kapat</b> seçeneğini kullanın. Birleştirildiyse: <b>Birleştirmeyi geri al</b>.',
+  "It can't be opened from another device": 'Başka bir cihazdan açılmıyor',
+  'A new install answers only on its own machine. Set <code>EMBERLINE_BIND</code> in the file <code>.env</code> to the address of the server in your network, and start it again.':
+    'Yeni bir kurulum yalnızca kendi makinesinde yanıt verir. <code>.env</code> dosyasındaki <code>EMBERLINE_BIND</code> değerini sunucunun ağınızdaki adresi yapın ve yeniden başlatın.',
+  'On a computer these keys save you some clicks. They rest while you type.':
+    'Bu tuşlar bilgisayarda size birkaç tıklama kazandırır. Siz yazarken devre dışıdırlar.',
+  Everywhere: 'Her yerde',
+  'Open what has needed you longest': 'En uzun süredir sizi bekleyeni aç',
+  'Close what is open': 'Açık olanı kapat',
+  'On Home': 'Ana sayfada',
+  'Next run': 'Sonraki çalıştırma',
+  'Previous run': 'Önceki çalıştırma',
+  'Choose an answer; Enter sends it': 'Bir yanıt seç; Enter gönderir',
+  'In the files on Code': 'Kod sayfasındaki dosyalarda',
+  'Find a file': 'Dosya bul',
+  'Select a file': 'Dosya seç',
+  'Start here': 'Buradan başlayın',
+  'How it works': 'Nasıl çalışır',
+  'introduction begin first task guide tutorial': 'tanıtım başlangıç ilk görev rehber öğretici',
+  'What is what': 'Ne nedir',
+  'words glossary meaning agent task run persona branch merge token group':
+    'sözcükler sözlük anlam ajan görev çalıştırma rol dal birleştirme token grup',
+  'Where to find what': 'Ne nerede',
+  'pages menu navigation tour': 'sayfalar menü gezinme tur',
+  'Home and statuses': 'Ana sayfa ve durumlar',
+  'needs you ready to review working waiting done running':
+    'sizi bekliyor incelemeye hazır çalışıyor bekliyor bitti',
+  'Tasks and plan': 'Görevler ve plan',
+  'board backlog ideas milestones issues dependencies new task schedule':
+    'pano backlog fikirler kilometre taşları issue bağımlılık yeni görev zamanlama',
+  'Following an agent': 'Ajanı izlemek',
+  'question answer message terminal activity stop branch': 'soru yanıt mesaj terminal etkinlik durdur dal',
+  'Review and merge': 'İnceleme ve birleştirme',
+  'changes comments request changes checks undo merge conflict':
+    'değişiklikler yorumlar değişiklik iste kontroller birleştirmeyi geri al çakışma',
+  'The assistant': 'Asistan',
+  'chat button request settings card': 'sohbet düğme istek ayarlar kart',
+  'Code and preview': 'Kod ve önizleme',
+  'files editor browser demo qa check playtest shell builds':
+    'dosyalar düzenleyici tarayıcı demo qa kontrolü test kabuk derlemeler',
+  'Git and releases': 'Git ve sürümler',
+  'commit branch push pull roll back tag version github': 'commit dal push pull geri dön etiket sürüm github',
+  'Setting it up': 'Kurulum',
+  'Agents and models': 'Ajanlar ve modeller',
+  'install sign in api key claude codex ollama local persona fallback':
+    'kur oturum aç api anahtarı claude codex ollama yerel rol yedek ajan',
+  'Usage and limits': 'Kullanım ve limitler',
+  'tokens cost quota reset pause subscription': 'token maliyet kota sıfırlama duraklama abonelik',
+  'What happens by itself': 'Kendiliğinden olanlar',
+  'automatic start merge checks schedule': 'otomatik başlat birleştir kontroller zamanlama',
+  'Phone and notifications': 'Telefon ve bildirimler',
+  'install app push ntfy quiet hours https': 'uygulama yükle push ntfy sessiz saatler https mesaj',
+  Deploying: 'Sunucuya yayınlama',
+  'publish live server ssh nas production': 'yayınla canlı sunucu ssh nas üretim deploy',
+  'Safety and backups': 'Güvenlik ve yedekler',
+  'secrets password restore update vpn keys': 'gizli bilgiler parola geri yükle güncelleme vpn anahtarlar',
+  'When you are stuck': 'Takıldığınızda',
+  'Solving problems': 'Sorun çözme',
+  'error does not start failed stuck waiting signed out wrong':
+    'hata başlamıyor başarısız takıldı bekliyor oturum kapandı yanlış',
+  'keys ctrl hotkeys': 'tuşlar ctrl kısayol',
+  'New here? <intro>See the introduction</intro> or <help>open Help</help>.':
+    "Burada yeni misiniz? <intro>Tanıtıma bakın</intro> ya da <help>Yardım'ı açın</help>.",
+  'What each part is for': 'Neyin ne işe yaradığı',
+  'Help topics': 'Yardım konuları',
+  'Search help': 'Yardımda ara',
+  'No topic has these words.': 'Bu sözcükler hiçbir konuda geçmiyor.',
+  '1 topic': '1 konu',
+  '{count} topics': '{count} konu',
+  'Back to Help': "Yardım'a dön",
+  'What is where': 'Ne nerede',
+  'Your agent': 'Ajanınız',
+  'Your say': 'Söz sizde',
+  'First project': 'İlk proje',
+  'You describe it': 'Siz anlatırsınız',
+  '“Add a contact page with a form.” Plain words are enough.':
+    '“Formu olan bir iletişim sayfası ekle.” Günlük sözcükler yeter.',
+  'An agent does it': 'Bir ajan yapar',
+  'An AI program works on it in a copy of your project, and asks when something is unclear.':
+    'Bir yapay zeka programı, projenizin bir kopyasında çalışır ve belirsiz bir şey olursa sorar.',
+  'You look at it': 'Siz bakarsınız',
+  'See what changed, try the app, or ask for something else.':
+    'Neyin değiştiğini görün, uygulamayı deneyin ya da başka bir şey isteyin.',
+  'You take it over': 'Projenize alırsınız',
+  'Press Merge, and the work becomes part of your project. You can undo it later.':
+    "Birleştir'e basın, iş projenizin parçası olsun. Sonradan geri alabilirsiniz.",
+  'What needs you and what is finished. Start your day here.':
+    'Sizi bekleyenler ve bitenler. Güne buradan başlayın.',
+  'What should be done in a project, as a board and as a plan.':
+    'Bir projede yapılacaklar, pano ve plan olarak.',
+  'The files of a project, and your app running in a browser.':
+    'Bir projenin dosyaları ve tarayıcıda çalışan uygulamanız.',
+  'The history of a project, GitHub, releases and your own server.':
+    'Bir projenin geçmişi, GitHub, sürümler ve kendi sunucunuz.',
+  "The round button. Tell it what you want when you don't know where to click.":
+    'Yuvarlak düğme. Nereye tıklayacağınızı bilmediğinizde ne istediğinizi ona söyleyin.',
+  'Agents, limits, notifications and backups, for all projects.':
+    'Tüm projeler için ajanlar, limitler, bildirimler ve yedekler.',
+  'Needs a Claude subscription. The one Emberline is tested with most.':
+    "Claude aboneliği gerekir. Emberline'ın en çok denendiği ajandır.",
+  'Needs a ChatGPT account.': 'ChatGPT hesabı gerekir.',
+  'Needs a GitHub account with Copilot.': "Copilot'lu bir GitHub hesabı gerekir.",
+  'Emberline lets AI agents work on your software projects. You say what you want, they do the work, and you decide what stays.':
+    'Emberline, yapay zeka ajanlarını yazılım projelerinizde çalıştırır. Ne istediğinizi söylersiniz, işi onlar yapar, neyin kalacağına siz karar verirsiniz.',
+  'You only need a few places. Home tells you when something is waiting.':
+    'Size birkaç yer yeter. Bir şey beklediğinde Ana sayfa haber verir.',
+  'Every word and page is explained under <help>Help</help>, also later.':
+    'Her sözcük ve sayfa <help>Yardım</help> altında açıklanır, sonradan da bakabilirsiniz.',
+  'The installation failed: {reason}': 'Kurulum başarısız oldu: {reason}',
+  'An agent is the AI that does the work. It uses an account you already have. One is enough to begin.':
+    'Ajan, işi yapan yapay zekadır. Zaten sahip olduğunuz bir hesabı kullanır. Başlamak için bir tane yeter.',
+  '<b>Sign in</b> opens a terminal with a link. Open the link, allow the access, paste the code if it asks for one, then press <b>Back</b> to return here.':
+    '<b>Oturum aç</b>, içinde bağlantı olan bir terminal açar. Bağlantıyı açın, erişime izin verin, kod isterse yapıştırın, sonra buraya dönmek için <b>Geri</b> düğmesine basın.',
+  'You can also use <key>an API key or another agent</key>, or <local>a model on your own computer</local>.':
+    '<key>Bir API anahtarı ya da başka bir ajan</key> veya <local>kendi bilgisayarınızdaki bir modeli</local> de kullanabilirsiniz.',
+  'New tasks will go to {agent}, because {other} is not signed in.':
+    '{other} oturumu açık olmadığı için yeni görevler {agent} ajanına gidecek.',
+  'A task you start yourself always waits for your yes. What about work that the assistant or a plan starts?':
+    'Kendi başlattığınız görev her zaman onayınızı bekler. Peki asistanın ya da bir planın başlattığı işler?',
+  'Who merges finished work': 'Biten işi kim birleştirir',
+  'Show me everything first': 'Önce her şeyi bana göster',
+  'Nothing gets into your project before you press Merge. Good for the first days.':
+    "Siz Birleştir'e basmadan projenize hiçbir şey girmez. İlk günler için uygundur.",
+  'Merge it when the checks pass': 'Kontroller geçince birleştir',
+  'Emberline builds and tests the work. If all is well, it goes in by itself, and you can undo it.':
+    'Emberline işi derler ve test eder. Her şey yolundaysa iş kendiliğinden projeye girer, geri alabilirsiniz.',
+  'You can change this at any time under Settings, <link>Finished work</link>, or for a single project.':
+    'Bunu istediğiniz zaman Ayarlar, <link>Biten işler</link> altında ya da tek bir proje için değiştirebilirsiniz.',
+  'A project is one app or repository. How do you want to begin?':
+    'Proje, bir uygulama ya da depodur. Nasıl başlamak istersiniz?',
+  'No agent is signed in yet. You can add a project now, but <link>an agent</link> has to be ready before its first task.':
+    'Henüz hiçbir ajanda oturum açılmadı. Şimdi proje ekleyebilirsiniz ama ilk görevden önce <link>bir ajan</link> hazır olmalıdır.',
+  'Tell the assistant': 'Asistana söyleyin',
+  'Say what you want to build. It proposes a project and the first tasks, and you press Start.':
+    "Ne yapmak istediğinizi anlatın. Bir proje ve ilk görevleri önerir, siz Başlat'a basarsınız.",
+  'Open chat': 'Sohbeti aç',
+  'Set it up yourself': 'Kendiniz kurun',
+  'Start a new project, or bring one from GitHub, another Git server or a folder.':
+    "Yeni bir proje başlatın ya da GitHub'dan, başka bir Git sunucusundan veya bir klasörden getirin.",
+  'Good for later: <phone>messages on your phone</phone> and <backups>automatic backups</backups>.':
+    'Sonrası için: <phone>telefonunuza mesajlar</phone> ve <backups>otomatik yedekler</backups>.',
+  Introduction: 'Tanıtım',
+  'Steps of the introduction': 'Tanıtımın adımları',
+  'Welcome to Emberline': "Emberline'a hoş geldiniz",
 };
 
 export default tr;

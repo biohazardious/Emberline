@@ -5,7 +5,7 @@ import { Link } from 'wouter';
 import { useApi } from '../../hooks/useApi';
 import { useModelEndpoints } from '../../hooks/useSettingsQueries';
 import { settingsPath } from '../settings/sections';
-import { t } from '../../i18n';
+import { t, tx } from '../../i18n';
 
 /** Whether a run could start now: an agent that is on and signed in, or a model server that answers. */
 export function agentConnected(
@@ -110,6 +110,12 @@ export function FirstSteps({
           </li>
         ))}
       </ol>
+      <p className="muted first-steps-help">
+        {tx('New here? <intro>See the introduction</intro> or <help>open Help</help>.', {
+          intro: <Link href="/welcome" />,
+          help: <Link href="/help" />,
+        })}
+      </p>
     </section>
   );
 }

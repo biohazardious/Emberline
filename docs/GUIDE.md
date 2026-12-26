@@ -1,6 +1,6 @@
 # Guide
 
-How the larger parts of Emberline work. The [README](../README.md) is the place to start.
+How the larger parts of Emberline work. The [README](../README.md) is the place to start, and **Help** in Emberline explains the everyday use.
 
 - [Git page](#git-page)
 - [Checks before a merge](#checks-before-a-merge)

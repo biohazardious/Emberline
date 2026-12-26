@@ -4,6 +4,11 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **Help.** A page in the menu explains how to use Emberline in plain words: what a run, a persona or a branch is, where to find what, what each status means, and what to do when something is stuck. It opens at the topic of the page you are on, can be searched, and leads to the page or the setting it speaks of. Search (`Ctrl+K`) finds its topics too. On a phone it stands at the top of Settings.
+- **An introduction for a new install.** Five short steps explain how Emberline works and what is where, sign in the first agent, ask who merges finished work, and begin the first project, by yourself or with the assistant. It opens once by itself, can be skipped, and stays reachable from Help. If only another agent than the preset one is signed in, new tasks go to that one.
+
 ### Changed
 
 - **The talk about a new project goes with it.** When the assistant creates a project, the messages that led to it move into the chat of that project, and you go on there. The chat they come from says where they went. Before, the project's chat began empty.

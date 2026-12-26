@@ -14,6 +14,8 @@ const M6_CSS_FILES = [
   'components/docker/docker-ux.css',
   'components/command-palette.css',
   'components/home/home.css',
+  'components/help/help.css',
+  'components/welcome/welcome.css',
   'components/liveBrowser/live-browser.css',
   'components/project-settings-ux.css',
   'components/projectStatus/project-status.css',

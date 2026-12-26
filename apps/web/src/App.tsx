@@ -56,6 +56,8 @@ const CodePage = lazy(() => import('./pages/CodePage').then((m) => ({ default: m
 const ProjectSettingsPage = lazy(() =>
   import('./pages/ProjectSettingsPage').then((m) => ({ default: m.ProjectSettingsPage })),
 );
+const HelpPage = lazy(() => import('./pages/HelpPage').then((m) => ({ default: m.HelpPage })));
+const WelcomePage = lazy(() => import('./pages/WelcomePage').then((m) => ({ default: m.WelcomePage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 
 const COLLAPSED_STORAGE_KEY = 'emberline.sidebarCollapsed';
@@ -141,6 +143,9 @@ function Shell() {
   const moved = movedPath(location, search, activeId);
   const waitForProject = location === '/' && moved !== null && activeId === undefined && !projects.error;
   if (moved !== null && !waitForProject) return <Redirect to={moved} replace />;
+  // A new install explains itself once; the page notes on the server that it was opened.
+  const newInstall = factorySettings.data?.introSeen === false && noProject && runs?.length === 0;
+  if (location === '/' && newInstall) return <Redirect to="/welcome" replace />;
 
   return (
     <NewTaskContext.Provider value={openNewTask}>
@@ -249,6 +254,20 @@ function Shell() {
                   <Route path="/settings">
                     <PageSuspense>
                       <SettingsPage theme={theme} onChangeTheme={applyTheme} projects={projects.data} />
+                    </PageSuspense>
+                  </Route>
+                  <Route path="/help">
+                    <PageSuspense>
+                      <HelpPage projectId={activeId} />
+                    </PageSuspense>
+                  </Route>
+                  <Route path="/welcome">
+                    <PageSuspense>
+                      <WelcomePage
+                        theme={theme}
+                        onChangeTheme={applyTheme}
+                        onNewProject={() => setWizardOpen(true)}
+                      />
                     </PageSuspense>
                   </Route>
                   <Route path="/terminals/:id">

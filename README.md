@@ -55,7 +55,7 @@ docker compose up -d
 
 Then open <http://127.0.0.1:7420> **right away and choose the admin password**. There is no setup token and no default password: whoever opens a new install first chooses it. So do this before the install can be reached from your network or the internet.
 
-Home leads you through the rest:
+The introduction then explains what is what and takes you through the rest. You can skip it, and open it again from **Help**:
 
 1. **Set up an agent** under **Settings → Agents**: install it, then sign in with your account or save an API key. To use only models of your own, add your server under **Settings → Local models** instead.
 2. **Add a project**: a new idea, a Git address or a folder.
