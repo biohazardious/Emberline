@@ -278,7 +278,7 @@ function AgentStep({ form }: { form: SettingsForm }) {
       <ul className="welcome-rows ui-card">{AGENTS.map(row)}</ul>
       <p className="muted">
         {tx(
-          '<b>Sign in</b> opens a terminal with a link. Open the link, allow the access, paste the code if it asks for one, then press <b>Back</b> to return here.',
+          '<b>Sign in</b> opens a terminal. Press Enter if it asks how it should look, or which account you have. Open the link it shows, allow the access, paste the code if it asks for one, then press <b>Back</b> to return here.',
           {
             b: <strong />,
           },

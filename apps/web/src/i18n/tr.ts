@@ -4794,8 +4794,8 @@ const tr: Catalog = {
   'The installation failed: {reason}': 'Kurulum başarısız oldu: {reason}',
   'An agent is the AI that does the work. It uses an account you already have. One is enough to begin.':
     'Ajan, işi yapan yapay zekadır. Zaten sahip olduğunuz bir hesabı kullanır. Başlamak için bir tane yeter.',
-  '<b>Sign in</b> opens a terminal with a link. Open the link, allow the access, paste the code if it asks for one, then press <b>Back</b> to return here.':
-    '<b>Oturum aç</b>, içinde bağlantı olan bir terminal açar. Bağlantıyı açın, erişime izin verin, kod isterse yapıştırın, sonra buraya dönmek için <b>Geri</b> düğmesine basın.',
+  '<b>Sign in</b> opens a terminal. Press Enter if it asks how it should look, or which account you have. Open the link it shows, allow the access, paste the code if it asks for one, then press <b>Back</b> to return here.':
+    '<b>Oturum aç</b> bir terminal açar. Nasıl görüneceğini ya da hangi hesabı kullandığınızı sorarsa Enter tuşuna basın. Gösterdiği bağlantıyı açın, erişime izin verin, kod isterse yapıştırın, sonra buraya dönmek için <b>Geri</b> düğmesine basın.',
   'You can also use <key>an API key or another agent</key>, or <local>a model on your own computer</local>.':
     '<key>Bir API anahtarı ya da başka bir ajan</key> veya <local>kendi bilgisayarınızdaki bir modeli</local> de kullanabilirsiniz.',
   'New tasks will go to {agent}, because {other} is not signed in.':

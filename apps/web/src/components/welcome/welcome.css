@@ -239,6 +239,11 @@
     display: none;
   }
 
+  .welcome-foot {
+    /* The assistant's round button stands here; it must not take the taps on Next. */
+    padding-right: 68px;
+  }
+
   .welcome-foot .btn {
     flex: 1;
     justify-content: center;
