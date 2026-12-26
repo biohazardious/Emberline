@@ -2,9 +2,11 @@
  * What the assistant is told, and what it may propose. It has no tools: it answers in a fixed form,
  * and a step that is not on the list, or names something that does not exist, is refused as a whole.
  */
+import { randomUUID } from 'node:crypto';
 import {
   activePersonas,
   ASSISTANT_BODY_MAX,
+  ASSISTANT_PROJECT_NAME_MAX,
   ASSISTANT_TASKS_MAX,
   ASSISTANT_TITLE_MAX,
   AssistantMergeScope,
@@ -24,6 +26,7 @@ import { projectIsLocalOnly } from '../endpoints/local-only.js';
 import { specialistLines } from '../factory/orchestration.js';
 import { effectiveFactorySettings } from '../factory/settings.js';
 import { listGroups } from '../project-groups/store.js';
+import { slugify } from '../routes/projects.js';
 import { knownSecrets } from '../secrets/known.js';
 import { maskSecrets } from '../secrets/patterns.js';
 import { passwordMask, projectPasswords } from '../test-accounts/store.js';
@@ -42,6 +45,8 @@ const HISTORY_ENTRY_MAX = 1_200;
 export interface AssistantScope {
   projects: { id: string; slug: string; name: string; connected?: boolean; server?: string | null }[];
   groups: { id: string; name: string }[];
+  /** The chat is about a project that uses only local models: nothing of it goes into a new one. */
+  localOnly?: boolean;
 }
 
 /**
@@ -69,6 +74,7 @@ export function assistantScope(
       .filter((g) => g.projects.length > 0 && !g.projects.some((p) => hidden.has(p.projectId)))
       .filter((g) => projectId === null || g.projects.some((p) => p.projectId === projectId))
       .map((g) => ({ id: g.id, name: g.name })),
+    localOnly: projectId !== null && projectIsLocalOnly(db, projectId),
   };
 }
 
@@ -95,6 +101,12 @@ export const ANSWER_SCHEMA = JSON.stringify({
         required: ['id', 'kind', 'project', 'persona', 'title', 'body', 'after', 'files'],
         additionalProperties: false,
       },
+    },
+    new_project: {
+      type: 'object',
+      properties: { name: { type: 'string' }, description: { type: 'string' } },
+      required: ['name', 'description'],
+      additionalProperties: false,
     },
     group_plan: {
       type: 'object',
@@ -149,7 +161,8 @@ How to answer:
 
 A task is worked on by one coding agent in its own copy of the project. Its work is checked, reviewed by the person or merged into main; committing is part of that, so never make a task for it.
 - "kind": "task" for work on the project, "browser_check" for an agent that opens the app and tries it like a person. When the person wants it tested, add a "browser_check" after the tasks it checks. Automatic tests belong into the task that writes the code.
-- "project": the short name in backticks. All tasks of one answer are in the same project.
+- "project": the short name in backticks. All tasks of one answer are in the same project; for a new project it is "new".
+- "new_project": only when the person wants a new project, app or repository, or something that clearly stands on its own and belongs to none of their projects: then propose it at once, and never put that work into an existing project instead. "name": short, as the person would call it, or the name they gave. "description": in a few sentences what it is, for whom, and which language or framework they want. It always comes with "tasks": the first one sets the project up in the empty folder and builds what they asked for, with its tests, and names that language or framework. Emberline makes the folder and its Git repository, so never tell an agent to do that, and never ask the person to create the project themselves. When you do not know yet what it should do, ask that first and leave both out. When it needs one of the SDKs that Emberline can install, say in "reply" that it has to be installed for that, and that you do it if they ask. A project that exists already on a Git server or in a folder is not a new one: the person imports it with New project.
 - "persona": who does it, by the id in backticks. A "browser_check" has "qa".
 - "title": short, in the person's language. "body": everything the agent needs, because it does not see this chat: what to build, how the person wants it, and how to tell that it is done. For a "browser_check": what to try.
 - "id": a short name inside your answer. "after": what must be merged first: the ids of tasks of your answer, or the key of an open task of the same project, such as ABC-12, when the new work needs it or would change the same things. A task starts by itself once those are done.
@@ -224,6 +237,11 @@ function projectFacts(db: Db, project: AssistantScope['projects'][number]): stri
       ? `It is deployed to the server "${oneLine(project.server, 80)}".`
       : 'It has no server to deploy to yet.',
     `Finished tasks: ${finishedTasks(db, project.id)}`,
+    ...(projectIsLocalOnly(db, project.id)
+      ? [
+          'It uses only local models, so "new_project" does not work in this chat: the person asks for one in the chat about all projects.',
+        ]
+      : []),
   ].join('\n');
 }
 
@@ -365,6 +383,10 @@ const Answer = z.object({
       }),
     )
     .nullish(),
+  new_project: z
+    .object({ name: z.string(), description: z.string().default('') })
+    .nullish()
+    .catch(null),
   group_plan: z.object({ group: z.string(), request: z.string() }).nullish(),
   merge: z.boolean().nullish(),
   push: z.boolean().nullish(),
@@ -440,7 +462,9 @@ export function readAssistantAnswer(
     return { reply, proposal: { kind: 'group_plan', groupId: group.id, request, ...given }, refused: null };
   }
   // Some models write an empty name for none.
-  const toDeploy = parsed.data.deploy?.trim();
+  const newName = clipText(oneLine(parsed.data.new_project?.name ?? '', 200), ASSISTANT_PROJECT_NAME_MAX);
+  const isNew = newName !== '' && drafts.length > 0;
+  const toDeploy = isNew ? undefined : parsed.data.deploy?.trim();
   const onServer = scope.projects.filter((p) => p.server && same(p.server, toDeploy ?? ''));
   const deployed = toDeploy
     ? (scope.projects.find((p) => same(p.slug, toDeploy) || p.id === toDeploy) ??
@@ -449,6 +473,8 @@ export function readAssistantAnswer(
   if (deployed === undefined) return refuse('It named a project that this chat is not about.');
   if (deployed && !deployed.server)
     return refuse('This project has no server to deploy to yet. Choose one on its Git page, under Deploy.');
+  if (newName && !isNew && !deployed)
+    return refuse('A new project starts with its first task. Say what it should do.');
   if (drafts.length === 0)
     return {
       reply,
@@ -457,8 +483,19 @@ export function readAssistantAnswer(
     };
   if (drafts.length > ASSISTANT_TASKS_MAX) return refuse('It proposed too many tasks at once.');
   const first = drafts[0]!;
-  const project = scope.projects.find((p) => same(p.slug, first.project) || p.id === first.project);
-  if (!project || drafts.some((d) => !same(d.project, first.project)))
+  const inScope = (name: string) => scope.projects.find((p) => same(p.slug, name) || p.id === name);
+  if (isNew) {
+    if (scope.localOnly)
+      return refuse(
+        'This project uses only local models. Ask for a new project in the chat about all projects.',
+      );
+    if (!slugify(newName)) return refuse('name must contain at least one letter or digit');
+    // Work for an existing project never lands in a new one, nor the other way round.
+    if (drafts.some((d) => !same(d.project, 'new') && inScope(d.project)))
+      return refuse('It was not clear whether the work is for a new project. Say it once more.');
+  }
+  const project = isNew ? { id: randomUUID() } : inScope(first.project);
+  if (!project || (!isNew && drafts.some((d) => !same(d.project, first.project))))
     return refuse('It named a project that this chat is not about.');
   if (deployed && deployed.id !== project.id)
     return refuse('It named a project that this chat is not about.');
@@ -516,6 +553,14 @@ export function readAssistantAnswer(
     proposal: {
       kind: 'tasks',
       projectId: project.id,
+      ...(isNew
+        ? {
+            newProject: {
+              name: newName,
+              description: clipText(clean(parsed.data.new_project?.description ?? '').trim(), 4_000),
+            },
+          }
+        : {}),
       tasks: ordered,
       ...(merge ? { merge: true } : {}),
       ...(review ? { review } : {}),
@@ -523,6 +568,9 @@ export function readAssistantAnswer(
       ...(push ? { push } : {}),
       ...(deployed ? { deploy: true } : {}),
     },
-    refused: null,
+    refused:
+      isNew && parsed.data.deploy?.trim()
+        ? 'A new project has no server to deploy to yet. Choose one on its Git page, under Deploy, once it is there.'
+        : null,
   };
 }

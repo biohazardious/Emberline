@@ -4042,8 +4042,8 @@ const tr: Catalog = {
   '0 for no limit. Used today: about {tokens}.': 'Sınırsız için 0. Bugün harcanan: yaklaşık {tokens}.',
   '0 for no limit. Used today: {tokens}.': 'Sınırsız için 0. Bugün harcanan: {tokens}.',
   'Start without asking': 'Sormadan başlat',
-  'Its tasks start at once, without your yes. It still asks after it read a file of yours, for a merge or a push that the project does not do by itself, and for every deploy.':
-    'Görevleri onayınız olmadan hemen başlar. Eklediğiniz bir dosyayı okuduysa, projenin kendiliğinden yapmadığı bir birleştirme ya da push için ve her yayında yine sorar.',
+  'Its tasks start at once, without your yes. It still asks after it read a file of yours, for a new project, for a merge or a push that the project does not do by itself, and for every deploy.':
+    'Görevleri onayınız olmadan hemen başlar. Eklediğiniz bir dosyayı okuduysa, yeni bir proje için, projenin kendiliğinden yapmadığı bir birleştirme ya da push için ve her yayında yine sorar.',
   'chat button talk suggestions': 'sohbet düğme konuş öneri',
   'model fallback claude antigravity local': 'model yedek claude antigravity yerel',
   'limit budget usage': 'limit bütçe kullanım',

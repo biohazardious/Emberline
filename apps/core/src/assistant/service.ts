@@ -49,6 +49,7 @@ import {
   getProviderEnvFromSettings,
   routeUsable,
 } from '../factory/settings.js';
+import { createBlankProject, freeProjectName } from '../factory/blank-project.js';
 import type { RepositoryService } from '../repository/service.js';
 import { knownSecrets } from '../secrets/known.js';
 import type { RunService } from '../runs/service.js';
@@ -488,6 +489,8 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         pushTo,
         deploy: body.deploy === true,
       };
+      // Not before all of the above: what is refused leaves no project behind.
+      const newProject = proposal.newProject && (await this.createProject(row, proposal, body.projectName));
       if (merge !== undefined && body.mergeFor && body.mergeFor !== 'request')
         this.changes.setMerge(body.mergeFor === 'all' ? null : proposal.projectId, merge);
       let requestId = 0;
@@ -514,7 +517,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
           requestId = request.id;
           this.change(row, {
             decision: 'started',
-            proposal: { ...proposal, tasks },
+            proposal: { ...proposal, tasks, ...(newProject ? { newProject } : {}) },
             ticketIds: made,
             startError: null,
             requestId,
@@ -528,6 +531,25 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     } finally {
       this.deciding.delete(id);
     }
+  }
+
+  /** Makes the project of a card. One that is there from an earlier press, whose tasks failed, is taken. */
+  private async createProject(
+    row: Row,
+    proposal: Extract<NonNullable<Row['proposal']>, { kind: 'tasks' }>,
+    name?: string,
+  ): Promise<typeof proposal.newProject> {
+    const wanted = proposal.newProject;
+    if (!wanted || wanted.created) return wanted;
+    const newProject = { ...wanted, name: name ?? wanted.name };
+    const { db, workspacesDir } = this.deps;
+    // It can be there without the card knowing, when Emberline stopped in between.
+    const there = db.select().from(projects).where(eq(projects.id, proposal.projectId)).get();
+    if (there) newProject.name = there.name;
+    else await createBlankProject(db, workspacesDir, { id: proposal.projectId, ...newProject });
+    const created = { ...newProject, created: true };
+    this.change(row, { proposal: { ...proposal, newProject: created } });
+    return created;
   }
 
   /** One after the other, as they stand on the card. The first that fails ends it, and the card stays open. */
@@ -642,6 +664,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       return db.select().from(projectGroups).where(eq(projectGroups.id, proposal.groupId)).get()
         ? null
         : 'group';
+    if (proposal.kind === 'tasks' && proposal.newProject && !proposal.newProject.created) return null;
     return db.select().from(projects).where(eq(projects.id, proposal.projectId)).get() ? null : 'project';
   }
 
@@ -655,6 +678,13 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   private async answer(row: Row): Promise<void> {
     try {
       const said = await this.ask(row);
+      const { proposal } = said;
+      if (proposal?.kind === 'tasks' && proposal.newProject)
+        proposal.newProject.name = freeProjectName(
+          this.deps.db,
+          this.deps.workspacesDir,
+          proposal.newProject.name,
+        );
       const next = this.change(row, {
         state: 'answered',
         text: said.reply,
@@ -672,12 +702,13 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       // Words in a file could ask for work: only the person says yes after one.
       if (!next.proposal || said.readFiles || !readAssistantSettings(this.deps.db).startWithoutAsking) return;
       // A merge or a push that the project does not do by itself, and each deploy, has its yes on the card.
+      // So has a new project, whose name the person sees first.
       // So has each setting, whatever it is: "Start without asking" is about tasks.
       if (next.proposal.kind === 'deploy' || next.proposal.kind === 'settings') return;
       if (next.proposal.kind === 'tasks') {
         const { merges, pushes, pushTo } = this.aftermath(next.proposal.projectId);
-        const { merge, push, deploy, mergeFor } = next.proposal;
-        if (deploy || mergeFor || (merge && !merges) || (push && !pushes && pushTo)) return;
+        const { merge, push, deploy, mergeFor, newProject } = next.proposal;
+        if (newProject || deploy || mergeFor || (merge && !merges) || (push && !pushes && pushTo)) return;
       }
       try {
         await this.start(row.id);
@@ -1072,7 +1103,7 @@ function outcome({ proposal, decision, refused, report }: Row, gone: boolean): s
       : `\n(You proposed: ${proposal.changes.map(changeText).join('; ')}. ${decision === 'dismissed' ? 'The person turned down what is not done.' : ''})`;
   const what =
     proposal.kind === 'tasks'
-      ? proposal.tasks.map((task) => task.title).join('; ')
+      ? `${proposal.newProject ? `a new project ${JSON.stringify(proposal.newProject.name)} with ` : ''}${proposal.tasks.map((task) => task.title).join('; ')}`
       : proposal.kind === 'group_plan'
         ? 'a plan for the group'
         : 'the deploy';

@@ -603,6 +603,32 @@ describe('the assistant', () => {
     expect(queryButton('Start')).toBeNull();
   });
 
+  it('names the new project it would create, and lets the person name it', async () => {
+    const steps = { ...proposal.proposal, projectId: 'p9' };
+    const card = { ...proposal, proposal: { ...steps, newProject: { name: 'Time API', description: '' } } };
+    const made = {
+      ...proposal,
+      decision: 'started',
+      proposal: { ...steps, projectId: 'p2', newProject: { name: 'Clock', description: '', created: true } },
+    };
+    answer({ [CHAT]: [card], 'POST /api/assistant/messages/2/start': made });
+    await show();
+    await open();
+    const line = () => document.querySelector('.assistant-new-project');
+    await waitFor(() => expect(line()?.textContent).toBe('New projectTime API'));
+    await click(getButton('Edit'));
+    const field = document.querySelector<HTMLInputElement>('.assistant-card .field input')!;
+    expect(field.value).toBe('Time API');
+    await typeInto(field, ' ');
+    expect(getButton('Create and start').disabled).toBe(true);
+    await typeInto(field, 'Clock');
+    await click(getButton('Create and start'));
+    expect(sent()).toMatchObject([
+      ['/api/assistant/messages/2/start', 'POST', { projectName: 'Clock', tasks: [{}, {}] }],
+    ]);
+    await waitFor(() => expect(line()?.querySelector('a')?.getAttribute('href')).toContain('/projects/p2'));
+  });
+
   it('says nothing of tasks that wait when none does', async () => {
     const steps = proposal.proposal as { tasks: { after: string[] }[] };
     const apart = { ...steps, tasks: steps.tasks.map((task) => ({ ...task, after: [] })) };

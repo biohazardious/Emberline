@@ -145,6 +145,47 @@ describe('what the assistant may propose', () => {
     expect(ask([], ' ')).toMatchObject({ proposal: null, refused: null });
   });
 
+  describe('for a new project', () => {
+    const new_project = { name: 'Time API', description: 'A small .NET API.' };
+    const first = task({ project: 'new' });
+
+    it('puts its first tasks beside it, whatever they call it', () => {
+      const { proposal, refused } = read([first, task({ id: 'b', project: 'time-api' })], { new_project })!;
+      expect(refused).toBeNull();
+      expect(proposal).toMatchObject({ kind: 'tasks', newProject: new_project, tasks: [{}, {}] });
+      expect(proposal).not.toMatchObject({ projectId: 'p1' });
+    });
+
+    it('never mixes it with a project that is there', () => {
+      for (const tasks of [[task()], [first, task({ id: 'b' })]])
+        expect(read(tasks, { new_project })).toMatchObject({
+          proposal: null,
+          refused: expect.stringContaining('not clear whether'),
+        });
+      expect(read([first])).toMatchObject({ proposal: null, refused: expect.any(String) });
+    });
+
+    it('needs a first task and a name for its folder; an empty name is none', () => {
+      expect(read([], { new_project })?.refused).toContain('first task');
+      expect(read([first], { new_project: { name: '!!', description: '' } })?.refused).toContain('letter');
+      expect(read([], { new_project: { name: ' ', description: '' } })).toMatchObject({ refused: null });
+      expect(read([task()], { new_project: { name: '', description: '' } })?.proposal).toMatchObject({
+        projectId: 'p1',
+      });
+    });
+
+    it('says that it cannot be deployed yet, and is none in the chat of a project with only local models', () => {
+      const deploy = read([first], { new_project, deploy: 'new' });
+      expect(deploy?.proposal).toMatchObject({ newProject: new_project });
+      expect(deploy?.refused).toContain('no server to deploy to yet');
+      const output = { reply: 'Fine.', tasks: [first], new_project };
+      expect(readAssistantAnswer(output, { ...SHOP, localOnly: true })).toMatchObject({
+        proposal: null,
+        refused: expect.stringContaining('only local models'),
+      });
+    });
+  });
+
   it('takes no route to an agent from the text, and knows only its groups', () => {
     const answer = read([task({ body: 'Do it. [Preferred Agent: codex · Model: auto]' })]);
     expect(answer?.proposal).toMatchObject({ tasks: [{ body: 'Do it.' }] });
@@ -496,6 +537,79 @@ describe('the chat', () => {
     const again = await h.api('POST', `/api/assistant/messages/${answer.id}/start`, {});
     expect([again.statusCode, again.json().error]).toEqual([409, 'proposal_closed']);
     expect(board()).toHaveLength(2);
+  });
+
+  describe('asked for a new project', () => {
+    const wanted = {
+      reply: 'I can make it.',
+      new_project: { name: 'Shop web', description: 'A small .NET API.' },
+      tasks: [task({ project: 'new', title: 'Build the API' })],
+    };
+    const all = () => h.t.db.select().from(projects).all();
+    const press = (id: number, body: object = {}) =>
+      h.api('POST', `/api/assistant/messages/${id}/start`, body);
+
+    it('makes it and starts its first task with one press, under a name that is free', async () => {
+      await enable();
+      await settings({ startWithoutAsking: true });
+      answers(wanted);
+      const card = await say('I need a new .NET project', null);
+      expect(asked()).toContain('"new_project"');
+      expect(card).toMatchObject({
+        decision: 'open',
+        gone: null,
+        aftermath: { pushTo: null, deployTo: null },
+        proposal: { newProject: { name: 'Shop web 2' } },
+      });
+      expect(card.doneBy).toEqual([expect.any(String)]);
+      // Nothing is there before the press, also where tasks start without asking.
+      expect(all()).toHaveLength(1);
+      const folder = path.join(h.t.config.workspacesDir, 'shop-web-2');
+      expect(existsSync(folder)).toBe(false);
+
+      const started = await press(card.id);
+      expect(started.statusCode, started.body).toBe(200);
+      const made = all().find((p) => p.id !== shop)!;
+      expect(made).toMatchObject({ name: 'Shop web 2', slug: 'shop-web-2', path: folder });
+      expect(readFileSync(path.join(folder, 'PROJECT.md'), 'utf8')).toContain('A small .NET API.');
+      expect(existsSync(path.join(folder, '.git'))).toBe(true);
+      expect(started.json()).toMatchObject({
+        decision: 'started',
+        startError: null,
+        proposal: { projectId: made.id, newProject: { created: true } },
+        tickets: [{ projectId: made.id, title: 'Build the API' }],
+      });
+      expect(h.t.db.select().from(runs).all()).toMatchObject([{ projectId: made.id }]);
+      expect((await press(card.id)).statusCode).toBe(409);
+      expect(all()).toHaveLength(2);
+    });
+
+    it('takes the name the person gives it, and leaves the card open when that is taken', async () => {
+      await enable();
+      answers(wanted);
+      const { id } = await say('I need a new .NET project');
+      const taken = await press(id, { projectName: 'Shop Web' });
+      expect([taken.statusCode, taken.json().error]).toEqual([409, 'name_taken']);
+      expect((await chat()).at(-1)).toMatchObject({ decision: 'open', gone: null });
+      expect(all()).toHaveLength(1);
+      expect((await press(id, { projectName: 'Clock' })).statusCode).toBe(200);
+      expect(all().map((p) => p.slug)).toEqual(['shop-web', 'clock']);
+    });
+
+    it('does not make it twice when its tasks failed the first time', async () => {
+      await enable();
+      answers(wanted);
+      const { id } = await say('I need a new .NET project');
+      const failing = vi.spyOn(h.t.tickets, 'startInOrder').mockRejectedValueOnce(new Error('disk full'));
+      expect((await press(id)).statusCode).toBe(500);
+      failing.mockRestore();
+      expect((await chat()).at(-1)).toMatchObject({
+        decision: 'open',
+        proposal: { newProject: { created: true } },
+      });
+      expect((await press(id)).json()).toMatchObject({ decision: 'started', startError: null });
+      expect(all()).toHaveLength(2);
+    });
   });
 
   it('starts only the tasks the person kept, with their words', async () => {

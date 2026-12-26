@@ -252,7 +252,7 @@ function AssistantSettings({
             <SwitchRow
               label={t('Start without asking')}
               summary={t(
-                'Its tasks start at once, without your yes. It still asks after it read a file of yours, for a merge or a push that the project does not do by itself, and for every deploy.',
+                'Its tasks start at once, without your yes. It still asks after it read a file of yours, for a new project, for a merge or a push that the project does not do by itself, and for every deploy.',
               )}
               checked={view.startWithoutAsking}
               onChange={(startWithoutAsking) => void save({ startWithoutAsking })}

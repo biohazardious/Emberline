@@ -16,6 +16,7 @@ import { TicketStatus } from './tickets.js';
 
 export const ASSISTANT_TEXT_MAX = 4_000;
 export const ASSISTANT_TASKS_MAX = 8;
+export const ASSISTANT_PROJECT_NAME_MAX = 80;
 export const ASSISTANT_TITLE_MAX = 200;
 export const ASSISTANT_BODY_MAX = 8_000;
 const MB = 1024 * 1024;
@@ -114,7 +115,18 @@ export type AssistantMergeScope = z.infer<typeof AssistantMergeScope>;
 export const AssistantProposal = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('tasks'),
+    /** For a new project, the id it gets. */
     projectId: z.string(),
+    /** The tasks are the first ones of a project that the person's yes creates. */
+    newProject: z
+      .object({
+        name: z.string(),
+        /** What it is, for its PROJECT.md. */
+        description: z.string(),
+        /** It is there, also when its tasks could not be made yet. */
+        created: z.boolean().optional(),
+      })
+      .optional(),
     tasks: z.array(AssistantTask),
     /** The person asked for the merge into main, or for the push: it is ticked on the card. */
     merge: z.boolean().optional(),
@@ -322,6 +334,8 @@ export const StartAssistantProposalBody = z
     merge: z.boolean().optional(),
     /** Beyond this request, `merge` becomes the setting of the project or of all of them. */
     mergeFor: AssistantMergeScope.optional(),
+    /** For a new project: the name the person gave it instead. */
+    projectName: z.string().trim().min(1).max(ASSISTANT_PROJECT_NAME_MAX).optional(),
     /** The yes covers pushing once all of it is merged. */
     push: z.boolean().optional(),
     /** For tasks: ask to deploy once all of it is merged. */

@@ -2867,6 +2867,14 @@ const tr: Catalog = {
   'No agent that is ready offers the model {model}.': 'Hazır olan hiçbir ajan {model} modelini sunmuyor.',
   '{agent} is at its usage limit. Ask for another agent, or try again later.':
     '{agent} kullanım limitinde. Başka bir ajan isteyin ya da daha sonra yeniden deneyin.',
+  'A new project starts with its first task. Say what it should do.':
+    'Yeni bir proje ilk göreviyle başlar. Ne yapacağını söyleyin.',
+  'It was not clear whether the work is for a new project. Say it once more.':
+    'İşin yeni bir proje için olup olmadığı belli değildi. Bir kez daha söyleyin.',
+  'This project uses only local models. Ask for a new project in the chat about all projects.':
+    'Bu proje yalnızca yerel modeller kullanıyor. Yeni projeyi tüm projeler sohbetinde isteyin.',
+  'A new project has no server to deploy to yet. Choose one on its Git page, under Deploy, once it is there.':
+    'Yeni projenin henüz yayınlanacağı bir sunucu yok. Proje oluşunca Git sayfasında, Yayınla altında bir sunucu seçin.',
   'It named a task that does not exist.': 'Var olmayan bir görevi adlandırdı.',
   'It proposed a step that Emberline does not know.': "Emberline'ın bilmediği bir adım önerdi.",
   'It named a persona that does not exist.': 'Var olmayan bir personayı adlandırdı.',

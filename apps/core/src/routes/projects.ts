@@ -158,8 +158,6 @@ import {
   captureBrowserViewportSnapshot,
   computeProjectStatusSummary,
   exportProjectTarGz,
-  generateClaudeInstructions,
-  generateProjectBlueprint,
   effectiveFactorySettings,
   getCommitIdentity,
   getFactorySettings,
@@ -181,6 +179,7 @@ import {
   writeProjectBlueprint,
   writeWorkspaceFileContent,
 } from '../factory/service.js';
+import { foldersBeingCreated, writeBlankFolder } from '../factory/blank-project.js';
 import { FileOperations } from '../factory/file-operations.js';
 import {
   importStatus,
@@ -380,8 +379,6 @@ export function registerProjectRoutes(
 
   app.get('/api/factory/templates', async (): Promise<readonly TaskTemplate[]> => TASK_TEMPLATES);
 
-  /** Slugs a wizard create is writing right now. */
-  const creating = new Set<string>();
   /** Import projects whose clone `import-clone` is starting right now. */
   const startingClone = new Set<string>();
 
@@ -621,7 +618,7 @@ export function registerProjectRoutes(
   ): Promise<CreateProjectResponse> {
     // A wizard create is writing into this folder right now: it is not an existing repository.
     const beingCreated = () => {
-      if (creating.has(folder))
+      if (foldersBeingCreated.has(path.join(config.workspacesDir, folder)))
         throw conflict(`"${folder}" is being created by the wizard`, PROJECT_CONFLICT.beingCreated);
     };
     beingCreated();
@@ -693,9 +690,10 @@ export function registerProjectRoutes(
       if (isWizardCreate(body)) {
         if (body.repoUrl) throw badRequest('a new project cannot have a repoUrl; use source "import_url"');
         // A double submit must not write twice into the same directory.
-        if (creating.has(slug))
+        const target = path.join(config.workspacesDir, slug);
+        if (foldersBeingCreated.has(target))
           throw conflict(`a project with slug "${slug}" is being created`, PROJECT_CONFLICT.beingCreated);
-        creating.add(slug);
+        foldersBeingCreated.add(target);
         try {
           // Refused before the disk is touched. Once decoded, the parsed body and the request body drop
           // their `materials` (the base64 strings, up to 40 MB), so before the first await nothing here
@@ -705,7 +703,7 @@ export function registerProjectRoutes(
           (request.body as { materials?: unknown }).materials = undefined;
           return await createNewProject(body, decoded, slug, reply, request.log);
         } finally {
-          creating.delete(slug);
+          foldersBeingCreated.delete(target);
         }
       }
 
@@ -753,53 +751,7 @@ export function registerProjectRoutes(
           });
         }
       } else {
-        // Never write blueprint files or `git init` into someone's existing folder.
-        if (existsSync(projectPath) && (await readdir(projectPath)).length > 0) {
-          throw conflict(
-            `directory already exists and is not empty: ${projectPath}`,
-            PROJECT_CONFLICT.directoryExists,
-          );
-        }
-        // An empty folder of the person's own is kept on failure, as empty as it was.
-        const existed = existsSync(projectPath);
-        try {
-          await mkdir(projectPath, { recursive: true });
-          const shouldWriteBlueprint =
-            body.mode === 'wizard' ||
-            Boolean(body.description.trim()) ||
-            Boolean(body.techStack) ||
-            Boolean(body.architectureNotes?.trim()) ||
-            Boolean(body.referenceDocs?.trim());
-          if (shouldWriteBlueprint) {
-            const blueprintContent = generateProjectBlueprint({
-              name: body.name,
-              appType: body.appType,
-              description: body.description,
-              techStack: body.techStack ?? null,
-              architectureNotes: body.architectureNotes,
-              referenceDocs: body.referenceDocs,
-            });
-            await writeFile(path.join(projectPath, 'PROJECT.md'), blueprintContent, 'utf8');
-            await writeFile(
-              path.join(projectPath, 'CLAUDE.md'),
-              generateClaudeInstructions(body.name),
-              'utf8',
-            );
-          }
-          // Runs need git for worktree isolation, review and merge, so new projects get a repository
-          // unless the caller opts out. The runner or ops not able to run it fails the create.
-          const shouldInitGit = body.initGit ?? true;
-          if (shouldInitGit) {
-            await initLocalGitRepository(projectPath, body.defaultBranch ?? 'main', getCommitIdentity(db));
-          }
-        } catch (err) {
-          const leftovers = existed
-            ? (await readdir(projectPath).catch(() => [])).map((e) => path.join(projectPath, e))
-            : [projectPath];
-          for (const entry of leftovers)
-            await rm(entry, { recursive: true, force: true }).catch(() => undefined);
-          throw err;
-        }
+        await writeBlankFolder(db, projectPath, body);
       }
 
       const row: ProjectRow = {

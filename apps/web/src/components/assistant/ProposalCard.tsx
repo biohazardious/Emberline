@@ -1,10 +1,12 @@
-import type {
-  AssistantMergeScope,
-  AssistantMessage,
-  AssistantTask,
-  Project,
-  ProjectGroup,
+import {
+  ASSISTANT_PROJECT_NAME_MAX,
+  type AssistantMergeScope,
+  type AssistantMessage,
+  type AssistantTask,
+  type Project,
+  type ProjectGroup,
 } from '@emberline/protocol';
+import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../../api';
@@ -143,6 +145,8 @@ function StepsCard({ message, groups, projects, onChanged }: CardProps) {
   const [busy, setBusy] = useState<'start' | 'dismiss' | 'stop'>();
   const [error, setError] = useState<string>();
   const [draft, setDraft] = useState<AssistantTask[]>();
+  const [name, setName] = useState<string>();
+  const queryClient = useQueryClient();
   const { proposal, decision, given, doneBy, aftermath, request } = message;
   const wanted = proposal?.kind === 'tasks' ? proposal : null;
   // Until the person ticks or unticks it: what they asked for, or else what the project does.
@@ -156,6 +160,9 @@ function StepsCard({ message, groups, projects, onChanged }: CardProps) {
   if (!proposal || proposal.kind === 'deploy' || proposal.kind === 'settings') return null;
   const original = wanted?.tasks ?? [];
   const tasks = draft ?? original;
+  const newProject = wanted?.newProject;
+  const toCreate = newProject !== undefined && !newProject.created;
+  const project = projects.find((p) => p.id === wanted?.projectId);
   const group = proposal.kind === 'group_plan' ? groups.find((g) => g.id === proposal.groupId) : undefined;
 
   const send = async (what: 'start' | 'dismiss' | 'stop', body: object = {}) => {
@@ -167,11 +174,15 @@ function StepsCard({ message, groups, projects, onChanged }: CardProps) {
     } catch (e) {
       setError(errorMessage(e));
     }
+    // Also after a failure: the project can be there without its tasks.
+    if (what === 'start' && toCreate)
+      void queryClient.invalidateQueries({ queryKey: ['api', '/api/projects'] });
     setBusy(undefined);
   };
   const start = () =>
     void send('start', {
       ...(draft ? { tasks: draft.map(({ id, title, body }) => ({ id, title, body })) } : {}),
+      ...(toCreate && name?.trim() ? { projectName: name.trim() } : {}),
       // Work they asked to see first waits, unless this says otherwise.
       ...(otherWay || mergeFor === 'all' || wanted?.review
         ? { merge, ...(mergeFor === 'request' ? {} : { mergeFor }) }
@@ -198,13 +209,37 @@ function StepsCard({ message, groups, projects, onChanged }: CardProps) {
       ...(keys.length > 0 ? [t('After {keys}', { keys: keys.join(', ') })] : []),
     ];
   };
-  const ready = tasks.every((task) => task.title.trim()) && (proposal.kind !== 'tasks' || tasks.length > 0);
+  const ready =
+    name?.trim() !== '' &&
+    tasks.every((task) => task.title.trim()) &&
+    (proposal.kind !== 'tasks' || tasks.length > 0);
 
   const after = aftermathText(message, { merge, someWait: tasks.some((task) => waits(task).length > 0) });
 
   return (
     <section className="assistant-card" data-decision={decision} aria-labelledby={id}>
       <h3 id={id}>{heading}</h3>
+      {newProject &&
+        (draft && toCreate ? (
+          <label className="field">
+            <span>{t('Project name')}</span>
+            <input
+              className="input"
+              maxLength={ASSISTANT_PROJECT_NAME_MAX}
+              value={name ?? newProject.name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+        ) : (
+          <p className="assistant-new-project">
+            <span className="muted small">{t('New project')}</span>
+            {project ? (
+              <Link href={projectPath(project.id)}>{project.name}</Link>
+            ) : (
+              <strong>{newProject.name}</strong>
+            )}
+          </p>
+        ))}
       {decision === 'started' ? (
         <MadeTasks message={message} />
       ) : proposal.kind === 'group_plan' ? (
@@ -294,7 +329,7 @@ function StepsCard({ message, groups, projects, onChanged }: CardProps) {
                 <option value="request">{t('Only for this request')}</option>
                 <option value="project">
                   {t('Always in {project}', {
-                    project: projects.find((p) => p.id === wanted.projectId)?.name ?? '',
+                    project: project?.name ?? name ?? newProject?.name ?? '',
                   })}
                 </option>
                 <option value="all">{t('Always in all projects')}</option>
@@ -321,7 +356,7 @@ function StepsCard({ message, groups, projects, onChanged }: CardProps) {
           {wanted.push && !aftermath.pushTo && (
             <p className="muted small">
               {t('No repository is connected, so nothing is pushed.')}{' '}
-              <Link href={projectPath(wanted.projectId, 'git')}>{t('Connect one')}</Link>
+              {!toCreate && <Link href={projectPath(wanted.projectId, 'git')}>{t('Connect one')}</Link>}
             </p>
           )}
         </>
@@ -346,7 +381,14 @@ function StepsCard({ message, groups, projects, onChanged }: CardProps) {
       {decision === 'open' && (
         <div className="assistant-card-actions">
           {draft ? (
-            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setDraft(undefined)}>
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              onClick={() => {
+                setDraft(undefined);
+                setName(undefined);
+              }}
+            >
               {t('Cancel')}
             </button>
           ) : (
@@ -377,7 +419,7 @@ function StepsCard({ message, groups, projects, onChanged }: CardProps) {
             disabled={Boolean(busy) || !ready}
             onClick={start}
           >
-            {busy === 'start' ? t('Starting…') : t('Start')}
+            {busy === 'start' ? t('Starting…') : toCreate ? t('Create and start') : t('Start')}
           </button>
         </div>
       )}

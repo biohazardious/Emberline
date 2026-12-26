@@ -4,6 +4,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **The assistant creates projects.** Say "I need a new .NET project" and what it should do, and the card shows the name of the new project and its first task. One press creates the project and starts the task; **Edit** changes the name first. Before, it said that it could not, and offered to put the work into another project.
+
 ## [0.19.0] - 2026-12-26
 
 ### Before you update
