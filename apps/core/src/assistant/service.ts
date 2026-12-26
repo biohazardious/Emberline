@@ -31,7 +31,7 @@ import {
   StartAssistantProposalBody,
   type UpdateAssistantSettingsBody,
 } from '@emberline/protocol';
-import { asc, desc, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm';
+import { asc, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { readRepositorySettings } from '../db/project-settings.js';
 import { assistantMessages, deployments, projectGroups, projects } from '../db/schema.js';
@@ -75,7 +75,14 @@ import {
   readAssistantAnswer,
 } from './prompt.js';
 import { Changes, type ChangeServices, changeText } from './changes.js';
-import { CHECK_HEADING, type NextProposal, pushTargetOf, type RequestRow, Requests } from './requests.js';
+import {
+  CHECK_HEADING,
+  type NextProposal,
+  NOTHING,
+  pushTargetOf,
+  type RequestRow,
+  Requests,
+} from './requests.js';
 import {
   addUsage,
   assistantView,
@@ -328,6 +335,8 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     const latest = db
       .select({ projectId: assistantMessages.projectId, id: assistantMessages.id })
       .from(assistantMessages)
+      // Whoever pressed is in the new project's chat already: that is no news from the old one.
+      .where(sql`json_extract(${assistantMessages.report}, '$.kind') IS NOT 'moved'`)
       .orderBy(desc(assistantMessages.id))
       .limit(1)
       .get();
@@ -510,7 +519,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
             going?.state === 'open'
               ? this.requests.extend(going.id, made, yes)
               : this.requests.add({
-                  chatId: row.projectId,
+                  chatId: newProject ? proposal.projectId : row.projectId,
                   projectId: proposal.projectId,
                   ticketIds: made,
                   ...yes,
@@ -523,6 +532,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
             startError: null,
             requestId,
           });
+          if (newProject) this.moveTalk(row, { projectId: proposal.projectId, name: newProject.name });
         },
       );
       if (startError) this.requests.startFailed(requestId, startError);
@@ -532,6 +542,41 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     } finally {
       this.deciding.delete(id);
     }
+  }
+
+  /** The talk that led to a new project goes on in the chat of that project; the old one says where. */
+  private moveTalk(card: Row, movedTo: NonNullable<AssistantReport['movedTo']>): void {
+    const { db } = this.deps;
+    const rows = this.rows(card.projectId);
+    const files = handedOn(card);
+    for (const row of talkBefore(rows, card.id, files)) {
+      const next = rows[rows.indexOf(row) + 1];
+      db.update(assistantMessages)
+        .set({
+          projectId: movedTo.projectId,
+          // An earlier version of the card would make the project a second time.
+          ...(row.id !== card.id && row.decision === 'open' && isNewProject(row)
+            ? { decision: 'dismissed' as const }
+            : {}),
+          // A question is kept from the cloud with its answer, which may stay behind.
+          ...(row.role === 'person' && next?.localOnly ? { localOnly: true } : {}),
+        })
+        .where(eq(assistantMessages.id, row.id))
+        .run();
+    }
+    const report: AssistantReport = { ...NOTHING, kind: 'moved', movedTo };
+    db.insert(assistantMessages)
+      .values({
+        projectId: card.projectId,
+        role: 'assistant',
+        state: 'answered',
+        text: reportText(report),
+        report,
+        createdAt: new Date(),
+      })
+      .run();
+    this.emit('change', card.projectId);
+    this.emit('change', movedTo.projectId);
   }
 
   /** Makes the project of a card. One that is there from an earlier press, whose tasks failed, is taken. */
@@ -1091,6 +1136,34 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   }
 }
 
+/** A pause after which people talk about something else. */
+const PAUSE_MS = 12 * 60 * 60_000;
+
+const isNewProject = ({ proposal }: Row): boolean =>
+  proposal?.kind === 'tasks' && proposal.newProject !== undefined;
+
+/**
+ * The messages of a chat that belong to the card of a new project: back to the last thing that was
+ * started or reported, or to a long pause. A card for something else that still waits stays where it is.
+ */
+function talkBefore(rows: readonly Row[], cardId: number, files: readonly string[]): Row[] {
+  const end = rows.findIndex((row) => row.id === cardId);
+  let start = end;
+  while (start > 0) {
+    const before = rows[start - 1]!;
+    if (before.report || before.decision === 'started') break;
+    if (rows[start]!.createdAt.getTime() - before.createdAt.getTime() > PAUSE_MS) break;
+    start -= 1;
+  }
+  return rows.filter(
+    (row, i) =>
+      i === end ||
+      (i >= start && i < end && (row.decision !== 'open' || isNewProject(row))) ||
+      // The card shows the files its agent got, also from earlier.
+      (i < start && knownFiles(row.id, row.files).some((file) => files.includes(file.id))),
+  );
+}
+
 const GONE = {
   project: PROJECT_GONE,
   group: 'This group does not exist any more.',
@@ -1132,9 +1205,10 @@ const checkBody = (what: string): string =>
   what ? `${BROWSER_CHECK_BODY}\n\n${CHECK_HEADING}\n\n${what}` : BROWSER_CHECK_BODY;
 
 /** What a later answer is told of a report. The words of agents stay out: only the state is told. */
-function reportText({ kind, ticket, reason, tasks, pushedTo, deploy }: AssistantReport): string {
+function reportText({ kind, ticket, reason, tasks, pushedTo, deploy, movedTo }: AssistantReport): string {
   const task = ticket ? `${ticket.key} (${ticket.title})` : '';
   const news = {
+    moved: `the talk about the new project ${JSON.stringify(movedTo?.name ?? '')} goes on in the chat of that project`,
     needs_you: `${task}: ${RUN_STATUS_LABELS.needs_you} (${reason})`,
     ready: `${task}: ${RUN_STATUS_LABELS.ready}`,
     problems: `${task}: the check in the browser found problems`,

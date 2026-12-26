@@ -635,6 +635,52 @@ describe('the chat', () => {
       expect(other).toMatchObject({ proposal: null, refused: expect.any(String) });
     });
 
+    it('takes the talk about it into its own chat, and leaves the rest where it is', async () => {
+      await enable();
+      const old = new Date(Date.now() - 24 * 60 * 60_000);
+      const at = { state: 'answered' as const, createdAt: old };
+      h.t.db
+        .insert(assistantMessages)
+        .values([
+          { ...at, role: 'person', text: 'How is the shop?' },
+          { ...at, role: 'assistant', text: 'Fine.' },
+        ])
+        .run();
+      answers({ reply: 'In the shop then.', tasks: [task()] });
+      const shopCard = await say('A small .NET API that tells the time', null);
+      answers(wanted);
+      const first = await say('No, a new project', null);
+      const card = await say('Shorter, please', null);
+      const started = (await press(card.id)).json<AssistantMessage>();
+      const made = started.projectId!;
+      expect(all().map((p) => p.id)).toContain(made);
+
+      const there = await chat(made);
+      expect(there.map((m) => [m.role, m.text])).toEqual([
+        ['person', 'A small .NET API that tells the time'],
+        ['person', 'No, a new project'],
+        ['assistant', wanted.reply],
+        ['person', 'Shorter, please'],
+        ['assistant', wanted.reply],
+      ]);
+      // An earlier version of the card cannot make it a second time.
+      expect(there.find((m) => m.id === first.id)!.decision).toBe('dismissed');
+      expect(there.at(-1)).toMatchObject({ decision: 'started', request: { open: true } });
+      const left = await chat(null);
+      expect(left.map((m) => m.text).slice(0, 2)).toEqual(['How is the shop?', 'Fine.']);
+      expect(left[2]).toMatchObject({ id: shopCard.id, decision: 'open' });
+      expect(left[3]).toMatchObject({
+        report: { kind: 'moved', movedTo: { projectId: made, name: 'Shop web 2' } },
+      });
+      expect(left).toHaveLength(4);
+      expect((await h.api('GET', '/api/assistant')).json().latest).toEqual({ projectId: made, id: card.id });
+
+      // It goes on there, and knows what was said.
+      answers({ reply: 'Yes.', tasks: [] });
+      await say('Does it tell the date too?', made);
+      expect(asked()).toContain('A small .NET API that tells the time');
+    });
+
     it('takes the name the person gives it, and leaves the card open when that is taken', async () => {
       await enable();
       answers(wanted);

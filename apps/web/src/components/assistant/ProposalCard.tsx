@@ -10,6 +10,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../../api';
+import { openAssistantChat } from '../../assistantChat';
+import { assistantChatUrl } from '../../hooks/liveData';
 import { groupPath, projectPath } from '../../projectPaths';
 import { Markdown } from '../Markdown';
 import { personaMeta } from '../PersonaBadge';
@@ -169,7 +171,17 @@ function StepsCard({ message, groups, projects, onChanged }: CardProps) {
     setBusy(what);
     setError(undefined);
     try {
-      onChanged(await api<AssistantMessage>(`/api/assistant/messages/${message.id}/${what}`, 'POST', body));
+      const now = await api<AssistantMessage>(`/api/assistant/messages/${message.id}/${what}`, 'POST', body);
+      if (now.projectId === message.projectId) onChanged(now);
+      else {
+        // The talk went into the chat of the new project, which the list has to know first.
+        await Promise.all(
+          ['/api/projects', assistantChatUrl(message.projectId)].map((url) =>
+            queryClient.invalidateQueries({ queryKey: ['api', url] }),
+          ),
+        );
+        openAssistantChat(now.projectId);
+      }
       setDraft(undefined);
     } catch (e) {
       setError(errorMessage(e));

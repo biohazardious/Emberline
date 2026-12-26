@@ -4,6 +4,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- **The talk about a new project goes with it.** When the assistant creates a project, the messages that led to it move into the chat of that project, and you go on there. The chat they come from says where they went. Before, the project's chat began empty.
+
 ## [0.19.3] - 2026-12-26
 
 ### Fixed

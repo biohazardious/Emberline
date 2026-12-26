@@ -629,6 +629,30 @@ describe('the assistant', () => {
     await waitFor(() => expect(line()?.querySelector('a')?.getAttribute('href')).toContain('/projects/p2'));
   });
 
+  it('goes on in the chat of the new project, and leads there from the old one', async () => {
+    const steps = { ...proposal.proposal, projectId: 'p2', newProject: { name: 'Bank', description: '' } };
+    const made = { ...proposal, projectId: 'p2', decision: 'started', text: 'I can make it.' };
+    const moved = message({
+      id: 3,
+      report: { kind: 'moved', findings: [], movedTo: { projectId: 'p2', name: 'Bank' } } as never,
+    });
+    const there = { 'GET /api/assistant/messages?projectId=p2': [made] };
+    answer({ [CHAT]: [{ ...proposal, proposal: steps }], ...there });
+    await show();
+    await open();
+    await waitFor(() => expect(queryButton('Create and start')).toBeTruthy());
+    answer({ [CHAT]: [moved], ...there, 'POST /api/assistant/messages/2/start': made });
+    await click(getButton('Create and start'));
+    await waitFor(() => expect(document.body.textContent).toContain('I can make it.'));
+
+    // The old chat does not show the card any more, only where it went.
+    await choose(document.querySelector<HTMLButtonElement>('.assistant-head button')!, 'p1');
+    await waitFor(() => expect(document.body.textContent).toContain('Bank is created.'));
+    expect(document.querySelector('.assistant-card')).toBeNull();
+    await click(getButton('Open that chat'));
+    await waitFor(() => expect(document.body.textContent).toContain('I can make it.'));
+  });
+
   it('says nothing of tasks that wait when none does', async () => {
     const steps = proposal.proposal as { tasks: { after: string[] }[] };
     const apart = { ...steps, tasks: steps.tasks.map((task) => ({ ...task, after: [] })) };

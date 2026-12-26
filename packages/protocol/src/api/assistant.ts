@@ -202,6 +202,8 @@ export const AssistantReport = z.object({
     'not_started',
     'push_failed',
     'done',
+    /** The talk about a new project goes on in that project's own chat. */
+    'moved',
   ]),
   /** The task it is about; null for the whole request. */
   ticket: TicketRef.nullable(),
@@ -222,6 +224,8 @@ export const AssistantReport = z.object({
    * another branch than the one that is deployed; `no_target`: the project has no server any more.
    */
   deploy: z.enum(['ask', 'release', 'no_target']).nullable().default(null),
+  /** With `moved`. */
+  movedTo: z.object({ projectId: z.string(), name: z.string() }).optional(),
 });
 export type AssistantReport = z.infer<typeof AssistantReport>;
 

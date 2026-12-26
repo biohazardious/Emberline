@@ -4018,6 +4018,9 @@ const tr: Catalog = {
   'a group': 'bir grup',
   'Check the app in the browser': 'Uygulamayı tarayıcıda dene',
   'Proposed steps': 'Önerilen adımlar',
+  '{project} is created. This talk goes on in its own chat.':
+    '{project} oluşturuldu. Bu konuşma kendi sohbetinde sürüyor.',
+  'Open that chat': 'O sohbeti aç',
   'These tasks do not exist any more.': 'Bu görevler artık yok.',
   "An agent plans the tasks for its projects. You decide on that plan on the group's page.":
     'Bir ajan, projelerinin görevlerini planlar. O plana grubun sayfasında siz karar verirsiniz.',

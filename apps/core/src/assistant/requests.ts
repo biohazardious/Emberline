@@ -106,7 +106,7 @@ export interface RequestsDeps {
 
 const refOf = ({ id, projectId, key, title }: Ticket) => ({ id, projectId, key, title });
 
-const NOTHING: Omit<AssistantReport, 'kind'> = {
+export const NOTHING: Omit<AssistantReport, 'kind'> = {
   ticket: null,
   runId: null,
   reason: null,
