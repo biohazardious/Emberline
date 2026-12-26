@@ -21,6 +21,10 @@ export interface LiveBrowserViewportProps {
   onPressKey: (press: BrowserKeyPress) => void;
 }
 
+/** As large as the browser's pictures (1280x720), so that the first one moves nothing. */
+const BLANK_PICTURE =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1280' height='720'/%3E";
+
 export function LiveBrowserViewport({
   snap,
   selected,
@@ -84,10 +88,13 @@ export function LiveBrowserViewport({
             )}
           </div>
         ) : (
-          <div className="muted small live-browser-empty">
-            {loading
-              ? t('Connecting to runner browser…')
-              : (snap?.message ?? t('No browser frame available yet.'))}
+          <div className={`live-browser-frame live-browser-frame-empty${frameSizeClass}`}>
+            <img src={BLANK_PICTURE} alt="" className="live-browser-canvas-img" />
+            <div className="muted small live-browser-empty">
+              {loading
+                ? t('Connecting to runner browser…')
+                : (snap?.message ?? t('No browser frame available yet.'))}
+            </div>
           </div>
         )}
       </div>

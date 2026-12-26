@@ -4,6 +4,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- **The live browser's buttons stay where they are while it connects.** The row of tabs appeared only then and pushed everything below it down, so a tap at that moment missed. The status and the picture keep their place from the start as well.
+
 ## [0.19.2] - 2026-12-26
 
 ### Fixed

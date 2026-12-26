@@ -422,6 +422,42 @@ await scenario(
   { context: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
 );
 
+/** Holds back what the live browser answers first, and compares where everything is before and after. */
+const browserStaysInPlace = async (page) => {
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route('**/browser-viewport?*', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(`${origin(page)}/projects/${project.id}/code?view=browser`);
+  await page.getByText('Connecting to runner browser…').waitFor();
+  const places = () =>
+    page.locator('.live-browser-shell').evaluate((shell) =>
+      Object.fromEntries(
+        [
+          ...shell.querySelectorAll(
+            '.browser-address-row > *, .browser-address-row .ui-more-trigger, .live-browser-controls-bar',
+          ),
+        ].map((el, i) => {
+          const { x, y, width } = el.getBoundingClientRect();
+          const name = el.getAttribute('aria-label') ?? (el.type === 'submit' ? 'Go' : el.className);
+          return [`${i} ${name}`, [x, y, width].map(Math.round).join(' ')];
+        }),
+      ),
+    );
+  // Another font has other widths, and that is not the browser's doing.
+  await page.evaluate('document.fonts.ready.then(() => undefined)');
+  const before = await places();
+  release();
+  await page.getByRole('img', { name: 'Shared live browser viewport' }).waitFor();
+  assert.deepEqual(await places(), before);
+};
+await scenario('browser: its buttons stay in place while it connects', browserStaysInPlace);
+await scenario('phone: the browser buttons stay in place while it connects', browserStaysInPlace, {
+  context: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+});
+
 await scenario(
   'phone: the browser tools menu opens inside the screen',
   async (page) => {

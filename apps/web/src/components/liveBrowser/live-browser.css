@@ -118,6 +118,18 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* As wide as while it starts: the buttons after it stay where they are. */
+.live-browser-status-words {
+  display: inline-block;
+}
+
+.live-browser-status-words::after {
+  content: attr(data-widest);
+  display: block;
+  height: 0;
+  visibility: hidden;
+}
+
 .live-browser-status-pill-ready {
   border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
   background: color-mix(in srgb, var(--ok) 12%, var(--surface));
@@ -211,6 +223,26 @@
   overflow: hidden;
   border: 1px solid var(--border);
   box-shadow: 0 12px 32px color-mix(in srgb, var(--bg) 65%, transparent);
+}
+
+.live-browser-frame-empty {
+  display: inline-grid;
+  place-items: center;
+  box-shadow: none;
+}
+
+.live-browser-frame-empty > * {
+  grid-area: 1 / 1;
+}
+
+.live-browser-frame-empty > .live-browser-canvas-img {
+  cursor: default;
+}
+
+/* A long message wraps inside the frame and does not widen it. */
+.live-browser-frame-empty > .live-browser-empty {
+  width: 0;
+  min-width: 100%;
 }
 
 .live-browser-frame-tablet {

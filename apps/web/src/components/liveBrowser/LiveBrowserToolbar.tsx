@@ -198,43 +198,43 @@ export function LiveBrowserToolbar({
 
   return (
     <>
-      {tabs.length > 0 && (
-        <div className="live-browser-tabs">
-          {tabs.map((tab) => {
-            const isActive = tab.active && !snap?.following;
-            return (
-              <div
-                key={tab.id}
-                className={`live-browser-tab${isActive ? ' live-browser-tab-active' : ''}`}
-                onClick={() => onSelectTab(tab.id)}
-              >
-                <span className="live-browser-tab-title">{tab.title || tab.url || t('New tab')}</span>
-                {tabs.length > 1 && (
-                  <button
-                    type="button"
-                    className="live-browser-tab-close"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onCloseTab(tab.id);
-                    }}
-                    aria-label={t('Close tab')}
-                  >
-                    <X className="icon" aria-hidden />
-                  </button>
-                )}
-              </div>
-            );
-          })}
-          <button
-            type="button"
-            className="btn btn-sm btn-ghost live-browser-new-tab"
-            onClick={onNewTab}
-            aria-label={t('Open tab')}
-          >
-            {t('Open tab')}
-          </button>
-        </div>
-      )}
+      {/* There from the start, so that nothing below moves once the browser has connected. */}
+      <div className="live-browser-tabs">
+        {tabs.map((tab) => {
+          const isActive = tab.active && !snap?.following;
+          return (
+            <div
+              key={tab.id}
+              className={`live-browser-tab${isActive ? ' live-browser-tab-active' : ''}`}
+              onClick={() => onSelectTab(tab.id)}
+            >
+              <span className="live-browser-tab-title">{tab.title || tab.url || t('New tab')}</span>
+              {tabs.length > 1 && (
+                <button
+                  type="button"
+                  className="live-browser-tab-close"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onCloseTab(tab.id);
+                  }}
+                  aria-label={t('Close tab')}
+                >
+                  <X className="icon" aria-hidden />
+                </button>
+              )}
+            </div>
+          );
+        })}
+        <button
+          type="button"
+          className="btn btn-sm btn-ghost live-browser-new-tab"
+          disabled={!snap?.available}
+          onClick={onNewTab}
+          aria-label={t('Open tab')}
+        >
+          {t('Open tab')}
+        </button>
+      </div>
 
       <form onSubmit={onNavigateSubmit} className="browser-address-row">
         <span
@@ -243,15 +243,17 @@ export function LiveBrowserToolbar({
           }`}
         >
           <span className="dot" />
-          {snap?.agentActive ? (
-            <>
-              <Zap className="icon" aria-hidden /> {t('Agent active')}
-            </>
-          ) : snap?.available ? (
-            t('Ready')
-          ) : (
-            t('Starting…')
-          )}
+          <span className="live-browser-status-words" data-widest={t('Starting…')}>
+            {snap?.agentActive ? (
+              <>
+                <Zap className="icon" aria-hidden /> {t('Agent active')}
+              </>
+            ) : snap?.available ? (
+              t('Ready')
+            ) : (
+              t('Starting…')
+            )}
+          </span>
         </span>
 
         <button
