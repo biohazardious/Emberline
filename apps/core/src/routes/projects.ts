@@ -1,5 +1,4 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { localReviewer } from '../factory/rival-critic.js';
 import { CHECK_FILES_ACCEPTED } from '../tickets/browser-check.js';
 import {
   compareProjectSummary,
@@ -23,25 +22,12 @@ import {
   MATERIALS_ERROR_CODE,
   PROJECT_CONFLICT,
   AgentCreateTicketsPayload,
-  AgentId,
-  AutoGenerateRoadmapBody,
-  type AutoGenerateRoadmapResponse,
-  BrainstormRequestBody,
-  type BrainstormResponse,
-  type BrowserUrlResponse,
-  BrowserActionBody,
-  type BrowserViewportSnapshot,
   BuildDemoBody,
   type BuildDemoResponse,
   type ClaudeUsageTelemetry,
-  CreateMilestoneBody,
   CreateProjectBody,
   type CreateProjectResponse,
   type ImportCloneResponse,
-  CreateRoadmapItemBody,
-  type CrossCriticResult,
-  DispatchRoadmapItemsBody,
-  type DispatchRoadmapItemsResponse,
   type DockerEngineStatus,
   CreateTaskBody,
   type CreateTaskResponse,
@@ -56,48 +42,26 @@ import {
   ProjectPreviewBody,
   type ProjectPreviewResponse,
   type ProjectBlueprintResponse,
-  type ProjectRoadmapState,
   type ProjectStatusSummary,
   type ProjectTechStack,
   PROVIDER_REGISTRY,
   ProviderLoginBody,
   type ProviderLoginResponse,
-  RunCrossCriticBody,
-  type RunTelemetry,
-  CustomSdkInput,
-  SdkActionBody,
-  type SdkActionResponse,
-  type SlopAuditReport,
   SetProjectAutoStartBody,
   SyncWorktreeBody,
   type SyncWorktreeResponse,
   type TaskTemplate,
   type Ticket,
-  ToolchainActionBody,
-  type ToolchainActionResponse,
-  type ToolchainStatusResponse,
   TokenLimitSettings,
-  UndoWorkspaceFileOperationBody,
   UpdateFactorySettingsBody,
   UpdateProjectSettingsBody,
   UpdateProjectSummaryBody,
   type ProjectSettingsResponse,
   type ProjectSummaryResponse,
   UpdateProjectBlueprintBody,
-  UpdateRoadmapItemBody,
-  UploadWorkspaceFilesBody,
-  type UploadWorkspaceFilesResponse,
-  type WorkspaceFileContentResponse,
-  type WorkspaceFileListResponse,
-  WorkspaceFileOperationBody,
-  type WorkspaceFileOperationResponse,
-  WriteWorkspaceFileBody,
   type ProjectUsageResponse,
-  isWorktreeYmlPath,
-  WORKTREE_CONFIG_CODES,
-  WORKTREE_YML_EDIT_IN_SETTINGS,
 } from '@emberline/protocol';
-import { asc, eq, inArray } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import type { FastifyBaseLogger, FastifyInstance, FastifyReply } from 'fastify';
 import { RUNNER_BIN } from '../command-exec.js';
 import {
@@ -126,62 +90,29 @@ import { generateKey } from '../ssh-keys/store.js';
 import { remoteUrlForDisplay } from '../forge/hosts.js';
 import type { GatewayCredential } from '../git-gateway/gateway.js';
 import { gatewayCloneArgs } from '../git-gateway/remote-git.js';
-
-import {
-  browserFilesFor,
-  isBrowsableUrl,
-  RUNNER_BROWSER_DIR,
-  runnerBrowserDaemon,
-  withRunActivity,
-} from '../factory/browser-daemon.js';
 import { saveFactorySettings } from '../factory/save-settings.js';
 import { hasNonEmptyAntigravitySecrets } from '../factory/settings.js';
 import { AntigravityQuotaReader } from '../usage/antigravity-quota.js';
 import { claudeUsageTelemetry, RUNNER_HOME } from '../usage/claude-usage.js';
-import { projectPasswordMask } from '../test-accounts/store.js';
 import { readTokenLimit, writeTokenLimit } from '../usage/token-limit.js';
-import { type BrowserTabOptions, ProjectBrowserTabs } from '../factory/project-browser-tabs.js';
 import {
-  addRoadmapItem,
-  addRoadmapMilestone,
-  autoGenerateProjectRoadmap,
-  deleteRoadmapItem,
-  deleteRoadmapMilestone,
-  dispatchRoadmapItems,
-  getProjectRoadmap,
-  runProjectBrainstorm,
-  updateRoadmapItem,
-} from '../factory/roadmap.js';
-import {
-  auditWorktreeSlop,
   buildDemoTarget,
   isDemoBuildRunning,
-  captureBrowserViewportSnapshot,
   computeProjectStatusSummary,
-  exportProjectTarGz,
   effectiveFactorySettings,
   getCommitIdentity,
   getFactorySettings,
   readProjectGates,
-  getSavedCrossCriticResult,
   initLocalGitRepository,
-  listWorkspaceFilesFlat,
   readProjectBlueprint,
-  readWorkspaceFileContent,
-  readWorkspaceFileRaw,
-  runCrossProviderCritic,
   runSetAside,
   seedStarterTickets,
-  serveWorkspaceDemoAsset,
   syncWorktreeToMainWorkspace,
   TASK_TEMPLATES,
   updateFactorySettings,
-  uploadWorkspaceFiles,
   writeProjectBlueprint,
-  writeWorkspaceFileContent,
 } from '../factory/service.js';
 import { foldersBeingCreated, writeBlankFolder } from '../factory/blank-project.js';
-import { FileOperations } from '../factory/file-operations.js';
 import {
   importStatus,
   inspectImportFolder,
@@ -192,14 +123,7 @@ import { opsBridgeOf } from '../ptyd-bridge.js';
 import { homeOf } from '../sign-ins.js';
 import { decodeMaterials, writeMaterials } from '../factory/materials.js';
 import { isWizardCreate, planNewProject, plannedTickets } from '../factory/project-plan.js';
-import { DemoTokens, demoBasePath, UI_DEMO_TOKEN_TTL_MS } from '../demo-token.js';
-import {
-  contentDisposition,
-  EDITOR_BODY_LIMIT,
-  PROJECT_CREATE_BODY_LIMIT,
-  UNTRUSTED_CONTENT_CSP,
-  UPLOAD_BODY_LIMIT,
-} from '../security-headers.js';
+import { EDITOR_BODY_LIMIT, PROJECT_CREATE_BODY_LIMIT, UPLOAD_BODY_LIMIT } from '../security-headers.js';
 import type { CoreDeps } from '../server.js';
 import { readDemoBuilds } from '../factory/demo-builds.js';
 import type { PostMergeJobs } from '../factory/post-merge.js';
@@ -211,10 +135,9 @@ import {
 } from '../repository/git.js';
 import { mergeUndone } from '../git-page/merge-line.js';
 import type { GitPageService } from '../git-page/service.js';
-import { agentDemoUrl as sharedAgentDemoUrl, demoWorkspacePath } from '../factory/demo-target.js';
 import { runCommit } from '../factory/commit-identity.js';
-import { resolveBrowserUrl, runningPreviewUrl } from '../runs/browser-url.js';
 import type { ToolchainService } from '../toolchain/service.js';
+import { registerProjectWorkspaceRoutes } from './project-workspace.js';
 
 /** `sshKeyChoice: 'own'` with an http(s) address. */
 const OWN_KEY_SSH_ONLY =
@@ -309,38 +232,7 @@ export function registerProjectRoutes(
       })
       .run();
   };
-  const browserTabs = new ProjectBrowserTabs(
-    (opts) => runnerBrowserDaemon(ptyd, RUNNER_BROWSER_DIR, { ...opts, files: browserFilesFor(config) }),
-    (ids) =>
-      new Set(
-        db
-          .select({ id: projects.id })
-          .from(projects)
-          .where(inArray(projects.id, ids))
-          .all()
-          .map((r) => r.id),
-      ),
-  );
-  /**
-   * The Live Browser follows an agent's tab only while this project is the only one whose agent uses
-   * a browser; it shows the tab at the agent's last navigation when there is one.
-   */
-  const browserTabOptions = (projectId: string, targetId: string, defaultUrl: string): BrowserTabOptions => {
-    const act = runs.browserAgentActivity();
-    return {
-      defaultUrl,
-      previewUrl: () =>
-        runningPreviewUrl(
-          { config, runPreviewStatus: (id) => runs.previewStatus(id), mainPreviews: runs.mainPreviews },
-          projectId,
-          targetId,
-        ),
-      follow: act.size === 1 && act.has(projectId),
-      agentHere: act.has(projectId),
-      agentUrl: act.get(projectId)?.lastUrl ?? null,
-    };
-  };
-
+  const { fileOperations, browserTabs } = registerProjectWorkspaceRoutes(app, { db, config, ptyd, runs });
   app.get('/api/projects', async (): Promise<Project[]> =>
     db
       .select()
@@ -1112,144 +1004,6 @@ export function registerProjectRoutes(
     async (request): Promise<MainPreviewStatus> => runs.mainPreviews.stop(request.params.id, request.host),
   );
 
-  const demoTokens = new DemoTokens(db);
-
-  // Where the runner's browser opens a target's preview, as the runner sees it (Live Browser).
-  app.get<{ Params: { id: string }; Querystring: { target?: string } }>(
-    '/api/projects/:id/browser-url',
-    async (request): Promise<BrowserUrlResponse> =>
-      resolveBrowserUrl(
-        {
-          db,
-          config,
-          runPreviewStatus: (runId) => runs.previewStatus(runId),
-          mainPreviews: runs.mainPreviews,
-          demoTokens,
-        },
-        request.params.id,
-        typeof request.query.target === 'string' ? request.query.target : undefined,
-      ),
-  );
-
-  /** URL agents and the runner browser use to reach the demo (no session cookie there). */
-  const agentDemoUrl = (projectId: string, targetId: string) =>
-    sharedAgentDemoUrl(config, demoTokens, projectId, targetId);
-
-  // Authenticated entry point: hands the browser a short-lived capability URL. Demo documents run
-  // sandboxed with an opaque origin, so they cannot reuse the session to call the API.
-  const redirectToDemo = (
-    projectId: string,
-    targetId: string,
-    subPath: string,
-    rawUrl: string,
-    reply: FastifyReply,
-  ) => {
-    if (!demoWorkspacePath(db, projectId, targetId)) throw notFound('no such demo target');
-    const token = demoTokens.mint({ projectId, targetId }, UI_DEMO_TOKEN_TTL_MS);
-    const query = rawUrl.includes('?') ? rawUrl.slice(rawUrl.indexOf('?')) : '';
-    return reply.redirect(`${demoBasePath(token)}${subPath.replace(/^\/+/, '')}${query}`);
-  };
-
-  app.get<{ Params: { id: string; targetId: string } }>(
-    '/api/projects/:id/demo/:targetId',
-    async (request, reply) =>
-      redirectToDemo(request.params.id, request.params.targetId, '', request.url, reply),
-  );
-
-  app.get<{ Params: { id: string; targetId: string; '*': string } }>(
-    '/api/projects/:id/demo/:targetId/*',
-    async (request, reply) =>
-      redirectToDemo(
-        request.params.id,
-        request.params.targetId,
-        request.params['*'] ?? '',
-        request.url,
-        reply,
-      ),
-  );
-
-  const serveDemo = async (token: string, subPath: string, reply: FastifyReply) => {
-    const target = demoTokens.verify(token);
-    const workspacePath = target ? demoWorkspacePath(db, target.projectId, target.targetId) : null;
-    if (!workspacePath) throw notFound('demo link expired or unknown');
-    const result = await serveWorkspaceDemoAsset({
-      workspacePath,
-      demoBaseHref: demoBasePath(token),
-      subPath,
-    });
-    return (
-      reply
-        .code(result.status)
-        .header('content-type', result.contentType)
-        .header('content-security-policy', UNTRUSTED_CONTENT_CSP)
-        // Module scripts and fetches from the sandboxed (opaque-origin) document are CORS requests.
-        .header('access-control-allow-origin', '*')
-        .header('cache-control', 'no-store')
-        .send(result.body)
-    );
-  };
-
-  app.get<{ Params: { token: string } }>('/api/demo/:token', async (request, reply) =>
-    serveDemo(request.params.token, '', reply),
-  );
-
-  app.get<{ Params: { token: string; '*': string } }>('/api/demo/:token/*', async (request, reply) =>
-    serveDemo(request.params.token, request.params['*'] ?? '', reply),
-  );
-
-  if (process.env.NODE_ENV === 'production') {
-    void toolchain.startupTools();
-  }
-
-  app.get('/api/toolchain/status', async (): Promise<ToolchainStatusResponse> => toolchain.getStatus());
-
-  app.post<{ Params: { provider: string } }>(
-    '/api/toolchain/:provider/action',
-    async (request): Promise<ToolchainActionResponse> => {
-      const provider = AgentId.parse(request.params.provider);
-      const body = ToolchainActionBody.parse(request.body ?? {});
-      try {
-        return await toolchain.executeAction(provider, body);
-      } catch (err) {
-        throw badRequest((err as Error).message);
-      }
-    },
-  );
-
-  app.post<{ Params: { id: string } }>(
-    '/api/toolchain/sdk/:id/action',
-    async (request): Promise<SdkActionResponse> =>
-      toolchain.executeSdkAction(request.params.id, SdkActionBody.parse(request.body ?? {})),
-  );
-
-  // An SDK Emberline does not know: added here, then installed with the action above.
-  app.post('/api/toolchain/custom-sdks', async (request): Promise<ToolchainStatusResponse> => {
-    const sdk = CustomSdkInput.safeParse(request.body);
-    if (!sdk.success) throw badRequest(sdk.error.issues[0]?.message ?? 'invalid SDK');
-    toolchain.addCustomSdk(sdk.data);
-    return toolchain.getStatus();
-  });
-  app.delete<{ Params: { id: string } }>(
-    '/api/toolchain/custom-sdks/:id',
-    async (request): Promise<ToolchainStatusResponse> => {
-      await toolchain.removeCustomSdk(request.params.id);
-      return toolchain.getStatus();
-    },
-  );
-  app.delete<{ Params: { id: string } }>(
-    '/api/toolchain/suggested-sdks/:id',
-    async (request): Promise<ToolchainStatusResponse> => {
-      await toolchain.dismissSuggestedSdk(request.params.id);
-      return toolchain.getStatus();
-    },
-  );
-
-  app.post('/api/toolchain/update-all', async () => {
-    const res = await toolchain.updateAllInstalled();
-    const status = await toolchain.getStatus();
-    return { ...res, status };
-  });
-
   app.get('/api/factory/settings', async (): Promise<FactorySettings> => getFactorySettings(db));
 
   const gateValues = (s: FactorySettings) => ({
@@ -1489,297 +1243,6 @@ export function registerProjectRoutes(
     },
   );
 
-  const fileOperations = new FileOperations(config.workspacesDir);
-  app.addHook('onListen', async () => fileOperations.start());
-  app.addHook('onClose', async () => fileOperations.stop());
-
-  const resolveProjectTargetPath = (
-    projectId: string,
-    targetId = 'main',
-  ): { project: Project; workspacePath: string } => {
-    const row = db.select().from(projects).where(eq(projects.id, projectId)).get();
-    if (!row) throw notFound('no such project');
-    const project = toProject(row);
-    if (!targetId || targetId === 'main') {
-      return { project, workspacePath: project.path };
-    }
-    const run = runs.get(targetId);
-    if (!run || run.projectId !== project.id) throw notFound('no such run target for this project');
-    return { project, workspacePath: run.worktreePath };
-  };
-
-  app.get<{ Params: { id: string }; Querystring: { targetId?: string } }>(
-    '/api/projects/:id/files',
-    async (request): Promise<WorkspaceFileListResponse> => {
-      const targetId = request.query.targetId ?? 'main';
-      const { workspacePath } = resolveProjectTargetPath(request.params.id, targetId);
-      const entries = await listWorkspaceFilesFlat(workspacePath);
-      return {
-        targetId,
-        workspacePath,
-        entries,
-      };
-    },
-  );
-
-  app.get<{ Params: { id: string }; Querystring: { targetId?: string; path?: string } }>(
-    '/api/projects/:id/files/content',
-    async (request): Promise<WorkspaceFileContentResponse> => {
-      const targetId = request.query.targetId ?? 'main';
-      const relPath = request.query.path;
-      if (!relPath) throw badRequest('missing path query parameter');
-      const { workspacePath } = resolveProjectTargetPath(request.params.id, targetId);
-      try {
-        return await readWorkspaceFileContent(workspacePath, targetId, relPath);
-      } catch (err) {
-        throw badRequest((err as Error).message);
-      }
-    },
-  );
-
-  app.put<{ Params: { id: string } }>(
-    '/api/projects/:id/files/content',
-    { bodyLimit: EDITOR_BODY_LIMIT },
-    async (request): Promise<WorkspaceFileContentResponse> => {
-      const body = WriteWorkspaceFileBody.parse(request.body);
-      const { workspacePath } = resolveProjectTargetPath(request.params.id, body.targetId);
-      if (isWorktreeYmlPath(body.path)) {
-        throw conflict(WORKTREE_YML_EDIT_IN_SETTINGS, WORKTREE_CONFIG_CODES.editInSettings);
-      }
-      try {
-        return await writeWorkspaceFileContent(workspacePath, body.targetId, body.path, body.content);
-      } catch (err) {
-        throw badRequest((err as Error).message);
-      }
-    },
-  );
-
-  app.post<{ Params: { id: string } }>(
-    '/api/projects/:id/files/operations',
-    { bodyLimit: EDITOR_BODY_LIMIT },
-    async (request): Promise<WorkspaceFileOperationResponse> => {
-      const { targetId, operation } = WorkspaceFileOperationBody.parse(request.body);
-      const { project, workspacePath } = resolveProjectTargetPath(request.params.id, targetId);
-      return fileOperations.apply({ projectId: project.id, targetId, workspacePath }, operation);
-    },
-  );
-
-  app.post<{ Params: { id: string } }>(
-    '/api/projects/:id/files/operations/undo',
-    async (request): Promise<WorkspaceFileOperationResponse> => {
-      const { targetId, undoId } = UndoWorkspaceFileOperationBody.parse(request.body);
-      const { project, workspacePath } = resolveProjectTargetPath(request.params.id, targetId);
-      return fileOperations.undo({ projectId: project.id, targetId, workspacePath }, undoId);
-    },
-  );
-
-  app.get<{ Params: { id: string }; Querystring: { targetId?: string; path?: string; inline?: string } }>(
-    '/api/projects/:id/files/download',
-    async (request, reply) => {
-      const targetId = request.query.targetId ?? 'main';
-      const relPath = request.query.path;
-      if (!relPath) throw badRequest('missing path query parameter');
-      const { workspacePath } = resolveProjectTargetPath(request.params.id, targetId);
-      try {
-        const raw = await readWorkspaceFileRaw(workspacePath, relPath);
-        const disposition = request.query.inline === '1' ? 'inline' : 'attachment';
-        return reply
-          .header('content-type', raw.contentType)
-          .header('content-length', String(raw.sizeBytes))
-          .header('content-disposition', contentDisposition(disposition, raw.fileName))
-          .header('content-security-policy', UNTRUSTED_CONTENT_CSP)
-          .send(raw.stream);
-      } catch (err) {
-        throw badRequest((err as Error).message);
-      }
-    },
-  );
-
-  app.post<{ Params: { id: string } }>(
-    '/api/projects/:id/files/upload',
-    { bodyLimit: UPLOAD_BODY_LIMIT },
-    async (request): Promise<UploadWorkspaceFilesResponse> => {
-      const body = UploadWorkspaceFilesBody.parse(request.body);
-      const { workspacePath } = resolveProjectTargetPath(request.params.id, body.targetId);
-      if (body.files.some((file) => isWorktreeYmlPath(file.path))) {
-        throw conflict(WORKTREE_YML_EDIT_IN_SETTINGS, WORKTREE_CONFIG_CODES.editInSettings);
-      }
-      try {
-        return await uploadWorkspaceFiles(workspacePath, body.targetId, body.files);
-      } catch (err) {
-        throw badRequest((err as Error).message);
-      }
-    },
-  );
-
-  app.get<{ Params: { id: string } }>('/api/projects/:id/export.tar.gz', async (request, reply) => {
-    const row = db.select().from(projects).where(eq(projects.id, request.params.id)).get();
-    if (!row) throw notFound('no such project');
-    const archive = await exportProjectTarGz(row.path);
-    return reply
-      .header('content-type', 'application/gzip')
-      .header('content-disposition', contentDisposition('attachment', `${row.slug}.tar.gz`))
-      .send(archive);
-  });
-
-  /** Steps noted before a test account was saved, and those of scripts, may still show its password. */
-  const withoutPasswords = (projectId: string, snap: BrowserViewportSnapshot): BrowserViewportSnapshot => {
-    const mask = projectPasswordMask(db, projectId);
-    return {
-      ...snap,
-      agentActions: snap.agentActions?.map((a) => ({ ...a, summary: mask(a.summary) })),
-    };
-  };
-
-  app.get<{ Params: { id: string }; Querystring: { targetId?: string; run?: string } }>(
-    '/api/projects/:id/browser-viewport',
-    async (request): Promise<BrowserViewportSnapshot> => {
-      const targetId = request.query.targetId ?? 'main';
-      const { project } = resolveProjectTargetPath(request.params.id, targetId);
-      const demoUrl = agentDemoUrl(project.id, targetId);
-      const { actions: agentActions, agentActive } = runs.listBrowserAgentActions(project.id);
-      const runnerSnap = await browserTabs.state(project.id, {
-        ...browserTabOptions(project.id, targetId, demoUrl),
-        // The page of one run, for that run's own page; Code, Browser shows the project's.
-        ...(request.query.run && targetId !== 'main' ? { runUrl: runs.browserUrlOf(targetId) } : {}),
-      });
-      if (runnerSnap)
-        return withoutPasswords(project.id, withRunActivity(runnerSnap, agentActions, agentActive));
-      const fallback = await captureBrowserViewportSnapshot({ targetUrl: demoUrl });
-      return withoutPasswords(project.id, { ...fallback, agentActions, agentActive });
-    },
-  );
-
-  app.post<{ Params: { id: string } }>(
-    '/api/projects/:id/browser-action',
-    async (request): Promise<BrowserViewportSnapshot> => {
-      const body = BrowserActionBody.parse(request.body);
-      if (body.url !== undefined && !isBrowsableUrl(body.url)) {
-        throw badRequest('only http(s) URLs can be opened in the live browser');
-      }
-      const targetId = body.targetId ?? 'main';
-      const { project } = resolveProjectTargetPath(request.params.id, targetId);
-      const demoUrl = agentDemoUrl(project.id, targetId);
-      const { actions: agentActions, agentActive } = runs.listBrowserAgentActions(project.id);
-      const runnerSnap = await browserTabs.action(
-        project.id,
-        body,
-        browserTabOptions(project.id, targetId, demoUrl),
-      );
-      if (runnerSnap)
-        return withoutPasswords(project.id, withRunActivity(runnerSnap, agentActions, agentActive));
-      const fallback = await captureBrowserViewportSnapshot({
-        targetUrl: body.url ?? demoUrl,
-      });
-      return withoutPasswords(project.id, { ...fallback, agentActions, agentActive });
-    },
-  );
-
-  // --- Interactive Roadmap, Milestones & AI Brainstorming Studio ---
-
-  app.get<{ Params: { id: string } }>(
-    '/api/projects/:id/roadmap',
-    async (request): Promise<ProjectRoadmapState> => {
-      const row = db.select().from(projects).where(eq(projects.id, request.params.id)).get();
-      if (!row) throw notFound('no such project');
-      return getProjectRoadmap(toProject(row), tickets);
-    },
-  );
-
-  app.post<{ Params: { id: string } }>(
-    '/api/projects/:id/roadmap/auto-generate',
-    async (request): Promise<AutoGenerateRoadmapResponse> => {
-      const row = db.select().from(projects).where(eq(projects.id, request.params.id)).get();
-      if (!row) throw notFound('no such project');
-      const body = AutoGenerateRoadmapBody.parse(request.body ?? {});
-      return autoGenerateProjectRoadmap(toProject(row), tickets, body);
-    },
-  );
-
-  app.post<{ Params: { id: string } }>(
-    '/api/projects/:id/roadmap/milestones',
-    async (request, reply): Promise<ProjectRoadmapState> => {
-      const row = db.select().from(projects).where(eq(projects.id, request.params.id)).get();
-      if (!row) throw notFound('no such project');
-      const body = CreateMilestoneBody.parse(request.body ?? {});
-      const state = await addRoadmapMilestone(toProject(row), tickets, body);
-      reply.code(201);
-      return state;
-    },
-  );
-
-  app.delete<{ Params: { id: string; milestoneId: string } }>(
-    '/api/projects/:id/roadmap/milestones/:milestoneId',
-    async (request): Promise<ProjectRoadmapState> => {
-      const row = db.select().from(projects).where(eq(projects.id, request.params.id)).get();
-      if (!row) throw notFound('no such project');
-      try {
-        return await deleteRoadmapMilestone(toProject(row), tickets, request.params.milestoneId);
-      } catch (err) {
-        throw badRequest((err as Error).message);
-      }
-    },
-  );
-
-  app.post<{ Params: { id: string } }>(
-    '/api/projects/:id/roadmap/items',
-    async (request, reply): Promise<ProjectRoadmapState> => {
-      const row = db.select().from(projects).where(eq(projects.id, request.params.id)).get();
-      if (!row) throw notFound('no such project');
-      const body = CreateRoadmapItemBody.parse(request.body ?? {});
-      try {
-        const state = await addRoadmapItem(toProject(row), tickets, body);
-        reply.code(201);
-        return state;
-      } catch (err) {
-        throw badRequest((err as Error).message);
-      }
-    },
-  );
-
-  app.patch<{ Params: { id: string; itemId: string } }>(
-    '/api/projects/:id/roadmap/items/:itemId',
-    async (request): Promise<ProjectRoadmapState> => {
-      const row = db.select().from(projects).where(eq(projects.id, request.params.id)).get();
-      if (!row) throw notFound('no such project');
-      const body = UpdateRoadmapItemBody.parse(request.body ?? {});
-      try {
-        return await updateRoadmapItem(toProject(row), tickets, request.params.itemId, body);
-      } catch (err) {
-        throw notFound((err as Error).message);
-      }
-    },
-  );
-
-  app.delete<{ Params: { id: string; itemId: string } }>(
-    '/api/projects/:id/roadmap/items/:itemId',
-    async (request): Promise<ProjectRoadmapState> => {
-      const row = db.select().from(projects).where(eq(projects.id, request.params.id)).get();
-      if (!row) throw notFound('no such project');
-      return deleteRoadmapItem(toProject(row), tickets, request.params.itemId);
-    },
-  );
-
-  app.post<{ Params: { id: string } }>(
-    '/api/projects/:id/roadmap/brainstorm',
-    async (request): Promise<BrainstormResponse> => {
-      const row = db.select().from(projects).where(eq(projects.id, request.params.id)).get();
-      if (!row) throw notFound('no such project');
-      const body = BrainstormRequestBody.parse(request.body ?? {});
-      return runProjectBrainstorm(toProject(row), tickets, body);
-    },
-  );
-
-  app.post<{ Params: { id: string } }>(
-    '/api/projects/:id/roadmap/dispatch',
-    async (request): Promise<DispatchRoadmapItemsResponse> => {
-      const row = db.select().from(projects).where(eq(projects.id, request.params.id)).get();
-      if (!row) throw notFound('no such project');
-      const body = DispatchRoadmapItemsBody.parse(request.body ?? {});
-      return dispatchRoadmapItems(toProject(row), tickets, body);
-    },
-  );
-
   app.post<{ Params: { id: string } }>('/api/projects/:id/cleanup-worktrees', async (request) => {
     const row = db.select().from(projects).where(eq(projects.id, request.params.id)).get();
     if (!row) throw notFound('no such project');
@@ -1895,62 +1358,4 @@ export function registerProjectRoutes(
       }
     },
   );
-
-  // --- F12: Anti-AI-Slop Diff Hygiene Audit & Cross-Provider AI Critic -------
-
-  const resolveRunAuditPath = (runId: string) => {
-    const run = runs.get(runId);
-    const projectRow = db.select().from(projects).where(eq(projects.id, run.projectId)).get();
-    const workspacePath =
-      run.worktreePath && existsSync(run.worktreePath)
-        ? run.worktreePath
-        : (projectRow?.path ?? run.worktreePath);
-    return { run, workspacePath };
-  };
-
-  app.get<{ Params: { id: string } }>(
-    '/api/runs/:id/slop-audit',
-    async (request): Promise<SlopAuditReport> => {
-      const { run, workspacePath } = resolveRunAuditPath(request.params.id);
-      return auditWorktreeSlop({
-        runId: run.id,
-        workspacePath,
-      });
-    },
-  );
-
-  app.get<{ Params: { id: string } }>(
-    '/api/runs/:id/cross-critic',
-    async (request): Promise<CrossCriticResult | null> => {
-      const { run, workspacePath } = resolveRunAuditPath(request.params.id);
-      return getSavedCrossCriticResult(workspacePath, run.id);
-    },
-  );
-
-  app.post<{ Params: { id: string } }>(
-    '/api/runs/:id/cross-critic',
-    async (request): Promise<CrossCriticResult> => {
-      const { run, workspacePath } = resolveRunAuditPath(request.params.id);
-      const body = RunCrossCriticBody.parse(request.body ?? {});
-      const fSettings = getFactorySettings(db);
-      const ticket = run.ticketId ? tickets.get(run.ticketId) : null;
-      const result = await runCrossProviderCritic({
-        run,
-        ticketTitle: ticket?.title ?? run.title,
-        ticketBody: ticket?.body ?? null,
-        workspacePath,
-        settings: fSettings,
-        preferredReviewer: body.reviewerAgent,
-        local: localReviewer(db, run),
-      });
-      if (body.autoDispatchFix && result.followUpPrompt) {
-        await runs.prompt(run.id, result.followUpPrompt).catch(() => undefined);
-      }
-      return result;
-    },
-  );
-
-  app.get<{ Params: { id: string } }>('/api/runs/:id/telemetry', async (request): Promise<RunTelemetry> => {
-    return runs.getTelemetry(request.params.id);
-  });
 }

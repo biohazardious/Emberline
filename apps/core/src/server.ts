@@ -68,6 +68,9 @@ import { registerNoticeRoutes } from './routes/notices.js';
 import { registerNotificationRoutes } from './routes/notifications.js';
 import { registerProjectImportRoutes } from './routes/project-import.js';
 import { registerProjectRoutes } from './routes/projects.js';
+import { registerToolchainRoutes } from './routes/toolchain.js';
+import { registerRoadmapRoutes } from './routes/roadmap.js';
+import { registerRunAuditRoutes } from './routes/run-audit.js';
 import { ReleaseJobs } from './git-page/release.js';
 import { GitPageService } from './git-page/service.js';
 import { type GitNotify, GitSync } from './git-page/sync.js';
@@ -476,6 +479,9 @@ export async function buildServer(
     toolchain,
     onDeleted: () => assistant.projectDeleted(),
   });
+  registerToolchainRoutes(app, { toolchain });
+  registerRoadmapRoutes(app, deps);
+  registerRunAuditRoutes(app, deps);
   registerProjectImportRoutes(app, deps);
   registerWorktreeConfigRoutes(app, deps);
   registerContainerPreviewRoutes(app, deps);
