@@ -377,7 +377,7 @@ describe('the app', () => {
     expect(search.hasAttribute('open')).toBe(false);
     await key({ key: 'n', code: 'KeyN', altKey: true });
     await waitFor(() => expect(at()).toBe('/runs/r1'));
-    expect(container.querySelector('h1')?.textContent).toBe('Needs an answer');
+    await waitFor(() => expect(container.querySelector('h1')?.textContent).toBe('Needs an answer'));
   });
 
   it('opens the New task box with N, but not while typing', async () => {

@@ -1,10 +1,11 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { chunkSizeGuard } from './src/build/chunkSizeGuard';
+import { compressAssets } from './src/build/compressAssets';
 import { eagerSharedChunks } from './src/build/eagerChunks';
 
 export default defineConfig({
-  plugins: [react(), chunkSizeGuard()],
+  plugins: [react(), chunkSizeGuard(), compressAssets()],
   resolve: {
     conditions: ['@emberline/source', 'module', 'browser', 'development|production'],
   },
@@ -20,8 +21,8 @@ export default defineConfig({
         warn(warning);
       },
       output: {
-        // What the first page loads of the shared libraries and the protocol schemas, in chunks of
-        // their own beside the app's; what only lazy pages import stays with them.
+        // What the first page loads, in three chunks: libraries, protocol schemas and the app. What
+        // only lazy pages import stays with them.
         manualChunks: eagerSharedChunks(),
       },
     },

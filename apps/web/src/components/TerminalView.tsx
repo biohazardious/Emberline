@@ -46,7 +46,7 @@ interface Props {
   watch?: boolean;
 }
 
-const FONT_FAMILY = '"Geist Mono", ui-monospace, monospace';
+const FONT_FAMILY = '"Geist Mono Variable", ui-monospace, monospace';
 const FONT_SIZE = 13;
 const MIN_FONT_SIZE = 9;
 

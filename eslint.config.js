@@ -34,6 +34,8 @@ const LAYERS = [
   { files: ['packages/hook/src/**/*.ts'], forbidden: allowOnly('@emberline/protocol') },
   { files: ['apps/ptyd/src/**/*.ts'], forbidden: allowOnly('@emberline/protocol') },
   { files: ['apps/web/src/**/*.{ts,tsx}'], forbidden: allowOnly('@emberline/protocol'), browser: true },
+  // Runs in the build, not in the browser.
+  { files: ['apps/web/src/build/**/*.ts'], forbidden: allowOnly('@emberline/protocol') },
   {
     files: ['apps/core/src/**/*.ts'],
     forbidden: ['@emberline/core', '@emberline/web', '@emberline/hook', '@emberline/ptyd/server'],

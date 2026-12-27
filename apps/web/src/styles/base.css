@@ -51,8 +51,8 @@
   /* A ground that holds cards or choices, and what lies on it: a card, a button, the chosen one. */
   --well: #141312;
   --raised: #211f1d;
-  --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-sans: 'Geist Variable', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, monospace;
 
   /* Aliases used by older components; they follow the theme tokens above. */
   --accent: var(--ember-2);

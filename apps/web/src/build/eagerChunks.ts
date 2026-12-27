@@ -1,16 +1,14 @@
 /**
- * Build only (vite.config.ts): what the first page loads of a few libraries and of the protocol
- * schemas, in chunks of their own beside the app's (so none of them grows the app's chunk), and
- * nothing that only lazy pages import (an icon of the Settings page, the Board's useMutation):
- * - Only libraries the first page uses throughout: React's renderer, and zod with the protocol
- *   schemas (no lazy page has a module of them to itself).
- * - Libraries made of per-feature modules behind one entry (lucide-react's icons, react-query's
- *   hooks, wouter) are left to Rollup, which keeps a module that only lazy pages use with them.
- * - A module the entry does not reach through static imports is left to Rollup too.
+ * Build only (vite.config.ts): everything the first page loads, in three chunks: `vendor` (React's
+ * renderer and zod), `protocol` and `app`. Left to itself, Rollup gives every part that a lazy page
+ * shares with the first one a file of its own: about a hundred requests before anything shows.
+ *
+ * A module that the entry does not reach through static imports is left to Rollup: it stays with the
+ * lazy pages that use it (an icon of the Settings page, the Board's useMutation).
  */
 import type { Rollup } from 'vite';
 
-/** npm packages read whole by the first page. */
+/** npm packages in `vendor`: they change less often than the app. */
 export const FIRST_PAGE_LIBRARIES = new Set(['react', 'react-dom', 'scheduler', 'zod']);
 
 const packageOf = (id: string) =>
@@ -28,7 +26,7 @@ function eagerModules(meta: Rollup.ManualChunkMeta): Set<string> {
   return eager;
 }
 
-/** A `manualChunks` for Rollup: `vendor` and `protocol`, for what the first page loads of them. */
+/** A `manualChunks` for Rollup. */
 export function eagerSharedChunks(): (id: string, meta: Rollup.ManualChunkMeta) => string | undefined {
   // Read once per build: the module graph is complete when chunks are assigned.
   let eager: { for: Rollup.ManualChunkMeta['getModuleInfo']; ids: Set<string> } | null = null;
@@ -38,8 +36,7 @@ export function eagerSharedChunks(): (id: string, meta: Rollup.ManualChunkMeta) 
       ? 'protocol'
       : pkg && FIRST_PAGE_LIBRARIES.has(pkg)
         ? 'vendor'
-        : undefined;
-    if (!group) return undefined;
+        : 'app';
     if (eager?.for !== meta.getModuleInfo) eager = { for: meta.getModuleInfo, ids: eagerModules(meta) };
     return eager.ids.has(id) ? group : undefined;
   };

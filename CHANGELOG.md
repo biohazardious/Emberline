@@ -20,6 +20,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Changed
 
+- **Emberline opens much faster**, above all on a phone and over a slow connection. The first page asks for 6 files instead of more than a hundred, together about a quarter of their size before, and a browser keeps them until the next update.
+- **The fonts come from Emberline itself**, not from Google: nothing is asked of another site, and the letters look the same without internet.
 - **A check installs .NET or Java itself when it is missing.** Before, the check of a finished task failed and told the agent to install it.
 - **The talk about a new project goes with it.** When the assistant creates a project, the messages that led to it move into the chat of that project, and you go on there. The chat they come from says where they went. Before, the project's chat began empty.
 

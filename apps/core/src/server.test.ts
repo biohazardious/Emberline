@@ -1,7 +1,8 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Writable } from 'node:stream';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { HealthResponse } from '@emberline/protocol';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
@@ -47,6 +48,35 @@ describe('core server', () => {
       rmTemp(webDir);
     }
   });
+});
+
+it('sends the small copy of a built file, which the browser may keep', async () => {
+  const webDir = mkdtempSync(path.join(tmpdir(), 'web-'));
+  mkdirSync(path.join(webDir, 'assets'));
+  writeFileSync(path.join(webDir, 'index.html'), '<h1>ember</h1>');
+  writeFileSync(path.join(webDir, 'assets', 'app-1a.js'), 'let a;');
+  writeFileSync(path.join(webDir, 'assets', 'app-1a.js.gz'), gzipSync('let a;'));
+  try {
+    t = await createTestApp({ webDir });
+    const get = (url: string, encoding = 'gzip, deflate') =>
+      t!.app.inject({ url, headers: { 'accept-encoding': encoding } });
+    const small = await get('/assets/app-1a.js');
+    expect(small.headers).toMatchObject({
+      'content-encoding': 'gzip',
+      'content-type': expect.stringContaining('javascript'),
+      'cache-control': 'public, max-age=31536000, immutable',
+    });
+    expect(gunzipSync(small.rawPayload).toString()).toBe('let a;');
+    expect((await get('/assets/app-1a.js', 'identity')).body).toBe('let a;');
+    for (const url of ['/', '/projects/x/tasks'])
+      expect((await get(url)).headers['cache-control'], url).toBe('no-cache');
+    // A file of the version before: a page in its place would be kept as that file.
+    const gone = await get('/assets/app-0f.js');
+    expect(gone.statusCode).toBe(404);
+    expect(gone.headers['cache-control']).toBeUndefined();
+  } finally {
+    rmTemp(webDir);
+  }
 });
 
 describe('host allow-list (DNS rebinding)', () => {

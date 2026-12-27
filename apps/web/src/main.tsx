@@ -4,6 +4,8 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { queryClient } from './queryClient';
+import '@fontsource-variable/geist';
+import '@fontsource-variable/geist-mono';
 // In this order: a later file may refine an earlier one.
 import './styles/base.css';
 import './styles/controls.css';
@@ -35,12 +37,6 @@ try {
   if (savedTheme === 'light' || savedTheme === 'dark') document.documentElement.dataset.theme = savedTheme;
 } catch {
   // Storage unavailable: the default (dark) theme applies.
-}
-
-const fontLink = document.getElementById('emberline-google-fonts');
-if (fontLink instanceof HTMLLinkElement) {
-  if (fontLink.sheet) fontLink.media = 'all';
-  else fontLink.addEventListener('load', () => (fontLink.media = 'all'), { once: true });
 }
 
 const root = document.getElementById('root');

@@ -41,18 +41,17 @@ const meta = {
 } as unknown as Rollup.ManualChunkMeta;
 
 describe('eagerSharedChunks', () => {
-  it('groups only what the first page loads of its libraries; what lazy pages alone import stays with them', () => {
+  it('groups what the first page loads; what lazy pages alone import stays with them', () => {
     const chunkOf = eagerSharedChunks();
     expect(
       Object.fromEntries(Object.keys(graph).map((id) => [id.replace(NM, ''), chunkOf(id, meta) ?? null])),
     ).toEqual({
-      '/w/src/main.tsx': null,
-      '/w/src/App.tsx': null,
+      '/w/src/main.tsx': 'app',
+      '/w/src/App.tsx': 'app',
       '/w/src/pages/SettingsPage.tsx': null,
       '/react/index.js': 'vendor',
-      // Per-feature modules behind one entry: left to Rollup even when the first page uses them.
-      '/lucide-react/icons/house.js': null,
-      '/@tanstack/react-query/index.js': null,
+      '/lucide-react/icons/house.js': 'app',
+      '/@tanstack/react-query/index.js': 'app',
       '/lucide-react/icons/cog.js': null,
       '/zod/index.js': null,
       '/w/packages/protocol/src/run.ts': 'protocol',

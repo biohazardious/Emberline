@@ -148,7 +148,7 @@ export function MonacoDiff({
             diffWordWrap: 'off',
             fontSize: 13,
             lineHeight: 19,
-            fontFamily: "'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+            fontFamily: "'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace",
             renderIndicators: true,
             glyphMargin: true,
             padding: { top: 8, bottom: 8 },

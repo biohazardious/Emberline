@@ -14,16 +14,15 @@ export const EDITOR_BODY_LIMIT = 16 * 1024 * 1024;
 
 /**
  * Policy for the web UI. Monaco injects `<style>` elements and runs its workers from blob URLs;
- * the Geist / Geist Mono web fonts come from Google Fonts;
  * the demo and artifact iframes are same-origin but sandboxed by their own response CSP.
  * {@link appCsp} adds the container previews' host and ports to `frame-src`.
  */
 export const APP_CSP = [
   "default-src 'self'",
   "script-src 'self'",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
-  "font-src 'self' data: https://fonts.gstatic.com",
+  "font-src 'self' data:",
   "worker-src 'self' blob:",
   "connect-src 'self'",
   "frame-src 'self'",

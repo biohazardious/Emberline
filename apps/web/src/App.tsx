@@ -31,7 +31,6 @@ import {
   writeStorage,
 } from './components/sidebar/shellHelpers';
 import { SystemLine } from './components/SystemLine';
-import { ProjectWizard } from './components/wizard/WizardShell';
 import { LiveEvents, useRuns, useScheduler } from './hooks/liveData';
 import { useActiveProject } from './hooks/useActiveProject';
 import { useApi } from './hooks/useApi';
@@ -39,18 +38,23 @@ import { useProjectGroups } from './hooks/useProjectGroups';
 import { useAttention } from './hooks/useAttention';
 import { onNotificationOpen } from './push';
 import { useModelCatalog } from './modelCatalog';
-import { GroupPage } from './pages/GroupPage';
 import { HomePage } from './pages/HomePage';
 import { ProjectsPage } from './pages/ProjectsPage';
-import { RunPage } from './pages/RunPage';
 import { setProjectHues } from './projectHue';
 import { rememberPage } from './terminalPage';
 import { movedPath, projectPath, runPath, taskPath } from './projectPaths';
 import { Toasts } from './toast';
 import { syncLanguage, t } from './i18n';
 
+const loadRunPage = () => import('./pages/RunPage').then((m) => ({ default: m.RunPage }));
+const loadTasksPage = () => import('./pages/TasksPage').then((m) => ({ default: m.TasksPage }));
+const RunPage = lazy(loadRunPage);
+const TasksPage = lazy(loadTasksPage);
+const GroupPage = lazy(() => import('./pages/GroupPage').then((m) => ({ default: m.GroupPage })));
+const ProjectWizard = lazy(() =>
+  import('./components/wizard/WizardShell').then((m) => ({ default: m.ProjectWizard })),
+);
 const TerminalPage = lazy(() => import('./pages/TerminalPage').then((m) => ({ default: m.TerminalPage })));
-const TasksPage = lazy(() => import('./pages/TasksPage').then((m) => ({ default: m.TasksPage })));
 const GitPage = lazy(() => import('./pages/GitPage').then((m) => ({ default: m.GitPage })));
 const CodePage = lazy(() => import('./pages/CodePage').then((m) => ({ default: m.CodePage })));
 const ProjectSettingsPage = lazy(() =>
@@ -60,6 +64,7 @@ const HelpPage = lazy(() => import('./pages/HelpPage').then((m) => ({ default: m
 const WelcomePage = lazy(() => import('./pages/WelcomePage').then((m) => ({ default: m.WelcomePage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 
+const PRELOAD_AFTER_MS = 3_000;
 const COLLAPSED_STORAGE_KEY = 'emberline.sidebarCollapsed';
 
 function PageSuspense({ className = 'page-fill', children }: { className?: string; children: ReactNode }) {
@@ -111,6 +116,9 @@ function Shell() {
   const pageProject = usePageProjectId(location);
   const openId = pageProject ?? activeId;
   const [wizardOpen, setWizardOpen] = useState(false);
+  // Loaded when it is first asked for, and kept, with what was typed, once it is there.
+  const [wizardUsed, setWizardUsed] = useState(false);
+  if (wizardOpen && !wizardUsed) setWizardUsed(true);
   const [newTask, setNewTask] = useState<TaskPreset>();
   const [cmdOpen, setCmdOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => readStorage(COLLAPSED_STORAGE_KEY) === '1');
@@ -120,6 +128,13 @@ function Shell() {
   const attention = useAttention(runs, instanceName);
   const runningCount = useMemo(() => liveRuns(runs ?? []).length, [runs]);
   useEffect(() => onNotificationOpen(navigate), [navigate]);
+  useEffect(() => {
+    // The pages opened most, once the first one stands.
+    const timer = setTimeout(() => {
+      for (const load of [loadRunPage, loadTasksPage]) load().catch(() => undefined);
+    }, PRELOAD_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, []);
   useEffect(() => rememberPage(search ? `${location}?${search}` : location), [location, search]);
   const openNewTask = useCallback((preset: TaskPreset = {}) => setNewTask(preset), []);
   // A task needs a project to be in. One asked for before the projects are known waits for them.
@@ -214,15 +229,17 @@ function Shell() {
                       const group = groups.data?.find((g) => g.id === p.id);
                       if (group && projects.data)
                         return (
-                          <GroupPage
-                            key={group.id}
-                            group={group}
-                            groups={groups.data ?? []}
-                            projects={projects.data}
-                            runs={runs ?? []}
-                            onChanged={groups.refresh}
-                            onOpenRun={openRun}
-                          />
+                          <PageSuspense>
+                            <GroupPage
+                              key={group.id}
+                              group={group}
+                              groups={groups.data ?? []}
+                              projects={projects.data}
+                              runs={runs ?? []}
+                              onChanged={groups.refresh}
+                              onOpenRun={openRun}
+                            />
+                          </PageSuspense>
                         );
                       if (groups.error && !groups.data)
                         return (
@@ -279,10 +296,12 @@ function Shell() {
                   </Route>
                   <Route path="/runs/:id">
                     {(p) => (
-                      <RunPage
-                        id={p.id}
-                        projectName={(id) => projectList.find((project) => project.id === id)?.name}
-                      />
+                      <PageSuspense>
+                        <RunPage
+                          id={p.id}
+                          projectName={(id) => projectList.find((project) => project.id === id)?.name}
+                        />
+                      </PageSuspense>
                     )}
                   </Route>
                   <Route>
@@ -310,17 +329,23 @@ function Shell() {
           groups={groups.data ?? []}
         />
 
-        <ProjectWizard
-          open={wizardOpen}
-          runnerDown={system.data?.ptyd !== 'connected'}
-          onClose={() => setWizardOpen(false)}
-          onProjectsChanged={() => void projects.refresh()}
-          onCreated={async (project) => {
-            await projects.refresh();
-            selectProject(project.id);
-            navigate(projectPath(project.id));
-          }}
-        />
+        {wizardUsed && (
+          <ErrorBoundary resetKey={wizardOpen ? 'open' : 'closed'}>
+            <Suspense>
+              <ProjectWizard
+                open={wizardOpen}
+                runnerDown={system.data?.ptyd !== 'connected'}
+                onClose={() => setWizardOpen(false)}
+                onProjectsChanged={() => void projects.refresh()}
+                onCreated={async (project) => {
+                  await projects.refresh();
+                  selectProject(project.id);
+                  navigate(projectPath(project.id));
+                }}
+              />
+            </Suspense>
+          </ErrorBoundary>
+        )}
 
         {newTask && projectList.length > 0 && openId !== undefined && (
           <NewTask

@@ -600,10 +600,22 @@ export async function buildServer(
 
   const { webDir } = deps.config;
   if (webDir && existsSync(webDir)) {
-    await app.register(fastifyStatic, { root: webDir, wildcard: false });
+    await app.register(fastifyStatic, {
+      root: webDir,
+      wildcard: false,
+      // The build puts a .br and a .gz beside each file.
+      preCompressed: true,
+      cacheControl: false,
+      setHeaders: (reply, file) => {
+        // A built file's name changes with its content; everything else is asked for anew.
+        const built = file.startsWith(path.join(webDir, 'assets') + path.sep);
+        reply.header('cache-control', built ? 'public, max-age=31536000, immutable' : 'no-cache');
+      },
+    });
     // SPA fallback: unknown non-API GETs get index.html so client-side routes work on reload.
     app.setNotFoundHandler((request, reply) => {
-      if (request.method === 'GET' && !request.url.startsWith('/api/')) return reply.sendFile('index.html');
+      const page = request.method === 'GET' && !/^\/(?:api|assets)\//.test(request.url);
+      if (page) return reply.sendFile('index.html');
       return reply.code(404).send({ error: 'not_found', message: 'route not found' });
     });
   } else {
