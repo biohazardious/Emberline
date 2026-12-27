@@ -230,14 +230,11 @@ export function BoardColumnsSection({
                   onDragOver={(e) => {
                     if (!dragId) return;
                     e.preventDefault();
-                    if (
-                      e.target === e.currentTarget ||
-                      (e.target as HTMLElement).classList.contains('board-cards')
-                    ) {
-                      // A long Done is cut short, so a task let go below its cards goes on top.
-                      const beforeId = list.length < whole.length ? whole[0]!.id : null;
-                      setDrop({ status: col.status, beforeId });
-                    }
+                    // A card says its own place, so this is the title, the space below or the hint of an
+                    // empty column. A long Done is cut short: a task let go below its cards goes on top.
+                    const onTop =
+                      list.length < whole.length || (e.target as HTMLElement).closest('.board-col-head');
+                    setDrop({ status: col.status, beforeId: onTop ? (whole[0]?.id ?? null) : null });
                   }}
                   onDrop={onDrop}
                 >

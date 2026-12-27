@@ -3519,7 +3519,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     // handoff successor or a resumed session continues the same work and does not come here.
     // moveToTop bumps updatedAt and broadcasts the ticket.
     if (ticket.completion) this.db.update(tickets).set({ completion: null }).where(eq(tickets.id, id)).run();
-    return { ticket: this.moveToTop(id, 'in_progress'), run };
+    return { ticket: this.moveToTop(id, 'in_progress', input.position), run };
   }
 
   /** The run a ticket start submits. */
@@ -3529,7 +3529,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     unattended: boolean | undefined,
     prompt: string,
   ): { body: CreateRunBody; origin: RunOrigin } {
-    const { permissionMode, persona } = StartTicketBodySchema.parse(input);
+    const { permissionMode = ticket.permissionMode ?? 'auto', persona } = StartTicketBodySchema.parse(input);
     const tag = routingTag(ticket.body ?? '');
     const slug = slugify(ticket.title).slice(0, 40).replace(/-+$/, '');
     return {
@@ -3667,9 +3667,10 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     if (target) this.moveToTop(ticketId, target);
   }
 
-  private moveToTop(id: string, status: TicketStatus): Ticket {
+  /** Or to the place a person chose. */
+  private moveToTop(id: string, status: TicketStatus, place?: number): Ticket {
     const row = this.row(id);
-    const position = edgePosition(this.db, row.projectId, status, 'top');
+    const position = place ?? edgePosition(this.db, row.projectId, status, 'top');
     const ticket = this.publish(
       this.db
         .update(tickets)

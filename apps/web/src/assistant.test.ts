@@ -237,7 +237,7 @@ describe('what it does itself', () => {
     await open();
     await waitFor(() => expect(text()).toContain('Delete SHO-1'));
     expect(text()).toContain('This cannot be undone.');
-    expect(getButton('Yes, delete').className).toContain('btn-danger');
+    expect(getButton('Yes, delete').className).toContain('danger');
   });
 });
 

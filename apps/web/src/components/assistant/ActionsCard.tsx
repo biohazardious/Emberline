@@ -114,10 +114,17 @@ function NextTimes({ cron }: { cron: string }) {
   );
 }
 
-function ActionDetails({ action: { id, task, fields } }: { action: AssistantAction }) {
+function ActionDetails({
+  action: { id, task, fields },
+  project,
+}: {
+  action: AssistantAction;
+  /** In the chat about all projects: two of them can have a task with the same key. */
+  project: string | null;
+}) {
   return (
     <>
-      {task && <p className="muted small">{task.title}</p>}
+      {task && <p className="muted small">{project ? `${project} · ${task.title}` : task.title}</p>}
       {fields.title && <p>{t('New title: {title}', { title: fields.title })}</p>}
       {fields.status && (
         <p>{t('Goes to {column}', { column: COLUMNS[fields.status]?.() ?? fields.status })}</p>
@@ -224,7 +231,10 @@ export function ActionsCard({
                   {action.state === 'done' && decision !== 'started' && ` · ${t('Done')}`}
                 </p>
               )}
-              <ActionDetails action={action} />
+              <ActionDetails
+                action={action}
+                project={message.projectId === null ? projectName(action) : null}
+              />
               {isOpen && action.state === 'open' && GRAVE_ACTIONS.has(action.id) && (
                 <p className="small assistant-grave">{t('This cannot be undone.')}</p>
               )}
@@ -277,7 +287,7 @@ export function ActionsCard({
           </button>
           <button
             type="button"
-            className={`btn btn-sm ${grave ? 'btn-danger' : 'btn-primary'}`}
+            className={`btn btn-sm ${grave ? 'danger' : 'btn-primary'}`}
             disabled={busy}
             onClick={() => void send('start')}
           >

@@ -196,20 +196,24 @@ export function BoardPage({ projectId }: { projectId: string }) {
 
     patchLocal({ ...ticket, status: target.status, position });
     try {
+      if (dropAction === 'start') {
+        // One request: the server moves the task only once its agent was accepted, in the task's own mode.
+        const started = await api<{ ticket: Ticket; run: Run }>(`/api/tickets/${ticket.id}/start`, 'POST', {
+          position,
+        });
+        patchLocal(started.ticket);
+        return;
+      }
       const updated = await api<Ticket>(`/api/tickets/${ticket.id}`, 'PATCH', {
         status: target.status,
         position,
       });
       patchLocal(updated);
-      if (dropAction === 'start') {
-        const started = await api<{ ticket: Ticket; run: Run }>(`/api/tickets/${ticket.id}/start`, 'POST', {
-          permissionMode: 'auto',
-        });
-        patchLocal(started.ticket);
-      }
     } catch (e) {
       patchLocal(ticket);
       setError(errorMessage(e));
+      // The answer can be lost after the server did it, and the task can have moved on meanwhile.
+      void refreshTickets();
     }
   };
 

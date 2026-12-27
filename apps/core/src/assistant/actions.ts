@@ -187,7 +187,7 @@ export function appPath(value: string): string {
 export const actionRules = (): string =>
   [
     '# What you can do yourself',
-    '"actions": what Emberline does right after the person\'s press on the card, for wishes that need no work in the files of a project. Each has "do" and the fields it names; "project" is the short name in backticks, "task" the key such as ABC-12. Fill the list as soon as the person wants one of these, in the order they have to happen, and leave "tasks" and "changes" empty with it. Say in "reply" in one sentence what will happen; the card has the button, so do not ask.',
+    '"actions": what Emberline does right after the person\'s press on the card, for wishes that need no work in the files of a project. Each has "do" and the fields it names; "project" is the short name in backticks, "task" the key such as ABC-12; when the chat is about several projects, name the "project" with every "task". Fill the list as soon as the person wants one of these, in the order they have to happen, and leave "tasks" and "changes" empty with it. Say in "reply" in one sentence what will happen; the card has the button, so do not ask.',
     ...AssistantActionId.options.map((id) => `- ${id}: ${ACTIONS[id].does}.`),
     'Never tell the person to run a command, open a terminal or use localhost: when they want to see, try or reach their app, that is run_app. Do not say that the app runs unless you were told so or looked.',
     'Emberline tells you the address of an app while it runs, and "look" at app finds it for every project. Write exactly that address wherever the person needs it: a request with curl or another program stands complete in a code block, ready to copy, with the address, the path and the data it needs. Never write another address, localhost instead of it, or a placeholder such as <address>. When the app does not run or is still starting, write none: propose run_app, or run_in_docker when they want it in Docker, and say that you can give the full request once it runs.',
@@ -195,7 +195,7 @@ export const actionRules = (): string =>
     'The bare address of an API shows only an error. So before run_app for an API, or for an app you know nothing about, find a path that answers a plain GET: with "look", first the "file" README.md and the "files", then the file with its routes. Only when that shows none, go without.',
     '',
     '# What you can look at',
-    `"look": when you need to know more before you can answer or propose something, ask for it here instead of guessing or asking the person: a list of at most ${LOOKS_MAX}, each with "what" and its fields. Leave everything else empty then and "reply" short: the person does not see it, and you are asked again with what was found. Leave it out as soon as you know enough.`,
+    `"look": when you need to know more before you can answer or propose something, ask for it here instead of guessing or asking the person: a list of at most ${LOOKS_MAX}, each with "what" and its fields; with "task" also its "project" when the chat is about several. Leave everything else empty then and "reply" short: the person does not see it, and you are asked again with what was found. Leave it out as soon as you know enough.`,
     ...Object.entries(LOOKS).map(([what, does]) => `- ${what}: ${does}.`),
     'Files that hold passwords or keys are never shown.',
     'Never say from memory or from a name what is in a file, what the app printed or what an agent said: look first, also when the chat spoke of it before.',
@@ -204,17 +204,28 @@ export const actionRules = (): string =>
 export class Actions {
   constructor(private readonly s: ActionServices) {}
 
-  private task(scope: AssistantScope, key: string): Ticket | null {
-    for (const project of scope.projects) {
-      const found = this.s.tickets.list(project.id).find((ticket) => same(ticket.key, key));
-      if (found) return found;
-    }
-    return null;
+  /** The task, or what was wrong with its name: two projects can have a task with the same key. */
+  private task(scope: AssistantScope, { task: key, project }: Pick<DraftAction, 'task' | 'project'>) {
+    const only = project ? this.project(scope, project) : undefined;
+    if (project && !only) return 'It named a project that this chat is not about.';
+    const found = (only ? [only] : scope.projects).flatMap((p) =>
+      this.s.tickets.list(p.id).filter((ticket) => same(ticket.key, key)),
+    );
+    if (found.length > 1) return 'Several projects have a task with this key, and it did not say which one.';
+    return found[0] ?? 'It named a task that does not exist.';
   }
 
   private project(scope: AssistantScope, name: string): AssistantScope['projects'][number] | undefined {
     if (!name && scope.projects.length === 1) return scope.projects[0];
-    return scope.projects.find((p) => same(p.slug, name) || same(p.name, name) || p.id === name);
+    const one = scope.projects.find((p) => same(p.slug, name) || p.id === name);
+    if (one) return one;
+    const named = scope.projects.filter((p) => same(p.name, name));
+    return named.length === 1 ? named[0] : undefined;
+  }
+
+  /** The agent's work that a step about this task is meant for. */
+  latestRun(taskId: string): string | null {
+    return this.s.runs.latestRunForTicket(taskId)?.id ?? null;
   }
 
   private async schedule(
@@ -261,10 +272,10 @@ export class Actions {
         if (action.id === 'delete_project') action.fields.name = project.name;
       }
       if (on === 'task') {
-        const task = this.task(scope, draft.task);
-        if (!task) return 'It named a task that does not exist.';
+        const task = this.task(scope, draft);
+        if (typeof task === 'string') return task;
         action.projectId = task.projectId;
-        action.task = { id: task.id, key: task.key, title: task.title };
+        action.task = { id: task.id, key: task.key, title: task.title, runId: this.latestRun(task.id) };
       }
       if (on === 'schedule') {
         const job = await this.schedule(scope, draft);
@@ -384,8 +395,14 @@ export class Actions {
     const ticket = `/api/tickets/${action.task?.id}`;
     const job = `/api/cron/${action.schedule?.id}`;
     const run = () => {
-      const found = this.s.runs.latestRunForTicket(action.task!.id);
+      const { id, runId } = action.task!;
+      const found = this.s.runs.latestRunForTicket(id);
       if (!found) throw conflict('No agent has worked on this task yet.');
+      // The yes was for the work the card was about, not for what another agent did since.
+      if (runId !== undefined && found.id !== runId)
+        throw conflict(
+          'Another agent has worked on this task since this was proposed. Look at the task, then ask the assistant again.',
+        );
       return found;
     };
     switch (action.id) {
@@ -402,7 +419,8 @@ export class Actions {
         await call('POST', `${project}/preview/stop`);
         return;
       case 'start_task':
-        await call('POST', `${ticket}/start`, { permissionMode: 'auto' });
+        // In the mode the task was saved with: Plan only stays Plan only.
+        await call('POST', `${ticket}/start`, {});
         return;
       case 'tell_agent': {
         const { id, status, endedAt } = run();
@@ -519,7 +537,7 @@ export class Actions {
     const { call, runs } = this.s;
     const what = draft.what as Look;
     if (!Object.hasOwn(LOOKS, what)) return 'There is nothing of this name to look at.';
-    if (what === 'task') return this.seeTask(draft.task, scope, host);
+    if (what === 'task') return this.seeTask(draft, scope, host);
     if (what === 'changes') return this.seeChanges(draft, scope);
     if (what === 'emberline') return this.seeEmberline();
     if (what === 'usage') return this.seeUsage(this.project(scope, draft.project)?.id);
@@ -648,10 +666,10 @@ export class Actions {
     }
   }
 
-  private async seeTask(key: string, scope: AssistantScope, host?: string): Promise<string> {
+  private async seeTask(draft: DraftLook, scope: AssistantScope, host?: string): Promise<string> {
     const { call, runs } = this.s;
-    const task = this.task(scope, key);
-    if (!task) return 'There is no task with this key.';
+    const task = this.task(scope, draft);
+    if (typeof task === 'string') return task;
     const run = runs.latestRunForTicket(task.id);
     const lines = [
       `${task.key}: ${oneLine(task.title, 200)} (${task.status})`,
@@ -683,13 +701,13 @@ export class Actions {
   }
 
   /** The changes as the task's page shows them, or the files of its commit once it is merged. */
-  private async seeChanges({ task: key, path }: DraftLook, scope: AssistantScope): Promise<string> {
+  private async seeChanges(draft: DraftLook, scope: AssistantScope): Promise<string> {
     const { call, runs } = this.s;
-    const task = this.task(scope, key);
-    if (!task) return 'There is no task with this key.';
+    const task = this.task(scope, draft);
+    if (typeof task === 'string') return task;
     const run = runs.latestRunForTicket(task.id);
     if (!run) return 'No agent has worked on it yet.';
-    const only = path.replace(/^\.?\/+/, '');
+    const only = draft.path.replace(/^\.?\/+/, '');
     const line = (f: { path: string; status: string; additions: number; deletions: number }) =>
       `- ${f.path}: ${f.status}, ${f.additions} lines added, ${f.deletions} removed`;
     const { files } = await runs.diff(run.id);

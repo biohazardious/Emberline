@@ -337,12 +337,7 @@ export function LiveBrowserToolbar({
         </button>
 
         {snap?.playtestActive && (
-          <button
-            type="button"
-            className="btn btn-sm btn-danger"
-            disabled={acting}
-            onClick={onTogglePlaytest}
-          >
+          <button type="button" className="btn btn-sm danger" disabled={acting} onClick={onTogglePlaytest}>
             <Square className="icon" aria-hidden /> {t('Stop playtest')}
           </button>
         )}

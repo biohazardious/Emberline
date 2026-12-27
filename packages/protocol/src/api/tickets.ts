@@ -132,8 +132,11 @@ export const UpdateTicketBody = z
 export type UpdateTicketBody = z.input<typeof UpdateTicketBody>;
 
 export const StartTicketBody = z.object({
-  permissionMode: PermissionMode.default('default'),
+  /** Without one: the mode the task was saved with, else Autonomous. */
+  permissionMode: PermissionMode.optional(),
   persona: AgentPersona.optional(),
+  /** Where it lands in In progress; without one, on top. */
+  position: z.number().finite().optional(),
 });
 export type StartTicketBody = z.input<typeof StartTicketBody>;
 

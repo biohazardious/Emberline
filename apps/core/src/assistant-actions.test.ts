@@ -184,6 +184,63 @@ describe('what the assistant does itself', () => {
     expect(asked(2)).toContain('Your answer could not be used');
   });
 
+  it('asks which project when two have a task with the same key', async () => {
+    const mine = await newTask('Mine');
+    const { project: other } = (await h.api('POST', '/api/projects', { name: 'Shop work' })).json();
+    const theirs = (await h.api('POST', `/api/projects/${other.id}/tickets`, { title: 'Theirs' })).json();
+    expect(theirs.key).toBe(mine.key);
+
+    answers({ actions: [{ do: 'delete_task', task: mine.key }] });
+    expect(await say(null)).toMatchObject({
+      proposal: null,
+      refused: expect.stringContaining('Several projects have a task with this key'),
+    });
+    answers({ look: [{ what: 'task', task: mine.key }] }, {});
+    await say(null);
+    expect(asked(2)).toContain('Several projects have a task with this key');
+    expect(asked(2)).not.toContain(`${mine.key}: Mine`);
+
+    answers({ actions: [{ do: 'delete_task', project: 'shop-work', task: mine.key }] });
+    await press((await say(null)).id);
+    expect(board()).toMatchObject([{ title: 'Mine' }]);
+  });
+
+  it('starts a task in the mode it was saved with', async () => {
+    const made = await h.api('POST', `/api/projects/${shop}/tickets`, { title: 'A', permissionMode: 'plan' });
+    const task = made.json<{ key: string }>();
+    answers({ actions: [{ do: 'start_task', task: task.key }] });
+    expect((await press((await say()).id)).json()).toMatchObject({ decision: 'started' });
+    expect((await h.api('GET', '/api/runs')).json()).toMatchObject([{ permissionMode: 'plan' }]);
+  });
+
+  it('leaves the work of an agent alone that came after the card', async () => {
+    const task = await newTask('A');
+    answers({ actions: [{ do: 'stop_agent', task: task.key }] });
+    const card = await say();
+    const { run } = (await h.api('POST', `/api/tickets/${task.id}/start`, {})).json();
+    expect((await press(card.id)).json()).toMatchObject({
+      decision: 'open',
+      proposal: { actions: [{ error: expect.stringContaining('Another agent has worked on this task') }] },
+    });
+    expect((await h.api('GET', `/api/runs/${run.id}`)).json().endedAt).toBeNull();
+    // The next card is about this agent.
+    expect((await press((await say()).id)).json()).toMatchObject({ decision: 'started' });
+  });
+
+  it('goes on with the agent that a step of the same card started', async () => {
+    const task = await newTask('A');
+    answers({
+      actions: [
+        { do: 'start_task', task: task.key },
+        { do: 'stop_agent', task: task.key },
+      ],
+    });
+    expect((await press((await say()).id)).json()).toMatchObject({
+      decision: 'started',
+      proposal: { actions: [{ state: 'done' }, { state: 'done' }] },
+    });
+  });
+
   it('asks before it deletes, also in Half auto', async () => {
     await h.api('PATCH', '/api/assistant', { mode: 'half_auto' });
     const task = await newTask('A');
@@ -218,6 +275,29 @@ describe('what the assistant does itself', () => {
     expect(asked(1)).toContain('When you propose nothing, this changes nothing');
     answers({ actions: [{ do: 'clean_docker' }] });
     expect((await say()).decision).toBe('open');
+  });
+
+  it('keeps the time zones of two chats apart', async () => {
+    await h.api('PATCH', '/api/assistant', { mode: 'half_auto' });
+    answers({
+      actions: [{ do: 'add_schedule', project: 'shop-web', name: 'N', value: '0 3 * * *', text: 'Look.' }],
+    });
+    const cli = process.env.EMBERLINE_CLAUDE_COMMAND!;
+    const script = readFileSync(cli, 'utf8');
+    // The answer takes a while, and meanwhile someone elsewhere writes in the chat about all projects.
+    writeFileSync(
+      cli,
+      script.replace('#!/bin/sh\n', `#!/bin/sh\nwhile [ ! -f "${h.t.dir}/go" ]; do sleep 0.05; done\n`),
+    );
+    const write = (projectId: string | null, timeZone: string) =>
+      h.api('POST', '/api/assistant/messages', { projectId, text: 'Do it', timeZone });
+    await write(shop, 'Europe/Istanbul');
+    await write(null, 'America/New_York');
+    writeFileSync(path.join(h.t.dir, 'go'), '');
+    await vi.waitFor(async () => {
+      const jobs = (await h.api('GET', '/api/cron')).json<ScheduledJob[]>();
+      expect(jobs.map((job) => job.timeZone).sort()).toEqual(['America/New_York', 'Europe/Istanbul']);
+    }, 10_000);
   });
 
   it('deletes without a press only in Full auto', async () => {

@@ -46,7 +46,15 @@ export const AssistantAction = z.object({
   /** Null for what belongs to no project. */
   projectId: z.string().nullable(),
   /** The task it is about, as it was named when it was proposed. */
-  task: z.object({ id: z.string(), key: z.string(), title: z.string() }).nullable(),
+  task: z
+    .object({
+      id: z.string(),
+      key: z.string(),
+      title: z.string(),
+      /** The newest run it had then, null without one. Cards from before 0.20.0 do not say. */
+      runId: z.string().nullable().optional(),
+    })
+    .nullable(),
   /** The schedule it is about. */
   schedule: z.object({ id: z.string(), name: z.string() }).nullable(),
   /**

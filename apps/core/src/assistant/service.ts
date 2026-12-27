@@ -194,6 +194,13 @@ export interface AssistantServiceDeps {
 const estimate = (...texts: string[]): number =>
   Math.ceil(texts.reduce((sum, text) => sum + text.length, 0) / 4);
 
+/** Who wrote in a chat. */
+interface Asker {
+  timeZone: string | null;
+  /** The name their browser reaches Emberline by: addresses of their apps are told with it. */
+  host?: string;
+}
+
 /**
  * The built-in assistant: a chat per project and one about all of them. Each message is one question
  * to an agent's own CLI, or to a local model. What it proposes stands on a card, and core makes the
@@ -208,10 +215,10 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   private readonly requests: Requests;
   private readonly changes: Changes;
   private readonly actions: Actions;
-  /** The person's, as their browser said it last. */
-  private timeZone: string | null = null;
-  /** The name their browser reaches Emberline by: addresses of their apps are told with it. */
-  private host: string | undefined;
+  /** Per chat, as the browser that wrote there last said it: two people can write at the same time. */
+  private readonly askers = new Map<string | null, Asker>();
+  /** For a chat nobody wrote in since the start, such as that of a new project. */
+  private lastAsker: Asker = { timeZone: null };
 
   constructor(private readonly deps: AssistantServiceDeps) {
     super();
@@ -409,8 +416,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     if (before.some((row) => row.state === 'thinking'))
       throw conflict('The assistant still answers your last message.', 'assistant_busy');
     const decoded = decodeFiles(files);
-    if (timeZone) this.timeZone = timeZone;
-    this.host = host;
+    this.asks(projectId, { timeZone: timeZone ?? this.asker(projectId).timeZone, host });
     // A password or key goes into the field of a card, never into a chat that is kept and told to a model.
     const text = hideTypedSecrets(typed, knownSecrets(db));
     const createdAt = new Date();
@@ -451,10 +457,19 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       throw conflict('Only the last answer can be asked for again.', 'assistant_no_retry');
     if (!readAssistantSettings(this.deps.db).enabled)
       throw conflict('The assistant is off. Turn it on in Settings.', 'assistant_off');
-    this.host = host;
+    this.asks(row.projectId, { ...this.asker(row.projectId), host });
     const next = this.change(row, { state: 'thinking', text: '' });
     void this.answer(next);
     return this.shown(next);
+  }
+
+  private asker(chatId: string | null): Asker {
+    return this.askers.get(chatId) ?? this.lastAsker;
+  }
+
+  private asks(chatId: string | null, asker: Asker): void {
+    this.askers.set(chatId, asker);
+    this.lastAsker = asker;
   }
 
   /** Empties a chat; the tasks made in it stay. */
@@ -696,6 +711,11 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         // Without `waits` nobody was told to look at that work first, so it goes into main by itself.
         if (first) await this.sendAgent(row.projectId, action.projectId!, first, !action.fields.waits);
         actions[i] = { ...action, state: 'done', error: null };
+        // The steps after it are about the agent that has just started.
+        if (action.id === 'start_task')
+          for (const [j, { task }] of actions.entries())
+            if (j > i && task?.id === action.task!.id)
+              actions[j] = { ...actions[j]!, task: { ...task, runId: this.actions.latestRun(task.id) } };
       } catch (error) {
         actions[i] = { ...action, error: plainReason(error) };
         save();
@@ -996,7 +1016,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   private async startByItself(row: Row, readFiles = false): Promise<void> {
     if (row.decision !== 'open' || !row.proposal) return;
     try {
-      const yes = await this.yesByMode(row.proposal, readFiles);
+      const yes = await this.yesByMode(row.proposal, readFiles, this.asker(row.projectId).timeZone);
       if (yes) await this.start(row.id, yes);
     } catch (error) {
       // The card stays open, and says why.
@@ -1009,11 +1029,12 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   private async yesByMode(
     proposal: NonNullable<Row['proposal']>,
     readFiles: boolean,
+    zone: string | null,
   ): Promise<StartAssistantProposalBody | null> {
     const { mode } = readAssistantSettings(this.deps.db);
     if (mode === 'plan') return null;
     const full = mode === 'full_auto';
-    const timeZone = this.timeZone ? { timeZone: this.timeZone } : {};
+    const timeZone = zone ? { timeZone: zone } : {};
     switch (proposal.kind) {
       case 'group_plan':
         return {};
@@ -1211,7 +1232,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       // A model that missed the form once often finds it the second time.
       if (wrongForm && mayAskAgain()) ({ said, answer, wrongForm } = await ask(prompt));
       for (let round = 1; answer?.look && round <= LOOK_ROUNDS && mayAskAgain(); round++) {
-        found.push(await this.actions.look(answer.look, scope, this.host));
+        found.push(await this.actions.look(answer.look, scope, this.asker(row.projectId).host));
         // The last question says so: an answer that only wants to look again would tell the person nothing.
         const last =
           round === LOOK_ROUNDS ? ['You have looked often enough: answer now with what you know.'] : [];
@@ -1283,7 +1304,9 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       scope,
       projectId: row.projectId,
       app:
-        row.projectId === null ? '' : await appFacts(this.deps.runs.mainPreviews, row.projectId, this.host),
+        row.projectId === null
+          ? ''
+          : await appFacts(this.deps.runs.mainPreviews, row.projectId, this.asker(row.projectId).host),
       history: told.map((m) => ({
         role: m.role,
         text: `${m.text}${outcome(m, this.goneOf(m) !== null)}${attached(m)}`.trim(),

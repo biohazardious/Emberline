@@ -78,7 +78,7 @@ export function ModeMenu({
             </button>
             <button
               type="button"
-              className="btn btn-danger"
+              className="btn danger"
               onClick={() => {
                 setAsks(false);
                 onChange('full_auto');

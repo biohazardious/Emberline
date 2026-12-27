@@ -3054,6 +3054,10 @@ const tr: Catalog = {
     'Bir proje, tüm projeler sohbetinden silinir, çünkü kendi sohbeti de onunla birlikte silinir.',
   'It proposed a schedule without its name, its time or what to do.':
     'Adı, zamanı ya da yapılacak işi eksik bir zamanlama önerdi.',
+  'Another agent has worked on this task since this was proposed. Look at the task, then ask the assistant again.':
+    'Bu önerildikten sonra görevde başka bir ajan çalıştı. Göreve bak, sonra asistana yeniden sor.',
+  'Several projects have a task with this key, and it did not say which one.':
+    'Birden fazla projede bu anahtarla bir görev var ve hangisi olduğunu söylemedi.',
   'No agent has worked on this task yet.': 'Bu görevde henüz hiçbir ajan çalışmadı.',
   'This merge was undone already.': 'Bu birleştirme zaten geri alındı.',
   'Later work changed the same places, so it cannot be undone by itself.':
