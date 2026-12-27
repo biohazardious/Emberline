@@ -95,6 +95,12 @@
   user-select: none;
 }
 
+.phone-line-mark {
+  margin-right: 6px;
+  font-weight: 600;
+  user-select: none;
+}
+
 .phone-line > code {
   padding: 3px 8px 3px 0;
   white-space: pre-wrap;

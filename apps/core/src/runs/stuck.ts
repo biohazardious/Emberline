@@ -151,14 +151,19 @@ export class StuckWatch {
     }
     const counted = Math.min(passed, LOOK_COUNTS_MS);
     watch.quietMs += counted;
-    const worked = before && processes && workedBetween(before, processes, passed / 1000, session.pid);
-    watch.idleMs = worked ? 0 : watch.idleMs + counted;
+    // Without both lists nobody knows whether its programs worked: that time does not count as idle.
+    const measured = before !== null && processes !== null;
+    if (measured)
+      watch.idleMs = workedBetween(before, processes, passed / 1000, session.pid)
+        ? 0
+        : watch.idleMs + counted;
     if (watch.quietMs >= BUSY_QUIET_MS) return { kind: 'unclear' };
+    if (!measured) return null;
 
     const step = turn?.steps.findLast((s) => s.state === 'running');
-    const programs = programsLeftOpen(processes ?? [], session.pid);
+    const programs = programsLeftOpen(processes, session.pid);
     // What the engine does for a `docker compose up` cannot be seen: it gets longer.
-    const inDocker = waitsForDocker(processes ?? []);
+    const inDocker = waitsForDocker(processes);
     const unseen = isLocalModel(runModel(row)) && !step ? LOCAL_MODEL_QUIET_MS : STALL_WATCHDOG_MS;
     const leftOpenAfter = inDocker
       ? STALL_WATCHDOG_MS

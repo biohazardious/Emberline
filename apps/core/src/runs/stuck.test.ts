@@ -58,6 +58,8 @@ const program = (more: Partial<RunProcess> = {}): RunProcess => ({
 async function watch(o: {
   steps?: Step[];
   processes?: (minute: number) => RunProcess[];
+  /** The list of processes cannot be read. */
+  blind?: boolean;
   screen?: (minute: number) => string;
   model?: string;
   every?: number;
@@ -67,10 +69,13 @@ async function watch(o: {
   const stuck = new StuckWatch({
     screen: async () => o.screen?.(minute) ?? 'still',
     timeline: async () => ({ turns: [turn(o.steps ?? [])] }) as never,
-    processes: async () => [
-      program({ pid: 10, ppid: 1, listens: false, args: ['claude'] }),
-      ...(o.processes?.(minute) ?? []),
-    ],
+    processes: async () => {
+      if (o.blind) throw new Error('the runner did not answer');
+      return [
+        program({ pid: 10, ppid: 1, listens: false, args: ['claude'] }),
+        ...(o.processes?.(minute) ?? []),
+      ];
+    },
   });
   const row = { id: 'r', agent: 'claude', model: o.model ?? 'opus', routes: [], routeIndex: 0 };
   for (; minute <= (o.max ?? 200); minute += o.every ?? 1) {
@@ -110,6 +115,10 @@ describe('the watch over a run', () => {
     expect(await watch({ steps: running(), processes })).toEqual({ kind: 'hangs', minute: 60 });
     expect(await watch({ model: 'local/x/qwen' })).toEqual({ kind: 'hangs', minute: 60 });
     expect(await watch({})).toEqual({ kind: 'hangs', minute: 20 });
+  });
+
+  it('takes no agent for a hanging one while it cannot see its programs', async () => {
+    expect(await watch({ blind: true, steps: running() })).toEqual({ kind: 'unclear', minute: 120 });
   });
 
   it('counts only time it watched, and starts over with a new screen', async () => {

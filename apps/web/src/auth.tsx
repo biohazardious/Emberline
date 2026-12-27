@@ -34,6 +34,7 @@ import { InstanceBadge } from './components/InstanceBadge';
 import { pageTitle } from './hooks/useAttention';
 import { SecurityBanner } from './components/SecurityBanner';
 import { shareInFlight } from './liveAuth';
+import { queryClient } from './queryClient';
 import {
   authGateState,
   currentAuthState,
@@ -94,6 +95,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
       await signOut(() => api('/api/auth/logout', 'POST'));
     } finally {
       await refresh();
+      // Whoever signs in next in this tab begins with nothing of what was shown before.
+      queryClient.clear();
     }
   }, [refresh]);
 

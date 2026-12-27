@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import './monaco-diff.css';
 import { useThemeMode } from '../hooks/useThemeMode';
 import { loadMonaco, monacoTheme, UNICODE_HIGHLIGHT } from '../monaco';
+import { type DiffLine, diffHunks, firstLines, placeOf } from '../diffLines';
 import { glyphHoverText } from '../reviewComments';
 import { LazyMonacoModelPool } from './review/monacoModelPool';
 import { translateFoldedLines } from '../monacoFoldedLines';
@@ -306,10 +307,14 @@ export function MonacoDiff({
     return () => sub.dispose();
   }, [ready, revealTarget]);
 
-  const previewLines = useMemo(() => {
+  const previewLines = useMemo((): DiffLine[] => {
     if (ready) return [];
-    const source = patch && patch.trim() ? patch : modified || original;
-    return source.split('\n').slice(0, PREVIEW_LINE_CAP);
+    const hunks = diffHunks({ patch: patch ?? '', original, modified });
+    if (hunks.length > 0) return firstLines(hunks, PREVIEW_LINE_CAP).flatMap((hunk) => hunk.lines);
+    return modified
+      .split('\n')
+      .slice(0, PREVIEW_LINE_CAP)
+      .map((text, i) => ({ kind: 'context', original: null, modified: i + 1, text }));
   }, [ready, patch, modified, original]);
 
   if (loadError) {
@@ -342,23 +347,18 @@ export function MonacoDiff({
             aria-label={t('Diff preview for {filePath}', { filePath })}
           >
             {previewLines.map((line, idx) => {
-              const lineNo = idx + 1;
-              const kind =
-                line.startsWith('+') && !line.startsWith('+++')
-                  ? 'add'
-                  : line.startsWith('-') && !line.startsWith('---')
-                    ? 'del'
-                    : line.startsWith('@@')
-                      ? 'hunk'
-                      : 'ctx';
+              const place = placeOf(line);
               return (
                 <div
-                  key={lineNo}
-                  className={`review-fast-diff-line review-fast-diff-${kind}`}
-                  onClick={() => onLineClick(lineNo, 'modified')}
+                  key={idx}
+                  className={`review-fast-diff-line review-fast-diff-${line.kind}`}
+                  onClick={() => onLineClick(place.line, place.side)}
                 >
-                  <span className="review-fast-diff-ln">{lineNo}</span>
-                  <span className="review-fast-diff-code">{line || ' '}</span>
+                  <span className="review-fast-diff-ln">{place.line}</span>
+                  <span className="review-fast-diff-code">
+                    {{ added: '+', deleted: '-', context: ' ' }[line.kind]}
+                    {line.text}
+                  </span>
                 </div>
               );
             })}

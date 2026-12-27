@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import type { SessionInfo } from '@emberline/protocol';
 import { describe, expect, it } from 'vitest';
@@ -95,19 +96,21 @@ describe('the processes of a run', () => {
     "require('http').createServer().listen(0, () => console.log('up')); process.on('SIGTERM', () => {})";
 
   it('are found below its session and by its variables, and end also when they do not listen', async () => {
-    const env = { ...process.env, EMBERLINE_RUN_ID: 'run-1', EMBERLINE_HOOK_TOKEN: 't' };
+    // Its own: a second run of these tests on the same computer finds processes by this name too.
+    const run = `run-${randomUUID()}`;
+    const env = { ...process.env, EMBERLINE_RUN_ID: run, EMBERLINE_HOOK_TOKEN: 't' };
     const session = spawn('sh', ['-c', `"${process.execPath}" -e "${SERVER}"; true`], { env });
     const orphan = spawn('sh', ['-c', 'sleep 300 & echo $!'], { env });
     const orphanPid = Number(String((await once(orphan.stdout, 'data'))[0]));
     await once(session.stdout, 'data');
     const info = { pid: session.pid } as SessionInfo;
-    const found = await listRunProcesses(info, 'run-1');
+    const found = await listRunProcesses(info, run);
     expect(found.map((x) => x.pid)).toEqual(expect.arrayContaining([session.pid, orphanPid]));
     const programs = programsLeftOpen(found, session.pid!);
     expect(programs).toHaveLength(1);
     const ended = once(session, 'exit');
     await endProcesses([...programs, ...found.filter((x) => x.pid === orphanPid)]);
     await ended;
-    expect(await listRunProcesses(info, 'run-1')).toEqual([]);
+    expect(await listRunProcesses(info, run)).toEqual([]);
   }, 20_000);
 });

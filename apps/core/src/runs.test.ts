@@ -652,9 +652,8 @@ describe('runs', () => {
         .run();
       // Nine newer finished rows plus the successor fill the ten kept slots.
       fillRecent(project, 9);
-      // reconcile only reaches auto-GC while some run is still open; keep one alive.
-      const live: Run = (await api('POST', '/api/runs', { projectId: project.id })).json();
-      await tokenFor(live.id);
+      // Also while no run is open.
+      expect(t.runs.list().filter((r) => !r.endedAt)).toEqual([]);
       // Elapse the interval gate (earlier reconciles already used it).
       (t.runs as unknown as { lastAutoGcAt: number }).lastAutoGcAt = 0;
 

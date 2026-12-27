@@ -70,7 +70,12 @@ function Line({
         </button>
         <code>
           {line.kind !== 'context' && (
-            <span className="sr-only">{line.kind === 'added' ? t('Added:') : t('Deleted:')} </span>
+            <>
+              <span className="sr-only">{line.kind === 'added' ? t('Added:') : t('Deleted:')} </span>
+              <span className="phone-line-mark" aria-hidden="true">
+                {line.kind === 'added' ? '+' : '−'}
+              </span>
+            </>
           )}
           {line.text || ' '}
         </code>

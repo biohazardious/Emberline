@@ -65,7 +65,10 @@ for (const pid of mine) {
 process.stdout.write(JSON.stringify(out));
 `;
 
-/** Ends the processes named `pid:start` with all under them, and by force what is still there after a moment. */
+/**
+ * Ends the processes named `pid:start` with all under them, and by force what is still there after a
+ * moment. Exits with 1 when one of them is there even then.
+ */
 const END_SCRIPT = `
 const fs = require('node:fs');
 const all = () => {
@@ -104,7 +107,8 @@ const wait = () => {
   const there = all();
   const left = [...ending].some(([pid, start]) => there.get(pid)?.start === start);
   if (!left) return;
-  if (Date.now() > until) return void send('SIGKILL');
+  if (Date.now() > until + 1000) return void (process.exitCode = 1);
+  if (Date.now() > until) send('SIGKILL');
   setTimeout(wait, 100);
 };
 wait();

@@ -75,17 +75,12 @@
   user-select: none;
 }
 
-.review-fast-diff-add {
+.review-fast-diff-added {
   background: color-mix(in srgb, var(--ok) 12%, transparent);
 }
 
-.review-fast-diff-del {
+.review-fast-diff-deleted {
   background: color-mix(in srgb, var(--bad) 12%, transparent);
-}
-
-.review-fast-diff-hunk {
-  background: var(--surface-2);
-  color: var(--muted);
 }
 
 .comment-glyph {

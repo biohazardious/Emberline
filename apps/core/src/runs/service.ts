@@ -5464,17 +5464,21 @@ export class RunService extends EventEmitter<RunServiceEvents> {
 
   private async endLeftOpen(seen: RunRow, programs: RunProcess[]): Promise<void> {
     if (!this.stillAtWork(seen.id, seen.ptydSessionId!)) return;
+    let ended = true;
     try {
       await endProcesses(programs);
     } catch (error) {
       // Counted all the same: after a few tries the agent is started again.
+      ended = false;
       this.log?.warn({ err: error, runId: seen.id }, 'could not end a program an agent left open');
     }
     const names = projectPasswordMask(this.db, seen.projectId)(programs.map(programName).join(', '));
     this.note(seen.id, PROGRAM_ENDED_EVENT, {
       goesOn: true,
       programs: names,
-      message: `The agent waited for a program that never ends by itself: ${names}. Emberline ended the program, so the task goes on.`,
+      message: ended
+        ? `The agent waited for a program that never ends by itself: ${names}. Emberline ended the program, so the task goes on.`
+        : `The agent waits for a program that never ends by itself: ${names}. Emberline could not end it. If it stays, Emberline starts the agent again.`,
     });
   }
 
@@ -5656,7 +5660,9 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         .where(isNotNull(runs.ptydSessionId))
         .orderBy(asc(runs.createdAt))
         .all();
-      if (open.length === 0 && attached.length === 0) return;
+      // Old worktrees are cleared away also while nothing runs.
+      const gcDue = Date.now() - this.lastAutoGcAt > AUTO_GC_INTERVAL_MS;
+      if (open.length === 0 && attached.length === 0 && !gcDue) return;
       const { sessions } = await this.ptyd.get().list();
       const byId = new Map(sessions.map((s) => [s.id, s]));
       const nowMs = Date.now();
