@@ -178,6 +178,8 @@ function WizardShell({ runnerDown, onClose, onCreated, onProjectsChanged }: Prop
   const keyHandler = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keyHandler.current = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
+      // A hint or a menu inside closed on this one already.
+      if (e.defaultPrevented) return;
       e.preventDefault();
       if (confirmClose) keepEditing();
       else requestClose();
@@ -187,8 +189,8 @@ function WizardShell({ runnerDown, onClose, onCreated, onProjectsChanged }: Prop
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => keyHandler.current(e);
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
   const registerImport = async () => {

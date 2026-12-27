@@ -64,7 +64,8 @@ export function useSettingsForm() {
         saySaved();
         return true;
       } catch (e) {
-        put(flipped.map(([key, value]) => [key, !value]));
+        // Pressed again meanwhile: that is what stands there, and the answer below decides.
+        if (mine === lastSave.current) put(flipped.map(([key, value]) => [key, !value]));
         setError(errorMessage(e));
         void refresh();
         return false;

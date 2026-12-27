@@ -16,9 +16,9 @@ import './board/board.css';
 import { t } from '../i18n';
 
 function conflictCardLabel(lastEvent: string | null | undefined): string | null {
-  if (lastEvent === 'conflict_auto_resolved') return 'auto-resolved';
+  if (lastEvent === 'conflict_auto_resolved') return t('conflict solved');
   if (lastEvent === 'conflict_resolver_started') return t('resolving conflicts');
-  if (lastEvent === 'conflict_heal_failed') return 'conflict';
+  if (lastEvent === 'conflict_heal_failed') return t('conflict');
   return null;
 }
 

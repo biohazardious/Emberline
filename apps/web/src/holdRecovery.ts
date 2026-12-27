@@ -106,7 +106,7 @@ export function buildManualConflictRecovery(
   const files = fallback.conflicts;
   const canDeliver = Boolean(run.worktreePath && ((!run.endedAt && !run.cancelled) || run.resumable));
   const count = files.length;
-  const plural = `${count} ${count === 1 ? 'conflict' : 'conflicts'}`;
+  const plural = t(count === 1 ? '{count} conflict' : '{count} conflicts', { count });
   const main = shellWord(mainBranch);
   const commands = run.worktreePath
     ? [

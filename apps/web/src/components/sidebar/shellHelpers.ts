@@ -1,7 +1,7 @@
 import type { FactorySettings, GarbageCollectRunsResponse, Project } from '@emberline/protocol';
 import type { QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { isTyping } from '../../newTask';
+import { inDialog, isTyping } from '../../newTask';
 import { api, errorMessage } from '../../api';
 import { keptWorktreesSummary } from '../../gcSummary';
 import { toastError, toastInfo } from '../../toast';
@@ -53,6 +53,9 @@ export function useShellTheme(
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    // The bar of a phone's browser, in the color of the page below it.
+    const page = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+    if (page) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', page);
   }, [theme]);
 
   useEffect(() => {
@@ -113,7 +116,7 @@ export function useShellShortcuts({
         !e.metaKey &&
         !e.repeat &&
         !isTyping(e.target) &&
-        !document.querySelector('dialog[open]')
+        !inDialog()
       ) {
         e.preventDefault();
         newTaskRef.current();

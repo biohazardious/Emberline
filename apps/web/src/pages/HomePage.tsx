@@ -18,7 +18,7 @@ import { useTicketNames } from '../hooks/ticketNames';
 import { NARROW, useMediaQuery } from '../hooks/mediaQuery';
 import { useQueryParam } from '../hooks/navigation';
 import { groupOf } from '../hooks/useProjectGroups';
-import { isTyping } from '../newTask';
+import { inDialog, isTyping } from '../newTask';
 import { runsOn } from '../localModels';
 import { useNow } from '../time';
 import { Select } from '../components/ui/Select';
@@ -114,7 +114,7 @@ export function HomePage({
     const onKeyDown = (e: KeyboardEvent) => {
       const step = { j: 1, k: -1 }[e.key.toLowerCase()];
       if (!step || e.altKey || e.ctrlKey || e.metaKey || isTyping(e.target)) return;
-      if (document.querySelector('dialog[open]')) return;
+      if (inDialog()) return;
       const titles = [...document.querySelectorAll<HTMLElement>('.home .home-row-title')];
       const row = document.activeElement?.closest('.home-row');
       const at = titles.findIndex((title) => row?.contains(title));
@@ -140,7 +140,7 @@ export function HomePage({
         <div className="home-card ui-card">
           {kind === 'done' ? (
             byDay(shown, now).map(({ day, runs: ofDay }) => (
-              <section key={ofDay[0]!.id} aria-label={day}>
+              <section key={day} aria-label={day}>
                 <h3>{day}</h3>
                 <ul className="home-rows">{ofDay.map((r) => row(r, false))}</ul>
               </section>

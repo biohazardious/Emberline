@@ -27,12 +27,14 @@ export function useAttention(
 
 let originalIcon: string | null = null;
 let badgedIcon: string | null = null;
+let badged = false;
 
 /** Adds (or removes) a dot on the SVG favicon. */
 function setFaviconBadge(on: boolean): void {
   const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
   if (!link) return;
   originalIcon ??= link.href;
+  badged = on;
   if (!on) {
     link.href = originalIcon;
     return;
@@ -46,7 +48,8 @@ function setFaviconBadge(on: boolean): void {
     .then((svg) => {
       const dot = '<circle cx="80%" cy="20%" r="20%" fill="#ef4444" stroke="#fff" stroke-width="3%"/>';
       badgedIcon = `data:image/svg+xml,${encodeURIComponent(svg.replace(/<\/svg>\s*$/, `${dot}</svg>`))}`;
-      link.href = badgedIcon;
+      // Nothing may wait any more by now.
+      if (badged) link.href = badgedIcon;
     })
     .catch(() => undefined);
 }

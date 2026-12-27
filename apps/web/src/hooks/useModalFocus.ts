@@ -25,6 +25,8 @@ export function useModalFocus(
       // A dialog opened on top of the panel has a keyboard of its own.
       const active = document.activeElement?.closest('dialog[open], [aria-modal="true"]');
       if (active && active !== panel.current) return;
+      // What is open inside the panel closed on this one already.
+      if (e.key === 'Escape' && e.defaultPrevented) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         closeRef.current();

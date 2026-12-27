@@ -165,6 +165,17 @@ function Shell() {
   return (
     <NewTaskContext.Provider value={openNewTask}>
       <div className={`app workbench${collapsed ? ' sidebar-collapsed' : ''}`}>
+        <a
+          className="skip-link"
+          href="#content"
+          onClick={(e) => {
+            // Not an address of its own: Back would lead to it.
+            e.preventDefault();
+            content.current?.focus();
+          }}
+        >
+          {t('Skip to the page')}
+        </a>
         <LiveEvents />
         <Toasts />
         <AppSidebar
@@ -193,7 +204,7 @@ function Shell() {
           <SystemLine system={system.data} error={system.error} newLanguage={newLanguage} />
 
           <div className="workbench-stage">
-            <main ref={content} className="content">
+            <main ref={content} id="content" tabIndex={-1} className="content">
               <ErrorBoundary resetKey={location}>
                 <Switch>
                   {['/', '/running'].map((path) => (

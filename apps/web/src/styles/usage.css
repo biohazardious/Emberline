@@ -6,7 +6,9 @@
   position: fixed;
   right: 16px;
   bottom: 16px;
-  z-index: 1000;
+  /* Also over the live browser in full screen. */
+  z-index: 1200;
+  pointer-events: none;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -14,6 +16,7 @@
 }
 
 .toast {
+  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 12px;

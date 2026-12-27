@@ -51,7 +51,12 @@ export function PhoneTabBar({
 export function PhoneProjectNav({ location, projects }: { location: string; projects: readonly Project[] }) {
   const projectId = usePageProjectId(location);
   const project = projects.find((p) => p.id === projectId);
-  if (!project) return null;
+  if (!project)
+    return /^\/terminals\//.test(location) ? (
+      <div className="phone-project phone-project-none">
+        <span id="assistant-bar" />
+      </div>
+    ) : null;
   const inside = pageInside(location);
   return (
     <nav className="phone-project" aria-label={project.name}>

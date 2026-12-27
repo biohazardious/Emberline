@@ -4923,6 +4923,16 @@ const tr: Catalog = {
   'ended a program left open': 'açık kalan program kapatıldı',
   'stopped: got stuck again': 'durduruldu: yine takıldı',
   'ended after its result': 'sonucundan sonra kapatıldı',
+  '{count} conflict': '{count} çakışma',
+  '{count} conflicts': '{count} çakışma',
+  conflicts: 'çakışmalar',
+  conflict: 'çakışma',
+  'conflict solved': 'çakışma çözüldü',
+  '{count} commit': '{count} commit',
+  '{count} commits': '{count} commit',
+  '{count} task': '{count} görev',
+  '{count} tasks': '{count} görev',
+  'Skip to the page': 'Sayfaya geç',
 };
 
 export default tr;

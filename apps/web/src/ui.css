@@ -398,7 +398,8 @@ header.ui-page-header {
 .ui-more-item:hover:not(:disabled),
 .ui-more-item:focus-visible {
   background: var(--surface-2);
-  outline: none;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
 }
 
 .ui-more-item:focus-visible {

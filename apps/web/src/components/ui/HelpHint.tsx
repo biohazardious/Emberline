@@ -4,6 +4,7 @@ import {
   type ReactNode,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -15,12 +16,23 @@ export interface HelpHintProps {
   className?: string;
 }
 
+const EDGE = 12;
+
 export function HelpHint({ topic, children, className }: HelpHintProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLSpanElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverId = useId();
   const ariaLabel = t('About {topic}', { topic });
+
+  const popover = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = popover.current;
+    if (!open || !box) return;
+    // Moved back in where it would leave the window on the right.
+    const over = box.getBoundingClientRect().right + EDGE - document.documentElement.clientWidth;
+    if (over > 0) box.style.left = `${-over}px`;
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -71,7 +83,7 @@ export function HelpHint({ topic, children, className }: HelpHintProps) {
         <CircleHelp className="icon" aria-hidden="true" />
       </button>
       {open && (
-        <div id={popoverId} role="dialog" aria-label={ariaLabel} className="ui-help-popover">
+        <div ref={popover} id={popoverId} role="dialog" aria-label={ariaLabel} className="ui-help-popover">
           {children}
         </div>
       )}

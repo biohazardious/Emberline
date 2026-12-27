@@ -25,8 +25,8 @@ export type SyncWorktreeOutcome =
   | { kind: 'error'; text: string };
 
 function conflictCountPhrase(count: number): string {
-  if (count <= 0) return 'conflicts';
-  return `${count} ${count === 1 ? 'conflict' : 'conflicts'}`;
+  if (count <= 0) return t('conflicts');
+  return t(count === 1 ? '{count} conflict' : '{count} conflicts', { count });
 }
 
 /** Maps a `POST /api/projects/:id/sync-worktree` response to its UI outcome (toast, resolving info, Hold Recovery, or error). */

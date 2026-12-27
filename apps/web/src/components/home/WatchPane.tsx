@@ -42,7 +42,9 @@ export function WatchPane({ run, title, onOpen }: { run: Run; title: string; onO
       className="watch-pane"
       aria-label={title}
       onFocus={() => setPresenceRun(run.id, 'watch')}
-      onBlur={() => clearPresenceRun(run.id, 'watch')}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) clearPresenceRun(run.id, 'watch');
+      }}
     >
       <header className="watch-pane-head">
         <StatusLabel status={run.status} />

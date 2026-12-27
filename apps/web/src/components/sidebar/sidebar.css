@@ -337,6 +337,10 @@
     scrollbar-width: none;
   }
 
+  .phone-project-none {
+    justify-content: flex-end;
+  }
+
   .phone-project a {
     flex: 1 0 auto;
     min-height: 44px;

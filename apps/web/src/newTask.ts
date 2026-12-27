@@ -63,6 +63,10 @@ export function saveTaskDraft(place: string, draft: TaskDraft | null): void {
   }
 }
 
+/** Whether something covers the page: its shortcuts then wait. */
+export const inDialog = (): boolean =>
+  document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]') !== null;
+
 /** Whether a key pressed on `target` is typing, not a shortcut. */
 export const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&

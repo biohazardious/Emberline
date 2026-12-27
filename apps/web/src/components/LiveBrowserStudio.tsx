@@ -78,23 +78,30 @@ export function LiveBrowserStudio({
 
   const qaCheck = useQaCheck(project.id);
 
-  const inFlightRef = useRef(false);
+  /** The target whose picture is on its way. */
+  const inFlightRef = useRef<string | null>(null);
   const waitingKeys = useRef<BrowserKeyPress[]>([]);
   const sendingKeys = useRef(false);
   const prevErrorCountRef = useRef(0);
+  const editingRef = useRef(editingUrl);
+  editingRef.current = editingUrl;
+  const targetRef = useRef(targetId);
+  targetRef.current = targetId;
 
   const fetchSnapshot = useCallback(
     async (silent = false) => {
-      if (inFlightRef.current) return;
-      inFlightRef.current = true;
+      if (inFlightRef.current === targetId) return;
+      inFlightRef.current = targetId;
       if (!silent) setLoading(true);
       try {
         const res = await api<BrowserViewportSnapshot>(
           `/api/projects/${project.id}/browser-viewport?targetId=${encodeURIComponent(targetId)}`,
         );
+        // Another target was chosen meanwhile.
+        if (targetRef.current !== targetId) return;
         setSnap(res);
         setBanner((b) => bannerAfterSnapshot(b, res));
-        if (!editingUrl && res.targetUrl) {
+        if (!editingRef.current && res.targetUrl) {
           setUrlInput(res.targetUrl);
         }
         const nextErrCount = (res.consoleLogs ?? []).filter((c) => c.level === 'error').length;
@@ -104,13 +111,13 @@ export function LiveBrowserStudio({
         }
         prevErrorCountRef.current = nextErrCount;
       } catch (err) {
-        if (!silent) setBanner({ kind: 'err', text: errorMessage(err) });
+        if (!silent && targetRef.current === targetId) setBanner({ kind: 'err', text: errorMessage(err) });
       } finally {
-        inFlightRef.current = false;
+        if (inFlightRef.current === targetId) inFlightRef.current = null;
         if (!silent) setLoading(false);
       }
     },
-    [project.id, targetId, editingUrl],
+    [project.id, targetId],
   );
 
   useEffect(() => {
@@ -121,7 +128,7 @@ export function LiveBrowserStudio({
     if (!liveFollow) return;
     const intervalMs = snap?.agentActive || snap?.playtestActive ? 750 : 1_400;
     const timer = setInterval(() => {
-      void fetchSnapshot(true);
+      if (!document.hidden) void fetchSnapshot(true);
     }, intervalMs);
     return () => clearInterval(timer);
   }, [liveFollow, snap?.agentActive, snap?.playtestActive, fetchSnapshot]);

@@ -70,7 +70,7 @@ export function originHint(
 ): string | null {
   const working = status.workingBranch;
   const behind = status.workingCounts?.behind ?? 0;
-  const commits = `${behind} ${behind === 1 ? 'commit' : 'commits'}`;
+  const commits = t(behind === 1 ? '{count} commit' : '{count} commits', { count: behind });
   switch (status.working) {
     case 'rewritten':
       return behind > 0

@@ -70,7 +70,8 @@ export function usePlan(projectId: string) {
   const dispatch = async (body: DispatchRoadmapItemsBody) => {
     const res = await api<DispatchRoadmapItemsResponse>(`${root}/dispatch`, 'POST', body);
     setData(res.roadmap);
-    const added = `${res.createdTickets.length} ${res.createdTickets.length === 1 ? 'task' : 'tasks'}`;
+    const count = res.createdTickets.length;
+    const added = t(count === 1 ? '{count} task' : '{count} tasks', { count });
     if (!body.autoStart) return t('{added} added to the board.', { added });
     return res.startedRun
       ? t('Started. The rest follow in order as each one finishes.')

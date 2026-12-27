@@ -167,7 +167,8 @@
 }
 
 .input:focus {
-  outline: none;
+  /* Seen where the browser puts its own colors in place of ours. */
+  outline: 2px solid transparent;
   border-color: var(--ember-1);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--ember-1) 22%, transparent);
 }

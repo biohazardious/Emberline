@@ -92,7 +92,8 @@ export function ReviewDiffPane({
           original={editorDiff.original}
           modified={editorDiff.modified}
           patch={editorDiff.patch}
-          renderSideBySide={renderSideBySide}
+          // A new or a deleted file has nothing to stand beside.
+          renderSideBySide={renderSideBySide && !!editorDiff.original && !!editorDiff.modified}
           comments={showsSelected ? fileComments : NO_COMMENTS}
           onLineClick={
             showsSelected
