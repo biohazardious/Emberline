@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appText } from './app-facts.js';
+import { appText, inventsAddress, withoutInvented } from './app-facts.js';
 
 const running = { status: 'running', kind: 'compose', url: 'http://192.168.1.20:4402', error: null } as const;
 const get = (path: string) => ({ method: 'GET' as const, path });
@@ -27,5 +27,28 @@ describe('appText', () => {
     expect(text).toContain('has no address');
     expect(text).not.toContain('192.168');
     expect(text).not.toContain('/roll');
+  });
+});
+
+describe('inventsAddress', () => {
+  const told = 'Its address: http://192.168.1.20:4402. The README says http://localhost:5000/docs.';
+  it.each([
+    ['curl http://localhost:8080/api/health', true],
+    ['Open http://127.0.0.1:3000 now', true],
+    ['curl -X POST "<uygulama-adresi>/roll"', true],
+    ['curl http://<host>:<port>/roll', true],
+    ['curl http://192.168.1.20:4402/roll', false],
+    ['The README names http://localhost:5000/docs', false],
+    ['It does not use localhost.', false],
+    ['See <a href="https://example.com/report">the report</a>', false],
+    ["curl http://192.168.1.20:4402/x -d '<address>Main street</address>'", false],
+  ])('%s: %s', (text, invented) => expect(inventsAddress(text, told)).toBe(invented));
+
+  it('leaves out only what cannot work', () => {
+    const reply =
+      'The app is stopped.\n\n```bash\n# a request\ncurl http://localhost:8080/roll\n```\n\nIt has two endpoints.';
+    expect(withoutInvented(reply, told)).toBe('The app is stopped.\n\nIt has two endpoints.');
+    const right = 'Here:\n```bash\ncurl http://192.168.1.20:4402/roll\n```\nDone.';
+    expect(withoutInvented(right, told)).toBe(right);
   });
 });

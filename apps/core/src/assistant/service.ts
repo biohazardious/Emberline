@@ -60,7 +60,7 @@ import type { RunService } from '../runs/service.js';
 import type { TicketService } from '../tickets/service.js';
 import { APP_FIX, appFixTask, DOCKER_FILES, dockerFilesTask } from './app-fix.js';
 import { Actions, actionText, type Call, DraftAction } from './actions.js';
-import { appFacts } from './app-facts.js';
+import { appFacts, inventsAddress, withoutInvented } from './app-facts.js';
 import { askInWords } from './agents.js';
 import {
   AssistantFiles,
@@ -114,6 +114,10 @@ const TELL_AFTER_MS = 20_000;
 /** For the model; the task stays when it answers the same again. */
 const NOT_A_TASK =
   'When the person wants the project dockerized or run in Docker, leave "tasks" empty and use the action "run_in_docker": it has the missing files written and then starts the app. Answer the same again only when they want something else.';
+const INVENTED_ADDRESS: Pick<AssistantAnswer, 'refused' | 'fix'> = {
+  refused: 'Its answer had an address of the app that Emberline does not know.',
+  fix: 'Write only an address of the app that is given above. When none is given, the app does not run: write no address, no localhost and no placeholder, and say that you can give the full request once it runs.',
+};
 /** How often a request has what its browser check found fixed without a press: a check can go on finding. */
 const FIXES_BY_ITSELF = 2;
 /** Messages told again with a new one; older ones are only shown. */
@@ -1226,6 +1230,18 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
             ) ??
             again?.answer ??
             answer;
+      }
+      if (said.ok && answer && inventsAddress(answer.reply, prompt)) {
+        const invented = { ...answer, ...INVENTED_ADDRESS };
+        const again = mayAskAgain() ? (await ask(promptAgain(prompt, said.output, invented))).answer : null;
+        answer =
+          again && !again.fix && !again.look && !inventsAddress(again.reply, prompt)
+            ? again
+            : {
+                ...answer,
+                reply: withoutInvented(answer.reply, prompt),
+                refused: answer.refused ?? INVENTED_ADDRESS.refused,
+              };
       }
       if (!answer) {
         failures.push(said.ok ? `${name} did not answer in the form asked for` : said.reason);

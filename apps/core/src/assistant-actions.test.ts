@@ -215,6 +215,7 @@ describe('what the assistant does itself', () => {
     expect(card.proposal).toMatchObject({ actions: [{ state: 'done' }, { state: 'done' }] });
     expect((await h.api('GET', '/api/cron')).json()).toMatchObject([{ timeZone: 'Europe/Istanbul' }]);
     expect(asked(1)).toContain('The person chose "Half auto".');
+    expect(asked(1)).toContain('When you propose nothing, this changes nothing');
     answers({ actions: [{ do: 'clean_docker' }] });
     expect((await say()).decision).toBe('open');
   });
@@ -276,6 +277,19 @@ describe('what the assistant looks at', () => {
       expect(asked(2).match(/it is not shown/g)).toHaveLength(paths.length);
       expect(asked(2)).not.toContain('plain-words');
     }
+  });
+
+  it('asks once more when an answer makes up an address, and then leaves it out', async () => {
+    const invented = { reply: 'It is stopped.\n\n```bash\ncurl http://localhost:8080/roll\n```' };
+    answers(invented, { reply: 'It does not run, so it has no address yet.' });
+    expect(await say()).toMatchObject({ text: 'It does not run, so it has no address yet.', refused: null });
+    expect(asked(2)).toContain('no localhost and no placeholder');
+
+    answers(invented);
+    expect(await say()).toMatchObject({
+      text: 'It is stopped.',
+      refused: 'Its answer had an address of the app that Emberline does not know.',
+    });
   });
 
   it('knows what Emberline shows: changes, deploys, usage and versions', async () => {

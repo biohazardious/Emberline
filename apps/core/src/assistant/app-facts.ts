@@ -13,7 +13,7 @@ function ageText(age: AppAge, again: string): string {
     case 'newest':
       return 'It has everything that is in main now. After each merge into main Emberline builds it again by itself.';
     case 'older':
-      return `It was built from an older main, so what came into main since is not in it yet. To bring it up to date, propose stop_app and then ${again}.`;
+      return `It was built from an older main, so what came into main since is not in it yet. To bring it up to date, propose both in one answer, stop_app and then ${again}: with stop_app alone the app stays off.`;
     case 'rebuilding':
       return 'Emberline is building it again from the newest main right now, so it may not answer for a moment.';
     case 'unknown':
@@ -28,7 +28,7 @@ function endpointsText(pages: MainPreviewStatus['pages']): string[] {
   const told = all.slice(0, ENDPOINTS_MAX).map((e) => `${e.method} ${oneLine(e.path, 120)}`);
   const more = all.length > told.length ? `, and ${all.length - told.length} more` : '';
   return [
-    `Its endpoints, as far as Emberline found them: ${told.join(', ')}${more}. What data one takes stands in its files.`,
+    `Its endpoints, as far as Emberline found them: ${told.join(', ')}${more}. Before you write a request that sends data, look at the file that handles it and use exactly the names that stand there: never guess them.`,
   ];
 }
 
@@ -67,4 +67,32 @@ export async function appFacts(previews: MainPreviews, projectId: string, host?:
   } catch {
     return '';
   }
+}
+
+const HERE_ADDRESS = /https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\])(?::\d+)?/gi;
+/** Such as `<uygulama-adresi>` or `http://<host>:<port>`: the person asked for the address itself. */
+const PLACEHOLDER = /<[^<>\n="'/]*(?:adres|address|\b(?:host|port|url)\b)[^<>\n="'/]*>(?!.*<\/)/i;
+const BLOCK = /^[ \t]*```[^\n]*\n[\s\S]*?(?:^[ \t]*```[ \t]*$|$(?![\s\S]))/gm;
+
+/**
+ * Whether an answer names an address of an app that nobody gave the model: one on "localhost" that
+ * stands nowhere in what it was told, or a placeholder in a request.
+ */
+export function inventsAddress(text: string, told: string): boolean {
+  const known = told.toLowerCase();
+  return (
+    [...text.matchAll(HERE_ADDRESS)].some(([address]) => !known.includes(address.toLowerCase())) ||
+    text.split('\n').some((line) => /\bcurl\b|https?:\/\//i.test(line) && PLACEHOLDER.test(line))
+  );
+}
+
+/** The answer without its made-up addresses: a request that cannot work is left out as a whole. */
+export function withoutInvented(text: string, told: string): string {
+  return text
+    .replace(BLOCK, (block) => (inventsAddress(block, told) ? '' : block))
+    .split('\n')
+    .filter((line) => !inventsAddress(line, told))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }

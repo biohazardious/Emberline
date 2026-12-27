@@ -2839,6 +2839,8 @@ const tr: Catalog = {
   'The assistant still answers your last message.': 'Asistan hâlâ son mesajınızı yanıtlıyor.',
   'Only the last answer can be asked for again.': 'Yalnızca son yanıt yeniden istenebilir.',
   'This proposal has changed. Look at it again.': 'Bu öneri değişti. Yeniden bakın.',
+  'Its answer had an address of the app that Emberline does not know.':
+    'Cevabında uygulamanın Emberline’ın bilmediği bir adresi vardı.',
   'This proposal is not open any more.': 'Bu öneri artık açık değil.',
   'This message does not exist any more.': 'Bu mesaj artık yok.',
   'This file does not exist any more.': 'Bu dosya artık yok.',
