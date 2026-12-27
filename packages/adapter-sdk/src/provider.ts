@@ -52,6 +52,8 @@ export interface ProviderLaunchContext {
   model?: string;
   prompt?: string;
   resumeSessionId?: string;
+  /** A run that goes on in a conversation of its own: a CLI that keeps one per run drops the old one. */
+  newConversation?: boolean;
   /** Provider credentials and settings for this run (API keys scoped to this agent). */
   extraEnv: Record<string, string>;
   /**

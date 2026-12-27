@@ -145,11 +145,18 @@ import {
   CUT_OFF_EVENTS,
   CUT_OFF_PROMPT,
   endedOnError,
+  GAVE_UP_STUCK_EVENT,
   goesOnPayload,
   goOnAs,
+  PROGRAM_ENDED_EVENT,
+  PROGRAMS_ENDED_MAX,
   SIGNED_IN_EVENT,
   SIGN_IN_TRIES,
   startedOnRequest,
+  STUCK_EVENT,
+  STUCK_PROMPT,
+  STUCK_TRIES,
+  stuckHow,
   TERMINAL_CLOSED_EVENT,
   terminalClosed,
   timesGoneOn,
@@ -157,6 +164,9 @@ import {
   waitsAfterCutOff,
   type CutOffEvent,
 } from './cut-off.js';
+import { endProcesses, listRunProcesses, programName, type RunProcess } from './processes.js';
+import { StuckWatch } from './stuck.js';
+import { TimelineService } from './timeline-service.js';
 import { refuseContender } from './contender.js';
 import { type RunPoint, RunPoints } from './points.js';
 import { copySession } from './session-copy.js';
@@ -218,7 +228,6 @@ import {
   minutesOf,
   openRunStep,
   type RunEventInput,
-  STALL_WATCHDOG_MS,
   STARTING_WATCHDOG_MS,
   stopTransition,
   WAITING_INPUT_TIMEOUT_MS,
@@ -438,6 +447,8 @@ export const PRUNE_PROTECTED_EVENT_TYPES = [
   'auto_nudged',
   ...CUT_OFF_EVENTS,
   SIGNED_IN_EVENT,
+  STUCK_EVENT,
+  PROGRAM_ENDED_EVENT,
   // Tickets the run's tickets file created: a later pass of a run without changes is not empty.
   'tickets_imported',
   // Its checks do not merge it, also after a hold (tickets/service.ts).
@@ -557,10 +568,6 @@ const AUTO_GC_MIN_ARCHIVE_MS = 5_000;
  */
 export const MANUAL_GC_ARCHIVE_BUDGET_MS = 60_000;
 
-/** How often the stall watchdog looks at a working run's screen. */
-const STALL_SCREEN_SAMPLE_MS = 60_000;
-/** Screen lines hashed by the stall watchdog. */
-const STALL_SCREEN_LINES = 50;
 /** 409 `session_closing`: a one-shot CLI is in its turn or exiting after it; a prompt respawns it once gone. */
 const SESSION_CLOSING = 'The agent is finishing its turn; try again in a moment.';
 /** 409 `agent_removed`: the run's agent is gone from Emberline; only a handoff carries its work on. */
@@ -822,8 +829,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
   private readonly demoTokens: DemoTokens;
   /** Archived build outputs; passes run when a run ends a turn or fails, and before any worktree prune. */
   readonly outputs: BuildOutputArchive;
-  /** Stall watchdog per working (or starting) run: the screen hash, since when it is unchanged, when it was last read. */
-  private readonly stallWatch = new Map<string, { hash: string | null; since: number; sampledAt: number }>();
+  /** Looks at working (or starting) runs for agents that no longer get anywhere (stuck.ts). */
+  private readonly stuckWatch: StuckWatch;
   /**
    * Runs whose worktree.yml setup is running (in the runner) before their agent is spawned. They are
    * `starting` without a terminal on purpose, so the starting watchdog leaves them alone.
@@ -929,6 +936,11 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     this.demoTokens = new DemoTokens(db);
     this.keptWorktrees = new KeptWorktrees(db);
     this.points = new RunPoints(db);
+    const timelines = new TimelineService(db, config.transcriptsDir);
+    this.stuckWatch = new StuckWatch({
+      screen: async (sessionId, lines) => (await this.ptyd.get().snapshot(sessionId, lines)).data ?? '',
+      timeline: (runId) => timelines.get(runId),
+    });
     this.keptWorktreeChecks = this.keptWorktrees.checks;
     this.mainPreviews = new MainPreviews({
       db,
@@ -1397,7 +1409,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       const row = this.row(id);
       if (row.state !== 'working' || row.ptydSessionId !== sessionId || row.endedAt || row.cancelledAt)
         return false;
-      this.stallWatch.delete(id);
+      this.stuckWatch.forget(id);
       this.record(id, {
         source: 'system',
         type: 'token_limit_reached',
@@ -2037,11 +2049,15 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     // agy notes a conversation as the folder's latest only when it ends, and a pause cut it off.
     if ((paused || cutOff) && mode === 'continue_latest') mode = 'fresh';
     let instruction = text === CONTINUE_PROMPT ? undefined : text;
+    const stuck = cutOff ? stuckHow(this.db, id) : null;
+    // The conversation is what the agent repeats itself from.
+    if (stuck === 'repeats') mode = 'fresh';
+    const goOnPrompt = stuck ? STUCK_PROMPT : CUT_OFF_PROMPT;
     if (cutOff) {
       await this.endStraySessions(id);
       instruction ??= unreadRequest(this.db, id);
       // The person's words come first: the page and the search tell by its opening whose message it is.
-      if (mode === 'session') text = [instruction, CUT_OFF_PROMPT].filter(Boolean).join('\n\n');
+      if (mode === 'session') text = [instruction, goOnPrompt].filter(Boolean).join('\n\n');
     }
     if (!row.agentSessionId && mode === 'session') {
       if (row.state === 'done') {
@@ -2066,13 +2082,15 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     if (mode === 'fresh') {
       const reason = paused
         ? 'it was paused at its token limit'
-        : cutOff
-          ? 'it was cut off by a restart or an ended sign-in'
-          : 'the session ended';
+        : stuck
+          ? 'it got stuck'
+          : cutOff
+            ? 'it was cut off by a restart or an ended sign-in'
+            : 'the session ended';
       const context = buildHandoffPrompt(await this.handoffContext(row, reason, true));
       // The turn that was cut off may have been a follow-up, which the ticket does not tell.
       if (paused || cutOff) instruction ??= this.lastInstruction(id);
-      respawnPrompt = [context, instruction, cutOff && CUT_OFF_PROMPT].filter(Boolean).join('\n\n');
+      respawnPrompt = [context, instruction, cutOff && goOnPrompt].filter(Boolean).join('\n\n');
     }
     const run = await this.spawnAgent(row, {
       prompt: respawnPrompt,
@@ -2641,6 +2659,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       model: cliModel,
       prompt: effectivePrompt,
       resumeSessionId: options.resumeSessionId,
+      newConversation: options.type === 'resumed' && !options.resumeSessionId,
       extraEnv,
       ...(local ? { endpoint: adapterEndpoint(local) } : {}),
       browserTools,
@@ -2983,7 +3002,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     // Before anyone hears that the turn ended: a prompt that follows waits for the files.
     if (live && envelope.event === 'Stop') void this.points.save(row.id);
     // The agent is alive: the stall watchdog starts over.
-    if (live) this.stallWatch.delete(row.id);
+    if (live) this.stuckWatch.forget(row.id);
     // The run's agent and model decide how its limit messages read and which quota pool they hit.
     const provider = runAdapter(row.agent, runModel(row));
     const limits = {
@@ -5413,38 +5432,122 @@ export class RunService extends EventEmitter<RunServiceEvents> {
   }
 
   /**
-   * Stall watchdog (R7): reads a working or starting run's screen at most once a minute and tells whether it has
-   * neither changed nor had a hook for {@link STALL_WATCHDOG_MS}. Hooks reset the watch (ingestHook);
-   * a core restart starts it over.
+   * Looks at a working or starting run (R7), and helps an agent that no longer gets anywhere: ends the
+   * program it waits for, or starts it again. A person is asked only when neither is possible.
    */
-  private async stalled(row: RunRow, nowMs: number): Promise<boolean> {
-    if (!row.ptydSessionId) return false;
-    let watch = this.stallWatch.get(row.id);
-    if (!watch) {
-      watch = { hash: null, since: nowMs, sampledAt: 0 };
-      this.stallWatch.set(row.id, watch);
-    }
-    if (nowMs - watch.sampledAt < STALL_SCREEN_SAMPLE_MS) return false;
-    let hash: string;
+  private async helpStuck(row: RunRow, session: SessionInfo, nowMs: number): Promise<void> {
+    let found;
     try {
-      hash = sha256((await this.ptyd.get().snapshot(row.ptydSessionId, STALL_SCREEN_LINES)).data ?? '');
+      found = await this.stuckWatch.look(row, session, nowMs);
     } catch {
-      return false; // the session is going away; the exit path handles it
+      return; // the session is going away; the exit path handles it
     }
-    // A hook that arrived while the screen was read started a new watch.
-    if (this.stallWatch.get(row.id) !== watch) return false;
-    watch.sampledAt = nowMs;
-    if (hash !== watch.hash) {
-      watch.hash = hash;
-      watch.since = nowMs;
-      return false;
+    if (!found) return;
+    this.stuckWatch.forget(row.id);
+    if (found.kind === 'unclear') return this.markStalled(row.id);
+    if (found.kind === 'program' && timesGoneOn(this.db, row.id, [PROGRAM_ENDED_EVENT]) < PROGRAMS_ENDED_MAX)
+      return this.endLeftOpen(row, found.programs);
+    await this.restartStuck(row.id, session, found.kind === 'repeats' ? 'repeats' : 'hangs');
+  }
+
+  /** Whether the run is still at work in the session it was looked at in. */
+  private stillAtWork(id: string, sessionId: string): RunRow | null {
+    const row = this.db.select().from(runs).where(eq(runs.id, id)).get();
+    return row &&
+      (row.state === 'working' || row.state === 'starting') &&
+      row.ptydSessionId === sessionId &&
+      !row.endedAt &&
+      !row.cancelledAt
+      ? row
+      : null;
+  }
+
+  private async endLeftOpen(seen: RunRow, programs: RunProcess[]): Promise<void> {
+    if (!this.stillAtWork(seen.id, seen.ptydSessionId!)) return;
+    try {
+      await endProcesses(programs);
+    } catch (error) {
+      // Counted all the same: after a few tries the agent is started again.
+      this.log?.warn({ err: error, runId: seen.id }, 'could not end a program an agent left open');
     }
-    return nowMs - watch.since >= STALL_WATCHDOG_MS;
+    const names = projectPasswordMask(this.db, seen.projectId)(programs.map(programName).join(', '));
+    this.note(seen.id, PROGRAM_ENDED_EVENT, {
+      goesOn: true,
+      programs: names,
+      message: `The agent waited for a program that never ends by itself: ${names}. Emberline ended the program, so the task goes on.`,
+    });
+  }
+
+  /**
+   * Starts a stuck agent again in the same worktree, a few times per turn. One that handed in its
+   * result already is done instead: its checks run as after any other turn.
+   */
+  private async restartStuck(id: string, session: SessionInfo, how: 'hangs' | 'repeats'): Promise<void> {
+    await this.sessionLock.run(id, async () => {
+      await this.saveLastScreen(id, session.id);
+      const left = await listRunProcesses(session, id).catch(() => []);
+      const row = this.stillAtWork(id, session.id);
+      if (!row) return;
+      const finished = this.latestCompletion(id) !== null || this.latestCheckResult(id) !== null;
+      const before = timesGoneOn(this.db, id, [STUCK_EVENT]);
+      const next = finished ? null : goOnAs(this.db, row, new Date(Date.now() + CUT_OFF_DELAYS_MS[0]!));
+      // Nothing it could go on from: a person has to look.
+      if (!finished && !next) return this.markStalled(id);
+      // The closing agent's last hooks no longer get in.
+      const closed = { ptydSessionId: null, hookTokenHash: sha256(randomBytes(32).toString('base64url')) };
+      if (finished) {
+        await this.points.save(id);
+        if (!this.stillAtWork(id, session.id)) return;
+        this.record(id, {
+          source: 'system',
+          type: 'stuck_finished',
+          state: 'done',
+          payload: {
+            message: 'The agent had handed in its result but did not stop by itself, so Emberline ended it.',
+          },
+          patch: { ...closed, endedAt: new Date(), autoRetryAt: null },
+        });
+      } else if (before < STUCK_TRIES) {
+        this.record(id, {
+          source: 'system',
+          type: STUCK_EVENT,
+          state: next!.state,
+          payload: {
+            ...goesOnPayload(
+              before + 1,
+              STUCK_TRIES,
+              how === 'repeats'
+                ? 'The agent repeated the same steps again and again. Emberline starts it again by itself.'
+                : 'The agent got stuck. Emberline starts it again by itself.',
+            ),
+            how,
+          },
+          patch: { ...next!.patch, ...closed },
+        });
+      } else {
+        this.record(id, {
+          source: 'system',
+          type: GAVE_UP_STUCK_EVENT,
+          state: 'failed',
+          payload: {
+            message:
+              'The agent got stuck again after every new start, so Emberline stopped it. Its files are kept. Continue with another agent or model.',
+          },
+          patch: { ...closed, endedAt: new Date(), autoRetryAt: null },
+        });
+      }
+      await this.ptyd
+        .get()
+        .remove(session.id)
+        .catch(() => undefined);
+      // What it had started would hold its ports and files.
+      await endProcesses(left).catch(() => undefined);
+    });
   }
 
   /** A stalled run waits for the user: its slot is free and the "agent waiting" page goes out. */
   private markStalled(id: string): void {
-    this.stallWatch.delete(id);
+    this.stuckWatch.forget(id);
     // Re-read: the screen was read asynchronously and the run may have moved on meanwhile.
     const row = this.db.select().from(runs).where(eq(runs.id, id)).get();
     if ((row?.state !== 'working' && row?.state !== 'starting') || row.endedAt || row.cancelledAt) return;
@@ -5453,7 +5556,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       type: 'stall_detected',
       state: 'waiting_input',
       payload: {
-        message: `No agent activity and an unchanged screen for ${minutesOf(STALL_WATCHDOG_MS)} minutes; it may be stuck`,
+        message:
+          'The agent has shown no progress for a long time and may be stuck. Look at its terminal, or stop it and start the task again.',
       },
     });
   }
@@ -5579,7 +5683,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         if (step.kind === 'spawning' || step.kind === 'keep' || !sessionId) continue;
         if (step.kind === 'watch') {
           watched.add(row.id);
-          if (await this.stalled(row, nowMs)) this.markStalled(row.id);
+          if (session) await this.helpStuck(row, session, nowMs);
           continue;
         }
         if (step.kind === 'waiting_timeout') {
@@ -5630,9 +5734,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         await this.recordSessionEnd(row.id, sessionId, session);
         byId.delete(sessionId);
       }
-      for (const runId of this.stallWatch.keys()) {
-        if (!watched.has(runId)) this.stallWatch.delete(runId);
-      }
+      this.stuckWatch.keepOnly(watched);
       for (const row of attached) {
         if (!row.endedAt || !row.ptydSessionId) continue;
         if (byId.has(row.ptydSessionId)) {

@@ -87,6 +87,11 @@ function show(event) {
       if (stepAt) total.ms += Math.max(0, event.timestamp - stepAt);
       break;
     }
+    case 'background_wait': {
+      const jobs = (Array.isArray(event.jobs) ? event.jobs : []).map((job) => job?.title).filter(Boolean);
+      if (jobs.length > 0) say(dim(`Waiting for a command that still runs: ${jobs.join(', ')}`));
+      break;
+    }
     case 'retry': {
       const why = event.error?.message ?? 'no answer';
       say(dim(`The model server did not answer (${why}). Trying again.`));

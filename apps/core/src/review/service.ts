@@ -104,6 +104,7 @@ const NOT_A_TURN = new Set([
   'cancelled',
   'SessionEnd',
   'idle_session_closed',
+  'stuck_finished',
 ]);
 
 /**

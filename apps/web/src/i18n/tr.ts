@@ -4919,6 +4919,10 @@ const tr: Catalog = {
   'It runs in Docker.': "Docker'da çalışıyor.",
   'It runs without Docker now.': 'Şu an Docker olmadan çalışıyor.',
   'Start in Docker': "Docker'da başlat",
+  'stuck, starts again': 'takıldı, yeniden başlıyor',
+  'ended a program left open': 'açık kalan program kapatıldı',
+  'stopped: got stuck again': 'durduruldu: yine takıldı',
+  'ended after its result': 'sonucundan sonra kapatıldı',
 };
 
 export default tr;

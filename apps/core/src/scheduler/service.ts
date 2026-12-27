@@ -97,6 +97,7 @@ const MANUAL_HANDOFF_STATES: ReadonlySet<string> = new Set(['rate_limited', 'fai
 /** How a run ends when its agent could not do the work; a person's stop or an unanswered prompt is not one. */
 const AGENT_FAILURES: ReadonlySet<string> = new Set([
   'agent_not_signed_in',
+  'agent_stuck',
   'local_model_refused',
   'process_exited',
   'spawn_failed',

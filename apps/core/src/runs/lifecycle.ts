@@ -17,8 +17,8 @@ export const STARTING_WATCHDOG_MS = 3 * 60_000;
 export const WAITING_INPUT_TIMEOUT_MS = 30 * 60_000;
 /**
  * A `working` run, or a `starting` one with a terminal (e.g. a live resume whose CONTINUE produced no
- * hook), with no hook and an unchanged screen this long is taken as stalled (a missed hook, a hung
- * CLI): it becomes `waiting_input`, which frees its slot and pages the user (R7).
+ * hook), with no hook, an unchanged screen and idle programs this long is taken as stuck (a missed hook,
+ * a hung CLI), and `StuckWatch` helps it on (R7).
  */
 export const STALL_WATCHDOG_MS = 20 * 60_000;
 /** Whole minutes of a duration, for user-facing copy. */

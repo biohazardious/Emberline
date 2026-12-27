@@ -989,8 +989,8 @@ const tr: Catalog = {
   'the subscription secret is not valid': 'abonelik gizli değeri geçerli değil',
   'at most {MAX_DEVICES} devices; remove one first': 'en çok {MAX_DEVICES} cihaz; önce birini kaldırın',
   'device not found': 'cihaz bulunamadı',
-  'Run "{label}" showed no activity for {minutesOf} minutes and may be stuck. Have a look at its terminal.':
-    '"{label}" çalıştırması {minutesOf} dakikadır etkinlik göstermedi, takılmış olabilir. Terminaline bir bakın.',
+  'Run "{label}" has shown no progress for a long time and may be stuck. Have a look at its terminal.':
+    '"{label}" çalıştırması uzun süredir ilerleme göstermedi, takılmış olabilir. Terminaline bir bakın.',
   'Run "{label}" is paused at the token limit of its task. Decide whether it goes on.':
     '"{label}" çalıştırması görevinin token sınırında duraklatıldı. Devam edip etmeyeceğine siz karar verin.',
   'Run "{label}" cannot finish its ticket and needs you:{items}':
@@ -1560,8 +1560,6 @@ const tr: Catalog = {
   'Preview :{port} · {branch}': 'Önizleme :{port} · {branch}',
   'docker compose down failed for the preview of {id}':
     '{id} önizlemesi için docker compose down başarısız oldu',
-  'No agent activity and an unchanged screen for {minutesOf} minutes; it may be stuck':
-    '{minutesOf} dakikadır ajan etkinliği yok ve ekran değişmedi; takılmış olabilir',
   'An unattended run stalled and nobody looked at it for {minutesOf} minutes; it was stopped':
     'Başında kimse olmayan bir çalıştırma takıldı ve {minutesOf} dakika boyunca kimse bakmadı; durduruldu',
   'An unattended run waited on a permission prompt for {minutesOf} minutes and was stopped':
@@ -3071,6 +3069,18 @@ const tr: Catalog = {
     "Docker dosyaları main'de değil, bu yüzden uygulama başlatılmadı.",
   'The files for Docker are gone or incomplete. An agent has to write them first.':
     'Docker dosyaları artık yok ya da eksik. Önce bir ajanın onları yazması gerekiyor.',
+  'The agent has shown no progress for a long time and may be stuck. Look at its terminal, or stop it and start the task again.':
+    'Ajan uzun süredir ilerleme göstermiyor, takılmış olabilir. Terminaline bakın ya da onu durdurup görevi yeniden başlatın.',
+  'The agent waited for a program that never ends by itself: {names}. Emberline ended the program, so the task goes on.':
+    'Ajan kendiliğinden bitmeyen bir programı bekliyordu: {names}. Emberline programı kapattı, görev devam ediyor.',
+  'The agent had handed in its result but did not stop by itself, so Emberline ended it.':
+    'Ajan sonucunu teslim etmişti ama kendiliğinden durmadı, bu yüzden Emberline onu kapattı.',
+  'The agent repeated the same steps again and again. Emberline starts it again by itself.':
+    'Ajan aynı adımları tekrar tekrar yaptı. Emberline onu kendiliğinden yeniden başlatıyor.',
+  'The agent got stuck. Emberline starts it again by itself.':
+    'Ajan takıldı. Emberline onu kendiliğinden yeniden başlatıyor.',
+  'The agent got stuck again after every new start, so Emberline stopped it. Its files are kept. Continue with another agent or model.':
+    'Ajan her yeniden başlatmadan sonra yine takıldı, bu yüzden Emberline onu durdurdu. Dosyaları duruyor. Başka bir ajan ya da modelle devam edin.',
 };
 
 export default tr;

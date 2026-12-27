@@ -1912,60 +1912,58 @@ describe('runs', () => {
   });
 
   describe('stall watchdog (R7)', () => {
+    /** Minutes pass with the usual looks at the run; only watched time counts. */
+    const watch = async (minutes: number) => {
+      for (let i = 0; i < minutes; i++) {
+        vi.setSystemTime(Date.now() + 60_000);
+        await t.runs.reconcile();
+      }
+    };
     afterEach(() => {
       vi.useRealTimers();
     });
 
-    it('marks a working run with no hooks and a frozen screen for 20 minutes as waiting', async () => {
+    it('starts a working run with no hooks and a frozen screen for 20 minutes again', async () => {
       const project = await createProject('Stalled', false);
       const run: Run = (await api('POST', '/api/runs', { projectId: project.id })).json();
       const token = await tokenFor(run.id);
       await hook(run.id, 'SessionStart', token, { session_id: 's-stall' });
       await hook(run.id, 'UserPromptSubmit', token, { prompt: 'go' });
-      const later = (minutes: number) => vi.setSystemTime(Date.now() + minutes * 60_000);
-      const state = async () => {
-        await t.runs.reconcile();
+      const later = async (minutes: number) => {
+        await watch(minutes);
         return t.runs.getRun(run.id).state;
       };
       vi.useFakeTimers({ toFake: ['Date'] });
 
-      expect(await state()).toBe('working');
-      later(10);
+      expect(await later(10)).toBe('working');
       // The screen changes (typed text is echoed): the agent is doing something.
       await t.ptyd.get().write(run.terminalId ?? '', 'x');
       await new Promise((r) => setTimeout(r, 300));
-      expect(await state()).toBe('working');
-      later(11);
       // 21 minutes without a hook, but the screen changed 11 minutes ago.
-      expect(await state()).toBe('working');
-      later(10);
-      expect(await state()).toBe('waiting_input');
+      expect(await later(11)).toBe('working');
+      expect(await later(10)).toBe('rate_limited');
       const detail = t.runs.get(run.id);
-      expect(detail.lastEvent).toBe('stall_detected');
-      expect(detail.events.filter((e) => e.type === 'stall_detected')).toHaveLength(1);
-      expect(detail.endedAt).toBeNull();
+      expect(detail.lastEvent).toBe('stuck_restarted');
+      expect(detail.status).toMatchObject({ kind: 'waiting', reason: 'goes_on' });
+      expect(detail.terminalId).toBeNull();
+    }, 30_000);
 
-      // The agent was alive after all: its next hook moves it back as usual.
-      expect((await hook(run.id, 'PreToolUse', token, { tool_name: 'Bash' })).json()).toMatchObject({
-        state: 'working',
-      });
-      later(5);
-      expect(await state()).toBe('working');
-    });
-
-    it('also watches a run stuck in starting with a live terminal, so prompts are taken again', async () => {
-      const project = await createProject('Stuck start', false);
-      const run: Run = (await api('POST', '/api/runs', { projectId: project.id })).json();
-      await tokenFor(run.id);
-      vi.useFakeTimers({ toFake: ['Date'] });
-      await t.runs.reconcile();
-      expect(t.runs.getRun(run.id).state).toBe('starting');
-      vi.setSystemTime(Date.now() + 21 * 60_000);
-      await t.runs.reconcile();
-      expect(t.runs.getRun(run.id)).toMatchObject({ state: 'waiting_input', lastEvent: 'stall_detected' });
-      vi.useRealTimers(); // the login session would have expired in the faked future
-      expect((await api('POST', `/api/runs/${run.id}/prompt`, { text: 'hello?' })).statusCode).toBe(200);
-    });
+    it(
+      'also watches a run stuck in starting with a live terminal, so prompts are taken again',
+      { timeout: 30_000 },
+      async () => {
+        const project = await createProject('Stuck start', false);
+        const run: Run = (await api('POST', '/api/runs', { projectId: project.id })).json();
+        await tokenFor(run.id);
+        vi.useFakeTimers({ toFake: ['Date'] });
+        await t.runs.reconcile();
+        expect(t.runs.getRun(run.id).state).toBe('starting');
+        await watch(21);
+        expect(t.runs.getRun(run.id)).toMatchObject({ state: 'waiting_input', lastEvent: 'stall_detected' });
+        vi.useRealTimers(); // the login session would have expired in the faked future
+        expect((await api('POST', `/api/runs/${run.id}/prompt`, { text: 'hello?' })).statusCode).toBe(200);
+      },
+    );
 
     it('stops an unattended stalled run 30 minutes after the stall (R6)', async () => {
       const project = await createProject('Cron Stall', false);
@@ -1977,9 +1975,8 @@ describe('runs', () => {
       await hook(run.id, 'SessionStart', token, { session_id: 's-cron-stall' });
       await hook(run.id, 'UserPromptSubmit', token, { prompt: 'go' });
       vi.useFakeTimers({ toFake: ['Date'] });
-      await t.runs.reconcile();
-      vi.setSystemTime(Date.now() + 21 * 60_000);
-      await t.runs.reconcile();
+      // Programs that work for hours are not ended; a person is asked.
+      (t.runs as unknown as { markStalled(id: string): void }).markStalled(run.id);
       expect(t.runs.getRun(run.id)).toMatchObject({ state: 'waiting_input', lastEvent: 'stall_detected' });
       vi.setSystemTime(Date.now() + 29 * 60_000);
       await t.runs.reconcile();
@@ -1991,7 +1988,7 @@ describe('runs', () => {
       expect(after.endedAt).not.toBeNull();
     });
 
-    it('any hook restarts the stall timer', async () => {
+    it('any hook restarts the stall timer', { timeout: 30_000 }, async () => {
       const project = await createProject('Busy', false);
       const run: Run = (await api('POST', '/api/runs', { projectId: project.id })).json();
       const token = await tokenFor(run.id);
@@ -1999,11 +1996,9 @@ describe('runs', () => {
       await hook(run.id, 'UserPromptSubmit', token, { prompt: 'go' });
       vi.useFakeTimers({ toFake: ['Date'] });
       await t.runs.reconcile();
-      vi.setSystemTime(Date.now() + 15 * 60_000);
+      await watch(15);
       await hook(run.id, 'PostToolUse', token, { tool_name: 'Bash' });
-      await t.runs.reconcile();
-      vi.setSystemTime(Date.now() + 15 * 60_000);
-      await t.runs.reconcile();
+      await watch(15);
       expect(t.runs.getRun(run.id).state).toBe('working');
     });
   });

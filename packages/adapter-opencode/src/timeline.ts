@@ -13,6 +13,9 @@ const isObject = (value: unknown): value is Json =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const str = (value: unknown): string => (typeof value === 'string' ? value : '');
 
+/** Opens the id of a step for a command that OpenCode waits for after its answer. */
+export const BACKGROUND_STEP = 'background:';
+
 const MAX_LINE = 2 * 1024 * 1024;
 
 const TOOL_KINDS: Readonly<Record<string, TimelineStepKind>> = {
@@ -36,6 +39,10 @@ const TOOL_TEXT = ['command', 'path', 'filePath', 'pattern', 'query', 'url', 'de
 
 class OpenCodeTimelineReader implements TimelineReader {
   private readonly builder: TimelineBuilder;
+  /** Commands OpenCode waits for since its last answer. */
+  private waiting: string[] = [];
+  private waits = 0;
+  private waitsSince = '';
 
   constructor(options?: TimelineReaderOptions) {
     this.builder = new TimelineBuilder(options);
@@ -63,12 +70,33 @@ class OpenCodeTimelineReader implements TimelineReader {
         ? new Date(event.timestamp).toISOString()
         : null;
     const part = isObject(event.part) ? event.part : {};
+    if (event.type === 'background_wait') return this.wait(event.jobs, at);
+    // OpenCode may log the answer and its end after the wait that followed them; anything newer means that
+    // it went on, so the commands ended.
+    const late = this.waiting.length > 0 && at !== null && at <= this.waitsSince;
+    if (!late) this.waitOver();
+    else if (event.type === 'step_finish') return;
     if (event.type === 'prompt') this.builder.start(withoutPersona(str(event.text)), at);
     else if (event.type === 'text') this.builder.say(str(part.text), at);
     else if (event.type === 'tool_use') this.tool(part, at);
     else if (event.type === 'step_finish' && part.reason === 'stop') this.builder.end(at);
     else if (event.type === 'error' && isObject(event.error))
       this.builder.fail(str(event.error.message) || 'OpenCode reported an error', at);
+  }
+
+  private wait(jobs: unknown, at: string | null): void {
+    this.waitOver();
+    this.waitsSince = at ?? '';
+    for (const job of Array.isArray(jobs) ? jobs.filter(isObject) : []) {
+      const id = `${BACKGROUND_STEP}${str(job.id)}:${++this.waits}`;
+      this.builder.step({ id, kind: 'command', text: str(job.title) || 'command' }, at);
+      this.waiting.push(id);
+    }
+  }
+
+  private waitOver(): void {
+    for (const id of this.waiting) this.builder.result(id, true, '');
+    this.waiting = [];
   }
 
   private tool(part: Json, at: string | null): void {
@@ -105,6 +133,6 @@ class OpenCodeTimelineReader implements TimelineReader {
 }
 
 export const openCodeTimeline: TimelineFormat = {
-  version: 3,
+  version: 4,
   createReader: (options) => new OpenCodeTimelineReader(options),
 };

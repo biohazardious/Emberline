@@ -16,6 +16,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **Code → Preview** starts apps without pages of their own, such as an API in .NET, Python or Node, also when they do not belong to a group.
 - **Preview opens an address that answers.** An API with nothing at its root showed only a 404. **Code → Preview** now finds the app's endpoints, opens one that answers, and lists all of them to pick from, or takes an address you type. The live browser has the same list. By themselves they only ever open GET addresses.
 
+- **Stuck tasks recover by themselves.** When an agent waits for a program that never ends, such as a server left open by `dotnet run`, Emberline ends the program and the agent goes on. An agent that hangs, or repeats the same steps again and again, is started again with its files as they were, up to twice; after that another agent takes over where you allow it, or the task says what to do. A build or test that is still at work is left alone. The task's activity shows what Emberline did. Before, such a task stayed open until you stopped it.
+
 ### Changed
 
 - **A check installs .NET or Java itself when it is missing.** Before, the check of a finished task failed and told the agent to install it.
