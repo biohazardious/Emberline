@@ -17,7 +17,7 @@ import { notificationLog, runEvents, runs, scheduledJobs } from '../db/schema.js
 import { badRequest } from '../errors.js';
 import { speakerOf } from '../i18n.js';
 import { providerAdapter } from '../runs/providers.js';
-import { minutesOf, type RunService, STALL_WATCHDOG_MS, WAITING_INPUT_TIMEOUT_MS } from '../runs/service.js';
+import { minutesOf, type RunService, WAITING_INPUT_TIMEOUT_MS } from '../runs/service.js';
 import type { Scheduler } from '../scheduler/service.js';
 import type { PresenceRegistry } from './presence.js';
 import { PushDevices } from './push-devices.js';
@@ -80,7 +80,7 @@ function waitingText(label: string, run: Run, attention: NonNullable<Run['attent
   const detail = attention.detail;
   switch (attention.reason) {
     case 'stalled':
-      return `Run "${label}" showed no activity for ${minutesOf(STALL_WATCHDOG_MS)} minutes and may be stuck. Have a look at its terminal.`;
+      return `Run "${label}" has shown no progress for a long time and may be stuck. Have a look at its terminal.`;
     case 'token_limit':
       return `Run "${label}" is paused at the token limit of its task. Decide whether it goes on.`;
     case 'blocked': {

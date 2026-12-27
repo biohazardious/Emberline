@@ -22,6 +22,14 @@ export const CUT_OFF_EVENTS = ['session_lost', 'spawn_lost', 'spawn_failed'] as 
 export type CutOffEvent = (typeof CUT_OFF_EVENTS)[number];
 /** The agent's sign-in works again, so the run it stopped goes on. */
 export const SIGNED_IN_EVENT = 'sign_in_restored';
+/** The agent got nowhere, so Emberline started it again. */
+export const STUCK_EVENT = 'stuck_restarted';
+export const STUCK_TRIES = 2;
+/** A program the agent left open was ended, so that the agent goes on. */
+export const PROGRAM_ENDED_EVENT = 'program_ended';
+export const PROGRAMS_ENDED_MAX = 3;
+/** The agent got stuck again after every new start. */
+export const GAVE_UP_STUCK_EVENT = 'agent_stuck';
 /** A person closed the run's terminal: its lost session is their doing. */
 export const TERMINAL_CLOSED_EVENT = 'terminal_closed';
 
@@ -39,6 +47,15 @@ export const CUT_OFF_PROMPT =
   'Before you go on, check what is already done: git status, git log, and anything you sent somewhere else. ' +
   'Do not repeat a step that already took effect, such as a commit, a push, a merge, a deploy or a message. ' +
   'If you were waiting for an answer or a permission, ask again. Then finish the task.';
+
+/** What an agent hears that got stuck. */
+export const STUCK_PROMPT =
+  'You got stuck in the middle of this task, so Emberline stopped you and started you again. ' +
+  'Your files are as you left them, but every program you had started was ended. ' +
+  'Look at what is already done (git status, git log) and do only what is missing. ' +
+  'Do not start a program that keeps running, such as a server, without ending it yourself in the same command, ' +
+  'for example with `timeout 30`. Do not repeat a step that gave the same result before. ' +
+  'When the task is done, say so and stop.';
 
 export const goesOnPayload = (attempt: number, max: number, message: string) => ({
   goesOn: true,
@@ -89,6 +106,13 @@ function stateEvent(db: Db, runId: string) {
 
 /** Whether the run's current state is a wait to go on after it was cut off. */
 export const waitsAfterCutOff = (db: Db, runId: string): boolean => goesOn(stateEvent(db, runId)?.payload);
+
+/** How the run got stuck, when that is why it waits to go on. */
+export function stuckHow(db: Db, runId: string): 'hangs' | 'repeats' | null {
+  const event = stateEvent(db, runId);
+  if (event?.type !== STUCK_EVENT) return null;
+  return (event.payload as { how?: unknown } | null)?.how === 'repeats' ? 'repeats' : 'hangs';
+}
 
 /** Whether the run waits because its turn died on an error, which a new start would meet again. */
 export const endedOnError = (db: Db, runId: string): boolean => stateEvent(db, runId)?.type === 'StopFailure';

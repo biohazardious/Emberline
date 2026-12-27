@@ -13,6 +13,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **The assistant looks before it answers.** It can read a project's files, its Git state, tasks and what their agents said, the app's output, schedules, backups and Docker, instead of asking you. Files that hold keys are never shown to it.
 - **Code → Preview** starts apps without pages of their own, such as an API, also when they do not belong to a group.
 
+- **Stuck tasks recover by themselves.** When an agent waits for a program that never ends, such as a server left open by `dotnet run`, Emberline ends the program and the agent goes on. An agent that hangs, or repeats the same steps again and again, is started again with its files as they were, up to twice; after that another agent takes over where you allow it, or the task says what to do. A build or test that is still at work is left alone. The task's activity shows what Emberline did. Before, such a task stayed open until you stopped it.
+
 ### Changed
 
 - **The talk about a new project goes with it.** When the assistant creates a project, the messages that led to it move into the chat of that project, and you go on there. The chat they come from says where they went. Before, the project's chat began empty.

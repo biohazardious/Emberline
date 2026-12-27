@@ -149,6 +149,14 @@ From the assistant, a request that covers a deploy gets one more card when all o
 
 Files of a message are kept in `<data>/assistant-files/<message>`, and go when the message goes, or when a person deletes one under **Settings → Uploads** (`apps/core/src/uploads`), which also lists the files of tasks in `.emberline/attachments` of each project and follows no link there. Several uploads are downloaded through a link that works for five minutes, as a ZIP file that core writes while it is sent. The browser makes a small copy of each picture, which is what a model sees; core takes the text out of documents in the runner, with a limit on how much of it stands in one question. The model names files by an id core gave them, and a task gets the originals as its attachments, like files added in **New task**. A file's text is information in the prompt, like everything else there.
 
+**Stuck runs** (`apps/core/src/runs/stuck.ts`). Once a minute core looks at each run at work: its screen, its steps, and the CPU time and I/O of the programs under it (`runs/processes.ts`, read in the runner). A program that is busy is never cut off, and only time that core watched counts. Three things are helped:
+
+- **A program left open.** The agent waits for a server that never ends. Core ends that program alone and the turn goes on: after 2 idle minutes when OpenCode waits for it after its answer, 5 inside a running command, 20 when the agent does not say what it runs or a Docker command is open (60 for a local model that shows no step, which may still be reading its prompt). At most three times per turn.
+- **A hang.** Nothing moved for 20 minutes (60 with a Docker command, or for a local model that shows no step). The agent is started again in its conversation and is told why.
+- **A loop.** The last steps repeat with the same outcome: 12 times for the same command, more for reads and for commands that wait. It is started again in a new conversation, since the old one would lead it back into the loop.
+
+After two such starts in a turn the run fails as `agent_stuck`, and the scheduler hands it on like any other failure of an agent. A run that had already handed in its result is closed as done instead. Programs that stay busy for 2 hours with nothing new to see are a person's call: the run then asks.
+
 ### 3.5 Usage-aware scheduler
 
 - One global lane with a configurable concurrency limit (default 2, max 8). Runs waiting for input don't hold a slot.

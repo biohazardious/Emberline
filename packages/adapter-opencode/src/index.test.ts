@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import type { ProviderLaunchContext } from '@emberline/adapter-sdk';
 import { describe, expect, it } from 'vitest';
 import {
+  BACKGROUND_STEP,
   buildOpenCodeLaunchSpec,
   openCodeAdapter,
   openCodeConfig,
@@ -168,6 +169,24 @@ describe('an OpenCode run', () => {
     expect(hooks.at(-1)?.event).toBe('Stop');
   }, 30_000);
 
+  it('starts a new conversation when it is told to, and otherwise keeps the one it has', () => {
+    const command = (newConversation?: boolean) =>
+      buildOpenCodeLaunchSpec({
+        runId: 'r-1',
+        hookToken: 't',
+        coreUrl: 'http://core:7420',
+        hookCommand: 'emberline-hook',
+        permissionMode: 'auto',
+        prompt: 'go on',
+        extraEnv: {},
+        endpoint,
+        claude: {},
+        newConversation,
+      }).args.join(' ');
+    expect(command(true)).toContain('rm -f "$OPENCODE_DB"');
+    expect(command()).not.toContain('rm -f "$OPENCODE_DB"');
+  });
+
   it('gives up on a server that is away, as a wait and not as a failure', () => {
     const { hooks, result } = run([1, 2, 3, 4, 5].map(retry), { hangs: true });
     expect(result.status).not.toBe(0);
@@ -196,4 +215,50 @@ describe('an OpenCode run', () => {
       'allow grep',
     ]);
   }, 30_000);
+});
+
+/** What OpenCode 2.6.7 logs when it answered while a command still runs. */
+describe('a command OpenCode waits for after its answer', () => {
+  const wait = {
+    type: 'background_wait',
+    timestamp: 3010,
+    jobs: [{ id: 'sh_1', kind: 'shell', title: 'dotnet run' }],
+  };
+  const [text, finish] = EVENTS.slice(-2);
+  const before = [{ type: 'prompt', timestamp: 900, text: 'start it' }, ...EVENTS.slice(0, -2)];
+  const read = (events: object[]) => {
+    const reader = openCodeTimeline.createReader();
+    for (const event of events) reader.push(JSON.stringify(event));
+    return reader.turns.at(-1)!;
+  };
+  const waiting = expect.objectContaining({
+    id: expect.stringMatching(`^${BACKGROUND_STEP}`),
+    kind: 'command',
+    text: 'dotnet run',
+    state: 'running',
+  });
+
+  // The order of these lines differs from run to run.
+  it.each([
+    ['last', [text, finish, wait]],
+    ['before the end of the answer', [text, wait, finish]],
+    ['before the answer', [wait, text, finish]],
+  ])('is a running step, with the wait logged %s', (_, events) => {
+    const turn = read([...before, ...(events as object[])]);
+    expect(turn.steps).toContainEqual(waiting);
+    expect(turn.endedAt).toBeNull();
+  });
+
+  it('is over when OpenCode goes on', () => {
+    const turn = read([
+      ...before,
+      ...(EVENTS.slice(-2) as object[]),
+      wait,
+      { type: 'step_start', timestamp: 4000, part: {} },
+      { type: 'text', timestamp: 4100, part: { text: 'The app works.' } },
+      { type: 'step_finish', timestamp: 4200, part: { reason: 'stop' } },
+    ]);
+    expect(turn.steps.filter((step) => step.state === 'running')).toEqual([]);
+    expect(turn).toMatchObject({ answer: 'The app works.', endedAt: new Date(4200).toISOString() });
+  });
 });

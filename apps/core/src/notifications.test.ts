@@ -178,7 +178,7 @@ describe('NotificationService run events', () => {
       },
       {
         title: 'Sizi bekliyor: T',
-        body: expect.stringContaining('dakikadır etkinlik göstermedi') as string,
+        body: expect.stringContaining('uzun süredir ilerleme göstermedi') as string,
       },
     ]);
   });
@@ -480,7 +480,7 @@ describe('NotificationService run events', () => {
     await h.flush();
     expect(h.sent).toHaveLength(1);
     expect(h.sent[0]!.event).toBe('waiting_input');
-    expect(h.sent[0]!.body).toMatch(/20 minutes/);
+    expect(h.sent[0]!.body).toMatch(/no progress for a long time/);
     expect(h.sent[0]!.body).toMatch(/stuck/i);
   });
 
