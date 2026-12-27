@@ -23,6 +23,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Fixed
 
+- **No color codes in the reason of a failed answer.** The assistant showed characters such as `[31m` around it.
 - A numbered list under **What the agent is told** on the assistant's card is readable again. Its text was squeezed into a narrow column.
 
 ## [0.19.3] - 2026-12-26

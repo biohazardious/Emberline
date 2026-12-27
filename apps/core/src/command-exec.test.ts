@@ -239,3 +239,8 @@ describe('a command with input', () => {
     expect(env).toBeNull();
   });
 });
+
+it('tells the last words of a command without the colors of a terminal', () => {
+  const stderr = '\x1b[31mOpenCode is not installed.\x1b[0m\n\x1b[0m\n';
+  expect(lastWords({ stdout: '', stderr })).toBe('OpenCode is not installed.');
+});

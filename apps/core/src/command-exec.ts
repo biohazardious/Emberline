@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from 'node:util';
 import { spawn } from 'node:child_process';
 import { MAX_EXEC_OUTPUT_BYTES, type PtydResult } from '@emberline/protocol';
 import { PtydClientError } from '@emberline/ptyd/client';
@@ -233,7 +234,8 @@ export function setCommandExecutor(next: CommandExecutor): void {
 
 /** What a failed command said, in one line; Node ends a crash with its own version, which says nothing. */
 export function lastWords(result: { stdout: string; stderr: string }): string {
-  const lines = (result.stderr.trim() || result.stdout).split('\n').map((line) => line.trim());
+  const plain = [result.stderr, result.stdout].map(stripVTControlCharacters);
+  const lines = (plain[0]!.trim() || plain[1]!).split('\n').map((line) => line.trim());
   const said = lines.filter((line) => line && !/^Node\.js v\d/.test(line) && !/^at /.test(line));
   return (said.findLast((line) => /error/i.test(line)) ?? said.at(-1) ?? '').slice(0, 200);
 }
