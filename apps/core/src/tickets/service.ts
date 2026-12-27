@@ -3287,7 +3287,8 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       .from(runs)
       .where(and(eq(runs.ticketId, id), liveRun()))
       .get();
-    if (live) throw conflict(`an agent is still working on ${row.key}; stop its run first`, 'run_active');
+    if (live || this.startingTickets.has(id))
+      throw conflict(`an agent is still working on ${row.key}; stop its run first`, 'run_active');
     this.contenders.refuseWhileOpen(id);
     const waiting = dependentIds(this.db, id);
     const blockedBefore = this.dependenciesOf(waiting);

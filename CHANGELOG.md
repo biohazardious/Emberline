@@ -50,6 +50,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - On a phone the assistant can be opened from a terminal that belongs to no project, and hints no longer run out of the screen.
 - With the keyboard, the first `Tab` offers to skip the menu. A system set to less motion gets less motion everywhere.
 - Some counts were in English in the Turkish interface.
+- **An error of an agent with a tab in it** reached Emberline without its text, so a used-up limit was not recognised.
+- A task cannot be deleted any more in the moment its agent starts.
+- A program that ignores being closed is ended a few seconds after its terminal is.
+- An answer too large to pass on is reported at once instead of never.
 - **Whole answers in Half auto and Full auto.** A small model often only announced the answer to a plain question, such as a request for an example, and left the example out.
 - **No color codes in the reason of a failed answer.** The assistant showed characters such as `[31m` around it.
 - A numbered list under **What the agent is told** on the assistant's card is readable again. Its text was squeezed into a narrow column.

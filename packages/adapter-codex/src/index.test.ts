@@ -169,6 +169,14 @@ describe('the wrapped codex run', () => {
     expect(failureLimit(earlier.hooks)).toBeUndefined();
   }, 40_000);
 
+  it('reports a failure whose text has tabs and other control characters in it', () => {
+    const { hooks } = run(`printf 'ERROR: usage\\tlimit \\007reached\\n'; exit 1`, 'go');
+    const failure = hooks.find((line) => line.startsWith('StopFailure '));
+    expect(JSON.parse(failure!.slice('StopFailure '.length))).toMatchObject({
+      message: expect.stringMatching(/usage limit {2}reached/),
+    });
+  }, 20_000);
+
   it('a clean run reports completion through PostToolUse and Stop', () => {
     const { status, hooks } = run('echo done; exit 0', 'go');
     expect(status).toBe(0);

@@ -412,7 +412,10 @@ describe('tickets', () => {
   it('refuses to delete a ticket with a live run, then keeps its runs once it is deleted', async () => {
     const project = await createProject();
     const ticket = await createTicket(project.id, { title: 'Temp' });
-    const { run } = (await api('POST', `/api/tickets/${ticket.id}/start`, {})).json() as { run: Run };
+    // Pressed while the agent is only being started: it would run for a task that is gone.
+    const starting = t.tickets.start(ticket.id, {});
+    expect(() => t.tickets.remove(ticket.id)).toThrow('an agent is still working on');
+    const { run } = await starting;
 
     const refused = await api('DELETE', `/api/tickets/${ticket.id}`);
     expect(refused.statusCode).toBe(409);

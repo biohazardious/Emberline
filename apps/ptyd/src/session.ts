@@ -56,6 +56,8 @@ export interface SessionListener {
 }
 
 export const DEFAULT_SNAPSHOT_SCROLLBACK = 1000;
+/** How long a removed session's program may take to end before it is made to. */
+const KILL_AFTER_MS = 5_000;
 
 /**
  * One PTY process plus a headless terminal mirroring its screen. Its output is kept in memory only,
@@ -226,11 +228,22 @@ export class PtySession {
   dispose(): void {
     if (this.disposed) return;
     this.kill();
+    // The hangup asks; what ignores it would go on with nobody to see it.
+    if (this.running) setTimeout(() => this.killGroup(), KILL_AFTER_MS).unref();
     this.disposed = true;
     for (const waiter of this.flushWaiters) waiter.reject(new Error(`session ${this.id} was removed`));
     this.flushWaiters.clear();
     this.listeners.clear();
     this.term.dispose();
+  }
+
+  private killGroup(): void {
+    if (!this.running) return;
+    try {
+      process.kill(-this.proc.pid, 'SIGKILL');
+    } catch {
+      this.kill('SIGKILL');
+    }
   }
 
   private serialize(scrollback: number): ScreenSnapshot {

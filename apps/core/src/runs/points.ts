@@ -80,8 +80,11 @@ export class RunPoints {
 
   /** With the run: its rows go with the run's own. */
   async forget(runId: string, projectPath: string): Promise<void> {
-    if (this.of(runId).length === 0) return;
-    await git(projectPath, ['update-ref', '-d', `${POINTS_REF_PREFIX}${runId}`]).catch(() => undefined);
+    // After a point that is being saved: it would bring the ref back.
+    await this.saving.run(runId, async () => {
+      if (this.of(runId).length === 0) return;
+      await git(projectPath, ['update-ref', '-d', `${POINTS_REF_PREFIX}${runId}`]).catch(() => undefined);
+    });
   }
 }
 

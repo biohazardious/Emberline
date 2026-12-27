@@ -129,6 +129,46 @@ async function waitForSocket(socket: string, timeoutMs = 20_000): Promise<PtydCl
   }
 }
 
+it('ends a removed session whose program ignores the hangup', async () => {
+  const client = await connect();
+  const { id, pid } = await client.spawn({
+    file: '/bin/sh',
+    args: ['-c', 'trap "" HUP TERM; echo ready-$((40+2)); while :; do sleep 0.2; done'],
+    cwd: dir,
+    env: {},
+    cols: 80,
+    rows: 24,
+  });
+  await expect.poll(async () => (await client.snapshot(id)).data).toContain('ready-42');
+  await client.remove(id);
+  const alive = () => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  expect(alive()).toBe(true);
+  await expect.poll(alive, { timeout: 9_000, interval: 200 }).toBe(false);
+}, 15_000);
+
+it('answers with an error where the answer is too large to send', async () => {
+  const client = await connect();
+  // Each of these bytes takes six in JSON.
+  const asked = client.exec({
+    file: '/bin/sh',
+    args: ['-c', `head -c 4000000 /dev/zero | tr '\\0' '\\1'`],
+    cwd: dir,
+    env: {},
+    inheritEnv: true,
+    timeoutMs: 20_000,
+    maxOutputBytes: 4_000_000,
+  });
+  await expect(asked).rejects.toThrow('exceeds');
+  expect((await client.hello()).mode).toBeDefined();
+}, 25_000);
+
 describe('modes and isolation', () => {
   it('hello reports mode and secured', async () => {
     await withPtyd({ mode: 'ops' }, async (client) => {

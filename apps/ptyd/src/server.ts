@@ -248,6 +248,7 @@ export class PtydServer {
     for (const conn of this.connections) conn.socket.destroy();
     this.connections.clear();
     if (!keepSessions) {
+      for (const cancel of this.execs.values()) cancel();
       for (const session of this.sessions.values()) session.dispose();
       this.sessions.clear();
     }
@@ -458,7 +459,17 @@ export class PtydServer {
   private send(conn: Connection, message: PtydResponse | PtydEvent): void {
     const { socket } = conn;
     if (socket.destroyed) return;
-    socket.write(encodeFrame(message));
+    let frame: Buffer;
+    try {
+      frame = encodeFrame(message);
+    } catch (error) {
+      this.options.log?.(`not sent: ${(error as Error).message}`);
+      // Whoever asked gets an answer; an event that is too large is left out.
+      if (message.type === 'response' && message.ok)
+        this.respondError(conn, message.id, 'internal', (error as Error).message);
+      return;
+    }
+    socket.write(frame);
     if (socket.writableLength > MAX_BUFFERED_BYTES) {
       this.options.log?.('dropping slow client (output backlog too large)');
       socket.destroy();

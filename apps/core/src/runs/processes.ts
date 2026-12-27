@@ -193,7 +193,10 @@ export function programsLeftOpen(processes: readonly RunProcess[], sessionPid: n
     if (isAgent(p, root) || BUILD_DAEMON.test(p.args.join(' ')) || !(p.listens || staysOpen(p))) continue;
     let top = p;
     let parent = byPid.get(top.ppid);
-    while (parent && !isAgent(parent, root)) {
+    // A number given out anew while the list was read can make two of them each other's parent.
+    const seen = new Set([top.pid]);
+    while (parent && !seen.has(parent.pid) && !isAgent(parent, root)) {
+      seen.add(parent.pid);
       top = parent;
       parent = byPid.get(top.ppid);
     }

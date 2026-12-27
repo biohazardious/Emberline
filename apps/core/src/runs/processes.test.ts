@@ -46,6 +46,12 @@ describe('programs an agent left open', () => {
     ).toEqual(['cd api && dotnet run']);
   });
 
+  it("comes to an end when two of the list are each other's parent", () => {
+    expect(
+      names([p(20, 21, ['dotnet', 'run'], { listens: true }), p(21, 20, ['bash', '-c', 'run it'])]),
+    ).toHaveLength(1);
+  });
+
   it('leaves work, MCP servers and build daemons alone', () => {
     expect(
       names([

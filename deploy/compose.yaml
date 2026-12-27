@@ -23,6 +23,9 @@ services:
   core:
     image: ghcr.io/biohazardious/emberline-core:${EMBERLINE_VERSION:-latest}
     restart: unless-stopped
+    # Never root, and nothing in it may become it.
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
     ports:
       - '${EMBERLINE_BIND:-127.0.0.1}:${EMBERLINE_PORT:-7420}:7420'
     environment:
@@ -104,6 +107,8 @@ services:
     user: node
     command: ['/opt/emberline/wrappers/ops-entrypoint.sh']
     restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
     init: true
     environment:
       TZ: ${TZ:-UTC}

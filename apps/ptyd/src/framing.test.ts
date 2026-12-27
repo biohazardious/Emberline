@@ -15,6 +15,15 @@ describe('framing', () => {
     expect(decoder.push(frame.subarray(7))).toEqual([{ n: 1 }]);
   });
 
+  it('puts a large message together from many pieces, and keeps what follows it', () => {
+    const big = { text: 'ü'.repeat(300_000) };
+    const all = Buffer.concat([encodeFrame(big), encodeFrame({ next: 1 }), encodeFrame({ last: 2 })]);
+    const decoder = new FrameDecoder();
+    const got: unknown[] = [];
+    for (let at = 0; at < all.length; at += 1_021) got.push(...decoder.push(all.subarray(at, at + 1_021)));
+    expect(got).toEqual([big, { next: 1 }, { last: 2 }]);
+  });
+
   it('handles multiple frames in one chunk', () => {
     const decoder = new FrameDecoder();
     const chunk = Buffer.concat([encodeFrame(1), encodeFrame('two'), encodeFrame([3])]);

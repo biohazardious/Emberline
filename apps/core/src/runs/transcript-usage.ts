@@ -32,6 +32,8 @@ interface CacheEntry {
 }
 
 const cache = new Map<string, CacheEntry>();
+/** Files remembered; the one read longest ago is read from its start again. */
+const CACHE_MAX = 2_000;
 
 /** OpenCode's own log: each step with its tokens, as `opencode run --format json` prints them. */
 function addOpenCodeLine(entry: CacheEntry, line: string): void {
@@ -112,8 +114,10 @@ export function readTranscriptUsage(logged: string, projects = TRANSCRIPTS_ROOT)
         stepAt: null,
         stepsMs: 0,
       };
-      cache.set(real, entry);
     }
+    cache.delete(real);
+    cache.set(real, entry);
+    if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
     if (stat.size > entry.offset) {
       const buffer = Buffer.alloc(stat.size - entry.offset);
       const read = readSync(fd, buffer, 0, buffer.length, entry.offset);
