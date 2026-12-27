@@ -33,7 +33,7 @@ export function registerAssistantRoutes(app: FastifyInstance, assistant: Assista
     '/api/assistant/messages',
     { bodyLimit: ANSWER_BODY_LIMIT },
     async (request, reply): Promise<AssistantMessage[]> => {
-      const messages = assistant.send(SendAssistantMessageBody.parse(request.body ?? {}));
+      const messages = assistant.send(SendAssistantMessageBody.parse(request.body ?? {}), request.host);
       reply.code(201);
       return messages;
     },
@@ -95,6 +95,6 @@ export function registerAssistantRoutes(app: FastifyInstance, assistant: Assista
   );
 
   app.post<Message>('/api/assistant/messages/:id/retry', async (request): Promise<AssistantMessage> =>
-    assistant.retry(MessageId.parse(request.params.id)),
+    assistant.retry(MessageId.parse(request.params.id), request.host),
   );
 }

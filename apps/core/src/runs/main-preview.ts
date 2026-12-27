@@ -48,10 +48,11 @@ import {
 import { type DockerEngine, mainPreviewComposeProjectName } from '../docker/engine.js';
 import { conflict, HttpError, notFound } from '../errors.js';
 import { KeyedMutex } from '../keyed-mutex.js';
+import { realGit } from '../repository/git.js';
 import type { PtydBridge } from '../ptyd-bridge.js';
 import { approvedPreviewService, loadApprovedWorktreeConfig } from '../worktree-config/load.js';
 import { runnerPreviewUrl } from './browser-url.js';
-import { closeTerminal, runMainCommand, terminalRuns } from './main-command.js';
+import { closeTerminal, outputTail, runMainCommand, terminalRuns } from './main-command.js';
 import { type AppStart, detectAppStart } from './app-start.js';
 import type { PreviewFramingCache } from './preview-framing.js';
 import { previewUrl } from './preview-url.js';
@@ -74,6 +75,8 @@ const MainPreviewState = z.object({
   service: z.string().optional(),
   containerPort: z.number().int().optional(),
   refreshedAt: z.string().optional(),
+  /** The commit of main it was built from; absent when it started before Emberline kept that. */
+  commit: z.string().optional(),
   command: z.string().optional(),
   terminalId: z.string().optional(),
   /** The addresses of the projects it uses, as it was started with. */
@@ -192,6 +195,15 @@ interface Job {
   /** Still bringing up the projects it uses. */
   linking: boolean;
 }
+
+/** How what runs compares to main as it is now. */
+export type AppAge = 'newest' | 'older' | 'rebuilding' | 'unknown';
+
+const headOf = (mainPath: string): Promise<string | undefined> =>
+  realGit(['rev-parse', '--verify', 'HEAD^{commit}'], mainPath).then(
+    (r) => r.stdout.trim() || undefined,
+    () => undefined,
+  );
 
 type DownResult = Awaited<ReturnType<typeof composeDown>>;
 
@@ -366,6 +378,21 @@ export class MainPreviews {
       runnerPreviewUrl('command', port, this.deps.config.dockerHost),
     );
     return { ...base, status: 'running', framing };
+  }
+
+  /** Whether what runs has the newest work of main. */
+  async age(projectId: string): Promise<AppAge> {
+    if (this.jobs.has(projectId)) return 'rebuilding';
+    const built = this.read(projectId)?.commit;
+    const now = built && (await headOf(this.project(projectId).path));
+    if (!now) return 'unknown';
+    return now === built ? 'newest' : 'older';
+  }
+
+  /** The last lines an app that runs as a command printed; null for one in a container. */
+  async output(projectId: string): Promise<string | null> {
+    const terminalId = this.read(projectId)?.terminalId;
+    return terminalId ? outputTail(this.deps.ptyd, terminalId) : null;
   }
 
   /** Probes the running preview's headers again (the app may have changed since the last probe). */
@@ -789,6 +816,7 @@ export class MainPreviews {
       linking,
     };
     const target = { hostPort };
+    let commit: Promise<string | undefined> | undefined;
     const current = () => !job.cancelled && this.jobs.get(projectId) === job && this.hasProject(projectId);
     const patch = (fields: Partial<MainPreviewState>) => {
       const state = this.read(projectId);
@@ -813,6 +841,7 @@ export class MainPreviews {
         patch({ urls: addresses });
         job.linking = false;
       }
+      commit = headOf(main.path);
       if (what.kind === 'command')
         return runMainCommand(
           {
@@ -859,17 +888,20 @@ export class MainPreviews {
         return { ok: false, error: (error as Error).message, logs: null };
       })
       .then(async (outcome) => {
+        const built = await commit;
         if (!current()) return;
         if (outcome.ok) {
           const {
             error: _error,
             logs: _logs,
+            commit: _commit,
             ...rest
           } = this.read(projectId) ?? { status: 'running', port: null, startedAt: null };
           this.write(projectId, {
             ...rest,
             status: 'running',
             port: target.hostPort,
+            ...(built ? { commit: built } : {}),
             ...(refresh ? { refreshedAt: new Date().toISOString() } : {}),
           });
           return;

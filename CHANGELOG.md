@@ -11,6 +11,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **The assistant does what you ask in Emberline.** After one press it starts, changes and deletes tasks, answers and stops agents, merges or undoes a merge, pushes and pulls, sets up schedules, makes a backup, updates the agents and cleans up Docker. What needs work in the project's files goes to an agent as before. A deletion says that it cannot be undone and waits for your press, except in Full auto.
 - **Three modes for the assistant**, on a button under the message box: **Plan** shows the steps and waits for your yes, as before. **Half auto** does them at once, also merging, pushing and changing settings, and asks before it deletes something or changes the live site. **Full auto** asks nothing. They take the place of **Start without asking**; where that was on, the assistant is now in Half auto.
 - **The assistant looks before it answers.** It can read a project's files, its Git state, tasks and what their agents said, the app's output, schedules, backups and Docker, instead of asking you. Files that hold keys are never shown to it.
+- **The assistant knows what Emberline shows.** Ask for a curl request and it writes the whole one with the real address of your running app. It also knows whether the app still runs an older main, what it printed, what a task changed, which version is live on your server, how much of their limits the agents have used, and which versions are installed. It still never sees the address, sign-in or keys of a server you deploy to.
 - **Code → Preview** starts apps without pages of their own, such as an API, also when they do not belong to a group.
 
 ### Changed
@@ -20,6 +21,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 ### Fixed
 
 - A numbered list under **What the agent is told** on the assistant's card is readable again. Its text was squeezed into a narrow column.
+- The edge of the assistant's window shows a thin grey line while the pointer is on it, in place of a thick orange bar that looked like a fault. You can still drag it to resize the window.
 - The assistant's window on a phone no longer leaves an empty strip at its lower edge, and an open keyboard no longer covers its buttons. The message box has the full width, with the mode, the files and **Send** in one row under it.
 
 ## [0.19.3] - 2026-12-26

@@ -156,9 +156,30 @@
   bottom: 0;
 }
 
+/* A thin line on the edge itself: the whole width of the handle in this colour looked like a warning. */
 .assistant-resizer[data-side]:is(:hover, :active, :focus-visible) {
-  background: var(--ember-1);
+  --line: var(--control);
   outline: 0;
+}
+
+.assistant-resizer[data-side]:focus-visible {
+  --line: var(--ember-1);
+}
+
+.assistant-resizer[data-side='left'] {
+  box-shadow: inset 2px 0 var(--line, transparent);
+}
+
+.assistant-resizer[data-side='right'] {
+  box-shadow: inset -2px 0 var(--line, transparent);
+}
+
+.assistant-resizer[data-side='up'] {
+  box-shadow: inset 0 2px var(--line, transparent);
+}
+
+.assistant-resizer[data-side='down'] {
+  box-shadow: inset 0 -2px var(--line, transparent);
 }
 
 .assistant-resizer[data-corner] {

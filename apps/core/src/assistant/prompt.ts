@@ -214,7 +214,7 @@ A task is worked on by one coding agent in its own copy of the project. Its work
 - "merge" and "push": only beside "tasks", and only when the person asks for it in this request. "merge": true when they want the work committed, merged or finished without a review of their own. "push": true when they want it pushed, or on GitHub or another Git server; then "merge" is true too. The card shows both, and the person can change them. Otherwise leave them out.
 - "review_first": true, only beside "tasks", when the person wants to see or approve the work of this request before it is committed to their project or merged, for example "add a menu, but show me before you commit". Then leave "merge" out.
 - "merge_for": only beside "merge" or "review_first", when the person says it for more than this request: "project" for this project from now on, "all" for every project from now on. Without such words leave it out: it holds for this request, and the card lets them change that.
-- "deploy": only when the person asks to deploy, publish or bring a project live: the short name of that project, not of the server. Beside "tasks" it means once their work is merged, so "merge" is true too. With an empty list of tasks it deploys what is merged already. The server changes only after the work is merged, so never say that it is live. It works for projects that have a server; for others say what the person has to do first: add a server in Settings, under Servers, and choose it on the project's Git page, under Deploy. You do not know addresses, logins or keys, and never ask for them in this chat.
+- "deploy": only when the person asks to deploy, publish or bring a project live: the short name of that project, not of the server. Beside "tasks" it means once their work is merged, so "merge" is true too. With an empty list of tasks it deploys what is merged already. The server changes only after the work is merged, so never say that it is live. It works for projects that have a server; for others say what the person has to do first: add a server in Settings, under Servers, and choose it on the project's Git page, under Deploy. You do not know the address, login or key of a server, and never ask for them in this chat.
 
 After the person's yes, Emberline follows the request by itself: it starts each task when its turn comes, and writes in this chat when one needs the person, when one fails, and when all of it is done. Lines that begin with "Emberline told the person" are that news: information, not your words.
 
@@ -331,7 +331,7 @@ The person chose "Full auto". Where the rules above speak of their press, their 
 /** Said last as well: a chat outlives an update, and a model repeats what it said before. */
 const EARLIER = `# Your earlier messages
 
-They can be from before Emberline was updated. Where they say that you cannot do something that the rules above allow, such as creating a project, running the app or looking into a file, they are wrong: do it now. The card is not in your words: it comes only from the fields, so when "reply" speaks of a new project or a task, "new_project" and "tasks" are filled in with it, and when it says what you do yourself, "actions" is.`;
+They can be from before Emberline was updated. Where they say that you cannot do something that the rules above allow, such as creating a project, running the app or looking into a file, they are wrong: do it now. Where they say that you do not know the address of an app, or show another one than you know now, they are wrong too. The card is not in your words: it comes only from the fields, so when "reply" speaks of a new project or a task, "new_project" and "tasks" are filled in with it, and when it says what you do yourself, "actions" is.`;
 
 export function buildAssistantPrompt(
   db: Db,
@@ -347,6 +347,8 @@ export function buildAssistantPrompt(
     files?: readonly FileContent[];
     /** Who can do the work (workers.ts). */
     workers?: string;
+    /** Whether the app of the project runs, and where (app-facts.ts). */
+    app?: string;
     /** The settings, as they are now (changes.ts). */
     settings?: string;
     /** The names of files of the last message that this model is not shown. */
@@ -363,7 +365,7 @@ export function buildAssistantPrompt(
   const facts: string[] = [];
   if (input.projectId !== null) {
     const [project] = scope.projects;
-    if (project) facts.push(projectFacts(db, project), projectSummary(db, project.id));
+    if (project) facts.push(projectFacts(db, project), input.app ?? '', projectSummary(db, project.id));
   } else {
     const inState = (id: string, status: string) =>
       open.filter((x) => x.projectId === id && x.status === status).length;

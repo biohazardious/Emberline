@@ -138,7 +138,8 @@ export async function closeTerminal(ptyd: PtydBridge, terminalId: string): Promi
     .catch(() => undefined);
 }
 
-async function outputTail(ptyd: PtydBridge, terminalId: string): Promise<string | null> {
+/** The last lines on a terminal's screen; null when it is gone or empty. */
+export async function outputTail(ptyd: PtydBridge, terminalId: string): Promise<string | null> {
   try {
     const { data, cols } = await ptyd.get().snapshot(terminalId, 200);
     return stripControlChars(screenTextOf(data, cols)).trim().slice(-COMPOSE_LOGS_MAX_CHARS) || null;

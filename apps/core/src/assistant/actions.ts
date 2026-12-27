@@ -10,10 +10,13 @@ import {
   type AssistantTask,
   ASSISTANT_ACTIONS_MAX,
   type BackupsResponse,
-  type DockerOverview,
+  type ClaudeUsageTelemetry,
+  type DeployView,
+  type GitCommitDetail,
   type GitCommitsPage,
   type GitPageStatus,
   type MainPreviewStatus,
+  type ProjectUsageResponse,
   type Run,
   type RunMergeUndo,
   type RunRecovery,
@@ -21,7 +24,11 @@ import {
   type ScheduledJob,
   type SearchResponse,
   type SyncWorktreeResponse,
+  type SystemStatus,
   type Ticket,
+  type TicketUsage,
+  type ToolchainStatusResponse,
+  type UpdatesResponse,
   type WorkspaceFileContentResponse,
   type WorkspaceFileListResponse,
 } from '@emberline/protocol';
@@ -29,7 +36,9 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../db/index.js';
 import { projects } from '../db/schema.js';
+import { serverRow } from '../deploy/servers.js';
 import { plainReason } from '../disk.js';
+import { mainPreviewComposeProjectName } from '../docker/engine.js';
 import { getFactorySettings } from '../factory/settings.js';
 import { conflict, notFound, PROJECT_GONE } from '../errors.js';
 import type { RunService } from '../runs/service.js';
@@ -38,6 +47,7 @@ import { maskSecrets } from '../secrets/patterns.js';
 import { clipText } from '../text/control-chars.js';
 import { clean, oneLine } from '../tickets/project-summary.js';
 import type { TicketService } from '../tickets/service.js';
+import { appText } from './app-facts.js';
 import { dockerFilesTask } from './app-fix.js';
 import { planDocker, startInDocker } from './in-docker.js';
 import type { AssistantScope } from './prompt.js';
@@ -122,13 +132,20 @@ export const ACTIONS: Record<AssistantActionId, Spec> = {
 };
 
 export const LOOKS = {
-  app: 'whether the app of "project" runs, and what it printed when it failed',
-  task: 'the task with the key "task": its description, how far it is, what its agent said last and why it waits',
+  app: 'whether the app of "project" runs, its address, whether it has the newest main, and what it printed last, also why it failed',
+  task: 'the task with the key "task": its description, how far it is, what its agent said last, why it waits, the address of its own preview and the tokens it used',
+  changes:
+    'what the work of the task "task" changed, line by line. "path": one file of it, when you want only that',
   files: 'the names of the files of "project", below the folder "path" when you give one',
   file: 'what stands in the file "path" of "project"',
-  git: 'the branches of "project", what is not pushed or pulled, and its last commits',
+  git: 'the branches of "project", what is not pushed or pulled, and its last commits and the address of its repository',
   schedules: 'what runs again and again in "project"',
+  deploy: 'which version of "project" is live on its server, what is newer, and how the last deploys ended',
   docker: 'the containers of Emberline, and what takes disk space',
+  usage:
+    'how much of their limits the agents have used and when these start again, and the tokens of the last days; with "project" also its own',
+  emberline:
+    'the version of Emberline and its agents, whether there are newer ones, the installed SDKs, and what is wrong with the server',
   backups: 'the backups of Emberline',
   search: 'finds "text" in all tasks and in what agents said',
 } as const;
@@ -156,7 +173,8 @@ export const actionRules = (): string =>
     '# What you can do yourself',
     '"actions": what Emberline does right after the person\'s press on the card, for wishes that need no work in the files of a project. Each has "do" and the fields it names; "project" is the short name in backticks, "task" the key such as ABC-12. Fill the list as soon as the person wants one of these, in the order they have to happen, and leave "tasks" and "changes" empty with it. Say in "reply" in one sentence what will happen; the card has the button, so do not ask.',
     ...AssistantActionId.options.map((id) => `- ${id}: ${ACTIONS[id].does}.`),
-    'Never tell the person to run a command, open a terminal or use localhost: when they want to see, try or reach their app, that is run_app. The address stands on the card, so do not write one.',
+    'Never tell the person to run a command, open a terminal or use localhost: when they want to see, try or reach their app, that is run_app.',
+    'Emberline tells you the address of an app while it runs, and "look" at app finds it for every project. Write exactly that address wherever the person needs it: a request with curl or another program stands complete in a code block, ready to copy, with the address, the path and the data it needs. Never write another address, localhost instead of it, or a placeholder such as <address>. When the app does not run or is still starting, write none: propose run_app, or run_in_docker when they want it in Docker, and say that you can give the full request once it runs.',
     'Whatever is not on this list and not a setting but can be done with the files of a project, such as changing, fixing, explaining in depth or adding something, is a task for an agent: propose that. Say that something cannot be done only when neither fits, and then what comes closest.',
     '',
     '# What you can look at',
@@ -439,13 +457,13 @@ export class Actions {
   }
 
   /** What was found, for the next question to the model. A look that fails says why. */
-  async look(drafts: readonly DraftLook[], scope: AssistantScope): Promise<string> {
+  async look(drafts: readonly DraftLook[], scope: AssistantScope, host?: string): Promise<string> {
     const parts = await Promise.all(
       drafts.slice(0, LOOKS_MAX).map(async (draft) => {
         const title = [draft.what, draft.project, draft.task, draft.path, draft.text]
           .filter(Boolean)
           .join(' ');
-        const found = await this.see(draft, scope).catch(
+        const found = await this.see(draft, scope, host).catch(
           (error: unknown) => `Not possible: ${plainReason(error)}`,
         );
         const told = maskSecrets(clean(found), knownSecrets(this.s.db)).replaceAll(/<(?=\/?found\b)/gi, '‹');
@@ -455,17 +473,25 @@ export class Actions {
     return parts.join('\n\n');
   }
 
-  private async see(draft: DraftLook, scope: AssistantScope): Promise<string> {
-    const { call } = this.s;
+  private async see(draft: DraftLook, scope: AssistantScope, host?: string): Promise<string> {
+    const { call, runs } = this.s;
     const what = draft.what as Look;
     if (!Object.hasOwn(LOOKS, what)) return 'There is nothing of this name to look at.';
-    if (what === 'task') return this.seeTask(draft.task, scope);
+    if (what === 'task') return this.seeTask(draft.task, scope, host);
+    if (what === 'changes') return this.seeChanges(draft, scope);
+    if (what === 'emberline') return this.seeEmberline();
+    if (what === 'usage') return this.seeUsage(this.project(scope, draft.project)?.id);
     if (what === 'docker') {
-      const { projects: stacks, disk, error } = await call<DockerOverview>('GET', '/api/docker');
+      const { projects: stacks, disk, error } = await runs.dockerOverview(host);
       // Names of other projects can stand there: only for the chat about all of them.
+      const own = stacks.filter((s) => scope.projects.some((p) => p.id === s.projectId));
       return (
         error ??
-        JSON.stringify({ containers: scope.elsewhere?.length ? stacks.length : stacks, disk: disk.rows })
+        JSON.stringify({
+          containers: scope.elsewhere?.length ? own : stacks,
+          ofOtherProjects: scope.elsewhere?.length ? stacks.length - own.length : 0,
+          disk: disk.rows,
+        })
       );
     }
     if (what === 'backups') {
@@ -489,16 +515,50 @@ export class Actions {
     const base = `/api/projects/${project.id}`;
     switch (what) {
       case 'app': {
-        const { status, kind, command, detectedCommand, error, logs, unavailable } =
-          await call<MainPreviewStatus>('GET', `${base}/preview?app=1`);
-        return JSON.stringify({
-          status,
-          inDocker: kind === 'compose',
-          command: command ?? detectedCommand,
-          error,
-          unavailable,
-          output: logs,
-        });
+        const previews = runs.mainPreviews;
+        const app = await previews.status(project.id, host, true);
+        const command = app.command ?? app.detectedCommand;
+        const output =
+          app.logs ??
+          (app.status === 'stopped'
+            ? null
+            : app.kind === 'compose'
+              ? (await runs.dockerProjectLogs(mainPreviewComposeProjectName(project.id)).catch(() => null))
+                  ?.logs
+              : await previews.output(project.id));
+        return [
+          appText(app, await previews.age(project.id)),
+          ...(command ? [`It is started with: ${oneLine(command, 300)}`] : []),
+          ...(output ? [`What it printed last:\n${output}`] : []),
+        ].join('\n');
+      }
+      case 'deploy': {
+        const { target, live, next, deployments } = await call<DeployView>('GET', `${base}/deploy`);
+        const server = target && serverRow(this.s.db, target.serverId);
+        // Where it goes and how Emberline signs in there is never told to a model.
+        const hide = (words: string) =>
+          [target?.checkUrl, target?.folder, server?.host, server?.user]
+            .flatMap((secret) => secret || [])
+            .reduce((all, secret) => all.replaceAll(secret, '***'), words);
+        const version = (v: { commit: string; subject: string }) =>
+          `${v.commit.slice(0, 8)} ${oneLine(v.subject, 160)}`;
+        return [
+          server ? `Its server: ${oneLine(server.name, 80)}` : 'It has no server to deploy to yet.',
+          live ? `Live since ${live.finishedAt}: ${version(live)}` : 'Nothing of it is live there yet.',
+          ...(next
+            ? [
+                next.commit === live?.commit
+                  ? 'That is the newest version.'
+                  : `Newest version: ${version(next)}`,
+              ]
+            : []),
+          ...deployments
+            .slice(0, 5)
+            .map(
+              (d) =>
+                `- ${d.createdAt} ${version(d)}: ${d.state}${d.phase ? ` (${d.phase})` : ''}${d.left ? `, on the server now: ${d.left}` : ''}${d.error ? `, why: ${hide(oneLine(d.error, 400))}` : ''}`,
+            ),
+        ].join('\n');
       }
       case 'files': {
         const { entries } = await call<WorkspaceFileListResponse>('GET', `${base}/files`);
@@ -525,9 +585,9 @@ export class Actions {
           call<GitPageStatus>('GET', `${base}/git`),
           call<GitCommitsPage>('GET', `${base}/git/commits`),
         ]);
-        const { defaultBranch, workingBranch, hasOrigin, mainCounts, workingCounts, latestTag, sync } =
+        const { defaultBranch, workingBranch, originUrl, mainCounts, workingCounts, latestTag, sync } =
           status;
-        return `${JSON.stringify({ defaultBranch, workingBranch, hasOrigin, mainCounts, workingCounts, latestTag, sync })}\nLast commits:\n${commits
+        return `${JSON.stringify({ defaultBranch, workingBranch, repository: originUrl, mainCounts, workingCounts, latestTag, sync })}\nLast commits:\n${commits
           .slice(0, 15)
           .map((c) => `- ${c.shortSha} ${c.authoredAt} ${oneLine(c.subject, 160)}`)
           .join('\n')}`;
@@ -546,7 +606,7 @@ export class Actions {
     }
   }
 
-  private async seeTask(key: string, scope: AssistantScope): Promise<string> {
+  private async seeTask(key: string, scope: AssistantScope, host?: string): Promise<string> {
     const { call, runs } = this.s;
     const task = this.task(scope, key);
     if (!task) return 'There is no task with this key.';
@@ -560,16 +620,118 @@ export class Actions {
     lines.push(
       `Its agent (${run.agent}): ${status.kind}, ${status.reason}${status.detail ? `: ${status.detail}` : ''}`,
     );
-    const [recovery, timeline] = await Promise.all([
+    const [recovery, timeline, preview, usage] = await Promise.all([
       call<RunRecovery | null>('GET', `/api/runs/${run.id}/recovery`).catch(() => null),
       call<RunTimeline>('GET', `/api/runs/${run.id}/timeline`).catch(() => null),
+      runs.previewStatus(run.id, host).catch(() => null),
+      call<TicketUsage>('GET', `/api/tickets/${task.id}/usage`).catch(() => null),
     ]);
     if (recovery) lines.push(`Why it is held: ${recovery.why}`, clipText(recovery.output ?? '', 1_500));
     const last = timeline?.turns.at(-1);
     if (last?.files.length) lines.push(`Files it changed last: ${last.files.slice(0, 30).join(', ')}`);
     if (last?.answer) lines.push(`What it said last:\n${clipText(last.answer, 2_500)}`);
     if (last?.error) lines.push(`Its error: ${last.error}`);
+    if (preview?.status === 'running' && preview.url)
+      lines.push(`The app as this task changes it runs at ${preview.url}`);
+    if (usage && usage.totalTokens > 0)
+      lines.push(
+        `Tokens it used: ${usage.totalTokens}${usage.costUsd === null ? '' : `, about $${usage.costUsd.toFixed(2)}`}${usage.tokenLimit === null ? '' : `, its limit is ${usage.tokenLimit}`}`,
+      );
     return lines.filter(Boolean).join('\n');
+  }
+
+  /** The changes as the task's page shows them, or the files of its commit once it is merged. */
+  private async seeChanges({ task: key, path }: DraftLook, scope: AssistantScope): Promise<string> {
+    const { call, runs } = this.s;
+    const task = this.task(scope, key);
+    if (!task) return 'There is no task with this key.';
+    const run = runs.latestRunForTicket(task.id);
+    if (!run) return 'No agent has worked on it yet.';
+    const only = path.replace(/^\.?\/+/, '');
+    const line = (f: { path: string; status: string; additions: number; deletions: number }) =>
+      `- ${f.path}: ${f.status}, ${f.additions} lines added, ${f.deletions} removed`;
+    const { files } = await runs.diff(run.id);
+    if (files.length === 0) {
+      const git = `/api/projects/${task.projectId}/git/commits`;
+      const { commits } = await call<GitCommitsPage>('GET', git);
+      const merged = commits.find((c) => c.ticketId === task.id);
+      if (!merged) return 'There are no changes of it now that are not in main.';
+      const detail = await call<GitCommitDetail>('GET', `${git}/${merged.sha}`);
+      return `Its work is in main, as ${merged.shortSha} of ${merged.authoredAt}. Look at file to see what stands in one now.\n${detail.files.slice(0, 100).map(line).join('\n')}`;
+    }
+    const wanted = files.filter((f) => !only || f.path === only);
+    if (wanted.length === 0) return 'It did not change this file.';
+    const patches: string[] = [];
+    let chars = 0;
+    for (const file of wanted) {
+      if (chars > LOOK_CHARS) break;
+      if ([file.path, file.oldPath ?? ''].some((name) => SECRET_FILE.test(name))) continue;
+      const { binary, patch: tracked, modified } = await runs.fileDiff(run.id, file.path, 'branch');
+      if (binary) continue;
+      // Git has no diff of a file that was never added.
+      const patch = tracked || `+++ ${file.path}\n${modified.replaceAll(/^/gm, '+')}`;
+      patches.push(only ? patch : clipText(patch, 2_000));
+      chars += patches.at(-1)!.length;
+    }
+    return [...(only ? [] : files.slice(0, 40).map(line)), ...patches].join('\n');
+  }
+
+  private async seeUsage(projectId: string | undefined): Promise<string> {
+    const { call } = this.s;
+    const [all, project] = await Promise.all([
+      call<ClaudeUsageTelemetry>('GET', '/api/factory/claude-usage'),
+      projectId ? call<ProjectUsageResponse>('GET', `/api/projects/${projectId}/usage`) : null,
+    ]);
+    const { fiveHour, sevenDay, antigravityQuota, codexLimits, providerTokens } = all;
+    return JSON.stringify({
+      claudeLimits: { fiveHour, sevenDay },
+      codexLimits,
+      antigravityLimits: antigravityQuota,
+      tokensOfAgents: Object.fromEntries(
+        Object.entries(providerTokens ?? {}).map(([agent, { dailyTokens, weeklyTokens }]) => [
+          agent,
+          { last24Hours: dailyTokens.totalTokens, last7Days: weeklyTokens.totalTokens },
+        ]),
+      ),
+      ...(project
+        ? {
+            project: {
+              days: project.days,
+              runsLast24Hours: project.runsLast24h,
+              runsADayAtMost: project.maxAutoRunsPerProjectPerDay,
+            },
+          }
+        : {}),
+    });
+  }
+
+  private async seeEmberline(): Promise<string> {
+    const { call } = this.s;
+    const [{ status }, tools, system] = await Promise.all([
+      call<UpdatesResponse>('GET', '/api/updates'),
+      call<ToolchainStatusResponse>('GET', '/api/toolchain/status').catch(() => null),
+      call<SystemStatus>('GET', '/api/system'),
+    ]);
+    const { docker, disk, runnerProblem, runnerOutdated, opsMissing } = system;
+    return JSON.stringify({
+      version: status.currentVersion,
+      newerVersion: status.release?.version ?? null,
+      lookedForUpdatesAt: status.checkedAt,
+      updates: status.items
+        .filter((item) => item.latest && item.latest !== item.installed)
+        .map(({ name, installed, latest }) => ({ name, installed, latest })),
+      agents: tools?.tools
+        .filter((tool) => tool.installed)
+        .map(({ label, version, lastError }) => ({ name: label, version, lastError })),
+      sdks: tools?.sdks
+        .filter((sdk) => sdk.installed)
+        .map(({ label, version }) => ({ name: label, version })),
+      docker: { on: docker.enabled, answers: docker.available, error: docker.error },
+      diskNearlyFull: disk,
+      runnerProblem,
+      runnerOutdated,
+      opsMissing,
+    });
   }
 }
 
