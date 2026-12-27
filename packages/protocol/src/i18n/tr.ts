@@ -7,6 +7,8 @@ import type { Catalog } from './translate.js';
  */
 const tr: Catalog = {
   'signed out: your network address changed': 'oturum kapandı: ağ adresiniz değişti',
+  "signing in is not possible from one of Emberline's own containers":
+    "Emberline'ın kendi konteynerlerinden giriş yapılamaz",
   "session cookies are not accepted from Emberline's own containers (an agent's preview could have replayed it)":
     "oturum çerezleri Emberline'ın kendi konteynerlerinden kabul edilmez (bir ajanın önizlemesi onu yeniden oynatmış olabilir)",
   'Host "{host}" is not allowed. Add it to EMBERLINE_ALLOWED_HOSTS.':
@@ -310,7 +312,6 @@ const tr: Catalog = {
   'Refusing to follow symlink: {relPath}': 'Sembolik bağlantı izlenmiyor: {relPath}',
   'File not found: {relPath}': 'Dosya bulunamadı: {relPath}',
   'Cannot read directory as file: {relPath}': 'Klasör dosya gibi okunamaz: {relPath}',
-  'Cannot download a directory directly: {relPath}': 'Klasör doğrudan indirilemez: {relPath}',
   'Attach at most {maxFiles} files.': 'En çok {maxFiles} dosya ekleyin.',
   'The files add up to more than {maxTotalBytes} MB.': "Dosyaların toplamı {maxTotalBytes} MB'tan fazla.",
   '{name} is not a {checked} file.': '{name} bir {checked} dosyası değil.',
@@ -2707,6 +2708,10 @@ const tr: Catalog = {
   Backend: 'Backend',
   'this download link has expired': 'bu indirme bağlantısının süresi doldu',
   'no such backup': 'böyle bir yedek yok',
+  'A backup is being restored. Try again once Emberline has restarted.':
+    'Bir yedek geri yükleniyor. Emberline yeniden başladıktan sonra tekrar dene.',
+  '{name} is being deployed. Wait until that is over, then restore the backup.':
+    '{name} şu anda yayınlanıyor. Bitmesini bekle, sonra yedeği geri yükle.',
   'A backup is being made or restored. Try again in a moment.':
     'Şu anda bir yedek alınıyor ya da geri yükleniyor. Birazdan yeniden deneyin.',
   'Could not make the backup: {error}': 'Yedek alınamadı: {error}',
@@ -3077,6 +3082,8 @@ const tr: Catalog = {
     'Docker dosyaları artık yok ya da eksik. Önce bir ajanın onları yazması gerekiyor.',
   'The agent has shown no progress for a long time and may be stuck. Look at its terminal, or stop it and start the task again.':
     'Ajan uzun süredir ilerleme göstermiyor, takılmış olabilir. Terminaline bakın ya da onu durdurup görevi yeniden başlatın.',
+  'The agent waits for a program that never ends by itself: {names}. Emberline could not end it. If it stays, Emberline starts the agent again.':
+    'Ajan, kendiliğinden hiç bitmeyen bir programı bekliyor: {names}. Emberline onu sonlandıramadı. Program kapanmazsa Emberline ajanı yeniden başlatır.',
   'The agent waited for a program that never ends by itself: {names}. Emberline ended the program, so the task goes on.':
     'Ajan kendiliğinden bitmeyen bir programı bekliyordu: {names}. Emberline programı kapattı, görev devam ediyor.',
   'The agent had handed in its result but did not stop by itself, so Emberline ended it.':

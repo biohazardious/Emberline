@@ -1095,7 +1095,7 @@ describe('headless agents refuse modes that would need to ask', () => {
     expect(existsSync(path.join(t.config.workspacesDir, '.worktrees', 'quota'))).toBe(false);
 
     // Ask is refused the same way; Plan and Autonomous start.
-    const ask = await api('POST', `/api/tickets/${ticket.id}/start`, {});
+    const ask = await api('POST', `/api/tickets/${ticket.id}/start`, { permissionMode: 'default' });
     expect(ask.statusCode).toBe(409);
     expect(ask.json().message).toContain('in Ask mode');
     const plan = await api('POST', `/api/tickets/${ticket.id}/start`, { permissionMode: 'plan' });

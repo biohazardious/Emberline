@@ -33,6 +33,7 @@ import {
   type WorkspaceFileContentResponse,
   type WorkspaceFileListResponse,
 } from '@emberline/protocol';
+import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -510,6 +511,17 @@ export class Actions {
       await this.s.call('PATCH', ticket, { status: 'done' });
   }
 
+  /** Where a file of the project really is, below its folder; as it was given when it is not there. */
+  private async realPath(projectId: string, file: string): Promise<string> {
+    const { db } = this.s;
+    const folder = db.select().from(projects).where(eq(projects.id, projectId)).get()?.path ?? '';
+    try {
+      return path.relative(await realpath(folder), await realpath(path.join(folder, file)));
+    } catch {
+      return file;
+    }
+  }
+
   exists(projectId: string): boolean {
     return Boolean(
       this.s.db.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId)).get(),
@@ -633,7 +645,9 @@ export class Actions {
       }
       case 'file': {
         const file = plainPath(draft.path);
-        if (holdsKeys(file)) return 'This file can hold passwords or keys, so it is not shown.';
+        // Also by the way of a folder that is only a link to another one.
+        if (holdsKeys(file) || holdsKeys(await this.realPath(project.id, file)))
+          return 'This file can hold passwords or keys, so it is not shown.';
         const { binary, content } = await call<WorkspaceFileContentResponse>(
           'GET',
           `${base}/files/content?path=${encodeURIComponent(file)}`,

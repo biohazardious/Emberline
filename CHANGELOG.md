@@ -32,6 +32,15 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - A card of the assistant that you answer later no longer stops, tells or merges the work of an agent that started after it.
 - Two chats that are used at the same time no longer mix up their time zones and addresses.
 - **What you type under New task belongs to its project.** The draft used to appear in whichever project you opened next. It now also keeps the permissions you picked.
+- **An agent can no longer show Emberline's own files with a link.** A link that an agent puts into its project is shown as a link in the changes; what stands behind it is not read any more, by you or by the assistant.
+- **Wrong passwords of an agent no longer lock you out.** Emberline's own containers cannot sign in, and many tries at the same moment count one by one.
+- **A backup waits for a deploy.** It can no longer be restored while a project is being deployed, and going back to the state before a restore brings the files you gave the assistant back too.
+- **A working agent is not taken for a stuck one** while Emberline cannot see its programs. When a program cannot be ended, the task's activity says so.
+- In Full auto the assistant asks before it adds an address that stands in a task or an issue and that you never wrote.
+- The token of your Git account is no longer sent when an agent has pointed its worktree at another repository.
+- Worktrees of old tasks are cleared away also while nothing runs.
+- A comment on a change that you begin while the editor still loads lands on the right line.
+- On a phone, added and deleted lines have a + or a − beside their color.
 - **Whole answers in Half auto and Full auto.** A small model often only announced the answer to a plain question, such as a request for an example, and left the example out.
 - **No color codes in the reason of a failed answer.** The assistant showed characters such as `[31m` around it.
 - A numbered list under **What the agent is told** on the assistant's card is readable again. Its text was squeezed into a narrow column.

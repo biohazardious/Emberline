@@ -443,6 +443,40 @@ describe('auth', () => {
     expect((await login('the right password')).statusCode).toBe(429);
   });
 
+  it('counts tries that come at the same moment one by one', async () => {
+    t = await createTestApp();
+    await setupAndLogin(t.app, 'the right password');
+    const wrong = () =>
+      t!.app.inject({ method: 'POST', url: '/api/auth/login', headers: CSRF, payload: { password: 'x' } });
+    const codes = (await Promise.all(Array.from({ length: 60 }, wrong))).map((r) => r.statusCode);
+    expect(codes.filter((code) => code === 401)).toHaveLength(5);
+    // Nobody else is locked out by them.
+    const other = await t.app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      remoteAddress: '192.168.1.50',
+      headers: CSRF,
+      payload: { password: 'the right password' },
+    });
+    expect(other.statusCode).toBe(200);
+  });
+
+  it("refuses a sign-in from Emberline's own containers, whatever the password", async () => {
+    t = await createTestApp({ containerHosts: ['localhost'] });
+    const send = (url: string, remoteAddress: string) =>
+      t!.app.inject({
+        method: 'POST',
+        url,
+        remoteAddress,
+        headers: CSRF,
+        payload: { password: 'the right password' },
+      });
+    await send('/api/auth/setup', '192.168.1.50');
+    for (let i = 0; i < 6; i++)
+      expect((await send('/api/auth/login', '127.0.0.1')).json().error).toBe('login_from_container');
+    expect((await send('/api/auth/login', '192.168.1.50')).statusCode).toBe(200);
+  });
+
   it('changes the password, ending every other session', async () => {
     t = await createTestApp();
     const first = await setupAndLogin(t.app, 'the first password');
@@ -487,6 +521,12 @@ describe('auth', () => {
     expect(cookie).toMatchObject({ secure: true, httpOnly: true, path: '/' });
     expect(res.cookies.find((c) => c.name === 'emberline_session')).toBeUndefined();
     const auth = `__Host-emberline_session=${cookie?.value}`;
+    // Another site on a neighbouring name can set the plain one.
+    const plain = await t.app.inject({
+      url: '/api/projects',
+      headers: { cookie: `emberline_session=${cookie?.value}`, 'x-forwarded-proto': 'https' },
+    });
+    expect(plain.statusCode).toBe(401);
     expect((await t.app.inject({ url: '/api/projects', headers: { cookie: auth } })).statusCode).toBe(200);
   });
 

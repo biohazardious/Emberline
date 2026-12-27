@@ -1,7 +1,8 @@
 /** Code explorer: symlink-safe listing, reading, uploading, editing and deleting workspace files. */
 import { constants as fsConstants, existsSync } from 'node:fs';
-import { lstat, mkdir, readdir, readFile, realpath, rm, stat, unlink, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readdir, realpath, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import type { Readable } from 'node:stream';
 import {
   ADOPT_FILE_PATHS,
   type UploadWorkspaceFileItem,
@@ -9,7 +10,12 @@ import {
   type WorkspaceFileContentResponse,
   type WorkspaceFileEntry,
 } from '@emberline/protocol';
-import { createExclusiveFile } from '../outputs/safe-fs.js';
+import {
+  createExclusiveFile,
+  type OpenedFile,
+  openVerifiedFile,
+  streamOpenedFile,
+} from '../outputs/safe-fs.js';
 
 // --- F8: VS Code-like Code Explorer & File Editor ---------------------------
 
@@ -285,25 +291,16 @@ export async function readWorkspaceFileContent(
   targetId: string,
   relPath: string,
 ): Promise<WorkspaceFileContentResponse> {
-  const absFile = await resolveContainedWorkspaceFile(workspacePath, relPath);
-  if (!existsSync(absFile)) {
-    throw new Error(`File not found: ${relPath}`);
+  const { absFile, handle, size } = await openContained(workspacePath, relPath);
+  let buf: Buffer;
+  try {
+    const ext = path.extname(absFile).toLowerCase();
+    if (KNOWN_BINARY_EXTENSIONS.has(ext) || size > 2 * 1024 * 1024)
+      return { targetId, path: relPath, content: '', binary: true, sizeBytes: size };
+    buf = await handle.readFile();
+  } finally {
+    await handle.close().catch(() => undefined);
   }
-  const st = await stat(absFile);
-  if (st.isDirectory()) {
-    throw new Error(`Cannot read directory as file: ${relPath}`);
-  }
-  const ext = path.extname(absFile).toLowerCase();
-  if (KNOWN_BINARY_EXTENSIONS.has(ext) || st.size > 2 * 1024 * 1024) {
-    return {
-      targetId,
-      path: relPath,
-      content: '',
-      binary: true,
-      sizeBytes: st.size,
-    };
-  }
-  const buf = await readFile(absFile);
   const sample = buf.subarray(0, 8192);
   const binary = sample.includes(0);
   return {
@@ -311,36 +308,39 @@ export async function readWorkspaceFileContent(
     path: relPath,
     content: binary ? '' : buf.toString('utf-8'),
     binary,
-    sizeBytes: st.size,
+    sizeBytes: size,
   };
 }
 
+/** Opens a file for reading; a folder, a pipe and whatever else is no file are refused. */
+async function openContained(
+  workspacePath: string,
+  relPath: string,
+): Promise<OpenedFile & { absFile: string }> {
+  const absFile = await resolveContainedWorkspaceFile(workspacePath, relPath);
+  if (!existsSync(absFile)) throw new Error(`File not found: ${relPath}`);
+  if ((await stat(absFile)).isDirectory()) throw new Error(`Cannot read directory as file: ${relPath}`);
+  // A link among its folders that leads to another place in the project was allowed above.
+  const real = path.join(await realpath(path.dirname(absFile)), path.basename(absFile));
+  return { ...(await openVerifiedFile(real, real)), absFile };
+}
+
+/** The whole file, piece by piece: it can be larger than what core has room for. */
 export async function readWorkspaceFileRaw(
   workspacePath: string,
   relPath: string,
 ): Promise<{
-  absFile: string;
   fileName: string;
   contentType: string;
   sizeBytes: number;
-  buffer: Buffer;
+  stream: Readable;
 }> {
-  const absFile = await resolveContainedWorkspaceFile(workspacePath, relPath);
-  if (!existsSync(absFile)) {
-    throw new Error(`File not found: ${relPath}`);
-  }
-  const st = await stat(absFile);
-  if (st.isDirectory()) {
-    throw new Error(`Cannot download a directory directly: ${relPath}`);
-  }
-  const contentType = mimeTypeOf(absFile);
-  const buffer = await readFile(absFile);
+  const { absFile, ...opened } = await openContained(workspacePath, relPath);
   return {
-    absFile,
     fileName: path.basename(absFile),
-    contentType,
-    sizeBytes: st.size,
-    buffer,
+    contentType: mimeTypeOf(absFile),
+    sizeBytes: opened.size,
+    stream: streamOpenedFile(opened),
   };
 }
 

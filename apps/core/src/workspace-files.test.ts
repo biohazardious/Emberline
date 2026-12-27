@@ -11,6 +11,7 @@ import {
 } from 'node:fs';
 import type * as fsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -89,6 +90,15 @@ describe('workspace file explorer containment', () => {
     symlinkSync(path.join(outside, 'secret.txt'), path.join(root, 'README.md'));
     await expect(readWorkspaceFileContent(root, 'main', 'README.md')).rejects.toThrow(/symlink|outside/i);
     await expect(readWorkspaceFileRaw(root, 'README.md')).rejects.toThrow(/symlink|outside/i);
+  });
+
+  it('reads only files, never a pipe that would hold it up', async () => {
+    execFileSync('mkfifo', [path.join(root, 'pipe')]);
+    await expect(readWorkspaceFileContent(root, 'main', 'pipe')).rejects.toThrow('not a regular file');
+    await expect(readWorkspaceFileRaw(root, 'pipe')).rejects.toThrow('not a regular file');
+    const { stream, sizeBytes } = await readWorkspaceFileRaw(root, 'src/app.ts');
+    expect(Buffer.concat(await stream.toArray()).toString()).toBe('export {};\n');
+    expect(sizeBytes).toBe(11);
   });
 
   it('refuses to write through a symlinked file or directory', async () => {

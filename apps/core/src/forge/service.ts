@@ -259,22 +259,28 @@ export class ForgeService extends EventEmitter<ForgeServiceEvents> {
       );
     }
     const { account, remote } = this.target(remoteUrl, project.defaultBranch, null);
-    // The agent can rewrite origin: it must still name the repository the project was set up with.
-    if (project.repoUrl?.trim()) {
-      const declared = parseForgeRemote(project.repoUrl);
-      if (!declared)
-        throw conflict(
-          `unable to parse the project's repository URL: ${remoteUrlForDisplay(project.repoUrl).display}`,
-        );
-      if (
-        !sameForgeServer(project.repoUrl, remoteUrl) ||
-        repoPathUnder(account.serverUrl, declared.repoPath, project.repoUrl).toLowerCase() !==
-          remote.repoPath.toLowerCase()
-      ) {
-        throw conflict('origin points at a different repository than the project');
-      }
-    }
+    this.assertOwnRepository(project.repoUrl, remoteUrl, remote, account);
     return { remote, token: account.token };
+  }
+
+  /** The agent can rewrite origin: it must still name the repository the project was set up with. */
+  private assertOwnRepository(
+    repoUrl: string | null | undefined,
+    remoteUrl: string,
+    remote: ParsedForgeRemote,
+    account: Pick<ForgeAccountRecord, 'serverUrl'>,
+  ): void {
+    if (!repoUrl?.trim()) return;
+    const declared = parseForgeRemote(repoUrl);
+    if (!declared)
+      throw conflict(`unable to parse the project's repository URL: ${remoteUrlForDisplay(repoUrl).display}`);
+    if (
+      !sameForgeServer(repoUrl, remoteUrl) ||
+      repoPathUnder(account.serverUrl, declared.repoPath, repoUrl).toLowerCase() !==
+        remote.repoPath.toLowerCase()
+    ) {
+      throw conflict('origin points at a different repository than the project');
+    }
   }
 
   /**
@@ -420,9 +426,13 @@ export class ForgeService extends EventEmitter<ForgeServiceEvents> {
       : null;
 
     let pullRequest = this.recordedPullRequest(runId);
-    if (pullRequest && parsed && account?.token.trim()) {
-      const refreshed = await this.refreshPullRequest(parsed, account.token, pullRequest).catch(() => null);
-      if (refreshed) pullRequest = refreshed;
+    if (pullRequest && remoteUrl && parsed && account?.token.trim()) {
+      try {
+        this.assertOwnRepository(project?.repoUrl, remoteUrl, parsed, account);
+        pullRequest = await this.refreshPullRequest(parsed, account.token, pullRequest);
+      } catch {
+        // Shown as it was known last.
+      }
     }
 
     return {
@@ -461,6 +471,7 @@ export class ForgeService extends EventEmitter<ForgeServiceEvents> {
       throw conflict('git remote "origin" is not configured for this repository');
     }
     const { account, remote: parsed } = this.target(remoteUrl, baseBranch, run.branch);
+    this.assertOwnRepository(project?.repoUrl, remoteUrl, parsed, account);
 
     if (body.pushFirst) {
       try {

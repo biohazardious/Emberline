@@ -1588,7 +1588,7 @@ export function registerProjectRoutes(
           .header('content-length', String(raw.sizeBytes))
           .header('content-disposition', contentDisposition(disposition, raw.fileName))
           .header('content-security-policy', UNTRUSTED_CONTENT_CSP)
-          .send(raw.buffer);
+          .send(raw.stream);
       } catch (err) {
         throw badRequest((err as Error).message);
       }

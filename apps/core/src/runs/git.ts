@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { lstat, mkdir, readdir, readFile, readlink, realpath, rm, stat } from 'node:fs/promises';
+import { lstat, mkdir, readdir, readlink, realpath, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import {
   type ArtifactKind,
@@ -29,6 +29,8 @@ import { assertSupportedRemote, sshSetupError } from '../repository/git.js';
 import { isMissing, type OpenedFile, openVerifiedFile, UnsafePathError } from '../outputs/safe-fs.js';
 
 const MAX_TEXT_BYTES = 512 * 1024;
+/** One side of a diff that is read whole, such as a picture. */
+const MAX_BLOB_BYTES = 16 * 1024 * 1024;
 const MAX_ARTIFACTS = 200;
 const ARTIFACT_DIRS = ['.emberline/browser', 'artifacts', 'screenshots', 'test-results', 'playwright-report'];
 const IGNORED_DIRS = new Set(['.git', 'node_modules', '.pnpm-store', '.turbo', '.next']);
@@ -626,7 +628,7 @@ async function readGitBlob(worktreePath: string, spec: string): Promise<FileSide
   try {
     const { stdout } = await execGitFile(['-C', worktreePath, 'show', spec], {
       timeout: 15_000,
-      maxBuffer: 16 * 1024 * 1024,
+      maxBuffer: MAX_BLOB_BYTES,
       encoding: 'buffer',
     });
     if (isBinaryBuffer(stdout)) return { text: '', binary: true, bytes: stdout };
@@ -637,14 +639,34 @@ async function readGitBlob(worktreePath: string, spec: string): Promise<FileSide
   }
 }
 
-async function readWorktreeFile(absPath: string): Promise<FileSide | null> {
+/** A link shows where it leads, as in Git; what stands there is never read. */
+async function readWorktreeFile(worktreePath: string, rel: string): Promise<FileSide | null> {
   try {
-    const info = await stat(absPath);
-    if (!info.isFile()) return null;
-    const buf = await readFile(absPath);
-    if (isBinaryBuffer(buf)) return { text: '', binary: true, bytes: buf };
-    const slice = buf.length > MAX_TEXT_BYTES ? buf.subarray(0, MAX_TEXT_BYTES) : buf;
-    return { text: slice.toString('utf8'), binary: false };
+    const opened = await openWorktreeFile(worktreePath, rel);
+    try {
+      const read = async (size: number) => {
+        const parts: Buffer[] = [];
+        await readOpened({ ...opened, size }, (chunk) => parts.push(Buffer.from(chunk)));
+        return Buffer.concat(parts);
+      };
+      const head = await read(Math.min(opened.size, MAX_TEXT_BYTES));
+      if (!isBinaryBuffer(head)) return { text: head.toString('utf8'), binary: false };
+      return {
+        text: '',
+        binary: true,
+        ...(opened.size <= MAX_BLOB_BYTES ? { bytes: await read(opened.size) } : {}),
+      };
+    } finally {
+      await opened.handle.close().catch(() => undefined);
+    }
+  } catch (error) {
+    if (!(error instanceof UnsafePathError)) return null;
+  }
+  try {
+    const root = await realpath(worktreePath);
+    const abs = path.join(root, rel);
+    if ((await realpath(path.dirname(abs))) !== path.dirname(abs)) return null;
+    return { text: await readlink(abs), binary: false };
   } catch {
     return null;
   }
@@ -662,7 +684,7 @@ export async function inspectFileDiff(
   /** Scope `review`: the commit of the reviewed work. */
   reviewed?: string,
 ): Promise<RunFileDiff> {
-  const { abs, rel } = resolveSafeWorktreePath(worktreePath, relPath);
+  const { rel } = resolveSafeWorktreePath(worktreePath, relPath);
   const baseRef = await resolveBaseRef(worktreePath, baseBranch);
 
   let origBlob: FileSide | null = null;
@@ -676,12 +698,12 @@ export async function inspectFileDiff(
   } else if (scope === 'unstaged') {
     origBlob =
       (await readGitBlob(worktreePath, `:${rel}`)) ?? (await readGitBlob(worktreePath, `HEAD:${rel}`));
-    modBlob = await readWorktreeFile(abs);
+    modBlob = await readWorktreeFile(worktreePath, rel);
     patch = await gitRaw(worktreePath, ['diff', '--', rel]).catch(() => '');
   } else {
     const from = (scope === 'review' && reviewed) || baseRef;
     origBlob = await readGitBlob(worktreePath, `${from}:${rel}`);
-    modBlob = await readWorktreeFile(abs);
+    modBlob = await readWorktreeFile(worktreePath, rel);
     patch = await gitRaw(worktreePath, ['diff', from, '--', rel]).catch(() => '');
   }
 
@@ -921,7 +943,7 @@ export async function listWorktreeArtifacts(
     if (artifacts.length >= MAX_ARTIFACTS) break;
     try {
       const { abs, rel: safeRel } = resolveSafeWorktreePath(worktreePath, rel);
-      const info = await stat(abs);
+      const info = await lstat(abs);
       if (!info.isFile()) continue;
       artifacts.push({
         path: safeRel,
@@ -1057,11 +1079,10 @@ export async function readWorktreeArtifact(
   worktreePath: string,
   relPath: string,
 ): Promise<{ buffer: Buffer; contentType: string; fileName: string }> {
-  const { abs, rel } = resolveSafeWorktreePath(worktreePath, relPath);
-  const info = await stat(abs).catch(() => null);
-  if (!info?.isFile()) throw notFound('artifact not found');
-  if (info.size > 25 * 1024 * 1024) throw conflict('artifact exceeds 25 MB preview limit');
-  const buffer = await readFile(abs);
+  const { rel } = resolveSafeWorktreePath(worktreePath, relPath);
+  const buffer = await readWorktreeBytes(worktreePath, rel, 25 * 1024 * 1024).catch(() => undefined);
+  if (buffer === undefined) throw notFound('artifact not found');
+  if (buffer === null) throw conflict('artifact exceeds 25 MB preview limit');
   const ext = path.extname(rel).toLowerCase();
   const contentType =
     MIME_BY_EXT[ext] ?? (isBinaryBuffer(buffer) ? 'application/octet-stream' : 'text/plain; charset=utf-8');

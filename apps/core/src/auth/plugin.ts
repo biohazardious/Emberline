@@ -64,6 +64,8 @@ const MAX_TRACKED_CLIENTS = 10_000;
 export const ADDRESS_CHANGED_MESSAGE = 'signed out: your network address changed';
 export const FROM_CONTAINER_MESSAGE =
   "session cookies are not accepted from Emberline's own containers (an agent's preview could have replayed it)";
+export const LOGIN_FROM_CONTAINER_MESSAGE =
+  "signing in is not possible from one of Emberline's own containers";
 export const SETUP_FROM_CONTAINER_MESSAGE =
   "the admin password cannot be set from one of Emberline's own containers";
 
@@ -122,8 +124,12 @@ export function registerAuth(
     app.log.warn('No admin password yet: open Emberline in a browser and choose one now');
   }
 
+  // HTTPS is detected per request (X-Forwarded-Proto counts with EMBERLINE_TRUST_PROXY), so a TLS
+  // proxy gets Secure cookies without extra configuration; plain-HTTP LAN access keeps working.
+  const isSecure = (request: FastifyRequest) => config.secureCookies || request.protocol === 'https';
+  /** Over HTTPS only the cookie that no page on a neighbouring name can set. */
   const sessionToken = (request: FastifyRequest) =>
-    request.cookies[secureCookie] ?? request.cookies[plainCookie];
+    request.cookies[secureCookie] ?? (isSecure(request) ? undefined : request.cookies[plainCookie]);
 
   // Cookies ignore ports: a browser sends the session cookie to every preview server on Emberline's
   // host, where agent-written code runs and could replay it to core (from the runner over
@@ -162,9 +168,7 @@ export function registerAuth(
     store.revoke(request.cookies[secureCookie]);
     store.revoke(request.cookies[plainCookie]);
     const { token, key, expiresAt } = store.create(request.headers['user-agent'], request.ip);
-    // HTTPS is detected per request (X-Forwarded-Proto counts with EMBERLINE_TRUST_PROXY), so a TLS
-    // proxy gets Secure cookies without extra configuration; plain-HTTP LAN access keeps working.
-    const secure = config.secureCookies || request.protocol === 'https';
+    const secure = isSecure(request);
     reply.setCookie(secure ? secureCookie : plainCookie, token, {
       httpOnly: true,
       sameSite: 'lax',
@@ -291,7 +295,8 @@ export function registerAuth(
     }
   };
 
-  const recordFailure = (request: FastifyRequest) => {
+  /** Counted before the password is checked, so that many tries at once get no further than one by one. */
+  const recordTry = (request: FastifyRequest) => {
     const now = Date.now();
     const entry = failures.get(request.ip);
     const fresh = !entry || now - entry.since >= FAILURE_WINDOW_MS;
@@ -308,30 +313,36 @@ export function registerAuth(
         : { count: globalFailures.count + 1, since: globalFailures.since };
   };
 
+  const forgetTries = (request: FastifyRequest) => {
+    failures.delete(request.ip);
+    globalFailures.count = Math.max(0, globalFailures.count - 1);
+  };
+
   app.post('/api/auth/login', async (request, reply) => {
-    assertNotThrottled(request, reply);
+    // An agent that guesses must not use up the tries of the person; its session would be refused anyway.
+    if (await containers.hasConfirmed(request.raw.socket.remoteAddress))
+      throw new HttpError(403, 'login_from_container', LOGIN_FROM_CONTAINER_MESSAGE);
     const { password } = LoginBody.parse(request.body);
     const stored = getSetting<string>(db, PASSWORD_KEY);
     if (!stored) throw new HttpError(409, 'setup_required', 'run first-time setup first');
 
-    if (!(await verify(stored, password))) {
-      recordFailure(request);
-      throw new HttpError(401, 'invalid_password', 'invalid password');
-    }
-    failures.delete(request.ip);
+    assertNotThrottled(request, reply);
+    recordTry(request);
+    if (!(await verify(stored, password))) throw new HttpError(401, 'invalid_password', 'invalid password');
+    forgetTries(request);
     return { ok: true, sessionKey: issueSession(request, reply) } satisfies SessionIssued;
   });
 
   // Changing the password ends every session (other browsers, stolen cookies) and signs this one in again.
   app.post('/api/auth/password', async (request, reply) => {
-    assertNotThrottled(request, reply);
     const { currentPassword, newPassword } = ChangePasswordBody.parse(request.body);
     const stored = getSetting<string>(db, PASSWORD_KEY);
     if (!stored) throw new HttpError(409, 'setup_required', 'run first-time setup first');
-    if (!(await verify(stored, currentPassword))) {
-      recordFailure(request);
+    assertNotThrottled(request, reply);
+    recordTry(request);
+    if (!(await verify(stored, currentPassword)))
       throw new HttpError(403, 'invalid_password', 'current password is incorrect');
-    }
+    forgetTries(request);
     setSetting(db, PASSWORD_KEY, await hash(newPassword));
     store.revokeAll();
     return { ok: true, sessionKey: issueSession(request, reply) } satisfies SessionIssued;

@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { PtydServer } from '@emberline/ptyd/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -92,6 +92,12 @@ describe('a session that only plans', () => {
       write: [path.join(gitDir, 'emberline-local')],
       read,
     });
+    // An agent rewrote the file: another folder is neither made nor opened.
+    const elsewhere = path.join(root(), 'elsewhere');
+    mkdirSync(elsewhere);
+    writeFileSync(path.join(worktree, '.git'), `gitdir: ${elsewhere}\n`);
+    expect(confineToReading(confine(worktree)!, worktree).write).toEqual([]);
+    expect(existsSync(path.join(elsewhere, 'emberline-local'))).toBe(false);
     // In the project's own folder, whose .git is a folder.
     expect(confineToReading(confine(shop.path)!, shop.path)).toEqual({ root: root(), write: [], read });
   });

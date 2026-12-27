@@ -358,8 +358,7 @@ describe("session cookies from Emberline's own containers", () => {
   it('are refused with 403, while a browser elsewhere keeps its session', async () => {
     // `localhost` stands in for the runner: it resolves to the inject default 127.0.0.1.
     t = await createTestApp({ containerHosts: ['localhost'] });
-    await setupFrom(t, '192.0.2.10');
-    const cookie = await setupFromLogin(t, '127.0.0.1');
+    const cookie = await setupFrom(t, '192.0.2.10');
     const res = await get(t, '/api/projects', cookie, '127.0.0.1');
     expect(res.statusCode).toBe(403);
     expect(res.json()).toMatchObject({ error: 'session_from_container' });

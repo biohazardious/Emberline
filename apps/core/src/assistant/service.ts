@@ -82,7 +82,14 @@ import {
   readAssistantAnswer,
   withActions,
 } from './prompt.js';
-import { Changes, deletesOld, needsNobody, type ChangeServices, changeText } from './changes.js';
+import {
+  Changes,
+  comesFromElsewhere,
+  deletesOld,
+  needsNobody,
+  type ChangeServices,
+  changeText,
+} from './changes.js';
 import {
   CHECK_HEADING,
   type NextProposal,
@@ -1270,7 +1277,11 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       }
       const localOnly =
         !cloud && row.projectId === null && scope.projects.some((p) => projectIsLocalOnly(db, p.id));
-      const readFiles = found.length > 0 || contents.some((f) => f.text !== undefined || f.picture);
+      const readFiles =
+        found.length > 0 ||
+        contents.some((f) => f.text !== undefined || f.picture) ||
+        (answer.proposal?.kind === 'settings' &&
+          answer.proposal.changes.some((change) => comesFromElsewhere(change, prompt)));
       const { look: _look, ...rest } = answer;
       return { ...rest, by: name, unseen, readFiles, localOnly };
     }

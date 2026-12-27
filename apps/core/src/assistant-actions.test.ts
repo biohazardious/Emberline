@@ -1,6 +1,14 @@
 /** What the assistant does and looks at itself (assistant/actions.ts), through the real API routes. */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
@@ -345,11 +353,12 @@ describe('what the assistant looks at', () => {
     execFileSync('git', ['config', 'remote.other.url', 'https://me:plain-words@git.example/a'], {
       cwd: folder,
     });
+    symlinkSync('.git', path.join(folder, 'settings'));
     const hidden = ['.env/', '.env/.', 'sub/../.env/', './/.env//', '.git/config', '.GIT/config'];
     for (const paths of [
       hidden.slice(0, 3),
       hidden.slice(3),
-      ['.ssh/config', '.git-credentials', 'prod.tfvars'],
+      ['.ssh/config', '.git-credentials', 'prod.tfvars', 'settings/config'],
     ]) {
       answers({ look: [...paths, './notes.md'].map((p) => ({ what: 'file', path: p })) }, {});
       await say();

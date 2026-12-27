@@ -6,7 +6,15 @@ import path from 'node:path';
 import type { DiffFile } from '@emberline/protocol';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { UnsafePathError } from '../outputs/safe-fs.js';
-import { assignHashes, blobHashNoFollow, inspectDiff, readReviewSide } from './git.js';
+import {
+  assignHashes,
+  blobHashNoFollow,
+  inspectDiff,
+  inspectFileDiff,
+  listWorktreeArtifacts,
+  readReviewSide,
+  readWorktreeArtifact,
+} from './git.js';
 import { rmTemp } from '../test-rm.js';
 
 let dir: string;
@@ -41,6 +49,27 @@ const file = (
 });
 const sha1 = (s: string) => createHash('sha1').update(s).digest('hex');
 const body = Array.from({ length: 30 }, (_, i) => `content line ${i}`).join('\n') + '\n';
+
+it("shows where an agent's link leads, never what stands there", async () => {
+  writeFileSync(path.join(dir, 'plain.txt'), 'plain\n');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'first');
+  const secret = path.join(outside, 'secret.txt');
+  writeFileSync(secret, 'top secret\n');
+  symlinkSync(secret, path.join(dir, 'notes.txt'));
+  symlinkSync(outside, path.join(dir, 'folder'));
+  for (const scope of ['branch', 'unstaged'] as const) {
+    expect(await inspectFileDiff(dir, 'main', scope, 'notes.txt')).toMatchObject({
+      status: 'added',
+      modified: secret,
+    });
+    expect((await inspectFileDiff(dir, 'main', scope, 'folder/secret.txt')).modified).toBe('');
+    expect((await inspectFileDiff(dir, 'main', scope, 'plain.txt')).modified).toBe('plain\n');
+  }
+  await expect(readWorktreeArtifact(dir, 'notes.txt')).rejects.toMatchObject({ statusCode: 404 });
+  await expect(readWorktreeArtifact(dir, 'folder/secret.txt')).rejects.toMatchObject({ statusCode: 404 });
+  expect((await listWorktreeArtifacts(dir, 'main')).map((a) => a.path)).not.toContain('notes.txt');
+});
 
 describe('assignHashes', () => {
   it('hashes symlinks by their link text without following them (FIFO, outside files)', async () => {

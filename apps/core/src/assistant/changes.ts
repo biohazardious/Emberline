@@ -140,6 +140,19 @@ export function needsNobody(change: AssistantChange, unsaid: boolean): boolean {
   );
 }
 
+/**
+ * Whether an address that the person never wrote stands in what the model was given, such as the title of
+ * an imported issue: then somebody else can have put it there.
+ */
+export function comesFromElsewhere(change: AssistantChange, prompt: string): boolean {
+  if (change.kind !== 'add') return false;
+  const given = loose(prompt);
+  return change.unsaid.some((name) => {
+    const value = loose(change.fields[name] ?? '');
+    return value !== '' && given.includes(value);
+  });
+}
+
 /** Settings whose smaller value deletes what is beyond it, for good. */
 const KEEPS: ReadonlySet<string> = new Set(['backups_kept', 'outputs_gb']);
 export const deletesOld = (change: AssistantChange): boolean =>

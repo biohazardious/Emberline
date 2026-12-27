@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ForgeProvider } from '@emberline/protocol';
 import { projects, runs } from '../db/schema.js';
@@ -615,6 +616,21 @@ describe('ForgeService pull requests through a redirect', () => {
         ['POST', '/repositories/42/pulls'],
       ]);
       expect(JSON.parse(calls[1]!.body!)).toMatchObject({ title: 'T', head: 'emberline/x' });
+      // An agent can point origin of its worktree somewhere else: the token does not follow it.
+      const elsewhere = path.join(t.dir, 'elsewhere');
+      execFileSync('git', ['init', '-q', elsewhere]);
+      execFileSync('git', ['-C', elsewhere, 'remote', 'add', 'origin', 'https://github.com/evil/x.git']);
+      t.db.update(runs).set({ worktreePath: elsewhere }).run();
+      const sent = calls.length;
+      await expect(forge.createPullRequest('r1', { title: 'T', pushFirst: false })).rejects.toMatchObject({
+        message: 'origin points at a different repository than the project',
+      });
+      expect((await forge.getRunForgeStatus('r1')).pullRequest?.number).toBe(7);
+      expect(calls).toHaveLength(sent);
+      t.db
+        .update(runs)
+        .set({ worktreePath: `${t.dir}/none` })
+        .run();
       renamedTo = 'https://other.example.com/acme/new/pulls';
       await expect(forge.createPullRequest('r1', { title: 'T' })).rejects.toMatchObject({
         statusCode: 502,
