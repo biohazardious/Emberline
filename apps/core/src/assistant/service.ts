@@ -60,6 +60,7 @@ import type { RunService } from '../runs/service.js';
 import type { TicketService } from '../tickets/service.js';
 import { APP_FIX, appFixTask, DOCKER_FILES, dockerFilesTask } from './app-fix.js';
 import { Actions, actionText, type Call, DraftAction } from './actions.js';
+import { appFacts } from './app-facts.js';
 import { askInWords } from './agents.js';
 import {
   AssistantFiles,
@@ -205,6 +206,8 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   private readonly actions: Actions;
   /** The person's, as their browser said it last. */
   private timeZone: string | null = null;
+  /** The name their browser reaches Emberline by: addresses of their apps are told with it. */
+  private host: string | undefined;
 
   constructor(private readonly deps: AssistantServiceDeps) {
     super();
@@ -391,7 +394,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   }
 
   /** Stores the message and answers in the background: the person may close the page meanwhile. */
-  send(body: SendAssistantMessageBody): AssistantMessage[] {
+  send(body: SendAssistantMessageBody, host?: string): AssistantMessage[] {
     const { db } = this.deps;
     const { projectId, text: typed, files = [], timeZone } = SendAssistantMessageBody.parse(body);
     if (projectId !== null && !db.select().from(projects).where(eq(projects.id, projectId)).get())
@@ -403,6 +406,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       throw conflict('The assistant still answers your last message.', 'assistant_busy');
     const decoded = decodeFiles(files);
     if (timeZone) this.timeZone = timeZone;
+    this.host = host;
     // A password or key goes into the field of a card, never into a chat that is kept and told to a model.
     const text = hideTypedSecrets(typed, knownSecrets(db));
     const createdAt = new Date();
@@ -437,12 +441,13 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   }
 
   /** Asks again for an answer that failed. */
-  retry(id: number): AssistantMessage {
+  retry(id: number, host?: string): AssistantMessage {
     const row = this.row(id);
     if (row.state !== 'failed' || this.rows(row.projectId).findLast((m) => !m.report)?.id !== id)
       throw conflict('Only the last answer can be asked for again.', 'assistant_no_retry');
     if (!readAssistantSettings(this.deps.db).enabled)
       throw conflict('The assistant is off. Turn it on in Settings.', 'assistant_off');
+    this.host = host;
     const next = this.change(row, { state: 'thinking', text: '' });
     void this.answer(next);
     return this.shown(next);
@@ -1202,7 +1207,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       // A model that missed the form once often finds it the second time.
       if (wrongForm && mayAskAgain()) ({ said, answer, wrongForm } = await ask(prompt));
       for (let round = 1; answer?.look && round <= LOOK_ROUNDS && mayAskAgain(); round++) {
-        found.push(await this.actions.look(answer.look, scope));
+        found.push(await this.actions.look(answer.look, scope, this.host));
         // The last question says so: an answer that only wants to look again would tell the person nothing.
         const last =
           round === LOOK_ROUNDS ? ['You have looked often enough: answer now with what you know.'] : [];
@@ -1261,6 +1266,8 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     return buildAssistantPrompt(db, {
       scope,
       projectId: row.projectId,
+      app:
+        row.projectId === null ? '' : await appFacts(this.deps.runs.mainPreviews, row.projectId, this.host),
       history: told.map((m) => ({
         role: m.role,
         text: `${m.text}${outcome(m, this.goneOf(m) !== null)}${attached(m)}`.trim(),

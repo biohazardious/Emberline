@@ -1,6 +1,6 @@
 /** What the assistant does and looks at itself (assistant/actions.ts), through the real API routes. */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
@@ -14,14 +14,15 @@ import { appPath } from './assistant/actions.js';
 import { appFixTask } from './assistant/app-fix.js';
 import { appService } from './assistant/in-docker.js';
 import { localCommandExecutor, RUNNER_BIN, setCommandExecutor } from './command-exec.js';
-import { projects, tickets } from './db/schema.js';
+import { deployments, projects, tickets } from './db/schema.js';
 import { type AgentHarness, startAgentHarness } from './test-agent-harness.js';
-import { CSRF } from './test-utils.js';
+import { authHeaders, CSRF } from './test-utils.js';
 
 const KEY = 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789';
 const API = `
 import http from 'node:http';
 http.createServer((req, res) => res.end('time ' + req.url)).listen(process.env.PORT, process.env.BIND ?? '0.0.0.0');
+console.log('listening for the test');
 `;
 
 let h: AgentHarness;
@@ -70,11 +71,16 @@ const answers = (...outputs: object[]) => {
 };
 const asked = (n: number) => readFileSync(path.join(h.t.dir, `asked-${n}`), 'utf8');
 /** Its answer: by itself it may have begun already, and told about that in a message after it. */
-const say = async (projectId: string | null = shop, text = 'Do it'): Promise<AssistantMessage> => {
-  const res = await h.api('POST', '/api/assistant/messages', {
-    projectId,
-    text,
-    timeZone: 'Europe/Istanbul',
+const say = async (
+  projectId: string | null = shop,
+  text = 'Do it',
+  headers: Record<string, string> = {},
+): Promise<AssistantMessage> => {
+  const res = await h.t.app.inject({
+    method: 'POST',
+    url: '/api/assistant/messages',
+    headers: { ...authHeaders(h.cookie), ...headers },
+    payload: { projectId, text, timeZone: 'Europe/Istanbul' },
   });
   expect(res.statusCode, res.body).toBe(201);
   const asked = res.json<AssistantMessage[]>().at(-1)!.id;
@@ -272,6 +278,85 @@ describe('what the assistant looks at', () => {
     }
   });
 
+  it('knows what Emberline shows: changes, deploys, usage and versions', async () => {
+    const task = await newTask('A');
+    expect((await h.api('POST', `/api/tickets/${task.id}/start`, {})).statusCode).toBeLessThan(300);
+    const { worktreePath } = await vi.waitFor(() => {
+      const run = h.t.runs.latestRunForTicket(task.id)!;
+      expect(existsSync(run.worktreePath)).toBe(true);
+      return run;
+    });
+    writeFileSync(path.join(worktreePath, 'roll.ts'), 'export const sides = 20;\n');
+    writeFileSync(path.join(worktreePath, 'server.key'), 'plain-words');
+    mkdirSync(path.join(worktreePath, '.ssh'));
+    writeFileSync(path.join(worktreePath, '.ssh', 'config'), 'plain-words');
+    await h.api('POST', '/api/deploy/servers', {
+      name: 'Home',
+      host: 'secret-host.lan',
+      user: 'secret-login',
+    });
+    answers(
+      {
+        look: [
+          { what: 'changes', task: task.key },
+          { what: 'deploy' },
+          { what: 'usage', project: 'shop-web' },
+          { what: 'emberline' },
+          { what: 'docker' },
+        ],
+      },
+      {},
+    );
+    await say();
+    const found = asked(2);
+    expect(found).not.toContain('Not possible');
+    expect(found).toContain('- roll.ts: ');
+    expect(found).toContain('+export const sides = 20;');
+    expect(found).toContain('It has no server to deploy to yet.');
+    expect(found).toContain('"runsLast24Hours":');
+    expect(found).toContain('"version":');
+    expect(found).not.toContain('plain-words');
+    expect(found).not.toContain('secret-');
+  });
+
+  it('tells how a deploy ended without the server behind it', async () => {
+    const { id } = (
+      await h.api('POST', '/api/deploy/servers', {
+        name: 'Home',
+        host: 'secret-host.lan',
+        user: 'secret-login',
+      })
+    ).json();
+    const target = {
+      serverId: id,
+      folder: '/srv/secret-folder',
+      command: 'secret-command',
+      checkUrl: 'http://secret-address:1/',
+    };
+    await h.api('PUT', `/api/projects/${shop}/deploy`, { target });
+    h.t.db
+      .insert(deployments)
+      .values({
+        projectId: shop,
+        job: 'job',
+        serverId: id,
+        serverName: 'Home',
+        folder: target.folder,
+        commit: 'a'.repeat(40),
+        subject: 'First',
+        state: 'failed',
+        left: 'untouched',
+        error: 'secret-login@secret-host.lan could not be reached.',
+        createdAt: new Date(),
+      })
+      .run();
+    answers({ look: [{ what: 'deploy' }] }, {});
+    await say();
+    expect(asked(2)).toContain('Its server: Home');
+    expect(asked(2)).toContain('failed, on the server now: untouched, why: ***@*** could not be reached.');
+    expect(asked(2)).not.toContain('secret-');
+  });
+
   it('is told to answer when it only ever wants to look', async () => {
     answers({ look: [{ what: 'schedules' }] });
     expect(await say()).toMatchObject({ state: 'answered', proposal: null });
@@ -290,7 +375,11 @@ describe('running the app', () => {
   };
 
   it('starts it from main, gives its address, and stops it', async () => {
-    commit({ 'server.mjs': API, 'package.json': JSON.stringify({ scripts: { dev: 'node server.mjs' } }) });
+    commit({
+      'server.mjs': API,
+      'routes.js': "app.get('/api/time', now);",
+      'package.json': JSON.stringify({ scripts: { dev: 'node server.mjs' } }),
+    });
     const { pressed } = await run();
     expect(pressed).toMatchObject({
       decision: 'started',
@@ -302,10 +391,39 @@ describe('running the app', () => {
     expect(await (await fetch(`http://127.0.0.1:${port}/api/time`)).text()).toBe('time /api/time');
     expect((await press(pressed.id, 'fix-app')).json().error).toBe('app_runs');
 
+    // Its real address, by the name the person's browser uses, so that a request can be copied as it is.
+    answers({ look: [{ what: 'app' }] }, {});
+    const known = { host: '192.168.1.20:7420' };
+    await say(shop, 'Do it', known);
+    const address = `http://192.168.1.20:${port}`;
+    expect(asked(1)).toContain(`The app of the project runs. Its address: ${address}\n`);
+    expect(asked(1)).toMatch(/Its endpoints, as far as Emberline found them: .*GET \/api\/time/);
+    expect(asked(1)).toContain('It has everything that is in main now.');
+    expect(asked(2)).toMatch(
+      /<found for="app">\nThe app of the project runs\.[\s\S]*It is started with: npm run dev/,
+    );
+    expect(asked(2)).toContain('listening for the test');
+    answers({});
+    await say(shop);
+    expect(asked(1)).toContain('This address opens only on the computer that Emberline runs on.');
+
+    commit({ 'README.md': 'new' });
+    answers({});
+    await say(shop, 'Do it', known);
+    expect(asked(1)).toContain('It was built from an older main');
+    await h.t.runs.mainPreviews.refresh(shop);
+    answers({});
+    await say(shop, 'Do it', known);
+    expect(asked(1)).toContain('It has everything that is in main now.');
+
     answers({ actions: [{ do: 'stop_app' }] });
     await press((await say()).id);
     expect((await app()).status).toBe('stopped');
-  }, 60_000);
+    answers({});
+    await say(shop, 'Do it', known);
+    expect(asked(1)).toContain('The app of the project does not run now, so it has no address.');
+    expect(asked(1)).not.toContain(address);
+  }, 90_000);
 
   it('sends an agent when nothing says how to start it, once', async () => {
     const { pressed } = await run();
@@ -431,7 +549,13 @@ describe('running the app in Docker', () => {
     await press(plan.id, 'dismiss', {});
     await h.api('PATCH', '/api/assistant', { mode: 'half_auto' });
     answers(wanted);
-    const { proposal } = await decided(await say());
+    await say();
+    // The agent's task is a message of its own, and can be there before the card is looked at.
+    const proposal = await vi.waitFor(async () => {
+      const card = (await chat()).findLast((m) => m.proposal?.kind === 'actions')!;
+      expect(card).toMatchObject({ decision: 'started' });
+      return card.proposal;
+    });
     expect(proposal).toMatchObject({ actions: [{ fields: { step: 'files' } }] });
     expect(JSON.stringify(proposal)).not.toContain('waits');
     expect((await chat()).at(-1)).toMatchObject({ decision: 'started', request: { merge: true } });

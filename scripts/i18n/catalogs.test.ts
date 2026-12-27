@@ -53,6 +53,8 @@ const NOT_TRANSLATED = [
   '…and {} more. The full list is in PROJECT.md',
   '- … and {} more',
   '- and {} more file',
+  ', and {} more',
+  'Its endpoints, as far as ',
   '({} more ticket',
   '({} more comment',
   'Work from ',
