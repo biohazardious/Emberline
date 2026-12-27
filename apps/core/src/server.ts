@@ -541,6 +541,7 @@ export async function buildServer(
   const deploy = new DeployService({
     db: deps.db,
     log: (message, err) => app.log.error({ err }, message),
+    assertMayStart: () => backups.assertNotRestoring(),
     ...deps.deploy,
   });
   app.addHook('onReady', () => deploy.start());

@@ -140,6 +140,9 @@ function plainText(bytes: Buffer): string | null {
   }
 }
 
+/** Below core's data folder. */
+export const ASSISTANT_FILES_DIR = 'assistant-files';
+
 export class AssistantFiles {
   private readonly root: string;
 
@@ -148,7 +151,7 @@ export class AssistantFiles {
     /** A folder that the runner sees too. */
     private readonly shared: string,
   ) {
-    this.root = path.join(dataDir, 'assistant-files');
+    this.root = path.join(dataDir, ASSISTANT_FILES_DIR);
   }
 
   private place(messageId: number, index: number, part: 'original' | 'view' | 'text' | 'unreadable'): string {

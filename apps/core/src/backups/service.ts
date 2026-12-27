@@ -1,6 +1,6 @@
 /** Settings → Backups: makes, schedules, lists, deletes and restores backups of core's database. */
 import { randomBytes } from 'node:crypto';
-import { chmodSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import {
   type Backup,
@@ -10,10 +10,11 @@ import {
   UpdateBackupScheduleBody,
 } from '@emberline/protocol';
 import Database from 'better-sqlite3';
-import { and, isNotNull, isNull, notInArray, or } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, notInArray, or } from 'drizzle-orm';
+import { ASSISTANT_FILES_DIR } from '../assistant/files.js';
 import { computeNextCronDate } from '../cron/schedule.js';
 import { type Db, getSetting, setSetting } from '../db/index.js';
-import { runs } from '../db/schema.js';
+import { deployments, projects, runs } from '../db/schema.js';
 import { badRequest, conflict, HttpError, notFound } from '../errors.js';
 import type { PtydBridge } from '../ptyd-bridge.js';
 import { PENDING_PIPELINES_KEY } from '../runs/attention.js';
@@ -21,7 +22,10 @@ import { installedSecretsKey } from '../secrets/box.js';
 import {
   type BackupFile,
   backupsDir,
+  chatFilesOf,
   DEFAULT_MANUAL_KEEP,
+  deleteBackup,
+  linkFolder,
   listBackups,
   newBackupFile,
   pruneBackups,
@@ -56,6 +60,7 @@ const publicBackup = ({ file: _file, ...backup }: BackupFile): Backup => backup;
 export class BackupService {
   private timer?: NodeJS.Timeout;
   private busy = false;
+  private restoring = false;
   private readonly links = new Map<string, { name: string; until: number }>();
   private readonly manualKeep: number;
 
@@ -112,7 +117,7 @@ export class BackupService {
   }
 
   async remove(name: string): Promise<BackupsResponse> {
-    await this.exclusive(async () => rmSync(this.find(name).file, { force: true }));
+    await this.exclusive(async () => deleteBackup(this.find(name).file));
     return this.get();
   }
 
@@ -140,9 +145,12 @@ export class BackupService {
     const source = this.find(name);
     this.assertIdle();
     this.busy = true;
+    this.restoring = true;
     let before: string | undefined;
     try {
       before = await this.write('before_restore');
+      const chatFiles = path.join(this.options.dataDir, ASSISTANT_FILES_DIR);
+      if (existsSync(chatFiles)) linkFolder(chatFiles, chatFilesOf(before));
       await prepareRestore({
         dataDir: this.options.dataDir,
         source,
@@ -154,8 +162,9 @@ export class BackupService {
       });
     } catch (error) {
       // Nothing changed, so this one leads back to nothing; it would push out one that does.
-      if (before) rmSync(before, { force: true });
+      if (before) deleteBackup(before);
       this.busy = false;
+      this.restoring = false;
       throw error;
     }
     try {
@@ -221,6 +230,12 @@ export class BackupService {
     }
   }
 
+  /** What a restore would cut off in the middle must not begin while one is prepared. */
+  assertNotRestoring(): void {
+    if (this.restoring)
+      throw conflict('A backup is being restored. Try again once Emberline has restarted.', 'backup_busy');
+  }
+
   private async exclusive<T>(work: () => Promise<T>): Promise<T> {
     this.assertFree();
     this.busy = true;
@@ -283,6 +298,17 @@ export class BackupService {
   }
 
   private assertIdle(): void {
+    const deploying = this.db
+      .select({ name: projects.name })
+      .from(deployments)
+      .innerJoin(projects, eq(projects.id, deployments.projectId))
+      .where(inArray(deployments.state, ['sending', 'running']))
+      .get();
+    if (deploying)
+      throw conflict(
+        `${deploying.name} is being deployed. Wait until that is over, then restore the backup.`,
+        'deploy_busy',
+      );
     const count = this.activeRuns();
     if (count === 0) return;
     throw conflict(

@@ -71,6 +71,8 @@ export interface DeployDeps {
   /** Shorter limits for tests. */
   limits?: { commandSeconds?: number; checkSeconds?: number };
   log?: (message: string, error: unknown) => void;
+  /** Throws while Emberline is about to restart. */
+  assertMayStart?: () => void;
 }
 
 interface DeployEvents {
@@ -371,6 +373,7 @@ export class DeployService extends EventEmitter<DeployEvents> {
         .get();
       if (tip?.commit !== commit && !earlier)
         throw conflict(`${defaultBranch} has changed since you looked. Look at it again.`, 'deploy_moved');
+      this.deps.assertMayStart?.();
       const row = this.db.transaction(() => {
         const added = this.db
           .insert(deployments)

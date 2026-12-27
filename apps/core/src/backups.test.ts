@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
@@ -199,6 +200,56 @@ describe('restoring', () => {
     expect(applyPendingRestore(dir)).toBe(false);
   });
 
+  it('brings the files of the assistant back with the state before it', async () => {
+    const chats = path.join(dir, 'assistant-files');
+    const add = (id: string, text: string) => {
+      mkdirSync(path.join(chats, id), { recursive: true });
+      writeFileSync(path.join(chats, id, '1.original'), text);
+    };
+    const read = (id: string) => readFileSync(path.join(chats, id, '1.original'), 'utf8');
+    add('1', 'old');
+    await service.create();
+    const [backup] = service.get().backups;
+    add('2', 'since');
+    await service.restore(backup!.name);
+    reopen();
+    // Its messages are not there any more, so core removes their files, and new ones take their numbers.
+    rmTemp(path.join(chats, '2'));
+    add('2', 'another');
+    add('3', 'later');
+    const before = service.get().backups.find((b) => b.kind === 'before_restore')!;
+    await service.restore(before.name);
+    reopen();
+    expect([read('1'), read('2')]).toEqual(['old', 'since']);
+    expect(existsSync(path.join(chats, '3'))).toBe(false);
+    for (const { name } of service.get().backups) await service.remove(name);
+    expect(readdirSync(path.join(dir, 'backups'))).toEqual([]);
+  });
+
+  it('waits until nothing is being deployed, and lets no deploy begin', async () => {
+    addProject('p');
+    await service.create();
+    const [backup] = service.get().backups;
+    live.db
+      .insert(deployments)
+      .values({
+        projectId: 'p',
+        job: 'd-1',
+        serverName: 'Home',
+        folder: '/srv',
+        commit: 'a'.repeat(40),
+        subject: 'x',
+        state: 'running',
+        createdAt: new Date(),
+      })
+      .run();
+    await expect(service.restore(backup!.name)).rejects.toMatchObject({ code: 'deploy_busy' });
+    service.assertNotRestoring();
+    live.db.update(deployments).set({ state: 'live' }).run();
+    await service.restore(backup!.name);
+    expect(() => service.assertNotRestoring()).toThrow('being restored');
+  });
+
   it('keeps the password, the sign-ins and the schedule of today', async () => {
     const signIn = (id: string) =>
       live.db
@@ -302,6 +353,7 @@ describe('restoring', () => {
       .values([deploy('sent', 'sending'), deploy('begun', 'running'), deploy('over', 'live')])
       .run();
     await service.create();
+    live.db.update(deployments).set({ state: 'live' }).run();
     await service.restore(service.get().backups[0]!.name);
     reopen();
 

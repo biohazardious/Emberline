@@ -28,9 +28,11 @@ import { writeFinishing } from '../scheduler/finishing.js';
 import { SecretsKeyError } from '../secrets/box.js';
 import { assertSecretsReadable, encryptStoredSecrets } from '../secrets/startup.js';
 import { ACTIVE_CHAINS_KEY, AUTO_START_KEY } from '../tickets/service.js';
-import { DATABASE_FILE } from './files.js';
+import { ASSISTANT_FILES_DIR } from '../assistant/files.js';
+import { chatFilesOf, DATABASE_FILE, linkFolder } from './files.js';
 
 export const PENDING_FILE = `${DATABASE_FILE}.restore`;
+const PENDING_CHAT_FILES = `${ASSISTANT_FILES_DIR}.restore`;
 const STAGING_DIR = 'restore-staging';
 
 export const LAST_RESTORE_KEY = 'backups.lastRestore';
@@ -205,6 +207,13 @@ export async function prepareRestore(o: RestoreOptions): Promise<void> {
       close();
     }
     fsyncFile(file);
+    const chatFiles = path.join(o.dataDir, PENDING_CHAT_FILES);
+    rmSync(chatFiles, { recursive: true, force: true });
+    if (existsSync(chatFilesOf(o.source.file))) {
+      const staged = path.join(staging, PENDING_CHAT_FILES);
+      linkFolder(chatFilesOf(o.source.file), staged);
+      renameSync(staged, chatFiles);
+    }
     renameSync(file, path.join(o.dataDir, PENDING_FILE));
   } finally {
     rmSync(staging, { recursive: true, force: true });
@@ -220,6 +229,12 @@ export function applyPendingRestore(dataDir: string): boolean {
   if (!existsSync(pending)) return false;
   const file = path.join(dataDir, DATABASE_FILE);
   for (const suffix of ['-wal', '-shm', '-journal']) rmSync(`${file}${suffix}`, { force: true });
+  // Before the database: a start that ends in between does all of this again.
+  const chatFiles = path.join(dataDir, PENDING_CHAT_FILES);
+  if (existsSync(chatFiles)) {
+    rmSync(path.join(dataDir, ASSISTANT_FILES_DIR), { recursive: true, force: true });
+    renameSync(chatFiles, path.join(dataDir, ASSISTANT_FILES_DIR));
+  }
   renameSync(pending, file);
   return true;
 }

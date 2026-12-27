@@ -2,7 +2,7 @@
  * The backup files: `<data>/backups/emberline-<UTC timestamp>[.auto|.before-restore].db`, and the
  * snapshots that core takes next to the database before migrations (db/index.ts).
  */
-import { existsSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { Backup, BackupKind } from '@emberline/protocol';
 
@@ -71,10 +71,37 @@ export function listBackups(dataDir: string): BackupFile[] {
   return found.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.name.localeCompare(a.name));
 }
 
+/**
+ * The files of the assistant's chats as they were with this backup. Only the one a restore makes of the
+ * state before it has them: going back to it brings the files of its newer messages back too.
+ */
+export const chatFilesOf = (backup: string) => backup.replace(/\.db$/, '.files');
+
+/** Copies a folder of files that are never changed in place, so a second name for each is enough. */
+export function linkFolder(from: string, to: string): void {
+  mkdirSync(to, { recursive: true, mode: 0o700 });
+  for (const entry of readdirSync(from, { withFileTypes: true })) {
+    const [source, target] = [path.join(from, entry.name), path.join(to, entry.name)];
+    if (entry.isDirectory()) linkFolder(source, target);
+    else if (entry.isFile())
+      try {
+        linkSync(source, target);
+      } catch {
+        // A file system without links.
+        copyFileSync(source, target);
+      }
+  }
+}
+
+export function deleteBackup(file: string): void {
+  rmSync(file, { force: true });
+  rmSync(chatFilesOf(file), { recursive: true, force: true });
+}
+
 /** Deletes all but the newest `keep` backups of one kind; the others are not counted. `spare` stays anyway. */
 export function pruneBackups(dataDir: string, kind: StoredKind, keep: number, spare?: string): void {
   const old = listBackups(dataDir)
     .filter((b) => b.kind === kind)
     .slice(keep);
-  for (const { file } of old) if (file !== spare) rmSync(file, { force: true });
+  for (const { file } of old) if (file !== spare) deleteBackup(file);
 }
