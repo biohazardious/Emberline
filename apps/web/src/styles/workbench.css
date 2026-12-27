@@ -45,6 +45,11 @@
   flex-direction: column;
 }
 
+/* A page that only says something is missing has no head to keep it off the edge. */
+.content > .empty:first-child {
+  margin-top: var(--sheet-gap);
+}
+
 /*
  * Items of a wrapping flex row (written inline across the components) never get wider than the
  * row: one with long content shrinks and wraps inside instead of pushing the page sideways.

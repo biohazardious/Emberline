@@ -43,7 +43,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - Worktrees of old tasks are cleared away also while nothing runs.
 - A comment on a change that you begin while the editor still loads lands on the right line.
 - On a phone, added and deleted lines have a + or a − beside their color.
-- **`Esc` closes one thing at a time.** In the new project wizard it closed an open hint and the wizard with it. `N`, `J` and `K` do nothing any more while something covers the page.
+- **`Esc` closes one thing at a time.** In a dialog it closed an open hint and the dialog with it. `N`, `J` and `K` do nothing any more while something covers the page.
 - **The live browser** no longer shows the page of the app you looked at before, stops asking for pictures while its tab is hidden, and does not reload when you click into its address.
 - A message in the corner stays while the pointer is on it, is read by screen readers, and shows over the live browser in full screen.
 - A new or a deleted file is shown over the whole width in a review instead of beside an empty half.
