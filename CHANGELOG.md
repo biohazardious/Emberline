@@ -20,6 +20,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 ### Fixed
 
 - A numbered list under **What the agent is told** on the assistant's card is readable again. Its text was squeezed into a narrow column.
+- The assistant's window on a phone no longer leaves an empty strip at its lower edge, and an open keyboard no longer covers its buttons. The message box has the full width, with the mode, the files and **Send** in one row under it.
 
 ## [0.19.3] - 2026-12-26
 

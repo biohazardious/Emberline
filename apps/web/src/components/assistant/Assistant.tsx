@@ -301,6 +301,33 @@ function Panel({
 function Sheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLElement>(null);
   useModalFocus(ref, onClose);
+  // A phone's keyboard lies over the page: the chat ends where it begins, or it would hide the buttons.
+  useLayoutEffect(() => {
+    const seen = window.visualViewport;
+    if (!seen) return;
+    const fit = () => {
+      const sheet = ref.current;
+      if (!sheet) return;
+      const log = sheet.querySelector('.assistant-log');
+      const atEnd = log && log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+      // Zoomed in, the person looks at a part of it.
+      const covered = Math.abs(seen.scale - 1) < 0.01 && seen.height < window.innerHeight - 1;
+      Object.assign(
+        sheet.style,
+        covered
+          ? { top: `${seen.offsetTop}px`, bottom: 'auto', height: `${seen.height}px` }
+          : { top: '', bottom: '', height: '' },
+      );
+      if (atEnd) log.scrollTop = log.scrollHeight;
+    };
+    fit();
+    seen.addEventListener('resize', fit);
+    seen.addEventListener('scroll', fit);
+    return () => {
+      seen.removeEventListener('resize', fit);
+      seen.removeEventListener('scroll', fit);
+    };
+  }, []);
   return (
     <section
       ref={ref}
@@ -577,20 +604,6 @@ function Chat({
         />
         {viewer}
         <div className="assistant-ask">
-          <label className="icon-btn wizard-file" title={t('Attach files')}>
-            <Paperclip className="icon" aria-hidden />
-            <span className="sr-only">{t('Attach files')}</span>
-            <input
-              type="file"
-              className="wizard-file-input"
-              multiple
-              disabled={busy}
-              onChange={(e) => {
-                files.add([...(e.target.files ?? [])].map((file) => ({ file, name: file.name })));
-                e.target.value = '';
-              }}
-            />
-          </label>
           <textarea
             ref={box}
             className="input"
@@ -612,6 +625,27 @@ function Chat({
               void send(draft);
             }}
           />
+          <ModeMenu
+            mode={mode}
+            onChange={(next) => {
+              setError(undefined);
+              setMode(next).catch((e: unknown) => setError(errorMessage(e)));
+            }}
+          />
+          <label className="icon-btn wizard-file" title={t('Attach files')}>
+            <Paperclip className="icon" aria-hidden />
+            <span className="sr-only">{t('Attach files')}</span>
+            <input
+              type="file"
+              className="wizard-file-input"
+              multiple
+              disabled={busy}
+              onChange={(e) => {
+                files.add([...(e.target.files ?? [])].map((file) => ({ file, name: file.name })));
+                e.target.value = '';
+              }}
+            />
+          </label>
           {draft.trim() || files.files.length > 0 ? (
             <button type="submit" className="btn btn-primary" disabled={busy || thinking}>
               {t('Send')}
@@ -627,13 +661,6 @@ function Chat({
             </button>
           )}
         </div>
-        <ModeMenu
-          mode={mode}
-          onChange={(next) => {
-            setError(undefined);
-            setMode(next).catch((e: unknown) => setError(errorMessage(e)));
-          }}
-        />
       </form>
     </>
   );

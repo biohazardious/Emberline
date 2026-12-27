@@ -49,9 +49,12 @@ export function useMenuPlace(
     };
     place();
     window.addEventListener('resize', place);
+    // A phone's keyboard that closes moves the button, but resizes only what is seen.
+    window.visualViewport?.addEventListener('resize', place);
     document.addEventListener('scroll', onScroll, true);
     return () => {
       window.removeEventListener('resize', place);
+      window.visualViewport?.removeEventListener('resize', place);
       document.removeEventListener('scroll', onScroll, true);
     };
   }, [open, align, buttonRef, menuRef]);
