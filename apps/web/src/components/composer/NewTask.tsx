@@ -62,14 +62,16 @@ export function NewTask({
   const group = groups.find((g) => g.id === groupId);
   // A text another page prepared leaves the person's own draft alone.
   const drafted = preset.text === undefined;
-  const [text, setTextState] = useState(() => preset.text ?? loadTaskDraft());
+  const place = groupId ? `${GROUP}${groupId}` : (project?.id ?? '');
+  const [kept] = useState(() => (drafted ? loadTaskDraft(place) : undefined));
+  const [text, setTextState] = useState(preset.text ?? kept?.text ?? '');
   const [files, setFiles] = useState<WizardMaterial[]>(() => addAnswerFiles([], preset.files ?? []).added);
   const [problems, setProblems] = useState<AnswerProblem[]>([]);
   const [choices, setChoices] = useState<TaskChoices>({
     agent: undefined,
     model: 'auto',
     persona: preset.persona ?? 'coder',
-    permissionMode: 'auto',
+    permissionMode: kept?.permissionMode ?? 'auto',
     plan: false,
     autoStart: true,
   });
@@ -99,9 +101,27 @@ export function NewTask({
 
   const setText = (value: string) => {
     setTextState(value);
-    if (drafted) saveTaskDraft(value);
+    if (drafted) saveTaskDraft(place, { text: value, permissionMode: choices.permissionMode });
   };
-  const change = (next: Partial<TaskChoices>) => setChoices((c) => ({ ...c, ...next }));
+  const change = (next: Partial<TaskChoices>) => {
+    setChoices((c) => ({ ...c, ...next }));
+    if (drafted && next.permissionMode) saveTaskDraft(place, { text, permissionMode: next.permissionMode });
+  };
+  /** What is typed goes along to the project it turns out to be for; an empty box shows that one's draft. */
+  const moveTo = (value: string) => {
+    const group = value.startsWith(GROUP) ? value.slice(GROUP.length) : undefined;
+    setGroupId(group);
+    if (!group) setProjectId(value);
+    if (!drafted || value === place) return;
+    if (text.trim()) {
+      saveTaskDraft(place, null);
+      saveTaskDraft(value, { text, permissionMode: choices.permissionMode });
+      return;
+    }
+    const draft = loadTaskDraft(value);
+    setTextState(draft.text);
+    if (draft.text) setChoices((c) => ({ ...c, permissionMode: draft.permissionMode }));
+  };
   const addFiles = (candidates: readonly MaterialCandidate[]) => {
     const { added, problems: refused } = addAnswerFiles(files, candidates);
     if (added.length > 0) setFiles((f) => [...f, ...added]);
@@ -141,7 +161,7 @@ export function NewTask({
         autoStart,
         start,
       });
-      if (drafted) saveTaskDraft('');
+      if (drafted) saveTaskDraft(place, null);
       if (res.run) onStarted(res.run);
       else onSaved(res.ticket, res.startError);
     });
@@ -187,11 +207,7 @@ export function NewTask({
               id="task-project"
               className="input"
               value={group ? `${GROUP}${group.id}` : project.id}
-              onChange={(value) => {
-                const picked = value.startsWith(GROUP) ? value.slice(GROUP.length) : undefined;
-                setGroupId(picked);
-                if (!picked) setProjectId(value);
-              }}
+              onChange={moveTo}
             >
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -266,8 +282,11 @@ export function NewTask({
                 label: t.label,
                 description: personaMeta(t.persona).label,
                 onSelect: () => {
-                  setText(text.trim() ? `${text.trimEnd()}\n\n${t.promptTemplate}` : t.promptTemplate);
-                  change({ persona: t.persona, permissionMode: t.permissionMode });
+                  const next = text.trim() ? `${text.trimEnd()}\n\n${t.promptTemplate}` : t.promptTemplate;
+                  const { persona, permissionMode } = t;
+                  setTextState(next);
+                  setChoices((c) => ({ ...c, persona, permissionMode }));
+                  if (drafted) saveTaskDraft(place, { text: next, permissionMode });
                 },
               }))}
             />

@@ -806,7 +806,7 @@ const tr: Catalog = {
   'Filter by status': 'Duruma göre filtrele',
   'Filter by persona': 'Role göre filtrele',
   'Filter by priority': 'Önceliğe göre filtrele',
-  Blocked: 'Engelli',
+  Blocked: 'Engellendi',
   'Not on the board': 'Panoda değil',
   '{filteredCount} of {total} tasks': '{total} görevden {filteredCount} tanesi',
   '{total} task': '{total} görev',

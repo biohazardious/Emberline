@@ -25,6 +25,13 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Fixed
 
+- **A task saved as "Plan only" stays that way.** Started by dragging it on the board or by the assistant, it ran with full permissions.
+- **A task dragged into In progress stays where it was when no agent could start**, and the board says why. It used to stay in In progress without an agent.
+- An empty column of the board takes a task wherever you let it go, also on its title and its hint.
+- **The assistant asks which project you mean when two have a task with the same key.** In the chat about all projects it took the first one it found. Its card now names the project of each task.
+- A card of the assistant that you answer later no longer stops, tells or merges the work of an agent that started after it.
+- Two chats that are used at the same time no longer mix up their time zones and addresses.
+- **What you type under New task belongs to its project.** The draft used to appear in whichever project you opened next. It now also keeps the permissions you picked.
 - **Whole answers in Half auto and Full auto.** A small model often only announced the answer to a plain question, such as a request for an example, and left the example out.
 - **No color codes in the reason of a failed answer.** The assistant showed characters such as `[31m` around it.
 - A numbered list under **What the agent is told** on the assistant's card is readable again. Its text was squeezed into a narrow column.

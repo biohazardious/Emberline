@@ -1,4 +1,4 @@
-import type { AgentPersona, Run } from '@emberline/protocol';
+import { type AgentPersona, PermissionMode, type Run } from '@emberline/protocol';
 import { createContext, useContext } from 'react';
 import type { MaterialCandidate } from './components/wizard/materials';
 
@@ -23,18 +23,41 @@ export const useNewTask = () => useContext(NewTaskContext);
 const DRAFT_KEY = 'emberline:new-task';
 
 /** What was typed and neither started nor saved; it survives closing the box and a reload. */
-export function loadTaskDraft(): string {
+export interface TaskDraft {
+  text: string;
+  permissionMode: PermissionMode;
+}
+
+const draftKey = (place: string) => `${DRAFT_KEY}:${place}`;
+
+/** `place`: the project, or the group, the work is for. */
+export function loadTaskDraft(place: string): TaskDraft {
   try {
-    return localStorage.getItem(DRAFT_KEY) ?? '';
+    const kept = localStorage.getItem(draftKey(place));
+    if (kept !== null) {
+      const { text, permissionMode } = JSON.parse(kept) as Partial<TaskDraft>;
+      const mode = PermissionMode.safeParse(permissionMode);
+      return {
+        text: typeof text === 'string' ? text : '',
+        permissionMode: mode.success ? mode.data : 'auto',
+      };
+    }
+    // Before 0.20.0 there was one for all projects: it goes to the first one that is opened.
+    const text = localStorage.getItem(DRAFT_KEY) ?? '';
+    if (text) {
+      saveTaskDraft(place, { text, permissionMode: 'auto' });
+      localStorage.removeItem(DRAFT_KEY);
+    }
+    return { text, permissionMode: 'auto' };
   } catch {
-    return '';
+    return { text: '', permissionMode: 'auto' };
   }
 }
 
-export function saveTaskDraft(text: string): void {
+export function saveTaskDraft(place: string, draft: TaskDraft | null): void {
   try {
-    if (text.trim()) localStorage.setItem(DRAFT_KEY, text);
-    else localStorage.removeItem(DRAFT_KEY);
+    if (draft?.text.trim()) localStorage.setItem(draftKey(place), JSON.stringify(draft));
+    else localStorage.removeItem(draftKey(place));
   } catch {
     // the draft is a convenience
   }

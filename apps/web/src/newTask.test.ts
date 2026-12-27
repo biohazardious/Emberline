@@ -206,6 +206,31 @@ describe('New task', () => {
     expect(localStorage.length).toBe(0);
   });
 
+  it('keeps a draft with its mode for the project it was typed in', async () => {
+    const first = await open();
+    await typeInto(box(), 'An idea for Alpha');
+    await click(document.querySelector<HTMLButtonElement>('.ui-disclosure-trigger')!);
+    await settle();
+    await pick('Permissions', 'plan');
+    await first.unmount();
+    const second = await open({ projectId: 'p2' });
+    expect(box().value).toBe('');
+    // An empty box shows what the picked project has.
+    await pick('Project', 'p1');
+    expect(box().value).toBe('An idea for Alpha');
+    // What is typed goes along to another one.
+    await pick('Project', 'p2');
+    expect(box().value).toBe('An idea for Alpha');
+    await second.unmount();
+    const third = await open();
+    expect(box().value).toBe('');
+    await third.unmount();
+    await open({ projectId: 'p2' });
+    await click(getButton('Start'));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent).toMatchObject([{ to: 'p2', body: { prompt: 'An idea for Alpha', permissionMode: 'plan' } }]);
+  });
+
   it('takes a prepared text without touching the draft', async () => {
     localStorage.setItem('emberline:new-task', 'My own idea');
     await open({ text: 'Fix a console error', persona: 'qa' });
