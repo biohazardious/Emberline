@@ -6,6 +6,7 @@
  */
 import {
   type AssistantAction,
+  type AssistantProposal,
   AssistantActionId,
   type AssistantTask,
   ASSISTANT_ACTIONS_MAX,
@@ -150,6 +151,11 @@ const holdsKeys = (file: string): boolean => SECRET_FILE.test(file) || SECRET_FO
 /** A path below the project's folder in its shortest form: "sub/../.env/" is ".env". */
 const plainPath = (value: string): string =>
   path.posix.normalize(value.replaceAll('\\', '/')).replace(/^\/+|\/+$/g, '');
+
+const DOCKER = /docker|container|konteyner|compose/i;
+/** "Dockerize it", "docker'da çalıştır": short enough to say nothing about how. */
+const PLAIN_DOCKER =
+  /^(?=.{1,60}$).*(?:(?:docker|container)i[sz]e|\b(?:in|with|as) (?:a )?(?:docker|container)\b|(?:docker|konteyner)['’]?(?:[dt][ae]|[ae]|l[ae]|\s+ile)(?!\p{L}))/isu;
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -303,6 +309,21 @@ export class Actions {
   /** What the preview opens of the app, when the card names it. */
   private async openFirst(projectId: string, path: string | undefined): Promise<void> {
     if (path) await this.s.call('POST', `/api/projects/${projectId}/preview/page`, { path });
+  }
+
+  /**
+   * Smaller models make a plain task of "dockerize it", after which the app would not start. True when
+   * both the person and every task speak of Docker, and the project has no files for it yet; `plain` when
+   * the person said nothing that such a step would leave out.
+   */
+  async meantDocker(proposal: AssistantProposal, asked: string): Promise<false | 'plain' | 'maybe'> {
+    if (proposal.kind !== 'tasks' || proposal.newProject || !DOCKER.test(asked)) return false;
+    const work = proposal.tasks.filter((task) => task.kind === 'task');
+    if (work.length === 0 || !work.every((task) => DOCKER.test(task.title))) return false;
+    const plan = await this.dockerPlan(proposal.projectId).catch(() => null);
+    if (plan?.step !== 'files') return false;
+    const { push, deploy, review } = proposal;
+    return PLAIN_DOCKER.test(asked.trim()) && !push && !deploy && !review ? 'plain' : 'maybe';
   }
 
   private dockerPlan(projectId: string) {

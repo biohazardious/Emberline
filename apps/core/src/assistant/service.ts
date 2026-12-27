@@ -59,7 +59,7 @@ import { maskSecrets } from '../secrets/patterns.js';
 import type { RunService } from '../runs/service.js';
 import type { TicketService } from '../tickets/service.js';
 import { APP_FIX, appFixTask, DOCKER_FILES, dockerFilesTask } from './app-fix.js';
-import { Actions, actionText, type Call } from './actions.js';
+import { Actions, actionText, type Call, DraftAction } from './actions.js';
 import { askInWords } from './agents.js';
 import {
   AssistantFiles,
@@ -110,6 +110,9 @@ const LOOK_ROUNDS = 4;
 const RUNS_APP: ReadonlySet<string> = new Set(['run_app', 'run_in_docker']);
 /** An app that was up sooner is seen by the person who waits for it. */
 const TELL_AFTER_MS = 20_000;
+/** For the model; the task stays when it answers the same again. */
+const NOT_A_TASK =
+  'When the person wants the project dockerized or run in Docker, leave "tasks" empty and use the action "run_in_docker": it has the missing files written and then starts the app. Answer the same again only when they want something else.';
 /** How often a request has what its browser check found fixed without a press: a check can go on finding. */
 const FIXES_BY_ITSELF = 2;
 /** Messages told again with a new one; older ones are only shown. */
@@ -1151,7 +1154,25 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
           guess,
         );
       const readAll = async (output: unknown, guess = false) => {
-        const answer = read(output, guess);
+        let answer = read(output, guess);
+        const proposal = answer?.proposal;
+        if (answer && proposal?.kind === 'tasks') {
+          const docker = await this.actions.meantDocker(proposal, told.at(-1)!.text);
+          const project = scope.projects.find((p) => p.id === proposal.projectId)?.slug;
+          if (docker === 'plain' && project)
+            answer = {
+              ...answer,
+              proposal: null,
+              actions: [DraftAction.parse({ do: 'run_in_docker', project })],
+            };
+          else if (docker && !guess)
+            return {
+              ...answer,
+              proposal: null,
+              refused: 'It made a task of running it in Docker.',
+              fix: NOT_A_TASK,
+            };
+        }
         if (!answer?.actions) return answer;
         const actions = await this.actions.read(answer.actions, scope, row.projectId);
         // The card says when the agent's work is not merged by itself.

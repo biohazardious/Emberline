@@ -70,10 +70,10 @@ const answers = (...outputs: object[]) => {
 };
 const asked = (n: number) => readFileSync(path.join(h.t.dir, `asked-${n}`), 'utf8');
 /** Its answer: by itself it may have begun already, and told about that in a message after it. */
-const say = async (projectId: string | null = shop): Promise<AssistantMessage> => {
+const say = async (projectId: string | null = shop, text = 'Do it'): Promise<AssistantMessage> => {
   const res = await h.api('POST', '/api/assistant/messages', {
     projectId,
-    text: 'Do it',
+    text,
     timeZone: 'Europe/Istanbul',
   });
   expect(res.statusCode, res.body).toBe(201);
@@ -435,6 +435,39 @@ describe('running the app in Docker', () => {
     expect(proposal).toMatchObject({ actions: [{ fields: { step: 'files' } }] });
     expect(JSON.stringify(proposal)).not.toContain('waits');
     expect((await chat()).at(-1)).toMatchObject({ decision: 'started', request: { merge: true } });
+  });
+
+  const dockerTask = (title: string) => ({
+    id: 'a',
+    kind: 'task',
+    title,
+    body: 'Words.',
+    project: 'shop-web',
+    persona: 'coder',
+    after: [],
+    files: [],
+  });
+  it('takes a plain wish for Docker as the step, also when the model made a task of it', async () => {
+    const task = dockerTask('Dockerfile oluştur');
+    for (const wish of ['projeyi dockerize eder misin', "docker'da çalıştır", 'Run it in a container']) {
+      answers({ tasks: [task] });
+      expect((await say(shop, wish)).proposal, wish).toMatchObject({
+        actions: [{ id: 'run_in_docker', fields: { step: 'files' } }],
+      });
+    }
+    answers({ tasks: [{ ...task, title: 'Add a theme' }] });
+    expect((await say(shop, 'Add a theme')).proposal).toMatchObject({ kind: 'tasks' });
+  });
+
+  it('asks the model once more when such a wish says how, and keeps the task when it stays one', async () => {
+    const task = dockerTask('Write a Dockerfile');
+    const wish =
+      'Dockerize the project with an Alpine image, and keep the one we have for the tests as it is';
+    answers({ tasks: [task] }, wanted);
+    expect((await say(shop, wish)).proposal).toMatchObject({ actions: [{ id: 'run_in_docker' }] });
+    expect(asked(2)).toContain('It made a task of running it in Docker.');
+    answers({ tasks: [task] }, { tasks: [task] });
+    expect((await say(shop, wish)).proposal).toMatchObject({ kind: 'tasks' });
   });
 
   it('starts nothing else when the files never came to main', async () => {
