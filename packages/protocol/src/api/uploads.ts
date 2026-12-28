@@ -10,8 +10,10 @@ export const Upload = z.object({
   createdAt: z.string(),
   /** There is a picture of it at `<url>?view`. */
   picture: z.boolean(),
-  /** Null: the chat about all projects. */
+  /** Null: the chat of a group, or the one about all projects. */
   project: z.object({ id: z.string(), name: z.string() }).nullable(),
+  /** The group whose chat it came with. */
+  group: z.object({ id: z.string(), name: z.string() }).optional(),
   /** `chat`: with a message to the assistant. `task`: a copy that belongs to these tasks, of which there may be none any more. */
   from: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('chat') }),

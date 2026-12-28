@@ -1,11 +1,6 @@
 /** API contracts: the built-in assistant (`/api/assistant`), a chat that starts tasks. */
 import { z } from 'zod';
-import {
-  ASSISTANT_CHANGES_MAX,
-  AssistantChange,
-  AssistantChangeYes,
-  AssistantSettingsPage,
-} from './assistant-changes.js';
+import { AssistantChange, AssistantChangeYes, AssistantSettingsPage } from './assistant-changes.js';
 import { AssistantAction } from './assistant-actions.js';
 import { AssistantRoute } from './assistant-route.js';
 import { DeployBody, Deployment } from './deploy.js';
@@ -17,6 +12,8 @@ import { TicketStatus } from './tickets.js';
 
 export const ASSISTANT_TEXT_MAX = 4_000;
 export const ASSISTANT_TASKS_MAX = 8;
+/** Entries of one card in the chat of a group, where one wish can stand for every project. */
+export const ASSISTANT_GROUP_ENTRIES_MAX = 100;
 export const ASSISTANT_PROJECT_NAME_MAX = 80;
 export const ASSISTANT_TITLE_MAX = 200;
 export const ASSISTANT_BODY_MAX = 8_000;
@@ -31,6 +28,20 @@ export const ASSISTANT_FILE_LIMITS: MaterialLimits = {
 export const ASSISTANT_VIEW = { maxPixels: 1_568, maxBytes: MB };
 /** Roughly what the small copy of a picture costs. */
 export const pictureTokens = (width: number, height: number): number => Math.ceil((width * height) / 750);
+
+const GROUP_CHAT = 'group:';
+/** What a chat is about, in one word: a project's id, a group as `group:<id>`, or null for all projects. */
+export type AssistantChatId = string | null;
+export const groupChat = (groupId: string): string => `${GROUP_CHAT}${groupId}`;
+/** The group a chat is about; null for any other chat. */
+export const groupOfChat = (chat: AssistantChatId): string | null =>
+  chat?.startsWith(GROUP_CHAT) ? chat.slice(GROUP_CHAT.length) : null;
+export const chatOf = (about: { projectId: string | null; groupId?: string | null }): AssistantChatId =>
+  about.groupId ? groupChat(about.groupId) : about.projectId;
+export const aboutChat = (chat: AssistantChatId): { projectId: string | null; groupId: string | null } => {
+  const groupId = groupOfChat(chat);
+  return { projectId: groupId === null ? chat : null, groupId };
+};
 
 /** Tokens a day until a person chooses another limit. */
 export const ASSISTANT_DAILY_TOKENS = 300_000;
@@ -80,7 +91,9 @@ export type UpdateAssistantSettingsBody = z.input<typeof UpdateAssistantSettings
 
 export const AssistantView = AssistantSettings.extend({
   /** The newest message of all chats, so that a page showing another chat can say so. */
-  latest: z.object({ projectId: z.string().nullable(), id: z.number().int() }).nullable(),
+  latest: z
+    .object({ projectId: z.string().nullable(), groupId: z.string().optional(), id: z.number().int() })
+    .nullable(),
   /** The agents that could answer now: installed and signed in, or with a model on the person's own server. */
   ready: z.array(AgentId),
   /** The models on the person's own servers. It uses no tools, so also those that agents cannot work with. */
@@ -107,13 +120,55 @@ export const AssistantTask = z.object({
   /** The tasks of the proposal it waits for; each stands before it. */
   after: z.array(z.string()),
   /** Tasks the project has already, which must be done first. */
-  waitsFor: z.array(z.object({ id: z.string(), key: z.string() })).optional(),
+  waitsFor: z
+    .array(
+      z.object({
+        id: z.string(),
+        key: z.string(),
+        /** The name of its project, when that is another one. */
+        project: z.string().optional(),
+      }),
+    )
+    .optional(),
   /** The person's files its agent gets, by id. */
   files: z.array(z.string()).optional(),
   /** The agent and model the person named; without one, the persona's. */
   route: AssistantRoute.optional(),
 });
 export type AssistantTask = z.infer<typeof AssistantTask>;
+
+/** The group that a new project of a card goes into. */
+export const AssistantNewGroup = z.object({
+  /** Null for a group that is made with it. */
+  id: z.string().nullable(),
+  name: z.string(),
+  /** The projects that come into the group along with it. */
+  projects: z.array(z.object({ id: z.string(), name: z.string() })),
+  /** Ids of the projects of the group that the new one uses. */
+  uses: z.array(z.string()),
+});
+export type AssistantNewGroup = z.infer<typeof AssistantNewGroup>;
+
+/** Several new projects of one group, which the person's yes creates together. */
+export const AssistantNewProjects = AssistantNewGroup.omit({ uses: true }).extend({
+  /** How the projects talk to each other; each agent gets it. */
+  contract: z.string(),
+  made: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      description: z.string(),
+      /** Ids of the projects it uses. */
+      uses: z.array(z.string()),
+      created: z.boolean().optional(),
+    }),
+  ),
+});
+export type AssistantNewProjects = z.infer<typeof AssistantNewProjects>;
+
+/** A task of a card that is about several projects of a group. */
+export const AssistantGroupTask = AssistantTask.extend({ projectId: z.string() });
+export type AssistantGroupTask = z.infer<typeof AssistantGroupTask>;
 
 /** How long a wish about merging holds: for this request, for its project from now on, or everywhere. */
 export const AssistantMergeScope = z.enum(['request', 'project', 'all']);
@@ -132,6 +187,7 @@ export const AssistantProposal = z.discriminatedUnion('kind', [
         description: z.string(),
         /** It is there, also when its tasks could not be made yet. */
         created: z.boolean().optional(),
+        group: AssistantNewGroup.optional(),
       })
       .optional(),
     tasks: z.array(AssistantTask),
@@ -145,6 +201,21 @@ export const AssistantProposal = z.discriminatedUnion('kind', [
     /** The person is asked to deploy once all of it is merged. */
     deploy: z.boolean().optional(),
   }),
+  /** Tasks in several projects of a group, started with one yes. */
+  z.object({
+    kind: z.literal('group_tasks'),
+    /** Empty until the group is made, with `newProjects`. */
+    groupId: z.string(),
+    newProjects: AssistantNewProjects.optional(),
+    /** Each after those it waits for, which can be in another project. */
+    tasks: z.array(AssistantGroupTask),
+    merge: z.boolean().optional(),
+    push: z.boolean().optional(),
+    review: z.boolean().optional(),
+    mergeFor: AssistantMergeScope.optional(),
+    /** The projects the person asked to deploy once their work is merged. */
+    deploy: z.array(z.string()).optional(),
+  }),
   /** What is merged already, on the person's server. It needs a yes to exactly the commit shown. */
   z.object({ kind: z.literal('deploy'), projectId: z.string() }),
   /** One feature planned across a group by an agent, whose tasks wait for a yes of their own. */
@@ -153,6 +224,13 @@ export const AssistantProposal = z.discriminatedUnion('kind', [
     groupId: z.string(),
     request: z.string(),
     files: z.array(z.string()).optional(),
+  }),
+  /** What the person asked concerns other projects of the group too: it is asked again in the group's chat. */
+  z.object({
+    kind: z.literal('group_chat'),
+    groupId: z.string(),
+    /** The question there, once it was asked. */
+    messageId: z.number().int().optional(),
   }),
   /** Settings, and things to add. Never applied without the person's press. */
   z.object({
@@ -233,15 +311,21 @@ export const AssistantReport = z.object({
    * another branch than the one that is deployed; `no_target`: the project has no server any more.
    */
   deploy: z.enum(['ask', 'release', 'no_target']).nullable().default(null),
+  /** The project the request is about, in a chat about several. */
+  projectId: z.string().optional(),
   /** With `moved`. */
-  movedTo: z.object({ projectId: z.string(), name: z.string() }).optional(),
+  movedTo: z
+    .object({ projectId: z.string().optional(), groupId: z.string().optional(), name: z.string() })
+    .optional(),
 });
 export type AssistantReport = z.infer<typeof AssistantReport>;
 
 export const AssistantMessage = z.object({
   id: z.number().int(),
-  /** Null: the chat about all projects. */
+  /** Null: the chat of a group, or the one about all projects. */
   projectId: z.string().nullable(),
+  /** The group whose chat it is in. */
+  groupId: z.string().nullable(),
   role: z.enum(['person', 'assistant']),
   /** `thinking` and `failed` are an assistant's only. */
   state: z.enum(['thinking', 'answered', 'failed']),
@@ -263,6 +347,8 @@ export const AssistantMessage = z.object({
   gone: z.enum(['project', 'group']).nullable(),
   /** With an open proposal of tasks. */
   aftermath: AssistantAftermath.nullable(),
+  /** The same for tasks in several projects, by project id. */
+  aftermaths: z.record(z.string(), AssistantAftermath).optional(),
   /** Who starts on each task of an open proposal, in its order; null when no agent can. */
   doneBy: z.array(z.string().nullable()),
   /** The tasks that were made from it, as far as they still exist. */
@@ -299,6 +385,8 @@ export type AssistantMessage = z.infer<typeof AssistantMessage>;
 export const SendAssistantMessageBody = z
   .object({
     projectId: z.string().min(1).nullable(),
+    /** For the chat of a group, where `projectId` is null. */
+    groupId: z.string().min(1).nullable().optional(),
     /** May be empty when there are files. */
     text: z.string().trim().max(ASSISTANT_TEXT_MAX),
     files: z
@@ -323,7 +411,8 @@ export const SendAssistantMessageBody = z
     timeZone: z.string().max(100).optional(),
   })
   .strict()
-  .refine((b) => b.text || b.files?.length, 'Write a message or attach a file.');
+  .refine((b) => b.text || b.files?.length, 'Write a message or attach a file.')
+  .refine((b) => b.projectId === null || !b.groupId, 'A chat is about a project or a group, not both.');
 export type SendAssistantMessageBody = z.input<typeof SendAssistantMessageBody>;
 
 /** `tasks`: only these, with the person's words; without it the proposal starts as it is. */
@@ -340,7 +429,7 @@ export const StartAssistantProposalBody = z
           .strict(),
       )
       .min(1)
-      .max(ASSISTANT_TASKS_MAX)
+      .max(ASSISTANT_GROUP_ENTRIES_MAX)
       .optional(),
     /**
      * True: the yes covers merging what passes its checks. False: the person looks at it first, whatever
@@ -355,10 +444,12 @@ export const StartAssistantProposalBody = z
     push: z.boolean().optional(),
     /** For tasks: ask to deploy once all of it is merged. */
     deploy: z.boolean().optional(),
+    /** For tasks in several projects: those to deploy once their work is merged. */
+    deployIn: z.array(z.string()).max(ASSISTANT_GROUP_ENTRIES_MAX).optional(),
     /** For a deploy: the commit and the place the person has seen. */
     seen: DeployBody.optional(),
     /** For settings: one entry for each change. */
-    changes: z.array(AssistantChangeYes).max(ASSISTANT_CHANGES_MAX).optional(),
+    changes: z.array(AssistantChangeYes).max(ASSISTANT_GROUP_ENTRIES_MAX).optional(),
     /** The browser's, for quiet hours. */
     timeZone: z.string().max(100).optional(),
   })
@@ -368,12 +459,12 @@ export type StartAssistantProposalBody = z.input<typeof StartAssistantProposalBo
 /**
  * The chosen tasks, each waiting for what it needs among them: one left out hands on what it waited for.
  */
-export function chosenAssistantTasks(
-  tasks: readonly AssistantTask[],
+export function chosenAssistantTasks<T extends AssistantTask>(
+  tasks: readonly T[],
   chosen: ReadonlySet<string>,
-): AssistantTask[] {
+): T[] {
   const needs = new Map<string, Pick<AssistantTask, 'after' | 'waitsFor'>>();
-  const out: AssistantTask[] = [];
+  const out: T[] = [];
   for (const task of tasks) {
     const left = task.after.flatMap((id) => (chosen.has(id) ? [] : (needs.get(id) ?? [])));
     const after = [
@@ -389,3 +480,7 @@ export function chosenAssistantTasks(
   }
   return out;
 }
+
+/** The app of which project on the card did not start; without it, the only one there. */
+export const FixAssistantAppBody = z.object({ projectId: z.string().min(1).optional() });
+export type FixAssistantAppBody = z.infer<typeof FixAssistantAppBody>;

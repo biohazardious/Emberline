@@ -3094,6 +3094,33 @@ const tr: Catalog = {
     'Ajan takıldı. Emberline onu kendiliğinden yeniden başlatıyor.',
   'The agent got stuck again after every new start, so Emberline stopped it. Its files are kept. Continue with another agent or model.':
     'Ajan her yeniden başlatmadan sonra yine takıldı, bu yüzden Emberline onu durdurdu. Dosyaları duruyor. Başka bir ajan ya da modelle devam edin.',
+  'Could not start in {project}: {error}': '{project} projesinde başlayamadı: {error}',
+  'An earlier step in this project failed, so this one was not tried.':
+    'Bu projede önceki bir adım başarısız oldu, bu yüzden bu adım denenmedi.',
+  'A project of this group uses only local models, and none is ready. Connect a server and test a model in Settings, under Local models.':
+    "Bu gruptaki bir proje yalnızca yerel modelleri kullanıyor ve hazır olanı yok. Ayarlar'da, Yerel modeller altında bir sunucu bağlayıp bir model deneyin.",
+  'A project of this group uses only local models. Ask for a new project in the chat about all projects.':
+    'Bu gruptaki bir proje yalnızca yerel modelleri kullanıyor. Yeni projeyi tüm projeler sohbetinde isteyin.',
+  'It named a project that does not exist.': 'Var olmayan bir projeyi adlandırdı.',
+  'It did not say which projects belong in the group.': 'Gruba hangi projelerin gireceğini söylemedi.',
+  'It did not say how the new projects talk to each other.':
+    'Yeni projelerin birbiriyle nasıl konuşacağını söylemedi.',
+  'Every new project starts with a task of its own.': 'Her yeni proje kendi göreviyle başlar.',
+  'Two new projects cannot have the same name.': 'İki yeni proje aynı adı taşıyamaz.',
+  'At most {n} new projects can be made at once.': 'Tek seferde en çok {n} yeni proje açılabilir.',
+  'These projects are in this group already.': 'Bu projeler zaten bu grupta.',
+  'It did not say which projects leave the group.': 'Gruptan hangi projelerin çıkacağını söylemedi.',
+  'It named a project that is not in this group.': 'Bu grupta olmayan bir projeyi adlandırdı.',
+  'This group has no projects yet. Add some on its page first.':
+    'Bu grupta henüz proje yok. Önce grubun sayfasından ekleyin.',
+  'Left out: {list}. {reason}': 'Dışarıda kalanlar: {list}. {reason}',
+  'No Git server is connected there.': 'Orada bağlı bir Git sunucusu yok.',
+  'No project of this group is connected to a Git server.':
+    'Bu gruptaki hiçbir proje bir Git sunucusuna bağlı değil.',
+  'No server to deploy to yet.': 'Henüz yayınlanacak bir sunucu yok.',
+  'Name each project that should be deleted.': 'Silinecek her projeyi adıyla söyleyin.',
+  'A chat is about a project or a group, not both.':
+    'Bir sohbet bir proje ya da bir grup hakkındadır, ikisi birden değil.',
 };
 
 export default tr;

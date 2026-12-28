@@ -4942,6 +4942,46 @@ const tr: Catalog = {
   '<b>Go through them</b> opens what waits for you one by one. After each answer the next one comes.':
     '<b>Sırayla bak</b> sizi bekleyenleri tek tek açar. Her yanıttan sonra sıradaki gelir.',
   'Planned {ago}': 'Planladı, {ago}',
+  'New group {group} with {projects}': 'Yeni grup: {group}. İçinde: {projects}',
+  'Put {projects} into the group {group}': '{group} grubuna ekle: {projects}',
+  'Take {projects} out of the group {group}': '{group} grubundan çıkar: {projects}',
+  'Rename the group {group} to {name}': '{group} grubunun adını {name} yap',
+  'One message can reach every project of this group, or only those it concerns.':
+    'Tek mesaj bu gruptaki bütün projelere ya da yalnızca ilgili olanlara ulaşabilir.',
+  'For example: show when a product was added, in the shop and in its API.':
+    "Örneğin: ürünün ne zaman eklendiğini hem mağazada hem API'sinde göster.",
+  'Finished work is merged by itself in {merges}. In {waits} it waits for your review.':
+    'Biten iş şu projelerde kendiliğinden birleştirilir: {merges}. Şunlarda incelemenizi bekler: {waits}.',
+  'Then main is pushed in {projects}.': 'Ardından şu projelerde main gönderilir: {projects}.',
+  'In the group {group}': '{group} grubunda',
+  'Goes into the group {group}, together with {projects}':
+    '{group} grubuna girer. Birlikte eklenenler: {projects}',
+  'Goes into the group {group}': '{group} grubuna girer',
+  'Goes into the new group {group}, together with {projects}':
+    'Yeni {group} grubuna girer. Birlikte eklenenler: {projects}',
+  'Goes into the new group {group}': 'Yeni {group} grubuna girer',
+  'Push {projects} once their work is merged': 'İşleri birleştirilince gönder: {projects}',
+  'Then ask me to deploy {project} to {server}':
+    'Sonra {project} projesini {server} sunucusuna yayınlamak için bana sor',
+  'No repository is connected in {projects}, so nothing is pushed there.':
+    'Şu projelerde bağlı depo yok, bu yüzden oraya bir şey gönderilmez: {projects}.',
+  'The tasks are saved, but not all of them could start:': 'Görevler kaydedildi, ama hepsi başlayamadı:',
+  '“Put the shop and its API into a group.” Its projects then know of each other.':
+    "“Mağazayı ve API'sini grupla.” Projeler artık birbirini bilir.",
+  'Several projects at once': 'Birden çok proje bir arada',
+  'Choose a group at the top of the chat. One message then reaches all its projects, or only those it concerns, and every step says which project it is in.':
+    'Sohbetin üstünden bir grup seçin. Tek mesaj gruptaki bütün projelere ya da yalnızca ilgili olanlara ulaşır ve her adımda hangi projede olduğu yazar.',
+  "Open the group's chat": 'Grubun sohbetini aç',
+  'This goes on in the chat of the group {group}.': 'Bu, {group} grubunun sohbetinde devam ediyor.',
+  'This is about other projects of the group {group} too. Its chat can do all of it.':
+    'Bu, {group} grubundaki başka projelerle de ilgili. Hepsi grubun sohbetinden yapılabilir.',
+  'Go on there': 'Orada devam et',
+  'The new projects are in the group {group}. This talk goes on in its chat.':
+    'Yeni projeler {group} grubunda. Bu konuşma grubun sohbetinde devam ediyor.',
+  'New projects': 'Yeni projeler',
+  'uses {projects}': '{projects} projesini kullanır',
+  'How they talk to each other': 'Birbirleriyle nasıl konuşurlar',
+  'Group {name}': 'Grup: {name}',
 };
 
 export default tr;

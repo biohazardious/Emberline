@@ -6,6 +6,7 @@
 import {
   activePersonas,
   ASSISTANT_CHANGES_MAX,
+  ASSISTANT_GROUP_ENTRIES_MAX,
   ASSISTANT_OPTIONAL_FIELDS,
   ASSISTANT_SETTING_SCOPE,
   AssistantAddition,
@@ -40,7 +41,7 @@ import { createTestAccount } from '../test-accounts/store.js';
 import { clipText } from '../text/control-chars.js';
 import { clean, oneLine } from '../tickets/project-summary.js';
 import { CUSTOM_SDK_PREFIX, customSdks } from '../toolchain/custom-sdks.js';
-import type { AssistantScope } from './prompt.js';
+import { ALL_PROJECTS, type AssistantScope, leftOutText, type NameOf } from './scope.js';
 import { type SettingContext, SETTINGS, type SettingServices } from './setting-list.js';
 import { assistantAgents, firstRoute, updateAssistantSettings } from './settings.js';
 import { routeName, type Workers } from './workers.js';
@@ -189,9 +190,11 @@ export class Changes {
       const state =
         where === undefined
           ? `Now ${now(null)}.`
-          : where === 'both'
-            ? `For one project or all. Now ${now(null)}${one ? `, in this project ${now(one)}` : ''}.`
-            : `For one project.${one ? ` Now ${now(one)}.` : ''}`;
+          : scope.group
+            ? `For each project. Now ${byValue(scope, now)}.`
+            : where === 'both'
+              ? `For one project or all. Now ${now(null)}${one ? `, in this project ${now(one)}` : ''}.`
+              : `For one project.${one ? ` Now ${now(one)}.` : ''}`;
       return `- \`${id}\` (${values}): ${about}. ${state}`;
     });
     const tools = (list: readonly { id: string; name: string; enabled: boolean }[]) =>
@@ -232,11 +235,12 @@ export class Changes {
     scope: AssistantScope,
     projectId: string | null,
     said: readonly string[],
-  ): { changes: AssistantChange[]; pages: AssistantSettingsPage[] } | string {
+  ): { changes: AssistantChange[]; pages: AssistantSettingsPage[]; leftOut?: string } | string {
     const pages = new Set<AssistantSettingsPage>();
     const changes: AssistantChange[] = [];
+    const leftOut = new Map<string, string>();
     let same = 0;
-    for (const draft of drafts) {
+    for (const draft of drafts.slice(0, ASSISTANT_CHANGES_MAX + 1).flatMap((x) => inGroup(x, scope))) {
       if (draft.kind === 'page') {
         const page = AssistantSettingsPage.safeParse(draft.id);
         if (!page.success) return 'It named a page of Settings that does not exist.';
@@ -244,8 +248,11 @@ export class Changes {
         continue;
       }
       const read = this.readOne(draft, scope, projectId, said);
-      if (typeof read === 'string') return read;
-      if (read === null) same += 1;
+      if (typeof read === 'string') {
+        if (!draft.each) return read;
+        // One wish for a whole group: a project where it cannot be keeps it from no other.
+        leftOut.set(draft.each, read);
+      } else if (read === null) same += 1;
       // The last word on the same setting counts.
       else {
         const before = changes.findIndex((c) => about(c) === about(read));
@@ -253,9 +260,21 @@ export class Changes {
         changes.push(read);
       }
     }
-    if (changes.length > ASSISTANT_CHANGES_MAX) return 'It proposed too many changes at once.';
-    if (changes.length === 0 && pages.size === 0 && same > 0) return 'It is set that way already.';
-    return { changes, pages: [...pages] };
+    if (
+      drafts.length > ASSISTANT_CHANGES_MAX ||
+      changes.length > (scope.group ? ASSISTANT_GROUP_ENTRIES_MAX : ASSISTANT_CHANGES_MAX)
+    )
+      return 'It proposed too many changes at once.';
+    if (changes.length === 0 && pages.size === 0) {
+      const [why] = leftOut.values();
+      if (why) return why;
+      if (same > 0) return 'It is set that way already.';
+    }
+    return {
+      changes,
+      pages: [...pages],
+      ...(leftOut.size > 0 ? { leftOut: leftOutText(leftOut) } : {}),
+    };
   }
 
   /** Null: it is that way already. */
@@ -275,7 +294,9 @@ export class Changes {
     // In the chat about all projects, a model at times picks one the person did not speak of.
     const words = loose(said.join('\n'));
     const named =
-      chat !== null || [found?.name, found?.slug].some((x) => x && words.includes(x.toLowerCase()))
+      chat !== null ||
+      scope.group ||
+      [found?.name, found?.slug].some((x) => x && words.includes(x.toLowerCase()))
         ? found
         : null;
     const only = chat ?? (scope.projects.length === 1 ? scope.projects[0]!.id : null);
@@ -787,6 +808,32 @@ function withFields(change: AssistantChange, yes: AssistantChangeYes): Assistant
   };
 }
 
+/** A change of a setting of each project that names none stands for every project of the chat's group. */
+function inGroup(draft: DraftChange, scope: AssistantScope): (DraftChange & { each?: string })[] {
+  if (!scope.group) return [draft];
+  const all =
+    draft.project === '' || same(draft.project, ALL_PROJECTS) || same(draft.project, scope.group.name);
+  const setting = AssistantSettingId.safeParse(draft.id.toLowerCase());
+  const perProject =
+    draft.kind === 'setting' && setting.success && ASSISTANT_SETTING_SCOPE[setting.data] !== undefined;
+  if (!all) return [draft];
+  return perProject
+    ? scope.projects.map((p) => ({ ...draft, project: p.id, each: p.name }))
+    : [{ ...draft, project: '' }];
+}
+
+/** "on in `a`, `b`; off in `c`", or only the value when it is the same everywhere. */
+function byValue(scope: AssistantScope, read: (projectId: string) => string | undefined): string {
+  const values = new Map<string, string[]>();
+  for (const { id, slug } of scope.projects) {
+    const value = read(id) ?? '';
+    values.set(value, [...(values.get(value) ?? []), `\`${slug}\``]);
+  }
+  return values.size === 1
+    ? `${[...values.keys()][0]} in all of them`
+    : [...values].map(([value, slugs]) => `${value} in ${slugs.join(', ')}`).join('; ');
+}
+
 /** What a change is about: two of the same on one card make no sense. */
 function about(change: AssistantChange): string {
   if (change.kind === 'setting') return `setting ${change.setting} ${change.projectId}`;
@@ -796,13 +843,13 @@ function about(change: AssistantChange): string {
 }
 
 /** A change in the words that a later answer is told. */
-export function changeText(change: AssistantChange): string {
+export function changeText(change: AssistantChange, nameOf: NameOf = () => undefined): string {
   // Of the name on commits, the email address stays out, as in `facts`.
   const value = (text: string) =>
     change.kind === 'setting' && change.setting === 'commits_by' ? text.split(' <')[0] : text;
   const what =
     change.kind === 'setting'
-      ? `\`${change.setting}\`${change.projectId === null ? '' : ' of one project'} from ${value(change.from)} to ${value(change.to)}`
+      ? `\`${change.setting}\`${change.projectId === null ? '' : ` of ${nameOf(change.projectId) ?? 'one project'}`} from ${value(change.from)} to ${value(change.to)}`
       : change.kind === 'agent'
         ? `\`${change.persona}\` from ${change.from} to ${change.to}`
         : change.kind === 'tool'

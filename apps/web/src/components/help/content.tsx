@@ -398,6 +398,15 @@ export const HELP: Readonly<Record<HelpTopicId, HelpContent>> = {
           t('“Merge the finished task and push it.” It does the steps itself, one after the other.'),
           t('“What should I do next?” It names what waits for you.'),
           t('“No messages at night.” It proposes the setting.'),
+          t('“Put the shop and its API into a group.” Its projects then know of each other.'),
+        ],
+      },
+      {
+        heading: t('Several projects at once'),
+        text: [
+          t(
+            'Choose a group at the top of the chat. One message then reaches all its projects, or only those it concerns, and every step says which project it is in.',
+          ),
         ],
       },
       {

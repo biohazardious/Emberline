@@ -171,7 +171,9 @@ export function AppStatus({
             className="btn btn-sm btn-primary"
             disabled={busy}
             onClick={() =>
-              void send(`/api/assistant/messages/${message.id}/fix-app`).then((ok) => ok && onFixing())
+              void send(`/api/assistant/messages/${message.id}/fix-app`, { projectId }).then(
+                (ok) => ok && onFixing(),
+              )
             }
           >
             {t('Let an agent fix it')}

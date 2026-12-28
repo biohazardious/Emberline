@@ -25,6 +25,10 @@ export const AssistantActionId = z.enum([
   'update_agents',
   'clean_docker',
   'delete_project',
+  'create_group',
+  'add_to_group',
+  'leave_group',
+  'rename_group',
 ]);
 export type AssistantActionId = z.infer<typeof AssistantActionId>;
 
@@ -57,6 +61,10 @@ export const AssistantAction = z.object({
     .nullable(),
   /** The schedule it is about. */
   schedule: z.object({ id: z.string(), name: z.string() }).nullable(),
+  /** The group it is about; without an id, one it makes. */
+  group: z.object({ id: z.string().nullable(), name: z.string() }).optional(),
+  /** The projects that come into the group or leave it. */
+  projects: z.array(z.object({ id: z.string(), name: z.string() })).optional(),
   /**
    * `run_in_docker`: `step`: `files` when an agent writes the Docker files first, `switch` when the preview
    * moves to the container, else `start`; `waits`: that agent's work waits for a review; `again`: it goes

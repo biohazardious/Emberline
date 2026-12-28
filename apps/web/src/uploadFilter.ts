@@ -15,6 +15,7 @@ export const NO_UPLOAD_FILTER: UploadFilter = { query: '', kind: '', from: '', p
 
 /** The project of the chat about all projects. */
 const ALL_PROJECTS = 'all';
+const GROUP = 'group:';
 const DOCUMENT = /^(text\/|application\/(pdf|json|xml|rtf|msword|vnd\.(ms-|oasis|openxmlformats)))/;
 /** What the server knows no type for, but a person calls a document. */
 const DOCUMENT_NAME = /\.(docx?|xlsx?|pptx?|od[tsp]|rtf|csv|ya?ml|xml|toml|log)$/i;
@@ -31,7 +32,7 @@ const kindOf = ({ mimeType, name }: Upload): string =>
 const VALUE_OF: Readonly<Record<UploadChoice, (upload: Upload) => string>> = {
   kind: kindOf,
   from: (upload) => upload.from.kind,
-  project: (upload) => upload.project?.id ?? ALL_PROJECTS,
+  project: (upload) => upload.project?.id ?? (upload.group ? `${GROUP}${upload.group.id}` : ALL_PROJECTS),
   use: (upload) => (isNeeded(upload) ? 'needed' : 'free'),
 };
 const CHOICES = Object.keys(VALUE_OF) as UploadChoice[];
@@ -43,16 +44,24 @@ export function matchingUploads(uploads: readonly Upload[], filter: UploadFilter
   const words = fold(filter.query).split(/\s+/).filter(Boolean);
   return uploads.filter((upload) => {
     if (CHOICES.some((name) => filter[name] && VALUE_OF[name](upload) !== filter[name])) return false;
-    const { name, project, from } = upload;
+    const { name, project, group, from } = upload;
     const tasks = from.kind === 'task' ? from.tickets.flatMap(({ key, title }) => [key, title]) : [];
-    const text = fold([name, project?.name ?? t('All projects'), ...tasks].join(' '));
+    const text = fold([name, project?.name ?? group?.name ?? t('All projects'), ...tasks].join(' '));
     return words.every((word) => text.includes(word));
   });
 }
 
 /** The choices that the list has files for, and the chosen one; needed or not can always be asked. */
 export function uploadFilterFields(uploads: readonly Upload[], filter: UploadFilter) {
-  const projects = new Map(uploads.flatMap(({ project }) => (project ? [[project.id, project.name]] : [])));
+  const projects = new Map(
+    uploads.flatMap(({ project, group }) =>
+      project
+        ? [[project.id, project.name]]
+        : group
+          ? [[`${GROUP}${group.id}`, t('Group {name}', { name: group.name })]]
+          : [],
+    ),
+  );
   const options = (name: UploadChoice, all: readonly { value: string; label: string }[]) => {
     const there = new Set(uploads.map(VALUE_OF[name]));
     return all.filter(({ value }) => there.has(value) || value === filter[name]);

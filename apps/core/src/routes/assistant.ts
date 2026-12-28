@@ -1,6 +1,9 @@
 import {
+  type AssistantChatId,
   type AssistantMessage,
   type AssistantView,
+  chatOf,
+  FixAssistantAppBody,
   SendAssistantMessageBody,
   StartAssistantProposalBody,
   UpdateAssistantSettingsBody,
@@ -15,7 +18,9 @@ const MessageId = z.coerce.number().int().positive();
 
 /** The built-in assistant: its settings, its chats, and the person's yes to what it proposes. */
 export function registerAssistantRoutes(app: FastifyInstance, assistant: AssistantService): void {
-  type Chat = { Querystring: { projectId?: string } };
+  type Chat = { Querystring: { projectId?: string; groupId?: string } };
+  const chatIn = ({ projectId, groupId }: Chat['Querystring']): AssistantChatId =>
+    chatOf({ projectId: projectId ?? null, groupId });
   type Message = { Params: { id: string } };
 
   app.get('/api/assistant', async (): Promise<AssistantView> => assistant.view());
@@ -24,9 +29,9 @@ export function registerAssistantRoutes(app: FastifyInstance, assistant: Assista
     assistant.update(UpdateAssistantSettingsBody.parse(request.body ?? {})),
   );
 
-  /** Without a project: the chat about all of them. */
+  /** Without a project or a group: the chat about all projects. */
   app.get<Chat>('/api/assistant/messages', async (request): Promise<AssistantMessage[]> =>
-    assistant.messages(request.query.projectId ?? null),
+    assistant.messages(chatIn(request.query)),
   );
 
   app.post(
@@ -73,7 +78,7 @@ export function registerAssistantRoutes(app: FastifyInstance, assistant: Assista
   );
 
   app.delete<Chat>('/api/assistant/messages', async (request) => {
-    assistant.clear(request.query.projectId ?? null);
+    assistant.clear(chatIn(request.query));
     return { ok: true };
   });
 
@@ -91,7 +96,10 @@ export function registerAssistantRoutes(app: FastifyInstance, assistant: Assista
 
   /** The app of this card did not start: an agent looks into it. */
   app.post<Message>('/api/assistant/messages/:id/fix-app', async (request): Promise<AssistantMessage> =>
-    assistant.fixApp(MessageId.parse(request.params.id)),
+    assistant.fixApp(
+      MessageId.parse(request.params.id),
+      FixAssistantAppBody.parse(request.body ?? {}).projectId,
+    ),
   );
 
   app.post<Message>('/api/assistant/messages/:id/retry', async (request): Promise<AssistantMessage> =>

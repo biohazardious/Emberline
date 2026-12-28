@@ -189,7 +189,7 @@ export function loadDependencies(db: Db, ids: string[]): Map<string, TicketDepen
 }
 
 /** The project and the others of its group: a ticket may wait for a ticket in any of them. */
-function relatedProjectIds(db: Db, projectId: string): string[] {
+export function relatedProjectIds(db: Db, projectId: string): string[] {
   const own = db
     .select({ groupId: projectGroupMembers.groupId })
     .from(projectGroupMembers)

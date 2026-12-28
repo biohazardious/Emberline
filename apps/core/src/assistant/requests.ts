@@ -5,10 +5,12 @@
  * started is stored with the request, so a restart repeats nothing.
  */
 import {
+  type AssistantChatId,
   type AssistantPushTarget,
   type AssistantReport,
   type AssistantTask,
   BROWSER_CHECK_TITLE,
+  chatOf,
   isBrowserCheck,
   type Run,
   type Ticket,
@@ -27,6 +29,10 @@ import type { RunService } from '../runs/service.js';
 import type { TicketService } from '../tickets/service.js';
 
 export type RequestRow = typeof assistantRequests.$inferSelect;
+
+/** The chat that hears of a request. */
+export const requestChat = ({ chatId, chatGroupId }: Pick<RequestRow, 'chatId' | 'chatGroupId'>) =>
+  chatOf({ projectId: chatId, groupId: chatGroupId });
 
 /** What the body of a check says before the words of the person or the assistant. */
 export const CHECK_HEADING = '## What to try';
@@ -98,7 +104,7 @@ export interface RequestsDeps {
   /** Writes a report into the request's chat, in the transaction that stores what was told. */
   say: (request: RequestRow, report: AssistantReport, next: NextProposal | null) => void;
   /** What a card of this chat shows has changed. */
-  changed: (chatId: string | null) => void;
+  changed: (chat: AssistantChatId) => void;
   log?: (message: string, error: unknown) => void;
   settleMs?: number;
   graceMs?: number;
@@ -162,7 +168,10 @@ export class Requests {
 
   /** The person's yes: stored together with the tasks it made. */
   add(
-    row: Pick<RequestRow, 'chatId' | 'projectId' | 'ticketIds' | 'merge' | 'hold' | 'pushTo' | 'deploy'>,
+    row: Pick<
+      RequestRow,
+      'chatId' | 'chatGroupId' | 'projectId' | 'ticketIds' | 'merge' | 'hold' | 'pushTo' | 'deploy'
+    >,
   ): RequestRow {
     const request = this.deps.db
       .insert(assistantRequests)
@@ -288,7 +297,7 @@ export class Requests {
       return [task?.status, task?.blockedBy.map((x) => x.key), status?.kind, status?.reason];
     });
     const now = JSON.stringify([request.state, state]);
-    if (this.shown.get(id) !== now) this.deps.changed(request.chatId);
+    if (this.shown.get(id) !== now) this.deps.changed(requestChat(request));
     if (request.state === 'open') this.shown.set(id, now);
     else this.shown.delete(id);
   }

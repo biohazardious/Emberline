@@ -2,9 +2,12 @@ import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import {
+  aboutChat,
   type AgentId,
   type AssistantAftermath,
   type AssistantAction,
+  type AssistantChatId,
+  type AssistantGroupTask,
   type AssistantMessage,
   type AssistantReport,
   type AssistantTask,
@@ -12,7 +15,10 @@ import {
   BROWSER_CHECK_BODY,
   BROWSER_CHECK_TITLE,
   browserCheckTitle,
+  chatOf,
   chosenAssistantTasks,
+  groupChat,
+  groupOfChat,
   type MainPreviewStatus,
   type FactoryAttachmentInput,
   HALF_AUTO_ASKS,
@@ -34,7 +40,7 @@ import {
   StartAssistantProposalBody,
   type UpdateAssistantSettingsBody,
 } from '@emberline/protocol';
-import { asc, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { readRepositorySettings } from '../db/project-settings.js';
 import { assistantMessages, deployments, projectGroups, projects } from '../db/schema.js';
@@ -60,6 +66,7 @@ import type { RunService } from '../runs/service.js';
 import type { TicketService } from '../tickets/service.js';
 import { APP_FIX, appFixTask, DOCKER_FILES, dockerFilesTask } from './app-fix.js';
 import { Actions, actionText, type Call, DraftAction } from './actions.js';
+import { joinGroup, joinTogether, withContract } from './grouping.js';
 import { appFacts, inventsAddress, withoutInvented } from './app-facts.js';
 import { askInWords } from './agents.js';
 import {
@@ -75,13 +82,14 @@ import {
 import {
   ANSWER_SCHEMA,
   type AssistantAnswer,
-  assistantScope,
   buildAssistantPrompt,
+  goesToGroup,
   existingTask,
   promptAgain,
   readAssistantAnswer,
   withActions,
 } from './prompt.js';
+import { assistantScope, chatIsLocalOnly, type NameOf, projectsOfGroup } from './scope.js';
 import {
   Changes,
   comesFromElsewhere,
@@ -95,6 +103,7 @@ import {
   type NextProposal,
   NOTHING,
   pushTargetOf,
+  requestChat,
   type RequestRow,
   Requests,
 } from './requests.js';
@@ -171,8 +180,8 @@ const FOLDER = '.emberline-assistant';
 type Row = typeof assistantMessages.$inferSelect;
 
 interface AssistantServiceEvents {
-  /** The chat about this project changed; null: the one about all of them. */
-  change: [projectId: string | null];
+  /** This chat changed. */
+  change: [chat: AssistantChatId];
 }
 
 export interface AssistantServiceDeps {
@@ -209,7 +218,7 @@ interface Asker {
 }
 
 /**
- * The built-in assistant: a chat per project and one about all of them. Each message is one question
+ * The built-in assistant: a chat per project, one per group, and one about all projects. Each message is one question
  * to an agent's own CLI, or to a local model. What it proposes stands on a card, and core makes the
  * tasks once the person agrees.
  */
@@ -223,7 +232,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   private readonly changes: Changes;
   private readonly actions: Actions;
   /** Per chat, as the browser that wrote there last said it: two people can write at the same time. */
-  private readonly askers = new Map<string | null, Asker>();
+  private readonly askers = new Map<AssistantChatId, Asker>();
   /** For a chat nobody wrote in since the start, such as that of a new project. */
   private lastAsker: Asker = { timeZone: null };
 
@@ -241,7 +250,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       log,
       ...followMs,
       say: (request, report, next) => this.report(request, report, next),
-      changed: (chatId) => void this.emit('change', chatId),
+      changed: (chat) => void this.emit('change', chat),
     });
     this.files = new AssistantFiles(deps.dataDir, path.join(deps.workspacesDir, FOLDER));
     this.actions = new Actions({ db, runs, tickets, call: deps.call });
@@ -274,12 +283,12 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   /** The cards of what is being deployed show how far it is. */
   private readonly onDeploy = (projectId: string): void => {
     const chats = this.deps.db
-      .selectDistinct({ chatId: assistantMessages.projectId })
+      .selectDistinct({ projectId: assistantMessages.projectId, groupId: assistantMessages.groupId })
       .from(assistantMessages)
       .innerJoin(deployments, eq(deployments.id, assistantMessages.deploymentId))
       .where(eq(deployments.projectId, projectId))
       .all();
-    for (const { chatId } of chats) this.emit('change', chatId);
+    for (const chat of chats) this.emit('change', chatOf(chat));
   };
 
   /** It takes minutes, so the person who started it here is told when it is over. */
@@ -304,24 +313,28 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   };
 
   /** Its browser check keeps finding problems: the person decides whether that goes on. */
-  private fixedOften({ id, chatId }: RequestRow): boolean {
-    const found = this.rows(chatId).filter((m) => m.requestId === id && m.report?.kind === 'problems');
+  private fixedOften(request: RequestRow): boolean {
+    const { id } = request;
+    const found = this.rows(requestChat(request)).filter(
+      (m) => m.requestId === id && m.report?.kind === 'problems',
+    );
     return found.length > FIXES_BY_ITSELF && found.at(-1)?.decision === 'open';
   }
 
   /** News of a request, as a message of its chat. */
   private report(request: RequestRow, report: AssistantReport, next: NextProposal | null): void {
     const { db } = this.deps;
-    const { chatId, projectId, merge, hold, pushTo, deploy } = request;
+    const { projectId, merge, hold, pushTo, deploy } = request;
+    const chat = requestChat(request);
     const about = report.ticket?.projectId ?? projectId;
     const row = db
       .insert(assistantMessages)
       .values({
-        projectId: chatId,
+        ...aboutChat(chat),
         role: 'assistant',
         state: 'answered',
-        text: reportText(report),
-        report,
+        text: reportText(report, this.nameOf(projectId)),
+        report: projectId !== null && projectId !== chat ? { ...report, projectId } : report,
         requestId: request.id,
         ...(next && projectId !== null
           ? {
@@ -349,11 +362,18 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     if (next && !this.fixedOften(request))
       setImmediate(() => void this.startByItself(row).catch(() => undefined));
     if (report.kind === 'done') this.goOnWithApp(request);
-    this.emit('change', chatId);
+    this.emit('change', chat);
     if (report.kind !== 'done' && report.kind !== 'push_failed' && report.kind !== 'not_started') return;
-    const name = projectId && db.select().from(projects).where(eq(projects.id, projectId)).get()?.name;
+    const name = this.nameOf(projectId);
+    // One yes for several projects of a group: the phone hears of the end once, when all are done.
+    const group = report.kind === 'done' ? this.groupStarted(request) : null;
+    if (group?.others.some((id) => this.requests.row(id)?.state === 'open')) return;
     const title = {
-      done: name ? `Done: your request for ${name}` : 'Done: your request for a group of projects',
+      done: group
+        ? `Done: your request for ${group.name}`
+        : name
+          ? `Done: your request for ${name}`
+          : 'Done: your request for a group of projects',
       push_failed: `Merged but not pushed: ${name}`,
       not_started: `A task could not start: ${name}`,
     }[report.kind];
@@ -369,14 +389,44 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
           : 'All of its tasks are done.'),
       priority: report.kind === 'done' ? 'default' : 'high',
       tags: [report.kind === 'done' ? 'white_check_mark' : 'x', 'emberline'],
-      path: projectId ? `/projects/${encodeURIComponent(projectId)}/tasks` : '/',
+      path: group
+        ? `/groups/${encodeURIComponent(group.id)}`
+        : projectId
+          ? `/projects/${encodeURIComponent(projectId)}/tasks`
+          : '/',
     });
+  }
+
+  private nameOf(projectId: string | null): string | undefined {
+    return projectId === null
+      ? undefined
+      : this.deps.db.select().from(projects).where(eq(projects.id, projectId)).get()?.name;
+  }
+
+  /** The group whose card started this request together with others. */
+  private groupStarted({
+    id,
+    chatGroupId,
+  }: RequestRow): { id: string; name: string; others: number[] } | null {
+    if (chatGroupId === null) return null;
+    const card = this.rows(groupChat(chatGroupId)).find((row) => row.requestIds?.includes(id));
+    const group = this.deps.db.select().from(projectGroups).where(eq(projectGroups.id, chatGroupId)).get();
+    return card && group
+      ? { id: group.id, name: group.name, others: card.requestIds!.filter((other) => other !== id) }
+      : null;
   }
 
   /** A project was deleted: the files of its chat go, and cards about it in the chat about all say so. */
   projectDeleted(): void {
     this.sweepFiles();
     this.emit('change', null);
+    for (const { id } of this.deps.db.select({ id: projectGroups.id }).from(projectGroups).all())
+      this.emit('change', groupChat(id));
+  }
+
+  /** The same for a group; its projects and their chats stay. */
+  groupDeleted(): void {
+    this.projectDeleted();
   }
 
   /** Removes the files of messages that are gone, also with their project. */
@@ -392,14 +442,20 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   view(): AssistantView {
     const { db, installed } = this.deps;
     const latest = db
-      .select({ projectId: assistantMessages.projectId, id: assistantMessages.id })
+      .select({
+        projectId: assistantMessages.projectId,
+        groupId: assistantMessages.groupId,
+        id: assistantMessages.id,
+      })
       .from(assistantMessages)
       // Whoever pressed is in the new project's chat already: that is no news from the old one.
       .where(sql`json_extract(${assistantMessages.report}, '$.kind') IS NOT 'moved'`)
       .orderBy(desc(assistantMessages.id))
       .limit(1)
       .get();
-    return assistantView(db, installed, latest ?? null);
+    if (!latest) return assistantView(db, installed, null);
+    const { groupId, ...rest } = latest;
+    return assistantView(db, installed, { ...rest, ...(groupId ? { groupId } : {}) });
   }
 
   update(patch: UpdateAssistantSettingsBody): AssistantView {
@@ -407,31 +463,44 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     return this.view();
   }
 
-  messages(projectId: string | null): AssistantMessage[] {
-    return this.rows(projectId).map((row) => this.shown(row));
+  messages(chat: AssistantChatId): AssistantMessage[] {
+    return this.rows(chat).map((row) => this.shown(row));
   }
 
   /** Stores the message and answers in the background: the person may close the page meanwhile. */
-  send(body: SendAssistantMessageBody, host?: string): AssistantMessage[] {
+  send(
+    body: SendAssistantMessageBody,
+    host?: string,
+    /** Before anyone is asked: the id of the stored question. */
+    stored?: (questionId: number) => void,
+  ): AssistantMessage[] {
     const { db } = this.deps;
-    const { projectId, text: typed, files = [], timeZone } = SendAssistantMessageBody.parse(body);
+    const { projectId, groupId, text: typed, files = [], timeZone } = SendAssistantMessageBody.parse(body);
+    const chat = chatOf({ projectId, groupId });
     if (projectId !== null && !db.select().from(projects).where(eq(projects.id, projectId)).get())
       throw new HttpError(404, 'not_found', 'project not found');
+    if (groupId) {
+      if (!db.select().from(projectGroups).where(eq(projectGroups.id, groupId)).get())
+        throw new HttpError(404, 'not_found', GONE.group);
+      if (projectsOfGroup(db, groupId).length === 0)
+        throw conflict('This group has no projects yet. Add some on its page first.', 'group_empty');
+    }
     if (!readAssistantSettings(db).enabled)
       throw conflict('The assistant is off. Turn it on in Settings.', 'assistant_off');
-    const before = this.rows(projectId);
+    const before = this.rows(chat);
     if (before.some((row) => row.state === 'thinking'))
       throw conflict('The assistant still answers your last message.', 'assistant_busy');
     const decoded = decodeFiles(files);
-    this.asks(projectId, { timeZone: timeZone ?? this.asker(projectId).timeZone, host });
+    this.asks(chat, { timeZone: timeZone ?? this.asker(chat).timeZone, host });
     // A password or key goes into the field of a card, never into a chat that is kept and told to a model.
     const text = hideTypedSecrets(typed, knownSecrets(db));
     const createdAt = new Date();
+    let questionId = 0;
     const answer = db.transaction((tx) => {
       const add = (row: Pick<Row, 'role' | 'state' | 'text'> & Partial<Row>) =>
         tx
           .insert(assistantMessages)
-          .values({ projectId, createdAt, ...row })
+          .values({ ...aboutChat(chat), createdAt, ...row })
           .returning()
           .get();
       const kept = decoded.map(({ name, mimeType, sizeBytes, view }) => ({
@@ -446,46 +515,48 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         text,
         ...(kept.length > 0 ? { files: kept } : {}),
       });
+      questionId = id;
       this.files.store(id, decoded);
       const old = before.slice(0, Math.max(0, before.length + 2 - KEPT)).map((row) => row.id);
       if (old.length > 0) tx.delete(assistantMessages).where(inArray(assistantMessages.id, old)).run();
       return add({ role: 'assistant', state: 'thinking', text: '' });
     });
     this.sweepFiles();
-    this.emit('change', projectId);
+    stored?.(questionId);
+    this.emit('change', chat);
     void this.answer(answer);
-    return this.messages(projectId);
+    return this.messages(chat);
   }
 
   /** Asks again for an answer that failed. */
   retry(id: number, host?: string): AssistantMessage {
     const row = this.row(id);
-    if (row.state !== 'failed' || this.rows(row.projectId).findLast((m) => !m.report)?.id !== id)
+    if (row.state !== 'failed' || this.rows(chatOf(row)).findLast((m) => !m.report)?.id !== id)
       throw conflict('Only the last answer can be asked for again.', 'assistant_no_retry');
     if (!readAssistantSettings(this.deps.db).enabled)
       throw conflict('The assistant is off. Turn it on in Settings.', 'assistant_off');
-    this.asks(row.projectId, { ...this.asker(row.projectId), host });
+    this.asks(chatOf(row), { ...this.asker(chatOf(row)), host });
     const next = this.change(row, { state: 'thinking', text: '' });
     void this.answer(next);
     return this.shown(next);
   }
 
-  private asker(chatId: string | null): Asker {
-    return this.askers.get(chatId) ?? this.lastAsker;
+  private asker(chat: AssistantChatId): Asker {
+    return this.askers.get(chat) ?? this.lastAsker;
   }
 
-  private asks(chatId: string | null, asker: Asker): void {
-    this.askers.set(chatId, asker);
+  private asks(chat: AssistantChatId, asker: Asker): void {
+    this.askers.set(chat, asker);
     this.lastAsker = asker;
   }
 
   /** Empties a chat; the tasks made in it stay. */
-  clear(projectId: string | null): void {
-    if (this.rows(projectId).some((row) => row.state === 'thinking' || this.deciding.has(row.id)))
+  clear(chat: AssistantChatId): void {
+    if (this.rows(chat).some((row) => row.state === 'thinking' || this.deciding.has(row.id)))
       throw conflict('The assistant still answers your last message.', 'assistant_busy');
-    this.deps.db.delete(assistantMessages).where(inChat(projectId)).run();
+    this.deps.db.delete(assistantMessages).where(inChat(chat)).run();
     this.sweepFiles();
-    this.emit('change', projectId);
+    this.emit('change', chat);
   }
 
   dismiss(id: number): AssistantMessage {
@@ -495,9 +566,10 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   /** The person takes the yes back. What runs goes on, and waits for a review if the project asks for one. */
   stopRequest(id: number): AssistantMessage {
     const row = this.row(id);
-    if (row.requestId === null) throw conflict('This request is not followed any more.', 'request_closed');
-    this.requests.end(row.requestId);
-    this.emit('change', row.projectId);
+    const ids = row.requestIds ?? (row.requestId === null ? [] : [row.requestId]);
+    if (ids.length === 0) throw conflict('This request is not followed any more.', 'request_closed');
+    for (const id of ids) this.requests.end(id);
+    this.emit('change', chatOf(row));
     return this.shown(row);
   }
 
@@ -516,7 +588,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
           attachments: this.attachments(row, proposal.files),
         });
         const request = this.requests.add({
-          chatId: row.projectId,
+          ...this.requestChatOf(row),
           projectId: null,
           ticketIds: [ticket.id],
           merge: false,
@@ -536,6 +608,8 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       if (proposal.kind === 'settings') return await this.applyChanges(row, proposal, body);
       if (proposal.kind === 'actions')
         return await this.applyActions(row, proposal.actions, body.timeZone ?? null);
+      if (proposal.kind === 'group_chat') return this.askInGroup(row, proposal);
+      if (proposal.kind === 'group_tasks') return await this.startInGroup(row, proposal, body);
       if (proposal.kind === 'deploy') {
         if (!body.seen)
           throw conflict('Look at what is deployed first, then say yes to it.', 'assistant_deploy_unseen');
@@ -573,25 +647,21 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       };
       // Not before all of the above: what is refused leaves no project behind.
       const newProject = proposal.newProject && (await this.createProject(row, proposal, body.projectName));
+      // The chat of a group is about its new project too.
+      const moves = newProject !== undefined && row.groupId === null;
       if (merge !== undefined && body.mergeFor && body.mergeFor !== 'request')
         this.changes.setMerge(body.mergeFor === 'all' ? null : proposal.projectId, merge);
       let requestId = 0;
-      const { language } = getFactorySettings(this.deps.db);
-      const { ticketIds, startError } = await this.deps.tickets.startInOrder(
-        proposal.projectId,
-        tasks.map((task) => ({
-          ...task,
-          title: task.kind === 'browser_check' ? browserCheckTitle(language) : task.title,
-          body: task.kind === 'browser_check' ? checkBody(task.body) : task.body,
-          attachments: this.attachments(row, task.files),
-        })),
+      const { ticketIds, problems } = await this.deps.tickets.startInOrder(
+        tasks.map((task) => this.toStart(row, { ...task, projectId: proposal.projectId })),
         (made) => {
           const going = row.requestId === null ? undefined : this.requests.row(row.requestId);
           const request =
             going?.state === 'open'
               ? this.requests.extend(going.id, made, yes)
               : this.requests.add({
-                  chatId: newProject ? proposal.projectId : row.projectId,
+                  ...this.requestChatOf(row),
+                  ...(moves ? { chatId: proposal.projectId } : {}),
                   projectId: proposal.projectId,
                   ticketIds: made,
                   ...yes,
@@ -604,9 +674,10 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
             startError: null,
             requestId,
           });
-          if (newProject) this.moveTalk(row, { projectId: proposal.projectId, name: newProject.name });
+          if (moves) this.moveTalk(row, { projectId: proposal.projectId, name: newProject.name });
         },
       );
+      const startError = problems.get(proposal.projectId) ?? null;
       if (startError) this.requests.startFailed(requestId, startError);
       const next = tasks.findIndex((task) => task.kind === 'browser_check');
       if (check && next >= 0) this.deps.tickets.replaceCheck(check.id, ticketIds[next]!);
@@ -616,16 +687,205 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     }
   }
 
+  /** Asks the person's question again in the chat of the group, which can act in all its projects. */
+  private askInGroup(row: Row, proposal: Extract<NonNullable<Row['proposal']>, { kind: 'group_chat' }>) {
+    const { projectId } = row;
+    const question = this.rows(chatOf(row)).findLast((m) => m.role === 'person' && m.id < row.id);
+    if (!question || projectId === null)
+      throw conflict('This proposal is not open any more.', 'proposal_closed');
+    const base64 = (file: KnownFile, part: 'original' | 'view') =>
+      this.files.read(file, part)?.toString('base64') ?? null;
+    const files = this.filesOf([question]).flatMap((file) => {
+      const dataBase64 = file.gone ? null : base64(file, 'original');
+      const view = file.view && base64(file, 'view');
+      return dataBase64
+        ? [
+            {
+              file: { name: file.name, mimeType: file.mimeType, dataBase64 },
+              view: file.view && view ? { mimeType: file.view, dataBase64: view } : null,
+            },
+          ]
+        : [];
+    });
+    const { host, timeZone } = this.asker(chatOf(row));
+    this.send(
+      {
+        projectId: null,
+        groupId: proposal.groupId,
+        text: question.text,
+        files,
+        ...(timeZone ? { timeZone } : {}),
+      },
+      host,
+      (messageId) =>
+        this.change(row, {
+          decision: 'started',
+          startError: null,
+          proposal: { ...proposal, messageId },
+        }),
+    );
+    return this.shown(this.row(row.id));
+  }
+
+  /** What was said in the chat of a project before its question went on in the chat of the group. */
+  private saidBefore(groupId: string): Map<number, Row[]> {
+    const before = new Map<number, Row[]>();
+    for (const projectId of projectsOfGroup(this.deps.db, groupId)) {
+      const rows = this.rows(projectId);
+      for (const [i, { proposal }] of rows.entries())
+        if (proposal?.kind === 'group_chat' && proposal.groupId === groupId && proposal.messageId)
+          before.set(
+            proposal.messageId,
+            // Without the question itself, and without files, which belong to that chat.
+            rows
+              .slice(Math.max(0, i - 1 - SAID_BEFORE), Math.max(0, i - 1))
+              .map((m) => ({ ...m, files: null })),
+          );
+    }
+    return before;
+  }
+
+  private requestChatOf(row: Row): Pick<RequestRow, 'chatId' | 'chatGroupId'> {
+    return { chatId: row.projectId, chatGroupId: row.groupId };
+  }
+
+  /** A task of a card as its board gets it. */
+  private toStart(row: Row, task: AssistantGroupTask) {
+    const { language } = getFactorySettings(this.deps.db);
+    const check = task.kind === 'browser_check';
+    return {
+      ...task,
+      title: check ? browserCheckTitle(language) : task.title,
+      body: check
+        ? checkBody(task.body)
+        : row.proposal?.kind === 'group_tasks' && row.proposal.newProjects
+          ? withContract(task.body, task.projectId, row.proposal.newProjects)
+          : task.body,
+      attachments: this.attachments(row, task.files),
+    };
+  }
+
+  /** The tasks of a card about a group whose projects are still in it. */
+  private stillInGroup({ groupId, tasks, newProjects }: GroupTasks): AssistantGroupTask[] {
+    // Before the yes the new ones are nowhere yet, and the group can be there already.
+    const members = new Set([
+      ...projectsOfGroup(this.deps.db, groupId || (newProjects?.id ?? '')),
+      ...(groupId ? [] : (newProjects?.made ?? []).map((p) => p.id)),
+    ]);
+    return chosenAssistantTasks(
+      tasks,
+      new Set(tasks.filter((task) => members.has(task.projectId)).map((task) => task.id)),
+    );
+  }
+
+  /** One yes for tasks in several projects of a group. Each project is followed for itself from here on. */
+  private async startInGroup(
+    row: Row,
+    proposal: GroupTasks,
+    body: StartAssistantProposalBody,
+  ): Promise<AssistantMessage> {
+    const { db, deploy } = this.deps;
+    const there = this.stillInGroup(proposal);
+    const tasks = (body.tasks ? this.edited(there, body.tasks) : there).map((task) => ({
+      ...task,
+      persona: resolvePersona(task.persona),
+    }));
+    for (const { projectId, persona, route: named } of tasks) {
+      const now = named && this.workers.named(projectId, persona, named.agent, named.model);
+      if (typeof now === 'string') throw conflict(now, 'assistant_agent_not_ready');
+    }
+    const projectIds = [...new Set(tasks.map((task) => task.projectId))];
+    const pushTo = new Map(projectIds.map((id) => [id, body.push ? pushTargetOf(db, id) : null]));
+    if (body.push && ![...pushTo.values()].some(Boolean))
+      throw conflict('Connect a repository first, or start without the push.', 'no_remote');
+    const deployIn = (body.deployIn ?? []).filter((id) => projectIds.includes(id));
+    if (deployIn.some((id) => deploy.serverName(id) === null))
+      throw conflict('Choose a server for this project first.', 'deploy_no_target');
+    const merge = body.merge ?? (proposal.review ? false : undefined);
+    // Not before all of the above: what is refused leaves no project behind.
+    const made = proposal.newProjects
+      ? await this.createTogether(row, { ...proposal, tasks }, projectIds)
+      : proposal;
+    const moves = proposal.newProjects !== undefined && row.groupId !== made.groupId;
+    if (merge !== undefined && body.mergeFor && body.mergeFor !== 'request')
+      for (const id of body.mergeFor === 'all' ? [null] : projectIds) this.changes.setMerge(id, merge);
+    const requests = new Map<string, number>();
+    const { problems } = await this.deps.tickets.startInOrder(
+      tasks.map((task) => this.toStart(row, task)),
+      (ids) => {
+        for (const projectId of projectIds) {
+          const { id } = this.requests.add({
+            ...(moves ? { chatId: null, chatGroupId: made.groupId } : this.requestChatOf(row)),
+            projectId,
+            ticketIds: ids.filter((_, i) => tasks[i]!.projectId === projectId),
+            merge: merge === true,
+            hold: merge === false,
+            pushTo: pushTo.get(projectId) ?? null,
+            deploy: deployIn.includes(projectId),
+          });
+          requests.set(projectId, id);
+        }
+        this.change(row, {
+          decision: 'started',
+          proposal: { ...made, tasks },
+          ticketIds: ids,
+          startError: null,
+          requestIds: [...requests.values()],
+        });
+        if (moves) this.moveTalk(row, { groupId: made.groupId, name: made.newProjects!.name });
+      },
+    );
+    for (const [projectId, problem] of problems) this.requests.startFailed(requests.get(projectId)!, problem);
+    const startError = [...problems]
+      .map(([projectId, problem]) => `Could not start in ${this.nameOf(projectId)}: ${problem}`)
+      .join('\n');
+    return this.shown(startError ? this.change(row, { startError }) : this.row(row.id));
+  }
+
+  /** Makes the new projects of a card and their group; those that are there from an earlier press are taken. */
+  private async createTogether(
+    row: Row,
+    proposal: GroupTasks,
+    projectIds: readonly string[],
+  ): Promise<GroupTasks> {
+    const { db, workspacesDir, call } = this.deps;
+    const wanted = proposal.newProjects!;
+    // One whose tasks were all left out is not made.
+    const made = wanted.made
+      .filter((p) => p.created || projectIds.includes(p.id))
+      .map((p, _, all) => ({
+        ...p,
+        uses: p.uses.filter((id) => all.some((x) => x.id === id) || !wanted.made.some((x) => x.id === id)),
+      }));
+    let now: GroupTasks = proposal;
+    const save = (patch: Partial<GroupTasks> = {}) => {
+      now = { ...now, newProjects: { ...wanted, made: [...made] }, ...patch };
+      this.change(row, { proposal: now });
+    };
+    for (const [i, project] of made.entries()) {
+      if (project.created) continue;
+      // It can be there without the card knowing, when Emberline stopped in between.
+      const name = this.nameOf(project.id) ?? freeProjectName(db, workspacesDir, project.name);
+      if (!this.nameOf(project.id)) await createBlankProject(db, workspacesDir, { ...project, name });
+      made[i] = { ...project, name, created: true };
+      save();
+    }
+    // Before their first tasks start, which are told of the other projects of the group.
+    save({ groupId: await joinTogether(db, call, { ...wanted, made }) });
+    return now;
+  }
+
   /** The talk that led to a new project goes on in the chat of that project; the old one says where. */
   private moveTalk(card: Row, movedTo: NonNullable<AssistantReport['movedTo']>): void {
     const { db } = this.deps;
-    const rows = this.rows(card.projectId);
+    const rows = this.rows(chatOf(card));
     const files = handedOn(card);
     for (const row of talkBefore(rows, card.id, files)) {
       const next = rows[rows.indexOf(row) + 1];
       db.update(assistantMessages)
         .set({
-          projectId: movedTo.projectId,
+          projectId: movedTo.projectId ?? null,
+          groupId: movedTo.groupId ?? null,
           // An earlier version of the card would make the project a second time.
           ...(row.id !== card.id && row.decision === 'open' && isNewProject(row)
             ? { decision: 'dismissed' as const }
@@ -639,7 +899,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     const report: AssistantReport = { ...NOTHING, kind: 'moved', movedTo };
     db.insert(assistantMessages)
       .values({
-        projectId: card.projectId,
+        ...aboutChat(chatOf(card)),
         role: 'assistant',
         state: 'answered',
         text: reportText(report),
@@ -647,8 +907,8 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         createdAt: new Date(),
       })
       .run();
-    this.emit('change', card.projectId);
-    this.emit('change', movedTo.projectId);
+    this.emit('change', chatOf(card));
+    this.emit('change', chatOf({ projectId: movedTo.projectId ?? null, groupId: movedTo.groupId ?? null }));
   }
 
   /** Makes the project of a card. One that is there from an earlier press, whose tasks failed, is taken. */
@@ -658,19 +918,27 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     name?: string,
   ): Promise<typeof proposal.newProject> {
     const wanted = proposal.newProject;
-    if (!wanted || wanted.created) return wanted;
-    const newProject = { ...wanted, name: name ?? wanted.name };
-    const { db, workspacesDir } = this.deps;
-    // It can be there without the card knowing, when Emberline stopped in between.
-    const there = db.select().from(projects).where(eq(projects.id, proposal.projectId)).get();
-    if (there) newProject.name = there.name;
-    else await createBlankProject(db, workspacesDir, { id: proposal.projectId, ...newProject });
-    const created = { ...newProject, created: true };
-    this.change(row, { proposal: { ...proposal, newProject: created } });
+    if (!wanted) return wanted;
+    const { db, workspacesDir, call } = this.deps;
+    let created = wanted;
+    if (!wanted.created) {
+      const newProject = { ...wanted, name: name ?? wanted.name };
+      // It can be there without the card knowing, when Emberline stopped in between.
+      const there = this.nameOf(proposal.projectId);
+      if (there) newProject.name = there;
+      else await createBlankProject(db, workspacesDir, { id: proposal.projectId, ...newProject });
+      created = { ...newProject, created: true };
+      this.change(row, { proposal: { ...proposal, newProject: created } });
+    }
+    // Before its first task starts, which is told of the other projects of the group.
+    if (created.group) await joinGroup(db, call, proposal.projectId, created.group);
     return created;
   }
 
-  /** One after the other, as they stand on the card. The first that fails ends it, and the card stays open. */
+  /**
+   * One after the other, as they stand on the card. The first that fails ends it, and the card stays open;
+   * in the chat of a group it ends it for its project only.
+   */
   private async applyChanges(
     row: Row,
     proposal: Extract<NonNullable<Row['proposal']>, { kind: 'settings' }>,
@@ -686,21 +954,34 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     const save = (patch: Partial<Row> = {}) => {
       now = this.change(row, { proposal: { ...proposal, changes: [...changes] }, ...patch });
     };
+    const failed = new Set<string>();
     for (const [i, change] of changes.entries()) {
       if (change.state !== 'open' || !yes[i]!.use) continue;
+      const projectId = 'projectId' in change ? change.projectId : null;
+      if (projectId !== null && failed.has(projectId)) {
+        changes[i] = { ...change, error: NOT_TRIED };
+        save();
+        continue;
+      }
       const next = await this.changes.apply(change, yes[i]!, timeZone ?? null);
       changes[i] = next;
       // What is done stays done, also when a later one fails or Emberline stops in between.
       save();
-      if (next.state !== 'done') return this.shown(now);
+      if (next.state === 'done') continue;
+      if (row.groupId === null || projectId === null) return this.shown(now);
+      failed.add(projectId);
     }
+    if (failed.size > 0) return this.shown(now);
     for (const [i, change] of changes.entries())
       if (change.state === 'open') changes[i] = { ...change, state: 'left_out', error: null };
     save({ decision: 'started' });
     return this.shown(now);
   }
 
-  /** The steps of a card, in its order. The first that fails ends it, and the card stays open for the rest. */
+  /**
+   * The steps of a card, in its order. After one that fails the others of its project are not tried, and
+   * the card stays open for them; the steps in other projects are still done.
+   */
   private async applyActions(
     row: Row,
     wanted: readonly AssistantAction[],
@@ -711,12 +992,20 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     const save = (patch: Partial<Row> = {}) => {
       now = this.change(row, { proposal: { kind: 'actions', actions: [...actions] }, ...patch });
     };
-    for (const [i, action] of actions.entries()) {
+    const failed = new Set<string>();
+    for (const i of actions.keys()) {
+      // Not from before the loop: a step can change the ones after it.
+      const action = actions[i]!;
       if (action.state === 'done') continue;
+      if (action.projectId !== null && failed.has(action.projectId)) {
+        actions[i] = { ...action, error: NOT_TRIED };
+        save();
+        continue;
+      }
       try {
         const first = await this.actions.apply(action, timeZone);
         // Without `waits` nobody was told to look at that work first, so it goes into main by itself.
-        if (first) await this.sendAgent(row.projectId, action.projectId!, first, !action.fields.waits);
+        if (first) await this.sendAgent(chatOf(row), action.projectId!, first, !action.fields.waits);
         actions[i] = { ...action, state: 'done', error: null };
         // The steps after it are about the agent that has just started.
         if (action.id === 'start_task')
@@ -726,12 +1015,15 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       } catch (error) {
         actions[i] = { ...action, error: plainReason(error) };
         save();
-        return this.shown(now);
+        if (action.projectId === null) return this.shown(now);
+        failed.add(action.projectId);
+        continue;
       }
       save();
       if (RUNS_APP.has(action.id) && action.fields.step !== 'files')
         void this.tellWhenUp(action).catch(() => undefined);
     }
+    if (failed.size > 0) return this.shown(now);
     save({ decision: 'started' });
     return this.shown(now);
   }
@@ -764,12 +1056,16 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   }
 
   /** The press on "Let an agent fix it" under an app that did not start: a task with what it said. */
-  async fixApp(id: number): Promise<AssistantMessage> {
+  async fixApp(id: number, inProject?: string): Promise<AssistantMessage> {
     const { db, call } = this.deps;
     const row = this.row(id);
     const { proposal } = row;
     const action =
-      proposal?.kind === 'actions' ? proposal.actions.find((a) => RUNS_APP.has(a.id)) : undefined;
+      proposal?.kind === 'actions'
+        ? proposal.actions.find(
+            (a) => RUNS_APP.has(a.id) && (inProject === undefined || a.projectId === inProject),
+          )
+        : undefined;
     if (!action?.projectId || !this.actions.exists(action.projectId))
       throw conflict('This proposal is not open any more.', 'proposal_closed');
     const { projectId } = action;
@@ -783,7 +1079,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     const mask = (text: string) => maskSecrets(text, knownSecrets(db));
     const { language } = getFactorySettings(db);
     return this.sendAgent(
-      row.projectId,
+      chatOf(row),
       projectId,
       docker ? dockerFilesTask(app, language, mask) : appFixTask(app, language, mask),
     );
@@ -791,13 +1087,13 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
 
   /** Lets an agent start on a task that the person's press on a card covers. */
   private async sendAgent(
-    chatId: string | null,
+    chat: AssistantChatId,
     projectId: string,
     task: AssistantTask,
     merge = false,
   ): Promise<AssistantMessage> {
     const { db, tickets } = this.deps;
-    const busy = this.rows(chatId).some(
+    const busy = this.rows(chat).some(
       (m) =>
         m.proposal?.kind === 'tasks' &&
         m.proposal.projectId === projectId &&
@@ -814,7 +1110,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     const made = db
       .insert(assistantMessages)
       .values({
-        projectId: chatId,
+        ...aboutChat(chat),
         role: 'assistant',
         state: 'answered',
         text: '',
@@ -825,14 +1121,14 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       })
       .returning()
       .get();
-    this.emit('change', chatId);
+    this.emit('change', chat);
     try {
       return await this.start(made.id, merge && !this.aftermath(projectId).merges ? { merge } : {});
     } catch (error) {
       // The card that was pressed says why, and its press can be tried again.
       if (this.row(made.id).decision === 'open')
         db.delete(assistantMessages).where(eq(assistantMessages.id, made.id)).run();
-      this.emit('change', chatId);
+      this.emit('change', chat);
       throw error;
     }
   }
@@ -841,9 +1137,12 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
    * An agent did what the app needed before it could start: now it starts, as the person asked. The card
    * is stored with the request's last message, so after a crash it still waits there for a press.
    */
-  private goOnWithApp({ id, chatId, projectId }: RequestRow): void {
+  private goOnWithApp(request: RequestRow): void {
+    const { id, projectId } = request;
     const { db } = this.deps;
-    const rows = this.rows(chatId);
+    const chat = requestChat(request);
+    const rows = this.rows(chat);
+    this.runTogether(request, rows);
     const tasks = rows.flatMap((m) =>
       m.requestId === id && m.proposal?.kind === 'tasks' ? m.proposal.tasks.map((task) => task.id) : [],
     );
@@ -859,7 +1158,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     const card = db
       .insert(assistantMessages)
       .values({
-        projectId: chatId,
+        ...aboutChat(chat),
         role: 'assistant',
         state: 'answered',
         text: '',
@@ -891,6 +1190,43 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     setImmediate(() => void this.start(card.id).catch(() => undefined));
   }
 
+  /** Once all of the new projects of a card are built, their app runs, with those it uses. */
+  private runTogether({ id }: RequestRow, rows: readonly Row[]): void {
+    const { db } = this.deps;
+    const card = rows.find((m) => m.requestIds?.includes(id));
+    if (card?.proposal?.kind !== 'group_tasks' || !card.proposal.newProjects) return;
+    if (card.requestIds!.some((other) => other !== id && this.requests.row(other)?.state !== 'done')) return;
+    const made = card.proposal.newProjects.made.filter((p) => this.actions.exists(p.id));
+    // A project that another one uses is started by it.
+    const top = made.filter((p) => !made.some((other) => other.uses.includes(p.id)));
+    const actions = (top.length > 0 ? top : made).map((p) => ({
+      id: 'run_app' as const,
+      state: 'open' as const,
+      error: null,
+      projectId: p.id,
+      task: null,
+      schedule: null,
+      fields: {},
+    }));
+    if (actions.length === 0) return;
+    const row = db
+      .insert(assistantMessages)
+      .values({
+        ...aboutChat(chatOf(card)),
+        role: 'assistant',
+        state: 'answered',
+        text: '',
+        proposal: { kind: 'actions', actions },
+        decision: 'open',
+        localOnly: made.some((p) => projectIsLocalOnly(db, p.id)),
+        createdAt: new Date(),
+      })
+      .returning()
+      .get();
+    // Once the transaction it is called in has ended.
+    setImmediate(() => void this.startByItself(row).catch(() => undefined));
+  }
+
   /** The files the person gave in this chat, the newest first. */
   private filesOf(rows: readonly Row[]): KnownFile[] {
     return rows.toReversed().flatMap((row) => knownFiles(row.id, row.files));
@@ -899,7 +1235,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   private filesNamed(row: Row, ids: readonly string[] = []): KnownFile[] {
     return ids.length === 0
       ? []
-      : this.filesOf(this.rows(row.projectId)).filter((file) => ids.includes(file.id));
+      : this.filesOf(this.rows(chatOf(row))).filter((file) => ids.includes(file.id));
   }
 
   /** The originals, for the agent of a task. */
@@ -913,7 +1249,13 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   }
 
   /** Every file of all chats that is still there, with the message it came with. */
-  uploads(): { file: KnownFile; projectId: string | null; createdAt: Date; proposed: boolean }[] {
+  uploads(): {
+    file: KnownFile;
+    projectId: string | null;
+    groupId: string | null;
+    createdAt: Date;
+    proposed: boolean;
+  }[] {
     const rows = this.deps.db
       .select()
       .from(assistantMessages)
@@ -922,10 +1264,10 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     const handed = new Set(
       rows.flatMap((row) => (row.decision === 'open' && !this.goneOf(row) ? handedOn(row) : [])),
     );
-    return rows.flatMap(({ id, files, projectId, createdAt }) =>
+    return rows.flatMap(({ id, files, projectId, groupId, createdAt }) =>
       knownFiles(id, files)
         .filter((file) => !file.gone)
-        .map((file) => ({ file, projectId, createdAt, proposed: handed.has(file.id) })),
+        .map((file) => ({ file, projectId, groupId, createdAt, proposed: handed.has(file.id) })),
     );
   }
 
@@ -946,10 +1288,10 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     return { file, bytes };
   }
 
-  private edited(
-    tasks: readonly AssistantTask[],
+  private edited<T extends AssistantTask>(
+    tasks: readonly T[],
     wanted: NonNullable<StartAssistantProposalBody['tasks']>,
-  ): AssistantTask[] {
+  ): T[] {
     const words = new Map(wanted.map((task) => [task.id, task]));
     const chosen = chosenAssistantTasks(tasks, new Set(words.keys()));
     if (chosen.length !== wanted.length)
@@ -973,10 +1315,11 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         ? 'project'
         : null;
     const { db } = this.deps;
-    if (proposal.kind === 'group_plan')
+    if (proposal.kind === 'group_plan' || proposal.kind === 'group_chat')
       return db.select().from(projectGroups).where(eq(projectGroups.id, proposal.groupId)).get()
         ? null
         : 'group';
+    if (proposal.kind === 'group_tasks') return this.stillInGroup(proposal).length > 0 ? null : 'project';
     if (proposal.kind === 'tasks' && proposal.newProject && !proposal.newProject.created) return null;
     return db.select().from(projects).where(eq(projects.id, proposal.projectId)).get() ? null : 'project';
   }
@@ -998,6 +1341,9 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
           this.deps.workspacesDir,
           proposal.newProject.name,
         );
+      if (proposal?.kind === 'group_tasks')
+        for (const project of proposal.newProjects?.made ?? [])
+          project.name = freeProjectName(this.deps.db, this.deps.workspacesDir, project.name);
       const next = this.change(row, {
         state: 'answered',
         text: said.reply,
@@ -1012,7 +1358,24 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
             : null,
         localOnly: said.localOnly,
       });
-      await this.startByItself(next, said.readFiles);
+      const more = (said.more ?? []).map((proposal) =>
+        this.deps.db
+          .insert(assistantMessages)
+          .values({
+            ...aboutChat(chatOf(next)),
+            role: 'assistant',
+            state: 'answered',
+            text: '',
+            proposal,
+            decision: 'open',
+            localOnly: said.localOnly,
+            createdAt: new Date(),
+          })
+          .returning()
+          .get(),
+      );
+      if (more.length > 0) this.emit('change', chatOf(next));
+      for (const card of [next, ...more]) await this.startByItself(card, said.readFiles);
     } catch (error) {
       this.unsaved.set(row.id, { state: 'failed', text: plainReason(error) });
       this.saveFailed();
@@ -1023,7 +1386,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   private async startByItself(row: Row, readFiles = false): Promise<void> {
     if (row.decision !== 'open' || !row.proposal) return;
     try {
-      const yes = await this.yesByMode(row.proposal, readFiles, this.asker(row.projectId).timeZone);
+      const yes = await this.yesByMode(row.proposal, readFiles, this.asker(chatOf(row)).timeZone);
       if (yes) await this.start(row.id, yes);
     } catch (error) {
       // The card stays open, and says why.
@@ -1044,6 +1407,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     const timeZone = zone ? { timeZone: zone } : {};
     switch (proposal.kind) {
       case 'group_plan':
+      case 'group_chat':
         return {};
       case 'actions':
         return full || !proposal.actions.some((a) => HALF_AUTO_ASKS.has(a.id)) ? timeZone : null;
@@ -1061,6 +1425,22 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         if (!target || !next) return null;
         const { serverId, folder, command } = target;
         return { seen: { commit: next.commit, serverId, folder, command } };
+      }
+      case 'group_tasks': {
+        const after = [...new Set(this.stillInGroup(proposal).map((task) => task.projectId))].map((id) => ({
+          id,
+          ...this.aftermath(id),
+        }));
+        const { push, deploy = [], mergeFor = 'request', review } = proposal;
+        const merge = review ? false : proposal.merge;
+        const deployIn = after.filter((p) => deploy.includes(p.id) && p.deployTo).map((p) => p.id);
+        return {
+          ...(merge !== undefined && (after.some((p) => merge !== p.merges) || mergeFor === 'all' || review)
+            ? { merge, ...(mergeFor === 'request' ? {} : { mergeFor }) }
+            : {}),
+          ...(push && after.some((p) => p.pushTo && !p.pushes) ? { push } : {}),
+          ...(deployIn.length > 0 ? { deployIn } : {}),
+        };
       }
       case 'tasks': {
         const { merges, pushes, pushTo, deployTo } = this.aftermath(proposal.projectId);
@@ -1090,7 +1470,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
           .get();
         this.unsaved.delete(id);
         // Without a row the project or the chat was deleted: nobody waits for this answer.
-        if (known) this.emit('change', known.projectId);
+        if (known) this.emit('change', chatOf(known));
       } catch {
         // Tried again with the next look at a chat, which shows it as failed until then.
       }
@@ -1098,7 +1478,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   }
 
   /** The routes to ask, best first. A project that uses only local models asks nobody else. */
-  private routes(projectId: string | null): Route[] {
+  private routes(chat: AssistantChatId): Route[] {
     const { db, installed } = this.deps;
     const { fallbacks } = readAssistantSettings(db);
     const ready = readyAgents(getFactorySettings(db), installed);
@@ -1108,7 +1488,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       const agent = ready.find((r) => r.agent === choice.agent);
       return agent ? [{ ...choice, credential: agent.credential }] : [];
     });
-    if (projectId === null || !projectIsLocalOnly(db, projectId)) return picked;
+    if (!chatIsLocalOnly(db, chat)) return picked;
     const local = picked.filter((r) => isLocalModel(r.model));
     const [any] = answeringModels(db);
     return local.length > 0 || !any ? local : [{ agent: 'opencode', model: any.id, credential: 'login' }];
@@ -1118,11 +1498,14 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     row: Row,
   ): Promise<AssistantAnswer & { by: string; unseen: string[]; readFiles: boolean; localOnly: boolean }> {
     const { db, windows } = this.deps;
-    const routes = this.routes(row.projectId);
+    const chat = chatOf(row);
+    const routes = this.routes(chat);
     if (routes.length === 0)
       throw conflict(
-        row.projectId !== null && projectIsLocalOnly(db, row.projectId)
-          ? 'This project uses only local models, and none is ready. Connect a server and test a model in Settings, under Local models.'
+        chatIsLocalOnly(db, chat)
+          ? row.groupId !== null
+            ? 'A project of this group uses only local models, and none is ready. Connect a server and test a model in Settings, under Local models.'
+            : 'This project uses only local models, and none is ready. Connect a server and test a model in Settings, under Local models.'
           : 'No agent is ready to answer. Choose one in Settings, under Assistant.',
       );
     addUsage(db, { messages: 1 });
@@ -1160,7 +1543,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         failures.push(`${name} is at its usage limit or not ready`);
         continue;
       }
-      const scope = assistantScope(db, row.projectId, cloud, (id) => this.deps.deploy.serverName(id));
+      const scope = assistantScope(db, chat, cloud, (id) => this.deps.deploy.serverName(id));
       const told = this.told(row, cloud);
       const known = this.filesOf(told);
       const contents = await this.files.contents(known, seesPictures(db, route));
@@ -1189,8 +1572,20 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
               told.filter((m) => m.role === 'person').map((m) => m.text),
             ),
           guess,
+          told
+            .filter((m) => m.role === 'person')
+            .slice(-3)
+            .map((m) => m.text)
+            .join('\n'),
         );
       const readAll = async (output: unknown, guess = false) => {
+        const groupId = goesToGroup(output, scope);
+        if (groupId !== null)
+          return {
+            reply: '',
+            proposal: { kind: 'group_chat', groupId },
+            refused: null,
+          } satisfies AssistantAnswer;
         let answer = read(output, guess);
         const proposal = answer?.proposal;
         if (answer && proposal?.kind === 'tasks') {
@@ -1214,7 +1609,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         const actions = await this.actions.read(answer.actions, scope, row.projectId);
         // The card says when the agent's work is not merged by itself.
         if (typeof actions !== 'string')
-          for (const { fields, projectId } of actions)
+          for (const { fields, projectId } of actions.actions)
             if (
               fields.step === 'files' &&
               !this.aftermath(projectId!).merges &&
@@ -1239,7 +1634,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       // A model that missed the form once often finds it the second time.
       if (wrongForm && mayAskAgain()) ({ said, answer, wrongForm } = await ask(prompt));
       for (let round = 1; answer?.look && round <= LOOK_ROUNDS && mayAskAgain(); round++) {
-        found.push(await this.actions.look(answer.look, scope, this.asker(row.projectId).host));
+        found.push(await this.actions.look(answer.look, scope, this.asker(chat).host));
         // The last question says so: an answer that only wants to look again would tell the person nothing.
         const last =
           round === LOOK_ROUNDS ? ['You have looked often enough: answer now with what you know.'] : [];
@@ -1290,7 +1685,10 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
 
   /** The messages a model is told of, the person's question last. */
   private told(row: Row, cloud: boolean): Row[] {
-    const chat = this.rows(row.projectId).filter((m) => m.id < row.id);
+    const before = row.groupId === null ? null : this.saidBefore(row.groupId);
+    const chat = this.rows(chatOf(row))
+      .filter((m) => m.id < row.id)
+      .flatMap((m) => [...(before?.get(m.id) ?? []), m]);
     // A question whose answer tells of a project that uses only local models stays on the server too.
     return chat
       .filter(
@@ -1311,16 +1709,21 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   ): Promise<string> {
     const { db } = this.deps;
     const { language } = getFactorySettings(db);
+    // In a chat about one project every step is in that one.
+    const nameOf: NameOf = (id) =>
+      id === row.projectId
+        ? undefined
+        : [...scope.projects, ...(scope.others ?? [])].find((p) => p.id === id)?.name;
     return buildAssistantPrompt(db, {
       scope,
       projectId: row.projectId,
       app:
         row.projectId === null
           ? ''
-          : await appFacts(this.deps.runs.mainPreviews, row.projectId, this.asker(row.projectId).host),
+          : await appFacts(this.deps.runs.mainPreviews, row.projectId, this.asker(chatOf(row)).host),
       history: told.map((m) => ({
         role: m.role,
-        text: `${m.text}${outcome(m, this.goneOf(m) !== null)}${attached(m)}`.trim(),
+        text: `${m.text}${outcome(m, this.goneOf(m) !== null, nameOf)}${attached(m)}`.trim(),
       })),
       files,
       workers: this.workers.facts(row.projectId),
@@ -1426,12 +1829,12 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     return said;
   }
 
-  private rows(projectId: string | null): Row[] {
+  private rows(chat: AssistantChatId): Row[] {
     this.saveFailed();
     return this.deps.db
       .select()
       .from(assistantMessages)
-      .where(inChat(projectId))
+      .where(inChat(chat))
       .orderBy(asc(assistantMessages.id))
       .all()
       .map((row) => ({ ...row, ...this.unsaved.get(row.id) }));
@@ -1451,40 +1854,50 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       .returning()
       .get();
     if (!row) throw new HttpError(404, 'not_found', 'This message does not exist any more.');
-    this.emit('change', row.projectId);
+    this.emit('change', chatOf(row));
     return row;
   }
 
   private shown(row: Row): AssistantMessage {
-    const { ticketIds, requestId, deploymentId, localOnly: _, createdAt, ...rest } = row;
+    const { ticketIds, requestId, requestIds, deploymentId, localOnly: _, createdAt, ...rest } = row;
     const { proposal } = row;
-    const request = row.decision === 'started' && requestId !== null ? this.requests.row(requestId) : null;
+    const requests =
+      row.decision === 'started'
+        ? (requestIds ?? (requestId === null ? [] : [requestId])).flatMap((id) => this.requests.row(id) ?? [])
+        : [];
+    const [request] = requests;
     const gone = this.goneOf(row);
     const isOpen = row.decision === 'open' && !gone;
+    const inGroup = isOpen && proposal?.kind === 'group_tasks' ? this.stillInGroup(proposal) : [];
     return {
       ...rest,
       gone,
       proposal:
         proposal?.kind === 'settings' && row.decision === 'open'
           ? { ...proposal, changes: proposal.changes.map((change) => this.changes.fresh(change)) }
-          : proposal,
+          : proposal?.kind === 'group_tasks' && isOpen
+            ? { ...proposal, tasks: inGroup }
+            : proposal,
       files: knownFiles(row.id, row.files).map(shownFile),
       unseen: row.unseen ?? [],
       given: this.filesNamed(row, handedOn(row)).map(shownFile),
       aftermath: isOpen && row.proposal?.kind === 'tasks' ? this.aftermath(row.proposal.projectId) : null,
+      ...(inGroup.length > 0
+        ? { aftermaths: Object.fromEntries(inGroup.map((t) => [t.projectId, this.aftermath(t.projectId)])) }
+        : {}),
       doneBy:
         isOpen && proposal?.kind === 'tasks'
           ? proposal.tasks.map((task) => this.workers.whoDoes(proposal.projectId, task.persona, task.route))
-          : [],
+          : inGroup.map((task) => this.workers.whoDoes(task.projectId, task.persona, task.route)),
       tickets: (ticketIds ?? []).flatMap((id) => this.made(id)),
       request: request
         ? {
-            open: request.state === 'open',
-            stopped: request.state === 'stopped',
+            open: requests.some((r) => r.state === 'open'),
+            stopped: !requests.some((r) => r.state === 'open') && requests.some((r) => r.state === 'stopped'),
             merge: request.merge,
             hold: request.hold,
-            pushTo: request.pushTo,
-            deploy: request.deploy,
+            pushTo: requests.find((r) => r.pushTo)?.pushTo ?? null,
+            deploy: requests.some((r) => r.deploy),
           }
         : null,
       deployment: deploymentId === null ? null : this.deps.deploy.result(deploymentId),
@@ -1497,7 +1910,17 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     try {
       const { id, projectId, key, title, status, blockedBy } = this.deps.tickets.get(ticketId);
       const run = status === 'done' ? null : (this.deps.runs.latestRunForTicket(id)?.status ?? null);
-      return [{ id, projectId, key, title, status, run, waitsFor: blockedBy.map((x) => x.key) }];
+      return [
+        {
+          id,
+          projectId,
+          key,
+          title,
+          status,
+          run,
+          waitsFor: blockedBy.map((x) => (x.otherProject ? `${x.key} (${x.otherProject.name})` : x.key)),
+        },
+      ];
     } catch {
       return [];
     }
@@ -1517,12 +1940,26 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
 /** A pause after which people talk about something else. */
 const PAUSE_MS = 12 * 60 * 60_000;
 
+type GroupTasks = Extract<NonNullable<Row['proposal']>, { kind: 'group_tasks' }>;
+
+/** Messages of a project's chat that the group's chat hears of. */
+const SAID_BEFORE = 6;
+
+const NOT_TRIED = 'An earlier step in this project failed, so this one was not tried.';
+
+/** The assistant asked something back: what was said before belongs to the same wish. */
+const asksBack = ({ text }: Row): boolean =>
+  /[?？؟][\s*_"')»”]*$/m.test(text.replaceAll(/```[\s\S]*?```/g, ''));
+
 const isNewProject = ({ proposal }: Row): boolean =>
-  proposal?.kind === 'tasks' && proposal.newProject !== undefined;
+  (proposal?.kind === 'tasks' && proposal.newProject !== undefined) ||
+  (proposal?.kind === 'group_tasks' && proposal.newProjects !== undefined);
 
 /**
  * The messages of a chat that belong to the card of a new project: back to the last thing that was
  * started or reported, or to a long pause. A card for something else that still waits stays where it is.
+ * The chat of a project is mostly about that project: from there only the wish itself goes, with what the
+ * assistant asked back and earlier versions of the card.
  */
 function talkBefore(rows: readonly Row[], cardId: number, files: readonly string[]): Row[] {
   const end = rows.findIndex((row) => row.id === cardId);
@@ -1531,6 +1968,13 @@ function talkBefore(rows: readonly Row[], cardId: number, files: readonly string
     const before = rows[start - 1]!;
     if (before.report || before.decision === 'started') break;
     if (rows[start]!.createdAt.getTime() - before.createdAt.getTime() > PAUSE_MS) break;
+    if (
+      before.projectId !== null &&
+      before.role === 'assistant' &&
+      !isNewProject(before) &&
+      !asksBack(before)
+    )
+      break;
     start -= 1;
   }
   return rows.filter(
@@ -1547,19 +1991,24 @@ const GONE = {
   group: 'This group does not exist any more.',
 };
 
-const inChat = (projectId: string | null) =>
-  projectId === null ? isNull(assistantMessages.projectId) : eq(assistantMessages.projectId, projectId);
+const inChat = (chat: AssistantChatId) => {
+  const groupId = groupOfChat(chat);
+  if (groupId !== null) return eq(assistantMessages.groupId, groupId);
+  return chat === null
+    ? and(isNull(assistantMessages.projectId), isNull(assistantMessages.groupId))
+    : eq(assistantMessages.projectId, chat);
+};
 
 /** The files a proposal hands on, by id. */
 const handedOn = ({ proposal }: Row): string[] =>
-  (proposal?.kind === 'tasks'
+  (proposal?.kind === 'tasks' || proposal?.kind === 'group_tasks'
     ? proposal.tasks.flatMap((task) => task.files ?? [])
     : proposal?.kind === 'group_plan'
       ? proposal.files
       : undefined) ?? [];
 
 /** What came of a proposal, so a later answer knows; the assistant never sees the card itself. */
-function outcome({ proposal, decision, refused, report }: Row, gone: boolean): string {
+function outcome({ proposal, decision, refused, report }: Row, gone: boolean, nameOf: NameOf): string {
   if (!proposal)
     return refused
       ? `\n(The person got no card for what you said here: ${refused} It can be proposed again.)`
@@ -1568,15 +2017,23 @@ function outcome({ proposal, decision, refused, report }: Row, gone: boolean): s
   if (proposal.kind === 'settings')
     return proposal.changes.length === 0
       ? ''
-      : `\n(You proposed: ${proposal.changes.map(changeText).join('; ')}. ${decision === 'dismissed' ? 'The person turned down what is not done.' : ''})`;
+      : `\n(You proposed: ${proposal.changes.map((change) => changeText(change, nameOf)).join('; ')}. ${decision === 'dismissed' ? 'The person turned down what is not done.' : ''})`;
   if (proposal.kind === 'actions')
-    return `\n(You proposed: ${proposal.actions.map((a) => `${actionText(a)}${a.error ? `, which failed: ${a.error}` : a.state === 'done' ? (a.id === 'run_app' ? ', done; the card shows its address and whether it still runs' : ', done') : ''}`).join('; ')}. ${gone ? 'What it was for was deleted since' : became[decision ?? 'open']}.)`;
+    return `\n(You proposed: ${proposal.actions.map((a) => `${actionText(a, nameOf)}${a.error ? `, which failed: ${a.error}` : a.state === 'done' ? (a.id === 'run_app' ? ', done; the card shows its address and whether it still runs' : ', done') : ''}`).join('; ')}. ${gone ? 'What it was for was deleted since' : became[decision ?? 'open']}.)`;
+  const inProject = (id: string) => {
+    const name = nameOf(id);
+    return name ? ` in ${name}` : '';
+  };
   const what =
-    proposal.kind === 'tasks'
-      ? `${proposal.newProject ? `a new project ${JSON.stringify(proposal.newProject.name)} with ` : ''}${proposal.tasks.map((task) => task.title).join('; ')}`
-      : proposal.kind === 'group_plan'
-        ? 'a plan for the group'
-        : 'the deploy';
+    proposal.kind === 'group_tasks'
+      ? `${proposal.newProjects ? `the new projects ${proposal.newProjects.made.map((p) => p.name).join(', ')} in the group ${JSON.stringify(proposal.newProjects.name)} with ` : ''}${proposal.tasks.map((task) => `${task.title}${inProject(task.projectId)}`).join('; ')}`
+      : proposal.kind === 'tasks'
+        ? `${proposal.newProject ? `a new project ${JSON.stringify(proposal.newProject.name)} with ` : ''}${proposal.tasks.map((task) => task.title).join('; ')}${inProject(proposal.projectId)}`
+        : proposal.kind === 'group_chat'
+          ? 'to go on in the chat of the group'
+          : proposal.kind === 'group_plan'
+            ? 'a plan for the group'
+            : `the deploy${inProject(proposal.projectId)}`;
   return `\n(${report ? 'Emberline' : 'You'} proposed: ${what}. ${gone ? 'never decided, and what it was for was deleted since' : became[decision ?? 'open']}.)`;
 }
 
@@ -1585,16 +2042,20 @@ const checkBody = (what: string): string =>
   what ? `${BROWSER_CHECK_BODY}\n\n${CHECK_HEADING}\n\n${what}` : BROWSER_CHECK_BODY;
 
 /** What a later answer is told of a report. The words of agents stay out: only the state is told. */
-function reportText({ kind, ticket, reason, tasks, pushedTo, deploy, movedTo }: AssistantReport): string {
+function reportText(
+  { kind, ticket, reason, tasks, pushedTo, deploy, movedTo }: AssistantReport,
+  project?: string,
+): string {
   const task = ticket ? `${ticket.key} (${ticket.title})` : '';
+  const where = project ? ` in ${project}` : '';
   const news = {
-    moved: `the talk about the new project ${JSON.stringify(movedTo?.name ?? '')} goes on in the chat of that project`,
+    moved: `the talk about the new ${movedTo?.groupId ? 'projects of the group' : 'project'} ${JSON.stringify(movedTo?.name ?? '')} goes on in the chat of that ${movedTo?.groupId ? 'group' : 'project'}`,
     needs_you: `${task}: ${RUN_STATUS_LABELS.needs_you} (${reason})`,
     ready: `${task}: ${RUN_STATUS_LABELS.ready}`,
     problems: `${task}: the check in the browser found problems`,
     not_started: `${task} could not start`,
-    push_failed: 'the request is done and merged, but the push failed',
-    done: `the request is done (tasks: ${tasks})${pushedTo ? ` and pushed to ${pushedTo.branch}` : ''}${deploy === 'ask' ? '; the deploy comes next' : ''}`,
+    push_failed: `the request${where} is done and merged, but the push failed`,
+    done: `the request${where} is done (tasks: ${tasks})${pushedTo ? ` and pushed to ${pushedTo.branch}` : ''}${deploy === 'ask' ? '; the deploy comes next' : ''}`,
   }[kind];
   return `Emberline told the person: ${news}.`;
 }

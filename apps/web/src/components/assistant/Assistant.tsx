@@ -1,7 +1,12 @@
 import {
+  aboutChat,
+  type AssistantChatId,
   type AssistantMessage,
   type AssistantMode,
   type AssistantView,
+  chatOf,
+  groupChat,
+  groupOfChat,
   HIDDEN_SECRET,
   type Project,
   type ProjectGroup,
@@ -39,10 +44,12 @@ import { t, tServer } from '../../i18n';
 const FULL_PAGE = /^\/(runs|terminals)\/|^\/projects\/[^/]+\/code/;
 /** Git too, once its commits and the open one stand side by side; the same width as in git-page.css. */
 const GIT_PAGE = /^\/projects\/[^/]+\/git/;
+/** Its page is about the whole group, so its chat is too. */
+const GROUP_PAGE = /^\/groups\/([^/?#]+)/;
 const GIT_COLUMNS = '(min-width: 1081px)';
 
 /**
- * The assistant's round button on every page, and its chat. It follows the project of the page until
+ * The assistant's round button on every page, and its chat. It follows the project or group of the page until
  * the person picks another one.
  */
 export function Assistant({
@@ -59,7 +66,7 @@ export function Assistant({
   const view = useApi<AssistantView>('/api/assistant', 60_000);
   const narrow = useMediaQuery(NARROW);
   const [open, setOpen] = useState(false);
-  const [picked, setPicked] = useState<{ page: string | null; projectId: string | null }>();
+  const [picked, setPicked] = useState<{ page: AssistantChatId; chat: AssistantChatId }>();
   const [draft, setDraft] = useState('');
   const files = useChatFiles();
   const [seen, setSeen] = useState<Record<string, number>>({});
@@ -73,15 +80,25 @@ export function Assistant({
     setSlot(place === 'corner' ? null : document.getElementById(`assistant-${place}`));
   }, [place, pageProject, projects]);
 
-  const chosen = picked && picked.page === pageProject ? picked.projectId : pageProject;
-  const projectId = projects.some((p) => p.id === chosen) ? chosen : null;
+  const pageGroup = GROUP_PAGE.exec(location)?.[1];
+  const page = pageProject ?? (pageGroup ? groupChat(decodeURIComponent(pageGroup)) : null);
+  // There is nothing to say to a group without projects.
+  const managed = groups.filter((g) => g.projects.length > 0);
+  const nameOf = (chat: AssistantChatId): string | undefined => {
+    const groupId = groupOfChat(chat);
+    return groupId === null
+      ? projects.find((p) => p.id === chat)?.name
+      : managed.find((g) => g.id === groupId)?.name;
+  };
+  const chosen = picked && picked.page === page ? picked.chat : page;
+  const chatId = nameOf(chosen) === undefined ? null : chosen;
   // An open card says what a yes covers, and that depends on settings which can change meanwhile.
-  const chat = useApi<AssistantMessage[]>(assistantChatUrl(projectId), (list) =>
+  const chat = useApi<AssistantMessage[]>(assistantChatUrl(chatId), (list) =>
     list?.some((m) => m.state === 'thinking' || (open && m.decision === 'open' && !m.gone)) ? 3_000 : false,
   );
   const last = chat.data?.at(-1);
   const answered = last?.role === 'assistant' && last.state !== 'thinking' ? last.id : 0;
-  const key = projectId ?? '';
+  const key = chatId ?? '';
   useEffect(() => {
     // What was there when the page opened is no news.
     setSeen((before) =>
@@ -95,26 +112,26 @@ export function Assistant({
   const [known, setKnown] = useState<number>();
   const loaded = view.data !== undefined;
   const lastId = latest?.id ?? 0;
-  const lastHere = latest?.projectId === projectId;
-  const elsewhere = latest !== null && latest.projectId !== projectId ? latest : null;
+  const lastHere = latest !== null && chatOf(latest) === chatId;
+  const elsewhere = latest !== null && !lastHere ? { id: latest.id, chat: chatOf(latest) } : null;
   useEffect(() => {
     // What was there when the page opened is no news here either.
     if (loaded) setKnown((before) => (before === undefined || (open && lastHere) ? lastId : before));
   }, [loaded, open, lastHere, lastId]);
   const other =
     elsewhere && elsewhere.id > (known ?? Infinity)
-      ? { ...elsewhere, name: projects.find((p) => p.id === elsewhere.projectId)?.name ?? t('All projects') }
+      ? { ...elsewhere, name: nameOf(elsewhere.chat) ?? t('All projects') }
       : null;
   const movable = useMovable(place === 'corner', narrow);
   const panelSize = usePanelSize();
 
   useEffect(
     () =>
-      onOpenAssistantChat((id) => {
-        setPicked({ page: pageProject, projectId: id });
+      onOpenAssistantChat((chat) => {
+        setPicked({ page, chat });
         setOpen(true);
       }),
-    [pageProject],
+    [page],
   );
 
   // On a phone the chat covers the page, so a link in it leads out.
@@ -137,6 +154,11 @@ export function Assistant({
         '--chat-width': `${size.width}px`,
         '--chat-height': `${size.height}px`,
       };
+  const projectOptions = projects.map((p) => (
+    <option key={p.id} value={p.id}>
+      {p.name}
+    </option>
+  ));
   const news = unread || (!open && other !== null);
   const opener = (
     <button
@@ -191,16 +213,25 @@ export function Assistant({
               className="input"
               aria-label={t('What the chat is about')}
               value={key}
-              onChange={(id) => setPicked({ page: pageProject, projectId: id || null })}
+              onChange={(chat) => setPicked({ page, chat: chat || null })}
             >
               <option value="">{t('All projects')}</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
+              {managed.length > 0 && (
+                <optgroup label={t('Groups')}>
+                  {managed.map((g) => (
+                    <option key={g.id} value={groupChat(g.id)!}>
+                      {g.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {managed.length > 0 ? (
+                <optgroup label={t('Projects')}>{projectOptions}</optgroup>
+              ) : (
+                projectOptions
+              )}
             </Select>
-            <ChatMenu projectId={projectId} empty={!chat.data?.length} onCleared={() => chat.setData([])} />
+            <ChatMenu chat={chatId} empty={!chat.data?.length} onCleared={() => chat.setData([])} />
             <button
               type="button"
               className="icon-btn"
@@ -218,14 +249,14 @@ export function Assistant({
             <button
               type="button"
               className="assistant-other"
-              onClick={() => setPicked({ page: pageProject, projectId: other.projectId })}
+              onClick={() => setPicked({ page, chat: other.chat })}
             >
               {t('New message in {chat}', { chat: other.name })}
             </button>
           )}
           <Chat
             key={key}
-            projectId={projectId}
+            chat={chatId}
             messages={chat.data}
             error={chat.error}
             groups={groups}
@@ -342,11 +373,11 @@ function Sheet({ onClose, children }: { onClose: () => void; children: ReactNode
 }
 
 function ChatMenu({
-  projectId,
+  chat,
   empty,
   onCleared,
 }: {
-  projectId: string | null;
+  chat: AssistantChatId;
   empty: boolean;
   onCleared: () => void;
 }) {
@@ -365,7 +396,7 @@ function ChatMenu({
             disabled: empty,
             onSelect: () => {
               setError(undefined);
-              api(assistantChatUrl(projectId), 'DELETE')
+              api(assistantChatUrl(chat), 'DELETE')
                 .then(onCleared)
                 .catch((e: unknown) => setError(errorMessage(e)));
             },
@@ -387,7 +418,7 @@ function ChatMenu({
 }
 
 function Chat({
-  projectId,
+  chat,
   messages,
   error: loadError,
   groups,
@@ -401,7 +432,7 @@ function Chat({
   mode,
   setMode,
 }: {
-  projectId: string | null;
+  chat: AssistantChatId;
   messages: AssistantMessage[] | undefined;
   error: unknown;
   groups: readonly ProjectGroup[];
@@ -418,6 +449,7 @@ function Chat({
   mode: AssistantMode;
   setMode: (mode: AssistantMode) => Promise<void>;
 }) {
+  const { projectId, groupId } = aboutChat(chat);
   const log = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const [busy, setBusy] = useState(false);
@@ -439,7 +471,14 @@ function Chat({
   // What it did without a press shows on every open page, as after one.
   const client = useQueryClient();
   const done = messages
-    ?.filter((m) => m.decision === 'started' && ['settings', 'actions'].includes(m.proposal?.kind ?? ''))
+    ?.filter(
+      ({ decision, proposal }) =>
+        decision === 'started' &&
+        (proposal?.kind === 'settings' ||
+          proposal?.kind === 'actions' ||
+          (proposal?.kind === 'tasks' && proposal.newProject !== undefined) ||
+          (proposal?.kind === 'group_tasks' && proposal.newProjects !== undefined)),
+    )
     .at(-1)?.id;
   const known = useRef<number | null>(null);
   const loaded = messages !== undefined;
@@ -459,6 +498,7 @@ function Chat({
       setMessages(
         await api<AssistantMessage[]>('/api/assistant/messages', 'POST', {
           projectId,
+          ...(groupId ? { groupId } : {}),
           text,
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           ...(attached ? { files: await files.encode() } : {}),
@@ -493,9 +533,15 @@ function Chat({
           <div className="assistant-welcome">
             <p>{t('What do you want to do?')}</p>
             <p className="muted small">
-              {t('For example: add a theme with a background color, and test it.')}
+              {groupId
+                ? t('One message can reach every project of this group, or only those it concerns.')
+                : t('For example: add a theme with a background color, and test it.')}
             </p>
-            <p className="muted small">{t('Or change a setting: ask me before anything is merged.')}</p>
+            <p className="muted small">
+              {groupId
+                ? t('For example: show when a product was added, in the shop and in its API.')
+                : t('Or change a setting: ask me before anything is merged.')}
+            </p>
             <p className="muted small">
               {ready
                 ? t('One of your agents answers. It counts toward your usage limit, only while you write.')

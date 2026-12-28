@@ -1,4 +1,6 @@
 import {
+  aboutChat,
+  type AssistantChatId,
   type AwayState,
   ClientPresenceMessage,
   type Notice,
@@ -64,7 +66,7 @@ export function registerEventRoutes(
 
     const onNotices = (list: Notice[]) => send({ type: 'notices', notices: list });
     const onAway = (state: AwayState) => send({ type: 'away', ...state });
-    const onAssistant = (projectId: string | null) => send({ type: 'assistant', projectId });
+    const onAssistant = (chat: AssistantChatId) => send({ type: 'assistant', ...aboutChat(chat) });
     const onDeploy = (projectId: string) => send({ type: 'deploy', projectId });
     const onModels = () => send({ type: 'models' });
 

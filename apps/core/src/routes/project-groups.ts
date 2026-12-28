@@ -54,6 +54,8 @@ export function registerProjectGroupRoutes(
       | 'groupPlans'
       | 'publishTickets'
     >;
+    /** A group is gone, and its chat with the assistant with it. */
+    onDeleted: () => void;
   },
 ): void {
   const { db, tickets } = deps;
@@ -86,6 +88,7 @@ export function registerProjectGroupRoutes(
     '/api/project-groups/:id',
     async (request) => {
       change((drop) => deleteGroup(db, request.params.id, request.query.dropWaits === '1', drop));
+      deps.onDeleted();
       return { ok: true };
     },
   );

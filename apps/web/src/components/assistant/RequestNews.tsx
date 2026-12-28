@@ -3,10 +3,12 @@ import {
   type AssistantReport,
   BROWSER_CHECK_TITLE,
   GROUP_PLAN_HOLDS,
+  groupChat,
   type Project,
 } from '@emberline/protocol';
 import { Link } from 'wouter';
 import { openAssistantChat } from '../../assistantChat';
+import { useProjectGroups } from '../../hooks/useProjectGroups';
 import { groupPath, projectPath, runPath, taskPath } from '../../projectPaths';
 import { statusDetail, statusLine } from '../../runStatus';
 import { StatusLabel, StatusMark } from '../RunStatus';
@@ -49,11 +51,19 @@ function Progress({ task, open }: { task: Made; open: boolean }) {
 }
 
 /** The tasks that were made from a card. */
-export function MadeTasks({ message: { tickets, request } }: { message: AssistantMessage }) {
+export function MadeTasks({
+  message: { tickets, request },
+  projectName,
+}: {
+  message: AssistantMessage;
+  /** For a card about several projects, which can have tasks with the same key. */
+  projectName?: ((projectId: string) => string) | undefined;
+}) {
   return (
     <ul className="assistant-made">
       {tickets.map((task) => (
         <li key={task.id}>
+          {projectName && <span className="assistant-where">{projectName(task.projectId)}</span>}
           <Link href={taskPath(task.projectId, task.id)}>
             <span className="mono">{task.key}</span> {titleOf(task.title)}
           </Link>
@@ -82,10 +92,18 @@ export function ReportText({
     reason !== null
       ? statusDetail({ reason, detail: report.detail })
       : report.detail && tServer(report.detail);
-  const movedThere = projects.some((p) => p.id === movedTo?.projectId);
+  const { data: groups } = useProjectGroups();
+  const movedChat = movedTo && (movedTo.groupId ? groupChat(movedTo.groupId) : (movedTo.projectId ?? null));
+  const movedThere = movedTo?.groupId
+    ? groups?.some((g) => g.id === movedTo.groupId) !== false
+    : projects.some((p) => p.id === movedTo?.projectId);
   const words = {
     moved: movedThere
-      ? t('{project} is created. This talk goes on in its own chat.', { project: movedTo?.name ?? '' })
+      ? movedTo?.groupId
+        ? t('The new projects are in the group {group}. This talk goes on in its chat.', {
+            group: movedTo.name,
+          })
+        : t('{project} is created. This talk goes on in its own chat.', { project: movedTo?.name ?? '' })
       : t('{project} was created here, and deleted later.', { project: movedTo?.name ?? '' }),
     needs_you: plan
       ? t('The plan for the group is ready. You decide on it on its page.')
@@ -116,7 +134,7 @@ export function ReportText({
         : []),
     ].join(' '),
   }[kind];
-  const gitProject = ticket?.projectId ?? projectId;
+  const gitProject = ticket?.projectId ?? report.projectId ?? projectId;
   const link = plan
     ? { href: groupPath(groupId), text: t('Open the group') }
     : kind === 'push_failed' || deploy === 'release' || deploy === 'no_target'
@@ -139,10 +157,15 @@ export function ReportText({
         : ticket && { href: taskPath(ticket.projectId, ticket.id), text: t('Open the task') };
   return (
     <div className="assistant-report">
+      {report.projectId && (
+        <p className="assistant-where">
+          {projects.find((p) => p.id === report.projectId)?.name ?? t('Deleted project')}
+        </p>
+      )}
       <p>{words}</p>
-      {movedTo && movedThere && (
+      {movedChat && movedThere && (
         <p>
-          <button type="button" className="btn btn-sm" onClick={() => openAssistantChat(movedTo.projectId)}>
+          <button type="button" className="btn btn-sm" onClick={() => openAssistantChat(movedChat)}>
             {t('Open that chat')}
           </button>
         </p>

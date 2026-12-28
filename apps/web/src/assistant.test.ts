@@ -49,6 +49,7 @@ const local = { rank: 3, tier: 'medium', description: '', source: 'local' };
 const message = (patch: Partial<AssistantMessage> = {}): AssistantMessage => ({
   id: 2,
   projectId: 'p1',
+  groupId: null,
   role: 'assistant',
   state: 'answered',
   text: 'I can do that.',

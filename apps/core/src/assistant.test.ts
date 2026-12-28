@@ -22,12 +22,7 @@ import {
 } from '@emberline/protocol';
 import { eq, ne } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import {
-  type AssistantScope,
-  assistantScope,
-  buildAssistantPrompt,
-  readAssistantAnswer,
-} from './assistant/prompt.js';
+import { buildAssistantPrompt, readAssistantAnswer } from './assistant/prompt.js';
 import {
   askInWords,
   readAiderUsage,
@@ -35,6 +30,7 @@ import {
   readCopilotUsage,
   wordsCommand,
 } from './assistant/agents.js';
+import { type AssistantScope, assistantScope } from './assistant/scope.js';
 import { AssistantFiles, officeText } from './assistant/files.js';
 import { addUsage, readAssistantSettings, updateAssistantSettings } from './assistant/settings.js';
 import { localCommandExecutor, RUNNER_BIN, setCommandExecutor } from './command-exec.js';

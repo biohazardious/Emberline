@@ -4,10 +4,13 @@ import {
   type CronPreviewResponse,
   GRAVE_ACTIONS,
   type Project,
+  chatOf,
+  groupChat,
 } from '@emberline/protocol';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { api, errorMessage } from '../../api';
+import { openAssistantChat } from '../../assistantChat';
 import { assistantChatUrl } from '../../hooks/liveData';
 import { dateLocale, t, tServer } from '../../i18n';
 import { Markdown } from '../Markdown';
@@ -19,9 +22,13 @@ const when = (iso: string) =>
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /** One step in a few plain words. */
-function actionTitle({ id, task, schedule, fields }: AssistantAction, project: string): string {
+function actionTitle(
+  { id, task, schedule, fields, group, projects = [] }: AssistantAction,
+  project: string,
+): string {
   const key = task?.key ?? '';
   const name = schedule?.name ?? fields.name ?? '';
+  const about = { group: group?.name ?? '', projects: projects.map((p) => p.name).join(', ') };
   switch (id) {
     case 'run_app':
       return t('Run {project}', { project });
@@ -67,9 +74,18 @@ function actionTitle({ id, task, schedule, fields }: AssistantAction, project: s
       return t('Remove what Docker does not need any more');
     case 'delete_project':
       return t('Delete the project {project}', { project });
+    case 'create_group':
+      return t('New group {group} with {projects}', about);
+    case 'add_to_group':
+      return t('Put {projects} into the group {group}', about);
+    case 'leave_group':
+      return t('Take {projects} out of the group {group}', about);
+    case 'rename_group':
+      return t('Rename the group {group} to {name}', { ...about, name });
   }
 }
 
+const GROUPS: ReadonlySet<string> = new Set(['create_group', 'add_to_group']);
 const RUNS_APP: ReadonlySet<string> = new Set(['run_app', 'run_in_docker']);
 
 /** What a press on the card of an app does, and what an agent does for it meanwhile. */
@@ -115,16 +131,17 @@ function NextTimes({ cron }: { cron: string }) {
 }
 
 function ActionDetails({
-  action: { id, task, fields },
+  action: { id, task, schedule, fields },
   project,
 }: {
   action: AssistantAction;
-  /** In the chat about all projects: two of them can have a task with the same key. */
+  /** In a chat about several projects: two of them can have a task with the same key. */
   project: string | null;
 }) {
   return (
     <>
       {task && <p className="muted small">{project ? `${project} · ${task.title}` : task.title}</p>}
+      {!task && schedule && project && <p className="muted small">{project}</p>}
       {fields.title && <p>{t('New title: {title}', { title: fields.title })}</p>}
       {fields.status && (
         <p>{t('Goes to {column}', { column: COLUMNS[fields.status]?.() ?? fields.status })}</p>
@@ -202,11 +219,12 @@ export function ActionsCard({
     setBusy(false);
   };
   const onFixing = () =>
-    void client.invalidateQueries({ queryKey: ['api', assistantChatUrl(message.projectId)] });
+    void client.invalidateQueries({ queryKey: ['api', assistantChatUrl(chatOf(message))] });
 
   /** "Done" would be wrong over an app that still starts, or could not. */
   const onlyApp = actions.length === 1 && RUNS_APP.has(actions[0]!.id);
-  const card = (runs: boolean) => (
+  /** The button to press is under the app itself while it runs or says what helps. */
+  const card = (onlyRuns: boolean) => (
     <section className="assistant-card" data-decision={decision} aria-labelledby={id}>
       <h3 id={id}>
         {onlyApp && decision !== 'dismissed'
@@ -219,11 +237,13 @@ export function ActionsCard({
       </h3>
       <ul className="assistant-changes">
         {actions.map((action, i) => {
-          const app =
-            RUNS_APP.has(action.id) && action.projectId && !message.gone && decision !== 'dismissed'
-              ? action.projectId
-              : null;
-          return (
+          const canRun =
+            RUNS_APP.has(action.id) &&
+            !message.gone &&
+            decision !== 'dismissed' &&
+            projects.some((p) => p.id === action.projectId);
+          const app = canRun ? action.projectId : null;
+          const line = (runs: boolean) => (
             <li key={i} data-state={action.state}>
               {!(onlyApp && decision !== 'dismissed') && (
                 <p className="assistant-task">
@@ -233,7 +253,9 @@ export function ActionsCard({
               )}
               <ActionDetails
                 action={action}
-                project={message.projectId === null ? projectName(action) : null}
+                project={
+                  action.projectId && action.projectId !== message.projectId ? projectName(action) : null
+                }
               />
               {isOpen && action.state === 'open' && GRAVE_ACTIONS.has(action.id) && (
                 <p className="small assistant-grave">{t('This cannot be undone.')}</p>
@@ -262,7 +284,23 @@ export function ActionsCard({
                   )}
                 </>
               )}
+              {action.state === 'done' && action.group?.id && GROUPS.has(action.id) && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => openAssistantChat(groupChat(action.group!.id!))}
+                >
+                  {t("Open the group's chat")}
+                </button>
+              )}
             </li>
+          );
+          return app && isOpen ? (
+            <RunsAlready key={i} projectId={app} docker={action.id === 'run_in_docker'}>
+              {line}
+            </RunsAlready>
+          ) : (
+            line(false)
           );
         })}
       </ul>
@@ -275,7 +313,7 @@ export function ActionsCard({
         </p>
       )}
       {/* An app that runs, or that says itself what helps, needs no second Start. */}
-      {isOpen && !(onlyApp && (runs || (failed && actions[0]!.id === 'run_app'))) && (
+      {isOpen && !(onlyApp && (onlyRuns || (failed && actions[0]!.id === 'run_app'))) && (
         <div className="assistant-card-actions">
           <button
             type="button"
@@ -297,9 +335,9 @@ export function ActionsCard({
       )}
     </section>
   );
-  const asks = isOpen ? actions.find((action) => RUNS_APP.has(action.id)) : undefined;
-  return asks?.projectId ? (
-    <RunsAlready projectId={asks.projectId} docker={asks.id === 'run_in_docker'}>
+  const only = isOpen && onlyApp ? actions[0] : undefined;
+  return only?.projectId ? (
+    <RunsAlready projectId={only.projectId} docker={only.id === 'run_in_docker'}>
       {card}
     </RunsAlready>
   ) : (

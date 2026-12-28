@@ -50,6 +50,10 @@ const PUT_TOGETHER = new Set([
 const NOT_TRANSLATED = [
   'The secret guard found ',
   'Note: the copied {} ',
+  'Now {}.',
+  'For each project. Now ',
+  'For one project',
+  '{} in all of them',
   '…and {} more. The full list is in PROJECT.md',
   '- … and {} more',
   '- and {} more file',

@@ -109,6 +109,7 @@ import {
   dependentIds,
   loadDependencies,
   normalizeTicketTitle,
+  relatedProjectIds,
   replaceDependencies,
   storeDraftDependencies,
   type TicketDependencies,
@@ -1419,13 +1420,15 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
 
   /**
    * Tasks a person said yes to together, in an order that works: those that wait for none start now, and
-   * the others by themselves once what they wait for is merged. Nothing else in the project starts.
-   * `made` runs with the tasks, so either all of it is stored or nothing.
+   * the others by themselves once what they wait for is merged. Nothing else in their projects starts.
+   * `made` runs with the tasks, so either all of it is stored or nothing. `problems`: the first reason
+   * in each project why a task could not start.
    */
   async startInOrder(
-    projectId: string,
     tasks: readonly {
       id: string;
+      /** One of a group's, when there are several: a task can wait for one in another project. */
+      projectId: string;
       title: string;
       body: string;
       persona: AgentPersona;
@@ -1437,28 +1440,37 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       attachments: readonly FactoryAttachmentInput[];
     }[],
     made: (ticketIds: string[]) => void,
-  ): Promise<{ ticketIds: string[]; startError: string | null }> {
-    for (const { title, body, persona, route } of tasks)
-      this.runs.assertStartable({
-        projectId,
-        prompt: `${title}\n${body}`,
-        permissionMode: 'auto',
-        persona,
-        ...route,
-      });
-    const { path: workspace } = this.project(projectId);
+  ): Promise<{ ticketIds: string[]; problems: Map<string, string> }> {
+    const projectIds = [...new Set(tasks.map((task) => task.projectId))];
+    for (const { projectId, title, body, persona, route } of tasks)
+      try {
+        this.runs.assertStartable({
+          projectId,
+          prompt: `${title}\n${body}`,
+          permissionMode: 'auto',
+          persona,
+          ...route,
+        });
+      } catch (error) {
+        if (projectIds.length === 1) throw error;
+        throw conflict(
+          `Could not start in ${this.project(projectId).name}: ${(error as Error).message}`,
+          'group_cannot_start',
+        );
+      }
     const files = new Map<string, string>();
-    for (const { id, attachments } of tasks)
-      files.set(id, await persistTaskAttachments(workspace, attachments));
+    for (const { id, projectId, attachments } of tasks)
+      files.set(id, await persistTaskAttachments(this.project(projectId).path, attachments));
     const ids = new Map<string, string>();
     const waiting = new Set<string>();
     const open = new Set(
-      this.list(projectId)
+      [...new Set(projectIds.flatMap((id) => relatedProjectIds(this.db, id)))]
+        .flatMap((id) => this.list(id))
         .filter((ticket) => ticket.status !== 'done')
         .map((ticket) => ticket.id),
     );
     this.db.transaction(() => {
-      for (const { id, title, body: words, persona, after, waitsFor = [], route } of tasks) {
+      for (const { id, projectId, title, body: words, persona, after, waitsFor = [], route } of tasks) {
         const text = [words, files.get(id)].filter(Boolean).join('\n\n');
         const body = route ? withRouteTag(text, route) : text;
         const ticket = this.create(projectId, { title, body, persona, status: 'ready' });
@@ -1475,14 +1487,13 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     });
     const ticketIds = [...ids.values()];
     this.publishTickets(ticketIds);
-    let startError: string | null = null;
-    for (const task of tasks) {
-      const id = ids.get(task.id)!;
-      if (waiting.has(task.id)) continue;
-      const problem = await this.startAgreed(id);
-      startError ??= problem;
+    const problems = new Map<string, string>();
+    for (const { id, projectId } of tasks) {
+      if (waiting.has(id)) continue;
+      const problem = await this.startAgreed(ids.get(id)!);
+      if (problem && !problems.has(projectId)) problems.set(projectId, problem);
     }
-    return { ticketIds, startError };
+    return { ticketIds, problems };
   }
 
   /** Starts a task of a request the person said yes to; the reason when it cannot start. */
@@ -1511,10 +1522,11 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
 
   /** A new check takes the place of one that found problems: what waited for that one waits for it. */
   replaceCheck(id: string, nextId: string): void {
+    const related = relatedProjectIds(this.db, this.row(nextId).projectId);
     for (const waiting of dependentIds(this.db, id)) {
       if (waiting === nextId) continue;
       const ticket = this.get(waiting);
-      if (ticket.status !== 'done' && ticket.projectId === this.row(nextId).projectId)
+      if (ticket.status !== 'done' && related.includes(ticket.projectId))
         replaceDependencies(this.db, ticket, [...ticket.dependsOn, nextId]);
     }
     if (this.row(id).status !== 'done') this.update(id, { status: 'done' });

@@ -794,6 +794,8 @@ export const assistantRequests = sqliteTable(
     id: integer('id').primaryKey({ autoIncrement: true }),
     /** The chat that is told; null: the one about all projects. */
     chatId: text('chat_id').references(() => projects.id, { onDelete: 'cascade' }),
+    /** The chat of this group is told instead. Once the group is gone, the chat about all projects is. */
+    chatGroupId: text('chat_group_id').references(() => projectGroups.id, { onDelete: 'set null' }),
     /** Null for a feature across a group, whose tasks the group starts itself. */
     projectId: text('project_id').references(() => projects.id, { onDelete: 'cascade' }),
     ticketIds: text('ticket_ids', { mode: 'json' }).$type<string[]>().notNull(),
@@ -813,13 +815,15 @@ export const assistantRequests = sqliteTable(
   (t) => [index('assistant_requests_state_idx').on(t.state)],
 );
 
-/** The chats with the assistant: one per project, and one about all of them. */
+/** The chats with the assistant: one per project, one per group, and one about all projects. */
 export const assistantMessages = sqliteTable(
   'assistant_messages',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
-    /** Null: the chat about all projects. */
+    /** Null: the chat of a group, or the one about all projects. */
     projectId: text('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+    /** The group whose chat it is in. */
+    groupId: text('group_id').references(() => projectGroups.id, { onDelete: 'cascade' }),
     role: text('role').$type<AssistantMessage['role']>().notNull(),
     state: text('state').$type<AssistantMessage['state']>().notNull(),
     text: text('text').notNull(),
@@ -836,6 +840,8 @@ export const assistantMessages = sqliteTable(
     startError: text('start_error'),
     /** What became of the person's yes to it, or for a report, what it tells of. */
     requestId: integer('request_id').references(() => assistantRequests.id, { onDelete: 'set null' }),
+    /** The same for tasks in several projects: one request for each of them. */
+    requestIds: text('request_ids', { mode: 'json' }).$type<number[]>(),
     /** What was deployed because of the person's yes to it. */
     deploymentId: integer('deployment_id').references(() => deployments.id, { onDelete: 'set null' }),
     /** News of a request, written by Emberline itself. */
@@ -844,7 +850,10 @@ export const assistantMessages = sqliteTable(
     localOnly: integer('local_only', { mode: 'boolean' }).notNull().default(false),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   },
-  (t) => [index('assistant_messages_project_idx').on(t.projectId)],
+  (t) => [
+    index('assistant_messages_project_idx').on(t.projectId),
+    index('assistant_messages_group_idx').on(t.groupId),
+  ],
 );
 
 /** Archived run deliverables (APKs, installers, firmware). Rows outlive their run on purpose, so `runId` has no foreign key. */

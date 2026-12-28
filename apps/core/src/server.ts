@@ -535,7 +535,7 @@ export async function buildServer(
     onChange: () => deps.scheduler.wake(),
     ...(deps.probeEndpoint ? { probe: deps.probeEndpoint } : {}),
   });
-  registerProjectGroupRoutes(app, deps);
+  registerProjectGroupRoutes(app, { ...deps, onDeleted: () => assistant.groupDeleted() });
   registerTestAccountRoutes(app, deps.db);
   registerPersonaRoutes(app, {
     db: deps.db,

@@ -244,6 +244,7 @@ export function SettingsCard({
           const active = isOpen && change.state === 'open';
           const title = changeTitle(change, projectName);
           const both = change.kind === 'setting' && ASSISTANT_SETTING_SCOPE[change.setting] === 'both';
+          // In the chat of a group there is one line for each of its projects.
           const scope =
             change.kind === 'setting'
               ? yes.projectId === undefined
@@ -305,7 +306,7 @@ export function SettingsCard({
                   <strong>{after}</strong>
                 </p>
               )}
-              {both && active ? (
+              {both && active && !(message.groupId && change.projectId) ? (
                 <label className="field">
                   <span>{t('Where')}</span>
                   <Select

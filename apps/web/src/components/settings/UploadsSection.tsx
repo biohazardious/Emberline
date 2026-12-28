@@ -4,6 +4,7 @@ import type {
   UploadDownloadResponse,
   UploadsResponse,
 } from '@emberline/protocol';
+import { chatOf } from '@emberline/protocol';
 import { Check, Download, FileText, ListChecks, Trash2 } from 'lucide-react';
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
@@ -41,11 +42,15 @@ const countOf = (count: number) => (count === 1 ? t('1 file') : t('{count} files
 
 /** Where a file came from, as a way back there; only the words while files are picked. */
 function Origin({ upload, chats, picking }: { upload: Upload; chats: boolean; picking: boolean }) {
-  const { from, project } = upload;
+  const { from, project, group } = upload;
   if (from.kind === 'chat') {
     const chat = t("Assistant's chat");
     return chats && !picking ? (
-      <button type="button" className="link-btn" onClick={() => openAssistantChat(project?.id ?? null)}>
+      <button
+        type="button"
+        className="link-btn"
+        onClick={() => openAssistantChat(chatOf({ projectId: project?.id ?? null, groupId: group?.id }))}
+      >
         {chat}
       </button>
     ) : (
@@ -208,7 +213,7 @@ export function UploadsSection() {
         )}
         <p className="muted small">
           {formatBytes(upload.sizeBytes)} · {when(upload.createdAt)} ·{' '}
-          {upload.project?.name ?? t('All projects')} ·{' '}
+          {upload.project?.name ?? upload.group?.name ?? t('All projects')} ·{' '}
           <Origin upload={upload} chats={chats} picking={picking} />
         </p>
         {!picking && (

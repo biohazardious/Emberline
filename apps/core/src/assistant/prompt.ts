@@ -6,13 +6,16 @@ import { randomUUID } from 'node:crypto';
 import {
   activePersonas,
   ASSISTANT_BODY_MAX,
+  ASSISTANT_GROUP_ENTRIES_MAX,
   ASSISTANT_PROJECT_NAME_MAX,
   ASSISTANT_TASKS_MAX,
   ASSISTANT_TITLE_MAX,
   type AssistantAction,
   AssistantActionId,
+  type AssistantGroupTask,
   AssistantMergeScope,
   type AssistantMode,
+  type AssistantNewProjects,
   type AssistantProposal,
   type AssistantTask,
   BROWSER_CHECK_TITLE,
@@ -24,68 +27,28 @@ import { and, asc, count, eq, inArray, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../db/index.js';
 import { readRepositorySettings } from '../db/project-settings.js';
-import { projects, ticketDependencies, tickets } from '../db/schema.js';
+import { ticketDependencies, tickets } from '../db/schema.js';
 import { projectIsLocalOnly } from '../endpoints/local-only.js';
 import { specialistLines } from '../factory/orchestration.js';
 import { effectiveFactorySettings } from '../factory/settings.js';
-import { listGroups } from '../project-groups/store.js';
+import { getGroup } from '../project-groups/store.js';
 import { slugify } from '../routes/projects.js';
 import { knownSecrets } from '../secrets/known.js';
 import { maskSecrets } from '../secrets/patterns.js';
 import { passwordMask, projectPasswords } from '../test-accounts/store.js';
 import { clipText } from '../text/control-chars.js';
 import { clean, oneLine, projectSummary } from '../tickets/project-summary.js';
-import { actionRules, DraftAction, DraftLook, LOOKS } from './actions.js';
+import { actionRules, APP_ACTIONS, DraftAction, DraftLook, LOOKS } from './actions.js';
 import { CHANGE_KINDS, type Changes, DraftChange } from './changes.js';
 import type { FileContent } from './files.js';
+import { groupOfNewProject, newProjectsOf, projectsNamed } from './grouping.js';
+import { ALL_PROJECTS, type AssistantScope, leftOutText, ownGroup } from './scope.js';
 import type { Workers } from './workers.js';
 
 const PROJECTS_MAX = 40;
 const OPEN_TASKS_MAX = 30;
 const WAITING_MAX = 12;
 const HISTORY_ENTRY_MAX = 1_200;
-
-/** What the assistant can name in a proposal. */
-export interface AssistantScope {
-  projects: { id: string; slug: string; name: string; connected?: boolean; server?: string | null }[];
-  groups: { id: string; name: string }[];
-  /** The chat is about a project that uses only local models: nothing of it goes into a new one. */
-  localOnly?: boolean;
-  /** The short names of the projects this chat is not about. Never told to a model. */
-  elsewhere?: string[];
-}
-
-/**
- * The projects and groups the chat is about. For a model in the cloud those that use only local
- * models are not there, nor a group with one of them in it.
- */
-export function assistantScope(
-  db: Db,
-  projectId: string | null,
-  cloud: boolean,
-  /** The name of the server that a project is deployed to. */
-  serverOf: (projectId: string) => string | null = () => null,
-): AssistantScope {
-  const all = db
-    .select({ id: projects.id, slug: projects.slug, name: projects.name, repoUrl: projects.repoUrl })
-    .from(projects)
-    .orderBy(asc(projects.name))
-    .all();
-  const hidden = new Set(cloud ? all.filter((p) => projectIsLocalOnly(db, p.id)).map((p) => p.id) : []);
-  return {
-    projects: all
-      .filter((p) => !hidden.has(p.id) && (projectId === null || p.id === projectId))
-      .map(({ repoUrl, ...p }) => ({ ...p, connected: repoUrl !== null, server: serverOf(p.id) })),
-    groups: listGroups(db)
-      .filter((g) => g.projects.length > 0 && !g.projects.some((p) => hidden.has(p.projectId)))
-      .filter((g) => projectId === null || g.projects.some((p) => p.projectId === projectId))
-      .map((g) => ({ id: g.id, name: g.name })),
-    localOnly: projectId !== null && projectIsLocalOnly(db, projectId),
-    elsewhere: all
-      .filter((p) => hidden.has(p.id) || (projectId !== null && p.id !== projectId))
-      .map((p) => p.slug),
-  };
-}
 
 export const ANSWER_SCHEMA = JSON.stringify({
   type: 'object',
@@ -113,8 +76,36 @@ export const ANSWER_SCHEMA = JSON.stringify({
     },
     new_project: {
       type: 'object',
-      properties: { name: { type: 'string' }, description: { type: 'string' } },
+      properties: {
+        name: { type: 'string' },
+        description: { type: 'string' },
+        group: { type: 'string' },
+        group_with: { type: 'string' },
+        uses: { type: 'string' },
+      },
       required: ['name', 'description'],
+      additionalProperties: false,
+    },
+    new_group: {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        contract: { type: 'string' },
+        projects: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string' },
+              description: { type: 'string' },
+              uses: { type: 'string' },
+            },
+            required: ['name', 'description', 'uses'],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['name', 'contract', 'projects'],
       additionalProperties: false,
     },
     group_plan: {
@@ -202,8 +193,9 @@ How to answer:
 
 A task is worked on by one coding agent in its own copy of the project. Its work is checked, reviewed by the person or merged into main; committing is part of that, so never make a task for it.
 - "kind": "task" for work on the project, "browser_check" for an agent that opens the app and tries it like a person. When the person wants it tested, add a "browser_check" after the tasks it checks. Automatic tests belong into the task that writes the code.
-- "project": the short name in backticks. All tasks of one answer are in the same project; for a new project it is "new".
-- "new_project": only when the person wants a new project, app or repository, or something that clearly stands on its own and belongs to none of their projects: then propose it at once, and never put that work into an existing project instead. "name": short, as the person would call it, or the name they gave. "description": in a few sentences what it is, for whom, and which language or framework they want. It always comes with "tasks" in the same answer, for example "new_project": {"name": "Clock API", "description": "A small .NET API that returns the time."} beside a task with "project": "new"; one without the other makes no card. The first task sets the project up in the empty folder and builds what they asked for, with its tests, and names that language or framework. Emberline makes the folder and its Git repository, so never tell an agent to do that, and never ask the person to create the project themselves. When you do not know yet what it should do, ask that first and leave both out. An SDK that is not installed never holds this up: the agent installs what it needs by itself, so do not ask about it. A project that exists already on a Git server or in a folder is not a new one: the person imports it with New project.
+- "project": the short name in backticks. All tasks of one answer are in the same project; for a new project it is "new", and with "new_group" the name of one of its projects.
+- "new_project": only when the person wants a new project, app or repository, or something that clearly stands on its own and belongs to none of their projects: then propose it at once, and never put that work into an existing project instead. "name": short, as the person would call it, or the name they gave. "description": in a few sentences what it is, for whom, and which language or framework they want. A project that they call simple needs no question back. It always comes with "tasks" in the same answer, for example "new_project": {"name": "Clock API", "description": "A small .NET API that returns the time."} beside a task with "project": "new"; one without the other makes no card. The first task sets the project up in the empty folder and builds what they asked for, with its tests, and names that language or framework. Emberline makes the folder and its Git repository, so never tell an agent to do that, and never ask the person to create the project themselves. When you do not know yet what it should do, ask that first and leave both out. When the person wants the new project in a group, or together with projects that are there, such as a frontend that belongs with this backend, fill in its three other fields, and it all happens with this one card. "group": the name of a group that is there, or a short new name. "group_with": the short names of the projects that go into the group with it, with commas between them. "uses": those of them whose app or data the new project works with, for example the backend of a frontend. Its agent then hears of them and may read their code, so say in "body" what it needs from them. Leave the three out when the person speaks of no group and no project it belongs with. An SDK that is not installed never holds this up: the agent installs what it needs by itself, so do not ask about it. A project that exists already on a Git server or in a folder is not a new one: the person imports it with New project.
+- "new_group": instead of "new_project", when one message asks for two or more new projects, such as a frontend and a backend that are to be projects of their own. Never put them into one project then. Emberline makes all of them and their group with one card. "name": a short name for the whole new product, such as Notes. A group that is there already holds another product: take its name only when the person says that these projects go into it. "projects": each with "name", "description" as for "new_project", and "uses": the names of those it works with, with commas between them, for example the backend for a frontend; empty for none. "contract": everything that both sides have to agree on before either is built, because each agent gets it and sees only its own project: every endpoint with its method, path, and the fields of request and response with their types, live messages with their names and fields, the errors, and which side holds the rules and the data. Write it out in full. "tasks": at least one for each project, with the name of that project as "project". Write no "after" between the projects: what uses another project waits for it by itself. For example "new_group": {"name": "Notes", "contract": "GET /api/notes returns [{id: number, text: string}]. ...", "projects": [{"name": "Notes API", "description": "...", "uses": ""}, {"name": "Notes Web", "description": "...", "uses": "Notes API"}]} beside one task with "project": "Notes API" and one with "project": "Notes Web". "reply" and the titles stay in the language of the person's message, whatever language the contract is in.
 - "persona": who does it, by the id in backticks. A "browser_check" has "qa".
 - "title": short, in the person's language. "body": everything the agent needs, because it does not see this chat: what to build, how the person wants it, and how to tell that it is done. For a "browser_check": what to try.
 - "id": a short name inside your answer. "after": what must be merged first: the ids of tasks of your answer, or the key of an open task of the same project, such as ABC-12, when the new work needs it or would change the same things. A task starts by itself once those are done.
@@ -287,6 +279,45 @@ function projectFacts(db: Db, project: AssistantScope['projects'][number]): stri
   ].join('\n');
 }
 
+/** The projects of the chat's group, each in one line: a group can have many of them. */
+function groupFacts(db: Db, scope: AssistantScope, group: { id: string; name: string }): string {
+  const { projects: members } = getGroup(db, group.id);
+  const slugOf = new Map(scope.projects.map((p) => [p.id, `\`${p.slug}\``]));
+  const lines = scope.projects.map((project) => {
+    const { mergeWhenChecksPass } = effectiveFactorySettings(db, project.id);
+    const member = members.find((m) => m.projectId === project.id);
+    const uses = member?.uses.flatMap((id) => slugOf.get(id) ?? []) ?? [];
+    return [
+      `- \`${project.slug}\` (${oneLine(project.name, 80)})${member?.role ? `: ${oneLine(member.role, 160)}` : ''}`,
+      ...(uses.length > 0 ? [`uses ${uses.join(', ')}`] : []),
+      mergeWhenChecksPass ? 'merges finished work by itself' : 'finished work waits for a review',
+      readRepositorySettings(db, project.id).keepMainPushed
+        ? 'main is pushed after each merge'
+        : project.connected
+          ? 'main is not pushed by itself'
+          : 'no Git server is connected',
+      project.server ? `deployed to the server "${oneLine(project.server, 80)}"` : 'no server to deploy to',
+      `${finishedTasks(db, project.id)} tasks finished`,
+    ].join('; ');
+  });
+  return `The projects of the group:\n${list(lines, 'none')}`;
+}
+
+/** Said last, like the mode: it changes what the rules above say about the project of an answer. */
+const groupPart = (
+  name: string,
+): string => `# This chat is about the group ${JSON.stringify(oneLine(name, 60))}
+
+Its projects make one product, and the person speaks to all of them at once here: one message can lead to work in every project, or only in those it concerns. Where the rules above speak of one project, this holds instead:
+- "tasks": those of one answer can be in different projects. Give each the project whose files it changes, and take only the projects that the wish concerns. When every project needs the same, write one task with "project": "${ALL_PROJECTS}": each project gets its own copy of it, so "body" has to fit all of them. An agent sees only the files of its own project: say in "body" what it has to know of the others, such as the name and the form of an endpoint.
+- "after" can name a task of your answer in another project. A task that is there already in another project is named with it, such as \`web/ABC-12\`. When one project needs what another one offers, the one that offers it comes first.
+- "actions" and "look" always name their "project". For an action that is about a project and not about a task, "${ALL_PROJECTS}" does it in every one, for example push or run_app. A step about a task names the project of that task.
+- "deploy": the short names, with commas between them, or "${ALL_PROJECTS}" for each one that has a server.
+- "changes": a setting that can hold for one project is changed in every project of this group when you leave "project" out, and in no project outside it. When the person speaks of one, name it.
+- "group_plan": only for something so large that an agent has to look into the projects before anyone can say what each of them needs. For any other wish propose the tasks yourself.
+- "new_project": the new project joins this group by itself, without a step for it. It needs a first task that builds it, with "project": "new", never with the name of one that is there; tasks for the others can stand beside it when they have to work with it, each with "after" that first task. "uses" still says which of the projects it works with.
+- Say in "reply" which projects it is for, by their names. When it matters which ones the person means and you cannot tell, ask one short question that names them.`;
+
 /** What the prompt says of the person's files. The pictures themselves go beside it, in this order. */
 function filesPart(files: readonly FileContent[]): string {
   let shown = 0;
@@ -346,6 +377,7 @@ export function buildAssistantPrompt(
   db: Db,
   input: {
     scope: AssistantScope;
+    /** The project the chat is about; null in one about several. */
     projectId: string | null;
     /** Oldest first; the last one is the person's new message. */
     history: readonly { role: 'person' | 'assistant'; text: string }[];
@@ -376,15 +408,16 @@ export function buildAssistantPrompt(
     const [project] = scope.projects;
     if (project) facts.push(projectFacts(db, project), input.app ?? '', projectSummary(db, project.id));
   } else {
+    if (scope.group) facts.push(groupFacts(db, scope, scope.group));
     const inState = (id: string, status: string) =>
       open.filter((x) => x.projectId === id && x.status === status).length;
     const lines = scope.projects
-      .slice(0, PROJECTS_MAX)
+      .slice(0, scope.group ? undefined : PROJECTS_MAX)
       .map(
         (p) =>
           `- \`${p.slug}\` (${oneLine(p.name, 80)}): ${inState(p.id, 'in_progress')} tasks in progress, ${inState(p.id, 'review')} in review, ${inState(p.id, 'ready')} ready, ${inState(p.id, 'backlog')} in the backlog, ${finishedTasks(db, p.id)} finished`,
       );
-    facts.push(`Projects:\n${list(lines, 'none')}`);
+    facts.push(`${scope.group ? 'Their tasks' : 'Projects'}:\n${list(lines, 'none')}`);
   }
   const keyOf = new Map(open.map((x) => [x.id, x.key]));
   const waitsFor = (id: string) =>
@@ -419,9 +452,32 @@ export function buildAssistantPrompt(
   if (limits.length > 0) facts.push(`Agents at their usage limit:\n${limits.join('\n')}`);
   if (input.workers) facts.push(input.workers);
   if (input.settings) facts.push(input.settings);
-  if (scope.groups.length > 0)
+  const others = (scope.others ?? []).slice(0, PROJECTS_MAX);
+  const everyone = new Map([...scope.projects, ...(scope.others ?? [])].map((p) => [p.id, p.slug]));
+  const groups = scope.everyGroup ?? scope.groups.map((g) => ({ ...g, projects: [] }));
+  if (groups.length > 0)
     facts.push(
-      `Groups of projects that make one product:\n${scope.groups.map((g) => `- ${oneLine(g.name, 60)}`).join('\n')}`,
+      `Groups of projects that make one product:\n${groups
+        .slice(0, PROJECTS_MAX)
+        .map((g) => {
+          const slugs = g.projects.flatMap((id) => everyone.get(id) ?? []);
+          return `- ${oneLine(g.name, 60)}: ${slugs.map((slug) => `\`${slug}\``).join(', ') || 'no projects'}`;
+        })
+        .join('\n')}`,
+    );
+  const mine = ownGroup(scope);
+  if (mine)
+    facts.push(
+      `This project belongs to the group ${JSON.stringify(oneLine(mine.name, 60))} with ${mine.projects
+        .flatMap((id) => (id === scope.projects[0]!.id ? [] : (everyone.get(id) ?? [])))
+        .map((slug) => `\`${slug}\``)
+        .join(
+          ', ',
+        )}. When the wish needs a task, a setting, a look or another step in one of these too, propose it all the same and name that project in "project": Emberline then offers to go on in the chat of the group. Never send the person there yourself.`,
+    );
+  if (others.length > 0)
+    facts.push(
+      `Other projects, which this chat is not about. You can name them to put them into a group or take them out of one, and to run or stop their app:\n${others.map((p) => `- \`${p.slug}\` (${oneLine(p.name, 80)})`).join('\n')}`,
     );
   const chat = input.history.map(
     ({ role, text }, i) =>
@@ -438,6 +494,7 @@ export function buildAssistantPrompt(
     ...(input.history.some((m) => m.role === 'assistant') ? [EARLIER] : []),
     ...(input.unseen?.length ? [unseenPart(input.unseen)] : []),
     ...(input.found?.length ? [foundPart(input.found)] : []),
+    ...(scope.group ? [groupPart(scope.group.name)] : []),
     ...(MODES[input.mode ?? 'plan'] ? [MODES[input.mode ?? 'plan']] : []),
   ].join('\n\n');
   const passwords = scope.projects.flatMap((p) => projectPasswords(db, p.id));
@@ -463,7 +520,39 @@ const Answer = z.object({
     )
     .nullish(),
   new_project: z
-    .object({ name: z.string(), description: z.string().default('') })
+    .object({
+      name: z.string(),
+      description: z.string().default(''),
+      group: z
+        .string()
+        .nullish()
+        .transform((v) => v ?? ''),
+      group_with: z
+        .string()
+        .nullish()
+        .transform((v) => v ?? ''),
+      uses: z
+        .string()
+        .nullish()
+        .transform((v) => v ?? ''),
+    })
+    .nullish()
+    .catch(null),
+  new_group: z
+    .object({
+      name: z.string().default(''),
+      contract: z.string().default(''),
+      projects: z.array(
+        z.object({
+          name: z.string(),
+          description: z.string().default(''),
+          uses: z
+            .string()
+            .nullish()
+            .transform((v) => v ?? ''),
+        }),
+      ),
+    })
     .nullish()
     .catch(null),
   group_plan: z.object({ group: z.string(), request: z.string() }).nullish(),
@@ -480,6 +569,8 @@ const Answer = z.object({
 export interface AssistantAnswer {
   reply: string;
   proposal: AssistantProposal | null;
+  /** More cards of the same answer: each project of a group is deployed with a yes of its own. */
+  more?: AssistantProposal[];
   /** Why the proposal was left out. */
   refused: string | null;
   /** What to tell the model so that it can put it right. */
@@ -491,7 +582,10 @@ export interface AssistantAnswer {
 }
 
 /** The steps as the card shows them, or what was wrong with them. */
-export function withActions(answer: AssistantAnswer, read: AssistantAction[] | string): AssistantAnswer {
+export function withActions(
+  answer: AssistantAnswer,
+  read: { actions: AssistantAction[]; leftOut?: string } | string,
+): AssistantAnswer {
   const { actions: _, ...rest } = answer;
   return typeof read === 'string'
     ? {
@@ -500,7 +594,11 @@ export function withActions(answer: AssistantAnswer, read: AssistantAction[] | s
         refused: read,
         fix: 'Use only what is listed above, with every field it names.',
       }
-    : { ...rest, proposal: { kind: 'actions', actions: read } };
+    : {
+        ...rest,
+        proposal: { kind: 'actions', actions: read.actions },
+        refused: read.leftOut ?? rest.refused,
+      };
 }
 
 /** A task of the project that a new one can wait for; a finished one is nothing to wait for. */
@@ -524,6 +622,79 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 const WHICH_PROJECT =
   'For work in an existing project use its short name from the list as "project" of every task, and leave "new_project" out. For a new project fill in "new_project" with a name and a description, and give every task "project": "new".';
 
+const WHICH_PROJECTS = `Give every task the short name of a project from the list, or "${ALL_PROJECTS}" when each project of the group gets it. For a new project fill in "new_project" with a name and a description, and give every task "project": "new".`;
+const SEVERAL_WITH_KEY = 'Several projects have a task with this key, and it did not say which one.';
+const NO_SERVER_YET = 'No server to deploy to yet.';
+
+const NO_TASK = { kind: 'task', persona: 'coder', after: [], files: [], agent: '', model: '' };
+
+const LOCAL_GROUP =
+  'A project of this group uses only local models. Ask for a new project in the chat about all projects.';
+const LOCAL_PROJECT =
+  'This project uses only local models. Ask for a new project in the chat about all projects.';
+const NEW_GROUP =
+  'Give each project of "new_group" a name of its own, write in "contract" the real endpoints with their paths, fields and types, name in "uses" only projects of this list or ones that are there, and give every task the name of one of these projects as "project", with at least one task for each.';
+
+type DraftTask = NonNullable<z.infer<typeof Answer>['tasks']>[number];
+
+/**
+ * The tasks of an answer about a group, each with the id of its project: one for all of them becomes one
+ * in each, and what waits for it waits for the one of its own project, or without one for all. Null when
+ * a project is not in the group.
+ */
+function perProject(drafts: readonly DraftTask[], scope: AssistantScope): DraftTask[] | null {
+  const isAll = (name: string) => same(name, ALL_PROJECTS) || same(name, scope.group!.name);
+  const ids = new Map<string, Map<string, string>>();
+  for (const { id, project } of drafts) {
+    const one = scope.projects.find((p) => same(p.slug, project) || p.id === project);
+    if (!one && !isAll(project)) return null;
+    ids.set(id, new Map(one ? [[one.id, id]] : scope.projects.map((p) => [p.id, `${id}@${p.id}`])));
+  }
+  return drafts.flatMap((draft) =>
+    [...ids.get(draft.id)!].map(([projectId, id]) => ({
+      ...draft,
+      id,
+      project: projectId,
+      after: draft.after.flatMap((before) => {
+        const made = ids.get(before);
+        if (!made) return [before];
+        const own = made.size > 1 ? made.get(projectId) : undefined;
+        return own ? [own] : [...made.values()];
+      }),
+    })),
+  );
+}
+
+/** The first work in a project waits for that in the new projects it uses, so nothing is built on a guess. */
+function afterUsed(drafts: readonly DraftTask[], { made }: AssistantNewProjects): DraftTask[] {
+  const projectOf = (draft: DraftTask) => made.find((p) => same(p.name, draft.project));
+  /** Two that use each other wait for nothing. */
+  const reaches = (from: string, to: string, seen = new Set<string>()): boolean =>
+    !seen.has(from) &&
+    !!seen.add(from) &&
+    (made.find((p) => p.id === from)?.uses ?? []).some((id) => id === to || reaches(id, to, seen));
+  return drafts.map((draft) => {
+    const own = projectOf(draft);
+    if (!own) return draft;
+    const theirs = drafts.filter((other) => {
+      const project = projectOf(other);
+      return (
+        project &&
+        project !== own &&
+        other.kind === 'task' &&
+        reaches(own.id, project.id) &&
+        !reaches(project.id, own.id)
+      );
+    });
+    // What the model says of the order between projects can only contradict this.
+    const foreign = new Set(drafts.filter((d) => projectOf(d) !== own).map((d) => d.id));
+    return {
+      ...draft,
+      after: [...new Set([...draft.after.filter((id) => !foreign.has(id)), ...theirs.map((d) => d.id)])],
+    };
+  });
+}
+
 /** The name of the project that tasks are for which none of the known ones has; empty when it is no new one. */
 function newProjectOf(
   drafts: readonly { project: string; title: string }[],
@@ -542,6 +713,31 @@ export const promptAgain = (prompt: string, output: unknown, { refused, fix }: A
   `${prompt}\n\n# Your answer could not be used\n\nYou just answered this, and the person has not seen it:\n${clipText(JSON.stringify(output) ?? '', 6_000)}\n\nWhat was wrong: ${refused} ${fix}\nAnswer the person's last message again, in full, and do not mention this.`;
 
 /**
+ * The group whose chat has to go on with this: in the chat of one project, the answer names another one of
+ * its group for something that only the group's chat can do. Null when it does not.
+ */
+export function goesToGroup(output: unknown, scope: AssistantScope): string | null {
+  const group = ownGroup(scope);
+  const parsed = Answer.safeParse(output);
+  if (!group || !parsed.success) return null;
+  const { tasks, changes, actions, look, deploy, new_project, new_group } = parsed.data;
+  if (new_project?.name.trim() || new_group?.projects.length) return null;
+  const mates = (scope.others ?? []).filter((p) => group.projects.includes(p.id));
+  const named = [
+    ...(tasks ?? []).map((x) => x.project),
+    ...(changes ?? []).map((x) => x.project),
+    ...(actions ?? []).flatMap((x) => (APP_ACTIONS.has(x.do) || x.do.endsWith('_group') ? [] : x.project)),
+    ...(look ?? []).flatMap((x) => (x.what === 'app' ? [] : x.project)),
+    deploy ?? '',
+  ].flatMap((names) => (names ?? '').split(/[,;]/));
+  return named.some((name) =>
+    mates.some((p) => same(p.slug, name) || same(p.name, name) || p.id === name.trim()),
+  )
+    ? group.id
+    : null;
+}
+
+/**
  * The answer, with its proposal only when every step of it can be carried out; null when it is no
  * answer. `files`: those a task may get, and which of them came with the message it answers. `named`:
  * the agent and model a task asks for, or why it cannot have them. `existing`: the project's task with
@@ -557,11 +753,13 @@ export function readAssistantAnswer(
   changes: (drafts: readonly DraftChange[]) => ReturnType<Changes['read']> = () =>
     'Settings cannot be changed here.',
   guess = false,
+  /** The person's own last messages. */
+  said = '',
 ): AssistantAnswer | null {
   const parsed = Answer.safeParse(output);
   if (!parsed.success) return null;
   const { group_plan: plan } = parsed.data;
-  const drafts = parsed.data.tasks ?? [];
+  let drafts = parsed.data.tasks ?? [];
   const reply = clean(parsed.data.reply);
   const refuse = (refused: string): AssistantAnswer => ({ reply, proposal: null, refused });
   /** A slip that the model can put right when it is told of it. */
@@ -569,7 +767,29 @@ export function readAssistantAnswer(
     ...refuse(refused),
     fix,
   });
-  const { changes: wanted, actions, look, ...work } = parsed.data;
+  const { changes: wanted, actions: steps, look, ...work } = parsed.data;
+  let actions = steps;
+  if (work.new_project?.name.trim()) {
+    // Its own fields put a new project into a group: a step for that says the same once more.
+    const joins = actions?.filter((a) => a.do === 'create_group' || a.do === 'add_to_group') ?? [];
+    actions = actions?.filter((a) => !joins.includes(a));
+    const [step] = joins;
+    if (step && !work.new_project.group.trim()) {
+      const there = step.project.split(/[,;]/).filter((name) => projectsNamed(scope, name)?.length);
+      work.new_project = {
+        ...work.new_project,
+        group: step.name,
+        group_with: work.new_project.group_with || there.join(','),
+      };
+      parsed.data.new_project = work.new_project;
+    }
+    // Asked for it once already: what the project is says enough for its first task.
+    const { name, description } = work.new_project;
+    if (guess && drafts.length === 0 && description.trim()) {
+      drafts = [{ ...NO_TASK, id: 'first', project: 'new', title: oneLine(name, 80), body: description }];
+      work.tasks = drafts;
+    }
+  }
   if (actions?.length) {
     // One card holds one kind of thing: what an agent has to do first comes first.
     const other = readAssistantAnswer(
@@ -580,6 +800,7 @@ export function readAssistantAnswer(
       existing,
       changes,
       guess,
+      said,
     );
     if (other?.proposal || other?.refused)
       return other.proposal
@@ -589,12 +810,13 @@ export function readAssistantAnswer(
   }
   if (wanted?.length) {
     // One card holds one kind of thing, and the work comes first.
-    const other = readAssistantAnswer(work, scope, files, named, existing, undefined, guess);
+    const other = readAssistantAnswer(work, scope, files, named, existing, undefined, guess, said);
     if (other?.proposal)
       return { ...other, refused: 'Ask for the change of settings once more, on its own.' };
     const read = changes(wanted);
     if (typeof read === 'string') return refuse(read);
-    return { reply, proposal: { kind: 'settings', ...read }, refused: null };
+    const { leftOut, ...card } = read;
+    return { reply, proposal: { kind: 'settings', ...card }, refused: leftOut ?? null };
   }
   // Some models fill in every field and leave an unused plan without a request.
   if (plan?.request.trim() && drafts.length === 0) {
@@ -606,61 +828,172 @@ export function readAssistantAnswer(
     const given = files.fresh.length > 0 ? { files: [...files.fresh] } : {};
     return { reply, proposal: { kind: 'group_plan', groupId: group.id, request, ...given }, refused: null };
   }
+  let several = parsed.data.new_group;
+  /** In the chat of a group, a new project can come with work in those that are there. */
+  const beside = scope.group ? scope.projects : [];
+  const isThere = (name: string) => beside.some((p) => same(p.slug, name) || p.id === name);
+  const one = parsed.data.new_project;
+  const mixed =
+    one?.name.trim() &&
+    drafts.some((d) => isThere(d.project)) &&
+    drafts.some((d) => same(d.project, 'new') || same(d.project, one.name))
+      ? one
+      : null;
+  if (mixed) {
+    several = { name: '', contract: '', projects: [mixed] };
+    drafts = drafts.map((d) => (same(d.project, 'new') ? { ...d, project: mixed.name } : d));
+  }
+  if (several && (several.projects.length > 1 || mixed) && drafts.length > 0) {
+    if (scope.localOnly) return refuse(scope.group ? LOCAL_GROUP : LOCAL_PROJECT);
+    const made = newProjectsOf(several, scope, guess || mixed !== null);
+    if (typeof made === 'string') return slip(made, NEW_GROUP);
+    // Small models like to take a group that is there, with another product in it.
+    if (
+      !guess &&
+      made.id !== null &&
+      made.id !== scope.group?.id &&
+      made.projects.length === 0 &&
+      said &&
+      !said.toLowerCase().includes(made.name.toLowerCase())
+    )
+      return slip(
+        'It chose a group that was not named.',
+        `The person did not name the group ${JSON.stringify(made.name)}, which holds another product. Give "new_group" a new "name" that says what these projects are, unless the person asked for them to go into that group.`,
+      );
+    // They are read as the tasks of a group that is there already.
+    const { new_group: _, new_project: __, deploy, ...tasksOnly } = parsed.data;
+    const inGroup = readAssistantAnswer(
+      { ...tasksOnly, tasks: afterUsed(drafts, made) },
+      {
+        projects: [
+          ...made.made.map((p) => ({ id: p.id, slug: p.name, name: p.name })),
+          ...(made.id === scope.group?.id ? beside : []),
+        ],
+        groups: [],
+        group: { id: '', name: made.name },
+      },
+      files,
+      named,
+      existing,
+    );
+    if (!inGroup?.proposal) return inGroup && { ...inGroup, ...(inGroup.fix ? { fix: NEW_GROUP } : {}) };
+    const { proposal } = inGroup;
+    if (
+      proposal.kind !== 'group_tasks' ||
+      made.made.some((p) => !proposal.tasks.some((x) => x.projectId === p.id))
+    )
+      return slip('Every new project starts with a task of its own.', NEW_GROUP);
+    return {
+      ...inGroup,
+      proposal: { ...proposal, newProjects: made },
+      refused: deploy?.trim()
+        ? 'A new project has no server to deploy to yet. Choose one on its Git page, under Deploy, once it is there.'
+        : inGroup.refused,
+    };
+  }
+  // Some models name one project there.
+  const [alone] = several?.projects ?? [];
+  const single =
+    alone && !parsed.data.new_project?.name.trim()
+      ? { ...alone, group: several!.name, group_with: '' }
+      : parsed.data.new_project;
+  if (alone && drafts.every((d) => same(d.project, alone.name)))
+    drafts = drafts.map((d) => ({ ...d, project: 'new' }));
   // Some models write an empty name for none.
-  const said = clipText(oneLine(parsed.data.new_project?.name ?? '', 200), ASSISTANT_PROJECT_NAME_MAX);
-  const newName = said || (guess ? newProjectOf(drafts, scope) : '');
+  const nameGiven = clipText(oneLine(single?.name ?? '', 200), ASSISTANT_PROJECT_NAME_MAX);
+  const newName = nameGiven || (guess ? newProjectOf(drafts, scope) : '');
   const isNew = newName !== '' && drafts.length > 0;
+  const inScope = (name: string) => scope.projects.find((p) => same(p.slug, name) || p.id === name);
   const toDeploy = isNew ? undefined : parsed.data.deploy?.trim();
-  const onServer = scope.projects.filter((p) => p.server && same(p.server, toDeploy ?? ''));
-  const deployed = toDeploy
-    ? (scope.projects.find((p) => same(p.slug, toDeploy) || p.id === toDeploy) ??
-      (onServer.length === 1 ? onServer[0] : undefined))
-    : null;
-  if (newName && !isNew && !deployed)
+  const onServer = (name: string) => {
+    const there = scope.projects.filter((p) => p.server && same(p.server, name));
+    return there.length === 1 ? there[0] : undefined;
+  };
+  /** The projects to deploy; undefined for a name that none has. */
+  const deployed = (
+    !toDeploy
+      ? []
+      : !scope.group
+        ? [toDeploy]
+        : toDeploy.split(/[,;]/).flatMap((name) => {
+            const every = same(name, ALL_PROJECTS) || same(name, scope.group!.name);
+            return every ? scope.projects.map((p) => p.id) : name.trim() || [];
+          })
+  ).map((name) => inScope(name) ?? onServer(name));
+  const which = scope.group ? WHICH_PROJECTS : WHICH_PROJECT;
+  if (newName && !isNew && deployed.length === 0)
     return slip(
       'A new project starts with its first task. Say what it should do.',
       'Put its first task into "tasks", with "project": "new". When you do not know yet what it should do, ask that and leave "new_project" out.',
     );
-  if (deployed === undefined) return slip('It named a project that this chat is not about.', WHICH_PROJECT);
-  if (deployed && !deployed.server)
+  if (deployed.includes(undefined)) return slip('It named a project that this chat is not about.', which);
+  const targets = [...new Set(deployed.flatMap((p) => p ?? []))];
+  const live = targets.filter((p) => p.server);
+  if (targets.length > 0 && live.length === 0)
     return refuse('This project has no server to deploy to yet. Choose one on its Git page, under Deploy.');
-  if (drafts.length === 0)
+  const notLive = targets.filter((p) => !p.server);
+  const leftOut =
+    notLive.length > 0 ? leftOutText(new Map(notLive.map((p) => [p.name, NO_SERVER_YET]))) : null;
+  if (drafts.length === 0) {
+    const [first, ...more] = live.map((p) => ({ kind: 'deploy' as const, projectId: p.id }));
     return {
       reply,
-      proposal: deployed ? { kind: 'deploy', projectId: deployed.id } : null,
-      refused: null,
+      proposal: first ?? null,
+      ...(more.length > 0 ? { more } : {}),
+      refused: leftOut,
       // Who proposes something knows enough.
-      ...(!deployed && look?.length ? { look } : {}),
+      ...(!first && look?.length ? { look } : {}),
     };
+  }
   if (drafts.length > ASSISTANT_TASKS_MAX)
     return slip('It proposed too many tasks at once.', `At most ${ASSISTANT_TASKS_MAX}.`);
   const first = drafts[0]!;
-  const inScope = (name: string) => scope.projects.find((p) => same(p.slug, name) || p.id === name);
   if (isNew) {
-    if (scope.localOnly)
-      return refuse(
-        'This project uses only local models. Ask for a new project in the chat about all projects.',
-      );
+    if (scope.localOnly) return refuse(scope.group ? LOCAL_GROUP : LOCAL_PROJECT);
     if (!slugify(newName)) return refuse('name must contain at least one letter or digit');
     // Work for an existing project never lands in a new one, nor the other way round.
     if (drafts.some((d) => !same(d.project, 'new') && inScope(d.project)))
-      return slip('It was not clear whether the work is for a new project. Say it once more.', WHICH_PROJECT);
+      return slip(
+        'It was not clear whether the work is for a new project. Say it once more.',
+        `${which} The first task of the new project ${JSON.stringify(newName)} has "project": "new", never the name of one that is there.`,
+      );
   }
-  const project = isNew ? { id: randomUUID() } : inScope(first.project);
-  if (!project || (!isNew && drafts.some((d) => !same(d.project, first.project))))
-    return slip('It named a project that this chat is not about.', WHICH_PROJECT);
-  if (deployed && deployed.id !== project.id)
-    return refuse('It named a project that this chat is not about.');
-  const personas = new Set(activePersonas().map((p) => p.id));
+  const newId = isNew ? randomUUID() : null;
+  const joins = isNew ? groupOfNewProject({ group: '', group_with: '', uses: '', ...single }, scope) : null;
+  if (typeof joins === 'string') return slip(joins);
   const known = new Set(drafts.map((d) => d.id));
-  const there = new Map<string, ExistingTask>();
-  for (const key of drafts.flatMap((d) => d.after)) {
-    const found = known.has(key) ? null : existing(project.id, key);
-    if (found) there.set(key, found);
-  }
-  if (known.size !== drafts.length || drafts.some((d) => d.after.some((x) => !known.has(x) && !there.has(x))))
-    return slip('It named a task that does not exist.');
-  const tasks: AssistantTask[] = [];
+  if (known.size !== drafts.length) return slip('It named a task that does not exist.');
+  if (scope.group && !isNew) {
+    const each = perProject(drafts, scope);
+    if (!each) return slip('It named a project that this chat is not about.', which);
+    if (each.length > ASSISTANT_GROUP_ENTRIES_MAX)
+      return slip('It proposed too many tasks at once.', `At most ${ASSISTANT_GROUP_ENTRIES_MAX} in all.`);
+    drafts = each;
+    known.clear();
+    for (const { id } of drafts) known.add(id);
+  } else if (!isNew && drafts.some((d) => !same(d.project, first.project)))
+    return slip('It named a project that this chat is not about.', which);
+  const idOf = (draft: DraftTask) => newId ?? inScope(draft.project)?.id;
+  if (drafts.some((d) => !idOf(d))) return slip('It named a project that this chat is not about.', which);
+  const projectIds = new Set(drafts.map((d) => idOf(d)!));
+  if (live.some((p) => !projectIds.has(p.id)))
+    return refuse('It named a project that this chat is not about.');
+  /** The task on a board that a new one waits for, first of all in its own project. */
+  const thereAlready = (projectId: string, ref: string) => {
+    const own = existing(projectId, ref);
+    if (own || !scope.group) return own;
+    const [slug = '', key] = ref.split('/');
+    const others = scope.projects.filter((p) => p.id !== projectId && (!key || same(p.slug, slug)));
+    const found = others.flatMap((p) => {
+      const task = existing(p.id, key ?? ref);
+      return task ? { ...task, project: p.name } : [];
+    });
+    if (found.length > 1) return SEVERAL_WITH_KEY;
+    // Its own project can be named as well.
+    return found[0] ?? (key && same(inScope(projectId)?.slug ?? '', slug) ? existing(projectId, key) : null);
+  };
+  const personas = new Set(activePersonas().map((p) => p.id));
+  const tasks: AssistantGroupTask[] = [];
   for (const draft of drafts) {
     if (draft.kind !== 'task' && draft.kind !== 'browser_check')
       return slip('It proposed a step that Emberline does not know.');
@@ -671,12 +1004,20 @@ export function readAssistantAnswer(
     const title = check ? BROWSER_CHECK_TITLE : oneLine(draft.title, ASSISTANT_TITLE_MAX);
     if (!title)
       return slip('It proposed a step without saying what to do.', 'Give every task a title and a body.');
-    const route = draft.agent || draft.model ? named(project.id, persona, draft.agent, draft.model) : null;
+    const projectId = idOf(draft)!;
+    const route = draft.agent || draft.model ? named(projectId, persona, draft.agent, draft.model) : null;
     if (typeof route === 'string') return refuse(route);
-    const before = new Map(draft.after.flatMap((x) => there.get(x) ?? []).map((x) => [x.id, x]));
-    const waitsFor = [...before.values()].filter((x) => !x.done).map(({ id, key }) => ({ id, key }));
+    const before = new Map<string, ExistingTask & { project?: string }>();
+    for (const ref of draft.after) {
+      if (known.has(ref)) continue;
+      const task = thereAlready(projectId, ref);
+      if (!task || typeof task === 'string') return slip(task ?? 'It named a task that does not exist.');
+      before.set(task.id, task);
+    }
+    const waitsFor = [...before.values()].filter((x) => !x.done).map(({ done: _, ...task }) => task);
     tasks.push({
       id: draft.id,
+      projectId,
       kind: draft.kind,
       title,
       body: clipText(clean(draft.body), ASSISTANT_BODY_MAX),
@@ -690,7 +1031,7 @@ export function readAssistantAnswer(
   // A model that forgot to hand on what came with the request: its agents would miss it.
   if (files.fresh.length > 0 && tasks.every((task) => task.files!.length === 0))
     for (const task of tasks) if (task.kind === 'task') task.files = [...files.fresh];
-  const ordered: AssistantTask[] = [];
+  const ordered: AssistantGroupTask[] = [];
   while (ordered.length < tasks.length) {
     const next = tasks.find(
       (task) => !ordered.includes(task) && task.after.every((id) => ordered.some((o) => o.id === id)),
@@ -700,33 +1041,46 @@ export function readAssistantAnswer(
   }
   const { push, review_first: review, merge_for: mergeFor } = parsed.data;
   // Who wants to look first has not said yes to the merge.
-  const merge = !review && (parsed.data.merge || push || deployed);
+  const merge = !review && (parsed.data.merge || push || live.length > 0);
+  const wishes = {
+    ...(merge ? { merge: true } : {}),
+    ...(review ? { review } : {}),
+    ...((merge || review) && mergeFor && mergeFor !== 'request' ? { mergeFor } : {}),
+    ...(push ? { push } : {}),
+  };
+  if (scope.group && projectIds.size > 1)
+    return {
+      reply,
+      proposal: {
+        kind: 'group_tasks',
+        groupId: scope.group.id,
+        tasks: ordered,
+        ...wishes,
+        ...(live.length > 0 ? { deploy: live.map((p) => p.id) } : {}),
+      },
+      refused: leftOut,
+    };
   return {
     reply,
     proposal: {
       kind: 'tasks',
-      projectId: project.id,
+      projectId: ordered[0]!.projectId,
       ...(isNew
         ? {
             newProject: {
               name: newName,
-              description: clipText(
-                clean(parsed.data.new_project?.description ?? '').trim() || ordered[0]!.title,
-                4_000,
-              ),
+              description: clipText(clean(single?.description ?? '').trim() || ordered[0]!.title, 4_000),
+              ...(joins ? { group: joins } : {}),
             },
           }
         : {}),
-      tasks: ordered,
-      ...(merge ? { merge: true } : {}),
-      ...(review ? { review } : {}),
-      ...((merge || review) && mergeFor && mergeFor !== 'request' ? { mergeFor } : {}),
-      ...(push ? { push } : {}),
-      ...(deployed ? { deploy: true } : {}),
+      tasks: ordered.map(({ projectId: _, ...task }): AssistantTask => task),
+      ...wishes,
+      ...(live.length > 0 ? { deploy: true } : {}),
     },
     refused:
       isNew && parsed.data.deploy?.trim()
         ? 'A new project has no server to deploy to yet. Choose one on its Git page, under Deploy, once it is there.'
-        : null,
+        : leftOut,
   };
 }

@@ -16,7 +16,7 @@ import { eq, like } from 'drizzle-orm';
 import type { AssistantService } from '../assistant/service.js';
 import { readAssistantSettings } from '../assistant/settings.js';
 import type { Db } from '../db/index.js';
-import { projects, tickets } from '../db/schema.js';
+import { projectGroups, projects, tickets } from '../db/schema.js';
 import { badRequest, HttpError, notFound } from '../errors.js';
 import { mimeTypeOf } from '../factory/files.js';
 import { matchesDeclaredType } from '../factory/materials.js';
@@ -54,8 +54,10 @@ export class UploadService {
   async list(): Promise<UploadsResponse> {
     const { db, assistant } = this.deps;
     const all = db.select({ id: projects.id, name: projects.name, path: projects.path }).from(projects).all();
-    const chats = assistant.uploads().map(({ file, projectId, createdAt, proposed }): Upload => {
+    const groups = db.select({ id: projectGroups.id, name: projectGroups.name }).from(projectGroups).all();
+    const chats = assistant.uploads().map(({ file, projectId, groupId, createdAt, proposed }): Upload => {
       const project = all.find((p) => p.id === projectId);
+      const group = groups.find((g) => g.id === groupId);
       return {
         url: `/api/assistant/messages/${file.messageId}/files/${file.index + 1}`,
         name: file.name,
@@ -64,6 +66,7 @@ export class UploadService {
         createdAt: createdAt.toISOString(),
         picture: file.view !== null,
         project: project ? { id: project.id, name: project.name } : null,
+        ...(group ? { group } : {}),
         from: { kind: 'chat' },
         neededBy: [],
         proposed,

@@ -33,8 +33,12 @@ export const ServerEvent = z.discriminatedUnion('type', [
   AwayState.extend({ type: z.literal('away') }),
   /** The model catalog changed (a read, a refresh, an id added or removed): fetch `/api/models` again. */
   z.object({ type: z.literal('models') }),
-  /** The assistant's chat about this project (null: about all of them) changed: fetch it again. */
-  z.object({ type: z.literal('assistant'), projectId: z.string().nullable() }),
+  /** The assistant's chat about this project or group (neither: about all projects) changed: fetch it again. */
+  z.object({
+    type: z.literal('assistant'),
+    projectId: z.string().nullable(),
+    groupId: z.string().nullable().optional(),
+  }),
   /** A deploy of this project went on or ended, or its place changed: fetch its deploy state again. */
   z.object({ type: z.literal('deploy'), projectId: z.string() }),
 ]);

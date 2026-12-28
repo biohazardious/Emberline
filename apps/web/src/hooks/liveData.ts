@@ -1,4 +1,13 @@
-import type { AwayState, Run, RunDetail, SchedulerState, Ticket } from '@emberline/protocol';
+import {
+  aboutChat,
+  type AssistantChatId,
+  type AwayState,
+  chatOf,
+  type Run,
+  type RunDetail,
+  type SchedulerState,
+  type Ticket,
+} from '@emberline/protocol';
 import {
   type Query,
   type QueryClient,
@@ -22,9 +31,12 @@ export const liveKeys = {
   scheduler: ['scheduler'] as const,
 };
 
-/** The assistant's chat about a project, or about all of them. */
-export const assistantChatUrl = (projectId: string | null): string =>
-  `/api/assistant/messages${projectId === null ? '' : `?projectId=${encodeURIComponent(projectId)}`}`;
+/** The assistant's chat about a project, about a group, or about all projects. */
+export const assistantChatUrl = (chat: AssistantChatId): string => {
+  const { projectId, groupId } = aboutChat(chat);
+  const about = groupId ? `?groupId=${encodeURIComponent(groupId)}` : '';
+  return `/api/assistant/messages${projectId ? `?projectId=${encodeURIComponent(projectId)}` : about}`;
+};
 
 /** Queries that are read once more when the read on its way is there. */
 const readingAgain = new WeakSet<Query>();
@@ -119,7 +131,7 @@ export function LiveEvents(): null {
           break;
         }
         case 'assistant':
-          void client.invalidateQueries({ queryKey: ['api', assistantChatUrl(event.projectId)] });
+          void client.invalidateQueries({ queryKey: ['api', assistantChatUrl(chatOf(event))] });
           void client.invalidateQueries({ queryKey: ['api', '/api/assistant'] });
           break;
         case 'deploy':

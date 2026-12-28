@@ -10,6 +10,7 @@ import {
   AssistantActionId,
   type AssistantTask,
   ASSISTANT_ACTIONS_MAX,
+  ASSISTANT_GROUP_ENTRIES_MAX,
   type BackupsResponse,
   type ClaudeUsageTelemetry,
   type DeployView,
@@ -52,8 +53,9 @@ import { clean, oneLine } from '../tickets/project-summary.js';
 import type { TicketService } from '../tickets/service.js';
 import { appText } from './app-facts.js';
 import { dockerFilesTask } from './app-fix.js';
+import { ALREADY_THERE, applyGroupStep, projectsNamed, readGroupStep } from './grouping.js';
 import { planDocker, startInDocker } from './in-docker.js';
-import type { AssistantScope } from './prompt.js';
+import { ALL_PROJECTS, type AssistantScope, leftOutText, ownGroup, type NameOf } from './scope.js';
 
 /** One request to the API; throws with its message when it is refused. */
 export type Call = <T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, body?: object) => Promise<T>;
@@ -86,7 +88,7 @@ export type DraftLook = z.infer<typeof DraftLook>;
 interface Spec {
   /** For the model: what it does, and which fields it reads. */
   does: string;
-  on: 'project' | 'task' | 'schedule' | 'emberline';
+  on: 'project' | 'task' | 'schedule' | 'emberline' | 'group';
 }
 
 export const ACTIONS: Record<AssistantActionId, Spec> = {
@@ -130,8 +132,21 @@ export const ACTIONS: Record<AssistantActionId, Spec> = {
   clean_docker: { on: 'emberline', does: 'removes containers, images and build leftovers that nothing uses' },
   delete_project: {
     on: 'project',
-    does: 'deletes a project with its tasks and files for good; only in the chat about all projects',
+    does: 'deletes a project with its tasks and files for good; only in the chat about all projects or about its group',
   },
+  create_group: {
+    on: 'group',
+    does: 'puts projects that are there already together into a new group. "name": the name the person gave, or else one you choose the way a person would write it, such as what the names of the projects have in common, like Shop for Shop API and Shop Web, "project": the short names of all its projects, with commas between them',
+  },
+  add_to_group: {
+    on: 'group',
+    does: 'puts projects into a group that is there. "name": the group, "project": the projects, with commas between them',
+  },
+  leave_group: {
+    on: 'group',
+    does: 'takes projects out of their group; the projects stay. "project": the projects, with commas between them',
+  },
+  rename_group: { on: 'group', does: 'gives a group another name. "name": the group, "value": its new name' },
 };
 
 export const LOOKS = {
@@ -175,6 +190,9 @@ const DOCKER = /docker|container|konteyner|compose/i;
 const PLAIN_DOCKER =
   /^(?=.{1,60}$).*(?:(?:docker|container)i[sz]e|\b(?:in|with|as) (?:a )?(?:docker|container)\b|(?:docker|konteyner)['’]?(?:[dt][ae]|[ae]|l[ae]|\s+ile)(?!\p{L}))/isu;
 
+/** What is done with the app of a project, from any chat. */
+export const APP_ACTIONS: ReadonlySet<string> = new Set(['run_app', 'run_in_docker', 'stop_app']);
+
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** A path of the app itself: never another address. */
@@ -188,10 +206,12 @@ export function appPath(value: string): string {
 export const actionRules = (): string =>
   [
     '# What you can do yourself',
-    '"actions": what Emberline does right after the person\'s press on the card, for wishes that need no work in the files of a project. Each has "do" and the fields it names; "project" is the short name in backticks, "task" the key such as ABC-12; when the chat is about several projects, name the "project" with every "task". Fill the list as soon as the person wants one of these, in the order they have to happen, and leave "tasks" and "changes" empty with it. Say in "reply" in one sentence what will happen; the card has the button, so do not ask.',
+    '"actions": what Emberline does right after the person\'s press on the card, for wishes that need no work in the files of a project. Each has "do" and the fields it names; "project" is the short name in backticks, "task" the key such as ABC-12; when the chat is about several projects, name the "project" with every "task". When a wish needs several steps, such as grouping two projects and running both, put all of them into this one list, one entry for each project. Fill the list as soon as the person wants one of these, in the order they have to happen, and leave "tasks" and "changes" empty with it. Say in "reply" in one sentence what will happen; the card has the button, so do not ask.',
     ...AssistantActionId.options.map((id) => `- ${id}: ${ACTIONS[id].does}.`),
     'Never tell the person to run a command, open a terminal or use localhost: when they want to see, try or reach their app, that is run_app. Do not say that the app runs unless you were told so or looked.',
     'Emberline tells you the address of an app while it runs, and "look" at app finds it for every project. Write exactly that address wherever the person needs it: a request with curl or another program stands complete in a code block, ready to copy, with the address, the path and the data it needs. Never write another address, localhost instead of it, or a placeholder such as <address>. When the app does not run or is still starting, write none: propose run_app, or run_in_docker when they want it in Docker, and say that you can give the full request once it runs.',
+    'A group holds the projects that make one product, such as a backend and its frontend; a project is in one group at most, so to move one, propose leave_group first and then add_to_group or create_group. When the person wants projects grouped, linked or managed together, that is one of these steps, in any chat and for any project you were told of. A short word such as "group them" is enough: in the chat of a project it means this project with the one that clearly belongs with it, by its name or by what was said before, or with the only other one there is. Propose it at once then, and ask which ones only when several could be meant. For projects that are not there yet use "new_project" or "new_group" instead.',
+    'run_app, run_in_docker, stop_app and "look" at app work in every chat for every project you were told of, also for one that the chat is not about: name it in "project". Never tell the person to go to another chat for that.',
     'Whatever is not on this list and not a setting but can be done with the files of a project, such as changing, fixing, explaining in depth or adding something, is a task for an agent: propose that. Say that something cannot be done only when neither fits, and then what comes closest.',
     'The bare address of an API shows only an error. So before run_app for an API, or for an app you know nothing about, find a path that answers a plain GET: with "look", first the "file" README.md and the "files", then the file with its routes. Only when that shows none, go without.',
     '',
@@ -244,15 +264,74 @@ export class Actions {
     return found.length === 1 ? found[0]! : null;
   }
 
+  /** The app of any project can be run and looked at, also one the chat is not about. */
+  private withApp(scope: AssistantScope, name: string): { id: string; name: string } | undefined {
+    const own = this.project(scope, name);
+    return own ?? projectsNamed(scope, name)?.[0];
+  }
+
+  /** "both", or two names in one step, for the apps of projects in the chat of one of them. */
+  private apps(draft: DraftAction, scope: AssistantScope, before: readonly AssistantAction[]): DraftAction[] {
+    if (!APP_ACTIONS.has(draft.do)) return [draft];
+    const grouped = before.findLast((a) => a.id === 'create_group' || a.id === 'add_to_group');
+    const all = same(draft.project, ALL_PROJECTS) || same(draft.project, grouped?.group?.name ?? '');
+    const ids =
+      all && !scope.group
+        ? (grouped?.projects?.map((p) => p.id) ?? ownGroup(scope)?.projects ?? [])
+        : /[,;]/.test(draft.project)
+          ? (projectsNamed(scope, draft.project)?.map((p) => p.id) ?? [])
+          : [];
+    return ids.length > 0 ? ids.map((project) => ({ ...draft, project })) : [draft];
+  }
+
+  /** A step for every project of the chat's group, one for each it can be done in. */
+  private inGroup(
+    draft: DraftAction,
+    scope: AssistantScope,
+    leftOut: Map<string, string>,
+  ): (DraftAction & { each?: boolean })[] | string {
+    const all = same(draft.project, ALL_PROJECTS) || same(draft.project, scope.group?.name ?? '');
+    const id = AssistantActionId.safeParse(draft.do);
+    if (!scope.group || !all || !id.success) return [draft];
+    if (ACTIONS[id.data].on === 'group')
+      return id.data === 'leave_group'
+        ? [{ ...draft, project: scope.projects.map((p) => p.id).join(',') }]
+        : [draft];
+    if (ACTIONS[id.data].on !== 'project') return [{ ...draft, project: '' }];
+    // What is gone for good is named one by one.
+    if (id.data === 'delete_project') return 'Name each project that should be deleted.';
+    const remote = id.data === 'push' || id.data === 'pull';
+    const able = scope.projects.filter((p) => !remote || p.connected);
+    for (const p of scope.projects)
+      if (!able.includes(p)) leftOut.set(p.name, 'No Git server is connected there.');
+    return able.length > 0
+      ? able.map((p) => ({ ...draft, project: p.id, each: true }))
+      : 'No project of this group is connected to a Git server.';
+  }
+
   /** The steps of a card, or what was wrong with them, for the model to put right. */
   async read(
     drafts: readonly DraftAction[],
     scope: AssistantScope,
+    /** The project the chat is about; null in one about several. */
     chatId: string | null,
-  ): Promise<AssistantAction[] | string> {
+  ): Promise<{ actions: AssistantAction[]; leftOut?: string } | string> {
     if (drafts.length > ASSISTANT_ACTIONS_MAX) return 'It proposed too many steps at once.';
     const out: AssistantAction[] = [];
+    const leftOut = new Map<string, string>();
+    let already = '';
+    const steps: (DraftAction & { each?: boolean })[] = [];
     for (const draft of drafts) {
+      const each = this.inGroup(draft, scope, leftOut);
+      if (typeof each === 'string') return each;
+      steps.push(...each);
+    }
+    if (steps.length > ASSISTANT_GROUP_ENTRIES_MAX) return 'It proposed too many steps at once.';
+    const queue = [...steps];
+    for (let draft = queue.shift(); draft; draft = queue.shift()) {
+      const [first, ...more] = this.apps(draft, scope, out);
+      draft = first!;
+      queue.unshift(...more);
       const id = AssistantActionId.safeParse(draft.do);
       if (!id.success) return 'It proposed a step that Emberline does not know.';
       const { on } = ACTIONS[id.data];
@@ -266,7 +345,9 @@ export class Actions {
         fields: {},
       };
       if (on === 'project') {
-        const project = this.project(scope, draft.project);
+        const project = APP_ACTIONS.has(action.id)
+          ? this.withApp(scope, draft.project)
+          : this.project(scope, draft.project);
         if (!project) return 'It named a project that this chat is not about.';
         action.projectId = project.id;
         // The card still says which one it was when it is gone.
@@ -284,19 +365,32 @@ export class Actions {
         action.projectId = job.projectId;
         action.schedule = { id: job.id, name: job.name };
       }
+      if (on === 'group') {
+        const wrong = readGroupStep(action, draft, scope, out);
+        if (wrong === ALREADY_THERE && steps.length > 1) {
+          already = wrong;
+          continue;
+        }
+        if (wrong) return wrong;
+      }
       const missing = this.fill(action, draft);
       if (missing) return missing;
       if (action.id === 'run_in_docker')
         try {
           action.fields.step = (await this.dockerPlan(action.projectId!)).step;
         } catch (error) {
-          return plainReason(error);
+          if (!draft.each) return plainReason(error);
+          leftOut.set(this.withApp(scope, draft.project)!.name, plainReason(error));
+          continue;
         }
       if (action.id === 'delete_project' && chatId !== null)
         return 'A project is deleted from the chat about all projects, because its own chat goes with it.';
       out.push(action);
     }
-    return out;
+    if (out.length === 0)
+      return [...leftOut.values()][0] ?? (already || 'It proposed a step that Emberline does not know.');
+    const note = [already, leftOut.size > 0 ? leftOutText(leftOut) : ''].filter(Boolean).join('\n');
+    return { actions: out, ...(note ? { leftOut: note } : {}) };
   }
 
   /** Fills in the fields; a text when one is missing. */
@@ -494,6 +588,12 @@ export class Actions {
       case 'delete_project':
         await call('DELETE', project);
         return;
+      case 'create_group':
+      case 'add_to_group':
+      case 'leave_group':
+      case 'rename_group':
+        await applyGroupStep(this.s.db, call, action);
+        return;
     }
   }
 
@@ -582,7 +682,7 @@ export class Actions {
           .join('\n') || 'Nothing was found.'
       );
     }
-    const project = this.project(scope, draft.project);
+    const project = what === 'app' ? this.withApp(scope, draft.project) : this.project(scope, draft.project);
     if (!project) throw notFound('It named a project that this chat is not about.');
     const base = `/api/projects/${project.id}`;
     switch (what) {
@@ -810,5 +910,19 @@ export class Actions {
 }
 
 /** For a later answer: the step in words, without what a person or agent wrote into it. */
-export const actionText = ({ id, task, schedule }: AssistantAction): string =>
-  [id.replaceAll('_', ' '), task?.key, schedule && JSON.stringify(schedule.name)].filter(Boolean).join(' ');
+export const actionText = (
+  { id, task, schedule, projectId, group, projects }: AssistantAction,
+  nameOf: NameOf = () => undefined,
+): string => {
+  const project = projectId === null ? undefined : nameOf(projectId);
+  return [
+    id.replaceAll('_', ' '),
+    task?.key,
+    schedule && JSON.stringify(schedule.name),
+    group && JSON.stringify(group.name),
+    projects?.map((p) => JSON.stringify(p.name)).join(' and '),
+    project && `in ${project}`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+};
