@@ -1,6 +1,7 @@
 import { type Project, type ProjectGroup, RUN_STATUS_LABELS, type Run } from '@emberline/protocol';
 import { Activity, Check, Search } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'wouter';
 import { inboxHeading } from '../attention';
 import { ViewErrorBanner, ViewLoadingState } from '../components/ErrorBoundary';
 import '../components/home/home.css';
@@ -21,6 +22,7 @@ import { groupOf } from '../hooks/useProjectGroups';
 import { inDialog, isTyping } from '../newTask';
 import { runsOn } from '../localModels';
 import { useNow } from '../time';
+import { setQueue, waitingPath, waitingRuns } from '../waitingQueue';
 import { Select } from '../components/ui/Select';
 import { t } from '../i18n';
 
@@ -85,6 +87,14 @@ export function HomePage({
         .filter((g) => g.runs.length > 0)
     : allGroups;
   const asking = groups.find((g) => g.kind === 'needs_you')?.runs ?? [];
+  const waiting = useMemo(() => (running || only ? [] : waitingRuns(scoped)), [running, only, scoped]);
+  const [, navigate] = useLocation();
+  // Whoever is back here goes through them no more.
+  useEffect(() => setQueue(null), []);
+  const goThrough = () => {
+    setQueue({ projects: shownProjects, order: waiting.map((r) => r.id) });
+    navigate(waitingPath(waiting[0]!));
+  };
   const live = useMemo(() => liveRuns(scoped), [scoped]);
   const liveAsking = live.filter(asksYou);
   const openAsk =
@@ -134,9 +144,16 @@ export function HomePage({
     const shown = kind === 'done' && !allDone && !only ? list.slice(0, DONE_SHOWN) : list;
     return (
       <section key={kind} className="home-group" aria-labelledby={`home-${kind}`}>
-        <h2 id={`home-${kind}`}>
-          {t(RUN_STATUS_LABELS[kind])} <span className="muted">{list.length}</span>
-        </h2>
+        <div className="home-group-head">
+          <h2 id={`home-${kind}`}>
+            {t(RUN_STATUS_LABELS[kind])} <span className="muted">{list.length}</span>
+          </h2>
+          {waiting.length > 1 && kind === waiting[0]!.status.kind && (
+            <button type="button" className="btn btn-sm" onClick={goThrough}>
+              {t('Go through them')}
+            </button>
+          )}
+        </div>
         <div className="home-card ui-card">
           {kind === 'done' ? (
             byDay(shown, now).map(({ day, runs: ofDay }) => (

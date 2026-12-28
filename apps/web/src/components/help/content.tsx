@@ -222,6 +222,10 @@ export const HELP: Readonly<Record<HelpTopicId, HelpContent>> = {
       },
       {
         text: [
+          tx(
+            '<b>Go through them</b> opens what waits for you one by one. After each answer the next one comes.',
+            { b },
+          ),
           tx('A question that can wait: press <b>Remind me later</b>.', { b }),
           tx(
             'Before you restart the server: <b>Finish this, then stop</b> on Running lets agents finish and starts nothing new.',

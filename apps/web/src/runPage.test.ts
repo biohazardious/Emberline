@@ -19,6 +19,7 @@ import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, typeInto,
 import { RunPage } from './pages/RunPage';
 import { TerminalPage } from './pages/TerminalPage';
 import { testRun } from './testRun';
+import { setQueue } from './waitingQueue';
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiModule>()),
@@ -104,6 +105,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await cleanup();
+  setQueue(null);
   vi.mocked(api).mockReset();
 });
 
@@ -189,6 +191,34 @@ describe('the run page: one action per status', () => {
     await waitFor(() =>
       expect(posts[0]).toMatchObject({ path: '/api/runs/a/answer', body: { text: 'SQLite' } }),
     );
+  });
+
+  it('goes to the next one by itself while the person goes through them, but not from a begun message', async () => {
+    const waits = { kind: 'needs_you', reason: 'question' } as const;
+    const attention = {
+      reason: 'question',
+      detail: null,
+      since: '2026-12-01T10:00:00.000Z',
+      occurrence: 'a:1',
+    } as const;
+    const other = testRun('b', { status: waits, attention: { ...attention, occurrence: 'b:1' } });
+    setQueue({ projects: null, order: ['a', 'b'] });
+    const { client } = await open({ state: 'waiting_input', status: waits, attention }, '/runs/a', [other]);
+    const strip = () => document.querySelector('.queue-strip')?.textContent ?? '';
+    await waitFor(() => expect(strip()).toContain('1 of 2 waiting for you'));
+    expect(getButton('Previous one').disabled).toBe(true);
+    run = testRun('a');
+    runs = [run, other];
+    await client.invalidateQueries();
+    await waitFor(() => expect(strip()).toContain('One more run'));
+    expect(document.querySelector('.run-next')).toBeNull();
+    await waitFor(() => expect(document.querySelector('#run-message')).not.toBeNull());
+    const box = document.querySelector<HTMLTextAreaElement>('#run-message')!;
+    await typeInto(box, 'one more thing');
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    expect(window.location.pathname).toBe('/runs/a');
+    await typeInto(box, '');
+    await waitFor(() => expect(window.location.pathname).toBe('/runs/b'));
   });
 
   it('offers the next run that waits, once this one has its answer', async () => {

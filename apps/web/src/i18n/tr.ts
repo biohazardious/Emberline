@@ -4933,6 +4933,14 @@ const tr: Catalog = {
   '{count} task': '{count} görev',
   '{count} tasks': '{count} görev',
   'Skip to the page': 'Sayfaya geç',
+  'What waits for you': 'Sizi bekleyenler',
+  '{position} of {total} waiting for you': '{position} / {total} sizi bekliyor',
+  'Previous one': 'Önceki',
+  'Next one': 'Sonraki',
+  'Stop going through them': 'Sıradan çık',
+  'Go through them': 'Sırayla bak',
+  '<b>Go through them</b> opens what waits for you one by one. After each answer the next one comes.':
+    '<b>Sırayla bak</b> sizi bekleyenleri tek tek açar. Her yanıttan sonra sıradaki gelir.',
 };
 
 export default tr;

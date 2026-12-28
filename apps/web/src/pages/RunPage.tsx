@@ -11,6 +11,7 @@ import { LogNotice, RunActivity, useRunTimeline } from '../components/run/RunAct
 import { branchDiffQuery } from '../components/run/branchDiff';
 import { RunBrowserPanel } from '../components/run/RunBrowserPanel';
 import { personaMeta } from '../components/PersonaBadge';
+import { QueueStrip, useQueuePlace } from '../components/run/QueueStrip';
 import { RunFacts } from '../components/run/RunFacts';
 import { RunDock } from '../components/run/RunDock';
 import { contendersOf, TwoResults } from '../components/run/TwoResults';
@@ -21,7 +22,8 @@ import { ColumnResizer } from '../components/ui/ColumnResizer';
 import { MoreMenu, type MoreMenuItem } from '../components/ui/MoreMenu';
 import { PageFrame } from '../components/ui/PageFrame';
 import { HANDOFF_STATES } from '../handoffCandidates';
-import { askLabel, homeGroups } from '../homeGroups';
+import { askLabel } from '../homeGroups';
+import { waitingPath, waitingRuns } from '../waitingQueue';
 import { NARROW, useMediaQuery } from '../hooks/mediaQuery';
 import { clearPresenceRun, setPresenceRun } from '../hooks/eventHub';
 import { liveKeys, runQuery, useProjectTicket, useRuns } from '../hooks/liveData';
@@ -95,10 +97,7 @@ function NextWaiting({ run, runs }: { run: Run; runs: readonly Run[] | undefined
   const waited = useRef(waits);
   if (waits) waited.current = true;
   if (waits || !waited.current) return null;
-  const others = homeGroups(runs ?? [])
-    .filter((g) => g.kind === 'needs_you' || g.kind === 'ready')
-    .flatMap((g) => g.runs)
-    .filter((r) => r.id !== run.id);
+  const others = waitingRuns(runs ?? []).filter((r) => r.id !== run.id);
   const next = others[0];
   if (!next) return null;
   return (
@@ -108,10 +107,7 @@ function NextWaiting({ run, runs }: { run: Run; runs: readonly Run[] | undefined
           ? t('One more run waits for you.')
           : t('{count} more runs wait for you.', { count: others.length })}
       </span>
-      <Link
-        href={runPath(next.id, next.status.kind === 'ready' && next.worktreePath ? 'changes' : 'activity')}
-        className="btn btn-sm"
-      >
+      <Link href={waitingPath(next)} className="btn btn-sm">
         {t('Open the next one')}
       </Link>
     </p>
@@ -125,6 +121,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
   const [viewParam] = useQueryParam('view');
   const ticket = useProjectTicket(run);
   const { runs } = useRuns();
+  const place = useQueuePlace(run, runs);
   // A task's message goes to its newest run.
   const onTask =
     ticket !== undefined &&
@@ -265,6 +262,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
   const { title } = inboxHeading(run, new Map(ticket ? [[ticket.id, ticket]] : []));
   return (
     <div className="run-page" data-view={view}>
+      {place && <QueueStrip place={place} />}
       <PageFrame
         title={title}
         details={
@@ -307,7 +305,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
         )}
         {cleanup.notice}
         {merge.notice}
-        <NextWaiting run={run} runs={runs} />
+        {!place && <NextWaiting run={run} runs={runs} />}
         {run.contender && run.ticketId && (
           <TwoResults ticketId={run.ticketId} runs={contendersOf(runs, run.ticketId)} current={run.id} />
         )}

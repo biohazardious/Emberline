@@ -75,6 +75,17 @@
   color: var(--ok);
 }
 
+.home-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.home-group-head .btn {
+  margin-bottom: 10px;
+}
+
 .home-group h2 {
   margin: 0 0 10px;
   font-size: var(--text-md);
@@ -83,7 +94,8 @@
 
 /* The first title and its card start on one line with those of Usage. */
 @media (min-width: 1180px) {
-  .home-main > .home-group:first-child > h2 {
+  .home-main > .home-group:first-child > h2,
+  .home-main > .home-group:first-child > .home-group-head > h2 {
     line-height: 24px;
   }
 }

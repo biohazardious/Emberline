@@ -4,11 +4,22 @@ import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
-import { apiRoutes, cleanup, click, getButton, renderDom, settle, typeInto, waitFor } from './domRender';
+import {
+  apiRoutes,
+  cleanup,
+  click,
+  getButton,
+  queryButton,
+  renderDom,
+  settle,
+  typeInto,
+  waitFor,
+} from './domRender';
 import { agentConnected } from './components/home/FirstSteps';
 import { DONE_SHOWN } from './homeGroups';
 import { HomePage } from './pages/HomePage';
 import { installDialog, testProject, testRun } from './testRun';
+import { currentQueue } from './waitingQueue';
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiModule>()),
@@ -108,6 +119,16 @@ const page = (runs: Run[] | undefined, patch: Partial<Parameters<typeof HomePage
 const textOf = () => document.body.textContent ?? '';
 
 describe('Home: what needs you', () => {
+  it('begins with the first of what waits, in the projects shown', async () => {
+    const ready = testRun('b', { status: { kind: 'ready', reason: 'finished' } });
+    const { rerender } = await renderDom(page([asks('a')]));
+    expect(queryButton('Go through them')).toBeNull();
+    await rerender(page([ready, asks('a'), testRun('c')]));
+    await click(getButton('Go through them'));
+    expect(window.location.pathname).toBe('/runs/a');
+    expect(currentQueue()).toEqual({ projects: null, order: ['a', 'b'] });
+  });
+
   it('lets a question rest, and answers one that rests', async () => {
     const put = vi.fn(() => ({}));
     const routes = vi.mocked(api).getMockImplementation()!;
