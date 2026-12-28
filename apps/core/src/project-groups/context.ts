@@ -26,7 +26,7 @@ const LATEST = 3;
 const NAME_MAX = 60;
 
 const RULES =
-  'Your task comes first. When it needs them, you may read the finished code of these projects in the folders named below. Change files only in your own project: a change that another project needs is a task for that project, so say it in your handoff.';
+  'Your task comes first. When it needs them, you may read the finished code of these projects in the folders named below. Write your files in the folder you started in and nowhere else: it is your own copy of this project, and a folder of this project beside the ones below is not. Change nothing in the other projects: a change that another project needs is a task for that project, so say it in your handoff.';
 
 const ADDRESSES =
   "A preview of this project runs with theirs, from main, and gets the address of each in the variable named with it. The address works in this project's server, not in a browser, so let the server pass the page's requests on. The variable is not set elsewhere, so keep a default.";

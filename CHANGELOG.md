@@ -31,6 +31,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Fixed
 
+- **An agent in a group of projects writes in its own copy.** It was told of the folders of the other projects only, and a small model put its files into the main folder of its project, where no review found them.
 - **The assistant no longer grows while you select text on a phone.** Firefox for Android counted the handles of the selection as part of the page, so everything that covers the page became larger than the screen.
 - The assistant's chat stays where you read when something new comes, and a button leads to the newest message. It used to jump to the end.
 - A long line of code no longer makes the assistant's chat scroll sideways; the code scrolls by itself. The empty space under the last line of an agent's text is gone.

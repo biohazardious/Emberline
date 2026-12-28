@@ -310,6 +310,8 @@ describe('tasks that wait for another project', () => {
       const { page } = await pair();
       const run = await start(page);
       expect(await given(run)).toContain(GROUP_CONTEXT_HEADING);
+      // Told of the other folders only, an agent took the main folder of its project for its own.
+      expect(await given(run)).toContain('Write your files in the folder you started in');
       expect(withoutProjectSummary(t.runs.get(run.id).prompt)).not.toContain(GROUP_CONTEXT_HEADING);
     });
 
