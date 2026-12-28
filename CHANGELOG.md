@@ -4,6 +4,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-29
+
 ### Added
 
 - **Project analysis.** A new page between Code and Git looks over the whole project and collects what it finds in one report, the most important first, each with one sentence on what is wrong and one on what to do; the rest opens on a press. Pick one part, several or all. The quick scans look for packages with known holes (Trivy), leaked keys (Gitleaks, also in the history) and risky code (Semgrep) and use no tokens. In the deep analysis an agent reads the project for security, bugs, the interface, speed and suggestions, without changing anything, and can put what the scans found into plain words.
@@ -1369,7 +1371,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/biohazardious/emberline/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/biohazardious/emberline/compare/v0.19.3...v0.20.0
 [0.19.3]: https://github.com/biohazardious/emberline/compare/v0.19.2...v0.19.3
 [0.19.2]: https://github.com/biohazardious/emberline/compare/v0.19.1...v0.19.2
