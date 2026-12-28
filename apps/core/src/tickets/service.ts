@@ -957,6 +957,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const cutOff = this.pendingPipelineRuns();
     for (const projectId of known) this.finalizeLeftoverReviews(projectId, { cutOff });
     this.resumeTicketlessPasses(cutOff);
+    await this.closePlanningRuns();
     // A cut-off pass not taken up (its run is gone, or its ticket left Review) is dropped.
     for (const runId of cutOff.keys()) this.releasePipelinePending(runId);
     if (!getFactorySettings(this.db).autoPickupReady) return;
@@ -2002,6 +2003,34 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     }
   }
 
+  /** Those that finished before Emberline closed them by itself, or whose pass a restart cut off. */
+  private async closePlanningRuns(): Promise<void> {
+    for (const run of this.runs.list())
+      if (run.title?.includes('[Brainstorm]') && !this.passGoingOn(run.id))
+        await this.closePlanningRun(run.id);
+  }
+
+  /**
+   * A finished run that looked for ideas or wrote the plan has no task on the board and nothing to
+   * merge, so it does not wait for a review. One that changed other files does: nobody loses those.
+   */
+  private async closePlanningRun(id: string): Promise<void> {
+    try {
+      const before = this.runs.getRun(id);
+      if (before.ticketId || before.state !== 'done') return;
+      const diff = await this.runs.diff(id, 'branch');
+      if (diff.files.some((file) => !file.path.startsWith('.emberline/'))) return;
+      const run = this.runs.getRun(id);
+      const { kind } = run.status;
+      // A person closed it, or it was given more to do meanwhile. `working`: its own pass still goes on.
+      if (run.stateChangedAt !== before.stateChangedAt || kind === 'done' || kind === 'needs_you') return;
+      if (run.nextMessage) return;
+      this.runs.closePlanned(id);
+    } catch {
+      // Its changes cannot be read, or it was removed: it stays as it is.
+    }
+  }
+
   private async runPipeline(
     run: Run,
     { finalizing = false, resumed = false }: PipelineOptions,
@@ -2031,10 +2060,10 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
         }
       }
       if (!run.endedAt) {
-        await this.runs
-          .stop(run.id, { source: 'system', reason: 'brainstorm_finished' })
-          .catch(() => undefined);
+        // Not stopped: a stopped run asks nobody to look at what it changed, and cannot go on.
+        await this.runs.closeHeldSession(run.id).catch(() => undefined);
       }
+      if (!stale()) await this.closePlanningRun(run.id);
       return;
     }
 

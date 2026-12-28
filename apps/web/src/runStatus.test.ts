@@ -53,6 +53,7 @@ describe('StatusLabel', () => {
     };
     expect(label('merged')).toEqual(['Done', true]);
     expect(label('merged_automatically')).toEqual(['Done', true]);
+    expect(label('planned')).toEqual(['Done', true]);
     expect(label('stopped')).toEqual(['Stopped', false]);
     expect(label('failed_earlier')).toEqual(['Failed', false]);
     expect(label('dismissed')).toEqual(['Closed', false]);

@@ -123,6 +123,8 @@ export function statusLine(status: RunStatus, now = Date.now()): string {
       return status.seen ? t('Merged {ago}', { ago }) : t('Merged automatically');
     case 'dismissed':
       return t('Closed without merging {ago}', { ago });
+    case 'planned':
+      return t('Planned {ago}', { ago });
     case 'undone':
       return t('Merge undone {ago}', { ago });
     case 'stopped':
@@ -140,11 +142,11 @@ export function statusLine(status: RunStatus, now = Date.now()): string {
   }
 }
 
-/** Done, but not with a merge: it was stopped, closed or replaced. */
+/** Done, but not with a merge or in Plan: it was stopped, closed or replaced. */
 export const endedWithoutMerge = ({ kind, reason }: Pick<RunStatus, 'kind' | 'reason'>): boolean =>
-  kind === 'done' && reason !== 'merged' && reason !== 'merged_automatically';
+  kind === 'done' && !['merged', 'merged_automatically', 'planned'].includes(reason);
 
-/** The status in one or two words. Only work that was merged is called done. */
+/** The status in one or two words. Only work that was merged, or is in Plan, is called done. */
 export function statusName(status: Pick<RunStatus, 'kind' | 'reason'>): string {
   if (!endedWithoutMerge(status)) return t(RUN_STATUS_LABELS[status.kind]);
   if (status.reason === 'stopped') return t('Stopped');

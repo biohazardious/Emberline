@@ -4941,6 +4941,7 @@ const tr: Catalog = {
   'Go through them': 'Sırayla bak',
   '<b>Go through them</b> opens what waits for you one by one. After each answer the next one comes.':
     '<b>Sırayla bak</b> sizi bekleyenleri tek tek açar. Her yanıttan sonra sıradaki gelir.',
+  'Planned {ago}': 'Planladı, {ago}',
 };
 
 export default tr;

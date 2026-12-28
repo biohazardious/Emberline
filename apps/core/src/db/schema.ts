@@ -302,8 +302,8 @@ export const tickets = sqliteTable(
   ],
 );
 
-/** How a person closed a finished run. */
-export type RunResolution = 'merged' | 'dismissed' | 'undone' | 'not_kept';
+/** How a finished run was closed: by a person, or `planned` when all it did was work on the plan. */
+export type RunResolution = 'merged' | 'dismissed' | 'planned' | 'undone' | 'not_kept';
 
 /** One agent session working on a project, optionally for a ticket. */
 export const runs = sqliteTable(

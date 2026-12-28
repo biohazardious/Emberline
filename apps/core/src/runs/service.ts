@@ -1597,6 +1597,12 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     return this.resolve(id, 'dismissed');
   }
 
+  /** Closes a finished run that only worked on the plan. Not seen by that: the person is told of it. */
+  closePlanned(id: string): void {
+    this.db.update(runs).set({ resolvedAt: new Date(), resolution: 'planned' }).where(eq(runs.id, id)).run();
+    this.republish(id);
+  }
+
   /** Records how a person closed the finished run; its next turn opens it again. */
   resolve(id: string, resolution: RunResolution): Run {
     const now = new Date();

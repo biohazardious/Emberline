@@ -282,6 +282,23 @@ describe('NotificationService run events', () => {
     expect(h.sent).toHaveLength(6);
   });
 
+  it('tells of ideas that are ready in Plan, once', async () => {
+    const h = await harness({ onRunFinished: true });
+    const later = new Date('2026-10-18T10:00:01.000Z');
+    h.facts({ resolvedAt: later, resolution: 'planned' });
+    const run = {
+      id: 'r1',
+      title: 'Ideas',
+      projectId: 'p1',
+      state: 'done',
+      stateChangedAt: '2026-10-18T10:00:00.000Z',
+    };
+    h.runs.emit('run', run);
+    h.runs.emit('run', run);
+    await h.flush();
+    expect(h.sent).toEqual([expect.objectContaining({ event: 'run_finished', title: 'Done: Ideas' })]);
+  });
+
   it('pages "ready to review" when the checks end, not when the turn does, and not when seen', async () => {
     const h = await harness({ onRunFinished: true });
     h.facts({ checking: true });

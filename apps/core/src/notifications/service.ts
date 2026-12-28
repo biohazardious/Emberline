@@ -390,11 +390,30 @@ export class NotificationService {
    */
   private onRun(run: Run): void {
     const { status } = run;
-    if (status.kind !== 'needs_you' && status.kind !== 'ready') return;
+    const planned = status.kind === 'done' && status.reason === 'planned';
+    if (status.kind !== 'needs_you' && status.kind !== 'ready' && !planned) return;
     const cfg = this.getSettings();
     if (!this.anyone(cfg)) return;
     const label = run.title ?? run.branch ?? run.id.slice(0, 8);
     const title = `${RUN_STATUS_LABELS[status.kind]}: ${label}`;
+    if (planned) {
+      if (!cfg.onRunFinished || status.seen) return;
+      this.send(cfg, {
+        occurrence: `${run.id}:finished:${this.stateEventId(run.id, 'done', run.stateChangedAt)}`,
+        runId: run.id,
+        since: run.stateChangedAt,
+        on: 'onRunFinished',
+        message: {
+          event: 'run_finished',
+          title,
+          body: 'The agent finished its work on the plan. Look at Plan for what is new.',
+          priority: 'default',
+          tags: ['white_check_mark', 'emberline'],
+          path: `/projects/${run.projectId}/tasks?view=plan`,
+        },
+      });
+      return;
+    }
     if (status.kind === 'ready') {
       if (!cfg.onRunFinished || status.seen) return;
       // Two agents on one task finish as one thing to look at: one page for both.
@@ -543,7 +562,8 @@ export class NotificationService {
       return false; // the run is gone
     }
     if (page.attention) return stillAsks(run, page);
-    if (page.on === 'onRunFinished') return run?.status.kind === 'ready' && !run.status.seen;
+    if (page.on === 'onRunFinished')
+      return (run?.status.kind === 'ready' || run?.status.reason === 'planned') && !run.status.seen;
     return true;
   }
 

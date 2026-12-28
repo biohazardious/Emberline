@@ -48,6 +48,8 @@ export const RunStatusReason = z.enum([
   'merged',
   'merged_automatically',
   'dismissed',
+  /** It looked for ideas or wrote the plan, and changed no other file: its work is in Plan. */
+  'planned',
   'undone',
   'stopped',
   'handed_off',

@@ -28,6 +28,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Fixed
 
+- **No waiting mark for ideas that are already in Plan.** An agent that looked for ideas or wrote the plan stayed Ready to review for good, so its project kept the mark beside it while no task on the board waited. It is now done when it finishes, also one from before this version, and the notification leads to Plan. If it changed other files, it still waits for you.
 - **A task saved as "Plan only" stays that way.** Started by dragging it on the board or by the assistant, it ran with full permissions.
 - **A task dragged into In progress stays where it was when no agent could start**, and the board says why. It used to stay in In progress without an agent.
 - An empty column of the board takes a task wherever you let it go, also on its title and its hint.

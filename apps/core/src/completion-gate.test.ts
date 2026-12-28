@@ -702,6 +702,31 @@ describe('gate re-prompts and the completion tool', () => {
     return made;
   }
 
+  it('a run for the plan does not wait for a review, unless it changed other files', async () => {
+    const project = await createProject();
+    const finish = async (file: string) => {
+      const run = await t.tickets.startBrainstormRun(project.id, { prompt: 'ideas' });
+      await begin(run);
+      mkdirSync(path.join(run.worktreePath, '.emberline'), { recursive: true });
+      writeFileSync(path.join(run.worktreePath, file), '{"suggestions": []}\n');
+      const passes = trackPipelines();
+      await stop(run);
+      await settled(passes, 1);
+      return run.id;
+    };
+    const ideas = await finish('.emberline/brainstorm-suggestions.json');
+    expect(t.runs.getRun(ideas).status).toMatchObject({ kind: 'done', reason: 'planned', seen: false });
+    const code = await finish('app.ts');
+    expect(t.runs.getRun(code).status).toMatchObject({ kind: 'ready', reason: 'finished' });
+
+    // One that finished before Emberline closed them is closed at the next start.
+    t.db.update(runs).set({ resolvedAt: null, resolution: null }).where(eq(runs.id, ideas)).run();
+    expect(t.runs.getRun(ideas).status.kind).toBe('ready');
+    await t.tickets.resumeChains();
+    expect(t.runs.getRun(ideas).status).toMatchObject({ kind: 'done', reason: 'planned' });
+    expect(t.runs.getRun(code).status.kind).toBe('ready');
+  });
+
   it('a Claude run is asked to call ticket_complete again after the clean-up', async () => {
     const { run } = await sloppyTicket();
     const passes = trackPipelines();
