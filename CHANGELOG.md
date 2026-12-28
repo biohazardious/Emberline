@@ -4,6 +4,13 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **Project analysis.** A new page between Code and Git looks over the whole project and collects what it finds in one report, the most important first, each with one sentence on what is wrong and one on what to do; the rest opens on a press. Pick one part, several or all. The quick scans look for packages with known holes (Trivy), leaked keys (Gitleaks, also in the history) and risky code (Semgrep) and use no tokens. In the deep analysis an agent reads the project for security, bugs, the interface, speed and suggestions, without changing anything, and can put what the scans found into plain words.
+- **From a finding to a task.** Every finding becomes a task with one press, all urgent ones together with another, or an issue on GitHub. For a security finding of a public repository Emberline warns first. Keys that were found are never shown, neither in the report nor in an issue. What you hide stays hidden, and the next analysis says how many findings are gone.
+- **The assistant starts an analysis too**, and Help has a topic about it.
+- **Updates** lists the three scan programs and updates them. They are downloaded at the first scan.
+
 ## [0.20.0] - 2026-12-28
 
 ### Added

@@ -11,6 +11,7 @@ import {
   type Ticket,
 } from '@emberline/protocol';
 import type { FastifyInstance } from 'fastify';
+import type { AnalysisService } from '../analysis/service.js';
 import type { AssistantService } from '../assistant/service.js';
 import type { AwayService } from '../away/service.js';
 import { catalogEvents } from '../models/catalog.js';
@@ -34,16 +35,18 @@ export function registerEventRoutes(
     away,
     assistant,
     deploy,
+    analysis,
   }: {
     presence?: PresenceRegistry;
     notices?: NoticeService;
     away?: AwayService;
     assistant?: AssistantService;
     deploy?: DeployService;
+    analysis?: AnalysisService;
   } = {},
 ): void {
   // One listener per open page; the other services lift their limit themselves.
-  for (const service of [notices, away, assistant, deploy]) service?.setMaxListeners(0);
+  for (const service of [notices, away, assistant, deploy, analysis]) service?.setMaxListeners(0);
   app.get('/api/events', { websocket: true }, (socket) => {
     const id = Symbol('events-socket');
     const send = (event: ServerEvent) => void sendBounded(socket, event, EVENTS_SEND_CAP);
@@ -68,6 +71,7 @@ export function registerEventRoutes(
     const onAway = (state: AwayState) => send({ type: 'away', ...state });
     const onAssistant = (chat: AssistantChatId) => send({ type: 'assistant', ...aboutChat(chat) });
     const onDeploy = (projectId: string) => send({ type: 'deploy', projectId });
+    const onAnalysis = (projectId: string) => send({ type: 'analysis', projectId });
     const onModels = () => send({ type: 'models' });
 
     runs.on('run', onRun);
@@ -75,6 +79,7 @@ export function registerEventRoutes(
     away?.on('change', onAway);
     assistant?.on('change', onAssistant);
     deploy?.on('change', onDeploy);
+    analysis?.on('change', onAnalysis);
     catalogEvents.on('change', onModels);
     runs.on('removed', onRunRemoved);
     tickets.on('ticket', onTicket);
@@ -100,6 +105,7 @@ export function registerEventRoutes(
       away?.off('change', onAway);
       assistant?.off('change', onAssistant);
       deploy?.off('change', onDeploy);
+      analysis?.off('change', onAnalysis);
       catalogEvents.off('change', onModels);
       runs.off('removed', onRunRemoved);
       tickets.off('ticket', onTicket);

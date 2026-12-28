@@ -1,0 +1,523 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import type { AnalysesView, Analysis, AnalysisSummary, StartAnalysisBody } from '@emberline/protocol';
+import { eq } from 'drizzle-orm';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { codeFindings, packageFindings } from './analysis/findings.js';
+import { explainPrompt, readAnswer, readPrompt, wholeProject } from './analysis/reader.js';
+import { Scanners } from './analysis/scanners.js';
+import { analyses, tickets } from './db/schema.js';
+import { type AgentHarness, startAgentHarness, wgit } from './test-agent-harness.js';
+import { seedForgeAccount } from './test-utils.js';
+
+// Put together here, so that no scanner takes this file for a leak.
+const KEY = ['ghp', 'q8Zr4Lw2Xc9Vb7Nm5Kj3Hg1Fd6Sa0PoIuYtR'].join('_');
+
+const pkg = (fields: object = {}) => ({
+  file: 'package-lock.json',
+  id: 'CVE-1',
+  name: 'left',
+  version: '1.2.0',
+  fixed: '1.2.5, 2.0.1',
+  severity: 'HIGH',
+  title: 'left: goes wrong',
+  ...fields,
+});
+
+describe('what scanners found, in plain words', () => {
+  it('makes one thing to do of all that is known about a package', () => {
+    const [found, ...rest] = packageFindings([
+      pkg(),
+      pkg({ id: 'CVE-2', severity: 'CRITICAL', fixed: '1.3.0', title: 'left: runs code' }),
+    ]);
+    expect(rest).toEqual([]);
+    expect(found).toMatchObject({
+      level: 'urgent',
+      problem: 'The package left 1.2.0 has 2 known vulnerabilities.',
+      fix: 'Update left to 1.3.0 or later.',
+      why: 'The most serious one: left: runs code',
+    });
+    expect(packageFindings([pkg({ fixed: '' })])[0]!.fix).toMatch(/no fixed version yet/);
+    expect(packageFindings([pkg({ fixed: '2.0.1' })])[0]!.fix).toContain('2.0.1');
+    expect(packageFindings([pkg(), pkg({ id: 'CVE-3', fixed: '' })])[0]!.fix).toMatch(/some of them/);
+  });
+
+  it('puts one weakness in one file together, and takes tests less seriously', () => {
+    const one = {
+      rule: 'a.b.raw-html',
+      file: 'src/a.js',
+      line: 9,
+      severity: 'ERROR',
+      confidence: 'HIGH',
+      impact: 'HIGH',
+      likelihood: 'HIGH',
+      cwe: [79],
+      message: 'Raw HTML.',
+    };
+    const found = codeFindings([one, { ...one, line: 4, rule: 'a.c.write' }, { ...one, file: 'test/a.js' }]);
+    expect(found.map((f) => [f.file, f.line, f.level])).toEqual([
+      ['src/a.js', 4, 'urgent'],
+      ['test/a.js', 9, 'important'],
+    ]);
+    expect(found[0]!.detail).toBe('write, raw-html · :4, :9');
+  });
+
+  it('does not let an agent answer in another form', () => {
+    const one = { level: 'minor', problem: 'a', fix: 'b', why: 'c', file: null, line: null, earlier: null };
+    expect(readAnswer({ findings: [one, { problem: 'half' }], fixed: [] })).toMatchObject({
+      findings: [{ problem: 'a' }],
+    });
+    expect(readAnswer({ findings: [{ problem: 'half' }], fixed: [] })).toBeNull();
+    expect(readAnswer({ findings: [], opened: ['a.js'] })).toEqual({ findings: [], fixed: [] });
+    expect(readAnswer({ findings: [], fixed: [3] })).toBe('unread');
+    expect(readAnswer('nothing')).toBeNull();
+    const asked = readPrompt(
+      'bugs',
+      [
+        { id: 4, problem: 'Old one', file: 'a.js', hidden: false },
+        { id: 5, problem: 'Unwanted', file: null, hidden: true },
+      ],
+      [],
+      'Türkçe',
+    );
+    expect(asked).toMatch(/Türkçe[\s\S]*4\. Old one \(a\.js\)[\s\S]*leave them out:\n5\. Unwanted/);
+    expect(explainPrompt([], 'English')).toContain('English');
+  });
+});
+
+describe('the versions of the scanners', () => {
+  const DAY = 24 * 60 * 60_000;
+  const now = Date.parse('2026-12-28T12:00:00Z');
+  const release = (version: string, days: number, more: object = {}) => ({
+    tag_name: `v${version}`,
+    published_at: new Date(now - days * DAY).toISOString(),
+    assets: ['x64', 'arm64'].map((arch) => ({
+      name: `gitleaks_${version}_linux_${arch}.tar.gz`,
+      browser_download_url: `https://github.com/gitleaks/gitleaks/releases/download/v${version}/${arch}`,
+      digest: `sha256:${'a'.repeat(64)}`,
+    })),
+    ...more,
+  });
+  const latest = async (releases: object[]) => {
+    const toolsDir = mkdtempSync(path.join(tmpdir(), 'scanners-'));
+    const folder = path.join(toolsDir, 'scanners', 'gitleaks', '1.0.0');
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(path.join(folder, '.ok'), '');
+    // Half an install does not count.
+    mkdirSync(path.join(toolsDir, 'scanners', 'gitleaks', '9.0.0'));
+    try {
+      const scanners = new Scanners({ toolsDir, now: () => now, fetch: async () => Response.json(releases) });
+      expect(scanners.installed('gitleaks')).toBe('1.0.0');
+      return (await scanners.updateItems())[0]!;
+    } finally {
+      rmSync(toolsDir, { recursive: true, force: true });
+    }
+  };
+
+  it('leaves a release alone until it has been out for some days', async () => {
+    expect(await latest([release('1.3.0', 1), release('1.2.0', 5), release('1.1.0', 50)])).toMatchObject({
+      installed: '1.0.0',
+      latest: '1.2.0',
+      state: 'update_available',
+    });
+    expect((await latest([release('1.3.0', 1)])).latest).toBe('1.3.0');
+  });
+
+  it('takes no release without a checksum, from elsewhere, or that is only a preview', async () => {
+    const elsewhere = release('1.4.0', 9);
+    elsewhere.assets.forEach((a) => (a.browser_download_url = 'https://example.com/x'));
+    const unsigned = release('1.5.0', 9);
+    unsigned.assets.forEach((a) => (a.digest = ''));
+    const found = await latest([
+      elsewhere,
+      unsigned,
+      release('1.6.0', 9, { prerelease: true }),
+      release('1.0.0', 9),
+    ]);
+    expect(found).toMatchObject({ latest: '1.0.0', state: 'up_to_date' });
+  });
+});
+
+describe('an analysis of a project', { timeout: 40_000 }, () => {
+  let h: AgentHarness;
+  let shop: { id: string; path: string };
+  let tools: string;
+
+  const program = (file: string, script: string) => {
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+  };
+  /** A stand-in that prints this, whatever it is asked. */
+  const scanner = (id: string, output: unknown, before = '') => {
+    const folder = path.join(tools, 'scanners', id, '1.0.0');
+    const answer = path.join(tools, `${id}.json`);
+    writeFileSync(answer, JSON.stringify(output));
+    program(path.join(folder, 'bin', id), `${before}\ncat "${answer}"`);
+    writeFileSync(path.join(folder, '.ok'), '');
+  };
+  const agent = (output: unknown, before = '') => {
+    writeFileSync(
+      path.join(tools, 'agent.json'),
+      JSON.stringify({
+        structured_output: { opened: ['cart.js'], ...(output as object) },
+        usage: { input_tokens: 90, output_tokens: 10 },
+      }),
+    );
+    program(
+      path.join(tools, 'bin', 'claude'),
+      `cat > "${tools}/asked"; printf '%s\\n' "$@" > "${tools}/args"; ${before}\ncat "${tools}/agent.json"`,
+    );
+  };
+  const url = (rest = '') => `/api/projects/${shop.id}/analyses${rest}`;
+  const ok = async <T>(...call: Parameters<AgentHarness['api']>): Promise<T> => {
+    const res = await h.api(...call);
+    expect(res.statusCode, res.body).toBeLessThan(300);
+    return res.json<T>();
+  };
+  const view = () => ok<AnalysesView>('GET', url());
+  const report = (id: number) => ok<Analysis>('GET', url(`/${id}`));
+  const begin = (body: StartAnalysisBody) => ok<AnalysisSummary>('POST', url(), body);
+  const over = async (id: number): Promise<Analysis> => {
+    await expect
+      .poll(async () => (await report(id)).state, { timeout: 20_000, interval: 30 })
+      .not.toBe('running');
+    return report(id);
+  };
+  const look = async (body: StartAnalysisBody) => over((await begin(body)).id);
+  const commit = (files: Record<string, string>) => {
+    for (const [name, text] of Object.entries(files)) writeFileSync(path.join(shop.path, name), text);
+    wgit(shop.path, 'add', '-A');
+    wgit(shop.path, 'commit', '-q', '-m', 'Change');
+  };
+  const trivy = (...found: object[]) =>
+    scanner('trivy', {
+      Results: [
+        {
+          Target: 'package-lock.json',
+          Vulnerabilities: found.map((f) => ({
+            VulnerabilityID: 'CVE-1',
+            PkgName: 'left',
+            InstalledVersion: '1.2.0',
+            FixedVersion: '1.2.5',
+            Severity: 'HIGH',
+            Title: 'left: goes wrong',
+            ...f,
+          })),
+        },
+        { Target: 'ignored/package-lock.json', Vulnerabilities: [{ VulnerabilityID: 'CVE-9' }] },
+      ],
+    });
+  const thought = (fields: object = {}) => ({
+    level: 'important',
+    problem: 'The cart forgets what is in it.',
+    fix: 'Keep it on the server.',
+    why: 'It is only held in memory.',
+    file: 'cart.js',
+    line: 3,
+    earlier: null,
+    ...fields,
+  });
+
+  beforeEach(async () => {
+    tools = mkdtempSync(path.join(tmpdir(), 'analysis-tools-'));
+    vi.stubEnv('EMBERLINE_TOOLS_DIR', tools);
+    vi.stubEnv('ANTHROPIC_API_KEY', 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789');
+    vi.stubEnv('EMBERLINE_CLAUDE_COMMAND', path.join(tools, 'bin', 'claude'));
+    vi.stubGlobal('fetch', async () => {
+      throw new Error('no network here');
+    });
+    agent({ findings: [], fixed: [] });
+    h = await startAgentHarness();
+    h.t.scheduler.dispose();
+    shop = await h.gitProject('Shop web');
+    commit({ 'package-lock.json': '{}', 'cart.js': '\n\nlet cart;\n', '.gitignore': 'ignored\n' });
+  });
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    await h.close();
+    rmSync(tools, { recursive: true, force: true });
+  });
+
+  it('scans without an agent, and says what is gone since the last time', async () => {
+    trivy({}, { PkgName: 'right', Severity: 'CRITICAL' });
+    const first = await look({ topics: ['packages'] });
+    expect(first).toMatchObject({
+      state: 'done',
+      steps: [{ topic: 'packages', state: 'done', found: 2, nothing: false, by: 'Trivy' }],
+      counts: { urgent: 1, important: 1, minor: 0 },
+      closed: null,
+      tokens: 0,
+    });
+    expect(first.findings.map((f) => f.problem)).toEqual([
+      'The package right 1.2.0 has a known vulnerability.',
+      'The package left 1.2.0 has a known vulnerability.',
+    ]);
+    expect(first.findings[0]).toMatchObject({ area: 'security', sensitive: true, file: 'package-lock.json' });
+
+    trivy({});
+    const second = await look({ topics: ['packages'] });
+    expect(second).toMatchObject({ closed: 1, counts: { urgent: 0, important: 1 } });
+    expect((await view()).analyses.map((a) => a.id)).toEqual([second.id, first.id]);
+    expect((await view()).last).toEqual({ topics: ['packages'], explain: false, route: null });
+  });
+
+  it('never tells the key that was found, and whether it is still there', async () => {
+    commit({ 'config.js': `\nconst token = '${KEY}';\n`, 'old.js': 'gone' });
+    const leak = (File: string, Secret: string) => ({
+      RuleID: 'github-pat',
+      Description: 'x',
+      StartLine: 1,
+      Match: `token = '${Secret}'`,
+      Secret,
+      File,
+      Commit: 'abcdef1234567890',
+      Date: '2026-12-01T00:00:00Z',
+    });
+    scanner('gitleaks', [leak('config.js', KEY), leak('config.js', KEY), leak('old.js', `${KEY}x`)]);
+    const { findings } = await look({ topics: ['keys'] });
+    expect(findings).toMatchObject([
+      { level: 'urgent', file: 'config.js', line: 2, problem: 'A key is in the code: github pat.' },
+      { level: 'important', file: 'old.js', line: null },
+    ]);
+    expect(JSON.stringify(findings)).not.toContain(KEY.slice(4, 14));
+  });
+
+  it('lets an agent read the project, and remembers what the person did with a finding', async () => {
+    agent({
+      findings: [thought(), thought({ problem: 'It crashes.', level: 'urgent', file: null })],
+      fixed: [],
+    });
+    const first = await look({ topics: ['bugs'] });
+    expect(first).toMatchObject({ tokens: 100, steps: [{ topic: 'bugs', state: 'done', found: 2 }] });
+    expect(readFileSync(path.join(tools, 'args'), 'utf8')).toContain('Read,Glob,Grep');
+    const [crash, cart] = first.findings;
+    expect(crash).toMatchObject({ problem: 'It crashes.', line: null, sensitive: false });
+    const hidden = await ok<Analysis>('PATCH', url(`/${first.id}/findings/${cart!.id}`), { hidden: true });
+    expect(hidden.counts).toEqual({ urgent: 1, important: 0, minor: 0 });
+
+    // One is reported again in other words, the hidden one all the same.
+    agent({
+      findings: [
+        thought({ problem: 'It still crashes.', earlier: crash!.id }),
+        thought({ problem: 'The cart again.', earlier: cart!.id }),
+      ],
+      fixed: [],
+    });
+    const second = await look({ topics: ['bugs'] });
+    expect(readFileSync(path.join(tools, 'asked'), 'utf8')).toContain(`${crash!.id}. It crashes.`);
+    expect(second.closed).toBe(0);
+    expect(second.findings.map((f) => [f.problem, f.hidden])).toEqual([
+      ['It still crashes.', false],
+      ['The cart again.', true],
+    ]);
+
+    // What it says nothing of stays; what it calls fixed goes.
+    const [crash2] = second.findings;
+    agent({ findings: [], fixed: [] });
+    expect((await look({ topics: ['bugs'] })).findings).toHaveLength(2);
+    const now = (await view()).analyses[0]!.id;
+    const again = (await report(now)).findings.find((f) => f.problem === crash2!.problem)!;
+    agent({ findings: [], fixed: [again.id] });
+    expect(await look({ topics: ['bugs'] })).toMatchObject({ closed: 1, counts: { important: 0 } });
+  });
+
+  it('gives a small project to a local model in one piece', async () => {
+    const files = ['cart.js', '.env', 'package-lock.json', 'gone.js'];
+    writeFileSync(path.join(shop.path, 'cart.js'), 'let cart;\ncart = [];\n');
+    writeFileSync(path.join(shop.path, '.env'), 'SECRET=1');
+    writeFileSync(path.join(shop.path, 'package-lock.json'), '{}');
+    expect(await wholeProject(shop.path, files, 1_000)).toMatch(/=== cart\.js\n1 let cart;\n2 cart = \[\];$/);
+    expect(await wholeProject(shop.path, files, 100)).toBeNull();
+    expect(await wholeProject(shop.path, null, 1_000)).toBeNull();
+  });
+
+  it('says a thing once, whoever finds it', async () => {
+    trivy({});
+    agent({ findings: [thought(), thought({ line: 9 })], fixed: [] });
+    const { findings } = await look({ topics: ['packages', 'bugs'] });
+    expect(findings.filter((f) => f.topic === 'bugs')).toHaveLength(1);
+    await look({ topics: ['bugs', 'speed'] });
+    expect(readFileSync(path.join(tools, 'asked'), 'utf8')).toMatch(
+      /leave them out.*\n- The cart forgets.*\(cart\.js:3\)/,
+    );
+  });
+
+  it('carries what is done in an older report over to the newer one', async () => {
+    trivy({});
+    const old = await look({ topics: ['packages'] });
+    const newer = await look({ topics: ['packages'] });
+    await ok('POST', url(`/${old.id}/tasks`), { findings: [old.findings[0]!.id] });
+    await ok('PATCH', url(`/${old.id}/findings/${old.findings[0]!.id}`), { hidden: true });
+    expect((await report(newer.id)).findings).toMatchObject([
+      { hidden: true, task: { key: expect.any(String) } },
+    ]);
+  });
+
+  it('puts what the scanners found into the words of an agent', async () => {
+    trivy({});
+    agent(
+      {},
+      `id=$(grep -o '"id":[0-9]*' "${tools}/asked" | head -1 | cut -d: -f2); ` +
+        `echo '{"structured_output":{"findings":[{"id":'$id',"level":"minor","problem":"Harmless here.","fix":"Update it some day.","why":"Only a tool uses it."},{"id":999,"level":"urgent","problem":"x","fix":"x","why":"x"}]}}'; exit 0`,
+    );
+    const { findings, steps } = await look({ topics: ['packages'], explain: true });
+    expect(steps.map((s) => [s.topic, s.state])).toEqual([
+      ['packages', 'done'],
+      ['explain', 'done'],
+    ]);
+    expect(findings).toMatchObject([
+      {
+        level: 'minor',
+        problem: 'The package left 1.2.0 has a known vulnerability.',
+        fix: 'Update left to 1.2.5 or later.',
+        why: 'Only a tool uses it.',
+      },
+    ]);
+  });
+
+  it('asks again when an agent answers without having looked', async () => {
+    agent(
+      { findings: [thought({ file: `${shop.path}/cart.js` })] },
+      `echo x >> "${tools}/times"; [ $(wc -l < "${tools}/times") = 1 ] && { echo '{"structured_output":{"opened":[],"findings":[],"fixed":[]}}'; exit 0; }`,
+    );
+    const { findings } = await look({ topics: ['bugs'] });
+    expect(findings).toMatchObject([{ file: 'cart.js' }]);
+    expect(readFileSync(path.join(tools, 'asked'), 'utf8')).toContain('without opening a single file');
+
+    agent({ opened: [], findings: [], fixed: [] });
+    expect((await look({ topics: ['bugs'] })).steps[0]).toMatchObject({
+      state: 'failed',
+      error: expect.stringContaining('answered without reading the project'),
+    });
+  });
+
+  it('says why a part failed, keeps the rest, and does only that part again', async () => {
+    trivy({});
+    scanner('semgrep', {}, 'echo "error: the rules could not be downloaded" >&2; exit 2');
+    const first = await look({ topics: ['packages', 'code'] });
+    expect(first.steps).toMatchObject([
+      { state: 'done', found: 1 },
+      { state: 'failed', error: 'The scan failed: error: the rules could not be downloaded' },
+    ]);
+    scanner('semgrep', { results: [], errors: [], paths: { scanned: ['cart.js'] } });
+    await ok('POST', url(`/${first.id}/retry`));
+    expect((await over(first.id)).steps.map((s) => s.state)).toEqual(['done', 'done']);
+    // Not installed, and there is no way to get it.
+    expect((await look({ topics: ['keys'] })).steps[0]).toMatchObject({
+      state: 'failed',
+      error: 'Gitleaks could not be installed: no network here',
+    });
+  });
+
+  it('stops when the person wants it, and starts one at a time', async () => {
+    agent({ findings: [], fixed: [] }, `touch "${tools}/began"; sleep 30`);
+    const { id } = await begin({ topics: ['bugs', 'ideas'] });
+    await expect.poll(async () => (await report(id)).steps[0]!.state).toBe('running');
+    expect((await h.api('POST', url(), { topics: ['bugs'] })).json().error).toBe('analysis_running');
+    const stopped = await ok<AnalysisSummary>('POST', url(`/${id}/stop`));
+    expect(stopped).toMatchObject({ state: 'stopped', steps: [{ state: 'stopped' }, { state: 'stopped' }] });
+    // Started again at once, it goes on once and to the end.
+    agent({ findings: [thought()], fixed: [] });
+    await ok('POST', url(`/${id}/retry`));
+    expect(await over(id)).toMatchObject({ state: 'done', findings: [{}, {}] });
+  });
+
+  it('goes on after a restart', async () => {
+    trivy({});
+    const { id } = h.t.db
+      .insert(analyses)
+      .values({
+        projectId: shop.id,
+        steps: [{ topic: 'packages', state: 'running', found: 0, error: null, by: null }],
+        createdAt: new Date(),
+      })
+      .returning()
+      .get();
+    await h.t.app.ready();
+    const { AnalysisService } = await import('./analysis/service.js');
+    const service = new AnalysisService({
+      db: h.t.db,
+      tickets: h.t.tickets,
+      forge: h.t.forge,
+      scanners: new Scanners(),
+      ptyd: h.t.ptyd,
+      installed: () => true,
+      windows: () => [],
+    });
+    service.start();
+    expect(await over(id)).toMatchObject({ state: 'done', findings: [{}] });
+    service.close();
+  });
+
+  it('makes tasks of findings, each once, and again when a finished one did not help', async () => {
+    agent({ findings: [thought({ level: 'urgent' })], fixed: [] });
+    const first = await look({ topics: ['bugs'] });
+    const [f] = first.findings;
+    const made = await ok<Analysis>('POST', url(`/${first.id}/tasks`), { findings: [f!.id] });
+    expect(made.findings[0]!.task!.key).toMatch(/-1$/);
+    await ok('POST', url(`/${first.id}/tasks`), { findings: [f!.id] });
+    const [ticket, ...more] = h.t.db.select().from(tickets).all();
+    expect(more).toEqual([]);
+    expect(ticket).toMatchObject({
+      title: 'The cart forgets what is in it',
+      status: 'backlog',
+      priority: 3,
+      body: expect.stringMatching(
+        /^Keep it on the server\.\n\nIt is only held in memory\.\n\n`cart\.js:3`\nClaude /,
+      ),
+    });
+    agent({ findings: [thought({ earlier: f!.id })], fixed: [] });
+    const second = await look({ topics: ['bugs'] });
+    expect(second.findings[0]!.task?.id).toBe(ticket!.id);
+    h.t.db.update(tickets).set({ status: 'done' }).where(eq(tickets.id, ticket!.id)).run();
+    agent({ findings: [thought({ earlier: second.findings[0]!.id })], fixed: [] });
+    expect((await look({ topics: ['bugs'] })).findings[0]!.task).toBeNull();
+  });
+
+  it('opens an issue, and none about a security hole where everyone reads it unless told to', async () => {
+    const sent: { url: string; body: unknown }[] = [];
+    let visible = true;
+    h.t.forgeFetch.current = async (address, init) => {
+      if (init?.method !== 'POST') return Response.json({ private: !visible });
+      sent.push({ url: String(address), body: JSON.parse(String(init.body)) });
+      return Response.json({ id: 1, number: 7, html_url: 'https://github.com/me/shop/issues/7' });
+    };
+    trivy({});
+    agent({ findings: [thought()], fixed: [] });
+    const { id, findings } = await look({ topics: ['packages', 'bugs'] });
+    const issues = `/api/projects/${shop.id}/analysis-issues`;
+    expect(await ok('GET', issues)).toEqual({ provider: null, public: null });
+    seedForgeAccount(h.t.db, { provider: 'github', serverUrl: 'https://github.com', token: 'token-1234' });
+    wgit(shop.path, 'remote', 'add', 'origin', 'https://github.com/me/shop.git');
+    expect(await ok('GET', issues)).toEqual({ provider: 'GitHub', public: true });
+
+    const open = (topic: string, body?: object) =>
+      h.api('POST', url(`/${id}/findings/${findings.find((f) => f.topic === topic)!.id}/issue`), body);
+    expect((await open('packages')).json()).toMatchObject({ error: 'issue_public' });
+    expect(sent).toEqual([]);
+    expect((await open('bugs')).statusCode).toBe(200);
+    expect(sent).toMatchObject([
+      {
+        url: 'https://api.github.com/repos/me/shop/issues',
+        body: { title: 'The cart forgets what is in it' },
+      },
+    ]);
+    visible = false;
+    const done = (await open('packages')).json<Analysis>();
+    expect(done.findings.map((f) => f.issue?.number)).toEqual([7, 7]);
+    // Once is enough.
+    await open('packages');
+    expect(sent).toHaveLength(2);
+  });
+
+  it('refuses an agent that cannot read, and unknown reports', async () => {
+    const res = await h.api('POST', url(), { topics: ['bugs'], route: { agent: 'aider', model: 'auto' } });
+    expect(res.json().error).toBe('agent_not_ready');
+    expect((await h.api('GET', url('/99'))).statusCode).toBe(404);
+    expect((await h.api('POST', url(), { topics: [] })).statusCode).toBe(400);
+    expect((await view()).agents.map((a) => a.agent)).toEqual(['claude']);
+    expect((await view()).automatic).toMatch(/^Claude/);
+  });
+});

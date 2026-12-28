@@ -14,6 +14,7 @@ import {
   CircleHelp,
   FileCode,
   GitBranch,
+  ScanSearch,
   House,
   Layers,
   type LucideIcon,
@@ -49,6 +50,7 @@ import { t } from '../i18n';
 const PAGE_ICONS: Record<ProjectPage, LucideIcon> = {
   tasks: SquareKanban,
   code: FileCode,
+  analysis: ScanSearch,
   git: GitBranch,
   settings: SlidersHorizontal,
 };

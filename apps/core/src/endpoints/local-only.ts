@@ -4,7 +4,7 @@ import { NO_KEY } from '@emberline/adapter-sdk';
 import { openCodeQuestion } from '@emberline/adapter-opencode';
 import { type AgentId, isLocalModel, LOCAL_AGENT_API, type Route, sameRoute } from '@emberline/protocol';
 import { eq } from 'drizzle-orm';
-import { execCommand, lastWords } from '../command-exec.js';
+import { execCommand, type HowToRun, lastWords } from '../command-exec.js';
 import type { Db } from '../db/index.js';
 import { projectSettings } from '../db/schema.js';
 import { conflict } from '../errors.js';
@@ -117,6 +117,9 @@ export async function askLocalModel(
     noTools?: boolean;
     /** Files with pictures, where the runner can read them. */
     pictures?: readonly string[];
+    /** How often it may use a tool before it has to answer: a small model may search without end. */
+    steps?: number;
+    how?: HowToRun;
   },
 ): Promise<LocalAnswer> {
   const route = question.noTools
@@ -131,7 +134,7 @@ export async function askLocalModel(
       adapterEndpoint(route),
       inJson(question.prompt, question.schema),
       question.noTools ? 'none' : 'read',
-      { lowEffort, pictures: question.pictures },
+      { lowEffort, pictures: question.pictures, steps: question.steps },
     );
     const timeoutMs = Math.max(1, until - Date.now());
     return execCommand({
@@ -142,6 +145,7 @@ export async function askLocalModel(
       cwd: question.cwd,
       timeoutMs,
       signIn: 'local',
+      ...question.how,
     });
   };
   try {

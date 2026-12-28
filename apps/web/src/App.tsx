@@ -57,6 +57,7 @@ const ProjectWizard = lazy(() =>
 const TerminalPage = lazy(() => import('./pages/TerminalPage').then((m) => ({ default: m.TerminalPage })));
 const GitPage = lazy(() => import('./pages/GitPage').then((m) => ({ default: m.GitPage })));
 const CodePage = lazy(() => import('./pages/CodePage').then((m) => ({ default: m.CodePage })));
+const AnalysisPage = lazy(() => import('./pages/AnalysisPage').then((m) => ({ default: m.AnalysisPage })));
 const ProjectSettingsPage = lazy(() =>
   import('./pages/ProjectSettingsPage').then((m) => ({ default: m.ProjectSettingsPage })),
 );
@@ -75,6 +76,7 @@ function PageSuspense({ className = 'page-fill', children }: { className?: strin
 const PROJECT_ROUTES: { name: string; page: (id: string) => ReactNode }[] = [
   { name: 'tasks', page: (id) => <TasksPage key={id} projectId={id} /> },
   { name: 'code', page: (id) => <CodePage key={id} projectId={id} /> },
+  { name: 'analysis', page: (id) => <AnalysisPage key={id} projectId={id} /> },
   { name: 'git', page: (id) => <GitPage key={id} projectId={id} /> },
   { name: 'settings', page: (id) => <ProjectSettingsPage key={id} projectId={id} /> },
 ];

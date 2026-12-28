@@ -1,0 +1,115 @@
+import {
+  type Analysis,
+  type AnalysisArea,
+  type AnalysisFinding,
+  type AnalysisStep,
+  type AnalysisSummary,
+  type AnalysisTopic,
+  type FindingLevel,
+  isScanTopic,
+} from '@emberline/protocol';
+import { dateLocale, t, tc, tServer } from './i18n';
+import { dayName } from './time';
+
+export const TOPIC_TEXT: Record<AnalysisTopic, { name: string; about: string }> = {
+  packages: {
+    name: t('Vulnerable packages'),
+    about: t('Known vulnerabilities in the packages you use'),
+  },
+  keys: { name: t('Leaked keys'), about: t('Passwords and keys in the code or its history') },
+  code: { name: t('Risky code'), about: t('Code patterns that can open a hole') },
+  security: { name: t('Security'), about: t('Who can see what, and who can do what') },
+  bugs: { name: t('Bugs'), about: t('Places that work wrongly or can crash') },
+  ui: { name: t('Design and use'), about: t('Places that confuse, or are hard to use on a phone') },
+  speed: { name: t('Speed'), about: t('Places that slow it down or work for nothing') },
+  ideas: { name: t('Suggestions'), about: t('What could be added or made simpler') },
+};
+
+export const AREA_TEXT: Record<AnalysisArea, string> = {
+  security: t('Security'),
+  bugs: t('Bugs'),
+  ui: t('Design and use'),
+  speed: t('Speed'),
+  ideas: t('Suggestions'),
+};
+
+export const LEVEL_TEXT: Record<FindingLevel, string> = {
+  urgent: tc('finding', 'Urgent'),
+  important: tc('finding', 'Important'),
+  minor: tc('finding', 'Improvement'),
+};
+
+export const stepName = (step: AnalysisStep): string =>
+  step.topic === 'explain' ? t('Plain words') : TOPIC_TEXT[step.topic].name;
+
+export function stepText(step: AnalysisStep): string {
+  switch (step.state) {
+    case 'waiting':
+      return t('Next in line');
+    case 'running':
+      if (step.topic === 'explain') return t('Explains what was found');
+      return isScanTopic(step.topic) ? t('Scans the project') : t('Reads the code');
+    case 'failed':
+      return t('Did not work');
+    case 'stopped':
+      return t('Stopped');
+    case 'done':
+      if (step.topic === 'explain') return t('Done');
+      if (step.nothing) return t('Nothing to look at');
+      if (step.found === 0) return t('No problems');
+      return step.found === 1 ? t('1 finding') : t('{n} findings', { n: step.found });
+  }
+}
+
+export function progressText(steps: readonly AnalysisStep[]): string {
+  const values = {
+    n: steps.length,
+    done: steps.filter((s) => s.state !== 'waiting' && s.state !== 'running').length,
+  };
+  return values.n === 1
+    ? t('You can close the page. You get a message when it is done.')
+    : t('{done} of {n} are done. You can close the page. You get a message when all are.', values);
+}
+
+const total = ({ counts }: AnalysisSummary): number => counts.urgent + counts.important + counts.minor;
+
+/** The report in one sentence. */
+export function reportTitle(report: AnalysisSummary): string {
+  const { urgent, important, minor } = report.counts;
+  if (urgent > 0) {
+    if (important + minor === 0)
+      return urgent === 1 ? t('1 thing is urgent.') : t('{n} things are urgent.', { n: urgent });
+    return urgent === 1
+      ? t('1 thing is urgent, the rest can wait.')
+      : t('{n} things are urgent, the rest can wait.', { n: urgent });
+  }
+  if (important > 0)
+    return important === 1
+      ? t('Nothing is urgent. 1 thing is important.')
+      : t('Nothing is urgent. {n} things are important.', { n: important });
+  if (minor > 0) return t('Nothing is urgent. There is only something to improve.');
+  if (report.state === 'running') return t('Nothing found so far.');
+  return report.steps.some((s) => s.state === 'done') ? t('No problems found.') : t('Nothing was looked at.');
+}
+
+export function reportNote(report: AnalysisSummary): string {
+  const n = total(report);
+  const parts = n === 0 ? [] : [n === 1 ? t('1 finding.') : t('{n} findings.', { n })];
+  if (report.closed)
+    parts.push(
+      report.closed === 1
+        ? t('1 finding is gone since the last analysis.')
+        : t('{n} findings are gone since the last analysis.', { n: report.closed }),
+    );
+  return parts.join(' ');
+}
+
+export const reportWhen = ({ createdAt }: Pick<Analysis, 'createdAt'>): string =>
+  `${dayName(createdAt)} ${new Date(createdAt).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' })}`;
+
+/** The words of a finding: a scanner's come from Emberline in English, an agent's are in the person's language. */
+export const findingText = (f: AnalysisFinding, text: string): string =>
+  isScanTopic(f.topic) ? tServer(text) : text;
+
+export const findingPlace = (f: AnalysisFinding): string | null =>
+  f.file && (f.line ? t('{file}, line {n}', { file: f.file, n: f.line }) : f.file);

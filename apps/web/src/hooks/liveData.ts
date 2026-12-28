@@ -134,6 +134,12 @@ export function LiveEvents(): null {
           void client.invalidateQueries({ queryKey: ['api', assistantChatUrl(chatOf(event))] });
           void client.invalidateQueries({ queryKey: ['api', '/api/assistant'] });
           break;
+        case 'analysis':
+          void client.invalidateQueries({
+            predicate: ({ queryKey: [, url] }) =>
+              typeof url === 'string' && url.startsWith(`/api/projects/${event.projectId}/analyses`),
+          });
+          break;
         case 'deploy':
           void client.invalidateQueries({ queryKey: ['api', `/api/projects/${event.projectId}/deploy`] });
           break;
@@ -161,7 +167,8 @@ export function LiveEvents(): null {
       readAgain(client, { queryKey: ['api', '/api/away'] });
       readAgain(client, {
         predicate: ({ queryKey: [, url] }) =>
-          typeof url === 'string' && (url.startsWith('/api/assistant') || url.endsWith('/deploy')),
+          typeof url === 'string' &&
+          (url.startsWith('/api/assistant') || url.endsWith('/deploy') || url.includes('/analyses')),
       });
       void invalidateModelCatalog(client);
     },

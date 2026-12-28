@@ -120,13 +120,20 @@ describe('the sidebar', () => {
       '/projects/p1/tasks',
       '/projects/p1/tasks',
       '/projects/p1/code',
+      '/projects/p1/analysis',
       '/projects/p1/git',
       '/projects/p1/settings',
       '/projects/p2/git',
       '/help?topic=git',
       '/settings',
     ]);
-    expect(labels(container, '.nav-sub .nav-label')).toEqual(['Tasks', 'Code', 'Git', 'Project settings']);
+    expect(labels(container, '.nav-sub .nav-label')).toEqual([
+      'Tasks',
+      'Code',
+      'Analysis',
+      'Git',
+      'Project settings',
+    ]);
     expect(labels(container, '[aria-current="page"] .nav-label')).toEqual(['Git']);
   });
 
@@ -159,7 +166,7 @@ describe('the phone bars', () => {
       'Projects',
       'Settings',
     ]);
-    expect(labels(container, '.phone-project a')).toEqual(['Tasks', 'Code', 'Git', 'Project']);
+    expect(labels(container, '.phone-project a')).toEqual(['Tasks', 'Code', 'Analysis', 'Git', 'Project']);
     expect(labels(container, '[aria-current="page"]')).toEqual(['Projects', 'Code']);
   });
 
@@ -181,6 +188,7 @@ describe('the phone bars', () => {
     expect([...container.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
       '/projects/p1/tasks',
       '/projects/p1/code',
+      '/projects/p1/analysis',
       '/projects/p1/git',
       '/projects/p1/settings',
     ]);

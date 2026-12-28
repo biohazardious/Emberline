@@ -1,4 +1,5 @@
 import {
+  AnalysisTopic,
   type AssistantAction,
   type AssistantMessage,
   type CronPreviewResponse,
@@ -9,10 +10,13 @@ import {
 } from '@emberline/protocol';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
+import { Link } from 'wouter';
+import { TOPIC_TEXT } from '../../analysisText';
 import { api, errorMessage } from '../../api';
 import { openAssistantChat } from '../../assistantChat';
 import { assistantChatUrl } from '../../hooks/liveData';
 import { dateLocale, t, tServer } from '../../i18n';
+import { projectPath } from '../../projectPaths';
 import { Markdown } from '../Markdown';
 import { Disclosure } from '../ui/Disclosure';
 import { AppStatus, useApp } from './AppStatus';
@@ -56,6 +60,8 @@ function actionTitle(
       return t('Push {project}', { project });
     case 'pull':
       return t('Pull what is new into {project}', { project });
+    case 'analyze':
+      return t('Analyze {project}', { project });
     case 'add_schedule':
       return t('New schedule in {project}: {name}', { project, name });
     case 'run_schedule':
@@ -131,7 +137,7 @@ function NextTimes({ cron }: { cron: string }) {
 }
 
 function ActionDetails({
-  action: { id, task, schedule, fields },
+  action: { id, state, projectId, task, schedule, fields },
   project,
 }: {
   action: AssistantAction;
@@ -145,6 +151,22 @@ function ActionDetails({
       {fields.title && <p>{t('New title: {title}', { title: fields.title })}</p>}
       {fields.status && (
         <p>{t('Goes to {column}', { column: COLUMNS[fields.status]?.() ?? fields.status })}</p>
+      )}
+      {id === 'analyze' && (
+        <p className="muted small">
+          {fields.topics
+            ? AnalysisTopic.options
+                .filter((topic) => fields.topics!.split(',').includes(topic))
+                .map((topic) => TOPIC_TEXT[topic].name)
+                .join(', ')
+            : t('Everything: quick scans and deep analysis')}
+        </p>
+      )}
+      {id === 'analyze' && state === 'done' && projectId && (
+        <>
+          <p>{t('It has begun. What it finds is on the Analysis page.')}</p>
+          <Link href={projectPath(projectId, 'analysis')}>{t('Open analysis')}</Link>
+        </>
       )}
       {fields.cron && <NextTimes cron={fields.cron} />}
       {fields.text &&

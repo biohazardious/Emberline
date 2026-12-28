@@ -58,6 +58,8 @@ const FULL_PAGE = /^\/(runs|terminals)\/|^\/projects\/[^/]+\/code/;
 const GIT_PAGE = /^\/projects\/[^/]+\/git/;
 /** Its page is about the whole group, so its chat is too. */
 const GROUP_PAGE = /^\/groups\/([^/?#]+)/;
+/** On a phone, where its start button stands there. */
+const ANALYSIS_PAGE = /^\/projects\/[^/]+\/analysis/;
 const GIT_COLUMNS = '(min-width: 1081px)';
 
 /**
@@ -86,7 +88,10 @@ export function Assistant({
   const button = useRef<HTMLButtonElement>(null);
   // Where a page needs its lower edge, the button stands in the sidebar, on a phone in the project's bar.
   const gitColumns = useMediaQuery(GIT_COLUMNS);
-  const fullPage = FULL_PAGE.test(location) || (gitColumns && GIT_PAGE.test(location));
+  const fullPage =
+    FULL_PAGE.test(location) ||
+    (gitColumns && GIT_PAGE.test(location)) ||
+    (narrow && ANALYSIS_PAGE.test(location));
   const place = !fullPage ? 'corner' : narrow ? 'bar' : 'side';
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {

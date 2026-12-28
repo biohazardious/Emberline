@@ -29,6 +29,8 @@ import { requestUrlForLog } from './git-gateway/gateway.js';
 import { PrFeedbackService } from './forge/pr-feedback.js';
 import { ForgeService } from './forge/service.js';
 import { ModelDiscovery } from './models/discovery.js';
+import { Scanners } from './analysis/scanners.js';
+import { AnalysisService } from './analysis/service.js';
 import { AssistantService } from './assistant/service.js';
 import { AwayService } from './away/service.js';
 import { NoticeService } from './notices/service.js';
@@ -60,6 +62,7 @@ import { registerPersonaRoutes } from './routes/personas.js';
 import { registerProjectGroupRoutes } from './routes/project-groups.js';
 import { registerModelEndpointRoutes } from './routes/model-endpoints.js';
 import { registerAssistantRoutes } from './routes/assistant.js';
+import { registerAnalysisRoutes } from './routes/analysis.js';
 import { registerDeployRoutes } from './routes/deploy.js';
 import { registerUploadRoutes } from './routes/uploads.js';
 import { UploadService } from './uploads/service.js';
@@ -140,6 +143,8 @@ export interface CoreDeps {
   assistantFollowMs?: { settleMs: number; graceMs: number };
   /** How soon a deploy looks at the server again; tests do not wait. */
   deploy?: Pick<DeployDeps, 'pollMs' | 'limits'>;
+  /** The programs that scan projects; tests bring their own. */
+  scanners?: Scanners;
   /** The forge service; built from `db` and `runs` when omitted. */
   forge?: ForgeService;
   /** Issue label sync and write-back; built from the other services when omitted. */
@@ -267,7 +272,8 @@ export async function buildServer(
     restart: () => void setTimeout(() => deps.restart?.(), RESTART_DELAY_MS),
     log: (message, err) => app.log.error({ err }, message),
   });
-  const updates = new UpdateService(deps.db, { version: VERSION });
+  const scanners = deps.scanners ?? new Scanners();
+  const updates = new UpdateService(deps.db, { version: VERSION, scanners });
   const issueSync =
     deps.issueSync ??
     new IssueSyncService(deps.db, deps.tickets, deps.runs, forge, {
@@ -552,6 +558,21 @@ export async function buildServer(
   });
   app.addHook('onReady', () => deploy.start());
   app.addHook('onClose', () => deploy.stop());
+  const analysis = new AnalysisService({
+    db: deps.db,
+    tickets: deps.tickets,
+    forge,
+    scanners,
+    ptyd: deps.ptyd,
+    installed: (agent) => toolchain.presence(agent).installed,
+    windows: () => deps.scheduler.state().windows,
+    notify: (occurrence, message) => notifications.notifyRequest(occurrence, message),
+    assertMayStart: () => backups.assertNotRestoring(),
+    log: (message, err) => app.log.error({ err }, message),
+  });
+  app.addHook('onReady', () => analysis.start());
+  app.addHook('onClose', () => analysis.close());
+  registerAnalysisRoutes(app, analysis);
   const assistant = new AssistantService({
     db: deps.db,
     tickets: deps.tickets,
@@ -602,6 +623,7 @@ export async function buildServer(
     away,
     assistant,
     deploy,
+    analysis,
   });
 
   const { webDir } = deps.config;

@@ -46,6 +46,8 @@ interface QuestionOptions {
   lowEffort?: boolean;
   /** Files with pictures to look at, for a model that can. */
   pictures?: readonly string[];
+  /** After this many steps the model has to answer. */
+  steps?: number;
 }
 
 /**
@@ -57,7 +59,7 @@ export function openCodeConfig(
   endpoint: LocalEndpoint,
   access: Access,
   browserTools = false,
-  { lowEffort = false, pictures = [] }: QuestionOptions = {},
+  { lowEffort = false, pictures = [], steps }: QuestionOptions = {},
 ): Record<string, unknown> {
   const context = endpoint.contextTokens ?? DEFAULT_CONTEXT_TOKENS;
   const rule = (effect: 'allow' | 'deny') => (action: string) => ({ action, resource: '*', effect });
@@ -86,6 +88,7 @@ export function openCodeConfig(
         },
       },
     },
+    ...(steps ? { agents: { build: { steps } } } : {}),
     ...(browserTools && access === 'edit' ? { mcp: { servers: BROWSER_SERVERS } } : {}),
     policies: [
       { action: 'provider.use', resource: '*', effect: 'deny' },
@@ -173,7 +176,9 @@ export function openCodeQuestion(
   options: QuestionOptions = {},
 ): LaunchSpec {
   const script =
-    'D=$(mktemp -d); trap \'rm -rf "$D"\' EXIT; export OPENCODE_CONFIG_DIR="$D" OPENCODE_DB="$D/opencode.db"; ' +
+    // A question that was stopped was killed before it could tidy up.
+    "find /tmp -maxdepth 1 -name 'emberline-question-*' -mmin +120 -exec rm -rf {} + 2>/dev/null; " +
+    'D=$(mktemp -d /tmp/emberline-question-XXXXXX); trap \'rm -rf "$D"\' EXIT; export OPENCODE_CONFIG_DIR="$D" OPENCODE_DB="$D/opencode.db"; ' +
     `${RUNNER_SCRIPT} --model "$EMBERLINE_LOCAL_MODEL" "$@"`;
   return {
     file: 'sh',

@@ -17,6 +17,7 @@ export const AssistantActionId = z.enum([
   'delete_task',
   'push',
   'pull',
+  'analyze',
   'add_schedule',
   'run_schedule',
   'switch_schedule',
@@ -70,7 +71,8 @@ export const AssistantAction = z.object({
    * moves to the container, else `start`; `waits`: that agent's work waits for a review; `again`: it goes
    * on after an agent's work.
    */
-  /** `path`: what to open of the app. `text`: what an agent is told. `title`, `status`, `name`, `cron`, `on`. */
+  /** `path`: what to open of the app. `text`: what an agent is told. `title`, `status`, `name`, `cron`, `on`.
+   * `topics`: what an analysis looks for, with commas between them. */
   fields: z.record(z.string(), z.string()),
 });
 export type AssistantAction = z.infer<typeof AssistantAction>;

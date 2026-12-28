@@ -58,6 +58,7 @@ export * from './api/backups.js';
 export * from './api/uploads.js';
 export * from './api/deploy.js';
 export * from './api/assistant-route.js';
+export * from './api/analysis.js';
 export * from './api/assistant-changes.js';
 export * from './api/assistant.js';
 export * from './api/assistant-actions.js';

@@ -5,7 +5,7 @@
  */
 import type { AgentId } from '@emberline/protocol';
 import { z } from 'zod';
-import { execCommand, lastWords, withInput } from '../command-exec.js';
+import { execCommand, type HowToRun, lastWords, withInput } from '../command-exec.js';
 import { inJson, jsonIn } from '../endpoints/local-only.js';
 import { signInFor } from '../sign-ins.js';
 
@@ -26,9 +26,13 @@ const CODEX_OFF = [
   'hooks',
   'skill_mcp_dependency_install',
 ];
+/** Those it reads files with. */
+const CODEX_READS = new Set(['shell_tool', 'unified_exec', 'code_mode_host']);
 /** `codex exec` reads CODEX_API_KEY, not OPENAI_API_KEY. */
 const CODEX_KEY =
   'if [ -n "${OPENAI_API_KEY:-}" ] && [ -z "${CODEX_API_KEY:-}" ]; then export CODEX_API_KEY="$OPENAI_API_KEY"; fi; exec "$0" "$@"';
+/** Copilot's tools that only look. */
+const COPILOT_READS = 'view,grep,glob';
 /** Copilot writes what it used to a file, which is handed on after its error output, below this line. */
 const USAGE_LINE = 'emberline-usage';
 const COPILOT_USAGE =
@@ -53,13 +57,15 @@ interface Question {
   env?: Record<string, string>;
 }
 
-/** The command reads the prompt on its standard input. `model`: as the CLI names it; without one it uses its own default. `pictures`: files to look at, for Codex and Copilot. */
+/** The command reads the prompt on its standard input. `model`: as the CLI names it; without one it uses its own default. `pictures`: files to look at, for Codex and Copilot. `reads`: it may read the folder it starts in; null for an agent that cannot. */
 export function wordsCommand(
   agent: AgentId,
   model?: string,
   pictures: readonly string[] = [],
+  reads = false,
 ): Question | null {
   const pick = model ? ['--model', model] : [];
+  if (reads && agent === 'aider') return null;
   if (agent === 'codex')
     return {
       file: env('EMBERLINE_CODEX_COMMAND', 'codex'),
@@ -72,16 +78,19 @@ export function wordsCommand(
         // Neither the person's MCP servers nor their rules.
         '--ignore-user-config',
         '--ignore-rules',
-        // It would refuse a patch too, the one tool that some models keep.
-        '--sandbox',
-        'read-only',
+        // It would refuse a patch too, the one tool that some models keep. One that reads runs commands
+        // for it, and Codex's own sandbox does not start in the runner: the runner's lock holds it.
+        ...(reads
+          ? ['--dangerously-bypass-approvals-and-sandbox']
+          : ['--sandbox', 'read-only', '-c', 'approval_policy="never"']),
         ...[
-          'approval_policy="never"',
           'web_search="disabled"',
           'check_for_update_on_startup=false',
           // Its newest models start helper agents whatever `features.multi_agent` says.
           'agents.enabled=false',
-          ...CODEX_OFF.map((feature) => `features.${feature}=false`),
+          ...CODEX_OFF.filter((feature) => !reads || !CODEX_READS.has(feature)).map(
+            (feature) => `features.${feature}=false`,
+          ),
         ].flatMap((setting) => ['-c', setting]),
         // It takes any number after it, so each one stands in its own argument.
         ...pictures.map((file) => `--image=${file}`),
@@ -93,8 +102,10 @@ export function wordsCommand(
     return {
       file: env('EMBERLINE_COPILOT_COMMAND', 'copilot'),
       args: [
-        '--available-tools=',
-        ...['shell', 'write', 'read', 'url', 'memory'].map((tool) => `--deny-tool=${tool}`),
+        `--available-tools=${reads ? COPILOT_READS : ''}`,
+        ...['shell', 'write', 'url', 'memory', ...(reads ? [] : ['read'])].map(
+          (tool) => `--deny-tool=${tool}`,
+        ),
         '--disable-builtin-mcps',
         '--no-custom-instructions',
         '--no-ask-user',
@@ -194,12 +205,15 @@ export async function askInWords(
     cwd: string;
     env: Record<string, string>;
     timeoutMs: number;
+    /** It may read the files in `cwd`. */
+    reads?: boolean;
+    how?: HowToRun;
   },
 ): Promise<
   | { ok: true; output: unknown; tokens: number | null }
   | { ok: false; reason: string; tokens?: number | null; wrongForm?: boolean }
 > {
-  const command = wordsCommand(agent, question.model, question.pictures);
+  const command = wordsCommand(agent, question.model, question.pictures, question.reads);
   if (!command) return { ok: false, reason: `${name} cannot answer here` };
   let result;
   try {
@@ -213,6 +227,7 @@ export async function askInWords(
       cwd: question.cwd,
       timeoutMs: question.timeoutMs,
       signIn: signInFor(agent),
+      ...question.how,
     });
   } catch (error) {
     return { ok: false, reason: (error as Error).message };
@@ -226,7 +241,8 @@ export async function askInWords(
       : agent === 'aider'
         ? readAiderUsage(result.stdout)
         : (codex?.tokens ?? null);
-  if (codex?.worked) return { ok: false, reason: `${name} used a tool, so its answer was left out`, tokens };
+  if (codex?.worked && !question.reads)
+    return { ok: false, reason: `${name} used a tool, so its answer was left out`, tokens };
   if (result.exitCode !== 0 || codex?.error) {
     const why = (codex?.error ?? lastWords({ ...result, stderr }))?.slice(0, 300);
     return { ok: false, reason: `${name} exited ${result.exitCode}${why ? `: ${why}` : ''}`, tokens };

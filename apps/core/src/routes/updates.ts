@@ -18,4 +18,9 @@ export function registerUpdateRoutes(app: FastifyInstance, updates: UpdateServic
     '/api/updates/mcp/:id/refresh',
     async (request): Promise<UpdatesResponse> => updates.refreshMcp(request.params.id),
   );
+
+  app.post<{ Params: { id: string } }>(
+    '/api/updates/scanners/:id/update',
+    async (request): Promise<UpdatesResponse> => updates.updateScanner(request.params.id),
+  );
 }

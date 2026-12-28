@@ -5,6 +5,7 @@ import {
   Eye,
   GitBranch,
   GitMerge,
+  ScanSearch,
   House,
   Keyboard,
   type LucideIcon,
@@ -32,6 +33,7 @@ export type HelpTopicId =
   | 'review'
   | 'assistant'
   | 'code'
+  | 'analysis'
   | 'git'
   | 'agents'
   | 'limits'
@@ -108,6 +110,12 @@ export const HELP_GROUPS: readonly { label: string; topics: readonly HelpTopic[]
         label: t('Code and preview'),
         icon: Code,
         also: t('files editor browser demo qa check playtest shell builds'),
+      },
+      {
+        id: 'analysis',
+        label: t('Project analysis'),
+        icon: ScanSearch,
+        also: t('security scan report vulnerabilities bugs trivy gitleaks semgrep'),
       },
       {
         id: 'git',
@@ -193,6 +201,7 @@ export function searchHelp(query: string, textOf: (id: HelpTopicId) => string = 
 const PROJECT_TOPICS: Readonly<Record<string, HelpTopicId>> = {
   tasks: 'tasks',
   code: 'code',
+  analysis: 'analysis',
   git: 'git',
   settings: 'automatic',
 };

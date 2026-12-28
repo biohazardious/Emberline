@@ -46,7 +46,12 @@ export interface ExecRequest {
   runAs?: 'browser';
   /** An agent's command (runner only): whose sign-in it finds and may open. Without it, none. */
   signIn?: SignIn;
+  /** The folder of a project that the command may read but not change (runner only). */
+  readOnly?: string;
 }
+
+/** What a caller adds to the command of an agent: how to stop it, and what it may not change. */
+export type HowToRun = Pick<ExecRequest, 'execId' | 'readOnly'>;
 
 /**
  * The runner's root-owned system directories. The runner's own PATH starts with directories the
@@ -256,6 +261,10 @@ export function ptydCommandExecutor({ runner, ops }: CommandBridges): CommandExe
     bridge.assertCanStart();
     const client = bridge.get();
     const timeoutMs = request.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    const confine =
+      request.readOnly !== undefined && bridge === runner
+        ? runner.confineToReading(request.readOnly, request.signIn)
+        : undefined;
     const call = client.exec({
       file: request.file,
       args: request.args,
@@ -268,6 +277,7 @@ export function ptydCommandExecutor({ runner, ops }: CommandBridges): CommandExe
       ...(request.execId ? { execId: request.execId } : {}),
       ...(request.runAs ? { runAs: request.runAs } : {}),
       ...(request.signIn ? { signIn: request.signIn } : {}),
+      ...(confine ? { confine } : {}),
     });
     // ptyd enforces the timeout; this only guards against a reply that never comes. It is a timeout
     // like the client's own (isRunnerTimeout), whichever of the two fires first.

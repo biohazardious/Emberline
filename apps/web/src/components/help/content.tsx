@@ -176,6 +176,10 @@ export const HELP: Readonly<Record<HelpTopicId, HelpContent>> = {
             name: t('Code'),
             text: t('The files, a preview of the app, and a browser that you share with agents.'),
           },
+          {
+            name: t('Analysis'),
+            text: t('Looks the whole project over for security holes, bugs and what could be better.'),
+          },
           { name: 'Git', text: t('History, branches, pull and push, releases, and deploying.') },
           {
             name: t('Project settings'),
@@ -502,6 +506,48 @@ export const HELP: Readonly<Record<HelpTopicId, HelpContent>> = {
       { label: t('Open files'), page: 'code' },
       { label: t('Open browser'), page: 'code', query: { view: 'browser' } },
     ],
+  },
+  analysis: {
+    lead: t(
+      'An analysis looks your whole project over and puts everything it finds in one report. It changes nothing.',
+    ),
+    sections: [
+      {
+        heading: t('What it can look for'),
+        terms: [
+          {
+            name: t('Quick scans'),
+            text: t(
+              'Programs that look for vulnerable packages, leaked keys and risky code. They use no AI and no tokens. The first scan takes longer, because Emberline downloads them.',
+            ),
+          },
+          {
+            name: t('Deep analysis'),
+            text: t(
+              'An agent reads the project and looks for security holes, bugs, confusing pages, slow places and ideas. This uses tokens.',
+            ),
+          },
+        ],
+      },
+      {
+        heading: t('What to do with the report'),
+        steps: [
+          t('Begin with what is urgent. Press a finding to see why it matters and where it is.'),
+          tx('<b>Make a task</b> puts it on the board, where an agent can work on it.', { b }),
+          tx('<b>Hide</b> what does not matter to you. The next analysis remembers it.', { b }),
+          t('Run it again later: the report then says what is gone.'),
+        ],
+      },
+      {
+        heading: t('When a key was found'),
+        text: [
+          t(
+            'Deleting it from the code is not enough, because it stays in the history. Get a new key from the service and switch the old one off.',
+          ),
+        ],
+      },
+    ],
+    links: [{ label: t('Open analysis'), page: 'analysis' }],
   },
   git: {
     lead: t("Git keeps the history of your project. For daily work you don't need this page."),

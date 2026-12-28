@@ -45,16 +45,18 @@ export interface Copies {
   files: readonly string[];
   /** One of Emberline's own beside them, which is copied whatever its name. */
   extra?: string;
+  /** How many of them at most. */
+  max?: number;
 }
 
 /** Runs `use` in a new folder of the runner that holds these copies, and deletes it afterwards. */
 export async function inOwnFolder<T>(
   cwd: string,
-  { files, extra }: Copies,
+  { files, extra, max = MAX_FILES }: Copies,
   use: (folder: string) => Promise<T>,
 ): Promise<T> {
   const folder = `/tmp/emberline-${randomUUID()}`;
-  const names = [...(extra ? [extra] : []), ...files.slice(0, MAX_FILES)];
+  const names = [...(extra ? [extra] : []), ...files.slice(0, max)];
   try {
     const made = await execCommand(
       runnerSystemCommand({

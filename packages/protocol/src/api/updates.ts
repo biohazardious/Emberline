@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { AgentId } from './runs.js';
 
-export const UpdateItemKind = z.enum(['emberline', 'cli', 'mcp', 'bundled']);
+export const UpdateItemKind = z.enum(['emberline', 'cli', 'mcp', 'scanner', 'bundled']);
 export type UpdateItemKind = z.infer<typeof UpdateItemKind>;
 
 export const UpdateItemState = z.enum([

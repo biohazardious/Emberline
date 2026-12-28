@@ -15,12 +15,13 @@ import {
   type UpdatesResponse,
   type UpdateStatus,
 } from '@emberline/protocol';
-import { execCommand, RUNNER_BIN, runnerSystemCommand } from '../command-exec.js';
+import { execCommand, isRunnerGone, RUNNER_BIN, runnerSystemCommand } from '../command-exec.js';
 import { type Db, getSetting, setSetting } from '../db/index.js';
-import { badRequest, notFound } from '../errors.js';
+import { badRequest, HttpError, notFound } from '../errors.js';
 import { getFactorySettings } from '../factory/settings.js';
 import { agyManifestUrl, installedAgyVersion } from '../toolchain/agy-version.js';
 import { CLI_PACKAGES } from '../toolchain/service.js';
+import { SCANNER_IDS, type Scanners } from '../analysis/scanners.js';
 import { compareVersions, isVersion, splitPackageSpec } from './versions.js';
 
 const CONFIG_KEY = 'updates.config';
@@ -63,6 +64,8 @@ export interface UpdateServiceOptions {
   toolsDir?: string;
   runnerHome?: string;
   fetch?: FetchLike;
+  /** What scans projects; listed once installed. */
+  scanners?: Scanners;
 }
 
 export class UpdateService {
@@ -156,13 +159,28 @@ export class UpdateService {
     return this.get();
   }
 
+  /** Brings one of the programs that scan projects up to date. */
+  async updateScanner(id: string): Promise<UpdatesResponse> {
+    const scanner = SCANNER_IDS.find((x) => x === id);
+    if (!scanner || !this.options.scanners?.installed(scanner))
+      throw notFound('no such scanner is installed');
+    try {
+      await this.options.scanners.update(scanner);
+    } catch (error) {
+      if (isRunnerGone(error)) throw error;
+      throw new HttpError(502, 'update_failed', (error as Error).message);
+    }
+    return this.get();
+  }
+
   private async runCheck(): Promise<UpdateStatus> {
-    const [emberline, clis, mcps] = await Promise.all([
+    const [emberline, clis, mcps, scanners] = await Promise.all([
       this.checkEmberline(),
       this.checkClis(),
       this.checkMcps(),
+      this.options.scanners?.updateItems() ?? [],
     ]);
-    const items = [emberline.item, ...clis, ...mcps, ...this.bundledItems()];
+    const items = [emberline.item, ...clis, ...mcps, ...scanners, ...this.bundledItems()];
     const status: UpdateStatus = {
       checkedAt: new Date().toISOString(),
       currentVersion: this.options.version,
@@ -302,6 +320,7 @@ export class UpdateService {
 
   /** A stored CLI or npx MCP item with the version installed now. */
   private async withLocalVersion(item: UpdateItem): Promise<UpdateItem> {
+    if (item.kind === 'scanner') return this.options.scanners?.compared(item) ?? item;
     if (!item.latest || item.state === 'error') return item;
     if (item.kind === 'cli' && item.provider) {
       const installed = await this.installedCliVersion(item.provider);

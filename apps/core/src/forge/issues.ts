@@ -376,6 +376,37 @@ export class IssuesClient {
     return issue;
   }
 
+  /** Whether everyone can read the repository and its issues; null when the forge does not say. */
+  async isPublic(target: ForgeTarget): Promise<boolean | null> {
+    const { remote } = target;
+    const res = await this.send(remote, this.repositoryPath(remote), {
+      headers: authHeaders(remote.provider, target.token),
+    });
+    const { private: closed, visibility } = await readJson<Raw>(res);
+    if (typeof visibility === 'string') return visibility === 'public';
+    return typeof closed === 'boolean' ? !closed : null;
+  }
+
+  async create(
+    target: ForgeTarget,
+    issue: { title: string; body: string },
+  ): Promise<{ number: number; url: string }> {
+    const { remote } = target;
+    const gitlab = remote.provider === 'gitlab';
+    const res = await this.send(remote, `${this.repositoryPath(remote)}/issues`, {
+      method: 'POST',
+      headers: { ...authHeaders(remote.provider, target.token), 'Content-Type': 'application/json' },
+      body: JSON.stringify(gitlab ? { title: issue.title, description: issue.body } : issue),
+    });
+    const raw = await readJson<Raw>(res);
+    const { number, url } = gitlab
+      ? normaliseGitlab(raw)
+      : (normaliseGithubLike(raw) ?? { number: Number.NaN, url: '' });
+    if (!Number.isInteger(number))
+      throw new HttpError(502, 'forge_error', `${PROVIDER_NAMES[remote.provider]} gave no issue back`);
+    return { number, url };
+  }
+
   async comment(target: ForgeTarget, number: number, text: string): Promise<void> {
     const { remote } = target;
     const suffix = remote.provider === 'gitlab' ? 'notes' : 'comments';
@@ -396,10 +427,14 @@ export class IssuesClient {
     });
   }
 
-  private issuePath(remote: ParsedForgeRemote, number: number): string {
+  private repositoryPath(remote: ParsedForgeRemote): string {
     return remote.provider === 'gitlab'
-      ? `/projects/${encodeURIComponent(remote.repoPath)}/issues/${number}`
-      : `/repos/${remote.repoPath}/issues/${number}`;
+      ? `/projects/${encodeURIComponent(remote.repoPath)}`
+      : `/repos/${remote.repoPath}`;
+  }
+
+  private issuePath(remote: ParsedForgeRemote, number: number): string {
+    return `${this.repositoryPath(remote)}/issues/${number}`;
   }
 
   /** One request: timeout, rate-limit and scope detection, error mapping. Returns 2xx and 304. */

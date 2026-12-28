@@ -48,6 +48,7 @@ export function resolveActiveProject(
 export const PROJECT_PAGES = [
   { id: 'tasks', label: t('Tasks') },
   { id: 'code', label: t('Code') },
+  { id: 'analysis', label: t('Analysis') },
   { id: 'git', label: 'Git' },
   { id: 'settings', label: t('Project settings') },
 ] as const;

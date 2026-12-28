@@ -3121,6 +3121,140 @@ const tr: Catalog = {
   'Name each project that should be deleted.': 'Silinecek her projeyi adıyla söyleyin.',
   'A chat is about a project or a group, not both.':
     'Bir sohbet bir proje ya da bir grup hakkındadır, ikisi birden değil.',
+  'This analysis does not exist any more.': 'Bu analiz artık yok.',
+  'This project is being looked over already.': 'Bu projeye zaten bakılıyor.',
+  'This agent cannot read the project now. Choose another one.':
+    'Bu ajan şu anda projeyi okuyamıyor. Başka bir ajan seçin.',
+  'No agent is ready to read the project. Set one up in Settings, under Agents.':
+    "Projeyi okumaya hazır bir ajan yok. Ayarlar'da, Ajanlar altında bir tane kurun.",
+  'There is a newer analysis of this project.': 'Bu projenin daha yeni bir analizi var.',
+  'It proposed an analysis of something that Emberline does not look for.':
+    "Emberline'ın bakmadığı bir şeyin analizini önerdi.",
+  'The scan was stopped.': 'Tarama durduruldu.',
+  'The analysis was stopped.': 'Analiz durduruldu.',
+  'The analysis of {project} did not work': '{project} analizi olmadı',
+  'The analysis of {project} is finished': '{project} analizi bitti',
+  'Open it to see why, and try it again.': 'Nedenini görmek ve yeniden denemek için açın.',
+  'One thing is urgent.': '1 acil konu var.',
+  '{n} things are urgent.': '{n} acil konu var.',
+  'Nothing is urgent.': 'Acil bir şey yok.',
+  'No problem was found.': 'Sorun bulunmadı.',
+  'This finding does not exist any more.': 'Bu bulgu artık yok.',
+  'Everyone can read the issues of this repository, so this would tell strangers of a security hole.':
+    "Bu deponun issue'larını herkes okuyabilir, yani bu bir güvenlik açığını yabancılara söylemek olur.",
+  'No agent could do it: {list}': 'Hiçbir ajan yapamadı: {list}',
+  '{model} answered without reading the project': '{model} projeyi okumadan yanıt verdi',
+  'The scan took too long.': 'Tarama çok uzun sürdü.',
+  'The scan found more than can be shown.': 'Tarama gösterilebilecekten fazlasını buldu.',
+  'The list of known vulnerabilities could not be downloaded: {reason}':
+    'Bilinen açıkların listesi indirilemedi: {reason}',
+  'The scan failed: {reason}': 'Tarama başarısız oldu: {reason}',
+  'no reason given': 'neden belirtilmedi',
+  '{name} could not be installed: {reason}': '{name} kurulamadı: {reason}',
+  'it took too long': 'çok uzun sürdü',
+  'GitHub gave no version': 'GitHub bir sürüm vermedi',
+  'no such scanner is installed': 'böyle bir tarayıcı kurulu değil',
+  '{provider} gave no issue back': '{provider} bir issue döndürmedi',
+  'The package {name} {version} has a known vulnerability.':
+    '{name} {version} paketinin bilinen bir açığı var.',
+  'The package {name} {version} has {n} known vulnerabilities.':
+    '{name} {version} paketinin bilinen {n} açığı var.',
+  'There is no fixed version yet. See whether the project can do without this package.':
+    'Henüz düzeltilmiş bir sürümü yok. Projenin bu paket olmadan yapıp yapamayacağına bakın.',
+  'Update {name} to {version} or later. That fixes some of them; for the others there is no fixed version yet.':
+    '{name} paketini {version} ya da daha yeni bir sürüme geçirin. Bu, açıkların bir kısmını kapatır; diğerleri için henüz düzeltilmiş sürüm yok.',
+  'Update {name} to {version} or later.': '{name} paketini {version} ya da daha yeni bir sürüme geçirin.',
+  'What is known about it: {title}': 'Hakkında bilinen: {title}',
+  'The most serious one: {title}': 'En ciddisi: {title}',
+  'Attackers know about it too, and look for programs that still use this version.':
+    'Saldırganlar da bunu biliyor ve hâlâ bu sürümü kullanan programları arıyor.',
+  'A key is in the code: {kind}.': 'Kodun içinde bir anahtar duruyor: {kind}.',
+  'Something that looks like a key or a password is in the code.':
+    'Kodun içinde anahtara ya da parolaya benzeyen bir şey duruyor.',
+  'A key is in the history of the code: {kind}.': 'Kodun geçmişinde bir anahtar duruyor: {kind}.',
+  'Something that looks like a key or a password is in the history of the code.':
+    'Kodun geçmişinde anahtara ya da parolaya benzeyen bir şey duruyor.',
+  'If it is real, turn it off where it comes from, make a new one, and keep that one out of the code.':
+    'Gerçekse, alındığı yerde kapatın, yenisini oluşturun ve onu kodun dışında tutun.',
+  'Everyone who can read the code can use it.': 'Kodu okuyabilen herkes onu kullanabilir.',
+  'It is gone from the files, but everyone with a copy of the project still finds it in an earlier commit.':
+    "Dosyalardan silinmiş, ama projenin kopyasına sahip herkes onu eski bir commit'te bulabilir.",
+  'Semgrep says: {text}': "Semgrep'in açıklaması: {text}",
+  'Semgrep found it with its rule {rule}.': 'Semgrep bunu {rule} kuralıyla buldu.',
+  'What someone types in can become part of a database query.':
+    'Birinin yazdığı metin veritabanı sorgusunun parçası olabilir.',
+  'Hand values to the query as parameters instead of putting them into its text.':
+    'Değerleri sorgu metnine yazmak yerine parametre olarak verin.',
+  'What someone types in can run as code in the browser of another person.':
+    'Birinin yazdığı metin başka birinin tarayıcısında kod olarak çalışabilir.',
+  "Let the framework put the text on the page, or escape it before it goes into the page's HTML.":
+    "Metni sayfaya framework'ün koymasını sağlayın ya da sayfanın HTML'ine girmeden önce zararsız hale getirin.",
+  'What someone types in can become part of a command on the server.':
+    'Birinin yazdığı metin sunucuda çalışan bir komutun parçası olabilir.',
+  'Start the program with a list of arguments instead of one line for the shell.':
+    'Programı tek satırlık kabuk komutu yerine argüman listesiyle başlatın.',
+  'Text can run as code of the program.': 'Bir metin programın kodu olarak çalışabilir.',
+  'Do without running text as code, or allow only values you have written down.':
+    'Metni kod olarak çalıştırmaktan vazgeçin ya da yalnızca önceden belirlediğiniz değerlere izin verin.',
+  'A made-up file name can lead out of the folder it is meant for.':
+    'Uydurulmuş bir dosya adı, ait olduğu klasörün dışına çıkabilir.',
+  'Check that the finished path is still inside the folder before the file is opened.':
+    'Dosya açılmadan önce oluşan yolun hâlâ klasörün içinde olduğunu kontrol edin.',
+  'Someone can make the server open an address of their choice.':
+    'Biri sunucuya istediği adresi açtırabilir.',
+  'Allow only addresses you have written down.': 'Yalnızca önceden belirlediğiniz adreslere izin verin.',
+  'Another website may act in the name of a person who is signed in.':
+    'Başka bir site, oturumu açık olan birinin adına işlem yapabilir.',
+  'Check a CSRF token, or allow requests from your own site only.':
+    "CSRF token'ı kontrol edin ya da yalnızca kendi sitenizden gelen isteklere izin verin.",
+  'A link to your site can send people on to any other site.':
+    'Sitenize giden bir bağlantı insanları başka herhangi bir siteye yönlendirebilir.',
+  'Send people on only to addresses you have written down.':
+    'İnsanları yalnızca önceden belirlediğiniz adreslere yönlendirin.',
+  'Data from outside is turned into objects in a way that can run code.':
+    'Dışarıdan gelen veri, kod çalıştırabilecek bir yolla nesneye çevriliyor.',
+  'Use a format that holds only data, such as JSON.': 'JSON gibi yalnızca veri taşıyan bir biçim kullanın.',
+  'A made-up XML file can read files of the server.':
+    'Uydurulmuş bir XML dosyası sunucunun dosyalarını okuyabilir.',
+  'Turn off external entities in the XML reader.':
+    'XML okuyucusunda dış varlıkları (external entities) kapatın.',
+  'A secure connection does not check who is at the other end.':
+    'Güvenli bir bağlantı, karşı tarafta kimin olduğunu kontrol etmiyor.',
+  'Leave the check of certificates on.': 'Sertifika kontrolünü açık bırakın.',
+  'Data goes over a connection that others can read along.':
+    'Veri, başkalarının da okuyabileceği bir bağlantıdan gidiyor.',
+  'Use an encrypted connection, such as https.': 'https gibi şifreli bir bağlantı kullanın.',
+  'It protects data with a method that can be broken today.':
+    'Veriyi bugün kırılabilen bir yöntemle koruyor.',
+  'Use a current method; for passwords one made for them, such as argon2 or bcrypt.':
+    'Güncel bir yöntem kullanın; parolalar için argon2 ya da bcrypt gibi onlara özel olanı.',
+  'A random value here can be guessed.': 'Buradaki rastgele değer tahmin edilebilir.',
+  "Take it from the language's secure random numbers.":
+    'Değeri dilin güvenli rastgele sayı üretecinden alın.',
+  'A cookie or a sign-in is less protected than it could be.':
+    'Bir çerez ya da oturum, olabileceğinden daha az korunuyor.',
+  'Set the cookie to secure, http only and same site.':
+    'Çerezi secure, httpOnly ve sameSite olarak ayarlayın.',
+  'A password or key is in the code.': 'Kodun içinde bir parola ya da anahtar duruyor.',
+  'Read it from a setting of the server, and make a new one.':
+    'Onu sunucunun bir ayarından okuyun ve yenisini oluşturun.',
+  'A made-up input can keep the program busy until it no longer answers.':
+    'Uydurulmuş bir girdi programı yanıt veremeyecek kadar meşgul edebilir.',
+  'Limit how long the input may be, or use a simpler pattern.':
+    'Girdinin uzunluğunu sınırlayın ya da daha basit bir kalıp kullanın.',
+  'Something has more rights than it needs.': 'Bir şeyin gerekenden fazla yetkisi var.',
+  'Give it only the rights it needs.': 'Ona yalnızca gereken yetkileri verin.',
+  'It may show details that are meant for you only.':
+    'Yalnızca size ait olması gereken ayrıntıları gösterebilir.',
+  'Show people a plain message, and turn off what is only meant for development.':
+    'İnsanlara sade bir mesaj gösterin ve yalnızca geliştirme için olanı kapatın.',
+  'It loads code from elsewhere without checking that it is the right one.':
+    'Başka bir yerden kod yüklüyor ve doğru kod olduğunu kontrol etmiyor.',
+  'Name the exact version, or its checksum.': 'Tam sürümü ya da sağlama toplamını (checksum) belirtin.',
+  'This part of the code often leads to a security hole.':
+    'Kodun bu tür bölümleri sık sık güvenlik açığına yol açar.',
+  'See whether something from outside can get here, and check it first.':
+    'Dışarıdan gelen bir şeyin buraya ulaşıp ulaşmadığına bakın ve önce onu kontrol edin.',
 };
 
 export default tr;

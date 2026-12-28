@@ -1,14 +1,19 @@
 import type {
+  AnalysisArea,
+  AnalysisStep,
+  AnalysisTopic,
   AssistantMessage,
   AssistantProposal,
   AssistantPushTarget,
   AssistantReport,
+  AssistantRoute,
   Contender,
   EndpointApi,
   EndpointCheck,
   EndpointKind,
   Deployment,
   EndpointModel,
+  FindingLevel,
   GroupPlanTask,
   NextMessage,
   PermissionMode,
@@ -854,6 +859,54 @@ export const assistantMessages = sqliteTable(
     index('assistant_messages_project_idx').on(t.projectId),
     index('assistant_messages_group_idx').on(t.groupId),
   ],
+);
+
+/** Each time a project was looked over (analysis/service.ts). */
+export const analyses = sqliteTable(
+  'analyses',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    state: text('state').$type<'running' | 'done' | 'stopped'>().notNull().default('running'),
+    steps: text('steps', { mode: 'json' }).$type<AnalysisStep[]>().notNull(),
+    /** Who was chosen to read the project; null: Emberline chooses. */
+    route: text('route', { mode: 'json' }).$type<AssistantRoute>(),
+    /** Findings of the analysis before that are gone; null when nothing was looked at before. */
+    closed: integer('closed'),
+    tokens: integer('tokens').notNull().default(0),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    finishedAt: integer('finished_at', { mode: 'timestamp_ms' }),
+  },
+  (t) => [index('analyses_project_idx').on(t.projectId), index('analyses_state_idx').on(t.state)],
+);
+
+export const analysisFindings = sqliteTable(
+  'analysis_findings',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    analysisId: integer('analysis_id')
+      .notNull()
+      .references(() => analyses.id, { onDelete: 'cascade' }),
+    topic: text('topic').$type<AnalysisTopic>().notNull(),
+    area: text('area').$type<AnalysisArea>().notNull(),
+    level: text('level').$type<FindingLevel>().notNull(),
+    problem: text('problem').notNull(),
+    fix: text('fix').notNull(),
+    why: text('why').notNull(),
+    file: text('file'),
+    line: integer('line'),
+    detail: text('detail').notNull(),
+    by: text('by').notNull(),
+    /** The same finding has the same mark in every analysis of the project. */
+    mark: text('mark').notNull(),
+    hidden: integer('hidden', { mode: 'boolean' }).notNull().default(false),
+    ticketId: text('ticket_id').references(() => tickets.id, { onDelete: 'set null' }),
+    issueNumber: integer('issue_number'),
+    issueUrl: text('issue_url'),
+  },
+  (t) => [index('analysis_findings_analysis_idx').on(t.analysisId)],
 );
 
 /** Archived run deliverables (APKs, installers, firmware). Rows outlive their run on purpose, so `runId` has no foreign key. */

@@ -215,6 +215,12 @@ export function CommandPalette({
             projectPath(p.id, 'code', { view: 'shells' }),
             t('terminal bash claude'),
           ),
+          page(
+            'analysis',
+            t('Analysis'),
+            projectPath(p.id, 'analysis'),
+            t('security scan report vulnerabilities bugs trivy gitleaks semgrep'),
+          ),
           page('git', 'Git', projectPath(p.id, 'git'), t('commits branches roll back')),
           page('settings', t('Project settings'), projectPath(p.id, 'settings'), t('repository jobs budget')),
         ];

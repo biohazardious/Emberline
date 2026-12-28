@@ -7,6 +7,7 @@ import { resolveClaudeCliModelFlag } from '@emberline/adapter-claude';
 import { z } from 'zod';
 import {
   execCommand,
+  type HowToRun,
   lastWords,
   RUNNER_BIN,
   runnerSystemCommand,
@@ -119,6 +120,8 @@ export function structuredCommand(
   schema: string,
   cliModel?: string,
   noTools = false,
+  /** For work that is not a review: how long it may take, and what Antigravity is told of its folder. */
+  { timeoutMs = REVIEW_TIMEOUT_MS, folder = AGY_FOLDER } = {},
 ): ReviewerCommand | null {
   if (agent === 'claude') {
     const flag = cliModel ?? resolveClaudeCliModelFlag(model);
@@ -138,7 +141,7 @@ export function structuredCommand(
     };
   }
   if (agent === 'antigravity') {
-    const input = noTools ? prompt : `${prompt}\n\n${AGY_FOLDER}`;
+    const input = noTools ? prompt : `${prompt}\n\n${folder}`;
     return {
       // The raw binary: the runner's `agy` wrapper rewrites -p for interactive runs.
       file:
@@ -155,7 +158,7 @@ export function structuredCommand(
         schema,
         ...(cliModel ? ['--model', cliModel] : ['--effort', 'high']),
         '--print-timeout',
-        `${Math.floor(REVIEW_TIMEOUT_MS / 1000) - 20}s`,
+        `${Math.floor(timeoutMs / 1000) - 20}s`,
       ],
       input,
       ...(noTools ? {} : { ifEmpty: ['-p', input], copies: { files: [] } }),
@@ -368,11 +371,12 @@ export async function runStructuredCommand(
   cwd: string,
   timeoutMs: number,
   env: Record<string, string> = {},
+  how: HowToRun = {},
 ): Promise<StructuredAnswer> {
-  if (!command.copies) return runIn(agent, command, cwd, timeoutMs, env);
-  return inOwnFolder(cwd, command.copies, (folder) => runIn(agent, command, folder, timeoutMs, env)).catch(
-    (error: Error) => ({ ok: false, reason: error.message }),
-  );
+  if (!command.copies) return runIn(agent, command, cwd, timeoutMs, env, how);
+  return inOwnFolder(cwd, command.copies, (folder) =>
+    runIn(agent, command, folder, timeoutMs, env, how),
+  ).catch((error: Error) => ({ ok: false, reason: error.message }));
 }
 
 async function runIn(
@@ -381,6 +385,7 @@ async function runIn(
   cwd: string,
   timeoutMs: number,
   env: Record<string, string>,
+  how: HowToRun,
 ): Promise<StructuredAnswer> {
   const run = ({ file, args, input, inputFile }: ReviewerCommand) =>
     execCommand({
@@ -393,6 +398,7 @@ async function runIn(
       cwd,
       timeoutMs,
       signIn: signInFor(agent),
+      ...how,
     });
   let result;
   try {

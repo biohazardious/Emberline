@@ -33,6 +33,11 @@ import {
   type UpdatesResponse,
   type WorkspaceFileContentResponse,
   type WorkspaceFileListResponse,
+  type AnalysesView,
+  type Analysis,
+  AnalysisTopic,
+  isScanTopic,
+  type StartAnalysisBody,
 } from '@emberline/protocol';
 import { realpath } from 'node:fs/promises';
 import path from 'node:path';
@@ -117,6 +122,10 @@ export const ACTIONS: Record<AssistantActionId, Spec> = {
   delete_task: { on: 'task', does: 'deletes a task for good' },
   push: { on: 'project', does: 'pushes main to its Git server' },
   pull: { on: 'project', does: 'brings what is new on the Git server into the project' },
+  analyze: {
+    on: 'project',
+    does: `looks the whole project over and puts what it finds in a report on its Analysis page; nothing is changed. For every wish to check, scan, audit or examine the project as a whole, never a task. "value": what to look for, with commas between them; leave it out for everything. Without AI: packages (known vulnerabilities in packages), keys (leaked passwords and keys), code (risky code). An agent that reads the project and uses tokens: security, bugs, ui (design and use), speed, ideas (what could be added or simpler)`,
+  },
   add_schedule: {
     on: 'project',
     does: 'lets an agent do something again and again. "name": a short name, "value": when, as a cron expression with five fields in the person\'s time, "text": everything the agent needs to know each time',
@@ -157,6 +166,7 @@ export const LOOKS = {
   files: 'the names of the files of "project", below the folder "path" when you give one',
   file: 'what stands in the file "path" of "project"',
   git: 'the branches of "project", what is not pushed or pulled, and its last commits and the address of its repository',
+  analysis: 'the newest analysis of "project": how far it is, and what it found',
   schedules: 'what runs again and again in "project"',
   deploy: 'which version of "project" is live on its server, what is newer, and how the last deploys ended',
   docker: 'the containers of Emberline, and what takes disk space',
@@ -420,6 +430,16 @@ export class Actions {
           return 'It proposed a schedule without its name, its time or what to do.';
         Object.assign(fields, { name, text: words, cron: draft.value.split(/\s+/).join(' ') });
         return null;
+      case 'analyze': {
+        const topics = draft.value
+          .toLowerCase()
+          .split(/[\s,;]+/)
+          .filter((topic) => topic && topic !== 'all' && topic !== 'everything');
+        if (!topics.every((topic) => AnalysisTopic.safeParse(topic).success))
+          return 'It proposed an analysis of something that Emberline does not look for.';
+        if (topics.length > 0) fields.topics = [...new Set(topics)].join(',');
+        return null;
+      }
       case 'switch_schedule':
         if (!['on', 'off'].includes(draft.value.toLowerCase()))
           return 'It proposed a step without saying what to do.';
@@ -558,6 +578,20 @@ export class Actions {
       case 'pull':
         await call('POST', `${project}/git/pull`);
         return;
+      case 'analyze': {
+        const { automatic, agents, last } = await call<AnalysesView>('GET', `${project}/analyses`);
+        const reads = automatic !== null;
+        const wanted = AnalysisTopic.options.filter((topic) =>
+          // Everything means what can be done now.
+          fields.topics ? fields.topics.split(',').includes(topic) : reads || isScanTopic(topic),
+        );
+        await call('POST', `${project}/analyses`, {
+          topics: wanted,
+          explain: reads && wanted.some(isScanTopic),
+          route: agents.some((a) => a.agent === last?.route?.agent) ? last!.route : null,
+        } satisfies StartAnalysisBody);
+        return;
+      }
       case 'add_schedule':
         await call('POST', '/api/cron', {
           projectId,
@@ -765,6 +799,21 @@ export class Actions {
           .slice(0, 15)
           .map((c) => `- ${c.shortSha} ${c.authoredAt} ${oneLine(c.subject, 160)}`)
           .join('\n')}`;
+      }
+      case 'analysis': {
+        const { analyses } = await call<AnalysesView>('GET', `${base}/analyses`);
+        if (!analyses[0]) return 'The project was not analyzed yet.';
+        const report = await call<Analysis>('GET', `${base}/analyses/${analyses[0].id}`);
+        const shown = report.findings.filter((f) => !f.hidden);
+        return [
+          `From ${report.createdAt}, ${report.state}. ${report.steps.map((s) => `${s.topic}: ${s.state}${s.error ? ` (${oneLine(s.error, 200)})` : ''}`).join(', ')}`,
+          ...(report.closed ? [`Gone since the one before: ${report.closed}`] : []),
+          ...shown.map(
+            (f) =>
+              `- ${f.level}, ${f.area}: ${oneLine(f.problem, 300)} ${oneLine(f.fix, 300)}${f.file ? ` (${f.file}${f.line ? `:${f.line}` : ''})` : ''}${f.task ? ` Task: ${f.task.key}` : ''}`,
+          ),
+          ...(shown.length === 0 ? ['It found nothing.'] : []),
+        ].join('\n');
       }
       case 'schedules': {
         const jobs = await call<ScheduledJob[]>('GET', `/api/cron?projectId=${project.id}`);

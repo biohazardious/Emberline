@@ -41,6 +41,8 @@ export const ServerEvent = z.discriminatedUnion('type', [
   }),
   /** A deploy of this project went on or ended, or its place changed: fetch its deploy state again. */
   z.object({ type: z.literal('deploy'), projectId: z.string() }),
+  /** An analysis of this project went on, or its report changed: fetch it again. */
+  z.object({ type: z.literal('analysis'), projectId: z.string() }),
 ]);
 export type ServerEvent = z.infer<typeof ServerEvent>;
 

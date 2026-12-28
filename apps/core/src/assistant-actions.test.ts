@@ -12,6 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
+  type AnalysesView,
   ASSISTANT_ACTIONS_MAX,
   type AssistantMessage,
   type MainPreviewStatus,
@@ -154,6 +155,28 @@ describe('what the assistant does itself', () => {
     await press((await say()).id);
     expect(asked(1)).toContain('You proposed: change task');
     expect((await h.api('GET', '/api/cron')).json()).toMatchObject([{ enabled: false }]);
+  });
+
+  it('starts an analysis, and tells what it found', async () => {
+    vi.stubGlobal('fetch', async () => {
+      throw new Error('no network here');
+    });
+    onTestFinished(() => void vi.unstubAllGlobals());
+    answers({ actions: [{ do: 'analyze', value: 'colors' }] });
+    expect((await say()).refused).toMatch(/does not look for/);
+    answers({ actions: [{ do: 'analyze', value: 'keys, packages' }] });
+    const card = await say();
+    expect(card.proposal).toMatchObject({
+      actions: [{ id: 'analyze', fields: { topics: 'keys,packages' } }],
+    });
+    await press(card.id);
+    const list = async () =>
+      (await h.api('GET', `/api/projects/${shop}/analyses`)).json<AnalysesView>().analyses;
+    await vi.waitFor(async () => expect((await list())[0]?.state).toBe('done'), 10_000);
+    expect((await list())[0]!.steps.map((s) => s.topic)).toEqual(['packages', 'keys', 'explain']);
+    answers({ look: [{ what: 'analysis' }] }, { reply: 'Nothing could be scanned.' });
+    await say(shop, 'What did it find?');
+    expect(asked(2)).toContain('packages: failed (Trivy could not be installed: no network here)');
   });
 
   it('stops at the first step that fails, says why, and goes on from there', async () => {

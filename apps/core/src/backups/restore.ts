@@ -14,6 +14,7 @@ import { computeNextCronDate } from '../cron/schedule.js';
 import { type Db, newestMigration, lastAppliedMigration, openDb, setSetting } from '../db/index.js';
 import { readRepositorySettings, writeRepositorySettings } from '../db/project-settings.js';
 import {
+  analyses,
   assistantRequests,
   deployments,
   projects,
@@ -101,6 +102,10 @@ export function settleRestored(db: Db, now: Date, defaultTimeZone: string): void
       finishedAt: now,
     })
     .where(inArray(deployments.state, ['sending', 'running']))
+    .run();
+  db.update(analyses)
+    .set({ state: 'stopped', finishedAt: now })
+    .where(eq(analyses.state, 'running'))
     .run();
   setSetting(db, ACTIVE_CHAINS_KEY, []);
   setSetting(db, AUTO_START_KEY, []);

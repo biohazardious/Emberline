@@ -29,6 +29,7 @@ const STATE_LABELS: Record<UpdateItemState, string> = {
 const KIND_TITLES: Record<UpdateItem['kind'], string> = {
   emberline: 'Emberline',
   cli: t('Agent CLIs'),
+  scanner: t('Scanners'),
   mcp: t('MCP servers'),
   bundled: t('Bundled'),
 };
@@ -107,6 +108,14 @@ export function UpdatesPanel() {
       );
     });
 
+  const updateScanner = (item: UpdateItem) =>
+    act(item.id, async () => {
+      apply(
+        await api<UpdatesResponse>(`/api/updates/scanners/${item.id.replace('scanner:', '')}/update`, 'POST'),
+      );
+      setNotice(t('{name} updated.', { name: item.name }));
+    });
+
   const refreshMcp = (item: UpdateItem) =>
     act(item.id, async () => {
       if (!item.mcpId) return;
@@ -119,7 +128,7 @@ export function UpdatesPanel() {
     });
 
   const status = data?.status;
-  const groups = (['emberline', 'cli', 'mcp', 'bundled'] as const)
+  const groups = (['emberline', 'cli', 'scanner', 'mcp', 'bundled'] as const)
     .map((kind) => ({ kind, items: status?.items.filter((i) => i.kind === kind) ?? [] }))
     .filter((g) => g.items.length > 0);
 
@@ -245,12 +254,12 @@ export function UpdatesPanel() {
                         {t('Update')}
                       </button>
                     )}
-                  {item.kind === 'mcp' && item.state === 'update_available' && (
+                  {(item.kind === 'mcp' || item.kind === 'scanner') && item.state === 'update_available' && (
                     <button
                       type="button"
                       className="btn btn-sm btn-ghost"
                       disabled={busy !== null}
-                      onClick={() => void refreshMcp(item)}
+                      onClick={() => void (item.kind === 'mcp' ? refreshMcp(item) : updateScanner(item))}
                     >
                       {busy === item.id ? (
                         <LoaderCircle className="icon icon-spin" aria-hidden="true" />
