@@ -4,6 +4,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-28
+
 ### Added
 
 - **Help.** A page in the menu explains how to use Emberline in plain words: what a run, a persona or a branch is, where to find what, what each status means, and what to do when something is stuck. It opens at the topic of the page you are on, can be searched, and leads to the page or the setting it speaks of. Search (`Ctrl+K`) finds its topics too. On a phone it stands at the top of Settings.
@@ -18,6 +20,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **Preview opens an address that answers.** An API with nothing at its root showed only a 404. **Code → Preview** now finds the app's endpoints, opens one that answers, and lists all of them to pick from, or takes an address you type. The live browser has the same list. By themselves they only ever open GET addresses.
 - **Go through what waits for you.** With two or more tasks waiting, **Go through them** on Home opens the first one. A strip over the task shows where you are, such as 2 of 5, with **Previous one** and **Next one**; once you have answered or merged one, the next one opens by itself. A message you have begun to write is never left behind.
 - **Go back to an earlier message** of the assistant's chat. Its text and files return to the message box, to change and send again, and the talk after it leaves the chat. Before that Emberline says what stays: tasks that were started, with a way to undo their merge, and settings and steps that were done.
+- **The assistant manages a whole group of projects.** Pick a group beside the projects: one message reaches all of its projects or those it concerns, and each step on the card names its project. From any chat the assistant makes, fills and renames groups and runs the apps of several projects. Ask for a frontend and a backend as two projects of a group and it creates both, writes down how they talk to each other, and lets the one that uses the other wait for it.
 - **Search in the chat** with the assistant, also in its cards. It begins at the newest place and finds words without their accents, so "zarlari" finds "zarları".
 - **Copy a message or the code in it** with one press. Under each message stands when it was written, and between two days the date.
 - **Stuck tasks recover by themselves.** When an agent waits for a program that never ends, such as a server left open by `dotnet run`, Emberline ends the program and the agent goes on. An agent that hangs, or repeats the same steps again and again, is started again with its files as they were, up to twice; after that another agent takes over where you allow it, or the task says what to do. A build or test that is still at work is left alone. The task's activity shows what Emberline did. Before, such a task stayed open until you stopped it.
@@ -68,6 +71,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - A numbered list under **What the agent is told** on the assistant's card is readable again. Its text was squeezed into a narrow column.
 - The edge of the assistant's window shows a thin grey line while the pointer is on it, in place of a thick orange bar that looked like a fault. You can still drag it to resize the window.
 - The assistant's window on a phone no longer leaves an empty strip at its lower edge, and an open keyboard no longer covers its buttons. The message box has the full width, with the mode, the files and **Send** in one row under it.
+
+### Security
+
+- **The core and ops containers run without any Linux capability** and can gain none. If your stack has its own copy of the compose file, add `cap_drop: [ALL]` and `security_opt: ['no-new-privileges:true']` to `core` and `ops`. Everything works without that too.
 
 ## [0.19.3] - 2026-12-26
 
@@ -1350,7 +1357,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.19.3...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/biohazardious/emberline/compare/v0.19.3...v0.20.0
 [0.19.3]: https://github.com/biohazardious/emberline/compare/v0.19.2...v0.19.3
 [0.19.2]: https://github.com/biohazardious/emberline/compare/v0.19.1...v0.19.2
 [0.19.1]: https://github.com/biohazardious/emberline/compare/v0.19.0...v0.19.1
