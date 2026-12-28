@@ -3,36 +3,48 @@ import {
   type AnalysisArea,
   type AnalysisFinding,
   type AnalysisIssues,
+  type AnalysisSummary,
   DEEP_TOPICS,
   FINDING_LEVELS,
+  type TicketStatus,
 } from '@emberline/protocol';
-import { Check, ChevronDown, ExternalLink } from 'lucide-react';
+import { ChevronDown, ExternalLink, ListPlus, Play } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../../api';
 import {
   AREA_TEXT,
+  canStart,
+  comparable,
   findingPlace,
   findingText,
   LEVEL_TEXT,
   reportNote,
   reportTitle,
   stepName,
+  taskText,
 } from '../../analysisText';
+import { columnLabel } from '../../boardColumns';
 import { useApi } from '../../hooks/useApi';
 import { t, tServer } from '../../i18n';
 import { projectPath, taskPath } from '../../projectPaths';
 import { toastError } from '../../toast';
+import { SelectAction, SelectBar } from '../ui/SelectBar';
+import { AnalysisCharts } from './AnalysisCharts';
 
 /** What an analysis found: the short version first, the rest of a finding when it is pressed. */
 export function AnalysisReport({
   projectId,
   report,
+  analyses,
+  onOpen,
   onRetry,
   onChanged,
 }: {
   projectId: string;
   report: Analysis;
+  analyses: readonly AnalysisSummary[];
+  onOpen: (id: number) => void;
   onRetry: () => Promise<void>;
   onChanged: (report: Analysis) => void;
 }) {
@@ -41,6 +53,8 @@ export function AnalysisReport({
   const [area, setArea] = useState<AnalysisArea | null>(null);
   const [open, setOpen] = useState<number | null>(null);
   const [withHidden, setWithHidden] = useState(false);
+  /** Null: nothing is being picked. */
+  const [picked, setPicked] = useState<ReadonlySet<number> | null>(null);
   const [busy, setBusy] = useState(false);
 
   const act = async (action: () => Promise<void>) => {
@@ -53,18 +67,23 @@ export function AnalysisReport({
       setBusy(false);
     }
   };
-  const change = (method: 'POST' | 'PATCH', path: string, body: unknown) =>
+  const change = (method: 'POST' | 'PATCH', path: string, body?: unknown) =>
     act(async () => onChanged(await api<Analysis>(`${url}${path}`, method, body)));
-  const makeTasks = (findings: readonly AnalysisFinding[]) =>
-    void change('POST', '/tasks', { findings: findings.map((f) => f.id) });
+  const makeTasks = (findings: readonly AnalysisFinding[], start: boolean) =>
+    void act(async () => {
+      const body = { findings: findings.map((f) => f.id), start };
+      onChanged(await api<Analysis>(`${url}/tasks`, 'POST', body));
+      setPicked(null);
+    });
 
   const visible = report.findings.filter((f) => !f.hidden);
   const hidden = report.findings.length - visible.length;
   const areas = DEEP_TOPICS.filter((a) => visible.some((f) => f.area === a));
   const inArea = area !== null && areas.includes(area) ? area : null;
   const shown = (withHidden ? report.findings : visible).filter((f) => !inArea || f.area === inArea);
-  const urgent = visible.filter((f) => f.level === 'urgent');
-  const urgentLeft = urgent.filter((f) => !f.task);
+  const left = visible.filter(canStart);
+  const urgentLeft = left.filter((f) => f.level === 'urgent');
+  const chosen = left.filter((f) => picked?.has(f.id));
 
   return (
     <div className="analysis-report">
@@ -73,62 +92,128 @@ export function AnalysisReport({
           <h2>{reportTitle(report)}</h2>
           <p className="muted">{reportNote(report)}</p>
         </div>
-        {urgentLeft.length > 0 ? (
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={busy}
-            onClick={() => makeTasks(urgentLeft)}
-          >
-            {urgentLeft.length === 1
-              ? t('Make a task of the urgent one')
-              : t('Make tasks of the {n} urgent ones', { n: urgentLeft.length })}
-          </button>
-        ) : (
-          urgent.length > 0 && (
-            <Link className="analysis-made" href={projectPath(projectId)}>
-              <Check className="icon" aria-hidden /> {t('The tasks are on the board')}
-            </Link>
-          )
-        )}
+        <div className="analysis-start">
+          {left.length > 1 && left.length > urgentLeft.length && (
+            <button
+              type="button"
+              className={`btn${urgentLeft.length === 0 ? ' btn-primary' : ''}`}
+              disabled={busy}
+              onClick={() => makeTasks(left, true)}
+            >
+              {t('Start all {n}', { n: left.length })}
+            </button>
+          )}
+          {urgentLeft.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={busy}
+              onClick={() => makeTasks(urgentLeft, true)}
+            >
+              {urgentLeft.length === 1
+                ? t('Start the urgent one')
+                : t('Start the {n} urgent ones', { n: urgentLeft.length })}
+            </button>
+          )}
+        </div>
       </section>
 
       <Unfinished report={report} busy={busy} onRetry={() => void act(onRetry)} />
+      <Work
+        projectId={projectId}
+        report={report}
+        busy={busy}
+        onLeave={() => void change('POST', '/tasks/leave')}
+      />
 
-      {areas.length > 1 && (
-        <div className="analysis-areas" role="group" aria-label={t('Topic')}>
-          {[null, ...areas].map((a) => (
-            <button key={a ?? 'all'} type="button" aria-pressed={inArea === a} onClick={() => setArea(a)}>
-              {a ? AREA_TEXT[a] : t('All')}{' '}
-              <span>{a ? visible.filter((f) => f.area === a).length : visible.length}</span>
-            </button>
-          ))}
-        </div>
+      {visible.length > 0 && (
+        <AnalysisCharts
+          report={report}
+          earlier={comparable(report, analyses)}
+          areas={areas}
+          area={inArea}
+          onArea={setArea}
+          onOpen={onOpen}
+        />
+      )}
+
+      {picked ? (
+        <SelectBar
+          count={chosen.length}
+          label={t('Selected findings')}
+          onSelectAll={() => setPicked(new Set([...picked, ...shown.filter(canStart).map((f) => f.id)]))}
+          onDone={() => setPicked(null)}
+        >
+          <SelectAction
+            label={t('Start')}
+            icon={<Play className="icon" aria-hidden />}
+            disabled={busy || chosen.length === 0}
+            onClick={() => makeTasks(chosen, true)}
+          />
+          <SelectAction
+            label={t('Only make tasks')}
+            icon={<ListPlus className="icon" aria-hidden />}
+            disabled={busy || chosen.length === 0}
+            onClick={() => makeTasks(chosen, false)}
+          />
+        </SelectBar>
+      ) : (
+        (inArea || left.length > 1) && (
+          <div className="analysis-list-head">
+            {inArea && (
+              <>
+                <strong>{AREA_TEXT[inArea]}</strong>
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => setArea(null)}>
+                  {t('Show all')}
+                </button>
+              </>
+            )}
+            {left.length > 1 && (
+              <button type="button" className="btn btn-sm" onClick={() => setPicked(new Set())}>
+                {t('Select')}
+              </button>
+            )}
+          </div>
+        )
       )}
 
       {FINDING_LEVELS.map((level) => {
         const findings = shown.filter((f) => f.level === level);
         if (findings.length === 0) return null;
         return (
-          <section key={level} className={`analysis-level analysis-level-${level}`}>
+          <section key={level} className="analysis-level">
             <h3>
-              {LEVEL_TEXT[level]} <span className="muted">{findings.length}</span>
+              <span className={`analysis-dot analysis-dot-${level}`}>{LEVEL_TEXT[level]}</span>{' '}
+              <span className="muted">{findings.length}</span>
             </h3>
             <div className="analysis-card">
-              {findings.map((f) => (
-                <Finding
-                  key={f.id}
-                  projectId={projectId}
-                  finding={f}
-                  issues={issues}
-                  open={open === f.id}
-                  busy={busy}
-                  onToggle={() => setOpen(open === f.id ? null : f.id)}
-                  onTask={() => makeTasks([f])}
-                  onIssue={(publicOk) => void change('POST', `/findings/${f.id}/issue`, { publicOk })}
-                  onHide={() => void change('PATCH', `/findings/${f.id}`, { hidden: !f.hidden })}
-                />
-              ))}
+              {findings.map((f) =>
+                picked ? (
+                  <Choice
+                    key={f.id}
+                    finding={f}
+                    checked={picked.has(f.id) && canStart(f)}
+                    onChange={() => {
+                      const next = new Set(picked);
+                      if (!next.delete(f.id)) next.add(f.id);
+                      setPicked(next);
+                    }}
+                  />
+                ) : (
+                  <Finding
+                    key={f.id}
+                    projectId={projectId}
+                    finding={f}
+                    issues={issues}
+                    open={open === f.id}
+                    busy={busy}
+                    onToggle={() => setOpen(open === f.id ? null : f.id)}
+                    onTask={(start) => makeTasks([f], start)}
+                    onIssue={(publicOk) => void change('POST', `/findings/${f.id}/issue`, { publicOk })}
+                    onHide={() => void change('PATCH', `/findings/${f.id}`, { hidden: !f.hidden })}
+                  />
+                ),
+              )}
             </div>
           </section>
         );
@@ -148,6 +233,80 @@ export function AnalysisReport({
         </button>
       )}
     </div>
+  );
+}
+
+/** How far the tasks of the findings are, and a way to keep the rest from starting. */
+function Work({
+  projectId,
+  report,
+  busy,
+  onLeave,
+}: {
+  projectId: string;
+  report: Analysis;
+  busy: boolean;
+  onLeave: () => void;
+}) {
+  const tasks = report.findings.flatMap((f) => f.task ?? []);
+  if (tasks.length === 0) return null;
+  const queued = tasks.filter((task) => task.queued).length;
+  const count = (status: TicketStatus) =>
+    tasks.filter((x) => x.status === status && !x.queued && !x.needsYou).length;
+  const states: [string, number][] = [
+    [t('Not started'), count('backlog') + count('ready')],
+    [t('Next in line'), queued],
+    [t('Needs you'), tasks.filter((x) => x.needsYou).length],
+    [columnLabel('in_progress'), count('in_progress')],
+    [columnLabel('review'), count('review')],
+    [columnLabel('done'), count('done')],
+  ];
+  return (
+    <section className="analysis-work" aria-label={t('Tasks')}>
+      <p>
+        {states.map(
+          ([name, n]) =>
+            n > 0 && (
+              <span key={name}>
+                <span className="muted">{name}</span> <strong>{n}</strong>
+              </span>
+            ),
+        )}
+        <Link href={projectPath(projectId)}>{t('Open board')}</Link>
+        {queued > 0 && (
+          <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={onLeave}>
+            {t('Do not start the rest')}
+          </button>
+        )}
+      </p>
+      {queued > 0 && report.dayLimit && (
+        <p className="muted small">
+          {t("This project's agents reached their limit for a day. The rest starts by itself later.")}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function Choice({
+  finding: f,
+  checked,
+  onChange,
+}: {
+  finding: AnalysisFinding;
+  checked: boolean;
+  onChange: () => void;
+}) {
+  const possible = canStart(f);
+  return (
+    <label className="analysis-choice">
+      <input type="checkbox" checked={checked} disabled={!possible} onChange={onChange} />
+      <span>
+        <strong>{findingText(f, f.problem)}</strong>
+        <span className="muted">{findingText(f, f.fix)}</span>
+      </span>
+      {!possible && f.task && <span className="muted small">{taskText(f.task)}</span>}
+    </label>
   );
 }
 
@@ -193,7 +352,7 @@ function Finding({
   open: boolean;
   busy: boolean;
   onToggle: () => void;
-  onTask: () => void;
+  onTask: (start: boolean) => void;
   onIssue: (publicOk: boolean) => void;
   onHide: () => void;
 }) {
@@ -201,14 +360,21 @@ function Finding({
   const place = findingPlace(f);
   // Strangers may read it there: said before, and in the button.
   const exposes = f.sensitive && issues?.public !== false;
-  const task = (className: string) =>
-    f.task ? (
-      <Link className={`analysis-made ${className}`} href={taskPath(projectId, f.task.id)}>
-        <Check className="icon" aria-hidden /> {f.task.key}
-      </Link>
-    ) : (
-      <button type="button" className={`btn btn-sm ${className}`} disabled={busy} onClick={onTask}>
-        {t('Make a task')}
+  const startable = canStart(f);
+  const task = f.task && (
+    <Link className="analysis-made" href={taskPath(projectId, f.task.id)}>
+      {f.task.key} <span className={f.task.needsYou ? 'analysis-needs' : 'muted'}>{taskText(f.task)}</span>
+    </Link>
+  );
+  const start = (className: string) =>
+    startable && (
+      <button
+        type="button"
+        className={`btn btn-sm ${className}`}
+        disabled={busy}
+        onClick={() => onTask(true)}
+      >
+        {t('Start')}
       </button>
     );
   return (
@@ -225,10 +391,15 @@ function Finding({
           <span>
             <strong>{findingText(f, f.problem)}</strong>
             <span className="muted">{findingText(f, f.fix)}</span>
+            {f.task && !startable && (
+              <span className={`small phone-only ${f.task.needsYou ? 'analysis-needs' : 'muted'}`}>
+                {taskText(f.task)}
+              </span>
+            )}
           </span>
         </button>
         <span className="muted small wide-only">{AREA_TEXT[f.area]}</span>
-        {task('wide-only')}
+        {startable ? start('wide-only') : <span className="wide-only">{task}</span>}
       </div>
       {open && (
         <div className="analysis-finding-more" id={id}>
@@ -255,7 +426,13 @@ function Finding({
             </p>
           )}
           <div className="actions">
-            {task('phone-only')}
+            {start('phone-only')}
+            {task ??
+              (startable && (
+                <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onTask(false)}>
+                  {t('Only make a task')}
+                </button>
+              ))}
             {f.issue ? (
               <a className="btn btn-sm" href={f.issue.url} target="_blank" rel="noreferrer">
                 <ExternalLink className="icon" aria-hidden /> {t('Issue #{n}', { n: f.issue.number })}

@@ -32,6 +32,9 @@ export function registerAnalysisRoutes(app: FastifyInstance, analysis: AnalysisS
   app.post<One>(`${one}/tasks`, async ({ params, body }): Promise<Analysis> =>
     analysis.createTasks(params.id, number(params.analysis), body ?? {}),
   );
+  app.post<One>(`${one}/tasks/leave`, async ({ params }): Promise<Analysis> =>
+    analysis.leaveUnstarted(params.id, number(params.analysis)),
+  );
   app.patch<Finding>(`${one}/findings/:finding`, async ({ params, body }): Promise<Analysis> =>
     analysis.update(params.id, number(params.analysis), number(params.finding), body ?? {}),
   );

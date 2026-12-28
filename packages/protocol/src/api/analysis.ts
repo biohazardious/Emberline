@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { AssistantRoute } from './assistant-route.js';
 import { AgentId } from './runs.js';
+import { TicketStatus } from './tickets.js';
 
 /** Programs that look for known problems: no model, no tokens. */
 export const SCAN_TOPICS = ['packages', 'keys', 'code'] as const;
@@ -57,7 +58,17 @@ export const AnalysisFinding = z.object({
   /** Telling strangers of it would help an attacker. */
   sensitive: z.boolean(),
   hidden: z.boolean(),
-  task: z.object({ id: z.string(), key: z.string() }).nullable(),
+  task: z
+    .object({
+      id: z.string(),
+      key: z.string(),
+      status: TicketStatus,
+      /** It starts by itself once there is room for it. */
+      queued: z.boolean(),
+      /** Its agent failed, asks something, or cannot go on alone. */
+      needsYou: z.boolean(),
+    })
+    .nullable(),
   issue: z.object({ number: z.number().int(), url: z.string() }).nullable(),
 });
 export type AnalysisFinding = z.infer<typeof AnalysisFinding>;
@@ -77,8 +88,17 @@ export const AnalysisSummary = z.object({
 });
 export type AnalysisSummary = z.infer<typeof AnalysisSummary>;
 
-export const Analysis = AnalysisSummary.extend({ findings: z.array(AnalysisFinding) });
+export const Analysis = AnalysisSummary.extend({
+  findings: z.array(AnalysisFinding),
+  /** No more agents start by themselves in this project today: its limit for a day is reached. */
+  dayLimit: z.boolean(),
+});
 export type Analysis = z.infer<typeof Analysis>;
+
+/** Which findings agents start on by themselves once the analysis is done; each one holds those before it. */
+export const START_WORK = ['none', 'urgent', 'important', 'all'] as const;
+export const StartWork = z.enum(START_WORK);
+export type StartWork = z.infer<typeof StartWork>;
 
 export const StartAnalysisBody = z.object({
   topics: z.array(AnalysisTopic).min(1).max(AnalysisTopic.options.length),
@@ -86,6 +106,7 @@ export const StartAnalysisBody = z.object({
   explain: z.boolean().default(false),
   /** Who reads the project; null: Emberline chooses. */
   route: AssistantRoute.nullable().default(null),
+  startWork: StartWork.default('none'),
 });
 export type StartAnalysisBody = z.input<typeof StartAnalysisBody>;
 
@@ -100,7 +121,12 @@ export const AnalysesView = z.object({
   automatic: z.string().nullable(),
   /** What was chosen the last time; null before the first. */
   last: z
-    .object({ topics: z.array(AnalysisTopic), explain: z.boolean(), route: AssistantRoute.nullable() })
+    .object({
+      topics: z.array(AnalysisTopic),
+      explain: z.boolean(),
+      route: AssistantRoute.nullable(),
+      startWork: StartWork,
+    })
     .nullable(),
 });
 export type AnalysesView = z.infer<typeof AnalysesView>;
@@ -114,7 +140,11 @@ export const AnalysisIssues = z.object({
 });
 export type AnalysisIssues = z.infer<typeof AnalysisIssues>;
 
-export const FindingTasksBody = z.object({ findings: z.array(z.number().int()).min(1).max(200) });
+export const FindingTasksBody = z.object({
+  findings: z.array(z.number().int()).min(1).max(1_000),
+  /** Agents start on them: as many at a time as the project allows, the others in turn. */
+  start: z.boolean().default(false),
+});
 export type FindingTasksBody = z.input<typeof FindingTasksBody>;
 
 export const FindingIssueBody = z.object({

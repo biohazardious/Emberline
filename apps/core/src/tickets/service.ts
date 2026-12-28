@@ -117,6 +117,7 @@ import {
 } from './dependencies.js';
 import { clipCodeUnits, clipText } from '../text/control-chars.js';
 import { includesProjectSummary, projectSummary } from './project-summary.js';
+import { StartList } from './start-list.js';
 import { groupContext } from '../project-groups/context.js';
 import {
   addPlan,
@@ -411,6 +412,8 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   private readonly resumedPipelines = new Set<string>();
   /** Per chaining project: ticket runs that failed since a ticket last moved to Done. */
   private readonly failedInARow = new Map<string, number>();
+  /** Tasks a person told to start together that wait for their turn. */
+  private readonly startList: StartList;
   /** Finished runs waiting out the settle window before their pipeline (R8). */
   private readonly settlingRuns = new Map<string, NodeJS.Timeout>();
   private readonly pipelineSettleMs: number;
@@ -455,9 +458,14 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     });
     this.upgradeCandidates = this.takeUpgradeCandidates();
     this.contenders = new TaskContenders(db, runs);
+    this.startList = new StartList(db, (projectId, only) =>
+      this.dispatchNextReadyTicket(projectId, { only, chain: false }),
+    );
     // A finished ticket's worktree previews are not needed any more: their stacks go, ports freed.
     this.on('moved', (ticket: Ticket) => {
-      if (ticket.status === 'done') void runs.teardownTicketPreviews(ticket.id);
+      if (ticket.status !== 'done') return;
+      this.startList.cameThrough(ticket.projectId);
+      void runs.teardownTicketPreviews(ticket.id);
     });
     runs.on('run', (run, stateChanged) => {
       // A handed-off run stopped for quota and a successor continues its work; it finished nothing.
@@ -496,11 +504,22 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       ) {
         this.ticketRunFailed(run, run.projectId);
       }
+      if (stateChanged && run.state === 'failed' && run.projectId && run.ticketId) {
+        if (!run.cancelled && !this.scheduler.takingOver(run.id) && !this.sessionLost(run.id))
+          this.startList.runFailed(run.projectId, {
+            neverWorked: !this.reachedWork(run.id),
+            signIn: this.endedWithoutSignIn(run.id),
+          });
+        this.goOnWithList(run.projectId);
+      }
       // After the settle wait above was set: a finished turn still counts until merged or held.
       if (stateChanged && run.projectId && !this.busyForOverlap(run)) this.releaseOverlapWaits(run.projectId);
     });
     runs.on('removed', () => this.keepWhatIsLeft());
-    scheduler.on('signedIn', (since) => this.chainsSignedIn(since));
+    scheduler.on('signedIn', (since) => {
+      this.chainsSignedIn(since);
+      this.startList.signedIn();
+    });
     // A prompt typed into the agent's session that it has not answered yet: the ticket is worked on
     // again. One the CLI took and finished before it was recorded changed the state, which decided.
     runs.on('prompted', (run) => {
@@ -520,6 +539,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
 
   /** Drops pending settle timers (shutdown, tests). */
   dispose(): void {
+    this.startList.dispose();
     for (const timer of this.settlingRuns.values()) clearTimeout(timer);
     for (const id of this.settlingRuns.keys()) this.runs.pipelineBusy(id, false);
     this.settlingRuns.clear();
@@ -792,6 +812,11 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     return end?.type === 'session_lost';
   }
 
+  private endedWithoutSignIn(runId: string): boolean {
+    const row = this.db.select().from(runs).where(eq(runs.id, runId)).get();
+    return row !== undefined && stoppedWithoutSignIn(this.db, row);
+  }
+
   /** Whether the run ever got to work (or further) before it ended. */
   private reachedWork(runId: string): boolean {
     return Boolean(
@@ -961,6 +986,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     await this.closePlanningRuns();
     // A cut-off pass not taken up (its run is gone, or its ticket left Review) is dropped.
     for (const runId of cutOff.keys()) this.releasePipelinePending(runId);
+    this.startList.resume();
     if (!getFactorySettings(this.db).autoPickupReady) return;
     const resumed: Promise<unknown>[] = [];
     for (const projectId of [...this.autoChainProjects]) {
@@ -1496,6 +1522,40 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     return { ticketIds, problems };
   }
 
+  /** Throws when no agent could start on a task of the project now. */
+  assertMayStart(projectId: string): void {
+    this.runs.assertStartable({ projectId, prompt: 'A task', permissionMode: 'auto', persona: 'coder' });
+  }
+
+  /**
+   * Tasks a person told to start, however many: those that fit start now, and the others by themselves
+   * when there is room. The project's switch for ready tasks stays as it is.
+   */
+  async startTogether(projectId: string, ids: readonly string[]): Promise<void> {
+    const mine = ids.filter((id) => this.row(id).status === 'backlog' || this.row(id).status === 'ready');
+    for (const id of mine) if (this.row(id).status === 'backlog') this.update(id, { status: 'ready' });
+    this.startList.add(projectId, mine);
+    await this.startList.goOn(projectId);
+  }
+
+  /** The tasks of {@link startTogether} that wait for their turn. */
+  waitingToStart(projectId: string): string[] {
+    return this.startList.waiting(projectId);
+  }
+
+  /** Those that wait go back to the Backlog; what an agent works on already goes on. */
+  leaveUnstarted(projectId: string, ids: readonly string[]): void {
+    const left = this.startList.waiting(projectId).filter((id) => ids.includes(id));
+    this.startList.remove(projectId, left);
+    for (const id of left)
+      if (!this.startingTickets.has(id) && !this.runs.activeRunForTicket(id))
+        this.update(id, { status: 'backlog' });
+  }
+
+  private goOnWithList(projectId: string): void {
+    void this.startList.goOn(projectId).catch(() => undefined);
+  }
+
   /** Starts a task of a request the person said yes to; the reason when it cannot start. */
   private async startAgreed(id: string): Promise<string | null> {
     // The project starts ready tasks by itself, or whoever follows the request was faster.
@@ -1927,7 +1987,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     // the busy runs cannot change there, and a run started in this pass counts with its claims.
     let footprints = serialize ? this.overlapFootprints(projectId) : [];
     for (const next of queue) {
-      if (next.blockedBy.length > 0) continue;
+      if (next.blockedBy.length > 0 || (only && !only.has(next.id))) continue;
       if (this.busyTicketRuns(projectId) >= fSettings.maxParallelTicketsPerProject) break;
       // The budget counts every run started in this pass too.
       if (this.dailyBudgetExhausted(projectId, fSettings.maxAutoRunsPerProjectPerDay)) {
@@ -2012,6 +2072,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       if (run.projectId && !this.overlapBusyRuns(run.projectId).some((r) => r.id === run.id)) {
         this.releaseOverlapWaits(run.projectId);
       }
+      if (run.projectId) this.goOnWithList(run.projectId);
     }
   }
 
@@ -2304,6 +2365,8 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       finalizing ||
       agreed ||
       this.autoChainProjects.has(run.projectId) ||
+      // Also the last of the tasks that were started together: it is merged like the others.
+      (run.ticketId !== null && this.startList.has(run.projectId, run.ticketId)) ||
       batches.length > 0 ||
       isFactoryOrchestratorTicket ||
       hasFactoryPipeline ||

@@ -260,7 +260,12 @@ describe('an analysis of a project', { timeout: 40_000 }, () => {
     const second = await look({ topics: ['packages'] });
     expect(second).toMatchObject({ closed: 1, counts: { urgent: 0, important: 1 } });
     expect((await view()).analyses.map((a) => a.id)).toEqual([second.id, first.id]);
-    expect((await view()).last).toEqual({ topics: ['packages'], explain: false, route: null });
+    expect((await view()).last).toEqual({
+      topics: ['packages'],
+      explain: false,
+      route: null,
+      startWork: 'none',
+    });
   });
 
   it('never tells the key that was found, and whether it is still there', async () => {
@@ -440,6 +445,7 @@ describe('an analysis of a project', { timeout: 40_000 }, () => {
     const service = new AnalysisService({
       db: h.t.db,
       tickets: h.t.tickets,
+      runs: h.t.runs,
       forge: h.t.forge,
       scanners: new Scanners(),
       ptyd: h.t.ptyd,
@@ -474,6 +480,92 @@ describe('an analysis of a project', { timeout: 40_000 }, () => {
     h.t.db.update(tickets).set({ status: 'done' }).where(eq(tickets.id, ticket!.id)).run();
     agent({ findings: [thought({ earlier: second.findings[0]!.id })], fixed: [] });
     expect((await look({ topics: ['bugs'] })).findings[0]!.task).toBeNull();
+  });
+
+  const several = (count: number) =>
+    agent({
+      findings: Array.from({ length: count }, (_, i) =>
+        thought({ level: i === 0 ? 'urgent' : 'important', problem: `Thing ${i} is wrong.`, line: i + 1 }),
+      ),
+      fixed: [],
+    });
+  /** How far the task of each finding is. */
+  const states = async (id: number) =>
+    (await report(id)).findings.map(({ task }) => task && (task.queued ? 'queued' : task.status));
+  const runOf = (one: Analysis, finding: number) =>
+    h.t.runs.latestRunForTicket(one.findings[finding]!.task!.id)!;
+
+  it('has agents start on findings together, as many at a time as the project allows', async () => {
+    await ok('PATCH', '/api/factory/settings', {
+      maxParallelTicketsPerProject: 1,
+      mergeWhenChecksPass: false,
+    });
+    several(4);
+    const { id, findings } = await look({ topics: ['bugs'] });
+    const ids = findings.map((f) => f.id);
+    // One that has a task already keeps it.
+    await ok('POST', url(`/${id}/tasks`), { findings: [ids[1]] });
+    const other = await ok<{ id: string }>('POST', `/api/projects/${shop.id}/tickets`, {
+      title: 'Not of the report',
+      status: 'ready',
+    });
+    const begun = await ok<Analysis>('POST', url(`/${id}/tasks`), { findings: ids.slice(0, 3), start: true });
+    expect(await states(id)).toEqual(['in_progress', 'queued', 'queued', null]);
+    expect(h.t.db.select().from(tickets).all()).toHaveLength(4);
+
+    // It is not the switch of the board: what else is ready stays there.
+    await h.t.runs.stop(runOf(begun, 0).id, { source: 'user' });
+    await expect.poll(async () => (await states(id))[1], { timeout: 10_000 }).toBe('in_progress');
+    expect((await states(id))[2]).toBe('queued');
+    expect(h.t.tickets.get(other.id).status).toBe('ready');
+
+    await ok('POST', url(`/${id}/tasks/leave`));
+    expect((await states(id)).slice(1)).toEqual(['in_progress', 'backlog', null]);
+    await h.t.runs.stop(runOf(await report(id), 1).id, { source: 'user' });
+    expect((await states(id))[2]).toBe('backlog');
+  });
+
+  it('does not go through the whole list when the agents fail', async () => {
+    await ok('PATCH', '/api/factory/settings', { maxParallelTicketsPerProject: 1 });
+    program(path.join(h.t.dir, 'dying.sh'), 'sleep 0.3; exit 1');
+    h.t.config.claudeCommand = path.join(h.t.dir, 'dying.sh');
+    several(4);
+    const { id, findings } = await look({ topics: ['bugs'] });
+    await h.api('POST', url(`/${id}/tasks`), { findings: findings.map((f) => f.id), start: true });
+    await expect
+      .poll(
+        async () => {
+          await h.t.runs.reconcile();
+          return (await states(id)).includes('queued');
+        },
+        { timeout: 15_000 },
+      )
+      .toBe(false);
+    expect((await report(id)).findings[0]!.task!.needsYou).toBe(true);
+    // They wait on the board for another try.
+    expect((await states(id)).filter((state) => state === 'ready').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('waits with the rest while no agent is signed in, and goes on after that', async () => {
+    await ok('PATCH', '/api/factory/settings', { maxParallelTicketsPerProject: 1 });
+    several(3);
+    const { id, findings } = await look({ topics: ['bugs'] });
+    const command = h.t.config.claudeCommand;
+    vi.stubEnv('ANTHROPIC_API_KEY', '');
+    vi.stubEnv('EMBERLINE_RUNNER_HOME', tools);
+    h.t.config.claudeCommand = 'claude';
+    await ok('POST', url(`/${id}/tasks`), { findings: findings.map((f) => f.id), start: true });
+    expect(await states(id)).toEqual(['in_progress', 'queued', 'queued']);
+    h.t.config.claudeCommand = command;
+    h.t.scheduler.emit('signedIn', new Map());
+    await expect.poll(async () => (await states(id))[1], { timeout: 10_000 }).toBe('in_progress');
+  });
+
+  it('starts by itself on what was chosen before, once the analysis is done', async () => {
+    several(3);
+    const { id } = await look({ topics: ['bugs'], startWork: 'urgent' });
+    await expect.poll(() => states(id), { timeout: 10_000 }).toEqual(['in_progress', null, null]);
+    expect((await view()).last).toMatchObject({ startWork: 'urgent' });
   });
 
   it('opens an issue, and none about a security hole where everyone reads it unless told to', async () => {

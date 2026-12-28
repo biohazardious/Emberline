@@ -561,6 +561,7 @@ export async function buildServer(
   const analysis = new AnalysisService({
     db: deps.db,
     tickets: deps.tickets,
+    runs: deps.runs,
     forge,
     scanners,
     ptyd: deps.ptyd,

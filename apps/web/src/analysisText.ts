@@ -5,9 +5,11 @@ import {
   type AnalysisStep,
   type AnalysisSummary,
   type AnalysisTopic,
+  FINDING_LEVELS,
   type FindingLevel,
   isScanTopic,
 } from '@emberline/protocol';
+import { columnLabel } from './boardColumns';
 import { dateLocale, t, tc, tServer } from './i18n';
 import { dayName } from './time';
 
@@ -69,6 +71,32 @@ export function progressText(steps: readonly AnalysisStep[]): string {
   return values.n === 1
     ? t('You can close the page. You get a message when it is done.')
     : t('{done} of {n} are done. You can close the page. You get a message when all are.', values);
+}
+
+export const countsText = (counts: AnalysisSummary['counts']): string =>
+  FINDING_LEVELS.map((level) => `${LEVEL_TEXT[level]} ${counts[level]}`).join(', ');
+
+/** An agent can begin on it: nobody works on it, and it does not wait for its turn. */
+export const canStart = ({ hidden, task }: AnalysisFinding): boolean =>
+  !hidden && (!task || (!task.queued && (task.status === 'backlog' || task.status === 'ready')));
+
+export const taskText = ({ status, queued, needsYou }: NonNullable<AnalysisFinding['task']>): string =>
+  needsYou ? t('Needs you') : queued ? t('Next in line') : columnLabel(status);
+
+/** Those that looked for the same as this one can be compared with it; oldest first. */
+export function comparable(
+  report: AnalysisSummary,
+  analyses: readonly AnalysisSummary[],
+): readonly AnalysisSummary[] {
+  const looked = (a: AnalysisSummary) =>
+    a.steps
+      .flatMap((s) => (s.topic !== 'explain' && s.state === 'done' ? s.topic : []))
+      .sort()
+      .join();
+  return analyses
+    .filter((a) => a.state !== 'running' && a.id <= report.id && looked(a) === looked(report))
+    .slice(0, 8)
+    .reverse();
 }
 
 const total = ({ counts }: AnalysisSummary): number => counts.urgent + counts.important + counts.minor;

@@ -125,6 +125,8 @@ export function AnalysisPage({ projectId }: { projectId: string }) {
           key={shown.id}
           projectId={projectId}
           summary={shown}
+          analyses={view.analyses}
+          onOpen={open}
           onBack={() => setSoFar(null)}
           onRetry={() => retry(shown.id)}
           onChanged={refresh}
@@ -137,12 +139,16 @@ export function AnalysisPage({ projectId }: { projectId: string }) {
 function Report({
   projectId,
   summary,
+  analyses,
+  onOpen,
   onBack,
   onRetry,
   onChanged,
 }: {
   projectId: string;
   summary: AnalysisSummary;
+  analyses: readonly AnalysisSummary[];
+  onOpen: (id: number) => void;
   onBack: () => void;
   onRetry: () => Promise<void>;
   onChanged: () => Promise<void>;
@@ -167,6 +173,8 @@ function Report({
       <AnalysisReport
         projectId={projectId}
         report={report.data}
+        analyses={analyses}
+        onOpen={onOpen}
         onRetry={onRetry}
         onChanged={(next) => {
           report.setData(next);

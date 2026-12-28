@@ -7,7 +7,9 @@ import {
   DEEP_TOPICS,
   isScanTopic,
   SCAN_TOPICS,
+  START_WORK,
   type StartAnalysisBody,
+  type StartWork,
 } from '@emberline/protocol';
 import { type FormEvent, useId, useState } from 'react';
 import { Link } from 'wouter';
@@ -19,6 +21,12 @@ import { settingsPath } from '../settings/sections';
 import { Select } from '../ui/Select';
 
 const SCANNERS = { packages: 'Trivy', keys: 'Gitleaks', code: 'Semgrep' } as const;
+const WORK_TEXT: Record<StartWork, string> = {
+  none: t('Nothing, I choose myself'),
+  urgent: t('The urgent ones'),
+  important: t('The urgent and important ones'),
+  all: t('All of them'),
+};
 const ALL: readonly AnalysisTopic[] = [...SCAN_TOPICS, ...DEEP_TOPICS];
 
 /** What to look for, and who reads. */
@@ -31,6 +39,7 @@ export function AnalysisPicker({
   view: AnalysesView;
   onStarted: (analysis: AnalysisSummary) => void;
 }) {
+  const workId = useId();
   const reads = view.automatic !== null;
   const possible = ALL.filter((topic) => reads || isScanTopic(topic));
   const [topics, setTopics] = useState<ReadonlySet<AnalysisTopic>>(() => {
@@ -42,6 +51,7 @@ export function AnalysisPicker({
     const last = view.last?.route;
     return last && view.agents.some((a) => a.agent === last.agent) ? last : null;
   });
+  const [startWork, setStartWork] = useState<StartWork>(view.last?.startWork ?? 'none');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,7 +65,12 @@ export function AnalysisPicker({
     event.preventDefault();
     setBusy(true);
     setError(null);
-    const body: StartAnalysisBody = { topics: chosen, explain: explains, route: asks ? route : null };
+    const body: StartAnalysisBody = {
+      topics: chosen,
+      explain: explains,
+      route: asks ? route : null,
+      startWork: reads ? startWork : 'none',
+    };
     try {
       onStarted(await api<AnalysisSummary>(`/api/projects/${projectId}/analyses`, 'POST', body));
     } catch (err) {
@@ -130,6 +145,28 @@ export function AnalysisPicker({
         </label>
       )}
       {asks && <Reader view={view} route={route} onChange={setRoute} />}
+      {reads && (
+        <div className="analysis-reader">
+          <label htmlFor={workId}>{t('Start fixing when it is done:')}</label>
+          <Select
+            id={workId}
+            className="input"
+            value={startWork}
+            onChange={(value) => setStartWork(value as StartWork)}
+          >
+            {START_WORK.map((which) => (
+              <option key={which} value={which}>
+                {WORK_TEXT[which]}
+              </option>
+            ))}
+          </Select>
+          {startWork !== 'none' && (
+            <p className="muted small">
+              {t('Each finding becomes a task, and agents work on them in turn. This uses tokens.')}
+            </p>
+          )}
+        </div>
+      )}
       {error && (
         <p className="form-error" role="alert">
           {error}

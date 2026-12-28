@@ -3139,6 +3139,10 @@ const tr: Catalog = {
   '{n} things are urgent.': '{n} acil konu var.',
   'Nothing is urgent.': 'Acil bir şey yok.',
   'No problem was found.': 'Sorun bulunmadı.',
+  'An agent starts on 1 finding.': 'Bir ajan 1 bulguyu düzeltmeye başlıyor.',
+  'Agents start on {n} findings.': 'Ajanlar {n} bulguyu düzeltmeye başlıyor.',
+  'No agent could start on it. Open the report to try again.':
+    'Hiçbir ajan başlayamadı. Yeniden denemek için raporu açın.',
   'This finding does not exist any more.': 'Bu bulgu artık yok.',
   'Everyone can read the issues of this repository, so this would tell strangers of a security hole.':
     "Bu deponun issue'larını herkes okuyabilir, yani bu bir güvenlik açığını yabancılara söylemek olur.",

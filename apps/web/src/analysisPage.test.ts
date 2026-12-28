@@ -93,7 +93,7 @@ const report = (findings: AnalysisFinding[], issues: AnalysisIssues, fields: Par
   });
   return {
     [`GET ${LIST}`]: view({ analyses: [one] }),
-    [`GET ${LIST}/4`]: { ...one, findings },
+    [`GET ${LIST}/4`]: { ...one, findings, dayLimit: false },
     'GET /api/projects/p1/analysis-issues': issues,
   };
 };
@@ -112,8 +112,15 @@ describe('choosing', () => {
     expect(container.textContent).not.toContain('Agent:');
     await click(container.querySelectorAll('input[type=checkbox]')[1]!);
     expect(container.textContent).toContain('Agent: Claude Opus');
+    await click(getButton('Nothing, I choose myself'));
+    await click(container.querySelectorAll('[role=option]')[1]!);
     await click(getButton('Start 1 analysis'));
-    expect(sent[`POST ${LIST}`]).toEqual({ topics: ['keys'], explain: true, route: null });
+    expect(sent[`POST ${LIST}`]).toEqual({
+      topics: ['keys'],
+      explain: true,
+      route: null,
+      startWork: 'urgent',
+    });
     await waitFor(() => expect(container.textContent).toContain('Looking at your project'));
   });
 
@@ -178,19 +185,87 @@ describe('the report', () => {
     expect(queryButton(/issue/)).toBeNull();
   });
 
-  it('makes tasks of all that is urgent with one press', async () => {
-    const urgent = [finding(), finding({ id: 2 }), finding({ id: 3, task: { id: 't3', key: 'SHOP-3' } })];
+  const atWork = (id: number, fields: Partial<NonNullable<AnalysisFinding['task']>> = {}) => ({
+    id: `t${id}`,
+    key: `SHOP-${id}`,
+    status: 'in_progress' as const,
+    queued: false,
+    needsYou: false,
+    ...fields,
+  });
+
+  it('starts all that is urgent with one press, and says how far it is', async () => {
+    const urgent = [finding(), finding({ id: 2 }), finding({ id: 3, task: atWork(3) })];
     const container = await show({
       ...report(urgent, GITHUB),
       [`POST ${LIST}/4/tasks`]: {
         ...summary({ counts: { urgent: 3, important: 0, minor: 0 } }),
-        findings: urgent.map((f) => ({ ...f, task: { id: `t${f.id}`, key: `SHOP-${f.id}` } })),
+        dayLimit: false,
+        findings: urgent.map((f) => ({ ...f, task: atWork(f.id, { queued: f.id === 2 }) })),
+      },
+      [`POST ${LIST}/4/tasks/leave`]: {
+        ...summary({ counts: { urgent: 3, important: 0, minor: 0 } }),
+        dayLimit: false,
+        findings: urgent.map((f) => ({
+          ...f,
+          task: atWork(f.id, { status: f.id === 2 ? 'backlog' : 'review' }),
+        })),
       },
     });
-    await waitFor(() => expect(getButton('Make tasks of the 2 urgent ones')).toBeTruthy());
-    await click(getButton('Make tasks of the 2 urgent ones'));
-    expect(sent[`POST ${LIST}/4/tasks`]).toEqual({ findings: [1, 2] });
-    await waitFor(() => expect(container.textContent).toContain('The tasks are on the board'));
+    await waitFor(() => expect(getButton('Start the 2 urgent ones')).toBeTruthy());
+    expect(queryButton(/^Start all/)).toBeNull();
+    await click(getButton('Start the 2 urgent ones'));
+    expect(sent[`POST ${LIST}/4/tasks`]).toEqual({ findings: [1, 2], start: true });
+    const work = () => container.querySelector('.analysis-work')!.textContent;
+    await waitFor(() => expect(work()).toContain('Next in line 1In progress 2'));
+    expect(queryButton(/^Start/)).toBeNull();
+    await click(getButton('Do not start the rest'));
+    await waitFor(() => expect(work()).toContain('Not started 1Review 2'));
+    expect(getButton('Start the urgent one')).toBeTruthy();
+  });
+
+  it('starts those that are picked', async () => {
+    const three = [
+      finding({ level: 'important' }),
+      finding({ id: 2, level: 'minor', area: 'speed' }),
+      finding({ id: 3, level: 'minor', area: 'speed', task: atWork(3) }),
+      finding({ id: 4, level: 'minor', area: 'speed', task: atWork(4, { status: 'backlog' }) }),
+    ];
+    const container = await show({
+      ...report(three, GITHUB),
+      [`POST ${LIST}/4/tasks`]: { ...summary(), dayLimit: false, findings: three },
+    });
+    await waitFor(() => expect(getButton('Start all 3')).toBeTruthy());
+    await click(getButton('Select'));
+    expect(getButton('Start').disabled).toBe(true);
+    // Only the topic in view.
+    await click(getButton(/^Speed/));
+    await click(getButton('Select all'));
+    expect(container.textContent).toContain('2 selected');
+    expect(container.querySelectorAll('input:disabled')).toHaveLength(1);
+    await click(container.querySelector('input:not(:disabled)')!);
+    await click(getButton('Only make tasks'));
+    expect(sent[`POST ${LIST}/4/tasks`]).toEqual({ findings: [4], start: false });
+    await waitFor(() => expect(queryButton('Leave selection mode')).toBeNull());
+  });
+
+  it('compares it only with analyses that looked for the same', async () => {
+    const routes = report([finding()], GITHUB);
+    const [now] = (routes[`GET ${LIST}`] as AnalysesView).analyses;
+    const container = await show({
+      ...routes,
+      [`GET ${LIST}`]: view({
+        analyses: [
+          now!,
+          summary({ id: 3, counts: { urgent: 2, important: 1, minor: 0 } }),
+          summary({ id: 2, steps: [step({ topic: 'keys' })] }),
+        ],
+      }),
+    });
+    await waitFor(() => expect(container.querySelectorAll('.analysis-trend button')).toHaveLength(2));
+    expect(container.querySelector('.analysis-trend button')!.getAttribute('aria-label')).toMatch(
+      /: Urgent 2, Important 1, Improvement 0$/,
+    );
   });
 
   it('says what did not work, with one button to do it again', async () => {

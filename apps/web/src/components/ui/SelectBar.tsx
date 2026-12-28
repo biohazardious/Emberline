@@ -6,12 +6,15 @@ import './select-bar.css';
 /** What can be done with the picked files. On a phone it stays at the bottom, where the thumb is. */
 export function SelectBar({
   count,
+  label = t('Selected files'),
   note,
   onSelectAll,
   onDone,
   children,
 }: {
   count: number;
+  /** What is picked. */
+  label?: string;
   note?: ReactNode;
   onSelectAll: () => void;
   onDone: () => void;
@@ -19,7 +22,7 @@ export function SelectBar({
   children: ReactNode;
 }) {
   return (
-    <section className="select-bar" aria-label={t('Selected files')}>
+    <section className="select-bar" aria-label={label}>
       <div className="select-bar-head">
         <span aria-live="polite">
           {tx('{count} selected', { count: <strong>{count}</strong> })}

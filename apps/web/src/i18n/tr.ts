@@ -5077,16 +5077,32 @@ const tr: Catalog = {
   'Start 1 analysis': '1 analizi başlat',
   'Start {n} analyses': '{n} analizi başlat',
   'Agent:': 'Ajan:',
-  'Make a task of the urgent one': 'Acil işi göreve çevir',
-  'Make tasks of the {n} urgent ones': '{n} acil işi göreve çevir',
-  'The tasks are on the board': 'Görevler panoda',
+  'Start the urgent one': 'Acil olanı başlat',
+  'Start the {n} urgent ones': '{n} acil olanı başlat',
+  'Start all {n}': 'Hepsini başlat ({n})',
+  'Selected findings': 'Seçilen bulgular',
+  'Only make tasks': 'Yalnızca görev yap',
+  'Only make a task': 'Yalnızca görev yap',
+  'Do not start the rest': 'Kalanlar başlamasın',
+  "This project's agents reached their limit for a day. The rest starts by itself later.":
+    'Bu projenin ajanları günlük sınıra ulaştı. Kalanlar daha sonra kendiliğinden başlar.',
+  'By topic': 'Konulara göre',
+  'Show all': 'Hepsini göster',
+  Select: 'Seç',
+  'Last analyses': 'Son analizler',
+  'Start fixing when it is done:': 'Analiz bitince düzeltmeye başla:',
+  'Nothing, I choose myself': 'Başlama, ben seçeceğim',
+  'The urgent ones': 'Acil olanlar',
+  'The urgent and important ones': 'Acil ve önemli olanlar',
+  'All of them': 'Hepsi',
+  'Each finding becomes a task, and agents work on them in turn. This uses tokens.':
+    'Her bulgu bir görev olur, ajanlar sırayla üzerinde çalışır. Token harcar.',
   Topic: 'Konu',
   'Leave out hidden ones': 'Gizlenenleri gösterme',
   'Show 1 hidden finding': 'Gizlenen 1 bulguyu göster',
   'Show {n} hidden findings': 'Gizlenen {n} bulguyu göster',
   'Stopped before the end. Left out: {list}.': 'Bitmeden durduruldu. Bakılmayanlar: {list}.',
   '{name} did not work.': '{name} olmadı.',
-  'Make a task': 'Görev yap',
   'Found by: {name}': 'Bulan: {name}',
   'This repository is public. In an issue, everyone reads of the hole before it is fixed.':
     'Bu depo herkese açık. Issue açarsanız açığı düzelmeden herkes görür.',
@@ -5110,8 +5126,10 @@ const tr: Catalog = {
   'What to do with the report': 'Raporla ne yapılır',
   'Begin with what is urgent. Press a finding to see why it matters and where it is.':
     'Acil olanlardan başlayın. Neden önemli olduğunu ve nerede olduğunu görmek için bulguya basın.',
-  '<b>Make a task</b> puts it on the board, where an agent can work on it.':
-    '<b>Görev yap</b> onu panoya ekler, orada bir ajan üzerinde çalışabilir.',
+  '<b>Start</b> makes a task of it, and an agent begins to fix it. With <b>Select</b> you start several together: as many work at a time as the project allows, the others in turn.':
+    '<b>Başlat</b> ondan bir görev yapar ve bir ajan düzeltmeye başlar. <b>Seç</b> ile birkaçını birlikte başlatırsınız: projenin izin verdiği kadarı aynı anda, diğerleri sırayla çalışır.',
+  'Before an analysis you can choose what agents start on by themselves once it is done.':
+    'Analizden önce, bitince ajanların kendiliğinden neye başlayacağını seçebilirsiniz.',
   '<b>Hide</b> what does not matter to you. The next analysis remembers it.':
     'Sizin için önemli olmayanı <b>Gizle</b> ile kaldırın. Sonraki analiz bunu hatırlar.',
   'Run it again later: the report then says what is gone.':

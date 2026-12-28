@@ -533,7 +533,11 @@ export const HELP: Readonly<Record<HelpTopicId, HelpContent>> = {
         heading: t('What to do with the report'),
         steps: [
           t('Begin with what is urgent. Press a finding to see why it matters and where it is.'),
-          tx('<b>Make a task</b> puts it on the board, where an agent can work on it.', { b }),
+          tx(
+            '<b>Start</b> makes a task of it, and an agent begins to fix it. With <b>Select</b> you start several together: as many work at a time as the project allows, the others in turn.',
+            { b },
+          ),
+          t('Before an analysis you can choose what agents start on by themselves once it is done.'),
           tx('<b>Hide</b> what does not matter to you. The next analysis remembers it.', { b }),
           t('Run it again later: the report then says what is gone.'),
         ],

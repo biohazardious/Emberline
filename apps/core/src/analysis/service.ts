@@ -13,11 +13,15 @@ import {
   type AnalysisSummary,
   type AnalysisTopic,
   type DeepTopic,
+  FINDING_LEVELS,
   FindingIssueBody,
   FindingTasksBody,
   isScanTopic,
   type QuotaWindow,
+  type Run,
+  START_WORK,
   StartAnalysisBody,
+  type TicketStatus,
   UpdateFindingBody,
 } from '@emberline/protocol';
 import { and, desc, eq, gte, inArray, lt } from 'drizzle-orm';
@@ -31,6 +35,7 @@ import type { ForgeService } from '../forge/service.js';
 import { languageName, speakerOf } from '../i18n.js';
 import type { NotificationMessage } from '../notifications/service.js';
 import type { PtydBridge } from '../ptyd-bridge.js';
+import type { RunService } from '../runs/service.js';
 import { knownSecrets } from '../secrets/known.js';
 import { maskSecrets } from '../secrets/patterns.js';
 import { clipText, stripControlChars } from '../text/control-chars.js';
@@ -56,6 +61,7 @@ const PRIORITY = { urgent: 3, important: 2, minor: 1 } as const;
 export interface AnalysisDeps {
   db: Db;
   tickets: TicketService;
+  runs: Pick<RunService, 'on' | 'off' | 'latestRunForTicket'>;
   forge: Pick<ForgeService, 'projectRemote' | 'issues'>;
   scanners: Scanners;
   ptyd: PtydBridge;
@@ -91,6 +97,16 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
     if (status !== 'connected') this.drops++;
   };
 
+  /** The report shows how far the tasks are. */
+  private readonly onMoved = ({ id, projectId }: { id: string; projectId: string }) => {
+    const found = this.db.select().from(analysisFindings).where(eq(analysisFindings.ticketId, id)).get();
+    if (found) this.emit('change', projectId);
+  };
+
+  private readonly onRun = ({ ticketId, projectId }: Run, stateChanged: boolean) => {
+    if (stateChanged && ticketId) this.onMoved({ id: ticketId, projectId });
+  };
+
   constructor(private readonly deps: AnalysisDeps) {
     super();
     this.db = deps.db;
@@ -101,6 +117,8 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
       locks: () => deps.ptyd.confines === true,
     });
     deps.ptyd.on('status', this.onStatus);
+    deps.tickets.on('moved', this.onMoved);
+    deps.runs.on('run', this.onRun);
   }
 
   /** Goes on with what was under way when Emberline stopped. */
@@ -112,6 +130,8 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
   close(): void {
     this.closing.abort();
     this.deps.ptyd.off('status', this.onStatus);
+    this.deps.tickets.off('moved', this.onMoved);
+    this.deps.runs.off('run', this.onRun);
   }
 
   // What is shown
@@ -157,24 +177,34 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
     };
   }
 
-  private shown(findings: readonly FindingRow[]): AnalysisFinding[] {
+  private shown(projectId: string, findings: readonly FindingRow[]): AnalysisFinding[] {
     const ids = findings.flatMap((f) => f.ticketId ?? []);
-    const keys = new Map(
+    const made = new Map(
       ids.length === 0
         ? []
         : this.db
-            .select({ id: tickets.id, key: tickets.key })
+            .select({ id: tickets.id, key: tickets.key, status: tickets.status })
             .from(tickets)
             .where(inArray(tickets.id, ids))
             .all()
-            .map((t) => [t.id, t.key]),
+            .map((t) => [t.id, t]),
     );
+    const queued = new Set(this.deps.tickets.waitingToStart(projectId));
     return findings.map(({ analysisId: _, mark: __, ticketId, issueNumber, issueUrl, ...finding }) => {
-      const key = ticketId === null ? undefined : keys.get(ticketId);
+      const task = ticketId === null ? undefined : made.get(ticketId);
       return {
         ...finding,
         sensitive: finding.area === 'security',
-        task: key === undefined ? null : { id: ticketId!, key },
+        task: task
+          ? {
+              ...task,
+              status: task.status as TicketStatus,
+              queued: queued.has(task.id),
+              needsYou:
+                (task.status === 'in_progress' || task.status === 'review') &&
+                this.deps.runs.latestRunForTicket(task.id)?.status.kind === 'needs_you',
+            }
+          : null,
         issue: issueNumber === null ? null : { number: issueNumber, url: issueUrl ?? '' },
       };
     });
@@ -208,13 +238,17 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
   get(projectId: string, id: number): Analysis {
     const row = this.row(projectId, id);
     const findings = this.findings(id);
-    return { ...this.summary(row, findings), findings: this.shown(findings) };
+    return {
+      ...this.summary(row, findings),
+      findings: this.shown(projectId, findings),
+      dayLimit: this.deps.tickets.dailyBudgetExhausted(projectId),
+    };
   }
 
   // Starting and stopping
 
   begin(projectId: string, input: unknown): AnalysisSummary {
-    const { topics, explain, route } = StartAnalysisBody.parse(input);
+    const { topics, explain, route, startWork } = StartAnalysisBody.parse(input);
     const wanted = [...new Set(topics)];
     this.project(projectId);
     const [latest, ...older] = this.rows(projectId);
@@ -252,7 +286,7 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
         .returning()
         .get();
     });
-    writeProjectSettings(this.db, projectId, { analysis: { topics: wanted, explain, route } });
+    writeProjectSettings(this.db, projectId, { analysis: { topics: wanted, explain, route, startWork } });
     this.emit('change', projectId);
     this.run(row.id);
     return this.summary(row);
@@ -563,26 +597,47 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
       if (before) closed = (closed ?? 0) + before.filter((f) => !f.hidden && !marks.has(f.mark)).length;
     }
     const over = this.change(id, { state: 'done', finishedAt: new Date(), closed });
-    if (over) this.tell(over);
+    if (over) this.tell(over, this.startWork(over));
   }
 
-  private tell(row: Row): void {
+  /** Agents start on what the person chose before the analysis: how that went, in a sentence. */
+  private startWork({ id, projectId }: Row): string {
+    const chosen = StartAnalysisBody.safeParse(readProjectSettings(this.db, projectId).analysis).data;
+    const levels = FINDING_LEVELS.slice(0, START_WORK.indexOf(chosen?.startWork ?? 'none'));
+    const wanted = this.findings(id).filter(
+      (f) => !f.hidden && f.ticketId === null && levels.includes(f.level),
+    );
+    if (wanted.length === 0) return '';
+    try {
+      this.deps.tickets.assertMayStart(projectId);
+    } catch {
+      return 'No agent could start on it. Open the report to try again.';
+    }
+    void this.makeTasks(projectId, wanted, true).catch((error: unknown) =>
+      this.deps.log?.('starting on the findings failed', error),
+    );
+    return wanted.length === 1
+      ? 'An agent starts on 1 finding.'
+      : `Agents start on ${wanted.length} findings.`;
+  }
+
+  private tell(row: Row, work: string): void {
     const { counts, steps } = this.summary(row);
     const { name } = this.project(row.projectId);
     const all = counts.urgent + counts.important + counts.minor;
     const failed = steps.every((step) => step.state === 'failed');
+    const found =
+      counts.urgent === 1
+        ? 'One thing is urgent.'
+        : counts.urgent > 1
+          ? `${counts.urgent} things are urgent.`
+          : all > 0
+            ? 'Nothing is urgent.'
+            : 'No problem was found.';
     this.deps.notify?.(`analysis:${row.id}:${row.finishedAt?.getTime()}`, {
       event: 'run_finished',
       title: failed ? `The analysis of ${name} did not work` : `The analysis of ${name} is finished`,
-      body: failed
-        ? 'Open it to see why, and try it again.'
-        : counts.urgent === 1
-          ? 'One thing is urgent.'
-          : counts.urgent > 1
-            ? `${counts.urgent} things are urgent.`
-            : all > 0
-              ? 'Nothing is urgent.'
-              : 'No problem was found.',
+      body: failed ? 'Open it to see why, and try it again.' : work || found,
       priority: counts.urgent > 0 ? 'high' : 'default',
       tags: [failed ? 'x' : 'white_check_mark', 'emberline'],
       path: `/projects/${encodeURIComponent(row.projectId)}/analysis?report=${row.id}`,
@@ -632,21 +687,43 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
     };
   }
 
-  createTasks(projectId: string, id: number, input: unknown): Analysis {
-    const { findings } = FindingTasksBody.parse(input);
+  async createTasks(projectId: string, id: number, input: unknown): Promise<Analysis> {
+    const { findings, start } = FindingTasksBody.parse(input);
     const wanted = findings.map((finding) => this.finding(projectId, id, finding));
-    for (const f of wanted.sort(byLevel)) {
-      const known = f.ticketId
-        ? this.db.select({ id: tickets.id }).from(tickets).where(eq(tickets.id, f.ticketId)).get()
-        : undefined;
-      if (known) continue;
+    await this.makeTasks(projectId, wanted, start);
+    return this.get(projectId, id);
+  }
+
+  /** One task for each finding, the most urgent first. One that has a task already keeps it. */
+  private async makeTasks(projectId: string, wanted: readonly FindingRow[], start: boolean): Promise<void> {
+    // Refused before anything is made.
+    if (start) this.deps.tickets.assertMayStart(projectId);
+    const ids = [...wanted].sort(byLevel).map((f) => {
+      if (f.ticketId && this.deps.tickets.find(f.ticketId)) return f.ticketId;
       const ticket = this.deps.tickets.create(projectId, {
         ...this.words(f),
         priority: PRIORITY[f.level],
         ...(f.area === 'ui' ? { persona: 'ui_ux' } : {}),
       });
       this.setFinding(projectId, f, { ticketId: ticket.id });
+      return ticket.id;
+    });
+    if (!start) return;
+    // What fits starts now, and the others in turn.
+    try {
+      await this.deps.tickets.startTogether(projectId, ids);
+    } finally {
+      this.emit('change', projectId);
     }
+  }
+
+  /** What waits for its turn does not start; what an agent works on goes on. */
+  leaveUnstarted(projectId: string, id: number): Analysis {
+    this.row(projectId, id);
+    this.deps.tickets.leaveUnstarted(
+      projectId,
+      this.findings(id).flatMap((f) => f.ticketId ?? []),
+    );
     return this.get(projectId, id);
   }
 
