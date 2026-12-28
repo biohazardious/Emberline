@@ -17,6 +17,9 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **Code → Preview** starts apps without pages of their own, such as an API in .NET, Python or Node, also when they do not belong to a group.
 - **Preview opens an address that answers.** An API with nothing at its root showed only a 404. **Code → Preview** now finds the app's endpoints, opens one that answers, and lists all of them to pick from, or takes an address you type. The live browser has the same list. By themselves they only ever open GET addresses.
 - **Go through what waits for you.** With two or more tasks waiting, **Go through them** on Home opens the first one. A strip over the task shows where you are, such as 2 of 5, with **Previous one** and **Next one**; once you have answered or merged one, the next one opens by itself. A message you have begun to write is never left behind.
+- **Go back to an earlier message** of the assistant's chat. Its text and files return to the message box, to change and send again, and the talk after it leaves the chat. Before that Emberline says what stays: tasks that were started, with a way to undo their merge, and settings and steps that were done.
+- **Search in the chat** with the assistant, also in its cards. It begins at the newest place and finds words without their accents, so "zarlari" finds "zarları".
+- **Copy a message or the code in it** with one press. Under each message stands when it was written, and between two days the date.
 - **Stuck tasks recover by themselves.** When an agent waits for a program that never ends, such as a server left open by `dotnet run`, Emberline ends the program and the agent goes on. An agent that hangs, or repeats the same steps again and again, is started again with its files as they were, up to twice; after that another agent takes over where you allow it, or the task says what to do. A build or test that is still at work is left alone. The task's activity shows what Emberline did. Before, such a task stayed open until you stopped it.
 
 ### Changed
@@ -28,6 +31,9 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Fixed
 
+- **The assistant no longer grows while you select text on a phone.** Firefox for Android counted the handles of the selection as part of the page, so everything that covers the page became larger than the screen.
+- The assistant's chat stays where you read when something new comes, and a button leads to the newest message. It used to jump to the end.
+- A long line of code no longer makes the assistant's chat scroll sideways; the code scrolls by itself. The empty space under the last line of an agent's text is gone.
 - **No waiting mark for ideas that are already in Plan.** An agent that looked for ideas or wrote the plan stayed Ready to review for good, so its project kept the mark beside it while no task on the board waited. It is now done when it finishes, also one from before this version, and the notification leads to Plan. If it changed other files, it still waits for you.
 - **A task saved as "Plan only" stays that way.** Started by dragging it on the board or by the assistant, it ran with full permissions.
 - **A task dragged into In progress stays where it was when no agent could start**, and the board says why. It used to stay in In progress without an agent.

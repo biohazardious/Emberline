@@ -6,15 +6,7 @@
   overflow-wrap: anywhere;
 }
 
-.markdown > :first-child {
-  margin-top: 0;
-}
-
-.markdown > :last-child {
-  margin-bottom: 0;
-}
-
-.markdown :is(p, ul, ol, pre, blockquote, hr, .markdown-table) {
+.markdown :is(p, ul, ol, pre, blockquote, hr, .markdown-table, .markdown-code) {
   margin: 0 0 12px;
 }
 
@@ -22,6 +14,15 @@
   margin: 20px 0 8px;
   font-size: var(--text-md);
   font-weight: 650;
+}
+
+/* After the margins above, which weigh as much. */
+.markdown > :first-child {
+  margin-top: 0;
+}
+
+.markdown > :last-child {
+  margin-bottom: 0;
 }
 
 .markdown :is(ul, ol) {
@@ -68,6 +69,22 @@
   padding: 0;
   background: none;
   overflow-wrap: normal;
+}
+
+.markdown-code {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.markdown .markdown-code > pre {
+  margin: 0;
+}
+
+.markdown-code > .icon-btn {
+  margin: 4px;
 }
 
 .markdown blockquote {

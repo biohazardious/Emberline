@@ -1,5 +1,6 @@
 import { createContext, createElement, Fragment, memo, type ReactNode, useContext, useMemo } from 'react';
 import { type Block, type Inline, parseMarkdown } from '../markdown';
+import { CopyButton } from './ui/CopyButton';
 import './markdown.css';
 import { t } from '../i18n';
 
@@ -18,6 +19,24 @@ function LocalLink({ address, children }: { address: string; children: ReactNode
     <button type="button" className="markdown-local-link" title={address} onClick={() => open(address)}>
       {children}
     </button>
+  );
+}
+
+/** Code gets a button that copies it, as in a chat. */
+export const CopyCode = createContext(false);
+
+function CodeBlock({ text }: { text: string }) {
+  const block = (
+    <pre tabIndex={0}>
+      <code>{text}</code>
+    </pre>
+  );
+  if (!useContext(CopyCode)) return block;
+  return (
+    <div className="markdown-code">
+      {block}
+      <CopyButton text={text} label={t('Copy code')} />
+    </div>
   );
 }
 
@@ -53,11 +72,7 @@ function blockNode(b: Block): ReactNode {
     case 'paragraph':
       return <p>{inlineNodes(b.children)}</p>;
     case 'code':
-      return (
-        <pre tabIndex={0}>
-          <code>{b.text}</code>
-        </pre>
-      );
+      return <CodeBlock text={b.text} />;
     case 'quote':
       return <blockquote>{blockNodes(b.children)}</blockquote>;
     case 'list': {

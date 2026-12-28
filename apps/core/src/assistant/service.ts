@@ -38,6 +38,7 @@ import {
   type Route,
   SendAssistantMessageBody,
   StartAssistantProposalBody,
+  staysInChat,
   type UpdateAssistantSettingsBody,
 } from '@emberline/protocol';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
@@ -557,6 +558,22 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     this.deps.db.delete(assistantMessages).where(inChat(chat)).run();
     this.sweepFiles();
     this.emit('change', chat);
+  }
+
+  /** Takes a message of the person back, with the talk after it. What was started from there on stays. */
+  goBack(id: number): AssistantMessage[] {
+    const message = this.row(id);
+    if (message.role !== 'person')
+      throw conflict('Go back to one of your own messages.', 'assistant_not_yours');
+    const chat = chatOf(message);
+    const after = this.rows(chat).filter((row) => row.id >= id);
+    if (after.some((row) => row.state === 'thinking' || this.deciding.has(row.id)))
+      throw conflict('The assistant still answers your last message.', 'assistant_busy');
+    const talk = after.filter((row) => !staysInChat(row)).map((row) => row.id);
+    this.deps.db.delete(assistantMessages).where(inArray(assistantMessages.id, talk)).run();
+    this.sweepFiles();
+    this.emit('change', chat);
+    return this.messages(chat);
   }
 
   dismiss(id: number): AssistantMessage {

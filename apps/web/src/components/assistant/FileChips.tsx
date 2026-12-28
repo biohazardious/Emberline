@@ -21,7 +21,10 @@ export function useFileViewer() {
   };
 }
 
-async function fetchFile(url: string): Promise<Blob> {
+/** The original of a message's file: its id names the message and its place there. */
+export const fileUrl = (id: string): string => `/api/assistant/messages/${id.replace('-', '/files/')}`;
+
+export async function fetchFile(url: string): Promise<Blob> {
   const answer = await fetch(url);
   if (!answer.ok) throw new Error(t('This file does not exist any more.'));
   return answer.blob();
@@ -68,8 +71,7 @@ export function FileChips({ files }: { files: readonly AssistantFile[] }) {
     <>
       <ul className="assistant-files" aria-label={t('Attached files')}>
         {files.map(({ id, name, mimeType, sizeBytes, picture, gone }) => {
-          // Its id names the message and its place there.
-          const url = `/api/assistant/messages/${id.replace('-', '/files/')}`;
+          const url = fileUrl(id);
           const small = picture ? `${url}?view` : undefined;
           return (
             <li key={id}>

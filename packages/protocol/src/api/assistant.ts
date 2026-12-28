@@ -382,6 +382,31 @@ export const AssistantMessage = z.object({
 });
 export type AssistantMessage = z.infer<typeof AssistantMessage>;
 
+/**
+ * Whether a message stays when the person goes back to an earlier one: something was started or changed
+ * from it, or Emberline tells news in it. All others are talk.
+ */
+export function staysInChat({
+  decision,
+  report,
+  proposal,
+}: Pick<AssistantMessage, 'decision' | 'report' | 'proposal'>): boolean {
+  if (decision === 'started' || report !== null) return true;
+  switch (proposal?.kind) {
+    // A card that failed halfway is still open, and what it did is done.
+    case 'settings':
+      return proposal.changes.some((change) => change.state === 'done');
+    case 'actions':
+      return proposal.actions.some((action) => action.state === 'done');
+    case 'tasks':
+      return proposal.newProject?.created === true;
+    case 'group_tasks':
+      return proposal.newProjects?.made.some((project) => project.created) === true;
+    default:
+      return false;
+  }
+}
+
 export const SendAssistantMessageBody = z
   .object({
     projectId: z.string().min(1).nullable(),

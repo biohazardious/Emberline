@@ -4982,6 +4982,36 @@ const tr: Catalog = {
   'uses {projects}': '{projects} projesini kullanır',
   'How they talk to each other': 'Birbirleriyle nasıl konuşurlar',
   'Group {name}': 'Grup: {name}',
+  'Copy code': 'Kodu kopyala',
+  'Copy message': 'Mesajı kopyala',
+  'Go back to this message': 'Bu mesaja geri dön',
+  'Go back to this message?': 'Bu mesaja geri dönülsün mü?',
+  'It leaves the chat.': 'Bu mesaj sohbetten silinir.',
+  'It leaves the chat with the talk after it, {count} messages in all.':
+    'Bu mesaj ve ardından konuşulanlar sohbetten silinir, toplam {count} mesaj.',
+  'Its text and its files go back into the message box, to change and send again.':
+    'Metni ve dosyaları mesaj kutusuna geri gelir, değiştirip yeniden gönderebilirsiniz.',
+  'Its text goes back into the message box, to change and send again.':
+    'Metni mesaj kutusuna geri gelir, değiştirip yeniden gönderebilirsiniz.',
+  'What was started since then is not undone, and its card stays in the chat.':
+    'O zamandan beri başlatılanlar geri alınmaz, kartları sohbette kalır.',
+  'Undo its merge in Git': "Birleştirmesini Git'te geri al",
+  'Settings it changed and steps it did stay as they are now.':
+    'Değiştirdiği ayarlar ve yaptığı adımlar şimdiki gibi kalır.',
+  'Search this chat': 'Bu sohbette ara',
+  'Nothing found': 'Bulunamadı',
+  '{place} of {count}': '{place} / {count}',
+  'Older match': 'Daha eski sonuç',
+  'Newer match': 'Daha yeni sonuç',
+  'Close search': 'Aramayı kapat',
+  'Go to the newest message': 'En yeni mesaja git',
+  'The browser did not allow the copy. Select the text to copy it.':
+    'Tarayıcı kopyalamaya izin vermedi. Kopyalamak için metni seçin.',
+  'Copy, search, go back': 'Kopyala, ara, geri dön',
+  'Under each message is a button that copies it. The magnifier at the top searches the chat.':
+    'Her mesajın altında onu kopyalayan bir düğme vardır. Üstteki büyüteç sohbette arar.',
+  'The arrow under one of your messages goes back to it, so you can say it differently. What was started since then stays as it is; the window that opens says what.':
+    'Mesajlarınızın altındaki ok o mesaja geri döner, böylece başka türlü söyleyebilirsiniz. O zamandan beri başlatılanlar olduğu gibi kalır; açılan pencere bunları listeler.',
 };
 
 export default tr;

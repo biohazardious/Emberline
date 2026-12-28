@@ -249,6 +249,12 @@
   background: var(--sheet);
 }
 
+/* The size of the screen itself: Firefox can take the window for larger than that, see index.html. */
+.assistant-sheet {
+  right: auto;
+  width: 100vw;
+}
+
 .assistant-head {
   flex: none;
   display: flex;
@@ -304,6 +310,97 @@
   margin-right: 7px;
 }
 
+/* One line under the head: the field, how many, up and down, and Close. */
+.assistant-search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px 8px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.assistant-search .search-field {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.assistant-search-count {
+  flex: none;
+  padding-inline: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+::highlight(chat-found) {
+  background-color: color-mix(in srgb, var(--ember-1) 28%, transparent);
+}
+
+::highlight(chat-found-now) {
+  background-color: var(--ember-1);
+  color: var(--bg);
+}
+
+.assistant-message[data-found] {
+  outline: 2px solid var(--ember-1);
+  outline-offset: 4px;
+  border-radius: var(--radius-sm);
+}
+
+.assistant-day {
+  align-self: center;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+/* Quiet, and near the message it belongs to. */
+.assistant-message-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-block: -6px -8px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.assistant-message-actions time {
+  padding-inline: 2px 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.assistant-message-actions .icon {
+  width: 15px;
+  height: 15px;
+}
+
+@media (hover: hover) {
+  .assistant-message-actions {
+    opacity: 0;
+    transition: opacity 0.12s;
+  }
+
+  .assistant-message:is(:hover, :focus-within) > .assistant-message-actions {
+    opacity: 1;
+  }
+}
+
+.assistant-stays {
+  display: grid;
+  gap: 8px;
+}
+
+.assistant-form > .assistant-to-end {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  translate: -50%;
+  border-color: var(--border-strong);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+}
+
 .assistant-welcome {
   margin-block: auto;
   display: grid;
@@ -317,6 +414,8 @@
 
 .assistant-message {
   display: grid;
+  /* Never wider than the chat, however long a line of code is. */
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: 10px;
   min-width: 0;
@@ -623,6 +722,7 @@
 }
 
 .assistant-form {
+  position: relative;
   flex: none;
   display: grid;
   gap: 8px;
@@ -702,6 +802,11 @@
 
   .assistant-sheet .icon-btn {
     min-width: 44px;
+  }
+
+  /* Large to press, without a gap as large under every message. */
+  .assistant-sheet .assistant-message-actions {
+    margin-block: -12px -14px;
   }
 
   .assistant-sheet .assistant-yes {

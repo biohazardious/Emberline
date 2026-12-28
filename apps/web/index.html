@@ -2,7 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      minimum-scale: Firefox for Android counts the handles of a text selection as content. One past the
+      edge made the page wider than the screen, and everything that covers it grew along.
+    -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0" />
     <meta name="theme-color" content="#0e0d0c" />
     <meta
       name="description"

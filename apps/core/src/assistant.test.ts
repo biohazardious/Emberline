@@ -716,6 +716,64 @@ describe('the chat', () => {
     });
   });
 
+  describe('going back to a message', () => {
+    const goBack = (id: number) => h.api('POST', `/api/assistant/messages/${id}/go-back`);
+    const files = [
+      {
+        file: { name: 'notes.txt', mimeType: 'text/plain', dataBase64: 'aGk=', source: 'file' },
+        view: null,
+      },
+    ];
+
+    it('takes the talk from there on out of the chat, with its files, and forgets it', async () => {
+      await enable();
+      answers({ reply: 'Blue it is.', tasks: [] });
+      await say('Make it blue');
+      answers({ reply: 'Green, then.', tasks: [task()] });
+      await say('No, green', shop, files);
+      const [, , wrong] = await chat();
+      const url = `/api/assistant/messages/${wrong!.id}/files/1`;
+      expect((await h.api('GET', url)).statusCode).toBe(200);
+
+      const res = await goBack(wrong!.id);
+      expect(res.statusCode, res.body).toBe(200);
+      expect(res.json<AssistantMessage[]>().map((m) => m.text)).toEqual(['Make it blue', 'Blue it is.']);
+      expect(await chat()).toHaveLength(2);
+      expect((await h.api('GET', url)).statusCode).toBe(404);
+
+      answers({ reply: 'Red.', tasks: [] });
+      await say('Red');
+      expect(asked()).toContain('Make it blue');
+      expect(asked()).not.toContain('No, green');
+    });
+
+    it('leaves what was started, with its card and its news', async () => {
+      await enable();
+      answers({ reply: 'A theme.', tasks: [task()] });
+      const card = await say('Add a theme');
+      await h.api('POST', `/api/assistant/messages/${card.id}/start`, {});
+      answers({ reply: 'You are welcome.', tasks: [] });
+      await say('Thanks');
+      const [first] = await chat();
+
+      const left = (await goBack(first!.id)).json<AssistantMessage[]>();
+      expect(left).toMatchObject([{ id: card.id, decision: 'started', request: { open: true } }]);
+      expect(board()).toHaveLength(1);
+    });
+
+    it('goes back only to a message of the person, and not while an answer is on its way', async () => {
+      await enable();
+      answers({ reply: 'Hello.', tasks: [] });
+      const { id } = await say('Hi');
+      expect((await goBack(id)).json().error).toBe('assistant_not_yours');
+      expect((await goBack(9_999)).statusCode).toBe(404);
+      h.t.db.update(assistantMessages).set({ state: 'thinking' }).where(eq(assistantMessages.id, id)).run();
+      const [mine] = await chat();
+      expect((await goBack(mine!.id)).json().error).toBe('assistant_busy');
+      expect(await chat()).toHaveLength(2);
+    });
+  });
+
   it('starts only the tasks the person kept, with their words', async () => {
     await enable();
     answers({ reply: 'Two.', tasks: [task(), task({ id: 'docs', title: 'Write docs', after: ['theme'] })] });

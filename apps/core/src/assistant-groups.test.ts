@@ -133,6 +133,23 @@ describe('the chat of a group', () => {
     expect(stop.json()).toMatchObject({ request: { open: false, stopped: true } });
   });
 
+  it('goes back to a message in it, and leaves the other chats and the started work alone', async () => {
+    answers({ tasks: [] });
+    await say({ projectId: shop }, 'In the shop');
+    answers({ tasks: [task('shop-api'), task('shop-web')] });
+    const card = await say({ groupId }, 'In both');
+    await press(card.id);
+    answers({ tasks: [] });
+    await say({ groupId }, 'Thanks');
+    const [first] = await chat({ groupId });
+    const res = await h.api('POST', `/api/assistant/messages/${first!.id}/go-back`);
+    expect(res.json(), res.body).toMatchObject([
+      { id: card.id, decision: 'started', request: { open: true } },
+    ]);
+    expect(await chat({ projectId: shop })).toHaveLength(2);
+    expect(board()).toHaveLength(2);
+  });
+
   it('makes one project of the group an ordinary card, and reaches none outside of it', async () => {
     await newProject('Bank');
     answers({ tasks: [task('shop-web')] });

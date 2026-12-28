@@ -82,6 +82,10 @@ export function registerAssistantRoutes(app: FastifyInstance, assistant: Assista
     return { ok: true };
   });
 
+  app.post<Message>('/api/assistant/messages/:id/go-back', async (request): Promise<AssistantMessage[]> =>
+    assistant.goBack(MessageId.parse(request.params.id)),
+  );
+
   app.post<Message>('/api/assistant/messages/:id/start', async (request): Promise<AssistantMessage> =>
     assistant.start(MessageId.parse(request.params.id), StartAssistantProposalBody.parse(request.body ?? {})),
   );

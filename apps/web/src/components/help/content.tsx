@@ -438,6 +438,15 @@ export const HELP: Readonly<Record<HelpTopicId, HelpContent>> = {
         ],
       },
       {
+        heading: t('Copy, search, go back'),
+        text: [
+          t('Under each message is a button that copies it. The magnifier at the top searches the chat.'),
+          t(
+            'The arrow under one of your messages goes back to it, so you can say it differently. What was started since then stays as it is; the window that opens says what.',
+          ),
+        ],
+      },
+      {
         text: [
           t(
             'The button can be dragged to another edge. Which AI answers, and how much it may use a day, is in Settings.',

@@ -12,8 +12,16 @@ import {
   type ProjectGroup,
 } from '@emberline/protocol';
 import { useQueryClient } from '@tanstack/react-query';
-import { MessageCircle, Paperclip, X } from 'lucide-react';
-import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowDown, MessageCircle, Paperclip, Search, X } from 'lucide-react';
+import {
+  type CSSProperties,
+  Fragment,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'wouter';
 import { api, errorMessage } from '../../api';
@@ -22,23 +30,27 @@ import { NARROW, useMediaQuery } from '../../hooks/mediaQuery';
 import { assistantChatUrl } from '../../hooks/liveData';
 import { useApi } from '../../hooks/useApi';
 import { useModalFocus } from '../../hooks/useModalFocus';
-import { Markdown } from '../Markdown';
+import { CopyCode, Markdown } from '../Markdown';
 import { settingsPath } from '../settings/sections';
 import { MoreMenu } from '../ui/MoreMenu';
 import { Select } from '../ui/Select';
 import { formatTokensCompact } from '../quota/QuotaUsageDetails';
 import { droppedFiles } from '../wizard/materials';
 import { MaterialList } from '../wizard/MaterialList';
-import { FileChips, useFileViewer } from './FileChips';
+import { ChatSearch } from './ChatSearch';
+import { fetchFile, FileChips, fileUrl, useFileViewer } from './FileChips';
 import { opensIn } from './viewable';
 import { type ChatFiles, useChatFiles } from './files';
 import { panelBeside, useMovable } from './movable';
+import { GoBackDialog } from './GoBackDialog';
+import { MessageActions } from './MessageActions';
 import { ModeMenu } from './ModeMenu';
 import { PanelResizer, usePanelSize } from './PanelResizer';
 import { ProposalCard } from './ProposalCard';
 import { ReportText } from './RequestNews';
 import './assistant.css';
 import { t, tServer } from '../../i18n';
+import { dayName } from '../../time';
 
 /** Pages whose lower edge is taken: a message box, a terminal, an editor. */
 const FULL_PAGE = /^\/(runs|terminals)\/|^\/projects\/[^/]+\/code/;
@@ -68,6 +80,7 @@ export function Assistant({
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<{ page: AssistantChatId; chat: AssistantChatId }>();
   const [draft, setDraft] = useState('');
+  const [searching, setSearching] = useState(false);
   const files = useChatFiles();
   const [seen, setSeen] = useState<Record<string, number>>({});
   const button = useRef<HTMLButtonElement>(null);
@@ -231,6 +244,18 @@ export function Assistant({
                 projectOptions
               )}
             </Select>
+            {(chat.data?.length ?? 0) > 0 && (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={t('Search this chat')}
+                title={t('Search this chat')}
+                aria-pressed={searching}
+                onClick={() => setSearching(!searching)}
+              >
+                <Search className="icon" aria-hidden />
+              </button>
+            )}
             <ChatMenu chat={chatId} empty={!chat.data?.length} onCleared={() => chat.setData([])} />
             <button
               type="button"
@@ -261,6 +286,8 @@ export function Assistant({
             error={chat.error}
             groups={groups}
             projects={projects}
+            searching={searching && (chat.data?.length ?? 0) > 0}
+            stopSearching={() => setSearching(false)}
             draft={draft}
             setDraft={setDraft}
             files={files}
@@ -423,6 +450,8 @@ function Chat({
   error: loadError,
   groups,
   projects,
+  searching,
+  stopSearching,
   draft,
   setDraft,
   files,
@@ -437,6 +466,8 @@ function Chat({
   error: unknown;
   groups: readonly ProjectGroup[];
   projects: readonly Project[];
+  searching: boolean;
+  stopSearching: () => void;
   draft: string;
   setDraft: (text: string) => void;
   files: ChatFiles;
@@ -464,8 +495,15 @@ function Chat({
     // A phone would open its keyboard over the chat.
     if (!touch) box.current?.focus();
   }, [touch]);
-  useLayoutEffect(() => {
+  // Who reads further up stays there when something new comes.
+  const following = useRef(true);
+  const [away, setAway] = useState(false);
+  const toEnd = () => {
+    following.current = true;
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
+  };
+  useLayoutEffect(() => {
+    if (following.current) toEnd();
   }, [messages?.length, last?.state]);
 
   // What it did without a press shows on every open page, as after one.
@@ -495,6 +533,7 @@ function Chat({
     setBusy(true);
     setError(undefined);
     try {
+      following.current = true;
       setMessages(
         await api<AssistantMessage[]>('/api/assistant/messages', 'POST', {
           projectId,
@@ -524,11 +563,39 @@ function Chat({
       void refresh();
     }
   };
+  const [backTo, setBackTo] = useState<AssistantMessage>();
+  const goBack = async ({ id, text, files: attached }: AssistantMessage) => {
+    // First, because they are deleted with their message.
+    const kept = await Promise.all(
+      attached
+        .filter((file) => !file.gone)
+        .map(async ({ id: file, name, mimeType }) => ({
+          name,
+          file: new File([await fetchFile(fileUrl(file))], name, { type: mimeType }),
+        })),
+    );
+    const left = await api<AssistantMessage[]>(`/api/assistant/messages/${id}/go-back`, 'POST', {});
+    following.current = true;
+    setMessages(left);
+    setDraft(draft.trim() ? `${text}\n\n${draft}` : text);
+    if (kept.length > 0) files.add(kept);
+  };
   const whatNext = t('What should I do next?');
 
   return (
-    <>
-      <div ref={log} className="assistant-log" role="log" aria-label={t('Messages')}>
+    <CopyCode value>
+      {searching && <ChatSearch log={log} messages={messages} onClose={stopSearching} />}
+      <div
+        ref={log}
+        className="assistant-log"
+        role="log"
+        aria-label={t('Messages')}
+        onScroll={({ currentTarget: { scrollHeight, scrollTop, clientHeight } }) => {
+          const below = scrollHeight - scrollTop - clientHeight;
+          following.current = below < 40;
+          setAway(below > 160);
+        }}
+      >
         {messages?.length === 0 && (
           <div className="assistant-welcome">
             <p>{t('What do you want to do?')}</p>
@@ -552,73 +619,97 @@ function Chat({
             </p>
           </div>
         )}
-        {messages?.map((message) => (
-          <div key={message.id} className="assistant-message" data-role={message.role}>
-            <span className="sr-only">{message.role === 'person' ? t('You') : t('Assistant')}</span>
-            {message.state === 'thinking' ? (
-              <p className="assistant-thinking muted">{t('Thinking…')}</p>
-            ) : message.state === 'failed' ? (
-              <>
-                <p className="form-error">{tServer(message.text)}</p>
-                {message.id === last?.id && (
-                  <div className="assistant-card-actions">
-                    <button type="button" className="btn btn-sm" onClick={() => void retry(message.id)}>
-                      {t('Try again')}
-                    </button>
-                    <Link href={settingsPath('assistant')} className="btn btn-sm btn-ghost">
-                      {t('Choose who answers')}
-                    </Link>
-                  </div>
-                )}
-              </>
-            ) : message.role === 'person' ? (
-              <>
-                {message.text && <p className="assistant-said">{message.text}</p>}
-                {message.text.includes(HIDDEN_SECRET) && (
-                  <p className="muted small">
-                    {t(
-                      'Emberline took a password or key out of this message, so nobody reads it here. Enter it in the field of a card.',
+        {messages?.map((message, i) => {
+          const day = dayName(message.createdAt);
+          return (
+            <Fragment key={message.id}>
+              {day !== (i === 0 ? t('Today') : dayName(messages[i - 1]!.createdAt)) && (
+                <p className="assistant-day">{day}</p>
+              )}
+              <div className="assistant-message" data-role={message.role}>
+                <span className="sr-only">{message.role === 'person' ? t('You') : t('Assistant')}</span>
+                {message.state === 'thinking' ? (
+                  <p className="assistant-thinking muted">{t('Thinking…')}</p>
+                ) : message.state === 'failed' ? (
+                  <>
+                    <p className="form-error">{tServer(message.text)}</p>
+                    {message.id === last?.id && (
+                      <div className="assistant-card-actions">
+                        <button type="button" className="btn btn-sm" onClick={() => void retry(message.id)}>
+                          {t('Try again')}
+                        </button>
+                        <Link href={settingsPath('assistant')} className="btn btn-sm btn-ghost">
+                          {t('Choose who answers')}
+                        </Link>
+                      </div>
                     )}
-                  </p>
-                )}
-                <FileChips files={message.files} />
-              </>
-            ) : (
-              <>
-                {message.report ? (
-                  <ReportText report={message.report} projectId={message.projectId} projects={projects} />
+                  </>
+                ) : message.role === 'person' ? (
+                  <>
+                    {message.text && <p className="assistant-said">{message.text}</p>}
+                    {message.text.includes(HIDDEN_SECRET) && (
+                      <p className="muted small">
+                        {t(
+                          'Emberline took a password or key out of this message, so nobody reads it here. Enter it in the field of a card.',
+                        )}
+                      </p>
+                    )}
+                    <FileChips files={message.files} />
+                  </>
                 ) : (
-                  <Markdown text={message.text} />
-                )}
-                {message.unseen.length > 0 && (
-                  <p className="muted small">
-                    {t(
-                      '{name} could not look into {files}. Agents that work on a task still get the originals.',
-                      {
-                        name: message.by ?? t('The model'),
-                        files: message.unseen.join(', '),
-                      },
+                  <>
+                    {message.report ? (
+                      <ReportText report={message.report} projectId={message.projectId} projects={projects} />
+                    ) : (
+                      <Markdown text={message.text} />
                     )}
-                  </p>
+                    {message.unseen.length > 0 && (
+                      <p className="muted small">
+                        {t(
+                          '{name} could not look into {files}. Agents that work on a task still get the originals.',
+                          {
+                            name: message.by ?? t('The model'),
+                            files: message.unseen.join(', '),
+                          },
+                        )}
+                      </p>
+                    )}
+                    {message.refused && (
+                      <p className="muted small">
+                        {t('Emberline left out what it proposed: {reason}', {
+                          reason: tServer(message.refused),
+                        })}
+                      </p>
+                    )}
+                    <ProposalCard message={message} groups={groups} projects={projects} onChanged={changed} />
+                  </>
                 )}
-                {message.refused && (
-                  <p className="muted small">
-                    {t('Emberline left out what it proposed: {reason}', {
-                      reason: tServer(message.refused),
-                    })}
-                  </p>
+                {message.state === 'answered' && (
+                  <MessageActions
+                    message={message}
+                    onGoBack={
+                      message.role === 'person' && !busy && !thinking ? () => setBackTo(message) : undefined
+                    }
+                  />
                 )}
-                <ProposalCard message={message} groups={groups} projects={projects} onChanged={changed} />
-              </>
-            )}
-          </div>
-        ))}
+              </div>
+            </Fragment>
+          );
+        })}
         {loadError !== undefined && !messages && (
           <p className="form-error" role="alert">
             {errorMessage(loadError)}
           </p>
         )}
       </div>
+      {backTo && messages && (
+        <GoBackDialog
+          message={backTo}
+          messages={messages}
+          onGoBack={() => goBack(backTo)}
+          onClose={() => setBackTo(undefined)}
+        />
+      )}
       <form
         className="assistant-form"
         onSubmit={(e) => {
@@ -626,6 +717,17 @@ function Chat({
           void send(draft);
         }}
       >
+        {away && (
+          <button
+            type="button"
+            className="icon-btn assistant-to-end"
+            aria-label={t('Go to the newest message')}
+            title={t('Go to the newest message')}
+            onClick={toEnd}
+          >
+            <ArrowDown className="icon" aria-hidden />
+          </button>
+        )}
         {error && (
           <p className="form-error" role="alert">
             {error}
@@ -708,6 +810,6 @@ function Chat({
           )}
         </div>
       </form>
-    </>
+    </CopyCode>
   );
 }

@@ -12,6 +12,8 @@ import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
+import { findInChat, plainText } from './chatSearch';
+import { copyText } from './clipboard';
 import { Assistant } from './components/assistant/Assistant';
 import { panelBeside, placeOf, snap } from './components/assistant/movable';
 import { AssistantSection } from './components/settings/AssistantSection';
@@ -120,6 +122,8 @@ const answer = (routes: Record<string, unknown>) =>
         ),
       ),
     );
+
+vi.mock('./clipboard', () => ({ copyText: vi.fn(() => Promise.resolve(true)) }));
 
 beforeEach(() => {
   vi.mocked(api).mockReset();
@@ -1115,4 +1119,159 @@ it('the strip that resizes the chat leaves its scroll bar free', () => {
   const free = /:has\(> \[data-side='right'\]\) \.assistant-log \{\s*margin-right: (\d+px)/.exec(css)?.[1];
   expect(strip).toBeTruthy();
   expect(free).toBe(strip);
+});
+
+describe('the messages of a chat', () => {
+  const named = (label: string) => document.querySelector(`button[aria-label="${label}"]`)!;
+  const mine = (id: number, text: string, patch: Partial<AssistantMessage> = {}) =>
+    message({ id, role: 'person', by: null, text, ...patch });
+  const log = () => document.querySelector('.assistant-log')!;
+  const box = () => document.querySelector<HTMLTextAreaElement>('.assistant-ask textarea')!;
+
+  it('copies a message or the code in it, but no news of Emberline', async () => {
+    answer({
+      [CHAT]: [
+        mine(1, 'A **request**, please'),
+        message({ id: 2, text: 'Here:\n\n```\ncurl http://shop\n```' }),
+        message({
+          id: 3,
+          text: 'Emberline told the person: x',
+          report: { kind: 'done', tasks: 1, findings: [] } as never,
+        }),
+      ],
+    });
+    await show();
+    await open();
+    await waitFor(() => expect(document.querySelectorAll('[aria-label="Copy message"]')).toHaveLength(2));
+    await click(named('Copy message'));
+    expect(copyText).toHaveBeenLastCalledWith('A **request**, please');
+    await click(named('Copy code'));
+    expect(copyText).toHaveBeenLastCalledWith('curl http://shop');
+  });
+
+  it('goes back to a message after saying what stays, and puts its words before a draft', async () => {
+    const started = { ...proposal, id: 4, decision: 'started' as const, aftermath: null, doneBy: [] };
+    const chat = [
+      mine(1, 'Hi'),
+      message({ id: 2, text: 'Hello.' }),
+      mine(3, 'Add a theme'),
+      {
+        ...started,
+        tickets: [
+          {
+            id: 't1',
+            projectId: 'p1',
+            key: 'SHO-1',
+            title: 'Theme',
+            status: 'done',
+            run: null,
+            waitsFor: [],
+          },
+        ],
+      },
+      mine(5, 'Thanks'),
+      message({ id: 6, text: 'Fine.' }),
+    ];
+    answer({ [CHAT]: chat, 'POST /api/assistant/messages/3/go-back': [chat[0], chat[1], chat[3]] });
+    await show();
+    await open();
+    await waitFor(() => expect(log().textContent).toContain('Thanks'));
+    await typeInto(box(), 'And a menu');
+    await click(document.querySelectorAll('[aria-label="Go back to this message"]')[1]!);
+    const dialog = document.querySelector('#assistant-go-back')!;
+    expect(dialog.textContent).toContain('3 messages in all');
+    expect(dialog.textContent).toContain('is not undone');
+    expect(dialog.textContent).toContain('SHO-1 Theme');
+    expect(dialog.querySelector('a[href="/projects/p1/git"]')).toBeTruthy();
+    expect(sent()).toHaveLength(0);
+    await click(getButton('Go back'));
+    await waitFor(() => expect(log().textContent).not.toContain('Thanks'));
+    expect(box().value).toBe('Add a theme\n\nAnd a menu');
+    expect(document.querySelector('#assistant-go-back')).toBeNull();
+  });
+
+  it('brings the files of the message back too, and changes nothing when one cannot be read', async () => {
+    const file = { id: '1-1', name: 'notes.txt', mimeType: 'text/plain', sizeBytes: 2, picture: false };
+    answer({
+      [CHAT]: [mine(1, 'Read this', { files: [file] }), message({ id: 2, text: 'Read.' })],
+      'POST /api/assistant/messages/1/go-back': [],
+    });
+    const fetched = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(null, { status: 404 }));
+    onTestFinished(() => fetched.mockRestore());
+    await show();
+    await open();
+    await waitFor(() => expect(log().textContent).toContain('Read.'));
+    await click(named('Go back to this message'));
+    await click(getButton('Go back'));
+    await waitFor(() =>
+      expect(document.querySelector('#assistant-go-back')!.textContent).toContain('does not exist any more'),
+    );
+    expect(sent()).toHaveLength(0);
+    fetched.mockResolvedValueOnce(new Response('hi'));
+    await click(getButton('Go back'));
+    await waitFor(() => expect(document.querySelector('#assistant-go-back')).toBeNull());
+    expect(fetched).toHaveBeenLastCalledWith('/api/assistant/messages/1/files/1');
+    expect(document.querySelector('.assistant-form')!.textContent).toContain('notes.txt');
+    expect(box().value).toBe('Read this');
+  });
+
+  it('finds words in the chat, the newest first, and Escape closes only the search', async () => {
+    answer({ [CHAT]: [mine(1, 'Zarları göster'), message({ id: 2, text: 'The **zar**ları roll.' })] });
+    await show();
+    await open();
+    await waitFor(() => expect(log().textContent).toContain('roll'));
+    await click(named('Search this chat'));
+    const field = document.querySelector<HTMLInputElement>('.assistant-search input')!;
+    await typeInto(field, 'zarlari');
+    const count = () => document.querySelector('.assistant-search-count')!.textContent;
+    expect(count()).toBe('2 of 2');
+    await click(named('Older match'));
+    expect(count()).toBe('1 of 2');
+    await typeInto(field, 'copy');
+    expect(count()).toBe('Nothing found');
+    const escape = () =>
+      act(async () => {
+        field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      });
+    await escape();
+    expect(field.value).toBe('');
+    await escape();
+    expect(document.querySelector('.assistant-search')).toBeNull();
+    expect(document.querySelector('.assistant-panel')).toBeTruthy();
+  });
+
+  it('finds across the parts of a line, not across two lines', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    onTestFinished(() => root.remove());
+    root.innerHTML = '<p>one <b>tw</b>o</p><p>three</p><span class="sr-only">two</span>';
+    expect(findInChat(root, 'TWO').map(String)).toEqual(['two']);
+    expect(findInChat(root, 'twothree')).toEqual([]);
+    expect(findInChat(root, ' ')).toEqual([]);
+    expect(plainText('İĞÜŞÖÇıâ')).toBe('igusocia');
+  });
+
+  it('stays where the person reads when something new comes', async () => {
+    let list = [mine(1, 'Hi'), message({ id: 2, state: 'thinking', text: '' })];
+    vi.mocked(api).mockImplementation(apiRoutes({ 'GET /api/assistant': () => view(), [CHAT]: () => list }));
+    await show();
+    await open();
+    await waitFor(() => expect(log().textContent).toContain('Hi'));
+    Object.defineProperties(log(), {
+      scrollHeight: { value: 2_000, configurable: true },
+      clientHeight: { value: 400, configurable: true },
+    });
+    log().scrollTop = 300;
+    await act(async () => void log().dispatchEvent(new Event('scroll', { bubbles: true })));
+    list = [list[0]!, message({ id: 2, text: 'A long answer' })];
+    await waitFor(() => expect(log().textContent).toContain('A long answer'), 5_000);
+    expect(log().scrollTop).toBe(300);
+    await click(named('Go to the newest message'));
+    expect(log().scrollTop).toBe(2_000);
+  });
+});
+
+it('the page never gets wider than a phone, where Firefox counts the handles of a selection', () => {
+  const page = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../index.html'), 'utf8');
+  expect(page).toMatch(/name="viewport"[^>]*minimum-scale=1/);
 });
