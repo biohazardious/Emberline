@@ -13,6 +13,8 @@
 }
 
 .sidebar-top {
+  /* Never squeezed by a long menu: its button would lie under what follows. */
+  flex: none;
   display: flex;
   align-items: center;
   gap: 8px;

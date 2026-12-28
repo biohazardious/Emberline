@@ -12,6 +12,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **The assistant starts an analysis too**, and Help has a topic about it.
 - **Updates** lists the three scan programs and updates them. They are downloaded at the first scan.
 
+### Fixed
+
+- The button that opens a collapsed menu again no longer lies under what follows it when there are many projects.
+
 ## [0.20.0] - 2026-12-28
 
 ### Added

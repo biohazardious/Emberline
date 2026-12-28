@@ -679,6 +679,18 @@ await scenario('new task: N opens it, a draft survives, Start leads to the run',
   await until(async () => (await ticketByTitle(title))?.status === 'done', 'the task never merged');
 });
 
+// A menu longer than the window squeezed its top, and New task covered the button.
+await scenario('menu: a long one that is collapsed opens again', async (page) => {
+  await page.setViewportSize({ width: 1280, height: 360 });
+  await page.goto(`${origin(page)}/`);
+  await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+  const expand = page.getByRole('button', { name: 'Expand sidebar' });
+  const [button, below] = await Promise.all([expand.boundingBox(), page.locator('#new-task').boundingBox()]);
+  assert.ok(button.y + button.height <= below.y, 'New task covers the button that opens the menu');
+  await expand.click();
+  await page.getByRole('button', { name: 'Collapse sidebar' }).waitFor();
+});
+
 await scenario('review: a blocking comment closes the merge gate until it is resolved', async (page) => {
   const title = 'Gate the merge [e2e:review]';
   const card = await addTicket(page, title);
