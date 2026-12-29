@@ -14,3 +14,6 @@ workspaces/
 .superpowers/
 # drizzle-kit writes these with JSON.stringify on every migration
 apps/core/drizzle/meta/
+
+# In the style of TrueNAS's catalog (templates/ is Jinja, not YAML)
+deploy/truenas/emberline/

@@ -1,0 +1,133 @@
+{% set tpl = ix_lib.base.render.Render(values) %}
+
+{% set c = values.consts %}
+{% set engine = values.emberline.docker_engine %}
+
+{# Previews: the first half of the ports is published by the runner, the second half by the Docker engine #}
+{% set preview = values.network.preview_ports %}
+{% set runner_first = preview.port_number %}
+{% set docker_first = runner_first + preview.per_kind %}
+{% set last_port = docker_first + preview.per_kind - 1 %}
+{% if last_port > 65535 %}
+  {% do tpl.funcs.fail("Expected the last preview port to be at most [65535], got [%d]. Choose a lower first port" | format(last_port)) %}
+{% endif %}
+{% if values.network.web_port.bind_mode and runner_first <= values.network.web_port.port_number <= last_port %}
+  {% do tpl.funcs.fail("The web port [%d] is inside the preview ports [%d-%d]" | format(values.network.web_port.port_number, runner_first, last_port)) %}
+{% endif %}
+{% set preview_bind = {
+  "bind_mode": "published",
+  "host_ips": preview.host_ips or values.network.web_port.host_ips,
+} %}
+
+{% set core = tpl.add_container(c.core_container_name, "image") %}
+{% set runner = tpl.add_container(c.runner_container_name, "runner_image") %}
+{% set ops = tpl.add_container(c.ops_container_name, "runner_image") %}
+{% set perm_container = tpl.deps.perms(c.perms_container_name) %}
+{% set perms_config = {"uid": c.run_user, "gid": c.run_group, "mode": "check"} %}
+
+{# Sockets and certificates the containers share. They are made again on every start #}
+{% set runner_socket = {"type": "volume", "volume_config": {"volume_name": "runner-socket"}} %}
+{% set ops_socket = {"type": "volume", "volume_config": {"volume_name": "ops-socket"}} %}
+{% set client_certs = {"type": "volume", "volume_config": {"volume_name": "docker-client-certs"}} %}
+{% set read_only = {"read_only": true} %}
+
+{# Core: the API and the web UI #}
+{% do core.set_user(c.run_user, c.run_group) %}
+{% do core.add_group(c.core_group) %}
+{% do core.healthcheck.set_test("node", {"port": c.core_port, "path": "/api/health"}) %}
+{% do core.depends.add_dependency(c.runner_container_name, "service_healthy") %}
+{% do core.depends.add_dependency(c.ops_container_name, "service_healthy") %}
+
+{% do core.environment.add_env("EMBERLINE_HOOK_URL", "http://%s:%d" | format(c.core_container_name, c.core_port)) %}
+{% do core.environment.add_env("EMBERLINE_ALLOWED_HOSTS", values.emberline.allowed_hosts | join(",")) %}
+{% do core.environment.add_env("EMBERLINE_SESSION_BIND_IP", values.emberline.session_bind_ip) %}
+{% if values.emberline.preview_url %}
+  {% do core.environment.add_env("EMBERLINE_PREVIEW_HOST", values.emberline.preview_url) %}
+{% endif %}
+{% do core.environment.add_env("EMBERLINE_WORKSPACES_HOST_DIR", tpl.funcs.get_host_path(values.storage.workspaces)) %}
+{% do core.environment.add_env("EMBERLINE_DOCKER_ENGINE", 1 if engine else 0) %}
+{% do core.environment.add_env("EMBERLINE_DOCKER_HOST", "tcp://%s:%d" | format(c.docker_container_name, c.docker_port)) %}
+{% do core.environment.add_env("EMBERLINE_DOCKER_CERT_PATH", c.docker_certs_path) %}
+{% do core.environment.add_env("EMBERLINE_PREVIEW_PORTS_RUNNER", "%d-%d" | format(runner_first, docker_first - 1)) %}
+{% do core.environment.add_env("EMBERLINE_PREVIEW_PORTS_DOCKER", "%d-%d" | format(docker_first, last_port)) %}
+{% do core.environment.add_user_envs(values.emberline.additional_envs) %}
+
+{% do core.add_port(values.network.web_port, {"container_port": c.core_port}) %}
+
+{% do core.add_storage(c.runner_socket_path, runner_socket) %}
+{% do core.add_storage(c.ops_socket_path, ops_socket) %}
+{% do core.add_storage("/data", values.storage.data) %}
+{% do core.add_storage(c.workspaces_path, values.storage.workspaces) %}
+{% do core.add_storage(c.home_path, dict(values.storage.home, **read_only)) %}
+{% do core.add_storage(c.tools_path, dict(values.storage.tools, **read_only)) %}
+
+{# Runner: the agents. Its entrypoint starts as root, then gives every service a user of its own #}
+{% do runner.set_user(0, 0) %}
+{% do runner.add_caps(["CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID", "KILL", "SETGID", "SETPCAP", "SETUID"]) %}
+{% do runner.set_init(true) %}
+{% do runner.healthcheck.set_custom_test(["CMD", "/opt/emberline/wrappers/runner-health.sh"]) %}
+{% for port in range(runner_first, docker_first) %}
+  {% do runner.add_port(preview_bind, {"port_number": port}) %}
+{% endfor %}
+
+{% do runner.add_storage(c.runner_socket_path, runner_socket) %}
+{% do runner.add_storage(c.workspaces_path, values.storage.workspaces) %}
+{% do runner.add_storage(c.home_path, values.storage.home) %}
+{% do runner.add_storage(c.tools_path, values.storage.tools) %}
+{% for store in values.storage.additional_storage %}
+  {% do runner.add_storage(store.mount_path, store) %}
+{% endfor %}
+
+{# Ops: core's own Git and Docker commands, out of the agents' reach #}
+{% do ops.set_user(c.run_user, c.run_group) %}
+{% do ops.set_init(true) %}
+{% do ops.set_command(["/opt/emberline/wrappers/ops-entrypoint.sh"]) %}
+{% do ops.healthcheck.set_custom_test(["CMD", "/opt/emberline/wrappers/runner-health.sh", "ops"]) %}
+{% do ops.add_storage(c.ops_socket_path, ops_socket) %}
+{% do ops.add_storage(c.workspaces_path, values.storage.workspaces) %}
+
+{# Docker engine for the agents and the previews: rootless, but its container has to be privileged #}
+{% if engine %}
+  {% set docker = tpl.add_container(c.docker_container_name, "docker_image") %}
+  {% do docker.set_user(c.run_user, c.run_group) %}
+  {% do docker.set_privileged(true) %}
+  {# Rootless Docker sets up its user namespace with setuid programs #}
+  {% do docker.remove_security_opt("no-new-privileges") %}
+  {% do docker.healthcheck.set_custom_test(
+    ["CMD-SHELL", "DOCKER_TLS_VERIFY=1 DOCKER_CERT_PATH=/certs/client docker -H tcp://localhost:%d version >/dev/null" | format(c.docker_port)]
+  ) %}
+  {% do docker.healthcheck.set_start_period(30) %}
+  {% do docker.environment.add_env("DOCKER_TLS_CERTDIR", "/certs") %}
+  {% for port in range(docker_first, last_port + 1) %}
+    {% do docker.add_port(preview_bind, {"port_number": port}) %}
+  {% endfor %}
+
+  {% do docker.add_storage("/home/rootless/.local/share/docker", values.storage.docker) %}
+  {% do docker.add_storage("/certs", {"type": "volume", "volume_config": {"volume_name": "docker-certs"}}) %}
+  {% do docker.add_storage("/certs/client", client_certs) %}
+  {# The same path as in the runner, so a project's bind mounts resolve inside the engine #}
+  {% do docker.add_storage(c.workspaces_path, values.storage.workspaces) %}
+  {% do perm_container.add_or_skip_action("docker", values.storage.docker, perms_config) %}
+
+  {# Only these two hold the engine's client certificate #}
+  {% do runner.add_storage(c.docker_certs_path, dict(client_certs, **read_only)) %}
+  {% do ops.add_storage(c.docker_certs_path, dict(client_certs, **read_only)) %}
+{% endif %}
+
+{% do perm_container.add_or_skip_action("data", values.storage.data, perms_config) %}
+{% do perm_container.add_or_skip_action("workspaces", values.storage.workspaces, perms_config) %}
+{% do perm_container.add_or_skip_action("home", values.storage.home, perms_config) %}
+{% do perm_container.add_or_skip_action("tools", values.storage.tools, perms_config) %}
+
+{% if perm_container.has_actions() %}
+  {% do perm_container.activate() %}
+  {% for container in [core, runner, ops] + ([docker] if engine else []) %}
+    {% do container.depends.add_dependency(c.perms_container_name, "service_completed_successfully") %}
+  {% endfor %}
+{% endif %}
+
+{% do tpl.portals.add(values.network.web_port) %}
+{% do tpl.notes.set_body(c.notes_body) %}
+{% do tpl.notes.declare_risk("privileged") %}
+
+{{ tpl.render() | tojson }}
