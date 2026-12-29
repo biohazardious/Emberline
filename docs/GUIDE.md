@@ -153,7 +153,14 @@ Agents are not limited to web apps. The runner ships the system libraries that n
 
 **Newer versions.** Emberline looks for newer releases of Java with Maven, .NET, Flutter and PlatformIO in the lists of their publishers, together with its other updates. **Settings → Updates** and **Settings → Project SDKs** show them, and nothing is installed until you press **Update**. The download has to match the checksum its publisher states. It then waits up to ten minutes for programs that use the SDK, such as a build or a running app; when they do not end, nothing is changed and the terminal says what to stop. When the new version does not start, the old one comes back. The Android SDK and the ESP32 QEMU come with Emberline and change with it.
 
-**Two versions of .NET.** A newer major version, such as .NET 11, is offered beside the one that is there and takes about 550 MB more. `dotnet` then starts the one a project needs. The first of these decides: the version in its `global.json`, your choice in the project's settings under **Checks**, a target framework that is newer than the first SDK, and else the first SDK. Remove a version you no longer need under **Project SDKs**, in its details.
+**Several versions of Java and .NET.** Java 21 and .NET 10 come first; **Add version** in their row under **Project SDKs** puts any other one beside them, out of the list of its publisher (Java from 8, .NET from 6). Those that get no more updates say so. Each takes 200 to 650 MB. `java`, `mvn`, `./gradlew` and `dotnet` then start the version a project needs. The first of these that is installed decides:
+
+1. the version a file of the project names: `global.json`, `.java-version`, `.sdkmanrc` or `.tool-versions`
+2. your choice in the project's settings, under **Checks**
+3. what the project files build for: the target framework, or the Java version in `pom.xml`. Gradle changes to another Java only when it builds for a newer one; for its toolchains it knows every installed version
+4. Java 21 or .NET 10
+
+All versions of Java share one Maven, and the Android SDK always uses Java 21.
 
 **Another SDK.** For a toolchain that is not in this table, choose **Add an SDK** on the same page. It takes the `https` address of a `.zip` or `.tar` archive for Linux, the SHA-256 checksum its publisher states, the folder in the archive that holds the programs, and variables if the SDK needs some (`{folder}` in a value is where it is unpacked). A file with another checksum is not installed. The programs are then on the `PATH` of every agent and check, before the system's own except for the few the agents run on (Node, Python, Git, the shell). For a newer version, remove the SDK and add it again. Agents can fill the form in with `emberline-sdk suggest`; nothing they suggest is installed until you add it. Tell Emberline how to build such a project with `checks` in [`.emberline/worktree.yml`](CONFIGURATION.md#project-setup-emberlineworktreeyml).
 

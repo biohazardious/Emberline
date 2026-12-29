@@ -6,7 +6,7 @@ import {
   readProjectSummary,
   writeProjectSummary,
 } from '../tickets/project-summary.js';
-import { chooseDotnet, projectDotnet } from '../toolchain/dotnet.js';
+import { chooseSdkVersion, projectSdkVersions } from '../toolchain/sdk-versions.js';
 import { groupContext } from '../project-groups/context.js';
 import { planningProject } from '../project-groups/plan.js';
 import { edgesToDrop, getGroup } from '../project-groups/store.js';
@@ -56,10 +56,10 @@ import {
   TokenLimitSettings,
   UpdateFactorySettingsBody,
   UpdateProjectSettingsBody,
-  UpdateProjectDotnetBody,
+  UpdateProjectSdkVersionBody,
   UpdateProjectSummaryBody,
   type ProjectSettingsResponse,
-  type ProjectDotnetResponse,
+  type ProjectSdkVersionsResponse,
   type ProjectSummaryResponse,
   UpdateProjectBlueprintBody,
   type ProjectUsageResponse,
@@ -1110,15 +1110,17 @@ export function registerProjectRoutes(
     return row.id;
   };
   app.get<{ Params: { id: string } }>(
-    '/api/projects/:id/dotnet',
-    async (request): Promise<ProjectDotnetResponse> => projectDotnet(db, projectId(request.params.id)),
+    '/api/projects/:id/sdk-versions',
+    async (request): Promise<ProjectSdkVersionsResponse> =>
+      projectSdkVersions(db, projectId(request.params.id)),
   );
   app.patch<{ Params: { id: string } }>(
-    '/api/projects/:id/dotnet',
-    async (request): Promise<ProjectDotnetResponse> => {
+    '/api/projects/:id/sdk-versions',
+    async (request): Promise<ProjectSdkVersionsResponse> => {
       const id = projectId(request.params.id);
-      chooseDotnet(db, id, UpdateProjectDotnetBody.parse(request.body ?? {}).major);
-      return projectDotnet(db, id);
+      const { sdk, major } = UpdateProjectSdkVersionBody.parse(request.body ?? {});
+      chooseSdkVersion(db, id, sdk, major);
+      return projectSdkVersions(db, id);
     },
   );
 

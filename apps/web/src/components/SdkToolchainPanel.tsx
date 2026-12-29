@@ -1,8 +1,8 @@
 import {
   type CustomSdk,
-  dotnetBesideMajor,
   type SdkActionResponse,
   type SdkStatus,
+  type VersionedSdk,
 } from '@emberline/protocol';
 import {
   Check,
@@ -27,6 +27,7 @@ import { CustomSdkDetails } from './settings/CustomSdkDetails';
 import './settings/providers/providers.css';
 import { Disclosure } from './ui/Disclosure';
 import { HelpHint } from './ui/HelpHint';
+import { Select } from './ui/Select';
 import { t, tServer, tx } from '../i18n';
 
 const SDK_ICONS: Record<string, typeof CircuitBoard> = {
@@ -37,6 +38,157 @@ const SDK_ICONS: Record<string, typeof CircuitBoard> = {
   flutter: Smartphone,
   'esp-qemu': CircuitBoard,
 };
+
+type Action = 'install' | 'update' | 'uninstall';
+
+const LINE_NAMES: Record<VersionedSdk, string> = { java: 'Java + Maven', dotnet: '.NET SDK' };
+const LINE_LABELS: Record<VersionedSdk, string> = { java: 'Java', dotnet: '.NET' };
+
+function StatusBadge({ sdk }: { sdk: SdkStatus }) {
+  const state = sdk.installing ? 'installing' : sdk.installed ? 'installed' : 'not_installed';
+  return (
+    <span className={`badge provider-status sdk-status-${state}`}>
+      {sdk.installing ? ico(LoaderCircle, true) : sdk.installed ? ico(Check) : ico(CircleOff)}
+      <span>{sdk.installing ? t('Working…') : sdk.installed ? t('Installed') : t('Not installed')}</span>
+    </span>
+  );
+}
+
+/** The versions of one language: those that are installed, and one more to add out of its publisher's list. */
+function VersionedSdkRow({
+  versions,
+  disabled,
+  busy,
+  run,
+  onShow,
+}: {
+  versions: SdkStatus[];
+  disabled: boolean;
+  busy: string | null;
+  run: (id: string, action: Action) => Promise<void>;
+  onShow: (terminalId: string) => void;
+}) {
+  // The first one is the version that comes with Emberline.
+  const usual = versions[0]!;
+  const { sdk } = usual.line!;
+  const name = LINE_LABELS[sdk];
+  const Icon = SDK_ICONS[sdk]!;
+  const byAge = versions.toSorted((a, b) => b.line!.major - a.line!.major);
+  const there = byAge.filter((v) => v.installed || v.installing);
+  const others = byAge.filter((v) => !there.includes(v));
+  const suggested = others.includes(usual) ? usual : (others.find((v) => !v.line!.ended) ?? others[0]);
+  const [picked, setPicked] = useState<string>();
+  const adding = others.find((v) => v.id === picked) ?? suggested;
+  const option = (v: SdkStatus) => (
+    <option key={v.id} value={v.id}>
+      {`${name} ${v.line!.major}`}
+    </option>
+  );
+
+  return (
+    <div className="sdk-row" role="listitem" data-sdk-row={sdk}>
+      <div className="sdk-row-main">
+        <div className="sdk-row-identity">
+          <strong className="sdk-row-title">
+            <Icon className="icon" aria-hidden="true" /> {LINE_NAMES[sdk]}
+          </strong>
+          <span className="muted sdk-row-meta">{tServer(usual.sizeHint)}</span>
+          {there.length === 0 && <StatusBadge sdk={usual} />}
+        </div>
+        {adding && (
+          <div className="sdk-row-actions">
+            <Select
+              className="input"
+              aria-label={t('{name} version to install', { name })}
+              value={adding.id}
+              disabled={disabled}
+              onChange={setPicked}
+            >
+              {others.filter((v) => !v.line!.ended).map(option)}
+              <optgroup label={t('No more updates')}>
+                {others.filter((v) => v.line!.ended).map(option)}
+              </optgroup>
+            </Select>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={disabled}
+              onClick={() => void run(adding.id, 'install')}
+            >
+              {busy === adding.id ? ico(LoaderCircle, true) : ico(Download)}{' '}
+              {there.length > 0 ? t('Add version') : t('Install')}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {there.length > 0 && (
+        <ul className="sdk-versions" aria-label={t('Installed versions of {name}', { name })}>
+          {there.map((v) => (
+            <li key={v.id} className="sdk-row-main" data-sdk-version={v.id}>
+              <div className="sdk-row-identity">
+                <span className="sdk-version-name">
+                  {name} {v.line!.major}
+                </span>
+                {v.version && (
+                  <span className="muted sdk-row-meta">
+                    {v.latest ? `${v.version} → ${v.latest}` : v.version}
+                  </span>
+                )}
+                <StatusBadge sdk={v} />
+                {v.line!.ended && <span className="muted sdk-row-meta">{t('No more updates')}</span>}
+              </div>
+              <div className="sdk-row-actions">
+                {v.installing && v.terminalId ? (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost"
+                    onClick={() => onShow(v.terminalId!)}
+                  >
+                    {ico(SquareTerminal)} {t('Show progress')}
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-ghost"
+                      disabled={disabled}
+                      onClick={() => void run(v.id, 'update')}
+                    >
+                      {ico(RotateCw)} {v.latest ? t('Update') : t('Reinstall')}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-ghost danger"
+                      disabled={disabled}
+                      onClick={() => void run(v.id, 'uninstall')}
+                    >
+                      {ico(Trash2)} {t('Uninstall')}
+                    </button>
+                  </>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <Disclosure label={t('Details')}>
+        <div className="sdk-details-body">
+          <p className="muted">{t(usual.description)}</p>
+          <p className="muted">
+            {t(
+              'Versions stand side by side, and each project uses the one its files ask for. With more than one, you can also choose it in the settings of the project, under Checks.',
+            )}
+          </p>
+          <p className="mono muted">
+            <code>{t('emberline-sdk install {id}', { id: usual.id })}</code>
+          </p>
+        </div>
+      </Disclosure>
+    </div>
+  );
+}
 
 /**
  * SDKs for desktop, mobile and embedded projects. Installs run as runner terminals (they download
@@ -57,7 +209,7 @@ export function SdkToolchainPanel({
   const [error, setError] = useState<string | null>(null);
   const anyInstalling = sdks.some((sdk) => sdk.installing);
 
-  const run = async (id: string, action: 'install' | 'update' | 'uninstall') => {
+  const run = async (id: string, action: Action) => {
     setBusy(id);
     setError(null);
     try {
@@ -110,13 +262,20 @@ export function SdkToolchainPanel({
       ) : (
         <div className="sdk-list" role="list" aria-label={t('Project SDKs')}>
           {sdks.map((sdk) => {
-            const Icon = SDK_ICONS[sdk.id.replace(/^dotnet-\d+$/, 'dotnet')] ?? Package;
             const disabled = busy !== null || anyInstalling;
-            const statusClass = sdk.installing
-              ? 'sdk-status-installing'
-              : sdk.installed
-                ? 'sdk-status-installed'
-                : 'sdk-status-not_installed';
+            const { line } = sdk;
+            if (line)
+              return sdk.id === line.sdk ? (
+                <VersionedSdkRow
+                  key={sdk.id}
+                  versions={sdks.filter((other) => other.line?.sdk === line.sdk)}
+                  disabled={disabled}
+                  busy={busy}
+                  run={run}
+                  onShow={(id) => setLocation(`/terminals/${id}`)}
+                />
+              ) : null;
+            const Icon = SDK_ICONS[sdk.id] ?? Package;
             return (
               <div key={sdk.id} className="sdk-row" role="listitem" data-sdk-row={sdk.id}>
                 <div className="sdk-row-main">
@@ -130,12 +289,7 @@ export function SdkToolchainPanel({
                       </span>
                     )}
                     {!sdk.custom && <span className="muted sdk-row-meta">{tServer(sdk.sizeHint)}</span>}
-                    <span className={`badge provider-status ${statusClass}`}>
-                      {sdk.installing ? ico(LoaderCircle, true) : sdk.installed ? ico(Check) : ico(CircleOff)}
-                      <span>
-                        {sdk.installing ? t('Working…') : sdk.installed ? t('Installed') : t('Not installed')}
-                      </span>
-                    </span>
+                    <StatusBadge sdk={sdk} />
                   </div>
 
                   <div className="sdk-row-actions">
@@ -181,21 +335,10 @@ export function SdkToolchainPanel({
                   ) : (
                     <div className="sdk-details-body">
                       <p className="muted">{t(sdk.description)}</p>
-                      {dotnetBesideMajor(sdk.id) !== null && (
-                        <p className="muted">
-                          {t(
-                            'Goes beside the .NET that is there. A project uses it when its global.json or target framework asks for it, or when you choose it in the settings of the project, under Checks.',
-                          )}
-                        </p>
-                      )}
                       <p className="mono muted">
                         <code>{sdk.id}</code>, {tServer(sdk.sizeHint)}
-                        {sdk.version ? `, v${sdk.version}` : ''}
-                        {dotnetBesideMajor(sdk.id) === null && (
-                          <>
-                            , <code>{t('emberline-sdk install {id}', { id: sdk.id })}</code>
-                          </>
-                        )}
+                        {sdk.version ? `, v${sdk.version}` : ''},{' '}
+                        <code>{t('emberline-sdk install {id}', { id: sdk.id })}</code>
                       </p>
                       {sdk.installed && !sdk.installing && (
                         <div>

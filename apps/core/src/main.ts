@@ -11,7 +11,7 @@ import {
 import { applyPendingRestore } from './backups/restore.js';
 import { certificatesPem } from './certificates/service.js';
 import { customSdkEnv } from './toolchain/custom-sdks.js';
-import { dotnetEnv } from './toolchain/dotnet.js';
+import { sdkVersionEnv } from './toolchain/sdk-versions.js';
 import { loadConfig } from './config.js';
 import { DiskReserve, DiskWatch } from './disk.js';
 import { DockerEngine } from './docker/engine.js';
@@ -78,7 +78,7 @@ const ptyd = new PtydBridge(config.ptydSocket, {
   ops,
   confineFor: confineForProjects(db, config.workspacesDir),
   certificates,
-  sdkEnv: (cwd) => ({ ...customSdkEnv(db), ...dotnetEnv(db, config.workspacesDir, cwd) }),
+  sdkEnv: (cwd) => ({ ...customSdkEnv(db), ...sdkVersionEnv(db, config.workspacesDir, cwd) }),
 });
 // git, builds and tests for workspaces run in the ops and runner containers, never here.
 setCommandExecutor(ptydCommandExecutor({ runner: ptyd, ops }));

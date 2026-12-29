@@ -8,10 +8,11 @@ import {
   PROVIDER_REGISTRY,
   type CustomSdk,
   customSdkId,
-  dotnetBesideMajor,
+  sdkBeside,
   type SdkActionBody,
   type SdkActionResponse,
   SdkId,
+  VersionedSdk,
   type SdkStatus,
   type TerminalInfo,
   type ToolchainActionBody,
@@ -34,7 +35,7 @@ import {
   forgetCustomSdk,
   suggestedSdks,
 } from './custom-sdks.js';
-import { dotnetIds, installedSdkVersion, newerSdk, sdkReleases } from './sdk-releases.js';
+import { besideIds, installedSdkVersion, newerSdk, sdkReleases, USUAL_MAJOR } from './sdk-releases.js';
 
 interface ToolSpec {
   provider: AgentId;
@@ -144,12 +145,12 @@ const SDK_SPECS: Record<SdkId, Pick<SdkStatus, 'label' | 'description' | 'sizeHi
   },
 };
 
-/** What the page says of an SDK Emberline knows, or of another .NET beside it. */
+/** What the page says of an SDK Emberline knows, or of another version beside it. */
 export function sdkSpec(id: string): (typeof SDK_SPECS)[SdkId] {
-  const major = dotnetBesideMajor(id);
-  return major === null
-    ? SDK_SPECS[id as SdkId]
-    : { ...SDK_SPECS.dotnet, label: SDK_SPECS.dotnet.label.replace(/\d+/, String(major)) };
+  const beside = sdkBeside(id);
+  if (!beside) return SDK_SPECS[id as SdkId];
+  const { sdk, major } = beside;
+  return { ...SDK_SPECS[sdk], label: sdk === 'java' ? `Java ${major}` : `.NET ${major} SDK` };
 }
 
 /** Where each CLI is published, for update checks: its npm package or PyPI project. */
@@ -382,9 +383,16 @@ export class ToolchainService {
       return { installing: session?.status === 'running', terminalId: session?.id ?? null };
     };
     const releases = sdkReleases(this.db);
-    const ids = (Object.keys(SDK_SPECS) as SdkId[]).flatMap((id) =>
-      id === 'dotnet' ? [id, ...dotnetIds(this.db, this.toolsDir)] : [id],
-    );
+    const besides = besideIds(this.db, this.toolsDir);
+    const ids = (Object.keys(SDK_SPECS) as SdkId[]).flatMap((id) => [
+      id,
+      ...besides.filter((beside) => sdkBeside(beside)?.sdk === id),
+    ]);
+    const line = (id: string): SdkStatus['line'] => {
+      const usual = VersionedSdk.safeParse(id).data;
+      const which = usual ? { sdk: usual, major: USUAL_MAJOR[usual] } : sdkBeside(id);
+      return which && { ...which, ended: releases[id]?.ended ?? false };
+    };
     const known = ids.map((id): SdkStatus => {
       const version = installedSdkVersion(this.toolsDir, id);
       const latest = releases[id]?.version ?? null;
@@ -394,6 +402,7 @@ export class ToolchainService {
         installed: version !== null,
         version,
         latest: latest && (version === null || newerSdk(latest, version)) ? latest : null,
+        line: line(id),
         ...lastAction(id),
         custom: null,
       };
@@ -408,6 +417,7 @@ export class ToolchainService {
         installed: customSdkInstalled(custom),
         version: null,
         latest: null,
+        line: null,
         ...lastAction(id),
         custom,
       };
@@ -418,7 +428,7 @@ export class ToolchainService {
   /** What `emberline-sdk` is called with for this SDK; what a person approved goes along as arguments. */
   private sdkCall(id: string, action: 'install' | 'update' | 'uninstall'): { label: string; args: string[] } {
     if (!id.startsWith(CUSTOM_SDK_PREFIX)) {
-      const beside = dotnetBesideMajor(id) !== null;
+      const beside = sdkBeside(id) !== null;
       const known = beside ? id : SdkId.parse(id);
       const { label } = sdkSpec(known);
       if (action === 'uninstall') return { label, args: [action, known] };

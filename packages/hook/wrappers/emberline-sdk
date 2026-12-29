@@ -8,7 +8,8 @@
 #   emberline-sdk uninstall <id>
 #   emberline-sdk install-release <id> <part>=<version>=<checksum> ...
 #                                       a newer release than the pinned one, which a person chose in
-#                                       Settings. dotnet-<major> goes beside the .NET that is there.
+#                                       Settings. java-<major> and dotnet-<major> go beside the version
+#                                       that comes with Emberline, each in a folder of its own.
 #   emberline-sdk suggest <name> <https address> <sha256> <program folder> [NAME=value ...]
 #                                       an agent asks for an SDK this list does not have
 #
@@ -57,7 +58,8 @@ pinned_version() {
   case "$1" in
     java) echo "JDK ${JDK_VERSION}, Maven ${MAVEN_VERSION}" ;;
     dotnet) echo "$DOTNET_VERSION" ;;
-    dotnet-*) is_dotnet_beside "$1" || die "'$1' is not the id of an SDK"; echo "$DOTNET_VERSION" ;;
+    java-*) is_beside "$1" || die "'$1' is not the id of an SDK"; echo "JDK ${JDK_VERSION}" ;;
+    dotnet-*) is_beside "$1" || die "'$1' is not the id of an SDK"; echo "$DOTNET_VERSION" ;;
     platformio) echo "$PLATFORMIO_VERSION" ;;
     android) echo "JDK ${JDK_VERSION}, ${ANDROID_PACKAGES[*]}" ;;
     flutter) echo "$FLUTTER_VERSION" ;;
@@ -66,8 +68,11 @@ pinned_version() {
   esac
 }
 
-# dotnet-11 and later: a .NET of another major version, in a folder of its own.
-is_dotnet_beside() { [[ "$1" =~ ^dotnet-[1-9][0-9]?$ ]]; }
+# java-17 or dotnet-11: another major version, in a folder of its own.
+is_beside() { [[ "$1" =~ ^(java|dotnet)-[1-9][0-9]?$ ]]; }
+
+# any_beside <java or dotnet>: whether there is one.
+any_beside() { [ -n "$(find "$SDK_DIR" -mindepth 1 -maxdepth 1 -type d -name "$1-[0-9]*" -print -quit)" ]; }
 
 installed_version() { cat "${MARKERS}/$1" 2>/dev/null || true; }
 
@@ -147,19 +152,27 @@ fresh_tmp() {
   echo "${SDK_DIR}/.tmp"
 }
 
-# The JDK that Java and the Android SDK share, at the path JAVA_HOME names.
+# Java 8 is numbered in its own way: 8u514-b01.
+jdk_url() {
+  local major="${JDK_VERSION%%[.u+]*}" tag="jdk-${JDK_VERSION/+/%2B}" file="${JDK_VERSION/+/_}"
+  [ "$major" != 8 ] || { tag="jdk${JDK_VERSION}" file="${JDK_VERSION/-/}"; }
+  echo "https://github.com/adoptium/temurin${major}-binaries/releases/download/${tag}/OpenJDK${major}U-jdk_x64_linux_hotspot_${file}.tar.gz"
+}
+
+# install_jdk [java-<major>]: without one the JDK that Java and the Android SDK share, at the path
+# JAVA_HOME names.
 install_jdk() {
-  local tmp
-  if keep_newer JDK_VERSION "$(installed_jdk)"; then
+  local tmp folder="${1:-jdk}" there
+  if [ $# -eq 0 ]; then there="$(installed_jdk)"; else there="$(installed_version "$1")"; fi
+  if keep_newer JDK_VERSION "${there#JDK }"; then
     echo "Kept JDK ${JDK_VERSION}, which is newer."
     return
   fi
   tmp="$(fresh_tmp)"
-  download "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-${JDK_VERSION/+/%2B}/OpenJDK21U-jdk_x64_linux_hotspot_${JDK_VERSION/+/_}.tar.gz" \
-    "$JDK_SHA256" "${tmp}/jdk.tar.gz"
+  download "$(jdk_url)" "$JDK_SHA256" "${tmp}/jdk.tar.gz"
   mkdir "${tmp}/jdk"
   tar -xzf "${tmp}/jdk.tar.gz" -C "${tmp}/jdk" --strip-components=1
-  replace "${tmp}/jdk" "${SDK_DIR}/jdk" "${SDK_DIR}/jdk/bin/java" -version
+  replace "${tmp}/jdk" "${SDK_DIR}/${folder}" "${SDK_DIR}/${folder}/bin/java" -version
 }
 
 # uninstall_jdk <the other SDK that uses it>
@@ -167,10 +180,17 @@ uninstall_jdk() {
   if [ -e "${MARKERS}/$1" ]; then echo "The JDK was kept: $1 uses it."; else rm -rf "${SDK_DIR}/jdk"; fi
 }
 
+# install_java [java-<major>]: every version uses the same Maven.
 install_java() {
   require_x86_64 "Java"
+  install_jdk "$@"
+  [ $# -gt 0 ] && [ -x "${SDK_DIR}/maven/bin/mvn" ] || install_maven "${1:-jdk}"
+  link_versions java
+}
+
+# install_maven <the folder of the JDK to try it with>
+install_maven() {
   local tmp
-  install_jdk
   if keep_newer MAVEN_VERSION "$(installed_maven)"; then
     echo "Kept Maven ${MAVEN_VERSION}, which is newer."
     return
@@ -181,13 +201,19 @@ install_java() {
   mkdir "${tmp}/maven"
   tar -xzf "${tmp}/maven.tar.gz" -C "${tmp}/maven" --strip-components=1
   # Maven runs as a program of the JDK.
-  wait_unused "${SDK_DIR}/jdk"
-  replace "${tmp}/maven" "${SDK_DIR}/maven" env JAVA_HOME="${SDK_DIR}/jdk" "${SDK_DIR}/maven/bin/mvn" --version
+  wait_unused "${SDK_DIR}/$1"
+  replace "${tmp}/maven" "${SDK_DIR}/maven" env JAVA_HOME="${SDK_DIR}/$1" "${SDK_DIR}/maven/bin/mvn" --version
 }
 
+# uninstall_java [java-<major>]
 uninstall_java() {
-  rm -rf "${SDK_DIR}/maven"
-  uninstall_jdk android
+  if [ $# -gt 0 ]; then rm -rf "${SDK_DIR:?}/${1:?}"; else uninstall_jdk android; fi
+  if any_beside java || { [ $# -gt 0 ] && [ -e "${MARKERS}/java" ]; }; then
+    echo "Maven was kept: another Java uses it."
+  else
+    rm -rf "${SDK_DIR:?}/maven"
+  fi
+  link_versions java
   echo "The Maven and Gradle caches in ~/.m2 and ~/.gradle were kept; delete them to free their space."
 }
 
@@ -207,30 +233,38 @@ install_dotnet() {
   # Tried in its own folder: a global.json where this runs must not decide.
   replace "${tmp}/dotnet" "${SDK_DIR}/${folder}" \
     env -C "$SDK_DIR" DOTNET_ROOT="${SDK_DIR}/${folder}" "${SDK_DIR}/${folder}/dotnet" --version
-  link_dotnet
+  link_versions dotnet
 }
 
 uninstall_dotnet() {
   local folder="${1:-dotnet}"
   rm -rf "${SDK_DIR:?}/${folder:?}"
-  link_dotnet
+  link_versions dotnet
   echo "The NuGet packages in ~/.nuget were kept; delete that directory to free their space."
 }
 
-# With another .NET beside the first, `dotnet` becomes the program that chooses between them
-# (emberline-dotnet). An image without it, after going back to an older Emberline, still has the first.
-link_dotnet() {
-  local link="${TOOLS_DIR}/bin/dotnet" beside
-  beside="$(find "$SDK_DIR" -mindepth 1 -maxdepth 1 -type d -name 'dotnet-[0-9]*' -print -quit)"
-  if [ -n "$beside" ]; then
-    mkdir -p "${TOOLS_DIR}/bin"
-    printf '#!/bin/sh\ncommand -v emberline-dotnet >/dev/null && exec emberline-dotnet "$@"\nexec "%s/dotnet/dotnet" "$@"\n' \
-      "$SDK_DIR" >"${link}.new"
-    chmod 755 "${link}.new"
-    mv "${link}.new" "$link"
-  elif grep -qs emberline-dotnet "$link"; then
-    rm -f "${link:?}"
-  fi
+# link_versions <java or dotnet>: with another version beside the first, the programs in bin/ choose between
+# them (emberline-version). An image without it, after going back to an older Emberline, still has the first.
+link_versions() {
+  local programs=(dotnet) program link path
+  [ "$1" = dotnet ] || programs=(java javac jar javadoc javap jdeps jlink jpackage jshell keytool mvn)
+  for program in "${programs[@]}"; do
+    link="${TOOLS_DIR}/bin/${program}"
+    case "$program" in
+      dotnet) path=dotnet/dotnet ;;
+      mvn) path=maven/bin/mvn ;;
+      *) path="jdk/bin/${program}" ;;
+    esac
+    if any_beside "$1"; then
+      mkdir -p "${TOOLS_DIR}/bin"
+      printf '#!/bin/sh\ncommand -v emberline-version >/dev/null && exec emberline-version %s "$@"\nexec "%s" "$@"\n' \
+        "$program" "${SDK_DIR}/${path}" >"${link}.new"
+      chmod 755 "${link}.new"
+      mv "${link}.new" "$link"
+    elif grep -qs emberline-version "$link"; then
+      rm -f "${link:?}"
+    fi
+  done
 }
 
 install_platformio() {
@@ -448,7 +482,7 @@ use_release() {
   shift
   for part in "$@"; do
     IFS='=' read -r name version sum <<<"$part"
-    [[ "$version" =~ ^[0-9]+(\.[0-9]+)+(\+[0-9.]+)?$ ]] || die "'$version' is not a version"
+    [[ "$version" =~ ^([0-9]+(\.[0-9]+)*(\+[0-9.]+)?|8u[0-9]+-b[0-9]+)$ ]] || die "'$version' is not a version"
     case "$name" in
       jdk) version_var=JDK_VERSION sum_var=JDK_SHA256 length=64 ;;
       maven) version_var=MAVEN_VERSION sum_var=MAVEN_SHA512 length=128 ;;
@@ -459,9 +493,9 @@ use_release() {
       *) die "'$name' is not a part of an SDK" ;;
     esac
     [[ "$sum" =~ ^[0-9a-f]*$ ]] && [ "${#sum}" -eq "$length" ] || die "'$sum' is not the checksum of ${name}"
-    if ! is_dotnet_beside "$id"; then
+    if ! is_beside "$id"; then
       newer "$version" "${!version_var}" || continue
-    elif [ "$name" != dotnet ] || [ "${version%%.*}" != "${id#dotnet-}" ]; then
+    elif [ "${name/jdk/java}-${version%%[.u+]*}" != "$id" ]; then
       die "${name} ${version} is not a release of ${id}"
     fi
     printf -v "$version_var" '%s' "$version"
@@ -483,9 +517,9 @@ case "$cmd" in
     for sdk in "${SDK_IDS[@]}"; do
       printf '%-12s pinned: %-45s installed: %s\n' "$sdk" "$(pinned_version "$sdk")" "$(installed_version "$sdk" || true)"
     done
-    for marker in "$MARKERS"/dotnet-*; do
+    for marker in "$MARKERS"/{java,dotnet}-*; do
       [ -f "$marker" ] || continue
-      printf '%-12s installed beside the first .NET: %s\n' "$(basename "$marker")" "$(cat "$marker")"
+      printf '%-12s installed beside the first one: %s\n' "$(basename "$marker")" "$(cat "$marker")"
     done
     for marker in "$CUSTOM_MARKERS"/*; do
       [ -f "$marker" ] || continue
@@ -522,13 +556,13 @@ case "$cmd" in
     if [ "$cmd" = install-release ]; then
       [ $# -ge 3 ] || die "usage: emberline-sdk install-release <id> <part>=<version>=<checksum> ..."
       use_release "${@:2}"
-    elif [ "$cmd" != uninstall ] && is_dotnet_beside "$id"; then
+    elif [ "$cmd" != uninstall ] && is_beside "$id"; then
       [ -z "$(installed_version "$id")" ] || { echo "${id} ($(installed_version "$id")) is there already."; exit 0; }
       die "a person installs ${id} in Settings, under Project SDKs"
     fi
     mkdir -p "$MARKERS"
     lock_sdks
-    if is_dotnet_beside "$id"; then fn=dotnet args=("$id"); else fn="${id//-/_}" args=(); fi
+    if is_beside "$id"; then fn="${id%-*}" args=("$id"); else fn="${id//-/_}" args=(); fi
     if [ "$cmd" = "uninstall" ]; then
       "uninstall_${fn}" "${args[@]}"
       rm -f "${MARKERS:?}/${id:?}"

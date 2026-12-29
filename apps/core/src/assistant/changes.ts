@@ -42,7 +42,7 @@ import { clipText } from '../text/control-chars.js';
 import { clean, oneLine } from '../tickets/project-summary.js';
 import { CUSTOM_SDK_PREFIX, customSdks } from '../toolchain/custom-sdks.js';
 import { runnerToolsDir } from '../toolchain/package-manager.js';
-import { dotnetIds } from '../toolchain/sdk-releases.js';
+import { besideIds } from '../toolchain/sdk-releases.js';
 import { ALL_PROJECTS, type AssistantScope, leftOutText, type NameOf } from './scope.js';
 import { type SettingContext, SETTINGS, type SettingServices } from './setting-list.js';
 import { assistantAgents, firstRoute, updateAssistantSettings } from './settings.js';
@@ -460,7 +460,7 @@ export class Changes {
         const own = customSdks(db).find((s) => same(s.name, draft.id));
         const id = own
           ? `${CUSTOM_SDK_PREFIX}${customSdkId(own.name)}`
-          : [...SdkId.options, ...dotnetIds(db, runnerToolsDir())].find((x) => same(x, draft.id));
+          : [...SdkId.options, ...besideIds(db, runnerToolsDir())].find((x) => same(x, draft.id));
         return id
           ? { ...made({ choice: id }, {}), fields: own ? { name: own.name } : {} }
           : 'Emberline does not have this SDK.';

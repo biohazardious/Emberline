@@ -28,10 +28,14 @@ export type CliToolStatus = z.infer<typeof CliToolStatus>;
 export const SdkId = z.enum(['java', 'dotnet', 'platformio', 'android', 'flutter', 'esp-qemu']);
 export type SdkId = z.infer<typeof SdkId>;
 
-/** Another major version of .NET beside `dotnet`, such as `dotnet-11`. */
-export const dotnetBesideMajor = (id: string): number | null => {
-  const major = /^dotnet-([1-9]\d?)$/.exec(id)?.[1];
-  return major === undefined ? null : Number(major);
+/** The SDKs that can have several major versions side by side. */
+export const VersionedSdk = z.enum(['java', 'dotnet']);
+export type VersionedSdk = z.infer<typeof VersionedSdk>;
+
+/** Another major version beside the one that comes with Emberline, such as `java-17` or `dotnet-11`. */
+export const sdkBeside = (id: string): { sdk: VersionedSdk; major: number } | null => {
+  const [, sdk, major] = /^(java|dotnet)-([1-9]\d?)$/.exec(id) ?? [];
+  return sdk ? { sdk: sdk as VersionedSdk, major: Number(major) } : null;
 };
 
 /** Variables that would change every program in the runner, not only what uses the SDK. */
@@ -109,7 +113,7 @@ export const customSdkId = (name: string): string =>
     .replace(/^-|-$/g, '');
 
 export const SdkStatus = z.object({
-  /** One of {@link SdkId}, a .NET beside it ({@link dotnetBesideMajor}), or `custom-` and the {@link customSdkId} of one a person added. */
+  /** One of {@link SdkId}, a version beside it ({@link sdkBeside}), or `custom-` and the {@link customSdkId} of one a person added. */
   id: z.string(),
   label: z.string(),
   description: z.string(),
@@ -120,6 +124,16 @@ export const SdkStatus = z.object({
   version: z.string().nullable(),
   /** What an install or update would bring when that is newer than what is there; null when unknown. */
   latest: z.string().nullable().default(null),
+  /** For an SDK with several major versions: which one this is. */
+  line: z
+    .object({
+      sdk: VersionedSdk,
+      major: z.number().int(),
+      /** Its publisher makes no more updates for it. */
+      ended: z.boolean(),
+    })
+    .nullable()
+    .default(null),
   /** True while an install, update or uninstall session for it is still running in the runner. */
   installing: z.boolean(),
   /** The runner terminal of the last action, if it still exists. */
@@ -129,16 +143,29 @@ export const SdkStatus = z.object({
 });
 export type SdkStatus = z.infer<typeof SdkStatus>;
 
-/** Which .NET a project's agents, checks and app use; a version in its global.json comes first. */
-export const ProjectDotnetResponse = z.object({
-  /** The major version a person chose; null: the one its project files need, else the first installed. */
-  major: z.number().int().nullable(),
-  installed: z.array(z.object({ major: z.number().int(), version: z.string() })),
+/**
+ * Which version of each SDK a project's agents, checks and app use. A version that a file of the project
+ * names, such as global.json or .java-version, comes first.
+ */
+export const ProjectSdkVersionsResponse = z.object({
+  /** Only SDKs with more than one version installed: otherwise there is nothing to choose. */
+  sdks: z.array(
+    z.object({
+      sdk: VersionedSdk,
+      /** What a person chose; null: the one the project files need, else `usual`. */
+      major: z.number().int().nullable(),
+      usual: z.number().int(),
+      installed: z.array(z.number().int()),
+    }),
+  ),
 });
-export type ProjectDotnetResponse = z.infer<typeof ProjectDotnetResponse>;
+export type ProjectSdkVersionsResponse = z.infer<typeof ProjectSdkVersionsResponse>;
 
-export const UpdateProjectDotnetBody = z.object({ major: z.number().int().min(1).max(99).nullable() });
-export type UpdateProjectDotnetBody = z.infer<typeof UpdateProjectDotnetBody>;
+export const UpdateProjectSdkVersionBody = z.object({
+  sdk: VersionedSdk,
+  major: z.number().int().min(1).max(99).nullable(),
+});
+export type UpdateProjectSdkVersionBody = z.infer<typeof UpdateProjectSdkVersionBody>;
 
 export const ToolchainStatusResponse = z.object({
   toolsDir: z.string(),

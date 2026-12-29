@@ -647,11 +647,15 @@ const tr: Catalog = {
   Reinstall: 'Yeniden kur',
   Install: 'Kur',
   'emberline-sdk install {id}': 'emberline-sdk install {id}',
-  'Goes beside the .NET that is there. A project uses it when its global.json or target framework asks for it, or when you choose it in the settings of the project, under Checks.':
-    "Var olan .NET'in yanına kurulur. Bir proje onu, global.json dosyası ya da hedef çatısı istediğinde veya projenin ayarlarında Kontroller altında siz seçtiğinizde kullanır.",
-  'Version for this project': 'Bu projenin sürümü',
-  'Automatic takes the one the project files ask for, else .NET {major}. A version in global.json always comes first.':
-    'Otomatik, proje dosyalarının istediğini alır, yoksa .NET {major} kullanır. global.json içindeki sürüm her zaman önce gelir.',
+  'Versions stand side by side, and each project uses the one its files ask for. With more than one, you can also choose it in the settings of the project, under Checks.':
+    'Sürümler yan yana durur ve her proje, dosyalarının istediğini kullanır. Birden fazlaysa projenin ayarlarında Kontroller altında siz de seçebilirsiniz.',
+  '{name} version to install': 'Kurulacak {name} sürümü',
+  'No more updates': 'Artık güncellenmiyor',
+  'Add version': 'Sürüm ekle',
+  'Installed versions of {name}': 'Kurulu {name} sürümleri',
+  'SDK versions': 'SDK sürümleri',
+  'Automatic takes the version the project files ask for, else {version}. A version named in {file} always comes first.':
+    'Otomatik, proje dosyalarının istediği sürümü alır, yoksa {version} kullanır. {file} içinde yazan sürüm her zaman önce gelir.',
   Uninstall: 'Kaldır',
   'Nothing to show yet.': 'Henüz gösterilecek bir şey yok.',
   'Could not load section': 'Bölüm yüklenemedi',

@@ -112,6 +112,27 @@
   padding: 14px 0;
 }
 
+.sdk-versions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0 0 0 22px;
+  list-style: none;
+}
+
+.sdk-row-actions .ui-select {
+  width: auto;
+}
+
+.sdk-row-actions .btn {
+  flex: none;
+}
+
+.sdk-version-name {
+  font-size: var(--text-sm);
+}
+
 :is(.provider-list, .persona-route-list, .sdk-list) > * + * {
   border-top: 1px solid var(--line);
 }

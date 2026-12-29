@@ -5,7 +5,7 @@
  */
 import { closeSync, constants, fstatSync, openSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { dotnetBesideMajor } from '@emberline/protocol';
+import { sdkBeside, type VersionedSdk } from '@emberline/protocol';
 import { type Db, getSetting, setSetting } from '../db/index.js';
 
 const SETTING = 'sdkReleases';
@@ -16,13 +16,17 @@ export interface SdkRelease {
   version: string;
   /** What `emberline-sdk install-release` takes: `<part>=<version>=<checksum>`. */
   parts: string[];
+  /** Its publisher makes no more updates for this major version. */
+  ended?: boolean;
 }
 
-/** The lines Emberline is made for. A newer .NET goes beside this one; the Android tools need this Java. */
-const DOTNET_MAJOR = 10;
+/** The major versions that come with Emberline; every other one goes beside them. Android needs this Java. */
+export const USUAL_MAJOR: Record<VersionedSdk, number> = { java: 21, dotnet: 10 };
+/** Older ones need an OpenSSL that the runner does not have. */
+const OLDEST_DOTNET = 6;
 const DOTNET_LISTS = 'https://raw.githubusercontent.com/dotnet/core/main/release-notes';
-const JAVA_LIST =
-  'https://api.adoptium.net/v3/assets/latest/21/hotspot?architecture=x64&image_type=jdk&os=linux&vendor=eclipse';
+const JAVA_LISTS = 'https://api.adoptium.net/v3';
+const JAVA_BUILD = 'hotspot?architecture=x64&image_type=jdk&os=linux&vendor=eclipse';
 const MAVEN = 'https://repo1.maven.org/maven2/org/apache/maven/apache-maven';
 const FLUTTER_LIST = 'https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json';
 const PLATFORMIO_LIST = 'https://pypi.org/pypi/platformio/json';
@@ -57,8 +61,8 @@ export function installedSdkVersion(toolsDir: string, id: string): string | null
   }
 }
 
-/** Each .NET beside the first one that is installed or can be, the oldest first. */
-export function dotnetIds(db: Db, toolsDir: string): string[] {
+/** Each version of Java or .NET beside the usual one that is installed or can be, the oldest first. */
+export function besideIds(db: Db, toolsDir: string): string[] {
   let installed: string[] = [];
   try {
     installed = readdirSync(path.join(toolsDir, 'sdk', '.installed'));
@@ -66,8 +70,8 @@ export function dotnetIds(db: Db, toolsDir: string): string[] {
     // Nothing was installed yet.
   }
   return [...new Set([...installed, ...Object.keys(sdkReleases(db))])]
-    .filter((id) => dotnetBesideMajor(id) !== null)
-    .sort((a, b) => dotnetBesideMajor(a)! - dotnetBesideMajor(b)!);
+    .filter((id) => sdkBeside(id) !== null)
+    .sort((a, b) => sdkBeside(a)!.major - sdkBeside(b)!.major);
 }
 
 /** Whether `latest` has a newer part than `installed`; both as in "JDK 21.0.13.1+2, Maven 3.10.3". */
@@ -102,6 +106,9 @@ type Lists = {
   text: (url: string) => Promise<string>;
 };
 
+/** What one publisher offers: by SDK, how to read its newest release. */
+type Offers = Record<string, () => Promise<SdkRelease>>;
+
 interface DotnetChannel {
   'channel-version': string;
   'latest-sdk': string;
@@ -128,74 +135,103 @@ async function dotnetRelease({ json }: Lists, channel: DotnetChannel): Promise<S
   };
 }
 
-async function dotnet(lists: Lists): Promise<Record<string, SdkRelease>> {
+const lineId = (sdk: VersionedSdk, major: number) => (major === USUAL_MAJOR[sdk] ? sdk : `${sdk}-${major}`);
+
+async function dotnet(lists: Lists): Promise<Offers> {
   const index = await lists.json<{ 'releases-index': DotnetChannel[] }>(
     `${DOTNET_LISTS}/releases-index.json`,
   );
   const major = (channel: DotnetChannel) => Number.parseInt(channel['channel-version'], 10);
-  // A preview is not for projects yet, and one without support is no longer.
+  // A preview is not for projects yet.
   const offered = index['releases-index'].filter(
     (channel) =>
-      major(channel) === DOTNET_MAJOR ||
-      (major(channel) > DOTNET_MAJOR && ['active', 'maintenance'].includes(channel['support-phase'])),
+      major(channel) >= OLDEST_DOTNET && ['active', 'maintenance', 'eol'].includes(channel['support-phase']),
   );
   return Object.fromEntries(
-    await Promise.all(
-      offered.map(async (channel) => [
-        major(channel) === DOTNET_MAJOR ? 'dotnet' : `dotnet-${major(channel)}`,
-        await dotnetRelease(lists, channel),
-      ]),
-    ),
-  ) as Record<string, SdkRelease>;
+    offered.map((channel) => [
+      lineId('dotnet', major(channel)),
+      async () => ({
+        ...(await dotnetRelease(lists, channel)),
+        ...(channel['support-phase'] === 'eol' ? { ended: true } : {}),
+      }),
+    ]),
+  );
 }
 
-async function java({ json, text }: Lists): Promise<Record<string, SdkRelease>> {
-  const [builds, metadata] = await Promise.all([
-    json<{ release_name: string; binary: { package: { checksum: string } } }[]>(JAVA_LIST),
-    text(`${MAVEN}/maven-metadata.xml`),
-  ]);
-  const jdk = matching(builds[0]?.release_name.replace(/^jdk-/, ''), /^21(\.\d+)+\+[\d.]+$/, 'version');
-  const sha256 = matching(builds[0]?.binary.package.checksum, SHA256, 'checksum');
-  // Stays on Maven 3, as the pinned one does.
-  const maven = [...metadata.matchAll(/<version>(3\.\d+\.\d+)</g)]
-    .map((match) => match[1]!)
-    .reduce((a, b) => (newerSdk(b, a) ? b : a), '');
-  matching(maven, VERSION, 'version');
-  const sum = await text(`${MAVEN}/${maven}/apache-maven-${maven}-bin.tar.gz.sha512`);
-  const sha512 = matching(sum.trim().split(/\s/)[0], SHA512, 'checksum');
+/** The newest build of a major version; Java 8 is numbered in its own way, as in 8u514-b01. */
+async function jdk({ json }: Lists, major: number): Promise<{ version: string; part: string }> {
+  const builds = await json<{ release_name: string; binary: { package: { checksum: string } } }[]>(
+    `${JAVA_LISTS}/assets/latest/${major}/${JAVA_BUILD}`,
+  );
+  const form = major === 8 ? /^8u\d+-b\d+$/ : new RegExp(`^${major}(\\.\\d+)*\\+[\\d.]+$`);
+  const version = matching(builds[0]?.release_name.replace(/^jdk-?/, ''), form, 'version');
   return {
-    java: {
-      version: `JDK ${jdk}, Maven ${maven}`,
-      parts: [`jdk=${jdk}=${sha256}`, `maven=${maven}=${sha512}`],
-    },
+    version,
+    part: `jdk=${version}=${matching(builds[0]?.binary.package.checksum, SHA256, 'checksum')}`,
   };
 }
 
-async function flutter({ json }: Lists): Promise<Record<string, SdkRelease>> {
+async function maven({ text }: Lists): Promise<{ version: string; part: string }> {
+  // Stays on Maven 3, as the pinned one does.
+  const version = [...(await text(`${MAVEN}/maven-metadata.xml`)).matchAll(/<version>(3\.\d+\.\d+)</g)]
+    .map((match) => match[1]!)
+    .reduce((a, b) => (newerSdk(b, a) ? b : a), '');
+  matching(version, VERSION, 'version');
+  const sum = await text(`${MAVEN}/${version}/apache-maven-${version}-bin.tar.gz.sha512`);
+  return { version, part: `maven=${version}=${matching(sum.trim().split(/\s/)[0], SHA512, 'checksum')}` };
+}
+
+async function java(lists: Lists): Promise<Offers> {
+  const known = await lists.json<{
+    available_releases: number[];
+    available_lts_releases: number[];
+    most_recent_feature_release: number;
+  }>(`${JAVA_LISTS}/info/available_releases`);
+  const offer = async (major: number): Promise<SdkRelease> => {
+    if (major === USUAL_MAJOR.java) {
+      const [java, mvn] = await Promise.all([jdk(lists, major), maven(lists)]);
+      return { version: `JDK ${java.version}, Maven ${mvn.version}`, parts: [java.part, mvn.part] };
+    }
+    const { version, part } = await jdk(lists, major);
+    const updated =
+      known.available_lts_releases.includes(major) || major === known.most_recent_feature_release;
+    return { version: `JDK ${version}`, parts: [part], ...(updated ? {} : { ended: true }) };
+  };
+  return Object.fromEntries(
+    known.available_releases
+      .filter((major) => Number.isInteger(major) && major > 0 && major < 100)
+      .map((major) => [lineId('java', major), () => offer(major)]),
+  );
+}
+
+async function flutter({ json }: Lists): Promise<Offers> {
   const { current_release, releases } = await json<{
     current_release: { stable: string };
     releases: { hash: string; channel: string; version: string; sha256: string }[];
   }>(FLUTTER_LIST);
   const stable = releases.find((r) => r.hash === current_release.stable && r.channel === 'stable');
   const version = matching(stable?.version, VERSION, 'version');
-  return {
-    flutter: { version, parts: [`flutter=${version}=${matching(stable?.sha256, SHA256, 'checksum')}`] },
-  };
+  const parts = [`flutter=${version}=${matching(stable?.sha256, SHA256, 'checksum')}`];
+  return { flutter: async () => ({ version, parts }) };
 }
 
-async function platformio({ json }: Lists): Promise<Record<string, SdkRelease>> {
+async function platformio({ json }: Lists): Promise<Offers> {
   const { info } = await json<{ info: { version: string } }>(PLATFORMIO_LIST);
   const version = matching(info.version, VERSION, 'version');
   // pip checks its downloads against PyPI's checksums itself.
-  return { platformio: { version, parts: [`platformio=${version}=`] } };
+  return { platformio: async () => ({ version, parts: [`platformio=${version}=`] }) };
 }
 
-const SOURCES: Record<(typeof FOLLOWED_SDKS)[number], (lists: Lists) => Promise<Record<string, SdkRelease>>> =
-  { java, dotnet, platformio, flutter };
+const SOURCES: Record<(typeof FOLLOWED_SDKS)[number], (lists: Lists) => Promise<Offers>> = {
+  java,
+  dotnet,
+  platformio,
+  flutter,
+};
 
 /**
  * Reads every list and keeps the releases. One that cannot be read keeps what was known; what went
- * wrong is returned by SDK.
+ * wrong is returned by SDK; under the SDK itself when none of its versions could be read.
  */
 export async function checkSdkReleases(db: Db, fetch: Fetch): Promise<Record<string, string>> {
   const answer = async (url: string) => {
@@ -211,11 +247,15 @@ export async function checkSdkReleases(db: Db, fetch: Fetch): Promise<Record<str
   const errors: Record<string, string> = {};
   await Promise.all(
     FOLLOWED_SDKS.map(async (id) => {
-      try {
-        Object.assign(found, await SOURCES[id](lists));
-      } catch (err) {
-        errors[id] = `Could not read the list of releases: ${(err as Error).message}`;
-      }
+      const failed = (of: string) => (err: unknown) => {
+        errors[of] = `Could not read the list of releases: ${(err as Error).message}`;
+      };
+      const offers = await SOURCES[id](lists).catch(failed(id));
+      await Promise.all(
+        Object.entries(offers ?? {}).map(([line, read]) =>
+          read().then((release) => void (found[line] = release), failed(line)),
+        ),
+      );
     }),
   );
   setSetting(db, SETTING, { ...sdkReleases(db), ...found });
