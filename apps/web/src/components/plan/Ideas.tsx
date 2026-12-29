@@ -1,5 +1,5 @@
 import type { AgentId, BrainstormSuggestion } from '@emberline/protocol';
-import { ChevronDown, Plus } from 'lucide-react';
+import { Bot, ChevronDown, Plus } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import type { Plan } from '../../hooks/usePlan';
 import { CATEGORY_LABELS } from '../../planFilter';
@@ -94,33 +94,22 @@ export function Ideas({ plan, enabled }: { plan: Plan; enabled: readonly AgentId
   };
   const more: MoreMenuItem[] = [
     {
-      id: 'ideas-agent',
-      label: plan.planning ? t('An agent is working on it') : t('Ask an agent for ideas'),
-      description: t('Reads the code first; takes a few minutes'),
-      disabled: busy || plan.planning,
-      onSelect: () => void plan.suggest('agent', focus),
+      id: 'ideas-start-all',
+      label: t('Start all ideas'),
+      disabled: busy,
+      onSelect: () =>
+        void plan.startIdeas(
+          'ideas',
+          ideas.map((i) => i.id),
+        ),
     },
-    ...(ideas.length > 0
-      ? [
-          {
-            id: 'ideas-start-all',
-            label: t('Start all ideas'),
-            disabled: busy,
-            onSelect: () =>
-              void plan.startIdeas(
-                'ideas',
-                ideas.map((i) => i.id),
-              ),
-          },
-          {
-            id: 'ideas-clear',
-            label: t('Dismiss all ideas'),
-            danger: true,
-            disabled: busy,
-            onSelect: () => void plan.clearIdeas(),
-          },
-        ]
-      : []),
+    {
+      id: 'ideas-clear',
+      label: t('Dismiss all ideas'),
+      danger: true,
+      disabled: busy,
+      onSelect: () => void plan.clearIdeas(),
+    },
   ];
 
   return (
@@ -137,8 +126,21 @@ export function Ideas({ plan, enabled }: { plan: Plan; enabled: readonly AgentId
         <button type="submit" className="btn btn-sm" disabled={busy}>
           {plan.busy === 'suggest-instant' ? t('Thinking…') : t('Suggest ideas')}
         </button>
-        <MoreMenu compact items={more} ariaLabel={t('More for ideas')} />
+        <button
+          type="button"
+          className="btn btn-sm"
+          disabled={busy || plan.planning}
+          aria-describedby="plan-ideas-hint"
+          onClick={() => void plan.suggest('agent', focus)}
+        >
+          <Bot className="icon" aria-hidden />
+          {plan.busy === 'suggest-agent' ? t('Starting…') : plan.planning ? t('Working…') : t('Ask an agent')}
+        </button>
+        {ideas.length > 0 && <MoreMenu compact items={more} ariaLabel={t('More for ideas')} />}
       </form>
+      <p id="plan-ideas-hint" className="muted">
+        {t('Suggest ideas answers at once. An agent reads the code first and takes a few minutes.')}
+      </p>
       {ideas.length === 0 ? (
         <p className="muted">{t('No ideas yet. The ones you like become tasks in a milestone.')}</p>
       ) : (

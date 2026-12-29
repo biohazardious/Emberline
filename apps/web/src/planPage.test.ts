@@ -374,6 +374,24 @@ describe('the Plan', () => {
     );
   });
 
+  it('asks an agent for ideas with a button beside the quick ones', async () => {
+    const sent: unknown[] = [];
+    mock({
+      'POST /api/projects/p1/roadmap/brainstorm': (body) => {
+        sent.push(body);
+        return { roadmap: { ...clonePlan(), suggestions: [] }, agentRun: testRun('r9', { endedAt: null }) };
+      },
+    });
+    const container = await open();
+    const ideas = container.querySelector('.plan-ideas')!;
+    await typeInto(ideas.querySelector<HTMLInputElement>('input')!, 'accessibility');
+    await click(getButton('Ask an agent', ideas));
+    expect(sent).toEqual([{ mode: 'agent', focus: 'accessibility', leadPersona: 'product_owner' }]);
+    // One agent at a time; and without ideas there is nothing for the menu to do.
+    expect(getButton('Working…', ideas).disabled).toBe(true);
+    expect(ideas.querySelector('[aria-label="More for ideas"]')).toBeNull();
+  });
+
   it('puts an idea on the board without starting it', async () => {
     const sent: unknown[] = [];
     mock({

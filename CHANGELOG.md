@@ -14,6 +14,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 ### Changed
 
 - **A forgotten password is easier to reset.** **Forgot your password?** on the sign-in page shows the exact command for your install, ready to copy, and a shorter one for the container shell of TrueNAS, Dockhand, Portainer and similar tools. Once it has run, the page asks for a new password by itself, without a restart or a reload. Before, it named `make reset-password`, which works only in a source checkout on the server.
+- **Plan:** asking an agent for ideas is a button beside **Suggest ideas** instead of an entry in its menu, and a line below says how the two differ.
 
 ### Fixed
 

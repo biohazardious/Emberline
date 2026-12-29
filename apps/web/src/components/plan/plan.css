@@ -33,6 +33,13 @@
   min-width: 0;
 }
 
+/* The field gives way, not the buttons' own room. */
+.plan-add-any > .btn,
+.plan-ideas-form > .btn,
+.plan-add > .btn {
+  flex: none;
+}
+
 .plan-milestone,
 .plan-ideas {
   border: 1px solid var(--border);
