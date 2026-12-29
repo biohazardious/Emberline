@@ -118,7 +118,10 @@ const answer = (routes: Record<string, unknown>) =>
     .mockImplementation(
       apiRoutes(
         Object.fromEntries(
-          Object.entries({ 'GET /api/assistant': view(), ...routes }).map(([key, body]) => [key, () => body]),
+          Object.entries({ 'GET /api/assistant': view(), ...routes }).map(([key, body]) => [
+            key,
+            typeof body === 'function' ? (body as () => unknown) : () => body,
+          ]),
         ),
       ),
     );
@@ -761,7 +764,9 @@ describe('the assistant', () => {
       decision: 'started',
       proposal: { ...steps, projectId: 'p2', newProject: { name: 'Clock', description: '', created: true } },
     };
-    answer({ [CHAT]: [card], 'POST /api/assistant/messages/2/start': made });
+    // The chat loads its messages again once a project was made.
+    let now: unknown = card;
+    answer({ [CHAT]: () => [now], 'POST /api/assistant/messages/2/start': () => (now = made) });
     await show();
     await open();
     const line = () => document.querySelector('.assistant-new-project');
