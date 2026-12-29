@@ -108,7 +108,6 @@ upgrade-core: ## Rebuild/restart core only (and create a missing Docker engine);
 
 reset-password: ## Forgot the admin password: clear it, then open Emberline and choose a new one
 	$(PROD) exec -T core node dist/reset-password.js
-	$(PROD) up -d --no-deps --force-recreate core
 
 backup: ## Consistent SQLite snapshot (VACUUM INTO) in the data volume, copied to ./backups/
 	@set -e; file=$$($(PROD) exec -T core node dist/backup.js); \

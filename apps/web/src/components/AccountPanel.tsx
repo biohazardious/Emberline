@@ -69,8 +69,8 @@ export function AccountPanel() {
             <h2 id="account-title">{t('Account')}</h2>
             <HelpHint topic={t('password rules')}>
               {tx(
-                'Minimum {MIN_PASSWORD_LENGTH} characters. Changing it signs out every other browser and device. Forgot it? Run <code>make reset-password</code> on the server.',
-                { MIN_PASSWORD_LENGTH, code: <code /> },
+                'Minimum {MIN_PASSWORD_LENGTH} characters. Changing it signs out every other browser and device. Forgot it? Sign out: <b>Forgot your password?</b> on the sign-in page shows how to reset it.',
+                { MIN_PASSWORD_LENGTH, b: <b /> },
               )}
             </HelpHint>
           </div>

@@ -54,6 +54,9 @@ const DEMO_ASSET_ROUTES = new Set(['/api/demo/:token', '/api/demo/:token/*']);
  */
 export const JOB_HOOK_ROUTE = `${JOB_HOOK_PATH}:id`;
 
+/** How soon after `reset-password` the terminals and event streams of the old sessions close. */
+const REMOVED_SESSIONS_MS = 5_000;
+
 const MAX_FAILURES = 5;
 const FAILURE_WINDOW_MS = 15 * 60_000;
 /** Across all clients: spoofed or rotating addresses cannot multiply the guesses (S12). */
@@ -119,6 +122,7 @@ export function registerAuth(
   const secureCookie = `__Host-${plainCookie}`;
   store.purgeExpired();
   const failures = new Map<string, { count: number; since: number }>();
+  let globalFailures = { count: 0, since: 0 };
 
   if (getSetting<string>(db, PASSWORD_KEY) === undefined) {
     app.log.warn('No admin password yet: open Emberline in a browser and choose one now');
@@ -147,8 +151,11 @@ export function registerAuth(
     if (status === 'connected') void containers.refresh();
   };
   ptyd.on('status', onPtydStatus);
+  const removedTimer = setInterval(() => store.dropRemoved(), REMOVED_SESSIONS_MS);
+  removedTimer.unref();
   app.addHook('onClose', async () => {
     ptyd.off('status', onPtydStatus);
+    clearInterval(removedTimer);
     containers.stop();
   });
   const bindIp = config.sessionBindIp ?? true;
@@ -247,9 +254,13 @@ export function registerAuth(
     // A key the browser sends is checked; without one the answer says whether the cookie alone is
     // valid, and the web app asks for a sign-in when it holds no key.
     const session = await sessionState(request, presentedKey(request));
+    const setupRequired = getSetting<string>(db, PASSWORD_KEY) === undefined;
     return {
-      setupRequired: getSetting<string>(db, PASSWORD_KEY) === undefined,
+      setupRequired,
       authenticated: session === 'ok',
+      ...(config.containerId && !setupRequired && session !== 'ok'
+        ? { containerId: config.containerId }
+        : {}),
       ...(config.instanceName ? { instanceName: config.instanceName } : {}),
       ...(session === 'address_changed' ? { signedOut: ADDRESS_CHANGED_MESSAGE } : {}),
       ...(session === 'key_missing' ? { signedOut: SESSION_KEY_MISSING_MESSAGE } : {}),
@@ -267,10 +278,13 @@ export function registerAuth(
     // Again, with nothing awaited before the write: two visitors at once must not both set a password.
     if (getSetting<string>(db, PASSWORD_KEY) !== undefined) throw conflict('setup already completed');
     setSetting(db, PASSWORD_KEY, passwordHash);
+    // After a reset: nothing of the old password lives on, neither a sign-in that was under way nor
+    // the failed tries that led to the reset.
+    store.revokeAll();
+    failures.clear();
+    globalFailures = { count: 0, since: 0 };
     return { ok: true, sessionKey: issueSession(request, reply) } satisfies SessionIssued;
   });
-
-  let globalFailures = { count: 0, since: 0 };
 
   /** Refuses with 429 (and Retry-After) while this client or all clients together failed too often. */
   const assertNotThrottled = (request: FastifyRequest, reply: FastifyReply) => {

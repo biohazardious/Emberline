@@ -174,6 +174,9 @@ ENV NODE_ENV=production \
 WORKDIR /app
 COPY --from=build --chown=node:node /out/core ./
 COPY --from=build --chown=node:node /src/apps/web/dist ./public
+# The sign-in page names this command for a forgotten password; it works in any shell of this container.
+RUN printf '#!/bin/sh\nexec node /app/dist/reset-password.js\n' > /usr/local/bin/reset-password \
+  && chmod 0755 /usr/local/bin/reset-password
 # Core's user reaches the runner's ptyd socket through emberline-core (its directory's group); in the
 # runner no user is in that group. The ops service's socket is node's, as core is.
 RUN usermod -aG emberline-core node \

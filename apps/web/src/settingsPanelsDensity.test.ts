@@ -445,11 +445,11 @@ describe('Settings panels interactive actions and disclosures', () => {
 
     const view = await renderDom(createElement(AccountPanel));
 
-    // HelpHint reveals password rules and reset command
-    expect(view.container.textContent).not.toContain('make reset-password');
+    // HelpHint reveals password rules and where to reset it
+    expect(view.container.textContent).not.toContain('Forgot your password?');
     const helpBtn = view.container.querySelector<HTMLButtonElement>('[aria-label="About password rules"]')!;
     await click(helpBtn);
-    expect(view.container.textContent).toContain('make reset-password');
+    expect(view.container.textContent).toContain('Forgot your password?');
 
     const currentInput = view.container.querySelector<HTMLInputElement>('#account-current')!;
     const newInput = view.container.querySelector<HTMLInputElement>('#account-new')!;

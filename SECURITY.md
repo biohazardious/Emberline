@@ -196,7 +196,7 @@ Previews may be framed only from the configured preview ports on the preview hos
 While no admin password is set, whoever opens Emberline first chooses it. Once one is set, that page cannot set another. So:
 
 - Choose the password right after the first start, before a reverse proxy, a port forward or `EMBERLINE_BIND=0.0.0.0` on a public server lets anyone else reach Emberline.
-- Do the same after `make reset-password`, which opens that page again. Stop running agents first: Emberline refuses to take a password from its own containers, but a container that connects to the Docker host's published port can arrive from another address (see [Preview ports and the session cookie](#preview-ports-and-the-session-cookie)).
+- Do the same after a [password reset](docs/OPERATIONS.md#a-forgotten-password), which opens that page again. Stop running agents first: Emberline refuses to take a password from its own containers, but a container that connects to the Docker host's published port can arrive from another address (see [Preview ports and the session cookie](#preview-ports-and-the-session-cookie)).
 
 ### Recommended setup
 

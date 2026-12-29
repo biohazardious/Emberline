@@ -817,7 +817,7 @@ export const HELP: Readonly<Record<HelpTopicId, HelpContent>> = {
         heading: t('Forgot your password?'),
         text: [
           tx(
-            'Someone with access to the server can reset it. On the sign-in page, <b>Reset password</b> shows the command. Projects and tasks stay.',
+            'Someone with access to the server can reset it. On the sign-in page, <b>Forgot your password?</b> shows the command. Projects and tasks stay.',
             {
               b,
             },
