@@ -1,0 +1,62 @@
+{{ include "emberline.deployment" (list $ "ops") }}
+  template:
+    metadata:
+      {{- include "emberline.podMetadata" (list $ "ops") | nindent 6 }}
+    spec:
+      {{- include "emberline.podSpec" . | nindent 6 }}
+      shareProcessNamespace: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        - name: prepare
+          image: {{ include "emberline.image" (list $ "runner") }}
+          imagePullPolicy: {{ .Values.runner.image.pullPolicy }}
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -e
+              /usr/bin/chown -h node:node /volumes/ops-socket /volumes/workspaces
+              /usr/bin/chmod 0700 /volumes/ops-socket
+              /usr/bin/chmod go-w /volumes/workspaces
+          securityContext:
+            {{- include "emberline.prepareSecurity" . | nindent 12 }}
+          volumeMounts:
+            - { name: data, mountPath: /volumes/ops-socket, subPath: ops-socket }
+            - { name: workspaces, mountPath: /volumes/workspaces, subPath: workspaces }
+      containers:
+        - name: ops
+          image: {{ include "emberline.image" (list $ "runner") }}
+          imagePullPolicy: {{ .Values.runner.image.pullPolicy }}
+          command: [/opt/emberline/wrappers/ops-entrypoint.sh]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          env:
+            - { name: TZ, value: {{ .Values.timeZone | quote }} }
+            {{- with .Values.ops.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          # Only core and ops ever mount ops-socket. Nothing of the runner's volume is here.
+          volumeMounts:
+            - { name: data, mountPath: /run/emberline-ops, subPath: ops-socket }
+            - { name: workspaces, mountPath: /workspaces, subPath: workspaces }
+            {{- if .Values.docker.enabled }}
+            - { name: docker, mountPath: /run/emberline-docker-certs, subPath: client-certs, readOnly: true }
+            {{- end }}
+          readinessProbe:
+            exec: { command: [/opt/emberline/wrappers/runner-health.sh, ops] }
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.ops.resources | nindent 12 }}
+      volumes:
+        {{- include "emberline.volume" (list $ "data") | nindent 8 }}
+        {{- include "emberline.volume" (list $ "workspaces") | nindent 8 }}
+        {{- if .Values.docker.enabled }}
+        {{- include "emberline.volume" (list $ "docker") | nindent 8 }}
+        {{- end }}

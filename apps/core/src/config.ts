@@ -52,6 +52,8 @@ export interface CoreConfig {
   runnerHosts?: string[];
   /** EMBERLINE_CONTAINER_NETWORKS: extra CIDR ranges container trust accepts (auth/cidr.ts); invalid entries dropped. */
   containerNetworks?: string[];
+  /** EMBERLINE_TRUST_CONTAINER_DNS=true: those names' addresses count whatever network they are on (Kubernetes). */
+  trustContainerDns?: boolean;
   logLevel: string;
   /** Core base URL as reachable from the runner (hooks post here). */
   hookUrl: string;
@@ -251,6 +253,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CoreConfig {
       .map((h) => h.trim())
       .filter(Boolean),
     containerNetworks: parseCidrList(env.EMBERLINE_CONTAINER_NETWORKS ?? '').valid,
+    trustContainerDns: env.EMBERLINE_TRUST_CONTAINER_DNS === 'true',
     logLevel: env.EMBERLINE_LOG_LEVEL ?? 'info',
     hookUrl: env.EMBERLINE_HOOK_URL ?? `http://127.0.0.1:${port}`,
     gitGatewayUrl: env.EMBERLINE_GIT_GATEWAY_URL?.trim() || undefined,

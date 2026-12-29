@@ -1,0 +1,49 @@
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "emberline.fullname" . }}-core
+  labels:
+    {{- include "emberline.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "emberline.selector" . | nindent 6 }}
+      app.kubernetes.io/component: core
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - { port: 7420 }
+{{- $ranges := dict "runner" (include "emberline.runnerPorts" .) "ops" "" }}
+{{- if .Values.docker.enabled }}{{- $_ := set $ranges "docker" (include "emberline.dockerPorts" .) }}{{- end }}
+{{- range $part, $range := $ranges }}
+---
+# Only Emberline's own pods, and the previews' ports when they are open to your browser.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "emberline.fullname" $ }}-{{ $part }}
+  labels:
+    {{- include "emberline.labels" $ | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "emberline.selector" $ | nindent 6 }}
+      app.kubernetes.io/component: {{ $part }}
+  policyTypes: [Ingress]
+  {{- if eq $part "ops" }}
+  ingress: []
+  {{- else }}
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "emberline.selector" $ | nindent 14 }}
+    {{- if ne $.Values.previews.type "None" }}
+    {{- $ends := splitList "-" $range }}
+    - ports:
+        - { port: {{ first $ends }}, endPort: {{ last $ends }} }
+    {{- end }}
+  {{- end }}
+{{- end }}
+{{- end }}

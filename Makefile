@@ -10,7 +10,7 @@ E2E  := docker compose -p $(E2E_PROJECT) -f compose.yaml -f e2e/compose.e2e.yaml
 RUN  := $(DEV) run --rm tools
 
 .DEFAULT_GOAL := help
-.PHONY: help dev dev-down install lock shell test lint typecheck build format check attach db-generate ci supply-chain tools tools-update e2e backup reset-password e2e-upgrade up upgrade down logs upgrade-core claude-login clean
+.PHONY: help dev dev-down install lock shell test lint typecheck build format check attach db-generate ci helm supply-chain tools tools-update e2e backup reset-password e2e-upgrade up upgrade down logs upgrade-core claude-login clean
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*## "}{printf "  \033[36m%-14s\033[0m %s\n",$$1,$$2}'
@@ -46,6 +46,12 @@ attach: ## Interactive shell inside the dev ptyd (Ctrl-] detaches)
 
 ci: ## CI gate: lint/typecheck/test inside an image build
 	docker build --target check -t emberline/check:local .
+
+helm: ## Lint the Helm chart and render it with everything turned on
+	docker run --rm -v "$$PWD/deploy/helm/emberline:/chart:ro" alpine/helm:4.3.3 lint --strict /chart
+	docker run --rm -v "$$PWD/deploy/helm/emberline:/chart:ro" alpine/helm:4.3.3 template emberline /chart \
+	  --set docker.enabled=true,previews.type=NodePort,ingress.enabled=true,ingress.host=emberline.example.com,ingress.tlsSecret=tls \
+	  --set 'httpRoute.enabled=true,httpRoute.parentRefs[0].name=gateway,httpRoute.hostnames[0]=emberline.example.com' >/dev/null
 
 supply-chain: ## Release gate: allowed install scripts + pnpm audit --prod (high) and --dev (critical) against scripts/supply-chain/audit-allowlist.json
 	$(RUN) pnpm supply-chain

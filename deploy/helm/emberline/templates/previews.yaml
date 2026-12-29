@@ -1,0 +1,32 @@
+{{- if ne .Values.previews.type "None" }}
+{{- $ranges := dict "runner" (include "emberline.runnerPorts" .) }}
+{{- if .Values.docker.enabled }}{{- $_ := set $ranges "docker" (include "emberline.dockerPorts" .) }}{{- end }}
+{{- range $part, $range := $ranges }}
+{{- $ends := splitList "-" $range }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "emberline.fullname" $ }}-previews-{{ $part }}
+  labels:
+    {{- include "emberline.labels" $ | nindent 4 }}
+  {{- with $.Values.previews.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ $.Values.previews.type }}
+  selector:
+    {{- include "emberline.selector" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $part }}
+  ports:
+    {{- range $port := untilStep (int (first $ends)) (int (add1 (last $ends))) 1 }}
+    - name: p{{ $port }}
+      port: {{ $port }}
+      targetPort: {{ $port }}
+      {{- if eq $.Values.previews.type "NodePort" }}
+      nodePort: {{ $port }}
+      {{- end }}
+    {{- end }}
+{{- end }}
+{{- end }}

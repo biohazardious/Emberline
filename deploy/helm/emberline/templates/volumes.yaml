@@ -1,0 +1,24 @@
+{{- $names := list "data" "workspaces" "runner" }}
+{{- if .Values.docker.enabled }}{{- $names = append $names "docker" }}{{- end }}
+{{- range $name := $names }}
+{{- $volume := index $.Values.persistence $name }}
+{{- if not $volume.existingClaim }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "emberline.claim" (list $ $name) }}
+  labels:
+    {{- include "emberline.labels" $ | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [{{ $.Values.persistence.accessMode }}]
+  {{- with $volume.storageClass | default $.Values.persistence.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $volume.size }}
+{{- end }}
+{{- end }}

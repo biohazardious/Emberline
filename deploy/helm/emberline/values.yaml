@@ -1,0 +1,150 @@
+# Emberline on Kubernetes. README.md in this folder explains how to install, open and update it.
+# One install per namespace: its services are always named core, runner, ops and docker.
+
+# IANA time zone, such as Europe/Berlin. Agents print reset times as wall-clock times.
+timeZone: UTC
+
+# A short name such as Test, shown beside the logo. Give each install its own when you have several.
+instanceName: ''
+
+# Host names you open Emberline by, besides those of `ingress` and `httpRoute`. IP addresses and
+# localhost always work.
+allowedHosts: []
+
+# A login is valid only from the network address that signed in. Set it to false when your cluster
+# shows Emberline a changing address (you are signed out again and again).
+sessionBindIp: true
+
+# Whether to believe the X-Forwarded-* headers. Empty: yes when `ingress` or `httpRoute` is on.
+# The proxy must overwrite X-Forwarded-For and X-Forwarded-Host, not add to them.
+trustProxy: null
+
+# The name of a Secret of yours whose entries core gets as environment variables, such as
+# EMBERLINE_SECRETS_KEY (32 bytes, base64) or EMBERLINE_METRICS_TOKEN. Without
+# EMBERLINE_SECRETS_KEY, core makes a key of its own in its volume.
+existingSecret: ''
+
+imagePullSecrets: []
+
+# How Emberline itself is reached inside the cluster, or from outside with NodePort or LoadBalancer.
+service:
+  type: ClusterIP
+  port: 7420
+  nodePort: null
+  annotations: {}
+  # Local keeps the visitor's own address (NodePort and LoadBalancer).
+  externalTrafficPolicy: ''
+
+ingress:
+  enabled: false
+  className: ''
+  annotations: {}
+  host: ''
+  # The name of a TLS secret for `host`.
+  tlsSecret: ''
+
+# Gateway API, for clusters that use it in place of Ingress.
+httpRoute:
+  enabled: false
+  annotations: {}
+  # The Gateways to attach to, for example [{ name: public, namespace: gateways }].
+  parentRefs: []
+  hostnames: []
+
+# Previews of your apps, which your browser opens on ports of their own, without a password.
+previews:
+  # None: only the live browser in Emberline shows them. NodePort or LoadBalancer: your browser can
+  # open them too.
+  type: None
+  # The address your browser finds those ports on, such as http://node1.lan. Empty: the host name you
+  # opened Emberline by.
+  host: ''
+  # Empty: 4300-4324 and 4325-4349, or with NodePort 30300-30324 and 30325-30349. The port in the
+  # address is always the one the app gets, so NodePort needs ranges your cluster allows.
+  runnerPorts: ''
+  dockerPorts: ''
+  annotations: {}
+
+# All parts run on one node, because they share these volumes and talk over sockets in them. They need
+# block or local storage, not NFS. Uninstalling the chart keeps the volumes.
+persistence:
+  # The storage class of every volume below that names none. Empty: the cluster's default.
+  storageClass: ''
+  accessMode: ReadWriteOnce
+  # Emberline's database, its backups and the key of the stored secrets.
+  data:
+    size: 5Gi
+    storageClass: ''
+    existingClaim: ''
+  # The projects.
+  workspaces:
+    size: 50Gi
+    storageClass: ''
+    existingClaim: ''
+  # The agents' programs, sign-ins, SDKs and home folder.
+  runner:
+    size: 30Gi
+    storageClass: ''
+    existingClaim: ''
+  # Images, containers and volumes of the Docker engine; made only when `docker.enabled` is true.
+  docker:
+    size: 50Gi
+    storageClass: ''
+    existingClaim: ''
+
+# The API and the web interface. It runs nothing from a project.
+core:
+  image:
+    repository: ghcr.io/biohazardious/emberline-core
+    # Empty: the chart's appVersion. Core and the runner must always be the same version.
+    tag: ''
+    pullPolicy: IfNotPresent
+  # More environment variables (docs/CONFIGURATION.md), as in a container's `env`.
+  extraEnv: []
+  resources:
+    requests: { cpu: 100m, memory: 512Mi }
+
+# Where the agents work, with their builds and tests. A restart stops them.
+runner:
+  image:
+    repository: ghcr.io/biohazardious/emberline-runner
+    tag: ''
+    pullPolicy: IfNotPresent
+  extraEnv: []
+  # Set a memory limit when other work shares the node: builds can take a lot.
+  resources:
+    requests: { cpu: 500m, memory: 2Gi }
+
+# Emberline's own Git and Docker commands, apart from the agents. It uses the runner's image.
+ops:
+  extraEnv: []
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+
+# A Docker engine for the agents and for previews from a compose file. Off by default, unlike in the
+# compose file: it needs a privileged pod, which many clusters refuse and which could reach the node.
+docker:
+  enabled: false
+  image:
+    repository: docker
+    # A moving tag, so that a restart brings Docker's fixes. Pin it for a fixed version.
+    tag: dind-rootless
+    pullPolicy: Always
+  extraEnv: []
+  resources:
+    requests: { cpu: 100m, memory: 512Mi }
+
+# Limits who may connect to the runner, ops and the Docker engine. Works only on a network that
+# enforces NetworkPolicy.
+networkPolicy:
+  enabled: true
+
+# For all parts. The images are for x86-64 only.
+nodeSelector:
+  kubernetes.io/arch: amd64
+tolerations: []
+priorityClassName: ''
+podLabels: {}
+podAnnotations:
+  # Moving a pod to another node stops the agents.
+  cluster-autoscaler.kubernetes.io/safe-to-evict: 'false'

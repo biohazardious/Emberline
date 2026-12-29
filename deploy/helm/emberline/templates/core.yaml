@@ -1,0 +1,88 @@
+{{- if and .Values.httpRoute.enabled (not .Values.httpRoute.parentRefs) }}
+{{- fail "httpRoute.parentRefs: name the Gateway to attach to" }}
+{{- end }}
+{{- $ns := .Release.Namespace -}}
+{{ include "emberline.deployment" (list $ "core") }}
+  template:
+    metadata:
+      {{- include "emberline.podMetadata" (list $ "core") | nindent 6 }}
+    spec:
+      {{- include "emberline.podSpec" . | nindent 6 }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        # emberline-core: may use the runner's socket. No agent is in this group.
+        supplementalGroups: [1500]
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        - name: prepare
+          image: {{ include "emberline.image" (list $ "core") }}
+          imagePullPolicy: {{ .Values.core.image.pullPolicy }}
+          command: [/bin/bash, -c, '/usr/bin/chown -h node:node /data && /usr/bin/chmod go-w /data']
+          securityContext:
+            {{- include "emberline.prepareSecurity" . | nindent 12 }}
+          volumeMounts:
+            - { name: data, mountPath: /data, subPath: data }
+      containers:
+        - name: core
+          image: {{ include "emberline.image" (list $ "core") }}
+          imagePullPolicy: {{ .Values.core.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          ports:
+            - { name: http, containerPort: 7420 }
+          env:
+            - { name: TZ, value: {{ .Values.timeZone | quote }} }
+            - { name: EMBERLINE_HOOK_URL, value: 'http://core:7420' }
+            - { name: EMBERLINE_ALLOWED_HOSTS, value: {{ include "emberline.allowedHosts" . | quote }} }
+            - { name: EMBERLINE_TRUST_PROXY, value: {{ include "emberline.trustProxy" . | quote }} }
+            - { name: EMBERLINE_SESSION_BIND_IP, value: {{ .Values.sessionBindIp | quote }} }
+            - { name: EMBERLINE_INSTANCE_NAME, value: {{ .Values.instanceName | quote }} }
+            # Named with the namespace, so that no other machine can answer to them, and trusted on any
+            # network: in many clusters every pod has a network of its own.
+            - { name: EMBERLINE_CONTAINER_HOSTS, value: 'runner.{{ $ns }}.svc,ops.{{ $ns }}.svc,docker.{{ $ns }}.svc' }
+            - { name: EMBERLINE_RUNNER_HOSTS, value: 'ops.{{ $ns }}.svc' }
+            - { name: EMBERLINE_TRUST_CONTAINER_DNS, value: 'true' }
+            - { name: EMBERLINE_DOCKER_ENGINE, value: {{ .Values.docker.enabled | ternary "1" "0" | quote }} }
+            - { name: EMBERLINE_DOCKER_HOST, value: 'tcp://docker:2376' }
+            - { name: EMBERLINE_DOCKER_CERT_PATH, value: /run/emberline-docker-certs }
+            - { name: EMBERLINE_PREVIEW_PORTS_RUNNER, value: {{ include "emberline.runnerPorts" . | quote }} }
+            - { name: EMBERLINE_PREVIEW_PORTS_DOCKER, value: {{ include "emberline.dockerPorts" . | quote }} }
+            - { name: EMBERLINE_PREVIEW_HOST, value: {{ .Values.previews.host | quote }} }
+            {{- with .Values.core.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.existingSecret }}
+          envFrom:
+            - secretRef: { name: {{ . }} }
+          {{- end }}
+          volumeMounts:
+            - { name: data, mountPath: /data, subPath: data }
+            - { name: data, mountPath: /run/emberline-ops, subPath: ops-socket }
+            - { name: workspaces, mountPath: /workspaces, subPath: workspaces }
+            - { name: runner, mountPath: /run/emberline, subPath: socket }
+            - { name: runner, mountPath: /home/node, subPath: home, readOnly: true }
+            - { name: runner, mountPath: /opt/ai-tools, subPath: tools, readOnly: true }
+          # A new version may copy and change the database first: up to 10 minutes.
+          startupProbe:
+            httpGet: { path: /api/health, port: http }
+            periodSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            httpGet: { path: /api/health, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: { path: /api/health, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 10
+            failureThreshold: 6
+          resources:
+            {{- toYaml .Values.core.resources | nindent 12 }}
+      volumes:
+        {{- include "emberline.volume" (list $ "data") | nindent 8 }}
+        {{- include "emberline.volume" (list $ "workspaces") | nindent 8 }}
+        {{- include "emberline.volume" (list $ "runner") | nindent 8 }}

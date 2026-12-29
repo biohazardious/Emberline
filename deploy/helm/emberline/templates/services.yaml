@@ -1,0 +1,48 @@
+# Emberline reaches its parts by these names, so they are fixed.
+apiVersion: v1
+kind: Service
+metadata:
+  name: core
+  labels:
+    {{- include "emberline.labels" . | nindent 4 }}
+  {{- with .Values.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.service.type }}
+  {{- with .Values.service.externalTrafficPolicy }}
+  externalTrafficPolicy: {{ . }}
+  {{- end }}
+  selector:
+    {{- include "emberline.selector" . | nindent 4 }}
+    app.kubernetes.io/component: core
+  ports:
+    # The runner and ops always use 7420.
+    - name: http
+      port: 7420
+      targetPort: http
+      {{- with .Values.service.nodePort }}
+      nodePort: {{ . }}
+      {{- end }}
+    {{- if ne (int .Values.service.port) 7420 }}
+    - name: web
+      port: {{ .Values.service.port }}
+      targetPort: http
+    {{- end }}
+{{- range $part := (.Values.docker.enabled | ternary (list "runner" "ops" "docker") (list "runner" "ops")) }}
+---
+# Headless: the name must give the pod's own address, by which core tells its parts from strangers.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $part }}
+  labels:
+    {{- include "emberline.labels" $ | nindent 4 }}
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    {{- include "emberline.selector" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $part }}
+{{- end }}

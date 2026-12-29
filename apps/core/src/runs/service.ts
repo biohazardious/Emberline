@@ -931,6 +931,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       baseUrl: config.gitGatewayUrl ?? config.hookUrl,
       runnerHosts: config.runnerHosts ?? ['ops'],
       containerNetworks: config.containerNetworks ?? [],
+      trustContainerDns: config.trustContainerDns,
       db,
     });
     this.demoTokens = new DemoTokens(db);

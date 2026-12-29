@@ -1,0 +1,65 @@
+{{ include "emberline.deployment" (list $ "runner") }}
+  template:
+    metadata:
+      {{- include "emberline.podMetadata" (list $ "runner") | nindent 6 }}
+    spec:
+      {{- include "emberline.podSpec" . | nindent 6 }}
+      # The pause process cleans up after the programs agents leave behind (compose: `init: true`).
+      shareProcessNamespace: true
+      securityContext:
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        # A new home starts with the image's files. What is there already is never changed.
+        - name: prepare
+          image: {{ include "emberline.image" (list $ "runner") }}
+          imagePullPolicy: {{ .Values.runner.image.pullPolicy }}
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -e
+              if [ -z "$(/usr/bin/ls -A /volumes/home)" ]; then /usr/bin/cp -a /home/node/. /volumes/home/; fi
+              /usr/bin/chown -h node:node /volumes/home /volumes/tools /volumes/workspaces
+              /usr/bin/chmod go-w /volumes/home /volumes/tools /volumes/workspaces
+          securityContext:
+            {{- include "emberline.prepareSecurity" . | nindent 12 }}
+          volumeMounts:
+            - { name: runner, mountPath: /volumes/home, subPath: home }
+            - { name: runner, mountPath: /volumes/tools, subPath: tools }
+            - { name: workspaces, mountPath: /volumes/workspaces, subPath: workspaces }
+      containers:
+        - name: runner
+          image: {{ include "emberline.image" (list $ "runner") }}
+          imagePullPolicy: {{ .Values.runner.image.pullPolicy }}
+          # Starts as root only to make its services' folders; agents run as uid 1000 without any of these.
+          securityContext:
+            runAsUser: 0
+            capabilities:
+              drop: [ALL]
+              add: [CHOWN, DAC_OVERRIDE, FOWNER, FSETID, KILL, SETGID, SETPCAP, SETUID]
+          env:
+            - { name: TZ, value: {{ .Values.timeZone | quote }} }
+            {{- with .Values.runner.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          volumeMounts:
+            - { name: runner, mountPath: /run/emberline, subPath: socket }
+            - { name: runner, mountPath: /home/node, subPath: home }
+            - { name: runner, mountPath: /opt/ai-tools, subPath: tools }
+            - { name: workspaces, mountPath: /workspaces, subPath: workspaces }
+            {{- if .Values.docker.enabled }}
+            - { name: docker, mountPath: /run/emberline-docker-certs, subPath: client-certs, readOnly: true }
+            {{- end }}
+          # No liveness probe: a busy runner must not be restarted, that would stop the agents.
+          readinessProbe:
+            exec: { command: [/opt/emberline/wrappers/runner-health.sh] }
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.runner.resources | nindent 12 }}
+      volumes:
+        {{- include "emberline.volume" (list $ "workspaces") | nindent 8 }}
+        {{- include "emberline.volume" (list $ "runner") | nindent 8 }}
+        {{- if .Values.docker.enabled }}
+        {{- include "emberline.volume" (list $ "docker") | nindent 8 }}
+        {{- end }}

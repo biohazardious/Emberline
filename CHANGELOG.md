@@ -4,6 +4,11 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **A Helm chart** installs Emberline on Kubernetes, with an Ingress or the Gateway API if you use them. The Docker engine for agents is off there until you turn it on, because it needs a privileged pod. [How to install it](deploy/helm/emberline/README.md).
+- `EMBERLINE_TRUST_CONTAINER_DNS`, which the chart sets: Emberline knows its own containers also where each has a network of its own, as in many clusters.
+
 ## [0.21.0] - 2026-12-29
 
 ### Added

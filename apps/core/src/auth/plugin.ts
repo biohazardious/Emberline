@@ -136,6 +136,7 @@ export function registerAuth(
   // http://core:7420, or from the engine). The direct peer decides, whatever a proxy header says.
   const containers = new ContainerAddresses(config.containerHosts ?? [], {
     containerNetworks: config.containerNetworks ?? [],
+    trustDns: config.trustContainerDns,
     onKeptAnswer: (host, code) =>
       app.log.warn(
         `Looking up the container name ${host} failed (${code}); its last known address still counts`,

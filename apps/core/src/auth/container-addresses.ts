@@ -24,6 +24,12 @@ export interface ContainerAddressesOptions {
    */
   containerNetworks?: readonly string[];
   /**
+   * EMBERLINE_TRUST_CONTAINER_DNS: every address the names resolve to counts, whatever its range. For
+   * Kubernetes, where many networks give each pod a network of its own (a /32), so no other pod is ever
+   * on one of core's.
+   */
+  trustDns?: boolean;
+  /**
    * Clock for the gateway's miss refresh, in ms (tests). Monotonic by default: a wall clock stepped
    * back (NTP) would stop the refresh.
    */
@@ -89,7 +95,8 @@ const defaultNetworks = (): string[] =>
  * ones. With `network_mode: host`, macvlan or ipvlan, the LAN is core's own network: a LAN host
  * answering to a configured name whose container does not exist (`docker` while the engine is off)
  * is then taken for that container. EMBERLINE_CONTAINER_NETWORKS widens the private ranges, never
- * core's own networks.
+ * core's own networks. EMBERLINE_TRUST_CONTAINER_DNS takes every answer instead, for names only
+ * Emberline's containers can have (Kubernetes services, named with their namespace).
  */
 export class ContainerAddresses {
   private readonly byHost = new Map<string, Set<string>>();
@@ -98,6 +105,7 @@ export class ContainerAddresses {
   private readonly first: Promise<void>;
   private timer: NodeJS.Timeout | undefined;
   private readonly extra: BlockList;
+  private readonly trustDns: boolean;
   private readonly now: () => number;
   private lastRefreshAt = Number.NEGATIVE_INFINITY;
   private inFlight: Promise<void> | null = null;
@@ -113,6 +121,7 @@ export class ContainerAddresses {
     this.localNetworks = options.localNetworks ?? defaultNetworks;
     const refreshMs = options.refreshMs ?? CONTAINER_ADDRESSES_REFRESH_MS;
     this.extra = blockListOf(options.containerNetworks ?? []);
+    this.trustDns = options.trustDns ?? false;
     this.now = options.now ?? (() => performance.now());
     this.first = hosts.length > 0 && refreshMs > 0 ? this.refresh() : Promise.resolve();
     if (hosts.length > 0 && refreshMs > 0) {
@@ -128,6 +137,10 @@ export class ContainerAddresses {
     } catch {
       return blockListOf([]);
     }
+  }
+
+  private counts(ip: string, networks: BlockList): boolean {
+    return this.trustDns ? isIP(ip) !== 0 : containerAnswer(ip, networks, this.extra);
   }
 
   async refresh(): Promise<void> {
@@ -147,7 +160,7 @@ export class ContainerAddresses {
       this.hosts.map(async (host) => {
         try {
           const answers = (await this.lookup(host)).map(normalizeIp);
-          this.byHost.set(host, new Set(answers.filter((ip) => containerAnswer(ip, networks, this.extra))));
+          this.byHost.set(host, new Set(answers.filter((ip) => this.counts(ip, networks))));
         } catch (error) {
           // Not resolvable (removed, or stopped or restarting: Docker's DNS has no answer for it then): forget
           // it until it resolves again. Otherwise (EAI_AGAIN, DNS slow): keep what was known.

@@ -235,6 +235,8 @@ export class GitGateway {
       localNetworks?: () => string[];
       /** EMBERLINE_CONTAINER_NETWORKS. */
       containerNetworks?: readonly string[];
+      /** EMBERLINE_TRUST_CONTAINER_DNS. */
+      trustContainerDns?: boolean;
       /** Core's database: SSH keys and host keys, for ssh capabilities. */
       db?: Db;
     },
@@ -413,6 +415,7 @@ export class GitGateway {
       lookup: this.options.lookup,
       localNetworks: this.options.localNetworks,
       containerNetworks: this.options.containerNetworks,
+      trustDns: this.options.trustContainerDns,
     });
     // A miss resolves the runner's name again (rate-limited): a runner restart must not lock git out for a minute.
     return this.addresses.hasOrRefresh(ip);

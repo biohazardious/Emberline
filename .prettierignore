@@ -14,3 +14,5 @@ workspaces/
 .superpowers/
 # drizzle-kit writes these with JSON.stringify on every migration
 apps/core/drizzle/meta/
+# Go templates, not YAML
+deploy/helm/emberline/templates/
