@@ -16,3 +16,6 @@ workspaces/
 apps/core/drizzle/meta/
 # Go templates, not YAML
 deploy/helm/emberline/templates/
+
+# In the style of TrueNAS's catalog (templates/ is Jinja, not YAML)
+deploy/truenas/emberline/

@@ -1,0 +1,71 @@
+app_version: 0.21.0
+capabilities:
+- description: Runner is able to change file ownership arbitrarily
+  name: CHOWN
+- description: Runner is able to bypass file permission checks
+  name: DAC_OVERRIDE
+- description: Runner is able to bypass permission checks for file operations
+  name: FOWNER
+- description: Runner is able to preserve set-user-ID and set-group-ID bits
+  name: FSETID
+- description: Runner is able to send signals to any process
+  name: KILL
+- description: Runner is able to change group ID of processes
+  name: SETGID
+- description: Runner is able to transfer capabilities between processes
+  name: SETPCAP
+- description: Runner is able to change user ID of processes
+  name: SETUID
+categories:
+- ai
+changelog_url: https://github.com/biohazardious/Emberline/releases
+date_added: '2026-12-29'
+description: Emberline is a workbench for AI coding agents. Each task gets an agent
+  and a branch of its own, and you review and merge the work in your browser.
+home: https://github.com/biohazardious/Emberline
+host_mounts: []
+icon: https://media.sys.truenas.net/apps/emberline/icons/icon.svg
+keywords:
+- ai
+- agents
+- coding
+- development
+- git
+lib_version: 2.3.25
+lib_version_hash: ac540fb0fb641fbabe7e02eb1910fc5881fc91d79ae47e2ab4ec32429483f40d
+maintainers:
+- email: dev@truenas.com
+  name: truenas
+  url: https://www.truenas.com/
+name: emberline
+risks:
+- key: privileged
+  label: Privileged Mode
+run_as_context:
+- description: Container [core] runs as non-root user and group.
+  gid: 1000
+  group_name: Host group is [unknown (1000)]
+  uid: 1000
+  user_name: Host user is [unknown (1000)]
+- description: Container [docker] runs as non-root user and group.
+  gid: 1000
+  group_name: Host group is [unknown (1000)]
+  uid: 1000
+  user_name: Host user is [unknown (1000)]
+- description: Container [ops] runs as non-root user and group.
+  gid: 1000
+  group_name: Host group is [unknown (1000)]
+  uid: 1000
+  user_name: Host user is [unknown (1000)]
+- description: Container [runner] runs as root user and group.
+  gid: 0
+  group_name: Host group is [root]
+  uid: 0
+  user_name: Host user is [root]
+screenshots: []
+sources:
+- https://apps.truenas.com/catalog/emberline_community/
+- https://github.com/biohazardious/Emberline
+title: Emberline
+train: community
+version: 1.0.0

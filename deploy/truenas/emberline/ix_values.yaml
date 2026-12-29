@@ -1,0 +1,51 @@
+images:
+  image:
+    repository: ghcr.io/biohazardious/emberline-core
+    tag: "0.21.0@sha256:9eededb4ca8ce70e06ce83c85e190bcc78c7b5a23dd5211dc0f517af4b39c424"
+  runner_image:
+    repository: ghcr.io/biohazardious/emberline-runner
+    tag: "0.21.0@sha256:8b3d3e51557d1a73086df97ed247b520696fe0d9b920958257104e89d3cc5e61"
+  docker_image:
+    repository: docker
+    tag: "29.10.2-dind-rootless@sha256:e56c5ebc87cf108b571f65b11955793eeeda593c7ef40565e368a222c28f9ad9"
+  container_utils_image:
+    repository: ghcr.io/truenas/containers/container-utils
+    tag: "1.1.2@sha256:6ddfdc314af9d18cfacb836ad266ef0ed91fecaa3686b20be72e464972860c08"
+
+consts:
+  # Emberline finds the other containers by these names: they are not free to change.
+  core_container_name: core
+  runner_container_name: runner
+  ops_container_name: ops
+  docker_container_name: docker
+  perms_container_name: permissions
+
+  # The images' own user (node, in the Docker engine: rootless).
+  run_user: 1000
+  run_group: 1000
+  # Members may use the socket of the runner's session service. Only core is one, never an agent.
+  core_group: 1500
+
+  core_port: 7420
+  docker_port: 2376
+  workspaces_path: /workspaces
+  home_path: /home/node
+  tools_path: /opt/ai-tools
+  runner_socket_path: /run/emberline
+  ops_socket_path: /run/emberline-ops
+  docker_certs_path: /run/emberline-docker-certs
+
+  notes_body: |
+    ## First start
+
+    Open the Web UI right after the installation and choose the admin password.
+    There is no default password: whoever opens a new install first chooses it.
+
+    Then set up an agent under Settings > Agents.
+
+    ## Good to know
+
+    - Emberline gives AI agents a shell, your Git access and your sign-ins.
+      Keep it inside your network or behind a VPN.
+    - Previews have no password. Whoever reaches their ports can open them.
+    - If you open Emberline by a host name, add that name to Allowed Hosts.

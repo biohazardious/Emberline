@@ -9,6 +9,8 @@
 # starts private; make it public once in the package settings when the repository goes public.
 # Every published image gets an SPDX SBOM and a cosign keyless signature and SBOM attestation
 # (GitHub OIDC, Sigstore's public Fulcio and Rekor); SECURITY.md says how to verify them.
+# A version tag also publishes the Helm chart, signed the same way, to ghcr.io/<owner>/charts/emberline:
+# a package of its own, so it too has to be made public once.
 
 name: CI
 
@@ -266,6 +268,34 @@ jobs:
           path: '*.spdx.json'
           if-no-files-found: error
           retention-days: 90
+
+  # After the images, because the chart installs the ones of its own version.
+  chart:
+    name: Helm chart
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: images
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Log in to the GitHub Container Registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3.9.1
+      - name: Push and sign the chart
+        # GHCR needs a lowercase owner.
+        run: |
+          repository="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts"
+          scripts/push-chart.sh "$repository" "${GITHUB_REF_NAME#v}" | tee push.log
+          digest="$(sed -n 's/^digest=//p' push.log)"
+          test -n "$digest"
+          cosign sign --yes "$repository/emberline@$digest"
 
   release:
     name: GitHub release

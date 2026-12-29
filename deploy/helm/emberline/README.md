@@ -25,9 +25,7 @@ A Helm chart for teams that already run Kubernetes. On a single server, the [com
 ## Install
 
 ```bash
-git clone https://github.com/biohazardious/Emberline.git
-cd Emberline
-helm install emberline deploy/helm/emberline \
+helm install emberline oci://ghcr.io/biohazardious/charts/emberline \
   --namespace emberline --create-namespace \
   --set timeZone=Europe/Berlin
 kubectl -n emberline rollout status deploy/emberline-core --timeout=15m
@@ -37,6 +35,8 @@ kubectl -n emberline port-forward svc/core 7420:7420
 Then open <http://127.0.0.1:7420> **right away and choose the admin password**: whoever opens a new install first chooses it. Do this before you add an Ingress.
 
 `helm test emberline -n emberline` checks that every part answers. All settings are in [values.yaml](values.yaml), with what they do. Put yours in a file of your own and pass it with `-f`.
+
+Every release of Emberline has a chart of the same version, which installs that release. Without `--version` you get the newest. From a checkout of the repository, use `deploy/helm/emberline` in place of the `oci://` address. To check that a chart comes from this repository, use the `cosign verify` command in [SECURITY.md](../../../SECURITY.md#verifying-an-image) with `IMAGE=ghcr.io/biohazardious/charts/emberline:<version>`.
 
 ## Open it from elsewhere
 
@@ -63,10 +63,11 @@ Off by default here, unlike in the compose file. Agents need it only to build an
 
 ```bash
 kubectl label namespace emberline pod-security.kubernetes.io/enforce=privileged   # only if your cluster restricts pods
-helm upgrade emberline deploy/helm/emberline -n emberline --reuse-values --set docker.enabled=true
+helm upgrade emberline oci://ghcr.io/biohazardious/charts/emberline --version <installed version> \
+  -n emberline --reuse-values --set docker.enabled=true
 ```
 
-Turning it on or off restarts the runner, which stops running agents. Without the engine, everything meets the `baseline` Pod Security Standard.
+`helm list -n emberline` shows the installed version. Turning the engine on or off restarts the runner, which stops running agents. Without the engine, everything meets the `baseline` Pod Security Standard.
 
 ## Previews in your browser
 
@@ -85,8 +86,7 @@ They then use the ports 30300 to 30349 of your nodes. Several installs in one cl
 An update stops running agents, so do it when none is working, and read the [changelog](../../../CHANGELOG.md) first.
 
 ```bash
-git pull
-helm upgrade emberline deploy/helm/emberline -n emberline --reset-then-reuse-values
+helm upgrade emberline oci://ghcr.io/biohazardious/charts/emberline -n emberline --reset-then-reuse-values
 ```
 
 Core copies the database before it changes it. Core and the runner must always be the same version, so if you set image tags yourself, change both.

@@ -65,8 +65,8 @@ Good to know:
 
 - Emberline listens only on the machine it runs on. To open it from other devices, see [Security](#security) first, then set `EMBERLINE_BIND` in a file named `.env` beside `compose.yaml`. If you open it by a host name, add that name to `EMBERLINE_ALLOWED_HOSTS`.
 - Set `TZ` there too, for example `TZ=Europe/Berlin`, so that the reset times of usage limits are read correctly.
-- `compose.yaml` also works as a custom app on TrueNAS, Portainer or Dockge.
 - For Kubernetes there is a [Helm chart](deploy/helm/emberline/README.md).
+- `compose.yaml` also works in Portainer and Dockge, and [on TrueNAS](docs/TRUENAS.md) as a custom app.
 - It starts a separate Docker engine for the agents, in a privileged container. `EMBERLINE_DOCKER_ENGINE=0` turns it off; the [guide](docs/GUIDE.md#docker-engine) explains the trade.
 
 [All settings](docs/CONFIGURATION.md) are listed in the documentation.
@@ -140,6 +140,7 @@ Emberline gives AI agents a shell, your Git access and your sign-ins. **Protect 
 | [Guide](docs/GUIDE.md)                   | Git page, issues and repositories, Docker engine, local models, phone and notifications, desktop, mobile and embedded projects |
 | [Configuration](docs/CONFIGURATION.md)   | Every environment variable, and the file that prepares, previews and checks a project                                          |
 | [Running an install](docs/OPERATIONS.md) | Updating, backups, a forgotten password, health checks and metrics                                                             |
+| [TrueNAS](docs/TRUENAS.md)               | Installing Emberline as an app on TrueNAS                                                                                      |
 | [Security](SECURITY.md)                  | What is protected and what isn't, and a recommended setup                                                                      |
 | [Design](docs/DESIGN.md)                 | How Emberline is built, and why                                                                                                |
 | [Changelog](CHANGELOG.md)                | What changed in each version                                                                                                   |
