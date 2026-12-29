@@ -191,6 +191,7 @@ import { GitGateway } from '../git-gateway/gateway.js';
 import { stripControlChars } from '../text/control-chars.js';
 import { KeyedMutex } from '../keyed-mutex.js';
 import { BuildOutputArchive } from '../outputs/archive.js';
+import { listBuildOutputs } from '../outputs/find.js';
 import { openFileUnder, realDirUnder, streamOpenedFile } from '../outputs/safe-fs.js';
 import { browserFilesFor, ensureRunnerBrowserDaemon, RUNNER_BROWSER_DIR } from '../factory/browser-daemon.js';
 import {
@@ -262,7 +263,6 @@ import {
   hashWorktreeFile,
   reviewFileHashes,
   readReviewSide,
-  listBuildOutputs,
   listWorktreeArtifacts,
   pruneWorktree,
   pushWorktreeBranch,

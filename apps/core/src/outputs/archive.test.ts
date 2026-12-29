@@ -1,12 +1,15 @@
 import { execFileSync } from 'node:child_process';
 import {
   appendFileSync,
+  chmodSync,
+  copyFileSync,
   type Dirent,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -24,6 +27,7 @@ import { buildOutputs, projects, runEvents, runs, tickets } from '../db/schema.j
 import { updateFactorySettings } from '../factory/settings.js';
 import { ARCHIVE_DIR_NAME, BuildOutputArchive } from './archive.js';
 import { rmTemp } from '../test-rm.js';
+import { elfHeader } from '../test-program-headers.js';
 
 const GIB = 1024 ** 3;
 
@@ -129,6 +133,14 @@ function put(wt: string, rel: string, bytes: number, opts: { fill?: number; mtim
   if (opts.mtimeSec !== undefined) utimesSync(abs, opts.mtimeSec, opts.mtimeSec);
 }
 
+/** Go's `server` for Linux: a program by its first bytes, its name says nothing. */
+function putProgram(wt: string, rel: string, bytes = 4096, mode = 0o755): void {
+  put(wt, rel, bytes);
+  const abs = path.join(wt, rel);
+  writeFileSync(abs, Buffer.concat([elfHeader(), readFileSync(abs)]));
+  chmodSync(abs, mode);
+}
+
 function setQuotaBytes(bytes: number): void {
   quota = bytes;
 }
@@ -222,6 +234,35 @@ describe('BuildOutputArchive.archiveRun', () => {
     );
     expect(readFileSync(stored('p1/r1/app-debug.apk'))).toEqual(Buffer.alloc(2048, 7));
     expect(notes).toEqual([]);
+  });
+
+  it('archives a program without an extension, and says what it runs on', async () => {
+    addProject('p1');
+    const wt = addWorktree('r1');
+    addRun('r1', 'p1', wt);
+    putProgram(wt, 'dist/server');
+    expect(await archive.archiveRun('r1')).toEqual({ archived: 1, skipped: 0, failed: 0 });
+    expect(archive.list('p1').outputs).toEqual([
+      expect.objectContaining({ name: 'server', platform: 'linux/amd64' }),
+    ]);
+  });
+
+  it('keeps one of a build and its copy in the builds folder, and both when they differ', async () => {
+    addProject('p1');
+    const wt = addWorktree('r1');
+    addRun('r1', 'p1', wt);
+    putProgram(wt, 'src/build/server');
+    copyFileSync(path.join(wt, 'src/build/server'), path.join(wt, 'copy'));
+    mkdirSync(path.join(wt, '.emberline/builds'), { recursive: true });
+    renameSync(path.join(wt, 'copy'), path.join(wt, '.emberline/builds/server-linux-amd64'));
+    put(wt, 'build/other.apk', 4096 + 512);
+    expect(await archive.archiveRun('r1')).toEqual({ archived: 2, skipped: 1, failed: 0 });
+    expect(
+      archive
+        .list('p1')
+        .outputs.map((o) => o.name)
+        .sort(),
+    ).toEqual(['other.apk', 'server-linux-amd64']);
   });
 
   it('does not copy an unchanged output again, and replaces a rebuilt one in place', async () => {

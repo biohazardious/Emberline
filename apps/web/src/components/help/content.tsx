@@ -478,7 +478,7 @@ export const HELP: Readonly<Record<HelpTopicId, HelpContent>> = {
           },
           {
             name: t('Builds'),
-            text: t('Installers, packages and other files that a build made, to download.'),
+            text: t('Programs, installers and other files that a build made, to download.'),
           },
           {
             name: t('Worktrees'),

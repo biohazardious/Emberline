@@ -10,6 +10,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - `EMBERLINE_TRUST_CONTAINER_DNS`, which the chart sets: Emberline knows its own containers also where each has a network of its own, as in many clusters.
 - **TrueNAS.** [docs/TRUENAS.md](docs/TRUENAS.md) installs Emberline as a custom app. `deploy/truenas` holds an app for TrueNAS's own catalog, with a form for the address, ports, storage and limits; it is not in the catalog yet.
 - **A stack that fits where the program runs.** The assistant and every agent now settle on the system a program is for before they choose a language, and know what Emberline can build for it. A Windows app starts in C# on .NET and ends in an `.exe`, not in Python, which cannot become one here. New project has a preset for Windows desktop apps, and the Tauri and Flutter presets say which systems they are built for.
+- **One place for finished files.** In every project, whatever its tools and folders, agents now copy the finished program, installer or firmware to `.emberline/builds/`. Emberline collects everything in it for **Code → Builds**, also archives, and never commits it. The page says which system each program is for.
 - **Stop an answer of the assistant.** While the assistant thinks, **Stop** ends it, and you can ask again or choose another model.
 
 ### Changed
@@ -20,6 +21,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 ### Fixed
 
 - Large models had only two minutes to answer in the assistant, so a big plan often ended without an answer. They now have ten, and local models fifteen. When it takes longer, the chat says so.
+- Builds without an extension are collected. A program for Linux or macOS has none, so of a Go project built for Linux and Windows only the `.exe` was offered. Emberline now recognises programs by their content, wherever they were built.
 
 ## [0.21.0] - 2026-12-29
 
