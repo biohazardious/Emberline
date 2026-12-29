@@ -425,12 +425,32 @@ export const PRESETS: readonly PresetDef[] = [
 
   // mobile_desktop
   p(
+    'app-windows',
+    'mobile_desktop',
+    'Windows desktop app (C# / .NET)',
+    'Native Windows program as one .exe that needs nothing installed',
+    'Best for programs for Windows, also ones that reach deep into the system.',
+    'Runs only on Windows. Emberline builds the .exe but cannot start it, so you try it on your computer.',
+    {
+      language: 'csharp-dotnet',
+      frontend: 'wpf',
+      backend: 'none',
+      database: 'local-sqlite',
+      auth: 'none',
+      deploy: 'github-releases',
+    },
+    [
+      'Set `EnableWindowsTargeting` to true in `Directory.Build.props`, so that the plain `dotnet` commands build the app on Linux.',
+      'Keep the logic in a class library without Windows parts and test that one: tests that need Windows cannot run here.',
+    ],
+  ),
+  p(
     'app-tauri',
     'mobile_desktop',
     'Tauri desktop app (Rust + React)',
     'Small native shell around a React UI',
     'Best for small, fast desktop apps with a web UI and Rust for native work.',
-    "Native code is Rust, and the UI runs in each OS's own webview, so test on every platform.",
+    'Native code is Rust. Emberline builds it for Linux only; the Windows and macOS versions need such a computer.',
     {
       language: 'typescript-rust',
       frontend: 'react-vite',
@@ -483,7 +503,7 @@ export const PRESETS: readonly PresetDef[] = [
     'Flutter cross-platform app',
     'Material/Cupertino UI for mobile and desktop',
     'Best for one polished UI that looks the same on phones and desktops.',
-    'Dart is a separate language from web code, and apps are larger than native ones.',
+    'Dart is a separate language. Emberline builds it for Android, Linux and the web, not for Windows or macOS.',
     {
       language: 'dart',
       frontend: 'flutter',

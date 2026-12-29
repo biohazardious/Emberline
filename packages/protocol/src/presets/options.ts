@@ -271,6 +271,7 @@ const frontend: StackOption[] = [
     ['mobile_desktop'],
     { setup: 'flutter pub get', build: 'flutter build web', test: 'flutter test', lint: 'flutter analyze' },
   ),
+  o('wpf', 'WPF (Windows)', 'Windows desktop interfaces in C#; runs only on Windows.', ['mobile_desktop']),
   // cli
   o(
     'commander-clack',
@@ -950,7 +951,7 @@ const language: StackOption[] = [
     'csharp-dotnet',
     'C# (.NET)',
     'C# teams: strong tooling and a fast runtime on every OS.',
-    ['fullstack', 'api_service', 'library', 'custom'],
+    ['fullstack', 'api_service', 'library', 'mobile_desktop', 'custom'],
     { setup: 'dotnet restore', build: 'dotnet build', test: 'dotnet test' },
   ),
   o('java-kotlin', 'Java / Kotlin', 'JVM teams and enterprise systems with a mature library ecosystem.', [

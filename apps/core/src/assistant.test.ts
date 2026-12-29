@@ -556,6 +556,8 @@ describe('the chat', () => {
       answers(wanted);
       const card = await say('I need a new .NET project', null);
       expect(asked()).toContain('"new_project"');
+      // Python packed on Linux makes no .exe: the stack is chosen by where the program has to run.
+      expect(asked()).toContain('For Windows, take C# on .NET');
       expect(card).toMatchObject({
         decision: 'open',
         gone: null,

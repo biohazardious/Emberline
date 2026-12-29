@@ -16,6 +16,7 @@ import { createHash } from 'node:crypto';
 import { type FileHandle, open, realpath } from 'node:fs/promises';
 import { StringDecoder } from 'node:string_decoder';
 import { DOCKER_PROMPT_PARAGRAPH } from '../docker/engine.js';
+import { TARGET_SYSTEM_PROMPT } from '../factory/target-system.js';
 import { WRITING_INSTRUCTIONS } from '../i18n.js';
 import { BRANCH_NOTE } from './branching.js';
 import { sessionLog } from '../sign-ins.js';
@@ -24,7 +25,13 @@ import { MAX_TRANSCRIPT_BYTES } from './transcript-usage.js';
 /** A prompt as the person wrote it: without the role and the instructions Emberline adds for the agent. */
 function asWritten(prompt: string): string {
   let text = withoutPersona(prompt).trimEnd();
-  for (const added of [BRANCH_NOTE, COMPLETION_INSTRUCTION, DOCKER_PROMPT_PARAGRAPH, ...WRITING_INSTRUCTIONS])
+  for (const added of [
+    BRANCH_NOTE,
+    COMPLETION_INSTRUCTION,
+    DOCKER_PROMPT_PARAGRAPH,
+    TARGET_SYSTEM_PROMPT,
+    ...WRITING_INSTRUCTIONS,
+  ])
     if (text.endsWith(added)) text = text.slice(0, -added.length).trimEnd();
   return text;
 }

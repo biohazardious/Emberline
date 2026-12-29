@@ -603,7 +603,7 @@ function decideSection(ctx: WizardTicketContext, emptyWorktree: boolean): string
 
 Left to you: ${open.join(', ')}.
 
-1. Choose a stack that fits the vision and the constraints in PROJECT.md.
+1. Name the system the finished program has to run on, such as Windows, a phone or a server, then choose a stack that fits it, the vision and the constraints in PROJECT.md.
 2. Record each choice and a one-line reason in PROJECT.md, replacing its "Decided by the agent" line.
 3. ${commands}
 ${

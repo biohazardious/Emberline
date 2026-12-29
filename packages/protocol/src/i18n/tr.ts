@@ -2148,12 +2148,22 @@ const tr: Catalog = {
     'Yapay zekâ asistanlarına Model Context Protocol üzerinden araç ve veri vermek için en iyisi.',
   'It serves other agents, not end users, so it is only useful from clients that speak MCP.':
     'Son kullanıcılara değil diğer ajanlara hizmet eder; yalnızca MCP konuşan istemcilerden işe yarar.',
+  'Windows desktop app (C# / .NET)': 'Windows masaüstü uygulaması (C# / .NET)',
+  'Native Windows program as one .exe that needs nothing installed':
+    'Başka bir şey kurmak gerekmeden çalışan tek .exe olarak yerel Windows programı',
+  'Best for programs for Windows, also ones that reach deep into the system.':
+    'Sistemin derinine inenler dahil, Windows programları için en iyisi.',
+  'Runs only on Windows. Emberline builds the .exe but cannot start it, so you try it on your computer.':
+    "Yalnızca Windows'ta çalışır. Emberline .exe'yi derler ama başlatamaz; bilgisayarınızda siz denersiniz.",
+  'WPF (Windows)': 'WPF (Windows)',
+  'Windows desktop interfaces in C#; runs only on Windows.':
+    "C# ile Windows masaüstü arayüzleri; yalnızca Windows'ta çalışır.",
   'Tauri desktop app (Rust + React)': 'Tauri masaüstü uygulaması (Rust + React)',
   'Small native shell around a React UI': 'React arayüzünün etrafında küçük yerel bir kabuk',
   'Best for small, fast desktop apps with a web UI and Rust for native work.':
     'Web arayüzlü, yerel işler için Rust kullanan küçük ve hızlı masaüstü uygulamaları için en iyisi.',
-  "Native code is Rust, and the UI runs in each OS's own webview, so test on every platform.":
-    "Yerel kod Rust'tır ve arayüz her işletim sisteminin kendi webview'ünde çalışır; her platformda deneyin.",
+  'Native code is Rust. Emberline builds it for Linux only; the Windows and macOS versions need such a computer.':
+    "Yerel kod Rust'tır. Emberline yalnızca Linux için derler; Windows ve macOS sürümleri öyle bir bilgisayar ister.",
   'Capacitor Android / hybrid app': 'Capacitor Android / hibrit uygulama',
   'React web UI wrapped for Android': 'Android için sarılmış React web arayüzü',
   'Best for turning a React web app into an Android app with access to device APIs.':
@@ -2170,8 +2180,8 @@ const tr: Catalog = {
   'Material/Cupertino UI for mobile and desktop': 'Mobil ve masaüstü için Material/Cupertino arayüzü',
   'Best for one polished UI that looks the same on phones and desktops.':
     'Telefonda ve masaüstünde aynı görünen tek, özenli bir arayüz için en iyisi.',
-  'Dart is a separate language from web code, and apps are larger than native ones.':
-    'Dart web kodundan ayrı bir dildir ve uygulamalar yerel olanlardan büyüktür.',
+  'Dart is a separate language. Emberline builds it for Android, Linux and the web, not for Windows or macOS.':
+    'Dart ayrı bir dildir. Emberline Android, Linux ve web için derler; Windows veya macOS için derlemez.',
   'Electron desktop studio': 'Electron masaüstü stüdyosu',
   'TypeScript Electron app with a React renderer': 'React arayüzlü TypeScript Electron uygulaması',
   'Best for feature-rich desktop tools that need Node APIs and the same UI on every OS.':

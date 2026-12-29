@@ -29,6 +29,7 @@ import {
 import { projectWorktreeConfig, runs } from './db/schema.js';
 import { unavailable } from './errors.js';
 import { syncWorktreeToMainWorkspace } from './factory/merge.js';
+import { TARGET_SYSTEM_PROMPT } from './factory/target-system.js';
 import { rmTemp } from './test-rm.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
 
@@ -155,7 +156,13 @@ async function startRun(projectId: string, prompt = 'do the ticket'): Promise<Ru
   return run;
 }
 
-const promptOf = (runId: string) => waitFile(path.join(t.dir, `prompt-${runId}`));
+/** The first prompt of a run, without what every agent is told at its end. */
+async function promptOf(runId: string): Promise<string> {
+  const prompt = await waitFile(path.join(t.dir, `prompt-${runId}`));
+  const told = `\n\n${TARGET_SYSTEM_PROMPT}`;
+  expect(prompt.endsWith(told)).toBe(true);
+  return prompt.slice(0, -told.length);
+}
 
 const setupYml = (cmd: string) => `version: 1\nsetup:\n  - ${JSON.stringify(cmd)}\n`;
 

@@ -18,6 +18,7 @@ import {
 import { loadConfig, parsePortRange, previewPortRangesOverlap } from './config.js';
 import { buildWorkspaceDemo } from './factory/demo.js';
 import { updateFactorySettings } from './factory/settings.js';
+import { TARGET_SYSTEM_PROMPT } from './factory/target-system.js';
 import { writingInstruction } from './i18n.js';
 import {
   composeProjectName,
@@ -458,9 +459,11 @@ describe('Docker engine in core: /api/system, run env, first prompt, worktree.ym
     const project = await gitProject();
     const { prompt, docker } = await startRun(project.id);
     expect(docker).toBe(NO_DOCKER);
-    expect(prompt).toBe('build it');
+    expect(prompt).toBe(`build it\n\n${TARGET_SYSTEM_PROMPT}`);
     updateFactorySettings(t.db, { language: 'tr' });
-    expect((await startRun(project.id)).prompt).toBe(`build it\n\n${writingInstruction('tr')}`);
+    expect((await startRun(project.id)).prompt).toBe(
+      `build it\n\n${writingInstruction('tr')}\n\n${TARGET_SYSTEM_PROMPT}`,
+    );
   });
 
   it('on: /api/system reports the version; a run gets DOCKER_HOST, its compose project and one paragraph', async () => {
@@ -471,7 +474,7 @@ describe('Docker engine in core: /api/system, run env, first prompt, worktree.ym
     const project = await gitProject();
     const { run, prompt, docker } = await startRun(project.id);
     expect(docker).toBe(dockerEnvLine(`emberline-${run.id.slice(0, 8)}`));
-    expect(prompt).toBe(`build it\n\n${DOCKER_PROMPT_PARAGRAPH}`);
+    expect(prompt).toBe(`build it\n\n${TARGET_SYSTEM_PROMPT}\n\n${DOCKER_PROMPT_PARAGRAPH}`);
     expect(DOCKER_PROMPT_PARAGRAPH).toContain('$EMBERLINE_COMPOSE_PROJECT');
     // Fixed names would collide between runs sharing the engine.
     expect(DOCKER_PROMPT_PARAGRAPH).toContain('container_name');
@@ -495,7 +498,7 @@ describe('Docker engine in core: /api/system, run env, first prompt, worktree.ym
     const project = await gitProject();
     const { prompt, docker } = await startRun(project.id);
     expect(docker).toBe(NO_DOCKER);
-    expect(prompt).toBe('build it');
+    expect(prompt).toBe(`build it\n\n${TARGET_SYSTEM_PROMPT}`);
   });
 
   it('worktree.yml setup and teardown commands get the Docker variables when the engine is on', async () => {
