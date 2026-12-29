@@ -4,13 +4,33 @@
  * chooses a new password. Projects, runs and settings are kept. Core needs no restart: it reads the
  * password at every request and closes the connections of sessions that are gone (auth/plugin.ts).
  */
+import { statSync } from 'node:fs';
+import { hostname } from 'node:os';
 import path from 'node:path';
 import { eq } from 'drizzle-orm';
-import { loadConfig } from './config.js';
+import { containerIdOf, loadConfig } from './config.js';
 import { openDb } from './db/index.js';
 import { sessions, settings } from './db/schema.js';
 
 const config = loadConfig();
+// Some tools open a container's shell as root. The files stay those of the data's owner, core's user, and
+// without root's usual rights (the compose file drops them) root can neither write them nor become it.
+const { uid, gid } = statSync(config.dataDir);
+if (process.getuid?.() === 0 && uid !== 0) {
+  try {
+    process.setgroups?.([]);
+    process.setgid?.(gid);
+    process.setuid?.(uid);
+  } catch {
+    const container = containerIdOf(hostname()) ?? '<core container>';
+    process.stderr.write(
+      'Nothing changed: this shell runs as root, which has no access to the data here.\n' +
+        `Open the container's shell as user ${uid} and run reset-password again, or run this on the server:\n` +
+        `  docker exec -u ${uid} ${container} reset-password\n`,
+    );
+    process.exit(1);
+  }
+}
 const { db, close } = openDb(path.join(config.dataDir, 'emberline.db'));
 db.delete(settings).where(eq(settings.key, 'auth.passwordHash')).run();
 db.delete(sessions).run();

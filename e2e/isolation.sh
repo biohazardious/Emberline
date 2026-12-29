@@ -142,5 +142,20 @@ no_terminal_logs() {
 }
 check 'SR-22 the runner keeps no terminal output on disk, and deleted the old logs' no_terminal_logs
 
+# Last, because it takes the password away. A tool may open the container's shell as root, which has no
+# rights over the data here: that says what to do and changes nothing.
+setup_required() {
+  docker exec "${project}-core-1" node -e "
+    fetch('http://127.0.0.1:7420/api/auth/state').then((r) => r.json()).then((s) => console.log(s.setupRequired))"
+}
+reset_password() {
+  said="$(docker exec -u 0 "${project}-core-1" reset-password 2>&1)" && { echo "root: $said"; return 1; }
+  echo "$said" | grep -q 'docker exec -u 1000 .* reset-password' || { echo "root: $said"; return 1; }
+  [ "$(setup_required)" = false ] || { echo 'root: the password is gone'; return 1; }
+  docker exec "${project}-core-1" reset-password || return 1
+  [ "$(setup_required)" = true ] || { echo 'the password is still there'; return 1; }
+}
+check 'reset-password in the core container opens the first-run page, and says what to do as root' reset_password
+
 [ "$failed" -eq 0 ] && echo "isolation suite passed" || echo "isolation suite FAILED"
 exit "$failed"
