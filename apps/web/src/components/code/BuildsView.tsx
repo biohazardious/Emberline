@@ -11,7 +11,9 @@ import {
   filterOutputs,
   formatBytes,
   outputKind,
+  needsChmod,
   outputPath,
+  outputSystem,
   usageFraction,
   usageText,
 } from '../../buildOutputs';
@@ -26,7 +28,7 @@ import { useApi } from '../../hooks/useApi';
 import { taskPath, runPath } from '../../projectPaths';
 import { timeAgo } from '../../time';
 import './builds.css';
-import { t } from '../../i18n';
+import { t, tx } from '../../i18n';
 
 /** Shows a build output's origin: the ticket (opens the board drawer), else the run, else "run removed". */
 function Origin({ output, projectId }: { output: ProjectBuildOutput; projectId: string }) {
@@ -281,7 +283,7 @@ export function BuildsView({ projectId }: { projectId: string }) {
       {data && total === 0 && (
         <EmptyState icon={Package} title={t('No builds yet.')}>
           {t(
-            'APKs, installers and firmware that a run builds are kept here when it finishes. Collect now looks in the worktrees of runs that still work.',
+            'Programs, APKs, installers and firmware that a run builds are kept here when it finishes. Collect now also looks in the worktrees of earlier runs.',
           )}
         </EmptyState>
       )}
@@ -300,6 +302,15 @@ export function BuildsView({ projectId }: { projectId: string }) {
             {t('Clear filter')}
           </button>
         </div>
+      )}
+
+      {outputs.some(needsChmod) && (
+        <p className="muted small">
+          {tx(
+            'A program for Linux or macOS has to be made executable once after the download: <code>chmod +x name</code>',
+            { code: <code className="mono" /> },
+          )}
+        </p>
       )}
 
       {outputs.length > 0 && (
@@ -325,7 +336,9 @@ export function BuildsView({ projectId }: { projectId: string }) {
                     <Origin output={o} projectId={projectId} />
                   </div>
                 </td>
-                <td className="muted small">{outputKind(o.name)}</td>
+                <td className="muted small">
+                  {[outputKind(o), outputSystem(o.platform)].filter(Boolean).join(', ')}
+                </td>
                 <td className="mono">{formatBytes(o.sizeBytes)}</td>
                 <td className="muted small mono">{timeAgo(o.archivedAt)}</td>
                 <td>

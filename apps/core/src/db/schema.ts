@@ -930,6 +930,8 @@ export const buildOutputs = sqliteTable(
     pinned: integer('pinned', { mode: 'boolean' }).notNull().default(false),
     /** SHA-256 (hex) of the bytes copied, to recognise the same file archived from another run. */
     sha256: text('sha256').notNull(),
+    /** What a program runs on, such as `linux/amd64` (outputs/program-file.ts); null for other files. */
+    platform: text('platform'),
     /**
      * Set when the quota or the user deleted the file: the row stays as a tombstone (hidden from
      * the list and the usage) so the same build is never copied back.

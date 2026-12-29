@@ -31,7 +31,8 @@ import { notFound } from '../errors.js';
 import { getFactorySettings } from '../factory/settings.js';
 import { KeyedMutex } from '../keyed-mutex.js';
 import { predecessorChain, successorChain } from '../runs/handoff-chain.js';
-import { listBuildOutputs, resolveSafeWorktreePath } from '../runs/git.js';
+import { resolveSafeWorktreePath } from '../runs/git.js';
+import { isInBuildsDir, listBuildOutputs } from './find.js';
 import {
   copyBetweenHandles,
   createExclusiveFile,
@@ -299,6 +300,7 @@ export class BuildOutputArchive {
       outputs: rows.map(({ output, runId, runPersona, agent, ticketKey, ticketTitle, ticketPersona }) => ({
         id: output.id,
         name: output.name,
+        platform: output.platform,
         sizeBytes: output.sizeBytes,
         archivedAt: output.archivedAt.toISOString(),
         sourceMtime: output.sourceMtime.toISOString(),
@@ -458,6 +460,30 @@ export class BuildOutputArchive {
     return digest;
   }
 
+  /** Whether the same file also lies in the run's builds folder. */
+  private async hasCopyInBuildsDir(
+    run: RunRow,
+    output: RunBuildOutput,
+    source: OpenedFile,
+    outputs: readonly RunBuildOutput[],
+  ): Promise<boolean> {
+    if (isInBuildsDir(output.path)) return false;
+    for (const copy of outputs) {
+      if (!isInBuildsDir(copy.path) || copy.sizeBytes !== source.size) continue;
+      const opened = await openFileUnder(this.config.workspacesDir, run.worktreePath, copy.path).catch(
+        () => null,
+      );
+      if (!opened) continue;
+      try {
+        const digest = await this.sourceDigest(run, copy.path, opened);
+        if (digest === (await this.sourceDigest(run, output.path, source))) return true;
+      } finally {
+        await opened.handle.close().catch(() => undefined);
+      }
+    }
+    return false;
+  }
+
   private quotaBytes(): number {
     const override = this.opts.quotaBytes?.();
     if (override !== undefined) return override;
@@ -600,6 +626,11 @@ export class BuildOutputArchive {
       try {
         if (source.size > quota) {
           tooLarge.push({ path: output.path, name: output.name, sizeBytes: source.size });
+          counts.skipped += 1;
+          continue;
+        }
+        // An agent copied it to the builds folder: that copy is the one to keep.
+        if (await this.hasCopyInBuildsDir(run, output, source, outputs)) {
           counts.skipped += 1;
           continue;
         }
@@ -797,6 +828,7 @@ export class BuildOutputArchive {
       sourceMtime: source.mtime,
       archivedAt: now,
       sha256: hash.digest('hex'),
+      platform: output.platform,
       evictedAt: null,
     };
     try {

@@ -88,6 +88,7 @@ const tr: Catalog = {
   '{count} already set': '{count} görev zaten öyleydi',
   'Android app': 'Android uygulaması',
   Installer: 'Kurulum dosyası',
+  Program: 'Program',
   Firmware: 'Donanım yazılımı',
   Other: 'Diğer',
   'Blockers:\n{blockers}': 'Engeller:\n{blockers}',
@@ -880,8 +881,10 @@ const tr: Catalog = {
   'Filter by name, kind or task': 'Ada, türe ya da göreve göre filtrele',
   'Loading the builds…': 'Derlemeler yükleniyor…',
   'No builds yet.': 'Henüz derleme yok.',
-  'APKs, installers and firmware that a run builds are kept here when it finishes. Collect now looks in the worktrees of runs that still work.':
-    'Bir çalıştırmanın ürettiği APK, kurulum dosyası ve donanım yazılımları, çalıştırma bitince burada saklanır. "Şimdi topla" hâlâ çalışanların worktree\'lerine de bakar.',
+  'Programs, APKs, installers and firmware that a run builds are kept here when it finishes. Collect now also looks in the worktrees of earlier runs.':
+    'Bir çalıştırmanın ürettiği program, APK, kurulum dosyası ve donanım yazılımları, çalıştırma bitince burada saklanır. "Şimdi topla" önceki çalıştırmaların worktree\'lerine de bakar.',
+  'A program for Linux or macOS has to be made executable once after the download: <code>chmod +x name</code>':
+    'Linux veya macOS programı, indirildikten sonra bir kez çalıştırılabilir yapılmalı: <code>chmod +x ad</code>',
   'No build matches the filter.': 'Filtreyle eşleşen derleme yok.',
   Kind: 'Tür',
   Size: 'Boyut',
@@ -4570,8 +4573,8 @@ const tr: Catalog = {
     'Uygulamayı başlatır; sayfanın yanında açabilirsiniz.',
   'A browser on the server that you and the agents share. You can watch an agent click, and take over.':
     'Sunucuda, sizin ve ajanların ortak kullandığı bir tarayıcı. Ajanın tıklamalarını izleyebilir ve kontrolü alabilirsiniz.',
-  'Installers, packages and other files that a build made, to download.':
-    'Bir derlemenin ürettiği kurulum dosyaları, paketler ve diğer dosyalar; indirmek için.',
+  'Programs, installers and other files that a build made, to download.':
+    'Bir derlemenin ürettiği programlar, kurulum dosyaları ve diğer dosyalar; indirmek için.',
   'The copies that agents work in. Emberline cleans up finished ones.':
     'Ajanların içinde çalıştığı kopyalar. Bitenleri Emberline temizler.',
   'A command line in the project, if you like to type commands.':

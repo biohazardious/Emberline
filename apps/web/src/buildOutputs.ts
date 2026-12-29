@@ -20,10 +20,45 @@ const KIND_BY_EXTENSION: Record<string, string> = {
   '.bin': t('Firmware'),
 };
 
-/** What a file is, from its extension. */
-export function outputKind(name: string): string {
+type Built = Pick<ProjectBuildOutput, 'name' | 'platform'>;
+
+/** What a file is, from its extension, or from what core read in it when it has none. */
+export function outputKind({ name, platform }: Built): string {
   const dot = name.lastIndexOf('.');
-  return (dot < 0 ? undefined : KIND_BY_EXTENSION[name.slice(dot).toLowerCase()]) ?? t('Other');
+  const ext = dot < 0 ? '' : name.slice(dot).toLowerCase();
+  // Most .exe files are the program itself; only their name tells an installer apart.
+  if (ext === '.exe' && platform && !/setup|install/i.test(name)) return t('Program');
+  const known = KIND_BY_EXTENSION[ext];
+  if (known) return known;
+  if (platform === 'firmware') return t('Firmware');
+  return platform ? t('Program') : t('Other');
+}
+
+const SYSTEMS: Record<string, string> = {
+  linux: 'Linux',
+  windows: 'Windows',
+  macos: 'macOS',
+  freebsd: 'FreeBSD',
+};
+const PROCESSORS: Record<string, string> = {
+  '386': 'x86',
+  amd64: 'x64',
+  arm64: 'ARM64',
+  arm: 'ARM',
+  riscv64: 'RISC-V',
+  universal: 'Intel + ARM64',
+};
+
+/** The system a program runs on, such as "Linux x64"; null when core did not find one. */
+export function outputSystem(platform: string | null): string | null {
+  const [system = '', processor = ''] = (platform ?? '').split('/');
+  const name = SYSTEMS[system];
+  return name ? [name, PROCESSORS[processor]].filter(Boolean).join(' ') : null;
+}
+
+/** Whether the file has to be made executable after the download, which carries no such mark. */
+export function needsChmod({ platform }: Built): boolean {
+  return /^(linux|macos|freebsd)\b/.test(platform ?? '');
 }
 
 export function formatBytes(bytes: number): string {
@@ -66,7 +101,9 @@ export function filterOutputs(outputs: ProjectBuildOutput[], filter: OutputFilte
   return outputs.filter((o) => {
     if (filter.runIds && !filter.runIds.includes(o.runId)) return false;
     if (!q) return true;
-    return [o.name, outputKind(o.name), o.ticketKey, o.ticketTitle].some((v) => v && fold(v).includes(q));
+    return [o.name, outputKind(o), outputSystem(o.platform), o.ticketKey, o.ticketTitle].some(
+      (v) => v && fold(v).includes(q),
+    );
   });
 }
 

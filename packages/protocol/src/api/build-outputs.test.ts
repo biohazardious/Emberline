@@ -11,6 +11,7 @@ import { GarbageCollectRunsResponse } from './runs.js';
 const output = {
   id: 'o1',
   name: 'app-release.apk',
+  platform: null,
   sizeBytes: 1234,
   archivedAt: '2026-10-17T10:00:00.000Z',
   sourceMtime: '2026-10-17T09:59:00.000Z',

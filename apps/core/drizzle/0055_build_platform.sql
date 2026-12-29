@@ -1,0 +1,1 @@
+ALTER TABLE `build_outputs` ADD `platform` text;

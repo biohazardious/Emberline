@@ -4,8 +4,10 @@ import {
   clampQuotaGb,
   filterOutputs,
   formatBytes,
+  needsChmod,
   outputKind,
   outputPath,
+  outputSystem,
   usageFraction,
   usageText,
 } from './buildOutputs';
@@ -13,6 +15,7 @@ import {
 const out = (overrides: Partial<ProjectBuildOutput> = {}): ProjectBuildOutput => ({
   id: 'o1',
   name: 'app-release.apk',
+  platform: null,
   sizeBytes: 1000,
   archivedAt: '2026-10-17T10:00:00.000Z',
   sourceMtime: '2026-10-17T09:00:00.000Z',
@@ -46,7 +49,20 @@ describe('outputKind', () => {
     ['readme', 'Other'],
     ['thing.zip', 'Other'],
   ])('%s is %s', (name, group) => {
-    expect(outputKind(name)).toBe(group);
+    expect(outputKind({ name, platform: null })).toBe(group);
+  });
+  it.each([
+    ['server', 'linux/amd64', 'Program', 'Linux x64', true],
+    ['server.exe', 'windows/arm64', 'Program', 'Windows ARM64', false],
+    ['App-Setup-1.2.exe', 'windows/386', 'Installer', 'Windows x86', false],
+    ['tool', 'macos/universal', 'Program', 'macOS Intel + ARM64', true],
+    ['tool', 'linux', 'Program', 'Linux', true],
+    ['blink', 'firmware', 'Firmware', null, false],
+    ['app.zip', null, 'Other', null, false],
+  ])('%s for %s is %s, %s', (name, platform, kind, system, chmod) => {
+    expect(outputKind({ name, platform })).toBe(kind);
+    expect(outputSystem(platform)).toBe(system);
+    expect(needsChmod({ name, platform })).toBe(chmod);
   });
 });
 
@@ -90,6 +106,12 @@ describe('filterOutputs', () => {
     expect(filterOutputs(list, { query: 'SETUP', runIds: null }).map((o) => o.id)).toEqual(['o2']);
     expect(filterOutputs(list, { query: 'emb-7', runIds: null }).map((o) => o.id)).toEqual(['o1']);
     expect(filterOutputs(list, { query: 'Installer', runIds: null }).map((o) => o.id)).toEqual(['o2']);
+  });
+  it('finds a program by the system it runs on', () => {
+    const server = out({ id: 'o4', name: 'server', platform: 'linux/amd64', ticketTitle: null });
+    expect(filterOutputs([...list, server], { query: 'linux', runIds: null }).map((o) => o.id)).toEqual([
+      'o4',
+    ]);
   });
   it('filters by run, matching every run of its handoff chain', () => {
     expect(filterOutputs(list, { query: '', runIds: ['run-2'] }).map((o) => o.id)).toEqual(['o2', 'o3']);

@@ -39,6 +39,7 @@ it('shows what a run built, its pictures and its reports, each to open or downlo
     sizeBytes: 5_242_880,
     mtime: '2026-12-22T00:00:00.000Z',
     tracked: false,
+    platform: null,
   };
   const container = await show(
     [apk],

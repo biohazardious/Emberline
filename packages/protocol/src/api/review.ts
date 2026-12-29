@@ -117,6 +117,8 @@ export const RunBuildOutput = z.object({
   name: z.string(),
   sizeBytes: z.number().int().nonnegative(),
   mtime: z.string(),
+  /** What a program runs on, such as `linux/amd64`, or `firmware`; null for other files. */
+  platform: z.string().nullable(),
   /** False for files git ignores (build directories), which never reach the main workspace by merge. */
   tracked: z.boolean(),
 });

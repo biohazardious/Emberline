@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Copy, Download } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../../api';
-import { formatBytes } from '../../buildOutputs';
+import { formatBytes, outputSystem } from '../../buildOutputs';
 import { copyText } from '../../clipboard';
 import { CopyFallback } from '../CopyFallback';
 import { Disclosure } from '../ui/Disclosure';
@@ -47,7 +47,7 @@ export function RunFiles({ runId, refreshKey }: { runId: string; refreshKey: str
               <li key={o.path}>
                 <span className="run-file-name mono">{o.path}</span>
                 <span className="muted">
-                  {formatBytes(o.sizeBytes)}
+                  {[outputSystem(o.platform), formatBytes(o.sizeBytes)].filter(Boolean).join(', ')}
                   {!o.tracked && t(', not in git')}
                 </span>
                 <button

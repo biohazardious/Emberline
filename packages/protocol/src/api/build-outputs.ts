@@ -1,10 +1,12 @@
-/** API contracts: archived run build outputs (APKs, installers, firmware). */
+/** API contracts: archived run build outputs (APKs, installers, programs, firmware). */
 import { z } from 'zod';
 import { AgentPersona } from './personas.js';
 
 export const ProjectBuildOutput = z.object({
   id: z.string(),
   name: z.string(),
+  /** What a program runs on, such as `linux/amd64`, or `firmware`; null for other files and older builds. */
+  platform: z.string().nullable(),
   sizeBytes: z.number().int().min(0),
   archivedAt: z.string(),
   sourceMtime: z.string(),

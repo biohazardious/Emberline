@@ -197,6 +197,7 @@ const sampleOutputs: ProjectBuildOutput[] = [
   {
     id: 'o1',
     name: 'app-release.apk',
+    platform: null,
     sizeBytes: 12 * 1024 * 1024,
     archivedAt: '2026-11-16T02:30:00.000Z',
     sourceMtime: '2026-11-16T02:29:00.000Z',
@@ -214,6 +215,7 @@ const sampleOutputs: ProjectBuildOutput[] = [
   {
     id: 'o2',
     name: 'setup.exe',
+    platform: 'windows/amd64',
     sizeBytes: 28 * 1024 * 1024,
     archivedAt: '2026-11-16T02:15:00.000Z',
     sourceMtime: '2026-11-16T02:14:00.000Z',

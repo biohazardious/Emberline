@@ -1685,6 +1685,9 @@ describe('a run that changed nothing', () => {
       // What the browser tools save is no change of the run.
       mkdirSync(path.join(run.worktreePath, '.emberline/browser'), { recursive: true });
       writeFileSync(path.join(run.worktreePath, '.emberline/browser/page.yml'), '- button\n');
+      // Neither is a finished file put out for download.
+      mkdirSync(path.join(run.worktreePath, '.emberline/builds'), { recursive: true });
+      writeFileSync(path.join(run.worktreePath, '.emberline/builds/app.zip'), 'zip');
       if (writes) writeFileSync(path.join(run.worktreePath, 'fix.txt'), 'fixed\n');
       if (result) {
         const res = await t.app.inject({
