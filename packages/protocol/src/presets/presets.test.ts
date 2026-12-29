@@ -99,6 +99,14 @@ describe('preset registry integrity', () => {
     expect(optionsForType('deploy', 'mobile_desktop').some((o) => o.id === 'app-stores')).toBe(true);
   });
 
+  it('offers a stack that ends in a Windows program, before the desktop ones that do not', () => {
+    const ids = presetsForType('mobile_desktop').map((p) => p.id);
+    expect(ids.slice(0, 2)).toEqual(['auto-mobile_desktop', 'app-windows']);
+    expect(getPreset('app-windows')).toMatchObject({
+      choices: { language: 'csharp-dotnet', frontend: 'wpf', deploy: 'github-releases' },
+    });
+  });
+
   it('static_site presets: plain starter and the three agent-built ones', () => {
     const labels = PRESETS.filter((p) => p.type === 'static_site').map((p) => p.label);
     expect(labels).toEqual([

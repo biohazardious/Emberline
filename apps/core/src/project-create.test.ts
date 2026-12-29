@@ -346,7 +346,7 @@ describe('Auto preset', () => {
     const { project } = (await create(AUTO)).json() as CreateProjectResponse;
     const body = ticketsOf(project.id).find((x) => x.title.startsWith('Bootstrap'))?.body ?? '';
     expect(body).toContain(AUTO.vision!);
-    expect(body).toMatch(/choose a stack that fits the vision and the constraints in PROJECT\.md/i);
+    expect(body).toMatch(/choose a stack that fits it, the vision and the constraints in PROJECT\.md/i);
     expect(body).toMatch(/each choice and a one-line reason in PROJECT\.md/i);
     expect(body).toMatch(/setup.*build.*lint.*test.*preview service.*\.emberline\/worktree\.yml/is);
     expect(body).toMatch(/a person approves the file before Emberline runs those commands/i);
@@ -358,7 +358,7 @@ describe('Auto preset', () => {
   it('a concrete preset keeps the satisfy-the-checks wording and has no decide section', async () => {
     const { project } = (await create(STATIC)).json() as CreateProjectResponse;
     const body = ticketsOf(project.id).find((x) => x.title.startsWith('Bootstrap'))?.body ?? '';
-    expect(body).not.toMatch(/choose a stack that fits the vision/i);
+    expect(body).not.toMatch(/choose a stack that fits/i);
     expect(body).toMatch(/rather than editing the checks/i);
   });
 
