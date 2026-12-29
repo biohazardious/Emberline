@@ -3,15 +3,15 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { ProjectDotnetResponse, SdkStatus } from '@emberline/protocol';
+import type { ProjectSdkVersionsResponse, SdkStatus } from '@emberline/protocol';
 import { PtydServer } from '@emberline/ptyd/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setSetting } from './db/index.js';
 import { projects } from './db/schema.js';
 import { rmTemp } from './test-rm.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
-import { dotnetPrompt } from './toolchain/dotnet.js';
 import { checkSdkReleases, installedSdkVersion, newerSdk, sdkReleases } from './toolchain/sdk-releases.js';
+import { sdkVersionsPrompt } from './toolchain/sdk-versions.js';
 import { UpdateService } from './updates/service.js';
 
 const WRAPPERS = path.resolve(import.meta.dirname, '../../../packages/hook/wrappers');
@@ -26,7 +26,8 @@ const executable = (file: string, text: string) => {
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, text, { mode: 0o755 });
 };
-const sha512 = (file: string) => createHash('sha512').update(readFileSync(file)).digest('hex');
+const sum = (kind: 'sha256' | 'sha512', file: string) =>
+  createHash(kind).update(readFileSync(file)).digest('hex');
 
 /** An archive that "downloads" as this version; its `dotnet` says which one it is. */
 function publish(version: string, program = `#!/bin/bash\necho "${version} $* root=$DOTNET_ROOT"\n`): string {
@@ -35,7 +36,28 @@ function publish(version: string, program = `#!/bin/bash\necho "${version} $* ro
   mkdirSync(path.join(files, 'sdk', version), { recursive: true });
   const archive = path.join(dir, `dotnet-sdk-${version}-linux-x64.tar.gz`);
   execFileSync('tar', ['-czf', archive, '-C', files, '.']);
-  return `dotnet=${version}=${sha512(archive)}`;
+  return `dotnet=${version}=${sum('sha512', archive)}`;
+}
+/** The same for a JDK, whose `java` also says what it was started with. */
+function publishJdk(version: string): string {
+  const major = version.split(/[.u+]/)[0]!;
+  const files = path.join(dir, `files-jdk-${version}`);
+  const name = major === '8' ? version.replace('-', '') : version.replace('+', '_');
+  executable(path.join(files, 'jdk/bin/java'), `#!/bin/bash\necho "${major} $* home=$JAVA_HOME"\n`);
+  writeFileSync(
+    path.join(files, 'jdk/release'),
+    `JAVA_VERSION="${version.split('+')[0]}"\nJAVA_RUNTIME_VERSION="${version}-LTS"\n`,
+  );
+  const archive = path.join(dir, `OpenJDK${major}U-jdk_x64_linux_hotspot_${name}.tar.gz`);
+  execFileSync('tar', ['-czf', archive, '-C', files, 'jdk']);
+  return `jdk=${version}=${sum('sha256', archive)}`;
+}
+function publishMaven(version: string): string {
+  const files = path.join(dir, `files-maven-${version}`);
+  executable(path.join(files, 'maven/bin/mvn'), '#!/bin/bash\nexec "$JAVA_HOME/bin/java" maven\n');
+  const archive = path.join(dir, `apache-maven-${version}-bin.tar.gz`);
+  execFileSync('tar', ['-czf', archive, '-C', files, 'maven']);
+  return `maven=${version}=${sum('sha512', archive)}`;
 }
 const run = (...args: string[]) => {
   try {
@@ -53,6 +75,13 @@ const dotnet = (cwd: string, env: Record<string, string> = {}) =>
     env: { ...process.env, ...env },
   }).split(' ')[0];
 
+const java = (cwd: string, program = 'java', env: Record<string, string> = {}, ...args: string[]) =>
+  execFileSync(path.join(tools, 'bin', program), args, {
+    cwd,
+    encoding: 'utf8',
+    env: { ...process.env, ...env },
+  }).trim();
+
 beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), 'sdk-releases-'));
   tools = path.join(dir, 'ai-tools');
@@ -64,16 +93,20 @@ beforeEach(() => {
   );
   const real = readFileSync(path.join(WRAPPERS, 'emberline-sdk'), 'utf8');
   // The pinned version is one of the test's archives.
-  const sum = publish('10.0.405').split('=')[2]!;
+  const pinned = (part: string) => part.split('=')[2]!;
   executable(
     path.join(dir, 'emberline-sdk.sh'),
     real
       .replace(/^DOTNET_VERSION=.*/m, 'DOTNET_VERSION="10.0.405"')
-      .replace(/^DOTNET_SHA512=.*/m, `DOTNET_SHA512="${sum}"`),
+      .replace(/^DOTNET_SHA512=.*/m, `DOTNET_SHA512="${pinned(publish('10.0.405'))}"`)
+      .replace(/^JDK_VERSION=.*/m, 'JDK_VERSION="21.0.13+9"')
+      .replace(/^JDK_SHA256=.*/m, `JDK_SHA256="${pinned(publishJdk('21.0.13+9'))}"`)
+      .replace(/^MAVEN_VERSION=.*/m, 'MAVEN_VERSION="3.10.3"')
+      .replace(/^MAVEN_SHA512=.*/m, `MAVEN_SHA512="${pinned(publishMaven('3.10.3'))}"`),
   );
   executable(
-    path.join(wrappers, 'emberline-dotnet'),
-    readFileSync(path.join(WRAPPERS, 'emberline-dotnet'), 'utf8'),
+    path.join(wrappers, 'emberline-version'),
+    readFileSync(path.join(WRAPPERS, 'emberline-version'), 'utf8'),
   );
   script = path.join(wrappers, 'emberline-sdk');
   executable(
@@ -126,6 +159,8 @@ describe('emberline-sdk', () => {
       ['dotnet', `node=10.0.406=${sum}`],
       ['dotnet-11', `dotnet=12.0.100=${sum}`],
       ['dotnet-x', `dotnet=11.0.100=${sum}`],
+      ['java-17', `jdk=18.0.2+1=${'0'.repeat(64)}`],
+      ['java-17', `dotnet=17.0.100=${sum}`],
     ] as const)
       expect(run('install-release', id, part).ok).toBe(false);
     expect(run('install', 'dotnet-11').output).toContain('in Settings');
@@ -181,6 +216,9 @@ describe('emberline-sdk', () => {
     expect(dotnet(project)).toBe('10.0.405');
     target('net48');
     expect(dotnet(project)).toBe('10.0.405');
+    // One that is not there is built with a newer SDK.
+    target('net9.0');
+    expect(dotnet(project)).toBe('10.0.405');
     target('net11.0-windows');
     expect(dotnet(project)).toBe('11.0.101');
     expect(dotnet(project, { EMBERLINE_DOTNET: '10' })).toBe('10.0.405');
@@ -193,6 +231,65 @@ describe('emberline-sdk', () => {
     expect(dotnet(dir)).toBe('11.0.101');
     run('uninstall', 'dotnet-11');
     expect(existsSync(path.join(tools, 'bin/dotnet'))).toBe(false);
+  });
+
+  it('does the same for Java, where every version shares one Maven', () => {
+    expect(run('install-release', 'java-17', publishJdk('17.0.9+9')).ok).toBe(true);
+    expect(run('install', 'java').ok).toBe(true);
+    expect(run('install-release', 'java-8', publishJdk('8u514-b01')).ok).toBe(true);
+    expect(run('install-release', 'java-25', publishJdk('25+36')).ok).toBe(true);
+    expect(['java', 'java-8', 'java-17', 'java-25'].map(marker)).toEqual([
+      'JDK 21.0.13+9, Maven 3.10.3',
+      'JDK 8u514-b01',
+      'JDK 17.0.9+9',
+      'JDK 25+36',
+    ]);
+
+    const project = path.join(dir, 'project');
+    const module = path.join(project, 'web');
+    mkdirSync(module, { recursive: true });
+    const major = (cwd = project, env = {}, program = 'java') => java(cwd, program, env).split(' ')[0];
+    const write = (file: string, text: string) => writeFileSync(path.join(project, file), text);
+    expect(major()).toBe('21');
+    expect(java(project, 'mvn')).toBe(`21 maven home=${path.join(tools, 'sdk/jdk')}`);
+
+    // Gradle may run on a newer Java than it builds for, not on an older one.
+    const gradle = (version: string) => write('build.gradle.kts', `kotlin { jvmToolchain(${version}) }\n`);
+    gradle('17');
+    expect(major()).toBe('21');
+    gradle('25');
+    expect(major()).toBe('25');
+    expect(java(project, 'java', {}, '-jar', 'gradle-wrapper.jar')).toContain(
+      `installations.paths=${path.join(tools, 'sdk')}`,
+    );
+
+    // The module's version is in the pom above it.
+    write('pom.xml', '<properties>\n<java.version>17</java.version></properties>');
+    write('web/pom.xml', '<project><version>25</version></project>');
+    expect(major(module, {}, 'mvn')).toBe('17');
+    expect(major(dir)).toBe('17');
+    write('pom.xml', '<maven.compiler.source>1.8</maven.compiler.source>');
+    expect(major()).toBe('8');
+    expect(major(project, { EMBERLINE_JAVA: '25' })).toBe('25');
+    for (const [file, text] of [
+      ['.tool-versions', 'nodejs 24.1.0\njava temurin-21.0.4+7\n'],
+      ['.sdkmanrc', '# Enable auto-env\njava=17.0.9-tem\n'],
+      ['.java-version', '1.8\n'],
+    ] as const) {
+      write(file, text);
+      expect(major(module, { EMBERLINE_JAVA: '25' })).toBe(
+        { '.t': '21', '.s': '17', '.j': '8' }[file.slice(0, 2)],
+      );
+    }
+
+    // Maven stays for as long as there is a Java.
+    run('uninstall', 'java');
+    for (const id of ['java-8', 'java-25']) run('uninstall', id);
+    expect(java(dir, 'mvn')).toContain('17 maven');
+    run('uninstall', 'java-17');
+    expect(['bin/java', 'bin/mvn', 'sdk/maven'].filter((file) => existsSync(path.join(tools, file)))).toEqual(
+      [],
+    );
   });
 });
 
@@ -219,6 +316,9 @@ const releasesOf = (version: string) => ({
   ],
 });
 const MAVEN = 'https://repo1.maven.org/maven2/org/apache/maven/apache-maven';
+const adoptium = (major: number) =>
+  `https://api.adoptium.net/v3/assets/latest/${major}/hotspot?architecture=x64&image_type=jdk&os=linux&vendor=eclipse`;
+const jdk = (name: string) => [{ release_name: name, binary: { package: { checksum: 'c'.repeat(64) } } }];
 const lists = (): Record<string, unknown> => ({
   [`${NET}/releases-index.json`]: {
     'releases-index': [
@@ -226,12 +326,22 @@ const lists = (): Record<string, unknown> => ({
       channel('11.0', '11.0.101', 'active'),
       channel('10.0', '10.0.406', 'active'),
       channel('9.0', '9.0.321', 'eol'),
+      channel('5.0', '5.0.408', 'eol'),
     ],
   },
   [`${NET}/11.0/releases.json`]: releasesOf('11.0.101'),
   [`${NET}/10.0/releases.json`]: releasesOf('10.0.406'),
-  'https://api.adoptium.net/v3/assets/latest/21/hotspot?architecture=x64&image_type=jdk&os=linux&vendor=eclipse':
-    [{ release_name: 'jdk-21.0.14+7', binary: { package: { checksum: 'c'.repeat(64) } } }],
+  [`${NET}/9.0/releases.json`]: releasesOf('9.0.321'),
+  'https://api.adoptium.net/v3/info/available_releases': {
+    available_releases: [8, 17, 18, 21, 27],
+    available_lts_releases: [8, 17, 21],
+    most_recent_feature_release: 27,
+  },
+  [adoptium(8)]: jdk('jdk8u514-b01'),
+  [adoptium(17)]: jdk('jdk-17.0.21.1+2'),
+  [adoptium(18)]: jdk('jdk-18.0.2.1+1'),
+  [adoptium(21)]: jdk('jdk-21.0.14+7'),
+  [adoptium(27)]: jdk('jdk-27+35'),
   [`${MAVEN}/maven-metadata.xml`]:
     '<version>3.9.9</version><version>3.10.3</version><version>4.0.0-rc-7</version>',
   [`${MAVEN}/3.10.3/apache-maven-3.10.3-bin.tar.gz.sha512`]: 'd'.repeat(128),
@@ -301,6 +411,19 @@ describe('the publishers and Emberline', () => {
     expect(sdkReleases(t.db)).toEqual({
       dotnet: { version: '10.0.406', parts: [`dotnet=10.0.406=${HASH.toLowerCase()}`] },
       'dotnet-11': { version: '11.0.101', parts: [`dotnet=11.0.101=${HASH.toLowerCase()}`] },
+      'dotnet-9': {
+        version: '9.0.321',
+        parts: [`dotnet=9.0.321=${HASH.toLowerCase()}`],
+        ended: true,
+      },
+      'java-8': { version: 'JDK 8u514-b01', parts: [`jdk=8u514-b01=${'c'.repeat(64)}`] },
+      'java-17': { version: 'JDK 17.0.21.1+2', parts: [`jdk=17.0.21.1+2=${'c'.repeat(64)}`] },
+      'java-18': {
+        version: 'JDK 18.0.2.1+1',
+        parts: [`jdk=18.0.2.1+1=${'c'.repeat(64)}`],
+        ended: true,
+      },
+      'java-27': { version: 'JDK 27+35', parts: [`jdk=27+35=${'c'.repeat(64)}`] },
       java: {
         version: 'JDK 21.0.14+7, Maven 3.10.3',
         parts: [`jdk=21.0.14+7=${'c'.repeat(64)}`, `maven=3.10.3=${'d'.repeat(128)}`],
@@ -312,6 +435,9 @@ describe('the publishers and Emberline', () => {
     const errors = await checkSdkReleases(t.db, answers({}));
     expect(errors.dotnet).toBe('Could not read the list of releases: raw.githubusercontent.com answered 404');
     expect(sdkReleases(t.db)).toEqual(known);
+    // One version that cannot be read does not keep the others back.
+    const partly = await checkSdkReleases(t.db, answers({ ...lists(), [adoptium(18)]: undefined }));
+    expect(Object.keys(partly)).toEqual(['java-18']);
     // A checksum that is none offers nothing.
     const odd = { ...lists(), 'https://pypi.org/pypi/platformio/json': { info: { version: '1; rm' } } };
     expect(Object.keys(await checkSdkReleases(t.db, answers(odd)))).toEqual(['platformio']);
@@ -325,9 +451,13 @@ describe('the publishers and Emberline', () => {
     });
     const updates = new UpdateService(t.db, { version: '1.0.0', toolsDir: tools, fetch: answers({}) });
     const failed = (await updates.check()).items.filter((item) => item.kind === 'sdk');
-    expect(failed.map((item) => item.state)).toEqual(['error', 'error']);
+    expect(failed.map((item) => item.state)).toEqual(['error']);
     expect(await sdk('dotnet')).toMatchObject({ version: '10.0.405', latest: '10.0.406' });
-    expect(await sdk('dotnet-11')).toMatchObject({ label: '.NET 11 SDK', installed: false });
+    expect(await sdk('dotnet-11')).toMatchObject({
+      label: '.NET 11 SDK',
+      installed: false,
+      line: { sdk: 'dotnet', major: 11, ended: false },
+    });
 
     await install('dotnet', 'update');
     expect(await sdk('dotnet')).toMatchObject({ version: '10.0.406', latest: null });
@@ -335,17 +465,22 @@ describe('the publishers and Emberline', () => {
     expect(await sdk('dotnet-11')).toMatchObject({ version: '11.0.101', latest: null });
   });
 
-  it('lists the installed ones with their newest release, and a .NET that can go beside', async () => {
+  it('lists only the installed versions, each with its newest release', async () => {
     run('install', 'dotnet');
     const updates = new UpdateService(t.db, { version: '1.0.0', toolsDir: tools, fetch: answers(lists()) });
     const items = async () => (await updates.get()).status.items.filter((item) => item.kind === 'sdk');
     await updates.check();
     expect(await items()).toMatchObject([
       { id: 'sdk:dotnet', installed: '10.0.405', latest: '10.0.406', state: 'update_available' },
-      { id: 'sdk:dotnet-11', name: '.NET 11 SDK', installed: null, state: 'not_installed' },
+    ]);
+    run('install-release', 'java-17', publishJdk('17.0.9+9'));
+    await updates.check();
+    expect(await items()).toMatchObject([
+      { id: 'sdk:java-17', name: 'Java 17', latest: 'JDK 17.0.21.1+2', state: 'update_available' },
+      { id: 'sdk:dotnet' },
     ]);
     run('install-release', 'dotnet', publish('10.0.406'));
-    expect((await items())[0]).toMatchObject({ installed: '10.0.406', state: 'up_to_date' });
+    expect((await items())[1]).toMatchObject({ installed: '10.0.406', state: 'up_to_date' });
   });
 
   it('starts what a person chose for a project in its folder, and only there', async () => {
@@ -364,30 +499,36 @@ describe('the publishers and Emberline', () => {
         updatedAt: new Date(),
       } as typeof projects.$inferInsert)
       .run();
-    const url = '/api/projects/shop/dotnet';
-    expect((await call('GET', url)).body).toEqual({
-      major: null,
-      installed: [{ major: 10, version: '10.0.405' }],
-    });
-    expect(dotnetPrompt(t.db)).toBeNull();
+    const url = '/api/projects/shop/sdk-versions';
+    expect((await call('GET', url)).body).toEqual({ sdks: [] });
+    expect(sdkVersionsPrompt(t.db)).toBeNull();
     run('install-release', 'dotnet-11', publish('11.0.101'));
-    expect(dotnetPrompt(t.db)).toContain('10, 11');
+    run('install-release', 'java-17', publishJdk('17.0.9+9'));
+    run('install-release', 'java-25', publishJdk('25+36'));
+    expect((await call('GET', url)).body).toEqual({
+      sdks: [
+        { sdk: 'java', major: null, usual: 25, installed: [17, 25] },
+        { sdk: 'dotnet', major: null, usual: 10, installed: [10, 11] },
+      ],
+    });
+    expect(sdkVersionsPrompt(t.db)).toMatch(/Java are installed \(17, 25\)[^]*SDKs are installed \(10, 11\)/);
 
-    const root = async (cwd: string) =>
+    const started = async (cwd: string) =>
       (
         await t.ptyd.get().exec({
           file: '/bin/sh',
-          args: ['-c', 'echo "$EMBERLINE_DOTNET $DOTNET_ROOT"'],
+          args: ['-c', 'echo "$EMBERLINE_DOTNET $DOTNET_ROOT|$EMBERLINE_JAVA $JAVA_HOME"'],
           cwd,
         })
       ).stdout.trim();
-    const saved = await call<ProjectDotnetResponse>('PATCH', url, { major: 11 });
-    expect(saved.body.major).toBe(11);
-    expect(await root(folder)).toBe(`11 ${path.join(tools, 'sdk/dotnet-11')}`);
-    expect(await root(t.config.workspacesDir)).not.toContain('dotnet-11');
-    await call('PATCH', url, { major: null });
-    expect(await root(folder)).not.toContain('dotnet-11');
-    expect((await call('PATCH', url, { major: 'x' })).status).toBe(400);
-    expect((await call('GET', '/api/projects/none/dotnet')).status).toBe(404);
+    const saved = await call<ProjectSdkVersionsResponse>('PATCH', url, { sdk: 'dotnet', major: 11 });
+    expect(saved.body.sdks[1]!.major).toBe(11);
+    await call('PATCH', url, { sdk: 'java', major: 17 });
+    expect(await started(folder)).toBe(`11 ${path.join(tools, 'sdk/dotnet-11')}|17`);
+    expect(await started(t.config.workspacesDir)).not.toMatch(/dotnet-11|17/);
+    await call('PATCH', url, { sdk: 'dotnet', major: null });
+    expect(await started(folder)).toBe('|17');
+    expect((await call('PATCH', url, { sdk: 'java', major: 'x' })).status).toBe(400);
+    expect((await call('GET', '/api/projects/none/sdk-versions')).status).toBe(404);
   });
 });

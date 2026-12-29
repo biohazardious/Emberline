@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# emberline-version <program> [its arguments]: starts a program of the SDK version a project needs, when
+# more than one version of Java or .NET is installed. Each version has its own folder. `emberline-sdk`
+# puts a script that calls this in place of `java`, `mvn`, `dotnet` and the like once there is a second one.
+# The first of these that is installed decides:
+#
+#   1. the version a file of the project names for its tools (global.json, .java-version, .sdkmanrc,
+#      .tool-versions)
+#   2. what the project's settings in Emberline say (EMBERLINE_DOTNET, EMBERLINE_JAVA)
+#   3. the version its project files build for
+#   4. the version that comes with Emberline
+set -u
+
+SDK_DIR="${EMBERLINE_TOOLS_DIR:-/opt/ai-tools}/sdk"
+shopt -s nullglob
+
+program="$1"
+shift
+case "$program" in
+  dotnet) sdk=dotnet home=dotnet chosen="${EMBERLINE_DOTNET:-}" ;;
+  *) sdk=java home=jdk chosen="${EMBERLINE_JAVA:-}" ;;
+esac
+
+# The folder of each major version, and the major version that comes with Emberline.
+declare -A folders=()
+for folder in "$SDK_DIR/$sdk"-[0-9]*/; do
+  folder="${folder%/}"
+  folders["${folder##*-}"]="$folder"
+done
+first=
+if [ "$sdk" = dotnet ]; then
+  for folder in "$SDK_DIR"/dotnet/sdk/[0-9]*; do first="${folder##*/}"; done
+else
+  first="$(sed -n 's/^JAVA_VERSION="\([0-9]*\).*/\1/p' "$SDK_DIR/jdk/release" 2>/dev/null)"
+fi
+first="${first%%.*}"
+[ -z "$first" ] || folders["$first"]="$SDK_DIR/$home"
+if [ "${#folders[@]}" -eq 0 ]; then
+  echo "$program: no version of this SDK is installed; install one with: emberline-sdk install $sdk" >&2
+  exit 127
+fi
+mapfile -t majors < <(printf '%s\n' "${!folders[@]}" | sort -n)
+
+# upward <file name>: the nearest one, here or in a folder above.
+upward() {
+  local dir="$PWD"
+  while [ ! -f "$dir/$1" ]; do
+    [ -n "$dir" ] || return
+    dir="${dir%/*}"
+  done
+  echo "$dir/$1"
+}
+
+# "17", "17.0.9-tem", "temurin-17.0.9+9" and "1.8" all name one major version.
+java_major() { sed -nE 's/^[^0-9]*(1\.)?([0-9]+).*/\2/p' | head -1; }
+
+named() {
+  local file
+  if [ "$sdk" = dotnet ]; then
+    file="$(upward global.json)"
+    [ -z "$file" ] ||
+      tr -d '\n' <"$file" | sed -nE 's/.*"sdk"[^}]*"version"[[:space:]]*:[[:space:]]*"([0-9]+)\..*/\1/p'
+    return
+  fi
+  file="$(upward .java-version)"
+  if [ -n "$file" ]; then java_major <"$file"; return; fi
+  file="$(upward .sdkmanrc)"
+  if [ -n "$file" ]; then sed -n 's/^java=//p' "$file" | java_major; return; fi
+  file="$(upward .tool-versions)"
+  [ -z "$file" ] || sed -n 's/^java[[:space:]]*//p' "$file" | java_major
+}
+
+# project_files <name> ...: those here and below, without what was downloaded or built.
+project_files() {
+  local names=() name
+  for name in "$@"; do names+=(-o -name "$name"); done
+  find . -maxdepth 4 \
+    \( -name node_modules -o -name bin -o -name obj -o -name target -o -name build -o -name .git \) -prune -o \
+    -type f \( "${names[@]:1}" \) -print0 2>/dev/null
+}
+
+# .NET Framework (net48) has no dot.
+dotnet_target() {
+  project_files '*.??proj' Directory.Build.props |
+    xargs -0r grep -hE '<TargetFrameworks?>' 2>/dev/null |
+    grep -oE 'net[0-9]+\.[0-9]' | grep -oE '^net[0-9]+' | tr -d net | sort -n | tail -1
+}
+
+MAVEN_TARGET='<(java\.version|maven\.compiler\.(release|source|target)|release|source|target)>[[:space:]]*(1\.)?[0-9]+[[:space:]]*<'
+maven_target() {
+  local file
+  file="$(upward pom.xml)"
+  # A module leaves it to the pom above it.
+  while [ -n "$file" ] && ! grep -qE "$MAVEN_TARGET" "$file" && [ -f "${file%/*/*}/pom.xml" ]; do
+    file="${file%/*/*}/pom.xml"
+  done
+  { if [ -n "$file" ]; then printf '%s\0' "$file"; else project_files pom.xml; fi; } |
+    xargs -0r grep -hoE "$MAVEN_TARGET" 2>/dev/null | sed -E 's/^[^>]*>[[:space:]]*(1\.)?([0-9]+).*/\2/' | sort -n | tail -1
+}
+
+# What Gradle builds for says nothing about the Java it runs on, unless that one is too old for it.
+GRADLE_TARGET='(JavaLanguageVersion\.of|jvmToolchain|sourceCompatibility|targetCompatibility)[^0-9]*(1[._])?[0-9]+'
+gradle_target() {
+  project_files build.gradle build.gradle.kts | xargs -0r grep -hoE "$GRADLE_TARGET" 2>/dev/null |
+    grep -oE '[0-9]+$' | sort -n | tail -1
+}
+
+installed() { [ -n "$1" ] && [ -n "${folders[$1]:-}" ]; }
+
+# for_target <major>: this version, else the one that comes with Emberline, else the next newer one.
+for_target() {
+  local candidate
+  if [ -z "$1" ]; then return; fi
+  if installed "$1"; then echo "$1"; return; fi
+  if [ -n "$first" ] && [ "$first" -ge "$1" ]; then return; fi
+  for candidate in "${majors[@]}"; do
+    if [ "$candidate" -gt "$1" ]; then echo "$candidate"; return; fi
+  done
+}
+
+major="$(named)"
+installed "$major" || major="$chosen"
+if ! installed "$major"; then
+  if [ "$sdk" = dotnet ]; then
+    major="$(for_target "$(dotnet_target)")"
+  else
+    major="$(for_target "$(maven_target)")"
+    if [ -z "$major" ]; then
+      target="$(gradle_target)"
+      [ -z "$target" ] || [ "$target" -le "${first:-0}" ] || major="$(for_target "$target")"
+    fi
+  fi
+fi
+installed "$major" || major="${first:-${majors[-1]}}"
+folder="${folders[$major]}"
+
+if [ "$sdk" = dotnet ]; then
+  export DOTNET_ROOT="$folder"
+  exec "$folder/dotnet" "$@"
+fi
+export JAVA_HOME="$folder"
+if [ "$program" = mvn ]; then exec "$SDK_DIR/maven/bin/mvn" "$@"; fi
+if [ ! -x "$folder/bin/$program" ]; then
+  echo "$program: Java $major does not have this program" >&2
+  exit 127
+fi
+if [ "$program" = java ]; then
+  # For a build that names a toolchain, Gradle is told where the other versions are. It takes this among
+  # its own arguments only, which come after its main class or jar.
+  args=("$@")
+  for i in "${!args[@]}"; do
+    if [[ "${args[i]}" == org.gradle.*Main ]] || { [[ "${args[i]}" == *gradle*.jar ]] && [ "${args[i - 1]}" = -jar ]; }; then
+      all="$(IFS=,; echo "${folders[*]}")"
+      set -- "${args[@]:0:i+1}" "-Dorg.gradle.java.installations.paths=$all" "${args[@]:i+1}"
+      break
+    fi
+  done
+fi
+exec "$folder/bin/$program" "$@"

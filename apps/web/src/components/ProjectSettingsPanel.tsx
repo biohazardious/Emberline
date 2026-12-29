@@ -17,7 +17,7 @@ import { LocalOnlySection } from './projectSettings/LocalOnlySection';
 import { PrFeedbackSection } from './projectSettings/PrFeedbackSection';
 import { ProjectDangerSection } from './projectSettings/ProjectDangerSection';
 import { GateRadios, ProjectGatesSection } from './projectSettings/ProjectGatesSection';
-import { ProjectDotnetSection } from './projectSettings/ProjectDotnetSection';
+import { ProjectSdkVersionsSection } from './projectSettings/ProjectSdkVersionsSection';
 import { ProjectSummarySection } from './projectSettings/ProjectSummarySection';
 import { TestAccountsSection } from './projectSettings/TestAccountsSection';
 import { TokenLimitSection } from './projectSettings/TokenLimitSection';
@@ -89,7 +89,7 @@ const SECTIONS: Record<ProjectSettingsTab, (project: Project) => ReactNode> = {
   checks: (project) => (
     <>
       <ProjectGatesSection project={project} />
-      <ProjectDotnetSection project={project} />
+      <ProjectSdkVersionsSection project={project} />
       <WorktreeConfigSection project={project} />
     </>
   ),

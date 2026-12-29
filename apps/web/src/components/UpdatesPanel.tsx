@@ -6,7 +6,7 @@ import type {
   UpdatesResponse,
 } from '@emberline/protocol';
 import { useQueryClient } from '@tanstack/react-query';
-import { Download, ExternalLink, LoaderCircle, RefreshCw, RotateCw } from 'lucide-react';
+import { ExternalLink, LoaderCircle, RefreshCw, RotateCw } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { useLocation } from 'wouter';
 import { api, errorMessage } from '../api';
@@ -119,11 +119,11 @@ export function UpdatesPanel() {
     });
 
   /** It downloads for minutes: its terminal shows how far it is. */
-  const installSdk = (item: UpdateItem) =>
+  const updateSdk = (item: UpdateItem) =>
     act(item.id, async () => {
       const id = item.id.replace('sdk:', '');
       const res = await api<SdkActionResponse>(`/api/toolchain/sdk/${id}/action`, 'POST', {
-        action: item.installed ? 'update' : 'install',
+        action: 'update',
       });
       setLocation(`/terminals/${res.terminal.id}`);
     });
@@ -243,9 +243,7 @@ export function UpdatesPanel() {
                 </div>
                 <span className="update-versions">
                   {item.installed === 'installed' ? '' : (item.installed ?? '—')}
-                  {item.latest &&
-                  item.latest !== item.installed &&
-                  (item.state === 'update_available' || item.kind === 'sdk')
+                  {item.latest && item.latest !== item.installed && item.state === 'update_available'
                     ? ` → ${item.latest}`
                     : ''}
                 </span>
@@ -268,24 +266,21 @@ export function UpdatesPanel() {
                         {t('Update')}
                       </button>
                     )}
-                  {item.kind === 'sdk' &&
-                    (item.state === 'update_available' || item.state === 'not_installed') && (
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-ghost"
-                        disabled={busy !== null}
-                        onClick={() => void installSdk(item)}
-                      >
-                        {busy === item.id ? (
-                          <LoaderCircle className="icon icon-spin" aria-hidden="true" />
-                        ) : item.installed ? (
-                          <RotateCw className="icon" aria-hidden="true" />
-                        ) : (
-                          <Download className="icon" aria-hidden="true" />
-                        )}{' '}
-                        {item.installed ? t('Update') : t('Install')}
-                      </button>
-                    )}
+                  {item.kind === 'sdk' && item.state === 'update_available' && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-ghost"
+                      disabled={busy !== null}
+                      onClick={() => void updateSdk(item)}
+                    >
+                      {busy === item.id ? (
+                        <LoaderCircle className="icon icon-spin" aria-hidden="true" />
+                      ) : (
+                        <RotateCw className="icon" aria-hidden="true" />
+                      )}{' '}
+                      {t('Update')}
+                    </button>
+                  )}
                   {(item.kind === 'mcp' || item.kind === 'scanner') && item.state === 'update_available' && (
                     <button
                       type="button"

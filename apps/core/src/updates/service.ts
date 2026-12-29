@@ -9,6 +9,7 @@ import {
   type AgentId,
   type EmberlineRelease,
   PROVIDER_REGISTRY,
+  sdkBeside,
   UpdateConfigBody,
   type UpdateConfigView,
   type UpdateItem,
@@ -21,8 +22,8 @@ import { badRequest, HttpError, notFound } from '../errors.js';
 import { getFactorySettings } from '../factory/settings.js';
 import { agyManifestUrl, installedAgyVersion } from '../toolchain/agy-version.js';
 import {
+  besideIds,
   checkSdkReleases,
-  dotnetIds,
   FOLLOWED_SDKS,
   installedSdkVersion,
   newerSdk,
@@ -322,16 +323,16 @@ export class UpdateService {
     return items;
   }
 
-  /** The installed SDKs that follow their publisher, and a newer .NET that can go beside the first. */
+  /** The installed SDKs that follow their publisher, each installed version on its own. */
   private async checkSdks(): Promise<UpdateItem[]> {
     const errors = await checkSdkReleases(this.db, this.fetch);
     const releases = sdkReleases(this.db);
-    const besides = dotnetIds(this.db, this.toolsDir);
-    const usesDotnet = ['dotnet', ...besides].some((id) => installedSdkVersion(this.toolsDir, id) !== null);
-    return [...FOLLOWED_SDKS, ...(usesDotnet ? besides : [])].flatMap((id) => {
+    const besides = besideIds(this.db, this.toolsDir);
+    const ids = FOLLOWED_SDKS.flatMap((id) => [id, ...besides.filter((x) => sdkBeside(x)?.sdk === id)]);
+    return ids.flatMap((id) => {
       const installed = installedSdkVersion(this.toolsDir, id);
-      if (installed === null && !besides.includes(id)) return [];
-      const error = errors[id.startsWith('dotnet') ? 'dotnet' : id];
+      if (installed === null) return [];
+      const error = errors[id] ?? errors[sdkBeside(id)?.sdk ?? id];
       const item: UpdateItem = {
         id: `sdk:${id}`,
         kind: 'sdk',
