@@ -1492,7 +1492,9 @@ const tr: Catalog = {
   'Send with Enter': 'Enter ile gönder',
   '{agentName}, automatic model': '{agentName}, otomatik model',
   'An agent is working on it': 'Bir ajan üzerinde çalışıyor',
-  'Ask an agent for ideas': 'Bir ajandan fikir iste',
+  'Ask an agent': 'Ajana sor',
+  'Suggest ideas answers at once. An agent reads the code first and takes a few minutes.':
+    'Fikir öner hemen yanıt verir. Ajan önce kodu okur, bu birkaç dakika sürer.',
   'Reads the code first; takes a few minutes': 'Önce kodu okur; birkaç dakika sürer',
   'Start all ideas': 'Tüm fikirleri başlat',
   'Dismiss all ideas': 'Tüm fikirleri sil',

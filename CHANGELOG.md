@@ -8,6 +8,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 - **TrueNAS.** [docs/TRUENAS.md](docs/TRUENAS.md) installs Emberline as a custom app. `deploy/truenas` holds an app for TrueNAS's own catalog, with a form for the address, ports, storage and limits; it is not in the catalog yet.
 
+### Changed
+
+- **Plan:** asking an agent for ideas is a button beside **Suggest ideas** instead of an entry in its menu, and a line below says how the two differ.
+
 ## [0.21.0] - 2026-12-29
 
 ### Added
