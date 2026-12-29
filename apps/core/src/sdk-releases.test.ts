@@ -169,8 +169,9 @@ describe('emberline-sdk', () => {
   it('waits for a build that uses the SDK, and changes nothing when it does not end', async () => {
     run('install', 'dotnet');
     const program = path.join(tools, 'sdk/dotnet/builder');
-    writeFileSync(program, readFileSync('/bin/sleep'), { mode: 0o755 });
-    const build = spawn(program, ['60'], { stdio: 'ignore' });
+    // Bash runs under any name; where one program holds all of coreutils, `sleep` does not.
+    writeFileSync(program, readFileSync('/bin/bash'), { mode: 0o755 });
+    const build = spawn(program, ['-c', 'read'], { stdio: ['pipe', 'ignore', 'ignore'] });
     try {
       await new Promise((resolve) => build.once('spawn', resolve));
       process.env.EMBERLINE_SDK_WAIT_SECONDS = '0';
