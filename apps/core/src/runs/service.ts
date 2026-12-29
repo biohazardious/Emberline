@@ -300,6 +300,7 @@ import {
 } from '../worktree-config/lifecycle.js';
 import { TARGET_SYSTEM_PROMPT } from '../factory/target-system.js';
 import { customSdkPrompt } from '../toolchain/custom-sdks.js';
+import { dotnetPrompt } from '../toolchain/dotnet.js';
 import { ensureSetupPackageManager, type ProvisionOutcome } from '../toolchain/package-manager.js';
 import { approvedPreviewService, loadApprovedWorktreeConfig } from '../worktree-config/load.js';
 import {
@@ -2604,6 +2605,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
           TARGET_SYSTEM_PROMPT,
           dockerEnv.DOCKER_HOST ? DOCKER_PROMPT_PARAGRAPH : null,
           customSdkPrompt(this.db),
+          dotnetPrompt(this.db),
         ]
       : [];
     const decorated = personaPrompt && [personaPrompt, ...told.filter(Boolean)].join('\n\n');

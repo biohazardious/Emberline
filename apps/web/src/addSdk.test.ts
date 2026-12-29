@@ -66,6 +66,7 @@ it('shows what was approved and removes it after a question', async () => {
     sizeHint: '',
     installed: true,
     version: null,
+    latest: null,
     installing: false,
     terminalId: null,
     custom: CHIP,

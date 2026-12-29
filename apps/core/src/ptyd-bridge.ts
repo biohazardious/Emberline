@@ -68,7 +68,7 @@ function confining(
   client: PtydClient,
   confineFor: ConfineFor,
   takesEffect: () => boolean,
-  sdkEnv: () => Record<string, string>,
+  sdkEnv: (cwd: string) => Record<string, string>,
 ): RunnerClient {
   const confined = <
     P extends {
@@ -86,7 +86,7 @@ function confining(
     // The caller may ask for a narrower one ({@link PtydBridge.confineToReading}).
     const confine = params.confine ?? confineFor(params.cwd, signIn);
     const env = {
-      ...(params.inheritEnv === false ? {} : sdkEnv()),
+      ...(params.inheritEnv === false ? {} : sdkEnv(params.cwd)),
       ...signInAccess(signIn).env,
       // Without the sandbox pnpm finds its store by itself.
       ...(confine && takesEffect() ? pnpmStoreEnv(confine, params.cwd) : {}),
@@ -127,8 +127,8 @@ export interface PtydBridgeOptions {
   confineFor?: ConfineFor;
   /** The certificates a person added, as PEM: ptyd gets them before it is used, on every connection. */
   certificates?: () => string;
-  /** The runner's bridge: the variables of the SDKs a person added, for what agents and checks start. */
-  sdkEnv?: () => Record<string, string>;
+  /** The runner's bridge: the SDKs' variables, for what agents and checks start in a folder. */
+  sdkEnv?: (cwd: string) => Record<string, string>;
 }
 
 /**
@@ -153,7 +153,7 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
   private readonly ops: PtydBridge | null;
   private readonly confineFor: ConfineFor | undefined;
   private readonly certificates: (() => string) | undefined;
-  private readonly sdkEnv: () => Record<string, string>;
+  private readonly sdkEnv: (cwd: string) => Record<string, string>;
   /** The connected ptyd has the latest {@link PtydBridgeOptions.certificates}. */
   private _hasCertificates = false;
   private _confines: boolean | undefined;
