@@ -11,7 +11,7 @@ import {
   type TimelineTurn,
   withoutPersona,
 } from '@emberline/adapter-sdk';
-import type { RunTimeline } from '@emberline/protocol';
+import { type RunTimeline, withoutGroupGuidance } from '@emberline/protocol';
 import { createHash } from 'node:crypto';
 import { type FileHandle, open, realpath } from 'node:fs/promises';
 import { StringDecoder } from 'node:string_decoder';
@@ -24,14 +24,9 @@ import { MAX_TRANSCRIPT_BYTES } from './transcript-usage.js';
 
 /** A prompt as the person wrote it: without the role and the instructions Emberline adds for the agent. */
 function asWritten(prompt: string): string {
-  let text = withoutPersona(prompt).trimEnd();
-  for (const added of [
-    BRANCH_NOTE,
-    COMPLETION_INSTRUCTION,
-    DOCKER_PROMPT_PARAGRAPH,
-    TARGET_SYSTEM_PROMPT,
-    ...WRITING_INSTRUCTIONS,
-  ])
+  // What follows it is Emberline's too, also what it tells of the installed SDKs.
+  let text = withoutPersona(prompt).split(`\n\n${TARGET_SYSTEM_PROMPT}`)[0]!.trimEnd();
+  for (const added of [BRANCH_NOTE, COMPLETION_INSTRUCTION, DOCKER_PROMPT_PARAGRAPH, ...WRITING_INSTRUCTIONS])
     if (text.endsWith(added)) text = text.slice(0, -added.length).trimEnd();
   return text;
 }
@@ -236,7 +231,7 @@ export function timelineFromHooks(
     const value = payload[key];
     return typeof value === 'string' ? value : '';
   };
-  const words = (value: string) => value.replace(/\s+/g, ' ').trim();
+  const words = (value: string) => withoutGroupGuidance(value).replace(/\s+/g, ' ').trim();
   /** Emberline's record of a prompt and the CLI's hook for it are one turn, whichever came first. */
   const begin = (raw: string, at: string) => {
     const prompt = asWritten(raw);

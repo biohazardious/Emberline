@@ -1,5 +1,6 @@
 import { claudeTimeline, COMPLETION_INSTRUCTION } from '@emberline/adapter-claude';
 import { decorateWithPersona } from '@emberline/adapter-sdk';
+import { GROUP_GUIDANCE_HEADING, GROUP_GUIDANCE_INTRO } from '@emberline/protocol';
 import { appendFileSync, mkdirSync, mkdtempSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -185,6 +186,33 @@ it('shows the task as the person wrote it, without what Emberline adds for the a
     { id: 2, at, type: 'UserPromptSubmit', payload: { prompt: `Setup failed.\n\n${sent}` } },
   ]);
   expect(hooks.turns.map((t) => t.prompt)).toEqual([task, `Setup failed.\n\n${task}`]);
+});
+
+it('knows its own prompt again when a group, an added SDK and a second Java tell the agent more', async () => {
+  const persona = { roleTitle: 'Coder', systemPrompt: 'Write code.', rules: 'Be brief.' };
+  const task = 'EL-1: Add a theme\n\nDark first.';
+  const guidance = `${GROUP_GUIDANCE_HEADING}\n\n${GROUP_GUIDANCE_INTRO} Follow them.\n\n### AGENTS.md\n\nUse tabs.`;
+  const sdks =
+    'The owner added these SDKs to the runner.\n\nSeveral versions of Java are installed (21, 17).';
+  const sent = [
+    decorateWithPersona(task, persona),
+    guidance,
+    TARGET_SYSTEM_PROMPT,
+    sdks,
+    COMPLETION_INSTRUCTION,
+  ];
+  writeFileSync(file, line('user', sent.join('\n\n')));
+  const read = await new SessionLogs(root).read(file, claudeTimeline, options);
+  if ('problem' in read) throw new Error(read.problem);
+  const shown = presentTurns(read, { worktree: null, stoppedAt: null }).turns;
+  // The browser folds the guidance away by its heading.
+  expect(shown.map((t) => t.prompt)).toEqual([`${task}\n\n${guidance}`]);
+  const at = new Date('2026-12-01T10:00:00Z');
+  const hooks = timelineFromHooks({ agent: 'claude', prompt: task }, [
+    { id: 1, at, type: 'launching', payload: {} },
+    { id: 2, at, type: 'UserPromptSubmit', payload: { prompt: sent.join('\n\n') } },
+  ]);
+  expect(hooks.turns.map((t) => t.prompt)).toEqual([task]);
 });
 
 it('ends the last turn when the agent finished, not when its session was closed later', () => {

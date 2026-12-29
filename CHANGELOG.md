@@ -24,6 +24,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 - Large models had only two minutes to answer in the assistant, so a big plan often ended without an answer. They now have ten, and local models fifteen. When it takes longer, the chat says so.
 - Builds without an extension are collected. A program for Linux or macOS has none, so of a Go project built for Linux and Windows only the `.exe` was offered. Emberline now recognises programs by their content, wherever they were built.
+- **Activity** showed a new task's text twice until the agent began its work, when an SDK was added under **Project SDKs** or the project's group gives instructions.
 
 ## [0.21.0] - 2026-12-29
 
