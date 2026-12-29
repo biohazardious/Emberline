@@ -65,14 +65,18 @@ If core stops at start (and keeps restarting) with "Emberline can't read its sto
 
 ## A forgotten password
 
-Stop running agents first. From source, run `make reset-password`. With the published images, run these two in the folder of your compose file:
+Press **Forgot your password?** on the sign-in page. It shows the command for this install, and the page asks for a new password by itself once the command has run. Projects, tasks and settings are kept; Emberline does not restart.
 
-```bash
-docker compose exec -T core node dist/reset-password.js
-docker compose up -d --no-deps --force-recreate core
-```
+The command is `reset-password`, in the `core` container. Any of these runs it:
 
-Then open Emberline at once and choose a new password: until you do, the first visitor can. See [The first start](../SECURITY.md#the-first-start).
+- in the shell of the `core` container, which TrueNAS, Dockhand, Portainer and similar tools open in the browser: `reset-password`
+- in a terminal on the server: `docker exec <core container> reset-password`
+- in the folder of your compose file: `docker compose exec -T core reset-password`
+- from source, in the repository on the server: `make reset-password`
+
+Versions up to 0.21.0 have no `reset-password` command. There, run `node dist/reset-password.js` in the `core` container instead, restart that container and reload the page.
+
+Stop running agents first if you can, and choose the new password at once: until you do, the first visitor can. See [The first start](../SECURITY.md#the-first-start).
 
 ## Health, metrics and logs
 

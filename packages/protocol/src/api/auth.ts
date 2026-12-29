@@ -8,6 +8,8 @@ export const AuthState = z.object({
   signedOut: z.string().optional(),
   /** What this install is called (EMBERLINE_INSTANCE_NAME), to tell two of them apart. */
   instanceName: z.string().optional(),
+  /** Core's container, only while signed out: the sign-in page names it in the reset command. */
+  containerId: z.string().optional(),
 });
 export type AuthState = z.infer<typeof AuthState>;
 

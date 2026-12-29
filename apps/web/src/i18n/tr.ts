@@ -56,8 +56,6 @@ const tr: Catalog = {
   'Copy command': 'Komutu kopyala',
   'Choose the admin password. You sign in with it from now on.':
     'Yönetici parolasını seçin. Bundan sonra bu parolayla oturum açacaksınız.',
-  'Clears the password, so you can choose a new one here. Projects and runs are kept.':
-    'Parolayı siler; burada yenisini seçebilirsiniz. Projeler ve çalıştırmalar korunur.',
   'Admin password': 'Yönetici parolası',
   'Confirm password': 'Parolayı doğrula',
   'The passwords do not match.': 'Parolalar eşleşmiyor.',
@@ -74,9 +72,16 @@ const tr: Catalog = {
     'Yönetici parolası başka bir tarayıcıda zaten belirlendi. O parolayla oturum açın.',
   '{notice} Sign in again.': '{notice} Yeniden oturum açın.',
   'Signing in…': 'Oturum açılıyor…',
-  'Reset password': 'Parolayı sıfırla',
-  'Run on the server, then reload this page:': 'Sunucuda çalıştırın, sonra bu sayfayı yenileyin:',
-  'make reset-password': 'make reset-password',
+  'In a terminal on the server that runs Emberline:':
+    'Emberline’ın çalıştığı sunucuda bir terminal açıp şunu çalıştırın:',
+  'If it says “permission denied”, put <code>sudo</code> in front.':
+    '“Permission denied” derse başına <code>sudo</code> ekleyin.',
+  'Or in TrueNAS, Dockhand, Portainer or a similar tool: open the shell of the <b>core</b> container and run:':
+    'Ya da TrueNAS, Dockhand, Portainer gibi bir araçta <b>core</b> konteynerinin kabuğunu (shell) açıp şunu çalıştırın:',
+  'Open the shell of the <b>core</b> container, for example in TrueNAS, Dockhand or Portainer, and run:':
+    '<b>core</b> konteynerinin kabuğunu (shell), örneğin TrueNAS, Dockhand veya Portainer içinde açıp şunu çalıştırın:',
+  'This page then asks for a new password by itself. Choose it right away. Projects and tasks are kept.':
+    'Ardından bu sayfa kendiliğinden yeni bir parola ister. Parolayı hemen belirleyin. Projeler ve görevler kalır.',
   Low: 'Düşük',
   Normal: 'Normal',
   High: 'Yüksek',
@@ -95,8 +100,8 @@ const tr: Catalog = {
   'The current password is not correct.': 'Geçerli parola doğru değil.',
   Account: 'Hesap',
   'password rules': 'parola kuralları',
-  'Minimum {MIN_PASSWORD_LENGTH} characters. Changing it signs out every other browser and device. Forgot it? Run <code>make reset-password</code> on the server.':
-    'En az {MIN_PASSWORD_LENGTH} karakter. Değiştirmek diğer tüm tarayıcı ve cihazlardaki oturumları kapatır. Unuttunuz mu? Sunucuda <code>make reset-password</code> çalıştırın.',
+  'Minimum {MIN_PASSWORD_LENGTH} characters. Changing it signs out every other browser and device. Forgot it? Sign out: <b>Forgot your password?</b> on the sign-in page shows how to reset it.':
+    'En az {MIN_PASSWORD_LENGTH} karakter. Değiştirmek diğer tüm tarayıcı ve cihazlardaki oturumları kapatır. Unuttunuz mu? Oturumu kapatın: giriş sayfasındaki <b>Parolanızı mı unuttunuz?</b> nasıl sıfırlanacağını gösterir.',
   'Password and session.': 'Parola ve oturum.',
   'Signing out…': 'Oturum kapatılıyor…',
   'Sign out': 'Oturumu kapat',
@@ -4695,8 +4700,8 @@ const tr: Catalog = {
   'Your code is not in it. Push it to a Git server, so that it is in a second place.':
     'Kodunuz yedekte yoktur. İkinci bir yerde de bulunması için bir Git sunucusuna push edin.',
   'Forgot your password?': 'Parolanızı mı unuttunuz?',
-  'Someone with access to the server can reset it. On the sign-in page, <b>Reset password</b> shows the command. Projects and tasks stay.':
-    'Sunucuya erişimi olan biri sıfırlayabilir. Giriş sayfasındaki <b>Parolayı sıfırla</b> gereken komutu gösterir. Projeler ve görevler kalır.',
+  'Someone with access to the server can reset it. On the sign-in page, <b>Forgot your password?</b> shows the command. Projects and tasks stay.':
+    'Sunucuya erişimi olan biri sıfırlayabilir. Giriş sayfasındaki <b>Parolanızı mı unuttunuz?</b> gereken komutu gösterir. Projeler ve görevler kalır.',
   'Password and updates': 'Parola ve güncellemeler',
   'Most problems name their own solution: look for the button beside the message.':
     'Çoğu sorun çözümünü kendisi söyler: mesajın yanındaki düğmeye bakın.',

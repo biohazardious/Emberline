@@ -43,7 +43,7 @@ import {
   signOut,
   storageProbe,
 } from './sessionKey';
-import { switchLanguage, t, tServer } from './i18n';
+import { switchLanguage, t, tServer, tx } from './i18n';
 
 interface AuthContextValue {
   logout: () => Promise<void>;
@@ -56,6 +56,8 @@ export const useAuth = () => useContext(AuthContext);
 
 /** How often a server that did not answer is asked again. */
 const RETRY_MS = 5_000;
+/** How often the sign-in page looks whether the password was reset, while it shows how. */
+const RESET_CHECK_MS = 3_000;
 
 /** Renders first-run setup, login, or the app depending on auth state. */
 export function AuthGate({ children }: { children: ReactNode }) {
@@ -139,6 +141,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
         notice={gate.notice}
         setupTaken={setupTaken}
         instanceName={instanceName}
+        containerId={state.containerId}
+        checkReset={refresh}
       />
     );
   return <AuthContext.Provider value={{ logout, instanceName }}>{children}</AuthContext.Provider>;
@@ -472,16 +476,27 @@ function LoginForm({
   notice,
   setupTaken,
   instanceName,
+  containerId,
+  checkReset,
 }: {
   onDone: () => Promise<void>;
   notice?: string;
   setupTaken: boolean;
   instanceName?: string;
+  containerId?: string;
+  /** Asks core again: once the password is reset, the page to choose a new one takes this one's place. */
+  checkReset: () => Promise<void>;
 }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [showReset, setShowReset] = useState(false);
+
+  useEffect(() => {
+    if (!showReset) return;
+    const timer = setInterval(() => void checkReset(), RESET_CHECK_MS);
+    return () => clearInterval(timer);
+  }, [showReset, checkReset]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -546,19 +561,48 @@ function LoginForm({
           onClick={() => setShowReset((v) => !v)}
           aria-expanded={showReset}
         >
-          {t('Reset password')}
+          {t('Forgot your password?')}
         </button>
         {showReset && (
           <div className="auth-help-box">
-            <p>{t('Run on the server, then reload this page:')}</p>
-            <div className="auth-command">
-              <code>{t('make reset-password')}</code>
-              <CopyButton text={t('make reset-password')} label={t('Copy command')} />
-            </div>
-            <p>{t('Clears the password, so you can choose a new one here. Projects and runs are kept.')}</p>
+            {containerId && (
+              <>
+                <p>{t('In a terminal on the server that runs Emberline:')}</p>
+                <ResetCommand command={`docker exec ${containerId} reset-password`} />
+                <p>
+                  {tx('If it says “permission denied”, put <code>sudo</code> in front.', { code: <code /> })}
+                </p>
+              </>
+            )}
+            <p>
+              {containerId
+                ? tx(
+                    'Or in TrueNAS, Dockhand, Portainer or a similar tool: open the shell of the <b>core</b> container and run:',
+                    { b: <b /> },
+                  )
+                : tx(
+                    'Open the shell of the <b>core</b> container, for example in TrueNAS, Dockhand or Portainer, and run:',
+                    { b: <b /> },
+                  )}
+            </p>
+            <ResetCommand command="reset-password" />
+            <p role="status">
+              {t(
+                'This page then asks for a new password by itself. Choose it right away. Projects and tasks are kept.',
+              )}
+            </p>
           </div>
         )}
       </form>
     </AuthLayout>
+  );
+}
+
+function ResetCommand({ command }: { command: string }) {
+  return (
+    <div className="auth-command">
+      <code>{command}</code>
+      <CopyButton text={command} label={t('Copy command')} />
+    </div>
   );
 }

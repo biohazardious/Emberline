@@ -95,6 +95,14 @@ export class SessionStore {
     for (const id of [...this.liveConnections.keys()]) this.dropConnections(id);
   }
 
+  /** Closes the connections of sessions another process removed (`reset-password`). */
+  dropRemoved(): void {
+    for (const id of [...this.liveConnections.keys()]) {
+      const row = this.db.select({ id: sessions.id }).from(sessions).where(eq(sessions.id, id)).get();
+      if (!row) this.dropConnections(id);
+    }
+  }
+
   /** Ties a long-lived connection (terminal, event stream) to the session that opened it. */
   bindConnection(token: string, socket: Socket): void {
     const id = hashToken(token);

@@ -1,4 +1,5 @@
 import { isIP } from 'node:net';
+import { hostname } from 'node:os';
 import path from 'node:path';
 import { type ComposePreviewLimits, PREVIEW_MEMORY_MB_RANGE } from '@emberline/protocol';
 import { parseCidrList } from './auth/cidr.js';
@@ -40,6 +41,8 @@ export interface CoreConfig {
   sessionBindIp?: boolean;
   /** Shown beside the logo; it also gives the session cookie a name of its own (EMBERLINE_INSTANCE_NAME). */
   instanceName?: string;
+  /** Short id of the container core runs in, for the sign-in page's reset command; unset elsewhere. */
+  containerId?: string;
   /**
    * Host names of Emberline's own containers (compose services `runner`, `ops`, `docker`): a session
    * cookie that arrives from their addresses is refused. `EMBERLINE_CONTAINER_HOSTS`, comma list.
@@ -214,6 +217,11 @@ export function parseTimeZone(raw: string | undefined): { zone: string; ignored:
   }
 }
 
+/** Docker names a container's host after its short id, unless the compose file or Kubernetes sets a name. */
+export function containerIdOf(host: string): string | undefined {
+  return /^[0-9a-f]{12}$/.test(host) ? host : undefined;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): CoreConfig {
   const port = Number(env.EMBERLINE_PORT ?? 7420);
   const engineSetting = env.EMBERLINE_DOCKER_ENGINE?.trim() ?? '';
@@ -242,6 +250,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CoreConfig {
     sessionTtlMs: Number(env.EMBERLINE_SESSION_TTL_DAYS ?? 30) * 86_400_000,
     sessionBindIp: env.EMBERLINE_SESSION_BIND_IP?.trim().toLowerCase() !== 'false',
     instanceName: env.EMBERLINE_INSTANCE_NAME?.trim().slice(0, 20).trim() || undefined,
+    containerId: containerIdOf(hostname()),
     containerHosts: (env.EMBERLINE_CONTAINER_HOSTS ?? 'runner,ops,docker')
       .split(',')
       .map((h) => h.trim())

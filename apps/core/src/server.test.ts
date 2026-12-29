@@ -1,12 +1,23 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Writable } from 'node:stream';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { HealthResponse } from '@emberline/protocol';
+import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { type CoreConfig, DEFAULT_PREVIEW_PORTS, loadConfig, parseAllowedHosts } from './config.js';
+import { SessionStore } from './auth/sessions.js';
+import {
+  containerIdOf,
+  type CoreConfig,
+  DEFAULT_PREVIEW_PORTS,
+  loadConfig,
+  parseAllowedHosts,
+} from './config.js';
+import { sessions, settings } from './db/schema.js';
 import {
   authHeaders,
   CSRF,
@@ -599,6 +610,51 @@ describe('auth', () => {
     await t.app.inject({ method: 'POST', url: '/api/auth/logout', headers: authHeaders(cookie) });
     await closed;
     expect(ws.readyState).toBe(WebSocket.CLOSED);
+  });
+
+  it('after a password reset beside the running core, ends the old sessions and lets a new password in', async () => {
+    t = await createTestApp({ containerId: 'ad5db205a9ce' });
+    const state = async (cookie?: string) =>
+      (await t!.app.inject({ url: '/api/auth/state', headers: cookie ? { cookie } : {} })).json();
+    expect((await state()).containerId).toBeUndefined();
+    const cookie = await setupAndLogin(t.app, 'the old password');
+    expect((await state(cookie)).containerId).toBeUndefined();
+    expect((await state()).containerId).toBe('ad5db205a9ce');
+    const login = (password: string) =>
+      t!.app.inject({ method: 'POST', url: '/api/auth/login', headers: CSRF, payload: { password } });
+    for (let i = 0; i < 5; i++) await login('forgotten');
+    expect((await login('forgotten')).statusCode).toBe(429);
+
+    // What reset-password.ts does, from a process of its own.
+    t.db.delete(settings).where(eq(settings.key, 'auth.passwordHash')).run();
+    t.db.delete(sessions).run();
+
+    expect(await state(cookie)).toMatchObject({ setupRequired: true, authenticated: false });
+    await setupAndLogin(t.app, 'the new password');
+    expect((await login('the old password')).statusCode).toBe(401);
+    expect((await login('the new password')).statusCode).toBe(200);
+  });
+
+  it('closes the connections of sessions that another process removed', async () => {
+    t = await createTestApp();
+    const store = new SessionStore(t.db, 60_000);
+    const [kept, removed] = [new Socket(), new Socket()];
+    store.bindConnection(store.create(undefined, '127.0.0.1').token, kept);
+    const gone = store.create(undefined, '127.0.0.1').token;
+    store.bindConnection(gone, removed);
+    t.db
+      .delete(sessions)
+      .where(eq(sessions.id, createHash('sha256').update(gone).digest('hex')))
+      .run();
+    store.dropRemoved();
+    expect([kept.destroyed, removed.destroyed]).toEqual([false, true]);
+    kept.destroy();
+  });
+
+  it('knows its container only by the short id Docker gives as host name', () => {
+    expect(containerIdOf('ad5db205a9ce')).toBe('ad5db205a9ce');
+    for (const name of ['core', 'core-7c9d8b6f5-x2x4z', 'ad5db205a9ce; id', 'TRUENAS'])
+      expect(containerIdOf(name), name).toBeUndefined();
   });
 
   it('says how long a throttled client has to wait', async () => {
