@@ -1,0 +1,28 @@
+Emberline {{ .Chart.AppVersion }} is starting. The first start pulls large images and can take a few minutes:
+
+  kubectl -n {{ .Release.Namespace }} rollout status deploy/{{ include "emberline.fullname" . }}-core --timeout=15m
+
+Open it RIGHT AWAY and choose the admin password: whoever opens it first chooses it.
+{{ if .Values.ingress.enabled }}
+  {{ empty .Values.ingress.tlsSecret | ternary "http" "https" }}://{{ .Values.ingress.host }}
+{{- else if and .Values.httpRoute.enabled .Values.httpRoute.hostnames }}
+  the address of {{ first .Values.httpRoute.hostnames }} on your Gateway
+{{- else if eq .Values.service.type "ClusterIP" }}
+  kubectl -n {{ .Release.Namespace }} port-forward svc/core 7420:7420
+  http://127.0.0.1:7420
+{{- else }}
+  kubectl -n {{ .Release.Namespace }} get svc core    (its address and port)
+{{- end }}
+{{- if eq .Values.previews.type "None" }}
+
+Previews of your apps open only in Emberline's live browser. To open them in your own, set previews.type.
+{{- end }}
+{{- if .Values.docker.enabled }}
+
+The Docker engine runs in a privileged pod. If it does not appear, the namespace may forbid that:
+
+  kubectl -n {{ .Release.Namespace }} describe deploy/{{ include "emberline.fullname" . }}-docker
+{{- else }}
+
+There is no Docker engine. Set docker.enabled=true if agents should build and run containers.
+{{- end }}

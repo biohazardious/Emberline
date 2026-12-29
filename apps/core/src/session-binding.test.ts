@@ -532,6 +532,25 @@ describe('container addresses', () => {
     c.stop();
   });
 
+  it('EMBERLINE_TRUST_CONTAINER_DNS takes every address of the names, also where each pod has a /32', async () => {
+    const options = {
+      lookup: lookupFrom({ ops: ['10.42.7.9', '2600:1f14::9', 'nonsense'] }),
+      refreshMs: 0,
+      localNetworks: () => ['10.42.7.3/32'],
+    };
+    const c = new ContainerAddresses(['ops'], { ...options, trustDns: true });
+    await c.refresh();
+    expect(await c.has('10.42.7.9')).toBe(true);
+    expect(await c.has('2600:1f14::9')).toBe(true);
+    expect(await c.has('10.42.7.10')).toBe(false);
+    expect(await c.has('nonsense')).toBe(false);
+    c.stop();
+    const strict = new ContainerAddresses(['ops'], options);
+    await strict.refresh();
+    expect(await strict.has('10.42.7.9')).toBe(false);
+    strict.stop();
+  });
+
   it('the gateway path resolves again on a miss, at most once per 5 s; the cookie path never does', async () => {
     let now = 1_000_000;
     let lookups = 0;
@@ -751,6 +770,12 @@ describe('container addresses', () => {
       'engine',
     ]);
     expect(loadConfig({ EMBERLINE_CONTAINER_HOSTS: '' }).containerHosts).toEqual([]);
+  });
+
+  it('EMBERLINE_TRUST_CONTAINER_DNS is off unless it is true', () => {
+    expect(loadConfig({}).trustContainerDns).toBe(false);
+    expect(loadConfig({ EMBERLINE_TRUST_CONTAINER_DNS: '1' }).trustContainerDns).toBe(false);
+    expect(loadConfig({ EMBERLINE_TRUST_CONTAINER_DNS: 'true' }).trustContainerDns).toBe(true);
   });
 
   it('EMBERLINE_CONTAINER_NETWORKS keeps the CIDR ranges and drops the rest', () => {

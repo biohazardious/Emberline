@@ -12,6 +12,9 @@ import { fileURLToPath } from 'node:url';
 const VERSION = /^\d+\.\d+\.\d+$/;
 /** Where SECURITY.md names the release in its commands. */
 const SECURITY_VERSIONS = /(emberline-core:|refs\/tags\/v)(\d+\.\d+\.\d+)/g;
+/** The Helm chart's own version and the images' (the core and runner tag it installs). */
+const CHART = 'deploy/helm/emberline/Chart.yaml';
+const CHART_VERSIONS = /^((?:version|appVersion): '?)(\d+\.\d+\.\d+)('?)$/gm;
 const MANIFEST_VERSION = /^(\s*"version":\s*")([^"]*)(")/m;
 
 /** Every workspace package's manifest, relative to the root. */
@@ -36,6 +39,9 @@ export function versionProblems(root: string, tag?: string): string[] {
   for (const file of manifests(root)) expect(file, versionIn(root, file));
   for (const [, , found] of read(root, 'SECURITY.md').matchAll(SECURITY_VERSIONS))
     expect('SECURITY.md', found!);
+  const chart = [...read(root, CHART).matchAll(CHART_VERSIONS)];
+  if (chart.length !== 2) problems.push(`${CHART} does not name a version and an appVersion`);
+  for (const [, , found] of chart) expect(CHART, found!);
 
   const changelog = read(root, 'CHANGELOG.md');
   expect('The newest release in CHANGELOG.md', /^## \[(\d[^\]]*)\]/m.exec(changelog)?.[1] ?? '(none)');
@@ -56,6 +62,7 @@ export function setVersion(root: string, version: string): void {
   for (const file of ['package.json', ...manifests(root)])
     edit(file, (s) => s.replace(MANIFEST_VERSION, `$1${version}$3`));
   edit('SECURITY.md', (s) => s.replace(SECURITY_VERSIONS, `$1${version}`));
+  edit(CHART, (s) => s.replace(CHART_VERSIONS, `$1${version}$3`));
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {

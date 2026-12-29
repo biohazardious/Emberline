@@ -65,6 +65,7 @@ Good to know:
 
 - Emberline listens only on the machine it runs on. To open it from other devices, see [Security](#security) first, then set `EMBERLINE_BIND` in a file named `.env` beside `compose.yaml`. If you open it by a host name, add that name to `EMBERLINE_ALLOWED_HOSTS`.
 - Set `TZ` there too, for example `TZ=Europe/Berlin`, so that the reset times of usage limits are read correctly.
+- For Kubernetes there is a [Helm chart](deploy/helm/emberline/README.md).
 - `compose.yaml` also works in Portainer and Dockge, and [on TrueNAS](docs/TRUENAS.md) as a custom app.
 - It starts a separate Docker engine for the agents, in a privileged container. `EMBERLINE_DOCKER_ENGINE=0` turns it off; the [guide](docs/GUIDE.md#docker-engine) explains the trade.
 

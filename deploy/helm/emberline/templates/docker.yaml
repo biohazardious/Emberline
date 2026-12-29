@@ -1,0 +1,60 @@
+{{- if .Values.docker.enabled }}
+{{ include "emberline.deployment" (list $ "docker") }}
+  template:
+    metadata:
+      {{- include "emberline.podMetadata" (list $ "docker") | nindent 6 }}
+    spec:
+      {{- include "emberline.podSpec" . | nindent 6 }}
+      initContainers:
+        - name: prepare
+          image: {{ include "emberline.image" (list $ "docker") }}
+          imagePullPolicy: {{ .Values.docker.image.pullPolicy }}
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              cd /volumes
+              chown -h 1000:1000 docker certs client-certs workspaces
+              chmod go-w docker certs client-certs workspaces
+          securityContext:
+            {{- include "emberline.prepareSecurity" . | nindent 12 }}
+          volumeMounts:
+            - { name: docker, mountPath: /volumes/docker, subPath: docker }
+            - { name: docker, mountPath: /volumes/certs, subPath: certs }
+            - { name: docker, mountPath: /volumes/client-certs, subPath: client-certs }
+            - { name: workspaces, mountPath: /volumes/workspaces, subPath: workspaces }
+      containers:
+        - name: docker
+          image: {{ include "emberline.image" (list $ "docker") }}
+          imagePullPolicy: {{ .Values.docker.image.pullPolicy }}
+          # Docker in a container needs this, also when it runs without root as here (SECURITY.md).
+          securityContext:
+            privileged: true
+            runAsUser: 1000
+            runAsGroup: 1000
+          env:
+            - { name: DOCKER_TLS_CERTDIR, value: /certs }
+            {{- with .Values.docker.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          volumeMounts:
+            - { name: docker, mountPath: /home/rootless/.local/share/docker, subPath: docker }
+            # The CA and server keys never leave this pod; the runner and ops get the client certificate.
+            - { name: docker, mountPath: /certs, subPath: certs }
+            - { name: docker, mountPath: /certs/client, subPath: client-certs }
+            - { name: workspaces, mountPath: /workspaces, subPath: workspaces }
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - DOCKER_TLS_VERIFY=1 DOCKER_CERT_PATH=/certs/client docker -H tcp://localhost:2376 version >/dev/null
+            periodSeconds: 15
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.docker.resources | nindent 12 }}
+      volumes:
+        {{- include "emberline.volume" (list $ "workspaces") | nindent 8 }}
+        {{- include "emberline.volume" (list $ "docker") | nindent 8 }}
+{{- end }}

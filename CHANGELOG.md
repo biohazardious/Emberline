@@ -6,6 +6,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- **A Helm chart** installs Emberline on Kubernetes, with an Ingress or the Gateway API if you use them. The Docker engine for agents is off there until you turn it on, because it needs a privileged pod. It comes from `oci://ghcr.io/biohazardious/charts/emberline`. [How to install it](deploy/helm/emberline/README.md).
+- `EMBERLINE_TRUST_CONTAINER_DNS`, which the chart sets: Emberline knows its own containers also where each has a network of its own, as in many clusters.
 - **TrueNAS.** [docs/TRUENAS.md](docs/TRUENAS.md) installs Emberline as a custom app. `deploy/truenas` holds an app for TrueNAS's own catalog, with a form for the address, ports, storage and limits; it is not in the catalog yet.
 
 ### Changed

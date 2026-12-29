@@ -1,0 +1,47 @@
+# `helm test`: Emberline answers, and its database, runner, ops and workspaces are fine.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "emberline.fullname" . }}-test
+  labels:
+    {{- include "emberline.labels" . | nindent 4 }}
+    app.kubernetes.io/component: test
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  {{- with .Values.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.nodeSelector }}
+  nodeSelector:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.tolerations }}
+  tolerations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    seccompProfile: { type: RuntimeDefault }
+  containers:
+    - name: health
+      image: {{ include "emberline.image" (list $ "core") }}
+      imagePullPolicy: {{ .Values.core.image.pullPolicy }}
+      command:
+        - node
+        - -e
+        - |
+          fetch('http://core:7420/api/health/deep').then(async (r) => {
+            console.log(await r.text());
+            process.exit(r.ok ? 0 : 1);
+          }, (e) => { console.error(e); process.exit(1); });
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
