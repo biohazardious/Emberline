@@ -98,6 +98,10 @@ export function registerAssistantRoutes(app: FastifyInstance, assistant: Assista
     assistant.stopRequest(MessageId.parse(request.params.id)),
   );
 
+  app.post<Message>('/api/assistant/messages/:id/stop-answer', async (request): Promise<AssistantMessage> =>
+    assistant.stopAnswer(MessageId.parse(request.params.id)),
+  );
+
   /** The app of this card did not start: an agent looks into it. */
   app.post<Message>('/api/assistant/messages/:id/fix-app', async (request): Promise<AssistantMessage> =>
     assistant.fixApp(

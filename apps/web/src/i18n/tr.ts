@@ -1505,6 +1505,8 @@ const tr: Catalog = {
   'What the ideas should be about': 'Fikirlerin konusu',
   'About anything, or a topic you name': 'Herhangi bir konu ya da sizin yazacağınız',
   'Thinking…': 'Düşünüyor…',
+  'A big plan can take several minutes. You can close the chat, the answer will wait here.':
+    'Büyük bir plan birkaç dakika sürebilir. Sohbeti kapatabilirsin, yanıt burada bekler.',
   'Suggest ideas': 'Fikir öner',
   'More for ideas': 'Fikirler için diğer işlemler',
   'No ideas yet. The ones you like become tasks in a milestone.':

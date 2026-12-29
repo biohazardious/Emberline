@@ -9,10 +9,15 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **A Helm chart** installs Emberline on Kubernetes, with an Ingress or the Gateway API if you use them. The Docker engine for agents is off there until you turn it on, because it needs a privileged pod. It comes from `oci://ghcr.io/biohazardious/charts/emberline`. [How to install it](deploy/helm/emberline/README.md).
 - `EMBERLINE_TRUST_CONTAINER_DNS`, which the chart sets: Emberline knows its own containers also where each has a network of its own, as in many clusters.
 - **TrueNAS.** [docs/TRUENAS.md](docs/TRUENAS.md) installs Emberline as a custom app. `deploy/truenas` holds an app for TrueNAS's own catalog, with a form for the address, ports, storage and limits; it is not in the catalog yet.
+- **Stop an answer of the assistant.** While the assistant thinks, **Stop** ends it, and you can ask again or choose another model.
 
 ### Changed
 
 - **A forgotten password is easier to reset.** **Forgot your password?** on the sign-in page shows the exact command for your install, ready to copy, and a shorter one for the container shell of TrueNAS, Dockhand, Portainer and similar tools. Once it has run, the page asks for a new password by itself, without a restart or a reload. Before, it named `make reset-password`, which works only in a source checkout on the server.
+
+### Fixed
+
+- Large models had only two minutes to answer in the assistant, so a big plan often ended without an answer. They now have ten, and local models fifteen. When it takes longer, the chat says so.
 
 ## [0.21.0] - 2026-12-29
 

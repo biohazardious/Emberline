@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
@@ -42,6 +43,7 @@ import {
   type UpdateAssistantSettingsBody,
 } from '@emberline/protocol';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { cancelCommand, type HowToRun } from '../command-exec.js';
 import type { Db } from '../db/index.js';
 import { readRepositorySettings } from '../db/project-settings.js';
 import { assistantMessages, deployments, projectGroups, projects } from '../db/schema.js';
@@ -119,9 +121,10 @@ import {
 import { hideTypedSecrets } from './typed-secrets.js';
 import { Workers } from './workers.js';
 
-const ANSWER_TIMEOUT_MS = 2 * 60_000;
-/** A local model may have to be loaded first. */
-const LOCAL_TIMEOUT_MS = 5 * 60_000;
+/** A large model thinks for minutes about a big plan. A person can stop it sooner. */
+const ANSWER_TIMEOUT_MS = 10 * 60_000;
+/** A local model is slower, and may have to be loaded first. */
+const LOCAL_TIMEOUT_MS = 15 * 60_000;
 /** How often a model may look at something before it answers. */
 const LOOK_ROUNDS = 4;
 /** These end with an app that runs. */
@@ -211,6 +214,13 @@ export interface AssistantServiceDeps {
 const estimate = (...texts: string[]): number =>
   Math.ceil(texts.reduce((sum, text) => sum + text.length, 0) / 4);
 
+/** An answer that is being waited for. */
+interface Waiting {
+  /** Of each command that is asked for it, one after the other. */
+  execId: string;
+  stopped: boolean;
+}
+
 /** Who wrote in a chat. */
 interface Asker {
   timeZone: string | null;
@@ -225,6 +235,8 @@ interface Asker {
  */
 export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   private readonly deciding = new Set<number>();
+  /** By message. After a stop and a retry the message has a new one. */
+  private readonly waiting = new Map<number, Waiting>();
   /** Answers that failed and could not be stored either, as on a full disk: nobody waits for them. */
   private readonly unsaved = new Map<number, Pick<Row, 'state' | 'text'>>();
   private readonly files: AssistantFiles;
@@ -540,6 +552,18 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     const next = this.change(row, { state: 'thinking', text: '' });
     void this.answer(next);
     return this.shown(next);
+  }
+
+  /** Stops waiting for an answer, whatever still comes of it. */
+  stopAnswer(id: number): AssistantMessage {
+    const row = this.row(id);
+    const waiting = this.waiting.get(id);
+    // It came in the meantime.
+    if (row.state !== 'thinking' || !waiting) return this.shown(row);
+    waiting.stopped = true;
+    this.waiting.delete(id);
+    void cancelCommand(waiting.execId);
+    return this.shown(this.change(row, { state: 'failed', text: 'You stopped this answer.' }));
   }
 
   private asker(chat: AssistantChatId): Asker {
@@ -1349,8 +1373,11 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   }
 
   private async answer(row: Row): Promise<void> {
+    const waiting: Waiting = { execId: `assistant-${row.id}-${randomUUID()}`, stopped: false };
+    this.waiting.set(row.id, waiting);
     try {
-      const said = await this.ask(row);
+      const said = await this.ask(row, waiting);
+      if (waiting.stopped) return;
       const { proposal } = said;
       if (proposal?.kind === 'tasks' && proposal.newProject)
         proposal.newProject.name = freeProjectName(
@@ -1394,8 +1421,11 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       if (more.length > 0) this.emit('change', chatOf(next));
       for (const card of [next, ...more]) await this.startByItself(card, said.readFiles);
     } catch (error) {
+      if (waiting.stopped) return;
       this.unsaved.set(row.id, { state: 'failed', text: plainReason(error) });
       this.saveFailed();
+    } finally {
+      if (this.waiting.get(row.id) === waiting) this.waiting.delete(row.id);
     }
   }
 
@@ -1513,6 +1543,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
 
   private async ask(
     row: Row,
+    waiting: Waiting,
   ): Promise<AssistantAnswer & { by: string; unseen: string[]; readFiles: boolean; localOnly: boolean }> {
     const { db, windows } = this.deps;
     const chat = chatOf(row);
@@ -1636,12 +1667,12 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         return withActions(answer, actions);
       };
       const ask = async (prompt: string) => {
-        let said = await this.askRoute(asked, prompt, pictures, small);
+        let said = await this.askRoute(asked, waiting, prompt, pictures, small);
         if (small && asked === route && !said.ok && MODEL_REFUSED.test(said.reason)) {
           // The list is older than what Claude offers: its own default answers instead.
           name = PROVIDER_REGISTRY.claude.shortLabel;
           asked = { ...route, model: 'auto' };
-          said = await this.askRoute(asked, prompt, pictures);
+          said = await this.askRoute(asked, waiting, prompt, pictures);
         }
         const answer = said.ok ? await readAll(said.output) : null;
         return { said, answer, wrongForm: said.ok ? !answer : said.wrongForm };
@@ -1756,6 +1787,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
 
   private async askRoute(
     route: Route,
+    waiting: Waiting,
     prompt: string,
     pictures: readonly Picture[] = [],
     /** The model comes from Claude's own list: it is handed over under exactly that name. */
@@ -1767,20 +1799,24 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         claude
           ? [{ name: 'message.jsonl', bytes: Buffer.from(claudeMessage(prompt, pictures)) }]
           : pictures.map(({ mimeType, bytes }, i) => ({ name: `${i + 1}.${mimeType.split('/')[1]}`, bytes })),
-        (paths) => this.askWith(route, prompt, paths, listed),
+        (paths) => this.askWith(route, waiting, prompt, paths, listed),
       );
     }
-    return this.askWith(route, prompt, [], listed);
+    return this.askWith(route, waiting, prompt, [], listed);
   }
 
   /** `paths`: the pictures; for Claude the whole message, with the pictures in it. */
   private async askWith(
     route: Route,
+    waiting: Waiting,
     prompt: string,
     paths: string[],
     listed: boolean,
   ): Promise<{ ok: true; output: unknown } | { ok: false; reason: string; wrongForm?: boolean }> {
+    // Nor is the next model asked.
+    if (waiting.stopped) throw conflict('You stopped this answer.');
     const { db } = this.deps;
+    const how: HowToRun = { execId: waiting.execId };
     const cwd = path.join(this.deps.workspacesDir, FOLDER);
     if (!existsSync(cwd)) mkdirSync(cwd, { recursive: true });
     if (isLocalModel(route.model))
@@ -1792,6 +1828,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         preferred: route.model,
         noTools: true,
         pictures: paths,
+        how,
       });
     const name = PROVIDER_REGISTRY[route.agent].shortLabel;
     const cliModel =
@@ -1805,7 +1842,9 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         ok: false,
         reason: `${name} does not offer ${modelLabel(route.agent, route.model)} any more`,
       };
-    const command = structuredCommand(route.agent, prompt, route.model, ANSWER_SCHEMA, cliModel, true);
+    const command = structuredCommand(route.agent, prompt, route.model, ANSWER_SCHEMA, cliModel, true, {
+      timeoutMs: ANSWER_TIMEOUT_MS,
+    });
     // Nothing to work with, and none of the person's own hooks, servers and skills: only the answer.
     if (command && route.agent === 'claude') {
       if (paths[0]) {
@@ -1827,7 +1866,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     }
     const env = getProviderEnvFromSettings(db, route.agent, route.credential);
     const said: Awaited<ReturnType<typeof askInWords>> = command
-      ? await runStructuredCommand(route.agent, command, cwd, ANSWER_TIMEOUT_MS, env)
+      ? await runStructuredCommand(route.agent, command, cwd, ANSWER_TIMEOUT_MS, env, how)
       : await askInWords(route.agent, name, {
           prompt,
           schema: ANSWER_SCHEMA,
@@ -1836,6 +1875,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
           cwd,
           env,
           timeoutMs: ANSWER_TIMEOUT_MS,
+          how,
         });
     if (said.ok || said.tokens || said.wrongForm)
       addUsage(db, {

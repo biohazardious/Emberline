@@ -2854,6 +2854,8 @@ const tr: Catalog = {
   'Write a message or attach a file.': 'Bir mesaj yazın veya dosya ekleyin.',
   '{name} is not a picture that can be shown.': '{name} gösterilebilecek bir resim değil.',
   '{name} is no longer there. Attach it again.': '{name} artık yok. Yeniden ekleyin.',
+  'You stopped this answer.': 'Bu yanıtı siz durdurdunuz.',
+  '{name} timed out': '{name} zamanında yanıt vermedi',
   'Emberline restarted before the answer came.': 'Yanıt gelmeden Emberline yeniden başladı.',
   'No agent is ready to answer. Choose one in Settings, under Assistant.':
     "Yanıtlamaya hazır bir ajan yok. Ayarlar'da, Asistan altında birini seçin.",

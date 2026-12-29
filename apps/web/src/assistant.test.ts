@@ -993,6 +993,22 @@ describe('the assistant', () => {
     await waitFor(() => expect(document.body.textContent).toContain('Thinking…'));
   });
 
+  it('stops an answer that is not there yet', async () => {
+    answer({
+      [CHAT]: [message({ state: 'thinking', text: '' })],
+      'POST /api/assistant/messages/2/stop-answer': message({
+        state: 'failed',
+        text: 'You stopped this answer.',
+      }),
+    });
+    await show();
+    await open();
+    await waitFor(() => expect(queryButton('Stop')).toBeTruthy());
+    await click(getButton('Stop'));
+    await waitFor(() => expect(document.body.textContent).toContain('You stopped this answer.'));
+    expect(queryButton('Try again')).toBeTruthy();
+  });
+
   it('is a row of the sidebar where the page needs its lower edge', async () => {
     const side = document.createElement('div');
     side.id = 'assistant-side';
