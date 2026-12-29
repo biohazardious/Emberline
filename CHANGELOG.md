@@ -7,6 +7,11 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 ### Added
 
 - **TrueNAS.** [docs/TRUENAS.md](docs/TRUENAS.md) installs Emberline as a custom app. `deploy/truenas` holds an app for TrueNAS's own catalog, with a form for the address, ports, storage and limits; it is not in the catalog yet.
+- **Stop an answer of the assistant.** While the assistant thinks, **Stop** ends it, and you can ask again or choose another model.
+
+### Fixed
+
+- Large models had only two minutes to answer in the assistant, so a big plan often ended without an answer. They now have ten, and local models fifteen. When it takes longer, the chat says so.
 
 ## [0.21.0] - 2026-12-29
 

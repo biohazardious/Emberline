@@ -559,6 +559,15 @@ function Chat({
   };
   const changed = (message: AssistantMessage) =>
     setMessages((before) => before?.map((m) => (m.id === message.id ? message : m)));
+  const stopAnswer = async (id: number) => {
+    setError(undefined);
+    try {
+      changed(await api<AssistantMessage>(`/api/assistant/messages/${id}/stop-answer`, 'POST', {}));
+    } catch (e) {
+      setError(errorMessage(e));
+      void refresh();
+    }
+  };
   const retry = async (id: number) => {
     setError(undefined);
     try {
@@ -634,7 +643,7 @@ function Chat({
               <div className="assistant-message" data-role={message.role}>
                 <span className="sr-only">{message.role === 'person' ? t('You') : t('Assistant')}</span>
                 {message.state === 'thinking' ? (
-                  <p className="assistant-thinking muted">{t('Thinking…')}</p>
+                  <Thinking onStop={() => stopAnswer(message.id)} />
                 ) : message.state === 'failed' ? (
                   <>
                     <p className="form-error">{tServer(message.text)}</p>
@@ -816,5 +825,40 @@ function Chat({
         </div>
       </form>
     </CopyCode>
+  );
+}
+
+/** After this long the chat says that it is still at work. */
+const LONG_ANSWER_MS = 20_000;
+
+function Thinking({ onStop }: { onStop: () => Promise<void> }) {
+  const [long, setLong] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLong(true), LONG_ANSWER_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <>
+      <p className="assistant-thinking muted">{t('Thinking…')}</p>
+      {long && (
+        <p className="muted small" role="status">
+          {t('A big plan can take several minutes. You can close the chat, the answer will wait here.')}
+        </p>
+      )}
+      <div className="assistant-card-actions">
+        <button
+          type="button"
+          className="btn btn-sm btn-ghost"
+          disabled={stopping}
+          onClick={() => {
+            setStopping(true);
+            void onStop().finally(() => setStopping(false));
+          }}
+        >
+          {t('Stop')}
+        </button>
+      </div>
+    </>
   );
 }

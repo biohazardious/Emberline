@@ -33,7 +33,13 @@ import {
 import { type AssistantScope, assistantScope } from './assistant/scope.js';
 import { AssistantFiles, officeText } from './assistant/files.js';
 import { addUsage, readAssistantSettings, updateAssistantSettings } from './assistant/settings.js';
-import { localCommandExecutor, RUNNER_BIN, setCommandExecutor } from './command-exec.js';
+import {
+  localCommandCanceller,
+  localCommandExecutor,
+  RUNNER_BIN,
+  setCommandCanceller,
+  setCommandExecutor,
+} from './command-exec.js';
 import { setSetting } from './db/index.js';
 import { writeProjectSettings } from './db/project-settings.js';
 import {
@@ -914,6 +920,48 @@ describe('the chat', () => {
       expect((await chat()).at(-1)).toMatchObject({ id: failed.id, text: 'Here.' }),
     );
     expect(await chat()).toHaveLength(2);
+  });
+
+  it('gives a large model time for a big plan', async () => {
+    await enable();
+    answers({ reply: 'Here.', tasks: [] });
+    const limits: unknown[] = [];
+    setCommandExecutor((request) => {
+      limits.push(request.timeoutMs);
+      return localCommandExecutor(request);
+    });
+    onTestFinished(() => setCommandExecutor(localCommandExecutor));
+    await say('Plan four projects');
+    expect(limits).toEqual([10 * 60_000]);
+  });
+
+  it('stops an answer at once, asks no other model, and drops what still comes', async () => {
+    const tried = path.join(h.t.dir, 'tried');
+    const cli = (script: string) =>
+      writeFileSync(process.env.EMBERLINE_CLAUDE_COMMAND!, `#!/bin/sh\necho x >> "${tried}"\n${script}\n`, {
+        mode: 0o755,
+      });
+    const lines = () => (existsSync(tried) ? readFileSync(tried, 'utf8').split('\n').length - 1 : 0);
+    setCommandCanceller(localCommandCanceller);
+    onTestFinished(() => setCommandCanceller(async () => false));
+    await settings({
+      route: { agent: 'claude', model: 'haiku' },
+      fallbacks: [{ agent: 'claude', model: 'sonnet' }],
+    });
+    cli('sleep 60');
+    await h.api('POST', '/api/assistant/messages', { projectId: shop, text: 'Plan it all' });
+    await vi.waitFor(() => expect(lines()).toBe(1));
+    const { id } = (await chat()).at(-1)!;
+    const stop = () => h.api('POST', `/api/assistant/messages/${id}/stop-answer`);
+    expect((await stop()).json()).toMatchObject({ state: 'failed', text: 'You stopped this answer.' });
+
+    // The first one ends while the second is on its way, and changes nothing about it.
+    cli(`sleep 0.5\necho '{"structured_output":{"reply":"Here.","tasks":[]}}'`);
+    await h.api('POST', `/api/assistant/messages/${id}/retry`);
+    await vi.waitFor(async () => expect((await chat()).at(-1)).toMatchObject({ id, text: 'Here.' }), 5_000);
+    expect(lines()).toBe(2);
+    // A press that comes too late leaves the answer.
+    expect((await stop()).json()).toMatchObject({ state: 'answered', text: 'Here.' });
   });
 
   it('counts what a failed answer used', async () => {
