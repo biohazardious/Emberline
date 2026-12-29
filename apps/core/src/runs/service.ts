@@ -3692,7 +3692,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     return {
       worktreePath: row.worktreePath,
       hostWorktreePath,
-      outputs: await this.listOwnBuildOutputs(row.worktreePath),
+      outputs: await this.outputs.withoutCopies(row, await this.listOwnBuildOutputs(row.worktreePath)),
       archivedCount: this.outputs.archivedCount(id),
     };
   }

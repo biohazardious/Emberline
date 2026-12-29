@@ -26,6 +26,7 @@ import type { Readable } from 'node:stream';
 import { buildOutputs, projects, runEvents, runs, tickets } from '../db/schema.js';
 import { updateFactorySettings } from '../factory/settings.js';
 import { ARCHIVE_DIR_NAME, BuildOutputArchive } from './archive.js';
+import { listBuildOutputs } from './find.js';
 import { rmTemp } from '../test-rm.js';
 import { elfHeader } from '../test-program-headers.js';
 
@@ -257,6 +258,12 @@ describe('BuildOutputArchive.archiveRun', () => {
     renameSync(path.join(wt, 'copy'), path.join(wt, '.emberline/builds/server-linux-amd64'));
     put(wt, 'build/other.apk', 4096 + 512);
     expect(await archive.archiveRun('r1')).toEqual({ archived: 2, skipped: 1, failed: 0 });
+    // The task's page names the copy only, too.
+    const listed = await archive.withoutCopies({ worktreePath: wt }, await listBuildOutputs(wt));
+    expect(listed.map((o) => o.path).sort()).toEqual([
+      '.emberline/builds/server-linux-amd64',
+      'build/other.apk',
+    ]);
     expect(
       archive
         .list('p1')

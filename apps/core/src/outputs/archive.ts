@@ -447,7 +447,11 @@ export class BuildOutputArchive {
   }
 
   /** SHA-256 of an opened source, remembered while its path, size and mtime stay the same. */
-  private async sourceDigest(run: RunRow, relPath: string, source: OpenedFile): Promise<string> {
+  private async sourceDigest(
+    run: Pick<RunRow, 'worktreePath'>,
+    relPath: string,
+    source: OpenedFile,
+  ): Promise<string> {
     const key = [run.worktreePath, relPath, source.size, source.mtime.getTime()].join('\0');
     const known = this.hashCache.get(key);
     if (known) return known;
@@ -462,7 +466,7 @@ export class BuildOutputArchive {
 
   /** Whether the same file also lies in the run's builds folder. */
   private async hasCopyInBuildsDir(
-    run: RunRow,
+    run: Pick<RunRow, 'worktreePath'>,
     output: RunBuildOutput,
     source: OpenedFile,
     outputs: readonly RunBuildOutput[],
@@ -482,6 +486,28 @@ export class BuildOutputArchive {
       }
     }
     return false;
+  }
+
+  /** What a run built, each file once: where an agent copied one to the builds folder, that copy. */
+  async withoutCopies(
+    run: Pick<RunRow, 'worktreePath'>,
+    outputs: readonly RunBuildOutput[],
+  ): Promise<RunBuildOutput[]> {
+    const kept: RunBuildOutput[] = [];
+    for (const output of outputs) {
+      if (outputs.some((o) => isInBuildsDir(o.path) && o !== output && o.sizeBytes === output.sizeBytes)) {
+        const source = await openFileUnder(this.config.workspacesDir, run.worktreePath, output.path).catch(
+          () => null,
+        );
+        try {
+          if (source && (await this.hasCopyInBuildsDir(run, output, source, outputs))) continue;
+        } finally {
+          await source?.handle.close().catch(() => undefined);
+        }
+      }
+      kept.push(output);
+    }
+    return kept;
   }
 
   private quotaBytes(): number {
