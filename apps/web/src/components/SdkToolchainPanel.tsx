@@ -1,4 +1,9 @@
-import type { CustomSdk, SdkActionResponse, SdkStatus } from '@emberline/protocol';
+import {
+  type CustomSdk,
+  dotnetBesideMajor,
+  type SdkActionResponse,
+  type SdkStatus,
+} from '@emberline/protocol';
 import {
   Check,
   CircuitBoard,
@@ -77,7 +82,7 @@ export function SdkToolchainPanel({
             <div className="providers-hint-body">
               <p>
                 {tx(
-                  "Installed into the persistent tools volume at pinned versions and already on the agents' <code>PATH</code> (<code>JAVA_HOME</code>, <code>DOTNET_ROOT</code> and <code>ANDROID_HOME</code> included).",
+                  "Installed into the persistent tools volume and already on the agents' <code>PATH</code> (<code>JAVA_HOME</code>, <code>DOTNET_ROOT</code> and <code>ANDROID_HOME</code> included).",
                   { code: <code /> },
                 )}
               </p>
@@ -105,7 +110,7 @@ export function SdkToolchainPanel({
       ) : (
         <div className="sdk-list" role="list" aria-label={t('Project SDKs')}>
           {sdks.map((sdk) => {
-            const Icon = SDK_ICONS[sdk.id] ?? Package;
+            const Icon = SDK_ICONS[sdk.id.replace(/^dotnet-\d+$/, 'dotnet')] ?? Package;
             const disabled = busy !== null || anyInstalling;
             const statusClass = sdk.installing
               ? 'sdk-status-installing'
@@ -120,7 +125,9 @@ export function SdkToolchainPanel({
                       <Icon className="icon" aria-hidden="true" /> {sdk.label}
                     </strong>
                     {sdk.installed && sdk.version && (
-                      <span className="muted sdk-row-meta">{sdk.version}</span>
+                      <span className="muted sdk-row-meta">
+                        {sdk.latest ? `${sdk.version} → ${sdk.latest}` : sdk.version}
+                      </span>
                     )}
                     {!sdk.custom && <span className="muted sdk-row-meta">{tServer(sdk.sizeHint)}</span>}
                     <span className={`badge provider-status ${statusClass}`}>
@@ -147,7 +154,8 @@ export function SdkToolchainPanel({
                         disabled={disabled}
                         onClick={() => void run(sdk.id, 'update')}
                       >
-                        <RotateCw className="icon" aria-hidden="true" /> {t('Reinstall')}
+                        <RotateCw className="icon" aria-hidden="true" />{' '}
+                        {sdk.latest ? t('Update') : t('Reinstall')}
                       </button>
                     ) : (
                       <button
@@ -173,10 +181,21 @@ export function SdkToolchainPanel({
                   ) : (
                     <div className="sdk-details-body">
                       <p className="muted">{t(sdk.description)}</p>
+                      {dotnetBesideMajor(sdk.id) !== null && (
+                        <p className="muted">
+                          {t(
+                            'Goes beside the .NET that is there. A project uses it when its global.json or target framework asks for it, or when you choose it in the settings of the project, under Checks.',
+                          )}
+                        </p>
+                      )}
                       <p className="mono muted">
                         <code>{sdk.id}</code>, {tServer(sdk.sizeHint)}
-                        {sdk.version ? `, v${sdk.version}` : ''},{' '}
-                        <code>{t('emberline-sdk install {id}', { id: sdk.id })}</code>
+                        {sdk.version ? `, v${sdk.version}` : ''}
+                        {dotnetBesideMajor(sdk.id) === null && (
+                          <>
+                            , <code>{t('emberline-sdk install {id}', { id: sdk.id })}</code>
+                          </>
+                        )}
                       </p>
                       {sdk.installed && !sdk.installing && (
                         <div>

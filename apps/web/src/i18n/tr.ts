@@ -619,8 +619,8 @@ const tr: Catalog = {
   'Delete {name}': 'Sil: {name}',
   'Project SDKs': "Proje SDK'ları",
   'project SDKs': "proje SDK'ları",
-  "Installed into the persistent tools volume at pinned versions and already on the agents' <code>PATH</code> (<code>JAVA_HOME</code>, <code>DOTNET_ROOT</code> and <code>ANDROID_HOME</code> included).":
-    'Kalıcı araç birimine sabit sürümlerle kurulur ve ajanların <code>PATH</code> değişkeninde hazırdır (<code>JAVA_HOME</code>, <code>DOTNET_ROOT</code> ve <code>ANDROID_HOME</code> dahil).',
+  "Installed into the persistent tools volume and already on the agents' <code>PATH</code> (<code>JAVA_HOME</code>, <code>DOTNET_ROOT</code> and <code>ANDROID_HOME</code> included).":
+    'Kalıcı araç birimine kurulur ve ajanların <code>PATH</code> değişkeninde hazırdır (<code>JAVA_HOME</code>, <code>DOTNET_ROOT</code> ve <code>ANDROID_HOME</code> dahil).',
   'Agents can also install them from a run with <code>emberline-sdk install <id></code>.':
     'Ajanlar da bir çalıştırmadan <code>emberline-sdk install <id></code> ile kurabilir.',
   'Optional toolchains for Java, .NET, desktop, mobile and embedded projects.':
@@ -653,6 +653,11 @@ const tr: Catalog = {
   Reinstall: 'Yeniden kur',
   Install: 'Kur',
   'emberline-sdk install {id}': 'emberline-sdk install {id}',
+  'Goes beside the .NET that is there. A project uses it when its global.json or target framework asks for it, or when you choose it in the settings of the project, under Checks.':
+    "Var olan .NET'in yanına kurulur. Bir proje onu, global.json dosyası ya da hedef çatısı istediğinde veya projenin ayarlarında Kontroller altında siz seçtiğinizde kullanır.",
+  'Version for this project': 'Bu projenin sürümü',
+  'Automatic takes the one the project files ask for, else .NET {major}. A version in global.json always comes first.':
+    'Otomatik, proje dosyalarının istediğini alır, yoksa .NET {major} kullanır. global.json içindeki sürüm her zaman önce gelir.',
   Uninstall: 'Kaldır',
   'Nothing to show yet.': 'Henüz gösterilecek bir şey yok.',
   'Could not load section': 'Bölüm yüklenemedi',
@@ -742,8 +747,8 @@ const tr: Catalog = {
   '{name}: the cached copy was removed; its next start downloads the latest version.':
     '{name}: önbellekteki kopya silindi; bir sonraki başlatmada en yeni sürüm indirilir.',
   Updates: 'Güncellemeler',
-  'Checks GitHub for Emberline releases, and npm or PyPI for the agent CLIs and the MCP servers run through npx. Core restarts on upgrade; the runner restarts only when its image changes, which stops running agents.':
-    "Emberline sürümleri için GitHub'ı, ajan CLI'ları ve npx ile çalışan MCP sunucuları için npm ya da PyPI'yi kontrol eder. Yükseltmede core yeniden başlar; runner yalnızca imajı değiştiğinde yeniden başlar ve bu, çalışan ajanları durdurur.",
+  'Checks GitHub for Emberline releases, npm or PyPI for the agent CLIs and the MCP servers run through npx, and the publishers of the project SDKs. Core restarts on upgrade; the runner restarts only when its image changes, which stops running agents.':
+    "Emberline sürümleri için GitHub'ı, ajan CLI'ları ve npx ile çalışan MCP sunucuları için npm ya da PyPI'yi, proje SDK'ları için yayıncılarını kontrol eder. Yükseltmede core yeniden başlar; runner yalnızca imajı değiştiğinde yeniden başlar ve bu, çalışan ajanları durdurur.",
   'Running v{currentVersion}, checked {value}.': 'Çalışan sürüm v{currentVersion}, son kontrol {value}.',
   'Running v{currentVersion}, not checked yet.': 'Çalışan sürüm v{currentVersion}, henüz kontrol edilmedi.',
   '{available} available': '{available} güncelleme var',

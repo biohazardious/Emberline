@@ -40,7 +40,12 @@ function fakeFetch(routes: Record<string, unknown>, calls: Call[]) {
   return async (url: string, init?: { headers?: Record<string, string> }) => {
     calls.push({ url, headers: init?.headers ?? {} });
     const body = routes[url];
-    return { ok: body !== undefined, status: body === undefined ? 404 : 200, json: async () => body };
+    return {
+      ok: body !== undefined,
+      status: body === undefined ? 404 : 200,
+      json: async () => body,
+      text: async () => String(body),
+    };
   };
 }
 

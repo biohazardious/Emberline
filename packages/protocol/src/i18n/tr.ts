@@ -1701,6 +1701,9 @@ const tr: Catalog = {
     "Emberline {version} tarafından sabitlenmiş; onun sürümünü almak için Emberline'ı güncelledikten sonra yeniden kurun",
   "Google's release server answered {status}": "Google'ın sürüm sunucusu {status} yanıtını verdi",
   "Google's release server gave no version": "Google'ın sürüm sunucusu sürüm bildirmedi",
+  'Could not read the list of releases: {message}': 'Sürüm listesi okunamadı: {message}',
+  'Emberline knows no release of this SDK. Check for updates first.':
+    "Emberline bu SDK'nın bir sürümünü bilmiyor. Önce güncellemeleri kontrol edin.",
   'npm registry answered {status}': 'npm kayıt deposu {status} yanıtını verdi',
   'npm registry gave no version': 'npm kayıt deposu sürüm bildirmedi',
   'PyPI gave no version': 'PyPI sürüm bildirmedi',

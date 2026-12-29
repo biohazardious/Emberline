@@ -1,11 +1,12 @@
 import type {
+  SdkActionResponse,
   ToolchainActionResponse,
   UpdateItem,
   UpdateItemState,
   UpdatesResponse,
 } from '@emberline/protocol';
 import { useQueryClient } from '@tanstack/react-query';
-import { ExternalLink, LoaderCircle, RefreshCw, RotateCw } from 'lucide-react';
+import { Download, ExternalLink, LoaderCircle, RefreshCw, RotateCw } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { useLocation } from 'wouter';
 import { api, errorMessage } from '../api';
@@ -31,6 +32,7 @@ const KIND_TITLES: Record<UpdateItem['kind'], string> = {
   cli: t('Agent CLIs'),
   scanner: t('Scanners'),
   mcp: t('MCP servers'),
+  sdk: t('Project SDKs'),
   bundled: t('Bundled'),
 };
 
@@ -116,6 +118,16 @@ export function UpdatesPanel() {
       setNotice(t('{name} updated.', { name: item.name }));
     });
 
+  /** It downloads for minutes: its terminal shows how far it is. */
+  const installSdk = (item: UpdateItem) =>
+    act(item.id, async () => {
+      const id = item.id.replace('sdk:', '');
+      const res = await api<SdkActionResponse>(`/api/toolchain/sdk/${id}/action`, 'POST', {
+        action: item.installed ? 'update' : 'install',
+      });
+      setLocation(`/terminals/${res.terminal.id}`);
+    });
+
   const refreshMcp = (item: UpdateItem) =>
     act(item.id, async () => {
       if (!item.mcpId) return;
@@ -128,7 +140,7 @@ export function UpdatesPanel() {
     });
 
   const status = data?.status;
-  const groups = (['emberline', 'cli', 'scanner', 'mcp', 'bundled'] as const)
+  const groups = (['emberline', 'cli', 'scanner', 'mcp', 'sdk', 'bundled'] as const)
     .map((kind) => ({ kind, items: status?.items.filter((i) => i.kind === kind) ?? [] }))
     .filter((g) => g.items.length > 0);
 
@@ -140,7 +152,7 @@ export function UpdatesPanel() {
             <h2 id="updates-title">{t('Updates')}</h2>
             <HelpHint topic={t('updates')}>
               {t(
-                'Checks GitHub for Emberline releases, and npm or PyPI for the agent CLIs and the MCP servers run through npx. Core restarts on upgrade; the runner restarts only when its image changes, which stops running agents.',
+                'Checks GitHub for Emberline releases, npm or PyPI for the agent CLIs and the MCP servers run through npx, and the publishers of the project SDKs. Core restarts on upgrade; the runner restarts only when its image changes, which stops running agents.',
               )}
             </HelpHint>
           </div>
@@ -231,7 +243,9 @@ export function UpdatesPanel() {
                 </div>
                 <span className="update-versions">
                   {item.installed === 'installed' ? '' : (item.installed ?? '—')}
-                  {item.latest && item.latest !== item.installed && item.state === 'update_available'
+                  {item.latest &&
+                  item.latest !== item.installed &&
+                  (item.state === 'update_available' || item.kind === 'sdk')
                     ? ` → ${item.latest}`
                     : ''}
                 </span>
@@ -252,6 +266,24 @@ export function UpdatesPanel() {
                           <RotateCw className="icon" aria-hidden="true" />
                         )}{' '}
                         {t('Update')}
+                      </button>
+                    )}
+                  {item.kind === 'sdk' &&
+                    (item.state === 'update_available' || item.state === 'not_installed') && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-ghost"
+                        disabled={busy !== null}
+                        onClick={() => void installSdk(item)}
+                      >
+                        {busy === item.id ? (
+                          <LoaderCircle className="icon icon-spin" aria-hidden="true" />
+                        ) : item.installed ? (
+                          <RotateCw className="icon" aria-hidden="true" />
+                        ) : (
+                          <Download className="icon" aria-hidden="true" />
+                        )}{' '}
+                        {item.installed ? t('Update') : t('Install')}
                       </button>
                     )}
                   {(item.kind === 'mcp' || item.kind === 'scanner') && item.state === 'update_available' && (

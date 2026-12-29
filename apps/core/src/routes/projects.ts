@@ -6,6 +6,7 @@ import {
   readProjectSummary,
   writeProjectSummary,
 } from '../tickets/project-summary.js';
+import { chooseDotnet, projectDotnet } from '../toolchain/dotnet.js';
 import { groupContext } from '../project-groups/context.js';
 import { planningProject } from '../project-groups/plan.js';
 import { edgesToDrop, getGroup } from '../project-groups/store.js';
@@ -55,8 +56,10 @@ import {
   TokenLimitSettings,
   UpdateFactorySettingsBody,
   UpdateProjectSettingsBody,
+  UpdateProjectDotnetBody,
   UpdateProjectSummaryBody,
   type ProjectSettingsResponse,
+  type ProjectDotnetResponse,
   type ProjectSummaryResponse,
   UpdateProjectBlueprintBody,
   type ProjectUsageResponse,
@@ -1098,6 +1101,24 @@ export function registerProjectRoutes(
       if (!row) throw notFound('no such project');
       writeProjectSummary(db, row.id, UpdateProjectSummaryBody.parse(request.body ?? {}));
       return summaryResponse(row.id);
+    },
+  );
+
+  const projectId = (id: string): string => {
+    const row = db.select({ id: projects.id }).from(projects).where(eq(projects.id, id)).get();
+    if (!row) throw notFound('no such project');
+    return row.id;
+  };
+  app.get<{ Params: { id: string } }>(
+    '/api/projects/:id/dotnet',
+    async (request): Promise<ProjectDotnetResponse> => projectDotnet(db, projectId(request.params.id)),
+  );
+  app.patch<{ Params: { id: string } }>(
+    '/api/projects/:id/dotnet',
+    async (request): Promise<ProjectDotnetResponse> => {
+      const id = projectId(request.params.id);
+      chooseDotnet(db, id, UpdateProjectDotnetBody.parse(request.body ?? {}).major);
+      return projectDotnet(db, id);
     },
   );
 

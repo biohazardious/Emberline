@@ -20,7 +20,15 @@ import { type Db, getSetting, setSetting } from '../db/index.js';
 import { badRequest, HttpError, notFound } from '../errors.js';
 import { getFactorySettings } from '../factory/settings.js';
 import { agyManifestUrl, installedAgyVersion } from '../toolchain/agy-version.js';
-import { CLI_PACKAGES } from '../toolchain/service.js';
+import {
+  checkSdkReleases,
+  dotnetIds,
+  FOLLOWED_SDKS,
+  installedSdkVersion,
+  newerSdk,
+  sdkReleases,
+} from '../toolchain/sdk-releases.js';
+import { CLI_PACKAGES, sdkSpec } from '../toolchain/service.js';
 import { SCANNER_IDS, type Scanners } from '../analysis/scanners.js';
 import { compareVersions, isVersion, splitPackageSpec } from './versions.js';
 
@@ -33,14 +41,8 @@ const PYPI = 'https://pypi.org/pypi';
 const CHECK_INTERVAL_MS = 12 * 60 * 60_000;
 const FIRST_CHECK_DELAY_MS = 60_000;
 const REQUEST_TIMEOUT_MS = 10_000;
-const SDK_LABELS: Record<string, string> = {
-  java: 'Java 21 + Maven',
-  dotnet: '.NET 10 SDK',
-  platformio: 'PlatformIO',
-  android: 'Android SDK + JDK 21',
-  flutter: 'Flutter',
-  'esp-qemu': 'ESP32 QEMU',
-};
+/** Their publishers state no checksum Emberline could check a download with. */
+const PINNED_SDKS = ['android', 'esp-qemu'];
 
 interface StoredConfig {
   autoCheck?: boolean;
@@ -54,6 +56,7 @@ type FetchLike = (
   ok: boolean;
   status: number;
   json(): Promise<unknown>;
+  text(): Promise<string>;
 }>;
 
 export interface UpdateServiceOptions {
@@ -174,13 +177,14 @@ export class UpdateService {
   }
 
   private async runCheck(): Promise<UpdateStatus> {
-    const [emberline, clis, mcps, scanners] = await Promise.all([
+    const [emberline, clis, mcps, sdks, scanners] = await Promise.all([
       this.checkEmberline(),
       this.checkClis(),
       this.checkMcps(),
+      this.checkSdks(),
       this.options.scanners?.updateItems() ?? [],
     ]);
-    const items = [emberline.item, ...clis, ...mcps, ...scanners, ...this.bundledItems()];
+    const items = [emberline.item, ...clis, ...mcps, ...scanners, ...sdks, ...this.bundledItems()];
     const status: UpdateStatus = {
       checkedAt: new Date().toISOString(),
       currentVersion: this.options.version,
@@ -318,8 +322,47 @@ export class UpdateService {
     return items;
   }
 
+  /** The installed SDKs that follow their publisher, and a newer .NET that can go beside the first. */
+  private async checkSdks(): Promise<UpdateItem[]> {
+    const errors = await checkSdkReleases(this.db, this.fetch);
+    const releases = sdkReleases(this.db);
+    const besides = dotnetIds(this.db, this.toolsDir);
+    const usesDotnet = ['dotnet', ...besides].some((id) => installedSdkVersion(this.toolsDir, id) !== null);
+    return [...FOLLOWED_SDKS, ...(usesDotnet ? besides : [])].flatMap((id) => {
+      const installed = installedSdkVersion(this.toolsDir, id);
+      if (installed === null && !besides.includes(id)) return [];
+      const error = errors[id.startsWith('dotnet') ? 'dotnet' : id];
+      const item: UpdateItem = {
+        id: `sdk:${id}`,
+        kind: 'sdk',
+        name: sdkSpec(id).label,
+        installed,
+        latest: releases[id]?.version ?? null,
+        state: 'unknown',
+        note: error ?? null,
+        provider: null,
+        mcpId: null,
+      };
+      return [error ? { ...item, state: 'error' as const } : this.comparedSdk(item)];
+    });
+  }
+
+  private comparedSdk(item: UpdateItem): UpdateItem {
+    const installed = installedSdkVersion(this.toolsDir, item.id.replace('sdk:', ''));
+    const state =
+      installed === null
+        ? 'not_installed'
+        : item.latest === null
+          ? 'unknown'
+          : newerSdk(item.latest, installed)
+            ? 'update_available'
+            : 'up_to_date';
+    return { ...item, installed, state };
+  }
+
   /** A stored CLI or npx MCP item with the version installed now. */
   private async withLocalVersion(item: UpdateItem): Promise<UpdateItem> {
+    if (item.kind === 'sdk' && item.state !== 'error') return this.comparedSdk(item);
     if (item.kind === 'scanner') return this.options.scanners?.compared(item) ?? item;
     if (!item.latest || item.state === 'error') return item;
     if (item.kind === 'cli' && item.provider) {
@@ -346,16 +389,15 @@ export class UpdateService {
 
   /** SDKs pinned by the Emberline image: listed for completeness, updated with Emberline. */
   private bundledItems(): UpdateItem[] {
-    const markers = path.join(this.toolsDir, 'sdk', '.installed');
     const items: UpdateItem[] = [];
-    for (const id of Object.keys(SDK_LABELS)) {
-      const file = path.join(markers, id);
-      if (!existsSync(file)) continue;
+    for (const id of PINNED_SDKS) {
+      const installed = installedSdkVersion(this.toolsDir, id);
+      if (installed === null) continue;
       items.push({
         id: `sdk:${id}`,
         kind: 'bundled',
-        name: SDK_LABELS[id] ?? id,
-        installed: readFileSync(file, 'utf8').trim() || null,
+        name: sdkSpec(id).label,
+        installed,
         latest: null,
         state: 'bundled',
         note: `Pinned by Emberline ${this.options.version}; reinstall after updating Emberline to get its version`,

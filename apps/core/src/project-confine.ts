@@ -17,19 +17,25 @@ import { signInAccess, type SignInAccess } from './sign-ins.js';
 
 const within = (dir: string, folder: string) => dir === folder || dir.startsWith(`${folder}/`);
 
+/** The project a folder belongs to: its own folder or that of its worktrees. */
+export function projectAt(db: Db, workspacesDir: string, dir: string) {
+  const root = path.resolve(workspacesDir);
+  return db
+    .select({ id: projects.id, path: projects.path, slug: projects.slug })
+    .from(projects)
+    .all()
+    .map((p) => ({ id: p.id, folders: [path.resolve(p.path), path.join(root, '.worktrees', p.slug)] }))
+    .flatMap((p) => p.folders.filter((f) => within(dir, f)).map((folder) => ({ ...p, folder })))
+    .sort((a, b) => b.folder.length - a.folder.length)[0];
+}
+
 export function confineForProjects(
   db: Db,
   workspacesDir: string,
 ): (cwd: string, signIn?: SignInAccess) => Confine | undefined {
   const root = path.resolve(workspacesDir);
   const inProject = (dir: string): Confine => {
-    const own = db
-      .select({ id: projects.id, path: projects.path, slug: projects.slug })
-      .from(projects)
-      .all()
-      .map((p) => ({ id: p.id, folders: [path.resolve(p.path), path.join(root, '.worktrees', p.slug)] }))
-      .flatMap((p) => p.folders.filter((f) => within(dir, f)).map((folder) => ({ ...p, folder })))
-      .sort((a, b) => b.folder.length - a.folder.length)[0];
+    const own = projectAt(db, root, dir);
     if (!own) return { root, write: [dir], read: [] };
     // Made now: a session cannot be let into a folder that only comes later.
     const made = [own.folders[1]!, pnpmStore(root)];

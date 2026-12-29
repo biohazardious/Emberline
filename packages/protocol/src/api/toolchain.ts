@@ -28,6 +28,12 @@ export type CliToolStatus = z.infer<typeof CliToolStatus>;
 export const SdkId = z.enum(['java', 'dotnet', 'platformio', 'android', 'flutter', 'esp-qemu']);
 export type SdkId = z.infer<typeof SdkId>;
 
+/** Another major version of .NET beside `dotnet`, such as `dotnet-11`. */
+export const dotnetBesideMajor = (id: string): number | null => {
+  const major = /^dotnet-([1-9]\d?)$/.exec(id)?.[1];
+  return major === undefined ? null : Number(major);
+};
+
 /** Variables that would change every program in the runner, not only what uses the SDK. */
 const RESERVED_VARIABLES = [
   'PATH|HOME|USER|LOGNAME|SHELL|LANG|TERM|TZ|TMPDIR|ENV|IFS|PWD|EDITOR|PAGER|CI|PORT|CLASSPATH',
@@ -103,7 +109,7 @@ export const customSdkId = (name: string): string =>
     .replace(/^-|-$/g, '');
 
 export const SdkStatus = z.object({
-  /** One of {@link SdkId}, or `custom-` and the {@link customSdkId} of one a person added. */
+  /** One of {@link SdkId}, a .NET beside it ({@link dotnetBesideMajor}), or `custom-` and the {@link customSdkId} of one a person added. */
   id: z.string(),
   label: z.string(),
   description: z.string(),
@@ -112,6 +118,8 @@ export const SdkStatus = z.object({
   installed: z.boolean(),
   /** Version recorded by the last successful install, or null. */
   version: z.string().nullable(),
+  /** What an install or update would bring when that is newer than what is there; null when unknown. */
+  latest: z.string().nullable().default(null),
   /** True while an install, update or uninstall session for it is still running in the runner. */
   installing: z.boolean(),
   /** The runner terminal of the last action, if it still exists. */
@@ -120,6 +128,17 @@ export const SdkStatus = z.object({
   custom: CustomSdkInput.nullable().default(null),
 });
 export type SdkStatus = z.infer<typeof SdkStatus>;
+
+/** Which .NET a project's agents, checks and app use; a version in its global.json comes first. */
+export const ProjectDotnetResponse = z.object({
+  /** The major version a person chose; null: the one its project files need, else the first installed. */
+  major: z.number().int().nullable(),
+  installed: z.array(z.object({ major: z.number().int(), version: z.string() })),
+});
+export type ProjectDotnetResponse = z.infer<typeof ProjectDotnetResponse>;
+
+export const UpdateProjectDotnetBody = z.object({ major: z.number().int().min(1).max(99).nullable() });
+export type UpdateProjectDotnetBody = z.infer<typeof UpdateProjectDotnetBody>;
 
 export const ToolchainStatusResponse = z.object({
   toolsDir: z.string(),
