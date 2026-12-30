@@ -68,6 +68,13 @@ describe.each(['main', 'develop'])("auditWorktreeSlop of a run's worktree, off %
     expect(await files()).toEqual(['şifre.ts']);
   });
 
+  it('reads files that .gitattributes calls binary, or that hold a zero byte', async () => {
+    commitFile(run, '.gitattributes', '*.ts -diff\n*.py binary\n');
+    commitFile(run, 'hidden.ts', SLOP);
+    commitFile(run, 'zero.tsx', `\0\n${SLOP}`);
+    expect(await files()).toEqual(['hidden.ts', 'zero.tsx']);
+  });
+
   it('reads all commits of the run, not only the last', async () => {
     commitFile(run, 'early.ts', SLOP);
     commitFile(run, 'late.ts', 'export const b = 2;\n');

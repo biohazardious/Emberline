@@ -6,7 +6,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Fixed
 
-- Work whose changes are too large or cannot be read is not merged by itself any more. The secret check took them for empty. It now reads large changes in parts, and leaves what it cannot read to you. It also reads files whose names have letters such as `ş` or, when new, spaces in them.
+- Work whose changes are too large or cannot be read is not merged by itself any more. The secret check took them for empty. It now reads large changes in parts, and leaves what it cannot read to you. It also reads files that `.gitattributes` calls binary, and files whose names have letters such as `ş` or, when new, spaces in them.
 - In a project whose main branch is called neither `main` nor `master`, the secret and quality checks look at all commits of a task, not only the last.
 - The build and test check also runs when a finished task's agent cannot be continued. It was skipped without a word.
 - The **X** in the list of shells asks first while something still runs in that shell, and **Discard** in the code editor asks before it drops your changes.

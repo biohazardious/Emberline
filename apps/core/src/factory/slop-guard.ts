@@ -251,7 +251,16 @@ export async function branchBase(workspacePath: string): Promise<string | null> 
 }
 
 /** The audit's own format, whatever the repository's config says: names with other letters or prefixes would be missed. */
-const DIFF_FORMAT = ['--unified=0', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/'];
+const DIFF_FORMAT = [
+  '--unified=0',
+  '--no-color',
+  '--no-ext-diff',
+  // A run can call any file binary or converted in .gitattributes, and its lines would not be shown.
+  '--text',
+  '--no-textconv',
+  '--src-prefix=a/',
+  '--dst-prefix=b/',
+];
 const PLAIN_NAMES = ['-c', 'core.quotePath=false'];
 
 /** The file a diff's `+++` line names; null for a deleted one. */
