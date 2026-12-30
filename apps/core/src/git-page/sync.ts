@@ -20,7 +20,7 @@ import {
   MatchOriginBody,
   TICKET_BODY_MAX,
 } from '@emberline/protocol';
-import { eq, isNotNull } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import { CommandFailedError, isRunnerUnavailable } from '../command-exec.js';
 import type { Db } from '../db/index.js';
 import { readRepositorySettings, workingBranchOf, writeRepositorySettings } from '../db/project-settings.js';
@@ -1310,7 +1310,11 @@ export class GitSync {
   }
 
   private async pass(): Promise<void> {
-    const rows = this.db.select({ id: projects.id }).from(projects).where(isNotNull(projects.repoUrl)).all();
+    const rows = this.db
+      .select({ id: projects.id })
+      .from(projects)
+      .where(and(isNotNull(projects.repoUrl), isNull(projects.archivedAt)))
+      .all();
     for (const { id } of rows) {
       if (this.stopped || !this.ready()) return;
       try {

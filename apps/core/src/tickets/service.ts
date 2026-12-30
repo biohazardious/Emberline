@@ -50,6 +50,7 @@ import {
 } from '@emberline/protocol';
 import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, max, ne, or } from 'drizzle-orm';
 import { type Db, getSetting, setSetting } from '../db/index.js';
+import { isArchived } from '../project-archive.js';
 import type { AgentFileRejection } from '../factory/agent-files.js';
 import type { HealFailure } from '../factory/conflict-heal.js';
 import { runCommit } from '../factory/commit-identity.js';
@@ -940,7 +941,8 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
 
   /** Whether ready tasks of the project start by themselves now, and whether they may at all. */
   autoStart(projectId: string): ProjectAutoStart {
-    const available = effectiveFactorySettings(this.db, projectId).autoPickupReady;
+    const available =
+      effectiveFactorySettings(this.db, projectId).autoPickupReady && !isArchived(this.db, projectId);
     return { enabled: available && this.autoChainProjects.has(projectId), available };
   }
 
@@ -955,6 +957,12 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       await this.dispatchNextReadyTicket(projectId);
     }
     return this.autoStart(projectId);
+  }
+
+  /** An archived project is back: where its ready tasks started by themselves, they do again. */
+  resumeAutoStart(projectId: string): void {
+    if (!this.autoStart(projectId).enabled) return;
+    void this.dispatchNextReadyTicket(projectId).catch(() => undefined);
   }
 
   /** A person made a task ready: it starts by itself where the switch is on. */
@@ -1951,7 +1959,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const fSettings = getFactorySettings(this.db);
     if (this.busyTicketRuns(projectId) >= fSettings.maxParallelTicketsPerProject) return [];
 
-    this.project(projectId); // 404 for an unknown project
+    if (this.project(projectId).archivedAt) return []; // 404 for an unknown project
 
     // S16: a daily run budget per project stops an auto-chaining factory from draining the quota.
     if (this.dailyBudgetExhausted(projectId, fSettings.maxAutoRunsPerProjectPerDay)) {

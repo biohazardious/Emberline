@@ -1,6 +1,6 @@
-import type { ReviewCommentIntent, ReviewCommentPriority } from '@emberline/protocol';
+import type { ReviewCommentPriority } from '@emberline/protocol';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
-import { INTENT_OPTIONS, PRIORITY_OPTIONS } from '../../reviewComments';
+import { PRIORITY_OPTIONS } from '../../reviewComments';
 import { type CommentDraft, type DraftPlace, loadCommentDraft, saveCommentDraft } from '../../reviewDrafts';
 import { Select } from '../ui/Select';
 import { t } from '../../i18n';
@@ -14,7 +14,7 @@ interface Props {
   onClose: () => void;
 }
 
-const EMPTY: CommentDraft = { body: '', intent: 'fix', priority: 'important' };
+const EMPTY: CommentDraft = { body: '', priority: 'important' };
 
 /** Writes a comment on a line or a file. What is typed is kept as a draft until it is added. */
 export function CommentComposer({ runId, place, busy, onSubmit, onClose }: Props) {
@@ -29,7 +29,7 @@ export function CommentComposer({ runId, place, busy, onSubmit, onClose }: Props
   };
   const written = draft.body.trim().length > 0;
   const submit = () => {
-    if (written && !busy) onSubmit({ ...draft, body: draft.body.trim() });
+    if (written && !busy) onSubmit({ body: draft.body.trim(), priority: draft.priority });
   };
   const onKeyDown = (e: KeyboardEvent<HTMLFormElement>) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
@@ -70,18 +70,6 @@ export function CommentComposer({ runId, place, busy, onSubmit, onClose }: Props
         onChange={(e) => setDraft({ body: e.target.value })}
       />
       <div className="comment-composer-controls">
-        <Select
-          className="input"
-          aria-label={t('Kind')}
-          value={draft.intent}
-          onChange={(chosen) => setDraft({ intent: chosen as ReviewCommentIntent })}
-        >
-          {INTENT_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </Select>
         <Select
           className="input"
           aria-label={t('Priority')}

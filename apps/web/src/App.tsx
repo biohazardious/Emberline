@@ -113,7 +113,9 @@ function Shell() {
     const save = (language: Language) => api('/api/factory/settings', 'PATCH', { language });
     setNewLanguage(syncLanguage(serverLanguage, save) ? serverLanguage : undefined);
   }, [serverLanguage]);
-  const { activeId, selectProject } = useActiveProject(projects.data, location);
+  // Archived projects are on the Projects page alone, and on their own pages.
+  const inUse = useMemo(() => projects.data?.filter((p) => !p.archivedAt), [projects.data]);
+  const { activeId, selectProject } = useActiveProject(inUse, location);
   // A run of another project than the last one opened belongs to its own.
   const pageProject = usePageProjectId(location);
   const openId = pageProject ?? activeId;
@@ -127,8 +129,12 @@ function Shell() {
 
   const projectList = useMemo(() => projects.data ?? [], [projects.data]);
   const openRun = useCallback((run: Run) => navigate(runPath(run.id)), [navigate]);
-  const attention = useAttention(runs, instanceName);
-  const runningCount = useMemo(() => liveRuns(runs ?? []).length, [runs]);
+  const shownRuns = useMemo(() => {
+    const archived = new Set(projectList.filter((p) => p.archivedAt).map((p) => p.id));
+    return archived.size === 0 ? runs : runs?.filter((r) => !archived.has(r.projectId));
+  }, [projectList, runs]);
+  const attention = useAttention(shownRuns, instanceName);
+  const runningCount = useMemo(() => liveRuns(shownRuns ?? []).length, [shownRuns]);
   useEffect(() => onNotificationOpen(navigate), [navigate]);
   useEffect(() => {
     // The pages opened most, once the first one stands.
@@ -140,7 +146,7 @@ function Shell() {
   useEffect(() => rememberPage(search ? `${location}?${search}` : location), [location, search]);
   const openNewTask = useCallback((preset: TaskPreset = {}) => setNewTask(preset), []);
   // A task needs a project to be in. One asked for before the projects are known waits for them.
-  const noProject = projects.data?.length === 0;
+  const noProject = inUse?.length === 0;
   useEffect(() => {
     if (!newTask || !noProject) return;
     setNewTask(undefined);
@@ -161,7 +167,8 @@ function Shell() {
   const waitForProject = location === '/' && moved !== null && activeId === undefined && !projects.error;
   if (moved !== null && !waitForProject) return <Redirect to={moved} replace />;
   // A new install explains itself once; the page notes on the server that it was opened.
-  const newInstall = factorySettings.data?.introSeen === false && noProject && runs?.length === 0;
+  const newInstall =
+    factorySettings.data?.introSeen === false && projects.data?.length === 0 && runs?.length === 0;
   if (location === '/' && newInstall) return <Redirect to="/welcome" replace />;
 
   return (
@@ -190,9 +197,9 @@ function Shell() {
           location={location}
           system={system.data}
           updatesAvailable={updates.data?.status.available ?? 0}
-          projects={projectList}
+          projects={projectList.filter((p) => !p.archivedAt || p.id === pageProject)}
           groups={groups.data ?? []}
-          runs={runs ?? []}
+          runs={shownRuns ?? []}
           activeProject={projectList.find((p) => p.id === openId)}
           inProjectPage={pageProject !== null}
           needsYou={attention.count}
@@ -213,11 +220,11 @@ function Shell() {
                     <Route key={path} path={path}>
                       <HomePage
                         running={path === '/running'}
-                        runs={runs}
+                        runs={shownRuns}
                         runsLoading={runsLoading}
                         runsError={runsError}
                         onRetryRuns={refreshRuns}
-                        projects={projects.data}
+                        projects={inUse}
                         groups={groups.data}
                         onOpenRun={openRun}
                         onNewTask={() => openNewTask()}
@@ -360,9 +367,9 @@ function Shell() {
           </ErrorBoundary>
         )}
 
-        {newTask && projectList.length > 0 && openId !== undefined && (
+        {newTask && inUse && inUse.length > 0 && openId !== undefined && (
           <NewTask
-            projects={projectList}
+            projects={inUse}
             initialProjectId={openId}
             preset={newTask}
             onClose={() => setNewTask(undefined)}

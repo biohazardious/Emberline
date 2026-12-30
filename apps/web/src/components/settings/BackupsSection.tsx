@@ -9,6 +9,7 @@ import { MAX_KEPT_BACKUPS } from '@emberline/protocol';
 import { useId, useState } from 'react';
 import { api, errorMessage } from '../../api';
 import { formatBytes } from '../../buildOutputs';
+import { weekdays } from '../../scheduleTimes';
 import { saySaved } from '../../savedNotice';
 import { useApi } from '../../hooks/useApi';
 import { dateLocale, t } from '../../i18n';
@@ -26,12 +27,6 @@ const KINDS: Record<BackupKind, string> = {
   before_restore: t('Before a restore'),
   before_update: t('Before an update'),
 };
-
-/** Sunday first, as the server counts them. */
-const weekdays = () =>
-  Array.from({ length: 7 }, (_, day) =>
-    new Date(Date.UTC(2026, 0, 4 + day)).toLocaleDateString(dateLocale, { weekday: 'long', timeZone: 'UTC' }),
-  );
 
 const when = (iso: string, timeZone?: string) =>
   new Date(iso).toLocaleString(dateLocale, { dateStyle: 'medium', timeStyle: 'short', timeZone });

@@ -150,6 +150,8 @@ export const projects = sqliteTable('projects', {
   sshKeyChoice: text('ssh_key_choice', { enum: ['shared', 'own'] })
     .notNull()
     .default('shared'),
+  /** When a person archived it (project-archive.ts); null while it is in use. */
+  archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),
 });
 
 /**

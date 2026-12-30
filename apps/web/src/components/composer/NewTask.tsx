@@ -28,6 +28,7 @@ import {
   type WizardMaterial,
 } from '../wizard/materials';
 import { agentName, StartNotice, useStartCheck } from './StartNotice';
+import { OwnTemplates } from './OwnTemplates';
 import { type TaskChoices, TaskOptions } from './TaskOptions';
 import { TestAccountField } from './TestAccountField';
 import './composer.css';
@@ -87,6 +88,7 @@ export function NewTask({
     field?.setSelectionRange(field.value.length, field.value.length);
   }, []);
   const [error, setError] = useState<string>();
+  const [managing, setManaging] = useState(false);
   const templates = useApi<TaskTemplate[]>('/api/factory/templates', 60_000);
   const persona = group || choices.plan ? 'product_owner' : choices.persona;
   const check = useStartCheck({
@@ -272,26 +274,50 @@ export function NewTask({
               }}
             />
           </label>
-          {(templates.data?.length ?? 0) > 0 && (
+          {templates.data && (
             <MoreMenu
               label={t('Templates')}
               ariaLabel={t('Task templates')}
               align="left"
-              items={templates.data!.map((t) => ({
-                id: t.id,
-                label: t.label,
-                description: personaMeta(t.persona).label,
-                onSelect: () => {
-                  const next = text.trim() ? `${text.trimEnd()}\n\n${t.promptTemplate}` : t.promptTemplate;
-                  const { persona, permissionMode } = t;
-                  setTextState(next);
-                  setChoices((c) => ({ ...c, persona, permissionMode }));
-                  if (drafted) saveTaskDraft(place, { text: next, permissionMode });
+              items={[
+                ...templates.data.map((template) => ({
+                  id: template.id,
+                  label: template.label,
+                  description: template.own
+                    ? t('Yours, {persona}', { persona: personaMeta(template.persona).label })
+                    : personaMeta(template.persona).label,
+                  onSelect: () => {
+                    const next = text.trim()
+                      ? `${text.trimEnd()}\n\n${template.promptTemplate}`
+                      : template.promptTemplate;
+                    const { persona, permissionMode } = template;
+                    setTextState(next);
+                    setChoices((c) => ({ ...c, persona, permissionMode }));
+                    if (drafted) saveTaskDraft(place, { text: next, permissionMode });
+                  },
+                })),
+                {
+                  id: 'own-templates',
+                  label: t('My templates…'),
+                  description: t('Save this task as a template, rename or delete one'),
+                  onSelect: () => setManaging(true),
                 },
-              }))}
+              ]}
             />
           )}
         </div>
+        {managing && templates.data && (
+          <OwnTemplates
+            templates={templates.data}
+            current={{
+              promptTemplate: text,
+              persona: choices.persona,
+              permissionMode: choices.permissionMode,
+            }}
+            onChanged={templates.setData}
+            onClose={() => setManaging(false)}
+          />
+        )}
         <MaterialList
           materials={files}
           onRemove={busy ? undefined : (id) => setFiles((f) => f.filter((m) => m.id !== id))}

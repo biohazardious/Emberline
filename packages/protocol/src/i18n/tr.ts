@@ -1015,6 +1015,17 @@ const tr: Catalog = {
     '"{label}" çalıştırması (istem) yanıtınızı ya da izninizi bekliyor.',
   'Factory paused: {label}': 'Fabrika duraklatıldı: {label}',
   'Schedule could not start: {name}': 'Zamanlama başlayamadı: {name}',
+  '{name} is archived. Restore it before you start a task in it.':
+    '{name} arşivde. İçinde bir görev başlatmadan önce projeyi arşivden çıkarın.',
+  '{count} task is still open in {name}. Wait for it or stop it, then archive the project.':
+    '{name} projesinde {count} görev hâlâ açık. Bitmesini bekleyin ya da durdurun, sonra projeyi arşivleyin.',
+  '{count} tasks are still open in {name}. Wait for them or stop them, then archive the project.':
+    '{name} projesinde {count} görev hâlâ açık. Bitmelerini bekleyin ya da durdurun, sonra projeyi arşivleyin.',
+  'Every project of this group is archived.': 'Bu gruptaki bütün projeler arşivde.',
+  'You already have a template called "{name}".': '"{name}" adında bir şablonunuz zaten var.',
+  'You can save up to {count} templates. Delete one first.':
+    'En fazla {count} şablon kaydedebilirsiniz. Önce birini silin.',
+  'The automatic backup failed': 'Otomatik yedek alınamadı',
   'Resets at {toLocaleTimeString}.': 'Sıfırlanma saati: {toLocaleTimeString}.',
   'Reset time unknown; probing again at {resumeAt}.':
     'Sıfırlanma zamanı bilinmiyor; {resumeAt} saatinde yeniden yoklanacak.',

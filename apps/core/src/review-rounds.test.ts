@@ -125,7 +125,7 @@ describe('review rounds (target same)', () => {
     expect(first.statusCode).toBe(200);
     expect(first.json().sent).toBe(2);
     expect(sent[0]).toContain('Blocking — Must be fixed before this can merge:');
-    expect(sent[0]).toContain('- `src/a.ts:3` (fix) Null deref');
+    expect(sent[0]).toContain('- `src/a.ts:3` Null deref');
     // A run without the completion tool gets no ticket_complete hint.
     expect(sent[0]).not.toContain('ticket_complete');
     let all = await byBody(run);
@@ -144,9 +144,9 @@ describe('review rounds (target same)', () => {
     const second = await requestChanges(run);
     expect(second.json().sent).toBe(3);
     expect(sent[1]).toContain(
-      'Blocking — Must be fixed before this can merge:\nFrom the previous round — please check this is done:\n- `src/a.ts:3` (fix) Null deref',
+      'Blocking — Must be fixed before this can merge:\nFrom the previous round — please check this is done:\n- `src/a.ts:3` Null deref',
     );
-    expect(sent[1]).toContain('Important:\n- `src/a.ts:12` (fix) Add a test');
+    expect(sent[1]).toContain('Important:\n- `src/a.ts:12` Add a test');
     expect(sent[1]).toContain(
       'Suggestions:\nFrom the previous round — please check this is done:\n- `src/a.ts:9` (change) Rename',
     );
@@ -176,7 +176,7 @@ describe('review rounds (target same)', () => {
     expect(sent[2]).not.toContain('Null deref');
     expect(sent[2]).toContain('Suggestions:\n- `src/a.ts:9` (change) Rename');
     expect(sent[2]).toContain(
-      'Important:\nFrom the previous round — please check this is done:\n- `src/a.ts:12` (fix) Add a test',
+      'Important:\nFrom the previous round — please check this is done:\n- `src/a.ts:12` Add a test',
     );
     all = await byBody(run);
     expect(all['Rename']).toMatchObject({ status: 'sent', round: 3 });
@@ -209,7 +209,7 @@ describe('review rounds (target same)', () => {
     t.db.update(runs).set({ state: 'failed', endedAt: new Date() }).where(eq(runs.id, run.id)).run();
     await requestChanges(run, { note: 'Try again' });
     expect(sent[2]).toContain(
-      'From the previous round — not yet addressed:\n- `src/a.ts:1` (fix) First\n- `src/a.ts:2` (fix) Second',
+      'From the previous round — not yet addressed:\n- `src/a.ts:1` First\n- `src/a.ts:2` Second',
     );
     expect((await byBody(run))['First']).toMatchObject({ status: 'sent', round: 2 });
   });
@@ -254,9 +254,9 @@ describe('review rounds (send target)', () => {
     expect(fresh.prompt).toContain('not in this worktree');
     expect(fresh.prompt).toContain('Overall note: Start over');
     expect(fresh.prompt).toContain(
-      'Blocking — Must be fixed before this can merge:\n- `src/a.ts:4` (fix) Validate input',
+      'Blocking — Must be fixed before this can merge:\n- `src/a.ts:4` Validate input',
     );
-    expect(fresh.prompt).toContain('- `src/a.ts` (whole file) (fix) Split this file');
+    expect(fresh.prompt).toContain('- `src/a.ts` (whole file) Split this file');
 
     for (const c of await comments(run)) {
       expect(c).toMatchObject({ status: 'resolved', carriedTo: fresh.id });
@@ -327,7 +327,7 @@ describe('review rounds (fix round 1)', () => {
     const { run: fresh, sent } = res.json() as { run: Run; sent: number };
     expect(sent).toBe(1);
     expect(fresh.prompt.length).toBeLessThanOrEqual(20_000);
-    expect(fresh.prompt).toContain('- `src/a.ts:1` (fix) Validate input');
+    expect(fresh.prompt).toContain('- `src/a.ts:1` Validate input');
     expect(fresh.prompt).not.toContain('iiii');
     expect(fresh.prompt.endsWith('(1 more comment not included)')).toBe(true);
     const all = await byBody(run);

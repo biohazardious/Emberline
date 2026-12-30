@@ -46,7 +46,7 @@ describe('sameRunPrompt', () => {
         'Overall note: Nearly there',
         '',
         'Blocking — Must be fixed before this can merge:',
-        '- `src/app.ts:10` (fix) Null deref',
+        '- `src/app.ts:10` Null deref',
         '',
         'Important:',
         '- `README.md` (whole file) (question) Why?',
@@ -68,11 +68,11 @@ describe('sameRunPrompt', () => {
         'Please address the following code review feedback on this branch:',
         '',
         'Important:',
-        '- `src/app.ts:20` (fix) Fresh one',
+        '- `src/app.ts:20` Fresh one',
         'From the previous round — not yet addressed:',
-        '- `src/app.ts:8` (fix) Still waiting',
+        '- `src/app.ts:8` Still waiting',
         'From the previous round — please check this is done:',
-        '- `src/app.ts:4` (fix) Was this done?',
+        '- `src/app.ts:4` Was this done?',
       ].join('\n'),
     );
   });
@@ -83,15 +83,13 @@ describe('sameRunPrompt', () => {
       c({ line: 30, currentLine: null, outdated: true, anchorText: 'return `x`;', body: 'gone' }),
       c({ line: 5, currentLine: 5, side: 'original', body: 'old code' }),
     ]);
-    expect(text).toContain('- `src/app.ts:14` (fix) moved');
-    expect(text).toContain('- `src/app.ts` (was at line 30: ``return `x`;``) (fix) gone');
-    expect(text).toContain('- `src/app.ts:5` (removed code) (fix) old code');
+    expect(text).toContain('- `src/app.ts:14` moved');
+    expect(text).toContain('- `src/app.ts` (was at line 30: ``return `x`;``) gone');
+    expect(text).toContain('- `src/app.ts:5` (removed code) old code');
   });
 
   it('indents the continuation lines of a multi-line body', () => {
-    expect(sameRunPrompt('', [c({ body: 'first\nsecond' })])).toContain(
-      '- `src/app.ts:10` (fix) first\n  second',
-    );
+    expect(sameRunPrompt('', [c({ body: 'first\nsecond' })])).toContain('- `src/app.ts:10` first\n  second');
   });
 });
 
@@ -109,7 +107,7 @@ describe('control characters', () => {
     ]);
     expect(controlsIn(text)).toEqual([]);
     expect(text).toContain('Overall note: note[201~');
-    expect(text).toContain('- `src/[201~evil.ts` (was at line 5: `x[Z2J`) (fix) ok\ttab\n  next[201~');
+    expect(text).toContain('- `src/[201~evil.ts` (was at line 5: `x[Z2J`) ok\ttab\n  next[201~');
   });
 });
 
@@ -125,9 +123,9 @@ describe('newRunFeedbackSection', () => {
     expect(text).toContain('not in this worktree');
     expect(text).toContain('Overall note: Try again');
     expect(text).toContain(
-      'Blocking — Must be fixed before this can merge:\n- `src/app.ts:10` (fix) Must validate',
+      'Blocking — Must be fixed before this can merge:\n- `src/app.ts:10` Must validate',
     );
-    expect(text).toContain('Important:\n- `src/app.ts:10` (fix) Rename');
+    expect(text).toContain('Important:\n- `src/app.ts:10` Rename');
     // A fresh run has no previous round of its own to check.
     expect(text).not.toContain('From the previous round');
   });
@@ -147,7 +145,7 @@ describe('newRunFeedbackSection within a size limit', () => {
     const res = newRunFeedbackSection('0123456789abcdef', '', comments, max)!;
     expect(res.text.length).toBeLessThanOrEqual(max);
     expect(res.included.map((x) => x.body)).toEqual(['Validate input']);
-    expect(res.text).toContain('- `src/app.ts:10` (fix) Validate input');
+    expect(res.text).toContain('- `src/app.ts:10` Validate input');
     expect(res.text).not.toContain('iiii');
     expect(res.text).not.toContain('Polish');
     expect(res.text.endsWith('(2 more comments not included)')).toBe(true);

@@ -77,8 +77,13 @@ export const Project = z.object({
    * again (it runs, or failed). Its import status then tells how that goes. Absent while it is there.
    */
   folder: z.enum(['missing', 'cloning']).optional(),
+  /** When a person put it away: it is hidden, and nothing starts in it. Null or absent: in use. */
+  archivedAt: z.string().nullable().optional(),
 });
 export type Project = z.infer<typeof Project>;
+
+export const ArchiveProjectBody = z.object({ archived: z.boolean() });
+export type ArchiveProjectBody = z.infer<typeof ArchiveProjectBody>;
 
 /** A direct child of the workspaces directory: one path segment, no separators, `..` or NUL. */
 const FolderName = z
@@ -472,5 +477,18 @@ export const TaskTemplate = z.object({
   permissionMode: PermissionMode,
   titlePlaceholder: z.string(),
   promptTemplate: z.string(),
+  /** Saved by a person, who can change and delete it. */
+  own: z.boolean().optional(),
 });
 export type TaskTemplate = z.infer<typeof TaskTemplate>;
+
+/** A person's own template: what New task holds, under a name. */
+export const SaveTaskTemplateBody = z.object({
+  label: z.string().trim().min(1).max(80),
+  promptTemplate: z.string().trim().min(1).max(40_000),
+  persona: AgentPersona,
+  permissionMode: PermissionMode,
+});
+export type SaveTaskTemplateBody = z.infer<typeof SaveTaskTemplateBody>;
+
+export const MAX_OWN_TEMPLATES = 100;

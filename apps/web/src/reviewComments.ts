@@ -10,21 +10,17 @@ const PRIORITY_LABEL: Record<ReviewCommentPriority, string> = {
   important: t('Important'),
   suggestion: t('Suggestion'),
 };
-const INTENT_LABEL: Record<ReviewComment['intent'], string> = {
-  fix: t('Fix'),
+/** Comments from before 0.23.0 may have a kind; a new one is always `fix`, which goes without saying. */
+const INTENT_LABEL: Record<Exclude<ReviewComment['intent'], 'fix'>, string> = {
   change: t('Change'),
   question: t('Question'),
   approve: t('Approve'),
 };
 
-export const INTENT_OPTIONS = (['fix', 'change', 'question', 'approve'] as const).map((value) => ({
-  value,
-  label: INTENT_LABEL[value],
-}));
 export const PRIORITY_OPTIONS = PRIORITY_ORDER.map((value) => ({ value, label: PRIORITY_LABEL[value] }));
 
-export function commentBadges(c: ReviewComment): { intent: string; priority: string } {
-  return { intent: INTENT_LABEL[c.intent], priority: PRIORITY_LABEL[c.priority] };
+export function commentBadges(c: ReviewComment): { intent: string | null; priority: string } {
+  return { intent: c.intent === 'fix' ? null : INTENT_LABEL[c.intent], priority: PRIORITY_LABEL[c.priority] };
 }
 
 /** Where the comment sits now: the re-anchored line, the whole file, or the old line when outdated. */

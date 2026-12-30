@@ -231,6 +231,46 @@ describe('New task', () => {
     expect(sent).toMatchObject([{ to: 'p2', body: { prompt: 'An idea for Alpha', permissionMode: 'plan' } }]);
   });
 
+  it("saves the task as a template of the person's own, and deletes one", async () => {
+    const own = { id: 'own-1', label: 'Mine', category: '', titlePlaceholder: '', own: true };
+    const template = { ...own, persona: 'qa', permissionMode: 'auto', promptTemplate: 'My text' };
+    const routes = vi.mocked(api).getMockImplementation()!;
+    vi.mocked(api).mockImplementation(((url: string, method?: string, body?: unknown) => {
+      if (!url.startsWith('/api/factory/templates') || !method || method === 'GET')
+        return routes(url, method as never, body);
+      sent.push({ to: `${method} ${url}`, body: body as Record<string, unknown> });
+      return Promise.resolve(method === 'DELETE' ? [] : [template]);
+    }) as typeof api);
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await open();
+    await typeInto(box(), 'Check the links\nOn every page');
+    await waitFor(() => expect(document.querySelector('[aria-label="Task templates"]')).not.toBeNull());
+    const menu = async (name: string) => {
+      await click(document.querySelector('[aria-label="Task templates"]')!);
+      const items = [...document.querySelectorAll('[role="menuitem"]')];
+      await click(items.find((item) => item.textContent?.startsWith(name))!);
+    };
+    await menu('My templates');
+    expect(document.querySelector<HTMLInputElement>('.own-templates input')!.value).toBe('Check the links');
+    await click(getButton('Save as template'));
+    await waitFor(() => expect(document.querySelector('.own-templates')).toBeNull());
+    expect(sent).toMatchObject([
+      {
+        to: 'POST /api/factory/templates',
+        body: {
+          label: 'Check the links',
+          promptTemplate: 'Check the links\nOn every page',
+          persona: 'coder',
+        },
+      },
+    ]);
+    await menu('My templates');
+    await click(document.querySelector('[aria-label="Delete Mine"]')!);
+    await waitFor(() => expect(document.querySelector('[aria-label="Delete Mine"]')).toBeNull());
+    expect(sent.at(-1)!.to).toBe('DELETE /api/factory/templates/own-1');
+    vi.restoreAllMocks();
+  });
+
   it('takes a prepared text without touching the draft', async () => {
     localStorage.setItem('emberline:new-task', 'My own idea');
     await open({ text: 'Fix a console error', persona: 'qa' });

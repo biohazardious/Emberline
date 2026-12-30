@@ -15,6 +15,7 @@ import {
 } from '@emberline/protocol';
 import { and, asc, eq, notInArray } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
+import { isArchived } from '../project-archive.js';
 import { projects, runs as runsTable, scheduledJobs } from '../db/schema.js';
 import { plainReason } from '../disk.js';
 import { badRequest, notFound } from '../errors.js';
@@ -340,6 +341,7 @@ export class CronService {
           // A full disk, say: the job is still due, and nothing of it has started.
           continue;
         }
+        if (isArchived(this.db, row.projectId)) continue;
         // B13: a long run must not pile up new worktrees every interval.
         if (row.overlapPolicy === 'skip' && this.previousRunStillGoing(row)) continue;
         try {

@@ -5,6 +5,7 @@ import { api, ApiRequestError, errorMessage } from '../api';
 import { PasswordField, StrengthMeter, useAuth } from '../auth';
 import { changingKey, setSessionKey, signOut } from '../sessionKey';
 import './settings/settings-panels.css';
+import { SignInsList } from './SignInsList';
 import { HelpHint } from './ui/HelpHint';
 import { t, tx } from '../i18n';
 
@@ -143,6 +144,7 @@ export function AccountPanel() {
           </button>
         </div>
       </form>
+      <SignInsList />
     </section>
   );
 }

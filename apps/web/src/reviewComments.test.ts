@@ -45,7 +45,8 @@ function comment(over: Partial<ReviewComment> = {}): ReviewComment {
 }
 
 describe('commentBadges', () => {
-  it('names intent and priority', () => {
+  it('names the priority, and the kind only where an older comment has one', () => {
+    expect(commentBadges(comment({ intent: 'fix', priority: 'important' })).intent).toBeNull();
     expect(commentBadges(comment({ intent: 'question', priority: 'blocking' }))).toEqual({
       intent: 'Question',
       priority: 'Blocking',

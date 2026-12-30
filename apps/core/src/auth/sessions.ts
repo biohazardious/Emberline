@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Socket } from 'node:net';
-import { eq, lt } from 'drizzle-orm';
+import type { SignIn } from '@emberline/protocol';
+import { and, desc, eq, gt, isNotNull, lt } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { sessions } from '../db/schema.js';
 
@@ -87,6 +88,38 @@ export class SessionStore {
     const id = hashToken(token);
     this.db.delete(sessions).where(eq(sessions.id, id)).run();
     this.dropConnections(id);
+  }
+
+  /** Everyone who is signed in, newest first. The ids say nothing about the tokens' hashes. */
+  list(token: string | undefined): SignIn[] {
+    const own = token ? hashToken(token) : null;
+    return this.db
+      .select()
+      .from(sessions)
+      .where(and(gt(sessions.expiresAt, new Date()), isNotNull(sessions.keyHash)))
+      .orderBy(desc(sessions.createdAt))
+      .all()
+      .map((row) => ({
+        id: hashToken(row.id),
+        current: row.id === own,
+        createdAt: row.createdAt.toISOString(),
+        expiresAt: row.expiresAt.toISOString(),
+        address: row.clientIp,
+        userAgent: row.userAgent,
+      }));
+  }
+
+  /** Signs one browser out by its id from {@link list}; false when it is not signed in any more. */
+  end(listId: string): boolean {
+    const row = this.db
+      .select({ id: sessions.id })
+      .from(sessions)
+      .all()
+      .find(({ id }) => hashToken(id) === listId);
+    if (!row) return false;
+    this.db.delete(sessions).where(eq(sessions.id, row.id)).run();
+    this.dropConnections(row.id);
+    return true;
   }
 
   /** Ends every session (after a password change or reset). */

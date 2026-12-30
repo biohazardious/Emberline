@@ -7,14 +7,16 @@ import '../components/home/home.css';
 import { GroupDialog } from '../components/groups/GroupDialog';
 import { UnfinishedImportNote } from '../components/ImportRecovery';
 import { MissingFolderNote } from '../components/MissingFolder';
+import { RestoreProject } from '../components/ProjectArchive';
 import { ProjectTile } from '../components/ProjectTile';
 import { StatusMark } from '../components/RunStatus';
+import { Disclosure } from '../components/ui/Disclosure';
 import { EmptyState } from '../components/ui/EmptyState';
 import { PageHeader } from '../components/ui/PageHeader';
 import { groupOf } from '../hooks/useProjectGroups';
 import { groupPath, projectPath } from '../projectPaths';
 import { projectRollup, rollupText } from '../projectRollup';
-import { t } from '../i18n';
+import { dateLocale, t } from '../i18n';
 
 /** The groups first, then every project that is in none, each with the status its runs give it. */
 export function ProjectsPage({
@@ -36,7 +38,9 @@ export function ProjectsPage({
 }) {
   const [, navigate] = useLocation();
   const [making, setMaking] = useState(false);
-  const single = projects?.filter((p) => !groupOf(groups, p.id)) ?? [];
+  const inUse = projects?.filter((p) => !p.archivedAt) ?? [];
+  const archived = projects?.filter((p) => p.archivedAt) ?? [];
+  const single = inUse.filter((p) => !groupOf(groups, p.id));
   return (
     <div className="home">
       <PageHeader
@@ -54,10 +58,10 @@ export function ProjectsPage({
           </>
         }
       />
-      {projects?.map((p) => (
+      {inUse.map((p) => (
         <UnfinishedImportNote key={p.id} project={p} />
       ))}
-      {projects?.map((p) => (
+      {inUse.map((p) => (
         <MissingFolderNote key={p.id} project={p} />
       ))}
       {!projects &&
@@ -74,7 +78,7 @@ export function ProjectsPage({
           <h2 id="projects-groups">{t('Groups')}</h2>
           <ul className="home-rows home-card ui-card">
             {groups.map((g) => {
-              const count = g.projects.length;
+              const count = g.projects.filter((m) => inUse.some((p) => p.id === m.projectId)).length;
               const rollup = projectRollup(runs, ...g.projects.map((p) => p.projectId));
               return (
                 <li key={g.id} className="home-row project-row">
@@ -123,6 +127,31 @@ export function ProjectsPage({
             })}
           </ul>
         </section>
+      )}
+      {archived.length > 0 && (
+        <Disclosure
+          className="home-group"
+          label={t('Archived projects ({count})', { count: archived.length })}
+        >
+          <ul className="home-rows home-card ui-card">
+            {archived.map((p) => (
+              <li key={p.id} className="home-row project-row">
+                <ProjectTile id={p.id} name={p.name} />
+                <div className="home-row-main">
+                  <Link href={projectPath(p.id)} className="home-row-title">
+                    {p.name}
+                  </Link>
+                  <p className="home-row-meta">
+                    {t('Archived on {date}', {
+                      date: new Date(p.archivedAt!).toLocaleDateString(dateLocale, { dateStyle: 'medium' }),
+                    })}
+                  </p>
+                </div>
+                <RestoreProject project={p} />
+              </li>
+            ))}
+          </ul>
+        </Disclosure>
       )}
       {making && (
         <GroupDialog

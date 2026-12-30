@@ -40,3 +40,16 @@ export const ChangePasswordBody = z.object({
   newPassword: z.string().min(MIN_PASSWORD_LENGTH).max(1024),
 });
 export type ChangePasswordBody = z.infer<typeof ChangePasswordBody>;
+
+/** A browser that is signed in. */
+export const SignIn = z.object({
+  id: z.string(),
+  /** The one that asks. */
+  current: z.boolean(),
+  createdAt: z.string(),
+  expiresAt: z.string(),
+  /** Where it signed in from; a sign-in is tied to it unless that is switched off. */
+  address: z.string().nullable(),
+  userAgent: z.string().nullable(),
+});
+export type SignIn = z.infer<typeof SignIn>;

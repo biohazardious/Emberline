@@ -2,7 +2,7 @@ import { createServer, type IncomingHttpHeaders } from 'node:http';
 import type { NotificationSettings } from '@emberline/protocol';
 import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { type Db, getSetting, openDb } from './db/index.js';
+import { type Db, getSetting, setSetting, openDb } from './db/index.js';
 import { CronService } from './cron/service.js';
 import { notificationLog, projects, runEvents, scheduledJobs } from './db/schema.js';
 import { updateFactorySettings } from './factory/settings.js';
@@ -625,6 +625,31 @@ describe('quiet hours', () => {
     job('Off');
     await h.flush();
     expect(h.sent).toHaveLength(1);
+  });
+
+  it('tells in the morning that the backup failed, unless one was made since', async () => {
+    const h = await night();
+    const state = (lastError: object | null) => setSetting(h.db, 'backups.state', { since: '', lastError });
+    state({ at: '', message: 'No room.' });
+    h.service.notifyBackupFailed('No room.');
+    await h.flush();
+    expect(h.sent).toEqual([]);
+    h.at(MORNING);
+    h.service.releaseHeld();
+    await h.flush();
+    expect(h.sent).toMatchObject([
+      { event: 'backup_failed', title: 'The automatic backup failed', body: 'No room.' },
+    ]);
+  });
+
+  it('forgets a failed backup that was held back once the next one is made', async () => {
+    const h = await night();
+    h.service.notifyBackupFailed('No room.');
+    setSetting(h.db, 'backups.state', { since: '', lastError: null });
+    h.at(MORNING);
+    h.service.releaseHeld();
+    await h.flush();
+    expect(h.sent).toEqual([]);
   });
 
   it('leaves out what no longer holds: answered, seen, switched off, open on a screen', async () => {

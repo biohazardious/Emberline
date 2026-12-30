@@ -155,6 +155,7 @@ export class PrFeedbackService {
     const automatic = this.db
       .select({ id: projects.id })
       .from(projects)
+      .where(isNull(projects.archivedAt))
       .all()
       .filter((p) => readPrFeedbackSettings(this.db, p.id).automatic)
       .map((p) => p.id);

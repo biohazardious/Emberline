@@ -16,6 +16,7 @@ import {
   SESSION_KEY_MISSING_MESSAGE,
   SESSION_KEY_PROTOCOL_PREFIX,
   type SessionIssued,
+  type SignIn,
   WS_PROTOCOL,
 } from '@emberline/protocol';
 import {
@@ -783,5 +784,37 @@ describe('container addresses', () => {
     expect(
       loadConfig({ EMBERLINE_CONTAINER_NETWORKS: '100.64.0.0/10, nope, 2001:db8::/32,' }).containerNetworks,
     ).toEqual(['100.64.0.0/10', '2001:db8::/32']);
+  });
+});
+
+describe('the signed-in devices', () => {
+  const login = async (app: TestApp, userAgent: string) =>
+    sessionFrom(
+      await app.app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        headers: { ...CSRF, 'user-agent': userAgent },
+        payload: { password: 'correct horse battery' },
+      }),
+    );
+
+  it('are listed without anything that signs in, and end one by one', async () => {
+    t = await createTestApp();
+    const own = await setupFrom(t, '127.0.0.1');
+    const phone = await login(t, 'Phone');
+    const list = (await get(t, '/api/auth/sessions', own, '127.0.0.1')).json<SignIn[]>();
+    expect(list).toHaveLength(2);
+    const other = list.find((s) => !s.current)!;
+    expect(other).toMatchObject({ userAgent: 'Phone', address: '127.0.0.1' });
+    const hashes = t.db.select({ id: sessions.id }).from(sessions).all();
+    expect(hashes.map((h) => h.id)).not.toContain(other.id);
+
+    const end = (id: string) =>
+      t!.app.inject({ method: 'DELETE', url: `/api/auth/sessions/${id}`, headers: authHeaders(own) });
+    expect((await end(other.id)).json<SignIn[]>()).toMatchObject([{ current: true }]);
+    expect((await get(t, '/api/projects', phone, '127.0.0.1')).statusCode).toBe(401);
+    expect((await get(t, '/api/projects', own, '127.0.0.1')).statusCode).toBe(200);
+    // One that is gone already is no error.
+    expect((await end(other.id)).statusCode).toBe(200);
   });
 });

@@ -40,6 +40,7 @@ import { ACTIVE_CHAINS_KEY, AUTO_START_KEY } from './tickets/service.js';
 let dir: string;
 let live: OpenedDb;
 let restart: ReturnType<typeof vi.fn<() => void>>;
+let failed: ReturnType<typeof vi.fn<(message: string) => void>>;
 let service: BackupService;
 
 const serve = () =>
@@ -48,12 +49,14 @@ const serve = () =>
     timeZone: 'Europe/Istanbul',
     manualKeep: 2,
     restart,
+    failed,
   });
 
 beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), 'backups-'));
   live = openDb(path.join(dir, 'emberline.db'));
   restart = vi.fn<() => void>();
+  failed = vi.fn<(message: string) => void>();
   service = serve();
 });
 afterEach(() => {
@@ -171,9 +174,11 @@ describe('the schedule', () => {
     mkdirSync(path.join(inTheWay, 'x'), { recursive: true });
     await service.tick(at('2026-12-22T12:00:00Z'));
     expect(service.get().lastError?.message).toMatch(/^Could not make the backup: /);
+    expect(failed.mock.calls).toEqual([[service.get().lastError!.message]]);
     rmTemp(inTheWay);
     await service.tick(at('2026-12-23T12:00:00Z'));
     expect(service.get().lastError).toBeNull();
+    expect(failed).toHaveBeenCalledOnce();
   });
 });
 

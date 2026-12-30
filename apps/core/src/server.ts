@@ -70,7 +70,9 @@ import { registerAwayRoutes } from './routes/away.js';
 import { registerNoticeRoutes } from './routes/notices.js';
 import { registerNotificationRoutes } from './routes/notifications.js';
 import { registerProjectImportRoutes } from './routes/project-import.js';
+import { registerProjectArchiveRoutes } from './routes/project-archive.js';
 import { registerProjectRoutes } from './routes/projects.js';
+import { registerTaskTemplateRoutes } from './routes/task-templates.js';
 import { registerToolchainRoutes } from './routes/toolchain.js';
 import { registerRoadmapRoutes } from './routes/roadmap.js';
 import { registerRunAuditRoutes } from './routes/run-audit.js';
@@ -272,6 +274,7 @@ export async function buildServer(
     manualKeep: manualKeep(),
     // Once the answer to the request that asked for it is out.
     restart: () => void setTimeout(() => deps.restart?.(), RESTART_DELAY_MS),
+    failed: (message) => notifications.notifyBackupFailed(message),
     log: (message, err) => app.log.error({ err }, message),
   });
   const scanners = deps.scanners ?? new Scanners();
@@ -489,6 +492,8 @@ export async function buildServer(
     onDeleted: () => assistant.projectDeleted(),
   });
   registerToolchainRoutes(app, { toolchain });
+  registerTaskTemplateRoutes(app, deps.db);
+  registerProjectArchiveRoutes(app, deps);
   registerRoadmapRoutes(app, deps);
   registerRunAuditRoutes(app, deps);
   registerProjectImportRoutes(app, deps);

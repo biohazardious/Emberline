@@ -15,6 +15,7 @@ import { ContainerPreviewBox } from './ContainerPreviewBox';
 import './project-settings-ux.css';
 import { LocalOnlySection } from './projectSettings/LocalOnlySection';
 import { PrFeedbackSection } from './projectSettings/PrFeedbackSection';
+import { ProjectArchiveSection } from './ProjectArchive';
 import { ProjectDangerSection } from './projectSettings/ProjectDangerSection';
 import { GateRadios, ProjectGatesSection } from './projectSettings/ProjectGatesSection';
 import { ProjectSdkVersionsSection } from './projectSettings/ProjectSdkVersionsSection';
@@ -108,7 +109,12 @@ const SECTIONS: Record<ProjectSettingsTab, (project: Project) => ReactNode> = {
   ),
   schedules: (project) => <ScheduledJobsPanel projects={[project]} />,
   usage: (project) => <BudgetPanel project={project} />,
-  remove: (project) => <ProjectDangerSection project={project} />,
+  remove: (project) => (
+    <>
+      <ProjectArchiveSection project={project} />
+      <ProjectDangerSection project={project} />
+    </>
+  ),
 };
 
 /** One section of a project's settings. */

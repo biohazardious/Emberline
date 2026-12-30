@@ -7,6 +7,7 @@ import {
   SESSION_KEY_MISSING_MESSAGE,
   SESSION_KEY_PROTOCOL_PREFIX,
   type SessionIssued,
+  type SignIn,
   SetupBody,
 } from '@emberline/protocol';
 import { createHash } from 'node:crypto';
@@ -377,6 +378,14 @@ export function registerAuth(
       reply.clearCookie(secureCookie, { path: '/', secure: true });
     }
     return { ok: true };
+  });
+
+  app.get('/api/auth/sessions', async (request): Promise<SignIn[]> => store.list(sessionToken(request)));
+
+  // One that is gone already is what was asked for.
+  app.delete<{ Params: { id: string } }>('/api/auth/sessions/:id', async (request): Promise<SignIn[]> => {
+    store.end(request.params.id);
+    return store.list(sessionToken(request));
   });
 
   return store;

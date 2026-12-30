@@ -48,7 +48,7 @@ export function CommentChip({
       <div className="comment-chip-head">
         <span>{commentLocation(comment)}</span>
         <span className={isBlocking ? 'comment-chip-blocking' : undefined}>{badges.priority}</span>
-        <span>{badges.intent}</span>
+        {badges.intent && <span>{badges.intent}</span>}
         {comment.status === 'sent' && <span>{t('Sent to the agent')}</span>}
         {comment.status === 'addressed' && <span>{t('The agent says it is done')}</span>}
         {comment.outdated && <span>{t('The line has changed since')}</span>}

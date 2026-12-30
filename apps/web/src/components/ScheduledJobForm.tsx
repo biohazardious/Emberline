@@ -12,6 +12,7 @@ import { api, errorMessage } from '../api';
 import { dateLocale, t } from '../i18n';
 import { useKeptForm } from '../keptDrafts';
 import { Select } from './ui/Select';
+import { ScheduleTimeFields } from './ScheduleTimeFields';
 import { AgentModelFields } from './composer/AgentModelFields';
 
 const PRESETS = [
@@ -199,17 +200,7 @@ export function ScheduledJobForm({
         </label>
         {onSchedule && (
           <>
-            <label>
-              {t('Schedule')}
-              <input
-                type="text"
-                className="input mono"
-                placeholder={t('Cron (e.g. 0 2 * * * or @daily)')}
-                value={cronExpr}
-                onChange={(e) => form.set({ cronExpr: e.target.value })}
-                required
-              />
-            </label>
+            <ScheduleTimeFields value={cronExpr} onChange={(next) => form.set({ cronExpr: next })} />
             <label>
               {t('Time zone')}
               <input

@@ -14,6 +14,7 @@ import { ViewErrorBanner, ViewLoadingState } from './ErrorBoundary';
 import { JobHookDialog } from './JobHookDialog';
 import { isKept, keep } from '../keptDrafts';
 import { formatInZone, jobForm, ScheduledJobForm } from './ScheduledJobForm';
+import { sayCron } from '../scheduleTimes';
 import { HelpHint } from './ui/HelpHint';
 import { Switch } from './ui/Switch';
 import '../pages/dashboard-ux.css';
@@ -105,7 +106,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
     }
     change((prev) => [...prev, job]);
     if (job.onSchedule) {
-      setNotice(t('Scheduled "{name}" ({cronExpr}).', { name: job.name, cronExpr: job.cronExpr }));
+      setNotice(t('Scheduled "{name}" ({cronExpr}).', { name: job.name, cronExpr: sayCron(job.cronExpr) }));
     } else {
       // Nothing starts it before its web address is on.
       setNotice(null);
@@ -225,7 +226,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
                 <span className={`dot ${job.enabled ? 'dot-running' : 'dot-exited'}`} />
                 <span className="row-title">{job.name}</span>
                 <span className="badge badge-soft">{projectName(job.projectId)}</span>
-                {job.onSchedule && <span className="badge mono">{job.cronExpr}</span>}
+                {job.onSchedule && <span className="badge">{sayCron(job.cronExpr)}</span>}
                 {job.agent && (
                   <span className="badge badge-soft">
                     {agentName(job.agent)}

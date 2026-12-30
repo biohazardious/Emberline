@@ -4,8 +4,17 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **Archive a project** you are done with, under Project settings, Archive or remove. It leaves the menu and Home, its app stops, and nothing starts in it. Its code, tasks and settings stay, and the Projects page brings it back.
+- **Your own task templates.** New task saves its text and options under a name.
+- **Signed-in devices** under Settings, General, each with a button that signs it out.
+- A notification tells you when an automatic backup failed.
+
 ### Changed
 
+- The time of a schedule is chosen: every day, on weekdays, every week or every month. A cron expression still works.
+- A review comment no longer asks for a kind; its priority is enough.
 - **The first admin password can be set only from a private network.** A visitor from the internet is refused. On a rented server, use an SSH tunnel or a VPN, or set `EMBERLINE_SETUP_FROM_ANYWHERE=true`. [How it decides](SECURITY.md#the-first-start).
 - `EMBERLINE_TRUST_PROXY` also takes a list of your proxies' addresses, so that only those are believed.
 - `GET /api/health/deep` tells only a signed-in person which check failed. Everyone else gets the overall status, and the answer code is as before.

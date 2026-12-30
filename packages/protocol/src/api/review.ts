@@ -154,6 +154,7 @@ export type PruneWorktreeResponse = z.infer<typeof PruneWorktreeResponse>;
 export const ReviewCommentStatus = z.enum(['open', 'sent', 'addressed', 'resolved']);
 export type ReviewCommentStatus = z.infer<typeof ReviewCommentStatus>;
 
+/** Emberline's own pages no longer ask for it: the priority is enough, and a new comment is a `fix`. */
 export const ReviewCommentIntent = z.enum(['fix', 'change', 'question', 'approve']);
 export type ReviewCommentIntent = z.infer<typeof ReviewCommentIntent>;
 

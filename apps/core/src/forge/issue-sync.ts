@@ -16,6 +16,7 @@ import {
 } from '@emberline/protocol';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
+import { archivedProjects } from '../project-archive.js';
 import { readIssueSync } from '../db/project-settings.js';
 import { projects, projectSettings, runEvents, runs, tickets } from '../db/schema.js';
 import { conflict, HttpError, notFound } from '../errors.js';
@@ -254,7 +255,9 @@ export class IssueSyncService {
 
   private enabledProjects(): { projectId: string; settings: IssueSyncSettings }[] {
     const out: { projectId: string; settings: IssueSyncSettings }[] = [];
+    const archived = archivedProjects(this.db);
     for (const row of this.db.select().from(projectSettings).all()) {
+      if (archived.has(row.projectId)) continue;
       const parsed = IssueSyncSettings.safeParse(
         (row.settings as { issueSync?: unknown } | null)?.issueSync ?? {},
       );

@@ -33,14 +33,15 @@ import {
 import { LAST_RESTORE_KEY, prepareRestore } from './restore.js';
 
 const SCHEDULE_KEY = 'backups.schedule';
-const STATE_KEY = 'backups.state';
+/** How the last scheduled backup went; notifications read whether it still fails. */
+export const BACKUP_STATE_KEY = 'backups.state';
 const DEFAULT_SCHEDULE: BackupSchedule = { every: 'off', weekday: 0, time: '03:00', keep: 7 };
 /** Backups a restore takes of the state before it. */
 const KEPT_BEFORE_RESTORE = 3;
 const TICK_MS = 60_000;
 const DOWNLOAD_LINK_MS = 5 * 60_000;
 
-interface ScheduleState {
+export interface ScheduleState {
   /** The next backup is the first one due after this: the last attempt, or when the schedule was set. */
   since: string;
   lastError: BackupsResponse['lastError'];
@@ -52,6 +53,8 @@ export interface BackupServiceOptions {
   manualKeep?: number;
   /** Stops core, so that its container starts it again on the restored database. */
   restart: () => void;
+  /** A scheduled backup failed; `message` says why. */
+  failed?: (message: string) => void;
   log?: (message: string, err?: unknown) => void;
 }
 
@@ -194,6 +197,7 @@ export class BackupService {
       this.options.log?.('the scheduled backup failed', error);
     }
     this.saveState({ since: now.toISOString(), lastError });
+    if (lastError) this.options.failed?.(lastError.message);
   }
 
   private schedule(): BackupSchedule {
@@ -202,11 +206,11 @@ export class BackupService {
   }
 
   private state(): ScheduleState | undefined {
-    return getSetting<ScheduleState>(this.db, STATE_KEY);
+    return getSetting<ScheduleState>(this.db, BACKUP_STATE_KEY);
   }
 
   private saveState(state: ScheduleState): void {
-    setSetting(this.db, STATE_KEY, state);
+    setSetting(this.db, BACKUP_STATE_KEY, state);
   }
 
   private nextAt(): Date | null {

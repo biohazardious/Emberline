@@ -2,6 +2,7 @@ import type { Project } from '@emberline/protocol';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { t } from '../i18n';
+import { ArchivedNote } from './ProjectArchive';
 
 interface Props {
   id: string;
@@ -23,7 +24,16 @@ export function ProjectGate({ id, projects, refresh, children }: Props) {
       current = false;
     };
   }, [missing, id, refresh]);
-  if (!missing || checked !== id) return children;
+  if (!missing || checked !== id) {
+    const project = projects?.find((p) => p.id === id);
+    if (!project?.archivedAt) return children;
+    return (
+      <>
+        <ArchivedNote project={project} />
+        {children}
+      </>
+    );
+  }
   return (
     <div className="empty">
       <p>{t('This project does not exist any more.')}</p>

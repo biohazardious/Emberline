@@ -15,7 +15,7 @@ export const PROJECT_SETTINGS_SECTIONS = [
   },
   { id: 'schedules', label: t('Schedules'), hint: t('Tasks that start by themselves') },
   { id: 'usage', label: t('Usage'), hint: t('Tasks and tokens of the last 7 days') },
-  { id: 'remove', label: t('Remove project'), hint: undefined },
+  { id: 'remove', label: t('Archive or remove'), hint: t('Put it away, or delete it') },
 ] as const;
 export type ProjectSettingsTab = (typeof PROJECT_SETTINGS_SECTIONS)[number]['id'];
 

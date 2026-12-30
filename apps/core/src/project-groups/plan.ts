@@ -12,6 +12,7 @@ import {
 } from '@emberline/protocol';
 import { and, asc, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
+import { archivedProjects } from '../project-archive.js';
 import { groupPlans, projects, tickets } from '../db/schema.js';
 import { projectIsLocalOnly } from '../endpoints/local-only.js';
 import { conflict } from '../errors.js';
@@ -150,12 +151,20 @@ function projectRows(db: Db, group: ProjectGroup) {
  * would end up in the tasks of the others.
  */
 export function planningProject(db: Db, group: ProjectGroup): string {
-  const [first] = [...group.projects].sort(
-    (a, b) =>
-      Number(projectIsLocalOnly(db, a.projectId)) - Number(projectIsLocalOnly(db, b.projectId)) ||
-      b.uses.length - a.uses.length,
-  );
-  if (!first) throw conflict('This group has no projects yet.');
+  const archived = archivedProjects(db);
+  const [first] = group.projects
+    .filter((p) => !archived.has(p.projectId))
+    .sort(
+      (a, b) =>
+        Number(projectIsLocalOnly(db, a.projectId)) - Number(projectIsLocalOnly(db, b.projectId)) ||
+        b.uses.length - a.uses.length,
+    );
+  if (!first)
+    throw conflict(
+      group.projects.length > 0
+        ? 'Every project of this group is archived.'
+        : 'This group has no projects yet.',
+    );
   return first.projectId;
 }
 

@@ -2081,8 +2081,8 @@ const tr: Catalog = {
   'Tell me when': 'Şu durumlarda haber ver',
   'Nothing is sent about a run you are looking at.': 'Baktığınız bir çalıştırma için bildirim gönderilmez.',
   'An agent needs you': 'Bir ajanın size ihtiyacı var',
-  'It asks, failed or stopped, or a schedule could not start.':
-    'Bir şey soruyor, başarısız oldu ya da durdu; ya da bir zamanlama başlayamadı.',
+  'It asks or stopped, or a schedule or backup failed.':
+    'Bir şey soruyor ya da durdu; ya da bir zamanlama veya yedek başarısız oldu.',
   'Quiet hours': 'Sessiz saatler',
   'Holds messages back, then sends one.': 'Mesajları bekletir, sonra tek mesaj gönderir.',
   'Time zone: {timeZone}': 'Saat dilimi: {timeZone}',
@@ -5195,6 +5195,53 @@ const tr: Catalog = {
   'Paused agents go on now.': 'Duraklatılan ajanlar şimdi devam ediyor.',
   '{n} agent runs at once now.': 'Artık aynı anda {n} ajan çalışıyor.',
   '{n} agents run at once now.': 'Artık aynı anda {n} ajan çalışıyor.',
+  Repeats: 'Tekrar',
+  'On weekdays': 'Hafta içi her gün',
+  'Every month': 'Her ay',
+  'Custom (cron)': 'Özel (cron)',
+  Day: 'Gün',
+  'Day of the month': 'Ayın günü',
+  Time: 'Saat',
+  'Cron expression': 'Cron ifadesi',
+  'Every day, {time}': 'Her gün, {time}',
+  'Weekdays, {time}': 'Hafta içi, {time}',
+  'Every {weekday}, {time}': 'Her {weekday}, {time}',
+  'Every month on day {day}, {time}': 'Her ayın {day}. günü, {time}',
+  Devices: 'Cihazlar',
+  'Could not load the signed-in devices.': 'Giriş yapmış cihazlar yüklenemedi.',
+  'Unknown device': 'Bilinmeyen cihaz',
+  '{name} (this device)': '{name} (bu cihaz)',
+  'Signed in on {time} from {address}': '{time} tarihinde {address} adresinden giriş yaptı',
+  'Signed in on {time}': '{time} tarihinde giriş yaptı',
+  'Sign out {name}, signed in on {time}': '{name} cihazından çıkış yaptır, giriş tarihi {time}',
+  'Sign out {name}? It needs the password to come back.':
+    '{name} cihazından çıkış yaptırılsın mı? Yeniden girmek için parola gerekir.',
+  'My templates': 'Şablonlarım',
+  'My templates…': 'Şablonlarım…',
+  'Save this task as a template, rename or delete one':
+    'Bu görevi şablon olarak kaydedin, bir şablonu yeniden adlandırın ya da silin',
+  'Yours, {persona}': 'Sizin, {persona}',
+  'Name of the template': 'Şablonun adı',
+  'Save as template': 'Şablon olarak kaydet',
+  'Write a task first, then save its text and options here.':
+    'Önce bir görev yazın, sonra metnini ve seçeneklerini burada kaydedin.',
+  'Replace the template "{name}" with this text?': '"{name}" şablonu bu metinle değiştirilsin mi?',
+  'Delete the template "{name}"?': '"{name}" şablonu silinsin mi?',
+  'New name of {name}': '{name} için yeni ad',
+  'Restore {name}': '{name} projesini arşivden çıkar',
+  'This project is archived. Nothing starts in it until you restore it.':
+    'Bu proje arşivde. Arşivden çıkarana kadar içinde hiçbir şey başlamaz.',
+  'Archive {name}? You can restore it at any time.':
+    '{name} arşivlensin mi? İstediğiniz zaman arşivden çıkarabilirsiniz.',
+  Archive: 'Arşiv',
+  'Archiving…': 'Arşivleniyor…',
+  'Archive project': 'Projeyi arşivle',
+  'For a project you are done with. It leaves the menu and Home, its app stops, and its schedules, issue sync and automatic pulls rest. Its code, tasks and settings stay.':
+    'İşinizin bittiği bir proje için. Menüden ve Ana sayfadan kalkar, uygulaması durur; zamanlamaları, issue eşitlemesi ve otomatik çekmeleri bekler. Kodu, görevleri ve ayarları kalır.',
+  'Archive or remove': 'Arşivle ya da kaldır',
+  'Put it away, or delete it': 'Kenara koyun ya da silin',
+  'Archived projects ({count})': 'Arşivlenen projeler ({count})',
+  'Archived on {date}': '{date} tarihinde arşivlendi',
 };
 
 export default tr;

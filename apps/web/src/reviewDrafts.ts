@@ -1,4 +1,4 @@
-import type { ReviewCommentIntent, ReviewCommentPriority } from '@emberline/protocol';
+import type { ReviewCommentPriority } from '@emberline/protocol';
 
 /** Where a comment being written belongs. */
 export interface DraftPlace {
@@ -7,7 +7,6 @@ export interface DraftPlace {
 }
 export interface CommentDraft {
   body: string;
-  intent: ReviewCommentIntent;
   priority: ReviewCommentPriority;
 }
 interface StoredDraft extends CommentDraft {

@@ -9,6 +9,7 @@ import { stripVTControlCharacters } from 'node:util';
 import { isPermissionNotification, type PermissionPrompt, type RateLimitInfo } from '@emberline/adapter-sdk';
 import { CONTINUE_PROMPT, personaBrief } from '@emberline/adapter-claude';
 import { withCurrentGroupContext } from '../project-groups/context.js';
+import { refuseArchived } from '../project-archive.js';
 import { currentGuidance, guidanceText, placeSkills } from '../project-groups/guidance.js';
 import {
   type Contender,
@@ -1738,6 +1739,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const project = this.db.select().from(projects).where(eq(projects.id, body.projectId)).get();
     if (!project) throw notFound('no such project');
     this.refuseWhileDeleted(project.id);
+    refuseArchived(project);
     const { persona, routes, routeIndex, route, prompt } = this.startRoute(input, body, origin);
     // Before the worktree exists, so a refused start leaves nothing behind.
     if (!origin?.routes) {

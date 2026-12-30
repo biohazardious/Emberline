@@ -12,6 +12,7 @@ import {
   UpdateNotificationSettingsBody as UpdateNotificationSettingsBodySchema,
 } from '@emberline/protocol';
 import { and, eq, isNotNull, lt, max } from 'drizzle-orm';
+import { BACKUP_STATE_KEY, type ScheduleState } from '../backups/service.js';
 import { type Db, getSetting, setSetting } from '../db/index.js';
 import { notificationLog, runEvents, runs, scheduledJobs } from '../db/schema.js';
 import { badRequest } from '../errors.js';
@@ -53,6 +54,7 @@ export interface NotificationMessage {
     | 'git_pull_stopped'
     | 'release_finished'
     | 'schedule_failed'
+    | 'backup_failed'
     | 'quiet_hours_over'
     | 'test';
   title: string;
@@ -146,6 +148,8 @@ export interface Page {
   attention?: boolean;
   /** The schedule the page is about. */
   scheduleId?: string;
+  /** The page says that a scheduled backup failed. */
+  backup?: boolean;
   /** The usage limit the page is about. */
   quota?: { window: string; lane: string };
 }
@@ -328,6 +332,29 @@ export class NotificationService {
       });
     } catch (error) {
       this.log('notification: paging about a schedule failed', error);
+    }
+  }
+
+  /** The scheduled backup failed; a page kept back is dropped when one was made since. */
+  notifyBackupFailed(reason: string): void {
+    try {
+      const cfg = this.getSettings();
+      if (!cfg.onWaitingInput || !this.anyone(cfg)) return;
+      this.send(cfg, {
+        occurrence: `backup:${this.now()}`,
+        backup: true,
+        on: 'onWaitingInput',
+        message: {
+          event: 'backup_failed',
+          title: 'The automatic backup failed',
+          body: reason,
+          priority: 'high',
+          tags: ['x', 'emberline'],
+          path: '/settings?tab=backups',
+        },
+      });
+    } catch (error) {
+      this.log('notification: paging about a backup failed', error);
     }
   }
 
@@ -560,6 +587,7 @@ export class NotificationService {
       return limited === (page.message.event === 'rate_limited');
     }
     if (page.scheduleId !== undefined) return this.scheduleFails(page.scheduleId);
+    if (page.backup) return this.backupFails();
     if (page.runId === undefined) return true;
     if (this.presence?.isWatched(page.runId)) return false;
     let run: Run | undefined;
@@ -577,6 +605,10 @@ export class NotificationService {
   private scheduleFails(id: string): boolean {
     const job = this.db.select().from(scheduledJobs).where(eq(scheduledJobs.id, id)).get();
     return Boolean(job?.lastError);
+  }
+
+  private backupFails(): boolean {
+    return Boolean(getSetting<ScheduleState>(this.db, BACKUP_STATE_KEY)?.lastError);
   }
 
   /** Sends a page now, and once more after {@link PAGE_RETRY_MS} over the ways that failed. */
@@ -643,6 +675,7 @@ export class NotificationService {
       return;
     }
     if (page.scheduleId !== undefined && !this.scheduleFails(page.scheduleId)) return;
+    if (page.backup && !this.backupFails()) return;
     if (page.attention && page.runId !== undefined) {
       try {
         if (!stillAsks(this.runs?.getRun(page.runId), page)) return;

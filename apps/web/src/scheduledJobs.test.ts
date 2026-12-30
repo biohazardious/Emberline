@@ -142,6 +142,25 @@ describe('Project settings → Schedules', () => {
     expect(page.querySelector('.scheduled-job-row')!.textContent).toContain('Codex');
   });
 
+  it('sets the time without a cron expression, and still takes one', async () => {
+    const page = await open();
+    expect(page.querySelector('.scheduled-job-row')!.textContent).toContain('Every day, 02:00');
+    await click(getButton('Edit', page));
+    await settle();
+    await choose(field(page, 'Repeats'), 'week');
+    await choose(field(page, 'Day'), '5');
+    await typeInto(field<HTMLInputElement>(page, 'Time'), '08:30');
+    await click(getButton('Save', page));
+    await waitFor(() => expect(sent).toMatchObject([{ route: 'edit', body: { cronExpr: '30 8 * * 5' } }]));
+
+    await click(getButton('Edit', page));
+    await settle();
+    await choose(field(page, 'Repeats'), 'custom');
+    await typeInto(field<HTMLInputElement>(page, 'Cron expression'), '*/5 * * * *');
+    await click(getButton('Save', page));
+    await waitFor(() => expect(sent.at(-1)).toMatchObject({ body: { cronExpr: '*/5 * * * *' } }));
+  });
+
   it('shows the secret once, and can renew it or turn the address off', async () => {
     const page = await open();
     await click(getButton('Web address', page));

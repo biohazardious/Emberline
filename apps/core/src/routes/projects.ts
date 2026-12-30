@@ -52,7 +52,6 @@ import {
   SetProjectAutoStartBody,
   SyncWorktreeBody,
   type SyncWorktreeResponse,
-  type TaskTemplate,
   type Ticket,
   TokenLimitSettings,
   UpdateFactorySettingsBody,
@@ -65,7 +64,7 @@ import {
   UpdateProjectBlueprintBody,
   type ProjectUsageResponse,
 } from '@emberline/protocol';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { FastifyBaseLogger, FastifyInstance, FastifyReply } from 'fastify';
 import { RUNNER_BIN } from '../command-exec.js';
 import {
@@ -114,7 +113,6 @@ import {
   runSetAside,
   seedStarterTickets,
   syncWorktreeToMainWorkspace,
-  TASK_TEMPLATES,
   updateFactorySettings,
   writeProjectBlueprint,
 } from '../factory/service.js';
@@ -164,6 +162,7 @@ export const toProject = (row: ProjectRow): Project => ({
   description: row.description ?? '',
   techStack: (row.techStack as ProjectTechStack | null) ?? null,
   createdAt: row.createdAt.toISOString(),
+  archivedAt: row.archivedAt?.toISOString() ?? null,
 });
 
 /** A Project as the API returns it: repoUrl without user info, query or fragment (as origin is shown). */
@@ -259,10 +258,18 @@ export function registerProjectRoutes(
       row && typeof row.value === 'object' && row.value && 'activeProjectId' in row.value
         ? ((row.value as { activeProjectId: string | null }).activeProjectId ?? null)
         : null;
-    if (savedId && db.select().from(projects).where(eq(projects.id, savedId)).get()) {
+    const inUse = isNull(projects.archivedAt);
+    if (
+      savedId &&
+      db
+        .select()
+        .from(projects)
+        .where(and(eq(projects.id, savedId), inUse))
+        .get()
+    ) {
       return { activeProjectId: savedId };
     }
-    const first = db.select().from(projects).orderBy(asc(projects.createdAt)).get();
+    const first = db.select().from(projects).where(inUse).orderBy(asc(projects.createdAt)).get();
     return { activeProjectId: first?.id ?? null };
   });
 
@@ -275,8 +282,6 @@ export function registerProjectRoutes(
     saveActiveProjectId(body.activeProjectId);
     return { activeProjectId: body.activeProjectId };
   });
-
-  app.get('/api/factory/templates', async (): Promise<readonly TaskTemplate[]> => TASK_TEMPLATES);
 
   /** Import projects whose clone `import-clone` is starting right now. */
   const startingClone = new Set<string>();
@@ -400,6 +405,7 @@ export function registerProjectRoutes(
       techStack: plan.techStack,
       createdAt: new Date(),
       sshKeyChoice: 'shared',
+      archivedAt: null,
     };
     try {
       await mkdir(path.join(projectPath, '.emberline'), { recursive: true });
@@ -550,6 +556,7 @@ export function registerProjectRoutes(
       techStack: null,
       createdAt: new Date(),
       sshKeyChoice: 'shared',
+      archivedAt: null,
     };
     db.transaction((tx) => {
       tx.insert(projects).values(row).run();
@@ -668,6 +675,7 @@ export function registerProjectRoutes(
         techStack: body.techStack ?? null,
         createdAt: new Date(),
         sshKeyChoice: awaitingKey ? 'own' : 'shared',
+        archivedAt: null,
       };
       const importSource = body.repoUrl ? 'url' : 'new';
       const importClone: ImportClone | undefined = body.repoUrl
@@ -1383,7 +1391,12 @@ export function registerProjectRoutes(
           throw err;
         }
 
-        const nextFirst = db.select().from(projects).orderBy(asc(projects.createdAt)).get();
+        const nextFirst = db
+          .select()
+          .from(projects)
+          .where(isNull(projects.archivedAt))
+          .orderBy(asc(projects.createdAt))
+          .get();
         saveActiveProjectId(nextFirst?.id ?? null);
 
         return { ok: true, deletedProjectId: projectId, nextActiveProjectId: nextFirst?.id ?? null };

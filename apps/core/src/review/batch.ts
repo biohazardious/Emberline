@@ -57,7 +57,9 @@ function commentLine(c: BatchComment): string {
   } else where = code(`${filePath}:${c.currentLine ?? c.line}`);
   if (c.side === 'original') where += ' (removed code)';
   const body = stripControlChars(c.body.trim().replace(/\r\n?/g, '\n')).replace(/\n/g, '\n  ');
-  return `- ${where} (${c.intent}) ${body}`;
+  // Only comments from before 0.23.0 have a kind of their own.
+  const kind = c.intent === 'fix' ? '' : ` (${c.intent})`;
+  return `- ${where}${kind} ${body}`;
 }
 
 const byPlace = (a: BatchComment, b: BatchComment) =>

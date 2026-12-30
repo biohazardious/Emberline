@@ -20,6 +20,29 @@
   gap: 8px;
 }
 
+/* A panel of the box: what is saved under a name, and the person's own templates. */
+.own-templates {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.own-templates h3 {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.own-templates > .composer-row > .input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.own-templates > .btn {
+  justify-self: end;
+}
+
 .test-account-field {
   display: flex;
   flex-wrap: wrap;

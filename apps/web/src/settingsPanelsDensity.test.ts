@@ -472,6 +472,33 @@ describe('Settings panels interactive actions and disclosures', () => {
     await waitFor(() => expect(loggedOut).toBe(1));
   });
 
+  it('signs another device out, and asks first', async () => {
+    const at = '2026-12-30T10:00:00.000Z';
+    const signIn = { createdAt: at, expiresAt: at, address: '192.168.1.5' };
+    const own = { ...signIn, id: 'a', current: true, userAgent: 'Firefox Linux' };
+    const phone = { ...signIn, id: 'b', current: false, userAgent: 'Chrome Android' };
+    let ended = 0;
+    installBaseRoutes({
+      'GET /api/auth/sessions': () => (ended ? [own] : [own, phone]),
+      'DELETE /api/auth/sessions/b': () => {
+        ended += 1;
+        return [own];
+      },
+    });
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const { container } = await renderDom(createElement(AccountPanel));
+    await waitFor(() => expect(container.textContent).toContain('Chrome on Android'));
+    expect(container.textContent).toContain('Firefox on Linux (this device)');
+    const buttons = container.querySelectorAll<HTMLButtonElement>('.sign-ins button');
+    expect(buttons).toHaveLength(1);
+    await click(buttons[0]!);
+    expect(ended).toBe(0);
+    ask.mockReturnValue(true);
+    await click(buttons[0]!);
+    await waitFor(() => expect(container.textContent).not.toContain('Chrome on Android'));
+    ask.mockRestore();
+  });
+
   it('enforces token-only colours, >= 0.8rem font sizes, and zero inline styles in target files', () => {
     const css = readFileSync(resolve(HERE, 'components/settings/settings-panels.css'), 'utf8');
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);

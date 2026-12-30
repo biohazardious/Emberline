@@ -303,7 +303,7 @@ export function AppSidebar({
                   icon={<Layers className="icon" aria-hidden />}
                   current={location === groupPath(g.id)}
                 >
-                  {isFolded && <span className="nav-size muted">{g.projects.length}</span>}
+                  {isFolded && <span className="nav-size muted">{inside.length}</span>}
                   {kind && <StatusMark kind={kind} />}
                   <span className="sr-only">{kind ? t(RUN_STATUS_LABELS[kind]) : t('Nothing open')}</span>
                 </NavLink>
