@@ -4,6 +4,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-30
+
 ### Added
 
 - **False alarms stand apart in an analysis.** The agent that explains the scans also says which warnings cannot do harm in your project, and why. They stand in a closed list at the end of the report, do not count, and no agent starts on them. You can move a finding there or back, and later analyses remember it. A possible password or key moves there only when you say so.
@@ -1483,7 +1485,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.23.1...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/biohazardious/emberline/compare/v0.23.1...v0.24.0
 [0.23.1]: https://github.com/biohazardious/emberline/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/biohazardious/emberline/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/biohazardious/emberline/compare/v0.21.0...v0.22.0
