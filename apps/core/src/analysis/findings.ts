@@ -1,5 +1,5 @@
 /** What the scanners found, in words a person understands and in an order they can work through. */
-import type { FindingLevel } from '@emberline/protocol';
+import type { AnalysisTopic, FindingLevel } from '@emberline/protocol';
 import { compareVersions, isVersion } from '../updates/versions.js';
 
 /** A finding before it is stored. `mark` tells it from the others, now and in the next analysis. */
@@ -12,6 +12,8 @@ export interface FoundThing {
   line: number | null;
   detail: string;
   mark: string;
+  /** How many places or vulnerabilities it stands for, where that can grow. */
+  places: number | null;
 }
 
 const MAX_FINDINGS = 200;
@@ -91,6 +93,7 @@ export function packageFindings(found: readonly PackageFound[]): FoundThing[] {
         line: null,
         detail: `${ids.slice(0, 8).join(', ')}${n > 8 ? ', …' : ''}`,
         mark: ['packages', file, name, n === 1 ? id : '*'].join(':'),
+        places: n,
       } satisfies FoundThing;
     }),
   );
@@ -139,6 +142,8 @@ export function keyFindings(found: readonly KeyFound[]): FoundThing[] {
           ...(places > 1 ? [`×${places}`] : []),
         ].join(' · '),
         mark: `keys:${rule}:${mark}`,
+        // The same key is as real or harmless in one more file.
+        places: null,
       } satisfies FoundThing;
     }),
   );
@@ -259,6 +264,12 @@ const WEAKNESSES: readonly { cwe: readonly number[]; problem: string; fix: strin
     fix: 'Name the exact version, or its checksum.',
   },
 ];
+const KEY_IN_CODE = WEAKNESSES.findIndex((w) => w.cwe.includes(798));
+
+/** A real password or key may be at stake, so only a person can call it a false alarm. */
+export const maybeSecret = ({ topic, mark }: { topic: AnalysisTopic; mark: string }): boolean =>
+  topic === 'keys' || (topic === 'code' && mark.endsWith(`:${KEY_IN_CODE}`));
+
 const ANY_WEAKNESS = {
   problem: 'This part of the code often leads to a security hole.',
   fix: 'See whether something from outside can get here, and check it first.',
@@ -303,6 +314,7 @@ export function codeFindings(found: readonly CodeFound[]): FoundThing[] {
             : []),
         ].join(' · '),
         mark: `code:${key.replace('\0', ':')}`,
+        places: group.length,
       } satisfies FoundThing;
     }),
   );

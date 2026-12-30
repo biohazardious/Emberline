@@ -920,6 +920,11 @@ export const analysisFindings = sqliteTable(
     /** The same finding has the same mark in every analysis of the project. */
     mark: text('mark').notNull(),
     hidden: integer('hidden', { mode: 'boolean' }).notNull().default(false),
+    /** How many places or vulnerabilities it stands for: a verdict does not cover new ones. Null: not known. */
+    places: integer('places'),
+    falseAlarm: integer('false_alarm', { mode: 'boolean' }).notNull().default(false),
+    judge: text('judge').$type<'agent' | 'person'>(),
+    alarmReason: text('alarm_reason'),
     ticketId: text('ticket_id').references(() => tickets.id, { onDelete: 'set null' }),
     issueNumber: integer('issue_number'),
     issueUrl: text('issue_url'),

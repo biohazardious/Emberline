@@ -5081,6 +5081,8 @@ const tr: Catalog = {
   'Nothing was looked at.': 'Hiçbir şeye bakılmadı.',
   '1 finding.': '1 bulgu.',
   '{n} findings.': '{n} bulgu.',
+  '1 false alarm is listed at the end.': 'Sonda ayrıca 1 yanlış alarm var.',
+  '{n} false alarms are listed at the end.': 'Sonda ayrıca {n} yanlış alarm var.',
   '1 finding is gone since the last analysis.': 'Geçen analizden beri 1 bulgu kapandı.',
   '{n} findings are gone since the last analysis.': 'Geçen analizden beri {n} bulgu kapandı.',
   '{file}, line {n}': '{file}, satır {n}',
@@ -5097,7 +5099,8 @@ const tr: Catalog = {
     'Bir ajan projeyi okur, token harcar. Dosyalarınızı değiştirmez.',
   'This needs an agent that is ready.': 'Bunun için hazır bir ajan gerekir.',
   'An agent explains the scans in plain words': 'Tarama sonuçlarını ajan sade dille açıklasın',
-  'It also sorts them by importance. This uses a few tokens.': 'Önem sırasına da koyar. Biraz token harcar.',
+  'It also sorts them by importance and puts false alarms aside. This uses a few tokens.':
+    'Önem sırasına da koyar, yanlış alarmları ayırır. Biraz token harcar.',
   'Choose at least one': 'En az birini seçin',
   'Start 1 analysis': '1 analizi başlat',
   'Start {n} analyses': '{n} analizi başlat',
@@ -5123,6 +5126,16 @@ const tr: Catalog = {
   'Each finding becomes a task, and agents work on them in turn. This uses tokens.':
     'Her bulgu bir görev olur, ajanlar sırayla üzerinde çalışır. Token harcar.',
   Topic: 'Konu',
+  'It is back among the findings.': 'Yeniden bulguların arasında.',
+  'It is now with the false alarms at the end of the report.': 'Raporun sonundaki yanlış alarmlara taşındı.',
+  'False alarms': 'Yanlış alarmlar',
+  'False alarm': 'Yanlış alarm',
+  'Not a false alarm': 'Yanlış alarm değil',
+  'Nothing can happen here, as far as the agent or you can tell. They do not count, and no agent starts on them.':
+    'Ajana ya da size göre bunlar zararsız. Sayılara katılmazlar ve hiçbir ajan bunlara başlamaz.',
+  'You called it a false alarm.': 'Yanlış alarm olduğunu siz söylediniz.',
+  'The agent takes this for a false alarm. It stays here until you decide, because it could be a real password or key.':
+    'Ajan bunun yanlış alarm olduğunu düşünüyor. Gerçek bir parola ya da anahtar olabileceği için siz karar verene kadar burada kalır.',
   'Leave out hidden ones': 'Gizlenenleri gösterme',
   'Show 1 hidden finding': 'Gizlenen 1 bulguyu göster',
   'Show {n} hidden findings': 'Gizlenen {n} bulguyu göster',
@@ -5155,6 +5168,8 @@ const tr: Catalog = {
     '<b>Başlat</b> ondan bir görev yapar ve bir ajan düzeltmeye başlar. <b>Seç</b> ile birkaçını birlikte başlatırsınız: projenin izin verdiği kadarı aynı anda, diğerleri sırayla çalışır.',
   'Before an analysis you can choose what agents start on by themselves once it is done.':
     'Analizden önce, bitince ajanların kendiliğinden neye başlayacağını seçebilirsiniz.',
+  'Warnings of the scans that cannot do harm in your project stand under <b>False alarms</b> at the end, with the reason. You can move a finding there or back, and the next analysis remembers it.':
+    'Taramaların projenizde zarar veremeyecek uyarıları, nedeniyle birlikte sonda <b>Yanlış alarmlar</b> altında durur. Bir bulguyu oraya ya da geri taşıyabilirsiniz; sonraki analiz bunu hatırlar.',
   '<b>Hide</b> what does not matter to you. The next analysis remembers it.':
     'Sizin için önemli olmayanı <b>Gizle</b> ile kaldırın. Sonraki analiz bunu hatırlar.',
   'Run it again later: the report then says what is gone.':

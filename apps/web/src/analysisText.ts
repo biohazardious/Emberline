@@ -77,8 +77,10 @@ export const countsText = (counts: AnalysisSummary['counts']): string =>
   FINDING_LEVELS.map((level) => `${LEVEL_TEXT[level]} ${counts[level]}`).join(', ');
 
 /** An agent can begin on it: nobody works on it, and it does not wait for its turn. */
-export const canStart = ({ hidden, task }: AnalysisFinding): boolean =>
-  !hidden && (!task || (!task.queued && (task.status === 'backlog' || task.status === 'ready')));
+export const canStart = ({ hidden, falseAlarm, task }: AnalysisFinding): boolean =>
+  !hidden &&
+  !falseAlarm &&
+  (!task || (!task.queued && (task.status === 'backlog' || task.status === 'ready')));
 
 export const taskText = ({ status, queued, needsYou }: NonNullable<AnalysisFinding['task']>): string =>
   needsYou ? t('Needs you') : queued ? t('Next in line') : columnLabel(status);
@@ -123,6 +125,12 @@ export function reportTitle(report: AnalysisSummary): string {
 export function reportNote(report: AnalysisSummary): string {
   const n = total(report);
   const parts = n === 0 ? [] : [n === 1 ? t('1 finding.') : t('{n} findings.', { n })];
+  if (report.falseAlarms > 0)
+    parts.push(
+      report.falseAlarms === 1
+        ? t('1 false alarm is listed at the end.')
+        : t('{n} false alarms are listed at the end.', { n: report.falseAlarms }),
+    );
   if (report.closed)
     parts.push(
       report.closed === 1

@@ -385,6 +385,103 @@ describe('an analysis of a project', { timeout: 40_000 }, () => {
     ]);
   });
 
+  /** What Semgrep finds: this weakness, on these lines. */
+  const semgrep = (...found: { path?: string; cwe?: number; lines: number[] }[]) =>
+    scanner('semgrep', {
+      results: found.flatMap(({ path: file = 'cart.js', cwe = 79, lines }) =>
+        lines.map((line) => ({
+          check_id: 'a.raw-html',
+          path: file,
+          start: { line },
+          extra: {
+            severity: 'WARNING',
+            message: 'Raw HTML.',
+            metadata: { cwe: [`CWE-${cwe}: x`], confidence: 'HIGH', impact: 'HIGH', likelihood: 'HIGH' },
+          },
+        })),
+      ),
+      errors: [],
+      paths: { scanned: ['cart.js'] },
+    });
+  /** An agent that says the same of everything it is asked about. */
+  const judges = (falseAlarm: boolean, reason: string | null) => {
+    writeFileSync(
+      path.join(tools, 'judge.cjs'),
+      `const [, , asked, verdict] = process.argv;
+      const ids = [...require('fs').readFileSync(asked, 'utf8').matchAll(/"id":(\\d+)/g)].map((m) => Number(m[1]));
+      const say = (id) => ({ id, level: 'important', problem: 'P.', fix: 'F.', why: 'W.', ...JSON.parse(verdict) });
+      console.log(JSON.stringify({ structured_output: { findings: ids.map(say) } }));`,
+    );
+    agent(
+      {},
+      `"${process.execPath}" "${tools}/judge.cjs" "${tools}/asked" '${JSON.stringify({ falseAlarm, reason })}'; exit 0`,
+    );
+  };
+  const alarms = ({ findings }: Analysis) => findings.map((f) => [f.falseAlarm, f.judge, f.alarmReason]);
+
+  it('puts false alarms aside, with the reason, and starts no agent on them', async () => {
+    trivy({});
+    semgrep({ lines: [3] }, { path: 'old.js', cwe: 798, lines: [1] });
+    judges(true, 'Only fixed text gets there.');
+    const first = await look({ topics: ['packages', 'code'], explain: true, startWork: 'all' });
+    // A known vulnerability is never one, and a possible password only when the person says so.
+    expect(first.findings.map((f) => [f.topic, f.file, f.falseAlarm, f.alarmReason])).toEqual([
+      ['packages', 'package-lock.json', false, null],
+      ['code', 'cart.js', true, 'Only fixed text gets there.'],
+      ['code', 'old.js', false, 'It does not look like a real password or key.'],
+    ]);
+    expect(first).toMatchObject({
+      counts: { urgent: 0, important: 2, minor: 0 },
+      falseAlarms: 1,
+      steps: [{ found: 1 }, { found: 1 }, {}],
+    });
+    await expect.poll(() => h.t.db.select().from(tickets).all().length).toBe(2);
+    const alarm = first.findings[1]!;
+    await ok('POST', url(`/${first.id}/tasks`), { findings: [alarm.id] });
+    expect((await report(first.id)).findings[1]!.task).toBeNull();
+
+    // Without the agent it is still known, until there is one more place.
+    expect((await look({ topics: ['code'] })).falseAlarms).toBe(1);
+    semgrep({ lines: [3, 9] });
+    expect(await look({ topics: ['code'] })).toMatchObject({ falseAlarms: 0, counts: { important: 1 } });
+    // One without a reason is none.
+    judges(true, null);
+    expect((await look({ topics: ['code'], explain: true })).falseAlarms).toBe(0);
+  });
+
+  it('keeps to what the person said of a false alarm', async () => {
+    semgrep({ lines: [3] });
+    judges(true, 'Harmless.');
+    const first = await look({ topics: ['code'], explain: true });
+    const judge = async (one: Analysis, falseAlarm: boolean) =>
+      ok<Analysis>('PATCH', url(`/${one.id}/findings/${one.findings[0]!.id}`), { falseAlarm });
+    expect(alarms(await judge(first, false))).toEqual([[false, 'person', 'Harmless.']]);
+    const second = await look({ topics: ['code'], explain: true });
+    expect(alarms(second)).toEqual([[false, 'person', 'Harmless.']]);
+
+    await judge(second, true);
+    judges(false, null);
+    const third = await look({ topics: ['code'], explain: true });
+    expect(alarms(third)).toEqual([[true, 'person', 'Harmless.']]);
+    // It is not one that is gone.
+    semgrep();
+    expect((await look({ topics: ['code'] })).closed).toBe(0);
+    const both = { hidden: true, falseAlarm: true };
+    const wrong = await h.api('PATCH', url(`/${third.id}/findings/${third.findings[0]!.id}`), both);
+    expect(wrong.statusCode).toBe(400);
+  });
+
+  it('does not ask again about what an agent read wrongly', async () => {
+    agent({ findings: [thought()], fixed: [] });
+    const first = await look({ topics: ['bugs'] });
+    await ok('PATCH', url(`/${first.id}/findings/${first.findings[0]!.id}`), { falseAlarm: true });
+    agent({ findings: [], fixed: [] });
+    expect(await look({ topics: ['bugs'] })).toMatchObject({ falseAlarms: 1, counts: { important: 0 } });
+    expect(readFileSync(path.join(tools, 'asked'), 'utf8')).toMatch(
+      /leave them out:\n\d+\. The cart forgets/,
+    );
+  });
+
   it('asks again when an agent answers without having looked', async () => {
     agent(
       { findings: [thought({ file: `${shop.path}/cart.js` })] },

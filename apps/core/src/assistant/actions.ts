@@ -804,7 +804,7 @@ export class Actions {
         const { analyses } = await call<AnalysesView>('GET', `${base}/analyses`);
         if (!analyses[0]) return 'The project was not analyzed yet.';
         const report = await call<Analysis>('GET', `${base}/analyses/${analyses[0].id}`);
-        const shown = report.findings.filter((f) => !f.hidden);
+        const shown = report.findings.filter((f) => !f.hidden && !f.falseAlarm);
         return [
           `From ${report.createdAt}, ${report.state}. ${report.steps.map((s) => `${s.topic}: ${s.state}${s.error ? ` (${oneLine(s.error, 200)})` : ''}`).join(', ')}`,
           ...(report.closed ? [`Gone since the one before: ${report.closed}`] : []),
@@ -813,6 +813,7 @@ export class Actions {
               `- ${f.level}, ${f.area}: ${oneLine(f.problem, 300)} ${oneLine(f.fix, 300)}${f.file ? ` (${f.file}${f.line ? `:${f.line}` : ''})` : ''}${f.task ? ` Task: ${f.task.key}` : ''}`,
           ),
           ...(shown.length === 0 ? ['It found nothing.'] : []),
+          ...(report.falseAlarms > 0 ? [`Listed apart as false alarms: ${report.falseAlarms}`] : []),
         ].join('\n');
       }
       case 'schedules': {

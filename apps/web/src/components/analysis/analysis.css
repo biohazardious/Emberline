@@ -573,6 +573,27 @@
   font-weight: 400;
 }
 
+/* Closed until it is pressed. */
+.analysis-alarms {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.analysis-alarms .icon {
+  color: var(--muted);
+}
+
+.analysis-alarms[aria-expanded='true'] .icon {
+  transform: rotate(180deg);
+}
+
 .analysis-finding-row {
   display: flex;
   align-items: center;
@@ -651,6 +672,10 @@
   .analysis-foot .btn,
   .analysis-summary .btn {
     width: 100%;
+    min-height: 44px;
+  }
+
+  .analysis-alarms {
     min-height: 44px;
   }
 

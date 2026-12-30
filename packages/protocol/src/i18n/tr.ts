@@ -3174,6 +3174,7 @@ const tr: Catalog = {
   'Agents start on {n} findings.': 'Ajanlar {n} bulguyu düzeltmeye başlıyor.',
   'No agent could start on it. Open the report to try again.':
     'Hiçbir ajan başlayamadı. Yeniden denemek için raporu açın.',
+  'It does not look like a real password or key.': 'Gerçek bir parola ya da anahtar gibi görünmüyor.',
   'This finding does not exist any more.': 'Bu bulgu artık yok.',
   'Everyone can read the issues of this repository, so this would tell strangers of a security hole.':
     "Bu deponun issue'larını herkes okuyabilir, yani bu bir güvenlik açığını yabancılara söylemek olur.",

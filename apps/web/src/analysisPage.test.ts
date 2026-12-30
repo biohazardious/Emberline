@@ -35,6 +35,7 @@ const summary = (fields: Partial<AnalysisSummary> = {}): AnalysisSummary => ({
   state: 'done',
   steps: [step()],
   counts: { urgent: 0, important: 0, minor: 0 },
+  falseAlarms: 0,
   closed: null,
   tokens: 0,
   createdAt: '2026-12-28T10:00:00.000Z',
@@ -55,6 +56,9 @@ const finding = (fields: Partial<AnalysisFinding> = {}): AnalysisFinding => ({
   by: 'Claude',
   sensitive: true,
   hidden: false,
+  falseAlarm: false,
+  judge: null,
+  alarmReason: null,
   task: null,
   issue: null,
   ...fields,
@@ -86,9 +90,11 @@ const show = async (routes: Record<string, unknown>, path = '/projects/p1/analys
   return (await renderDom(createElement(AnalysisPage, { projectId: 'p1' }), { path })).container;
 };
 const report = (findings: AnalysisFinding[], issues: AnalysisIssues, fields: Partial<Analysis> = {}) => {
-  const count = (level: string) => findings.filter((f) => f.level === level && !f.hidden).length;
+  const count = (level: string) =>
+    findings.filter((f) => f.level === level && !f.hidden && !f.falseAlarm).length;
   const one = summary({
     counts: { urgent: count('urgent'), important: count('important'), minor: count('minor') },
+    falseAlarms: findings.filter((f) => f.falseAlarm).length,
     ...fields,
   });
   return {
@@ -247,6 +253,40 @@ describe('the report', () => {
     await click(getButton('Only make tasks'));
     expect(sent[`POST ${LIST}/4/tasks`]).toEqual({ findings: [4], start: false });
     await waitFor(() => expect(queryButton('Leave selection mode')).toBeNull());
+  });
+
+  it('keeps false alarms in a closed list at the end, and moves them back', async () => {
+    const findings = [
+      finding({ level: 'important' }),
+      finding({ id: 2, level: 'minor' }),
+      finding({
+        id: 3,
+        topic: 'code',
+        problem: 'Raw HTML.',
+        falseAlarm: true,
+        judge: 'agent',
+        alarmReason: 'Only fixed text gets there.',
+      }),
+      finding({ id: 4, topic: 'keys', level: 'minor', judge: 'agent', alarmReason: 'No key.' }),
+    ];
+    const container = await show({
+      ...report(findings, GITHUB),
+      [`PATCH ${LIST}/4/findings/3`]: { ...summary(), dayLimit: false, findings: findings.slice(0, 2) },
+    });
+    await waitFor(() => expect(getButton('Start all 3')).toBeTruthy());
+    expect(container.textContent).toContain('3 findings. 1 false alarm is listed at the end.');
+    expect(container.textContent).toContain('Nothing is urgent.');
+    expect(container.textContent).not.toContain('Raw HTML.');
+    // A possible key stays, with what the agent thinks of it.
+    await click(container.querySelectorAll('.analysis-finding-main')[2]!);
+    expect(container.textContent).toContain('The agent takes this for a false alarm.');
+    await click(getButton(/^False alarms/));
+    expect(container.textContent).toContain('Only fixed text gets there.');
+    await click([...container.querySelectorAll('.analysis-finding-main')].at(-1)!);
+    expect(queryButton(/issue/)).toBeNull();
+    await click(getButton('Not a false alarm'));
+    expect(sent[`PATCH ${LIST}/4/findings/3`]).toEqual({ falseAlarm: false });
+    await waitFor(() => expect(queryButton(/^False alarms/)).toBeNull());
   });
 
   it('compares it only with analyses that looked for the same', async () => {
