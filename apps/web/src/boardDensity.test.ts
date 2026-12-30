@@ -344,20 +344,19 @@ describe('Board header MoreMenu, export dialog, and drawer disclosures', () => {
       (el) => el.textContent ?? '',
     );
     expect(menuItems.some((t) => t.includes('Import issues'))).toBe(true);
-    expect(menuItems.some((t) => t.includes('Export CSV'))).toBe(true);
-    expect(menuItems.some((t) => t.includes('Export JSON'))).toBe(true);
+    // One entry; the format is chosen in the dialog.
+    expect(menuItems.filter((t) => t.includes('Export'))).toHaveLength(1);
     expect(menuItems.some((t) => t.includes('Add starter tasks'))).toBe(true);
 
-    // Click Export JSON to open the export dialog pre-set to JSON
-    const exportJsonBtn = [...container.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) =>
-      el.textContent?.includes('Export JSON'),
+    const exportItem = [...container.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) =>
+      el.textContent?.includes('Export'),
     )!;
-    await click(exportJsonBtn);
+    await click(exportItem);
 
     const exportDialog = container.querySelector('[role="dialog"][aria-label="Export tickets"]');
     expect(exportDialog).not.toBeNull();
     const jsonRadio = exportDialog?.querySelector<HTMLInputElement>('input[type="radio"][value="json"]');
-    expect(jsonRadio?.checked).toBe(true);
+    expect(jsonRadio).not.toBeNull();
 
     await click(exportDialog!.querySelector<HTMLButtonElement>('button[aria-label="Close export"]')!);
     expect(container.querySelector('[role="dialog"][aria-label="Export tickets"]')).toBeNull();
