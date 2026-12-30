@@ -71,6 +71,8 @@ export function MonacoDiff({
   const poolRef = useRef<LazyMonacoModelPool<Monaco.editor.ITextModel> | null>(null);
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  /** Counts the presses on Try again. */
+  const [attempt, setAttempt] = useState(0);
 
   const commentsRef = useRef(comments);
   commentsRef.current = comments;
@@ -260,7 +262,7 @@ export function MonacoDiff({
         editor.dispose();
       }
     };
-  }, []);
+  }, [attempt]);
 
   useEffect(() => {
     if (diffEditorRef.current) {
@@ -317,10 +319,6 @@ export function MonacoDiff({
       .map((text, i) => ({ kind: 'context', original: null, modified: i + 1, text }));
   }, [ready, patch, modified, original]);
 
-  if (loadError) {
-    return <div className="empty">{t('Monaco failed to load ({loadError}).', { loadError })}</div>;
-  }
-
   return (
     <div
       className="monaco-diff-shell"
@@ -338,6 +336,25 @@ export function MonacoDiff({
           </>
         )}
       </p>
+
+      {loadError && (
+        <div className="banner banner-warn" role="alert" title={loadError}>
+          <span>{t('The full view of the changes could not be loaded. This is a simple one.')}</span>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => {
+              setLoadError(null);
+              setAttempt((n) => n + 1);
+            }}
+          >
+            {t('Try again')}
+          </button>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => window.location.reload()}>
+            {t('Reload page')}
+          </button>
+        </div>
+      )}
 
       <div className="monaco-diff-stage">
         {!ready && (

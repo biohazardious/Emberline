@@ -43,6 +43,8 @@ export interface BoardCtx {
   patchTicket: (ticket: Ticket) => void;
   error: string | undefined;
   setError: (message: string | undefined) => void;
+  /** The key of the task whose work is being merged. */
+  merging?: string | undefined;
   blockedDrop: { ticket: Ticket; target: DropTarget; count: number; consent: MergeConsent } | undefined;
   /** A check of the app whose agent changed files, dropped on Done. */
   leftFilesDrop:

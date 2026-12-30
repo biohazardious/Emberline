@@ -9,6 +9,7 @@ import {
   waitingLabel,
   waitingTitle,
 } from '../ticketDeps';
+import { statusName } from '../runStatus';
 import { PRIORITY_LABELS } from '../taskFilter';
 import { personaMeta } from './PersonaBadge';
 import { StatusLabel } from './RunStatus';
@@ -82,6 +83,17 @@ export function TicketCard({
   // In Done the column says so already.
   const finished = ticket.status === 'done' && run?.status.kind === 'done';
   const conflictNote = conflictCardLabel(run?.lastEvent);
+  // What the rest of the card shows, for whoever hears it.
+  const spoken = [
+    `${ticket.key} ${ticket.title}`,
+    ticket.priority !== 1 && t('Priority: {level}', { level: PRIORITY_LABELS[ticket.priority] ?? '' }),
+    run && !finished && statusName(run.status),
+    conflictNote,
+    waitingLabel(ticket.blockedBy),
+    overlapWait && overlapWaitingLabel(overlapWait),
+  ]
+    .filter(Boolean)
+    .join(', ');
   const activate = (range: boolean) => (selection ? selection.onToggle(range) : onOpen());
   return (
     <>
@@ -90,17 +102,7 @@ export function TicketCard({
         id={`ticket-${ticket.key}`}
         className={`card prio-${ticket.priority}${dragging ? ' dragging' : ''}${run?.status.kind === 'needs_you' ? ' card-needs-you' : ''}${selection ? ' card-selectable' : ''}${selection?.selected ? ' card-selected' : ''}`}
         draggable={!selection}
-        tabIndex={0}
-        role={selection ? 'checkbox' : undefined}
-        aria-checked={selection ? selection.selected : undefined}
-        aria-label={`${ticket.key} ${ticket.title}`}
         onClick={(e) => activate(e.shiftKey)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            activate(e.shiftKey);
-          }
-        }}
         onDragStart={onDragStart}
         onDragOver={onDragOver}
       >
@@ -117,7 +119,16 @@ export function TicketCard({
           {/* Normal is what a task is; only the others are worth a word. */}
           {ticket.priority !== 1 && <span className="card-prio">{PRIORITY_LABELS[ticket.priority]}</span>}
         </div>
-        <p className="card-title">{ticket.title}</p>
+        {/* Its press goes up to the card, all of which can be pressed. */}
+        <button
+          type="button"
+          className="card-title"
+          role={selection ? 'checkbox' : undefined}
+          aria-checked={selection ? selection.selected : undefined}
+          aria-label={spoken}
+        >
+          {ticket.title}
+        </button>
         <IssueChips external={ticket.external} />
         {waitingLabel(ticket.blockedBy) && (
           <span className="card-waiting" title={waitingTitle(ticket.blockedBy)}>

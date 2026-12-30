@@ -69,13 +69,19 @@ export function RunPage({
   if (error !== undefined && !runs)
     return <ViewErrorBanner label={t('Could not load the run')} error={error} onRetry={refresh} />;
   if (!runs || single.isPending) return <ViewLoadingState label={t('Loading the run…')} />;
+  if (single.error && !(single.error instanceof ApiRequestError && single.error.status === 404))
+    return (
+      <ViewErrorBanner
+        label={t('Could not load the run')}
+        error={single.error}
+        onRetry={async () => {
+          await single.refetch();
+        }}
+      />
+    );
   return (
     <div className="empty">
-      <p>
-        {single.error instanceof ApiRequestError && single.error.status !== 404
-          ? errorMessage(single.error)
-          : t('This run does not exist any more.')}
-      </p>
+      <p>{t('This run does not exist any more.')}</p>
       <Link href="/">{t('Go to Home')}</Link>
     </div>
   );

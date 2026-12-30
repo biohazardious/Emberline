@@ -13,7 +13,7 @@ import {
 } from '@emberline/protocol';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api } from './api';
+import { api, ApiRequestError, UnreachableError } from './api';
 import type * as ApiModule from './api';
 import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, typeInto, waitFor } from './domRender';
 import { RunPage } from './pages/RunPage';
@@ -426,4 +426,23 @@ it('a run that is gone says so', async () => {
   vi.mocked(api).mockImplementation(apiRoutes({ 'GET /api/runs': () => [] }));
   await renderDom(createElement(RunPage, { id: 'x', projectName: () => undefined }), { path: '/runs/x' });
   await waitFor(() => expect(text()).toContain('This run does not exist any more.'));
+});
+
+it('a run that could not be loaded is not called gone', async () => {
+  let down = true;
+  vi.mocked(api).mockImplementation(
+    apiRoutes({
+      'GET /api/runs': () => [],
+      'GET /api/runs/x': () => {
+        if (down) throw new UnreachableError();
+        throw new ApiRequestError(404, 'not_found', 'no such run');
+      },
+    }),
+  );
+  await renderDom(createElement(RunPage, { id: 'x', projectName: () => undefined }), { path: '/runs/x' });
+  await waitFor(() => expect(text()).toContain('Emberline cannot be reached.'), 5_000);
+  expect(text()).not.toContain('does not exist');
+  down = false;
+  await click(getButton('Retry'));
+  await waitFor(() => expect(text()).toContain('This run does not exist any more.'), 5_000);
 });

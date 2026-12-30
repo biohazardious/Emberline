@@ -55,6 +55,8 @@ const drawer = (status: TicketStatus, run?: Run, patch: Partial<Ticket> = {}) =>
     onChanged: () => undefined,
     armStart: 0,
     onMove,
+    onStep: () => undefined,
+    place: { first: true, last: true },
     onDiscard: () => Promise.resolve(),
   });
 

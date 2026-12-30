@@ -27,6 +27,12 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - Creating several tasks at once creates all or none, and a long text leaves room for the agent it asks for.
 - Pressing **Open GitHub issue** twice on a finding opens one issue.
 - Of two release candidates, `rc.10` is newer than `rc.9`.
+- The board, the live browser's tabs and **Select element** work with the keyboard and a screen reader. A task's menu moves it up or down in its column, and **Settings → General** has a switch that lets a screen reader read terminals.
+- The board says that a merge is under way when you drag a task to **Done**, and lets you move no other task until then.
+- What you type in a terminal while it connects is sent once it has. While the connection is lost, the terminal says that typing is not sent.
+- A run, the schedules or the view of changes that could not be loaded say so and can be tried again. Before, a run was called gone and the schedules empty.
+- Fields no longer make an iPhone zoom in.
+- **Search** confirms a command that changes something, and the first start says so when the browser did not copy the new password.
 
 ## [0.22.0] - 2026-12-30
 

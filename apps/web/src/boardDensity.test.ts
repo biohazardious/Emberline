@@ -209,6 +209,8 @@ describe('AC-6.5 word density budgets for BoardHeaderSection and TicketDrawer', 
         onChanged: () => undefined,
         armStart: 0,
         onMove: () => undefined,
+        onStep: () => undefined,
+        place: { first: true, last: true },
         onDiscard: () => Promise.resolve(),
       }),
       { path: '/projects/p1/board?ticket=t1' },
@@ -359,6 +361,8 @@ describe('Board header MoreMenu, export dialog, and drawer disclosures', () => {
         onChanged: () => undefined,
         armStart: 0,
         onMove: () => undefined,
+        onStep: () => undefined,
+        place: { first: true, last: true },
         onDiscard: async () => {
           discarded += 1;
         },

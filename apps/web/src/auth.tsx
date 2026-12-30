@@ -1,8 +1,6 @@
 import { type AuthState, MIN_PASSWORD_LENGTH, type SessionIssued } from '@emberline/protocol';
 import {
   Bot,
-  Check,
-  Copy,
   Eye,
   EyeOff,
   GitMerge,
@@ -26,6 +24,8 @@ import {
   useState,
 } from 'react';
 import { api, ApiRequestError, errorMessage } from './api';
+import { CopyButton } from './components/ui/CopyButton';
+import { Toasts } from './toast';
 import { LanguageChoice } from './components/LanguageChoice';
 import { asSentence } from './sentence';
 import { turnOffPush } from './push';
@@ -241,6 +241,7 @@ function AuthLayout({
           </div>
         </section>
       </main>
+      <Toasts />
     </>
   );
 }
@@ -351,24 +352,6 @@ export function generatePassword(length = 20): string {
   const bytes = new Uint32Array(length);
   crypto.getRandomValues(bytes);
   return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
-}
-
-function CopyButton({ text, label }: { text: string; label: string }) {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // Clipboard needs HTTPS or localhost; the text stays selectable.
-    }
-  };
-  return (
-    <button type="button" className="icon-btn" onClick={() => void copy()} aria-label={label} title={label}>
-      {copied ? <Check className="icon" aria-hidden /> : <Copy className="icon" aria-hidden />}
-    </button>
-  );
 }
 
 function SetupForm({

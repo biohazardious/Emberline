@@ -8,6 +8,8 @@ import { SettingRow } from '../ui/SettingRow';
 import { SettingsGroup } from './fields';
 import { UpdatesSection } from './UpdatesSection';
 import { switchLanguage, t } from '../../i18n';
+import { setTerminalReader, terminalReader } from '../../terminalReader';
+import { Switch } from '../ui/Switch';
 
 /** The one language of Emberline: its pages on every device, its notifications and what agents write to you. */
 function LanguageRow() {
@@ -27,6 +29,26 @@ function LanguageRow() {
       label={t('Language')}
       summary={t('On all your devices and in notifications. What agents write stays as they wrote it.')}
       control={<LanguageChoice disabled={saving} onChoose={(next) => void choose(next)} />}
+    />
+  );
+}
+
+function TerminalReaderRow() {
+  const [on, setOn] = useState(terminalReader);
+  return (
+    <SettingRow
+      label={t('Screen reader in terminals')}
+      summary={t('Reads out what a terminal shows. On this device, for terminals you open from now on.')}
+      control={
+        <Switch
+          checked={on}
+          ariaLabel={t('Screen reader in terminals')}
+          onChange={(next) => {
+            setTerminalReader(next);
+            setOn(terminalReader());
+          }}
+        />
+      }
     />
   );
 }
@@ -61,6 +83,7 @@ export function GeneralSection({
           }
         />
         <LanguageRow />
+        <TerminalReaderRow />
       </SettingsGroup>
       <AccountPanel />
       <UpdatesSection />

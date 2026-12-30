@@ -14,7 +14,7 @@ import { inboxHeading } from '../attention';
 import { needsYouRuns } from '../homeGroups';
 import { projectPath, runPath, taskPath } from '../projectPaths';
 import { statusName } from '../runStatus';
-import { toastError } from '../toast';
+import { toastError, toastInfo } from '../toast';
 import './command-palette.css';
 import { helpPath, searchHelp } from './help/topics';
 import { searchSettings, settingsPath } from './settings/sections';
@@ -239,6 +239,11 @@ export function CommandPalette({
               keywords: t('pause stop queue maintenance update restart'),
               run: async () => {
                 await api('/api/scheduler', 'PATCH', { finishing: !scheduler.finishing });
+                toastInfo(
+                  scheduler.finishing
+                    ? t('New tasks start again.')
+                    : t('Agents finish what they do, and nothing new starts.'),
+                );
               },
             },
           ]
@@ -253,6 +258,7 @@ export function CommandPalette({
               keywords: t('quota rate limit window'),
               run: async () => {
                 await api('/api/scheduler/resume', 'POST');
+                toastInfo(t('Paused agents go on now.'));
               },
             },
           ]
@@ -265,6 +271,9 @@ export function CommandPalette({
         keywords: t('max parallel runs concurrency'),
         run: async () => {
           await api('/api/scheduler', 'PATCH', { maxConcurrentRuns: n });
+          toastInfo(
+            n === 1 ? t('{n} agent runs at once now.', { n }) : t('{n} agents run at once now.', { n }),
+          );
         },
       })),
       {

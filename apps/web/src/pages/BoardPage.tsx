@@ -6,7 +6,7 @@ import {
   type TicketStatus,
 } from '@emberline/protocol';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { api, errorMessage } from '../api';
 import { filterTickets } from '../boardFilter';
@@ -30,6 +30,7 @@ import type { SyncResolvingNotice } from '../syncResolution';
 import { isFiltering, NO_FILTER, type TaskFilter } from '../taskFilter';
 import { dropIntoInProgress } from '../ticketDeps';
 import { toastError, toastInfo } from '../toast';
+import { t } from '../i18n';
 import '../components/board/board.css';
 import '../components/board/board-ux.css';
 
@@ -98,11 +99,11 @@ export function BoardPage({ projectId }: { projectId: string }) {
   useEffect(() => {
     if (!tickets) return;
     if (resolvingNotice) {
-      const target = tickets.find((t) => t.id === resolvingNotice.ticketId);
+      const target = tickets.find((x) => x.id === resolvingNotice.ticketId);
       if (target?.status === 'done') setResolvingNotice(undefined);
     }
     if (conflictDrop) {
-      const target = tickets.find((t) => t.id === conflictDrop.ticket.id);
+      const target = tickets.find((x) => x.id === conflictDrop.ticket.id);
       if (target?.status !== conflictDrop.ticket.status) setConflictDrop(undefined);
     }
   }, [tickets, resolvingNotice, conflictDrop]);
@@ -137,7 +138,7 @@ export function BoardPage({ projectId }: { projectId: string }) {
   const visibleColumns = useMemo(() => byColumn(shown), [shown]);
 
   const orderedVisible = useMemo(
-    () => BOARD_COLUMNS.flatMap((c) => (visibleColumns.get(c.status) ?? []).map((t) => t.id)),
+    () => BOARD_COLUMNS.flatMap((c) => (visibleColumns.get(c.status) ?? []).map((x) => x.id)),
     [visibleColumns],
   );
   const bulk = useBoardSelection(tickets, orderedVisible);
@@ -152,14 +153,22 @@ export function BoardPage({ projectId }: { projectId: string }) {
   /** Finished work goes on top, where a task that a run finished goes too. */
   const topOfDone = () => allColumns.get('done')?.[0]?.id ?? null;
 
+  /** The key of the task whose work is being merged, which can take a while. */
+  const [merging, setMerging] = useState<string>();
+  const mergingNow = useRef<string>(undefined);
+
   const move = async (
     ticket: Ticket,
     target: DropTarget,
     { skipMerge = false, ...consent }: MergeConsent & { skipMerge?: boolean } = {},
   ) => {
-    const column = (allColumns.get(target.status) ?? []).filter((t) => t.id !== ticket.id);
+    const column = (allColumns.get(target.status) ?? []).filter((x) => x.id !== ticket.id);
     const position = slotPosition(column, target.beforeId);
     if (ticket.status === target.status && ticket.position === position) return;
+    if (mergingNow.current) {
+      toastInfo(t('{key} is being merged. Move this task when that is done.', { key: mergingNow.current }));
+      return;
+    }
     const currentRun = latestRun.get(ticket.id);
     const hasLiveRun = Boolean(currentRun && !currentRun.endedAt);
     const dropAction = target.status === 'in_progress' ? dropIntoInProgress(ticket, hasLiveRun) : 'move';
@@ -177,7 +186,12 @@ export function BoardPage({ projectId }: { projectId: string }) {
     }
 
     if (target.status === 'done' && ticket.status !== 'done' && currentRun?.branch && !skipMerge) {
-      const outcome = await mergeRun(currentRun, consent);
+      mergingNow.current = ticket.key;
+      setMerging(ticket.key);
+      const outcome = await mergeRun(currentRun, consent).finally(() => {
+        mergingNow.current = undefined;
+        setMerging(undefined);
+      });
       if (outcome.kind === 'blocked')
         return setBlockedDrop({ ticket, target, count: outcome.count, consent });
       if (outcome.kind === 'left_files')
@@ -218,7 +232,7 @@ export function BoardPage({ projectId }: { projectId: string }) {
   };
 
   const canSeed = !ticketsLoading && !ticketsError && (tickets?.length ?? 0) === 0;
-  const open = tickets?.find((t) => t.id === openId);
+  const open = tickets?.find((x) => x.id === openId);
 
   const ctx: BoardCtx = {
     projectId,
@@ -238,6 +252,7 @@ export function BoardPage({ projectId }: { projectId: string }) {
     patchTicket: patchLocal,
     error,
     setError,
+    merging,
     blockedDrop,
     leftFilesDrop,
     clearLeftFilesDrop: () => setLeftFilesDrop(undefined),
@@ -291,6 +306,16 @@ export function BoardPage({ projectId }: { projectId: string }) {
             // What a merge answers shows on the board, behind this.
             if (status === 'done') closeTicket();
             void move(open, { status, beforeId: status === 'done' ? topOfDone() : null });
+          }}
+          onStep={(by) => {
+            const column = allColumns.get(open.status) ?? [];
+            const at = column.findIndex((x) => x.id === open.id);
+            const before = column[by < 0 ? at - 1 : at + 2];
+            void move(open, { status: open.status, beforeId: before?.id ?? null });
+          }}
+          place={{
+            first: allColumns.get(open.status)?.[0]?.id === open.id,
+            last: allColumns.get(open.status)?.at(-1)?.id === open.id,
           }}
           onDiscard={async () => {
             closeTicket();

@@ -210,20 +210,20 @@ export function LiveBrowserToolbar({
         {tabs.map((tab) => {
           const isActive = tab.active && !snap?.following;
           return (
-            <div
-              key={tab.id}
-              className={`live-browser-tab${isActive ? ' live-browser-tab-active' : ''}`}
-              onClick={() => onSelectTab(tab.id)}
-            >
-              <span className="live-browser-tab-title">{tab.title || tab.url || t('New tab')}</span>
+            <div key={tab.id} className={`live-browser-tab${isActive ? ' live-browser-tab-active' : ''}`}>
+              <button
+                type="button"
+                className="live-browser-tab-title"
+                aria-current={isActive ? 'page' : undefined}
+                onClick={() => onSelectTab(tab.id)}
+              >
+                {tab.title || tab.url || t('New tab')}
+              </button>
               {tabs.length > 1 && (
                 <button
                   type="button"
                   className="live-browser-tab-close"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onCloseTab(tab.id);
-                  }}
+                  onClick={() => onCloseTab(tab.id)}
                   aria-label={t('Close tab')}
                 >
                   <X className="icon" aria-hidden />

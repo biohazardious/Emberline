@@ -168,3 +168,17 @@
   color: var(--muted);
   font-size: var(--text-sm);
 }
+
+/* Over the still empty screen, so that nothing moves, and only when it takes a moment. */
+.term-connecting {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  animation: term-connecting-in 0s 0.4s both;
+}
+
+@keyframes term-connecting-in {
+  from {
+    visibility: hidden;
+  }
+}

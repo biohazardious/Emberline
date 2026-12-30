@@ -123,7 +123,10 @@ describe('AC-6.7 & AC-6.6 source guards (uxCopy)', () => {
       const css = readFileSync(file, 'utf8');
       const sizes = [...css.matchAll(/font-size:\s*([^;]+);/g)]
         .map((m) => m[1]!)
-        .filter((size) => !/^(var\(--text-(xs|sm|md|lg|xl)\)|inherit|[0-9.]+em)$/.test(size));
+        .filter(
+          (size) =>
+            !/^(var\(--text-(xs|sm|md|lg|xl)\)|var\(--text-touch\) !important|inherit|[0-9.]+em)$/.test(size),
+        );
       const corners = [...css.matchAll(/border-radius:\s*((?:[3-9]|10)px);/g)].map((m) => m[1]!);
       return [...sizes, ...corners].map((value) => `${rel}: ${value}`);
     });

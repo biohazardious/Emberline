@@ -6,6 +6,7 @@ import '@xterm/xterm/css/xterm.css';
 import { useEffect, useRef, useState } from 'react';
 import { afterSocketClose, signalSignedOut } from '../liveAuth';
 import { sessionProtocols } from '../sessionKey';
+import { terminalReader } from '../terminalReader';
 import { TerminalKeys } from './TerminalKeys';
 import { t } from '../i18n';
 
@@ -76,6 +77,7 @@ export function TerminalView({ terminalId, compact = false, autoFocus = true, wa
       cursorBlink: true,
       scrollback: 5000,
       theme: THEME,
+      screenReaderMode: terminalReader(),
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
@@ -88,6 +90,9 @@ export function TerminalView({ terminalId, compact = false, autoFocus = true, wa
     let attempt = 0;
     // A 1013 close means the browser was too slow; keep backing off instead of snapping back to a fast retry.
     let overflowAt = 0;
+    /** Whether the session's screen came, and what was typed before that. */
+    let shown = false;
+    let early = '';
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
     const send = (message: TerminalClientMessage) => {
@@ -142,7 +147,12 @@ export function TerminalView({ terminalId, compact = false, autoFocus = true, wa
             if (message.status === 'exited') {
               exited = true;
               setState('exited');
-            } else setState('live');
+            } else {
+              setState('live');
+              if (early) send({ type: 'input', data: early });
+            }
+            shown = true;
+            early = '';
             break;
           case 'resized':
             takeSize(message.cols, message.rows);
@@ -186,14 +196,19 @@ export function TerminalView({ terminalId, compact = false, autoFocus = true, wa
       };
     };
 
-    const dataSub = term.onData((data) => send({ type: 'input', data }));
+    const type = (data: string) => {
+      // Before the first connection it waits for that; later it could come long after, to another screen.
+      if (!shown && !exited) early += data;
+      else send({ type: 'input', data });
+    };
+    const dataSub = term.onData(type);
     const resizeSub = term.onResize(({ cols, rows }) => {
       if (!taking) send({ type: 'resize', cols, rows });
     });
     const observer = new ResizeObserver(() => safeFit());
     observer.observe(container);
     sendInputRef.current = (data) => {
-      send({ type: 'input', data });
+      type(data);
       term.focus();
     };
 
@@ -243,10 +258,15 @@ export function TerminalView({ terminalId, compact = false, autoFocus = true, wa
     >
       {state === 'reconnecting' && (
         <p className="term-lost" role="status">
-          {t('Connection lost. Trying again…')}
+          {t('Connection lost. Trying again… What you type now is not sent.')}
         </p>
       )}
-      <div className="term-container" ref={containerRef} />
+      {state === 'connecting' && (
+        <p className="term-lost term-connecting" role="status">
+          {t('Connecting…')}
+        </p>
+      )}
+      <div className="term-container" ref={containerRef} role="group" aria-label={t('Terminal')} />
       {watch && !compact && state === 'live' && size && (
         <div className="term-size">
           <span>{t('{cols} columns, {rows} lines', { cols: size.cols, rows: size.rows })}</span>

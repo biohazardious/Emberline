@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type * as ApiModule from './api';
 import { api } from './api';
 import { AuthGate } from './auth';
-import { cleanup, renderDom, waitFor } from './domRender';
+import { cleanup, click, getButton, renderDom, waitFor } from './domRender';
 
 vi.mock('./api', async (original) => ({ ...(await original<typeof ApiModule>()), api: vi.fn() }));
 vi.mock('./sessionKey', async (original) => ({
@@ -23,4 +23,16 @@ it('says why the first password cannot be chosen here instead of asking for one'
   vi.mocked(api).mockResolvedValue(state);
   const allowed = await renderDom(createElement(AuthGate, null, 'the app'));
   await waitFor(() => expect(allowed.container.querySelector('#setup-password')).toBeTruthy());
+});
+
+it('says so when the browser did not copy the new password', async () => {
+  vi.mocked(api).mockResolvedValue({ setupRequired: true, authenticated: false, sessionKeyValid: false });
+  vi.stubGlobal('navigator', { ...navigator, clipboard: undefined });
+  Object.assign(document, { execCommand: () => false });
+  const { container } = await renderDom(createElement(AuthGate, null, 'the app'));
+  await waitFor(() => expect(container.querySelector('#setup-password')).toBeTruthy());
+  await click(getButton('Generate password'));
+  await click(container.querySelector('[aria-label="Copy password"]')!);
+  await waitFor(() => expect(container.textContent).toContain('The browser did not allow the copy.'));
+  vi.unstubAllGlobals();
 });

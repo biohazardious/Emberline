@@ -332,7 +332,6 @@ const tr: Catalog = {
   Table: 'Tablo',
   Before: 'Önce',
   After: 'Sonra',
-  'Monaco failed to load ({loadError}).': 'Monaco yüklenemedi ({loadError}).',
   'Click a line to comment. <kbd>j</kbd> and <kbd>k</kbd> move between files, {kbd2} shows all keys.':
     'Yorum yapmak için bir satıra tıklayın. <kbd>j</kbd> ve <kbd>k</kbd> dosyalar arasında gezer, {kbd2} tüm tuşları gösterir.',
   'Diff preview for {filePath}': '{filePath} için fark önizlemesi',
@@ -734,7 +733,6 @@ const tr: Catalog = {
     '\r\n\u001b[2m[süreç {exitCode} koduyla sonlandı]\u001b[0m\r\n',
   '\r\n\u001b[2m[process exited]\u001b[0m\r\n': '\r\n\u001b[2m[süreç sonlandı]\u001b[0m\r\n',
   '\r\n\u001b[2m[this terminal is closed]\u001b[0m\r\n': '\r\n\u001b[2m[bu terminal kapalı]\u001b[0m\r\n',
-  'Connection lost. Trying again…': 'Bağlantı kesildi. Yeniden deneniyor…',
   '{cols} columns, {rows} lines': '{cols} sütun, {rows} satır',
   'Fit to this window': 'Bu pencereye sığdır',
   'Up to date': 'Güncel',
@@ -5174,6 +5172,29 @@ const tr: Catalog = {
   'Could not load the analyses': 'Analizler yüklenemedi',
   'Could not load the report': 'Rapor yüklenemedi',
   'Back to progress': 'İlerlemeye dön',
+  'Could not load the schedules': 'Zamanlanmış işler yüklenemedi',
+  '{key} is being merged. Move this task when that is done.':
+    '{key} birleştiriliyor. Bu görevi o bitince taşı.',
+  'Merging {key}…': '{key} birleştiriliyor…',
+  'Priority: {level}': 'Öncelik: {level}',
+  'Page. Move the mark with the arrow keys, select with Enter.':
+    'Sayfa. İşareti ok tuşlarıyla taşı, Enter ile seç.',
+  'With the keyboard: go to the picture, move the mark with the arrow keys and press Enter.':
+    'Klavyeyle: resme geç, işareti ok tuşlarıyla taşı ve Enter tuşuna bas.',
+  'Connection lost. Trying again… What you type now is not sent.':
+    'Bağlantı koptu. Tekrar deneniyor… Şimdi yazdıkların gönderilmez.',
+  'Screen reader in terminals': 'Terminallerde ekran okuyucu',
+  'Reads out what a terminal shows. On this device, for terminals you open from now on.':
+    'Terminalde görünenleri okur. Yalnızca bu cihazda, bundan sonra açtığın terminaller için geçerlidir.',
+  'accessibility read out': 'erişilebilirlik sesli okuma',
+  'The full view of the changes could not be loaded. This is a simple one.':
+    'Değişikliklerin tam görünümü yüklenemedi. Bu, sade bir görünüm.',
+  'New tasks start again.': 'Yeni görevler yeniden başlıyor.',
+  'Agents finish what they do, and nothing new starts.':
+    'Ajanlar yaptıkları işi bitirir, yeni bir şey başlamaz.',
+  'Paused agents go on now.': 'Duraklatılan ajanlar şimdi devam ediyor.',
+  '{n} agent runs at once now.': 'Artık aynı anda {n} ajan çalışıyor.',
+  '{n} agents run at once now.': 'Artık aynı anda {n} ajan çalışıyor.',
 };
 
 export default tr;

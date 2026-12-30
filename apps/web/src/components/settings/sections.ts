@@ -56,6 +56,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     level: 'basic',
     settings: [
       { label: t('Theme'), also: t('dark light appearance colors') },
+      { label: t('Screen reader in terminals'), also: t('accessibility read out') },
       { label: t('Language'), also: 'english turkish türkçe dil' },
       { label: t('Account'), also: t('admin password change sign out sessions logout') },
       { label: t('Updates'), also: t('version release upgrade github token') },

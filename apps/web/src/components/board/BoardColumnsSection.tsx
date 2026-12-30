@@ -1,3 +1,4 @@
+import { LoaderCircle } from 'lucide-react';
 import { type DragEvent, useState } from 'react';
 import { Link } from 'wouter';
 import { shortFileList } from '../../holdRecovery';
@@ -49,6 +50,7 @@ export function BoardColumnsSection({
     filteredCount,
     updateFilter,
     error,
+    merging,
     blockedDrop,
     leftFilesDrop,
     clearLeftFilesDrop,
@@ -93,6 +95,11 @@ export function BoardColumnsSection({
         <div className="banner banner-error" role="alert">
           {error}
         </div>
+      )}
+      {merging && (
+        <p className="banner banner-info" role="status">
+          <LoaderCircle className="icon icon-spin" aria-hidden /> {t('Merging {key}…', { key: merging })}
+        </p>
       )}
       {resolvingNotice && <SyncResolutionBanner notice={resolvingNotice} onDismiss={clearResolvingNotice} />}
       {blockedDrop && (

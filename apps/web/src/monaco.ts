@@ -50,6 +50,8 @@ export function loadMonaco(): Promise<typeof Monaco> {
       });
       return monaco;
     });
+    // The next one to ask tries again.
+    monacoPromise.catch(() => (monacoPromise = null));
   }
   return monacoPromise;
 }

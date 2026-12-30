@@ -166,6 +166,13 @@
     box-shadow 0.15s;
 }
 
+/* Below 16px, Safari on an iPhone zooms in on the field. The terminal and the code editor measure their own. */
+@media (pointer: coarse) {
+  :is(input, textarea, select):not(.xterm-helper-textarea, .inputarea) {
+    font-size: var(--text-touch) !important;
+  }
+}
+
 .input:focus {
   /* Seen where the browser puts its own colors in place of ours. */
   outline: 2px solid transparent;

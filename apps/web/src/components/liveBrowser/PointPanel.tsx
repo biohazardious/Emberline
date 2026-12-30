@@ -65,7 +65,8 @@ export function PointPanel({
     return (
       <div className="browser-following-row browser-point">
         <p className="browser-following-note" role="status">
-          {t('Click the part of the page you want to change. The page itself is not clicked.')}
+          {t('Click the part of the page you want to change. The page itself is not clicked.')}{' '}
+          {t('With the keyboard: go to the picture, move the mark with the arrow keys and press Enter.')}
         </p>
         <button type="button" className="btn btn-sm" onClick={onClose}>
           {t('Cancel')}

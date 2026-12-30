@@ -453,6 +453,15 @@ export function LiveBrowserStudio({
           typeInput={typeInput}
           onTypeInputChange={setTypeInput}
           onCanvasClick={(e) => void handleCanvasClick(e)}
+          onPick={
+            pointing
+              ? (picture, x, y) => {
+                  const rect = picture.getBoundingClientRect();
+                  const at = screenshotPoint({ x: x * rect.width, y: y * rect.height }, rect, picture);
+                  void inspect(at.x, at.y);
+                }
+              : undefined
+          }
           onTypeSubmit={(e, submitKey) => void handleTypeSubmit(e, submitKey)}
           onPressKey={(press) => void handlePressKey(press)}
         />

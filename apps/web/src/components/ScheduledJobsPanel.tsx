@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../api';
 import { agentName } from './composer/StartNotice';
+import { ViewErrorBanner, ViewLoadingState } from './ErrorBoundary';
 import { JobHookDialog } from './JobHookDialog';
 import { isKept, keep } from '../keptDrafts';
 import { formatInZone, jobForm, ScheduledJobForm } from './ScheduledJobForm';
@@ -38,6 +39,9 @@ const LOOK_AGAIN_MS = 15_000;
 
 export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
   const [jobs, setJobs] = useState<ScheduledJob[]>([]);
+  /** Whether the list came; until then it is not known that there are none. */
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<unknown>();
   /** The job being edited, or `new`. */
   const [editing, setEditing] = useState<ScheduledJob | 'new' | null>(() =>
     isKept(jobForm(projects)) ? 'new' : null,
@@ -59,8 +63,11 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
     try {
       const list = await api<ScheduledJob[]>('/api/cron');
       if (before === changes.current) setJobs(Array.isArray(list) ? list : []);
-    } catch {
-      // Asked again soon.
+      setLoaded(true);
+      setLoadError(undefined);
+    } catch (err) {
+      // Asked again soon. A list that came before stays.
+      setLoadError(err);
     }
   }, []);
 
@@ -200,7 +207,13 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
         </p>
       )}
 
-      {visibleJobs.length === 0 ? (
+      {!loaded && visibleJobs.length === 0 ? (
+        loadError ? (
+          <ViewErrorBanner label={t('Could not load the schedules')} error={loadError} onRetry={loadJobs} />
+        ) : (
+          <ViewLoadingState compact />
+        )
+      ) : visibleJobs.length === 0 ? (
         <div className="empty">
           <p>{t('No scheduled jobs.')}</p>
         </div>

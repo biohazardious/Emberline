@@ -38,6 +38,8 @@
   --text-md: 1rem;
   --text-lg: 1.15rem;
   --text-xl: 1.58rem;
+  /* Fields on a touch screen. */
+  --text-touch: 16px;
   --radius: 9px;
   --radius-sm: 7px;
   /* Cards: a white (or raised) ground, a light outline and this shadow. */

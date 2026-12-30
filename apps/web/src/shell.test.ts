@@ -10,6 +10,7 @@ import type * as ApiModule from './api';
 import { App } from './App';
 import { AppSidebar } from './components/AppSidebar';
 import { CommandPalette } from './components/CommandPalette';
+import { Toasts } from './toast';
 import { PhoneProjectNav, PhoneTabBar } from './components/PhoneNav';
 import { apiRoutes, cleanup, click, deferred, renderDom, typeInto, waitFor } from './domRender';
 import type * as LiveData from './hooks/liveData';
@@ -240,6 +241,15 @@ describe('search', () => {
     const { container } = await palette();
     await typeInto(container.querySelector<HTMLInputElement>('#cmd-input')!, word);
     expect(labels(container, '.cmd-label')).toEqual(expected);
+  });
+
+  it('confirms a command that changes something', async () => {
+    const { container } = await palette();
+    vi.mocked(api).mockImplementation(apiRoutes({ 'PATCH /api/scheduler': () => ({}) }));
+    const messages = await renderDom(createElement(Toasts));
+    await typeInto(container.querySelector<HTMLInputElement>('#cmd-input')!, 'Run 3 agents');
+    await click(container.querySelector('.cmd-item')!);
+    await waitFor(() => expect(messages.container.textContent).toContain('3 agents run at once now.'));
   });
 
   it('finds what Help explains', async () => {

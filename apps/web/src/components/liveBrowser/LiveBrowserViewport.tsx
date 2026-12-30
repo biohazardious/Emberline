@@ -1,5 +1,5 @@
 import type { BrowserKeyPress, BrowserPickedElement, BrowserViewportSnapshot } from '@emberline/protocol';
-import type { FormEvent, MouseEvent } from 'react';
+import { type FormEvent, type KeyboardEvent, type MouseEvent, useState } from 'react';
 import { shownPointer } from '../../containerPreview';
 import { Disclosure } from '../ui/Disclosure';
 import { BrowserKeyboard } from './BrowserKeyboard';
@@ -17,6 +17,8 @@ export interface LiveBrowserViewportProps {
   typeInput: string;
   onTypeInputChange: (next: string) => void;
   onCanvasClick: (e: MouseEvent<HTMLImageElement>) => void;
+  /** While an element is chosen: a place of the picture, from the keyboard, as parts of its size. */
+  onPick?: ((picture: HTMLImageElement, x: number, y: number) => void) | undefined;
   onTypeSubmit: (e: FormEvent, submitKey: boolean) => void;
   onPressKey: (press: BrowserKeyPress) => void;
 }
@@ -35,6 +37,7 @@ export function LiveBrowserViewport({
   typeInput,
   onTypeInputChange,
   onCanvasClick,
+  onPick,
   onTypeSubmit,
   onPressKey,
 }: LiveBrowserViewportProps) {
@@ -44,6 +47,23 @@ export function LiveBrowserViewport({
       : deviceSize === 'mobile'
         ? ' live-browser-frame-mobile'
         : '';
+
+  // The mark that the arrow keys move over the picture, in hundredths of it; shown once they are used.
+  const [mark, setMark] = useState({ x: 50, y: 50 });
+  const [marking, setMarking] = useState(false);
+  const onPickKey = (e: KeyboardEvent<HTMLImageElement>) => {
+    const step = e.shiftKey ? 10 : 2;
+    const by = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[
+      e.key
+    ];
+    if (by) {
+      const within = (n: number) => Math.min(99, Math.max(1, n));
+      setMark((m) => ({ x: within(m.x + by[0]!), y: within(m.y + by[1]!) }));
+    } else if (e.key === 'Enter' || e.key === ' ') onPick?.(e.currentTarget, mark.x / 100, mark.y / 100);
+    else return;
+    setMarking(true);
+    e.preventDefault();
+  };
 
   const pointer = selected ? null : shownPointer(snap);
   const pct = (part: number) => `${part * 100}%`;
@@ -58,7 +78,21 @@ export function LiveBrowserViewport({
               alt={t('Shared live browser viewport')}
               className="live-browser-canvas-img"
               onClick={onCanvasClick}
+              {...(onPick && {
+                tabIndex: 0,
+                role: 'application',
+                'aria-label': t('Page. Move the mark with the arrow keys, select with Enter.'),
+                onKeyDown: onPickKey,
+                onFocus: () => setMarking(true),
+                onBlur: () => setMarking(false),
+              })}
             />
+            {onPick && marking && (
+              <span
+                className="live-browser-mark"
+                style={{ left: pct(mark.x / 100), top: pct(mark.y / 100) }}
+              />
+            )}
             {pointer && (
               <span className="live-browser-pointer" style={{ left: pointer.left, top: pointer.top }}>
                 <span className="live-browser-click-marker" />

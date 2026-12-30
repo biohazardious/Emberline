@@ -177,3 +177,23 @@ describe('Project settings → Schedules', () => {
     expect(page.textContent).toContain('Nothing starts it yet');
   });
 });
+
+it('does not say that there are no schedules when they could not be loaded', async () => {
+  let down = true;
+  const routes = apiRoutes({
+    'GET /api/cron': () => {
+      if (down) throw new Error('no answer');
+      return [];
+    },
+    'GET /api/factory/settings': () => ({ enabledProviders: [] }),
+  });
+  vi.mocked(api).mockImplementation(routes);
+  const { container } = await renderDom(createElement(ScheduledJobsPanel, { projects: [] }));
+  await waitFor(() => expect(container.textContent).toContain('Could not load the schedules'));
+  expect(container.textContent).not.toContain('No scheduled jobs.');
+  down = false;
+  await click(getButton('Retry'));
+  await waitFor(() => expect(container.textContent).toContain('No scheduled jobs.'));
+  // A later failure leaves what is known.
+  expect(container.textContent).not.toContain('Could not load');
+});

@@ -37,6 +37,8 @@ export function TicketDrawer({
   onChanged,
   armStart,
   onMove,
+  onStep,
+  place,
   onDiscard,
 }: {
   ticket: Ticket;
@@ -48,6 +50,9 @@ export function TicketDrawer({
   /** Changes (non-zero) when a drop asks this drawer to confirm starting a blocked ticket. */
   armStart: number;
   onMove: (status: TicketStatus) => void;
+  /** One place up (-1) or down (1) in its column. */
+  onStep: (by: -1 | 1) => void;
+  place: { first: boolean; last: boolean };
   /** Moves the ticket to Done without merging its branch. */
   onDiscard: () => Promise<void>;
 }) {
@@ -162,6 +167,8 @@ export function TicketDrawer({
   );
 
   const more: MoreMenuItem[] = [
+    { id: 'move-up', label: t('Move up'), disabled: place.first, onSelect: () => onStep(-1) },
+    { id: 'move-down', label: t('Move down'), disabled: place.last, onSelect: () => onStep(1) },
     ...(run?.branch && ticket.status !== 'done' && two.length === 0
       ? [
           {

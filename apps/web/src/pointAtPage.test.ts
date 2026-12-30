@@ -219,6 +219,25 @@ describe('pointing in the live browser', () => {
     expect(presets[0]?.text).not.toContain('#save');
   });
 
+  it('selects with the keyboard alone', async () => {
+    const container = await open('main');
+    const img = container.querySelector<HTMLImageElement>('.live-browser-canvas-img')!;
+    expect(img.tabIndex).toBe(-1);
+    await click(getButton('Select element', container));
+    expect(img.tabIndex).toBe(0);
+    Object.defineProperty(img, 'naturalWidth', { configurable: true, value: 1280 });
+    Object.defineProperty(img, 'naturalHeight', { configurable: true, value: 720 });
+    img.getBoundingClientRect = () => new DOMRect(0, 0, 640, 360);
+    const press = (key: string, shiftKey = false) =>
+      act(async () => void img.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true })));
+    await press('ArrowRight');
+    await press('ArrowUp', true);
+    expect(container.querySelector('.live-browser-mark')).toBeTruthy();
+    await press('Enter');
+    await waitFor(() => expect(container.textContent).toContain('Selected: Save'));
+    expect(actions).toMatchObject([{ action: 'inspect', x: 666, y: 288, up: 0 }]);
+  });
+
   it('selects a larger element and keeps the words typed so far', async () => {
     const container = await open('main');
     await click(getButton('Select element', container));

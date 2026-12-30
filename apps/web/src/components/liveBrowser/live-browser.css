@@ -49,13 +49,12 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
+  padding-inline-end: 10px;
   border-radius: var(--radius-sm);
   background: transparent;
   border: 1px solid var(--border);
   font-size: var(--text-xs);
   color: var(--muted);
-  cursor: pointer;
   max-width: 220px;
   flex-shrink: 0;
 }
@@ -72,6 +71,12 @@
 }
 
 .live-browser-tab-title {
+  padding: 4px 0 4px 10px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -674,4 +679,18 @@
   .page-frame-slot .live-browser-target-select {
     max-width: 170px;
   }
+}
+
+/* Where Enter selects while a part of the page is chosen with the keyboard. */
+.live-browser-mark {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--ember-1);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px var(--bg),
+    inset 0 0 0 1px var(--bg);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
 }
