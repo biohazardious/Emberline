@@ -1,6 +1,12 @@
-import { RUN_STATUS_KINDS, RUN_STATUS_LABELS, type RunStatusKind } from '@emberline/protocol';
+import {
+  labelKey,
+  RUN_STATUS_KINDS,
+  RUN_STATUS_LABELS,
+  type RunStatusKind,
+  uniqueLabels,
+} from '@emberline/protocol';
 import { personaMeta } from './components/PersonaBadge';
-import { fold, t } from './i18n';
+import { dateLocale, fold, t } from './i18n';
 
 export const PRIORITY_LABELS = [t('Low'), t('Normal'), t('High'), t('Urgent')] as const;
 
@@ -33,12 +39,13 @@ export interface TaskFilter {
   status: string;
   persona: string;
   priority: string;
+  label: string;
 }
 
-export const NO_FILTER: TaskFilter = { query: '', status: '', persona: '', priority: '' };
+export const NO_FILTER: TaskFilter = { query: '', status: '', persona: '', priority: '', label: '' };
 
 export function isFiltering(filter: TaskFilter): boolean {
-  return Boolean(filter.query.trim() || filter.status || filter.persona || filter.priority);
+  return Boolean(filter.query.trim() || filter.status || filter.persona || filter.priority || filter.label);
 }
 
 /** What the filter knows of one task. */
@@ -48,16 +55,24 @@ export interface TaskFacts {
   statuses: readonly TaskStatusKey[];
   persona: string;
   priority: number;
+  /** The rows of a plan have none. */
+  labels?: readonly string[];
 }
 
 export function matchesFilter(facts: TaskFacts, filter: TaskFilter): boolean {
   if (filter.status && !facts.statuses.some((status) => status === filter.status)) return false;
   if (filter.persona && facts.persona !== filter.persona) return false;
   if (filter.priority && String(facts.priority) !== filter.priority) return false;
+  if (filter.label && !facts.labels?.some((label) => labelKey(label) === labelKey(filter.label)))
+    return false;
   const words = fold(filter.query).split(/\s+/).filter(Boolean);
   const text = words.length > 0 ? fold(facts.text) : '';
   return words.every((word) => text.includes(word));
 }
+
+/** Each label once, by the alphabet. */
+export const sortedLabels = (labels: readonly string[]): string[] =>
+  uniqueLabels(labels.filter(Boolean)).sort((a, b) => a.localeCompare(b, dateLocale));
 
 export interface FilterOption {
   value: string;
@@ -68,7 +83,7 @@ export interface FilterOption {
 export function filterOptions(
   tasks: readonly TaskFacts[],
   filter: TaskFilter,
-): Record<'status' | 'persona' | 'priority', FilterOption[]> {
+): Record<'status' | 'persona' | 'priority' | 'label', FilterOption[]> {
   const statuses = new Set<string>([filter.status, ...tasks.flatMap((task) => task.statuses)]);
   const personas = new Set([filter.persona, ...tasks.map((task) => task.persona)]);
   const priorities = new Set([filter.priority, ...tasks.map((task) => String(task.priority))]);
@@ -84,5 +99,9 @@ export function filterOptions(
     priority: PRIORITY_LABELS.map((label, value) => ({ value: String(value), label }))
       .filter(({ value }) => priorities.has(value))
       .reverse(),
+    label: sortedLabels([...tasks.flatMap((task) => task.labels ?? []), filter.label]).map((label) => ({
+      value: label,
+      label,
+    })),
   };
 }

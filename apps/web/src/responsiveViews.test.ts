@@ -50,6 +50,7 @@ function makeTicket(overrides: Partial<Ticket>): Ticket {
     priority: 1,
     permissionMode: null,
     testAccount: null,
+    labels: [],
     position: 1024,
     depth: 0,
     dependsOn: [],

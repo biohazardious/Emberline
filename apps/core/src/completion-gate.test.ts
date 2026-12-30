@@ -1543,6 +1543,11 @@ describe('issue triage', () => {
     expect(runsFor(ticket!.id)).toEqual([]);
     expect(await statusOf(ticket!.id)).toBe('backlog');
 
+    // A label only sorts the board: nobody has read the issue for that.
+    const labelled = (
+      await api('PATCH', `/api/tickets/${ticket!.id}`, { labels: ['later'] })
+    ).json() as Ticket;
+    expect(labelled).toMatchObject({ labels: ['later'], external: { triage: true } });
     // A person moves it to Ready: that is the triage.
     const moved = (await api('PATCH', `/api/tickets/${ticket!.id}`, { status: 'ready' })).json() as Ticket;
     expect(moved.external).toMatchObject({ triage: false });

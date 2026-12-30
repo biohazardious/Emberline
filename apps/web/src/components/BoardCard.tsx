@@ -14,6 +14,7 @@ import { PRIORITY_LABELS } from '../taskFilter';
 import { personaMeta } from './PersonaBadge';
 import { StatusLabel } from './RunStatus';
 import './board/board.css';
+import './label-field.css';
 import { t } from '../i18n';
 
 function conflictCardLabel(lastEvent: string | null | undefined): string | null {
@@ -89,6 +90,7 @@ export function TicketCard({
     ticket.priority !== 1 && t('Priority: {level}', { level: PRIORITY_LABELS[ticket.priority] ?? '' }),
     run && !finished && statusName(run.status),
     conflictNote,
+    ticket.labels.length > 0 && t('Labels: {list}', { list: ticket.labels.join(', ') }),
     waitingLabel(ticket.blockedBy),
     overlapWait && overlapWaitingLabel(overlapWait),
   ]
@@ -129,6 +131,15 @@ export function TicketCard({
         >
           {ticket.title}
         </button>
+        {ticket.labels.length > 0 && (
+          <ul className="card-labels" aria-hidden="true">
+            {ticket.labels.map((label) => (
+              <li key={label} className="badge">
+                {label}
+              </li>
+            ))}
+          </ul>
+        )}
         <IssueChips external={ticket.external} />
         {waitingLabel(ticket.blockedBy) && (
           <span className="card-waiting" title={waitingTitle(ticket.blockedBy)}>

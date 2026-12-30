@@ -5,6 +5,7 @@ import {
   type TicketExportRow,
   TicketStatus,
   type TicketStatusCounts,
+  uniqueLabels,
 } from '@emberline/protocol';
 
 export interface ExportProject {
@@ -42,6 +43,7 @@ export function buildTicketExport(
       title: t.title,
       status: t.status,
       priority: t.priority,
+      labels: uniqueLabels([...t.labels, ...(t.external?.labels ?? [])]),
       persona: t.persona,
       depth: t.depth,
       dependsOn: t.dependsOn.map((id) => keyById.get(id) ?? elsewhere.get(id) ?? id),

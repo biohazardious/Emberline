@@ -14,6 +14,10 @@ const tr: Catalog = {
   'Host "{host}" is not allowed. Add it to EMBERLINE_ALLOWED_HOSTS.':
     '"{host}" sunucu adına izin verilmiyor. EMBERLINE_ALLOWED_HOSTS\'a ekleyin.',
   'cross-origin request rejected': 'başka bir siteden gelen istek reddedildi',
+  'A task can have up to {max} labels.': 'Bir görevin en fazla {max} etiketi olabilir.',
+  'A label can have up to {max} characters.': 'Bir etiket en fazla {max} karakter olabilir.',
+  'A label cannot contain a comma.': 'Bir etikette virgül olamaz.',
+  'It proposed labels that a task cannot have.': 'Bir görevin alamayacağı etiketler önerdi.',
   'login required': 'oturum açmanız gerekiyor',
   'This message no longer waits: the agent got it, or it was removed on another device.':
     'Bu mesaj artık beklemiyor: ajana ulaştı ya da başka bir cihazda silindi.',

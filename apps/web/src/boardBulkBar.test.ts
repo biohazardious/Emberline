@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
-import type { BulkTicketBody, BulkTicketResult } from '@emberline/protocol';
+import type { BulkTicketBody, BulkTicketResult, Ticket } from '@emberline/protocol';
 import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
 import { BOARD_COLUMNS } from './boardColumns';
 import { BoardBulkBar } from './components/BoardBulkBar';
-import { apiRoutes, choose, cleanup, click, getButton, renderDom, waitFor } from './domRender';
+import { apiRoutes, choose, cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiModule>()),
@@ -43,9 +43,21 @@ async function pick(label: string, value: string): Promise<void> {
   await choose(select, value);
 }
 
+const board = [
+  { id: 't1', labels: ['ui'], external: null },
+  { id: 't2', labels: ['ui', 'later'], external: null },
+] as unknown as Ticket[];
+
 async function mount(selection: string[], onApplied = vi.fn(), onExit = vi.fn()) {
   await renderDom(
-    createElement(BoardBulkBar, { projectId: 'p1', columns: BOARD_COLUMNS, selection, onApplied, onExit }),
+    createElement(BoardBulkBar, {
+      projectId: 'p1',
+      columns: BOARD_COLUMNS,
+      selection,
+      tickets: board,
+      onApplied,
+      onExit,
+    }),
   );
   return { onApplied, onExit };
 }
@@ -72,6 +84,22 @@ describe('BoardBulkBar', () => {
       { action: 'move', ids: ['a', 'b'], status: 'review' },
       { action: 'priority', ids: ['a', 'b'], priority: 3 },
       { action: 'persona', ids: ['a', 'b'], persona: 'qa' },
+    ]);
+  });
+
+  it('gives and takes a label, also one that is new', async () => {
+    answer((body) => empty(body.action));
+    const { onApplied } = await mount(['t1', 't2']);
+    // Both have it already, so it can only be taken away.
+    await pick('Label', 'remove_label:ui');
+    await waitFor(() => expect(onApplied).toHaveBeenCalledTimes(1));
+    await pick('Label', 'new');
+    await typeInto(document.querySelector<HTMLInputElement>('.bulk-bar input')!, 'v1, now');
+    await click(getButton('Add'));
+    await waitFor(() => expect(onApplied).toHaveBeenCalledTimes(2));
+    expect(sent).toEqual([
+      { action: 'remove_label', ids: ['t1', 't2'], label: 'ui' },
+      { action: 'add_label', ids: ['t1', 't2'], label: 'v1 now' },
     ]);
   });
 

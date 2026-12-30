@@ -142,6 +142,7 @@ export const ANSWER_SCHEMA = JSON.stringify({
           text: { type: 'string' },
           value: { type: 'string' },
           path: { type: 'string' },
+          labels: { type: 'string' },
         },
         required: ['do'],
         additionalProperties: false,
@@ -243,6 +244,7 @@ function openTasks(db: Db, scope: AssistantScope) {
           key: tickets.key,
           title: tickets.title,
           status: tickets.status,
+          labels: tickets.labels,
         })
         .from(tickets)
         .where(and(inArray(tickets.projectId, ids), ne(tickets.status, 'done')))
@@ -438,7 +440,7 @@ export function buildAssistantPrompt(
     .slice(0, OPEN_TASKS_MAX)
     .map(
       (x) =>
-        `- ${input.projectId === null ? `\`${slugOf.get(x.projectId)}\` ` : ''}${x.key} (${state(x)}): ${oneLine(x.title, 120)}`,
+        `- ${input.projectId === null ? `\`${slugOf.get(x.projectId)}\` ` : ''}${x.key} (${state(x)}${x.labels.length > 0 ? `; labels: ${x.labels.join(', ')}` : ''}): ${oneLine(x.title, 120)}`,
     );
   facts.push(
     `Open tasks${open.length > tasks.length ? ` (${tasks.length} of ${open.length})` : ''}:\n${list(tasks, 'none')}`,

@@ -19,7 +19,7 @@ export function TaskFilterFields({
 }) {
   const options = useMemo(() => filterOptions(tasks, filter), [tasks, filter]);
   return (
-    <FilterFields<'status' | 'persona' | 'priority'>
+    <FilterFields<'status' | 'persona' | 'priority' | 'label'>
       id={id}
       searchLabel={searchLabel}
       placeholder={t('Search tasks')}
@@ -32,6 +32,17 @@ export function TaskFilterFields({
           label: t('Filter by priority'),
           options: options.priority,
         },
+        // Without a label anywhere there is nothing to choose.
+        ...(options.label.length > 0
+          ? [
+              {
+                name: 'label' as const,
+                any: t('Any label'),
+                label: t('Filter by label'),
+                options: options.label,
+              },
+            ]
+          : []),
       ]}
       filter={filter}
       onChange={onChange}

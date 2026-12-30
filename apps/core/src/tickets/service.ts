@@ -46,6 +46,7 @@ import {
   type TicketOverlapWait,
   type TicketStatus,
   type UpdateTicketBody,
+  uniqueLabels,
   UpdateTicketBody as UpdateTicketBodySchema,
 } from '@emberline/protocol';
 import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, max, ne, or } from 'drizzle-orm';
@@ -302,6 +303,7 @@ export const toTicket = (
   body: row.body,
   status: row.status as TicketStatus,
   priority: row.priority,
+  labels: row.labels,
   persona: (row.persona as AgentPersona) ?? 'coder',
   permissionMode: row.permissionMode ?? null,
   testAccount: row.testAccount ?? null,
@@ -1451,6 +1453,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       persona,
       permissionMode: body.permissionMode,
       testAccount: body.testAccount,
+      labels: body.plan ? [] : body.labels,
       ...(body.plan ? { priority: 3 } : {}),
     });
     if (groupId) addPlan(this.db, ticket.id, groupId);
@@ -3133,6 +3136,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
           body: body.body,
           status: body.status,
           priority: body.priority,
+          labels: this.asSpelled(projectId, body.labels),
           persona: resolvePersona(body.persona),
           permissionMode: body.permissionMode,
           testAccount: body.testAccount,
@@ -3304,11 +3308,14 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     if (dependsOn) replaceDependencies(this.db, current, dependsOn);
     if (patch.persona) patch.persona = resolvePersona(patch.persona);
     assertTestAccountChoice(this.db, current.projectId, patch.testAccount);
+    if (patch.labels) patch.labels = this.asSpelled(current.projectId, patch.labels);
     const set: Partial<TicketRow> = { ...patch, updatedAt: new Date() };
+    // A label sorts the board and says nothing about the issue's text, so it is no triage either.
     const reorderOnly =
       dependsOn === undefined &&
       Object.entries(patch).every(
-        ([k, v]) => v === undefined || k === 'position' || (k === 'status' && v === current.status),
+        ([k, v]) =>
+          v === undefined || k === 'position' || k === 'labels' || (k === 'status' && v === current.status),
       );
     if (byPerson && current.externalTriage && !reorderOnly) set.externalTriage = false;
     // Moved to another column without an explicit slot: at the bottom, and in Done on top.
@@ -3336,6 +3343,21 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       this.dispatchUnblocked(freed);
     }
     return ticket;
+  }
+
+  /** Labels as the project writes them already, so that "Bug" and "bug" do not become two. */
+  private asSpelled(projectId: string, labels: readonly string[]): string[] {
+    if (labels.length === 0) return [];
+    const rows = this.db
+      .select({ labels: tickets.labels })
+      .from(tickets)
+      .where(eq(tickets.projectId, projectId))
+      .orderBy(asc(tickets.number))
+      .all();
+    return uniqueLabels(
+      labels,
+      rows.flatMap((row) => row.labels),
+    );
   }
 
   /** A person deleted a file given to these tasks: their text says so where it named the file. */

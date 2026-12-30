@@ -279,6 +279,8 @@ export const tickets = sqliteTable(
     testAccount: text('test_account'),
     status: text('status').notNull(),
     priority: integer('priority').notNull().default(1),
+    /** What a person sorts the board by; the labels of an issue are in `externalLabels`. */
+    labels: text('labels', { mode: 'json' }).$type<string[]>().notNull().default([]),
     position: real('position').notNull(),
     /** Agent-ticket generation: 0 = created by a person, n + 1 = created by a run of a depth-n ticket. */
     depth: integer('depth').notNull().default(0),

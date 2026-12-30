@@ -51,6 +51,7 @@ function readFilter(projectId: string): TaskFilter {
       status: text(stored?.status),
       persona: text(stored?.persona),
       priority: text(stored?.priority),
+      label: text(stored?.label),
     };
   } catch {
     return NO_FILTER;

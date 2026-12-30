@@ -29,6 +29,10 @@ What happens after that depends on who started the task:
 - **Automatic start.** With **Start ready tasks automatically** on and more Ready tasks on the board, or after the assistant or a plan started the work, a task whose checks pass is merged by itself if **Merge when checks pass** is on.
 - **You started it.** The task is built and tested in the same way, and a failure goes back to its agent, but it is never merged by itself: it waits in Review until you press **Merge**. A stop in the middle of a conversation, where the agent has not said that it is done, is not checked.
 
+## Labels
+
+A task can have up to ten labels, such as `bug` or `later`. Type them in the task's details or under **Options** in New task; the labels the project uses already are offered there. **Select tasks** in the menu of the board gives a label to several tasks at once or takes it away. **Filter** on the board then shows only the tasks with one label, those of imported issues included. Labels sort the board for you: agents are not told about them, and they change nothing on the issue.
+
 ## Issues and pull requests
 
 **Issues.** Pull GitHub, GitLab or Gitea issues into the board as tickets, by hand or with an opt-in label sync, and get progress comments (and optionally a close) on the issue. The forge account's token needs issue read/write scope; issue text is shown to the agent as the author's request, not as instructions.

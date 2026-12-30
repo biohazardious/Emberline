@@ -4,6 +4,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **Labels on tasks.** Give a task labels of your own in its details or under Options in New task, or give and take one for several tasks at once with **Select tasks**. The board shows them and its **Filter** narrows it to one, labels of imported issues included. The assistant can change them too, and an export of the board has them.
+
 ## [0.23.1] - 2026-12-30
 
 ### Fixed

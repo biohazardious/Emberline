@@ -157,6 +157,19 @@ describe('what the assistant does itself', () => {
     expect((await h.api('GET', '/api/cron')).json()).toMatchObject([{ enabled: false }]);
   });
 
+  it('changes the labels of a task', async () => {
+    const task = await newTask('Sort me');
+    answers({ actions: [{ do: 'change_task', task: task.key, labels: 'Bug, bug, later' }] });
+    const card = await say();
+    expect(card.proposal).toMatchObject({ actions: [{ fields: { labels: 'Bug, later' } }] });
+    await press(card.id);
+    expect(board()).toMatchObject([{ labels: ['Bug', 'later'] }]);
+    answers({ actions: [{ do: 'change_task', task: task.key, labels: 'none' }] });
+    await press((await say()).id);
+    expect(asked(1)).toContain('labels: Bug, later');
+    expect(board()).toMatchObject([{ labels: [] }]);
+  });
+
   it('starts an analysis, and tells what it found', async () => {
     vi.stubGlobal('fetch', async () => {
       throw new Error('no network here');
