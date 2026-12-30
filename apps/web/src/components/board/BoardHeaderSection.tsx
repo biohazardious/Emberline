@@ -1,7 +1,6 @@
 import type { Ticket, TicketExportFormat } from '@emberline/protocol';
 import { Download, FolderGit2, ListChecks, Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Link } from 'wouter';
 import { api, errorMessage } from '../../api';
 import { ticketFacts } from '../../boardFilter';
 import { useAutoStart } from '../../hooks/useAutoStart';
@@ -11,13 +10,14 @@ import { BoardExportMenu } from '../BoardExportMenu';
 import { TaskFilterFields } from '../TaskFilterFields';
 import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
 import { PageHeader } from '../ui/PageHeader';
-import { Switch } from '../ui/Switch';
+import { AutoStartHint, AutoStartSwitch } from './AutoStart';
 import type { BoardCtx } from './boardMeta';
-import { t, tx } from '../../i18n';
+import { t } from '../../i18n';
 
 export function BoardHeaderSection({ ctx }: { ctx: BoardCtx }) {
   const { projectId, project, tickets, canSeed, bulkSelection, patchTicket, setError, latestRun } = ctx;
   const newTask = useNewTask();
+  const autoStart = useAutoStart(projectId);
   const [seeding, setSeeding] = useState(false);
   const [exportFormat, setExportFormat] = useState<TicketExportFormat | null>(null);
   const total = tickets?.length ?? 0;
@@ -111,8 +111,9 @@ export function BoardHeaderSection({ ctx }: { ctx: BoardCtx }) {
                 : t('{total} tasks', { total })}
           </span>
         )}
-        <AutoStartSwitch projectId={projectId} onError={setError} />
+        <AutoStartSwitch autoStart={autoStart} onError={setError} />
       </div>
+      <AutoStartHint autoStart={autoStart} tickets={tickets} openTicket={ctx.openTicket} />
       {project && (
         <BoardExportMenu
           projectId={project.id}
@@ -124,48 +125,5 @@ export function BoardHeaderSection({ ctx }: { ctx: BoardCtx }) {
         />
       )}
     </PageHeader>
-  );
-}
-
-function AutoStartSwitch({
-  projectId,
-  onError,
-}: {
-  projectId: string;
-  onError: (message: string | undefined) => void;
-}) {
-  const { state, set } = useAutoStart(projectId);
-  const [busy, setBusy] = useState(false);
-  if (!state) return null;
-  if (!state.available) {
-    return (
-      <p className="board-auto-start muted">
-        {tx('Automatic starts are off in <link>Settings</link>.', {
-          link: <Link href="/settings?tab=checks" />,
-        })}
-      </p>
-    );
-  }
-  const change = async (enabled: boolean) => {
-    setBusy(true);
-    onError(undefined);
-    try {
-      await set(enabled);
-    } catch (err) {
-      onError(errorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <div className="board-auto-start">
-      <Switch
-        id="board-auto-start"
-        checked={state.enabled}
-        disabled={busy}
-        onChange={(enabled) => void change(enabled)}
-        label={t('Start ready tasks automatically')}
-      />
-    </div>
   );
 }

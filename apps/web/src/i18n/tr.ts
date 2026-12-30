@@ -836,6 +836,17 @@ const tr: Catalog = {
   'Automatic starts are off in <link>Settings</link>.':
     'Otomatik başlatma <link>Ayarlar</link> bölümünde kapalı.',
   'Start ready tasks automatically': 'Hazır görevleri otomatik başlat',
+  'No task is in Ready. Move one there from the Backlog, and it starts by itself.':
+    "Hazır sütununda görev yok. Backlog'dan birini oraya taşıyın, kendiliğinden başlar.",
+  'Automatic starts stopped because {key} failed.': 'Otomatik başlatma durdu, çünkü {key} başarısız oldu.',
+  'Its agent is not signed in. Once it is, automatic starts go on by themselves.':
+    'Ajanının oturumu açık değil. Oturum açılınca otomatik başlatma kendiliğinden devam eder.',
+  'Fix the cause, then turn the switch on again.': 'Nedenini giderin, sonra anahtarı yeniden açın.',
+  'This project reached its limit of {limit} starts in 24 hours. Ready tasks go on by themselves at {time}, or sooner with a higher limit. You can still start tasks yourself.':
+    'Bu proje 24 saatte {limit} başlatma sınırına ulaştı. Hazır görevler {time} itibarıyla kendiliğinden devam eder; sınırı yükseltirseniz daha erken. Siz yine de görev başlatabilirsiniz.',
+  'Open {key}': '{key} görevini aç',
+  '{key} could not start by itself: {reason}': '{key} kendiliğinden başlayamadı: {reason}',
+  'Emberline keeps trying.': 'Emberline denemeyi sürdürüyor.',
   Title: 'Başlık',
   Description: 'Açıklama',
   'Details, acceptance criteria, files to inspect…': 'Ayrıntılar, kabul ölçütleri, bakılacak dosyalar…',
@@ -2045,8 +2056,8 @@ const tr: Catalog = {
   'Tasks per project at the same time': 'Proje başına aynı anda çalışan görev',
   'Tasks that wait for another one never start early.': 'Başka bir görevi bekleyenler asla erken başlamaz.',
   'Automatic starts per project and day': 'Proje ve gün başına otomatik başlatma',
-  '0 means no limit, and tasks you start yourself do not count.':
-    '0 sınırsız demektir; kendi başlattığınız görevler sayılmaz.',
+  '0 means no limit, every start of the last 24 hours counts, and you can always start tasks yourself.':
+    '0 sınırsız demektir; son 24 saatteki her başlatma sayılır, siz ise her zaman görev başlatabilirsiniz.',
   'Tasks that agents add': 'Ajanların eklediği görevler',
   'How many times a task added by an agent may lead to further ones.':
     'Bir ajanın eklediği görevin kaç kez yeni görevlere yol açabileceği.',
