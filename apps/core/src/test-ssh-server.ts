@@ -20,6 +20,8 @@ export interface TestSshServer {
   changeHostKey: () => Promise<void>;
   /** Cuts every connection; what runs apart from them goes on. */
   drop: () => void;
+  /** Cuts the connection right after the next command like this one began. */
+  dropOn: RegExp | null;
   close: () => Promise<void>;
 }
 
@@ -27,6 +29,7 @@ export async function startSshServer(): Promise<TestSshServer> {
   const home = mkdtempSync(path.join(tmpdir(), 'deploy-home-'));
   const commands: string[] = [];
   const allowed = new Set<string>();
+  const state = { dropOn: null as RegExp | null };
   const clients = new Set<ssh2.Connection>();
   let server: ssh2.Server;
   let port = 0;
@@ -48,10 +51,16 @@ export async function startSshServer(): Promise<TestSshServer> {
         accept().on('exec', (acceptExec, _reject, { command }) => {
           commands.push(command);
           const channel = acceptExec();
+          const cut = state.dropOn?.test(command.trimEnd()) ?? false;
           const child = spawn('/bin/sh', ['-c', command], {
             env: { PATH: process.env.PATH, HOME: home },
             cwd: home,
           });
+          if (cut) {
+            state.dropOn = null;
+            child.on('close', () => client.end());
+            return void child.stdin.end();
+          }
           channel.on('error', () => undefined);
           child.stdin.on('error', () => undefined);
           channel.pipe(child.stdin);
@@ -81,6 +90,12 @@ export async function startSshServer(): Promise<TestSshServer> {
     },
     home,
     commands,
+    get dropOn() {
+      return state.dropOn;
+    },
+    set dropOn(pattern) {
+      state.dropOn = pattern;
+    },
     authorize: (publicKey) => void allowed.add(publicKey.split(' ')[1]!),
     async changeHostKey() {
       await down();

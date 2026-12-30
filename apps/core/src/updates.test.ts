@@ -16,6 +16,9 @@ describe('compareVersions', () => {
     expect(compareVersions('v0.1.3', '0.1.3')).toBe(0);
     expect(compareVersions('1.0.0', '1.0.0-rc.1')).toBeGreaterThan(0);
     expect(compareVersions('1.0.0-rc.1', '1.0.0-rc.2')).toBeLessThan(0);
+    expect(compareVersions('1.0.0-rc.10', '1.0.0-rc.2')).toBeGreaterThan(0);
+    expect(compareVersions('1.0.0-rc.1', '1.0.0-rc')).toBeGreaterThan(0);
+    expect(compareVersions('1.0.0-beta.2', '1.0.0-1')).toBeGreaterThan(0);
     expect(compareVersions('1.2', '1.2.0')).toBe(0);
     expect(compareVersions('latest', '1.0.0')).toBe(0);
   });

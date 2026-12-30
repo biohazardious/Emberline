@@ -446,8 +446,10 @@ export class DeployService extends EventEmitter<DeployEvents> {
         );
       // From here on the server decides how it ends.
       this.change(row.id, { state: 'running', phase: 'files' });
-      const { out } = await connection.run(startCommand(folder, job, 'go'));
-      if (!out.includes('emberline:started')) throw conflict('The deploy could not start on the server.');
+      const said = await connection.run(startCommand(folder, job, 'go')).catch(() => null);
+      // No answer tells nothing: it may have started. follow() looks at the server over a new connection.
+      if (said && !said.out.includes('emberline:started'))
+        throw conflict('The deploy could not start on the server.');
     } catch (error) {
       if (this.row(row.id)?.state === 'sending')
         await connection.run(cleanCommand(folder, job)).catch(() => undefined);
@@ -497,7 +499,8 @@ export class DeployService extends EventEmitter<DeployEvents> {
             return this.fail(id, 'unknown', 'It did not come to an end on the server.');
           rescued += 1;
           begin = Date.now() + BEGIN_MS;
-          await connection.run(startCommand(row.folder, row.job, 'back'));
+          // When this connection breaks off, the next look tells whether it started.
+          await connection.run(startCommand(row.folder, row.job, 'back')).catch(() => undefined);
         }
         await this.wait(this.pollMs);
       }

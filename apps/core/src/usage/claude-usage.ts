@@ -61,7 +61,7 @@ function emptyBucket(): ClaudeTokenBucket {
   };
 }
 
-interface Tokens {
+export interface Tokens {
   input: number;
   output: number;
   cacheRead: number;
@@ -403,13 +403,15 @@ async function claudeTokens(
   realHome: string,
   now: number,
   timeZone?: string,
+  more: readonly Turn[] = [],
 ): Promise<ProviderTokenTelemetry> {
   const files = await recentFiles(
     realHome,
     await claudeTranscripts(realHome, CLAUDE_PROJECTS),
     now - 7 * DAY,
   );
-  return telemetryOf(await scanTurns(realHome, 'claude', files, claudeReader), now, timeZone);
+  const turns = await scanTurns(realHome, 'claude', files, claudeReader);
+  return telemetryOf([...turns, ...more], now, timeZone);
 }
 
 /** OpenCode's log: a step's tokens at its end, and when it began. */
@@ -592,6 +594,7 @@ async function codexUsage(
   realHome: string,
   now: number,
   timeZone?: string,
+  more: readonly Turn[] = [],
 ): Promise<{ tokens: ProviderTokenTelemetry; limits: CodexLimits | null }> {
   const files = await recentFiles(realHome, await codexSessions(realHome), now - 7 * DAY);
   const idOf = (file: Candidate) => `${realHome}\0${file.rel}`;
@@ -618,7 +621,7 @@ async function codexUsage(
   };
   const [fiveHour, sevenDay] = [near(300), near(7 * 24 * 60)];
   return {
-    tokens: telemetryOf(turns, now, timeZone),
+    tokens: telemetryOf([...turns, ...more], now, timeZone),
     limits:
       newest && (fiveHour || sevenDay)
         ? { fiveHour, sevenDay, updatedAt: new Date(newest.ts).toISOString() }
@@ -677,7 +680,16 @@ const CACHE_MS = 25_000;
 let cached: { homeDir: string; at: number; value: ClaudeUsageTelemetry } | null = null;
 let pending: { homeDir: string; promise: Promise<ClaudeUsageTelemetry> } | null = null;
 
-async function readTelemetry(homeDir: string, timeZone?: string): Promise<ClaudeUsageTelemetry> {
+interface TelemetryOptions {
+  timeZone?: string;
+  /** Answers the agents' logs do not have (usage/unsaved-answers.ts), since a moment. */
+  unsaved?: (since: number) => { claude: Turn[]; codex: Turn[] };
+}
+
+async function readTelemetry(
+  homeDir: string,
+  { timeZone, unsaved }: TelemetryOptions,
+): Promise<ClaudeUsageTelemetry> {
   const now = Date.now();
   const claude = await readClaudeUsage(homeDir, now);
   const base: ClaudeUsage = claude ?? {
@@ -698,12 +710,13 @@ async function readTelemetry(homeDir: string, timeZone?: string): Promise<Claude
     (['claude', 'antigravity', 'codex', 'local'] as const).map((of) => realHomeOf(homeOf(of, homeDir))),
   );
   if (!claudeHome || !antigravityHome || !codexHome || !localHome) return base;
-  const codex = await codexUsage(codexHome, now, timeZone);
+  const more = unsaved?.(now - 7 * DAY) ?? { claude: [], codex: [] };
+  const codex = await codexUsage(codexHome, now, timeZone, more.codex);
   return {
     ...base,
     providerTokens: {
       // Claude's transcripts were just read, so this comes from what that scan kept.
-      claude: await claudeTokens(claudeHome, now, timeZone),
+      claude: await claudeTokens(claudeHome, now, timeZone, more.claude),
       antigravity: await antigravityTokens(antigravityHome, now, timeZone),
       codex: codex.tokens,
       [LOCAL_MODELS_USAGE]: await localTokens(localHome, now, timeZone),
@@ -719,12 +732,12 @@ async function readTelemetry(homeDir: string, timeZone?: string): Promise<Claude
  */
 export async function claudeUsageTelemetry(
   homeDir: string,
-  opts: { forceRefresh?: boolean; timeZone?: string } = {},
+  opts: TelemetryOptions & { forceRefresh?: boolean } = {},
 ): Promise<ClaudeUsageTelemetry> {
   if (!opts.forceRefresh && cached?.homeDir === homeDir && Date.now() - cached.at < CACHE_MS)
     return cached.value;
   if (pending?.homeDir === homeDir) return pending.promise;
-  const promise = readTelemetry(homeDir, opts.timeZone).then((value) => {
+  const promise = readTelemetry(homeDir, opts).then((value) => {
     cached = { homeDir, at: Date.now(), value };
     return value;
   });

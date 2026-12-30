@@ -449,6 +449,7 @@ describe('the chat', () => {
     expect(readCodexEvents(['a notice', line(said), line(usage)].join('\n'))).toEqual({
       text: '{}',
       tokens: 214,
+      used: { input: 150, output: 14, cacheRead: 50, cacheCreation: 0 },
       error: null,
       worked: false,
     });

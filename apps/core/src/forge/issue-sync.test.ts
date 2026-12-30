@@ -280,12 +280,21 @@ describe('label sync', () => {
     expect((await patch(b!.id, { title: 'Reviewed' })).json().external.triage).toBe(false);
   });
 
-  it('reads at most 2 pages per project', async () => {
+  it('reads at most 4 pages per project and goes on after them the next time', async () => {
     const repo = addProject('p1', 'widget');
-    repo.issues = Array.from({ length: 250 }, (_, i) => ghIssue('widget', i + 1));
+    repo.pageSize = 2;
+    repo.issues = Array.from({ length: 13 }, (_, i) => ghIssue('widget', i + 1));
+    const pages = () => listCalls().map((c) => c.url.searchParams.get('page'));
     await sync.tick();
-    expect(listCalls().map((c) => c.url.searchParams.get('page'))).toEqual(['1', '2']);
-    expect(ticketsOf('p1')).toHaveLength(200);
+    expect(pages()).toEqual(['1', '2', '3', '4']);
+    expect(ticketsOf('p1')).toHaveLength(8);
+    await sync.tick();
+    expect(pages().slice(4)).toEqual(['1', '5', '6', '7']);
+    expect(ticketsOf('p1')).toHaveLength(13);
+    // All of them were read: only a change makes it look again.
+    await sync.tick();
+    expect(pages().slice(8)).toEqual(['1']);
+    expect(listCalls().at(-1)!.headers['If-None-Match']).toBe('W/"widget-1"');
   });
 
   it('sends the stored ETag; a 304 costs one request and changes nothing', async () => {
@@ -926,8 +935,8 @@ describe('sync now', () => {
     const res = await run();
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ lastSyncAt: expect.any(String), lastError: null, pausedUntil: null });
-    expect(listCalls()).toHaveLength(2);
-    expect(ticketsOf('p1')).toHaveLength(200);
+    expect(listCalls()).toHaveLength(3);
+    expect(ticketsOf('p1')).toHaveLength(250);
   });
 
   it('409 when sync is off, 404 for an unknown project', async () => {

@@ -312,6 +312,16 @@ describe('deploying to a server of the person', { timeout: 40_000 }, () => {
     expect(third.result(half.id)).toMatchObject({ state: 'failed', left: 'untouched' });
   });
 
+  it('goes on when the connection breaks off while the server is told to start', async () => {
+    await trust();
+    await place('cp version running');
+    ssh.dropOn = / go$| 'go'$/;
+    const { id } = await begin(commit({ version: '1' }));
+    expect(await over(id)).toMatchObject({ state: 'live' });
+    expect(ssh.dropOn).toBeNull();
+    expect(read('running')).toBe('1');
+  });
+
   it('brings the old version back when the server went down in the middle', async () => {
     await trust();
     await place('cp version running');

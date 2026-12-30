@@ -302,6 +302,18 @@ describe('completion gate', () => {
     expect(existsSync(path.join(project.path, 'A.txt'))).toBe(false);
   });
 
+  it('goes on with the next ticket when one waits for a person', async () => {
+    const { project, run } = await factoryTicket();
+    const next = await createTicket(project.id, { title: 'B', status: 'ready' });
+    const passes = trackPipelines();
+    await begin(run);
+    await stop(run, { summary: 'half', blockers: ['No signing key'] });
+    await settled(passes, 1);
+    await expect.poll(() => runsFor(next.id), { timeout: 10_000 }).toHaveLength(1);
+    // The session still waits for the person's answer.
+    expect(t.runs.getRun(run.id).endedAt).toBeNull();
+  });
+
   it('says so when the work itself brings the checks, instead of asking for them again', async () => {
     const held = await factoryTicket();
     const passes = trackPipelines();

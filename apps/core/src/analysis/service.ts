@@ -33,6 +33,7 @@ import { conflict, HttpError, notFound } from '../errors.js';
 import { getFactorySettings } from '../factory/settings.js';
 import type { ForgeService } from '../forge/service.js';
 import { languageName, speakerOf } from '../i18n.js';
+import { KeyedMutex } from '../keyed-mutex.js';
 import type { NotificationMessage } from '../notifications/service.js';
 import type { PtydBridge } from '../ptyd-bridge.js';
 import type { RunService } from '../runs/service.js';
@@ -89,6 +90,8 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
   private readonly db: Db;
   private readonly reader: ProjectReader;
   private readonly closing = new AbortController();
+  /** The findings an issue is being opened for. */
+  private readonly opening = new KeyedMutex();
   /** Which start of an analysis is the current one: it can be stopped and started again at once. */
   private readonly turns = new Map<number, symbol>();
   /** Counts how often the runner went away. */
@@ -742,7 +745,12 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
     }
   }
 
-  async createIssue(projectId: string, id: number, finding: number, input: unknown): Promise<Analysis> {
+  createIssue(projectId: string, id: number, finding: number, input: unknown): Promise<Analysis> {
+    // One after the other: a second press at the same moment sees the issue of the first one.
+    return this.opening.run(String(finding), () => this.openIssue(projectId, id, finding, input));
+  }
+
+  private async openIssue(projectId: string, id: number, finding: number, input: unknown): Promise<Analysis> {
     const { publicOk } = FindingIssueBody.parse(input ?? {});
     const f = this.finding(projectId, id, finding);
     if (f.issueNumber !== null) return this.get(projectId, id);

@@ -29,8 +29,8 @@ import type { ForgeService } from './service.js';
 export const ISSUE_SYNC_INTERVAL_MS = 10 * 60_000;
 /** Run notes of work merged into the main workspace: by the pipeline, or by a person (sync-worktree). */
 const MERGE_NOTES = ['merged_to_main', 'merged_by_person'];
-/** Pages read per project and tick, sorted by last update. */
-export const SYNC_PAGES = 2;
+/** Pages read per project and tick, sorted by last update; the next tick goes on after them. */
+export const SYNC_PAGES = 4;
 export const SYNC_PAGE_SIZE = 100;
 /** Forge requests one tick may make across all projects. */
 export const SYNC_TICK_REQUEST_CAP = 20;
@@ -56,6 +56,8 @@ interface ProjectSyncState {
   lastError: string | null;
   /** The ETag of the first list page, valid only for the same repo and label (`key`). */
   etag: { key: string; value: string } | null;
+  /** The page to go on with, when the last pass did not reach the end of the list. */
+  resume: { key: string; page: number } | null;
 }
 
 export interface IssueSyncOptions {
@@ -265,7 +267,7 @@ export class IssueSyncService {
   private stateOf(projectId: string): ProjectSyncState {
     let state = this.states.get(projectId);
     if (!state) {
-      state = { lastSyncAt: null, lastError: null, etag: null };
+      state = { lastSyncAt: null, lastError: null, etag: null, resume: null };
       this.states.set(projectId, state);
     }
     return state;
@@ -302,7 +304,10 @@ export class IssueSyncService {
       let etag: string | null = null;
       let complete = false;
       let low: { remaining: number | null; resetAt: number | null } | null = null;
-      for (let page = 1; page <= SYNC_PAGES && budget.left > 0; page++) {
+      // What changed is on the first page, so each pass reads that one, then where the last one ended.
+      let resume = state.resume?.key === key ? state.resume.page : 2;
+      let page = 1;
+      for (let read = 0; read < SYNC_PAGES && budget.left > 0; read++) {
         budget.left--;
         // All states: a linked issue that was closed must show up too. Only open ones are imported.
         const res = await this.forge.issues.list(target, {
@@ -320,15 +325,18 @@ export class IssueSyncService {
         }
         if (page === 1) etag = res.etag;
         items.push(...res.items);
-        if (res.nextPage === null || page === SYNC_PAGES) {
+        if (res.nextPage === null) {
           complete = true;
           break;
         }
+        page = page === 1 ? resume : page + 1;
+        resume = page;
         if (low) break;
       }
       this.apply(projectId, source, settings, items);
       state.lastSyncAt = this.now();
       state.lastError = null;
+      state.resume = complete ? null : { key, page: resume };
       // A page 1 that was read without what follows it must be read again next time.
       state.etag = complete && etag ? { key, value: etag } : null;
       if (low) {

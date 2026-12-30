@@ -8,6 +8,8 @@ import { z } from 'zod';
 import { execCommand, type HowToRun, lastWords, withInput } from '../command-exec.js';
 import { inJson, jsonIn } from '../endpoints/local-only.js';
 import { signInFor } from '../sign-ins.js';
+import type { Tokens } from '../usage/claude-usage.js';
+import { noteAnswerTokens } from '../usage/unsaved-answers.js';
 
 /** Codex's tools. Its newest models reach all of them through the code mode host. */
 const CODEX_OFF = [
@@ -139,17 +141,24 @@ interface CodexEvent {
   message?: string;
   error?: { message?: string };
   item?: { type?: string; text?: string };
-  usage?: { input_tokens?: number; output_tokens?: number };
+  usage?: { input_tokens?: number; cached_input_tokens?: number; output_tokens?: number };
 }
 
 /** The last message of a `codex exec --json` run, what it used, and whether it worked with a tool. */
 export function readCodexEvents(stdout: string): {
   text: string;
   tokens: number | null;
+  used: Tokens | null;
   error: string | null;
   worked: boolean;
 } {
-  const said = { text: '', tokens: null as number | null, error: null as string | null, worked: false };
+  const said = {
+    text: '',
+    tokens: null as number | null,
+    used: null as Tokens | null,
+    error: null as string | null,
+    worked: false,
+  };
   for (const line of stdout.split('\n')) {
     let event: CodexEvent | null;
     try {
@@ -161,8 +170,15 @@ export function readCodexEvents(stdout: string): {
     if (event?.type === 'item.completed' && event.item?.type === 'agent_message')
       said.text = event.item.text ?? '';
     // Cached tokens are among the input tokens.
-    if (event?.type === 'turn.completed' && event.usage)
-      said.tokens = (event.usage.input_tokens ?? 0) + (event.usage.output_tokens ?? 0);
+    if (event?.type === 'turn.completed' && event.usage) {
+      const {
+        input_tokens: input = 0,
+        cached_input_tokens: cached = 0,
+        output_tokens: output = 0,
+      } = event.usage;
+      said.tokens = input + output;
+      said.used = { input: input - cached, output, cacheRead: cached, cacheCreation: 0 };
+    }
     if (event?.type === 'turn.failed' || event?.type === 'error')
       said.error = event.error?.message ?? event.message ?? 'no reason given';
   }
@@ -234,6 +250,7 @@ export async function askInWords(
   }
   if (result.timedOut) return { ok: false, reason: `${name} timed out` };
   const codex = agent === 'codex' ? readCodexEvents(result.stdout) : null;
+  if (codex?.used) noteAnswerTokens('codex', codex.used);
   const [stderr = '', usage = ''] = result.stderr.split(`\n${USAGE_LINE}\n`);
   const tokens =
     agent === 'copilot'

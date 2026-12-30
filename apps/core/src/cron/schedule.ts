@@ -181,10 +181,33 @@ function wallClockToInstant(wallMs: number, timeZone: string): number | null {
   return candidates.length > 0 ? Math.min(...candidates) : null;
 }
 
+/**
+ * The next time of a schedule that runs in every hour, around the time the clocks go back:
+ * it goes on through the hour that comes twice, whereas a job at a fixed time runs in the first one only.
+ */
+function nextInRepeatedHour(cron: ParsedCron, from: number, timeZone: string): number | null {
+  const window = 3 * 3_600_000;
+  // Before `from` too: it may be in the second of the two hours already.
+  if (wallClockMs(from + window, timeZone) - wallClockMs(from - window, timeZone) >= 2 * window) return null;
+  const first = Math.floor(from / 60_000) * 60_000 + 60_000;
+  for (let instant = first; instant <= from + window; instant += 60_000) {
+    const wall = new Date(wallClockMs(instant, timeZone));
+    if (
+      cron.minutes.has(wall.getUTCMinutes()) &&
+      cron.months.has(wall.getUTCMonth() + 1) &&
+      dayMatches(cron, wall)
+    )
+      return instant;
+  }
+  return null;
+}
+
 /** The next time strictly after `from` (whole minutes) at which `cronExpr` fires in `timeZone`. */
 export function computeNextCronDate(cronExpr: string, from: Date = new Date(), timeZone = 'UTC'): Date {
   const cron = parseCronExpression(cronExpr);
   assertTimeZone(timeZone);
+  const again = cron.hours.size === 24 ? nextInRepeatedHour(cron, from.getTime(), timeZone) : null;
+  if (again !== null) return new Date(again);
   let wall = new Date(wallClockMs(from.getTime(), timeZone));
   wall.setUTCSeconds(0, 0);
   wall = new Date(wall.getTime() + 60_000);

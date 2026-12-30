@@ -20,7 +20,7 @@ import {
   type ToolchainStatusResponse,
 } from '@emberline/protocol';
 import { type Db, getSetting, setSetting } from '../db/index.js';
-import { badRequest, conflict, notFound } from '../errors.js';
+import { badRequest, conflict, HttpError, notFound } from '../errors.js';
 import { KeyedMutex } from '../keyed-mutex.js';
 import { getFactorySettings } from '../factory/service.js';
 import { shellQuote } from '../factory/toolchains.js';
@@ -36,6 +36,9 @@ import {
   suggestedSdks,
 } from './custom-sdks.js';
 import { besideIds, installedSdkVersion, newerSdk, sdkReleases, USUAL_MAJOR } from './sdk-releases.js';
+
+/** How long an install Emberline starts by itself waits for the one that runs. */
+const INSTALL_WAIT_MS = 30 * 60_000;
 
 interface ToolSpec {
   provider: AgentId;
@@ -448,12 +451,18 @@ export class ToolchainService {
     };
   }
 
+  /** Every CLI and SDK goes to the same volume: two installs at once could leave it half written. */
   private async assertNothingInstalls(): Promise<void> {
     const busyCli = [...this.state.entries()].find(([, state]) => state.installing);
     if (busyCli)
       throw conflict(
-        `${PROVIDER_REGISTRY[busyCli[0]].label} CLI install is still running; wait for it to finish`,
+        `${PROVIDER_REGISTRY[busyCli[0]].label} CLI ${busyCli[1].lastAction ?? 'install'} is still running; wait for it to finish`,
       );
+    // One in a terminal, which goes on when Emberline restarts.
+    const sessions = this.ptyd.status === 'connected' ? (await this.ptyd.get().list()).sessions : [];
+    const inTerminal = sessions.find((s) => s.meta.cli && s.status === 'running');
+    if (inTerminal)
+      throw conflict(`"${inTerminal.meta.title ?? 'CLI install'}" is still running; wait for it to finish`);
     const busySdk = (await this.getSdkStatuses()).find((sdk) => sdk.installing);
     if (busySdk) throw conflict(`${busySdk.label} install is still running; wait for it to finish`);
   }
@@ -530,16 +539,6 @@ export class ToolchainService {
     const entry = PROVIDER_REGISTRY[provider];
     const rt = this.state.get(provider)!;
     const action = rawBody.action ?? 'install';
-    // B24: every CLI installs into the same npm/pipx prefix on the runner-tools volume, so two
-    // installs at once (even for different providers) can corrupt it. One at a time, globally.
-    const busy = [...this.state.entries()].find(([, state]) => state.installing);
-    if (busy) {
-      const [busyProvider, busyState] = busy;
-      throw conflict(
-        `${PROVIDER_REGISTRY[busyProvider].label} CLI ${busyState.lastAction ?? 'install'} is still running; wait for it to finish`,
-      );
-    }
-
     const defaultCmd =
       action === 'uninstall'
         ? spec.uninstallCommand
@@ -558,17 +557,22 @@ export class ToolchainService {
         commandToRun,
         `STATUS=$?`,
         `if [ $STATUS -eq 0 ]; then printf "\\n\\033[1;32m✓ ${entry.shortLabel} CLI ${action} completed successfully.\\033[0m\\n"; else printf "\\n\\033[1;31m✗ ${entry.shortLabel} CLI ${action} exited with code $STATUS.\\033[0m\\n"; fi`,
-        `exec bash -i`,
+        // It ends with the install, which is how the next one knows that it may start.
+        'exit $STATUS',
       ].join('; ');
 
-      const session = await this.ptyd.get().spawn({
-        file: 'bash',
-        args: ['-c', shellScript],
-        cwd: this.workspacesDir,
-        meta: {
-          kind: 'shell',
-          title: `${action === 'update' ? 'Update' : 'Install'} ${entry.shortLabel}`,
-        },
+      const session = await this.sdkActions.run('sdk', async () => {
+        await this.assertNothingInstalls();
+        return this.ptyd.get().spawn({
+          file: 'bash',
+          args: ['-c', shellScript],
+          cwd: this.workspacesDir,
+          meta: {
+            kind: 'shell',
+            title: `${action === 'update' ? 'Update' : 'Install'} ${entry.shortLabel}`,
+            cli: provider,
+          },
+        });
       });
 
       rt.cachedVersion = null;
@@ -593,8 +597,11 @@ export class ToolchainService {
       };
     }
 
-    rt.installing = true;
-    rt.lastAction = action;
+    await this.sdkActions.run('sdk', async () => {
+      await this.assertNothingInstalls();
+      rt.installing = true;
+      rt.lastAction = action;
+    });
     rt.lastError = null;
     rt.cachedVersion = null;
 
@@ -660,15 +667,20 @@ export class ToolchainService {
       for (const provider of enabled) {
         const spec = TOOL_SPECS[provider];
         if (!spec) continue;
-        const rt = this.state.get(provider);
-        if (rt?.installing) continue;
-        const binaryPath = this.resolveBinaryPath(spec);
-        if (!binaryPath) {
+        const until = Date.now() + INSTALL_WAIT_MS;
+        // Asked again after each wait: what ran meanwhile may have been this very install.
+        while (!this.resolveBinaryPath(spec)) {
           try {
             await this.executeAction(provider, { action: 'install', spawnTerminal: false });
-          } catch {
+          } catch (error) {
+            // Another install runs: this one comes after it.
+            if (error instanceof HttpError && error.statusCode === 409 && Date.now() < until) {
+              await new Promise((resolve) => setTimeout(resolve, 2_000).unref());
+              continue;
+            }
             // Recorded in rt.lastError for UI display
           }
+          break;
         }
       }
     })();

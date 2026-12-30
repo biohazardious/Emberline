@@ -220,6 +220,50 @@ describe('ToolchainService', () => {
     ).toContain('second');
   });
 
+  it('lets no install start beside one in a terminal, nor beside an SDK', async () => {
+    const toolchain = new ToolchainService(t.db, t.ptyd, t.config.workspacesDir);
+    const gate = path.join(t.dir, 'cli-gate');
+    const started = await toolchain.executeAction('codex', {
+      action: 'install',
+      spawnTerminal: true,
+      customCommand: `while [ ! -e ${JSON.stringify(gate)} ]; do sleep 0.1; done`,
+    });
+    const refused = { statusCode: 409 };
+    const quick = { action: 'install' as const, customCommand: 'echo ok' };
+    // Also after Emberline restarted while it went on.
+    for (const one of [toolchain, new ToolchainService(t.db, t.ptyd, t.config.workspacesDir)]) {
+      await expect(one.executeAction('copilot', quick)).rejects.toMatchObject(refused);
+      await expect(one.executeAction('copilot', { ...quick, spawnTerminal: true })).rejects.toMatchObject(
+        refused,
+      );
+      await expect(one.executeSdkAction('flutter', { action: 'install' })).rejects.toMatchObject(refused);
+    }
+    writeFileSync(gate, '');
+    await expect
+      .poll(
+        async () => (await t.ptyd.get().list()).sessions.find((s) => s.id === started.terminal!.id)?.status,
+      )
+      .toBe('exited');
+
+    writeFileSync(path.join(t.dir, 'sdk-gate-armed'), '');
+    try {
+      await toolchain.executeSdkAction('flutter', { action: 'install' });
+      await expect(toolchain.executeAction('copilot', quick)).rejects.toMatchObject(refused);
+    } finally {
+      writeFileSync(path.join(t.dir, 'sdk-gate'), '');
+    }
+    await expect
+      .poll(
+        () =>
+          toolchain.executeAction('copilot', quick).then(
+            (r) => r.output,
+            () => null,
+          ),
+        { timeout: 5_000 },
+      )
+      .toContain('ok');
+  });
+
   it('installs SDKs in a runner terminal and reads the installed version from its marker', async () => {
     const toolchain = new ToolchainService(t.db, t.ptyd, t.config.workspacesDir);
     expect((await toolchain.getSdkStatuses()).find((s) => s.id === 'platformio')).toMatchObject({

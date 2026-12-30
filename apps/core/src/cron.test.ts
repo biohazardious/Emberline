@@ -28,6 +28,18 @@ describe('cron schedule', () => {
     expect(next('30 1 * * *', first, 'America/New_York')).toBe('2027-11-08T06:30:00.000Z');
   });
 
+  it('goes on through the hour that comes twice when it runs in every hour', () => {
+    // 2027-10-31 02:00 to 03:00 happens twice in Berlin: from 00:00 and from 01:00 UTC.
+    const berlin = (expr: string, from: string) => next(expr, from, 'Europe/Berlin');
+    expect(berlin('*/5 * * * *', '2027-10-31T00:55:00Z')).toBe('2027-10-31T01:00:00.000Z');
+    expect(berlin('*/5 * * * *', '2027-10-31T01:00:00Z')).toBe('2027-10-31T01:05:00.000Z');
+    expect(berlin('0 * * * *', '2027-10-31T00:00:00Z')).toBe('2027-10-31T01:00:00.000Z');
+    expect(berlin('0 * * * *', '2027-10-31T01:00:00Z')).toBe('2027-10-31T02:00:00.000Z');
+    expect(berlin('30 2 * * *', '2027-10-31T00:30:00Z')).toBe('2027-11-01T01:30:00.000Z');
+    // Not on that day at all.
+    expect(berlin('0 * * * 1', '2027-10-31T00:00:00Z')).toBe('2027-10-31T23:00:00.000Z');
+  });
+
   it('ORs day-of-month and day-of-week when both are restricted', () => {
     // 13th OR Friday: Friday 2026-10-16 comes first (AND would wait for Friday 2026-11-13).
     expect(next('0 0 13 * 5', '2026-10-14T00:00:00Z')).toBe('2026-10-16T00:00:00.000Z');
@@ -255,6 +267,61 @@ describe('cron jobs', () => {
     const fixed = await api('PATCH', `/api/cron/${plan.id}`, { enabled: true, permissionMode: 'auto' });
     expect(fixed.statusCode).toBe(200);
     expect(fixed.json()).toMatchObject({ enabled: true, permissionMode: 'auto', pausedReason: null });
+  });
+
+  it('leaves alone a job that was changed while the one before it started', async () => {
+    const { projectId } = await start();
+    const cron = new CronService(t.db, t.runs, t.scheduler, 'UTC');
+    const now = new Date();
+    const job = (name: string) =>
+      cron.create({ projectId, name, cronExpr: '0 0 * * *', prompt: 'go', permissionMode: 'auto' });
+    const [first, moved, off, gone] = ['first', 'moved', 'off', 'gone'].map(job);
+    const due = (id: string, ms: number) =>
+      t.db
+        .update(scheduledJobs)
+        .set({ nextRunAt: new Date(now.getTime() - ms) })
+        .where(eq(scheduledJobs.id, id))
+        .run();
+    [first, moved, off, gone].forEach((j, i) => due(j!.id, 60_000 - i * 1_000));
+    const dispatch = cron.dispatchJobRun.bind(cron);
+    const started: string[] = [];
+    cron.dispatchJobRun = async (row, at, how) => {
+      started.push(row.name);
+      const run = await dispatch(row, at, how);
+      if (row.name === 'first') {
+        cron.update(first!.id, { cronExpr: '0 12 * * *' });
+        cron.update(moved!.id, { cronExpr: '0 12 * * *' });
+        cron.update(off!.id, { enabled: false });
+        t.db.delete(scheduledJobs).where(eq(scheduledJobs.id, gone!.id)).run();
+      }
+      return run;
+    };
+    await cron.tick(now);
+    expect(started).toEqual(['first']);
+    const list = cron.list(projectId);
+    expect(list.map((j) => [j.name, j.enabled]).sort()).toEqual([
+      ['first', true],
+      ['moved', true],
+      ['off', false],
+    ]);
+  });
+
+  it('keeps the time of a schedule changed while its run starts', async () => {
+    const { projectId } = await start();
+    const cron = new CronService(t.db, t.runs, t.scheduler, 'UTC');
+    const now = new Date('2027-01-05T10:00:00Z');
+    const job = cron.create(
+      { projectId, name: 'j', cronExpr: '0 10 * * *', timeZone: 'UTC', prompt: 'go' },
+      new Date('2027-01-05T09:00:00Z'),
+    );
+    const enqueue = t.runs.enqueue.bind(t.runs);
+    t.runs.enqueue = async (...args) => {
+      const run = await enqueue(...args);
+      cron.update(job.id, { cronExpr: '0 12 * * *' }, now);
+      return run;
+    };
+    await cron.tick(now);
+    expect(cron.list(projectId)[0]).toMatchObject({ nextRunAt: '2027-01-05T12:00:00.000Z' });
   });
 
   it('says why a job could not start, starts the others, and forgets it once one worked', async () => {

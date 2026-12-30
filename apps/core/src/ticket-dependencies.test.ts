@@ -332,6 +332,28 @@ describe('ticket dependencies', () => {
     expect(shell?.dependsOn).toEqual([]);
   });
 
+  it('takes a delegated ticket whose text uses all of the room, and creates all or none', async () => {
+    const project = await createProject();
+    const delegate = (tickets: object[]) =>
+      api('POST', `/api/projects/${project.id}/delegate-tickets`, { autoDispatch: false, tickets });
+    const res = await delegate([
+      { title: 'Small', persona: 'coder' },
+      { title: 'Full', persona: 'coder', body: 'x'.repeat(20_000), preferredAgent: 'codex' },
+    ]);
+    expect(res.statusCode).toBe(201);
+    const full = (res.json() as Ticket[])[1]!;
+    expect(full.body).toHaveLength(20_000);
+    expect(full.body.endsWith('[Preferred Agent: codex · Model: auto]')).toBe(true);
+
+    const create = t.tickets.create.bind(t.tickets);
+    t.tickets.create = (id, input, ...rest) => {
+      if (input.title === 'Bad') throw new Error('no');
+      return create(id, input, ...rest);
+    };
+    expect((await delegate([{ title: 'Good' }, { title: 'Bad' }])).statusCode).toBeGreaterThanOrEqual(400);
+    expect(t.tickets.list(project.id).map((x) => x.title)).not.toContain('Good');
+  });
+
   it('applies the default tiers when no draft declares dependsOn', async () => {
     const project = await createProject();
     const { tickets } = await ingestDrafts(project.id, [

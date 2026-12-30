@@ -18,6 +18,15 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - Restoring a backup restarts Emberline also when the connection to the runner drops at that moment.
 - What you typed in a task stays when its panel closes, until you save it or press **Discard changes**.
 - Emptying the assistant's chat and deleting a schedule ask first.
+- **Home** counts the tokens of analyses, reviews and the assistant's answers. Claude and Codex keep no log of those, so it showed none for them.
+- A deployment does not fail any more when the connection breaks off just as the server starts it.
+- When a task waits for you because its agent met a blocker, the project goes on with the next task.
+- Label sync reads every labelled issue. Before, it stopped after the 200 changed last and said nothing.
+- A schedule that you change, pause or delete while others start keeps what you chose, and one that runs every hour or more often no longer pauses for the hour that comes twice when the clocks go back.
+- An agent's CLI, installed in a terminal or not, and an SDK are never installed at the same moment. The terminal of such an install now ends with it.
+- Creating several tasks at once creates all or none, and a long text leaves room for the agent it asks for.
+- Pressing **Open GitHub issue** twice on a finding opens one issue.
+- Of two release candidates, `rc.10` is newer than `rc.9`.
 
 ## [0.22.0] - 2026-12-30
 

@@ -21,7 +21,22 @@ export function compareVersions(a: string, b: string): number {
   if (pa.pre === pb.pre) return 0;
   if (!pa.pre) return 1;
   if (!pb.pre) return -1;
-  return pa.pre < pb.pre ? -1 : 1;
+  return comparePrerelease(pa.pre.split('.'), pb.pre.split('.'));
+}
+
+/** As semver orders them: numbers by their value, below any words, and the longer of two equal beginnings last. */
+function comparePrerelease(a: string[], b: string[]): number {
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    const [x, y] = [a[i]!, b[i]!];
+    if (x === y) continue;
+    const [xIsNumber, yIsNumber] = [/^\d+$/.test(x), /^\d+$/.test(y)];
+    if (xIsNumber && yIsNumber) {
+      const diff = Number(x) - Number(y);
+      if (diff !== 0) return diff;
+    } else if (xIsNumber !== yIsNumber) return xIsNumber ? -1 : 1;
+    else return x < y ? -1 : 1;
+  }
+  return a.length - b.length;
 }
 
 export function isVersion(value: string | null | undefined): value is string {

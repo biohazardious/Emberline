@@ -861,6 +861,21 @@ export const assistantMessages = sqliteTable(
   ],
 );
 
+/** Tokens of answers whose agent keeps no log of them, for a week (usage/unsaved-answers.ts). */
+export const unsavedAnswers = sqliteTable(
+  'unsaved_answers',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    agent: text('agent').$type<'claude' | 'codex'>().notNull(),
+    at: integer('at', { mode: 'timestamp_ms' }).notNull(),
+    input: integer('input').notNull(),
+    output: integer('output').notNull(),
+    cacheRead: integer('cache_read').notNull(),
+    cacheCreation: integer('cache_creation').notNull(),
+  },
+  (t) => [index('unsaved_answers_at_idx').on(t.at)],
+);
+
 /** Each time a project was looked over (analysis/service.ts). */
 export const analyses = sqliteTable(
   'analyses',

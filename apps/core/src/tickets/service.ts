@@ -329,6 +329,18 @@ export const toTicket = (
  * Settings key of a project's last ticket number. Only grows, so a deleted ticket's key is never
  * given to a new ticket (runs and dependencies name tickets by key).
  */
+/** A draft's text with the agent it asks for, which fits even when the draft uses all of the room. */
+function bodyWithRoute(draft: AgentCreateTicketsPayload['tickets'][number]): string {
+  const body = draft.body ?? '';
+  if ((!draft.preferredAgent && !draft.preferredModel) || body.includes('[Preferred Agent:')) return body;
+  const agent = draft.preferredAgent ?? 'claude';
+  const model = draft.preferredModel
+    ? pickModelForProvider(agent, draft.preferredModel, draft.persona)
+    : 'auto';
+  const tag = `[Preferred Agent: ${agent} · Model: ${model}]`;
+  return `${body.slice(0, TICKET_BODY_MAX - tag.length - 2)}\n\n${tag}`.trim();
+}
+
 const ticketSeqKey = (projectId: string) => `tickets.seq.${projectId}`;
 
 /** Ticket key prefix from the project slug: initials of the words ("demo-project" -> "DP"), else 3 letters. */
@@ -1363,6 +1375,11 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   /** A hold for a person: the run's session is closed (it stays resumable) and the chain goes on. */
   private async closeAndGoOn(run: Run): Promise<void> {
     if (!run.endedAt) await this.runs.closeHeldSession(run.id).catch(() => undefined);
+    await this.goOn(run);
+  }
+
+  /** Starts what waits after this run, when the project works through its queue. */
+  private async goOn(run: Run): Promise<void> {
     if (
       this.autoChainProjects.has(run.projectId) &&
       effectiveFactorySettings(this.db, run.projectId).autoPickupReady
@@ -1830,26 +1847,20 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     this.project(projectId);
     const parsed = AgentCreateTicketsPayloadSchema.parse(payload);
     const created: { draft: (typeof parsed.tickets)[number]; ticket: Ticket }[] = [];
-    for (const draft of parsed.tickets) {
-      let body = draft.body ?? '';
-      if ((draft.preferredAgent || draft.preferredModel) && !body.includes('[Preferred Agent:')) {
-        const agentStr = draft.preferredAgent ?? 'claude';
-        const modelStr = draft.preferredModel
-          ? pickModelForProvider(agentStr, draft.preferredModel, draft.persona)
-          : 'auto';
-        body = `${body}\n\n[Preferred Agent: ${agentStr} · Model: ${modelStr}]`.trim();
-      }
-      created.push({
-        draft,
-        ticket: this.create(projectId, {
-          title: draft.title,
-          body,
-          persona: draft.persona,
-          priority: draft.priority,
-          status: 'ready',
-        }),
-      });
-    }
+    // All or none: whoever sees an error may send them all again.
+    this.db.transaction(() => {
+      for (const draft of parsed.tickets)
+        created.push({
+          draft,
+          ticket: this.create(projectId, {
+            title: draft.title,
+            body: bodyWithRoute(draft),
+            persona: draft.persona,
+            priority: draft.priority,
+            status: 'ready',
+          }),
+        });
+    });
     // No run to note the outcome on: the response's dependsOn/blockedBy show it.
     this.applyDraftDependencies(null, projectId, created);
     if (parsed.autoDispatch && created.length > 0) {
@@ -2244,22 +2255,12 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
             if (draft.ref) skippedRefs.set(refKey(draft.ref), existing);
             continue;
           }
-          let body = draft.body ?? '';
-          if ((draft.preferredAgent || draft.preferredModel) && !body.includes('[Preferred Agent:')) {
-            const agentStr = draft.preferredAgent ?? 'claude';
-            const modelStr = draft.preferredModel
-              ? pickModelForProvider(agentStr, draft.preferredModel, draft.persona)
-              : 'auto';
-            const routeTag = `[Preferred Agent: ${agentStr} · Model: ${modelStr}]`;
-            // Keep the tag inside the body limit even for drafts that already use all of it.
-            body = `${body.slice(0, TICKET_BODY_MAX - routeTag.length - 2)}\n\n${routeTag}`.trim();
-          }
           try {
             const ticket = this.create(
               run.projectId,
               {
                 title: draft.title,
-                body,
+                body: bodyWithRoute(draft),
                 persona: draft.persona,
                 priority: draft.priority,
                 status: 'ready',
@@ -2419,10 +2420,12 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       fSettings.requireCompletionSignal &&
       ticketRow &&
       !isFactoryOrchestratorTicket &&
-      this.hasCompletionTool(run) &&
-      !(await this.completionGatePasses(run))
+      this.hasCompletionTool(run)
     ) {
-      return;
+      const gate = await this.completionGate(run);
+      // Held for a person, whose answer the open session waits for: the other tasks do not.
+      if (gate === 'held' && !stale()) await this.goOn(run);
+      if (gate !== 'passed') return;
     }
 
     // 1c. A check of the app that gave no result but changed files: they wait for a person, like those
@@ -2719,7 +2722,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
    * NotificationService); the first stop without one gets a single automatic nudge. Holds are lifted
    * by the agent's next stop like every other gate's.
    */
-  private async completionGatePasses(run: Run): Promise<boolean> {
+  private async completionGate(run: Run): Promise<'passed' | 'asked' | 'held'> {
     const signal =
       this.runs.latestCompletion(run.id) ??
       // A browser check ends with its own result; only one that passed gets here.
@@ -2727,21 +2730,25 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     if (signal && signal.blockers.length === 0) {
       // Ends an earlier hold of this gate (stillHeld) even when no merge follows.
       this.runs.note(run.id, 'completion_accepted', {});
-      return true;
+      return 'passed';
     }
     if (signal) {
       this.runs.note(run.id, 'completion_blocked', { blockers: signal.blockers });
-      return false;
+      return 'held';
     }
     if (!this.runs.hasEvent(run.id, 'completion_nudged') && (!run.endedAt || run.resumable)) {
       // Noted first (a hold): a dispatch must not finalize the ticket while the agent answers.
       this.runs.note(run.id, 'completion_nudged', {});
       // Undelivered, no next stop will come: it waits for a person now (`completion_missing`).
-      await this.sendFixRequest(run, { type: 'completion_nudged', note: {}, request: COMPLETION_NUDGE });
-      return false;
+      const asked = await this.sendFixRequest(run, {
+        type: 'completion_nudged',
+        note: {},
+        request: COMPLETION_NUDGE,
+      });
+      return asked ? 'asked' : 'held';
     }
     this.runs.note(run.id, 'completion_missing', {});
-    return false;
+    return 'held';
   }
 
   /**

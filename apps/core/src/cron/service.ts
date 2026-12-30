@@ -316,8 +316,10 @@ export class CronService {
         .orderBy(asc(scheduledJobs.nextRunAt))
         .all();
 
-      for (const row of rows) {
-        if (row.nextRunAt.getTime() > now.getTime()) continue;
+      for (const { id } of rows) {
+        // Read again: a person may have changed, paused or deleted it while the jobs before it started.
+        const row = this.find(id);
+        if (!row?.enabled || !row.onSchedule || row.nextRunAt.getTime() > now.getTime()) continue;
         if (!isUnattendedMode(row.permissionMode)) {
           this.pause(row.id);
           continue;
@@ -421,17 +423,19 @@ export class CronService {
     const run = this.scheduler
       ? await this.scheduler.submit(input, origin)
       : await this.runs.enqueue(input, origin);
-    const nextRunAt = this.next(row, now);
-    this.db
-      .update(scheduledJobs)
-      .set({
-        lastRunId: run.id,
-        lastRunAt: now,
-        lastError: null,
-        nextRunAt,
-      })
-      .where(eq(scheduledJobs.id, row.id))
-      .run();
+    // Its schedule may have changed while the run started.
+    const current = this.find(row.id);
+    if (current)
+      this.db
+        .update(scheduledJobs)
+        .set({
+          lastRunId: run.id,
+          lastRunAt: now,
+          lastError: null,
+          nextRunAt: this.next(current, now),
+        })
+        .where(eq(scheduledJobs.id, row.id))
+        .run();
     return run;
   }
 }

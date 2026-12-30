@@ -19,6 +19,7 @@ import { askLocalModel, projectIsLocalOnly } from '../endpoints/local-only.js';
 import { execGitFile } from '../git-exec.js';
 import { languageName } from '../i18n.js';
 import { signInFor } from '../sign-ins.js';
+import { noteAnswerTokens } from '../usage/unsaved-answers.js';
 import { SCRATCH_EXCLUDES } from './merge.js';
 import { type Copies, inOwnFolder } from './own-folder.js';
 import { branchBase } from './slop-guard.js';
@@ -333,9 +334,17 @@ const Usage = z.object({
   cache_read_tokens: z.number().default(0),
 });
 
-function usedTokens(usage: unknown): number | null {
+/** What the CLI says it used, if it does; counted for the usage page when its agent keeps no log of it. */
+export function countTokens(agent: AgentId, usage: unknown): number | null {
   const { data } = Usage.safeParse(usage);
   if (!data) return null;
+  if (agent === 'claude')
+    noteAnswerTokens(agent, {
+      input: data.input_tokens,
+      output: data.output_tokens,
+      cacheRead: data.cache_read_input_tokens,
+      cacheCreation: data.cache_creation_input_tokens,
+    });
   return (
     data.input_tokens +
     data.output_tokens +
@@ -426,15 +435,16 @@ async function runIn(
     const detail = lastWords(result);
     return { ok: false, reason: `${agent} exited ${result.exitCode}${detail ? `: ${detail}` : ''}` };
   }
+  const tokens = countTokens(agent, envelope.usage);
   if (envelope.is_error) {
     const said = typeof envelope.result === 'string' ? envelope.result.trim().slice(0, 300) : '';
     return {
       ok: false,
       reason: `${agent} reported an error${said ? `: ${said}` : ''}`,
-      tokens: usedTokens(envelope.usage),
+      tokens,
     };
   }
-  return { ok: true, output: envelope.structured_output, tokens: usedTokens(envelope.usage) };
+  return { ok: true, output: envelope.structured_output, tokens };
 }
 
 export type LocalReviewer = (

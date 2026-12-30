@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { codeFindings, packageFindings } from './analysis/findings.js';
 import { explainPrompt, readAnswer, readPrompt, wholeProject } from './analysis/reader.js';
 import { Scanners } from './analysis/scanners.js';
-import { analyses, tickets } from './db/schema.js';
+import { unsavedTurns } from './usage/unsaved-answers.js';
+import { analyses, analysisFindings, tickets } from './db/schema.js';
 import { type AgentHarness, startAgentHarness, wgit } from './test-agent-harness.js';
 import { seedForgeAccount } from './test-utils.js';
 
@@ -296,6 +297,8 @@ describe('an analysis of a project', { timeout: 40_000 }, () => {
     });
     const first = await look({ topics: ['bugs'] });
     expect(first).toMatchObject({ tokens: 100, steps: [{ topic: 'bugs', state: 'done', found: 2 }] });
+    // Its agent keeps no log of it, so the usage page counts it from here.
+    expect(unsavedTurns(h.t.db, 0).claude).toMatchObject([{ tokens: { input: 90, output: 10 } }]);
     expect(readFileSync(path.join(tools, 'args'), 'utf8')).toContain('Read,Glob,Grep');
     const [crash, cart] = first.findings;
     expect(crash).toMatchObject({ problem: 'It crashes.', line: null, sensitive: false });
@@ -602,6 +605,10 @@ describe('an analysis of a project', { timeout: 40_000 }, () => {
     // Once is enough.
     await open('packages');
     expect(sent).toHaveLength(2);
+    h.t.db.update(analysisFindings).set({ issueNumber: null, issueUrl: null }).run();
+    const both = await Promise.all([open('bugs'), open('bugs')]);
+    expect(both.map((r) => r.statusCode)).toEqual([200, 200]);
+    expect(sent).toHaveLength(3);
   });
 
   it('refuses an agent that cannot read, and unknown reports', async () => {

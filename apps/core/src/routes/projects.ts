@@ -98,6 +98,7 @@ import { settingsView, withSavedValues } from '../factory/settings-view.js';
 import { hasNonEmptyAntigravitySecrets } from '../factory/settings.js';
 import { AntigravityQuotaReader } from '../usage/antigravity-quota.js';
 import { claudeUsageTelemetry, RUNNER_HOME } from '../usage/claude-usage.js';
+import { unsavedTurns } from '../usage/unsaved-answers.js';
 import { readTokenLimit, writeTokenLimit } from '../usage/token-limit.js';
 import {
   buildDemoTarget,
@@ -1261,7 +1262,11 @@ export function registerProjectRoutes(
     '/api/factory/claude-usage',
     async (request): Promise<ClaudeUsageTelemetry> => {
       // Core reads the runner home itself (the runner-home volume, mounted read-only).
-      const opts = { forceRefresh: request.query.refresh === '1', timeZone: config.timeZone };
+      const opts = {
+        forceRefresh: request.query.refresh === '1',
+        timeZone: config.timeZone,
+        unsaved: (since: number) => unsavedTurns(db, since),
+      };
       const [usage, quota] = await Promise.all([
         claudeUsageTelemetry(RUNNER_HOME, opts),
         antigravityQuota.read(opts),

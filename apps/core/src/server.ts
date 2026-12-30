@@ -103,6 +103,7 @@ import { ToolchainService } from './toolchain/service.js';
 import { type DeployDeps, DeployService } from './deploy/service.js';
 import { UpdateService } from './updates/service.js';
 import { TicketUsageService } from './usage/ticket-usage.js';
+import { keepAnswerTokens } from './usage/unsaved-answers.js';
 import { StepWatch } from './usage/step-watch.js';
 import { TokenLimitService } from './usage/token-limit.js';
 
@@ -243,6 +244,7 @@ export async function buildServer(
   const ticketUsage = new TicketUsageService(deps.db, deps.runs, runnerHome, {
     log: (message, err) => app.log.warn({ err }, message),
   });
+  const stopAnswerTokens = keepAnswerTokens(deps.db);
   const tokenLimit = new TokenLimitService(deps.db, deps.runs, ticketUsage, new StepWatch(runnerHome), {
     log: (message, err) => app.log.warn({ err }, message),
   });
@@ -429,6 +431,7 @@ export async function buildServer(
     nextMessages.stop();
     reminders.stop();
     ticketUsage.stop();
+    stopAnswerTokens();
     review.stop();
     updates.stop();
     backups.stop();

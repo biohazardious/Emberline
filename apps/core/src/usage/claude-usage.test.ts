@@ -224,6 +224,26 @@ describe('claudeUsageTelemetry', () => {
     expect(claude?.days?.reduce((sum, d) => sum + d.totalTokens, 0)).toBe(404);
   });
 
+  it('adds the answers no agent keeps a log of', async () => {
+    const answer = (id: string, msAgo: number, output: number) => ({
+      key: id,
+      ts: Date.now() - msAgo,
+      tokens: { input: 1, output, cacheRead: 0, cacheCreation: 0 },
+      ms: null,
+      model: null,
+    });
+    const { providerTokens } = await claudeUsageTelemetry(home, {
+      forceRefresh: true,
+      unsaved: () => ({
+        claude: [answer('a', 60_000, 99), answer('b', 2 * 86_400_000, 9)],
+        codex: [answer('c', 1, 4)],
+      }),
+    });
+    expect(providerTokens?.claude?.dailyTokens.totalTokens).toBe(100);
+    expect(providerTokens?.claude?.weeklyTokens.totalTokens).toBe(110);
+    expect(providerTokens?.codex?.dailyTokens.totalTokens).toBe(5);
+  });
+
   it('counts what a transcript gained since the last scan', async () => {
     const first = jsonl({ timestamp: at(5_000), message: { id: 'm1', usage: { input_tokens: 5 } } });
     write('.claude/projects/p1/s.jsonl', first);
