@@ -33,7 +33,7 @@ function sessionCookieName(instanceName: string | undefined): string {
   return `emberline_session_${createHash('sha256').update(instanceName).digest('hex').slice(0, 8)}`;
 }
 
-const PASSWORD_KEY = 'auth.passwordHash';
+export const PASSWORD_KEY = 'auth.passwordHash';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 /** Public, but only a signed-in person sees the details. */
 const HEALTH_ROUTE = '/api/health/deep';

@@ -3502,11 +3502,41 @@ const tr: Catalog = {
   'Could not load the backups': 'Yedekler yüklenemedi',
   'Loading the backups…': 'Yedekler yükleniyor…',
   'Backup made.': 'Yedek alındı.',
+  Uploaded: 'Yüklenmiş',
+  'Upload a backup': 'Yedek yükle',
+  'From another Emberline, for example after moving to a new server. Its saved tokens and keys need the secrets key of that Emberline.':
+    "Başka bir Emberline'dan, örneğin yeni bir sunucuya taşındıktan sonra. İçindeki kayıtlı token'lar ve anahtarlar için o Emberline'ın gizli anahtarı gerekir.",
+  'Upload…': 'Yükle…',
+  'Backup file': 'Yedek dosyası',
+  'Backup uploaded. It is in the list below, and nothing changes before you restore it.':
+    'Yedek yüklendi. Aşağıdaki listede duruyor ve siz geri yükleyene kadar hiçbir şey değişmez.',
+  'a removed server': 'kaldırılmış bir sunucu',
+  'The place works. The backups you have are copied there now.':
+    'Yer çalışıyor. Var olan yedekler şimdi oraya kopyalanıyor.',
+  'Backups are no longer copied. The copies that are there stay.':
+    'Yedekler artık kopyalanmıyor. Oradaki kopyalar kalır.',
+  'Second place': 'İkinci yer',
+  'A broken disk takes the backups beside the live data with it. Copies in a second place are still there.':
+    'Disk bozulursa canlı verilerin yanındaki yedekler de gider. İkinci yerdeki kopyalar ise durur.',
+  'Copy every backup to': 'Her yedeği şuraya kopyala',
+  'Backups are only on this server.': 'Yedekler yalnızca bu sunucuda.',
+  'Copying to {place}…': 'Kopyalanıyor: {place}…',
+  'Last copied on {time}. Copies there: {count}.': 'Son kopyalama: {time}. Oradaki kopya sayısı: {count}.',
+  'Nothing has been copied yet.': 'Henüz bir şey kopyalanmadı.',
+  'As many are kept there as here, and Emberline deletes only copies it made itself. A network folder has to be added to the core container as a volume first. Whoever can read that place can read your projects and tasks; saved tokens and keys stay encrypted.':
+    "Orada da buradaki kadar yedek saklanır ve Emberline yalnızca kendi yaptığı kopyaları siler. Bir ağ klasörünün önce core container'ına volume olarak eklenmesi gerekir. O yeri okuyabilen herkes projelerinizi ve görevlerinizi okuyabilir; kayıtlı token'lar ve anahtarlar şifreli kalır.",
+  'About the second place': 'İkinci yer hakkında',
+  'Nowhere else': 'Başka yere kopyalama',
+  'A folder': 'Bir klasör',
+  'Folder for the copies': 'Kopyaların klasörü',
+  'Trying…': 'Deneniyor…',
+  'Try and save': 'Dene ve kaydet',
+  'The copy of {time} failed: {error}': '{time} tarihli kopyalama başarısız oldu: {error}',
   'Delete the backup of {time}? It cannot be brought back.':
     '{time} tarihli yedek silinsin mi? Geri getirilemez.',
   'Backup deleted.': 'Yedek silindi.',
-  'A backup holds your projects, tasks, runs, reviews and settings. Code and git history are not in it. Backups are stored beside the live data, so download one now and then.':
-    'Yedekte projeleriniz, görevleriniz, çalıştırmalarınız, incelemeleriniz ve ayarlarınız bulunur. Kod ve git geçmişi yedeğe girmez. Yedekler canlı verilerin yanında durur; bu yüzden arada bir tanesini indirin.',
+  'A backup holds your projects, tasks, runs, reviews and settings. Code and git history are not in it. Backups are stored beside the live data, so choose a second place for them or download one now and then.':
+    'Yedekte projeleriniz, görevleriniz, çalıştırmalarınız, incelemeleriniz ve ayarlarınız bulunur. Kod ve git geçmişi yedeğe girmez. Yedekler canlı verilerin yanında durur; bu yüzden onlara ikinci bir yer seçin ya da arada bir tanesini indirin.',
   'Back up now': 'Şimdi yedekle',
   'The newest {count} backups you make are kept.': 'Aldığınız en yeni {count} yedek saklanır.',
   'Saved tokens and keys are encrypted in a backup. Restoring them needs the same secrets key, which is not in the backup: keep a copy of /data/secrets.key somewhere else.':

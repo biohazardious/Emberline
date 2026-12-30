@@ -1,5 +1,5 @@
 /**
- * The backup files: `<data>/backups/emberline-<UTC timestamp>[.auto|.before-restore].db`, and the
+ * The backup files: `<data>/backups/emberline-<UTC timestamp>[.auto|.before-restore|.uploaded].db`, and the
  * snapshots that core takes next to the database before migrations (db/index.ts).
  */
 import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
@@ -14,8 +14,9 @@ const SUFFIX: Record<StoredKind, string> = {
   manual: '',
   scheduled: '.auto',
   before_restore: '.before-restore',
+  uploaded: '.uploaded',
 };
-const STORED = /^emberline-(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z(\.auto|\.before-restore)?\.db$/;
+const STORED = /^emberline-(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z(\.auto|\.before-restore|\.uploaded)?\.db$/;
 const SNAPSHOT = /^emberline\.db\.pre-migration-(\d{10,16})\.bak$/;
 
 export const backupsDir = (dataDir: string) => path.join(dataDir, 'backups');
@@ -37,6 +38,12 @@ export function newBackupFile(dir: string, kind: StoredKind, now: Date): string 
     if (!existsSync(file)) return file;
   }
 }
+
+/** When the backup was made, by a file name that Emberline gave it. */
+export const madeAt = (name: string): Date | null => {
+  const known = describe(name);
+  return known && new Date(known.createdAt);
+};
 
 function describe(name: string): Pick<Backup, 'kind' | 'createdAt'> | null {
   const stored = STORED.exec(name);

@@ -53,7 +53,20 @@ In a tool such as Dockhand, Portainer or Dockge, redeploy the stack with its opt
 
 **Settings → Backups** makes, schedules, downloads and restores backups of the database. Restoring makes a backup of the present state, then restarts core on the chosen one (the container's restart policy starts it again). Projects' code and git history live in the workspaces folder and are not in a backup.
 
-To restore a backup from elsewhere, copy it into the data volume under its own name (`docker compose cp emberline-20261222T100000Z.db core:/data/backups/`).
+A new install makes a backup every night at 03:00 and keeps seven; one updated from an earlier version keeps the schedule it had, also when that is none.
+
+**Second place** copies every backup to a folder or to one of your servers from **Settings → Servers** as well, so that a broken disk does not take the backups with it. Emberline keeps as many there as here and deletes only copies it made. A folder on another disk or on the network has to be there in the core container, for example with a `compose.override.yaml` beside the compose file:
+
+```yaml
+services:
+  core:
+    volumes:
+      - /mnt/nas/emberline:/backups
+```
+
+The folder must be writable for core's user. While the share is not connected, nothing is copied and the page says so.
+
+**Upload a backup** takes one from another Emberline, for example after moving to a new server, and lists it for restoring. If a proxy in front of Emberline refuses large uploads, copy the file into the data volume under its own name instead (`docker compose cp emberline-20261222T100000Z.db core:/data/backups/`).
 
 On the command line, `make backup` takes a consistent snapshot (`VACUUM INTO`, safe while running), keeps the newest `EMBERLINE_BACKUP_KEEP` in the data volume and copies it to `./backups/`.
 

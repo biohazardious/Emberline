@@ -290,7 +290,7 @@ export async function buildServer(
     manualKeep: manualKeep(),
     // Once the answer to the request that asked for it is out.
     restart: () => void setTimeout(() => deps.restart?.(), RESTART_DELAY_MS),
-    failed: (message) => notifications.notifyBackupFailed(message),
+    failed: (message, copy) => notifications.notifyBackupFailed(message, copy),
     log: (message, err) => app.log.error({ err }, message),
   });
   const scanners = deps.scanners ?? new Scanners();

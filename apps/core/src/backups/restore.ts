@@ -31,6 +31,7 @@ import { assertSecretsReadable, encryptStoredSecrets } from '../secrets/startup.
 import { ACTIVE_CHAINS_KEY, AUTO_START_KEY } from '../tickets/service.js';
 import { START_LISTS_KEY } from '../tickets/start-list.js';
 import { ASSISTANT_FILES_DIR } from '../assistant/files.js';
+import { SECOND_PLACE_KEY } from './second-place.js';
 import { chatFilesOf, DATABASE_FILE, linkFolder } from './files.js';
 
 export const PENDING_FILE = `${DATABASE_FILE}.restore`;
@@ -42,7 +43,7 @@ export const LAST_RESTORE_KEY = 'backups.lastRestore';
  * Kept from the live database: a restore neither brings an old password back nor changes the
  * schedule, and Home does not take the time since the backup for an absence.
  */
-const KEPT_SETTINGS = ['auth.passwordHash', 'backups.schedule', 'backups.state', AWAY_KEY];
+const KEPT_SETTINGS = ['auth.passwordHash', 'backups.schedule', 'backups.state', SECOND_PLACE_KEY, AWAY_KEY];
 
 export const DAMAGED_BACKUP =
   'This backup is damaged or is not an Emberline database, so nothing was changed.';
@@ -52,7 +53,7 @@ export const OTHER_KEY_BACKUP =
   'The secrets in this backup were encrypted with another secrets key, so nothing was changed. Restoring it needs the key it was made with.';
 
 /** Refuses a file that is no intact Emberline database, or one of a version this core does not know. */
-function assertRestorable(file: string): void {
+export function assertRestorable(file: string): void {
   let last: number | null;
   try {
     const sqlite = new Database(file, { fileMustExist: true });

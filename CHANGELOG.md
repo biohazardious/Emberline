@@ -7,6 +7,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 ### Added
 
 - Emberline says so when it is reached through a web server that `EMBERLINE_TRUST_PROXY` does not name. Every visitor then looks like the same computer, and five wrong passwords from anyone close the sign-in for all of them. With `EMBERLINE_TRUST_PROXY=true` the log advises to give the proxy's address instead.
+- **Backups in a second place**: under Settings → Backups, choose a folder, such as a network share, or one of your servers, and every backup is copied there as well. Emberline tries the place when you choose it, and tells you when a copy fails.
+- **Upload a backup** on the same page, for example after moving to a new server. The file is checked, then listed for restoring.
 
 ### Changed
 
@@ -14,6 +16,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **The live browser's phone and tablet sizes** lay the page out as such a device does. They only made the picture smaller.
 - **Download archive** on the Code page gives the files of the version that is selected there. It always gave those of main.
 - Emberline stays quick as projects grow. Search uses an index, the larger answers of the server travel compressed, the board loads a task's long texts only when the task is opened or searched, and after a small change only the runs it concerns are read again, not all of them. The assistant's chat is loaded when it is opened, its newest messages first. The server also reads far less for its regular work: each agent's log once instead of twice, and only what is new.
+- A new Emberline makes a backup of its data every night and keeps seven. An existing one keeps the schedule it has.
 
 ### Fixed
 

@@ -12,6 +12,7 @@ import {
   UpdateNotificationSettingsBody as UpdateNotificationSettingsBodySchema,
 } from '@emberline/protocol';
 import { and, eq, isNotNull, lt, max } from 'drizzle-orm';
+import { secondPlaceFails } from '../backups/second-place.js';
 import { BACKUP_STATE_KEY, type ScheduleState } from '../backups/service.js';
 import { type Db, getSetting, setSetting } from '../db/index.js';
 import { notificationsMuted } from '../db/project-settings.js';
@@ -344,7 +345,8 @@ export class NotificationService {
   }
 
   /** The scheduled backup failed; a page kept back is dropped when one was made since. */
-  notifyBackupFailed(reason: string): void {
+  /** `copy`: the backup was made, and only its copy in the second place is missing. */
+  notifyBackupFailed(reason: string, copy = false): void {
     try {
       const cfg = this.getSettings();
       if (!cfg.onWaitingInput || !this.anyone(cfg)) return;
@@ -354,7 +356,7 @@ export class NotificationService {
         on: 'onWaitingInput',
         message: {
           event: 'backup_failed',
-          title: 'The automatic backup failed',
+          title: copy ? 'The backup was not copied to its second place' : 'The automatic backup failed',
           body: reason,
           priority: 'high',
           tags: ['x', 'emberline'],
@@ -652,7 +654,9 @@ export class NotificationService {
   }
 
   private backupFails(): boolean {
-    return Boolean(getSetting<ScheduleState>(this.db, BACKUP_STATE_KEY)?.lastError);
+    return (
+      Boolean(getSetting<ScheduleState>(this.db, BACKUP_STATE_KEY)?.lastError) || secondPlaceFails(this.db)
+    );
   }
 
   /** Sends a page now, and once more after {@link PAGE_RETRY_MS} over the ways that failed. */

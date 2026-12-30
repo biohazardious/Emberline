@@ -42,14 +42,16 @@ export async function api<T>(path: string, method: Method = 'GET', body?: unknow
   const key = getSessionKey();
   if (method !== 'GET') headers[CSRF_HEADER] = key ?? '1';
   else if (key) headers[CSRF_HEADER] = key;
-  if (body !== undefined) headers['content-type'] = 'application/json';
+  // A file goes as it is, whatever its size.
+  const file = body instanceof Blob;
+  if (body !== undefined) headers['content-type'] = file ? 'application/octet-stream' : 'application/json';
 
   const res = await fetch(path, {
     // A connection that is lost without a word would leave the page waiting for minutes.
     ...(path === STATUS_PATH && { signal: AbortSignal.timeout(STATUS_TIMEOUT_MS) }),
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : file ? body : JSON.stringify(body),
     credentials: 'same-origin',
   }).catch(() => {
     throw new UnreachableError();

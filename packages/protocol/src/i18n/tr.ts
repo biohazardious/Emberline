@@ -2776,6 +2776,24 @@ const tr: Catalog = {
   'A backup is being made or restored. Try again in a moment.':
     'Şu anda bir yedek alınıyor ya da geri yükleniyor. Birazdan yeniden deneyin.',
   'Could not make the backup: {error}': 'Yedek alınamadı: {error}',
+  'The backup was not copied to its second place': 'Yedek ikinci yerine kopyalanamadı',
+  'The backup could not be copied to {folder}: {error}': 'Yedek {folder} klasörüne kopyalanamadı: {error}',
+  'There is no space left in the second place.': 'İkinci yerde boş alan kalmadı.',
+  'The backup could not be written to the server. Check that this login may write to the folder, and that there is space.':
+    'Yedek sunucuya yazılamadı. Bu kullanıcının klasöre yazabildiğini ve yer olduğunu kontrol edin.',
+  'This folder is in Emberline’s own data. Choose one on another disk.':
+    "Bu klasör Emberline'ın kendi verilerinin içinde. Başka bir diskte bir klasör seçin.",
+  'Emberline cannot see this folder. In Docker, add it to the core service as a volume first.':
+    "Emberline bu klasörü göremiyor. Docker'da önce core servisine volume olarak ekleyin.",
+  'Emberline cannot write to this folder: {error}': 'Emberline bu klasöre yazamıyor: {error}',
+  'This login may not write to that folder on the server.': 'Bu kullanıcı sunucudaki o klasöre yazamıyor.',
+  '{folder} is not connected now, so the backup was not copied there.':
+    '{folder} şu anda bağlı değil, bu yüzden yedek oraya kopyalanmadı.',
+  'The server has too little free space for this backup.': 'Sunucuda bu yedek için yeterli boş alan yok.',
+  'Send the backup file.': 'Yedek dosyasını gönderin.',
+  'Write the folder with its full path, such as /backups.': 'Klasörü tam yoluyla yazın, örneğin /backups.',
+  'Emberline’s backups are copied to this server. Choose another place in Settings, under Backups, first.':
+    "Emberline'ın yedekleri bu sunucuya kopyalanıyor. Önce Ayarlar'da, Yedekler altında başka bir yer seçin.",
   '{count} task is still running. Wait for it or stop it, then restore the backup.':
     '{count} görev hâlâ çalışıyor. Bitmesini bekleyin ya da durdurun, sonra yedeği geri yükleyin.',
   '{count} tasks are still running. Wait for them or stop them, then restore the backup.':

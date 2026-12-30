@@ -50,6 +50,7 @@ import {
   trustServer,
   updateServer,
 } from './servers.js';
+import { keepsBackups } from '../backups/second-place.js';
 import { ServerConnection } from './ssh.js';
 
 export type DeploymentRow = typeof deployments.$inferSelect;
@@ -203,6 +204,11 @@ export class DeployService extends EventEmitter<DeployEvents> {
 
   removeServer(id: string): void {
     this.assertServerIdle(id);
+    if (keepsBackups(this.db, id))
+      throw conflict(
+        'Emberline’s backups are copied to this server. Choose another place in Settings, under Backups, first.',
+        'deploy_server_backups',
+      );
     deleteServer(this.db, id);
   }
 
