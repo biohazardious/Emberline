@@ -52,11 +52,34 @@ export const WorkspaceDemoTarget = z.object({
 });
 export type WorkspaceDemoTarget = z.infer<typeof WorkspaceDemoTarget>;
 
+/** Why ready tasks do not start by themselves although a person may expect it. */
+export const AutoStartNotice = z.discriminatedUnion('kind', [
+  /** Off again, because the run of this task failed. `signIn`: it goes on once the agent is signed in. */
+  z.object({
+    kind: z.literal('failed'),
+    runId: z.string(),
+    key: z.string(),
+    message: z.string().nullable(),
+    signIn: z.boolean(),
+  }),
+  /** On, and waits until fewer runs started in the last 24 hours. */
+  z.object({ kind: z.literal('daily_limit'), limit: z.number().int(), until: z.string() }),
+  /** On, but the start of this task was refused; it is tried again. */
+  z.object({
+    kind: z.literal('cannot_start'),
+    ticketId: z.string(),
+    key: z.string(),
+    message: z.string(),
+  }),
+]);
+export type AutoStartNotice = z.infer<typeof AutoStartNotice>;
+
 /** The project's "Start ready tasks automatically" switch. */
 export const ProjectAutoStart = z.object({
   enabled: z.boolean(),
   /** False when Settings turns automatic starts off for this installation or project. */
   available: z.boolean(),
+  notice: AutoStartNotice.nullable().default(null),
 });
 export type ProjectAutoStart = z.infer<typeof ProjectAutoStart>;
 

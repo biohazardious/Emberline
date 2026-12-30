@@ -27,6 +27,7 @@ import {
   type ForgeProvider,
   type GroupPlan,
   GroupPlanFile,
+  type AutoStartNotice,
   type ProjectAutoStart,
   type ProjectGroup,
   type ProjectMaterial,
@@ -137,6 +138,7 @@ import {
 } from '../project-groups/plan.js';
 import { getGroup } from '../project-groups/store.js';
 import { DEPENDENCY_SECTION_MAX, dependencyContextSection } from './dependency-context.js';
+import { plainReason } from '../disk.js';
 import { KeyedMutex } from '../keyed-mutex.js';
 import { slugify } from '../routes/projects.js';
 import {
@@ -217,6 +219,14 @@ interface SignInPause {
 }
 /** Projects whose "Start ready tasks automatically" switch a person turned on. */
 export const AUTO_START_KEY = 'factory.autoStartProjects';
+/** The failed run that turned a project's chain off (JSON object by project id), until it is switched again. */
+const CHAIN_STOPS_KEY = 'factory.chainStops';
+/** How soon a chain that waits for the daily limit looks again: a raised limit is noticed as well. */
+const LIMIT_LOOK_MS = 60_000;
+/** The same after refused starts, whose cause may go by itself (a clone still running, the runner away). */
+const REFUSED_LOOK_MS = [60_000, 2 * 60_000, 5 * 60_000, 15 * 60_000] as const;
+/** The switch answers after this at the latest; a start that takes longer goes on behind it. */
+const SWITCH_WAIT_MS = 3_000;
 
 /**
  * Settings key of the upgrade from a version that kept no pipeline marks (0.6.0 or earlier): the
@@ -452,6 +462,11 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
    */
   private readonly upgradeCandidates: UpgradeCandidate[];
 
+  /** Per project: the ready task whose automatic start was refused last, and how often in a row. */
+  private readonly refusedStarts = new Map<string, { ticketId: string; message: string; times: number }>();
+  /** Per chaining project that could start nothing: when it looks again. */
+  private readonly nextLooks = new Map<string, NodeJS.Timeout>();
+
   /** Two agents on one task, until a person keeps one result. */
   readonly contenders: TaskContenders;
 
@@ -559,6 +574,8 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   /** Drops pending settle timers (shutdown, tests). */
   dispose(): void {
     this.startList.dispose();
+    for (const timer of this.nextLooks.values()) clearTimeout(timer);
+    this.nextLooks.clear();
     for (const timer of this.settlingRuns.values()) clearTimeout(timer);
     for (const id of this.settlingRuns.keys()) this.runs.pipelineBusy(id, false);
     this.settlingRuns.clear();
@@ -800,6 +817,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       this.failedInARow.delete(projectId);
       const switchedOn = this.switchedOn(projectId);
       this.chainOff(projectId);
+      this.saveChainStop(projectId, run.id);
       const row = this.db.select().from(runs).where(eq(runs.id, run.id)).get();
       if (row && stoppedWithoutSignIn(this.db, row))
         this.saveSignInPause(projectId, {
@@ -918,8 +936,16 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     }
   }
 
+  private saveChainStop(projectId: string, runId: string | null): void {
+    const { [projectId]: known, ...others } =
+      getSetting<Record<string, string>>(this.db, CHAIN_STOPS_KEY) ?? {};
+    if (!runId && !known) return;
+    setSetting(this.db, CHAIN_STOPS_KEY, runId ? { ...others, [projectId]: runId } : others);
+  }
+
   private chainOn(projectId: string): void {
     this.saveSignInPause(projectId, null);
+    this.saveChainStop(projectId, null);
     if (this.autoChainProjects.has(projectId)) return;
     this.autoChainProjects.add(projectId);
     this.saveActiveChains();
@@ -928,6 +954,10 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   /** Ends the chain, and with it the person's switch: what the board shows is what happens. */
   private chainOff(projectId: string): void {
     this.saveSignInPause(projectId, null);
+    this.saveChainStop(projectId, null);
+    this.refusedStarts.delete(projectId);
+    clearTimeout(this.nextLooks.get(projectId));
+    this.nextLooks.delete(projectId);
     this.setSwitchedOn(projectId, false);
     if (!this.autoChainProjects.delete(projectId)) return;
     this.saveActiveChains();
@@ -949,7 +979,59 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   autoStart(projectId: string): ProjectAutoStart {
     const available =
       effectiveFactorySettings(this.db, projectId).autoPickupReady && !isArchived(this.db, projectId);
-    return { enabled: available && this.autoChainProjects.has(projectId), available };
+    const enabled = available && this.autoChainProjects.has(projectId);
+    return { enabled, available, notice: available ? this.autoStartNotice(projectId, enabled) : null };
+  }
+
+  /** What a person has to know when the switch went off, or is on and nothing starts. */
+  private autoStartNotice(projectId: string, enabled: boolean): AutoStartNotice | null {
+    if (!enabled) {
+      const runId = getSetting<Record<string, string>>(this.db, CHAIN_STOPS_KEY)?.[projectId];
+      const row = runId ? this.db.select().from(runs).where(eq(runs.id, runId)).get() : undefined;
+      // Removed, or it goes on: what stopped the chain is no news any more.
+      if (!row?.ticketId || row.state !== 'failed') return null;
+      const ticket = this.find(row.ticketId);
+      if (!ticket) return null;
+      return {
+        kind: 'failed',
+        runId: row.id,
+        key: ticket.key,
+        message: this.runs.getRun(row.id).status.detail,
+        signIn: this.signInPauses()[projectId] !== undefined,
+      };
+    }
+    const until = this.dailyLimitUntil(projectId);
+    if (until)
+      return {
+        kind: 'daily_limit',
+        limit: getFactorySettings(this.db).maxAutoRunsPerProjectPerDay,
+        until: until.toISOString(),
+      };
+    const refused = this.refusedStarts.get(projectId);
+    const ticket = refused && this.find(refused.ticketId);
+    if (!refused || !ticket || (ticket.status !== 'ready' && ticket.status !== 'backlog')) return null;
+    return { kind: 'cannot_start', ticketId: ticket.id, key: ticket.key, message: refused.message };
+  }
+
+  /** A chaining project that could start nothing looks again by itself. */
+  private lookAgain(projectId: string, delay: number): void {
+    clearTimeout(this.nextLooks.get(projectId));
+    this.nextLooks.delete(projectId);
+    if (!this.autoChainProjects.has(projectId)) return;
+    const look = async () => {
+      this.nextLooks.delete(projectId);
+      if (this.autoStart(projectId).enabled) await this.dispatchNextReadyTicket(projectId);
+    };
+    const timer = setTimeout(() => void look().catch(() => undefined), delay);
+    timer.unref();
+    this.nextLooks.set(projectId, timer);
+  }
+
+  /** The automatic start of a ready task was refused: the board says why, and it is tried again. */
+  private startRefused(projectId: string, ticketId: string, error: unknown): void {
+    const times = (this.refusedStarts.get(projectId)?.times ?? 0) + 1;
+    this.refusedStarts.set(projectId, { ticketId, message: plainReason(error), times });
+    this.lookAgain(projectId, REFUSED_LOOK_MS[Math.min(times, REFUSED_LOOK_MS.length) - 1]!);
   }
 
   /** The person's switch: on starts what is ready now and whatever becomes ready later. */
@@ -960,7 +1042,20 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       this.failedInARow.delete(projectId);
       this.chainOn(projectId);
       this.setSwitchedOn(projectId, true);
-      await this.dispatchNextReadyTicket(projectId);
+      this.refusedStarts.delete(projectId);
+      const pass = this.dispatchNextReadyTicket(projectId).then(
+        () => undefined,
+        (error: unknown) => {
+          // The switch is on all the same, and its notice says what is wrong.
+          if (!this.refusedStarts.has(projectId)) throw error;
+        },
+      );
+      pass.catch(() => undefined);
+      let timer: NodeJS.Timeout | undefined;
+      const longEnough = new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, SWITCH_WAIT_MS);
+      });
+      await Promise.race([pass, longEnough]).finally(() => clearTimeout(timer));
     }
     return this.autoStart(projectId);
   }
@@ -1994,8 +2089,9 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     if (this.project(projectId).archivedAt) return []; // 404 for an unknown project
 
     // S16: a daily run budget per project stops an auto-chaining factory from draining the quota.
+    // The chain waits for it and goes on by itself.
     if (this.dailyBudgetExhausted(projectId, fSettings.maxAutoRunsPerProjectPerDay)) {
-      this.chainOff(projectId);
+      this.lookAgain(projectId, LIMIT_LOOK_MS);
       return [];
     }
 
@@ -2037,13 +2133,16 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     // Read once, and again only after a start was tried: nothing awaits between two deferrals, so
     // the busy runs cannot change there, and a run started in this pass counts with its claims.
     let footprints = serialize ? this.overlapFootprints(projectId) : [];
+    let refused: { ticketId: string; error: unknown } | null = null;
     for (const next of queue) {
+      // A run that failed at its start turned the chain off: the rest of the queue would fail as well.
+      if (chain && !this.autoChainProjects.has(projectId)) break;
       if (next.blockedBy.length > 0 || (only && !only.has(next.id))) continue;
       const places = full();
       if (places.working && places.waiting) break;
       // The budget counts every run started in this pass too.
       if (this.dailyBudgetExhausted(projectId, fSettings.maxAutoRunsPerProjectPerDay)) {
-        this.chainOff(projectId);
+        this.lookAgain(projectId, LIMIT_LOOK_MS);
         break;
       }
       if (this.runs.activeRunForTicket(next.id) || this.startingTickets.has(next.id)) continue;
@@ -2064,11 +2163,18 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
         );
       } catch (error) {
         // Someone started it by hand in the meantime: take the next one.
-        if (!(error instanceof HttpError && error.statusCode === 409)) throw error;
+        if (this.runs.activeRunForTicket(next.id) || this.startingTickets.has(next.id)) continue;
+        refused ??= { ticketId: next.id, error };
+        // What is wrong with one task does not hold the others back.
+        if (error instanceof HttpError && error.statusCode < 500) continue;
+        this.startRefused(projectId, next.id, error);
+        throw error;
       } finally {
         if (serialize) footprints = this.overlapFootprints(projectId);
       }
     }
+    if (refused) this.startRefused(projectId, refused.ticketId, refused.error);
+    else if (started.length > 0) this.refusedStarts.delete(projectId);
     return started;
   }
 
@@ -3113,6 +3219,23 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
         )
         .get()?.n ?? 0;
     return started(runs) + started(removedRuns);
+  }
+
+  /** When the project is below its daily limit again; null while it is. */
+  private dailyLimitUntil(projectId: string): Date | null {
+    const limit = getFactorySettings(this.db).maxAutoRunsPerProjectPerDay;
+    if (!this.dailyBudgetExhausted(projectId, limit)) return null;
+    const newest = (table: typeof runs | typeof removedRuns) =>
+      this.db
+        .select({ at: table.createdAt })
+        .from(table)
+        .where(and(eq(table.projectId, projectId), isNull(table.predecessorRunId)))
+        .orderBy(desc(table.createdAt))
+        .limit(limit)
+        .all()
+        .map((r) => r.at.getTime());
+    const nth = [...newest(runs), ...newest(removedRuns)].sort((a, b) => b - a)[limit - 1];
+    return nth === undefined ? null : new Date(nth + 24 * 60 * 60_000);
   }
 
   dailyBudgetExhausted(

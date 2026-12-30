@@ -739,10 +739,14 @@ describe('dependency-aware dispatch', () => {
   it('the switch starts what is ready now and what a person makes ready later, until it is turned off', async () => {
     const project = await createProject();
     const url = `/api/projects/${project.id}/auto-start`;
-    expect((await api('GET', url)).json()).toEqual({ enabled: false, available: true });
+    expect((await api('GET', url)).json()).toEqual({ enabled: false, available: true, notice: null });
 
     // With nothing to start it stays on, where a chain of the factory's own ends.
-    expect((await api('PUT', url, { enabled: true })).json()).toEqual({ enabled: true, available: true });
+    expect((await api('PUT', url, { enabled: true })).json()).toEqual({
+      enabled: true,
+      available: true,
+      notice: null,
+    });
     await t.tickets.dispatchNextReadyTicket(project.id);
     expect((await api('GET', url)).json().enabled).toBe(true);
 
@@ -764,8 +768,124 @@ describe('dependency-aware dispatch', () => {
     const project = await createProject();
     await api('PATCH', '/api/factory/settings', { autoPickupReady: false });
     const res = await api('PUT', `/api/projects/${project.id}/auto-start`, { enabled: true });
-    expect(res.json()).toEqual({ enabled: false, available: false });
+    expect(res.json()).toEqual({ enabled: false, available: false, notice: null });
     expect(t.tickets.isAutoChainActive(project.id)).toBe(false);
+  });
+
+  describe('the switch says why nothing starts', () => {
+    const switchOn = async (projectId: string) =>
+      (await api('PUT', `/api/projects/${projectId}/auto-start`, { enabled: true })).json();
+    const read = async (projectId: string) =>
+      (await api('GET', `/api/projects/${projectId}/auto-start`)).json();
+
+    it('an agent that is not signed in fails one task, not the whole queue, and is named', async () => {
+      t.config.claudeCommand = 'claude';
+      setSetting(t.db, 'factory.settings', { providerAuth: { claude: { authenticated: false } } });
+      const project = await createProject();
+      const a = await createTicket(project.id, { title: 'A', status: 'ready' });
+      const others = [
+        await createTicket(project.id, { title: 'B', status: 'ready' }),
+        await createTicket(project.id, { title: 'C', status: 'ready' }),
+      ];
+
+      expect(await switchOn(project.id)).toEqual({
+        enabled: false,
+        available: true,
+        notice: {
+          kind: 'failed',
+          runId: runsFor(a.id)[0]?.id,
+          key: a.key,
+          message: expect.stringContaining('Claude Code is not signed in'),
+          signIn: true,
+        },
+      });
+      for (const { id } of others) {
+        expect(runsFor(id)).toEqual([]);
+        expect(await statusOf(id)).toBe('ready');
+      }
+      // A person's own switch is the newer word.
+      await api('PUT', `/api/projects/${project.id}/auto-start`, { enabled: false });
+      expect((await read(project.id)).notice).toBeNull();
+    });
+
+    it('at the daily limit it stays on, says until when, and goes on by itself', async () => {
+      await api('PATCH', '/api/factory/settings', { maxAutoRunsPerProjectPerDay: 1 });
+      const project = await createProject();
+      const byHand = await createTicket(project.id, { title: 'By hand', status: 'ready' });
+      const { run } = (await api('POST', `/api/tickets/${byHand.id}/start`, {})).json() as { run: Run };
+      const waits = await createTicket(project.id, { title: 'Waits', status: 'ready' });
+
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+      try {
+        expect(await switchOn(project.id)).toEqual({
+          enabled: true,
+          available: true,
+          notice: {
+            kind: 'daily_limit',
+            limit: 1,
+            until: new Date(Date.parse(run.createdAt) + 24 * 60 * 60_000).toISOString(),
+          },
+        });
+        expect(runsFor(waits.id)).toEqual([]);
+
+        await api('PATCH', '/api/factory/settings', { maxAutoRunsPerProjectPerDay: 5 });
+        await vi.advanceTimersByTimeAsync(61_000);
+      } finally {
+        vi.useRealTimers();
+      }
+      await expect.poll(() => runsFor(waits.id).length, { timeout: 5_000 }).toBe(1);
+      expect(await read(project.id)).toEqual({ enabled: true, available: true, notice: null });
+      await settle(project.id);
+    });
+
+    it('a repository without commits is named, and the task starts once there is one', async () => {
+      const { project } = (await api('POST', '/api/projects', { name: 'Empty', initGit: false })).json();
+      const git = (...args: string[]) => execFileSync('git', ['-C', project.path, ...args]);
+      git('init', '-q', '-b', 'main');
+      const a = await createTicket(project.id, { title: 'A', status: 'ready' });
+
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+      try {
+        expect(await switchOn(project.id)).toEqual({
+          enabled: true,
+          available: true,
+          notice: {
+            kind: 'cannot_start',
+            ticketId: a.id,
+            key: a.key,
+            message: 'repository has no commits yet, or the clone is still running',
+          },
+        });
+        git(
+          '-c',
+          'user.email=t@example.com',
+          '-c',
+          'user.name=t',
+          'commit',
+          '-q',
+          '--allow-empty',
+          '-m',
+          'x',
+        );
+        await vi.advanceTimersByTimeAsync(61_000);
+      } finally {
+        vi.useRealTimers();
+      }
+      await expect.poll(() => runsFor(a.id).length, { timeout: 5_000 }).toBe(1);
+      expect((await read(project.id)).notice).toBeNull();
+      await settle(project.id);
+    });
+
+    it('is on although the runner is away', async () => {
+      const project = await createProject();
+      const a = await createTicket(project.id, { title: 'A', status: 'ready' });
+      await ptydServer.close();
+      await expect.poll(() => t.ptyd.status).not.toBe('connected');
+      expect(await switchOn(project.id)).toMatchObject({
+        enabled: true,
+        notice: { kind: 'cannot_start', key: a.key },
+      });
+    });
   });
 
   it('a manual move to done in a plain project starts nothing', async () => {

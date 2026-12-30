@@ -4,6 +4,14 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- **Start ready tasks automatically** says why it does not work. When a failed task turned it off, the board names the task, the reason and what to do. When a task cannot start, for example because the repository has no commits yet, the board shows the reason, and Emberline tries again by itself.
+- At the daily limit of automatic starts the switch stays on, the board says when it goes on, and ready tasks then start by themselves. It went off without a word, and could not be turned on again.
+- An agent that is not signed in no longer takes every ready task with it: the first one that fails stops the rest.
+- The switch moves at once when it is pressed, also while the first tasks take long to start.
+- The setting for the daily limit says that every start of the last 24 hours counts. It said that tasks you start yourself do not.
+
 ## [0.24.0] - 2026-12-30
 
 ### Added

@@ -126,7 +126,9 @@ export function ChecksSection({ form: { settings, save, error } }: { form: Setti
         />
         <NumberRow
           label={t('Automatic starts per project and day')}
-          summary={t('0 means no limit, and tasks you start yourself do not count.')}
+          summary={t(
+            '0 means no limit, every start of the last 24 hours counts, and you can always start tasks yourself.',
+          )}
           field={fields.field('maxAutoRunsPerProjectPerDay')}
           min={0}
           max={1000}

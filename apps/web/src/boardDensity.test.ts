@@ -191,6 +191,52 @@ describe('AC-6.5 word density budgets for BoardHeaderSection and TicketDrawer', 
     expect(switched).toEqual([{ enabled: true }]);
   });
 
+  it('moves the switch at once, and says why it went off or why nothing starts', async () => {
+    let state: object = { enabled: false, available: true, notice: null };
+    let answer: (value: object) => void = () => undefined;
+    vi.mocked(api).mockImplementation(
+      apiRoutes({
+        'GET /api/projects': () => [project],
+        'GET /api/runs': () => [],
+        'GET /api/factory/claude-usage': () => ({ authenticated: false }),
+        'GET /api/factory/settings': () => makeSettings(),
+        'GET /api/projects/p1/worktree-config': () => ({ configured: false, entries: [] }),
+        'GET /api/projects/p1/tickets': () => [{ ...tReady, status: 'backlog' }],
+        'GET /api/projects/p1/auto-start': () => state,
+        'PUT /api/projects/p1/auto-start': () => new Promise<object>((resolve) => (answer = resolve)),
+      }),
+    );
+    const { container } = await renderDom(createElement(BoardPage, { projectId: 'p1' }), {
+      path: '/projects/p1/board',
+    });
+    await waitFor(() => expect(container.querySelector('#board-auto-start')).not.toBeNull());
+    const button = () => container.querySelector<HTMLButtonElement>('#board-auto-start')!;
+    const header = container.querySelector('header.ui-page-header')!;
+    const press = async (next: object) => {
+      await click(button());
+      await waitFor(() => expect(button().getAttribute('aria-busy')).toBe('true'));
+      expect(button().getAttribute('aria-checked')).toBe('true');
+      state = next;
+      answer(next);
+      await waitFor(() => expect(button().getAttribute('aria-busy')).toBeNull());
+    };
+
+    await press({
+      enabled: false,
+      available: true,
+      notice: { kind: 'failed', runId: 'r9', key: 'EMB-9', message: 'No sign-in', signIn: true },
+    });
+    expect(button().getAttribute('aria-checked')).toBe('false');
+    expect(header.textContent).toContain(
+      'Automatic starts stopped because EMB-9 failed. Its agent is not signed in.',
+    );
+    expect(header.querySelector('a[href^="/settings?tab=providers"]')).not.toBeNull();
+
+    await press({ enabled: true, available: true, notice: null });
+    expect(button().getAttribute('aria-checked')).toBe('true');
+    expect(header.textContent).toContain('No task is in Ready.');
+  });
+
   it('keeps an opened drawer for a ticket in review at or under 75% of its 0.9.3 word count', async () => {
     vi.mocked(api).mockImplementation(
       apiRoutes({
