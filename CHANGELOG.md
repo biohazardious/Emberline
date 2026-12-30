@@ -4,6 +4,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.24.2] - 2026-12-30
+
 ### Added
 
 - **Values for the containers**, under Project settings, Preview and test accounts. When a compose file asks for a password, a token or another value that is not in Git, the page names it and has a field for it, and can make up a random one. Emberline keeps the values encrypted and gives them to the preview of main and of every task, without a `.env` file.
@@ -1523,7 +1525,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.24.1...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.24.2...HEAD
+[0.24.2]: https://github.com/biohazardious/emberline/compare/v0.24.1...v0.24.2
 [0.24.1]: https://github.com/biohazardious/emberline/compare/v0.24.0...v0.24.1
 [0.24.0]: https://github.com/biohazardious/emberline/compare/v0.23.1...v0.24.0
 [0.23.1]: https://github.com/biohazardious/emberline/compare/v0.23.0...v0.23.1
