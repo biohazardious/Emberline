@@ -26,13 +26,16 @@ import {
 const REPO = `ui-app-${Date.now().toString(36)}`;
 let project;
 
+/** The card of a task on the board; its title is a button that also names what the card shows. */
+const cardOf = (page, name) => page.getByRole('listitem').filter({ has: page.getByRole('button', { name }) });
+
 /** Saves a task to the Backlog with the New task box and returns its card. */
 async function addTicket(page, title) {
   await page.goto(`${new URL(page.url()).origin}/projects/${project.id}/tasks`);
   await page.locator('#new-task').click();
   await page.getByRole('textbox', { name: 'What should be done?' }).fill(title);
   await page.getByRole('button', { name: 'Save for later' }).click();
-  const card = page.getByRole('listitem', { name: new RegExp(title.replace(/[[\]]/g, '\\$&')) });
+  const card = cardOf(page, new RegExp(title.replace(/[[\]]/g, '\\$&')));
   await card.waitFor();
   return card;
 }
@@ -804,8 +807,7 @@ await scenario('quota: a usage limit pauses the run and it resumes by itself', a
     const r = await latestRun(ticket.id);
     return r?.state === 'rate_limited' ? r : null;
   }, 'the run never hit the usage limit');
-  await page
-    .getByRole('listitem', { name: /Hit the limit/ })
+  await cardOf(page, /Hit the limit/)
     .getByText('Waiting', { exact: true })
     .waitFor();
   const quota = (await api('GET', '/api/scheduler')).json;
