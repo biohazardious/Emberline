@@ -842,7 +842,7 @@ const tr: Catalog = {
   'Its agent is not signed in. Once it is, automatic starts go on by themselves.':
     'Ajanının oturumu açık değil. Oturum açılınca otomatik başlatma kendiliğinden devam eder.',
   'Fix the cause, then turn the switch on again.': 'Nedenini giderin, sonra anahtarı yeniden açın.',
-  'This project reached its limit of {limit} starts in 24 hours. Ready tasks go on by themselves at {time}, or sooner with a higher limit. You can still start tasks yourself.':
+  'This project reached its limit for starts in 24 hours ({limit}). Ready tasks go on by themselves at {time}, or sooner with a higher limit. You can still start tasks yourself.':
     'Bu proje 24 saatte {limit} başlatma sınırına ulaştı. Hazır görevler {time} itibarıyla kendiliğinden devam eder; sınırı yükseltirseniz daha erken. Siz yine de görev başlatabilirsiniz.',
   'Open {key}': '{key} görevini aç',
   '{key} could not start by itself: {reason}': '{key} kendiliğinden başlayamadı: {reason}',

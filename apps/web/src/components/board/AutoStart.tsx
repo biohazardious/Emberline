@@ -109,7 +109,7 @@ function NoticeText({ notice, openTicket }: { notice: AutoStartNotice; openTicke
         <>
           <span>
             {t(
-              'This project reached its limit of {limit} starts in 24 hours. Ready tasks go on by themselves at {time}, or sooner with a higher limit. You can still start tasks yourself.',
+              'This project reached its limit for starts in 24 hours ({limit}). Ready tasks go on by themselves at {time}, or sooner with a higher limit. You can still start tasks yourself.',
               { limit: notice.limit, time: clockTime(notice.until) },
             )}
           </span>
