@@ -2,8 +2,8 @@
  * The Container preview box's read of a compose file: HEAD's committed file goes to
  * `docker compose config --format json` in the ops container on stdin (never to disk, as the preview
  * override in compose.ts), so what is listed is what a run worktree will start. No engine is
- * needed; interpolation reads only the main workspace's `.env` (compose's own lookup). Bounded in
- * time and output; cached per HEAD commit + file + `.env`.
+ * needed; interpolation reads the values entered on Project settings, then the main workspace's `.env`
+ * (compose's own lookup). Bounded in time and output; cached per HEAD commit + file + values + `.env`.
  */
 import { createHash } from 'node:crypto';
 import {
@@ -11,6 +11,8 @@ import {
   COMPOSE_SERVICE_NAME,
   type ComposeFileName,
   type ContainerPreviewService,
+  type MissingComposeValue,
+  missingComposeValuesText,
 } from '@emberline/protocol';
 import { dockerCommand, type ExecResult, execCommand } from '../command-exec.js';
 import { execGitFile } from '../git-exec.js';
@@ -18,6 +20,7 @@ import { isMissing } from '../outputs/safe-fs.js';
 import { readWorktreeBytes } from '../runs/git.js';
 import { clipText, stripControlChars } from '../text/control-chars.js';
 import { COMPOSE_OVERRIDE_ENV, composeShell } from './compose.js';
+import { composeValuesMask, missingComposeValues } from './compose-values.js';
 import { mainComposeProjectName } from './engine.js';
 
 export const COMPOSE_CONFIG_TIMEOUT_MS = 15_000;
@@ -172,7 +175,8 @@ export async function findHeadComposeFile(projectPath: string): Promise<HeadComp
 }
 
 export type ComposeConfigRead =
-  { ok: true; services: ContainerPreviewService[] } | { ok: false; reason: string };
+  | { ok: true; services: ContainerPreviewService[] }
+  | { ok: false; reason: string; missing?: MissingComposeValue[] };
 
 const sha = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
 
@@ -195,9 +199,14 @@ export class ComposeConfigReader {
   /** The read in flight per project and HEAD file, joined synchronously by every caller that asks meanwhile. */
   private readonly inFlight = new Map<string, { id: string; promise: Promise<ComposeConfigRead> }>();
 
-  /** HEAD's `entry` read by compose, from the cache when HEAD, the file and `.env` are unchanged. */
-  read(projectId: string, projectPath: string, entry: HeadComposeFile): Promise<ComposeConfigRead> {
-    const id = `${entry.commit}:${entry.oid}`;
+  /** HEAD's `entry` read by compose, from the cache when HEAD, the file, `values` and `.env` are unchanged. */
+  read(
+    projectId: string,
+    projectPath: string,
+    entry: HeadComposeFile,
+    values: Readonly<Record<string, string>> = {},
+  ): Promise<ComposeConfigRead> {
+    const id = `${entry.commit}:${entry.oid}:${sha(JSON.stringify(values))}`;
     const running = this.inFlight.get(projectId);
     if (running?.id === id) return running.promise;
     const flight: { id: string; promise: Promise<ComposeConfigRead> } = {
@@ -206,7 +215,7 @@ export class ComposeConfigReader {
         const key = `${id}:${await envFileKey(projectPath)}`;
         const hit = this.cache.get(projectId);
         if (hit?.key === key) return hit.result;
-        const { result, cacheable } = await this.run(projectId, projectPath, entry);
+        const { result, cacheable } = await this.run(projectId, projectPath, entry, values);
         if (cacheable) this.cache.set(projectId, { key, result });
         return result;
       })().finally(() => {
@@ -221,6 +230,7 @@ export class ComposeConfigReader {
     projectId: string,
     projectPath: string,
     entry: HeadComposeFile,
+    values: Readonly<Record<string, string>>,
   ): Promise<{ result: ComposeConfigRead; cacheable: boolean }> {
     const fail = (detail: string, cacheable = true) => ({
       result: { ok: false as const, reason: composeConfigFailure(entry.file, detail) },
@@ -252,7 +262,7 @@ export class ComposeConfigReader {
           file: shell.file,
           args: shell.args,
           cwd: projectPath,
-          env: { [COMPOSE_OVERRIDE_ENV]: content, ...NO_REMOTE_RESOURCES_ENV },
+          env: { ...values, [COMPOSE_OVERRIDE_ENV]: content, ...NO_REMOTE_RESOURCES_ENV },
           timeoutMs: COMPOSE_CONFIG_TIMEOUT_MS,
           maxOutputBytes: COMPOSE_CONFIG_MAX_OUTPUT_BYTES,
         }),
@@ -264,13 +274,22 @@ export class ComposeConfigReader {
     if (ran.truncated)
       return fail(`its configuration is larger than ${COMPOSE_CONFIG_MAX_OUTPUT_BYTES / 1024 / 1024} MB`);
     if (ran.exitCode !== 0) {
+      const missing = missingComposeValues(ran.stderr);
+      if (missing.length > 0) {
+        const names = missing.map((m) => m.name);
+        const reason = missingComposeValuesText(entry.file, names);
+        return { result: { ok: false, reason, missing }, cacheable: true };
+      }
       // 127: no Docker CLI in the ops container (an old image): not the file's fault, ask again later.
       const line = firstErrorLine(ran.stderr, ran.stdout)?.replace(
         /^failed to parse -:/,
         `failed to parse ${entry.file}:`,
       );
       const exited = ran.signal ? `was stopped by ${ran.signal}` : `exited with ${ran.exitCode}`;
-      return fail(line ?? `docker compose config ${exited}`, ran.exitCode !== 127);
+      return fail(
+        line ? composeValuesMask(values)(line) : `docker compose config ${exited}`,
+        ran.exitCode !== 127,
+      );
     }
     const services = parseComposeConfig(ran.stdout);
     if (!services) return fail('docker compose config printed something unexpected');

@@ -1,6 +1,7 @@
 /** Project settings → Container preview (worktree-config/container-preview.ts). */
 import {
   type ComposePreviewEnvironmentsResponse,
+  type ComposeValuesResponse,
   ContainerPreviewChoice,
   type ContainerPreviewDiffResponse,
   type ContainerPreviewOptionsResponse,
@@ -11,12 +12,14 @@ import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { projects } from '../db/schema.js';
 import { ComposeConfigReader } from '../docker/compose-config.js';
+import { deleteComposeValue, saveComposeValues } from '../docker/compose-values.js';
 import { notFound } from '../errors.js';
 import { assertNotCloning } from '../factory/project-import.js';
 import { opsBridgeOf } from '../ptyd-bridge.js';
 import type { CoreDeps } from '../server.js';
 import {
   applyContainerPreview,
+  composeValuesStatus,
   containerPreviewDiff,
   containerPreviewOptions,
 } from '../worktree-config/container-preview.js';
@@ -53,6 +56,35 @@ export function registerContainerPreviewRoutes(
     async (request): Promise<ComposePreviewEnvironmentsResponse> => {
       const project = projectOr404(request.params.id);
       return runs.composePreviewEnvironments(project.id, request.host);
+    },
+  );
+
+  /** The values of the compose file's variables: which are saved and which are missing, never a value. */
+  app.get<{ Params: { id: string } }>(
+    '/api/projects/:id/container-preview/values',
+    async (request): Promise<ComposeValuesResponse> => {
+      const project = projectOr404(request.params.id);
+      await assertNotCloning(clones, project.id);
+      return composeValuesStatus(deps, project);
+    },
+  );
+
+  app.put<{ Params: { id: string } }>(
+    '/api/projects/:id/container-preview/values',
+    async (request): Promise<ComposeValuesResponse> => {
+      const project = projectOr404(request.params.id);
+      await assertNotCloning(clones, project.id);
+      saveComposeValues(db, project.id, request.body ?? {});
+      return composeValuesStatus(deps, project);
+    },
+  );
+
+  app.delete<{ Params: { id: string; name: string } }>(
+    '/api/projects/:id/container-preview/values/:name',
+    async (request): Promise<ComposeValuesResponse> => {
+      const project = projectOr404(request.params.id);
+      deleteComposeValue(db, project.id, request.params.name);
+      return composeValuesStatus(deps, project);
     },
   );
 

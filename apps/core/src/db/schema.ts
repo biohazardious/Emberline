@@ -203,6 +203,23 @@ export const testAccounts = sqliteTable(
 );
 
 /**
+ * Values the project's compose file asks for, entered by a person. Sealed at rest; they go only into
+ * the environment of core's own `docker compose` commands (docker/compose-values.ts).
+ */
+export const composeValues = sqliteTable(
+  'compose_values',
+  {
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    value: secretText('value').notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.name] })],
+);
+
+/**
  * Host keys a person trusted for an ssh remote (the pinned GitHub, GitLab and Bitbucket keys are
  * not stored: @emberline/protocol's PINNED_SSH_HOST_KEYS). `host` is lower case; `key` the base64 blob.
  */

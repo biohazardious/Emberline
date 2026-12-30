@@ -53,6 +53,15 @@ function testAccountRows(sqlite: Sqlite): { id: string; password: string; name: 
     .all() as { id: string; password: string; name: string; slug: string }[];
 }
 
+/** Values for the projects' compose files (docker/compose-values.ts), each sealed when it is stored. */
+function composeValueRows(sqlite: Sqlite): { id: number; value: string; name: string; slug: string }[] {
+  return sqlite
+    .prepare(
+      'select v.rowid as id, v.value, v.name, p.slug from compose_values v join projects p on p.id = v.project_id',
+    )
+    .all() as { id: number; value: string; name: string; slug: string }[];
+}
+
 /** Keys for the servers that projects are deployed to (deploy/servers.ts), each sealed when it is made. */
 function deployKeyRows(sqlite: Sqlite): { id: string; private_key: string; name: string }[] {
   return sqlite.prepare('select id, private_key, name from deploy_servers').all() as {
@@ -89,6 +98,7 @@ export function hasSealedSecrets(sqlite: Sqlite): boolean {
     forgeTokenRows(sqlite).some((r) => isSealed(r.token)) ||
     sshKeyRows(sqlite).some((r) => isSealed(r.private_key_enc)) ||
     testAccountRows(sqlite).some((r) => isSealed(r.password)) ||
+    composeValueRows(sqlite).some((r) => isSealed(r.value)) ||
     deployKeyRows(sqlite).some((r) => isSealed(r.private_key))
   );
 }
@@ -109,6 +119,7 @@ export function assertSecretsReadable(sqlite: Sqlite, key: Buffer): void {
   for (const row of forgeTokenRows(sqlite)) open('forge_accounts')(row.token);
   for (const row of sshKeyRows(sqlite)) open('ssh_keys')(row.private_key_enc);
   for (const row of testAccountRows(sqlite)) open('test_accounts')(row.password);
+  for (const row of composeValueRows(sqlite)) open('compose_values')(row.value);
   for (const row of deployKeyRows(sqlite)) open('deploy_servers')(row.private_key);
 }
 
@@ -130,6 +141,8 @@ const settingPlace = (key: string) => SETTING_LABELS[key] ?? `settings ${key}`;
 const accountPlace = (serverUrl: string) => `forge account ${serverUrl} token`;
 const testAccountPlace = (row: { name: string; slug: string }) =>
   `password of test account ${row.name} (project ${row.slug})`;
+const composeValuePlace = (row: { name: string; slug: string }) =>
+  `container value ${row.name} (project ${row.slug})`;
 const deployKeyPlace = (row: { name: string }) => `key for the server ${row.name}`;
 const SHARED_SSH_KEY_PLACE = 'shared SSH key';
 const PROJECT_SSH_KEY_PLACE = 'SSH key of project ';
@@ -167,6 +180,9 @@ export function unreadableSecrets(sqlite: Sqlite, key: Buffer): string[] {
   for (const row of testAccountRows(sqlite)) {
     unreadableMapper(key, places, testAccountPlace(row), false)(row.password);
   }
+  for (const row of composeValueRows(sqlite)) {
+    unreadableMapper(key, places, composeValuePlace(row), false)(row.value);
+  }
   for (const row of deployKeyRows(sqlite)) {
     unreadableMapper(key, places, deployKeyPlace(row), false)(row.private_key);
   }
@@ -176,7 +192,7 @@ export function unreadableSecrets(sqlite: Sqlite, key: Buffer): string[] {
 /**
  * Clears every stored secret `key` cannot open, in one transaction: such a setting field becomes
  * empty (unset: the feature reads as not configured, the demo secret is made again), such a forge
- * account keeps no token and a test account no password, such an SSH key is deleted (a key without its
+ * account keeps no token, a test account no password and a container value is empty, such an SSH key is deleted (a key without its
  * private half is no key).
  * Readable values, also in the same setting, stay. Returns the places.
  */
@@ -207,6 +223,12 @@ export function forgetUnreadableSecrets(sqlite: Sqlite, key: Buffer): string[] {
       const place = testAccountPlace(row);
       unreadableMapper(key, cleared, place, true)(row.password);
       if (cleared.has(place)) setPassword.run(sealWith(key, ''), row.id);
+    }
+    const setComposeValue = sqlite.prepare('update compose_values set value = ? where rowid = ?');
+    for (const row of composeValueRows(sqlite)) {
+      const place = composeValuePlace(row);
+      unreadableMapper(key, cleared, place, true)(row.value);
+      if (cleared.has(place)) setComposeValue.run(sealWith(key, ''), row.id);
     }
     // The server stays, without a key: the person makes a new one in Settings.
     const setDeployKey = sqlite.prepare(

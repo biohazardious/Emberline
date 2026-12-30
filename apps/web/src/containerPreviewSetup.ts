@@ -20,7 +20,8 @@ export interface ContainerPreviewDraft {
 
 /** Core sets `file` exactly when the box belongs on the page (spec §2); `available` says whether it can save. */
 export function containerPreviewBoxShown(o: ContainerPreviewOptionsResponse | undefined): boolean {
-  return Boolean(o?.file);
+  // A file that only waits for values: the values section below asks for them.
+  return Boolean(o?.file) && !o?.needsValues;
 }
 
 /** The options once a save worked: no file to offer, so the box goes away even when the refetch fails. */

@@ -4,6 +4,14 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **Values for the containers**, under Project settings, Preview and test accounts. When a compose file asks for a password, a token or another value that is not in Git, the page names it and has a field for it, and can make up a random one. Emberline keeps the values encrypted and gives them to the preview of main and of every task, without a `.env` file.
+
+### Fixed
+
+- A container preview that lacks such a value says which one in plain words, with a button that leads to its field. It showed Docker Compose's own error.
+
 ## [0.24.0] - 2026-12-30
 
 ### Added

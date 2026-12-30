@@ -46,6 +46,7 @@ import {
   runComposePreview,
   settlesWithin,
 } from '../docker/compose-preview.js';
+import { composeValuesEnv } from '../docker/compose-values.js';
 import { type DockerEngine, mainPreviewComposeProjectName } from '../docker/engine.js';
 import { conflict, HttpError, notFound } from '../errors.js';
 import { KeyedMutex } from '../keyed-mutex.js';
@@ -894,6 +895,7 @@ export class MainPreviews {
           memory,
           env,
           urls: addresses,
+          values: composeValuesEnv(this.deps.db, projectId),
         }),
         this.deps.timing(),
         { execId: job.execId, cancelled: () => job.cancelled, reallocate },

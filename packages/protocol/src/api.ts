@@ -22,6 +22,7 @@ export * from './api/persona-setups.js';
 export * from './api/scheduler.js';
 export * from './api/search.js';
 export * from './api/test-accounts.js';
+export * from './api/compose-values.js';
 export * from './api/tickets.js';
 export * from './api/group-guidance.js';
 export * from './api/project-groups.js';
