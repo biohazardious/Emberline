@@ -5262,6 +5262,45 @@ const tr: Catalog = {
   'Loading the editor…': 'Düzenleyici yükleniyor…',
   'The editor could not be loaded. Nothing in your file changed.':
     'Düzenleyici yüklenemedi. Dosyanızda hiçbir şey değişmedi.',
+  'Monthly cost limit reached': 'Aylık maliyet sınırına ulaşıldı',
+  'Work on API keys waits. <a>Change the limit</a>':
+    'API anahtarıyla yapılan işler bekliyor. <a>Sınırı değiştir</a>',
+  'Monthly limit in US dollars': 'Aylık sınır (ABD doları)',
+  'This task will wait until {day}: it would run on an API key, and the monthly cost limit is reached.':
+    'Bu görev {day} tarihine kadar bekler: API anahtarıyla çalışacaktı ve aylık maliyet sınırına ulaşıldı.',
+  'Change the limit': 'Sınırı değiştir',
+  'Work on API keys': 'API anahtarıyla yapılan işler',
+  'Work on an API key is billed for each token. Under <b>Usage limits</b> you see about what this month cost, and can set a limit. At the limit that work waits until the next month or until you raise it. Everything else goes on.':
+    'API anahtarıyla yapılan işler token başına ücretlendirilir. <b>Kullanım limitleri</b> altında bu ayın yaklaşık maliyetini görür ve bir sınır koyabilirsiniz. Sınıra gelince bu işler gelecek aya ya da siz sınırı yükseltene kadar bekler. Diğer her şey devam eder.',
+  'Cost this month': 'Bu ayki maliyet',
+  estimated: 'tahmini',
+  'estimated, limit {limit}': 'tahmini, sınır {limit}',
+  'Worth this month': 'Bu ayki işin değeri',
+  'covered by your plans': 'planlarınız karşılıyor',
+  'On API keys': 'API anahtarıyla',
+  'Covered by plans': 'Planların karşıladığı',
+  'Loading the cost of this month…': 'Bu ayki maliyet yükleniyor…',
+  'The cost of this month is not known yet.': 'Bu ayki maliyet henüz bilinmiyor.',
+  'Could not load the cost of this month': 'Bu ayki maliyet yüklenemedi',
+  "Estimated from the agents' own logs and the list prices of the models. The bill of your provider may differ.":
+    'Ajanların kendi kayıtlarından ve modellerin liste fiyatlarından tahmin edilir. Sağlayıcınızın faturası farklı olabilir.',
+  'for work on API keys': 'API anahtarıyla yapılan işler için',
+  'of {limit} for work on API keys': '/ {limit} (API anahtarıyla yapılan işler)',
+  'The limit is reached. Work on API keys waits until {day}, or until you raise the limit. Agents signed in to a plan and your own models go on.':
+    'Sınıra ulaşıldı. API anahtarıyla yapılan işler {day} tarihine ya da siz sınırı yükseltene kadar bekler. Bir planla oturum açmış ajanlar ve kendi modelleriniz devam eder.',
+  'Your plans covered work worth about {cost}. You do not pay this, and it does not count toward the limit.':
+    'Planlarınız yaklaşık {cost} değerinde işi karşıladı. Bunu ödemezsiniz ve sınıra sayılmaz.',
+  'Not all work is counted, because it reports no tokens or its price is not known: {agents}. The limit does not see that part.':
+    'Token bildirmediği ya da fiyatı bilinmediği için bazı işler sayılmadı: {agents}. Sınır bu kısmı görmez.',
+  '0 for no limit. Work on API keys pauses once it is reached, and goes on by itself next month. The step at work is finished first, so the cost can end a little above it.':
+    'Sınır istemiyorsanız 0. Sınıra gelince API anahtarıyla yapılan işler duraklar ve gelecek ay kendiliğinden devam eder. Süren adım önce biter, bu yüzden maliyet sınırı biraz aşabilir.',
+  'By agent and month': 'Ajana ve aya göre',
+  'Earlier months': 'Önceki aylar',
+  'money price dollars spending bill budget api key monthly limit':
+    'para fiyat dolar harcama fatura bütçe api anahtarı aylık sınır',
+  'paused at the monthly cost limit': 'aylık maliyet sınırında duraklatıldı',
+  'Monthly cost limit reached, continues on {day}':
+    'Aylık maliyet sınırına ulaşıldı, {day} tarihinde devam eder',
 };
 
 export default tr;

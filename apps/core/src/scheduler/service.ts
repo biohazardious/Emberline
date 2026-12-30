@@ -41,6 +41,7 @@ import { stoppedWithoutSignIn } from '../runs/cut-off.js';
 import { cliModelOf, currentRoute, routeName, runRoutes } from '../runs/route.js';
 import type { RunOrigin, RunService } from '../runs/service.js';
 import { onKnownAgent } from '../tickets/columns.js';
+import { costHold, PAID_AGENTS, refuseAtCostLimit } from '../usage/cost-hold.js';
 import { holdForDisk, newTasksWaitForDisk, waitsForDisk } from './disk-hold.js';
 import { readFinishing, writeFinishing } from './finishing.js';
 import { MAX_TIMER_MS, nextWakeAt } from './next-wake.js';
@@ -316,7 +317,8 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
    * next limit hit simply re-opens the window.
    */
   async resumeNow(lane: Partial<Lane> = {}): Promise<SchedulerState> {
-    for (const w of this.openWindows()) {
+    // The cost limit is not a guess that could be wrong: a person raises it instead.
+    for (const w of this.storedWindows()) {
       if (
         (lane.agent && w.agent !== lane.agent) ||
         (lane.credential && w.credential !== lane.credential) ||
@@ -381,6 +383,7 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
           : `${routeName(route)} needs an API key; none is saved`,
       );
     }
+    refuseAtCostLimit(this.db, route);
     if (this.laneClosed(laneOf(route), this.openWindows())) {
       throw new HttpError(
         409,
@@ -677,8 +680,33 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
     return typeof row?.value === 'number' ? row.value : DEFAULT_MAX_CONCURRENCY;
   }
 
-  /** Every window not yet marked resumed, the soonest-resuming first. */
+  /** Every closed lane, the soonest-resuming first: usage limits, and the monthly cost limit. */
   private openWindows(): WindowRow[] {
+    return [...this.storedWindows(), ...this.costWindows()];
+  }
+
+  /** The lanes of work that is billed per token, while the monthly cost limit is reached. */
+  private costWindows(): WindowRow[] {
+    const hold = costHold(this.db);
+    if (!hold) return [];
+    return PAID_AGENTS.map((agent) => ({
+      id: `cost-limit:${agent}`,
+      agent,
+      credential: 'api_key',
+      pool: '*',
+      startedAt: null,
+      exhaustedAt: hold.since,
+      resetsAt: hold.until,
+      resumeAt: hold.until,
+      source: 'cost_limit',
+      message: 'monthly cost limit reached',
+      runId: null,
+      resumedAt: null,
+    }));
+  }
+
+  /** Every usage window not yet marked resumed, the soonest-resuming first. */
+  private storedWindows(): WindowRow[] {
     return this.db
       .select()
       .from(quotaWindows)
@@ -689,7 +717,7 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
 
   /** Marks windows whose resume time has come; returns the ones still closed. */
   private closeExpired(now: Date): WindowRow[] {
-    const open = this.openWindows();
+    const open = this.storedWindows();
     const due = open.filter((w) => w.resumeAt.getTime() <= now.getTime());
     for (const w of due)
       this.db.update(quotaWindows).set({ resumedAt: now }).where(eq(quotaWindows.id, w.id)).run();

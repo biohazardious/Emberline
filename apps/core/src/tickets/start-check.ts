@@ -15,6 +15,7 @@ import type { Db } from '../db/index.js';
 import { localOnlyRoutes, projectIsLocalOnly } from '../endpoints/local-only.js';
 import { endpointBusy, endpointRow } from '../endpoints/store.js';
 import { getFactorySettings, resolveRunRoutes, routeUsable } from '../factory/settings.js';
+import { waitsForCosts } from '../usage/cost-hold.js';
 
 export interface StartCheckScheduler {
   state(): Pick<SchedulerState, 'busy' | 'maxConcurrentRuns' | 'windows' | 'finishing' | 'waitsForDisk'>;
@@ -110,6 +111,13 @@ export function startCheck(
       instead: null,
     };
   }
+  const costsUntil = open ? null : waitsForCosts(db, route);
+  if (costsUntil)
+    return {
+      route: shown(route),
+      problem: { kind: 'cost_limit', until: costsUntil.toISOString() },
+      instead: instead(),
+    };
   if (!open)
     return {
       route: shown(route),

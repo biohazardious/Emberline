@@ -22,7 +22,7 @@ import { ColumnResizer } from '../components/ui/ColumnResizer';
 import { MoreMenu, type MoreMenuItem } from '../components/ui/MoreMenu';
 import { PageFrame } from '../components/ui/PageFrame';
 import { HANDOFF_STATES } from '../handoffCandidates';
-import { askLabel } from '../homeGroups';
+import { askLabel, pausedAtLimit } from '../homeGroups';
 import { waitingPath, waitingRuns } from '../waitingQueue';
 import { NARROW, useMediaQuery } from '../hooks/mediaQuery';
 import { clearPresenceRun, setPresenceRun } from '../hooks/eventHub';
@@ -348,7 +348,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
                   </Suspense>
                 ) : (
                   <p className="muted run-activity">
-                    {run.endedAt || run.status.reason === 'token_limit'
+                    {run.endedAt || pausedAtLimit(run)
                       ? t('The terminal of this run is closed. Its last screen is in Activity.')
                       : run.state === 'queued'
                         ? t('The terminal opens when the run starts.')

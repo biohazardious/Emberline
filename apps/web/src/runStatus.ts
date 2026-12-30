@@ -87,6 +87,12 @@ export function statusLine(status: RunStatus, now = Date.now()): string {
       return status.until
         ? t('Usage limit, continues at {clockTime}', { clockTime: clockTime(status.until, now) })
         : t('Usage limit, continues when it resets');
+    case 'cost_limit':
+      return status.until
+        ? t('Monthly cost limit reached, continues on {day}', {
+            day: new Date(status.until).toLocaleDateString(dateLocale, { day: 'numeric', month: 'long' }),
+          })
+        : t('Monthly cost limit reached');
     case 'server_away':
       return status.until
         ? t('Model server does not answer, tries again at {clockTime}', {

@@ -6,6 +6,7 @@ import type { Db } from '../db/index.js';
 import { askLocalModel } from '../endpoints/local-only.js';
 import { HttpError } from '../errors.js';
 import { CLAUDE_READ_ONLY, countTokens } from '../factory/rival-critic.js';
+import { noteAnswerCost } from '../usage/answer-costs.js';
 import { clipCodeUnits } from '../text/control-chars.js';
 
 export const SUGGEST_TIMEOUT_MS = 60_000;
@@ -93,6 +94,8 @@ export async function runSuggestion(params: {
   // `--output-format json` prints one result envelope; an error (a usage limit, a bad key) is its `result`.
   const envelope = parseEnvelope(result.stdout);
   countTokens('claude', envelope?.usage);
+  if (typeof envelope?.total_cost_usd === 'number')
+    noteAnswerCost('claude', {}, { tokens: null, usd: envelope.total_cost_usd });
   const answer = envelope?.structured_output?.answer;
   if (envelope && !envelope.is_error && typeof answer === 'string' && answer.trim()) return answer.trim();
   const said = envelope
@@ -111,6 +114,7 @@ export async function runSuggestion(params: {
 interface ResultEnvelope {
   is_error?: unknown;
   usage?: unknown;
+  total_cost_usd?: unknown;
   result?: unknown;
   structured_output?: { answer?: unknown };
 }

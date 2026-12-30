@@ -9,6 +9,7 @@ export * from './api/terminals.js';
 export * from './api/run-status.js';
 export * from './api/project-summary.js';
 export * from './api/token-limit.js';
+export * from './api/costs.js';
 export * from './api/two-agents.js';
 export * from './api/run-browser.js';
 export * from './api/runs.js';

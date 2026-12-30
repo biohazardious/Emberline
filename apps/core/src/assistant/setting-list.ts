@@ -14,6 +14,8 @@ import {
   type NotificationSettings,
   type ProjectGateOverrides,
   PROVIDER_REGISTRY,
+  COST_LIMIT_MAX,
+  COST_LIMIT_MIN,
   TOKEN_LIMIT_MAX,
   TOKEN_LIMIT_MIN,
 } from '@emberline/protocol';
@@ -29,6 +31,7 @@ import type { NotificationService } from '../notifications/service.js';
 import type { RepositoryService } from '../repository/service.js';
 import type { TicketService } from '../tickets/service.js';
 import type { UpdateService } from '../updates/service.js';
+import type { CostService } from '../usage/costs.js';
 import { readTokenLimit, writeTokenLimit } from '../usage/token-limit.js';
 import { readAssistantSettings, updateAssistantSettings } from './settings.js';
 
@@ -39,6 +42,7 @@ export interface SettingServices extends SaveSettingsDeps {
   repository: RepositoryService;
   gitPage: GitPageService;
   updates: UpdateService;
+  costs: CostService;
 }
 
 export interface SettingContext extends SettingServices {
@@ -419,6 +423,13 @@ export const SETTINGS: Record<AssistantSettingId, Setting> = {
     read: ({ db }) => String(readAssistantSettings(db).dailyTokenLimit ?? 'none'),
     save: ({ db }, value) =>
       updateAssistantSettings(db, { dailyTokenLimit: value === 'none' ? null : Number(value) }),
+  },
+  cost_limit: {
+    about: 'the most US dollars the work on API keys may cost in a month, estimated; then it waits',
+    ...number(COST_LIMIT_MIN, COST_LIMIT_MAX, true, false),
+    read: ({ costs }) => String(costs.limit().limitUsd ?? 'none'),
+    save: ({ costs }, value) =>
+      costs.setLimit({ limitUsd: value === 'none' ? null : Math.round(Number(value) * 100) / 100 }),
   },
   update_check: {
     about: 'looks for new versions of Emberline and the agents by itself',

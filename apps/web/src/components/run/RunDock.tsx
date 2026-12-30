@@ -49,6 +49,11 @@ function WaitRow({ run }: { run: Run }) {
           {t('Check the model server')}
         </Link>
       )}
+      {run.status.reason === 'cost_limit' && (
+        <Link href={settingsPath('quota')} className="btn btn-sm">
+          {t('Change the limit')}
+        </Link>
+      )}
       <HandoffMenu run={run} />
       {error && (
         <p className="form-error" role="alert">

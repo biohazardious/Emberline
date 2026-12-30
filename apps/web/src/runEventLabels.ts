@@ -68,6 +68,7 @@ export const EVENT_LABEL: Record<string, string> = {
   headless_needs_auto: t('failed: needs Autonomous mode'),
   stall_detected: 'stalled',
   token_limit_reached: t('paused at the token limit'),
+  cost_limit_reached: t('paused at the monthly cost limit'),
   mode_changed: t('allowed to do more than before'),
   token_limit_raised: t('allowed past the token limit'),
   pr_feedback_sent: t('pull request feedback sent'),

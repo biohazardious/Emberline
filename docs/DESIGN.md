@@ -166,6 +166,7 @@ After two such starts in a turn the run fails as `agent_stuck`, and the schedule
 - "Finish this, then stop" (`scheduler/finishing.ts`) stops dispatch while running agents go on: the queue and runs at a limit wait. Once nothing has worked for 10 seconds it tells the person, and core's next start after that switches it off.
 - An almost full disk (`scheduler/disk-hold.ts`) holds back runs that have not begun: from less than 256 MB free until 512 MB are. They get their worktree only when they start. Runs that were cut off, wait at a limit or were handed over go on.
 - Quota windows and scheduled jobs live in SQLite, so a core restart keeps every timer.
+- The monthly cost limit (`usage/costs.ts`) closes the lanes of every agent on an API key the same way, until the month ends in core's time zone or the limit is raised. The windows are worked out from the `costs` table and never stored. A run at work is paused between two steps, so a month can end a little above its limit. Costs are estimated turn by turn from list prices (`usage/prices.ts`). Answers without a run (analyses, reviews, the assistant) count too. Work that a plan covers never waits.
 
 - Each model server is a lane of its own with its own number of places (default 1). Its runs take none of the global slots, and a provider's usage limit does not hold them up. A server that does not answer closes its lane: its runs wait with that reason, and Emberline asks again after 30 seconds, then less and less often, at most every 15 minutes.
 - A local model in a fallback chain is used only where the chain names one. A run that is not on its first choice says so.
@@ -199,6 +200,7 @@ After two such starts in a turn the run fails as `agent_stuck`, and the schedule
 | `run_events`                           | Hook, screen, transcript, user and system events per run                      |
 | `run_event_compactions`                | What event retention removed from an old `done` run: tool calls, token totals |
 | `quota_windows`                        | Usage-limit windows: exhausted, reset and resume times, source                |
+| `costs`                                | Estimated cost of a run, or of answers without one, by month, agent, billing  |
 | `scheduled_jobs`                       | Cron-style scheduled jobs                                                     |
 | `review_comments`, `review_file_views` | Line comments and per-file review state                                       |
 | `build_outputs`                        | Archived run deliverables (APKs, installers, firmware); they outlive the run  |

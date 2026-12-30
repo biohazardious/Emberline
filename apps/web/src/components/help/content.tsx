@@ -669,6 +669,15 @@ export const HELP: Readonly<Record<HelpTopicId, HelpContent>> = {
         ],
       },
       {
+        heading: t('Work on API keys'),
+        text: [
+          tx(
+            'Work on an API key is billed for each token. Under <b>Usage limits</b> you see about what this month cost, and can set a limit. At the limit that work waits until the next month or until you raise it. Everything else goes on.',
+            { b },
+          ),
+        ],
+      },
+      {
         text: [tx('How much was used is on Home under <b>Usage</b>, and on each task.', { b })],
       },
     ],

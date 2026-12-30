@@ -21,6 +21,7 @@ import { currentHold, decidePipelineOutcome, PIPELINE_OUTCOME_EVENTS } from './h
 import { providerAdapter } from './providers.js';
 import { causeText, computeStatus, failureCause, failureText } from './status.js';
 import { waitsForDisk } from '../scheduler/disk-hold.js';
+import { waitsForCosts } from '../usage/cost-hold.js';
 import { readFinishing } from '../scheduler/finishing.js';
 import { waitingBehind } from '../tickets/dependencies.js';
 
@@ -483,6 +484,7 @@ export function attachAttention(
             : failureText(agentName, f?.failure),
         cause,
         window: windowOf(run),
+        costsUntil: waitsForCosts(db, run),
         serverBusy: serverBusy(run),
         finishing,
         waitsForDisk: waitsForDisk(db, run),

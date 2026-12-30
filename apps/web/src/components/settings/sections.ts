@@ -109,6 +109,10 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     settings: [
       { label: t('Tasks at the same time'), also: t('parallel runs concurrency slots') },
       { label: t('Usage limits'), also: t('quota reset resume subscription') },
+      {
+        label: t('Cost this month'),
+        also: t('money price dollars spending bill budget api key monthly limit'),
+      },
       { label: t('When an agent reaches its limit'), also: t('wait continue fallback handoff switch') },
     ],
   },

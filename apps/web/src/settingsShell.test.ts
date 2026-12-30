@@ -235,6 +235,17 @@ describe('the settings page', () => {
             rateLimited: 0,
             windows: [],
           }),
+          'GET /api/costs': () => ({
+            month: '2027-02',
+            resetsAt: '2027-03-01T00:00:00.000Z',
+            limitUsd: null,
+            reached: false,
+            paidUsd: 0,
+            planUsd: 0,
+            agents: [],
+            unpriced: [],
+            earlier: [],
+          }),
           'GET /api/updates': () => ({ config: { autoCheck: true, tokenConfigured: false }, status: null }),
         }),
       );

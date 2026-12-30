@@ -374,3 +374,60 @@ li > .upload-needed {
   margin: 0 0 8px;
   overflow-wrap: anywhere;
 }
+
+.cost-now {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0;
+}
+
+.cost-now p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.cost-now strong {
+  font-size: var(--text-xl);
+  font-variant-numeric: tabular-nums;
+}
+
+.cost-table-scroll {
+  overflow-x: auto;
+}
+
+.cost-table {
+  width: 100%;
+  margin-bottom: 12px;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  table-layout: fixed;
+}
+
+.cost-table caption {
+  padding: 4px 0;
+  font-weight: 600;
+  text-align: left;
+}
+
+.cost-table :is(th, td) {
+  padding: 6px 0 6px 12px;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  text-align: right;
+}
+
+.cost-table :is(th, td):first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.cost-table thead th {
+  color: var(--muted);
+}
+
+/* Stretched to the width of the card, its round ends would be drawn out. */
+.cost-now .quota-gauge-bar rect {
+  rx: 0;
+}

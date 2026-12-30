@@ -7,6 +7,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 ### Added
 
 - **False alarms stand apart in an analysis.** The agent that explains the scans also says which warnings cannot do harm in your project, and why. They stand in a closed list at the end of the report, do not count, and no agent starts on them. You can move a finding there or back, and later analyses remember it. A possible password or key moves there only when you say so.
+- **What a month costs, and a limit on it**, under Settings, Usage limits, and on **Home**. The cost of work on API keys is estimated from the agents' logs and list prices. Work that your plans cover is shown apart, as what it would have cost.
+- **At the monthly limit**, work on API keys waits and goes on by itself in the next month, or as soon as you raise the limit. Agents signed in to a plan and your own models go on. A notification tells you at 80 % and at the limit. Aider and work paid with AI credits report no costs, so the limit does not see them, and the page says so.
 
 ## [0.23.1] - 2026-12-30
 

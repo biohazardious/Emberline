@@ -44,6 +44,7 @@ export const AssistantSettingId = z.enum([
   'backups',
   'backups_kept',
   'assistant_tokens',
+  'cost_limit',
   'update_check',
 ]);
 export type AssistantSettingId = z.infer<typeof AssistantSettingId>;

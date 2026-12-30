@@ -19,6 +19,8 @@ import { askLocalModel, projectIsLocalOnly } from '../endpoints/local-only.js';
 import { execGitFile } from '../git-exec.js';
 import { languageName } from '../i18n.js';
 import { signInFor } from '../sign-ins.js';
+import { noteAnswerCost } from '../usage/answer-costs.js';
+import type { Tokens } from '../usage/claude-usage.js';
 import { noteAnswerTokens } from '../usage/unsaved-answers.js';
 import { SCRATCH_EXCLUDES } from './merge.js';
 import { type Copies, inOwnFolder } from './own-folder.js';
@@ -75,6 +77,8 @@ export interface ReviewerCommand {
   ifEmpty?: string[];
   /** Set for a CLI that starts in a folder of its own, with these copies from the project. */
   copies?: Copies;
+  /** As its provider names it, where it was chosen; what an answer costs depends on it. */
+  model?: string;
 }
 
 /**
@@ -162,6 +166,7 @@ export function structuredCommand(
         `${Math.floor(timeoutMs / 1000) - 20}s`,
       ],
       input,
+      model: cliModel,
       ...(noTools ? {} : { ifEmpty: ['-p', input], copies: { files: [] } }),
     };
   }
@@ -334,6 +339,18 @@ const Usage = z.object({
   cache_read_tokens: z.number().default(0),
 });
 
+export function tokensOf(usage: unknown): Tokens | null {
+  const { data } = Usage.safeParse(usage);
+  return data
+    ? {
+        input: data.input_tokens,
+        output: data.output_tokens,
+        cacheRead: data.cache_read_input_tokens + data.cache_read_tokens,
+        cacheCreation: data.cache_creation_input_tokens,
+      }
+    : null;
+}
+
 /** What the CLI says it used, if it does; counted for the usage page when its agent keeps no log of it. */
 export function countTokens(agent: AgentId, usage: unknown): number | null {
   const { data } = Usage.safeParse(usage);
@@ -424,6 +441,7 @@ async function runIn(
     status?: string;
     result?: unknown;
     usage?: unknown;
+    total_cost_usd?: unknown;
   };
   try {
     const lines = result.stdout.trim();
@@ -436,6 +454,10 @@ async function runIn(
     return { ok: false, reason: `${agent} exited ${result.exitCode}${detail ? `: ${detail}` : ''}` };
   }
   const tokens = countTokens(agent, envelope.usage);
+  const usd = typeof envelope.total_cost_usd === 'number' ? envelope.total_cost_usd : null;
+  // An error before the question was asked used nothing.
+  if (!envelope.is_error || tokens || usd)
+    noteAnswerCost(agent, env, { tokens: tokensOf(envelope.usage), model: command.model, usd });
   if (envelope.is_error) {
     const said = typeof envelope.result === 'string' ? envelope.result.trim().slice(0, 300) : '';
     return {

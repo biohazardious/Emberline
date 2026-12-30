@@ -1,15 +1,9 @@
 import type { TicketUsage } from '@emberline/protocol';
 import { formatAgentDisplayName } from '../../agentLabel';
 import { useApi } from '../../hooks/useApi';
-import { language, t } from '../../i18n';
+import { t } from '../../i18n';
+import { costText } from '../../money';
 import { formatTokensCompact } from '../quota/QuotaUsageDetails';
-
-const dollars = (usd: number) =>
-  new Intl.NumberFormat(language, { style: 'currency', currency: 'USD' }).format(usd);
-
-/** An estimate is never shown as nothing. */
-const costText = (usd: number) =>
-  usd < 0.01 ? t('less than {cost}', { cost: dollars(0.01) }) : dollars(usd);
 
 function tokensLine({ runs, totalTokens, cacheReadTokens }: TicketUsage): string {
   const values = { tokens: formatTokensCompact(totalTokens), cached: formatTokensCompact(cacheReadTokens) };

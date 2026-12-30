@@ -11,6 +11,7 @@ import {
 } from '@emberline/protocol';
 import { PROVIDER_LABEL } from '../../forgeAccounts';
 import { dateLocale, t } from '../../i18n';
+import { dollars } from '../../money';
 import { personaMeta } from '../PersonaBadge';
 import { formatTokensCompact } from '../quota/QuotaUsageDetails';
 
@@ -51,6 +52,7 @@ const SETTING_LABEL: Record<AssistantSettingId, string> = {
   backups: t('Back up automatically'),
   backups_kept: t('Scheduled backups to keep'),
   assistant_tokens: t('Tokens a day for the assistant'),
+  cost_limit: t('Monthly limit in US dollars'),
   update_check: t('Look for updates'),
 };
 
@@ -72,6 +74,8 @@ export function valueText(setting: AssistantSettingId, value: string): string {
     case 'token_limit':
     case 'assistant_tokens':
       return t('{n} tokens', { n: formatTokensCompact(Number(value)) });
+    case 'cost_limit':
+      return dollars(Number(value));
     case 'outputs_gb':
       return `${value} GB`;
     case 'quiet_hours':

@@ -52,6 +52,10 @@ export const atPrompt = (state: string): boolean => IDLE_STATES.has(state);
 export const isPaused = (row: Pick<RunRow, 'state' | 'ptydSessionId' | 'endedAt'>): boolean =>
   row.state === 'waiting_input' && !row.ptydSessionId && !row.endedAt;
 
+/** Paused at the monthly cost limit (`RunService.pauseAtCostLimit`); other limited runs keep their session or ended. */
+export const isPausedForCosts = (row: Pick<RunRow, 'state' | 'ptydSessionId' | 'endedAt'>): boolean =>
+  row.state === 'rate_limited' && !row.ptydSessionId && !row.endedAt;
+
 /** How long a finished agent with (or without) a resumable session may idle at its prompt. */
 export const idleTtlMs = (row: Pick<RunRow, 'agentSessionId'>): number =>
   row.agentSessionId ? IDLE_DONE_RESUMABLE_TTL_MS : IDLE_DONE_NON_RESUMABLE_TTL_MS;

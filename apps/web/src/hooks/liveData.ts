@@ -113,6 +113,8 @@ export function LiveEvents(): null {
               !before?.waitsForDisk !== !event.scheduler.waitsForDisk
             )
               readAgain(client, { queryKey: liveKeys.runs });
+            if (JSON.stringify(before?.windows) !== JSON.stringify(event.scheduler.windows))
+              void client.invalidateQueries({ queryKey: ['api', '/api/costs'] });
             // The banner tells of it, and /api/system is read only now and then.
             if (!before?.waitsForDisk !== !event.scheduler.waitsForDisk)
               void client.invalidateQueries({ queryKey: ['api', '/api/system'] });
