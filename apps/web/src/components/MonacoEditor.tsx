@@ -91,7 +91,7 @@ export function MonacoEditor({
     <>
       {load === 'loading' && <ViewLoadingState label={t('Loading the editor…')} />}
       {load === 'failed' && (
-        <div className="banner banner-warn" role="alert">
+        <div className="banner banner-warn banner-actions" role="alert">
           <span>{t('The editor could not be loaded. Nothing in your file changed.')}</span>
           <button
             type="button"

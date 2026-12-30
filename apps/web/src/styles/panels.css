@@ -47,6 +47,14 @@
   color: var(--muted);
 }
 
+/* A message with its buttons beside it, or below it where there is no room. */
+.banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
 .archived-note {
   display: flex;
   flex-wrap: wrap;

@@ -338,7 +338,7 @@ export function MonacoDiff({
       </p>
 
       {loadError && (
-        <div className="banner banner-warn" role="alert" title={loadError}>
+        <div className="banner banner-warn banner-actions" role="alert" title={loadError}>
           <span>{t('The full view of the changes could not be loaded. This is a simple one.')}</span>
           <button
             type="button"
