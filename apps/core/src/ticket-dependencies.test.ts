@@ -880,6 +880,39 @@ describe('dependency-aware dispatch', () => {
       await settle(project.id);
     });
 
+    it('one task that fails to start does not hold up the others started with it', async () => {
+      const project = await createProject();
+      const [a, b, c] = [
+        await createTicket(project.id, { title: 'A' }),
+        await createTicket(project.id, { title: 'B' }),
+        await createTicket(project.id, { title: 'C' }),
+      ];
+      const start = t.tickets.start.bind(t.tickets);
+      let broken = true;
+      const spy = vi.spyOn(t.tickets, 'start').mockImplementation(async (id, ...rest) => {
+        if (id === a!.id && broken) throw new Error('the branch is locked');
+        return start(id, ...rest);
+      });
+      await t.tickets.startTogether(project.id, [a!.id, b!.id, c!.id]);
+      await expect
+        .poll(() => runsFor(b!.id).length + runsFor(c!.id).length, { timeout: 5_000 })
+        .toBeGreaterThan(0);
+      expect(t.tickets.waitingToStart(project.id)).toContain(a!.id);
+      // The board names it although the switch for ready tasks is off.
+      expect(await read(project.id)).toMatchObject({
+        enabled: false,
+        notice: { kind: 'cannot_start', key: a!.key, message: 'the branch is locked' },
+      });
+      broken = false;
+      await settle(project.id);
+      for (const id of [b!.id, c!.id]) for (const run of runsFor(id)) await t.runs.stop(run.id);
+      await t.tickets.startTogether(project.id, [a!.id]);
+      await expect.poll(() => runsFor(a!.id).length, { timeout: 5_000 }).toBe(1);
+      expect((await read(project.id)).notice).toBeNull();
+      spy.mockRestore();
+      await settle(project.id);
+    });
+
     it('is on although the runner is away', async () => {
       const project = await createProject();
       const a = await createTicket(project.id, { title: 'A', status: 'ready' });

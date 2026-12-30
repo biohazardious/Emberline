@@ -1822,6 +1822,8 @@ const tr: Catalog = {
   'Comment on file': 'Dosyaya yorum yap',
   'This is not a text file, so there are no lines to compare.':
     'Bu bir metin dosyası değil, bu yüzden karşılaştırılacak satır yok.',
+  'This file is too large to show in full. What you see is only its beginning, so more may have changed.':
+    'Bu dosya tamamı gösterilemeyecek kadar büyük. Yalnızca başını görüyorsunuz, yani başka değişiklikler de olabilir.',
   "This file's changes could not be loaded.": 'Bu dosyanın değişiklikleri yüklenemedi.',
   '{viewed} of {count} viewed': '{count} dosyadan {viewed} tanesine bakıldı',
   'Expand all': 'Tümünü genişlet',
@@ -2904,6 +2906,8 @@ const tr: Catalog = {
   'a ticket still in review': 'hâlâ incelemede olan bir görev',
   'build outputs not archived in time (run the clean-up again)':
     'zamanında arşivlenmeyen derleme çıktıları (temizliği yeniden çalıştırın)',
+  'a folder that could not be deleted (tried again at the next clean-up)':
+    'silinemeyen bir klasör (bir sonraki temizlikte yeniden denenir)',
   'its worktree.yml teardown still running (pruned when it ends)':
     'worktree.yml kapanış adımları hâlâ çalışıyor (bitince kaldırılır)',
   'Kept {count} worktree so no work is lost: {parts}.':

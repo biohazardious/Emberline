@@ -12,6 +12,18 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 - The demo page and the file view follow no link that an agent put in the place of its whole task folder.
 - Core no longer stops answering for a while over a task that names files with many opened braces or wildcards, or over very long odd error messages, messages to translate and `pyproject.toml` files.
+- A stop that did not reach the runner is sent again, until the agent has stopped.
+- One task that cannot start for an unexpected reason no longer takes the others of the same start with it. It is tried again later, and the board names it and the reason.
+- The clean-up looks at each task again right before it closes its session, so a task that went on meanwhile keeps its agent.
+- A task whose folder could not be deleted stays in the list, and the clean-up says so and tries again. The entry was gone, and the folder stayed unseen.
+- **Clean up** with failed tasks leaves alone what waits for its usage limit or for its next try.
+- A backup that breaks off leaves no half file that looks like a backup.
+- A failure to take files out of the next commit, to check the build and test commands of a project, or to delete an old build file is no longer passed over in silence.
+- A command that leaves a program running in the background is over when the command is.
+- Changes of a file that is too large to show in full say so, and a renamed file is compared with what it was under its old name.
+- File names with letters such as ş, ü and é are shown and found as they are.
+- A message about a usage limit that did not get through is sent again, like the others.
+- The estimate of the usage of a long run counts all its steps, not only the last 200.
 
 ## [0.24.2] - 2026-12-30
 

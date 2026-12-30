@@ -984,12 +984,16 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const available =
       effectiveFactorySettings(this.db, projectId).autoPickupReady && !isArchived(this.db, projectId);
     const enabled = available && this.autoChainProjects.has(projectId);
-    return { enabled, available, notice: available ? this.autoStartNotice(projectId, enabled) : null };
+    return { enabled, available, notice: this.autoStartNotice(projectId, enabled, available) };
   }
 
   /** What a person has to know when the switch went off, or is on and nothing starts. */
-  private autoStartNotice(projectId: string, enabled: boolean): AutoStartNotice | null {
-    if (!enabled) {
+  private autoStartNotice(projectId: string, enabled: boolean, available: boolean): AutoStartNotice | null {
+    const refused = this.refusedStarts.get(projectId);
+    // Tasks started together go on by themselves, whatever the switch says.
+    const inList = refused !== undefined && this.startList.waiting(projectId).includes(refused.ticketId);
+    if (!available && !inList) return null;
+    if (!enabled && !inList) {
       const runId = getSetting<Record<string, string>>(this.db, CHAIN_STOPS_KEY)?.[projectId];
       const row = runId ? this.db.select().from(runs).where(eq(runs.id, runId)).get() : undefined;
       // Removed, or it goes on: what stopped the chain is no news any more.
@@ -1011,7 +1015,6 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
         limit: getFactorySettings(this.db).maxAutoRunsPerProjectPerDay,
         until: until.toISOString(),
       };
-    const refused = this.refusedStarts.get(projectId);
     const ticket = refused && this.find(refused.ticketId);
     if (!refused || !ticket || (ticket.status !== 'ready' && ticket.status !== 'backlog')) return null;
     return { kind: 'cannot_start', ticketId: ticket.id, key: ticket.key, message: refused.message };
@@ -2138,6 +2141,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     // the busy runs cannot change there, and a run started in this pass counts with its claims.
     let footprints = serialize ? this.overlapFootprints(projectId) : [];
     let refused: { ticketId: string; error: unknown } | null = null;
+    let unexpected = 0;
     for (const next of queue) {
       // A run that failed at its start turned the chain off: the rest of the queue would fail as well.
       if (chain && !this.autoChainProjects.has(projectId)) break;
@@ -2165,14 +2169,20 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
             { unattended: true },
           ),
         );
+        unexpected = 0;
       } catch (error) {
         // Someone started it by hand in the meantime: take the next one.
         if (this.runs.activeRunForTicket(next.id) || this.startingTickets.has(next.id)) continue;
         refused ??= { ticketId: next.id, error };
         // What is wrong with one task does not hold the others back.
         if (error instanceof HttpError && error.statusCode < 500) continue;
-        this.startRefused(projectId, next.id, error);
-        throw error;
+        if (only) this.startList.putOff(next.id);
+        unexpected += 1;
+        // Two in a row look like more than the tasks: the others wait for the next look.
+        if (unexpected === 1 && next !== queue.at(-1)) continue;
+        if (unexpected === 1 && started.length > 0) continue;
+        this.startRefused(projectId, refused.ticketId, refused.error);
+        throw refused.error;
       } finally {
         if (serialize) footprints = this.overlapFootprints(projectId);
       }

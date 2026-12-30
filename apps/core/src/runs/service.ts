@@ -612,6 +612,8 @@ const LAST_SCREEN_LINES = 200;
 const LAST_SCREEN_MAX = 64 * 1024;
 /** Checks of a run that finished longer ago are over. */
 const CHECKS_WITHIN_MS = 24 * 60 * 60_000;
+/** An agent that still runs this long after its stop is stopped again. */
+const STOP_AGAIN_MS = 5_000;
 
 export { AUTO_RETRY_DELAYS_MS, minutesOf, STALL_WATCHDOG_MS, WAITING_INPUT_TIMEOUT_MS } from './lifecycle.js';
 
@@ -1294,9 +1296,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         // The saved screen travels once, as `lastScreen`, not with every timeline entry.
         payload: e.type === 'last_screen' ? {} : (e.payload ?? null),
       }));
-    const toolCalls = events.filter((e) => e.type === 'PreToolUse').length;
     const [withAttention] = this.withAttention([
-      { ...toRun(row), telemetry: this.computeTelemetryForRow(row, toolCalls, compactionOf(this.db, id)) },
+      { ...toRun(row), telemetry: this.telemetryOfRows([row]).get(id)! },
     ]);
     return {
       ...(withAttention as Run),
@@ -5355,32 +5356,31 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const allRuns = this.db.select().from(runs).orderBy(desc(runs.createdAt)).all();
     const scopedRuns = body.projectId ? allRuns.filter((r) => r.projectId === body.projectId) : allRuns;
 
-    for (const row of scopedRuns) {
-      const isFinished = Boolean(row.endedAt) || row.state === 'done' || row.state === 'failed';
-      if (!isFinished) continue;
-      if (row.ptydSessionId && this.ptyd.status === 'connected') {
-        await this.ptyd
-          .get()
-          .remove(row.ptydSessionId)
-          .then(() => {
-            closedSessions += 1;
-          })
-          .catch(() => undefined);
-      }
-      if (!row.endedAt || row.ptydSessionId) {
+    const isFinished = (row: RunRow) =>
+      Boolean(row.endedAt) || row.state === 'done' || row.state === 'failed';
+    for (const { id } of scopedRuns.filter((r) => isFinished(r) && (!r.endedAt || r.ptydSessionId))) {
+      await this.sessionLock.run(id, async () => {
+        // Continued since the list was read, or a prompt was typed whose hook is not here yet.
+        const row = this.db.select().from(runs).where(eq(runs.id, id)).get();
+        if (!row || !isFinished(row)) return;
+        if (!row.endedAt && this.promptSentSince(id, latestDoneEventId(this.db, id))) return;
+        if (row.ptydSessionId && this.ptyd.status === 'connected') {
+          await this.ptyd
+            .get()
+            .remove(row.ptydSessionId)
+            .then(() => {
+              closedSessions += 1;
+            })
+            .catch(() => undefined);
+        }
         const updated = this.db
           .update(runs)
-          .set({
-            endedAt: row.endedAt ?? new Date(),
-            ptydSessionId: null,
-          })
-          .where(eq(runs.id, row.id))
+          .set({ endedAt: row.endedAt ?? new Date(), ptydSessionId: null })
+          .where(eq(runs.id, id))
           .returning()
           .get();
-        if (updated) {
-          this.emit('run', toRun(updated), false);
-        }
-      }
+        if (updated) this.emit('run', toRun(updated), false);
+      });
     }
 
     // 2. Also remove any exited orphaned sessions in ptyd
@@ -5421,11 +5421,21 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         (body.includeFailed && row.state === 'failed') ||
         (Boolean(row.endedAt) && (row.state === 'done' || body.includeFailed));
       if (!isCandidate) continue;
+      // It goes on by itself: once its usage limit is over, or at its next try.
+      if ((row.state === 'rate_limited' || row.autoRetryAt) && !row.cancelledAt) continue;
       const list = byProject.get(row.projectId) ?? [];
       list.push(row);
       byProject.set(row.projectId, list);
     }
 
+    const removeRun = (id: string) =>
+      this.remove(id).then(
+        () => true,
+        (error: unknown) => {
+          this.log?.warn({ runId: id, err: error }, 'the clean-up could not remove a run');
+          return false;
+        },
+      );
     const archiveDeadline = Date.now() + MANUAL_GC_ARCHIVE_BUDGET_MS;
     const teardownDeadline = Date.now() + this.teardownBudgets.request;
     for (const [projId, list] of byProject.entries()) {
@@ -5447,6 +5457,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         if (proj && row.worktreePath && row.worktreePath !== proj.path) {
           const worktreePath = row.worktreePath;
           let removedWt = false;
+          let removed = false;
           // The archive and the prune (or the start of its teardown) under the worktree's prune lock.
           const step = await this.teardowns.unlessPruning(worktreePath, async () => {
             // A prune of another run sharing it started its teardown: like a held lock, left for the
@@ -5465,16 +5476,18 @@ export class RunService extends EventEmitter<RunServiceEvents> {
               // Wrapped: the lock is held until the job has started, not until it ends.
               const job = this.teardowns.teardownThenPrune(row, proj, async (r) => {
                 removedWt = r;
-                await this.remove(row.id).catch(() => undefined);
+                if (existsSync(worktreePath)) return;
+                removed = await removeRun(row.id);
               });
               return { job };
             }
             removedWt = await this.pruneRunWorktree(proj.path, worktreePath).catch(() => false);
-            return 'remove' as const;
+            // The entry is what leads to the folder: it stays while the folder does.
+            return existsSync(worktreePath) ? ('prune_failed' as const) : ('remove' as const);
           });
           // `null`: a prune of this worktree is archiving it or starting its teardown; the run is left for
           // the next clean-up, which finds the worktree pruned or tearing down.
-          if (step === null || step === 'archive_pending') {
+          if (step === null || step === 'archive_pending' || step === 'prune_failed') {
             const reason = step ?? 'prune_running';
             if (!reportedPaths.has(worktreePath)) keptWorktrees.push({ runId: row.id, reason });
             reportedPaths.add(worktreePath);
@@ -5485,7 +5498,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
             // its run) in the background when it ends.
             if (await settlesWithin(step.job, teardownDeadline - Date.now())) {
               if (removedWt) prunedWorktrees += 1;
-              removedRuns += 1;
+              if (removed) removedRuns += 1;
+              else keptWorktrees.push({ runId: row.id, reason: 'prune_failed' });
             } else {
               keptWorktrees.push({ runId: row.id, reason: 'teardown_running' });
             }
@@ -5493,8 +5507,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
           }
           if (removedWt) prunedWorktrees += 1;
         }
-        await this.remove(row.id).catch(() => undefined);
-        removedRuns += 1;
+        if (await removeRun(row.id)) removedRuns += 1;
       }
     }
 
@@ -5750,9 +5763,33 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       const nowMs = Date.now();
       const watched = new Set<string>();
 
-      for (const row of open) {
+      // As it is now: a run may have moved on while the ones before it were looked at. One that has a
+      // new session or none any more waits for the next pass, which knows its session.
+      const unchanged = (listed: RunRow): RunRow | undefined => {
+        const now = this.db.select().from(runs).where(eq(runs.id, listed.id)).get();
+        return now && now.ptydSessionId === listed.ptydSessionId && !now.endedAt === !listed.endedAt
+          ? now
+          : undefined;
+      };
+
+      for (const listed of open) {
+        const row = unchanged(listed);
+        if (!row) continue;
         const sessionId = row.ptydSessionId;
         const session = sessionId ? byId.get(sessionId) : undefined;
+        // The stop did not reach the runner, or the agent ignored it.
+        if (
+          sessionId &&
+          row.cancelledAt &&
+          session?.status === 'running' &&
+          nowMs - row.cancelledAt.getTime() > STOP_AGAIN_MS
+        ) {
+          await this.ptyd
+            .get()
+            .kill(sessionId, 'SIGKILL')
+            .catch(() => undefined);
+          continue;
+        }
         const step = openRunStep(row, session, nowMs, {
           waitingReason: () => this.waitingReason(row.id),
           unattended: () => Boolean(this.unattendedOrigin(row.id)),
@@ -5823,25 +5860,21 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         byId.delete(sessionId);
       }
       this.stuckWatch.keepOnly(watched);
-      for (const row of attached) {
-        if (!row.endedAt || !row.ptydSessionId) continue;
-        if (byId.has(row.ptydSessionId)) {
-          await this.saveLastScreen(row.id, row.ptydSessionId);
-          await this.ptyd
-            .get()
-            .remove(row.ptydSessionId)
-            .catch(() => undefined);
-          byId.delete(row.ptydSessionId);
-        }
-        const updated = this.db
-          .update(runs)
-          .set({ ptydSessionId: null })
-          .where(eq(runs.id, row.id))
-          .returning()
-          .get();
-        if (updated) {
-          this.emit('run', toRun(updated), false);
-        }
+      for (const listed of attached) {
+        const sessionId = listed.ptydSessionId;
+        if (!listed.endedAt || !sessionId) continue;
+        await this.sessionLock.run(listed.id, async () => {
+          if (!unchanged(listed)) return;
+          if (byId.has(sessionId)) {
+            await this.saveLastScreen(listed.id, sessionId);
+            await this.ptyd
+              .get()
+              .remove(sessionId)
+              .catch(() => undefined);
+            byId.delete(sessionId);
+          }
+          this.detach(listed.id, sessionId);
+        });
       }
 
       // Periodic background garbage collection of old completed runs & worktrees
@@ -5918,12 +5951,15 @@ export class RunService extends EventEmitter<RunServiceEvents> {
                   // pruned (and its run removed) only once they finished. The guard keeps a later
                   // pass from starting them again meanwhile.
                   void this.teardowns.teardownThenPrune(stale, proj, () =>
-                    this.remove(stale.id, { automatic: true }),
+                    existsSync(worktreePath) ? undefined : this.remove(stale.id, { automatic: true }),
                   );
                   return false;
                 }
-                await this.pruneRunWorktree(proj.path, worktreePath).catch(() => undefined);
-                return true;
+                await this.pruneRunWorktree(proj.path, worktreePath).catch((error: unknown) => {
+                  this.log?.warn({ runId: stale.id, err: error }, 'auto-GC could not remove a worktree');
+                });
+                // The run is what leads to the folder: both stay for the next pass.
+                return !existsSync(worktreePath);
               });
               // `null`: a manual prune of this worktree is archiving it or starting its teardown; the
               // next pass finds it pruned or tearing down.
@@ -5946,6 +5982,17 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       this.reconcilePass = null;
       done();
     }
+  }
+
+  /** Forgets the closed session of an ended run, while it is still that one. */
+  private detach(id: string, sessionId: string): void {
+    const updated = this.db
+      .update(runs)
+      .set({ ptydSessionId: null })
+      .where(and(eq(runs.id, id), eq(runs.ptydSessionId, sessionId)))
+      .returning()
+      .get();
+    if (updated) this.emit('run', toRun(updated), false);
   }
 
   /**

@@ -908,6 +908,47 @@ describe('NotificationService quota lanes', () => {
     expect(sent).toHaveLength(4);
   });
 
+  it('sends a usage limit again that did not get through', async () => {
+    vi.useFakeTimers();
+    try {
+      const { EventEmitter } = await import('node:events');
+      const base = { maxConcurrentRuns: 2, busy: 0, queued: 0, rateLimited: 1, window: null };
+      const scheduler = Object.assign(new EventEmitter(), { state: () => ({ ...base, windows: [] }) });
+      const { db } = openDb(':memory:');
+      const service = new NotificationService(db, undefined, scheduler as never);
+      const settings = service.getSettings();
+      service.getSettings = () => ({ ...settings, enabled: true, url: 'http://127.0.0.1:9/unused' });
+      let ok = false;
+      const sent: string[] = [];
+      service.dispatch = async (_cfg, msg) => {
+        sent.push(msg.title);
+        return ok ? { ok, status: 200, error: null } : { ok, status: null, error: 'away' };
+      };
+      const window = {
+        id: 'w1',
+        agent: 'claude',
+        credential: 'login',
+        pool: '*',
+        exhaustedAt: '2026-10-16T10:00:00.000Z',
+        resetsAt: null,
+        resumeAt: '2026-10-16T15:01:00.000Z',
+        resetSource: 'hook' as const,
+        message: 'limit reached',
+        resumedAt: null,
+      };
+      scheduler.emit('state', { ...base, windows: [window] });
+      await vi.advanceTimersByTimeAsync(0);
+      const outcome = () => db.select().from(notificationLog).get()?.outcome;
+      expect(outcome()).toBe('failed');
+      ok = true;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(sent).toHaveLength(2);
+      expect(outcome()).toBe('sent');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('a window refined in place to one model pool neither pages again nor says the lane is back', async () => {
     const { EventEmitter } = await import('node:events');
     const base = { maxConcurrentRuns: 2, busy: 1, queued: 0, rateLimited: 1 };

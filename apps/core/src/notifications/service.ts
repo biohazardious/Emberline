@@ -800,11 +800,11 @@ export class NotificationService {
     window: QuotaWindow,
     message: NotificationMessage,
   ): Promise<void> {
+    const quota = { window: window.id, lane: laneKey(window) };
     if (!isQuiet(cfg.quietHours, this.now())) {
-      await this.deliver(cfg, message);
+      await this.page(cfg, { occurrence: `quota:${on}:${window.id}:${this.now()}`, on, message, quota });
       return;
     }
-    const quota = { window: window.id, lane: laneKey(window) };
     const opposite = this.held.remove(
       (page) =>
         page.quota !== undefined && (page.quota.window === quota.window || page.quota.lane === quota.lane),

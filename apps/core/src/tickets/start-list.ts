@@ -10,6 +10,7 @@ import { tickets } from '../db/schema.js';
 export const START_LISTS_KEY = 'factory.startLists';
 /** Looks again at what nothing tells of, such as the end of a day's limit. */
 const AGAIN_MS = 60_000;
+const LONGEST_WAIT_MS = 60 * 60_000;
 
 interface List {
   waiting: string[];
@@ -24,6 +25,8 @@ export class StartList {
   private readonly failed = new Map<string, number>();
   /** What is being started, by project. */
   private readonly starting = new Map<string, Set<string>>();
+  /** Tasks whose start failed for no reason of their own that is known, and when to try again. */
+  private readonly later = new Map<string, { times: number; at: number }>();
   private timer: NodeJS.Timeout | undefined;
 
   constructor(
@@ -80,6 +83,7 @@ export class StartList {
   /** These tasks are ready to start. */
   add(projectId: string, ids: readonly string[]): void {
     this.failed.delete(projectId);
+    for (const id of ids) this.later.delete(id);
     const { waiting, begun } = this.list(projectId);
     this.save(projectId, { waiting: [...new Set([...waiting, ...ids])], begun });
     this.watch();
@@ -91,19 +95,24 @@ export class StartList {
     this.save(projectId, { ...list, waiting: list.waiting.filter((id) => !ids.includes(id)) });
   }
 
-  /** Starts what fits now. A start that is refused for good ends the list, and is thrown. */
+  /** The start of this task failed: it stays on the list, and the others go first from now on. */
+  putOff(id: string): void {
+    const times = (this.later.get(id)?.times ?? 0) + 1;
+    this.later.set(id, { times, at: Date.now() + Math.min(AGAIN_MS * 2 ** (times - 1), LONGEST_WAIT_MS) });
+  }
+
+  /** Starts what fits now. A start that fails unexpectedly is thrown; what is on the list stays on it. */
   async goOn(projectId: string): Promise<void> {
     if (!this.lists()[projectId]) return;
     const before = this.list(projectId);
     this.save(projectId, before);
     if (before.waiting.length === 0 || before.signIn) return;
-    const starting = new Set(before.waiting);
+    const now = Date.now();
+    const starting = new Set(before.waiting.filter((id) => (this.later.get(id)?.at ?? 0) <= now));
+    if (starting.size === 0) return;
     this.starting.set(projectId, starting);
     try {
       await this.dispatch(projectId, starting);
-    } catch (error) {
-      this.remove(projectId, this.waiting(projectId));
-      throw error;
     } finally {
       if (this.starting.get(projectId) === starting) this.starting.delete(projectId);
     }

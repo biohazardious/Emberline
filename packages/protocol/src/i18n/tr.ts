@@ -1275,6 +1275,9 @@ const tr: Catalog = {
   'no preview is running and there is no demo build yet: run Build & Verify':
     "çalışan önizleme yok ve henüz demo derlemesi de yok: Derle ve doğrula'yı çalıştırın",
   'the preview failed': 'önizleme başarısız oldu',
+  "The project's build and test commands could not be checked: {message}":
+    'Projenin derleme ve test komutları denetlenemedi: {message}',
+  'The file could not be deleted: {message}': 'Dosya silinemedi: {message}',
   '.emberline/worktree.yml could not be checked: {message}':
     '.emberline/worktree.yml kontrol edilemedi: {message}',
   'the build gate is off': 'derleme kapısı kapalı',

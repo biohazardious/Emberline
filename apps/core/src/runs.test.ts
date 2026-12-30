@@ -437,6 +437,51 @@ describe('runs', () => {
     expect((await api('GET', '/api/terminals')).json()).toHaveLength(0);
   });
 
+  it('stops an agent whose stop got lost on the way, and leaves one that was continued meanwhile', async () => {
+    const project = await createProject('Lost stop', false);
+    const run: Run = (await api('POST', '/api/runs', { projectId: project.id })).json();
+    await tokenFor(run.id);
+    // The stop was noted, and never reached the runner.
+    const stoppedAt = (ago: number) =>
+      t.db
+        .update(runs)
+        .set({ cancelledAt: new Date(Date.now() - ago) })
+        .where(eq(runs.id, run.id))
+        .run();
+    stoppedAt(1_000);
+    await t.runs.reconcile();
+    expect(t.runs.getRun(run.id).endedAt).toBeNull();
+    stoppedAt(10_000);
+    await expect
+      .poll(
+        async () => {
+          await t.runs.reconcile();
+          return t.runs.getRun(run.id).endedAt;
+        },
+        { timeout: 5_000 },
+      )
+      .not.toBeNull();
+  });
+
+  it('a clean-up pass keeps the session of a run that was continued while it looked at others', async () => {
+    const project = await createProject('Continued', false);
+    const run: Run = (await api('POST', '/api/runs', { projectId: project.id })).json();
+    await tokenFor(run.id);
+    const set = (values: Partial<typeof runs.$inferInsert>) =>
+      t.db.update(runs).set(values).where(eq(runs.id, run.id)).run();
+    set({ state: 'done', endedAt: new Date(), ptydSessionId: 'old' });
+    const client = t.ptyd.get();
+    const list = client.list.bind(client);
+    vi.spyOn(client, 'list').mockImplementationOnce(async (...args: Parameters<typeof list>) => {
+      const listing = await list(...args);
+      set({ state: 'working', endedAt: null, ptydSessionId: run.terminalId });
+      return listing;
+    });
+    await t.runs.reconcile();
+    expect(t.runs.getRun(run.id)).toMatchObject({ endedAt: null, terminalId: run.terminalId });
+    await t.runs.stop(run.id);
+  });
+
   it('a stop is final: late hooks do not revive the run and it cannot be resumed', async () => {
     const project = await createProject('Final stop', false);
     const run: Run = (await api('POST', '/api/runs', { projectId: project.id })).json();
@@ -868,6 +913,38 @@ describe('runs', () => {
       expect(second.removedRuns).toBe(1);
       expect(second.keptWorktrees).toEqual([]);
       expect(existsSync(run.worktreePath)).toBe(false);
+    });
+
+    it('keeps a run whose folder could not be deleted, and one that waits for its usage limit', async () => {
+      const project = await createProject('GC stays', true);
+      const run = await finishRun(project.id);
+      const waiting = await finishRun(project.id);
+      const set = (values: Partial<typeof runs.$inferInsert>) =>
+        t.db.update(runs).set(values).where(eq(runs.id, waiting.id)).run();
+      set({ state: 'rate_limited', autoRetryAt: new Date(Date.now() + 3_600_000) });
+      expect(t.runs.getRun(waiting.id)).toMatchObject({ state: 'rate_limited', cancelled: false });
+      const prune = vi
+        .spyOn(t.runs as unknown as { pruneRunWorktree: () => Promise<boolean> }, 'pruneRunWorktree')
+        .mockRejectedValue(new Error('EACCES'));
+      const collect = () =>
+        t.runs.garbageCollect({
+          projectId: project.id,
+          keepRecent: 0,
+          includeFailed: true,
+          pruneWorktrees: true,
+        });
+      expect(await collect()).toMatchObject({
+        removedRuns: 0,
+        prunedWorktrees: 0,
+        keptWorktrees: [{ runId: run.id, reason: 'prune_failed' }],
+      });
+      expect(existsSync(run.worktreePath)).toBe(true);
+      prune.mockRestore();
+      expect(await collect()).toMatchObject({ removedRuns: 1, prunedWorktrees: 1, keptWorktrees: [] });
+      expect(t.runs.getRun(waiting.id).state).toBe('rate_limited');
+      // Stopped by a person, it goes like any other.
+      set({ cancelledAt: new Date() });
+      expect(await collect()).toMatchObject({ removedRuns: 1 });
     });
 
     it('measures "merged" against the branch the project has checked out, not the default-branch column', async () => {

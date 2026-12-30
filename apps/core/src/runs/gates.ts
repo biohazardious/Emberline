@@ -220,7 +220,15 @@ export async function worktreeCommandsGate(pass: GatePass): Promise<GateOutcome>
   const { db, run, ticket, projectPath } = pass;
   const roles = readWizardTickets(db, run.projectId);
   if (!ticket || !roles?.bootstrapWritesWorktree || ticket.id !== roles.bootstrap) return PASS;
-  const missing = await worktreeCommandsMissing(run.worktreePath || projectPath).catch(() => null);
+  let missing: string | null;
+  try {
+    missing = await worktreeCommandsMissing(run.worktreePath || projectPath);
+  } catch (error) {
+    if (pass.stale()) return HALT;
+    const message = `The project's build and test commands could not be checked: ${(error as Error).message ?? ''}`;
+    if (!pass.tryAgainLater(message)) pass.note('build_gate_error', { message: message.slice(0, 500) });
+    return HALT;
+  }
   if (!missing) return PASS;
   if (pass.stale()) return HALT;
   return worktreeConfigFailed(

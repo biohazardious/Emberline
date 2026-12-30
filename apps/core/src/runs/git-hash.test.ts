@@ -14,6 +14,7 @@ import {
   listWorktreeArtifacts,
   readReviewSide,
   readWorktreeArtifact,
+  stageWorktreeFiles,
 } from './git.js';
 import { rmTemp } from '../test-rm.js';
 
@@ -69,6 +70,44 @@ it("shows where an agent's link leads, never what stands there", async () => {
   await expect(readWorktreeArtifact(dir, 'notes.txt')).rejects.toMatchObject({ statusCode: 404 });
   await expect(readWorktreeArtifact(dir, 'folder/secret.txt')).rejects.toMatchObject({ statusCode: 404 });
   expect((await listWorktreeArtifacts(dir, 'main')).map((a) => a.path)).not.toContain('notes.txt');
+});
+
+it('shows a renamed file next to what it was, keeps letters in names, and says when a file is cut', async () => {
+  writeFileSync(path.join(dir, 'old.txt'), body);
+  writeFileSync(path.join(dir, 'büyük.txt'), 'x\n'.repeat(400_000));
+  writeFileSync(path.join(dir, 'silinen-ş.txt'), body);
+  git('add', '-A');
+  git('commit', '-q', '-m', 'first');
+  git('mv', 'old.txt', 'yeni ğ.txt');
+  writeFileSync(path.join(dir, 'yeni ğ.txt'), body.replace('line 3\n', 'line three\n'));
+  writeFileSync(path.join(dir, 'büyük.txt'), 'x\n'.repeat(400_000) + 'end\n');
+  git('rm', '-q', 'silinen-ş.txt');
+  git('add', '-A');
+  for (const scope of ['branch', 'staged'] as const) {
+    const renamed = await inspectFileDiff(dir, 'main', scope, 'yeni ğ.txt');
+    expect(renamed).toMatchObject({ status: 'renamed', original: body });
+    expect(renamed.patch).toContain('+content line three');
+    expect(renamed.patch).not.toContain('content line 20\n+');
+    expect(renamed.cut).toBeUndefined();
+    expect(await inspectFileDiff(dir, 'main', scope, 'büyük.txt')).toMatchObject({ cut: true });
+  }
+  expect((await listWorktreeArtifacts(dir, 'main')).map((a) => a.path)).toEqual(
+    expect.arrayContaining(['yeni ğ.txt', 'büyük.txt']),
+  );
+  const { files } = await inspectDiff(dir, 'main', 'branch', 'r1', null);
+  expect(files.find((f) => f.path === 'silinen-ş.txt')?.hash).toMatch(/[0-9a-f]{40}/);
+});
+
+it('says when a file could not be taken out of the next commit', async () => {
+  writeFileSync(path.join(dir, 'a.txt'), 'a\n');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'first');
+  writeFileSync(path.join(dir, 'a.txt'), 'b\n');
+  git('add', '-A');
+  writeFileSync(path.join(dir, '.git', 'index.lock'), '');
+  await expect(stageWorktreeFiles(dir, { paths: ['a.txt'], all: false, unstage: true })).rejects.toThrow(
+    'lock',
+  );
 });
 
 describe('assignHashes', () => {

@@ -235,6 +235,10 @@ describe('backupDatabase', () => {
         n: expect.any(Number),
       });
       copy.close();
+      // One that breaks off leaves nothing that looks like a backup.
+      writeFileSync(file, 'no database at all, but long enough to be read as one'.repeat(20));
+      expect(() => backupDatabase(dir, 2, new Date(Date.UTC(2026, 9, 15, 11)))).toThrow();
+      expect(readdirSync(backups)).toHaveLength(2);
     } finally {
       rmTemp(dir);
     }
