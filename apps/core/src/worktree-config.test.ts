@@ -11,6 +11,7 @@ import {
   symlinkSync,
   truncateSync,
   writeFileSync,
+  statSync,
 } from 'node:fs';
 import path from 'node:path';
 import type { Run, Ticket, WorktreeConfigStatusResponse } from '@emberline/protocol';
@@ -139,7 +140,8 @@ async function approveHead(projectId: string) {
 }
 
 async function waitFile(file: string): Promise<string> {
-  await expect.poll(() => existsSync(file), { timeout: 8_000 }).toBe(true);
+  // A shell makes the file first and fills it a moment later.
+  await expect.poll(() => existsSync(file) && statSync(file).size > 0, { timeout: 8_000 }).toBe(true);
   return readFileSync(file, 'utf8');
 }
 
