@@ -4,6 +4,20 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **Values for the containers**, under Project settings, Preview and test accounts. When a compose file asks for a password, a token or another value that is not in Git, the page names it and has a field for it, and can make up a random one. Emberline keeps the values encrypted and gives them to the preview of main and of every task, without a `.env` file.
+
+### Fixed
+
+- The assistant could answer, and name tasks, in a language nobody chose, such as German for a project with German texts. It now writes in the language of the interface, and in another one only when you clearly write to it in that language or ask for it.
+- A container preview that lacks such a value says which one in plain words, with a button that leads to its field. It showed Docker Compose's own error.
+- **Start ready tasks automatically** says why it does not work. When a failed task turned it off, the board names the task, the reason and what to do. When a task cannot start, for example because the repository has no commits yet, the board shows the reason, and Emberline tries again by itself.
+- At the daily limit of automatic starts the switch stays on, the board says when it goes on, and ready tasks then start by themselves. It went off without a word, and could not be turned on again.
+- An agent that is not signed in no longer takes every ready task with it: the first one that fails stops the rest.
+- The switch moves at once when it is pressed, also while the first tasks take long to start.
+- The setting for the daily limit says that every start of the last 24 hours counts. It said that tasks you start yourself do not.
+
 ## [0.24.1] - 2026-12-30
 
 ### Added
@@ -27,22 +41,6 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 ### Security
 
 - The demo page served files from outside the project when an agent put a link in place of the build folder.
-
-### Added
-
-- **Values for the containers**, under Project settings, Preview and test accounts. When a compose file asks for a password, a token or another value that is not in Git, the page names it and has a field for it, and can make up a random one. Emberline keeps the values encrypted and gives them to the preview of main and of every task, without a `.env` file.
-
-### Fixed
-
-- A container preview that lacks such a value says which one in plain words, with a button that leads to its field. It showed Docker Compose's own error.
-
-### Fixed
-
-- **Start ready tasks automatically** says why it does not work. When a failed task turned it off, the board names the task, the reason and what to do. When a task cannot start, for example because the repository has no commits yet, the board shows the reason, and Emberline tries again by itself.
-- At the daily limit of automatic starts the switch stays on, the board says when it goes on, and ready tasks then start by themselves. It went off without a word, and could not be turned on again.
-- An agent that is not signed in no longer takes every ready task with it: the first one that fails stops the rest.
-- The switch moves at once when it is pressed, also while the first tasks take long to start.
-- The setting for the daily limit says that every start of the last 24 hours counts. It said that tasks you start yourself do not.
 
 ## [0.24.0] - 2026-12-30
 
