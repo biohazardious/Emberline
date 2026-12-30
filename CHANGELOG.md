@@ -4,6 +4,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-30
+
 ### Added
 
 - **Archive a project** you are done with, under Project settings, Archive or remove. It leaves the menu and Home, its app stops, and nothing starts in it. Its code, tasks and settings stay, and the Projects page brings it back.
@@ -1439,7 +1441,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/biohazardious/emberline/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/biohazardious/emberline/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/biohazardious/emberline/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/biohazardious/emberline/compare/v0.19.3...v0.20.0
