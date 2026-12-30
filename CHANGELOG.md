@@ -4,6 +4,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-30
+
 ### Added
 
 - **A Helm chart** installs Emberline on Kubernetes, with an Ingress or the Gateway API if you use them. The Docker engine for agents is off there until you turn it on, because it needs a privileged pod. It comes from `oci://ghcr.io/biohazardious/charts/emberline`. [How to install it](deploy/helm/emberline/README.md).
@@ -1393,7 +1395,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/biohazardious/emberline/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/biohazardious/emberline/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/biohazardious/emberline/compare/v0.19.3...v0.20.0
 [0.19.3]: https://github.com/biohazardious/emberline/compare/v0.19.2...v0.19.3

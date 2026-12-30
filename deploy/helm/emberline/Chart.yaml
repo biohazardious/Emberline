@@ -3,8 +3,8 @@ name: emberline
 description: A workbench for AI coding agents, on your own cluster
 type: application
 # Both follow the release number (scripts/version.ts writes them).
-version: 0.21.0
-appVersion: '0.21.0'
+version: 0.22.0
+appVersion: '0.22.0'
 kubeVersion: '>=1.29.0-0'
 home: https://github.com/biohazardious/Emberline
 sources:
