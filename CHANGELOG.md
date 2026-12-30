@@ -4,6 +4,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- Emberline says so when it is reached through a web server that `EMBERLINE_TRUST_PROXY` does not name. Every visitor then looks like the same computer, and five wrong passwords from anyone close the sign-in for all of them. With `EMBERLINE_TRUST_PROXY=true` the log advises to give the proxy's address instead.
+
 ### Changed
 
 - An analysis writes up to 25 findings for each topic. It stopped at 15, so that some were only seen once others were fixed. It is told that this is a limit and no goal: a short or empty list is fine.

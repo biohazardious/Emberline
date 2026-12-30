@@ -14,6 +14,7 @@ import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyServerOptions } from 'fastify';
 import { z } from 'zod';
+import { normalizeIp } from './auth/sessions.js';
 import { callInside } from './auth/inside.js';
 import { registerAuth } from './auth/plugin.js';
 import type { CoreConfig } from './config.js';
@@ -478,24 +479,35 @@ export async function buildServer(
   registerAuth(app, deps);
   registerOpsRoutes(app, deps, startedAt);
 
-  app.get('/api/system', async (): Promise<SystemStatus> => ({
-    version: VERSION,
-    apiVersion: API_VERSION,
-    ptyd: deps.ptyd.status,
-    runnerOutdated:
-      deps.ptyd.status === 'connected' && (deps.ptyd.protocolVersion ?? 0) < PTYD_MIN_PROTOCOL_VERSION,
-    runnerUpdateAvailable:
-      deps.ptyd.status === 'connected' &&
-      (deps.ptyd.protocolVersion ?? 0) >= PTYD_MIN_PROTOCOL_VERSION &&
-      (deps.ptyd.protocolVersion ?? 0) < PTYD_PROTOCOL_VERSION,
-    runnerNotSecured: deps.ptyd.status === 'connected' && deps.ptyd.unsecured,
-    runnerCannotConfine: deps.ptyd.cannotConfine,
-    runnerProblem: deps.ptyd.startProblem,
-    opsMissing: opsShownMissing(deps),
-    sshKeyMissing: sshKeyMissingProjects(deps.db),
-    docker: deps.runs.docker.status,
-    disk: await deps.scheduler.disk(),
-  }));
+  /** Only on signed-in requests: anyone can send such a header. */
+  const lookAtProxy = (request: FastifyRequest) => {
+    if (!request.headers['x-forwarded-for']) return;
+    const peer = normalizeIp(request.raw.socket.remoteAddress);
+    if (normalizeIp(request.ip) === peer) notices.unknownProxy(peer);
+    else notices.proxyKnown();
+  };
+  app.get(
+    '/api/system',
+    { onRequest: async (request) => lookAtProxy(request) },
+    async (): Promise<SystemStatus> => ({
+      version: VERSION,
+      apiVersion: API_VERSION,
+      ptyd: deps.ptyd.status,
+      runnerOutdated:
+        deps.ptyd.status === 'connected' && (deps.ptyd.protocolVersion ?? 0) < PTYD_MIN_PROTOCOL_VERSION,
+      runnerUpdateAvailable:
+        deps.ptyd.status === 'connected' &&
+        (deps.ptyd.protocolVersion ?? 0) >= PTYD_MIN_PROTOCOL_VERSION &&
+        (deps.ptyd.protocolVersion ?? 0) < PTYD_PROTOCOL_VERSION,
+      runnerNotSecured: deps.ptyd.status === 'connected' && deps.ptyd.unsecured,
+      runnerCannotConfine: deps.ptyd.cannotConfine,
+      runnerProblem: deps.ptyd.startProblem,
+      opsMissing: opsShownMissing(deps),
+      sshKeyMissing: sshKeyMissingProjects(deps.db),
+      docker: deps.runs.docker.status,
+      disk: await deps.scheduler.disk(),
+    }),
+  );
   registerProjectRoutes(app, {
     ...deps,
     postMerge,
