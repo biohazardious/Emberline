@@ -13,6 +13,7 @@ import { RunBrowserPanel } from '../components/run/RunBrowserPanel';
 import { personaMeta } from '../components/PersonaBadge';
 import { QueueStrip, useQueuePlace } from '../components/run/QueueStrip';
 import { RunFacts } from '../components/run/RunFacts';
+import { RunLabels } from '../components/run/RunLabels';
 import { RunDock } from '../components/run/RunDock';
 import { contendersOf, TwoResults } from '../components/run/TwoResults';
 import { useRunMerge } from '../components/run/useRunMerge';
@@ -292,6 +293,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
             {!narrow && taskLink}
             {/* On a phone the project's own pages stand above. */}
             {!narrow && projectName && <Link href={projectPath(run.projectId)}>{projectName}</Link>}
+            {ticket && <RunLabels ticket={ticket} />}
           </span>
         }
         actions={

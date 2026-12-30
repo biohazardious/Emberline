@@ -31,7 +31,7 @@ What happens after that depends on who started the task:
 
 ## Labels
 
-A task can have up to ten labels, such as `bug` or `later`. Type them in the task's details or under **Options** in New task; the labels the project uses already are offered there. **Select tasks** in the menu of the board gives a label to several tasks at once or takes it away. **Filter** on the board then shows only the tasks with one label, those of imported issues included. Labels sort the board for you: agents are not told about them, and they change nothing on the issue.
+A task can have up to ten labels, such as `bug` or `later`. Type them in the task's details, with **Add label** at the top of its page once an agent has worked on it, or under **Options** in New task; the labels the project uses already are offered there. **Select tasks** in the menu of the board gives a label to several tasks at once or takes it away. **Filter** on the board then shows only the tasks with one label, those of imported issues included. Labels sort the board for you: agents are not told about them, and they change nothing on the issue.
 
 ## Issues and pull requests
 

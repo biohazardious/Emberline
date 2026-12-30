@@ -270,7 +270,7 @@ export const HELP: Readonly<Record<HelpTopicId, HelpContent>> = {
         heading: t('Labels'),
         text: [
           tx(
-            'Give a task labels in its details, such as "bug" or "later". <b>Filter</b> on the board then shows only the tasks with one of them.',
+            'Open a task and give it labels, such as "bug" or "later": in its details, or at the top of its page once an agent has worked on it. <b>Filter</b> on the board then shows only the tasks with one of them.',
             { b },
           ),
         ],

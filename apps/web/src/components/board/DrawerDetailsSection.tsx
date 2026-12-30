@@ -1,8 +1,7 @@
-import { labelsOf } from '../../boardFilter';
-import { PRIORITY_LABELS, sortedLabels } from '../../taskFilter';
+import { PRIORITY_LABELS } from '../../taskFilter';
 import type { GroupTicket, Ticket, TicketStatus } from '@emberline/protocol';
 import { X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../../api';
 import { runsOn } from '../../localModels';
@@ -13,7 +12,7 @@ import { dependencyCandidates } from '../../ticketDeps';
 import { timeAgo } from '../../time';
 import { BOARD_COLUMNS, columnLabel } from '../../boardColumns';
 import { IssueChips } from '../BoardCard';
-import { LabelField } from '../LabelField';
+import { TaskLabels } from '../TaskLabels';
 import { personaMeta } from '../PersonaBadge';
 import { AttachFiles } from '../composer/AttachFiles';
 import { MaterialList } from '../wizard/MaterialList';
@@ -74,23 +73,6 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
       setDepError(errorMessage(e));
     } finally {
       setBusyAction(undefined);
-    }
-  };
-
-  // Shown at once; the answer of the last change replaces it.
-  const [labels, setLabels] = useState<string[]>();
-  const [labelError, setLabelError] = useState<string>();
-  const labelChange = useRef(0);
-  const saveLabels = async (next: string[]) => {
-    const change = ++labelChange.current;
-    setLabels(next);
-    setLabelError(undefined);
-    try {
-      onChanged(await api<Ticket>(`/api/tickets/${ticket.id}`, 'PATCH', { labels: next }));
-    } catch (e) {
-      setLabelError(errorMessage(e));
-    } finally {
-      if (labelChange.current === change) setLabels(undefined);
     }
   };
 
@@ -224,17 +206,7 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
         </label>
       </div>
 
-      <LabelField
-        id="drawer-labels"
-        labels={labels ?? ticket.labels}
-        known={sortedLabels(allTickets.flatMap(labelsOf))}
-        onChange={(next) => void saveLabels(next)}
-      />
-      {labelError && (
-        <p className="form-error" role="alert">
-          {labelError}
-        </p>
-      )}
+      <TaskLabels id="drawer-labels" ticket={ticket} tickets={allTickets} onChanged={onChanged} />
 
       <div className="dep-editor">
         <label className="drawer-label" htmlFor="drawer-dep-add">

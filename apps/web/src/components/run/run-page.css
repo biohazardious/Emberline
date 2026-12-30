@@ -73,6 +73,34 @@
   align-items: center;
 }
 
+/* The labels of the task; pressing them opens the field to change them. */
+.run-labels {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.run-labels:hover {
+  color: var(--text);
+}
+
+.run-labels > .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.run-labels .badge {
+  border: 1px solid var(--border-strong);
+}
+
 .run-notice {
   margin: 0;
   max-width: 76ch;
@@ -531,6 +559,19 @@
 
   .run-meta > * {
     flex: none;
+    order: 1;
+  }
+
+  /* Beside the state, or nobody would find them past the edge. */
+  .run-meta > .run-labels {
+    flex-wrap: nowrap;
+    order: 0;
+    min-height: 36px;
+  }
+
+  .run-meta > .status-label,
+  .run-meta > .status-mark {
+    order: 0;
   }
 }
 

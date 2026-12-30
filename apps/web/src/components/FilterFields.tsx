@@ -14,6 +14,8 @@ export interface FilterField<K extends string> {
   any: string;
   label: string;
   options: readonly { value: string; label: string }[];
+  /** Said in the list while there is nothing to choose. */
+  empty?: string;
 }
 
 /** A search field, and behind a button the choices that narrow the list below. */
@@ -62,7 +64,7 @@ export function FilterFields<K extends string>({
         <ListFilter className="icon" aria-hidden /> {t('Filter')}
       </button>
       <div id={`${id}-choices`} className="task-filter-choices" hidden={!shown}>
-        {fields.map(({ name, any, label, options }) => (
+        {fields.map(({ name, any, label, options, empty }) => (
           <Select
             key={name}
             className={`input${filter[name] ? ' task-filter-chosen' : ''}`}
@@ -76,6 +78,11 @@ export function FilterFields<K extends string>({
                 {text}
               </option>
             ))}
+            {empty && options.length === 0 && (
+              <option value="empty" disabled>
+                {empty}
+              </option>
+            )}
           </Select>
         ))}
         {chosen > 0 && (

@@ -34,6 +34,7 @@ vi.mock('./components/review/ChangesView', () => ({
     createElement('button', { type: 'button', onClick: () => merge.merge() }, 'Merge'),
 }));
 
+const task = { id: 't1', projectId: 'p1', key: 'EL-1', title: 'Login', status: 'review' };
 let run: Run;
 let runs: Run[];
 let timeline: RunTimeline;
@@ -121,9 +122,7 @@ async function open(patch: Parameters<typeof testRun>[1], path = '/runs/a', othe
       'GET /api/runs/a/review': () => ({ comments: [], viewed: [], blockingOpen: 0, carriedBlocking: null }),
       'GET /api/runs/a/diff?scope=branch': () => ({ files }),
       'GET /api/runs/a/build-outputs': () => ({ worktreePath: '/w/a', outputs: [] }),
-      'GET /api/projects/p1/tickets': () => [
-        { id: 't1', projectId: 'p1', key: 'EL-1', title: 'Login', status: 'review' } as Ticket,
-      ],
+      'GET /api/projects/p1/tickets': () => [{ ...task, labels: [] as string[] } as Ticket],
       'GET /api/terminals': () => [{ id: 'term-a', title: 'Run a', runId: 'a' }],
       ...record('POST', '/api/runs/a/branch', () => testRun('b')),
       ...record('POST', '/api/runs/a/answer', () => ({ delivery: 'session' })),
@@ -131,7 +130,10 @@ async function open(patch: Parameters<typeof testRun>[1], path = '/runs/a', othe
       ...record('POST', '/api/runs/a/prompt'),
       ...record('POST', '/api/runs/a/stop'),
       ...record('POST', '/api/tickets/t1/prompt'),
-      ...record('PATCH', '/api/tickets/t1'),
+      'PATCH /api/tickets/t1': (body: unknown) => {
+        posts.push({ path: '/api/tickets/t1', body });
+        return { ...task, labels: [], ...(body as object) };
+      },
       ...record('POST', '/api/projects/p1/sync-worktree', () => merge()),
     }),
   );
@@ -321,6 +323,18 @@ describe('the run page: one action per status', () => {
     await waitFor(() => expect(primary()).toEqual(['Mark done']));
     await click(getButton('Mark done'));
     await waitFor(() => expect(posts[0]?.path).toBe('/api/runs/a/dismiss'));
+  });
+});
+
+describe('the run page: labels of its task', () => {
+  it('shows them and changes them there: a task that has run opens on this page', async () => {
+    await open({ status: ready, ticketId: 't1' });
+    await waitFor(() => expect(text()).toContain('Add label'));
+    await click(getButton('Add label'));
+    const field = document.querySelector<HTMLInputElement>('#run-labels-field')!;
+    await typeInto(field, 'Bug,');
+    await waitFor(() => expect(document.querySelector('.run-labels')?.textContent).toBe('Bug'));
+    expect(posts).toContainEqual({ path: '/api/tickets/t1', body: { labels: ['Bug'] } });
   });
 });
 

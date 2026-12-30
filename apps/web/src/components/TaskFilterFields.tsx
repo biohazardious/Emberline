@@ -32,17 +32,13 @@ export function TaskFilterFields({
           label: t('Filter by priority'),
           options: options.priority,
         },
-        // Without a label anywhere there is nothing to choose.
-        ...(options.label.length > 0
-          ? [
-              {
-                name: 'label' as const,
-                any: t('Any label'),
-                label: t('Filter by label'),
-                options: options.label,
-              },
-            ]
-          : []),
+        {
+          name: 'label',
+          any: t('Any label'),
+          label: t('Filter by label'),
+          options: options.label,
+          empty: t('No labels yet. Open a task to add one.'),
+        },
       ]}
       filter={filter}
       onChange={onChange}
