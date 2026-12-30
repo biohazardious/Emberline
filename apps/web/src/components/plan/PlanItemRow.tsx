@@ -58,7 +58,14 @@ export function PlanItemRow({
       label: t('Remove from the plan'),
       danger: true,
       disabled: busy,
-      onSelect: () => void plan.removeItem(item.id),
+      onSelect: () => {
+        if (
+          window.confirm(
+            t('Remove “{title}” from the plan? It cannot be brought back.', { title: item.title }),
+          )
+        )
+          void plan.removeItem(item.id);
+      },
     },
   ];
 

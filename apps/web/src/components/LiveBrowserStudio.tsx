@@ -83,6 +83,8 @@ export function LiveBrowserStudio({
   const waitingKeys = useRef<BrowserKeyPress[]>([]);
   const sendingKeys = useRef(false);
   const prevErrorCountRef = useRef(0);
+  /** The person closed the panel or chose what it shows, so a new error leaves it alone. */
+  const panelChosen = useRef(false);
   const editingRef = useRef(editingUrl);
   editingRef.current = editingUrl;
   const targetRef = useRef(targetId);
@@ -105,7 +107,7 @@ export function LiveBrowserStudio({
           setUrlInput(res.targetUrl);
         }
         const nextErrCount = (res.consoleLogs ?? []).filter((c) => c.level === 'error').length;
-        if (nextErrCount > prevErrorCountRef.current) {
+        if (nextErrCount > prevErrorCountRef.current && !panelChosen.current) {
           setPanelOpen(true);
           setSideTab('console');
         }
@@ -119,6 +121,11 @@ export function LiveBrowserStudio({
     },
     [project.id, targetId],
   );
+
+  useEffect(() => {
+    panelChosen.current = false;
+    prevErrorCountRef.current = 0;
+  }, [targetId]);
 
   useEffect(() => {
     void fetchSnapshot(false);
@@ -305,8 +312,9 @@ export function LiveBrowserStudio({
     e.preventDefault();
     if (!typeInput) return;
     const text = typeInput;
-    setTypeInput('');
-    await sendAction({ action: 'type', text, submit: submitKey });
+    const sent = await sendAction({ action: 'type', text, submit: submitKey });
+    // Not sent: it stays to be tried again. Typed on meanwhile: that stays too.
+    if (sent) setTypeInput((now) => (now === text ? '' : now));
   };
 
   // Keys are tapped faster than the browser answers: those pressed meanwhile go together, in order.
@@ -351,6 +359,7 @@ export function LiveBrowserStudio({
   const errorCount = consoleLogs.filter((c) => c.level === 'error').length;
 
   const handleToggleSidePanel = (tab: 'activity' | 'console') => {
+    panelChosen.current = true;
     if (panelOpen && sideTab === tab) {
       setPanelOpen(false);
     } else {
@@ -469,8 +478,14 @@ export function LiveBrowserStudio({
         {panelOpen && (
           <LiveBrowserSidePanel
             sideTab={sideTab}
-            onChangeSideTab={setSideTab}
-            onClosePanel={() => setPanelOpen(false)}
+            onChangeSideTab={(tab) => {
+              panelChosen.current = true;
+              setSideTab(tab);
+            }}
+            onClosePanel={() => {
+              panelChosen.current = true;
+              setPanelOpen(false);
+            }}
             agentActions={agentActions}
             consoleLogs={consoleLogs}
             errorCount={errorCount}

@@ -20,6 +20,7 @@ const files: DiffFile[] = Array.from({ length: 100 }, (_, i) => ({
   unstaged: false,
 }));
 
+const opened: string[] = [];
 const tree = (selectedFile: string | null) =>
   createElement(ReviewFileTree, {
     files,
@@ -32,7 +33,7 @@ const tree = (selectedFile: string | null) =>
     onFilterQueryChange: () => undefined,
     filterMode: 'all',
     onFilterModeChange: () => undefined,
-    onSelectFile: () => undefined,
+    onSelectFile: (path) => opened.push(path),
     onToggleViewed: () => undefined,
   });
 
@@ -86,4 +87,16 @@ describe('ReviewFileTree: scrolling a virtualised tree', () => {
     await settle();
     expect(viewport().scrollTop).toBe(0);
   });
+});
+
+it('a key on the Viewed box of a row does not open its file', async () => {
+  await renderDom(tree(null));
+  await settle();
+  const row = document.querySelector<HTMLElement>('[data-file-path]')!;
+  const press = (el: Element, key: string) =>
+    act(async () => el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })));
+  await press(row.querySelector('input, button')!, ' ');
+  expect(opened).toEqual([]);
+  await press(row, 'Enter');
+  expect(opened).toEqual(['f000.ts']);
 });

@@ -40,6 +40,7 @@ export const AssistantSettingId = z.enum([
   'tell_limit',
   'tell_limit_over',
   'tell_git',
+  'mute_project',
   'quiet_hours',
   'backups',
   'backups_kept',
@@ -62,6 +63,7 @@ export const ASSISTANT_SETTING_SCOPE: Partial<Record<AssistantSettingId, 'projec
   local_only: 'project',
   keep_pushed: 'project',
   auto_pull: 'project',
+  mute_project: 'project',
 };
 
 /** What can be added. Each has fields the person checks, and secrets only the person types. */

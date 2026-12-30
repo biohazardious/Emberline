@@ -86,6 +86,15 @@ describe('sessions are bound to the client address', () => {
     expect(
       (await get(t, '/api/projects', cookie, '127.0.0.1', { 'x-forwarded-for': '203.0.113.9' })).statusCode,
     ).toBe(401);
+    // A proxy that adds to the header: what the visitor wrote before it counts for nothing.
+    expect(
+      (await get(t, '/api/projects', cookie, '127.0.0.1', { 'x-forwarded-for': '203.0.113.5, 203.0.113.9' }))
+        .statusCode,
+    ).toBe(401);
+    expect(
+      (await get(t, '/api/projects', cookie, '127.0.0.1', { 'x-forwarded-for': '1.2.3.4, 203.0.113.5' }))
+        .statusCode,
+    ).toBe(200);
     await t.close();
 
     t = await createTestApp({ setupFromAnywhere: true, trustProxy: false });

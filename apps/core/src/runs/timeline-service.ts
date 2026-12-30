@@ -1,5 +1,5 @@
 import type { RunTimeline } from '@emberline/protocol';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { runEvents, runPoints, runs } from '../db/schema.js';
 import { notFound } from '../errors.js';
@@ -8,7 +8,14 @@ import { maskSecrets } from '../secrets/patterns.js';
 import { passwordMask, projectPasswords } from '../test-accounts/store.js';
 import { branchKind, canBranch } from './branching.js';
 import { providerAdapter } from './providers.js';
-import { presentTurns, secretsKeyOf, SessionLogs, stoppedAt, timelineFromHooks } from './timeline.js';
+import {
+  type HookEvent,
+  presentTurns,
+  secretsKeyOf,
+  SessionLogs,
+  stoppedAt,
+  timelineFromHooks,
+} from './timeline.js';
 
 /** The events a hook timeline is made of, and how many of the latest are read. */
 const HOOK_EVENT_TYPES = [
@@ -24,10 +31,35 @@ const HOOK_EVENT_TYPES = [
   'StopFailure',
 ];
 const MAX_HOOK_EVENTS = 4_000;
+/** Runs at work whose events are kept between two reads. */
+const MAX_OPEN_HOOKS = 4;
+/** Masked texts kept of one run; past that it starts over. */
+const MAX_CLEANED = 10_000;
+
+interface OpenHooks {
+  secretsKey: string;
+  events: HookEvent[];
+  clean: (text: string) => string;
+}
+
+/** `clean`, which does a text it has done already only once. */
+function remembering(clean: (text: string) => string): (text: string) => string {
+  const done = new Map<string, string>();
+  return (text) => {
+    let cleaned = done.get(text);
+    if (cleaned === undefined) {
+      cleaned = clean(text);
+      if (done.size >= MAX_CLEANED) done.clear();
+      done.set(text, cleaned);
+    }
+    return cleaned;
+  };
+}
 
 /** What a run's Activity shows (`GET /api/runs/:id/timeline`). */
 export class TimelineService {
   private readonly logs: SessionLogs;
+  private readonly hooks = new Map<string, OpenHooks>();
 
   constructor(
     private readonly db: Db,
@@ -58,8 +90,8 @@ export class TimelineService {
         return this.withPoints(run, { source: 'log', logUnreadable: null, ...presentTurns(read, shown) });
       problem = 'problem' in read ? read.problem : 'failed';
     }
-    const events = this.hookEvents(id);
-    const fromHooks = timelineFromHooks(run, events, { clean });
+    const { events, clean: cleanOnce } = this.hookEvents(run, clean, secretsKeyOf(secrets));
+    const fromHooks = timelineFromHooks(run, events, { clean: cleanOnce });
     // The log is written a moment after the first prompt: until the agent did something or ended its
     // turn, nothing is missing.
     const didSomething =
@@ -93,15 +125,44 @@ export class TimelineService {
     return { ...timeline, turns, branch };
   }
 
-  private hookEvents(runId: string) {
-    return this.db
+  /**
+   * The run's latest hook events. While it works its page asks every few seconds, so what was read and
+   * masked is kept, and only what came since is read.
+   */
+  private hookEvents(
+    run: typeof runs.$inferSelect,
+    clean: (text: string) => string,
+    secretsKey: string,
+  ): Pick<OpenHooks, 'events' | 'clean'> {
+    const before = this.hooks.get(run.id);
+    const known = before?.secretsKey === secretsKey ? before : undefined;
+    const newer = this.db
       .select({ id: runEvents.id, at: runEvents.ts, type: runEvents.type, payload: runEvents.payload })
       .from(runEvents)
-      .where(and(eq(runEvents.runId, runId), inArray(runEvents.type, HOOK_EVENT_TYPES)))
+      .where(
+        and(
+          eq(runEvents.runId, run.id),
+          inArray(runEvents.type, HOOK_EVENT_TYPES),
+          known && gt(runEvents.id, known.events.at(-1)?.id ?? 0),
+        ),
+      )
       .orderBy(desc(runEvents.id))
       .limit(MAX_HOOK_EVENTS)
       .all()
       .reverse();
+    const read: OpenHooks = {
+      secretsKey,
+      events: [...(known?.events ?? []), ...newer].slice(-MAX_HOOK_EVENTS),
+      clean: known?.clean ?? remembering(clean),
+    };
+    this.hooks.delete(run.id);
+    // An ended run is read once; the retention may remove its events later.
+    if (run.endedAt === null) this.hooks.set(run.id, read);
+    for (const oldest of this.hooks.keys()) {
+      if (this.hooks.size <= MAX_OPEN_HOOKS) break;
+      this.hooks.delete(oldest);
+    }
+    return read;
   }
 
   /** The credentials Emberline itself holds; everything else goes by its shape. */

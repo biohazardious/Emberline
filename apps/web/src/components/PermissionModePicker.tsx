@@ -1,25 +1,34 @@
 import type { PermissionMode } from '@emberline/protocol';
 import { t } from '../i18n';
 
+/** What an agent may do without asking: the one list of names, for tasks and for schedules. */
 export const MODES: { value: PermissionMode; label: string; hint: string }[] = [
-  { value: 'default', label: t('Ask'), hint: t('Claude asks before edits and commands') },
-  { value: 'acceptEdits', label: t('Accept edits'), hint: t('File edits auto-approved; commands still ask') },
+  { value: 'default', label: t('Ask'), hint: t('The agent asks before edits and commands') },
+  {
+    value: 'acceptEdits',
+    label: t('Accept edits'),
+    hint: t('The agent edits files by itself and asks before commands'),
+  },
   {
     value: 'auto',
     label: t('Autonomous'),
-    hint: t('Runs unattended; Bash, edits and writes are pre-approved'),
+    hint: t('The agent works by itself: edits and commands are allowed in advance'),
   },
   { value: 'plan', label: t('Plan only'), hint: t('Read-only planning, no changes') },
   {
     value: 'bypassPermissions',
-    label: t('Unattended'),
-    hint: t('No prompts at all, only inside the isolated runner'),
+    label: t('Never ask'),
+    hint: t('Nothing at all is asked, not even what Autonomous still holds back'),
   },
 ];
 
+/** Those a schedule can use: nobody is there to answer. */
+export const CRON_MODES = ['auto', 'bypassPermissions'] as const satisfies readonly PermissionMode[];
+
+export const modeLabel = (mode: PermissionMode) => MODES.find((m) => m.value === mode)?.label ?? mode;
 export const modeHint = (mode: PermissionMode) => MODES.find((m) => m.value === mode)?.hint ?? '';
 
-/** Segmented radio group for Claude Code's `--permission-mode`. */
+/** Segmented radio group for the permission mode. */
 export function PermissionModePicker({
   value,
   onChange,

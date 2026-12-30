@@ -188,6 +188,7 @@ const gateValues: ProjectSettingsResponse['global'] = {
 
 const projectSettings: ProjectSettingsResponse = {
   localOnly: false,
+  notificationsMuted: false,
   gates: {},
   effective: gateValues,
   global: gateValues,

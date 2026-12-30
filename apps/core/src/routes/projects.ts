@@ -79,6 +79,7 @@ import { BEING_DELETED, badRequest, conflict, HttpError, notFound } from '../err
 import {
   factoryWorkingBranch,
   type ImportClone,
+  notificationsMuted,
   readImportClone,
   readImportSource,
   readImportUnfinished,
@@ -1036,6 +1037,7 @@ export function registerProjectRoutes(
   });
   const projectSettingsResponse = (projectId: string): ProjectSettingsResponse => ({
     localOnly: projectIsLocalOnly(db, projectId),
+    notificationsMuted: notificationsMuted(db, projectId),
     gates: readProjectGates(db, projectId),
     effective: gateValues(effectiveFactorySettings(db, projectId)),
     global: gateValues(getFactorySettings(db)),
@@ -1058,15 +1060,19 @@ export function registerProjectRoutes(
       const body = UpdateProjectSettingsBody.safeParse(request.body ?? {});
       if (!body.success)
         throw badRequest(
-          'send { gates: { <gate>: true | false | null }, localOnly: true | false } with known gate names only',
+          'send { gates: { <gate>: true | false | null }, localOnly: true | false, notificationsMuted: true | false } with known gate names only',
         );
       const gates: Record<string, boolean> = { ...readProjectGates(db, row.id) };
       for (const [key, value] of Object.entries(body.data.gates ?? {})) {
         if (value === null) delete gates[key];
         else if (value !== undefined) gates[key] = value;
       }
-      const { localOnly } = body.data;
-      writeProjectSettings(db, row.id, { gates, ...(localOnly === undefined ? {} : { localOnly }) });
+      const { localOnly, notificationsMuted: muted } = body.data;
+      writeProjectSettings(db, row.id, {
+        gates,
+        ...(localOnly === undefined ? {} : { localOnly }),
+        ...(muted === undefined ? {} : { notificationsMuted: muted }),
+      });
       return projectSettingsResponse(row.id);
     },
   );

@@ -121,6 +121,27 @@ describe('ToolchainService', () => {
       expect(flag()).toBe(true);
     });
 
+    it('waits for an install that runs, and lets none start while it removes', async () => {
+      const calls = fakeNpm(0);
+      const npm = path.join(t.dir, 'ai-tools', 'bin', 'npm');
+      const gate = path.join(t.dir, 'npm-gate');
+      writeFileSync(
+        npm,
+        `${readFileSync(npm, 'utf8').replace(/exit 0\n$/, '')}while [ ! -e ${JSON.stringify(gate)} ]; do sleep 0.05; done\n`,
+      );
+      mkdirSync(geminiDir(), { recursive: true });
+      const toolchain = new ToolchainService(t.db, t.ptyd, t.config.workspacesDir);
+      const quick = { action: 'install' as const, customCommand: 'echo ok' };
+      const removed = toolchain.removeRetiredTools();
+      await expect.poll(calls).toHaveLength(1);
+      // Also after Emberline restarted while it went on.
+      for (const one of [toolchain, new ToolchainService(t.db, t.ptyd, t.config.workspacesDir)])
+        await expect(one.executeAction('copilot', quick)).rejects.toMatchObject({ statusCode: 409 });
+      writeFileSync(gate, '');
+      await removed;
+      expect((await toolchain.executeAction('copilot', quick)).output).toContain('ok');
+    });
+
     it('a failing uninstall does not throw and is not retried', async () => {
       const calls = fakeNpm(1);
       mkdirSync(geminiDir(), { recursive: true });

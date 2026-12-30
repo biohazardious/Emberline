@@ -82,71 +82,56 @@ export function projectSummarySection(
 /** `lastMessage`: what its agent said last, read only when the task has no completion. */
 type MergedTask = Omit<FinishedTask, 'completion'> & { id: string; lastMessage: () => string | null };
 
-/** Tasks whose work is in main now, the latest merge first. Planning tasks are left out: they build nothing. */
-function mergedTasks(db: Db, projectId: string): MergedTask[] {
-  const done = db
-    .select({
-      id: tickets.id,
-      key: tickets.key,
-      title: tickets.title,
-      // The long texts stay in the database until it is known which tasks are told of.
-      completedAt: sql<string | null>`json_extract(${tickets.completion}, '$.at')`,
-      blockers: sql<number | null>`json_array_length(${tickets.completion}, '$.blockers')`,
-    })
-    .from(tickets)
-    .where(
-      and(eq(tickets.projectId, projectId), eq(tickets.status, 'done'), ne(tickets.persona, 'product_owner')),
+/**
+ * The `limit` tasks whose work came into main last, the latest merge first. Planning tasks are left
+ * out: they build nothing. The database sorts and cuts, so a long history is not read into memory.
+ */
+function mergedTasks(db: Db, projectId: string, limit: number): MergedTask[] {
+  const notes = sql.join(
+    SUMMARY_MERGE_NOTES.map((note) => sql`${note}`),
+    sql`, `,
+  );
+  type Row = { id: string; key: string; title: string; at: number };
+  const merged = db.all<Row & { runId: string; live: 0 | 1 }>(sql`
+    WITH notes AS (
+      SELECT ticket_id, run_id, merge_note AS type, merge_note_at AS at, 0 AS live, 0 AS event
+        FROM removed_runs
+        WHERE project_id = ${projectId} AND merge_note IS NOT NULL AND merge_note_at IS NOT NULL
+      UNION ALL
+      SELECT runs.ticket_id, runs.id, run_events.type, run_events.ts, 1, run_events.id
+        FROM runs JOIN run_events ON run_events.run_id = runs.id
+        WHERE runs.project_id = ${projectId} AND run_events.type IN (${notes})
+    ), newest AS (
+      SELECT *, row_number() OVER (PARTITION BY ticket_id ORDER BY at DESC, live DESC, event DESC) AS place
+        FROM notes WHERE ticket_id IS NOT NULL
     )
-    .all();
-  const live = db
-    .select({ ticketId: runs.ticketId, runId: runs.id, type: runEvents.type, at: runEvents.ts })
-    .from(runs)
-    .innerJoin(runEvents, eq(runEvents.runId, runs.id))
-    .where(and(eq(runs.projectId, projectId), inArray(runEvents.type, [...SUMMARY_MERGE_NOTES])))
-    .orderBy(asc(runEvents.id))
-    .all();
-  const removed = db
-    .select({
-      runId: removedRuns.runId,
-      ticketId: removedRuns.ticketId,
-      mergeNote: removedRuns.mergeNote,
-      mergeNoteAt: removedRuns.mergeNoteAt,
-    })
-    .from(removedRuns)
-    .where(eq(removedRuns.projectId, projectId))
-    .all();
+    SELECT tickets.id, tickets.key, tickets.title, newest.at, newest.run_id AS runId, newest.live
+      FROM newest JOIN tickets ON tickets.id = newest.ticket_id
+      WHERE newest.place = 1 AND newest.type <> 'merge_undone' AND tickets.project_id = ${projectId}
+        AND tickets.status = 'done' AND tickets.persona <> 'product_owner'
+      ORDER BY newest.at DESC LIMIT ${limit}`);
+  // Before 0.15 nothing was kept of a cleaned-up run. Only merged or dismissed work was cleaned up, and
+  // an agent that signalled completion is the best sign left of the first.
+  const signalled = db.all<Omit<Row, 'at'> & { at: string }>(sql`
+    SELECT id, key, title, json_extract(completion, '$.at') AS at FROM tickets
+      WHERE project_id = ${projectId} AND status = 'done' AND persona <> 'product_owner'
+        AND json_extract(completion, '$.at') IS NOT NULL
+        AND coalesce(json_array_length(completion, '$.blockers'), 0) = 0
+        AND NOT EXISTS (SELECT 1 FROM runs WHERE runs.ticket_id = tickets.id)
+        AND NOT EXISTS (SELECT 1 FROM removed_runs WHERE removed_runs.ticket_id = tickets.id)
+      ORDER BY at DESC LIMIT ${limit}`);
   const removedMessage = (runId: string) =>
     db.select({ text: removedRuns.lastMessage }).from(removedRuns).where(eq(removedRuns.runId, runId)).get()
       ?.text ?? null;
-  const notes = [
-    ...removed.flatMap(({ runId, ticketId, mergeNote: type, mergeNoteAt: at }) =>
-      type && at ? [{ ticketId, type, at, lastMessage: () => removedMessage(runId) }] : [],
-    ),
-    ...live.map(({ runId, ...note }) => ({ ...note, lastMessage: () => lastAgentMessage(db, runId) })),
-  ].sort((a, b) => a.at.getTime() - b.at.getTime());
-  const newest = new Map(notes.map((note) => [note.ticketId, note]));
-  // Before 0.15 nothing was kept of a cleaned-up run. Only merged or dismissed work was cleaned up, and
-  // an agent that signalled completion is the best sign left of the first.
-  const known = new Set([
-    ...db
-      .select({ ticketId: runs.ticketId })
-      .from(runs)
-      .where(eq(runs.projectId, projectId))
-      .all()
-      .map((run) => run.ticketId),
-    ...removed.map((run) => run.ticketId),
-  ]);
-  return done
-    .flatMap(({ completedAt, blockers, ...task }) => {
-      const note = newest.get(task.id);
-      if (note)
-        return note.type === 'merge_undone'
-          ? []
-          : [{ ...task, at: note.at.getTime(), lastMessage: note.lastMessage }];
-      if (known.has(task.id) || !completedAt || blockers) return [];
-      return [{ ...task, at: Date.parse(completedAt), lastMessage: () => null }];
-    })
-    .sort((a, b) => b.at - a.at);
+  return [
+    ...merged.map(({ runId, live, ...task }) => ({
+      ...task,
+      lastMessage: () => (live ? lastAgentMessage(db, runId) : removedMessage(runId)),
+    })),
+    ...signalled.map((task) => ({ ...task, at: Date.parse(task.at), lastMessage: () => null })),
+  ]
+    .sort((a, b) => b.at - a.at)
+    .slice(0, limit);
 }
 
 /** More lines than this do not fit in a summary, however short they are. */
@@ -159,7 +144,7 @@ export function finishedTasks(
   leaveOut: readonly string[],
   detailed = DETAILED,
 ): FinishedTask[] {
-  return mergedTasks(db, projectId)
+  return mergedTasks(db, projectId, LISTED + leaveOut.length)
     .filter(({ id }) => !leaveOut.includes(id))
     .slice(0, LISTED)
     .map(({ id, lastMessage, ...task }, i) => {

@@ -4,10 +4,10 @@
  * person who goes on allows the task as many tokens again.
  */
 import { TokenLimitSettings } from '@emberline/protocol';
-import { and, desc, eq, isNotNull, isNull, or } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { readProjectSettings, writeProjectSettings } from '../db/project-settings.js';
-import { runEvents, runs, runUsage } from '../db/schema.js';
+import { projectSettings, runEvents, runs, runUsage } from '../db/schema.js';
 import { isPaused } from '../runs/lifecycle.js';
 import type { RunService } from '../runs/service.js';
 import type { StepWatch } from './step-watch.js';
@@ -75,16 +75,30 @@ export class TokenLimitService {
     if (this.checking || this.stopped) return;
     this.checking = true;
     try {
-      const limits = new Map<string, number | null>();
-      const working = this.db
-        .select()
-        .from(runs)
-        .where(and(eq(runs.state, 'working'), isNotNull(runs.ticketId), isNull(runs.endedAt)))
-        .all()
-        .filter(({ projectId }) => {
-          if (!limits.has(projectId)) limits.set(projectId, readTokenLimit(this.db, projectId).tokens);
-          return limits.get(projectId) !== null;
-        });
+      const atWork = and(eq(runs.state, 'working'), isNotNull(runs.ticketId), isNull(runs.endedAt));
+      // Asked twice a second, and most projects have no limit: the runs themselves are read only for one.
+      const limits = new Map(
+        this.db
+          .selectDistinct({ projectId: runs.projectId })
+          .from(runs)
+          .innerJoin(projectSettings, eq(projectSettings.projectId, runs.projectId))
+          .where(
+            and(atWork, sql`json_extract(${projectSettings.settings}, '$.tokenLimit.tokens') IS NOT NULL`),
+          )
+          .all()
+          .flatMap(({ projectId }) => {
+            const { tokens } = readTokenLimit(this.db, projectId);
+            return tokens === null ? [] : [[projectId, tokens] as const];
+          }),
+      );
+      const working =
+        limits.size === 0
+          ? []
+          : this.db
+              .select()
+              .from(runs)
+              .where(and(atWork, inArray(runs.projectId, [...limits.keys()])))
+              .all();
       const ids = new Set(working.map((run) => run.id));
       for (const id of this.watched.keys()) if (!ids.has(id)) this.watched.delete(id);
       this.steps.keep(ids);

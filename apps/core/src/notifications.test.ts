@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type Db, getSetting, setSetting, openDb } from './db/index.js';
 import { CronService } from './cron/service.js';
 import { notificationLog, projects, runEvents, scheduledJobs } from './db/schema.js';
+import { writeProjectSettings } from './db/project-settings.js';
 import { updateFactorySettings } from './factory/settings.js';
 import { PresenceRegistry } from './notifications/presence.js';
 import { isQuiet } from './notifications/quiet-hours.js';
@@ -280,6 +281,23 @@ describe('NotificationService run events', () => {
     h.runs.emit('run', run('waiting_input', 'x', att('question', 99)), true);
     await h.flush();
     expect(h.sent).toHaveLength(6);
+  });
+
+  it('sends nothing about a project a person silenced, and all about the others', async () => {
+    const h = await harness({ onRunFinished: true });
+    h.db
+      .insert(projects)
+      .values({ id: 'quiet', name: 'q', slug: 'q', path: '/q', key: 'Q', createdAt: new Date() } as never)
+      .run();
+    writeProjectSettings(h.db, 'quiet', { notificationsMuted: true });
+    const ask = (id: string, projectId: string) =>
+      h.runs.emit('run', { ...run('waiting_input', 'x', att('question', 1, null, id)), id, projectId }, true);
+    ask('r1', 'quiet');
+    await h.flush();
+    expect(h.sent).toEqual([]);
+    ask('r2', 'p1');
+    await h.flush();
+    expect(h.sent).toHaveLength(1);
   });
 
   it('tells of ideas that are ready in Plan, once', async () => {

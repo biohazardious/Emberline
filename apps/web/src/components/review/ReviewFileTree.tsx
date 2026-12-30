@@ -162,6 +162,8 @@ export function ReviewFileTree({
   };
 
   const handleRowKeyDown = (e: KeyboardEvent<HTMLDivElement>, row: ReviewFlatTreeRow, rowIndex: number) => {
+    // A key on something in the row, such as its Viewed box, is meant for that.
+    if (e.target !== e.currentTarget && (e.key === 'Enter' || e.key === ' ')) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       const next = rows[Math.min(rows.length - 1, rowIndex + 1)];

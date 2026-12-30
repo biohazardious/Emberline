@@ -1,13 +1,12 @@
-import type { FactorySettings, GarbageCollectRunsResponse, Project } from '@emberline/protocol';
+import type { FactorySettings, GarbageCollectRunsResponse, Project, ThemeMode } from '@emberline/protocol';
 import type { QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { inDialog, isTyping } from '../../newTask';
 import { api, errorMessage } from '../../api';
 import { keptWorktreesSummary } from '../../gcSummary';
 import { toastError, toastInfo } from '../../toast';
+import { isThemeMode, onDeviceTheme, shownTheme, THEME_STORAGE_KEY } from '../../theme';
 import { t } from '../../i18n';
-
-const THEME_STORAGE_KEY = 'emberline.theme';
 
 export function readStorage(key: string): string | null {
   try {
@@ -29,18 +28,17 @@ export function writeStorage(key: string, value: string | null): void {
 export function useShellTheme(
   factorySettings: FactorySettings | undefined,
   queryClient: QueryClient,
-): [theme: 'dark' | 'light', applyTheme: (next: 'dark' | 'light') => void] {
-  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+): [theme: ThemeMode, applyTheme: (next: ThemeMode) => void] {
+  const [theme, setTheme] = useState<ThemeMode>(() => {
     const saved = readStorage(THEME_STORAGE_KEY);
-    return saved === 'light' || saved === 'dark' ? saved : 'dark';
+    return isThemeMode(saved) ? saved : 'dark';
   });
-  const serverTheme = useRef<'dark' | 'light' | undefined>(undefined);
+  const serverTheme = useRef<ThemeMode | undefined>(undefined);
 
   const applyTheme = useCallback(
-    (next: 'dark' | 'light') => {
+    (next: ThemeMode) => {
       setTheme(next);
       serverTheme.current = next;
-      document.documentElement.dataset.theme = next;
       writeStorage(THEME_STORAGE_KEY, next);
       api<FactorySettings>('/api/factory/settings', 'PATCH', { theme: next })
         .then((saved) => queryClient.setQueryData(['api', '/api/factory/settings'], saved))
@@ -52,15 +50,19 @@ export function useShellTheme(
   );
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    // The bar of a phone's browser, in the color of the page below it.
-    const page = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
-    if (page) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', page);
+    const show = () => {
+      document.documentElement.dataset.theme = shownTheme(theme);
+      // The bar of a phone's browser, in the color of the page below it.
+      const page = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+      if (page) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', page);
+    };
+    show();
+    return theme === 'system' ? onDeviceTheme(show) : undefined;
   }, [theme]);
 
   useEffect(() => {
     const remote = factorySettings?.theme;
-    if ((remote !== 'light' && remote !== 'dark') || remote === serverTheme.current) return;
+    if (!isThemeMode(remote) || remote === serverTheme.current) return;
     serverTheme.current = remote;
     setTheme(remote);
     writeStorage(THEME_STORAGE_KEY, remote);

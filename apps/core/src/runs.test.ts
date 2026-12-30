@@ -521,6 +521,47 @@ describe('runs', () => {
     expect(await logUnreadable()).toBe('failed');
   });
 
+  it('reads on in the hooks of a run at work, and masks a password that was added meanwhile', async () => {
+    const project = await createProject('Hooks', false);
+    const run: Run = (await api('POST', '/api/runs', { projectId: project.id, prompt: 'Say hi' })).json();
+    const token = await tokenFor(run.id);
+    const turns = async () =>
+      RunTimeline.parse((await api('GET', `/api/runs/${run.id}/timeline`)).json()).turns.map((turn) => [
+        turn.prompt,
+        turn.answer,
+      ]);
+    await hook(run.id, 'UserPromptSubmit', token, { prompt: 'Say hi' });
+    expect(await turns()).toEqual([['Say hi', null]]);
+    await hook(run.id, 'Stop', token, { last_assistant_message: 'The word is hunter-42-hunter.' });
+    expect(await turns()).toEqual([['Say hi', 'The word is hunter-42-hunter.']]);
+    expect(await turns()).toEqual([['Say hi', 'The word is hunter-42-hunter.']]);
+    await hook(run.id, 'UserPromptSubmit', token, { prompt: 'Again' });
+    expect(await turns()).toEqual([
+      ['Say hi', 'The word is hunter-42-hunter.'],
+      ['Again', null],
+    ]);
+    const saved = await api('POST', `/api/projects/${project.id}/test-accounts`, {
+      name: 'Buyer',
+      username: 'buyer',
+      password: 'hunter-42-hunter',
+      note: '',
+    });
+    expect(saved.statusCode, saved.body).toBeLessThan(300);
+    const [first] = await turns();
+    expect(first![1]).toContain('The word is');
+    expect(first![1]).not.toContain('hunter-42-hunter');
+  });
+
+  it('lists the runs without their prompts', async () => {
+    const project = await createProject('Listed', false);
+    const run: Run = (
+      await api('POST', '/api/runs', { projectId: project.id, prompt: 'A long story' })
+    ).json();
+    const listed = (await api('GET', '/api/runs')).json().find((r: Run) => r.id === run.id);
+    expect(listed).toMatchObject({ prompt: '', title: run.title });
+    expect((await api('GET', `/api/runs/${run.id}`)).json().prompt).toContain('A long story');
+  });
+
   it('serves the timeline from the session log, and says when that log is gone', async () => {
     const project = await createProject('Timeline', false);
     const run: Run = (await api('POST', '/api/runs', { projectId: project.id, prompt: 'Say hi' })).json();

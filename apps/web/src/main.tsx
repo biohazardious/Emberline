@@ -30,11 +30,12 @@ import './responsive.css';
 import './board-bulk.css';
 import './git-page.css';
 import { t } from './i18n';
+import { isThemeMode, shownTheme, THEME_STORAGE_KEY } from './theme';
 
 // Apply the saved theme before the first paint, so sign-in and setup match the app.
 try {
-  const savedTheme = localStorage.getItem('emberline.theme');
-  if (savedTheme === 'light' || savedTheme === 'dark') document.documentElement.dataset.theme = savedTheme;
+  const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+  if (isThemeMode(savedTheme)) document.documentElement.dataset.theme = shownTheme(savedTheme);
 } catch {
   // Storage unavailable: the default (dark) theme applies.
 }

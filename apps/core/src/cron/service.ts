@@ -32,7 +32,7 @@ export { computeNextCronDate, parseCronExpression } from './schedule.js';
 export const isUnattendedMode = (mode: string) => mode === 'auto' || mode === 'bypassPermissions';
 
 export const UNATTENDED_MODE_REQUIRED =
-  'Scheduled runs need Autonomous or Bypass permissions; re-enable the job with one of them';
+  'Scheduled runs need Autonomous or Never ask; re-enable the job with one of them';
 
 /** The job's own agent and model; one stored for an agent that is gone follows the persona again. */
 function jobRoute(row: Pick<ScheduledJobRow, 'agent' | 'model'>): { agent: AgentId; model: string } | null {
@@ -219,9 +219,7 @@ export class CronService {
     const nextEnabled = body.enabled ?? existing.enabled;
     const nextMode = body.permissionMode ?? existing.permissionMode;
     if (nextEnabled && !isUnattendedMode(nextMode)) {
-      throw badRequest(
-        'Scheduled runs need Autonomous or Bypass permissions; choose one to re-enable this job',
-      );
+      throw badRequest('Scheduled runs need Autonomous or Never ask; choose one to re-enable this job');
     }
     if (body.timeZone) assertTimeZone(body.timeZone);
     const timeZone = body.timeZone ?? existing.timeZone;

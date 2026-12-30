@@ -171,14 +171,27 @@ export function wallClockMs(instantMs: number, timeZone: string): number {
 
 /**
  * The earliest instant whose local time in `timeZone` is `wallMs`, or null when that local time
- * does not exist (skipped by a daylight-saving jump). DST shifts are far below 3 hours, so the
- * offsets on either side of the wall time cover both the normal and the ambiguous case.
+ * does not exist (skipped by a daylight-saving jump). No local time is more than 14 hours from UTC, so
+ * the offsets on either side of that cover both the normal and the ambiguous case.
  */
 export function wallClockToInstant(wallMs: number, timeZone: string): number | null {
-  const candidates = [wallMs - 3 * 3_600_000, wallMs + 3 * 3_600_000]
+  const candidates = [wallMs - 15 * 3_600_000, wallMs + 15 * 3_600_000]
     .map((probe) => wallMs - (wallClockMs(probe, timeZone) - probe))
     .filter((instant) => wallClockMs(instant, timeZone) === wallMs);
   return candidates.length > 0 ? Math.min(...candidates) : null;
+}
+
+/** The instant of the jump that skips the local time `wallMs`: its clock is the first one past it. */
+function instantOfJump(wallMs: number, timeZone: string): number {
+  // No local time is more than 14 hours from UTC.
+  let before = wallMs - 27 * 3_600_000;
+  let after = wallMs + 27 * 3_600_000;
+  while (after - before > 60_000) {
+    const middle = Math.floor((before + after) / 120_000) * 60_000;
+    if (wallClockMs(middle, timeZone) < wallMs) before = middle;
+    else after = middle;
+  }
+  return after;
 }
 
 /**
@@ -214,7 +227,11 @@ export function computeNextCronDate(cronExpr: string, from: Date = new Date(), t
   for (let attempt = 0; attempt < 1_000; attempt++) {
     const match = nextWallClockMatch(cron, wall);
     if (!match) break;
-    const instant = wallClockToInstant(match.getTime(), timeZone);
+    // A daily job whose time the clocks skip runs right after the jump, not a day later. One that runs
+    // in every hour goes on with its next time anyway.
+    const instant =
+      wallClockToInstant(match.getTime(), timeZone) ??
+      (cron.hours.size === 24 ? null : instantOfJump(match.getTime(), timeZone));
     if (instant !== null && instant > from.getTime()) return new Date(instant);
     wall = new Date(match.getTime() + 60_000);
   }

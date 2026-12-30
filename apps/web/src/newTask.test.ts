@@ -38,6 +38,7 @@ let answer: () => unknown;
 let accounts: TestAccount[];
 const onStarted = vi.fn();
 const onSaved = vi.fn();
+const onClose = vi.fn();
 
 beforeEach(() => {
   installDialog();
@@ -49,6 +50,7 @@ beforeEach(() => {
   answer = () => ({ ticket, run, startError: null });
   onStarted.mockReset();
   onSaved.mockReset();
+  onClose.mockReset();
   const record = (to: string, reply: () => unknown) => (body: unknown) => {
     sent.push({ to, body: body as Record<string, unknown> });
     return reply();
@@ -91,7 +93,7 @@ const open = (preset?: TaskPreset, list = projects) =>
       projects: list,
       initialProjectId: 'p1',
       preset,
-      onClose: () => undefined,
+      onClose,
       onStarted,
       onSaved,
     }),
@@ -269,6 +271,35 @@ describe('New task', () => {
     await waitFor(() => expect(document.querySelector('[aria-label="Delete Mine"]')).toBeNull());
     expect(sent.at(-1)!.to).toBe('DELETE /api/factory/templates/own-1');
     vi.restoreAllMocks();
+  });
+
+  it('asks before it loses attached files or a changed prepared text', async () => {
+    const close = () => click(document.querySelector('.modal-head button')!);
+    const asked = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await open();
+    await typeInto(box(), 'Kept as a draft');
+    await close();
+    expect(asked).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    await pickFiles(document.querySelector<HTMLInputElement>('input[type="file"]')!, [
+      new File(['a'], 'a.txt', { type: 'text/plain' }),
+    ]);
+    await close();
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    asked.mockReturnValue(true);
+    await close();
+    expect(onClose).toHaveBeenCalledTimes(2);
+    await cleanup();
+
+    asked.mockClear();
+    await open({ text: 'Fix a console error' });
+    await close();
+    expect(asked).not.toHaveBeenCalled();
+    await typeInto(box(), 'Fix two');
+    await close();
+    expect(asked).toHaveBeenCalledTimes(1);
+    asked.mockRestore();
   });
 
   it('takes a prepared text without touching the draft', async () => {

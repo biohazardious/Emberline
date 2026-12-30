@@ -11,10 +11,10 @@ import type {
   RoadmapItem,
   Run,
 } from '@emberline/protocol';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, errorMessage } from '../api';
-import { useRuns } from './liveData';
-import { useApi } from './useApi';
+import { useRuns, useTickets } from './liveData';
+import { TOLD_MS, useApi } from './useApi';
 import { milestoneTitle } from '../planFilter';
 import { t } from '../i18n';
 
@@ -23,7 +23,6 @@ const PLANNING_TITLES = ['[Brainstorm]', '[Roadmap]', 'Brainstorm & Roadmap'];
 /** A project's plan: its milestones and ideas, and everything that can be done with them. */
 export function usePlan(projectId: string) {
   const root = `/api/projects/${projectId}/roadmap`;
-  const query = useApi<ProjectRoadmapState>(root, 6_000);
   const { runs } = useRuns();
   /** What is being done now; one thing at a time. */
   const [busy, setBusy] = useState<string>();
@@ -38,7 +37,18 @@ export function usePlan(projectId: string) {
       !isOver(run) &&
       (run.id === agentRunId || PLANNING_TITLES.some((title) => run.title?.includes(title))),
   );
+  // Only an agent at work on the plan changes it behind the page's back; the rest is told.
+  const query = useApi<ProjectRoadmapState>(root, planningRun || agentRunId ? 6_000 : TOLD_MS);
   const { refresh, setData } = query;
+  /** The plan shows how far its tasks are, and a planning run writes it last when it ends. */
+  const { tickets } = useTickets(projectId);
+  const moved = `${planningRun?.id ?? ''} ${(tickets ?? []).map((x) => `${x.id}:${x.status}`).join()}`;
+  const seen = useRef<string>(undefined);
+  useEffect(() => {
+    if (!tickets || !runs) return;
+    if (seen.current !== undefined && seen.current !== moved) void refresh();
+    seen.current = moved;
+  }, [moved, tickets, runs, refresh]);
   const agentDone = Boolean(agentRunId && (runs ?? []).some((run) => run.id === agentRunId && isOver(run)));
   useEffect(() => {
     if (!agentDone) return;

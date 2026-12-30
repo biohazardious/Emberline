@@ -21,6 +21,7 @@ import { GateRadios, ProjectGatesSection } from './projectSettings/ProjectGatesS
 import { ProjectSdkVersionsSection } from './projectSettings/ProjectSdkVersionsSection';
 import { ProjectSummarySection } from './projectSettings/ProjectSummarySection';
 import { TestAccountsSection } from './projectSettings/TestAccountsSection';
+import { MuteSection } from './projectSettings/MuteSection';
 import { TokenLimitSection } from './projectSettings/TokenLimitSection';
 import { WorktreeConfigBanner, WorktreeConfigSection } from './projectSettings/WorktreeConfigSection';
 import { RepositoryPanel } from './RepositoryPanel';
@@ -99,6 +100,7 @@ const SECTIONS: Record<ProjectSettingsTab, (project: Project) => ReactNode> = {
       <ProjectSummarySection project={project} />
       <TokenLimitSection project={project} />
       <LocalOnlySection project={project} />
+      <MuteSection project={project} />
     </>
   ),
   preview: (project) => (

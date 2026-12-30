@@ -11,6 +11,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { api, errorMessage } from '../api';
 import { dateLocale, t } from '../i18n';
 import { useKeptForm } from '../keptDrafts';
+import { CRON_MODES, modeLabel } from './PermissionModePicker';
 import { Select } from './ui/Select';
 import { ScheduleTimeFields } from './ScheduleTimeFields';
 import { AgentModelFields } from './composer/AgentModelFields';
@@ -237,8 +238,11 @@ export function ScheduledJobForm({
             value={permissionMode}
             onChange={(chosen) => form.set({ permissionMode: chosen as CronPermissionMode })}
           >
-            <option value="auto">{t('Autonomous')}</option>
-            <option value="bypassPermissions">{t('Bypass permissions')}</option>
+            {CRON_MODES.map((mode) => (
+              <option key={mode} value={mode}>
+                {modeLabel(mode)}
+              </option>
+            ))}
           </Select>
         </label>
       </div>

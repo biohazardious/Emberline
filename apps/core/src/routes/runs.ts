@@ -1,4 +1,6 @@
 import {
+  BROWSER_CHECK_TITLE,
+  isBrowserCheck,
   type AgentPreviewResponse,
   type AgentTestAccounts,
   AnswerRequest,
@@ -71,7 +73,10 @@ export function registerRunRoutes(
   reminders: Reminders,
   recheck: (runId: string) => Run,
 ): void {
-  app.get('/api/runs', async (): Promise<Run[]> => runs.list());
+  /** Without the prompts, like the run events: they can be long, and a list needs only what the run is about. */
+  app.get('/api/runs', async (): Promise<Run[]> =>
+    runs.list().map((run) => ({ ...run, prompt: isBrowserCheck(run) ? BROWSER_CHECK_TITLE : '' })),
+  );
 
   app.get<{ Params: { id: string } }>('/api/runs/:id', async (request): Promise<RunDetail> =>
     runs.get(request.params.id),

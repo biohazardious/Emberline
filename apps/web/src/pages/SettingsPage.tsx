@@ -1,4 +1,4 @@
-import type { Project } from '@emberline/protocol';
+import type { Project, ThemeMode } from '@emberline/protocol';
 import { ArrowLeft } from 'lucide-react';
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
 import { useSearchParams } from 'wouter';
@@ -75,8 +75,8 @@ export function SettingsPage({
   onChangeTheme,
   projects,
 }: {
-  theme: 'dark' | 'light';
-  onChangeTheme: (theme: 'dark' | 'light') => void;
+  theme: ThemeMode;
+  onChangeTheme: (theme: ThemeMode) => void;
   projects?: Project[];
 }) {
   // The section lives in the address, so coming back from a sign-in or install terminal returns to it.

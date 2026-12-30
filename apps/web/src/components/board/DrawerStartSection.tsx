@@ -7,6 +7,7 @@ import {
   type TwoAgentsChoice,
 } from '@emberline/protocol';
 import { blockerName, overlapWaitingFor, overlapWaitingLabel } from '../../ticketDeps';
+import { type AgentModel, AgentModelFields } from '../composer/AgentModelFields';
 import { StartNotice, useStartCheck } from '../composer/StartNotice';
 import { TestAccountField } from '../composer/TestAccountField';
 import { modeHint, PermissionModePicker } from '../PermissionModePicker';
@@ -19,6 +20,9 @@ import { t } from '../../i18n';
 export function DrawerStartSection({
   ticket,
   again,
+  route,
+  routeSaved,
+  onRoute,
   persona,
   onPersona,
   permissionMode,
@@ -34,6 +38,10 @@ export function DrawerStartSection({
   ticket: Ticket;
   /** The task has a run already. */
   again: boolean;
+  /** The agent and model for this task only. */
+  route: AgentModel;
+  routeSaved: boolean;
+  onRoute: (route: AgentModel) => void;
   persona: AgentPersona;
   onPersona: (value: AgentPersona) => void;
   permissionMode: PermissionMode;
@@ -48,7 +56,11 @@ export function DrawerStartSection({
   /** Saves which test account a check of the app signs in with. */
   onTestAccount: (choice: TestAccountChoice) => void;
 }) {
-  const check = useStartCheck({ persona, ticketId: ticket.id, projectId: ticket.projectId });
+  const check = useStartCheck({
+    persona,
+    ...(routeSaved ? { ticketId: ticket.id } : route),
+    projectId: ticket.projectId,
+  });
   const blocked = ticket.blockedBy.length > 0;
   const overlap = overlapWaitingFor(ticket);
   // A plan's result is a list of tasks and a check's is a report: there are no two versions to choose from.
@@ -58,6 +70,9 @@ export function DrawerStartSection({
     <section className="drawer-section" aria-label={t('Start')}>
       <Disclosure label={t('Options')}>
         <div className="drawer-advanced">
+          <div className="task-options">
+            <AgentModelFields value={route} onChange={onRoute} />
+          </div>
           <span className="drawer-label">{t('Persona')}</span>
           <PersonaPicker value={persona} onChange={onPersona} />
           <span className="drawer-label">{t('Permission mode')}</span>

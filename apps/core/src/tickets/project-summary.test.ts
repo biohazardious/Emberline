@@ -1,7 +1,9 @@
 import { isBrowserCheck, PROJECT_SUMMARY_HEADING, PROJECT_SUMMARY_MAX } from '@emberline/protocol';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { projects, removedRuns, runEvents, runs, tickets } from '../db/schema.js';
 import { routingTag } from '../runs/route.js';
-import { type FinishedTask, projectSummarySection } from './project-summary.js';
+import { createTestApp, type TestApp } from '../test-utils.js';
+import { type FinishedTask, finishedTasks, projectSummarySection } from './project-summary.js';
 
 const task = (n: number, summary = `did ${n}`, handoff = `see ${n}.ts`): FinishedTask => ({
   key: `DP-${n}`,
@@ -43,5 +45,123 @@ describe('projectSummarySection', () => {
     });
     expect(routingTag(text)).toBeUndefined();
     expect(isBrowserCheck({ title: 'DP-3 Fix', prompt: `DP-3: Fix\n\n${text}` })).toBe(false);
+  });
+});
+
+describe('finishedTasks', () => {
+  let t: TestApp;
+  beforeEach(async () => {
+    t = await createTestApp();
+    t.db
+      .insert(projects)
+      .values(
+        ['p', 'other'].map(
+          (id) => ({ id, name: id, slug: id, path: `/w/${id}`, createdAt: new Date(), key: id }) as never,
+        ),
+      )
+      .run();
+  });
+  afterEach(() => t.close());
+
+  const at = (minute: number) => new Date(Date.UTC(2026, 0, 1, 0, minute));
+  let number = 0;
+  const ticket = (id: string, more: object = {}) =>
+    t.db
+      .insert(tickets)
+      .values({
+        id,
+        projectId: 'p',
+        key: id,
+        number: ++number,
+        position: number,
+        createdAt: at(0),
+        updatedAt: at(0),
+        title: `Task ${id}`,
+        status: 'done',
+        persona: 'coder',
+        ...more,
+      } as never)
+      .run();
+  const run = (id: string, ticketId: string, notes: [string, number][]) => {
+    t.db
+      .insert(runs)
+      .values({
+        id,
+        projectId: 'p',
+        ticketId,
+        agent: 'claude',
+        prompt: '',
+        state: 'done',
+        worktreePath: `/w/${id}`,
+        hookTokenHash: 'h',
+        stateChangedAt: at(0),
+        createdAt: at(0),
+      } as never)
+      .run();
+    for (const [type, minute] of notes)
+      t.db
+        .insert(runEvents)
+        .values({ runId: id, source: 'system', type, ts: at(minute) } as never)
+        .run();
+  };
+  const removed = (runId: string, ticketId: string, mergeNote: string | null, minute: number) =>
+    t.db
+      .insert(removedRuns)
+      .values({
+        runId,
+        projectId: 'p',
+        ticketId,
+        agent: 'claude',
+        state: 'done',
+        createdAt: at(0),
+        inputTokens: 0,
+        outputTokens: 0,
+        cachedTokens: 0,
+        toolCalls: 0,
+        durationSec: 0,
+        isEstimated: false,
+        mergeNote,
+        mergeNoteAt: mergeNote ? at(minute) : null,
+        lastMessage: `said by ${runId}`,
+      } as never)
+      .run();
+  const completion = (minute: number, blockers: string[] = []) => ({
+    completion: { summary: 'signalled', handoff: '', blockers, at: at(minute).toISOString() },
+  });
+
+  it('lists merged work by its newest merge, and none that was taken out, is open or only planned', () => {
+    ticket('A');
+    run('ra', 'A', [
+      ['merged_to_main', 10],
+      ['merge_undone', 20],
+      ['merged_to_main', 30],
+    ]);
+    ticket('B');
+    run('rb', 'B', [
+      ['merged_to_main', 40],
+      ['merge_undone', 50],
+    ]);
+    ticket('C');
+    removed('rc', 'C', 'merged_to_main', 60);
+    ticket('D', { status: 'review' });
+    run('rd', 'D', [['merged_to_main', 70]]);
+    ticket('E', { persona: 'product_owner' });
+    run('re', 'E', [['merged_to_main', 70]]);
+    // From before runs were remembered: only the agent's own signal is left.
+    ticket('F', completion(45));
+    ticket('G', completion(46, ['stuck']));
+    // Its run is known and never merged: it was dismissed.
+    ticket('H', completion(47));
+    run('rh', 'H', []);
+    ticket('I', completion(48));
+    removed('ri', 'I', null, 48);
+    ticket('J', { projectId: 'other', ...completion(49) });
+
+    const keys = (leaveOut: string[] = []) => finishedTasks(t.db, 'p', leaveOut).map(({ key }) => key);
+    expect(keys()).toEqual(['C', 'F', 'A']);
+    expect(keys(['C'])).toEqual(['F', 'A']);
+    const [c, f] = finishedTasks(t.db, 'p', []);
+    expect(c!.completion?.summary).toBe('said by rc');
+    expect(f!.completion?.summary).toBe('signalled');
   });
 });

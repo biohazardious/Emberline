@@ -44,6 +44,8 @@ export function StepStart({
   state,
   dispatch,
   hasFolders,
+  foldersError,
+  onRetryFolders,
   savedDraft,
   onRestore,
   onDismissDraft,
@@ -52,6 +54,9 @@ export function StepStart({
   dispatch: Dispatch<WizardAction>;
   /** "Use a folder" is offered only when the workspaces directory has one to use. */
   hasFolders: boolean;
+  /** Why it is not known whether there is one. */
+  foldersError: string | undefined;
+  onRetryFolders: () => void;
   savedDraft: WizardDraft | null;
   onRestore: () => void;
   onDismissDraft: () => void;
@@ -95,6 +100,16 @@ export function StepStart({
             </label>
           ))}
         </div>
+        {foldersError && (
+          <p className="form-error" role="alert">
+            {t('The folders in workspaces could not be read, so none is offered here: {error}', {
+              error: foldersError,
+            })}{' '}
+            <button type="button" className="btn btn-sm" onClick={onRetryFolders}>
+              {t('Try again')}
+            </button>
+          </p>
+        )}
         <Disclosure label={t('Details')}>
           <dl className="wizard-preset-details">
             {sources.map((s) => (

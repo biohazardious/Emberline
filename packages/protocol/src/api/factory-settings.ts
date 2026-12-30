@@ -8,7 +8,8 @@ import { AgentId } from './runs.js';
 import { PersonaRouteMap, QuotaPolicy, QuotaPolicyPatch } from './routing.js';
 import { DEFAULT_LANGUAGE, Language } from '../i18n/translate.js';
 
-export const ThemeMode = z.enum(['dark', 'light']);
+/** `system`: whatever the device it is shown on uses. */
+export const ThemeMode = z.enum(['dark', 'light', 'system']);
 export type ThemeMode = z.infer<typeof ThemeMode>;
 
 export const ProviderAuthStatus = z.object({

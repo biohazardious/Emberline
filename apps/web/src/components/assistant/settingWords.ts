@@ -14,6 +14,7 @@ import { dateLocale, t } from '../../i18n';
 import { dollars } from '../../money';
 import { personaMeta } from '../PersonaBadge';
 import { formatTokensCompact } from '../quota/QuotaUsageDetails';
+import { THEMES } from '../settings/ThemePicker';
 
 const SETTING_LABEL: Record<AssistantSettingId, string> = {
   language: t('Language'),
@@ -48,6 +49,7 @@ const SETTING_LABEL: Record<AssistantSettingId, string> = {
   tell_limit: t('Tell me when an agent reaches its usage limit'),
   tell_limit_over: t('Tell me when a usage limit is over'),
   tell_git: t('Tell me when a pull stops or a release finishes'),
+  mute_project: t('No notifications about this project'),
   quiet_hours: t('Quiet hours'),
   backups: t('Back up automatically'),
   backups_kept: t('Scheduled backups to keep'),
@@ -64,7 +66,7 @@ export function valueText(setting: AssistantSettingId, value: string): string {
     case 'language':
       return LANGUAGES.find((l) => l.id === value)?.label ?? value;
     case 'theme':
-      return value === 'light' ? t('Light') : t('Dark');
+      return THEMES.find((theme) => theme.id === value)?.label ?? value;
     case 'default_agent':
       return PROVIDER_REGISTRY[value as AgentId]?.shortLabel ?? value;
     case 'limit_new':

@@ -41,6 +41,10 @@ export function writeProjectSettings(
   return next;
 }
 
+/** Whether a person silenced the project: nothing about it is sent to a phone, ntfy or a webhook. */
+export const notificationsMuted = (db: Db, projectId: string): boolean =>
+  readProjectSettings(db, projectId).notificationsMuted === true;
+
 /** Issue sync settings with defaults; a stored value that no longer validates falls back to the defaults. */
 export function readIssueSync(db: Db, projectId: string): IssueSyncSettings {
   const parsed = IssueSyncSettings.safeParse(readProjectSettings(db, projectId).issueSync ?? {});

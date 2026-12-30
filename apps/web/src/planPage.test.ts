@@ -308,6 +308,9 @@ describe('the Plan', () => {
     await choose(container.querySelector<HTMLButtonElement>('.plan-agent .ui-select')!, 'codex');
     await pick(container, 'More for Score counter', 'Mark done');
     await pick(container, 'More for Score counter', 'Remove from the plan');
+    expect(calls).not.toContain('removed');
+    vi.spyOn(window, 'confirm').mockReturnValueOnce(true);
+    await pick(container, 'More for Score counter', 'Remove from the plan');
     expect(calls).toEqual([
       expect.objectContaining({ preferredAgent: 'codex' }),
       { status: 'done' },

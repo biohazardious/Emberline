@@ -4,6 +4,8 @@ import type { Unmergeable } from '../../reviewComments';
 import type { MergeConsent } from '../../runMerge';
 import type { SyncResolvingNotice } from '../../syncResolution';
 import type { TaskFilter } from '../../taskFilter';
+import type { AnswerProblem } from '../../answer';
+import type { MaterialCandidate, WizardMaterial } from '../wizard/materials';
 
 export const POSITION_STEP = 1024;
 
@@ -79,6 +81,12 @@ export interface DrawerCtx {
   setBody: (value: string) => void;
   priority: number;
   setPriority: (value: number) => void;
+  /** Files chosen for the task, not saved yet. */
+  files: readonly WizardMaterial[];
+  fileProblems: readonly AnswerProblem[];
+  /** Undefined while an agent works on it, or when it is done: nobody would read them. */
+  addFiles: ((files: readonly MaterialCandidate[]) => void) | undefined;
+  removeFile: (id: string) => void;
   dirty: boolean;
   /** Back to what is saved. */
   discard: () => void;

@@ -19,9 +19,23 @@ describe('cron schedule', () => {
     expect(next('0 2 * * *', '2026-10-14T20:00:00Z')).toBe('2026-10-15T02:00:00.000Z');
   });
 
-  it('skips a local time that daylight saving removes and fires once when it repeats', () => {
-    // 2027-03-14 02:30 does not exist in New York; the next 02:30 is on the 15th (EDT).
-    expect(next('30 2 * * *', '2027-03-14T05:00:00Z', 'America/New_York')).toBe('2027-03-15T06:30:00.000Z');
+  it('runs a job right after the clocks jump over its time, and once when its time comes twice', () => {
+    // 2027-03-14 02:30 does not exist in New York: the clocks go from 02:00 to 03:00 (EDT).
+    const jumped = next('30 2 * * *', '2027-03-14T05:00:00Z', 'America/New_York');
+    expect(jumped).toBe('2027-03-14T07:00:00.000Z');
+    expect(next('30 2 * * *', jumped, 'America/New_York')).toBe('2027-03-15T06:30:00.000Z');
+    // Several skipped times are one run, and a job of every hour gets none in between.
+    const often = next('0,30 2 * * *', '2027-03-14T05:00:00Z', 'America/New_York');
+    expect(next('0,30 2 * * *', often, 'America/New_York')).toBe('2027-03-15T06:00:00.000Z');
+    expect(next('30 * * * *', '2027-03-14T06:30:00Z', 'America/New_York')).toBe('2027-03-14T07:30:00.000Z');
+    // The hour after the jump is a normal one.
+    expect(next('30 3 * * *', '2027-03-14T05:00:00Z', 'America/New_York')).toBe('2027-03-14T07:30:00.000Z');
+    // Berlin, and a jump at midnight (Santiago), and one of half an hour (Lord Howe).
+    expect(next('15 2 * * *', '2027-03-28T00:00:00Z', 'Europe/Berlin')).toBe('2027-03-28T01:00:00.000Z');
+    expect(next('0 0 * * *', '2026-09-05T12:00:00Z', 'America/Santiago')).toBe('2026-09-06T04:00:00.000Z');
+    expect(next('10 2 * * *', '2026-10-03T12:00:00Z', 'Australia/Lord_Howe')).toBe(
+      '2026-10-03T15:30:00.000Z',
+    );
     // 2027-11-07 01:30 happens twice; only the first (EDT) fires, then the next day (EST).
     const first = next('30 1 * * *', '2027-11-07T04:00:00Z', 'America/New_York');
     expect(first).toBe('2027-11-07T05:30:00.000Z');
@@ -255,7 +269,7 @@ describe('cron jobs', () => {
       const job = listed.find((j) => j.id === id)!;
       expect(job.enabled, job.name).toBe(false);
       expect(job.permissionMode).toBe(job.name);
-      expect(job.pausedReason).toMatch(/Autonomous or Bypass/);
+      expect(job.pausedReason).toMatch(/Autonomous or Never ask/);
     }
     expect(listed.find((j) => j.id === fine.id)).toMatchObject({ enabled: true, pausedReason: null });
 
@@ -401,6 +415,6 @@ describe('cron jobs', () => {
     cron.stop();
     const [after] = cron.list(projectId);
     expect(after).toMatchObject({ enabled: false, permissionMode: 'plan' });
-    expect(after!.pausedReason).toMatch(/Autonomous or Bypass/);
+    expect(after!.pausedReason).toMatch(/Autonomous or Never ask/);
   });
 });

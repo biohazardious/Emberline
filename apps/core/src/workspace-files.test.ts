@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -6,6 +7,7 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -136,6 +138,40 @@ describe('workspace file explorer containment', () => {
       /new\.bin was created outside its directory$/,
     );
     expect(readdirSync(outside)).toEqual(['secret.txt']);
+  });
+
+  it('saving and uploading write nothing outside when the folder is swapped for a link after the check', async () => {
+    writeFileSync(path.join(outside, 'app.ts'), 'not yours');
+    const src = path.join(root, 'src');
+    const swap = () => {
+      renameSync(src, path.join(root, 'src-moved'));
+      symlinkSync(outside, src);
+    };
+    race.before = swap;
+    await expect(writeWorkspaceFileContent(root, 'main', 'src/app.ts', 'pwned')).rejects.toThrow(/symlink/);
+    rmSync(src);
+    renameSync(path.join(root, 'src-moved'), src);
+    race.before = swap;
+    await expect(
+      uploadWorkspaceFiles(root, 'main', [{ path: 'src/new.bin', dataBase64: 'AAAA' }]),
+    ).rejects.toThrow();
+    expect(readdirSync(outside).sort()).toEqual(['app.ts', 'secret.txt']);
+    expect(readFileSync(path.join(outside, 'app.ts'), 'utf8')).toBe('not yours');
+  });
+
+  it('saving over a file keeps the file itself and leaves none of its old text', async () => {
+    const file = path.join(root, 'src', 'app.ts');
+    chmodSync(file, 0o755);
+    const before = statSync(file);
+    const saved = await writeWorkspaceFileContent(root, 'main', 'src/app.ts', 'é\n');
+    expect(saved.sizeBytes).toBe(3);
+    expect(readFileSync(file, 'utf8')).toBe('é\n');
+    expect(statSync(file)).toMatchObject({ ino: before.ino, mode: before.mode });
+  });
+
+  it('saves nothing into a pipe', { timeout: 5_000 }, async () => {
+    execFileSync('mkfifo', [path.join(root, 'pipe')]);
+    await expect(writeWorkspaceFileContent(root, 'main', 'pipe', 'x')).rejects.toThrow();
   });
 
   it('a new file whose write fails is not left half-written', async () => {

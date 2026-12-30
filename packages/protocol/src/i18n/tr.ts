@@ -82,8 +82,8 @@ const tr: Catalog = {
     'cron ifadesinde 5 alan (dakika saat ayın-günü ay haftanın-günü) ya da @daily gibi bir kısa ad olmalı',
   'unknown time zone "{timeZone}"': 'bilinmeyen saat dilimi "{timeZone}"',
   'cron expression "{cronExpr}" never fires': 'cron ifadesi "{cronExpr}" hiçbir zaman çalışmaz',
-  'Scheduled runs need Autonomous or Bypass permissions; re-enable the job with one of them':
-    'Zamanlanmış çalıştırmalar Otonom kip ya da İzinleri atla ister; işi bunlardan biriyle yeniden etkinleştirin',
+  'Scheduled runs need Autonomous or Never ask; re-enable the job with one of them':
+    'Zamanlanmış çalıştırmalar Otonom kip ya da Hiç sorma ister; işi bunlardan biriyle yeniden etkinleştirin',
   'no such project': 'böyle bir proje yok',
   'no such group': 'böyle bir grup yok',
   'no such project in this group': 'bu grupta böyle bir proje yok',
@@ -114,8 +114,8 @@ const tr: Catalog = {
   '{n} tasks still wait for a task in another project.':
     '{n} görev hâlâ başka bir projedeki bir görevi bekliyor.',
   'no such scheduled job': 'böyle bir zamanlanmış iş yok',
-  'Scheduled runs need Autonomous or Bypass permissions; choose one to re-enable this job':
-    'Zamanlanmış çalıştırmalar Otonom kip ya da İzinleri atla ister; bu işi yeniden etkinleştirmek için birini seçin',
+  'Scheduled runs need Autonomous or Never ask; choose one to re-enable this job':
+    'Zamanlanmış çalıştırmalar Otonom kip ya da Hiç sorma ister; bu işi yeniden etkinleştirmek için birini seçin',
   "Docker Compose couldn't read {file}: {replace}.": 'Docker Compose {file} dosyasını okuyamadı: {replace}.',
   'it is a symbolic link in HEAD': "HEAD'de sembolik bağlantı",
   'it is not a file in HEAD': "HEAD'de bir dosya değil",
@@ -349,6 +349,10 @@ const tr: Catalog = {
   'conflicts in {conflicts}, …': 'çakışan dosyalar: {conflicts}, …',
   'conflicts in {conflicts}': 'çakışan dosyalar: {conflicts}',
   'git merge failed': 'git merge başarısız oldu',
+  'Could not merge {label}: a merge in the main workspace is not finished. Finish it there with git commit (or end it with git merge --abort), then merge again.':
+    '{label} birleştirilemedi: ana çalışma alanında yarım kalmış bir birleştirme var. Orada git commit ile bitirin (ya da git merge --abort ile sonlandırın), sonra yeniden birleştirin.',
+  'Could not merge {label} into the main workspace ({detail}), and undoing it failed: a half-finished merge may be left there. End it with git merge --abort before you merge again.':
+    '{label} ana çalışma alanıyla birleştirilemedi ({detail}) ve geri de alınamadı: orada yarım kalmış bir birleştirme olabilir. Yeniden birleştirmeden önce git merge --abort ile sonlandırın.',
   'Could not merge {label} into the main workspace ({detail}); it was left unchanged.':
     '{label} ana çalışma alanıyla birleştirilemedi ({detail}); çalışma alanı değiştirilmedi.',
   'Merged {count} changed files from {label} ({branch}) into the main workspace (commit {commitSha}).':

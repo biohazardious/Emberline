@@ -14,6 +14,7 @@ import {
 import { and, eq, isNotNull, lt, max } from 'drizzle-orm';
 import { BACKUP_STATE_KEY, type ScheduleState } from '../backups/service.js';
 import { type Db, getSetting, setSetting } from '../db/index.js';
+import { notificationsMuted } from '../db/project-settings.js';
 import { notificationLog, runEvents, runs, scheduledJobs } from '../db/schema.js';
 import { badRequest } from '../errors.js';
 import { speakerOf } from '../i18n.js';
@@ -141,6 +142,8 @@ export interface Page {
   occurrence: string;
   /** The run the page is about; absent for a project's page (a pull, a release), which presence never hides. */
   runId?: string;
+  /** The project the page is about; one a person silenced sends none. */
+  projectId?: string;
   message: NotificationMessage;
   /** ISO time the attention began; a page older than this service's start is not sent. */
   since?: string;
@@ -270,6 +273,7 @@ export class NotificationService {
     this.send(cfg, {
       occurrence: `${run.projectId}:factory_paused:${this.latestEventId(run.id)}`,
       runId: run.id,
+      projectId: run.projectId,
       on: 'onWaitingInput',
       message: {
         event: 'factory_paused',
@@ -295,6 +299,7 @@ export class NotificationService {
       if (!cfg.onGitEvents || !this.anyone(cfg)) return;
       this.send(cfg, {
         occurrence,
+        projectId,
         on: 'onGitEvents',
         message: { path: `/projects/${encodeURIComponent(projectId)}/git`, ...message },
       });
@@ -322,6 +327,7 @@ export class NotificationService {
       this.send(cfg, {
         occurrence: `schedule:${job.id}:${this.now()}`,
         scheduleId: job.id,
+        projectId: job.projectId,
         on: 'onWaitingInput',
         message: {
           event: 'schedule_failed',
@@ -464,6 +470,7 @@ export class NotificationService {
       this.send(cfg, {
         occurrence: `${run.id}:finished:${this.stateEventId(run.id, 'done', run.stateChangedAt)}`,
         runId: run.id,
+        projectId: run.projectId,
         since: run.stateChangedAt,
         on: 'onRunFinished',
         message: {
@@ -484,6 +491,7 @@ export class NotificationService {
       this.send(cfg, {
         occurrence: `${run.id}:finished:${this.stateEventId(run.id, 'done', run.stateChangedAt)}`,
         runId: run.id,
+        projectId: run.projectId,
         since: status.since,
         on: 'onRunFinished',
         message: {
@@ -511,6 +519,7 @@ export class NotificationService {
     this.send(cfg, {
       occurrence: remindedAt ? `${attention.occurrence}${REMINDED}${remindedAt}` : attention.occurrence,
       runId: run.id,
+      projectId: run.projectId,
       // A reminder that came due while Emberline was down is still told.
       ...(remindedAt ? {} : { since: attention.since }),
       attention: true,
@@ -539,6 +548,7 @@ export class NotificationService {
     this.send(cfg, {
       occurrence: `${ticketId}:two-agents:${last?.at?.getTime() ?? run.stateChangedAt}`,
       runId: run.id,
+      projectId: run.projectId,
       since: last?.at?.toISOString() ?? run.status.since,
       on: 'onRunFinished',
       message: {
@@ -552,8 +562,13 @@ export class NotificationService {
     });
   }
 
+  private muted({ projectId }: Page): boolean {
+    return projectId !== undefined && notificationsMuted(this.db, projectId);
+  }
+
   /** Fire and forget: a failure is logged, never thrown into the run's event flow. */
   private send(cfg: NotificationSettings, page: Page): void {
+    if (this.muted(page)) return;
     this.page(cfg, page).catch((error) => this.log('notification: paging failed', error));
   }
 
@@ -596,7 +611,7 @@ export class NotificationService {
     const anyone = this.anyone(cfg);
     const due: Page[] = [];
     for (const page of this.held.take()) {
-      const send = anyone && wanted(cfg, page) && this.stillTrue(page);
+      const send = anyone && wanted(cfg, page) && !this.muted(page) && this.stillTrue(page);
       if (send) due.push(page);
       this.setOutcome(page.occurrence, send ? 'sent' : 'suppressed');
     }

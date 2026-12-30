@@ -227,7 +227,7 @@ export function containerIdOf(host: string): string | undefined {
 }
 
 /**
- * `true`: every proxy, for one that overwrites the forwarded headers. A list of addresses and CIDR ranges:
+ * `true`: the proxy that connects to core, whatever its address, and none before it. A list of addresses and CIDR ranges:
  * only those proxies. No number of proxies: Fastify trusts none then, as it cannot tell who connects.
  */
 export type TrustProxy = boolean | string[];

@@ -4,7 +4,7 @@ import { AgentPersona } from './personas.js';
 import { PermissionMode } from './projects.js';
 import { AgentId, AgentModelId, Run } from './runs.js';
 import { TestAccountChoice } from './test-accounts.js';
-import { Ticket, TicketLabels, TicketPriority } from './tickets.js';
+import { Ticket, TicketLabels, TicketPriority, UpdateTicketBody } from './tickets.js';
 
 /**
  * A draft `ref` in its stored form: lowercase letters, digits and hyphens, starting with a letter
@@ -98,6 +98,12 @@ export const CreateTaskBody = z
   })
   .refine((b) => b.prompt || b.attachments.length > 0, 'Describe the task or attach a file.');
 export type CreateTaskBody = z.input<typeof CreateTaskBody>;
+
+/** What a person changes in a saved task; `attachments` are added to the ones it has. */
+export const EditTicketBody = UpdateTicketBody.extend({
+  attachments: z.array(FactoryAttachmentInput).max(10).default([]),
+});
+export type EditTicketBody = z.input<typeof EditTicketBody>;
 
 export const CreateTaskResponse = z.object({
   ticket: Ticket,

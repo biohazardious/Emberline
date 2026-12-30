@@ -108,7 +108,9 @@ export function Ideas({ plan, enabled }: { plan: Plan; enabled: readonly AgentId
       label: t('Dismiss all ideas'),
       danger: true,
       disabled: busy,
-      onSelect: () => void plan.clearIdeas(),
+      onSelect: () => {
+        if (window.confirm(t('Dismiss all ideas? They cannot be brought back.'))) void plan.clearIdeas();
+      },
     },
   ];
 

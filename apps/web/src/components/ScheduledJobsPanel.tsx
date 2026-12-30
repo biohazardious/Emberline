@@ -19,6 +19,7 @@ import { HelpHint } from './ui/HelpHint';
 import { Switch } from './ui/Switch';
 import '../pages/dashboard-ux.css';
 import { runPath } from '../projectPaths';
+import { CRON_MODES, modeLabel } from './PermissionModePicker';
 import { Select } from './ui/Select';
 import { t, tServer } from '../i18n';
 
@@ -26,14 +27,6 @@ interface Props {
   projects: Project[];
   onRunCreated?: (run: Run) => void;
 }
-
-const MODE_LABELS: Record<ScheduledJob['permissionMode'], string> = {
-  auto: t('Autonomous'),
-  bypassPermissions: t('Bypass permissions'),
-  default: t('Ask'),
-  acceptEdits: t('Accept edits'),
-  plan: t('Plan only'),
-};
 
 /** The clock and other devices start jobs too, so an open page looks again. */
 const LOOK_AGAIN_MS = 15_000;
@@ -201,7 +194,8 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
         />
       )}
 
-      {notice && <p className="muted mono scheduled-job-notice">{notice}</p>}
+      {/* Always there: a screen reader reads only what comes into a region it knows. */}
+      <div role="status">{notice && <p className="muted mono scheduled-job-notice">{notice}</p>}</div>
       {error && (
         <p className="form-error" role="alert">
           {error}
@@ -233,7 +227,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
                     {job.model !== 'auto' && ` · ${modelLabel(job.agent, job.model)}`}
                   </span>
                 )}
-                <span className="badge badge-soft">{MODE_LABELS[job.permissionMode]}</span>
+                <span className="badge badge-soft">{modeLabel(job.permissionMode)}</span>
                 {job.overlapPolicy === 'queue' && (
                   <span className="badge badge-soft">{t('queues overlaps')}</span>
                 )}
@@ -304,8 +298,11 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
                     <option value="" disabled>
                       {t('Enable as…')}
                     </option>
-                    <option value="auto">{t('Autonomous')}</option>
-                    <option value="bypassPermissions">{t('Bypass permissions')}</option>
+                    {CRON_MODES.map((mode) => (
+                      <option key={mode} value={mode}>
+                        {modeLabel(mode)}
+                      </option>
+                    ))}
                   </Select>
                 ) : (
                   <Switch

@@ -337,17 +337,10 @@ const tr: Catalog = {
   'Diff preview for {filePath}': '{filePath} için fark önizlemesi',
   'Loading the file…': 'Dosya yükleniyor…',
   Ask: 'Sor',
-  'Claude asks before edits and commands': 'Claude düzenleme ve komutlardan önce sorar',
   'Accept edits': 'Düzenlemeleri kabul et',
-  'File edits auto-approved; commands still ask':
-    'Dosya düzenlemeleri otomatik onaylanır; komutlar yine sorulur',
   Autonomous: 'Otonom',
-  'Runs unattended; Bash, edits and writes are pre-approved':
-    'Gözetimsiz çalışır; Bash, düzenleme ve yazma önceden onaylıdır',
   'Plan only': 'Yalnızca plan',
   'Read-only planning, no changes': 'Salt okunur planlama, değişiklik yok',
-  Unattended: 'Gözetimsiz',
-  'No prompts at all, only inside the isolated runner': 'Hiç soru sormaz, yalnızca yalıtılmış runner içinde',
   'Permission mode': 'İzin modu',
   Coder: 'Yazılımcı',
   'Implements features and fixes bugs with tests': 'Testleriyle birlikte özellik geliştirir, hata düzeltir',
@@ -546,7 +539,6 @@ const tr: Catalog = {
   '(unresolved)': '(çözülmedi)',
   'Use nightly check': 'Gece kontrolünü kullan',
   'Use weekly audit': 'Haftalık denetimi kullan',
-  'Bypass permissions': 'İzinleri atla',
   'Scheduled "{name}" ({cronExpr}).': '"{name}" zamanlandı ({cronExpr}).',
   'Triggered "{name}" → run {id} started.': '"{name}" tetiklendi → {id} çalıştırması başladı.',
   Schedules: 'Zamanlamalar',
@@ -5112,8 +5104,6 @@ const tr: Catalog = {
     'Bir ajan projeyi okur, token harcar. Dosyalarınızı değiştirmez.',
   'This needs an agent that is ready.': 'Bunun için hazır bir ajan gerekir.',
   'An agent explains the scans in plain words': 'Tarama sonuçlarını ajan sade dille açıklasın',
-  'It also sorts them by importance and puts false alarms aside. This uses a few tokens.':
-    'Önem sırasına da koyar, yanlış alarmları ayırır. Biraz token harcar.',
   'Choose at least one': 'En az birini seçin',
   'Start 1 analysis': '1 analizi başlat',
   'Start {n} analyses': '{n} analizi başlat',
@@ -5314,6 +5304,31 @@ const tr: Catalog = {
   'paused at the monthly cost limit': 'aylık maliyet sınırında duraklatıldı',
   'Monthly cost limit reached, continues on {day}':
     'Aylık maliyet sınırına ulaşıldı, {day} tarihinde devam eder',
+  'The agent asks before edits and commands': 'Ajan düzenleme ve komutlardan önce sorar',
+  'The agent edits files by itself and asks before commands':
+    'Ajan dosyaları kendisi düzenler, komutlardan önce sorar',
+  'The agent works by itself: edits and commands are allowed in advance':
+    'Ajan kendi başına çalışır: düzenleme ve komutlara önceden izin verilmiştir',
+  'Never ask': 'Hiç sorma',
+  'Nothing at all is asked, not even what Autonomous still holds back':
+    'Hiçbir şey sorulmaz, Otonom modun durdurduğu işler bile',
+  'No notifications about this project': 'Bu proje için bildirim gönderme',
+  'Nothing is sent when its agents ask, finish or fail. Emberline itself still shows it.':
+    'Ajanları soru sorduğunda, bitirdiğinde ya da hata aldığında bir şey gönderilmez. Emberline içinde yine görünür.',
+  'Close without saving? The files you attached are lost.':
+    'Kaydetmeden kapatılsın mı? Eklediğiniz dosyalar kaybolur.',
+  'Close without saving? The files you attached and your changes are lost.':
+    'Kaydetmeden kapatılsın mı? Eklediğiniz dosyalar ve değişiklikleriniz kaybolur.',
+  'Dismiss all ideas? They cannot be brought back.': 'Tüm fikirler kaldırılsın mı? Geri getirilemezler.',
+  'Remove “{title}” from the plan? It cannot be brought back.':
+    '“{title}” plandan çıkarılsın mı? Geri getirilemez.',
+  'The folders in workspaces could not be read, so none is offered here: {error}':
+    'Çalışma alanlarındaki klasörler okunamadı, bu yüzden burada hiçbiri sunulmuyor: {error}',
+  'Like the device': 'Cihaz gibi',
+  'It also sorts them by importance and puts false alarms aside.':
+    'Önem sırasına da koyar, yanlış alarmları ayırır.',
+  'It reads every result, which uses tokens: several hundred thousand in a large project.':
+    'Her sonucu okur, bu da token harcar: büyük bir projede birkaç yüz bin.',
 };
 
 export default tr;

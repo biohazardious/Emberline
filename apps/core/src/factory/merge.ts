@@ -2,7 +2,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { type CommitIdentity, type SyncWorktreeResponse } from '@emberline/protocol';
-import { execFileChecked, RUNNER_BIN, systemCommand } from '../command-exec.js';
+import { execFileChecked, isRunnerUnavailable, RUNNER_BIN, systemCommand } from '../command-exec.js';
 import { HttpError } from '../errors.js';
 import { checkedOutBranch, execGitFile, runGit } from '../git-exec.js';
 import { KeyedMutex } from '../keyed-mutex.js';
@@ -791,6 +791,14 @@ async function mergeRunIntoMainWorkspace(params: {
       await endPendingOperation(worktreePath, { ...pending, cherryPick: null, revert: false });
     }
 
+    // A merge somebody left half-done there: the snapshot below would commit its conflict markers.
+    const unmerged = gitLines((await execGitFile(['diff', '--name-only', '--diff-filter=U'], inMain)).stdout);
+    if (unmerged.length > 0)
+      return result(
+        false,
+        `Could not merge ${label}: a merge in the main workspace is not finished. Finish it there with git commit (or end it with git merge --abort), then merge again.`,
+      );
+
     // 2. Edits made directly in the main workspace (file explorer, blueprint) are committed first so
     //    the merge can never overwrite them. Untracked files stay untracked. Scratch files are put
     //    back to HEAD in the index and never snapshotted: one main still tracks leaves with the
@@ -821,6 +829,11 @@ async function mergeRunIntoMainWorkspace(params: {
           .stdout,
       );
       await execGitFile(['merge', '--abort'], inMain).catch(() => undefined);
+      // git also refuses the abort when the merge never began, so it is asked whether one is left.
+      const undone = await execGitFile(['rev-parse', '--quiet', '--verify', 'MERGE_HEAD'], inMain).then(
+        () => false,
+        (failure: unknown) => !isRunnerUnavailable(failure),
+      );
       const detail =
         conflicts.length > 0
           ? `conflicts in ${conflicts.slice(0, 10).join(', ')}${conflicts.length > 10 ? ', …' : ''}`
@@ -828,10 +841,12 @@ async function mergeRunIntoMainWorkspace(params: {
             'git merge failed');
       return result(
         false,
-        `Could not merge ${label} into the main workspace (${detail}); it was left unchanged.`,
+        undone
+          ? `Could not merge ${label} into the main workspace (${detail}); it was left unchanged.`
+          : `Could not merge ${label} into the main workspace (${detail}), and undoing it failed: a half-finished merge may be left there. End it with git merge --abort before you merge again.`,
         {
           conflicts,
-          commitSha: await shortHead(),
+          commitSha: await shortHead().catch(() => null),
           mainHead: before,
         },
       );

@@ -213,7 +213,9 @@ export async function buildServer(
     routerOptions: { maxParamLength: 512 },
     ...fastifyOptions,
     logger: withRequestRedaction(fastifyOptions.logger),
-    trustProxy: deps.config.trustProxy,
+    // `true` believes the proxy that connects, and only what it says itself: the last address in the
+    // header. The ones before it are what a visitor may have sent.
+    trustProxy: deps.config.trustProxy === true ? (_address, hop) => hop === 0 : deps.config.trustProxy,
   });
   const startedAt = Date.now();
   const presence = deps.presence ?? new PresenceRegistry();

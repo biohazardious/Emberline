@@ -20,7 +20,7 @@ beforeEach(async () => {
 });
 afterEach(() => t.close());
 
-const api = (method: 'GET' | 'POST', url: string, payload?: object) =>
+const api = (method: 'GET' | 'POST' | 'PATCH', url: string, payload?: object) =>
   t.app.inject({ method, url, headers: authHeaders(cookie), ...(payload ? { payload } : {}) });
 const create = async (body: object) => {
   const res = await api('POST', `/api/projects/${projectId}/tasks`, body);
@@ -113,6 +113,27 @@ describe('POST /api/projects/:id/tasks', () => {
     const stored = /`([^`]+my-mock\.png)` \(image\)/.exec(ticket.body)?.[1];
     expect(stored).toContain('/.emberline/attachments/');
     expect(readFileSync(stored!, 'utf8')).toBe('png');
+  });
+
+  it('adds files to a saved task, to the list it has and above the line that names its agent', async () => {
+    const file = (name: string) => ({
+      name,
+      mimeType: 'text/plain',
+      dataBase64: Buffer.from(name).toString('base64'),
+    });
+    const patch = async (id: string, body: object) => {
+      const res = await api('PATCH', `/api/tickets/${id}`, body);
+      expect(res.statusCode, res.body).toBe(200);
+      return (res.json() as Ticket).body;
+    };
+    const { ticket } = await create({ prompt: 'Fix it\nIt loops.', agent: 'codex', start: false });
+    const once = await patch(ticket.id, { attachments: [file('one.txt')] });
+    expect(once).toMatch(/It loops\.[^]*one\.txt[^]*\[Preferred Agent: codex/);
+    const stored = /`([^`]+one\.txt)`/.exec(once)?.[1];
+    expect(readFileSync(stored!, 'utf8')).toBe('one.txt');
+    const twice = await patch(ticket.id, { body: `Now\n${once}`, attachments: [file('two.txt')] });
+    expect(twice).toMatch(/^Now[^]*one\.txt[^]*two\.txt[^]*\[Preferred Agent: codex/);
+    expect(twice.match(/^#+ .*/gm)).toHaveLength(1);
   });
 
   it('refuses an empty task and one that is too long, and leaves nothing behind', async () => {

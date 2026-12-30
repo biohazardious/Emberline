@@ -21,7 +21,7 @@ import {
 } from '@emberline/protocol';
 import { eq } from 'drizzle-orm';
 import type { BackupService } from '../backups/service.js';
-import { readRepositorySettings, writeProjectSettings } from '../db/project-settings.js';
+import { notificationsMuted, readRepositorySettings, writeProjectSettings } from '../db/project-settings.js';
 import { projects } from '../db/schema.js';
 import { projectIsLocalOnly } from '../endpoints/local-only.js';
 import { saveFactorySettings, type SaveSettingsDeps } from '../factory/save-settings.js';
@@ -189,8 +189,8 @@ export const SETTINGS: Record<AssistantSettingId, Setting> = {
     save: (c, value) => saveFactorySettings(c, { language: value as FactorySettings['language'] }),
   },
   theme: {
-    about: 'dark or light colors',
-    ...oneOf(['dark', 'light']),
+    about: 'dark or light colors, or system: like each device',
+    ...oneOf(['dark', 'light', 'system']),
     read: ({ db }) => getFactorySettings(db).theme,
     save: (c, value) => saveFactorySettings(c, { theme: value as FactorySettings['theme'] }),
   },
@@ -336,6 +336,13 @@ export const SETTINGS: Record<AssistantSettingId, Setting> = {
         : null,
     save: ({ repository }, value, projectId) =>
       repository.update(projectId!, { keepMainPushed: value === 'on' }),
+  },
+  mute_project: {
+    about: 'no notifications about this project: nothing of it reaches a phone, ntfy or a webhook',
+    ...SWITCH,
+    read: ({ db }, projectId) => word(projectId !== null && notificationsMuted(db, projectId)),
+    save: ({ db }, value, projectId) =>
+      writeProjectSettings(db, projectId!, { notificationsMuted: value === 'on' }),
   },
   auto_pull: {
     about: 'new commits on the Git server are fetched into the project by themselves',

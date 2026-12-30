@@ -184,6 +184,8 @@ export class ToolchainService {
   private readonly toolsDir: string;
   private readonly state = new Map<AgentId, ToolRuntimeState>();
   private readonly sdkActions = new KeyedMutex();
+  /** What is being removed from the tools volume now. */
+  private removing: string | null = null;
   private readonly sdkCommand = process.env.EMBERLINE_SDK_COMMAND ?? 'emberline-sdk';
   private readonly installedListeners = new Set<(provider: AgentId) => void>();
 
@@ -234,6 +236,8 @@ export class ToolchainService {
     script: string,
     title: string,
     timeoutMs: number,
+    /** Marks the session as one that changes the tools volume, so it is known after a restart. */
+    cli?: string,
   ): Promise<{ exitCode: number | null; output: string }> {
     const client = this.ptyd.get();
     const session = await client.spawn({
@@ -241,7 +245,7 @@ export class ToolchainService {
       args: ['-c', script],
       cwd: this.workspacesDir,
       cols: 200,
-      meta: { kind: 'shell', title },
+      meta: { kind: 'shell', title, ...(cli ? { cli } : {}) },
     });
     const deadline = Date.now() + timeoutMs;
     try {
@@ -454,6 +458,7 @@ export class ToolchainService {
 
   /** Every CLI and SDK goes to the same volume: two installs at once could leave it half written. */
   private async assertNothingInstalls(): Promise<void> {
+    if (this.removing) throw conflict(`"${this.removing}" is still running; wait for it to finish`);
     const busyCli = [...this.state.entries()].find(([, state]) => state.installing);
     if (busyCli)
       throw conflict(
@@ -468,6 +473,19 @@ export class ToolchainService {
     if (busySdk) throw conflict(`${busySdk.label} install is still running; wait for it to finish`);
   }
 
+  /** Removes something from the volume while nothing else changes it. */
+  private async removeAlone<T>(title: string, work: () => Promise<T>): Promise<T> {
+    await this.sdkActions.run('sdk', async () => {
+      await this.assertNothingInstalls();
+      this.removing = title;
+    });
+    try {
+      return await work();
+    } finally {
+      this.removing = null;
+    }
+  }
+
   /** Keeps an SDK Emberline does not know, as a person approved it. It is installed like any other. */
   addCustomSdk(sdk: CustomSdk): void {
     addCustomSdk(this.db, sdk);
@@ -475,9 +493,10 @@ export class ToolchainService {
 
   /** Deletes the files of an SDK a person added, then forgets it. */
   async removeCustomSdk(customId: string): Promise<void> {
-    findCustomSdk(this.db, customId);
-    await this.assertNothingInstalls();
-    await this.runSdkCommand(['uninstall-custom', customId]);
+    const { name } = findCustomSdk(this.db, customId);
+    await this.removeAlone(`SDK uninstall · ${name}`, () =>
+      this.runSdkCommand(['uninstall-custom', customId], 'uninstall'),
+    );
     forgetCustomSdk(this.db, customId);
   }
 
@@ -487,9 +506,9 @@ export class ToolchainService {
     await this.runSdkCommand(['dismiss', customId]);
   }
 
-  private async runSdkCommand(args: string[]): Promise<void> {
+  private async runSdkCommand(args: string[], cli?: string): Promise<void> {
     const command = [this.sdkCommand, ...args].map(shellQuote).join(' ');
-    const { exitCode, output } = await this.runInRunner(command, 'SDKs', 5 * 60_000);
+    const { exitCode, output } = await this.runInRunner(command, 'SDKs', 5 * 60_000, cli);
     if (exitCode !== 0) throw badRequest(output.split('\n').at(-1) || 'The runner could not do this.');
   }
 
@@ -611,6 +630,7 @@ export class ToolchainService {
         `${this.toolsEnvSetup()}; ${commandToRun}`,
         `${action === 'update' ? 'Update' : 'Install'} ${entry.shortLabel}`,
         180_000,
+        provider,
       );
       if (exitCode !== 0) {
         throw Object.assign(new Error(`exited with code ${exitCode ?? 'unknown'}`), {
@@ -658,6 +678,19 @@ export class ToolchainService {
     return { updated, errors };
   }
 
+  /** Does `work`, and again after a while as long as another install or removal runs. */
+  private async afterOthers<T>(work: () => Promise<T>): Promise<T> {
+    const until = Date.now() + INSTALL_WAIT_MS;
+    for (;;) {
+      try {
+        return await work();
+      } catch (error) {
+        if (!(error instanceof HttpError && error.statusCode === 409 && Date.now() < until)) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 2_000).unref());
+      }
+    }
+  }
+
   /**
    * Ensures all enabled providers from FactorySettings have their CLI installed in `/opt/ai-tools`.
    * Runs non-blockingly in the background on production startup and when providers are enabled.
@@ -668,21 +701,11 @@ export class ToolchainService {
       for (const provider of enabled) {
         const spec = TOOL_SPECS[provider];
         if (!spec) continue;
-        const until = Date.now() + INSTALL_WAIT_MS;
         // Asked again after each wait: what ran meanwhile may have been this very install.
-        while (!this.resolveBinaryPath(spec)) {
-          try {
+        await this.afterOthers(async () => {
+          if (!this.resolveBinaryPath(spec))
             await this.executeAction(provider, { action: 'install', spawnTerminal: false });
-          } catch (error) {
-            // Another install runs: this one comes after it.
-            if (error instanceof HttpError && error.statusCode === 409 && Date.now() < until) {
-              await new Promise((resolve) => setTimeout(resolve, 2_000).unref());
-              continue;
-            }
-            // Recorded in rt.lastError for UI display
-          }
-          break;
-        }
+        }).catch(() => undefined); // Recorded in rt.lastError for UI display
       }
     })();
   }
@@ -714,10 +737,15 @@ export class ToolchainService {
       if (installed) {
         await this.ptyd.waitUntilConnected(60_000);
         try {
-          const { exitCode, output } = await this.runInRunner(
-            `${this.toolsEnvSetup()}; npm uninstall -g ${GEMINI_CLI_PACKAGE}`,
-            'Uninstall Gemini CLI',
-            180_000,
+          const { exitCode, output } = await this.afterOthers(() =>
+            this.removeAlone('Uninstall Gemini CLI', () =>
+              this.runInRunner(
+                `${this.toolsEnvSetup()}; npm uninstall -g ${GEMINI_CLI_PACKAGE}`,
+                'Uninstall Gemini CLI',
+                180_000,
+                'gemini',
+              ),
+            ),
           );
           if (exitCode === 0) console.info('Removed the retired Gemini CLI from the tools volume.');
           else

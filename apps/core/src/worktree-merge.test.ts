@@ -13,13 +13,30 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type ExecRequest, localCommandExecutor, setCommandExecutor, RUNNER_BIN } from './command-exec.js';
 import { unavailable } from './errors.js';
 import { runProducedChanges, snapshotRunOutput, withMainWorkspaceLock } from './factory/merge.js';
 import { syncWorktreeToMainWorkspace } from './factory/service.js';
 import { commitWorktree } from './runs/git.js';
+import type * as GitExec from './git-exec.js';
 import { rmTemp } from './test-rm.js';
+
+/** Lets git refuse to undo a merge, as it does when a file of it is in use. */
+const fake = vi.hoisted(() => ({ refuseAbort: false }));
+vi.mock('./git-exec.js', async (importOriginal) => {
+  const real = await importOriginal<typeof GitExec>();
+  return {
+    ...real,
+    execGitFile: ((args, ...rest) =>
+      fake.refuseAbort && args.includes('--abort')
+        ? Promise.reject(new Error('could not reset index file'))
+        : real.execGitFile(args, ...rest)) as typeof real.execGitFile,
+  };
+});
+afterEach(() => {
+  fake.refuseAbort = false;
+});
 
 let dir: string;
 let main: string;
@@ -106,6 +123,36 @@ describe('syncWorktreeToMainWorkspace (git merge)', () => {
     expect(git(main, 'rev-parse', 'HEAD')).toBe(head);
     expect(git(main, 'status', '--porcelain')).toBe('');
     expect(readFileSync(path.join(main, 'app.js'), 'utf8')).toContain('from-a');
+  });
+
+  it('commits no conflict markers of a merge somebody left unfinished in the main workspace', async () => {
+    const a = addWorktree('a');
+    writeFileSync(path.join(a, 'new.js'), 'x\n');
+    git(main, 'checkout', '-q', '-b', 'other');
+    writeFileSync(path.join(main, 'app.js'), 'line1\ntheirs\nline3\n');
+    git(main, 'commit', '-q', '-am', 'theirs');
+    git(main, 'checkout', '-q', 'main');
+    writeFileSync(path.join(main, 'app.js'), 'line1\nours\nline3\n');
+    git(main, 'commit', '-q', '-am', 'ours');
+    expect(() => git(main, 'merge', 'other')).toThrow();
+    const head = git(main, 'rev-parse', 'HEAD');
+    const res = await sync(a, 'T-1');
+    expect(res).toMatchObject({ ok: false, summary: expect.stringContaining('is not finished') });
+    expect(git(main, 'rev-parse', 'HEAD')).toBe(head);
+    expect(git(main, 'diff', '--name-only', '--diff-filter=U')).toBe('app.js');
+    git(main, 'merge', '--abort');
+    expect((await sync(a, 'T-1')).ok).toBe(true);
+  });
+
+  it('says so when a failed merge could not be undone', async () => {
+    const a = addWorktree('a');
+    writeFileSync(path.join(a, 'app.js'), 'line1\nfrom-a\nline3\n');
+    writeFileSync(path.join(main, 'app.js'), 'line1\nfrom-main\nline3\n');
+    fake.refuseAbort = true;
+    const res = await sync(a, 'T-1');
+    expect(res).toMatchObject({ ok: false, conflicts: ['app.js'] });
+    expect(res.summary).toContain('undoing it failed');
+    expect(res.summary).not.toContain('left unchanged');
   });
 
   it("reports main's head as the merge saw it, not after a queued change", async () => {

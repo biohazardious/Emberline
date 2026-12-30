@@ -1,6 +1,7 @@
 import {
   BulkTicketBody,
   type BulkTicketResult,
+  EditTicketBody,
   KeepResultBody,
   type Run,
   type Ticket,
@@ -12,7 +13,7 @@ import {
 } from '@emberline/protocol';
 import type { FastifyInstance } from 'fastify';
 import type { Db } from '../db/index.js';
-import { contentDisposition } from '../security-headers.js';
+import { contentDisposition, UPLOAD_BODY_LIMIT } from '../security-headers.js';
 import { ticketExportCsv, ticketExportFileName } from '../tickets/export.js';
 import { ANSWER_BODY_LIMIT } from './runs.js';
 import type { TicketService } from '../tickets/service.js';
@@ -78,11 +79,18 @@ export function registerTicketRoutes(
     return { ...(await usage.ofTicket(id)), tokenLimit: readTokenLimit(db, projectId).tokens };
   });
 
-  app.patch<{ Params: { id: string } }>('/api/tickets/:id', async (request): Promise<Ticket> => {
-    const ticket = tickets.update(request.params.id, (request.body ?? {}) as never, { byPerson: true });
-    if (ticket.status === 'ready') tickets.madeReady(ticket.projectId);
-    return ticket;
-  });
+  app.patch<{ Params: { id: string } }>(
+    '/api/tickets/:id',
+    { bodyLimit: UPLOAD_BODY_LIMIT },
+    async (request): Promise<Ticket> => {
+      const { attachments, ...patch } = EditTicketBody.parse(request.body ?? {});
+      const { id } = request.params;
+      if (attachments.length > 0) patch.body = await tickets.bodyWithFiles(id, patch.body, attachments);
+      const ticket = tickets.update(id, patch, { byPerson: true });
+      if (ticket.status === 'ready') tickets.madeReady(ticket.projectId);
+      return ticket;
+    },
+  );
 
   app.delete<{ Params: { id: string } }>('/api/tickets/:id', async (request) => {
     tickets.remove(request.params.id);

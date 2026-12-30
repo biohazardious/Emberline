@@ -9,7 +9,6 @@ import {
   type Ticket,
 } from '@emberline/protocol';
 import { useQuery } from '@tanstack/react-query';
-import { Paperclip } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { addAnswerFiles, answerProblems, type AnswerProblem } from '../../answer';
 import { api, errorMessage } from '../../api';
@@ -31,6 +30,7 @@ import {
   materialsErrorMessage,
   type WizardMaterial,
 } from '../wizard/materials';
+import { AttachFiles } from './AttachFiles';
 import { agentName, StartNotice, useStartCheck } from './StartNotice';
 import { OwnTemplates } from './OwnTemplates';
 import { type TaskChoices, TaskOptions } from './TaskOptions';
@@ -71,6 +71,7 @@ export function NewTask({
   const [kept] = useState(() => (drafted ? loadTaskDraft(place) : undefined));
   const [text, setTextState] = useState(preset.text ?? kept?.text ?? '');
   const [files, setFiles] = useState<WizardMaterial[]>(() => addAnswerFiles([], preset.files ?? []).added);
+  const [given] = useState(files);
   const [problems, setProblems] = useState<AnswerProblem[]>([]);
   const [choices, setChoices] = useState<TaskChoices>({
     agent: undefined,
@@ -138,6 +139,19 @@ export function NewTask({
     setProblems(answerProblems(refused));
   };
 
+  /** Files, and changes to a prepared text, are kept nowhere: closing asks first. Whether it closed. */
+  const leave = (): boolean => {
+    const loses =
+      files.some((file) => !given.includes(file)) || (!drafted && text.trim() && text !== preset.text);
+    if (
+      loses &&
+      !window.confirm(t('Close without saving? The files you attached and your changes are lost.'))
+    )
+      return false;
+    onClose();
+    return true;
+  };
+
   const post = async (kind: 'start' | 'save', request: () => Promise<void>) => {
     if (sending.current) return;
     sending.current = true;
@@ -198,7 +212,7 @@ export function NewTask({
   ].filter(Boolean);
 
   return (
-    <Modal id="new-task-box" title={t('New task')} onClose={onClose}>
+    <Modal id="new-task-box" title={t('New task')} onClose={leave}>
       <form
         className="composer"
         onSubmit={(e) => {
@@ -270,19 +284,7 @@ export function NewTask({
           }}
         />
         <div className="composer-row">
-          <label className="btn btn-sm btn-ghost wizard-file">
-            <Paperclip className="icon" aria-hidden /> {t('Attach files')}
-            <input
-              type="file"
-              className="wizard-file-input"
-              multiple
-              disabled={Boolean(busy)}
-              onChange={(e) => {
-                addFiles([...(e.target.files ?? [])].map((file) => ({ file, name: file.name })));
-                e.target.value = '';
-              }}
-            />
-          </label>
+          <AttachFiles disabled={Boolean(busy)} onFiles={addFiles} />
           {templates.data && (
             <MoreMenu
               label={t('Templates')}
@@ -342,7 +344,9 @@ export function NewTask({
             value={testAccount}
             onChange={(choice) => setAccount({ projectId: project.id, choice })}
             disabled={Boolean(busy)}
-            onLeave={onClose}
+            onLeave={(e) => {
+              if (!leave()) e.preventDefault();
+            }}
           />
         )}
         <Disclosure

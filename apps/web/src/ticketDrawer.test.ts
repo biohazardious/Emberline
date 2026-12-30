@@ -4,7 +4,18 @@ import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
-import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, typeInto, waitFor } from './domRender';
+import {
+  apiRoutes,
+  choose,
+  cleanup,
+  click,
+  getButton,
+  pickFiles,
+  queryButton,
+  renderDom,
+  typeInto,
+  waitFor,
+} from './domRender';
 import { isKept } from './keptDrafts';
 import { TicketDrawer } from './components/board/TicketDrawer';
 import { testRun } from './testRun';
@@ -299,5 +310,38 @@ describe('what was typed in a task', () => {
     await typeInto(title(), 'Saved title');
     await click(getButton('Save'));
     await waitFor(() => expect(isKept('task/t1')).toBe(false));
+  });
+
+  it('gives a saved task an agent and files, and keeps the agent out of its text', async () => {
+    const other = vi.mocked(api).getMockImplementation()!;
+    const sent: Record<string, unknown>[] = [];
+    vi.mocked(api).mockImplementation((async (path: string, method?: 'PATCH', body?: object) => {
+      if (method !== 'PATCH') return other(path, method, body);
+      sent.push(body as Record<string, unknown>);
+      return { ...ticket('backlog'), ...body };
+    }) as typeof api);
+    const tagged = { body: 'Do it\n\n[Preferred Agent: codex · Model: auto]' };
+    await renderDom(drawer('backlog', undefined, tagged));
+    const text = document.querySelector<HTMLTextAreaElement>('.drawer textarea')!;
+    expect(text.value).toBe('Do it');
+    expect(getButton('Save').disabled).toBe(true);
+
+    await click(getButton(/^Options/));
+    const agent = [...document.querySelectorAll('.drawer label')].find((l) =>
+      l.textContent?.startsWith('Agent'),
+    )!;
+    await choose(agent.querySelector<HTMLButtonElement>('.ui-select')!, 'claude');
+    await pickFiles(document.querySelector<HTMLInputElement>('.drawer input[type="file"]')!, [
+      new File(['a'], 'a.txt', { type: 'text/plain' }),
+    ]);
+    await click(getButton('Save'));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]!.body).toMatch(/^Do it\n+\[Preferred Agent: claude/);
+    expect(sent[0]!.attachments).toEqual([expect.objectContaining({ name: 'a.txt' })]);
+  });
+
+  it('takes no files while the agent works', async () => {
+    await renderDom(drawer('in_progress', testRun('r1', { ticketId: 't1' })));
+    expect(document.querySelector('.drawer input[type="file"]')).toBeNull();
   });
 });

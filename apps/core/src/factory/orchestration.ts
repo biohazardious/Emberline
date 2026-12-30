@@ -8,6 +8,8 @@ import {
   BUILTIN_PERSONAS,
   type FactoryAttachmentInput,
   NewTicketsFile,
+  ROUTE_TAG,
+  withoutRouteTag,
 } from '@emberline/protocol';
 import type { z } from 'zod';
 import { execGitFile } from '../git-exec.js';
@@ -46,6 +48,16 @@ export async function persistTaskAttachments(
     lines.push(`- \`${stored}\` (${kind})`);
   }
   return `## Attached files\n\nOpen each one with your \`Read\` tool before you start.\n\n${lines.join('\n')}`;
+}
+
+/** A task's text with `files` (from persistTaskAttachments) in its list of files, above its route tag. */
+export function withAttachedFiles(text: string, files: string): string {
+  const added = files.split('\n').filter((line) => line.startsWith('- `'));
+  const lines = text.split('\n');
+  const last = lines.findLastIndex((line) => line.startsWith('- ') && line.includes(TASK_ATTACHMENTS_DIR));
+  if (last >= 0) return lines.toSpliced(last + 1, 0, ...added).join('\n');
+  const tag = ROUTE_TAG.exec(text)?.[0];
+  return [tag ? withoutRouteTag(text) : text.trimEnd(), files, tag].filter(Boolean).join('\n\n');
 }
 
 const TITLE_MAX = 120;

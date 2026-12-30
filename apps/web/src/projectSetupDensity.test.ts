@@ -87,6 +87,7 @@ const repoStatus: RepositoryStatus = {
 
 const gateSettings: ProjectSettingsResponse = {
   localOnly: false,
+  notificationsMuted: false,
   gates: { secretGuardGate: false, antiSlopGate: true },
   effective: {
     selfHealingBuildGate: true,
@@ -317,7 +318,7 @@ describe('Project settings and Wizard interactive flows and disclosures', () => 
       );
     expect(headings()).toEqual(['Repository']);
     for (const [name, inside] of [
-      ['Agents', ['Project summary', 'Models']],
+      ['Agents', ['Project summary', 'Models', 'Notifications']],
       ['Preview and test accounts', ['Test accounts']],
       ['Schedules', ['Schedules']],
       ['Checks', ['Checks', 'Worktree config']],

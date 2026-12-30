@@ -1,15 +1,20 @@
-import type {
-  AgentPersona,
-  PermissionMode,
-  Run,
-  Ticket,
-  TicketStatus,
-  TwoAgentsChoice,
+import {
+  type AgentModelId,
+  type AgentPersona,
+  type PermissionMode,
+  routingTag,
+  type Run,
+  type Ticket,
+  type TicketStatus,
+  type TwoAgentsChoice,
+  withoutRouteTag,
+  withRouteTag,
 } from '@emberline/protocol';
 import { X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useModalFocus } from '../../hooks/useModalFocus';
 import { Link, useLocation } from 'wouter';
+import { addAnswerFiles, answerProblems, type AnswerProblem } from '../../answer';
 import { api, errorMessage } from '../../api';
 import { useKeptForm } from '../../keptDrafts';
 import { useRuns } from '../../hooks/liveData';
@@ -21,6 +26,8 @@ import { StatusLabel } from '../RunStatus';
 import { ico } from '../SectionState';
 import { Disclosure } from '../ui/Disclosure';
 import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
+import { encodeMaterials, type WizardMaterial } from '../wizard/materials';
+import '../composer/composer.css';
 import type { DrawerCtx } from './boardMeta';
 import { DrawerDetailsSection } from './DrawerDetailsSection';
 import { DrawerStartSection } from './DrawerStartSection';
@@ -58,14 +65,21 @@ export function TicketDrawer({
 }) {
   const [, navigate] = useLocation();
   const { runs } = useRuns();
-  // Kept while the drawer is closed: a press beside it must not cost a long description.
-  const form = useKeptForm(`task/${ticket.id}`, {
+  // The agent a task was given is a line in its text; it is shown and changed as a choice of its own.
+  const tag = routingTag(ticket.body);
+  const saved = {
     title: ticket.title,
-    body: ticket.body,
+    body: tag ? withoutRouteTag(ticket.body) : ticket.body,
+    agent: tag?.agent,
+    model: (tag?.model ?? 'auto') as AgentModelId,
     priority: ticket.priority,
     persona: (ticket.persona ?? 'coder') as AgentPersona,
-  });
-  const { title, body, priority, persona } = form.values;
+  };
+  // Kept while the drawer is closed: a press beside it must not cost a long description.
+  const form = useKeptForm(`task/${ticket.id}`, saved);
+  const { title, body, priority, persona, agent, model } = form.values;
+  const [files, setFiles] = useState<WizardMaterial[]>([]);
+  const [problems, setProblems] = useState<AnswerProblem[]>([]);
   const [mode, setMode] = useState<PermissionMode>(ticket.permissionMode ?? 'auto');
   const [busy, setBusy] = useState<string>();
   const [error, setError] = useState<string>();
@@ -88,12 +102,20 @@ export function TicketDrawer({
 
   const dirty =
     title.trim() !== ticket.title ||
-    body !== ticket.body ||
+    body !== saved.body ||
+    agent !== saved.agent ||
+    model !== saved.model ||
+    files.length > 0 ||
     priority !== ticket.priority ||
     persona !== (ticket.persona ?? 'coder');
 
   const panelRef = useRef<HTMLElement>(null);
-  useModalFocus(panelRef, onClose);
+  /** What is typed is kept, files are not: closing asks first. */
+  const close = () => {
+    if (files.length === 0 || window.confirm(t('Close without saving? The files you attached are lost.')))
+      onClose();
+  };
+  useModalFocus(panelRef, close);
 
   const act = async (name: string, fn: () => Promise<void>) => {
     setBusy(name);
@@ -108,9 +130,18 @@ export function TicketDrawer({
   };
 
   const saveTyped = async () => {
-    const sent = { title, body, priority, persona };
-    onChanged(await api<Ticket>(`/api/tickets/${ticket.id}`, 'PATCH', sent));
+    const sent = { title, body, priority, persona, agent, model };
+    onChanged(
+      await api<Ticket>(`/api/tickets/${ticket.id}`, 'PATCH', {
+        title,
+        body: agent ? withRouteTag(body, { agent, model }) : body,
+        priority,
+        persona,
+        ...(files.length > 0 ? { attachments: await encodeMaterials(files) } : {}),
+      }),
+    );
     form.forget(sent);
+    setFiles((now) => now.filter((file) => !files.includes(file)));
   };
 
   const save = () =>
@@ -201,7 +232,22 @@ export function TicketDrawer({
     priority,
     setPriority: (priority) => form.set({ priority }),
     dirty,
-    discard: () => form.forget(),
+    discard: () => {
+      form.forget();
+      setFiles([]);
+      setProblems([]);
+    },
+    files,
+    fileProblems: problems,
+    addFiles:
+      live || ticket.status === 'done'
+        ? undefined
+        : (candidates) => {
+            const { added, problems: refused } = addAnswerFiles(files, candidates);
+            setFiles((now) => [...now, ...added]);
+            setProblems(answerProblems(refused));
+          },
+    removeFile: (id) => setFiles((now) => now.filter((file) => file.id !== id)),
     busyAction: busy,
     setBusyAction: setBusy,
     save,
@@ -210,7 +256,7 @@ export function TicketDrawer({
   };
 
   return (
-    <div className="drawer-backdrop" onClick={onClose}>
+    <div className="drawer-backdrop" onClick={close}>
       <aside
         ref={panelRef}
         className="drawer"
@@ -236,7 +282,7 @@ export function TicketDrawer({
               type="button"
               className="icon-btn"
               aria-label={t('Close')}
-              onClick={onClose}
+              onClick={close}
             >
               {ico(X)}
             </button>
@@ -251,6 +297,9 @@ export function TicketDrawer({
           <DrawerStartSection
             ticket={ticket}
             again={run !== undefined}
+            route={{ agent, model }}
+            routeSaved={agent === saved.agent && model === saved.model}
+            onRoute={(route) => form.set(route)}
             persona={persona}
             onPersona={(persona) => form.set({ persona })}
             permissionMode={mode}

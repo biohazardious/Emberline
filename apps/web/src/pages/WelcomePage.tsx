@@ -3,6 +3,7 @@ import {
   type AssistantView,
   type FactorySettings,
   PROVIDER_REGISTRY,
+  type ThemeMode,
 } from '@emberline/protocol';
 import {
   Bot,
@@ -23,6 +24,7 @@ import {
   SquareKanban,
   TriangleAlert,
 } from 'lucide-react';
+import { ThemePicker } from '../components/settings/ThemePicker';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { api, errorMessage } from '../api';
@@ -126,13 +128,7 @@ export function betterDefault(settings: FactorySettings): AgentId | undefined {
 
 const nameOf = (id: AgentId) => AGENTS.find((a) => a.id === id)?.name ?? PROVIDER_REGISTRY[id].label;
 
-function HowStep({
-  theme,
-  onChangeTheme,
-}: {
-  theme: 'dark' | 'light';
-  onChangeTheme: (theme: 'dark' | 'light') => void;
-}) {
+function HowStep({ theme, onChangeTheme }: { theme: ThemeMode; onChangeTheme: (theme: ThemeMode) => void }) {
   return (
     <>
       <p className="welcome-lead">
@@ -161,20 +157,7 @@ function HowStep({
             );
           }}
         />
-        <div className="segmented" role="radiogroup" aria-label={t('Theme')}>
-          {(['dark', 'light'] as const).map((id) => (
-            <button
-              key={id}
-              type="button"
-              role="radio"
-              aria-checked={theme === id}
-              className={theme === id ? 'active' : ''}
-              onClick={() => onChangeTheme(id)}
-            >
-              {id === 'dark' ? t('Dark') : t('Light')}
-            </button>
-          ))}
-        </div>
+        <ThemePicker theme={theme} onChange={onChangeTheme} />
       </div>
     </>
   );
@@ -429,8 +412,8 @@ export function WelcomePage({
   onChangeTheme,
   onNewProject,
 }: {
-  theme: 'dark' | 'light';
-  onChangeTheme: (theme: 'dark' | 'light') => void;
+  theme: ThemeMode;
+  onChangeTheme: (theme: ThemeMode) => void;
   onNewProject: () => void;
 }) {
   const [, navigate] = useLocation();

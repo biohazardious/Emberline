@@ -84,6 +84,7 @@ import {
   ingestAgentTicketsFiles,
   mainWorkspaceBranch,
   persistTaskAttachments,
+  withAttachedFiles,
   resolveRunRoutes,
   splitTaskPrompt,
   runBranchBase,
@@ -3358,6 +3359,16 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       labels,
       rows.flatMap((row) => row.labels),
     );
+  }
+
+  /** Stores more files for a task and returns its text (`body`, else the saved one) with them listed. */
+  async bodyWithFiles(
+    id: string,
+    body: string | undefined,
+    attachments: readonly FactoryAttachmentInput[],
+  ): Promise<string> {
+    const files = await persistTaskAttachments(this.project(this.row(id).projectId).path, attachments);
+    return withAttachedFiles(body ?? this.row(id).body, files);
   }
 
   /** A person deleted a file given to these tasks: their text says so where it named the file. */

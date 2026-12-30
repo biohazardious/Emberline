@@ -30,6 +30,7 @@ import { NARROW, useMediaQuery } from '../../hooks/mediaQuery';
 import { assistantChatUrl } from '../../hooks/liveData';
 import { useApi } from '../../hooks/useApi';
 import { useModalFocus } from '../../hooks/useModalFocus';
+import { ViewLoadingState } from '../ErrorBoundary';
 import { CopyCode, Markdown } from '../Markdown';
 import { settingsPath } from '../settings/sections';
 import { MoreMenu } from '../ui/MoreMenu';
@@ -611,6 +612,7 @@ function Chat({
           setAway(below > 160);
         }}
       >
+        {!messages && loadError === undefined && <ViewLoadingState compact />}
         {messages?.length === 0 && (
           <div className="assistant-welcome">
             <p>{t('What do you want to do?')}</p>

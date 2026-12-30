@@ -15,6 +15,8 @@ import { BOARD_COLUMNS, columnLabel } from '../../boardColumns';
 import { IssueChips } from '../BoardCard';
 import { LabelField } from '../LabelField';
 import { personaMeta } from '../PersonaBadge';
+import { AttachFiles } from '../composer/AttachFiles';
+import { MaterialList } from '../wizard/MaterialList';
 import { ico } from '../SectionState';
 import type { DrawerCtx } from './boardMeta';
 import { Select } from '../ui/Select';
@@ -32,6 +34,10 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
     setBody,
     priority,
     setPriority,
+    files,
+    fileProblems,
+    addFiles,
+    removeFile,
     dirty,
     discard,
     busyAction,
@@ -143,6 +149,17 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
         value={body}
         onChange={(e) => setBody(e.target.value)}
       />
+      {addFiles && (
+        <div>
+          <AttachFiles disabled={!!busyAction} onFiles={addFiles} />
+        </div>
+      )}
+      <MaterialList materials={files} onRemove={busyAction ? undefined : removeFile} />
+      {fileProblems.map((p) => (
+        <p key={p.id} className="form-error" role="alert">
+          {p.text}
+        </p>
+      ))}
 
       {ticket.completion && (
         <section className="drawer-completion" aria-label={t('Completion')}>

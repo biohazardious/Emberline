@@ -1,4 +1,5 @@
 import type { TestAccountChoice } from '@emberline/protocol';
+import type { MouseEvent } from 'react';
 import { Link } from 'wouter';
 import { t, tx } from '../../i18n';
 import { Select } from '../ui/Select';
@@ -17,7 +18,7 @@ export function TestAccountField({
   onChange: (choice: TestAccountChoice) => void;
   disabled?: boolean;
   /** The person goes to the project's settings. */
-  onLeave?: () => void;
+  onLeave?: (event: MouseEvent) => void;
 }) {
   const accounts = useTestAccounts(projectId).data;
   if (!accounts) return null;

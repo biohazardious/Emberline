@@ -1,6 +1,6 @@
 /** Code explorer: symlink-safe listing, reading, uploading, editing and deleting workspace files. */
 import { constants as fsConstants, existsSync } from 'node:fs';
-import { lstat, mkdir, readdir, realpath, rm, stat, unlink, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, open, readdir, realpath, rm, stat, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import type { Readable } from 'node:stream';
 import {
@@ -12,6 +12,8 @@ import {
 } from '@emberline/protocol';
 import {
   createExclusiveFile,
+  fdPath,
+  isMissing,
   type OpenedFile,
   openVerifiedFile,
   streamOpenedFile,
@@ -199,9 +201,42 @@ async function resolveContainedWorkspaceFile(
   return resolved;
 }
 
-/** Creates or truncates without following a symlink swapped in after the containment check. */
-const WRITE_NO_FOLLOW =
-  fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_TRUNC | fsConstants.O_NOFOLLOW;
+/** Opens what is there, without following a link or waiting at a pipe; nothing is emptied yet. */
+const WRITE_NO_FOLLOW = fsConstants.O_WRONLY | fsConstants.O_NOFOLLOW | fsConstants.O_NONBLOCK;
+
+/** The folder of a contained file, made when missing: its real path, which must still be inside. */
+async function containedFolder(workspacePath: string, absFile: string): Promise<string> {
+  await mkdir(path.dirname(absFile), { recursive: true });
+  // mkdir walks the folder chain by path: the folder it ends at must still be inside.
+  const realDir = await realpath(path.dirname(absFile));
+  if (!isInside(await realpath(path.resolve(workspacePath)), realDir)) {
+    throw new Error('Path resolves outside the workspace through a symlink');
+  }
+  return realDir;
+}
+
+/**
+ * Writes a file a person saved or uploaded, over the one there or as a new one. The opened file must
+ * be the one in its folder's real path before a byte of it changes: a folder an agent swaps for a link
+ * after the check is refused. Written in place, so the file keeps its owner and mode.
+ */
+async function writeWorkspaceFile(workspacePath: string, relPath: string, data: Uint8Array): Promise<void> {
+  const absFile = await resolveContainedWorkspaceFile(workspacePath, relPath, { write: true });
+  const realDir = await containedFolder(workspacePath, absFile);
+  const target = path.join(realDir, path.basename(absFile));
+  const handle = await open(target, WRITE_NO_FOLLOW).catch((error: unknown) => {
+    if (isMissing(error)) return createExclusiveFile(realDir, path.basename(absFile));
+    throw error;
+  });
+  try {
+    if ((await fdPath(handle)) !== target || !(await handle.stat()).isFile())
+      throw new Error('Path resolves outside the workspace through a symlink');
+    await handle.truncate(0);
+    await handle.writeFile(data);
+  } finally {
+    await handle.close();
+  }
+}
 
 /**
  * The one file the explorer shows under `.emberline` (scratch files stay hidden): the folder and
@@ -352,11 +387,9 @@ export async function uploadWorkspaceFiles(
   const uploadedPaths: string[] = [];
   for (const item of files) {
     const cleanRel = item.path.replace(/\\/g, '/').replace(/^\/+/, '');
-    const absFile = await resolveContainedWorkspaceFile(workspacePath, cleanRel, { write: true });
-    await mkdir(path.dirname(absFile), { recursive: true });
     const rawBase64 = item.dataBase64.includes(',') ? (item.dataBase64.split(',')[1] ?? '') : item.dataBase64;
     const buf = Buffer.from(rawBase64, 'base64');
-    await writeFile(absFile, buf, { flag: WRITE_NO_FOLLOW });
+    await writeWorkspaceFile(workspacePath, cleanRel, buf);
     uploadedPaths.push(cleanRel);
   }
   return {
@@ -371,16 +404,14 @@ export async function writeWorkspaceFileContent(
   relPath: string,
   content: string,
 ): Promise<WorkspaceFileContentResponse> {
-  const absFile = await resolveContainedWorkspaceFile(workspacePath, relPath, { write: true });
-  await mkdir(path.dirname(absFile), { recursive: true });
-  await writeFile(absFile, content, { encoding: 'utf-8', flag: WRITE_NO_FOLLOW });
-  const st = await stat(absFile);
+  const data = Buffer.from(content, 'utf-8');
+  await writeWorkspaceFile(workspacePath, relPath, data);
   return {
     targetId,
     path: relPath,
     content,
     binary: false,
-    sizeBytes: st.size,
+    sizeBytes: data.length,
   };
 }
 
@@ -397,12 +428,7 @@ export async function writeNewWorkspaceFile(
   { executable = false }: { executable?: boolean } = {},
 ): Promise<void> {
   const absFile = await resolveContainedWorkspaceFile(workspacePath, relPath);
-  await mkdir(path.dirname(absFile), { recursive: true });
-  // mkdir walks the folder chain by path: the folder it ends at must still be inside.
-  const realDir = await realpath(path.dirname(absFile));
-  if (!isInside(await realpath(path.resolve(workspacePath)), realDir)) {
-    throw new Error('Path resolves outside the workspace through a symlink');
-  }
+  const realDir = await containedFolder(workspacePath, absFile);
   const name = path.basename(absFile);
   const handle = await createExclusiveFile(realDir, name);
   try {

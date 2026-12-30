@@ -19,6 +19,8 @@ export function Modal({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  /** The page was asked about an Escape that the browser closes the dialog for in any case. */
+  const asked = useRef(false);
   // Read before the content is there: a field with autoFocus has the focus once it is.
   const [opener] = useState(() => document.activeElement);
   useEffect(() => {
@@ -39,7 +41,21 @@ export function Modal({
       id={id}
       className={wide ? 'modal modal-wide' : 'modal'}
       aria-labelledby={`${id}-title`}
-      onClose={onClose}
+      // Escape asks first: the page may keep it open.
+      onCancel={(e) => {
+        if (e.target !== e.currentTarget) return;
+        e.preventDefault();
+        asked.current = !e.nativeEvent.cancelable;
+        onClose();
+      }}
+      onClose={() => {
+        if (!asked.current) onClose();
+        asked.current = false;
+        // A browser closes it at a second Escape whatever is said: still wanted, it opens again.
+        setTimeout(() => {
+          if (ref.current && !ref.current.open) ref.current.showModal();
+        });
+      }}
     >
       <header className="modal-head">
         <h2 id={`${id}-title`}>{title}</h2>

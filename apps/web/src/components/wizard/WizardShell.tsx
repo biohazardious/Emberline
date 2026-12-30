@@ -65,24 +65,30 @@ export function ProjectWizard(props: Props) {
   return props.open ? <WizardShell {...props} /> : null;
 }
 
-function useWorkspaceFolders(): WorkspaceFolder[] {
+function useWorkspaceFolders() {
   const [folders, setFolders] = useState<WorkspaceFolder[]>([]);
+  const [error, setError] = useState<string>();
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let cancelled = false;
     api<WorkspaceFoldersResponse>('/api/workspaces/folders').then(
-      (res) => !cancelled && setFolders(res.folders),
-      () => undefined,
+      (res) => {
+        if (cancelled) return;
+        setFolders(res.folders);
+        setError(undefined);
+      },
+      (e: unknown) => !cancelled && setError(errorMessage(e)),
     );
     return () => {
       cancelled = true;
     };
-  }, []);
-  return folders;
+  }, [attempt]);
+  return { folders, error, retry: () => setAttempt((n) => n + 1) };
 }
 
 function WizardShell({ runnerDown, onClose, onCreated, onProjectsChanged }: Props) {
   const { state, dispatch, savedDraft, restore, dismissDraft, finish } = useWizardState();
-  const folders = useWorkspaceFolders();
+  const { folders, error: foldersError, retry: retryFolders } = useWorkspaceFolders();
   const factory = useApi<FactorySettings>('/api/factory/settings', TOLD_MS);
   const preview = useSummaryPreview(state, state.step === 'summary');
   const [busy, setBusy] = useState<string | null>(null);
@@ -355,6 +361,8 @@ function WizardShell({ runnerDown, onClose, onCreated, onProjectsChanged }: Prop
                   state={state}
                   dispatch={dispatch}
                   hasFolders={hasImportableFolders(folders)}
+                  foldersError={foldersError}
+                  onRetryFolders={retryFolders}
                   savedDraft={savedDraft}
                   onRestore={() => {
                     restore();

@@ -418,9 +418,10 @@ export const UpdateProjectSettingsBody = z
     gates: ProjectGateUpdates.optional(),
     /** Only models on the user's own servers may work on this project. */
     localOnly: z.boolean().optional(),
+    notificationsMuted: z.boolean().optional(),
   })
   .strict()
-  .refine((body) => body.gates !== undefined || body.localOnly !== undefined, 'nothing to change');
+  .refine((body) => Object.values(body).some((value) => value !== undefined), 'nothing to change');
 export type UpdateProjectSettingsBody = z.input<typeof UpdateProjectSettingsBody>;
 
 const GateValues = z.object({
@@ -437,6 +438,8 @@ const GateValues = z.object({
 export const ProjectSettingsResponse = z.object({
   /** No agent, review, suggestion or planning step of this project uses a model in the cloud. */
   localOnly: z.boolean(),
+  /** Nothing about this project is sent to a phone, ntfy or a webhook. */
+  notificationsMuted: z.boolean(),
   gates: ProjectGateOverrides,
   effective: GateValues,
   global: GateValues,

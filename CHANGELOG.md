@@ -10,6 +10,30 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **What a month costs, and a limit on it**, under Settings, Usage limits, and on **Home**. The cost of work on API keys is estimated from the agents' logs and list prices. Work that your plans cover is shown apart, as what it would have cost.
 - **At the monthly limit**, work on API keys waits and goes on by itself in the next month, or as soon as you raise the limit. Agents signed in to a plan and your own models go on. A notification tells you at 80 % and at the limit. Aider and work paid with AI credits report no costs, so the limit does not see them, and the page says so.
 - **Labels on tasks.** Give a task labels of your own in its details or under Options in New task, or give and take one for several tasks at once with **Select tasks**. The board shows them and its **Filter** narrows it to one, labels of imported issues included. The assistant can change them too, and an export of the board has them.
+- **Agent and model of a saved task** can be chosen on the board, under Options of the task, not only when it is made.
+- **Attach files to a saved task**, next to its description.
+- **No notifications about this project**, under Project settings, Agents. Nothing about it reaches a phone, ntfy or a webhook; Emberline still shows it.
+- The theme can follow the device: **Like the device**, next to Dark and Light.
+
+### Changed
+
+- The permission mode that never asks has one name everywhere, **Never ask**. It was called Unattended on a task and Bypass permissions in a schedule.
+- `EMBERLINE_TRUST_PROXY=true` believes the proxy that connects to Emberline, and only the last address it names. A proxy that adds to `X-Forwarded-For` instead of overwriting it no longer lets a visitor make up an address. With several proxies in a row, give a list of their addresses.
+- The Compose files pass `EMBERLINE_TRUST_PROXY` on, so it can be set in `.env`.
+- The analysis page says how much explaining a code scan really uses: several hundred thousand tokens in a large project, not a few.
+- Open pages and running agents cost the server less: the list of runs comes without their prompts, the plan is read when something changed, and the conversation, the token limit and the project summary read only what they need.
+
+### Fixed
+
+- A schedule whose time the clocks skip in spring runs right after the change. It was left out for a day, in the Americas also one in the hour after.
+- When a merge fails and cannot be undone, Emberline says so. It said that nothing had changed. A merge that somebody left unfinished in the main workspace is not committed with its conflict markers any more.
+- Saving or uploading a file cannot be led outside the project by a folder that an agent swaps for a link at that moment.
+- Removing an SDK or a tool waits its turn, so it cannot damage an install that runs at the same time.
+- Closing **New task** asks first when files are attached or a prepared text was changed.
+- **Remove from the plan** and **Dismiss all ideas** ask first.
+- The keyboard can tick **Viewed** in the review's list of files. Space opened the file instead.
+- The live browser's side panel stays closed when you closed it, and text that could not be sent stays in its field.
+- The assistant's chat says that it is loading, the wizard says when it cannot read the folders in workspaces, and a screen reader reads what a schedule did.
 
 ## [0.23.1] - 2026-12-30
 

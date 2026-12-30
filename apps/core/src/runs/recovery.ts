@@ -97,9 +97,10 @@ const gitMessage = (error: string): string =>
 const mergeFailureReason = (payload: Record<string, unknown> | null): string | null => {
   const summary = text(payload, 'summary');
   if (!summary || strings(payload, 'conflicts').length > 0) return null;
-  const refused = /^Could not merge .+? into the main workspace \((.*)\); it was left unchanged\.$/s.exec(
-    summary,
-  );
+  const refused =
+    /^Could not merge .+? into the main workspace \((.*)\)(?:; it was left unchanged\.|, and undoing it failed: .*)$/s.exec(
+      summary,
+    );
   return gitMessage(refused ? refused[1]! : summary);
 };
 
