@@ -26,6 +26,8 @@ services:
       EMBERLINE_ALLOWED_HOSTS: ${EMBERLINE_ALLOWED_HOSTS:-}
       # A login is valid only from the network address that signed in; `false` turns that off.
       EMBERLINE_SESSION_BIND_IP: ${EMBERLINE_SESSION_BIND_IP:-true}
+      # The first password can be set only from the home network; `true` allows it from anywhere.
+      EMBERLINE_SETUP_FROM_ANYWHERE: ${EMBERLINE_SETUP_FROM_ANYWHERE:-false}
       # Where the browser opens previews (`http://previews.lan`); unset: the host name you opened Emberline by.
       EMBERLINE_PREVIEW_HOST: ${EMBERLINE_PREVIEW_HOST:-}
       # Zone used to read wall-clock reset times such as "resets 2pm" (quota scheduler).

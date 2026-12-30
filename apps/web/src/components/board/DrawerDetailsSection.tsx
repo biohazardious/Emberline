@@ -31,6 +31,7 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
     priority,
     setPriority,
     dirty,
+    discard,
     busyAction,
     setBusyAction,
     save,
@@ -78,6 +79,11 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
     <section className="drawer-section" aria-label={t('Details')}>
       <div className="drawer-section-head">
         <h2>{t('Details')}</h2>
+        {dirty && (
+          <button type="button" className="btn btn-sm btn-ghost" disabled={!!busyAction} onClick={discard}>
+            {t('Discard changes')}
+          </button>
+        )}
         <button
           id="drawer-save"
           type="button"

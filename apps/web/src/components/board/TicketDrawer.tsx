@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useModalFocus } from '../../hooks/useModalFocus';
 import { Link, useLocation } from 'wouter';
 import { api, errorMessage } from '../../api';
+import { useKeptForm } from '../../keptDrafts';
 import { useRuns } from '../../hooks/liveData';
 import { runPath } from '../../projectPaths';
 import { timeAgo } from '../../time';
@@ -52,10 +53,14 @@ export function TicketDrawer({
 }) {
   const [, navigate] = useLocation();
   const { runs } = useRuns();
-  const [title, setTitle] = useState(ticket.title);
-  const [body, setBody] = useState(ticket.body);
-  const [priority, setPriority] = useState(ticket.priority);
-  const [persona, setPersona] = useState<AgentPersona>(ticket.persona ?? 'coder');
+  // Kept while the drawer is closed: a press beside it must not cost a long description.
+  const form = useKeptForm(`task/${ticket.id}`, {
+    title: ticket.title,
+    body: ticket.body,
+    priority: ticket.priority,
+    persona: (ticket.persona ?? 'coder') as AgentPersona,
+  });
+  const { title, body, priority, persona } = form.values;
   const [mode, setMode] = useState<PermissionMode>(ticket.permissionMode ?? 'auto');
   const [busy, setBusy] = useState<string>();
   const [error, setError] = useState<string>();
@@ -97,9 +102,15 @@ export function TicketDrawer({
     }
   };
 
+  const saveTyped = async () => {
+    const sent = { title, body, priority, persona };
+    onChanged(await api<Ticket>(`/api/tickets/${ticket.id}`, 'PATCH', sent));
+    form.forget(sent);
+  };
+
   const save = () =>
     act('save', async () => {
-      onChanged(await api<Ticket>(`/api/tickets/${ticket.id}`, 'PATCH', { title, body, priority, persona }));
+      await saveTyped();
     });
 
   const start = () => {
@@ -109,7 +120,7 @@ export function TicketDrawer({
     }
     setConfirmStart(false);
     void act('start', async () => {
-      if (dirty) await api<Ticket>(`/api/tickets/${ticket.id}`, 'PATCH', { title, body, priority, persona });
+      if (dirty) await saveTyped();
       const res = await api<{ ticket: Ticket; run: Run }>(`/api/tickets/${ticket.id}/start`, 'POST', {
         permissionMode: mode,
         persona,
@@ -121,7 +132,7 @@ export function TicketDrawer({
 
   const startTwo = (agents: [TwoAgentsChoice, TwoAgentsChoice]) =>
     void act('start-two', async () => {
-      if (dirty) await api<Ticket>(`/api/tickets/${ticket.id}`, 'PATCH', { title, body, priority, persona });
+      if (dirty) await saveTyped();
       const res = await api<{ ticket: Ticket; runs: Run[] }>(`/api/tickets/${ticket.id}/two-agents`, 'POST', {
         agents,
         permissionMode: mode,
@@ -135,6 +146,7 @@ export function TicketDrawer({
     act('delete', async () => {
       if (!confirm(t('Delete {key}? Its runs, branch and worktree are kept.', { key: ticket.key }))) return;
       await api(`/api/tickets/${ticket.id}`, 'DELETE');
+      form.forget();
       onClose();
     });
 
@@ -176,12 +188,13 @@ export function TicketDrawer({
     run,
     persona,
     title,
-    setTitle,
+    setTitle: (title) => form.set({ title }),
     body,
-    setBody,
+    setBody: (body) => form.set({ body }),
     priority,
-    setPriority,
+    setPriority: (priority) => form.set({ priority }),
     dirty,
+    discard: () => form.forget(),
     busyAction: busy,
     setBusyAction: setBusy,
     save,
@@ -232,7 +245,7 @@ export function TicketDrawer({
             ticket={ticket}
             again={run !== undefined}
             persona={persona}
-            onPersona={setPersona}
+            onPersona={(persona) => form.set({ persona })}
             permissionMode={mode}
             onPermissionMode={setMode}
             confirming={confirmStart}

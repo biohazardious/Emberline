@@ -80,7 +80,7 @@ Stop running agents first if you can, and choose the new password at once: until
 
 ## Health, metrics and logs
 
-- **Health:** `GET /api/health` is the liveness check Docker uses. `GET /api/health/deep` also checks the database, the runner connection, its protocol version and whether its service runs apart from the agents (`runnerSecured`), the ops service (`checks.ops`, and `ops` with its connection, protocol and whether it is secured), the workspaces volume and free disk space, and answers 503 with the failing check.
+- **Health:** `GET /api/health` is the liveness check Docker uses. `GET /api/health/deep` also checks the database, the runner connection, its protocol version and whether its service runs apart from the agents (`runnerSecured`), the ops service (`checks.ops`, and `ops` with its connection, protocol and whether it is secured), the workspaces volume and free disk space, and answers 503 when one fails. Only a signed-in browser sees which one; anyone else gets just `status` (`ok` or `degraded`), which is all a monitor needs.
 - **Metrics:** with `EMBERLINE_METRICS_TOKEN` set, `GET /metrics` exposes runs by state, tickets by column, scheduler queue and quota pause, runner connection, database size and HTTP responses.
 - **Logs:** structured JSON on stdout: `docker compose logs -f`, or `make logs` from source.
 - **Shell:** the runner starts as root, only to make its services' directories. Use `docker compose exec -u node runner bash` to work as the agents' user; files made by root can't be changed by agents or Emberline.

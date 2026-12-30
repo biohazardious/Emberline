@@ -1,6 +1,6 @@
 /** Build/lint/test gate, demo asset serving and viewport snapshots; commands run in the runner. */
 import { existsSync } from 'node:fs';
-import { readdir, readFile, realpath, stat } from 'node:fs/promises';
+import { readdir, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import {
   type BrowserViewportSnapshot,
@@ -19,6 +19,7 @@ import {
 import type { Db } from '../db/index.js';
 import { notFound } from '../errors.js';
 import { KeyedMutex } from '../keyed-mutex.js';
+import { openVerifiedFile } from '../outputs/safe-fs.js';
 import { readWorktreeBytes } from '../runs/git.js';
 import { approvedChecks, approvedSetup } from '../worktree-config/load.js';
 import {
@@ -676,12 +677,21 @@ export async function serveWorkspaceDemoAsset(params: {
     return notFound;
   }
   targetFile = realTarget;
+  // A link put there since the check above is refused: the agent owns this folder.
+  const opened = await openVerifiedFile(realTarget, realTarget).catch(() => null);
+  if (!opened) return notFound;
+  let bytes: Buffer;
+  try {
+    bytes = await opened.handle.readFile();
+  } finally {
+    await opened.handle.close().catch(() => undefined);
+  }
 
   const ext = path.extname(targetFile).toLowerCase();
   const contentType = MIME_BY_EXT[ext] ?? 'application/octet-stream';
 
   if (ext === '.html' || ext === '.htm') {
-    let html = await readFile(targetFile, 'utf-8');
+    let html = bytes.toString('utf-8');
     const errorBridgeScript = `<script>(function(){function send(msg,stack){try{window.parent.postMessage({type:'emberline:demo-error',message:String(msg||'Runtime error'),stack:String(stack||'')},'*');}catch(_){}}window.addEventListener('error',function(e){send(e.message,e.error&&e.error.stack||e.filename+':'+e.lineno);});window.addEventListener('unhandledrejection',function(e){var r=e.reason;send(r&&r.message||String(r),r&&r.stack||'');});var origErr=console.error;console.error=function(){origErr.apply(console,arguments);try{var msg=Array.prototype.slice.call(arguments).map(function(a){return a instanceof Error?a.message:typeof a==='string'?a:JSON.stringify(a);}).join(' ');send(msg,'');}catch(_){}};})();</script>`;
     // Rewrite root-relative Vite/static asset URLs so they resolve under demoBaseHref
     html = html
@@ -694,11 +704,10 @@ export async function serveWorkspaceDemoAsset(params: {
     };
   }
 
-  const buf = await readFile(targetFile);
   return {
     status: 200,
     contentType,
-    body: buf,
+    body: bytes,
   };
 }
 

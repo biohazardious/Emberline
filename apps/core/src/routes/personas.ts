@@ -25,6 +25,7 @@ import {
   resetPersona,
   restorePersona,
 } from '../factory/personas.js';
+import { settingsView } from '../factory/settings-view.js';
 import { chainOf, getFactorySettings, updateFactorySettings } from '../factory/settings.js';
 import { suggestSetup } from '../factory/suggest-setup.js';
 import type { Scheduler } from '../scheduler/service.js';
@@ -75,12 +76,12 @@ export function registerPersonaRoutes(
       skillPlugins: allow(before.skillPlugins),
     });
     reply.code(201);
-    return getFactorySettings(db);
+    return settingsView(getFactorySettings(db));
   });
 
   app.patch<{ Params: { id: string } }>('/api/personas/:id', async (request): Promise<FactorySettings> => {
     editPersona(db, request.params.id, UpdatePersonaBody.parse(request.body ?? {}));
-    return getFactorySettings(db);
+    return settingsView(getFactorySettings(db));
   });
 
   app.get<{ Params: { id: string } }>('/api/personas/:id/use', async (request): Promise<PersonaUse> => {
@@ -91,14 +92,14 @@ export function registerPersonaRoutes(
     const { replacement } = RemovePersonaBody.parse(request.body ?? {});
     const removed: Persona = removePersona(db, request.params.id, replacement);
     tickets.moveOpenTasks(removed.id, replacement);
-    return getFactorySettings(db);
+    return settingsView(getFactorySettings(db));
   });
 
   app.post<{ Params: { id: string } }>(
     '/api/personas/:id/restore',
     async (request): Promise<FactorySettings> => {
       restorePersona(db, request.params.id);
-      return getFactorySettings(db);
+      return settingsView(getFactorySettings(db));
     },
   );
 
@@ -106,7 +107,7 @@ export function registerPersonaRoutes(
     '/api/personas/:id/reset',
     async (request): Promise<FactorySettings> => {
       resetPersona(db, request.params.id);
-      return getFactorySettings(db);
+      return settingsView(getFactorySettings(db));
     },
   );
 

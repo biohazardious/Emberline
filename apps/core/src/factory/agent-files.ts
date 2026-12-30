@@ -2,6 +2,7 @@ import { rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { firstZodIssue, type ProjectNotice } from '@emberline/protocol';
 import type { z } from 'zod';
+import { readProjectText } from './project-text.js';
 
 export type AgentFileParse<T> = { ok: true; data: T } | { ok: false; issue: string };
 
@@ -15,6 +16,20 @@ export function parseAgentFile<S extends z.ZodType>(raw: string, schema: S): Age
   }
   const parsed = schema.safeParse(json);
   return parsed.success ? { ok: true, data: parsed.data } : { ok: false, issue: firstZodIssue(parsed.error) };
+}
+
+/** Reads and parses an agent-written file of the project; null when it is not there, never throws. */
+export async function readAgentFile<S extends z.ZodType>(
+  workspacePath: string,
+  relPath: string,
+  schema: S,
+): Promise<AgentFileParse<z.output<S>> | null> {
+  try {
+    const raw = await readProjectText(workspacePath, relPath);
+    return raw === null ? null : parseAgentFile(raw, schema);
+  } catch (error) {
+    return { ok: false, issue: `unreadable: ${error instanceof Error ? error.message : String(error)}` };
+  }
 }
 
 /** `.emberline/new-tickets.json` -> `.emberline/new-tickets.rejected.json`. */

@@ -329,10 +329,10 @@ describe('M6 review, git commit/push, and artifacts', () => {
       expect(patchRes.json()).toMatchObject({
         enabled: true,
         provider: 'webhook',
-        url: webhookUrl,
+        url: `http://127.0.0.1:${address.port}/…`,
         tokenConfigured: true,
       });
-      // S14: the token is write-only.
+      // S14: the token and the rest of the address are write-only.
       expect(patchRes.json()).not.toHaveProperty('token');
       const getRes = await api('GET', '/api/notifications');
       expect(getRes.json()).not.toHaveProperty('token');

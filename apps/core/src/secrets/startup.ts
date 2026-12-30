@@ -120,7 +120,7 @@ export const DEMO_SECRET_LABEL = 'demo signing secret';
 /** What a person calls each secret setting, for the log; never a value. */
 const SETTING_LABELS: Record<string, string> = {
   'factory.providerKeys': 'provider API keys',
-  'notifications.config': 'notification token',
+  'notifications.config': 'notification address and token',
   'updates.config': 'update check GitHub token',
   'forge.config': 'old Forge & Webhooks token',
   'demo.tokenSecret': DEMO_SECRET_LABEL,
@@ -152,7 +152,7 @@ function unreadableMapper(key: Buffer, places: Set<string>, place: string, clear
   };
 }
 
-/** Which stored secrets `key` cannot open, by label (`notification token`, `forge account <server> token`); never a value. */
+/** Which stored secrets `key` cannot open, by label (`notification address and token`, `forge account <server> token`); never a value. */
 export function unreadableSecrets(sqlite: Sqlite, key: Buffer): string[] {
   const places = new Set<string>();
   for (const row of secretSettingRows(sqlite)) {

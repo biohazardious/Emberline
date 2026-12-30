@@ -21,7 +21,10 @@
       "type": "boolean"
     },
     "trustProxy": {
-      "type": ["boolean", "null"]
+      "type": ["boolean", "string", "null"]
+    },
+    "setupFromAnywhere": {
+      "type": "boolean"
     },
     "existingSecret": {
       "type": "string"

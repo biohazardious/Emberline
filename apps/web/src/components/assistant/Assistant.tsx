@@ -427,6 +427,7 @@ function ChatMenu({
             description: t('Empties this one. Its tasks stay.'),
             disabled: empty,
             onSelect: () => {
+              if (!window.confirm(t('Empty this chat? Its messages cannot be brought back.'))) return;
               setError(undefined);
               api(assistantChatUrl(chat), 'DELETE')
                 .then(onCleared)

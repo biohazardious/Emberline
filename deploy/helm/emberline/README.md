@@ -32,7 +32,7 @@ kubectl -n emberline rollout status deploy/emberline-core --timeout=15m
 kubectl -n emberline port-forward svc/core 7420:7420
 ```
 
-Then open <http://127.0.0.1:7420> **right away and choose the admin password**: whoever opens a new install first chooses it. Do this before you add an Ingress.
+Then open <http://127.0.0.1:7420> **right away and choose the admin password**: whoever opens a new install first from a private network chooses it. Do this before you add an Ingress.
 
 `helm test emberline -n emberline` checks that every part answers. All settings are in [values.yaml](values.yaml), with what they do. Put yours in a file of your own and pass it with `-f`.
 
@@ -53,7 +53,7 @@ ingress:
 With the Gateway API, set `httpRoute.enabled`, `httpRoute.parentRefs` and `httpRoute.hostnames` instead.
 
 - Host names set here are allowed by themselves. Add others to `allowedHosts`.
-- With either one, Emberline believes the `X-Forwarded-*` headers. The proxy must overwrite `X-Forwarded-For` and `X-Forwarded-Host`, not add to what a visitor sent. Set `trustProxy: false` if yours does not.
+- With either one, Emberline believes the `X-Forwarded-*` headers. The proxy must overwrite `X-Forwarded-For` and `X-Forwarded-Host`, not add to what a visitor sent. Set `trustProxy: false` if yours does not, or list your proxies' addresses and ranges there.
 - The proxy must pass WebSockets and uploads of 45 MB.
 - If you are signed out again and again, your cluster shows Emberline a changing address. Set `sessionBindIp: false`.
 

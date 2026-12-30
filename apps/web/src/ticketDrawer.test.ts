@@ -4,7 +4,8 @@ import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
-import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, waitFor } from './domRender';
+import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, typeInto, waitFor } from './domRender';
+import { isKept } from './keptDrafts';
 import { TicketDrawer } from './components/board/TicketDrawer';
 import { testRun } from './testRun';
 
@@ -243,5 +244,33 @@ describe('TicketDrawer', () => {
         'Estimated cost: less than $0.01, from list prices.',
       );
     });
+  });
+});
+
+describe('what was typed in a task', () => {
+  const title = () => document.querySelector<HTMLInputElement>('#drawer-title')!;
+
+  it('is there again after the panel was closed, until it is discarded', async () => {
+    await renderDom(drawer('backlog'));
+    expect(queryButton('Discard changes')).toBeNull();
+    await typeInto(title(), 'A long new title');
+    await cleanup();
+    await renderDom(drawer('backlog'));
+    expect(title().value).toBe('A long new title');
+    await click(getButton('Discard changes'));
+    expect(title().value).toBe('Checkout');
+    await cleanup();
+    await renderDom(drawer('backlog'));
+    expect(title().value).toBe('Checkout');
+  });
+
+  it('is no draft any more once it is saved', async () => {
+    const other = vi.mocked(api).getMockImplementation()!;
+    vi.mocked(api).mockImplementation((async (path: string, method?: 'PATCH', sent?: object) =>
+      method === 'PATCH' ? { ...ticket('backlog'), ...sent } : other(path, method, sent)) as typeof api);
+    await renderDom(drawer('backlog'));
+    await typeInto(title(), 'Saved title');
+    await click(getButton('Save'));
+    await waitFor(() => expect(isKept('task/t1')).toBe(false));
   });
 });

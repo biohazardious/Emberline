@@ -328,10 +328,11 @@ export class BackupService {
       .where(isNotNull(runs.ptydSessionId))
       .all();
     for (const { session } of idle) {
-      await this.ptyd
-        .get()
-        .remove(session!)
-        .catch(() => undefined);
+      try {
+        await this.ptyd.get().remove(session!);
+      } catch {
+        // Gone already, or the runner's connection dropped: the restart must come all the same.
+      }
     }
   }
 }

@@ -2243,6 +2243,12 @@ const tr: Catalog = {
   'Topic address': 'Konu adresi',
   'Webhook address': 'Webhook adresi',
   'Token, if it asks for one': 'İstiyorsa token',
+  'Saved values are not shown. Leave the dots to keep one, or write a new value over them.':
+    'Kayıtlı değerler gösterilmez. Birini korumak için noktaları bırakın ya da üzerine yeni değeri yazın.',
+  'Delete the schedule {name}? This cannot be undone.': '{name} zamanlaması silinsin mi? Bu geri alınamaz.',
+  'Empty this chat? Its messages cannot be brought back.':
+    'Bu sohbet boşaltılsın mı? Mesajları geri getirilemez.',
+  'Discard changes': 'Değişiklikleri sil',
   'Saved. Leave empty to keep it.': 'Kayıtlı. Korumak için boş bırakın.',
   'Delete the saved token': "Kayıtlı token'ı sil",
   'Address of this Emberline': "Bu Emberline'ın adresi",

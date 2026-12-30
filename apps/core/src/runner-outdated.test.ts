@@ -93,7 +93,7 @@ describe('a runner older than core', () => {
 
     const system = (await t.app.inject({ url: '/api/system', headers: authHeaders(cookie) })).json();
     expect(system.runnerOutdated).toBe(true);
-    const deep = (await t.app.inject({ url: '/api/health/deep' })).json();
+    const deep = (await t.app.inject({ url: '/api/health/deep', headers: authHeaders(cookie) })).json();
     expect(deep.checks.runnerProtocol.ok).toBe(false);
     expect(deep.checks.runnerProtocol.detail).toContain('Security update required: update the runner image');
 
@@ -250,7 +250,7 @@ describe('a current runner that does not say it is secured', () => {
     const system = (await u.app.inject({ url: '/api/system', headers: authHeaders(ucookie) })).json();
     expect(system).toMatchObject({ runnerNotSecured: true, runnerOutdated: false });
     expect(system).not.toHaveProperty('runnerStarting');
-    const deep = (await u.app.inject({ url: '/api/health/deep' })).json();
+    const deep = (await u.app.inject({ url: '/api/health/deep', headers: authHeaders(ucookie) })).json();
     expect(deep.checks.runnerSecured).toMatchObject({ ok: false, detail: RUNNER_NOT_SECURED });
     // Watching and stopping still work.
     expect((await u.ptyd.get().list()).sessions.map((s) => s.id)).toContain(running);
@@ -270,7 +270,7 @@ describe('a current runner that does not say it is secured', () => {
     ).toMatchObject({ exitCode: 0 });
     const system = (await u.app.inject({ url: '/api/system', headers: authHeaders(ucookie) })).json();
     expect(system).toMatchObject({ runnerNotSecured: false, runnerProblem: null });
-    const deep = (await u.app.inject({ url: '/api/health/deep' })).json();
+    const deep = (await u.app.inject({ url: '/api/health/deep', headers: authHeaders(ucookie) })).json();
     expect(deep.checks.runnerSecured).toMatchObject({ ok: true });
   });
 
@@ -307,9 +307,9 @@ describe('a runner that stays unreachable', () => {
       });
       expect(RUNNER_NOT_ANSWERING).toContain('docker compose logs runner');
       expect(RUNNER_NOT_ANSWERING).toContain('`user:`');
-      const deep = (await u.app.inject({ url: '/api/health/deep' })).json();
-      expect(deep.checks.runner.detail).toContain(RUNNER_NOT_ANSWERING);
       const ucookie = await setupAndLogin(u.app);
+      const deep = (await u.app.inject({ url: '/api/health/deep', headers: authHeaders(ucookie) })).json();
+      expect(deep.checks.runner.detail).toContain(RUNNER_NOT_ANSWERING);
       const system = (await u.app.inject({ url: '/api/system', headers: authHeaders(ucookie) })).json();
       expect(system.runnerProblem).toBe('not_answering');
 

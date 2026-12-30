@@ -2,7 +2,7 @@ import { isIP } from 'node:net';
 import { hostname } from 'node:os';
 import path from 'node:path';
 import { type ComposePreviewLimits, PREVIEW_MEMORY_MB_RANGE } from '@emberline/protocol';
-import { parseCidrList } from './auth/cidr.js';
+import { cidrParts, parseCidrList } from './auth/cidr.js';
 import { engineHostName } from './docker/compose.js';
 
 export interface CoreConfig {
@@ -32,7 +32,9 @@ export interface CoreConfig {
   /** Set the `Secure` cookie flag; enable when served over HTTPS. */
   secureCookies: boolean;
   /** Honour X-Forwarded-* headers from a reverse proxy. */
-  trustProxy: boolean;
+  trustProxy: TrustProxy;
+  /** `EMBERLINE_SETUP_FROM_ANYWHERE`: the first password may be set from outside the home network too. */
+  setupFromAnywhere?: boolean;
   sessionTtlMs: number;
   /**
    * A session is valid only from the client address that signed in (`request.ip`, which follows
@@ -224,6 +226,29 @@ export function containerIdOf(host: string): string | undefined {
   return /^[0-9a-f]{12}$/.test(host) ? host : undefined;
 }
 
+/**
+ * `true`: every proxy, for one that overwrites the forwarded headers. A list of addresses and CIDR ranges:
+ * only those proxies. No number of proxies: Fastify trusts none then, as it cannot tell who connects.
+ */
+export type TrustProxy = boolean | string[];
+
+export function parseTrustProxy(value: string | undefined): TrustProxy {
+  const text = value?.trim().toLowerCase() ?? '';
+  if (text === 'true') return true;
+  if (text === '' || text === 'false') return false;
+  const list = text
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const wrong = list.filter((x) => isIP(x) === 0 && cidrParts(x) === null);
+  if (wrong.length > 0) {
+    throw new Error(
+      `EMBERLINE_TRUST_PROXY: "${wrong.join(', ')}" is no address or CIDR range. Use true, false, or a comma-separated list of your proxies' addresses.`,
+    );
+  }
+  return list;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): CoreConfig {
   const port = Number(env.EMBERLINE_PORT ?? 7420);
   const engineSetting = env.EMBERLINE_DOCKER_ENGINE?.trim() ?? '';
@@ -248,7 +273,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CoreConfig {
       ? env.EMBERLINE_WORKSPACES_HOST_DIR
       : undefined,
     secureCookies: env.EMBERLINE_SECURE_COOKIES === 'true',
-    trustProxy: env.EMBERLINE_TRUST_PROXY === 'true',
+    trustProxy: parseTrustProxy(env.EMBERLINE_TRUST_PROXY),
+    setupFromAnywhere: env.EMBERLINE_SETUP_FROM_ANYWHERE?.trim().toLowerCase() === 'true',
     sessionTtlMs: Number(env.EMBERLINE_SESSION_TTL_DAYS ?? 30) * 86_400_000,
     sessionBindIp: env.EMBERLINE_SESSION_BIND_IP?.trim().toLowerCase() !== 'false',
     instanceName: env.EMBERLINE_INSTANCE_NAME?.trim().slice(0, 20).trim() || undefined,

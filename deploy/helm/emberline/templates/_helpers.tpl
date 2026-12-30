@@ -55,7 +55,7 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" }}
 {{- end -}}
 
 {{- define "emberline.trustProxy" -}}
-{{- if kindIs "bool" .Values.trustProxy -}}{{- .Values.trustProxy -}}
+{{- if not (kindIs "invalid" .Values.trustProxy) -}}{{- .Values.trustProxy -}}
 {{- else -}}{{- or .Values.ingress.enabled .Values.httpRoute.enabled -}}{{- end -}}
 {{- end -}}
 

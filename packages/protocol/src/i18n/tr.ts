@@ -52,6 +52,11 @@ const tr: Catalog = {
   'setup already completed': 'kurulum zaten tamamlanmış',
   "the admin password cannot be set from one of Emberline's own containers":
     "yönetici parolası Emberline'ın kendi konteynerlerinden belirlenemez",
+  'the admin password can be set only from your own network: open Emberline by its address there, or set EMBERLINE_SETUP_FROM_ANYWHERE=true':
+    "yönetici parolası yalnızca kendi ağınızdan belirlenebilir: Emberline'ı oradaki adresiyle açın ya da EMBERLINE_SETUP_FROM_ANYWHERE=true ayarlayın",
+  'PROJECT.md in this project is a link or a folder. Replace it with an ordinary file first.':
+    'Bu projedeki PROJECT.md bir bağlantı ya da klasör. Önce onu normal bir dosyayla değiştirin.',
+  'Enter the value of {variable} for {name} again.': '{name} için {variable} değerini yeniden girin.',
   'too many failed attempts, try again in {minutes} minute':
     'çok fazla başarısız deneme, {minutes} dakika sonra yeniden deneyin',
   'too many failed attempts, try again in {minutes} minutes':

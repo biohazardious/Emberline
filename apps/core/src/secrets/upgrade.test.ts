@@ -71,7 +71,7 @@ describe('secrets at start', () => {
       )
       .run();
     const env = { EMBERLINE_SECRETS_KEY: k1 };
-    expect(startSecrets(o.db, { env, dataDir: dir }).encrypted).toBe(7);
+    expect(startSecrets(o.db, { env, dataDir: dir }).encrypted).toBe(8);
     const rows = () =>
       JSON.stringify([
         o.db.$client.prepare('select * from settings').all(),
@@ -80,7 +80,8 @@ describe('secrets at start', () => {
     const after = rows();
     expect(after).not.toMatch(/CANARY/);
     expect(after).not.toContain(demo);
-    expect(after).toContain('https://ntfy.sh/x'); // non-secret fields stay readable
+    expect(after).not.toContain('https://ntfy.sh/x'); // the address is as secret as the token
+    expect(after).toContain('ntfy'); // other fields stay readable
     expect(getProviderEnvFromSettings(o.db, 'claude').ANTHROPIC_API_KEY).toBe('sk-ant-CANARY1');
     expect(listAccountRecords(o.db, {})[0]!.token).toBe('CANARY5');
     expect(startSecrets(o.db, { env, dataDir: dir }).encrypted).toBe(0);
@@ -250,7 +251,7 @@ describe('EMBERLINE_FORGET_SECRETS=1 (a database restored without its key)', () 
       JSON.stringify({
         enabled: true,
         provider: 'ntfy',
-        url: 'https://ntfy.sh/x',
+        url: sealWith(kept, 'https://ntfy.sh/x'),
         token: sealWith(kept, 'CANARY11'),
       }),
     );
@@ -475,13 +476,17 @@ describe('forgetLogLine', () => {
   it('names what to enter again, says the demo secret is made again, and asks to remove the variable', () => {
     const line = forgetLogLine({
       requested: true,
-      cleared: ['notification token', 'demo signing secret', 'forge account https://github.com token'],
+      cleared: [
+        'notification address and token',
+        'demo signing secret',
+        'forge account https://github.com token',
+      ],
       snapshot: '/data/emberline.db.pre-forget-secrets-1.bak',
     });
     expect(line).toEqual({
       level: 'warn',
       message:
-        'secrets: EMBERLINE_FORGET_SECRETS cleared the stored secrets the current key cannot read. Enter these again in Settings: notification token, forge account https://github.com token. The demo signing secret is made again automatically. The database before this is in /data/emberline.db.pre-forget-secrets-1.bak. Remove EMBERLINE_FORGET_SECRETS now.',
+        'secrets: EMBERLINE_FORGET_SECRETS cleared the stored secrets the current key cannot read. Enter these again in Settings: notification address and token, forge account https://github.com token. The demo signing secret is made again automatically. The database before this is in /data/emberline.db.pre-forget-secrets-1.bak. Remove EMBERLINE_FORGET_SECRETS now.',
     });
   });
 
@@ -489,13 +494,13 @@ describe('forgetLogLine', () => {
     expect(
       forgetLogLine({
         requested: true,
-        cleared: ['notification token', 'shared SSH key', 'SSH key of project my-app'],
+        cleared: ['notification address and token', 'shared SSH key', 'SSH key of project my-app'],
         snapshot: null,
       }),
     ).toEqual({
       level: 'warn',
       message:
-        'secrets: EMBERLINE_FORGET_SECRETS cleared the stored secrets the current key cannot read. Enter these again in Settings: notification token. Create these SSH keys again and add the new public keys to the forge: shared SSH key, SSH key of project my-app. Remove EMBERLINE_FORGET_SECRETS now.',
+        'secrets: EMBERLINE_FORGET_SECRETS cleared the stored secrets the current key cannot read. Enter these again in Settings: notification address and token. Create these SSH keys again and add the new public keys to the forge: shared SSH key, SSH key of project my-app. Remove EMBERLINE_FORGET_SECRETS now.',
     });
   });
 

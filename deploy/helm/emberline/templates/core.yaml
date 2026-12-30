@@ -39,6 +39,7 @@
             - { name: EMBERLINE_HOOK_URL, value: 'http://core:7420' }
             - { name: EMBERLINE_ALLOWED_HOSTS, value: {{ include "emberline.allowedHosts" . | quote }} }
             - { name: EMBERLINE_TRUST_PROXY, value: {{ include "emberline.trustProxy" . | quote }} }
+            - { name: EMBERLINE_SETUP_FROM_ANYWHERE, value: {{ .Values.setupFromAnywhere | quote }} }
             - { name: EMBERLINE_SESSION_BIND_IP, value: {{ .Values.sessionBindIp | quote }} }
             - { name: EMBERLINE_INSTANCE_NAME, value: {{ .Values.instanceName | quote }} }
             # Named with the namespace, so that no other machine can answer to them, and trusted on any

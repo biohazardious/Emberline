@@ -556,7 +556,7 @@ describe('an old compose file with the new images (no ops service)', () => {
     });
     expect(terminal.statusCode).toBe(503);
     expect(terminal.json()).toMatchObject({ error: 'ops_missing', message: OPS_MISSING });
-    const deep = await t.app.inject({ url: '/api/health/deep' });
+    const deep = await t.app.inject({ url: '/api/health/deep', headers: authHeaders(cookie) });
     expect(deep.statusCode).toBe(503);
     expect(deep.json()).toMatchObject({
       ops: { connected: false, protocol: null, secured: false },
@@ -724,7 +724,9 @@ describe('deep health reports ops', () => {
       await server.listen();
       t.ops!.start();
       await t.ops!.waitUntilConnected();
-      const deep = (await t.app.inject({ url: '/api/health/deep' })).json();
+      const deep = (
+        await t.app.inject({ url: '/api/health/deep', headers: authHeaders(await setupAndLogin(t.app)) })
+      ).json();
       expect(deep.ops).toEqual({ connected: true, protocol: 8, secured: true });
       expect(deep.checks.ops).toMatchObject({ ok: true });
     } finally {
@@ -734,7 +736,9 @@ describe('deep health reports ops', () => {
     }
     const dev = await createTestApp();
     try {
-      const deep = (await dev.app.inject({ url: '/api/health/deep' })).json();
+      const deep = (
+        await dev.app.inject({ url: '/api/health/deep', headers: authHeaders(await setupAndLogin(dev.app)) })
+      ).json();
       expect(deep.ops).toBeNull();
       expect(deep.checks.ops).toMatchObject({ ok: true });
       expect(deep.checks.ops.detail).toContain('EMBERLINE_OPS_SOCKET');

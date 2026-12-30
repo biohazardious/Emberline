@@ -178,6 +178,26 @@ describe('the schedule', () => {
 });
 
 describe('restoring', () => {
+  it('restarts also when the runner goes away while it closes the finished agents', async () => {
+    addProject('p');
+    addRun('r1', 'ended', { ptydSessionId: 's1', endedAt: new Date() });
+    await service.create();
+    const gone = {
+      status: 'connected',
+      get: () => {
+        throw new Error('the runner (ptyd) is not reachable');
+      },
+    } as unknown as PtydBridge;
+    const other = new BackupService(live.db, gone, {
+      dataDir: dir,
+      timeZone: 'UTC',
+      manualKeep: 2,
+      restart,
+    });
+    await other.restore(other.get().backups[0]!.name);
+    expect(restart).toHaveBeenCalledOnce();
+  });
+
   it('brings the backup back at the next start, after a backup of the state before it', async () => {
     addProject('old');
     await service.create();

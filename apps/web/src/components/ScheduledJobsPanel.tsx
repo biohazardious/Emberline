@@ -140,6 +140,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
   };
 
   const handleDelete = async (job: ScheduledJob) => {
+    if (!window.confirm(t('Delete the schedule {name}? This cannot be undone.', { name: job.name }))) return;
     setBusyId(job.id);
     setError(null);
     try {

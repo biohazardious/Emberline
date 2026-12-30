@@ -54,7 +54,7 @@ export const NotificationSettings = z.object({
 });
 export type NotificationSettings = z.infer<typeof NotificationSettings>;
 
-/** What the API returns: the token itself never leaves the server (S14). */
+/** What the API returns: the token never leaves the server, and `url` is shortened to the server's name (S14). */
 export const NotificationSettingsView = NotificationSettings.omit({ token: true }).extend({
   tokenConfigured: z.boolean(),
 });

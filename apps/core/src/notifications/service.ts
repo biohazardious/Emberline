@@ -25,6 +25,13 @@ import { HeldPages, isQuiet, type NotificationSwitch, quietSummary } from './qui
 
 const SETTINGS_KEY = 'notifications.config';
 
+/** The address without what makes it secret (the ntfy topic, the webhook's path and query); '' without one. */
+export function shownAddress(url: string): string {
+  const parsed = url.trim() ? httpUrl(url) : null;
+  if (!parsed) return url.trim() ? '…' : '';
+  return parsed.pathname === '/' && !parsed.search ? parsed.origin : `${parsed.origin}/…`;
+}
+
 /**
  * HTTP header values must be Latin-1 (fetch throws otherwise). ntfy accepts RFC 2047
  * encoded-words, so anything outside printable ASCII is sent as `=?UTF-8?B?...?=`.
@@ -749,7 +756,9 @@ export class NotificationService {
 
     if (typeof stored !== 'object' || stored === null) return defaults;
     const parsed = NotificationSettingsSchema.safeParse({ ...defaults, ...stored });
-    return parsed.success ? parsed.data : defaults;
+    if (!parsed.success) return defaults;
+    // An address that could not be decrypted any more was cleared: nothing is sent without one.
+    return { ...parsed.data, enabled: parsed.data.enabled && Boolean(parsed.data.url.trim()) };
   }
 
   updateSettings(input: UpdateNotificationSettingsBody): NotificationSettings {
@@ -762,6 +771,8 @@ export class NotificationService {
       ...current,
       ...parsed.data,
     };
+    // The shortened address the API shows, sent back: the saved one stays.
+    if (current.url && parsed.data.url === shownAddress(current.url)) next.url = current.url;
     if (next.enabled && !next.url.trim()) {
       throw badRequest('notification URL is required when notifications are enabled');
     }

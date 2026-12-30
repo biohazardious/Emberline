@@ -116,19 +116,22 @@ function AddressForm({
   const id = useId();
   const form = useKeptForm(ADDRESS_FORM, {
     provider: settings.provider,
-    url: settings.url,
+    // The saved address is not sent back in full, so an empty field keeps it.
+    url: '',
     baseUrl: settings.baseUrl || window.location.origin,
     forget: false,
   });
   const { provider, url, baseUrl, forget } = form.values;
   const [token, setToken] = useState('');
+  /** Another service has another address. */
+  const saved = Boolean(settings.url) && provider === settings.provider;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     onSave({
       enabled: true,
       provider,
-      url: url.trim(),
+      ...(url.trim() ? { url: url.trim() } : {}),
       baseUrl: baseUrl.trim(),
       // The stored token is never sent back, so a blank field keeps it.
       ...(token.trim() ? { token: token.trim() } : forget ? { token: null } : {}),
@@ -152,11 +155,13 @@ function AddressForm({
         id={`${id}-url`}
         type="url"
         className="input"
-        required
+        required={!saved}
         placeholder={
-          provider === 'ntfy'
-            ? 'https://ntfy.sh/a-long-name-nobody-guesses'
-            : 'https://discord.com/api/webhooks/…'
+          saved
+            ? t('Saved. Leave empty to keep it.')
+            : provider === 'ntfy'
+              ? 'https://ntfy.sh/a-long-name-nobody-guesses'
+              : 'https://discord.com/api/webhooks/…'
         }
         value={url}
         onChange={(e) => form.set({ url: e.target.value })}
@@ -190,7 +195,7 @@ function AddressForm({
         {t('Messages link to the run here, so use an address your phone can open.')}
       </p>
       <div className="form-actions">
-        <button type="submit" className="btn btn-sm btn-primary" disabled={busy || !url.trim()}>
+        <button type="submit" className="btn btn-sm btn-primary" disabled={busy || (!saved && !url.trim())}>
           {t('Save')}
         </button>
         <button type="button" className="btn btn-sm" onClick={onCancel}>

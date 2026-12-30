@@ -15,7 +15,7 @@ const fields =
     return out;
   };
 
-/** The values of every MCP server's `env` (the API still shows them; only the stored copy is sealed). */
+/** The values of every MCP server's `env`. */
 const mcpEnv = (v: unknown, f: Fn): unknown => {
   if (!v || typeof v !== 'object' || !Array.isArray((v as { mcpServers?: unknown }).mcpServers)) return v;
   const s = v as { mcpServers: Array<{ env?: Record<string, unknown> } | null> };
@@ -36,7 +36,8 @@ const mcpEnv = (v: unknown, f: Fn): unknown => {
 
 export const SECRET_SETTINGS: Record<string, (v: unknown, f: Fn) => unknown> = {
   'factory.providerKeys': fields('anthropicApiKey', 'openaiApiKey', 'geminiApiKey'),
-  'notifications.config': fields('token'),
+  // The address too: an ntfy topic or a Discord webhook address is all it takes to read or write there.
+  'notifications.config': fields('url', 'token'),
   'notifications.vapid': fields('privateKey'),
   'updates.config': fields('githubToken'),
   'forge.config': fields('token'),

@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
+import { readPackageJsonSync } from '../factory/project-text.js';
 import { type CommandOutcome, runWorktreeCommand } from '../worktree-config/lifecycle.js';
 
 /**
@@ -31,12 +31,8 @@ export function parsePackageManagerField(value: string): DeclaredPackageManager 
 
 /** The `packageManager` the worktree's root package.json declares; null without a valid one. */
 export function readDeclaredPackageManager(worktreePath: string): DeclaredPackageManager | null {
-  let raw: string;
-  try {
-    raw = readFileSync(path.join(worktreePath, 'package.json'), 'utf8');
-  } catch {
-    return null;
-  }
+  const raw = readPackageJsonSync(worktreePath);
+  if (raw === null) return null;
   let json: unknown;
   try {
     json = JSON.parse(raw);

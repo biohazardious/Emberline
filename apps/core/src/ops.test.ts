@@ -19,9 +19,10 @@ afterEach(async () => {
 });
 
 describe('ops endpoints', () => {
-  it('reports a deep health check without a session (degraded while the runner is down)', async () => {
+  it('reports a deep health check (degraded while the runner is down)', async () => {
     t = await createTestApp();
-    const res = await t.app.inject({ url: '/api/health/deep' });
+    const headers = authHeaders(await setupAndLogin(t.app));
+    const res = await t.app.inject({ url: '/api/health/deep', headers });
     expect(res.statusCode).toBe(503);
     const body = res.json();
     expect(body.status).toBe('degraded');
@@ -64,9 +65,10 @@ describe('ops endpoints', () => {
       Object.defineProperty(t.ptyd, 'protocolVersion', { get: () => version });
       Object.defineProperty(t.ptyd, 'secured', { get: () => secured });
       const cookie = await setupAndLogin(t.app);
-      const deep = await t.app.inject({ url: '/api/health/deep' });
-      const system = (await t.app.inject({ url: '/api/system', headers: authHeaders(cookie) })).json();
-      return { deep, system };
+      const headers = authHeaders(cookie);
+      const deep = await t.app.inject({ url: '/api/health/deep', headers });
+      const system = (await t.app.inject({ url: '/api/system', headers })).json();
+      return { deep, system, headers };
     }
 
     async function closeRunner() {
@@ -153,9 +155,9 @@ describe('ops endpoints', () => {
     });
 
     it('a runner that does not report Yama (older) gets no warning: it is not known', async () => {
-      const { deep } = await withRunner(5);
+      const { deep, headers } = await withRunner(5);
       Object.defineProperty(t!.ptyd, 'ptraceScope', { get: () => undefined });
-      const again = await t!.app.inject({ url: '/api/health/deep' });
+      const again = await t!.app.inject({ url: '/api/health/deep', headers });
       expect(deep.statusCode).toBe(200);
       expect(again.json().checks.runnerPtrace.ok).toBe(true);
       expect(again.json().checks.runnerPtrace.detail).toContain('does not report');
@@ -168,7 +170,7 @@ describe('ops endpoints', () => {
       expect(current.deep.json().checks.runnerSecured.detail).toContain('EMBERLINE_ALLOW_UNSECURED_RUNNER');
       // Everywhere else it is not secured: degraded, with what to do.
       t!.config.requireSecuredRunner = true;
-      const required = await t!.app.inject({ url: '/api/health/deep' });
+      const required = await t!.app.inject({ url: '/api/health/deep', headers: current.headers });
       expect(required.statusCode).toBe(503);
       expect(required.json().checks.runnerSecured).toMatchObject({ ok: false });
       expect(required.json().checks.runnerSecured.detail).toContain('Runner not secured');

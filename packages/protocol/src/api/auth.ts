@@ -3,6 +3,8 @@ import { z } from 'zod';
 
 export const AuthState = z.object({
   setupRequired: z.boolean(),
+  /** Why this visitor may not choose the first password (not on the home network). */
+  setupRefused: z.string().optional(),
   authenticated: z.boolean(),
   /** Why a session cookie the browser holds no longer signs it in (e.g. its network address changed). */
   signedOut: z.string().optional(),

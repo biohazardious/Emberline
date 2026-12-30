@@ -60,7 +60,7 @@ const get = (
 
 describe('sessions are bound to the client address', () => {
   it('accepts the address that signed in and refuses another one with a clear reason', async () => {
-    t = await createTestApp();
+    t = await createTestApp({ setupFromAnywhere: true });
     const cookie = await setupFrom(t, '192.0.2.10');
     expect((await get(t, '/api/projects', cookie, '192.0.2.10')).statusCode).toBe(200);
     const other = await get(t, '/api/projects', cookie, '198.51.100.7');
@@ -77,7 +77,7 @@ describe('sessions are bound to the client address', () => {
   });
 
   it('uses X-Forwarded-For only with EMBERLINE_TRUST_PROXY', async () => {
-    t = await createTestApp({ trustProxy: true });
+    t = await createTestApp({ setupFromAnywhere: true, trustProxy: true });
     const cookie = await setupFrom(t, '127.0.0.1', '203.0.113.5');
     expect(
       (await get(t, '/api/projects', cookie, '127.0.0.1', { 'x-forwarded-for': '203.0.113.5' })).statusCode,
@@ -87,7 +87,7 @@ describe('sessions are bound to the client address', () => {
     ).toBe(401);
     await t.close();
 
-    t = await createTestApp({ trustProxy: false });
+    t = await createTestApp({ setupFromAnywhere: true, trustProxy: false });
     const plain = await setupFrom(t, '127.0.0.1', '203.0.113.5');
     // Without a trusted proxy the header is ignored: the socket address is the client.
     expect(
@@ -98,26 +98,26 @@ describe('sessions are bound to the client address', () => {
   it('can be turned off with EMBERLINE_SESSION_BIND_IP=false', async () => {
     expect(loadConfig({}).sessionBindIp).toBe(true);
     expect(loadConfig({ EMBERLINE_SESSION_BIND_IP: 'false' }).sessionBindIp).toBe(false);
-    t = await createTestApp({ sessionBindIp: false });
+    t = await createTestApp({ setupFromAnywhere: true, sessionBindIp: false });
     const cookie = await setupFrom(t, '192.0.2.10');
     expect((await get(t, '/api/projects', cookie, '198.51.100.7')).statusCode).toBe(200);
   });
 
   it('treats a session from before the upgrade (no address) as signed out, unless binding is off', async () => {
-    t = await createTestApp();
+    t = await createTestApp({ setupFromAnywhere: true });
     const cookie = await setupFrom(t, '192.0.2.10');
     t.db.update(sessions).set({ clientIp: null }).run();
     expect((await get(t, '/api/projects', cookie, '192.0.2.10')).statusCode).toBe(401);
     await t.close();
 
-    t = await createTestApp({ sessionBindIp: false });
+    t = await createTestApp({ setupFromAnywhere: true, sessionBindIp: false });
     const legacy = await setupFrom(t, '192.0.2.10');
     t.db.update(sessions).set({ clientIp: null }).run();
     expect((await get(t, '/api/projects', legacy, '192.0.2.10')).statusCode).toBe(200);
   });
 
   it('applies to WebSocket upgrades', async () => {
-    t = await createTestApp();
+    t = await createTestApp({ setupFromAnywhere: true });
     const cookie = await setupFrom(t, '192.0.2.10');
     const address = await t.app.listen({ port: 0, host: '127.0.0.1' });
     const status = await new Promise<number>((resolve) => {
@@ -160,7 +160,7 @@ describe('a per-login key', () => {
     });
 
   it('mutations need the key, plain GETs need only the cookie', async () => {
-    t = await createTestApp();
+    t = await createTestApp({ setupFromAnywhere: true });
     await setupFrom(t, '192.0.2.10');
     const res = await login('192.0.2.10');
     const cookie = sessionFrom(res);
@@ -184,7 +184,7 @@ describe('a per-login key', () => {
   });
 
   it('the key works with EMBERLINE_SESSION_BIND_IP=false and is required there too', async () => {
-    t = await createTestApp({ sessionBindIp: false });
+    t = await createTestApp({ setupFromAnywhere: true, sessionBindIp: false });
     await setupFrom(t, '192.0.2.10');
     const res = await login('192.0.2.10');
     const cookie = sessionFrom(res);
@@ -202,7 +202,7 @@ describe('a per-login key', () => {
   });
 
   it('a WebSocket needs the key as a subprotocol; the server echoes only "emberline"', async () => {
-    t = await createTestApp();
+    t = await createTestApp({ setupFromAnywhere: true });
     const res = await t.app.inject({
       method: 'POST',
       url: '/api/auth/setup',
@@ -224,7 +224,7 @@ describe('a per-login key', () => {
   });
 
   it('a session from before 0.5.0 (no key) is signed out once with the notice', async () => {
-    t = await createTestApp();
+    t = await createTestApp({ setupFromAnywhere: true });
     const cookie = await setupAndLogin(t.app);
     t.db.update(sessions).set({ keyHash: null }).run();
     const projects = await t.app.inject({ method: 'GET', url: '/api/projects', headers: { cookie } });
@@ -243,7 +243,7 @@ describe('a per-login key', () => {
   });
 
   it('/api/auth/state checks a key the browser sends, and answers signed in without one', async () => {
-    t = await createTestApp();
+    t = await createTestApp({ setupFromAnywhere: true });
     const cookie = await setupAndLogin(t.app);
     const state = (headers: Record<string, string>) =>
       t!.app
@@ -262,7 +262,7 @@ describe('a per-login key', () => {
   });
 
   it('every changing method needs the key, and a live key from another sign-in is not this one', async () => {
-    t = await createTestApp();
+    t = await createTestApp({ setupFromAnywhere: true });
     const a = await setupFrom(t, '192.0.2.10');
     const other = await setupFromLogin(t, '192.0.2.10');
     const created = await t.app.inject({
@@ -308,7 +308,7 @@ describe('a per-login key', () => {
   it('a tab from before 0.5.0 reads the new API version with its cookie alone, so it offers a reload', async () => {
     // Bumped for the per-login key: an old bundle sends no key, so its changes and live connections fail.
     expect(API_VERSION).toBe(2);
-    t = await createTestApp();
+    t = await createTestApp({ setupFromAnywhere: true });
     const cookie = await setupAndLogin(t.app);
     const system = await t.app.inject({ method: 'GET', url: '/api/system', headers: { cookie } });
     expect(system.statusCode).toBe(200);
@@ -316,7 +316,7 @@ describe('a per-login key', () => {
   });
 
   it("a sign-in revokes the session this browser's cookie named; other devices keep theirs", async () => {
-    t = await createTestApp();
+    t = await createTestApp({ setupFromAnywhere: true });
     const a = await setupFrom(t, '192.0.2.10');
     const c = sessionFrom(await login('203.0.113.9'));
     const b = sessionFrom(await login('198.51.100.7', { cookie: a }));
@@ -326,7 +326,7 @@ describe('a per-login key', () => {
   });
 
   it('a sign-in closes the WebSockets of the session it revokes', async () => {
-    t = await createTestApp();
+    t = await createTestApp({ setupFromAnywhere: true });
     const res = await t.app.inject({
       method: 'POST',
       url: '/api/auth/setup',
@@ -357,7 +357,7 @@ describe('a per-login key', () => {
 describe("session cookies from Emberline's own containers", () => {
   it('are refused with 403, while a browser elsewhere keeps its session', async () => {
     // `localhost` stands in for the runner: it resolves to the inject default 127.0.0.1.
-    t = await createTestApp({ containerHosts: ['localhost'] });
+    t = await createTestApp({ setupFromAnywhere: true, containerHosts: ['localhost'] });
     const cookie = await setupFrom(t, '192.0.2.10');
     const res = await get(t, '/api/projects', cookie, '127.0.0.1');
     expect(res.statusCode).toBe(403);
@@ -373,7 +373,7 @@ describe("session cookies from Emberline's own containers", () => {
   it("learn a restarted runner's address when the runner connects again, not on the next timer", async () => {
     const refresh = vi.spyOn(ContainerAddresses.prototype, 'refresh');
     try {
-      t = await createTestApp({ containerHosts: ['localhost'] });
+      t = await createTestApp({ setupFromAnywhere: true, containerHosts: ['localhost'] });
       const before = refresh.mock.calls.length;
       t.ptyd.emit('status', 'disconnected');
       expect(refresh.mock.calls.length).toBe(before);
@@ -391,7 +391,7 @@ describe("session cookies from Emberline's own containers", () => {
   });
 
   it('are refused by the socket address even when a trusted proxy header names another client', async () => {
-    t = await createTestApp({ containerHosts: ['localhost'], trustProxy: true });
+    t = await createTestApp({ setupFromAnywhere: true, containerHosts: ['localhost'], trustProxy: true });
     const cookie = await setupFrom(t, '192.0.2.10', '203.0.113.5');
     const res = await get(t, '/api/projects', cookie, '127.0.0.1', { 'x-forwarded-for': '203.0.113.5' });
     expect(res.statusCode).toBe(403);
@@ -399,7 +399,7 @@ describe("session cookies from Emberline's own containers", () => {
   });
 
   it('leave hook-token (agent, MCP, hook) and demo-token requests from the runner alone', async () => {
-    t = await createTestApp({ containerHosts: ['localhost'] });
+    t = await createTestApp({ setupFromAnywhere: true, containerHosts: ['localhost'] });
     const browser = await setupFrom(t, '192.0.2.10');
     const created = await t.app.inject({
       method: 'POST',

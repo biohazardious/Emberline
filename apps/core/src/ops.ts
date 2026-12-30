@@ -5,6 +5,7 @@ import path from 'node:path';
 import { PTYD_MIN_PROTOCOL_VERSION, PTYD_PROTOCOL_VERSION } from '@emberline/protocol';
 import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
+import { isSignedIn } from './auth/plugin.js';
 import { runs, tickets } from './db/schema.js';
 import { freeBytes, MIN_FREE_BYTES } from './disk.js';
 import { OPS_MISSING, RUNNER_NOT_ANSWERING, RUNNER_NOT_SECURED, RUNNER_SECURITY_UPDATE } from './errors.js';
@@ -179,11 +180,13 @@ export function registerOpsRoutes(app: FastifyInstance, deps: CoreDeps, startedA
     return result;
   };
 
-  app.get('/api/health/deep', async (_request, reply) => {
+  app.get('/api/health/deep', async (request, reply) => {
     const result = await checks();
     const ok = Object.values(result).every((check) => check.ok);
     reply.code(ok ? 200 : 503);
-    return { status: ok ? 'ok' : 'degraded', checks: result, ops: opsHealth(deps.opsPtyd) };
+    const status = ok ? 'ok' : 'degraded';
+    // What is wrong, and how much disk is left, is nothing for a stranger.
+    return isSignedIn(request) ? { status, checks: result, ops: opsHealth(deps.opsPtyd) } : { status };
   });
 
   app.get('/metrics', async (request, reply) => {

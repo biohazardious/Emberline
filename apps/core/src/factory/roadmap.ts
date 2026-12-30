@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { lstat, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import {
   AgentId,
@@ -35,7 +35,8 @@ import {
 import { KeyedMutex } from '../keyed-mutex.js';
 import { chainOf } from './settings.js';
 import { ROUTE_TAG } from '../runs/route.js';
-import { keepRejected, parseAgentFile } from './agent-files.js';
+import { keepRejected, readAgentFile } from './agent-files.js';
+import { readProjectText, writeProjectText } from './project-text.js';
 import type { TicketService } from '../tickets/service.js';
 import { listWorkspaceFilesFlat, readProjectBlueprint } from './service.js';
 
@@ -968,8 +969,8 @@ export async function storedRoadmapItems(projectPath: string): Promise<Partial<R
   const isObject = (v: unknown): v is Record<string, unknown> =>
     typeof v === 'object' && v !== null && !Array.isArray(v);
   try {
-    const raw = await readFile(path.join(projectPath, ROADMAP_REL_PATH), 'utf8');
-    const stored: unknown = JSON.parse(raw);
+    const raw = await readProjectText(projectPath, ROADMAP_REL_PATH);
+    const stored: unknown = JSON.parse(raw ?? 'null');
     if (!isObject(stored) || !Array.isArray(stored.milestones)) return [];
     return stored.milestones.flatMap((m: unknown) =>
       isObject(m) && Array.isArray(m.items) ? (m.items as unknown[]).filter(isObject) : [],
@@ -992,9 +993,11 @@ async function readOrInitRoadmapFile(
   let dirty = false;
   if (existsSync(filePath)) {
     try {
-      const raw = await readFile(filePath, 'utf8');
-      stored = JSON.parse(raw) as StoredRoadmapFile;
-    } catch {
+      const raw = await readProjectText(project.path, ROADMAP_REL_PATH);
+      stored = JSON.parse(raw ?? 'null') as StoredRoadmapFile | null;
+    } catch (error) {
+      // Behind a linked `.emberline` lies a file that is not the project's: it stays as it is.
+      if (await isLink(path.dirname(filePath))) throw error;
       // Keep the unreadable file for recovery instead of silently replacing it with a fresh seed.
       await rename(filePath, `${filePath}.corrupt-${Date.now()}`).catch(() => undefined);
       stored = null;
@@ -1032,8 +1035,9 @@ async function readOrInitRoadmapFile(
 
   // Check if an AI Architect agent wrote `.emberline/roadmap-generated.json`
   const agentRoadmapGenPath = path.join(project.path, ROADMAP_GEN_OUT_REL_PATH);
-  if (existsSync(agentRoadmapGenPath)) {
-    const read = parseAgentFile(await readFile(agentRoadmapGenPath, 'utf8'), GeneratedRoadmapFile);
+  const generated = await readAgentFile(project.path, ROADMAP_GEN_OUT_REL_PATH, GeneratedRoadmapFile);
+  if (generated) {
+    const read = generated;
     if (!read.ok) {
       ticketService.noticeProject(
         project.id,
@@ -1128,8 +1132,9 @@ async function readOrInitRoadmapFile(
 
   // Check if an AI agent wrote `.emberline/brainstorm-suggestions.json`
   const agentBrainstormPath = path.join(project.path, BRAINSTORM_OUT_REL_PATH);
-  if (existsSync(agentBrainstormPath)) {
-    const read = parseAgentFile(await readFile(agentBrainstormPath, 'utf8'), BrainstormSuggestionsFile);
+  const brainstormed = await readAgentFile(project.path, BRAINSTORM_OUT_REL_PATH, BrainstormSuggestionsFile);
+  if (brainstormed) {
+    const read = brainstormed;
     if (!read.ok) {
       ticketService.noticeProject(
         project.id,
@@ -1289,14 +1294,11 @@ async function readOrInitRoadmapFile(
   return stored;
 }
 
+const isLink = async (file: string) => (await lstat(file).catch(() => null))?.isSymbolicLink() ?? false;
+
 async function saveRoadmapFile(project: Project, data: StoredRoadmapFile): Promise<void> {
-  const filePath = path.join(project.path, ROADMAP_REL_PATH);
-  await mkdir(path.dirname(filePath), { recursive: true });
   data.updatedAt = new Date().toISOString();
-  // Write-then-rename so readers never see a half-written file.
-  const tmpPath = `${filePath}.${process.pid}.tmp`;
-  await writeFile(tmpPath, JSON.stringify(data, null, 2), 'utf8');
-  await rename(tmpPath, filePath);
+  await writeProjectText(project.path, ROADMAP_REL_PATH, JSON.stringify(data, null, 2));
 }
 
 function toRoadmapState(project: Project, stored: StoredRoadmapFile): ProjectRoadmapState {

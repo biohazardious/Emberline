@@ -18,8 +18,10 @@ import { type Db, getSetting, setSetting } from '../db/index.js';
 import { conflict, HttpError } from '../errors.js';
 import type { PtydBridge } from '../ptyd-bridge.js';
 import { ContainerAddresses } from './container-addresses.js';
+import { isFromHome } from './home-network.js';
 import { isInside } from './inside.js';
 import { SessionStore } from './sessions.js';
+import { throttleKey } from './throttle-key.js';
 
 /**
  * Browsers send a cookie to every port of its host, so a named install (EMBERLINE_INSTANCE_NAME) beside
@@ -32,9 +34,11 @@ function sessionCookieName(instanceName: string | undefined): string {
 
 const PASSWORD_KEY = 'auth.passwordHash';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+/** Public, but only a signed-in person sees the details. */
+const HEALTH_ROUTE = '/api/health/deep';
 const PUBLIC_ROUTES = new Set([
   '/api/health',
-  '/api/health/deep',
+  HEALTH_ROUTE,
   '/api/auth/state',
   '/api/auth/setup',
   '/api/auth/login',
@@ -59,8 +63,6 @@ const REMOVED_SESSIONS_MS = 5_000;
 
 const MAX_FAILURES = 5;
 const FAILURE_WINDOW_MS = 15 * 60_000;
-/** Across all clients: spoofed or rotating addresses cannot multiply the guesses (S12). */
-const MAX_GLOBAL_FAILURES = 50;
 const MAX_TRACKED_CLIENTS = 10_000;
 
 /** Why a session cookie that exists is not accepted here; the login screen shows it. */
@@ -71,6 +73,13 @@ export const LOGIN_FROM_CONTAINER_MESSAGE =
   "signing in is not possible from one of Emberline's own containers";
 export const SETUP_FROM_CONTAINER_MESSAGE =
   "the admin password cannot be set from one of Emberline's own containers";
+
+export const SETUP_NOT_FROM_HOME_MESSAGE =
+  'the admin password can be set only from your own network: open Emberline by its address there, or set EMBERLINE_SETUP_FROM_ANYWHERE=true';
+
+const signedInRequests = new WeakSet<FastifyRequest>();
+/** Whether a public route that tells a signed-in person more ({@link HEALTH_ROUTE}) was asked by one. */
+export const isSignedIn = (request: FastifyRequest): boolean => signedInRequests.has(request);
 
 type SessionState = 'ok' | 'none' | 'address_changed' | 'key_missing' | 'from_container';
 
@@ -95,7 +104,8 @@ const presentedKey = (r: FastifyRequest): string | undefined => {
  * Single-user auth (docs/DESIGN.md §3.8).
  *
  * - Password hashed with argon2id, set once during first-run setup by the first visitor, who is
- *   never one of Emberline's own containers.
+ *   never one of Emberline's own containers and comes from the home network (home-network.ts), unless
+ *   `EMBERLINE_SETUP_FROM_ANYWHERE` says otherwise.
  * - HTTP-only, SameSite=Lax session cookie.
  * - CSRF: mutating /api requests must send the `x-emberline-csrf` header (a custom header cannot
  *   be sent cross-origin without a CORS preflight, which core never allows) and any Origin header
@@ -122,7 +132,6 @@ export function registerAuth(
   const secureCookie = `__Host-${plainCookie}`;
   store.purgeExpired();
   const failures = new Map<string, { count: number; since: number }>();
-  let globalFailures = { count: 0, since: 0 };
 
   if (getSetting<string>(db, PASSWORD_KEY) === undefined) {
     app.log.warn('No admin password yet: open Emberline in a browser and choose one now');
@@ -227,6 +236,7 @@ export function registerAuth(
     if (!SAFE_METHODS.has(request.method) && !request.headers[CSRF_HEADER]) {
       return reply.code(403).send({ error: 'csrf', message: `missing ${CSRF_HEADER} header` });
     }
+    if (route === HEALTH_ROUTE && (await sessionState(request)) === 'ok') signedInRequests.add(request);
     if (PUBLIC_ROUTES.has(route)) return;
     // Core itself, for a step a signed-in person said yes to (auth/inside.ts).
     if (isInside(request.headers)) return;
@@ -251,6 +261,8 @@ export function registerAuth(
     }
   });
 
+  const maySetUp = (request: FastifyRequest) => config.setupFromAnywhere === true || isFromHome(request);
+
   app.get('/api/auth/state', async (request): Promise<AuthState> => {
     // A key the browser sends is checked; without one the answer says whether the cookie alone is
     // valid, and the web app asks for a sign-in when it holds no key.
@@ -258,6 +270,7 @@ export function registerAuth(
     const setupRequired = getSetting<string>(db, PASSWORD_KEY) === undefined;
     return {
       setupRequired,
+      ...(setupRequired && !maySetUp(request) ? { setupRefused: SETUP_NOT_FROM_HOME_MESSAGE } : {}),
       authenticated: session === 'ok',
       ...(config.containerId && !setupRequired && session !== 'ok'
         ? { containerId: config.containerId }
@@ -274,6 +287,7 @@ export function registerAuth(
     if (await containers.hasOrRefresh(request.raw.socket.remoteAddress)) {
       throw new HttpError(403, 'setup_from_container', SETUP_FROM_CONTAINER_MESSAGE);
     }
+    if (!maySetUp(request)) throw new HttpError(403, 'setup_not_from_home', SETUP_NOT_FROM_HOME_MESSAGE);
     const { password } = SetupBody.parse(request.body);
     const passwordHash = await hash(password);
     // Again, with nothing awaited before the write: two visitors at once must not both set a password.
@@ -283,22 +297,17 @@ export function registerAuth(
     // the failed tries that led to the reset.
     store.revokeAll();
     failures.clear();
-    globalFailures = { count: 0, since: 0 };
     return { ok: true, sessionKey: issueSession(request, reply) } satisfies SessionIssued;
   });
 
-  /** Refuses with 429 (and Retry-After) while this client or all clients together failed too often. */
+  /**
+   * Refuses with 429 (and Retry-After) while this address is blocked for its failed tries. Never for
+   * another address's: a stranger who guesses must not close the sign-in for everyone.
+   */
   const assertNotThrottled = (request: FastifyRequest, reply: FastifyReply) => {
     const now = Date.now();
-    const entry = failures.get(request.ip);
-    const blockedUntil = Math.max(
-      entry && now - entry.since < FAILURE_WINDOW_MS && entry.count >= MAX_FAILURES
-        ? entry.since + FAILURE_WINDOW_MS
-        : 0,
-      now - globalFailures.since < FAILURE_WINDOW_MS && globalFailures.count >= MAX_GLOBAL_FAILURES
-        ? globalFailures.since + FAILURE_WINDOW_MS
-        : 0,
-    );
+    const entry = failures.get(throttleKey(request.ip));
+    const blockedUntil = entry && entry.count >= MAX_FAILURES ? entry.since + FAILURE_WINDOW_MS : 0;
     if (blockedUntil > now) {
       const minutes = Math.ceil((blockedUntil - now) / 60_000);
       reply.header('retry-after', String(Math.ceil((blockedUntil - now) / 1000)));
@@ -313,24 +322,22 @@ export function registerAuth(
   /** Counted before the password is checked, so that many tries at once get no further than one by one. */
   const recordTry = (request: FastifyRequest) => {
     const now = Date.now();
-    const entry = failures.get(request.ip);
+    const key = throttleKey(request.ip);
+    const entry = failures.get(key);
     const fresh = !entry || now - entry.since >= FAILURE_WINDOW_MS;
     if (fresh && failures.size >= MAX_TRACKED_CLIENTS) {
       for (const [ip, e] of failures) if (now - e.since >= FAILURE_WINDOW_MS) failures.delete(ip);
+      // Still full: the oldest makes room, so that a crowd of addresses cannot fill the memory.
+      const [oldest] = failures.keys();
+      if (oldest !== undefined && failures.size >= MAX_TRACKED_CLIENTS) failures.delete(oldest);
     }
-    failures.set(
-      request.ip,
-      fresh ? { count: 1, since: now } : { count: entry.count + 1, since: entry.since },
-    );
-    globalFailures =
-      now - globalFailures.since >= FAILURE_WINDOW_MS
-        ? { count: 1, since: now }
-        : { count: globalFailures.count + 1, since: globalFailures.since };
+    const count = fresh ? 1 : entry.count + 1;
+    // The block lasts its full time from the try that reached the limit.
+    failures.set(key, { count, since: fresh || count >= MAX_FAILURES ? now : entry.since });
   };
 
   const forgetTries = (request: FastifyRequest) => {
-    failures.delete(request.ip);
-    globalFailures.count = Math.max(0, globalFailures.count - 1);
+    failures.delete(throttleKey(request.ip));
   };
 
   app.post('/api/auth/login', async (request, reply) => {

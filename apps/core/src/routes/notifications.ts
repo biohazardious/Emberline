@@ -8,11 +8,11 @@ import {
 } from '@emberline/protocol';
 import type { FastifyInstance } from 'fastify';
 import { badRequest } from '../errors.js';
-import type { NotificationService } from '../notifications/service.js';
+import { type NotificationService, shownAddress } from '../notifications/service.js';
 
-/** S14: the stored token is write-only; clients only learn whether one is set. */
-function toView({ token, ...rest }: NotificationSettings): NotificationSettingsView {
-  return { ...rest, tokenConfigured: Boolean(token) };
+/** S14: the stored token and address are write-only; clients learn whether one is set, and the server's name. */
+function toView({ token, url, ...rest }: NotificationSettings): NotificationSettingsView {
+  return { ...rest, url: shownAddress(url), tokenConfigured: Boolean(token) };
 }
 
 export function registerNotificationRoutes(app: FastifyInstance, notifications: NotificationService): void {

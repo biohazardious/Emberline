@@ -1,4 +1,4 @@
-import type { McpServerEntry } from '@emberline/protocol';
+import { type McpServerEntry, SAVED_VALUE } from '@emberline/protocol';
 import { useEffect, useState } from 'react';
 import { SettingRow } from '../../ui/SettingRow';
 import { Switch } from '../../ui/Switch';
@@ -140,6 +140,11 @@ export function McpServerRow({
                 onUpdate(server.id, { env: parseEnvLines(nextRaw) });
               }}
             />
+            {Object.values(server.env).includes(SAVED_VALUE) && (
+              <small className="muted">
+                {t('Saved values are not shown. Leave the dots to keep one, or write a new value over them.')}
+              </small>
+            )}
           </label>
 
           <AccessField

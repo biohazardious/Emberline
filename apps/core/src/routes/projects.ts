@@ -94,6 +94,7 @@ import { remoteUrlForDisplay } from '../forge/hosts.js';
 import type { GatewayCredential } from '../git-gateway/gateway.js';
 import { gatewayCloneArgs } from '../git-gateway/remote-git.js';
 import { saveFactorySettings } from '../factory/save-settings.js';
+import { settingsView, withSavedValues } from '../factory/settings-view.js';
 import { hasNonEmptyAntigravitySecrets } from '../factory/settings.js';
 import { AntigravityQuotaReader } from '../usage/antigravity-quota.js';
 import { claudeUsageTelemetry, RUNNER_HOME } from '../usage/claude-usage.js';
@@ -1007,7 +1008,9 @@ export function registerProjectRoutes(
     async (request): Promise<MainPreviewStatus> => runs.mainPreviews.stop(request.params.id, request.host),
   );
 
-  app.get('/api/factory/settings', async (): Promise<FactorySettings> => getFactorySettings(db));
+  app.get('/api/factory/settings', async (): Promise<FactorySettings> =>
+    settingsView(getFactorySettings(db)),
+  );
 
   const gateValues = (s: FactorySettings) => ({
     selfHealingBuildGate: s.selfHealingBuildGate,
@@ -1143,12 +1146,13 @@ export function registerProjectRoutes(
     },
   );
 
-  app.patch('/api/factory/settings', async (request): Promise<FactorySettings> =>
-    saveFactorySettings(
-      { db, runs, scheduler, toolchain },
-      UpdateFactorySettingsBody.parse(request.body ?? {}),
-    ),
-  );
+  app.patch('/api/factory/settings', async (request): Promise<FactorySettings> => {
+    const patch = UpdateFactorySettingsBody.parse(request.body ?? {});
+    if (patch.mcpServers) {
+      patch.mcpServers = withSavedValues(patch.mcpServers, getFactorySettings(db).mcpServers);
+    }
+    return settingsView(saveFactorySettings({ db, runs, scheduler, toolchain }, patch));
+  });
 
   app.post('/api/factory/provider-login', async (request, reply): Promise<ProviderLoginResponse> => {
     const body = ProviderLoginBody.parse(request.body ?? {});

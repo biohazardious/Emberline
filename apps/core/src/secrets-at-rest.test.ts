@@ -1,8 +1,13 @@
-import type { FactorySettings, NotificationSettingsView, UpdatesResponse } from '@emberline/protocol';
+import {
+  type FactorySettings,
+  type NotificationSettingsView,
+  SAVED_VALUE,
+  type UpdatesResponse,
+} from '@emberline/protocol';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getSetting } from './db/index.js';
 import { DemoTokens } from './demo-token.js';
-import { getProviderEnvFromSettings } from './factory/settings.js';
+import { getFactorySettings, getProviderEnvFromSettings } from './factory/settings.js';
 import { gitCredentialForRemote } from './forge/account-store.js';
 import { authHeaders, createTestApp, seedForgeAccount, setupAndLogin, type TestApp } from './test-utils.js';
 
@@ -86,7 +91,7 @@ describe('secrets at rest', () => {
     expect(rows).not.toMatch(/CANARY/);
     expect(rows).not.toContain(demoSecret);
     expect(rows).toContain('enc:v1:');
-    expect(rows).toContain('https://ntfy.sh/x');
+    expect(rows).not.toContain('https://ntfy.sh/x');
 
     // Every reader gets the plaintext in memory.
     expect(getProviderEnvFromSettings(t.db, 'claude').ANTHROPIC_API_KEY).toBe('sk-ant-CANARY1');
@@ -95,14 +100,35 @@ describe('secrets at rest', () => {
     expect(getSetting<{ githubToken: string }>(t.db, 'updates.config')?.githubToken).toBe('ghp_CANARY3');
     expect(new DemoTokens(t.db).verify(demoToken)).toEqual({ projectId: 'p1', targetId: 'main' });
 
-    // The API is unchanged: secrets stay write-only, MCP env values are shown as before.
+    // Secrets are write-only: MCP env values show only that they are there.
     const after = (await t.app.inject({ url: '/api/factory/settings', headers })).json() as FactorySettings;
     expect(after.anthropicKeyConfigured).toBe(true);
-    expect(after.mcpServers[0]!.env).toEqual({ GITHUB_PERSONAL_ACCESS_TOKEN: 'CANARY6' });
+    expect(after.mcpServers[0]!.env).toEqual({ GITHUB_PERSONAL_ACCESS_TOKEN: SAVED_VALUE });
+    const saveServers = (servers: unknown) =>
+      t.app.inject({
+        method: 'PATCH',
+        url: '/api/factory/settings',
+        headers,
+        payload: { mcpServers: servers },
+      });
+    const savedEnv = () => getFactorySettings(t.db).mcpServers[0]!.env;
+    expect((await saveServers(after.mcpServers)).statusCode).toBe(200);
+    expect(savedEnv()).toEqual({ GITHUB_PERSONAL_ACCESS_TOKEN: 'CANARY6' });
+    // The dots under a new name stand for nothing that was saved.
+    const renamed = after.mcpServers.map((m, i) => (i === 0 ? { ...m, env: { OTHER: SAVED_VALUE } } : m));
+    expect((await saveServers(renamed)).statusCode).toBe(400);
+    expect(savedEnv()).toEqual({ GITHUB_PERSONAL_ACCESS_TOKEN: 'CANARY6' });
     const notifyView = (
       await t.app.inject({ url: '/api/notifications', headers })
     ).json() as NotificationSettingsView;
     expect(notifyView.tokenConfigured).toBe(true);
+    expect(notifyView.url).toBe('https://ntfy.sh/…');
+    // Sent back as shown, or left out, the saved address stays.
+    for (const payload of [{ url: notifyView.url }, { onRunFinished: true }]) {
+      const saved = await t.app.inject({ method: 'PATCH', url: '/api/notifications', headers, payload });
+      expect(saved.statusCode).toBe(200);
+      expect(getSetting<{ url: string }>(t.db, 'notifications.config')?.url).toBe('https://ntfy.sh/x');
+    }
     expect(JSON.stringify(notifyView)).not.toContain('CANARY');
     const updatesView = (await t.app.inject({ url: '/api/updates', headers })).json() as UpdatesResponse;
     expect(updatesView.config.tokenConfigured).toBe(true);

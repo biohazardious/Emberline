@@ -78,6 +78,8 @@ export interface DrawerCtx {
   priority: number;
   setPriority: (value: number) => void;
   dirty: boolean;
+  /** Back to what is saved. */
+  discard: () => void;
   busyAction: string | undefined;
   setBusyAction: (value: string | undefined) => void;
   save: () => Promise<void>;

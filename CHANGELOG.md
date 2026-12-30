@@ -4,6 +4,21 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- **The first admin password can be set only from a private network.** A visitor from the internet is refused. On a rented server, use an SSH tunnel or a VPN, or set `EMBERLINE_SETUP_FROM_ANYWHERE=true`. [How it decides](SECURITY.md#the-first-start).
+- `EMBERLINE_TRUST_PROXY` also takes a list of your proxies' addresses, so that only those are believed.
+- `GET /api/health/deep` tells only a signed-in person which check failed. Everyone else gets the overall status, and the answer code is as before.
+
+### Fixed
+
+- Emberline never follows a link that stands in place of `PROJECT.md`, `CLAUDE.md`, `package.json` or a file in `.emberline`. An agent could have made it show or overwrite a file outside the project.
+- The values of an MCP server's environment variables and the address for notifications are not sent to the browser any more, and the address is encrypted in the database.
+- Five wrong passwords block only the address they came from, for 15 minutes. Before, many wrong tries closed the sign-in for everyone.
+- Restoring a backup restarts Emberline also when the connection to the runner drops at that moment.
+- What you typed in a task stays when its panel closes, until you save it or press **Discard changes**.
+- Emptying the assistant's chat and deleting a schedule ask first.
+
 ## [0.22.0] - 2026-12-30
 
 ### Added

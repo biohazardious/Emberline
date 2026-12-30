@@ -34,6 +34,9 @@ export type ProviderAuthStatusMap = z.infer<typeof ProviderAuthStatusMap>;
 export const McpServerTransport = z.enum(['stdio', 'sse', 'http']);
 export type McpServerTransport = z.infer<typeof McpServerTransport>;
 
+/** What the API shows for a saved value of an MCP server's `env`; sent back, it keeps the saved one. */
+export const SAVED_VALUE = '••••••••';
+
 export const McpServerEntry = z.object({
   id: z.string().trim().min(1).max(64),
   name: z.string().trim().min(1).max(120),

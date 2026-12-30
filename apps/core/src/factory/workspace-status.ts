@@ -1,6 +1,6 @@
 /** Workspace inspection: stack detection, demo entry discovery and status summary. */
 import { existsSync } from 'node:fs';
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import {
   type DemoBuildRecord,
@@ -12,6 +12,7 @@ import {
 } from '@emberline/protocol';
 import { workspaceHeadSha } from '../runs/git.js';
 import { isDemoStale } from './demo-builds.js';
+import { readProjectText } from './project-text.js';
 import { dotnetCommand, dotnetTargets, isAndroidGradle, mavenCommand, PYTHON_COMPILE } from './toolchains.js';
 
 const IGNORED_WALK_DIRS = new Set([
@@ -196,8 +197,8 @@ export async function inspectWorkspaceProject(
       ? `TypeScript / JS Monorepo (${pkgManager})`
       : `Node.js / TypeScript (${pkgManager})`;
     try {
-      const raw = await readFile(pkgPath, 'utf-8');
-      const parsed = JSON.parse(raw) as {
+      const raw = await readProjectText(workspacePath, 'package.json');
+      const parsed = JSON.parse(raw ?? '{}') as {
         scripts?: Record<string, string>;
         dependencies?: Record<string, string>;
         devDependencies?: Record<string, string>;
@@ -342,7 +343,7 @@ export async function detectDemoEntryRelPath(workspacePath: string): Promise<str
     const abs = path.join(workspacePath, staticRel);
     if (!existsSync(abs)) continue;
     try {
-      const html = await readFile(abs, 'utf-8');
+      const html = (await readProjectText(workspacePath, staticRel)) ?? '';
       const referencesUnbuiltTs = /\bsrc\s*=\s*["'][^"']*\.(tsx|ts|jsx)\b/i.test(html);
       if (!referencesUnbuiltTs) {
         return staticRel;

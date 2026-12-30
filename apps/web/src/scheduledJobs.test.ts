@@ -95,6 +95,18 @@ const field = <T extends HTMLElement>(page: ParentNode, label: string): T =>
 const dialog = () => document.querySelector<HTMLElement>('#job-hook');
 
 describe('Project settings → Schedules', () => {
+  it('asks before it deletes a schedule', async () => {
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const page = await open();
+    vi.mocked(api).mockClear();
+    await click(page.querySelector('[aria-label="Delete nightly"]')!);
+    expect(ask).toHaveBeenCalledWith(expect.stringContaining('nightly'));
+    expect(api).not.toHaveBeenCalledWith('/api/cron/j1', 'DELETE');
+    ask.mockReturnValue(true);
+    await click(page.querySelector('[aria-label="Delete nightly"]')!);
+    expect(api).toHaveBeenCalledWith('/api/cron/j1', 'DELETE');
+  });
+
   it('shows by itself what became of a schedule while the page is open', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     try {

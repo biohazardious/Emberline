@@ -1,6 +1,5 @@
 /** Project blueprint (PROJECT.md / CLAUDE.md), git init, starter tickets and task templates. */
 import { existsSync } from 'node:fs';
-import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
   type CommitIdentity,
@@ -20,10 +19,11 @@ import {
   type Ticket,
   type WorktreeHints,
 } from '@emberline/protocol';
-import { isCommandsUnavailable } from '../errors.js';
+import { conflict, isCommandsUnavailable } from '../errors.js';
 import { execGitFile } from '../git-exec.js';
 import { gitIdentityArgs } from './commit-identity.js';
 import { unstageScratchFiles } from './merge.js';
+import { isNoRegularFile, readProjectText, writeProjectText } from './project-text.js';
 import type { TicketService } from '../tickets/service.js';
 
 /** Labels come from the protocol registry, the only source for project type names. */
@@ -728,7 +728,11 @@ export async function initLocalGitRepository(
 
 export async function readProjectBlueprint(project: Project): Promise<ProjectBlueprintResponse> {
   const blueprintPath = path.join(project.path, 'PROJECT.md');
-  if (!existsSync(blueprintPath)) {
+  // A link counts as no description: an agent could point it at a file that is none of its own.
+  const content = (await isNoRegularFile(project.path, 'PROJECT.md'))
+    ? null
+    : await readProjectText(project.path, 'PROJECT.md');
+  if (content === null) {
     return {
       projectId: project.id,
       exists: false,
@@ -736,7 +740,6 @@ export async function readProjectBlueprint(project: Project): Promise<ProjectBlu
       path: blueprintPath,
     };
   }
-  const content = await readFile(blueprintPath, 'utf8');
   return {
     projectId: project.id,
     exists: true,
@@ -750,10 +753,19 @@ export async function writeProjectBlueprint(
   content: string,
 ): Promise<ProjectBlueprintResponse> {
   const blueprintPath = path.join(project.path, 'PROJECT.md');
-  await writeFile(blueprintPath, content, 'utf8');
-  const claudePath = path.join(project.path, 'CLAUDE.md');
-  if (!existsSync(claudePath)) {
-    await writeFile(claudePath, generateClaudeInstructions(project.name), 'utf8');
+  if (await isNoRegularFile(project.path, 'PROJECT.md')) {
+    throw conflict(
+      'PROJECT.md in this project is a link or a folder. Replace it with an ordinary file first.',
+      'unsafe_path',
+    );
+  }
+  await writeProjectText(project.path, 'PROJECT.md', content);
+  // A link that leads nowhere is there too, although existsSync says no.
+  if (
+    !existsSync(path.join(project.path, 'CLAUDE.md')) &&
+    !(await isNoRegularFile(project.path, 'CLAUDE.md'))
+  ) {
+    await writeProjectText(project.path, 'CLAUDE.md', generateClaudeInstructions(project.name));
   }
   return {
     projectId: project.id,

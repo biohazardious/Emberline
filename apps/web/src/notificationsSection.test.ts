@@ -162,6 +162,17 @@ describe('notifications settings', () => {
     await waitFor(() => expect(queryButton('Add an address', root)).toBeTruthy());
   });
 
+  it('keeps the saved address when the field is left empty', async () => {
+    settings = { ...settings, enabled: true, url: 'https://ntfy.sh/…' };
+    const root = await open();
+    await click(getButton('Change', root));
+    const field = root.querySelector<HTMLInputElement>('input[type="url"]')!;
+    expect([field.value, field.placeholder]).toEqual(['', 'Saved. Leave empty to keep it.']);
+    await click(getButton('Save', root));
+    await waitFor(() => expect(root.textContent).toContain('Address saved.'));
+    expect(sent[0]!.body).toEqual({ enabled: true, provider: 'ntfy', baseUrl: window.location.origin });
+  });
+
   it('saves each event at once and keeps the rare ones folded', async () => {
     const root = await open();
     await click(control(root, 'Work is ready to review')!);

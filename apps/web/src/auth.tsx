@@ -128,6 +128,19 @@ export function AuthGate({ children }: { children: ReactNode }) {
       setSetupTaken(true);
       return refresh();
     };
+    if (state.setupRefused) {
+      return (
+        <AuthLayout
+          title={t('Set up Emberline')}
+          instanceName={instanceName}
+          subtitle={asSentence(tServer(state.setupRefused))}
+        >
+          <button className="btn btn-primary auth-submit" onClick={() => void refresh()}>
+            <RefreshCw className="icon" aria-hidden /> {t('Try again')}
+          </button>
+        </AuthLayout>
+      );
+    }
     return <SetupForm onDone={refresh} onTaken={onTaken} instanceName={instanceName} />;
   }
   const gate = authGateState(state, getSessionKey(), storageBlocked);

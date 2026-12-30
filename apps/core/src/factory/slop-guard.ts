@@ -1,5 +1,5 @@
 import { existsSync, statSync } from 'node:fs';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import {
   type AgentId,
@@ -17,6 +17,7 @@ import {
 import { execGitFile } from '../git-exec.js';
 import { SECRET_PATTERNS } from '../secrets/patterns.js';
 import { maskNonCode } from './code-mask.js';
+import { readProjectText, writeProjectText } from './project-text.js';
 import {
   buildRivalPrompt,
   type LocalReviewer,
@@ -394,7 +395,8 @@ async function collectDiffAddedLines(
         const absFile = path.join(workspacePath, relFile);
         if (!existsSync(absFile)) continue;
         try {
-          const content = await readFile(absFile, 'utf8');
+          const content = await readProjectText(workspacePath, relFile);
+          if (content === null) continue;
           filesSet.add(relFile);
           const fileLines = content.split('\n');
           for (let i = 0; i < fileLines.length; i += 1) {
@@ -417,9 +419,9 @@ async function collectDiffAddedLines(
   if (filesSet.size === 0 && !upstreamApplied && !ownDiffRead) {
     const walkedFiles = await walkWorkspaceAuditableFiles(workspacePath);
     for (const relFile of walkedFiles.slice(0, 25)) {
-      const absFile = path.join(workspacePath, relFile);
       try {
-        const content = await readFile(absFile, 'utf8');
+        const content = await readProjectText(workspacePath, relFile);
+        if (content === null) continue;
         filesSet.add(relFile);
         const fileLines = content.split('\n');
         for (let i = 0; i < fileLines.length; i += 1) {
@@ -461,8 +463,8 @@ function scriptCodeReader(workspacePath: string): (entry: DiffAddedLine) => Prom
   const files = new Map<string, Promise<{ raw: string[]; code: string[] } | null>>();
   const load = async (rel: string, jsx: boolean) => {
     try {
-      const text = await readFile(path.join(workspacePath, rel), 'utf8');
-      if (text.length > MAX_MASKED_FILE_BYTES) return null;
+      const text = await readProjectText(workspacePath, rel);
+      if (text === null || text.length > MAX_MASKED_FILE_BYTES) return null;
       return { raw: text.split('\n'), code: maskNonCode(text, { jsx }).split('\n') };
     } catch {
       return null;
@@ -675,7 +677,8 @@ export async function auditWorktreeSlop(params: {
     const absFile = path.join(workspacePath, relFile);
     if (!existsSync(absFile)) continue;
     try {
-      const content = await readFile(absFile, 'utf8');
+      const content = await readProjectText(workspacePath, relFile);
+      if (content === null) continue;
       const lineCount = content.split('\n').length;
       if (lineCount > 600) {
         pushIssue({
@@ -796,10 +799,9 @@ export async function getSavedCrossCriticResult(
   workspacePath: string,
   runId: string,
 ): Promise<CrossCriticResult | null> {
-  const filePath = path.join(workspacePath, '.emberline', `cross-critic-${runId}.json`);
-  if (!existsSync(filePath)) return null;
   try {
-    const raw = await readFile(filePath, 'utf8');
+    const raw = await readProjectText(workspacePath, `.emberline/cross-critic-${runId}.json`);
+    if (raw === null) return null;
     return CrossCriticResult.parse(JSON.parse(raw));
   } catch {
     return null;
@@ -914,9 +916,11 @@ export async function runCrossProviderCritic(params: {
   });
 
   try {
-    const dir = path.join(workspacePath, '.emberline');
-    await mkdir(dir, { recursive: true });
-    await writeFile(path.join(dir, `cross-critic-${run.id}.json`), JSON.stringify(result, null, 2), 'utf8');
+    await writeProjectText(
+      workspacePath,
+      `.emberline/cross-critic-${run.id}.json`,
+      JSON.stringify(result, null, 2),
+    );
   } catch {
     // non-fatal
   }

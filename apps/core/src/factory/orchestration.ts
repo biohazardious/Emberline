@@ -1,7 +1,7 @@
 /** Factory orchestration: request attachments, the orchestrator prompt and agent-written ticket drafts. */
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import {
   activePersonas,
@@ -12,6 +12,8 @@ import {
 import type { z } from 'zod';
 import { execGitFile } from '../git-exec.js';
 import { type AgentFileRejection, keepRejected, parseAgentFile } from './agent-files.js';
+import { writeNewWorkspaceFile } from './files.js';
+import { readProjectBytes } from './project-text.js';
 
 /** Safe characters only (`[A-Za-z0-9._-]`), runs of others become one `-`, no leading/trailing `-`. */
 export function sanitizeAttachmentName(name: string, fallback: string): string {
@@ -29,14 +31,17 @@ export async function persistTaskAttachments(
   attachments: readonly FactoryAttachmentInput[],
 ): Promise<string> {
   if (attachments.length === 0) return '';
-  const dir = path.join(workspacePath, TASK_ATTACHMENTS_DIR);
-  await mkdir(dir, { recursive: true });
   const ts = Date.now();
   const lines: string[] = [];
   for (const [i, att] of attachments.entries()) {
     const safeName = sanitizeAttachmentName(att.name, `file-${i + 1}`);
-    const stored = path.join(dir, `${ts}-${i + 1}-${safeName}`);
-    await writeFile(stored, Buffer.from(att.dataBase64.replace(/^data:[^;]+;base64,/, ''), 'base64'));
+    const rel = path.join(TASK_ATTACHMENTS_DIR, `${ts}-${i + 1}-${safeName}`);
+    const stored = path.join(workspacePath, rel);
+    await writeNewWorkspaceFile(
+      workspacePath,
+      rel,
+      Buffer.from(att.dataBase64.replace(/^data:[^;]+;base64,/, ''), 'base64'),
+    );
     const kind = att.mimeType.startsWith('image/') || IMAGE_FILE.test(safeName) ? 'image' : 'file';
     lines.push(`- \`${stored}\` (${kind})`);
   }
@@ -198,7 +203,9 @@ export async function ingestAgentTicketsFiles<S extends z.ZodType<object> = type
     if (!existsSync(filePath)) continue;
     let raw: Buffer;
     try {
-      raw = await readFile(filePath);
+      const bytes = await readProjectBytes(workspacePath, relPath);
+      if (bytes === null) continue;
+      raw = bytes;
     } catch (error) {
       if (proceed && !proceed()) break;
       const issue = `unreadable: ${error instanceof Error ? error.message : String(error)}`;
