@@ -4,6 +4,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.23.1] - 2026-12-30
+
 ### Fixed
 
 - Work whose changes are too large or cannot be read is not merged by itself any more. The secret check took them for empty. It now reads large changes in parts, and leaves what it cannot read to you. It also reads files that `.gitattributes` calls binary, and files whose names have letters such as `ş` or, when new, spaces in them.
@@ -1450,7 +1452,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.23.1...HEAD
+[0.23.1]: https://github.com/biohazardious/emberline/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/biohazardious/emberline/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/biohazardious/emberline/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/biohazardious/emberline/compare/v0.20.0...v0.21.0
