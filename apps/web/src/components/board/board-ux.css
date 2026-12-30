@@ -143,6 +143,11 @@
   gap: 8px;
 }
 
+/* Discard changes stands beside Save. */
+.drawer-section-head > .btn-ghost:not(:last-child) {
+  margin-left: auto;
+}
+
 .drawer-section h2 {
   margin: 0;
   font-size: var(--text-sm);
