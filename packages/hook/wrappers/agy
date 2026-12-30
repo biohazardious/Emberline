@@ -45,7 +45,12 @@ fi
 if [ ! -x "$AGY_BIN" ]; then
   echo "📦 Installing Google Antigravity CLI (agy) into persistent volume (${TOOLS_DIR}/bin)..."
   mkdir -p "${TOOLS_DIR}/bin"
-  curl -fsSL https://antigravity.google/cli/install.sh | bash -s -- --dir "${TOOLS_DIR}/bin"
+  # Google offers the newest version only, and agy then updates itself, so there is no version to pin.
+  # Its installer checks the SHA-512 of what it downloads. It is run only once it is here as a whole.
+  INSTALLER="$(mktemp)" &&
+    curl -fsSL https://antigravity.google/cli/install.sh -o "$INSTALLER" &&
+    bash "$INSTALLER" --dir "${TOOLS_DIR}/bin"
+  rm -f "$INSTALLER"
 fi
 
 if [ "$1" = "login" ] || [ "$1" = "auth" ] || [ "$#" -eq 0 ]; then

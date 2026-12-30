@@ -126,11 +126,27 @@ const escapeClassChar = (c: string) => (/[\\\]^[-]/.test(c) ? `\\${c}` : c);
 class UnparsableGlob extends Error {}
 
 /**
+ * How much there is to try before a path is known not to match. An agent may write any glob, and one
+ * with many wildcards could keep core busy for minutes.
+ */
+interface Cost {
+  /** Wildcards one after another. */
+  stars: number;
+  /** Ways through the alternatives. */
+  ways: number;
+}
+const MAX_STARS = 4;
+const MAX_WAYS = 64;
+type Translated = { source: string; end: number } & Cost;
+
+/**
  * Translates `glob` from `start` until the end or, inside braces, an unnested `,` or `}`.
  * Returns the regex source and the index it stopped at.
  */
-function translateGlob(glob: string, start: number, inBraces: boolean): { source: string; end: number } {
+function translateGlob(glob: string, start: number, inBraces: boolean): Translated {
   let out = '';
+  let stars = 0;
+  let ways = 1;
   let i = start;
   for (; i < glob.length; i++) {
     const c = glob[i] as string;
@@ -139,13 +155,18 @@ function translateGlob(glob: string, start: number, inBraces: boolean): { source
       const slashAfter = glob[i + 2] === '/';
       out += slashAfter ? '(?:.*/)?' : '.*';
       i += slashAfter ? 2 : 1;
-    } else if (c === '*') out += '[^/]*';
-    else if (c === '?') out += '[^/]';
+      stars += 1;
+    } else if (c === '*') {
+      out += '[^/]*';
+      stars += 1;
+    } else if (c === '?') out += '[^/]';
     else if (c === '{') {
       const alternatives = translateBraces(glob, i);
       if (alternatives === null) out += '\\{';
       else {
         out += alternatives.source;
+        stars += alternatives.stars;
+        ways *= alternatives.ways;
         i = alternatives.end;
       }
     } else if (c === '[') {
@@ -157,18 +178,25 @@ function translateGlob(glob: string, start: number, inBraces: boolean): { source
       }
     } else out += escapeRegExp(c);
   }
-  return { source: out, end: i };
+  if (stars > MAX_STARS || ways > MAX_WAYS) throw new UnparsableGlob('too many wildcards');
+  return { source: out, end: i, stars, ways };
 }
 
 /** `{a,b*}` at `open` as `(?:a|b[^/]*)`, each alternative a glob of its own; null when never closed. */
-function translateBraces(glob: string, open: number): { source: string; end: number } | null {
+function translateBraces(glob: string, open: number): Translated | null {
   const alternatives: string[] = [];
+  let stars = 0;
+  let ways = 0;
   let i = open + 1;
   for (;;) {
     const part = translateGlob(glob, i, true);
     alternatives.push(part.source);
+    stars = Math.max(stars, part.stars);
+    ways += part.ways;
     if (part.end >= glob.length) return null;
-    if (glob[part.end] === '}') return { source: `(?:${alternatives.join('|')})`, end: part.end };
+    if (glob[part.end] === '}') {
+      return { source: `(?:${alternatives.join('|')})`, end: part.end, stars, ways };
+    }
     i = part.end + 1;
   }
 }
@@ -200,7 +228,7 @@ function translateClass(glob: string, open: number): { source: string; end: numb
 /**
  * A glob as an anchored regular expression: `**` spans directories, `*`/`?` stay within one, `{a,b}`
  * alternatives are globs themselves, `[...]` classes never match `/`. Null when the glob cannot be
- * read as one (a reversed class range); callers then compare it by its literal prefix. Never throws:
+ * read as one (a reversed class range, too many wildcards); callers then compare it by its literal prefix. Never throws:
  * a claimed path is agent-written text, and the board must survive any of it.
  */
 export function globToRegExp(glob: string): RegExp | null {

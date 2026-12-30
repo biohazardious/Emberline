@@ -12,7 +12,7 @@
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 
-const HOOK = process.env.EMBERLINE_STEP_HOOK || 'emberline-hook';
+const [HOOK, ...HOOK_ARGS] = (process.env.EMBERLINE_STEP_HOOK || 'emberline-hook').trim().split(/\s+/);
 const HOOK_TIMEOUT_MS = 5_000;
 /** The end of a command's output says how it went; core keeps no more of it. */
 const OUTPUT_MAX = 2_000;
@@ -30,7 +30,7 @@ function hook(event, payload) {
   sending = sending.then(
     () =>
       new Promise((resolve) => {
-        const child = spawn(`${HOOK} ${event}`, { shell: true, stdio: ['pipe', 'ignore', 'ignore'] });
+        const child = spawn(HOOK, [...HOOK_ARGS, event], { stdio: ['pipe', 'ignore', 'ignore'] });
         const timer = setTimeout(() => child.kill(), HOOK_TIMEOUT_MS);
         const done = () => {
           clearTimeout(timer);

@@ -73,7 +73,9 @@ jobs:
           node-version: lts/*
       # package.json holds the version; the packages, the changelog, SECURITY.md and a pushed tag must agree.
       - name: One version everywhere
-        run: node scripts/version.ts check ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: node scripts/version.ts check ${TAG:+"$TAG"}
       - name: pnpm (packageManager in package.json)
         run: corepack enable && pnpm --version
       # Fails on a dependency with an install script that package.json neither allows nor lists as reviewed.

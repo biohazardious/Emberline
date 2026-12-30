@@ -10,6 +10,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - `EMBERLINE_TRUST_PROXY` also takes a list of your proxies' addresses, so that only those are believed.
 - `GET /api/health/deep` tells only a signed-in person which check failed. Everyone else gets the overall status, and the answer code is as before.
 
+- The build takes a new version of a package only three days after its release, only from the registry, and only with the same proof of its publisher as before.
 - Open pages use less data and the server does less. While an agent works, a page gets only the new steps, not the whole conversation every few seconds. It is told when a project or a setting changes instead of asking all the time.
 - The token limit, **Home**'s token counts and the project summary read only what is new or needed, also in projects with long logs and many finished tasks.
 
@@ -35,6 +36,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - What you type in a terminal while it connects is sent once it has. While the connection is lost, the terminal says that typing is not sent.
 - A run, the schedules or the view of changes that could not be loaded say so and can be tried again. Before, a run was called gone and the schedules empty.
 - Fields no longer make an iPhone zoom in.
+- `hono`, `@hono/node-server`, `glob`, `minimatch` and `semver` are updated to versions without known vulnerabilities. Emberline did not use the affected parts.
+- A file pattern with very many wildcards in a task cannot slow Emberline down.
 - **Search** confirms a command that changes something, and the first start says so when the browser did not copy the new password.
 
 ## [0.22.0] - 2026-12-30

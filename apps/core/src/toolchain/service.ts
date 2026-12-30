@@ -67,7 +67,8 @@ const TOOL_SPECS: Record<AgentId, ToolSpec> = {
     binaryName: 'agy',
     installMethod: 'script',
     installCommand:
-      'curl -fsSL https://antigravity.google/cli/install.sh | bash -s -- --dir /opt/ai-tools/bin',
+      // Run only once it is here as a whole; it checks the SHA-512 of what it downloads.
+      'f=$(mktemp) && curl -fsSL https://antigravity.google/cli/install.sh -o "$f" && bash "$f" --dir /opt/ai-tools/bin',
     // The installer changes nothing when agy is already there.
     updateCommand: 'agy update',
     // An update can leave the previous binary beside it, for sessions that still run it.
@@ -553,7 +554,7 @@ export class ToolchainService {
       const shellScript = [
         envSetup,
         `printf "\\033[1;36m=== ${entry.label} — CLI ${action.toUpperCase()} ===\\033[0m\\n"`,
-        `printf "\\033[0;90mTarget volume: ${this.toolsDir}\\nCommand: ${commandToRun.replace(/"/g, '\\"')}\\033[0m\\n\\n"`,
+        `printf "\\033[0;90mTarget volume: ${this.toolsDir}\\nCommand: ${commandToRun.replace(/["$`\\]/g, '\\$&')}\\033[0m\\n\\n"`,
         commandToRun,
         `STATUS=$?`,
         `if [ $STATUS -eq 0 ]; then printf "\\n\\033[1;32m✓ ${entry.shortLabel} CLI ${action} completed successfully.\\033[0m\\n"; else printf "\\n\\033[1;31m✗ ${entry.shortLabel} CLI ${action} exited with code $STATUS.\\033[0m\\n"; fi`,

@@ -112,6 +112,20 @@ describe('hot shared paths', () => {
 });
 
 describe('glob overlap', () => {
+  it('does not try out a glob with very many wildcards', () => {
+    expect(globToRegExp('apps/{core,web,runner}/src/**/*.{test,spec}.{ts,tsx}')).not.toBeNull();
+    const stars = `src/${'**a'.repeat(30)}`;
+    const ways = `src/${'{a,a}'.repeat(40)}b`;
+    const started = performance.now();
+    for (const glob of [stars, ways]) {
+      expect(globToRegExp(glob)).toBeNull();
+      // Its fixed beginning decides.
+      expect(pathsOverlap(glob, `src/${'a'.repeat(200)}`)).toBe(true);
+      expect(pathsOverlap(glob, 'docs/a')).toBe(false);
+    }
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+
   it('matches globs against paths', () => {
     expect(globToRegExp('apps/**')?.test('apps/x/y/z.ts')).toBe(true);
     expect(globToRegExp('apps/*/a.ts')?.test('apps/x/a.ts')).toBe(true);
