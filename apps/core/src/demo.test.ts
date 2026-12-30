@@ -84,6 +84,18 @@ describe('live demo isolation', () => {
     expect((await t.app.inject({ url: `${base}assets/app.js` })).statusCode).toBe(200);
   });
 
+  it('serves nothing when a link took the place of the whole project folder', async () => {
+    const base = await demoBase();
+    const outside = path.join(path.dirname(projectPath), 'swapped');
+    renameSync(projectPath, outside);
+    symlinkSync(outside, projectPath);
+    for (const file of ['', 'index.html', 'assets/app.js'])
+      expect((await t.app.inject({ url: `${base}${file}` })).statusCode, file).toBe(404);
+    rmSync(projectPath);
+    renameSync(outside, projectPath);
+    expect((await t.app.inject({ url: `${base}assets/app.js` })).statusCode).toBe(200);
+  });
+
   it('rejects tampered and expired tokens', async () => {
     const base = await demoBase();
     const tampered = base.replace(/\.([\w-])/, (_m, c: string) => `.${c === 'a' ? 'b' : 'a'}`);

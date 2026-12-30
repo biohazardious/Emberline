@@ -93,4 +93,12 @@ describe('messageTranslator', () => {
       turkish(`${rewritten} 3 commits are not on origin; Match origin keeps them only in the backup.`),
     ).toMatch(/^main dalına hiçbir şey alınmadı: 8 commit.* 3 commit origin'de yok;/);
   });
+
+  it('leaves a very long text as it is, without delay', () => {
+    const turkish = messageTranslator(tr, 'tr');
+    const long = `main moved on (${'A-1, and '.repeat(5_000)}`;
+    const started = performance.now();
+    expect(turkish(long)).toBe(long);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
 });

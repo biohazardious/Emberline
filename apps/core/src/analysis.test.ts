@@ -94,6 +94,7 @@ describe('what scanners found, in plain words', () => {
     }));
     const asked = readPrompt('ideas', [], others, 'English');
     expect(asked).toContain('at most 25,');
+    expect(asked).toContain('a limit and no goal');
     expect(asked).toContain('- Problem 99.');
   });
 });

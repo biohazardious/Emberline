@@ -148,6 +148,21 @@ export async function realDirUnder(trustedBase: string, dir: string): Promise<st
 }
 
 /**
+ * The real path of a project's folder (`<workspaces>/<slug>`) or of a worktree
+ * (`<workspaces>/.worktrees/<slug>/<run>`). An agent can put a link in the place of its whole folder, so
+ * no part below the workspaces folder may be one. Every later check has to compare with this path and
+ * not resolve the folder again.
+ */
+export async function realWorkspace(workspacePath: string): Promise<string> {
+  const abs = path.resolve(workspacePath);
+  const parent = path.dirname(abs);
+  const isWorktree = path.basename(path.dirname(parent)) === '.worktrees';
+  const real = await realDirUnder(isWorktree ? path.resolve(parent, '../..') : parent, abs);
+  if (real === null) throw Object.assign(new Error(`${abs} is not there`), { code: 'ENOENT' });
+  return real;
+}
+
+/**
  * Copies exactly `size` bytes from `src` to `dst` (both open descriptors), feeding them to `hash`
  * when given.
  */

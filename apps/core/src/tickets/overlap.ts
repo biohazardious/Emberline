@@ -137,6 +137,11 @@ interface Cost {
 }
 const MAX_STARS = 4;
 const MAX_WAYS = 64;
+/** Each brace that is never closed has the rest of the glob read twice. */
+const MAX_BRACES = 8;
+/** Each wildcard is tried at every place of the path, for each way through the alternatives. */
+const MAX_LENGTH = 120;
+const MAX_TRIES = 4 * 8 ** MAX_STARS;
 type Translated = { source: string; end: number } & Cost;
 
 /**
@@ -178,7 +183,8 @@ function translateGlob(glob: string, start: number, inBraces: boolean): Translat
       }
     } else out += escapeRegExp(c);
   }
-  if (stars > MAX_STARS || ways > MAX_WAYS) throw new UnparsableGlob('too many wildcards');
+  if (stars > MAX_STARS || ways > MAX_WAYS || ways * 8 ** stars > MAX_TRIES)
+    throw new UnparsableGlob('too many wildcards');
   return { source: out, end: i, stars, ways };
 }
 
@@ -232,6 +238,7 @@ function translateClass(glob: string, open: number): { source: string; end: numb
  * a claimed path is agent-written text, and the board must survive any of it.
  */
 export function globToRegExp(glob: string): RegExp | null {
+  if (glob.length > MAX_LENGTH || glob.split('{').length - 1 > MAX_BRACES) return null;
   try {
     return new RegExp(`^${translateGlob(glob, 0, false).source}$`);
   } catch {
@@ -241,7 +248,8 @@ export function globToRegExp(glob: string): RegExp | null {
 
 /** Whether a literal path can be a file the glob names; by literal prefix when the glob is unparsable. */
 function globMatches(glob: string, file: string): boolean {
-  return globToRegExp(glob)?.test(file) ?? file.startsWith(literalPrefix(glob));
+  const regex = file.length > MAX_LENGTH ? null : globToRegExp(glob);
+  return regex?.test(file) ?? file.startsWith(literalPrefix(glob));
 }
 
 /**

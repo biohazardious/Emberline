@@ -123,7 +123,7 @@ export async function pythonCommands(workspacePath: string): Promise<PythonComma
   const has = (rel: string) => existsSync(path.join(workspacePath, rel));
   const requirements = REQUIREMENTS.filter(has);
   const pyproject = has('pyproject.toml') ? await readText(workspacePath, 'pyproject.toml') : '';
-  const installable = has('setup.py') || /^\s*\[(?:project|build-system)\]/m.test(pyproject);
+  const installable = has('setup.py') || /^[ \t]*\[(?:project|build-system)\]/m.test(pyproject);
   if (requirements.length === 0 && !installable && !has('pytest.ini')) return null;
 
   const names = (await list(workspacePath)).filter((e) => e.isFile()).map((e) => e.name);
@@ -147,7 +147,7 @@ export async function pythonCommands(workspacePath: string): Promise<PythonComma
     return lines.slice(start + 1, length < 0 ? undefined : start + 1 + length).join('\n');
   };
   const pick = (body: string) =>
-    ['test', 'tests', 'testing', 'dev'].find((n) => new RegExp(`^\\s*${n}\\s*=`, 'm').test(body));
+    ['test', 'tests', 'testing', 'dev'].find((n) => new RegExp(`^[ \\t]*${n}[ \\t]*=`, 'm').test(body));
   const extra = pick(table('project.optional-dependencies'));
   const group = pick(table('dependency-groups'));
   const packages = [

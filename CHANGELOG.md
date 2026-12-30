@@ -6,7 +6,12 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Changed
 
-- An analysis writes up to 25 findings for each topic. It stopped at 15, so that some were only seen once others were fixed.
+- An analysis writes up to 25 findings for each topic. It stopped at 15, so that some were only seen once others were fixed. It is told that this is a limit and no goal: a short or empty list is fine.
+
+### Fixed
+
+- The demo page and the file view follow no link that an agent put in the place of its whole task folder.
+- Core no longer stops answering for a while over a task that names files with many opened braces or wildcards, or over very long odd error messages, messages to translate and `pyproject.toml` files.
 
 ## [0.24.2] - 2026-12-30
 

@@ -20,6 +20,7 @@ import {
   isMissing,
   type OpenedFile,
   openVerifiedFile,
+  realWorkspace,
   streamOpenedFile,
 } from '../outputs/safe-fs.js';
 
@@ -173,16 +174,17 @@ const isInside = (root: string, candidate: string) =>
 /**
  * `resolveSafeWorkspaceFile` plus symlink checks. Agents control the workspace, so a planted link
  * (`README.md -> /data/emberline.db`, `src -> /opt`) must never let the explorer read or write
- * outside it. The nearest existing ancestor must resolve inside the workspace and, unless
- * `allowLinkTarget` (delete removes the link itself), the file must not be a symlink.
+ * outside it, and neither may one in the place of the whole workspace. The nearest existing ancestor
+ * must resolve inside the workspace and, unless `allowLinkTarget` (delete removes the link itself), the
+ * file must not be a symlink. Returns the file below the real workspace, `root`.
  */
 async function resolveContainedWorkspaceFile(
   workspacePath: string,
   relPath: string,
   { allowLinkTarget = false, write = false }: { allowLinkTarget?: boolean; write?: boolean } = {},
-): Promise<string> {
-  const resolved = resolveSafeWorkspaceFile(workspacePath, relPath);
-  const realRoot = await realpath(path.resolve(workspacePath));
+): Promise<{ root: string; file: string }> {
+  const realRoot = await realWorkspace(workspacePath);
+  const resolved = resolveSafeWorkspaceFile(realRoot, relPath);
   let ancestor = path.dirname(resolved);
   while (!existsSync(ancestor) && ancestor !== path.dirname(ancestor)) ancestor = path.dirname(ancestor);
   const realAncestor = await realpath(ancestor);
@@ -190,19 +192,14 @@ async function resolveContainedWorkspaceFile(
     throw new Error('Path resolves outside the workspace through a symlink');
   }
   // Both the path as given and where links inside the workspace lead it.
-  if (
-    write &&
-    [path.relative(path.resolve(workspacePath), resolved), path.relative(realRoot, realAncestor)].some(
-      isGitPath,
-    )
-  ) {
+  if (write && [path.relative(realRoot, resolved), path.relative(realRoot, realAncestor)].some(isGitPath)) {
     throw new Error(GIT_IS_PROTECTED);
   }
   const entry = await lstat(resolved).catch(() => null);
   if (entry?.isSymbolicLink() && !allowLinkTarget) {
     throw new Error(`Refusing to follow symlink: ${relPath}`);
   }
-  return resolved;
+  return { root: realRoot, file: resolved };
 }
 
 /** Opens what is there, without following a link or waiting at a pipe; nothing is emptied yet. */
@@ -212,11 +209,11 @@ const READ_WRITE_NO_FOLLOW = fsConstants.O_RDWR | fsConstants.O_NOFOLLOW | fsCon
 const versionOf = (data: Uint8Array): string => createHash('sha256').update(data).digest('hex');
 
 /** The folder of a contained file, made when missing: its real path, which must still be inside. */
-async function containedFolder(workspacePath: string, absFile: string): Promise<string> {
+async function containedFolder(root: string, absFile: string): Promise<string> {
   await mkdir(path.dirname(absFile), { recursive: true });
   // mkdir walks the folder chain by path: the folder it ends at must still be inside.
   const realDir = await realpath(path.dirname(absFile));
-  if (!isInside(await realpath(path.resolve(workspacePath)), realDir)) {
+  if (!isInside(root, realDir)) {
     throw new Error('Path resolves outside the workspace through a symlink');
   }
   return realDir;
@@ -233,10 +230,12 @@ async function writeWorkspaceFile(
   data: Uint8Array,
   { version, onlyNew = false }: { version?: string; onlyNew?: boolean } = {},
 ): Promise<void> {
-  const absFile = await resolveContainedWorkspaceFile(workspacePath, relPath, { write: true });
+  const { root, file: absFile } = await resolveContainedWorkspaceFile(workspacePath, relPath, {
+    write: true,
+  });
   const gone = () => conflict(`${relPath} was deleted since you opened it.`, FILE_CHANGED_CODES.gone);
   if (version !== undefined && !existsSync(absFile)) throw gone();
-  const realDir = await containedFolder(workspacePath, absFile);
+  const realDir = await containedFolder(root, absFile);
   const target = path.join(realDir, path.basename(absFile));
   const create = () =>
     createExclusiveFile(realDir, path.basename(absFile)).catch((error: unknown) => {
@@ -295,7 +294,7 @@ async function worktreeYmlEntries(absRoot: string): Promise<WorkspaceFileEntry[]
 export async function listWorkspaceFilesFlat(workspacePath: string): Promise<WorkspaceFileEntry[]> {
   if (!existsSync(workspacePath)) return [];
   const entries: WorkspaceFileEntry[] = [];
-  const absRoot = path.resolve(workspacePath);
+  const absRoot = await realWorkspace(workspacePath);
 
   async function walk(dir: string, depth: number): Promise<void> {
     if (depth > 10 || entries.length >= 2500) return;
@@ -380,11 +379,12 @@ async function openContained(
   workspacePath: string,
   relPath: string,
 ): Promise<OpenedFile & { absFile: string }> {
-  const absFile = await resolveContainedWorkspaceFile(workspacePath, relPath);
+  const { root, file: absFile } = await resolveContainedWorkspaceFile(workspacePath, relPath);
   if (!existsSync(absFile)) throw new Error(`File not found: ${relPath}`);
   if ((await stat(absFile)).isDirectory()) throw new Error(`Cannot read directory as file: ${relPath}`);
   // A link among its folders that leads to another place in the project was allowed above.
   const real = path.join(await realpath(path.dirname(absFile)), path.basename(absFile));
+  if (!isInside(root, real)) throw new Error('Path resolves outside the workspace through a symlink');
   return { ...(await openVerifiedFile(real, real)), absFile };
 }
 
@@ -424,7 +424,7 @@ export async function uploadWorkspaceFiles(
   onConflict: UploadWorkspaceFilesBody['onConflict'] = 'ask',
 ): Promise<UploadWorkspaceFilesResponse> {
   const taken = async (rel: string) =>
-    (await lstat(await resolveContainedWorkspaceFile(workspacePath, rel)).catch((error: unknown) => {
+    (await lstat((await resolveContainedWorkspaceFile(workspacePath, rel)).file).catch((error: unknown) => {
       if (isMissing(error)) return null;
       throw error;
     })) !== null;
@@ -480,8 +480,8 @@ export async function writeNewWorkspaceFile(
   data: Uint8Array,
   { executable = false }: { executable?: boolean } = {},
 ): Promise<void> {
-  const absFile = await resolveContainedWorkspaceFile(workspacePath, relPath);
-  const realDir = await containedFolder(workspacePath, absFile);
+  const { root, file: absFile } = await resolveContainedWorkspaceFile(workspacePath, relPath);
+  const realDir = await containedFolder(root, absFile);
   const name = path.basename(absFile);
   const handle = await createExclusiveFile(realDir, name);
   try {
@@ -504,6 +504,6 @@ export async function writeNewWorkspaceFile(
 }
 
 export async function deleteWorkspaceFileEntry(workspacePath: string, relPath: string): Promise<void> {
-  const absFile = await resolveContainedWorkspaceFile(workspacePath, relPath, { allowLinkTarget: true });
-  await rm(absFile, { recursive: true, force: true });
+  const { file } = await resolveContainedWorkspaceFile(workspacePath, relPath, { allowLinkTarget: true });
+  await rm(file, { recursive: true, force: true });
 }

@@ -26,7 +26,13 @@ import { describeGitError, type KnownSecrets, redactGitText } from '../git-gatew
 import { type GatewayRemote, gatewayHttpCredential, gatewayPushBranch } from '../git-gateway/remote-git.js';
 import { assertSupportedRemote, sshSetupError } from '../repository/git.js';
 import { BUILDS_DIR } from '../outputs/find.js';
-import { isMissing, type OpenedFile, openVerifiedFile, UnsafePathError } from '../outputs/safe-fs.js';
+import {
+  isMissing,
+  type OpenedFile,
+  openVerifiedFile,
+  realWorkspace,
+  UnsafePathError,
+} from '../outputs/safe-fs.js';
 
 const MAX_TEXT_BYTES = 512 * 1024;
 /** One side of a diff that is read whole, such as a picture. */
@@ -217,7 +223,7 @@ function deletedBlobs(rawOut: string): Map<string, string> {
 /** True when `abs`'s parent directory really lives inside the worktree (no symlinked directory escapes). */
 async function parentInside(root: string, abs: string): Promise<boolean> {
   try {
-    const [realRoot, realParent] = await Promise.all([realpath(root), realpath(path.dirname(abs))]);
+    const [realRoot, realParent] = await Promise.all([realWorkspace(root), realpath(path.dirname(abs))]);
     return realParent === realRoot || realParent.startsWith(realRoot + path.sep);
   } catch {
     return false;
@@ -226,12 +232,12 @@ async function parentInside(root: string, abs: string): Promise<boolean> {
 
 /**
  * Opens `rel` inside the worktree for reading through one verified descriptor: O_NOFOLLOW on the
- * last component, the descriptor's real path must be `realpath(worktree)/rel` (no symlinked parent)
+ * last component, the descriptor's real path must be `rel` in the real worktree (no symlinked parent)
  * and it must be a regular file. So an agent swapping a link, FIFO or device in after a check cannot
  * make core read it. Throws UnsafePathError for those, the plain error when missing.
  */
 async function openWorktreeFile(worktreePath: string, rel: string): Promise<OpenedFile> {
-  const real = path.join(await realpath(worktreePath), rel);
+  const real = path.join(await realWorkspace(worktreePath), rel);
   return openVerifiedFile(real, real);
 }
 
