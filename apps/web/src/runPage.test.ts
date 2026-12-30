@@ -116,7 +116,7 @@ async function open(patch: Parameters<typeof testRun>[1], path = '/runs/a', othe
     apiRoutes({
       'GET /api/runs': () => runs,
       'GET /api/runs/a': () => ({ ...run, events: [], finalMessage: null, lastScreen: null }),
-      'GET /api/runs/a/timeline': () => timeline,
+      'GET /api/runs/a/timeline?have=': () => ({ kind: 'whole', version: '1', timeline }),
       'GET /api/runs/a/question': () => question,
       'GET /api/runs/a/review': () => ({ comments: [], viewed: [], blockingOpen: 0, carriedBlocking: null }),
       'GET /api/runs/a/diff?scope=branch': () => ({ files }),

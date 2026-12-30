@@ -6,6 +6,7 @@ import { eq } from 'drizzle-orm';
 import { type BetterSQLite3Database, drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { openSetting, sealSetting } from '../secrets/fields.js';
+import { tellChanged } from '../changes.js';
 import * as schema from './schema.js';
 
 /** The drizzle database; `$client` is the better-sqlite3 connection (raw SQL at start-up, secrets/startup.ts). */
@@ -105,4 +106,13 @@ export function setSetting(db: Db, key: string, plain: unknown): void {
     .values({ key, value })
     .onConflictDoUpdate({ target: schema.settings.key, set: { value } })
     .run();
+  if (SHOWN_SETTINGS.has(key)) tellChanged('settings');
 }
+
+/** What `/api/factory/settings` is made of; the sign-ins are noted when they change. */
+const SHOWN_SETTINGS: ReadonlySet<string> = new Set([
+  'factory.settings',
+  'factory.personas',
+  'factory.providerKeys',
+  'agents.signIns',
+]);

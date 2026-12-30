@@ -1,4 +1,5 @@
 /** Import routes: workspace folders, clone status, detection and adopt. */
+import { tellChanged } from '../changes.js';
 import { createHash } from 'node:crypto';
 import {
   type AdoptPreviewResponse,
@@ -64,6 +65,7 @@ export function registerProjectImportRoutes(
     const branch = await mainWorkspaceBranch(project.path);
     if (branch && branch !== project.defaultBranch) {
       db.update(projects).set({ defaultBranch: branch }).where(eq(projects.id, project.id)).run();
+      tellChanged('projects');
     }
   };
 
@@ -158,6 +160,7 @@ export function registerProjectImportRoutes(
             })
             .where(eq(projects.id, project.id))
             .run();
+          tellChanged('projects');
           if (result.approvedWorktreeYml !== null) {
             const approval = {
               content: result.approvedWorktreeYml,

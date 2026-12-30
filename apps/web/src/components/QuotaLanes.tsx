@@ -13,7 +13,7 @@ import { useEffect, useState } from 'react';
 import { api, errorMessage } from '../api';
 import { HANDOFF_STATES, handoffCandidates } from '../handoffCandidates';
 import { liveKeys, useScheduler } from '../hooks/liveData';
-import { useApi } from '../hooks/useApi';
+import { TOLD_MS, useApi } from '../hooks/useApi';
 import { withHandoff } from '../runHandoff';
 import { formatCountdown, useNow } from '../time';
 import { clockShort } from './quota/QuotaUsageDetails';
@@ -111,7 +111,7 @@ export function HandoffMenu({ run }: { run: Run }) {
   // The second click confirms ending the live session of this state only; a new state asks afresh.
   useEffect(() => setConfirming(false), [run.state]);
   const client = useQueryClient();
-  const { data: settings } = useApi<FactorySettings>('/api/factory/settings', 15_000);
+  const { data: settings } = useApi<FactorySettings>('/api/factory/settings', TOLD_MS);
   const { scheduler } = useScheduler();
   if (run.handedOffTo || run.cancelled || !HANDOFF_STATES.has(run.state)) return null;
   const candidates = handoffCandidates(run, settings, scheduler?.windows);

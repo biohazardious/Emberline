@@ -21,7 +21,7 @@ import { searchSettings, settingsPath } from './settings/sections';
 import { fold, t } from '../i18n';
 
 /** Long enough to skip the letters of a word being typed, short enough to feel direct. */
-const SEARCH_DELAY_MS = 150;
+const SEARCH_DELAY_MS = 250;
 
 const HIT_GROUP: Record<SearchHit['kind'], string> = {
   task: t('Tasks'),

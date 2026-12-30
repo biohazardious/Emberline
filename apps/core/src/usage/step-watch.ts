@@ -12,12 +12,11 @@ import {
   isRecord,
   jsonlIn,
   type LineReader,
-  MAX_LINE_BYTES,
   openCodeReader,
-  openUnder,
   parseRecord,
   recentFiles,
 } from './claude-usage.js';
+import { LineTail } from './line-tail.js';
 import { logPlace, ownCodexReader, runClock, type RunLogRow } from './run-turns.js';
 
 interface StepState {
@@ -29,7 +28,6 @@ interface StepState {
   between: boolean;
 }
 
-const CHUNK = 256 * 1024;
 /** How often Codex's sessions are listed to find the run's own. */
 const LOOK_FOR_SESSION_MS = 3_000;
 /** OpenCode logs a command only when it has ended, so just after a step it is known that none runs. */
@@ -113,61 +111,22 @@ class LogTail {
   readonly answers = new Map<string, number>();
   lastAt = 0;
   lastTokens = 0;
-  private offset = 0;
-  private index = 0;
-  private parts: Buffer[] = [];
-  private length = 0;
+  private readonly tail = new LineTail((line, i, file) => this.line(line, i, file));
 
   constructor(
     private readonly tokens: LineReader,
     private readonly steps: StepReader,
   ) {}
 
-  /** False when the log is shorter than what was read of it: it is another one. */
+  /** False when it is another log than the one read before. */
   async read(realHome: string, file: Candidate): Promise<boolean> {
-    if (file.size < this.offset) return false;
-    if (file.size === this.offset) return true;
-    const opened = await openUnder(realHome, file.rel);
-    if (!opened) return true;
-    try {
-      const buffer = Buffer.alloc(CHUNK);
-      while (this.offset < opened.size) {
-        const want = Math.min(CHUNK, opened.size - this.offset);
-        const { bytesRead } = await opened.handle.read(buffer, 0, want, this.offset);
-        if (bytesRead === 0) break;
-        this.offset += bytesRead;
-        this.take(buffer.subarray(0, bytesRead), file);
-      }
-    } finally {
-      await opened.handle.close().catch(() => undefined);
-    }
-    return true;
+    return (await this.tail.read(realHome, file)) !== false;
   }
 
-  private take(chunk: Buffer, file: Candidate): void {
-    let from = 0;
-    for (let nl = chunk.indexOf(10); nl !== -1; nl = chunk.indexOf(10, from)) {
-      this.keep(chunk.subarray(from, nl));
-      // A line that is too long is skipped, as it is when the tokens are counted.
-      if (this.length <= MAX_LINE_BYTES) this.line(Buffer.concat(this.parts).toString('utf8'), file);
-      this.index += 1;
-      this.parts = [];
-      this.length = 0;
-      from = nl + 1;
-    }
-    this.keep(chunk.subarray(from));
-  }
-
-  private keep(piece: Buffer): void {
-    this.length += piece.length;
-    if (this.length > MAX_LINE_BYTES) this.parts = [];
-    else if (piece.length > 0) this.parts.push(Buffer.from(piece));
-  }
-
-  private line(line: string, file: Candidate): void {
+  private line(line: string, index: number, file: Candidate): void {
     const obj = parseRecord(line);
     if (obj) this.steps(this.step, obj);
-    const turn = this.tokens(line, file, this.index);
+    const turn = this.tokens(line, file, index);
     if (!turn) return;
     const { input, output, cacheRead, cacheCreation } = turn.tokens;
     this.lastTokens = input + output + cacheRead + cacheCreation;

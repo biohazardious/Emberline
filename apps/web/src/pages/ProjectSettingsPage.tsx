@@ -9,13 +9,13 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { SETTINGS_NARROW, useMediaQuery } from '../hooks/mediaQuery';
 import { useOverlayParam } from '../hooks/navigation';
 import { useScrollTurns } from '../hooks/scrollTurns';
-import { useApi } from '../hooks/useApi';
+import { TOLD_MS, useApi } from '../hooks/useApi';
 import { SavedNotice } from '../savedNotice';
 import { t } from '../i18n';
 import { PROJECT_SETTINGS_SECTIONS, projectSettingsTab } from '../projectSettingsSections';
 
 export function ProjectSettingsPage({ projectId }: { projectId: string }) {
-  const projects = useApi<Project[]>('/api/projects', 10_000);
+  const projects = useApi<Project[]>('/api/projects', TOLD_MS);
   const project = projects.data?.find((p) => p.id === projectId);
   const [, , closeSection] = useOverlayParam('tab');
   const opened = projectSettingsTab(useSearch());

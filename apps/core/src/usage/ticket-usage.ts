@@ -8,6 +8,7 @@ import type { Db } from '../db/index.js';
 import { removedRuns, runs, runUsage } from '../db/schema.js';
 import type { RunService } from '../runs/service.js';
 import { turnCost } from './prices.js';
+import type { TurnLogs } from './claude-usage.js';
 import { runTurns } from './run-turns.js';
 
 /** An agent writes the end of its log around the time it reports that it is done. */
@@ -30,6 +31,8 @@ const totalOf = (
 
 export class TicketUsageService {
   private readonly timers = new Map<string, NodeJS.Timeout>();
+  /** The logs of the runs that go on, to read each step only once. */
+  private readonly logs = new Map<string, TurnLogs>();
   private stopped = false;
   private readonly settleMs: number;
   private readonly log: (message: string, error: unknown) => void;
@@ -42,6 +45,7 @@ export class TicketUsageService {
   ) {
     this.settleMs = options.settleMs ?? SETTLE_MS;
     this.log = options.log ?? (() => undefined);
+    source.on('removed', (id) => this.logs.delete(id));
     source.on('run', ({ id, ticketId, state }) => {
       // Runs still end while core shuts down, and the database closes before a timer would fire.
       if (this.stopped || !ticketId || (state !== 'done' && state !== 'failed')) return;
@@ -74,6 +78,7 @@ export class TicketUsageService {
     this.stopped = true;
     for (const timer of this.timers.values()) clearTimeout(timer);
     this.timers.clear();
+    this.logs.clear();
   }
 
   /** Reads the run's log and stores its figures; what was stored stays when the log is gone or shorter. */
@@ -83,7 +88,10 @@ export class TicketUsageService {
       run.ticketId ?? this.db.select().from(runUsage).where(eq(runUsage.runId, run.id)).get()?.ticketId;
     if (!ticketId) return;
     try {
-      const turns = await runTurns(this.homeDir, run);
+      const logs = this.logs.get(run.id) ?? new Map();
+      if (run.endedAt) this.logs.delete(run.id);
+      else this.logs.set(run.id, logs);
+      const turns = await runTurns(this.homeDir, run, Date.now(), logs);
       if (this.stopped) return;
       const sum = (of: (turn: NonNullable<typeof turns>[number]) => number) =>
         (turns ?? []).reduce((total, turn) => total + of(turn), 0);

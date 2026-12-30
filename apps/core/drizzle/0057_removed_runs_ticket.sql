@@ -1,0 +1,1 @@
+CREATE INDEX `removed_runs_ticket_idx` ON `removed_runs` (`ticket_id`);

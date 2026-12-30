@@ -2,7 +2,7 @@ import type { FactorySettings, ModelEndpoint } from '@emberline/protocol';
 import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'wouter';
-import { useApi } from '../../hooks/useApi';
+import { TOLD_MS, useApi } from '../../hooks/useApi';
 import { useModelEndpoints } from '../../hooks/useSettingsQueries';
 import { settingsPath } from '../settings/sections';
 import { t, tx } from '../../i18n';
@@ -41,7 +41,7 @@ export function FirstSteps({
   onNewProject: () => void;
   onNewTask: () => void;
 }) {
-  const settings = useApi<FactorySettings>('/api/factory/settings', 15_000);
+  const settings = useApi<FactorySettings>('/api/factory/settings', TOLD_MS);
   const servers = useModelEndpoints();
   if (!settings.data || servers.loading) return null;
 

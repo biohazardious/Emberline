@@ -1,6 +1,7 @@
 /** Factory settings, provider keys and auth detection, persona to agent/model/MCP routing. */
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { fileMemo } from '../file-memo.js';
 import { homeOf } from '../sign-ins.js';
 import {
   AgentId,
@@ -207,63 +208,56 @@ export function hasNonEmptyAntigravitySecrets(home: string): boolean {
  * tokens emptied, so neither counts on its own.
  */
 export function hasClaudeTokens(home: string): boolean {
-  const filled = (v: unknown) => typeof v === 'string' && v.trim().length > 0;
-  const readJson = (file: string): Record<string, unknown> | null => {
-    try {
-      const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
-      return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
-    } catch {
-      return null;
-    }
-  };
-  const oauth = readJson(path.join(home, '.claude', '.credentials.json'))?.claudeAiOauth as
-    { accessToken?: unknown; refreshToken?: unknown } | null | undefined;
-  if (oauth && (filled(oauth.accessToken) || filled(oauth.refreshToken))) return true;
+  if (hasOauthTokens(path.join(home, '.claude', '.credentials.json'))) return true;
   // With a settings folder of its own (sign-ins.ts), Claude Code keeps that file in it.
-  return [path.join(home, '.claude.json'), path.join(home, '.claude', '.claude.json')].some((file) =>
-    filled(readJson(file)?.primaryApiKey),
-  );
+  return [path.join(home, '.claude.json'), path.join(home, '.claude', '.claude.json')].some(hasPrimaryApiKey);
 }
+
+const filled = (v: unknown) => typeof v === 'string' && v.trim().length > 0;
+const parseObject = (text: string): Record<string, unknown> | null => {
+  const parsed: unknown = JSON.parse(text);
+  return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+};
+// Every start check and every settings read asks for these, and they rarely change.
+const hasOauthTokens = fileMemo((text) => {
+  const oauth = parseObject(text)?.claudeAiOauth as
+    { accessToken?: unknown; refreshToken?: unknown } | null | undefined;
+  return Boolean(oauth) && (filled(oauth?.accessToken) || filled(oauth?.refreshToken));
+}, false);
+const hasPrimaryApiKey = fileMemo((text) => filled(parseObject(text)?.primaryApiKey), false);
 
 /** Copilot CLI creates ~/.copilot on its first start, signed in or not. A login is a user recorded in
  * its config (the token itself sits in the credential store or that config), or a gh CLI token, which
  * stays in the runner's home. */
 export function hasCopilotLogin(home: string, runnerHome = home): boolean {
-  try {
-    const raw = readFileSync(path.join(home, '.copilot', 'config.json'), 'utf8');
-    // The file starts with `//` comment lines.
-    const json = raw
-      .split('\n')
-      .filter((line) => !line.trimStart().startsWith('//'))
-      .join('\n');
-    const config = JSON.parse(json) as Record<string, unknown>;
-    // Copilot CLI 1.0 writes `loggedInUsers`, `lastLoggedInUser` and (without a credential store)
-    // `authTokens`; older versions wrote the snake_case names.
-    const nonEmpty = (v: unknown) =>
-      Array.isArray(v) ? v.length > 0 : Boolean(v && typeof v === 'object' && Object.keys(v).length > 0);
-    return (
-      [
-        config.loggedInUsers,
-        config.lastLoggedInUser,
-        config.authTokens,
-        config.logged_in_users,
-        config.last_logged_in_user,
-        config.copilot_tokens,
-      ].some(nonEmpty) || hasGhToken(runnerHome)
-    );
-  } catch {
-    // no config, or not readable
-  }
-  return hasGhToken(runnerHome);
+  return (
+    hasCopilotUser(path.join(home, '.copilot', 'config.json')) ||
+    hasGhToken(path.join(runnerHome, '.config', 'gh', 'hosts.yml'))
+  );
 }
 
-function hasGhToken(home: string): boolean {
-  try {
-    return /oauth_token:\s*\S+/.test(readFileSync(path.join(home, '.config', 'gh', 'hosts.yml'), 'utf8'));
-  } catch {
-    return false;
-  }
-}
+const hasCopilotUser = fileMemo((raw) => {
+  // The file starts with `//` comment lines.
+  const json = raw
+    .split('\n')
+    .filter((line) => !line.trimStart().startsWith('//'))
+    .join('\n');
+  const config = JSON.parse(json) as Record<string, unknown>;
+  // Copilot CLI 1.0 writes `loggedInUsers`, `lastLoggedInUser` and (without a credential store)
+  // `authTokens`; older versions wrote the snake_case names.
+  const nonEmpty = (v: unknown) =>
+    Array.isArray(v) ? v.length > 0 : Boolean(v && typeof v === 'object' && Object.keys(v).length > 0);
+  return [
+    config.loggedInUsers,
+    config.lastLoggedInUser,
+    config.authTokens,
+    config.logged_in_users,
+    config.last_logged_in_user,
+    config.copilot_tokens,
+  ].some(nonEmpty);
+}, false);
+
+const hasGhToken = fileMemo((text) => /oauth_token:\s*\S+/.test(text), false);
 
 /** Codex keeps its login, ChatGPT or API key, in `~/.codex/auth.json`. */
 export function hasCodexLogin(home: string): boolean {

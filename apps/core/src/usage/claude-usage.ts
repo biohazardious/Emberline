@@ -22,7 +22,7 @@ import {
   LOCAL_MODELS_USAGE,
   type ProviderTokenTelemetry,
 } from '@emberline/protocol';
-import { type OpenedFile, openVerifiedFile } from '../outputs/safe-fs.js';
+import { type Candidate, LineTail, MAX_LINE_BYTES, openUnder } from './line-tail.js';
 import { homeOf } from '../sign-ins.js';
 
 /** What the Claude part of the panel shows: {@link ClaudeUsageTelemetry} without the other providers. */
@@ -32,12 +32,11 @@ export type ClaudeUsage = Omit<ClaudeUsageTelemetry, 'providerTokens'>;
 export const RUNNER_HOME = '/home/node';
 
 export const MAX_SMALL_FILE_BYTES = 64 * 1024;
-export const MAX_LINE_BYTES = 4 * 1024 * 1024;
+export { type Candidate, MAX_LINE_BYTES, openUnder };
 export const MAX_TRANSCRIPT_BYTES = 64 * 1024 * 1024;
 export const MAX_SCAN_BYTES = 512 * 1024 * 1024;
 /** Transcripts looked at per scan at most (the newest). */
 const MAX_FILES = 2_000;
-const CHUNK = 1024 * 1024;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
@@ -77,12 +76,6 @@ function addTokens(bucket: ClaudeTokenBucket, t: Tokens): void {
   bucket.turnCount += 1;
 }
 
-/** `rel` below the real home, opened as {@link openVerifiedFile} does; null when missing or refused. */
-export async function openUnder(realHome: string, rel: string): Promise<OpenedFile | null> {
-  const abs = path.join(realHome, rel);
-  return openVerifiedFile(abs, abs).catch(() => null);
-}
-
 /** The parsed JSON of a small file below the home; undefined when missing, refused, too large or malformed. */
 export async function readSmallJson(
   realHome: string,
@@ -109,65 +102,7 @@ export async function readSmallJson(
   }
 }
 
-/**
- * Each line of the newest `maxBytes` of an open file (a tail's cut first line is dropped), skipping
- * lines over {@link MAX_LINE_BYTES}. Resolves with the bytes read.
- */
-async function forEachLine(
-  { handle, size }: OpenedFile,
-  maxBytes: number,
-  onLine: (line: string, index: number) => void,
-): Promise<number> {
-  const start = Math.max(0, size - maxBytes);
-  const buffer = Buffer.alloc(CHUNK);
-  let parts: Buffer[] = [];
-  let partLength = 0;
-  let overflow = false;
-  let skip = start > 0;
-  let index = 0;
-  const emit = () => {
-    if (!overflow && !skip) onLine(Buffer.concat(parts).toString('utf8'), index++);
-    parts = [];
-    partLength = 0;
-    overflow = false;
-    skip = false;
-  };
-  const keep = (piece: Buffer) => {
-    if (overflow || piece.length === 0) return;
-    if (partLength + piece.length > MAX_LINE_BYTES) {
-      overflow = true;
-      parts = [];
-      partLength = 0;
-      return;
-    }
-    parts.push(Buffer.from(piece));
-    partLength += piece.length;
-  };
-  let position = start;
-  while (position < size) {
-    const { bytesRead } = await handle.read(buffer, 0, Math.min(CHUNK, size - position), position);
-    if (bytesRead === 0) break;
-    position += bytesRead;
-    const chunk = buffer.subarray(0, bytesRead);
-    let from = 0;
-    for (let nl = chunk.indexOf(10, from); nl !== -1; nl = chunk.indexOf(10, from)) {
-      keep(chunk.subarray(from, nl));
-      emit();
-      from = nl + 1;
-    }
-    keep(chunk.subarray(from));
-  }
-  if (partLength > 0 || overflow) emit();
-  return position - start;
-}
-
 const listDir = (dir: string): Promise<Dirent[]> => readdir(dir, { withFileTypes: true }).catch(() => []);
-
-export interface Candidate {
-  rel: string;
-  mtimeMs: number;
-  size: number;
-}
 
 /** Regular files (by lstat: a link is none) changed since `cutoff`, newest first, at most {@link MAX_FILES}. */
 export async function recentFiles(realHome: string, rels: string[], cutoff: number): Promise<Candidate[]> {
@@ -175,7 +110,7 @@ export async function recentFiles(realHome: string, rels: string[], cutoff: numb
   for (const rel of rels) {
     const stats = await lstat(path.join(realHome, rel)).catch(() => null);
     if (stats?.isFile() && stats.mtimeMs >= cutoff)
-      found.push({ rel, mtimeMs: stats.mtimeMs, size: stats.size });
+      found.push({ rel, mtimeMs: stats.mtimeMs, size: stats.size, ino: stats.ino });
   }
   return found.sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, MAX_FILES);
 }
@@ -199,38 +134,50 @@ export interface Turn {
 /** Reads one transcript, line by line; a new one per file, since it may remember what came before. */
 export type LineReader = (line: string, file: Candidate, index: number) => Turn | null;
 
-interface ScannedFile {
-  mtimeMs: number;
-  size: number;
-  turns: Turn[];
+/** The turns of one log, read on from where the last look ended. */
+export class TurnLog {
+  private readonly turns = new Map<string, Turn>();
+  private readonly tail: LineTail;
+
+  constructor(read: LineReader) {
+    this.tail = new LineTail((line, i, file) => {
+      const turn = read(line, file, i);
+      if (turn) this.turns.set(turn.key, turn);
+    });
+  }
+
+  /** As {@link LineTail.read}. */
+  read(realHome: string, file: Candidate, maxBytes?: number): Promise<number | null | false> {
+    return this.tail.read(realHome, file, maxBytes);
+  }
+
+  all(): IterableIterator<Turn> {
+    return this.turns.values();
+  }
 }
 
-/** What each transcript held at its last scan: a finished run's never changes, so it is read once. */
-const scanned = new Map<string, ScannedFile>();
+/** Logs kept by their id, each read on by whoever asks next. */
+export type TurnLogs = Map<string, TurnLog>;
 
-/** The turns in the newest `maxBytes` of one file, and how much was read; null when it is refused. */
-export async function readTurns(
+/** Reads on in the log known as `id`, or a new one from its start; null when the file is refused. */
+export async function readOnLog(
+  logs: TurnLogs,
+  id: string,
   realHome: string,
   file: Candidate,
-  read: LineReader,
-  maxBytes = MAX_TRANSCRIPT_BYTES,
-): Promise<{ turns: Turn[]; bytes: number } | null> {
-  const opened = await openUnder(realHome, file.rel);
-  if (!opened) return null;
-  const turns = new Map<string, Turn>();
-  let bytes = 0;
-  try {
-    bytes = await forEachLine(opened, maxBytes, (line, i) => {
-      const turn = read(line, file, i);
-      if (turn) turns.set(turn.key, turn);
-    });
-  } catch {
-    // A file that cannot be read to its end counts as far as it was read.
-  } finally {
-    await opened.handle.close().catch(() => undefined);
+  newReader: () => LineReader,
+  maxBytes?: number,
+): Promise<{ log: TurnLog; bytes: number } | null> {
+  for (let log = logs.get(id); ; log = undefined) {
+    if (!log) logs.set(id, (log = new TurnLog(newReader())));
+    const bytes = await log.read(realHome, file, maxBytes);
+    if (bytes === null) return null;
+    if (bytes !== false) return { log, bytes };
   }
-  return { turns: [...turns.values()], bytes };
 }
+
+/** The transcripts of the last scans. */
+const scanned: TurnLogs = new Map();
 
 /** The turns of each candidate's lines within the scan's byte budget, newest file first. */
 async function scanTurns(
@@ -246,16 +193,11 @@ async function scanTurns(
   for (const file of files) {
     const id = prefix + file.rel;
     seen.add(id);
-    let entry = scanned.get(id);
-    if (entry?.mtimeMs !== file.mtimeMs || entry.size !== file.size) {
-      if (budget <= 0) continue;
-      const read = await readTurns(realHome, file, newReader(), Math.min(MAX_TRANSCRIPT_BYTES, budget));
-      if (!read) continue;
-      budget -= read.bytes;
-      entry = { mtimeMs: file.mtimeMs, size: file.size, turns: read.turns };
-      scanned.set(id, entry);
-    }
-    for (const turn of entry.turns) byKey.set(turn.key, turn);
+    if (budget <= 0 && !scanned.has(id)) continue;
+    const read = await readOnLog(scanned, id, realHome, file, newReader, MAX_TRANSCRIPT_BYTES);
+    if (!read) continue;
+    budget -= read.bytes;
+    for (const turn of read.log.all()) byKey.set(turn.key, turn);
   }
   for (const id of scanned.keys()) if (id.startsWith(prefix) && !seen.has(id)) scanned.delete(id);
   return [...byKey.values()];
@@ -399,19 +341,13 @@ async function claudeTranscripts(realHome: string, dir: string): Promise<string[
 }
 
 /** Claude's transcripts (`.claude/projects/<project>/<session>.jsonl`) of the last 7 days, deduplicated by message. */
-async function claudeTokens(
-  realHome: string,
-  now: number,
-  timeZone?: string,
-  more: readonly Turn[] = [],
-): Promise<ProviderTokenTelemetry> {
+async function claudeTurns(realHome: string, now: number): Promise<Turn[]> {
   const files = await recentFiles(
     realHome,
     await claudeTranscripts(realHome, CLAUDE_PROJECTS),
     now - 7 * DAY,
   );
-  const turns = await scanTurns(realHome, 'claude', files, claudeReader);
-  return telemetryOf([...turns, ...more], now, timeZone);
+  return scanTurns(realHome, 'claude', files, claudeReader);
 }
 
 /** OpenCode's log: a step's tokens at its end, and when it began. */
@@ -637,15 +573,20 @@ export const realHomeOf = (homeDir: string): Promise<string | null> => realpath(
  * claude-statusline.mjs) and the token counts of its transcripts. Null when there is no home to
  * read (no runner-home mount); a missing, refused or malformed file gives null fields.
  */
-export async function readClaudeUsage(homeDir: string, now = Date.now()): Promise<ClaudeUsage | null> {
+export async function readClaudeUsage(
+  homeDir: string,
+  now = Date.now(),
+  turnsOf = claudeTurns,
+): Promise<ClaudeUsage | null> {
   const realHome = await realHomeOf(homeOf('claude', homeDir));
   if (!realHome) return null;
 
-  const [creds, limits, tokens] = await Promise.all([
+  const [creds, limits, turns] = await Promise.all([
     readSmallJson(realHome, path.join('.claude', '.credentials.json')),
     readSmallJson(realHome, path.join('.claude', 'emberline-rate-limits.json')),
-    claudeTokens(realHome, now),
+    turnsOf(realHome, now),
   ]);
+  const tokens = telemetryOf(turns, now);
 
   const oauth = isRecord(creds) && isRecord(creds.claudeAiOauth) ? creds.claudeAiOauth : null;
   const authenticated = Boolean(oauth?.accessToken);
@@ -691,7 +632,9 @@ async function readTelemetry(
   { timeZone, unsaved }: TelemetryOptions,
 ): Promise<ClaudeUsageTelemetry> {
   const now = Date.now();
-  const claude = await readClaudeUsage(homeDir, now);
+  // Read once for both of its answers.
+  let turns: Turn[] = [];
+  const claude = await readClaudeUsage(homeDir, now, async (home) => (turns = await claudeTurns(home, now)));
   const base: ClaudeUsage = claude ?? {
     available: false,
     authenticated: false,
@@ -715,8 +658,7 @@ async function readTelemetry(
   return {
     ...base,
     providerTokens: {
-      // Claude's transcripts were just read, so this comes from what that scan kept.
-      claude: await claudeTokens(claudeHome, now, timeZone, more.claude),
+      claude: telemetryOf([...turns, ...more.claude], now, timeZone),
       antigravity: await antigravityTokens(antigravityHome, now, timeZone),
       codex: codex.tokens,
       [LOCAL_MODELS_USAGE]: await localTokens(localHome, now, timeZone),

@@ -2,7 +2,9 @@ import {
   aboutChat,
   type AssistantChatId,
   type AwayState,
+  BROWSER_CHECK_TITLE,
   ClientPresenceMessage,
+  isBrowserCheck,
   type Notice,
   type ProjectNotice,
   type Run,
@@ -14,6 +16,7 @@ import type { FastifyInstance } from 'fastify';
 import type { AnalysisService } from '../analysis/service.js';
 import type { AssistantService } from '../assistant/service.js';
 import type { AwayService } from '../away/service.js';
+import { type Changed, changes } from '../changes.js';
 import { catalogEvents } from '../models/catalog.js';
 import type { DeployService } from '../deploy/service.js';
 import type { NoticeService } from '../notices/service.js';
@@ -54,12 +57,15 @@ export function registerEventRoutes(
     // A failure there must not escape into RunService.record: the client gets the plain run.
     const onRun = (run: Run) => {
       let withAttention = run;
+      let prompt = '';
       try {
+        // Its text can be long, and a page needs of it only what the run is about.
+        if (isBrowserCheck(run)) prompt = BROWSER_CHECK_TITLE;
         withAttention = runs.attentionOf(run);
       } catch (err) {
         app.log.error({ err, runId: run.id }, 'events: computing run attention failed');
       }
-      send({ type: 'run', run: withAttention });
+      send({ type: 'run', run: { ...withAttention, prompt } });
     };
     const onRunRemoved = (runId: string) => send({ type: 'run_removed', id: runId });
     const onTicket = (ticket: Ticket) => send({ type: 'ticket', ticket });
@@ -73,6 +79,7 @@ export function registerEventRoutes(
     const onDeploy = (projectId: string) => send({ type: 'deploy', projectId });
     const onAnalysis = (projectId: string) => send({ type: 'analysis', projectId });
     const onModels = () => send({ type: 'models' });
+    const onChanged = (what: Changed) => send({ type: what });
 
     runs.on('run', onRun);
     notices?.on('change', onNotices);
@@ -81,6 +88,7 @@ export function registerEventRoutes(
     deploy?.on('change', onDeploy);
     analysis?.on('change', onAnalysis);
     catalogEvents.on('change', onModels);
+    changes.on('change', onChanged);
     runs.on('removed', onRunRemoved);
     tickets.on('ticket', onTicket);
     tickets.on('removed', onTicketRemoved);
@@ -107,6 +115,7 @@ export function registerEventRoutes(
       deploy?.off('change', onDeploy);
       analysis?.off('change', onAnalysis);
       catalogEvents.off('change', onModels);
+      changes.off('change', onChanged);
       runs.off('removed', onRunRemoved);
       tickets.off('ticket', onTicket);
       tickets.off('removed', onTicketRemoved);

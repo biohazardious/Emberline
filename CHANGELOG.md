@@ -10,6 +10,9 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - `EMBERLINE_TRUST_PROXY` also takes a list of your proxies' addresses, so that only those are believed.
 - `GET /api/health/deep` tells only a signed-in person which check failed. Everyone else gets the overall status, and the answer code is as before.
 
+- Open pages use less data and the server does less. While an agent works, a page gets only the new steps, not the whole conversation every few seconds. It is told when a project or a setting changes instead of asking all the time.
+- The token limit, **Home**'s token counts and the project summary read only what is new or needed, also in projects with long logs and many finished tasks.
+
 ### Fixed
 
 - Emberline never follows a link that stands in place of `PROJECT.md`, `CLAUDE.md`, `package.json` or a file in `.emberline`. An agent could have made it show or overwrite a file outside the project.

@@ -1,5 +1,5 @@
 import { type AgentId, type AgentModelId, type FactorySettings, offeredModels } from '@emberline/protocol';
-import { useApi } from '../../hooks/useApi';
+import { TOLD_MS, useApi } from '../../hooks/useApi';
 import { t } from '../../i18n';
 import { modelAfterAgentChange } from '../../runFormModel';
 import { Select } from '../ui/Select';
@@ -12,7 +12,7 @@ export interface AgentModel {
 }
 
 export function useEnabledAgents(): AgentId[] {
-  const settings = useApi<Pick<FactorySettings, 'enabledProviders'>>('/api/factory/settings', 15_000);
+  const settings = useApi<Pick<FactorySettings, 'enabledProviders'>>('/api/factory/settings', TOLD_MS);
   return settings.data?.enabledProviders ?? [];
 }
 

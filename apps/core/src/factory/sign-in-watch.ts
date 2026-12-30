@@ -4,10 +4,11 @@
  * that stopped on one never goes on because the other works. Only a digest is stored.
  */
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { AgentId, type Credential } from '@emberline/protocol';
 import { type Db, getSetting, setSetting } from '../db/index.js';
+import { fileMemo } from '../file-memo.js';
 import { homeOf } from '../sign-ins.js';
 import {
   getProviderEnvFromSettings,
@@ -61,7 +62,7 @@ function loginFiles(agent: AgentId, runnerHome: string): string[] | null {
 }
 
 /** What of a file is the sign-in: a CLI also writes counters and settings into some of them. */
-function secretPart(file: string, raw: string): string {
+function secretPart(raw: string, file: string): string {
   try {
     const json = JSON.parse(
       raw
@@ -90,6 +91,9 @@ function secretPart(file: string, raw: string): string {
   return raw;
 }
 
+/** Read again only when the file changed: this is asked every few seconds. */
+const secretOf = fileMemo(secretPart, '');
+
 const digest = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 32);
 
 function currentSignIns(db: Db): Record<string, string> {
@@ -98,13 +102,7 @@ function currentSignIns(db: Db): Record<string, string> {
   for (const agent of AgentId.options) {
     const files = loginFiles(agent, runnerHome);
     if (files) {
-      const parts = files.map((file) => {
-        try {
-          return secretPart(file, readFileSync(file, 'utf8'));
-        } catch {
-          return '';
-        }
-      });
+      const parts = files.map(secretOf);
       if (parts.some(Boolean)) found[signInOf(agent, 'login')] = digest(parts.join('\n'));
     }
     const env = Object.values(getProviderEnvFromSettings(db, agent, 'api_key' satisfies Credential));

@@ -143,6 +143,12 @@ export function LiveEvents(): null {
         case 'deploy':
           void client.invalidateQueries({ queryKey: ['api', `/api/projects/${event.projectId}/deploy`] });
           break;
+        case 'projects':
+          readAgain(client, { queryKey: ['api', '/api/projects'] });
+          break;
+        case 'settings':
+          readAgain(client, { queryKey: ['api', '/api/factory/settings'] });
+          break;
         case 'models':
           // A read in the background found other models: every picker and the provider cards list them.
           void invalidateModelCatalog(client);
@@ -165,6 +171,8 @@ export function LiveEvents(): null {
       readAgain(client, { queryKey: liveKeys.scheduler });
       readAgain(client, { queryKey: ['api', '/api/notices'] });
       readAgain(client, { queryKey: ['api', '/api/away'] });
+      readAgain(client, { queryKey: ['api', '/api/projects'] });
+      readAgain(client, { queryKey: ['api', '/api/factory/settings'] });
       readAgain(client, {
         predicate: ({ queryKey: [, url] }) =>
           typeof url === 'string' &&

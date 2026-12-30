@@ -2,6 +2,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { api } from '../api';
 
+/** For what the server tells of when it changes (`/api/events`): asked again only now and then, to be sure. */
+export const TOLD_MS = 60_000;
+
 export interface ApiQuery<T> {
   data: T | undefined;
   error: unknown;

@@ -10,6 +10,7 @@ import {
 } from '@emberline/protocol';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
+import { tellChanged } from '../changes.js';
 import type { Db } from './index.js';
 import { projectSettings } from './schema.js';
 
@@ -35,6 +36,8 @@ export function writeProjectSettings(
     .values({ projectId, settings: next })
     .onConflictDoUpdate({ target: projectSettings.projectId, set: { settings: next } })
     .run();
+  // The list of projects tells where one came from and whether it is there yet.
+  if ('importSource' in patch || 'importClone' in patch) tellChanged('projects');
   return next;
 }
 

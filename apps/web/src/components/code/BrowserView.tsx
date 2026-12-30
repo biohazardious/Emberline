@@ -5,14 +5,14 @@ import { LiveBrowserStudio } from '../LiveBrowserStudio';
 import { HelpHint } from '../ui/HelpHint';
 import { PageHeader } from '../ui/PageHeader';
 import { useQueryParam } from '../../hooks/navigation';
-import { useApi } from '../../hooks/useApi';
+import { TOLD_MS, useApi } from '../../hooks/useApi';
 import '../liveBrowser/live-browser.css';
 import { Select } from '../ui/Select';
 import { targetLabel } from '../projectStatus/targetLabel';
 import { t } from '../../i18n';
 
 export function BrowserView({ projectId }: { projectId: string }) {
-  const projectsPoll = useApi<Project[]>('/api/projects', 10_000);
+  const projectsPoll = useApi<Project[]>('/api/projects', TOLD_MS);
   const statusPoll = useApi<ProjectStatusSummary>(`/api/projects/${projectId}/status`, 5_000);
   // A run's page opens the browser on that run's own worktree.
   const [target, setTarget] = useQueryParam('target');

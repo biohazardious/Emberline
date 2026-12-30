@@ -28,6 +28,7 @@ import {
   type RunQuestion,
   type RunRecovery,
   type RunTimeline,
+  type RunTimelineUpdate,
   type SuggestAnswerResponse,
   StartWorkBody,
   type TicketCompleteBody,
@@ -43,6 +44,7 @@ import type { RecoveryService } from '../runs/recovery-service.js';
 import type { RunService } from '../runs/service.js';
 import type { RunBranches } from '../tickets/branches.js';
 import type { TimelineService } from '../runs/timeline-service.js';
+import { timelineUpdate } from '../runs/timeline-update.js';
 import type { Scheduler } from '../scheduler/service.js';
 import type { TokenLimitService } from '../usage/token-limit.js';
 import { contentDisposition, UNTRUSTED_CONTENT_CSP } from '../security-headers.js';
@@ -76,8 +78,13 @@ export function registerRunRoutes(
   );
 
   /** The run's Activity: turns, steps and answers. */
-  app.get<{ Params: { id: string } }>('/api/runs/:id/timeline', async (request): Promise<RunTimeline> =>
-    timelines.get(request.params.id),
+  app.get<{ Params: { id: string }; Querystring: { have?: string } }>(
+    '/api/runs/:id/timeline',
+    async (request): Promise<RunTimeline | RunTimelineUpdate> => {
+      const { have } = request.query;
+      const timeline = await timelines.get(request.params.id);
+      return have === undefined ? timeline : timelineUpdate(timeline, String(have));
+    },
   );
 
   /** Whether the run is in the browser now, and its steps there. */

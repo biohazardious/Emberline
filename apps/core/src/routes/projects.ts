@@ -1,3 +1,4 @@
+import { tellChanged } from '../changes.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { CHECK_FILES_ACCEPTED } from '../tickets/browser-check.js';
 import {
@@ -422,6 +423,7 @@ export function registerProjectRoutes(
       }
       db.transaction((tx) => {
         tx.insert(projects).values(row).run();
+        tellChanged('projects');
         // The wizard's own file counts as approved: runs use this content until a person approves a change.
         tx.insert(projectWorktreeConfig)
           .values({
@@ -551,6 +553,7 @@ export function registerProjectRoutes(
     };
     db.transaction((tx) => {
       tx.insert(projects).values(row).run();
+      tellChanged('projects');
       // The folder is the user's own repository: removing the project keeps it (see the delete route).
       tx.insert(projectSettings)
         .values({ projectId: row.id, settings: { importSource: 'folder' } })
@@ -672,6 +675,7 @@ export function registerProjectRoutes(
         : undefined;
       db.transaction((tx) => {
         tx.insert(projects).values(row).run();
+        tellChanged('projects');
         tx.insert(projectSettings)
           .values({ projectId: id, settings: { importSource, ...(importClone ? { importClone } : {}) } })
           .run();
@@ -798,7 +802,7 @@ export function registerProjectRoutes(
       if (!row) throw notFound('no such project');
       const project = toProject(row);
       const projectTickets = tickets.list(project.id);
-      const projectRuns = runs.list().filter((r) => r.projectId === project.id);
+      const projectRuns = runs.list(project.id);
       return computeProjectStatusSummary({
         project,
         tickets: projectTickets,
@@ -1085,7 +1089,7 @@ export function registerProjectRoutes(
       ...readProjectSummary(db, projectId),
       text,
       estimatedTokens: Math.ceil(text.length / 4),
-      comparison: compareProjectSummary(db, projectId, (id) => runs.getTelemetry(id)),
+      comparison: compareProjectSummary(db, projectId, (ids) => runs.telemetryOf(ids)),
     };
   };
 
@@ -1301,8 +1305,8 @@ export function registerProjectRoutes(
         runs.gitGateway.forgetClone(projectId);
         // Live runs stop first (a run in setup gets its setup command killed): a teardown must not
         // take services down under a working agent.
-        for (const run of runs.list()) {
-          if (run.projectId === projectId && !run.endedAt) {
+        for (const run of runs.list(projectId)) {
+          if (!run.endedAt) {
             await runs.stop(run.id, { reason: 'project removed' }).catch(() => undefined);
           }
         }
@@ -1322,11 +1326,8 @@ export function registerProjectRoutes(
           // takes them all down itself: not a second time beside it. Only a finished one's failed downs are retried.
           const composeDone = teardown.composeDownDone || !teardown.finished;
           const failedDowns = teardown.finished ? teardown.failedDowns : new Set<string>();
-          for (const run of runs.list()) {
-            if (run.projectId === projectId) {
-              await runs.remove(run.id, { composeDone, failedDowns }).catch(() => {});
-            }
-          }
+          for (const run of runs.list(projectId))
+            await runs.remove(run.id, { composeDone, failedDowns }).catch(() => {});
 
           // A pull's heal or a release's checks a crash left: their teardown and compose project
           // first, while the worktrees and the project are still there.
@@ -1368,6 +1369,7 @@ export function registerProjectRoutes(
           });
           const waited = edgesToDrop(db, [projectId], { agreed: true, deleted: true }).map((e) => e.ticketId);
           db.delete(projects).where(eq(projects.id, projectId)).run();
+          tellChanged('projects');
           void browserTabs.forget(projectId).catch(() => undefined);
           tickets.forgetProject(projectId);
           onDeleted?.();

@@ -1,9 +1,12 @@
 import {
   isLocalModel,
+  type KnownTimeline,
   type Run,
   type RunDetail,
   type RunTimeline,
+  type RunTimelineUpdate,
   type TimelineTurn,
+  withUpdate,
 } from '@emberline/protocol';
 import { type UseQueryResult, useQuery } from '@tanstack/react-query';
 import { TriangleAlert } from 'lucide-react';
@@ -32,10 +35,21 @@ const NEAR_END_PX = 80;
 
 export function useRunTimeline(run: Run | undefined): UseQueryResult<RunTimeline> {
   const working = run?.status.kind === 'working';
+  // While the agent works, only what is new comes from the server.
+  const known = useRef<{ run: string; is: KnownTimeline }>(undefined);
   return useQuery({
     // A new state is a new look: what the agent said last is there at once.
     queryKey: ['run-timeline', run?.id, run?.stateChangedAt],
-    queryFn: () => api<RunTimeline>(`/api/runs/${run!.id}/timeline`),
+    queryFn: async () => {
+      const { id } = run!;
+      const before = known.current?.run === id ? known.current.is : undefined;
+      const update = await api<RunTimelineUpdate>(
+        `/api/runs/${id}/timeline?have=${encodeURIComponent(before?.version ?? '')}`,
+      );
+      const is = withUpdate(before, update);
+      known.current = { run: id, is };
+      return is.timeline;
+    },
     enabled: run !== undefined,
     placeholderData: (before, query) => (query?.queryKey[1] === run?.id ? before : undefined),
     refetchInterval: working ? LIVE_MS : false,

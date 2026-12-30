@@ -17,10 +17,11 @@ import {
   type LineReader,
   openCodeReader,
   readSmallJson,
-  readTurns,
+  readOnLog,
   realHomeOf,
   recentFiles,
   type Turn,
+  type TurnLogs,
 } from './claude-usage.js';
 import { homeOf, sessionLog, signInFor } from '../sign-ins.js';
 
@@ -35,11 +36,16 @@ const LAST_CONVERSATIONS = path.join('.gemini', 'antigravity-cli', 'cache', 'las
 const LAST_CONVERSATIONS_MAX = 4 * 1024 * 1024;
 const CONVERSATION_ID = /^[0-9a-f-]{36}$/i;
 
-async function turnsOf(realHome: string, rels: string[], reader: () => LineReader): Promise<Turn[]> {
+async function turnsOf(
+  logs: TurnLogs,
+  realHome: string,
+  rels: string[],
+  reader: () => LineReader,
+): Promise<Turn[]> {
   const byKey = new Map<string, Turn>();
   for (const file of await recentFiles(realHome, rels, 0)) {
-    const read = await readTurns(realHome, file, reader(), Infinity);
-    for (const turn of read?.turns ?? []) byKey.set(turn.key, turn);
+    const read = await readOnLog(logs, `${realHome}\0${file.rel}`, realHome, file, reader);
+    for (const turn of read?.log.all() ?? []) byKey.set(turn.key, turn);
   }
   return [...byKey.values()];
 }
@@ -88,7 +94,13 @@ export async function logPlace(
   return { realHome, rel: rel?.startsWith('..') ? null : rel };
 }
 
-export async function runTurns(homeDir: string, run: RunLogRow, now = Date.now()): Promise<Turn[] | null> {
+/** `logs`: of the same run from an earlier call, to read only what they grew by. */
+export async function runTurns(
+  homeDir: string,
+  run: RunLogRow,
+  now = Date.now(),
+  logs: TurnLogs = new Map(),
+): Promise<Turn[] | null> {
   const place = await logPlace(homeDir, run);
   if (!place) return null;
   const { realHome, rel } = place;
@@ -100,13 +112,14 @@ export async function runTurns(homeDir: string, run: RunLogRow, now = Date.now()
     const subagents = path.join(rel.replace(/\.jsonl$/, ''), 'subagents');
     turns =
       run.agent === 'opencode'
-        ? await turnsOf(realHome, [rel], openCodeReader)
-        : await turnsOf(realHome, [rel, ...(await jsonlIn(realHome, subagents))], claudeReader);
+        ? await turnsOf(logs, realHome, [rel], openCodeReader)
+        : await turnsOf(logs, realHome, [rel, ...(await jsonlIn(realHome, subagents))], claudeReader);
   } else if (isLocalModel(run.model)) {
     return null;
   } else if (run.agent === 'codex') {
     const files = await recentFiles(realHome, await codexSessions(realHome), from);
     turns = await turnsOf(
+      logs,
       realHome,
       files.map((f) => f.rel),
       () => ownCodexReader(run.worktreePath, within),
@@ -119,7 +132,7 @@ export async function runTurns(homeDir: string, run: RunLogRow, now = Date.now()
         : undefined;
     if (typeof id !== 'string' || !CONVERSATION_ID.test(id)) return null;
     // Another run in the same worktree may have continued the conversation.
-    turns = (await turnsOf(realHome, [antigravityTranscript(id)], antigravityReader)).filter((turn) =>
+    turns = (await turnsOf(logs, realHome, [antigravityTranscript(id)], antigravityReader)).filter((turn) =>
       within(turn.ts),
     );
   }

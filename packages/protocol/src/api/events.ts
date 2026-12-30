@@ -21,6 +21,7 @@ export type ProjectNotice = z.infer<typeof ProjectNotice>;
 
 /** Core -> browser push channel. */
 export const ServerEvent = z.discriminatedUnion('type', [
+  /** Its `prompt` is left out (empty): it can be long, and a run is sent at every step of its agent. */
   z.object({ type: z.literal('run'), run: Run }),
   z.object({ type: z.literal('run_removed'), id: z.string() }),
   z.object({ type: z.literal('ticket'), ticket: Ticket }),
@@ -33,6 +34,10 @@ export const ServerEvent = z.discriminatedUnion('type', [
   AwayState.extend({ type: z.literal('away') }),
   /** The model catalog changed (a read, a refresh, an id added or removed): fetch `/api/models` again. */
   z.object({ type: z.literal('models') }),
+  /** A project was added, changed or deleted: fetch `/api/projects` again. */
+  z.object({ type: z.literal('projects') }),
+  /** The settings or the agents' sign-ins changed: fetch `/api/factory/settings` again. */
+  z.object({ type: z.literal('settings') }),
   /** The assistant's chat about this project or group (neither: about all projects) changed: fetch it again. */
   z.object({
     type: z.literal('assistant'),

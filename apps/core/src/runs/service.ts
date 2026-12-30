@@ -176,9 +176,9 @@ import { projects, removedRuns, runEvents, type RunResolution, runs, tickets } f
 import { deleteRunRow } from './removed-runs.js';
 import {
   allCompactions,
+  compactionOf,
   compactExpiredRunEvents,
   type CompactionResult,
-  compactionOf,
   type RunEventCompaction,
   storedUsage,
 } from './event-retention.js';
@@ -1167,26 +1167,49 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     this.ptyd.on('status', onStatus);
   }
 
-  list(): Run[] {
-    const rows = this.db.select().from(runs).orderBy(desc(runs.createdAt)).all();
-    if (rows.length === 0) return [];
-    // Counted in SQL (indexed by type, run) instead of loading every tool event into memory (B15).
-    const toolCountByRun = new Map(
+  /** All runs, or those of one project, the newest first. */
+  list(projectId?: string): Run[] {
+    const rows = this.db
+      .select()
+      .from(runs)
+      .where(projectId === undefined ? undefined : eq(runs.projectId, projectId))
+      .orderBy(desc(runs.createdAt))
+      .all();
+    const telemetry = this.telemetryOfRows(rows);
+    return this.withAttention(rows.map((row) => ({ ...toRun(row), telemetry: telemetry.get(row.id)! })));
+  }
+
+  private telemetryOfRows(rows: readonly RunRow[]): Map<string, RunTelemetry> {
+    if (rows.length === 0) return new Map();
+    // Counted in SQL (indexed by type, run) instead of loading every tool event into memory (B15). A
+    // long list is most of the runs there are, and has more names than a statement takes.
+    const ids = rows.length <= 500 ? rows.map((row) => row.id) : null;
+    const toolCalls = new Map(
       this.db
         .select({ runId: runEvents.runId, n: sql<number>`count(*)` })
         .from(runEvents)
-        .where(eq(runEvents.type, 'PreToolUse'))
+        .where(and(eq(runEvents.type, 'PreToolUse'), ids ? inArray(runEvents.runId, ids) : undefined))
         .groupBy(runEvents.runId)
         .all()
         .map((row) => [row.runId, row.n]),
     );
-    const compactions = allCompactions(this.db);
-    return this.withAttention(
-      rows.map((row) => ({
-        ...toRun(row),
-        telemetry: this.computeTelemetryForRow(row, toolCountByRun.get(row.id) ?? 0, compactions.get(row.id)),
-      })),
+    const compactions = rows.length === 1 ? undefined : allCompactions(this.db);
+    return new Map(
+      rows.map((row) => [
+        row.id,
+        this.computeTelemetryForRow(
+          row,
+          toolCalls.get(row.id) ?? 0,
+          compactions ? compactions.get(row.id) : compactionOf(this.db, row.id),
+        ),
+      ]),
     );
+  }
+
+  /** The usage of these runs, counted together. */
+  telemetryOf(ids: string[]): Map<string, RunTelemetry> {
+    if (ids.length === 0) return new Map();
+    return this.telemetryOfRows(this.db.select().from(runs).where(inArray(runs.id, ids)).all());
   }
 
   /** How many runs an agent or their checks work on, and how many agents wait for a person's answer. */
@@ -1451,12 +1474,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
 
   getTelemetry(id: string): RunTelemetry {
     const row = this.row(id);
-    const toolCalls = this.db
-      .select({ id: runEvents.id })
-      .from(runEvents)
-      .where(and(eq(runEvents.runId, id), eq(runEvents.type, 'PreToolUse')))
-      .all().length;
-    return this.computeTelemetryForRow(row, toolCalls, compactionOf(this.db, id));
+    return this.telemetryOfRows([row]).get(id)!;
   }
 
   /**
@@ -1496,8 +1514,9 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       .from(removedRuns)
       .where(and(eq(removedRuns.projectId, projectId), gte(removedRuns.createdAt, since)))
       .all();
+    const measured = this.telemetryOfRows(rows);
     const used = [
-      ...rows.map((row) => ({ createdAt: row.createdAt, telemetry: this.getTelemetry(row.id) })),
+      ...rows.map((row) => ({ createdAt: row.createdAt, telemetry: measured.get(row.id)! })),
       ...removed.map((row) => ({ createdAt: row.createdAt, telemetry: row })),
     ];
     for (const { createdAt, telemetry } of used) {

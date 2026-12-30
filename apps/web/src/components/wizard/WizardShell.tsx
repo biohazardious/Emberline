@@ -14,7 +14,7 @@ import { type MouseEvent, useCallback, useEffect, useRef, useState } from 'react
 import { useLocation } from 'wouter';
 import { api, ApiRequestError, errorMessage } from '../../api';
 import { trapTab } from '../../focusTrap';
-import { useApi } from '../../hooks/useApi';
+import { TOLD_MS, useApi } from '../../hooks/useApi';
 import { ImportProgress } from './ImportProgress';
 import { materialsErrorField, materialsErrorMessage } from './materials';
 import { StepFactory } from './StepFactory';
@@ -83,7 +83,7 @@ function useWorkspaceFolders(): WorkspaceFolder[] {
 function WizardShell({ runnerDown, onClose, onCreated, onProjectsChanged }: Props) {
   const { state, dispatch, savedDraft, restore, dismissDraft, finish } = useWizardState();
   const folders = useWorkspaceFolders();
-  const factory = useApi<FactorySettings>('/api/factory/settings', 15_000);
+  const factory = useApi<FactorySettings>('/api/factory/settings', TOLD_MS);
   const preview = useSummaryPreview(state, state.step === 'summary');
   const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);

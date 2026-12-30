@@ -7,7 +7,7 @@ import {
 } from '@emberline/protocol';
 import { useState } from 'react';
 import { api, errorMessage } from '../../../api';
-import { useApi } from '../../../hooks/useApi';
+import { TOLD_MS, useApi } from '../../../hooks/useApi';
 import { useModelEndpoints } from '../../../hooks/useSettingsQueries';
 import { contextText, contextTooSmall, modelSummary } from '../../../localModels';
 import { timeAgo } from '../../../time';
@@ -21,7 +21,7 @@ import { t, tServer, tx } from '../../../i18n';
 /** Servers with your own models: add one, see whether agents can reach it, and what each model can do. */
 export function LocalModelsSection() {
   const list = useModelEndpoints();
-  const settings = useApi<FactorySettings>('/api/factory/settings', 15_000);
+  const settings = useApi<FactorySettings>('/api/factory/settings', TOLD_MS);
   const [adding, setAdding] = useState(() => isKept(endpointForm()));
   const [testing, setTesting] = useState<string | null>(null);
   const [error, setError] = useState<string>();

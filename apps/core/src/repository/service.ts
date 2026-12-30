@@ -1,3 +1,4 @@
+import { tellChanged } from '../changes.js';
 import { lstat } from 'node:fs/promises';
 import path from 'node:path';
 import {
@@ -687,6 +688,7 @@ export class RepositoryService {
       if (current && current !== url && !replace) throw this.originExists(current, url);
       await setOrigin(mainPath, url, current);
       this.db.update(projects).set({ repoUrl: url }).where(eq(projects.id, projectId)).run();
+      tellChanged('projects');
       // A read of the origin before is no read of this one, whatever both look like.
       if (current !== url)
         writeRepositorySettings(this.db, projectId, {

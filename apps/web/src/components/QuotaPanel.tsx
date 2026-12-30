@@ -12,7 +12,7 @@ import { RotateCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { api, errorMessage } from '../api';
 import { useRuns, useScheduler } from '../hooks/liveData';
-import { useApi } from '../hooks/useApi';
+import { TOLD_MS, useApi } from '../hooks/useApi';
 import { formatCountdown, resetText, useNow } from '../time';
 import { ProviderMark } from './ProviderMark';
 import { laneLabel, QuotaLanes } from './QuotaLanes';
@@ -71,7 +71,7 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
   const { scheduler, setScheduler } = useScheduler();
   const { runs } = useRuns();
   const usagePoll = useApi<ClaudeUsageTelemetry>('/api/factory/claude-usage', 30_000);
-  const settingsPoll = useApi<FactorySettings>('/api/factory/settings', 25_000);
+  const settingsPoll = useApi<FactorySettings>('/api/factory/settings', TOLD_MS);
   const [manualUsage, setManualUsage] = useState<ClaudeUsageTelemetry | null>(null);
   const [refreshingUsage, setRefreshingUsage] = useState(false);
   const now = useNow(1_000);

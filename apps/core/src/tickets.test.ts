@@ -450,6 +450,18 @@ describe('tickets', () => {
     await expect
       .poll(() => events.map((e) => e.type))
       .toEqual(expect.arrayContaining(['ticket', 'ticket_removed']));
+
+    // Projects and settings are only told of, and a run comes without its long text.
+    events.length = 0;
+    expect((await api('PATCH', '/api/factory/settings', { maxTicketDepth: 2 })).statusCode).toBe(200);
+    await createProject('told');
+    const again = await createTicket(project.id, { title: 'Live again', body: 'A long text' });
+    const { run } = (await api('POST', `/api/tickets/${again.id}/start`, {})).json() as { run: Run };
+    expect(run.prompt).toContain('A long text');
+    await expect
+      .poll(() => events.map((e) => e.type))
+      .toEqual(expect.arrayContaining(['settings', 'projects', 'run']));
+    expect(events.find((e) => e.type === 'run')).toMatchObject({ run: { title: run.title, prompt: '' } });
     ws.close();
   });
 

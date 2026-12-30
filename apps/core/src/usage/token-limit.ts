@@ -36,6 +36,8 @@ interface Watched {
   /** The steps it had when its next one would pass the limit; null while there is room for it. */
   overSince: number | null;
   countedAt: number;
+  /** What the task had used when a person last let it go on; read again when null. */
+  allowed: number | null;
 }
 
 export class TokenLimitService {
@@ -110,12 +112,13 @@ export class TokenLimitService {
         usedTokens: totalTokens,
         overSince: known?.overSince ?? null,
         countedAt: this.now(),
+        allowed: null,
       };
       this.watched.set(run.id, known);
     }
     if (!known || this.stopped) return;
     const { usedTokens } = known;
-    const before = this.allowedBefore(run.ticketId!);
+    const before = (known.allowed ??= this.allowedBefore(run.ticketId!));
     // Since a person let it go on it has to take a step first, or one that needs more than the whole
     // limit would never come.
     if (usedTokens <= before || usedTokens + (step?.nextTokens ?? 0) <= before + limitTokens) {
@@ -151,6 +154,7 @@ export class TokenLimitService {
     // A paused run is still within it, by less than one step.
     if (!isPaused(run) && totalTokens < this.allowedBefore(run.ticketId) + limitTokens) return;
     this.runService.note(runId, 'token_limit_raised', { usedTokens: totalTokens });
+    for (const known of this.watched.values()) known.allowed = null;
   }
 
   /** The same for the task's newest run. */

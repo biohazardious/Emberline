@@ -53,6 +53,55 @@ export const RunTimeline = z.object({
 });
 export type RunTimeline = z.infer<typeof RunTimeline>;
 
+/**
+ * `GET /api/runs/:id/timeline?have=<version>`: what changed since that version (an empty one: all of it).
+ * `more`: `timeline` has only the last turn, and in it only the steps after `keepSteps`; the turns before
+ * it and its earlier steps are as they were.
+ */
+export const RunTimelineUpdate = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('whole'), version: z.string(), timeline: RunTimeline }),
+  z.object({ kind: z.literal('same'), version: z.string() }),
+  z.object({
+    kind: z.literal('more'),
+    version: z.string(),
+    keepTurns: z.number().int(),
+    /** Counted from the turn's first step, those left out included. */
+    keepSteps: z.number().int(),
+    timeline: RunTimeline,
+  }),
+]);
+export type RunTimelineUpdate = z.infer<typeof RunTimelineUpdate>;
+
+/** A timeline as a page has it, with the version to ask on from. */
+export interface KnownTimeline {
+  version: string;
+  timeline: RunTimeline;
+}
+
+/** `known` with what the server says is new. Nothing new gives the same object: nothing is drawn again. */
+export function withUpdate(known: KnownTimeline | undefined, update: RunTimelineUpdate): KnownTimeline {
+  if (update.kind === 'whole') return { version: update.version, timeline: update.timeline };
+  if (!known) throw new Error('an update without a timeline');
+  if (update.kind === 'same') return known;
+  const before = known.timeline.turns[update.keepTurns];
+  const [last] = update.timeline.turns;
+  // The oldest steps may have been left out since.
+  const kept = before?.steps.slice(
+    Math.max(0, last!.stepsOmitted - before.stepsOmitted),
+    update.keepSteps - before.stepsOmitted,
+  );
+  return {
+    version: update.version,
+    timeline: {
+      ...update.timeline,
+      turns: [
+        ...known.timeline.turns.slice(0, update.keepTurns),
+        { ...last!, steps: [...(kept ?? []), ...last!.steps] },
+      ],
+    },
+  };
+}
+
 /** Starts a copy of the agent from one of its answers. It stands beside the original until a person keeps one. */
 export const BranchRunBody = z
   .object({ point: RunPointId, prompt: z.string().trim().min(1).max(BRANCH_PROMPT_MAX) })

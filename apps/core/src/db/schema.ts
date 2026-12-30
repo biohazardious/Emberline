@@ -487,6 +487,7 @@ export const removedRuns = sqliteTable(
   (t) => [
     index('removed_runs_project_created_idx').on(t.projectId, t.createdAt),
     index('removed_runs_outcome_idx').on(t.outcomeAt),
+    index('removed_runs_ticket_idx').on(t.ticketId),
   ],
 );
 

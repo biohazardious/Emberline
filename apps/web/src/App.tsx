@@ -33,7 +33,7 @@ import {
 import { SystemLine } from './components/SystemLine';
 import { LiveEvents, useRuns, useScheduler } from './hooks/liveData';
 import { useActiveProject } from './hooks/useActiveProject';
-import { useApi } from './hooks/useApi';
+import { TOLD_MS, useApi } from './hooks/useApi';
 import { useProjectGroups } from './hooks/useProjectGroups';
 import { useAttention } from './hooks/useAttention';
 import { onNotificationOpen } from './push';
@@ -96,9 +96,9 @@ function Shell() {
   const content = usePageScroll(location);
   const system = useApi<SystemStatus>('/api/system', 5_000);
   const updates = useApi<UpdatesResponse>('/api/updates', 5 * 60_000);
-  const projects = useApi<Project[]>('/api/projects', 10_000);
+  const projects = useApi<Project[]>('/api/projects', TOLD_MS);
   const groups = useProjectGroups();
-  const factorySettings = useApi<FactorySettings>('/api/factory/settings', 15_000);
+  const factorySettings = useApi<FactorySettings>('/api/factory/settings', TOLD_MS);
   const { runs, loading: runsLoading, error: runsError, refresh: refreshRuns } = useRuns();
   useModelCatalog();
   // During render, as the model catalog above: what is below reads the new list in the same pass.
