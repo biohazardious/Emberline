@@ -2,7 +2,7 @@
   "version": "6",
   "dialect": "sqlite",
   "id": "0cf9e9b1-9819-4c33-b84a-af9d34ac95de",
-  "prevId": "aab7819e-2257-45d7-a83d-66a07bc1b54b",
+  "prevId": "7cb99216-a74d-4fbc-9496-0813912e27a9",
   "tables": {
     "analyses": {
       "name": "analyses",
@@ -209,6 +209,35 @@
           "notNull": true,
           "autoincrement": false,
           "default": false
+        },
+        "places": {
+          "name": "places",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "false_alarm": {
+          "name": "false_alarm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "judge": {
+          "name": "judge",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "alarm_reason": {
+          "name": "alarm_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "ticket_id": {
           "name": "ticket_id",

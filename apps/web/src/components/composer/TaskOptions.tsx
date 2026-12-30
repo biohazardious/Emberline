@@ -1,6 +1,7 @@
 import type { AgentPersona, PermissionMode } from '@emberline/protocol';
 import { modeHint, MODES } from '../PermissionModePicker';
 import { personaList, personaMeta } from '../PersonaBadge';
+import { LabelField } from '../LabelField';
 import { Switch } from '../ui/Switch';
 import { type AgentModel, AgentModelFields } from './AgentModelFields';
 import { Select } from '../ui/Select';
@@ -11,6 +12,7 @@ export interface TaskChoices extends AgentModel {
   permissionMode: PermissionMode;
   plan: boolean;
   autoStart: boolean;
+  labels: string[];
 }
 
 /** Who works on the task and how. Every field has a default, so none has to be touched. */
@@ -20,6 +22,7 @@ export function TaskOptions({
   onOpenSession,
   busy,
   acrossGroup = false,
+  knownLabels,
 }: {
   value: TaskChoices;
   onChange: (change: Partial<TaskChoices>) => void;
@@ -28,6 +31,8 @@ export function TaskOptions({
   busy: boolean;
   /** A plan for a group: who makes it and what comes after are set. */
   acrossGroup?: boolean;
+  /** The labels in use in the project. */
+  knownLabels: readonly string[];
 }) {
   return (
     <div className="task-options">
@@ -63,6 +68,14 @@ export function TaskOptions({
         </Select>
       </label>
       <p className="muted">{modeHint(value.permissionMode)}.</p>
+      {!value.plan && !acrossGroup && (
+        <LabelField
+          id="task-labels"
+          labels={value.labels}
+          known={knownLabels}
+          onChange={(labels) => onChange({ labels })}
+        />
+      )}
       {!acrossGroup && (
         <Switch
           checked={value.plan}

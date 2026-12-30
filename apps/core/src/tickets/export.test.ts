@@ -14,6 +14,7 @@ function ticket(over: Partial<Ticket> & Pick<Ticket, 'id' | 'key' | 'status'>): 
     priority: 1,
     permissionMode: null,
     testAccount: null,
+    labels: [],
     position: 0,
     depth: 0,
     dependsOn: [],
@@ -88,14 +89,23 @@ describe('CSV', () => {
   it('writes a BOM, a header row and one CRLF row per ticket', () => {
     const doc = buildTicketExport(
       project,
-      [ticket({ id: 'a', key: 'D-1', status: 'review', title: 'Fix, then ship', body: 'line 1\nline 2' })],
+      [
+        ticket({
+          id: 'a',
+          key: 'D-1',
+          status: 'review',
+          title: 'Fix, then ship',
+          body: 'line 1\nline 2',
+          labels: ['ui', 'later'],
+        }),
+      ],
       [],
       now,
     );
     const csv = ticketExportCsv(doc);
     expect(csv.startsWith('\uFEFFkey,title,status,priority,persona,')).toBe(true);
     expect(csv).toContain(
-      '\r\nD-1,"Fix, then ship",review,1,coder,0,,,,,,2026-11-01T00:00:00.000Z,2026-11-02T00:00:00.000Z,"line 1\nline 2"\r\n',
+      '\r\nD-1,"Fix, then ship",review,1,coder,0,,,,,,2026-11-01T00:00:00.000Z,2026-11-02T00:00:00.000Z,"line 1\nline 2",ui; later\r\n',
     );
     expect(ticketExportFileName(doc, 'csv')).toBe('emberline-demo-tickets-2026-11-12.csv');
   });

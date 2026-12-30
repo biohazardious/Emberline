@@ -3,7 +3,9 @@ import {
   type BulkTicketFailure,
   type BulkTicketResult,
   type Ticket,
+  TICKET_LABELS_MAX,
   TicketStatus,
+  labelKey,
   type UpdateTicketBody,
 } from '@emberline/protocol';
 import { and, inArray, notInArray, sql } from 'drizzle-orm';
@@ -61,6 +63,9 @@ function runFacts(db: Db, ticketIds: string[]): Map<string, RunFacts> {
 
 type Outcome = { kind: 'unchanged' } | { kind: 'refused'; failure: Omit<BulkTicketFailure, 'id' | 'key'> };
 
+const hasLabel = (ticket: Ticket, label: string) =>
+  ticket.labels.some((l) => labelKey(l) === labelKey(label));
+
 /** Whether `ticket` may take the action, before anything is written. */
 function precheck(body: BulkTicketBody, ticket: Ticket, facts: RunFacts | undefined): Outcome | null {
   const live = facts?.live ?? false;
@@ -85,6 +90,16 @@ function precheck(body: BulkTicketBody, ticket: Ticket, facts: RunFacts | undefi
       return ticket.priority === body.priority ? { kind: 'unchanged' } : null;
     case 'persona':
       return ticket.persona === body.persona ? { kind: 'unchanged' } : null;
+    case 'add_label':
+      if (hasLabel(ticket, body.label)) return { kind: 'unchanged' };
+      return ticket.labels.length >= TICKET_LABELS_MAX
+        ? {
+            kind: 'refused',
+            failure: { code: 'rejected', message: `A task can have up to ${TICKET_LABELS_MAX} labels.` },
+          }
+        : null;
+    case 'remove_label':
+      return hasLabel(ticket, body.label) ? null : { kind: 'unchanged' };
     case 'delete':
       return live
         ? {
@@ -95,7 +110,7 @@ function precheck(body: BulkTicketBody, ticket: Ticket, facts: RunFacts | undefi
   }
 }
 
-function patchOf(body: Exclude<BulkTicketBody, { action: 'delete' }>): UpdateTicketBody {
+function patchOf(body: Exclude<BulkTicketBody, { action: 'delete' }>, ticket: Ticket): UpdateTicketBody {
   switch (body.action) {
     case 'move':
       return { status: body.status };
@@ -103,6 +118,10 @@ function patchOf(body: Exclude<BulkTicketBody, { action: 'delete' }>): UpdateTic
       return { priority: body.priority };
     case 'persona':
       return { persona: body.persona };
+    case 'add_label':
+      return { labels: [...ticket.labels, body.label] };
+    case 'remove_label':
+      return { labels: ticket.labels.filter((l) => labelKey(l) !== labelKey(body.label)) };
   }
 }
 
@@ -156,7 +175,7 @@ export function applyBulkTicketAction(
         board.remove(ticket.id);
         removed.push(ticket.id);
       } else {
-        board.update(ticket.id, patchOf(body), { byPerson: true });
+        board.update(ticket.id, patchOf(body, ticket), { byPerson: true });
         changed.push(ticket.id);
       }
     } catch (error) {

@@ -57,6 +57,8 @@ export const TicketExportRow = z.object({
   title: z.string(),
   status: TicketStatus,
   priority: TicketPriority,
+  /** Its own labels and those of its issue. */
+  labels: z.array(z.string()),
   persona: AgentPersona,
   depth: z.number().int(),
   dependsOn: z.array(z.string()),
@@ -99,4 +101,6 @@ export const TICKET_EXPORT_COLUMNS = [
   'createdAt',
   'updatedAt',
   'body',
+  // Last, so that the columns before it stay where a script expects them.
+  'labels',
 ] as const satisfies readonly (keyof TicketExportRow)[];

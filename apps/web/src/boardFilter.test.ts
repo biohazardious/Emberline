@@ -16,6 +16,7 @@ function makeTicket(overrides: Partial<Ticket> = {}): Ticket {
     priority: 2,
     permissionMode: null,
     testAccount: null,
+    labels: [],
     position: 1024,
     depth: 0,
     dependsOn: [],
@@ -102,6 +103,23 @@ describe('the filter of the board', () => {
     expect(choose({ status: runs.get('t1')!.status.kind })).toEqual(['EMB-1']);
     expect(choose({ status: 'blocked', persona: 'dba', query: 'orders' })).toEqual(['EMB-2']);
     expect(choose({ status: 'blocked', priority: '3' })).toEqual([]);
+  });
+
+  it('narrows by a label of the task or of its issue, however it is spelled', () => {
+    const styled = { ...blocked, labels: ['Tasarım', 'Bug'] };
+    const byLabel = (label: string) =>
+      filterTickets([urgent, styled], runs, { ...NO_FILTER, label }).map((t) => t.key);
+    expect(byLabel('tasarim')).toEqual(['EMB-2']);
+    expect(byLabel('accessibility')).toEqual(['EMB-1']);
+    expect(byLabel('gone')).toEqual([]);
+    const facts = [urgent, styled].map((t) => ticketFacts(t, undefined));
+    expect(filterOptions(facts, { ...NO_FILTER, label: 'gone' }).label.map((o) => o.value)).toEqual([
+      'accessibility',
+      'Bug',
+      'gone',
+      'Tasarım',
+    ]);
+    expect(filterTickets([urgent, styled], runs, { ...NO_FILTER, query: 'tasarım' })).toEqual([styled]);
   });
 
   it('searches only the text: the names of the choices are not words of a task', () => {

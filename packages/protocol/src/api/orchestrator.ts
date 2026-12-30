@@ -4,7 +4,7 @@ import { AgentPersona } from './personas.js';
 import { PermissionMode } from './projects.js';
 import { AgentId, AgentModelId, Run } from './runs.js';
 import { TestAccountChoice } from './test-accounts.js';
-import { Ticket, TicketPriority } from './tickets.js';
+import { Ticket, TicketLabels, TicketPriority } from './tickets.js';
 
 /**
  * A draft `ref` in its stored form: lowercase letters, digits and hyphens, starting with a letter
@@ -87,6 +87,8 @@ export const CreateTaskBody = z
     permissionMode: PermissionMode.default('auto'),
     /** For a check of the app in the browser: the test account to sign in with. */
     testAccount: TestAccountChoice.default(null),
+    /** For the one task; the tasks of a plan get none. */
+    labels: TicketLabels.default([]),
     /** An agent splits it into several tasks first. */
     plan: z.boolean().default(false),
     /** With `plan`: the planned tasks start by themselves, in order. */

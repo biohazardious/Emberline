@@ -8,13 +8,17 @@ import {
   type TestAccountChoice,
   type Ticket,
 } from '@emberline/protocol';
+import { useQuery } from '@tanstack/react-query';
 import { Paperclip } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { addAnswerFiles, answerProblems, type AnswerProblem } from '../../answer';
 import { api, errorMessage } from '../../api';
+import { labelsOf } from '../../boardFilter';
+import { ticketsQuery } from '../../hooks/liveData';
 import { useApi } from '../../hooks/useApi';
 import { useProjectGroups } from '../../hooks/useProjectGroups';
 import { loadTaskDraft, saveTaskDraft, type TaskPreset } from '../../newTask';
+import { sortedLabels } from '../../taskFilter';
 import { personaMeta } from '../PersonaBadge';
 import { Disclosure } from '../ui/Disclosure';
 import { Modal } from '../ui/Modal';
@@ -75,6 +79,7 @@ export function NewTask({
     permissionMode: kept?.permissionMode ?? 'auto',
     plan: false,
     autoStart: true,
+    labels: [],
   });
   /** The person's pick of a test account, and the project it belongs to. */
   const [account, setAccount] = useState<{ projectId: string; choice: TestAccountChoice }>();
@@ -98,6 +103,9 @@ export function NewTask({
     projectId: project?.id,
     groupId: group?.id,
   });
+
+  const { data: tickets } = useQuery({ ...ticketsQuery(project?.id ?? ''), enabled: Boolean(project) });
+  const knownLabels = useMemo(() => sortedLabels((tickets ?? []).flatMap(labelsOf)), [tickets]);
 
   if (!project) return null;
 
@@ -150,7 +158,7 @@ export function NewTask({
   const submit = (start: boolean) => {
     if (empty) return;
     void post(start ? 'start' : 'save', async () => {
-      const { agent, model, permissionMode, plan, autoStart } = choices;
+      const { agent, model, permissionMode, plan, autoStart, labels } = choices;
       const url = group ? `/api/project-groups/${group.id}/plans` : `/api/projects/${project.id}/tasks`;
       const res = await api<CreateTaskResponse>(url, 'POST', {
         prompt: text.trim(),
@@ -161,6 +169,7 @@ export function NewTask({
         ...(checksApp && testAccount ? { testAccount } : {}),
         plan,
         autoStart,
+        ...(group || plan ? {} : { labels }),
         start,
       });
       if (drafted) saveTaskDraft(place, null);
@@ -347,6 +356,7 @@ export function NewTask({
             onOpenSession={openSession}
             busy={Boolean(busy)}
             acrossGroup={Boolean(group)}
+            knownLabels={knownLabels}
           />
         </Disclosure>
         {check.data && (

@@ -267,6 +267,15 @@ export const HELP: Readonly<Record<HelpTopicId, HelpContent>> = {
         ],
       },
       {
+        heading: t('Labels'),
+        text: [
+          tx(
+            'Give a task labels in its details, such as "bug" or "later". <b>Filter</b> on the board then shows only the tasks with one of them.',
+            { b },
+          ),
+        ],
+      },
+      {
         heading: t('Larger plans'),
         text: [
           tx(

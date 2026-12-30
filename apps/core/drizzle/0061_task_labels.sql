@@ -1,0 +1,1 @@
+ALTER TABLE `tickets` ADD `labels` text DEFAULT '[]' NOT NULL;

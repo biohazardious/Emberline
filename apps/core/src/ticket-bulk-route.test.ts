@@ -90,6 +90,20 @@ describe('POST /api/projects/:projectId/tickets/bulk', () => {
     expect(persona.unchanged).toEqual([b.id]);
   });
 
+  it('adds and removes one label and leaves the others', async () => {
+    const a = await addTicket('A', { labels: ['UI', 'later'] });
+    const b = await addTicket('B');
+    const full = await addTicket('Full', { labels: Array.from({ length: 10 }, (_, i) => `l${i}`) });
+    const added = await bulk({ action: 'add_label', ids: [a.id, b.id, full.id], label: ' ui ' });
+    expect(added.unchanged).toEqual([a.id]);
+    // Written as the project writes it already.
+    expect(added.updated.map((x) => x.labels)).toEqual([['UI']]);
+    expect(added.failed).toMatchObject([{ id: full.id, code: 'rejected' }]);
+    const removed = await bulk({ action: 'remove_label', ids: [a.id, b.id, full.id], label: 'ui' });
+    expect(removed.updated.map((x) => x.labels)).toEqual([['later'], []]);
+    expect(removed.unchanged).toEqual([full.id]);
+  });
+
   it('refuses tickets with a live run and closing tickets whose work would skip a merge', async () => {
     const live = await addTicket('Live');
     const branched = await addTicket('Branched', { status: 'review' });

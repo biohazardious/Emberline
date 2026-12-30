@@ -428,6 +428,13 @@
       "when": 1798618822607,
       "tag": "0060_costs",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "6",
+      "when": 1798618900000,
+      "tag": "0061_task_labels",
+      "breakpoints": true
     }
   ]
 }

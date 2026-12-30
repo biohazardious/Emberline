@@ -191,6 +191,7 @@ export function BoardColumnsSection({
           projectId={projectId}
           columns={BOARD_COLUMNS}
           selection={bulkSelection.selection}
+          tickets={tickets ?? []}
           onApplied={onBulkApplied}
           onExit={() => bulkSelection.setActive(false)}
         />

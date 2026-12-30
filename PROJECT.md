@@ -203,8 +203,12 @@ Tests and `test-*.ts` helpers are exempt, for example core's agent harness start
   The strict query schema rejects unknown formats, statuses and keys. JSON carries whole-board status counts and the done ratio;
   CSV is RFC 4180 with a UTF-8 BOM and neutralises formula-leading cells (`apps/core/src/tickets/export.ts`). The board's Export menu downloads it.
 
+- **Task labels:** `tickets.labels` (JSON, up to `TICKET_LABELS_MAX`), a person's own; an issue's stay in `external.labels`.
+  `labelKey` (`api/tickets.ts`) makes "Bug" and "bug" one, and core keeps the spelling the project uses already. The board's
+  filter reads both kinds (`labelsOf` in `boardFilter.ts`). A label is no triage of an imported issue, and no agent reads it.
+
 - **Bulk board actions:** `POST /api/projects/:projectId/tickets/bulk` takes a `BulkTicketBody` (`packages/protocol/src/api/ticket-bulk.ts`,
-  a discriminated union over `move | priority | persona | delete`, 1–`BULK_TICKET_LIMIT` (100) ids or keys, strict keys) and
+  a discriminated union over `move | priority | persona | add_label | remove_label | delete`, 1–`BULK_TICKET_LIMIT` (100) ids or keys, strict keys) and
   returns a `BulkTicketResult` (`updated`, `removed`, `unchanged`, `failed`). `apps/core/src/tickets/bulk.ts` applies each ticket
   through `TicketService.update`/`remove` in board order, so dependents and auto-dispatch behave as for a single edit. It refuses,
   per ticket, a move or delete of a ticket with a live run (`run_active`) and a bulk close of a ticket with a run branch

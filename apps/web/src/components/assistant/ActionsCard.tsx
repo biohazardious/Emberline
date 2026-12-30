@@ -152,6 +152,9 @@ function ActionDetails({
       {fields.status && (
         <p>{t('Goes to {column}', { column: COLUMNS[fields.status]?.() ?? fields.status })}</p>
       )}
+      {fields.labels !== undefined && (
+        <p>{fields.labels ? t('Labels: {list}', { list: fields.labels }) : t('Without labels')}</p>
+      )}
       {id === 'analyze' && (
         <p className="muted small">
           {fields.topics

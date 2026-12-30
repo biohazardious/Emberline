@@ -29,6 +29,7 @@ const ticket = (status: TicketStatus): Ticket => ({
   priority: 1,
   permissionMode: null,
   testAccount: null,
+  labels: [],
   position: 1024,
   depth: 0,
   dependsOn: [],
@@ -125,6 +126,30 @@ describe('TicketDrawer', () => {
     await click(getButton('Earlier runs (1)'));
     expect(document.querySelector('.drawer-runs a')?.getAttribute('href')).toBe('/runs/r0');
     expect(queryButton('Start a new run')).not.toBeNull();
+  });
+
+  it('saves labels at once: typed, pasted with commas, offered and removed', async () => {
+    const sent: string[][] = [];
+    const answer = vi.mocked(api).getMockImplementation()!;
+    vi.mocked(api).mockImplementation(async (url, method, body) => {
+      if (method !== 'PATCH') return answer(url, method, body);
+      sent.push((body as { labels: string[] }).labels);
+      return ticket('ready');
+    });
+    const tree = createElement(TicketDrawer, {
+      ...drawer('ready', undefined, { labels: ['ui'] }).props,
+      allTickets: [{ ...ticket('ready'), labels: ['ui', 'Bug'] }],
+    });
+    await renderDom(tree);
+    const field = document.querySelector<HTMLInputElement>('#drawer-labels')!;
+    await typeInto(field, 'bug, UI, new  one');
+    await waitFor(() => expect(sent).toEqual([['ui', 'Bug', 'new one']]));
+    await waitFor(() => expect(document.querySelectorAll('.label-chip')).toHaveLength(1));
+    await click(getButton('Bug'));
+    await waitFor(() => expect(sent[1]).toEqual(['ui', 'Bug']));
+    await waitFor(() => expect(document.querySelectorAll('.label-chip')).toHaveLength(1));
+    await click(document.querySelector<HTMLButtonElement>('.label-remove')!);
+    await waitFor(() => expect(sent[2]).toEqual([]));
   });
 
   it('names the persona, and the agent once it has one', async () => {

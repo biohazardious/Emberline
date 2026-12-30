@@ -27,6 +27,7 @@ import {
   type SearchResponse,
   type SyncWorktreeResponse,
   type SystemStatus,
+  TicketLabels,
   type Ticket,
   type TicketUsage,
   type ToolchainStatusResponse,
@@ -85,6 +86,7 @@ export const DraftAction = z.object({
   text,
   value: text,
   path: text,
+  labels: text,
 });
 export type DraftAction = z.infer<typeof DraftAction>;
 export const DraftLook = z.object({ what: z.string(), project: text, task: text, path: text, text });
@@ -117,7 +119,7 @@ export const ACTIONS: Record<AssistantActionId, Spec> = {
   undo_merge: { on: 'task', does: 'takes the merged work of a task out of main again; later work stays' },
   change_task: {
     on: 'task',
-    does: 'changes a task: "name" its new title, "text" its new description, "value" where it goes: backlog, ready or done (closed without a merge). Leave out what stays',
+    does: 'changes a task: "name" its new title, "text" its new description, "value" where it goes: backlog, ready or done (closed without a merge), "labels" all labels it should have then, with commas between them, those it keeps too, or none to take all away. Leave out what stays',
   },
   delete_task: { on: 'task', does: 'deletes a task for good' },
   push: { on: 'project', does: 'pushes main to its Git server' },
@@ -423,6 +425,15 @@ export class Actions {
         if (name) fields.title = name;
         if (words) fields.text = words;
         if (['backlog', 'ready', 'done'].includes(status)) fields.status = status;
+        if (draft.labels) {
+          const wanted = /^(none|-)$/i.test(draft.labels)
+            ? []
+            : draft.labels.split(',').filter((l) => l.trim());
+          const labels = TicketLabels.safeParse(wanted);
+          if (!labels.success) return 'It proposed labels that a task cannot have.';
+          // An empty text takes all of them away.
+          fields.labels = labels.data.join(', ');
+        }
         return Object.keys(fields).length > 0 ? null : 'It proposed a step without saying what to do.';
       }
       case 'add_schedule':
@@ -567,6 +578,7 @@ export class Actions {
           ...(fields.title ? { title: fields.title } : {}),
           ...(fields.text ? { body: fields.text } : {}),
           ...(fields.status ? { status: fields.status } : {}),
+          ...(fields.labels === undefined ? {} : { labels: fields.labels ? fields.labels.split(', ') : [] }),
         });
         return;
       case 'delete_task':

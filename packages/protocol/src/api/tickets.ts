@@ -17,6 +17,44 @@ export type TicketStatus = z.infer<typeof TicketStatus>;
 /** 0 = low ... 3 = urgent. */
 export const TicketPriority = z.number().int().min(0).max(3);
 
+/** The most labels a ticket keeps, and the longest one. */
+export const TICKET_LABELS_MAX = 10;
+export const TICKET_LABEL_LENGTH_MAX = 30;
+
+/** Commas separate labels wherever a person types them, so none can hold one. */
+export const TicketLabel = z
+  .string()
+  .transform((label) => label.replace(/\s+/g, ' ').trim())
+  .pipe(
+    z
+      .string()
+      .min(1)
+      .max(TICKET_LABEL_LENGTH_MAX, `A label can have up to ${TICKET_LABEL_LENGTH_MAX} characters.`)
+      .refine((label) => !label.includes(','), 'A label cannot contain a comma.'),
+  );
+
+/** Two labels with the same key are one: capitals, accents and the Turkish dotless i make no difference. */
+export const labelKey = (label: string): string =>
+  label.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/ı/g, 'i');
+
+/** Each label once, the first spelling of it; `known` ones are written as they are there. */
+export function uniqueLabels(labels: readonly string[], known: readonly string[] = []): string[] {
+  const spelling = new Map<string, string>();
+  for (const label of known) if (!spelling.has(labelKey(label))) spelling.set(labelKey(label), label);
+  const out = new Map<string, string>();
+  for (const label of labels) {
+    const key = labelKey(label);
+    if (!out.has(key)) out.set(key, spelling.get(key) ?? label);
+  }
+  return [...out.values()];
+}
+
+/** What a person or the assistant gives a ticket, in the order it is shown. */
+export const TicketLabels = z
+  .array(TicketLabel)
+  .transform((labels) => uniqueLabels(labels))
+  .pipe(z.array(z.string()).max(TICKET_LABELS_MAX, `A task can have up to ${TICKET_LABELS_MAX} labels.`));
+
 /** Limits of the `ticket_complete` signal (the MCP tool truncates to them before sending). */
 export const TicketCompleteBody = z.object({
   summary: z.string().trim().min(1).max(4000),
@@ -68,6 +106,8 @@ export const Ticket = z.object({
   persona: AgentPersona,
   status: TicketStatus,
   priority: TicketPriority,
+  /** Given on the board; the labels of its issue are in `external`. */
+  labels: z.array(z.string()).default([]),
   /** What its agent may do without asking, when a person chose that; null follows the default. */
   permissionMode: PermissionMode.nullable().default(null),
   /** The test account its agent signs in to the app with. */
@@ -110,6 +150,7 @@ export const CreateTicketBody = z.object({
   body: z.string().max(TICKET_BODY_MAX).default(''),
   persona: AgentPersona.default('coder'),
   priority: TicketPriority.default(1),
+  labels: TicketLabels.default([]),
   permissionMode: PermissionMode.optional(),
   testAccount: TestAccountChoice.default(null),
   status: TicketStatus.default('backlog'),
@@ -122,6 +163,8 @@ export const UpdateTicketBody = z
     body: z.string().max(TICKET_BODY_MAX),
     persona: AgentPersona,
     priority: TicketPriority,
+    /** All of them: what is missing here is taken away. */
+    labels: TicketLabels,
     status: TicketStatus,
     position: z.number().finite(),
     testAccount: TestAccountChoice,

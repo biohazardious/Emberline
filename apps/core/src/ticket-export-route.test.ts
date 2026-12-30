@@ -45,6 +45,7 @@ describe('GET /api/projects/:projectId/tickets/export', () => {
     expect(doc.counts).toEqual({ backlog: 1, ready: 1, in_progress: 0, review: 0, done: 1 });
     expect(doc.doneRatio).toBeCloseTo(1 / 3);
     expect(doc.tickets.map((x) => x.key)).toEqual(tickets.map((x) => x.key));
+    expect(doc.tickets[0]?.labels).toEqual([]);
     expect(doc.tickets[1]).toMatchObject({ dependsOn: [tickets[0]?.key], blockedBy: [tickets[0]?.key] });
   });
 
