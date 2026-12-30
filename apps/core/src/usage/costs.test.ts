@@ -266,6 +266,26 @@ describe('the monthly cost limit', () => {
     await h.waitFile(`token-${paid.id}`);
   });
 
+  it('leaves the places of a project to plan work, and lets no more paid work than usual wait', async () => {
+    await setLimit(10);
+    pay(10);
+    await h.api('PUT', `/api/projects/${project.id}/auto-start`, { enabled: true });
+    const add = async (title: string, persona: string) => {
+      const answer = await h.api('POST', `/api/projects/${project.id}/tickets`, {
+        title,
+        persona,
+        status: 'ready',
+      });
+      return (answer.json() as { id: string }).id;
+    };
+    const paid = [await add('Paid 1', 'coder'), await add('Paid 2', 'coder'), await add('Paid 3', 'coder')];
+    const plan = await add('On the plan', 'qa');
+    const runOf = (ticketId: string) => h.t.runs.list().find((run) => run.ticketId === ticketId);
+    await expect.poll(() => runOf(plan)?.state, { timeout: 10_000 }).toMatch(/starting|working/);
+    // Two at once is the setting; a whole list of them would only take up branches and the daily budget.
+    expect(paid.map((id) => runOf(id)?.status.reason)).toEqual(['cost_limit', 'cost_limit', undefined]);
+  });
+
   it('gives the work to the next agent of the chain where the person chose that', async () => {
     updateFactorySettings(h.t.db, { quotaPolicy: { newRuns: 'fallback', inFlight: 'wait', failed: 'wait' } });
     await setLimit(10);

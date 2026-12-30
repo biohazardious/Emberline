@@ -80,6 +80,7 @@ import {
   factoryTicketTitle,
   effectiveFactorySettings,
   getFactorySettings,
+  getQuotaPolicy,
   committedWithContent,
   ingestAgentTicketsFiles,
   mainWorkspaceBranch,
@@ -171,6 +172,8 @@ import { sendWithFiles } from '../runs/prompt-files.js';
 import { providerAdapter } from '../runs/providers.js';
 import { mergeAgreed, mergeWaits } from '../assistant/requests.js';
 import { currentRoute, routingTag, withRouteTag } from '../runs/route.js';
+import { projectIsLocalOnly } from '../endpoints/local-only.js';
+import { costHold, waitsForCosts } from '../usage/cost-hold.js';
 import { stoppedWithoutSignIn } from '../runs/cut-off.js';
 import { isRunnerGone } from '../command-exec.js';
 import { signInOf } from '../factory/sign-in-watch.js';
@@ -1939,21 +1942,39 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
 
   /** Active runs working on one of the project's tickets; ticket-less runs never count. */
   private busyTicketRuns(projectId: string): number {
-    return (
-      this.db
-        .select({ n: count() })
-        .from(runs)
-        .where(
-          and(
-            eq(runs.projectId, projectId),
-            isNotNull(runs.ticketId),
-            isNull(runs.handedOffTo),
-            inArray(runs.state, [...ACTIVE_RUN_STATES]),
-            onKnownAgent(),
-          ),
-        )
-        .get()?.n ?? 0
-    );
+    const { working, waiting } = this.ticketRuns(projectId);
+    return working + waiting;
+  }
+
+  /** The same, apart: those that wait for the monthly cost limit leave their place to other work. */
+  private ticketRuns(projectId: string): { working: number; waiting: number } {
+    const rows = this.db
+      .select()
+      .from(runs)
+      .where(
+        and(
+          eq(runs.projectId, projectId),
+          isNotNull(runs.ticketId),
+          isNull(runs.handedOffTo),
+          inArray(runs.state, [...ACTIVE_RUN_STATES]),
+          onKnownAgent(),
+        ),
+      )
+      .all();
+    const waiting = rows.filter(
+      (row) =>
+        (row.state === 'queued' || row.state === 'rate_limited') &&
+        waitsForCosts(this.db, currentRoute(row)) !== null,
+    ).length;
+    return { working: rows.length - waiting, waiting };
+  }
+
+  /** Whether a run of the task would only wait for the monthly cost limit. */
+  private wouldWaitForCosts(ticket: Ticket): boolean {
+    if (!costHold(this.db) || projectIsLocalOnly(this.db, ticket.projectId)) return false;
+    const chain = resolveRunRoutes(this.db, ticket.persona, routingTag(ticket.body ?? '') ?? {});
+    const routes = getQuotaPolicy(this.db).newRuns === 'fallback' ? chain : chain.slice(0, 1);
+    return routes.every((route) => waitsForCosts(this.db, route) !== null);
   }
 
   private async dispatchNextReadyTicketUnlocked(
@@ -1961,7 +1982,14 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     { only, chain = true }: DispatchOptions,
   ): Promise<{ ticket: Ticket; run: Run }[]> {
     const fSettings = getFactorySettings(this.db);
-    if (this.busyTicketRuns(projectId) >= fSettings.maxParallelTicketsPerProject) return [];
+    const max = fSettings.maxParallelTicketsPerProject;
+    /** Work that would wait for the cost limit has as many places of its own. */
+    const full = () => {
+      const { working, waiting } = this.ticketRuns(projectId);
+      return { working: working >= max, waiting: costHold(this.db) === null || waiting >= max };
+    };
+    const before = full();
+    if (before.working && before.waiting) return [];
 
     if (this.project(projectId).archivedAt) return []; // 404 for an unknown project
 
@@ -2011,13 +2039,15 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     let footprints = serialize ? this.overlapFootprints(projectId) : [];
     for (const next of queue) {
       if (next.blockedBy.length > 0 || (only && !only.has(next.id))) continue;
-      if (this.busyTicketRuns(projectId) >= fSettings.maxParallelTicketsPerProject) break;
+      const places = full();
+      if (places.working && places.waiting) break;
       // The budget counts every run started in this pass too.
       if (this.dailyBudgetExhausted(projectId, fSettings.maxAutoRunsPerProjectPerDay)) {
         this.chainOff(projectId);
         break;
       }
       if (this.runs.activeRunForTicket(next.id) || this.startingTickets.has(next.id)) continue;
+      if (this.wouldWaitForCosts(next) ? places.waiting : places.working) continue;
       // M5 layer 1: wait for a busy run that edits the same files; a lower-priority ticket may fill the slot.
       const wait = serialize ? overlapWait(next, footprints) : null;
       if (wait) {
