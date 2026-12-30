@@ -144,7 +144,8 @@ export class RecoveryService {
     if (!isHeldRun(run)) throw new HttpError(409, 'not_held', 'nothing holds this run any more');
     const delivery = this.deliveryFor(run);
     if (delivery === 'none') throw this.refusal(run);
-    if (delivery === 'successor') this.scheduler.assertRouteOpen(this.runs.currentRoute(run.id));
+    if (delivery === 'successor')
+      this.scheduler.assertRouteOpen(this.runs.currentRoute(run.id), run.projectId);
   }
 
   /**
@@ -163,7 +164,7 @@ export class RecoveryService {
         return { delivery, run: await this.runs.prompt(run.id, text, { automatic: false }) };
       if (delivery === 'none') throw this.refusal(run);
       const route = this.runs.currentRoute(run.id);
-      this.scheduler.assertRouteOpen(route);
+      this.scheduler.assertRouteOpen(route, run.projectId);
       const successor = await this.runs.handOff(run.id, route, {
         reason: CONTINUED_AFTER_HOLD,
         source: 'user',

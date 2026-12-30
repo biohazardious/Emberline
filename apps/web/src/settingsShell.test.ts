@@ -10,7 +10,6 @@ import type * as ApiModule from './api';
 import { searchSettings, SETTINGS_SECTIONS } from './components/settings/sections';
 import {
   apiRoutes,
-  choose,
   cleanup,
   click,
   deferred,
@@ -243,6 +242,8 @@ describe('the settings page', () => {
             paidUsd: 0,
             planUsd: 0,
             agents: [],
+            projects: [],
+            elsewhere: { paidUsd: 0, planUsd: 0 },
             unpriced: [],
             earlier: [],
           }),
@@ -364,18 +365,11 @@ describe('the settings page', () => {
     expect(toggle(container, 'Merge when checks pass').getAttribute('aria-checked')).toBe('false');
   });
 
-  it('asks one question about limits for new and running tasks', async () => {
+  it('says what happens at a limit, and leads to the one place where that is chosen', async () => {
     vi.mocked(api).mockImplementation(defaultRoutes());
-    const { container, patches } = await editing('quota');
+    const { container } = await editing('quota');
     expect(container.textContent).toContain('Its tasks wait until it resets.');
-    expect(container.querySelector('#setting-limit-policy')).toBeNull();
-    await click(getButton('Change', container));
-    const choice = container.querySelector<HTMLButtonElement>('#setting-limit-policy')!;
-    expect(choice.value).toBe('wait');
-    await choose(choice, 'fallback');
-    await waitFor(() =>
-      expect(patches).toEqual([{ quotaPolicy: { newRuns: 'fallback', inFlight: 'fallback' } }]),
-    );
+    expect(container.querySelector('.settings-group-help a[href="/settings?tab=routing"]')).not.toBeNull();
   });
 
   it('keeps edited persona routes while another section is open, and says they are not saved', async () => {

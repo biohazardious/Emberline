@@ -3348,6 +3348,12 @@ const tr: Catalog = {
     'Bu ay API anahtarıyla yapılan işler yaklaşık {cost} tuttu, sınırınız {limit}. Bu işler gelecek aya ya da siz sınırı yükseltene kadar bekler. Diğer her şey devam eder.',
   "This month's work on API keys cost about {cost} so far, and your limit is {limit}.":
     'Bu ay API anahtarıyla yapılan işler şimdiye kadar yaklaşık {cost} tuttu, sınırınız {limit}.',
+  "This month's work of {project} on API keys cost about {cost}, and your limit is {limit}. That work waits until next month, or until you raise the limit. Everything else goes on.":
+    'Bu ay {project} projesinde API anahtarıyla yapılan işler yaklaşık {cost} tuttu, sınırınız {limit}. Bu işler gelecek aya ya da siz sınırı yükseltene kadar bekler. Diğer her şey devam eder.',
+  "This month's work of {project} on API keys cost about {cost} so far, and your limit is {limit}.":
+    'Bu ay {project} projesinde API anahtarıyla yapılan işler şimdiye kadar yaklaşık {cost} tuttu, sınırınız {limit}.',
+  'The monthly cost limit of this project is reached, so nothing in it works on an API key now. Raise the limit in the project settings, under Usage, or continue with another agent.':
+    'Bu projenin aylık maliyet sınırına ulaşıldı, bu yüzden projede şu an API anahtarıyla hiçbir şey çalışmıyor. Sınırı proje ayarlarında, Kullanım altında yükseltin ya da başka bir ajanla devam edin.',
   'The monthly cost limit is reached, so nothing works on an API key now. Raise the limit in Settings, under Usage limits, or continue with another agent.':
     "Aylık maliyet sınırına ulaşıldı, bu yüzden şu an API anahtarıyla hiçbir şey çalışmıyor. Sınırı Ayarlar'da, Kullanım limitleri altında yükseltin ya da başka bir ajanla devam edin.",
 };

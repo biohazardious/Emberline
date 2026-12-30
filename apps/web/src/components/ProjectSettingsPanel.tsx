@@ -26,6 +26,8 @@ import { MuteSection } from './projectSettings/MuteSection';
 import { TokenLimitSection } from './projectSettings/TokenLimitSection';
 import { WorktreeConfigBanner, WorktreeConfigSection } from './projectSettings/WorktreeConfigSection';
 import { RepositoryPanel } from './RepositoryPanel';
+import { ProjectAgentsSection } from './projectSettings/ProjectAgentsSection';
+import { ProjectCostSection } from './projectSettings/ProjectCostSection';
 import { ScheduledJobsPanel } from './ScheduledJobsPanel';
 import './settings/settings-page.css';
 import { t } from '../i18n';
@@ -99,6 +101,7 @@ const SECTIONS: Record<ProjectSettingsTab, (project: Project) => ReactNode> = {
   agents: (project) => (
     <>
       <ProjectSummarySection project={project} />
+      <ProjectAgentsSection project={project} />
       <TokenLimitSection project={project} />
       <LocalOnlySection project={project} />
       <MuteSection project={project} />
@@ -112,7 +115,12 @@ const SECTIONS: Record<ProjectSettingsTab, (project: Project) => ReactNode> = {
     </>
   ),
   schedules: (project) => <ScheduledJobsPanel projects={[project]} />,
-  usage: (project) => <BudgetPanel project={project} />,
+  usage: (project) => (
+    <>
+      <BudgetPanel project={project} />
+      <ProjectCostSection project={project} />
+    </>
+  ),
   remove: (project) => (
     <>
       <ProjectArchiveSection project={project} />

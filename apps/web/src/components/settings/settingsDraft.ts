@@ -22,6 +22,7 @@ export function mcpDraftFrom(settings?: Partial<FactorySettings>): McpDraft {
       args: [...s.args],
       env: { ...s.env },
       personas: [...s.personas],
+      projects: [...s.projects],
     })),
     skillPlugins: skills.map((s) => ({
       ...s,
@@ -87,7 +88,8 @@ function sameMcpServers(a: readonly McpServerEntry[], b: readonly McpServerEntry
       x.args.length !== y.args.length ||
       x.args.some((arg, idx) => arg !== y.args[idx]) ||
       !sameStringRecord(x.env, y.env) ||
-      !sameStringSet(x.personas, y.personas)
+      !sameStringSet(x.personas, y.personas) ||
+      !sameStringSet(x.projects, y.projects)
     ) {
       return false;
     }

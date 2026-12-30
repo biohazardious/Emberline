@@ -2107,17 +2107,22 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const waiting = rows.filter(
       (row) =>
         (row.state === 'queued' || row.state === 'rate_limited') &&
-        waitsForCosts(this.db, currentRoute(row)) !== null,
+        waitsForCosts(this.db, currentRoute(row), projectId) !== null,
     ).length;
     return { working: rows.length - waiting, waiting };
   }
 
   /** Whether a run of the task would only wait for the monthly cost limit. */
   private wouldWaitForCosts(ticket: Ticket): boolean {
-    if (!costHold(this.db) || projectIsLocalOnly(this.db, ticket.projectId)) return false;
-    const chain = resolveRunRoutes(this.db, ticket.persona, routingTag(ticket.body ?? '') ?? {});
+    if (!costHold(this.db, ticket.projectId) || projectIsLocalOnly(this.db, ticket.projectId)) return false;
+    const chain = resolveRunRoutes(
+      this.db,
+      ticket.persona,
+      routingTag(ticket.body ?? '') ?? {},
+      ticket.projectId,
+    );
     const routes = getQuotaPolicy(this.db).newRuns === 'fallback' ? chain : chain.slice(0, 1);
-    return routes.every((route) => waitsForCosts(this.db, route) !== null);
+    return routes.every((route) => waitsForCosts(this.db, route, ticket.projectId) !== null);
   }
 
   private async dispatchNextReadyTicketUnlocked(
@@ -2129,7 +2134,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     /** Work that would wait for the cost limit has as many places of its own. */
     const full = () => {
       const { working, waiting } = this.ticketRuns(projectId);
-      return { working: working >= max, waiting: costHold(this.db) === null || waiting >= max };
+      return { working: working >= max, waiting: costHold(this.db, projectId) === null || waiting >= max };
     };
     const before = full();
     if (before.working && before.waiting) return [];
@@ -3783,7 +3788,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
         'two_agents_unsuited',
       );
     for (const choice of agents) this.runs.refuseUnknownModel(choice);
-    const chains = agents.map((choice) => resolveRunRoutes(this.db, persona, choice));
+    const chains = agents.map((choice) => resolveRunRoutes(this.db, persona, choice, ticket.projectId));
     const heads = chains.map((chain) => chain[0]!) as [Route, Route];
     if (sameRoute(...heads)) throw badRequest('Choose two different agents, or two models of one agent.');
     const memory = includesProjectSummary(this.db, ticket);

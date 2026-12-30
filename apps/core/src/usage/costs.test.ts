@@ -10,7 +10,7 @@ import { type AgentHarness, startAgentHarness } from '../test-agent-harness.js';
 import { createTestApp, type TestApp } from '../test-utils.js';
 import { startCheck } from '../tickets/start-check.js';
 import { noteAnswerCost } from './answer-costs.js';
-import { costHold, holdForCosts } from './cost-hold.js';
+import { costHold, holdForCosts, waitsForCosts } from './cost-hold.js';
 import { type CostNews, CostService, monthEnd, monthOf } from './costs.js';
 import { StepWatch } from './step-watch.js';
 
@@ -121,6 +121,47 @@ describe('what a month cost', () => {
     expect(costs.planUsd).toBeCloseTo(4);
     expect(costs.earlier).toEqual([{ month: '2027-01', paidUsd: 4, planUsd: 0 }]);
     expect(costs.unpriced).toEqual([]);
+  });
+
+  it('counts by project, holds only the one whose limit is reached, and tells about it once', async () => {
+    t.db
+      .insert(projects)
+      .values({ id: 'p2', name: 'Q', slug: 'q', path: `${t.dir}/q`, createdAt: new Date() })
+      .run();
+    addRun('mine', { transcriptPath: log('mine', [{ at: '2027-02-03T00:00:00Z' }]) });
+    addRun('other', { projectId: 'p2', transcriptPath: log('other', [{ at: '2027-02-03T00:00:00Z' }]) });
+    noteAnswerCost('claude', { ANTHROPIC_API_KEY: 'k' }, { tokens: null, usd: 1 });
+    const costs = await counted((c) => c.paidUsd === 9);
+    expect(costs.projects.map((p) => [p.name, p.paidUsd, p.limitUsd])).toEqual([
+      ['P', 4, null],
+      ['Q', 4, null],
+    ]);
+    expect(costs.elsewhere).toEqual({ paidUsd: 1, planUsd: 0 });
+
+    const paid = { agent: 'claude', model: null, credential: 'api_key' };
+    service.setProjectLimit('p1', { limitUsd: 4 });
+    expect(costHold(t.db)).toBeNull();
+    expect(waitsForCosts(t.db, paid, 'p1')?.toISOString()).toBe('2027-03-01T00:00:00.000Z');
+    expect(waitsForCosts(t.db, { ...paid, credential: 'login' }, 'p1')).toBeNull();
+    expect(waitsForCosts(t.db, paid, 'p2')).toBeNull();
+    expect(nextWakeAt(t.db, new Date())).toBe(Date.parse('2027-03-01T00:00:00Z'));
+    expect(await service.ofProject('p1')).toMatchObject({ limitUsd: 4, paidUsd: 4, reached: true });
+    // Who sets a limit sees it; one that is reached later is told of, also over a restart only once.
+    expect(news).toEqual([]);
+    service.setProjectLimit('p2', { limitUsd: 5 });
+    service.stop();
+    news.length = 0;
+    service = make();
+    expect(waitsForCosts(t.db, paid, 'p1')).not.toBeNull();
+    addRun('more', { projectId: 'p2', transcriptPath: log('more', [{ at: '2027-02-04T00:00:00Z' }]) });
+    await counted((c) => c.paidUsd === 13);
+    await expect.poll(() => news).toMatchObject([{ kind: 'reached', project: { id: 'p2', name: 'Q' } }]);
+
+    service.setProjectLimit('p1', { limitUsd: null });
+    expect(waitsForCosts(t.db, paid, 'p1')).toBeNull();
+    t.db.delete(projects).where(eq(projects.id, 'p2')).run();
+    noteAnswerCost('claude', { ANTHROPIC_API_KEY: 'k' }, { tokens: null, usd: 1 });
+    expect(await service.current()).toMatchObject({ elsewhere: { paidUsd: 10 } });
   });
 
   it('names the agents whose work it cannot count', async () => {
@@ -258,7 +299,7 @@ describe('the monthly cost limit', () => {
     await h.waitFile(`token-${(await submit('login')).id}`);
     const tools = { presence: () => ({ installed: true, installing: false, error: null }) };
     const check = startCheck(h.t.db, h.t.scheduler, tools, { persona: 'coder', projectId: project.id });
-    expect(check.problem).toEqual({ kind: 'cost_limit', until: expect.any(String) });
+    expect(check.problem).toEqual({ kind: 'cost_limit', until: expect.any(String), ofProject: false });
     // Pressing Resume now on a usage limit opens nothing here.
     await h.api('POST', '/api/scheduler/resume', { agent: 'claude' });
     expect(get(paid.id)).toMatchObject({ state: 'queued', status: { until: expect.any(String) } });

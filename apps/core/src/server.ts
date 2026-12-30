@@ -555,7 +555,7 @@ export async function buildServer(
   );
   registerTicketRoutes(app, deps.db, deps.tickets, ticketUsage, tokenLimit);
   registerSchedulerRoutes(app, deps.scheduler);
-  registerCostRoutes(app, costs);
+  registerCostRoutes(app, deps.db, costs);
   registerNotificationRoutes(app, notifications);
   registerForgeRoutes(app, deps.db, forge, prFeedback);
   registerForgeAccountRoutes(app, forge.accounts, deps.db);

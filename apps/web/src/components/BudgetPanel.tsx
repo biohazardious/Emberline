@@ -11,7 +11,7 @@ const formatDuration = (sec: number) =>
 /**
  * Per-project usage over the last 7 days and the factory guardrails (daily run budget, ticket
  * depth). Token counts come from agent transcripts when available; otherwise they are estimates
- * and marked as such. There is no money figure: runs use the subscription, not per-token billing.
+ * and marked as such. The cost has a section of its own (ProjectCostSection).
  */
 export function BudgetPanel({ project }: { project: Project }) {
   const usage = useApi<ProjectUsageResponse>(`/api/projects/${project.id}/usage?days=7`, 30_000);

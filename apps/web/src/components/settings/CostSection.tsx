@@ -1,6 +1,8 @@
 import type { MonthlyCosts } from '@emberline/protocol';
 import { COST_LIMIT_MAX, COST_LIMIT_MIN } from '@emberline/protocol';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
+import { Link } from 'wouter';
+import { projectSettingsPath } from '../../projectSettingsSections';
 import { formatAgentDisplayName } from '../../agentLabel';
 import { api, errorMessage } from '../../api';
 import { useApi } from '../../hooks/useApi';
@@ -24,7 +26,7 @@ function CostTable({
   rows,
 }: {
   caption: string;
-  rows: (Pick<MonthlyCosts, 'paidUsd' | 'planUsd'> & { name: string })[];
+  rows: (Pick<MonthlyCosts, 'paidUsd' | 'planUsd'> & { key?: string; name: ReactNode })[];
 }) {
   return (
     <div className="cost-table-scroll">
@@ -38,8 +40,8 @@ function CostTable({
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ name, paidUsd, planUsd }) => (
-            <tr key={name}>
+          {rows.map(({ key, name, paidUsd, planUsd }) => (
+            <tr key={key ?? String(name)}>
               <th scope="row">{name}</th>
               <td>{costText(paidUsd)}</td>
               <td>{costText(planUsd)}</td>
@@ -71,7 +73,7 @@ export function CostSection() {
 
 function Costs({ costs, onSaved }: { costs: MonthlyCosts; onSaved: (costs: MonthlyCosts) => void }) {
   const [error, setError] = useState<string | null>(null);
-  const { paidUsd, planUsd, limitUsd, agents, earlier, unpriced } = costs;
+  const { paidUsd, planUsd, limitUsd, agents, projects, elsewhere, earlier, unpriced } = costs;
   const fields = useTypedFields(
     'settings/quota/cost-limit',
     { limitUsd: String(limitUsd ?? 0) },
@@ -145,6 +147,39 @@ function Costs({ costs, onSaved }: { costs: MonthlyCosts; onSaved: (costs: Month
           max={COST_LIMIT_MAX}
           whole={false}
         />
+        {projects.length > 0 && (
+          <Disclosure label={t('By project')}>
+            <CostTable
+              caption={monthName(costs.month)}
+              rows={[
+                ...projects.map((row) => ({
+                  ...row,
+                  key: row.projectId,
+                  name: (
+                    <>
+                      <Link href={projectSettingsPath(row.projectId, 'usage')}>{row.name}</Link>
+                      {row.limitUsd !== null && (
+                        <span className={row.reached ? 'field-warn small' : 'muted small'}>
+                          {row.reached
+                            ? t('Limit of {limit} reached', { limit: dollars(row.limitUsd) })
+                            : t('Limit {limit}', { limit: dollars(row.limitUsd) })}
+                        </span>
+                      )}
+                    </>
+                  ),
+                })),
+                ...(elsewhere.paidUsd + elsewhere.planUsd > 0
+                  ? [{ ...elsewhere, key: 'elsewhere', name: t('Without a project') }]
+                  : []),
+              ]}
+            />
+            <p className="muted small">
+              {t(
+                'Without a project are the assistant, reviews, analyses, and projects that were removed. A project gets a limit of its own in its settings, under Usage.',
+              )}
+            </p>
+          </Disclosure>
+        )}
         {(agents.length > 0 || earlier.length > 0) && (
           <Disclosure label={t('By agent and month')}>
             {agents.length > 0 && (

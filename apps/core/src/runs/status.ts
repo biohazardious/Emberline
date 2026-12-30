@@ -1,4 +1,10 @@
-import { isLocalModel, type Run, type RunCause, type RunStatus } from '@emberline/protocol';
+import {
+  isLocalModel,
+  PROJECT_COST_LIMIT,
+  type Run,
+  type RunCause,
+  type RunStatus,
+} from '@emberline/protocol';
 import type { RunResolution, StoredReminder } from '../db/schema.js';
 
 /** What the run's status needs beyond the run itself; loaded in batches by attachAttention. */
@@ -23,6 +29,8 @@ export interface StatusFacts {
   window: { resumeAt: Date; resetsAt: Date | null; message?: string | null } | null;
   /** Until when it waits for the monthly cost limit; null when it does not. */
   costsUntil: Date | null;
+  /** Whether that is the project's own limit. */
+  ofProjectLimit: boolean;
   /** The model server the run is for, when every place on it is taken; null for a run in the cloud. */
   serverBusy: string | null;
   /** A person let the agents finish: nothing new starts. */
@@ -44,6 +52,7 @@ export const NO_STATUS_FACTS: StatusFacts = {
   failure: null,
   window: null,
   costsUntil: null,
+  ofProjectLimit: false,
   serverBusy: null,
   finishing: false,
   waitsForDisk: false,
@@ -187,7 +196,10 @@ export function computeStatus(run: StatusRun, facts: StatusFacts = NO_STATUS_FAC
     return make('waiting', 'finishing');
   if (facts.waitsForDisk) return make('waiting', 'disk');
   if (facts.costsUntil && (run.state === 'queued' || run.state === 'rate_limited'))
-    return make('waiting', 'cost_limit', { until: facts.costsUntil.toISOString() });
+    return make('waiting', 'cost_limit', {
+      until: facts.costsUntil.toISOString(),
+      detail: facts.ofProjectLimit ? PROJECT_COST_LIMIT : null,
+    });
   const until = facts.window ? facts.window.resumeAt.toISOString() : null;
   const limited = () =>
     isLocalModel(run.model)

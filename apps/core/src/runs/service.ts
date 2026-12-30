@@ -1726,6 +1726,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         this.db,
         persona,
         explicitAgent || explicitModel ? { agent: explicitAgent, model: explicitModel } : undefined,
+        body.projectId,
       );
       return input.agent && !tag ? chain.slice(0, 1) : chain;
     };
@@ -2092,7 +2093,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       throw conflict(`this run was handed off to run ${row.handedOffTo.slice(0, 8)}; continue that one`);
     // After those two: a stopped or handed-off run cannot be handed off, so it is not told to.
     refuseRemovedAgent(row);
-    refuseAtCostLimit(this.db, { ...row, model: runModel(row) });
+    refuseAtCostLimit(this.db, { ...row, model: runModel(row) }, row.projectId);
     if (this.settingUp.has(id))
       throw conflict('the worktree is still being set up; the agent starts once setup is done');
     // A pending automatic retry is taken now (by the scheduler or the user's own resume).
@@ -2699,9 +2700,9 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     }
     // Tests substitute a fake `claude`; the Claude-specific extras need the real CLI.
     const isRealClaude = this.isRealClaude();
-    const { customMcpServers } = resolveMcpServersForPersona(this.db, persona);
+    const { customMcpServers } = resolveMcpServersForPersona(this.db, persona, row.projectId);
     const activeSkillPrompt = isRealClaude ? resolveSkillPluginPromptForPersona(this.db, persona) : '';
-    const browserTools = this.browserToolsFor(row.agent, persona);
+    const browserTools = this.browserToolsFor(row.agent, persona, row.projectId);
 
     const browserFiles = browserFilesFor(this.config);
     if (browserTools) {
@@ -2847,12 +2848,12 @@ export class RunService extends EventEmitter<RunServiceEvents> {
   }
 
   /** Whether a run of this agent and role gets the tools of the live browser. */
-  private browserToolsFor(agent: string, persona: AgentPersona): boolean {
+  private browserToolsFor(agent: string, persona: AgentPersona, projectId: string): boolean {
     if (!providerAdapter(agent).browserTools) return false;
     const forced = process.env.EMBERLINE_PLAYWRIGHT_MCP;
     if (forced === '1' || forced === 'true') return true;
     if (forced === '0' || forced === 'false') return false;
-    return this.isRealClaude() && resolveMcpServersForPersona(this.db, persona).playwrightEnabled;
+    return this.isRealClaude() && resolveMcpServersForPersona(this.db, persona, projectId).playwrightEnabled;
   }
 
   /** What the run does in the browser now, for its page and for Code > Browser. */
@@ -2897,7 +2898,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const hasTools =
       typeof started === 'boolean'
         ? started
-        : this.browserToolsFor(row.agent, (row.persona as AgentPersona) ?? 'coder');
+        : this.browserToolsFor(row.agent, (row.persona as AgentPersona) ?? 'coder', row.projectId);
     const ended = Boolean(row.endedAt) || row.state === 'done' || row.state === 'failed';
     // Retention removed an old run's steps: nothing can be said about them.
     const forgotten = steps.length === 0 && compactionOf(this.db, id) !== undefined;
@@ -3471,7 +3472,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       const row = this.row(id);
       refuseRemovedAgent(row);
       // Emberline's own prompts go in: the run is then paused with them, and goes on with them.
-      if (!opts.automatic) refuseAtCostLimit(this.db, { ...row, model: runModel(row) });
+      if (!opts.automatic) refuseAtCostLimit(this.db, { ...row, model: runModel(row) }, row.projectId);
       if (!row.ptydSessionId || row.endedAt) throw conflict('the agent session has ended; start a new run');
       if (row.cancelledAt) throw conflict('this run was stopped; start a new run');
       // A one-shot CLI exits after its turn: typed into it, the prompt would be lost with no one told.

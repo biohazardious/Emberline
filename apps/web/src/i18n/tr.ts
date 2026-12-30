@@ -172,7 +172,6 @@ const tr: Catalog = {
   closed: 'kapalı',
   'Exported {selectedCount} ticket to {fileName}': '{selectedCount} görev {fileName} dosyasına aktarıldı',
   'Exported {selectedCount} tickets to {fileName}': '{selectedCount} görev {fileName} dosyasına aktarıldı',
-  Export: 'Dışa aktar',
   'Export tickets': 'Görevleri dışa aktar',
   'Close export': 'Dışa aktarmayı kapat',
   Format: 'Biçim',
@@ -811,7 +810,7 @@ const tr: Catalog = {
   'Stop selecting': 'Seçmeyi bırak',
   'Select tasks': 'Görev seç',
   'Move, prioritise or delete several at once': 'Birden fazla görevi birlikte taşı, önceliklendir ya da sil',
-  'Export {format}': '{format} olarak dışa aktar',
+  'Export…': 'Dışa aktar…',
   'Adding…': 'Ekleniyor…',
   'Add starter tasks': 'Başlangıç görevlerini ekle',
   Board: 'Pano',
@@ -2011,11 +2010,35 @@ const tr: Catalog = {
   'You:': 'Siz:',
   'Address, branch, pushing, pull requests': 'Adres, dal, gönderme, çekme istekleri',
   'What must pass before a merge': 'Birleştirmeden önce geçmesi gerekenler',
-  'Summary, token limit, local models': 'Özet, token sınırı, yerel modeller',
+  'Summary, who works, token limit, local models': 'Özet, kim çalışır, token sınırı, yerel modeller',
   'Preview and test accounts': 'Önizleme ve test hesapları',
   'How the app starts, and its logins': 'Uygulamanın nasıl başladığı ve girişleri',
   'Tasks that start by themselves': 'Kendi kendine başlayan görevler',
-  'Tasks and tokens of the last 7 days': "Son 7 günün görevleri ve token'ları",
+  'Tasks, tokens, cost and its limit': "Görevler, token'lar, maliyet ve sınırı",
+  'Cost of this project this month': 'Bu projenin bu ayki maliyeti',
+  'A cost limit is reached. Work on API keys in this project waits until {day}, or until you raise the limit.':
+    'Bir maliyet sınırına ulaşıldı. Bu projede API anahtarıyla yapılan işler {day} tarihine kadar ya da siz sınırı yükseltene kadar bekler.',
+  'Monthly limit of this project in US dollars': 'Bu projenin ABD doları cinsinden aylık sınırı',
+  '0 for no limit of its own, and the limit for all projects counts as well.':
+    'Kendine ait sınır olmasın diye 0 yazın; tüm projelerin sınırı da geçerlidir.',
+  'By project': 'Projeye göre',
+  'Limit of {limit} reached': '{limit} sınırına ulaşıldı',
+  'Limit {limit}': 'Sınır {limit}',
+  'Without a project': 'Projesiz',
+  'Without a project are the assistant, reviews, analyses, and projects that were removed. A project gets a limit of its own in its settings, under Usage.':
+    'Projesiz satırında asistan, incelemeler, analizler ve kaldırılan projeler var. Bir projeye kendi ayarlarında, Kullanım altında ayrı bir sınır verebilirsiniz.',
+  "The project's monthly cost limit is reached": 'Projenin aylık maliyet sınırına ulaşıldı',
+  'This task will wait until {day}: it would run on an API key, and the monthly cost limit of this project is reached.':
+    'Bu görev {day} tarihine kadar bekleyecek: API anahtarıyla çalışacaktı ve bu projenin aylık maliyet sınırına ulaşıldı.',
+  'Agents of this project': 'Bu projenin ajanları',
+  'Agents of this project: {count} of its own': 'Bu projenin ajanları: {count} rolde kendine ait',
+  'Every persona works with the agents from Settings, under Agent per persona. Give one others here, and they are used in this project only. A task that is started already keeps its agent.':
+    'Her rol, Ayarlar altındaki Rol başına ajan bölümünde seçilen ajanlarla çalışır. Burada bir role başka ajanlar verirseniz yalnızca bu projede kullanılır. Başlamış bir görev ajanını korur.',
+  'As in all projects': 'Tüm projelerdeki gibi',
+  'Only for this project': 'Yalnızca bu proje için',
+  'Every project': 'Her proje',
+  'Projects: {projects}': 'Projeler: {projects}',
+  'Projects whose agents get {name}': '{name} aracını alan projeler',
   '{count} on': '{count} açık',
   '{count} run in the last 7 days': 'Son 7 günde {count} çalıştırma',
   '{count} runs in the last 7 days': 'Son 7 günde {count} çalıştırma',
@@ -2201,10 +2224,8 @@ const tr: Catalog = {
   'Asking the CLI for its models; this can take up to a minute.':
     "CLI'dan modelleri isteniyor; bu bir dakikayı bulabilir.",
   'When an agent reaches its limit': 'Bir ajan limitine ulaşınca',
-  'Its tasks': 'Görevleri',
-  'Which agent takes over is under Agent per persona.':
-    'Hangi ajanın devralacağı "Rol başına ajan" bölümünde belirlenir.',
-  'Wait until it resets': 'Sıfırlanana kadar bekle',
+  '{now} You change this under <link>Agent per persona</link>.':
+    '{now} Bunu <link>Rol başına ajan</link> altında değiştirebilirsiniz.',
   'Continue on another agent': 'Başka bir ajanla devam et',
   'New tasks switch, running ones wait': 'Yeni görevler geçer, çalışanlar bekler',
   'New tasks wait, running ones switch': 'Yeni görevler bekler, çalışanlar geçer',
@@ -4275,7 +4296,6 @@ const tr: Catalog = {
   'These projects are deployed there: {projects}': 'Şu projeler orada yayınlanıyor: {projects}',
   'Remove {name}? What runs on it goes on.':
     '{name} kaldırılsın mı? Üzerinde çalışan şey çalışmaya devam eder.',
-  'Projects: {projects}': 'Projeler: {projects}',
   Key: 'Anahtar',
   'Add this line to ~/.ssh/authorized_keys of {user} on the server (on TrueNAS: Credentials, Users, Authorized Keys). Then press Check.':
     "Bu satırı sunucuda {user} kullanıcısının ~/.ssh/authorized_keys dosyasına ekleyin (TrueNAS'ta: Credentials, Users, Authorized Keys). Sonra Kontrol et'e basın.",

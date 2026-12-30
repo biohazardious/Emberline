@@ -141,7 +141,12 @@ export const StartCheck = z.object({
       /** The task waits; `until` is null while the reset time is unknown. */
       z.object({ kind: z.literal('usage_limit'), until: z.string().nullable() }),
       /** The task waits: it would be billed per token, and the month's cost limit is reached. */
-      z.object({ kind: z.literal('cost_limit'), until: z.string() }),
+      z.object({
+        kind: z.literal('cost_limit'),
+        until: z.string(),
+        /** It is the project's own limit. */
+        ofProject: z.boolean().default(false),
+      }),
       /** OpenCode, or a project that uses only local models, and no model server is ready for it. */
       z.object({ kind: z.literal('no_local_model'), localOnly: z.boolean() }),
       /** The task waits until the model server answers, or has a free place. */

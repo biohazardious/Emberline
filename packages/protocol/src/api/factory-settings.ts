@@ -52,6 +52,8 @@ export const McpServerEntry = z.object({
   builtIn: z.boolean().default(false),
   /** Empty array means available to ALL personas; non-empty restricts to selected personas. */
   personas: z.array(AgentPersona).default([]),
+  /** The projects whose agents get it, by id; empty: every project. */
+  projects: z.array(z.string()).default([]),
 });
 export type McpServerEntry = z.infer<typeof McpServerEntry>;
 
@@ -87,6 +89,7 @@ export const DEFAULT_MCP_SERVERS: McpServerEntry[] = [
     enabled: true,
     builtIn: true,
     personas: ['ui_ux', 'qa', 'coder'],
+    projects: [],
   },
   {
     id: 'context7',
@@ -102,6 +105,7 @@ export const DEFAULT_MCP_SERVERS: McpServerEntry[] = [
     enabled: false,
     builtIn: true,
     personas: ['architect', 'coder', 'ui_ux', 'dba'],
+    projects: [],
   },
   {
     id: 'sequential-thinking',
@@ -117,6 +121,7 @@ export const DEFAULT_MCP_SERVERS: McpServerEntry[] = [
     enabled: false,
     builtIn: true,
     personas: ['product_owner', 'architect', 'security'],
+    projects: [],
   },
   {
     id: 'filesystem-inspector',
@@ -132,6 +137,7 @@ export const DEFAULT_MCP_SERVERS: McpServerEntry[] = [
     enabled: false,
     builtIn: true,
     personas: [],
+    projects: [],
   },
   {
     id: 'postgres',
@@ -147,6 +153,7 @@ export const DEFAULT_MCP_SERVERS: McpServerEntry[] = [
     enabled: false,
     builtIn: true,
     personas: ['dba', 'coder'],
+    projects: [],
   },
   {
     id: 'github',
@@ -162,6 +169,7 @@ export const DEFAULT_MCP_SERVERS: McpServerEntry[] = [
     enabled: false,
     builtIn: true,
     personas: ['product_owner', 'architect', 'qa'],
+    projects: [],
   },
 ];
 

@@ -26,6 +26,16 @@ const Amounts = z.object({
   planUsd: z.number().nonnegative(),
 });
 
+/** A project's own part of the month, and the limit on it beside the one for all of them. */
+export const ProjectCosts = Amounts.extend({
+  month: z.string(),
+  resetsAt: z.string(),
+  limitUsd: z.number().positive().nullable(),
+  /** Its work that is billed per token waits, for this limit or for the general one. */
+  reached: z.boolean(),
+});
+export type ProjectCosts = z.infer<typeof ProjectCosts>;
+
 export const MonthlyCosts = Amounts.extend({
   /** YYYY-MM, by core's time zone. */
   month: z.string(),
@@ -36,6 +46,17 @@ export const MonthlyCosts = Amounts.extend({
   reached: z.boolean(),
   /** By agent, the dearest first. */
   agents: z.array(Amounts.extend({ agent: z.string() })),
+  /** By project, the dearest first; each with a cost this month or a limit of its own. */
+  projects: z.array(
+    Amounts.extend({
+      projectId: z.string(),
+      name: z.string(),
+      limitUsd: z.number().positive().nullable(),
+      reached: z.boolean(),
+    }),
+  ),
+  /** Answers without a task, such as reviews and the assistant's, and projects that were removed. */
+  elsewhere: Amounts,
   /** Agents billed per use, some of whose work has no token counts or no known price. */
   unpriced: z.array(z.string()),
   /** The months before with a cost, the newest first. */

@@ -369,25 +369,29 @@ export class NotificationService {
   }
 
   /** The month's estimated cost came near its limit, or reached it: once each for a month and limit. */
-  notifyCosts({ kind, month, paidUsd, limitUsd }: CostNews): void {
+  notifyCosts({ kind, month, paidUsd, limitUsd, project }: CostNews): void {
     try {
       const cfg = this.getSettings();
       if (!cfg.onRateLimited || !this.anyone(cfg)) return;
+      if (project && notificationsMuted(this.db, project.id)) return;
       const cost = `$${paidUsd.toFixed(2)}`;
       const limit = `$${limitUsd.toFixed(2)}`;
+      const reached = project
+        ? `This month's work of ${project.name} on API keys cost about ${cost}, and your limit is ${limit}. That work waits until next month, or until you raise the limit. Everything else goes on.`
+        : `This month's work on API keys cost about ${cost}, and your limit is ${limit}. That work waits until next month, or until you raise the limit. Everything else goes on.`;
+      const near = project
+        ? `This month's work of ${project.name} on API keys cost about ${cost} so far, and your limit is ${limit}.`
+        : `This month's work on API keys cost about ${cost} so far, and your limit is ${limit}.`;
       this.send(cfg, {
-        occurrence: `costs:${month}:${limitUsd}:${kind}`,
+        occurrence: `costs:${project ? `${project.id}:` : ''}${month}:${limitUsd}:${kind}`,
         on: 'onRateLimited',
         message: {
           event: 'cost_limit',
           title: kind === 'reached' ? 'Monthly cost limit reached' : 'The monthly cost limit is near',
-          body:
-            kind === 'reached'
-              ? `This month's work on API keys cost about ${cost}, and your limit is ${limit}. That work waits until next month, or until you raise the limit. Everything else goes on.`
-              : `This month's work on API keys cost about ${cost} so far, and your limit is ${limit}.`,
+          body: kind === 'reached' ? reached : near,
           priority: kind === 'reached' ? 'high' : 'default',
           tags: ['warning', 'emberline'],
-          path: '/settings?tab=quota',
+          path: project ? `/projects/${project.id}/settings?tab=usage` : '/settings?tab=quota',
         },
       });
     } catch (error) {

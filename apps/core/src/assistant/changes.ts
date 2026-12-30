@@ -721,6 +721,7 @@ export class Changes {
           enabled: true,
           builtIn: false,
           personas: [],
+          projects: [],
         };
         saveFactorySettings(this.c, { mcpServers: [...mcpServers, entry] });
         return;

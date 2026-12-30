@@ -4,6 +4,7 @@ import {
   GROUP_PLAN_HOLDS,
   parseTokenLimitDetail,
   PLAN_ONLY_HOLD,
+  PROJECT_COST_LIMIT,
   RUN_STATUS_LABELS,
   type RunStatus,
 } from '@emberline/protocol';
@@ -30,7 +31,7 @@ const HEADLESS_NEEDS_AUTO = t(
 
 /** The question, reason or failure a status carries, ready to show. */
 export function statusDetail(status: Pick<RunStatus, 'reason' | 'detail'>): string | null {
-  if (status.detail === null) return null;
+  if (status.detail === null || status.reason === 'cost_limit') return null;
   if (status.reason === 'failed' && status.detail === 'headless_needs_auto') return HEADLESS_NEEDS_AUTO;
   if (status.reason === 'token_limit') {
     const pause = parseTokenLimitDetail(status.detail);
@@ -88,6 +89,7 @@ export function statusLine(status: RunStatus, now = Date.now()): string {
         ? t('Usage limit, continues at {clockTime}', { clockTime: clockTime(status.until, now) })
         : t('Usage limit, continues when it resets');
     case 'cost_limit':
+      if (status.detail === PROJECT_COST_LIMIT) return t("The project's monthly cost limit is reached");
       return status.until
         ? t('Monthly cost limit reached, continues on {day}', {
             day: new Date(status.until).toLocaleDateString(dateLocale, { day: 'numeric', month: 'long' }),

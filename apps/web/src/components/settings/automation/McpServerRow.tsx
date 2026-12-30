@@ -2,7 +2,7 @@ import { type McpServerEntry, SAVED_VALUE } from '@emberline/protocol';
 import { useEffect, useState } from 'react';
 import { SettingRow } from '../../ui/SettingRow';
 import { Switch } from '../../ui/Switch';
-import { AccessField } from './AccessField';
+import { AccessField, ProjectAccessField } from './AccessField';
 import { t } from '../../../i18n';
 
 export function formatEnvLines(env: Record<string, string>): string {
@@ -151,6 +151,11 @@ export function McpServerRow({
             name={server.name}
             personas={server.personas}
             onChange={(personas) => onUpdate(server.id, { personas })}
+          />
+          <ProjectAccessField
+            name={server.name}
+            projects={server.projects}
+            onChange={(projects) => onUpdate(server.id, { projects })}
           />
         </div>
       }

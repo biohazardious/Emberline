@@ -23,7 +23,9 @@ import {
   MAX_ROUTES,
   type McpServerEntry,
   type Persona,
+  PersonaRouteMap,
   PROJECT_GATE_KEYS,
+  ProjectRoutesBody,
   PROVIDER_REGISTRY,
   PROVIDER_RUNTIME,
   type ProjectGateOverrides,
@@ -38,7 +40,7 @@ import { type Db, getSetting, setSetting } from '../db/index.js';
 import { withLocalModel } from '../endpoints/local-only.js';
 import { localRoute } from '../endpoints/store.js';
 import { HttpError } from '../errors.js';
-import { readProjectSettings } from '../db/project-settings.js';
+import { readProjectSettings, writeProjectSettings } from '../db/project-settings.js';
 import { readPersonas } from './personas.js';
 
 // --- F7 & F10: Unified Factory Settings & Multi-Provider Routing ------------
@@ -698,14 +700,34 @@ export function chainOf(settings: Pick<FactorySettings, 'personaRoutes'>, person
   return settings.personaRoutes[persona] ?? settings.personaRoutes.coder ?? [];
 }
 
+const PROJECT_ROUTES_KEY = 'personaRoutes';
+
+/** The personas for which the project has agents of its own, in place of the general ones. */
+export function readProjectRoutes(db: Db, projectId: string): PersonaRouteMap {
+  const parsed = PersonaRouteMap.safeParse(readProjectSettings(db, projectId)[PROJECT_ROUTES_KEY] ?? {});
+  return parsed.success ? parsed.data : {};
+}
+
+export function writeProjectRoutes(db: Db, projectId: string, input: unknown): PersonaRouteMap {
+  readPersonas(db); // the body may name an added persona
+  const { routes } = ProjectRoutesBody.parse(input);
+  refuseUnknownRouteModels(routes);
+  writeProjectSettings(db, projectId, { [PROJECT_ROUTES_KEY]: routes });
+  return routes;
+}
+
 /** The chain a new run follows: an explicit/tagged route first, then the persona's chain. */
 export function resolveRunRoutes(
   db: Db,
   persona: AgentPersona,
   preferred?: { agent?: string; model?: string },
+  /** Its own agents for the persona come before the general ones. */
+  projectId?: string,
 ): Route[] {
   const cfg = getFactorySettings(db);
-  const chain = chainOf(cfg, persona);
+  const own = projectId === undefined ? undefined : readProjectRoutes(db, projectId)[persona];
+  // Agents that were turned off since leave the work to the general ones.
+  const chain = own?.some((r) => cfg.enabledProviders.includes(r.agent)) ? own : chainOf(cfg, persona);
   const enabled = new Set<string>(cfg.enabledProviders);
   const keys = readProviderKeys(db);
   const tagged = AgentId.safeParse(preferred?.agent);
@@ -793,6 +815,7 @@ export function personaModelFor(db: Db, persona: AgentPersona, agent: AgentId): 
 export function resolveMcpServersForPersona(
   db: Db,
   persona: AgentPersona,
+  projectId: string,
 ): {
   playwrightEnabled: boolean;
   customMcpServers: Record<
@@ -820,12 +843,14 @@ export function resolveMcpServersForPersona(
   > = {};
 
   for (const srv of cfg.mcpServers ?? []) {
-    const matchesPersona = srv.personas.length === 0 || srv.personas.includes(persona);
+    const allowed =
+      (srv.personas.length === 0 || srv.personas.includes(persona)) &&
+      (srv.projects.length === 0 || srv.projects.includes(projectId));
     if (srv.id === 'playwright') {
-      playwrightEnabled = Boolean(srv.enabled && matchesPersona);
+      playwrightEnabled = Boolean(srv.enabled && allowed);
       continue;
     }
-    if (!srv.enabled || !matchesPersona) continue;
+    if (!srv.enabled || !allowed) continue;
     if (srv.transport === 'stdio' && srv.command.trim()) {
       customMcpServers[srv.id] = {
         command: srv.command.trim(),

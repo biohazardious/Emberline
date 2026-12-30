@@ -81,6 +81,7 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
       enabled: true,
       builtIn: false,
       personas: [],
+      projects: [],
     };
 
     onChangeMcpServers([...servers.filter((s) => s.id !== slug), entry]);

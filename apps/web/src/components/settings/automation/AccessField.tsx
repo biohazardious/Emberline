@@ -1,4 +1,5 @@
-import type { AgentPersona } from '@emberline/protocol';
+import type { AgentPersona, Project } from '@emberline/protocol';
+import { useProjects } from '../../../hooks/useProjects';
 import { personaList } from '../../PersonaBadge';
 import { t } from '../../../i18n';
 
@@ -41,6 +42,53 @@ export function AccessField({
           <label key={p.id}>
             <input type="checkbox" checked={personas.includes(p.id)} onChange={() => toggle(p.id)} />
             {p.label}
+          </label>
+        ))}
+      </fieldset>
+    </details>
+  );
+}
+
+/** The projects a tool is for, said in one line. An empty list means all of them. */
+export function projectsText(chosen: readonly string[], projects: readonly Pick<Project, 'id' | 'name'>[]) {
+  if (chosen.length === 0) return t('Every project');
+  const names = projects.filter((p) => chosen.includes(p.id)).map((p) => p.name);
+  // Only removed projects are left on the list: an empty list would open it to all.
+  if (names.length === 0) return t('No project');
+  return names.length < 3 ? names.join(', ') : t('{count} projects', { count: names.length });
+}
+
+/** In which projects agents get the tool. */
+export function ProjectAccessField({
+  name,
+  projects: chosen,
+  onChange,
+}: {
+  name: string;
+  projects: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const projects = useProjects().data ?? [];
+  const toggle = (id: string) =>
+    onChange(chosen.includes(id) ? chosen.filter((p) => p !== id) : [...chosen, id]);
+  return (
+    <details className="settings-access">
+      <summary>{t('Projects: {projects}', { projects: projectsText(chosen, projects) })}</summary>
+      <fieldset>
+        <legend className="sr-only">{t('Projects whose agents get {name}', { name })}</legend>
+        <label>
+          <input
+            type="checkbox"
+            checked={chosen.length === 0}
+            disabled={chosen.length === 0}
+            onChange={() => onChange([])}
+          />
+          {t('Every project')}
+        </label>
+        {projects.map((p) => (
+          <label key={p.id}>
+            <input type="checkbox" checked={chosen.includes(p.id)} onChange={() => toggle(p.id)} />
+            {p.name}
           </label>
         ))}
       </fieldset>

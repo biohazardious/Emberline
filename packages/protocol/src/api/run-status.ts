@@ -70,6 +70,9 @@ export type RunStatusReason = z.infer<typeof RunStatusReason>;
 export const RunCause = z.enum(['sign_in', 'not_installed', 'no_usage_left', 'model_gone', 'model_server']);
 export type RunCause = z.infer<typeof RunCause>;
 
+/** The detail of a run that waits for the cost limit of its project, not the one for all work. */
+export const PROJECT_COST_LIMIT = 'project';
+
 export const RunStatus = z.object({
   kind: RunStatusKind,
   reason: RunStatusReason,

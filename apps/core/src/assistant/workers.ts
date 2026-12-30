@@ -78,7 +78,7 @@ export class Workers {
   named(projectId: string, persona: AgentPersona, agent: string, model: string): AssistantRoute | string {
     const route = this.find(projectId, agent, model);
     if (typeof route === 'string') return route;
-    const [first] = resolveRunRoutes(this.db, resolvePersona(persona), route);
+    const [first] = resolveRunRoutes(this.db, resolvePersona(persona), route, projectId);
     if (first && this.atLimit(first))
       return `${nameOf(route.agent)} is at its usage limit. Ask for another agent, or try again later.`;
     return route;
@@ -105,7 +105,7 @@ export class Workers {
 
   /** Who starts on a task, as the card names them; null when nobody can. */
   whoDoes(projectId: string, persona: AgentPersona, route?: AssistantRoute): string | null {
-    let routes = resolveRunRoutes(this.db, resolvePersona(persona), route);
+    let routes = resolveRunRoutes(this.db, resolvePersona(persona), route, projectId);
     if (projectIsLocalOnly(this.db, projectId)) {
       try {
         ({ routes } = localOnlyRoutes(this.db, routes, 0, false));

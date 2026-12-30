@@ -11,15 +11,17 @@ import {
   type CostLimitSettings,
   CostLimitSettings as CostLimitSettingsSchema,
   type MonthlyCosts,
+  type ProjectCosts,
   type RunBilling,
 } from '@emberline/protocol';
-import { and, eq, isNotNull, isNull, notInArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, notInArray, sql } from 'drizzle-orm';
 import { wallClockMs, wallClockToInstant } from '../cron/schedule.js';
 import { type Db, getSetting, setSetting } from '../db/index.js';
-import { costs, runs, runUsage } from '../db/schema.js';
+import { readProjectSettings, writeProjectSettings } from '../db/project-settings.js';
+import { costs, projects, runs, runUsage, tickets } from '../db/schema.js';
 import { runModel } from '../runs/route.js';
 import type { RunService } from '../runs/service.js';
-import { costHold, holdForCosts, paidPerToken } from './cost-hold.js';
+import { type CostHold, costHold, holdForCosts, paidPerToken, projectCostHold } from './cost-hold.js';
 import { onAnswerCost } from './answer-costs.js';
 import { turnCost } from './prices.js';
 import { RunLogs } from './run-logs.js';
@@ -29,6 +31,9 @@ import { billingOf } from './ticket-usage.js';
 
 const SETTINGS_KEY = 'costs.limit';
 const TOLD_KEY = 'costs.told';
+/** In a project's settings. */
+const PROJECT_LIMIT_KEY = 'costLimit';
+const PROJECT_TOLD_KEY = 'costTold';
 const ANSWERS = 'answers';
 const CHECK_MS = 500;
 /** A run whose steps are not in a log core can read is only looked at this often. */
@@ -46,6 +51,15 @@ export interface CostNews {
   month: string;
   paidUsd: number;
   limitUsd: number;
+  /** Whose own limit it is; absent for the one for all work. */
+  project?: { id: string; name: string };
+}
+
+/** What a person was last told about a limit. */
+interface Told {
+  month: string;
+  limitUsd: number;
+  level: number;
 }
 
 export interface CostOptions {
@@ -90,6 +104,8 @@ export class CostService {
   private checking = false;
   private stopped = false;
   private limitUsd: number | null;
+  /** The projects with a limit of their own. */
+  private readonly projectLimits = new Map<string, number>();
   private readonly now: () => number;
   private readonly log: (message: string, error: unknown) => void;
 
@@ -104,6 +120,10 @@ export class CostService {
     this.log = options.log ?? (() => undefined);
     const stored = CostLimitSettingsSchema.safeParse(getSetting(db, SETTINGS_KEY));
     this.limitUsd = stored.success ? stored.data.limitUsd : null;
+    for (const { id } of db.select({ id: projects.id }).from(projects).all()) {
+      const own = CostLimitSettingsSchema.safeParse(readProjectSettings(db, id)[PROJECT_LIMIT_KEY]);
+      if (own.success && own.data.limitUsd !== null) this.projectLimits.set(id, own.data.limitUsd);
+    }
     this.logs = options.logs ?? new RunLogs(homeDir);
     runService.on('removed', (id) => this.logs.forget(id));
     runService.on('run', ({ id, state }, stateChanged) => {
@@ -150,6 +170,58 @@ export class CostService {
     this.refresh({ quietly: true });
   }
 
+  setProjectLimit(projectId: string, settings: CostLimitSettings): void {
+    writeProjectSettings(this.db, projectId, { [PROJECT_LIMIT_KEY]: settings });
+    if (settings.limitUsd === null) this.projectLimits.delete(projectId);
+    else this.projectLimits.set(projectId, settings.limitUsd);
+    this.refresh({ quietly: true });
+  }
+
+  /** The project's part of the month so far. */
+  async ofProject(projectId: string): Promise<ProjectCosts> {
+    const { month, resetsAt, reached, projects: all } = await this.current();
+    const mine = all.find((row) => row.projectId === projectId);
+    return {
+      month,
+      resetsAt,
+      limitUsd: this.projectLimits.get(projectId) ?? null,
+      paidUsd: mine?.paidUsd ?? 0,
+      planUsd: mine?.planUsd ?? 0,
+      reached: reached || projectCostHold(this.db, projectId) !== null,
+    };
+  }
+
+  /** The month by project, and what belongs to none that is there. */
+  private byProject(month: string): Pick<MonthlyCosts, 'projects' | 'elsewhere'> {
+    const sums = this.db
+      .select({
+        projectId: projects.id,
+        name: projects.name,
+        paidUsd: sql<number>`sum(case when ${costs.billing} = 'api_key' then ${costs.usd} else 0 end)`,
+        planUsd: sql<number>`sum(case when ${costs.billing} = 'sign_in' then ${costs.usd} else 0 end)`,
+      })
+      .from(costs)
+      .leftJoin(projects, eq(projects.id, costs.projectId))
+      .where(eq(costs.month, month))
+      .groupBy(projects.id)
+      .all();
+    const names = this.db.select({ id: projects.id, name: projects.name }).from(projects).all();
+    const rows = names.flatMap(({ id, name }) => {
+      const sum = sums.find((row) => row.projectId === id);
+      const limitUsd = this.projectLimits.get(id) ?? null;
+      const { paidUsd = 0, planUsd = 0 } = sum ?? {};
+      if (paidUsd + planUsd === 0 && limitUsd === null) return [];
+      return [
+        { projectId: id, name, paidUsd, planUsd, limitUsd, reached: projectCostHold(this.db, id) !== null },
+      ];
+    });
+    const rest = sums.find((row) => row.projectId === null);
+    return {
+      projects: rows.sort((a, b) => b.paidUsd - a.paidUsd || b.planUsd - a.planUsd),
+      elsewhere: { paidUsd: rest?.paidUsd ?? 0, planUsd: rest?.planUsd ?? 0 },
+    };
+  }
+
   /** The month so far, with the runs at work counted up to their last step. */
   async current(): Promise<MonthlyCosts> {
     const open = this.db
@@ -191,6 +263,7 @@ export class CostService {
         .filter((row) => worth(row) > 0)
         .sort((a, b) => b.paidUsd - a.paidUsd || b.planUsd - a.planUsd)
         .map(({ agent, paidUsd, planUsd }) => ({ agent, paidUsd, planUsd })),
+      ...this.byProject(month),
       unpriced: mine.filter((row) => row.unpriced).map((row) => row.agent),
       earlier: before
         .map((m) => ({ month: m, ...total(sums.filter((row) => row.month === m)) }))
@@ -201,7 +274,7 @@ export class CostService {
 
   /** Counts the paid runs at work, and pauses them once the limit is reached. Idle without a limit. */
   async check(): Promise<void> {
-    if (this.checking || this.stopped || this.limitUsd === null) return;
+    if (this.checking || this.stopped || (this.limitUsd === null && this.projectLimits.size === 0)) return;
     this.checking = true;
     try {
       const working = this.db
@@ -209,7 +282,11 @@ export class CostService {
         .from(runs)
         .where(and(eq(runs.state, 'working'), isNull(runs.endedAt)))
         .all()
-        .filter((run) => paidPerToken({ ...run, model: runModel(run) }));
+        .filter(
+          (run) =>
+            (this.limitUsd !== null || this.projectLimits.has(run.projectId)) &&
+            paidPerToken({ ...run, model: runModel(run) }),
+        );
       const ids = new Set(working.map((run) => run.id));
       for (const id of this.watched.keys()) if (!ids.has(id)) this.watched.delete(id);
       this.steps.keep(ids);
@@ -239,7 +316,7 @@ export class CostService {
       : before!;
     this.watched.set(run.id, known);
     if (this.stopped) return;
-    if (!costHold(this.db)) {
+    if (!costHold(this.db, run.projectId)) {
       known.overSince = null;
       return;
     }
@@ -261,29 +338,69 @@ export class CostService {
     return monthOf(this.now(), this.options.timeZone);
   }
 
-  /** Whether the limit is reached now; tells the scheduler, and the person once. */
+  /** Whether a limit is reached now; tells the scheduler, and the person once. */
   private refresh({ quietly = false } = {}): void {
     if (this.stopped) return;
     const month = this.month();
-    const paidUsd =
-      this.db
-        .select({ usd: sql<number | null>`sum(${costs.usd})` })
-        .from(costs)
-        .where(and(eq(costs.month, month), eq(costs.billing, 'api_key')))
-        .get()?.usd ?? 0;
+    const paid = this.db
+      .select({
+        projectId: costs.projectId,
+        usd: sql<number>`sum(${costs.usd})`,
+      })
+      .from(costs)
+      .where(and(eq(costs.month, month), eq(costs.billing, 'api_key')))
+      .groupBy(costs.projectId)
+      .all();
     const { limitUsd } = this;
+    const paidUsd = paid.reduce((sum, row) => sum + row.usd, 0);
+    const hold = { since: new Date(this.now()), until: monthEnd(month, this.options.timeZone) };
     const reached = limitUsd !== null && paidUsd >= limitUsd;
-    const hold = reached
-      ? { since: new Date(this.now()), until: monthEnd(month, this.options.timeZone) }
-      : null;
-    if (holdForCosts(this.db, hold)) this.options.changed?.();
-    if (limitUsd === null) return;
-    const level = reached ? 2 : paidUsd >= limitUsd * COST_LIMIT_NEAR ? 1 : 0;
-    const told = getSetting<{ month: string; limitUsd: number; level: number }>(this.db, TOLD_KEY);
-    const heard = told?.month === month && told.limitUsd === limitUsd ? told.level : 0;
+
+    const own = this.projectLimits.size === 0 ? [] : this.limitedProjects();
+    const projectHolds = new Map<string, CostHold>();
+    const news = own.map(({ id, name, limitUsd }) => {
+      const spent = paid.find((row) => row.projectId === id)?.usd ?? 0;
+      if (spent >= limitUsd) projectHolds.set(id, hold);
+      return { project: { id, name }, paidUsd: spent, limitUsd };
+    });
+    if (holdForCosts(this.db, reached ? hold : null, projectHolds)) this.options.changed?.();
+
+    if (limitUsd !== null)
+      this.tellOnce({ month, paidUsd, limitUsd }, quietly, {
+        read: () => getSetting(this.db, TOLD_KEY),
+        write: (told) => setSetting(this.db, TOLD_KEY, told),
+      });
+    for (const { project, ...spent } of news)
+      this.tellOnce({ month, ...spent, project }, quietly, {
+        read: () => readProjectSettings(this.db, project.id)[PROJECT_TOLD_KEY] as Told | undefined,
+        write: (told) => writeProjectSettings(this.db, project.id, { [PROJECT_TOLD_KEY]: told }),
+      });
+  }
+
+  /** The projects with a limit that are still there. */
+  private limitedProjects(): { id: string; name: string; limitUsd: number }[] {
+    return this.db
+      .select({ id: projects.id, name: projects.name })
+      .from(projects)
+      .where(inArray(projects.id, [...this.projectLimits.keys()]))
+      .all()
+      .map((project) => ({ ...project, limitUsd: this.projectLimits.get(project.id)! }));
+  }
+
+  /** Once when a limit is near and once when it is reached, for each month and limit. */
+  private tellOnce(
+    news: Omit<CostNews, 'kind'>,
+    quietly: boolean,
+    told: { read: () => Told | null | undefined; write: (told: Told) => void },
+  ): void {
+    const { month, paidUsd, limitUsd } = news;
+    const level = paidUsd >= limitUsd ? 2 : paidUsd >= limitUsd * COST_LIMIT_NEAR ? 1 : 0;
+    if (level === 0) return;
+    const before = told.read();
+    const heard = before?.month === month && before.limitUsd === limitUsd ? before.level : 0;
     if (level <= heard) return;
-    setSetting(this.db, TOLD_KEY, { month, limitUsd, level });
-    if (!quietly) this.options.tell?.({ kind: reached ? 'reached' : 'near', month, paidUsd, limitUsd });
+    told.write({ month, limitUsd, level });
+    if (!quietly) this.options.tell?.({ ...news, kind: level === 2 ? 'reached' : 'near' });
   }
 
   /** Reads the run's log and stores what each month cost; what was stored stays when the log says less. */
@@ -310,7 +427,15 @@ export class CostService {
       for (const [month, sum] of months)
         this.db
           .insert(costs)
-          .values({ source: run.id, month, agent: run.agent, billing, ...sum, updatedAt })
+          .values({
+            source: run.id,
+            projectId: run.projectId,
+            month,
+            agent: run.agent,
+            billing,
+            ...sum,
+            updatedAt,
+          })
           .onConflictDoUpdate({
             target: [costs.source, costs.month, costs.agent, costs.billing],
             set: {
@@ -379,17 +504,19 @@ export class CostService {
       if (this.stopped) return;
       // Runs that were removed since: their task still knows what they cost.
       const kept = this.db
-        .select({ usage: runUsage })
+        .select({ usage: runUsage, projectId: tickets.projectId })
         .from(runUsage)
+        .innerJoin(tickets, eq(tickets.id, runUsage.ticketId))
         .leftJoin(costs, eq(costs.source, runUsage.runId))
         .where(and(isNotNull(runUsage.costUsd), eq(runUsage.billing, 'api_key'), isNull(costs.source)))
         .all()
         .filter(({ usage }) => monthOf(usage.measuredAt.getTime(), this.options.timeZone) === month);
-      for (const { usage } of kept)
+      for (const { usage, projectId } of kept)
         this.db
           .insert(costs)
           .values({
             source: usage.runId,
+            projectId,
             month,
             agent: usage.agent,
             billing: usage.billing,
