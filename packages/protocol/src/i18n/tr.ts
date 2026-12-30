@@ -2996,6 +2996,12 @@ const tr: Catalog = {
   'Emberline restarted before everything was sent.': 'Her şey gönderilmeden Emberline yeniden başladı.',
   'Wait until the deploy to this server is over.': 'Bu sunucudaki yayın bitene kadar bekleyin.',
   'This folder belongs to another project: {project}': 'Bu klasör başka bir projeye ait: {project}',
+  'A project has at most {count} places.': 'Bir projenin en çok {count} yeri olabilir.',
+  'Another place of this project has this name already.':
+    'Bu projenin başka bir yeri bu adı zaten kullanıyor.',
+  'Another place of this project uses this folder already.':
+    'Bu projenin başka bir yeri bu klasörü zaten kullanıyor.',
+  'It named a place that the project does not have.': 'Projede olmayan bir yer adı verdi.',
   'This project is being deployed already.': 'Bu proje zaten yayınlanıyor.',
   'Choose a server for this project first.': 'Önce bu proje için bir sunucu seçin.',
   'The place has changed since you looked. Look at it again.':

@@ -51,6 +51,27 @@
   overflow-wrap: anywhere;
 }
 
+.deploy-places {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  max-width: 820px;
+}
+.deploy-places p,
+.deploy-places h4 {
+  margin: 0;
+}
+.deploy-newest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.deploy-newest > div {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
 .deploy-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

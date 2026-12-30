@@ -878,6 +878,8 @@ export const assistantRequests = sqliteTable(
     pushTo: text('push_to', { mode: 'json' }).$type<AssistantPushTarget>(),
     /** The person is asked to deploy it once everything is merged. */
     deploy: integer('deploy', { mode: 'boolean' }).notNull().default(false),
+    /** The name of the place they want it at; null when they named none. */
+    deployPlace: text('deploy_place'),
     state: text('state').$type<'open' | 'done' | 'stopped'>().notNull().default('open'),
     /** What was told last of each task (by its id), so that nothing is told twice, also after a restart. */
     told: text('told', { mode: 'json' }).$type<Record<string, string>>().notNull(),

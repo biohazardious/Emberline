@@ -96,7 +96,7 @@ export interface RequestsDeps {
   tickets: TicketService;
   runs: RunService;
   repository: Pick<RepositoryService, 'pushMainQuietly'>;
-  deploy: Pick<DeployService, 'serverName'>;
+  deploy: Pick<DeployService, 'places'>;
   /** Another agent goes on with this failed run. */
   takingOver: (runId: string) => boolean;
   /** Tasks start and Git runs in the runner. */
@@ -109,6 +109,9 @@ export interface RequestsDeps {
   settleMs?: number;
   graceMs?: number;
 }
+
+/** What a yes to a request covers. */
+type Yes = Pick<RequestRow, 'merge' | 'hold' | 'pushTo' | 'deploy' | 'deployPlace'>;
 
 const refOf = ({ id, projectId, key, title }: Ticket) => ({ id, projectId, key, title });
 
@@ -167,12 +170,7 @@ export class Requests {
   }
 
   /** The person's yes: stored together with the tasks it made. */
-  add(
-    row: Pick<
-      RequestRow,
-      'chatId' | 'chatGroupId' | 'projectId' | 'ticketIds' | 'merge' | 'hold' | 'pushTo' | 'deploy'
-    >,
-  ): RequestRow {
+  add(row: Pick<RequestRow, 'chatId' | 'chatGroupId' | 'projectId' | 'ticketIds' | keyof Yes>): RequestRow {
     const request = this.deps.db
       .insert(assistantRequests)
       .values({ ...row, told: {}, createdAt: new Date() })
@@ -183,11 +181,7 @@ export class Requests {
   }
 
   /** More tasks for a request that is still followed, with the yes that started them. */
-  extend(
-    id: number,
-    ticketIds: string[],
-    yes: Pick<RequestRow, 'merge' | 'hold' | 'pushTo' | 'deploy'>,
-  ): RequestRow {
+  extend(id: number, ticketIds: string[], yes: Yes): RequestRow {
     const request = this.deps.db
       .update(assistantRequests)
       .set({ ...yes, ticketIds: [...new Set([...this.row(id)!.ticketIds, ...ticketIds])] })
@@ -242,8 +236,8 @@ export class Requests {
   private readonly onPlanAdded = (planId: string, made: string[]): void => {
     for (const request of this.open())
       if (request.ticketIds.includes(planId)) {
-        const { merge, hold, pushTo, deploy } = request;
-        this.extend(request.id, made, { merge, hold, pushTo, deploy });
+        const { merge, hold, pushTo, deploy, deployPlace } = request;
+        this.extend(request.id, made, { merge, hold, pushTo, deploy, deployPlace });
       }
   };
 
@@ -486,7 +480,7 @@ export class Requests {
   /** What stands between the merged work and the server: always the person's yes to that commit. */
   private deployNext(projectId: string): NonNullable<AssistantReport['deploy']> {
     const project = this.deps.db.select().from(projects).where(eq(projects.id, projectId)).get();
-    if (!project || this.deps.deploy.serverName(projectId) === null) return 'no_target';
+    if (!project || this.deps.deploy.places(projectId).length === 0) return 'no_target';
     const working = workingBranchOf(readRepositorySettings(this.deps.db, projectId), project.defaultBranch);
     return working === project.defaultBranch ? 'ask' : 'release';
   }

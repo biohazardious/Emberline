@@ -129,12 +129,15 @@ describe('what the assistant may propose', () => {
       proposal: null,
       refused: expect.stringContaining('no server to deploy to yet'),
     });
-    const scope = { ...SHOP, projects: [{ ...SHOP.projects[0]!, server: 'Home' }] };
+    const scope = {
+      ...SHOP,
+      projects: [{ ...SHOP.projects[0]!, places: [{ name: 'Live', server: 'Home' }] }],
+    };
     const ask = (tasks: object[], deploy: string) =>
       readAssistantAnswer({ reply: 'Fine.', tasks, deploy }, scope);
     expect(ask([], 'Shop-Web')?.proposal).toEqual({ kind: 'deploy', projectId: 'p1' });
     // Models also write where it goes; that names the project just as well while it is the only one there.
-    const home = scope.projects.find((p) => p.id === 'p1')!.server!;
+    const home = 'Home';
     expect(ask([task()], home)?.proposal).toMatchObject({ kind: 'tasks', deploy: true });
     const both = {
       ...scope,
@@ -145,6 +148,20 @@ describe('what the assistant may propose', () => {
     expect(ask([task()], 'shop-web')?.proposal).toMatchObject({ kind: 'tasks', merge: true, deploy: true });
     expect(ask([], 'other')).toMatchObject({ proposal: null, refused: expect.any(String) });
     expect(ask([], ' ')).toMatchObject({ proposal: null, refused: null });
+
+    const places = [
+      { name: 'Test', server: 'Home' },
+      { name: 'Live', server: 'Home' },
+    ];
+    const several = { ...SHOP, projects: [{ ...SHOP.projects[0]!, places }] };
+    const to = (deploy_to: string, tasks: object[] = [], deploy = 'shop-web') =>
+      readAssistantAnswer({ reply: 'Fine.', tasks, deploy, deploy_to }, several);
+    expect(to('live')?.proposal).toEqual({ kind: 'deploy', projectId: 'p1', place: 'Live' });
+    expect(to('', [], 'Test')?.proposal).toEqual({ kind: 'deploy', projectId: 'p1', place: 'Test' });
+    expect(to('test', [task()])?.proposal).toMatchObject({ deploy: true, place: 'Test' });
+    // The card lets the person choose.
+    expect(to('')?.proposal).toEqual({ kind: 'deploy', projectId: 'p1' });
+    expect(to('Moon')).toMatchObject({ proposal: null, fix: expect.stringContaining('"Test", "Live"') });
   });
 
   describe('for a new project', () => {
@@ -562,7 +579,7 @@ describe('the chat', () => {
       expect(card).toMatchObject({
         decision: 'open',
         gone: null,
-        aftermath: { pushTo: null, deployTo: null },
+        aftermath: { pushTo: null, deployTo: [] },
         proposal: { newProject: { name: 'Shop web 2' } },
       });
       expect(card.doneBy).toEqual([expect.any(String)]);
@@ -878,13 +895,14 @@ describe('the chat', () => {
         user: 'secret-login',
       })
     ).json();
-    const target = {
+    const place = {
+      name: 'Live',
       serverId: id,
       folder: '/srv/secret-folder',
       command: 'secret-command',
       checkUrl: 'http://secret-address:1/',
     };
-    expect((await h.api('PUT', `/api/projects/${shop}/deploy`, { target })).statusCode).toBe(200);
+    expect((await h.api('PUT', `/api/projects/${shop}/deploy`, { id: null, place })).statusCode).toBe(200);
     answers({ reply: 'I ask you first.', tasks: [], deploy: 'shop-web' });
     const card = await say('Deploy it');
     expect(card).toMatchObject({
@@ -892,7 +910,7 @@ describe('the chat', () => {
       proposal: { kind: 'deploy', projectId: shop },
       deployment: null,
     });
-    expect(asked()).toContain('It is deployed to the server "Home".');
+    expect(asked()).toContain('deployed to the server "Home".');
     expect(asked()).not.toContain('secret-');
     expect(asked()).not.toContain(publicKey.split(' ')[1]);
     const blind = await h.api('POST', `/api/assistant/messages/${card.id}/start`, {});

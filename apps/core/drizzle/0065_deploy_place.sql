@@ -1,0 +1,1 @@
+ALTER TABLE `assistant_requests` ADD `deploy_place` text;

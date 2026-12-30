@@ -12,9 +12,16 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
-import type { Deployment, DeployServer, DeployServerCheck, DeployView } from '@emberline/protocol';
+import type {
+  Deployment,
+  DeployPlace,
+  DeployServer,
+  DeployServerCheck,
+  DeployView,
+} from '@emberline/protocol';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { writeProjectSettings } from './db/project-settings.js';
 import { deployments, deployServers } from './db/schema.js';
 import { DeployService } from './deploy/service.js';
 import { forgetUnreadableSecrets, unreadableSecrets } from './secrets/startup.js';
@@ -64,9 +71,13 @@ describe('deploying to a server of the person', { timeout: 40_000 }, () => {
     return service.trustServer(server.id, { keyType, key });
   };
   const place = (command = '', patch: object = {}) =>
-    service.setTarget(shop.id, {
-      target: { serverId: server.id, folder: '~/shop', command, checkUrl: null, ...patch },
-    });
+    setPlace({ name: 'Live', serverId: server.id, folder: '~/shop', command, checkUrl: null, ...patch });
+  /** Changes the place of this name, or adds it. */
+  const setPlace = async (value: { name: string } & Omit<DeployPlace, 'id' | 'name'>) => {
+    const { places } = await service.view(shop.id);
+    const id = places.find((x) => x.name === value.name)?.id ?? null;
+    return service.setPlace(shop.id, { id, place: value });
+  };
   /** Commits these files (null: removes one) and returns the commit. */
   const commit = (files: Record<string, string | null>, message = 'Change') => {
     for (const [name, text] of Object.entries(files)) {
@@ -180,7 +191,11 @@ describe('deploying to a server of the person', { timeout: 40_000 }, () => {
 
     // Back to the first one, although main has moved on.
     const view = await service.view(shop.id);
-    expect(view).toMatchObject({ live: { commit: two }, next: { commit: two }, branch: 'main' });
+    expect(view).toMatchObject({
+      places: [{ live: { commit: two } }],
+      next: { commit: two },
+      branch: 'main',
+    });
     expect(await deploy(one)).toMatchObject({ state: 'live', commit: one });
     expect(read('gone', 'later.txt')).toBe('bye');
     expect(readlinkSync(there('run'))).toBe('app/run.sh');
@@ -200,7 +215,7 @@ describe('deploying to a server of the person', { timeout: 40_000 }, () => {
     expect(read('running')).toBe('good');
     expect(read('old.txt')).toBe('changed on the server');
     expect(existsSync(there('new.txt'))).toBe(false);
-    expect((await service.view(shop.id)).live).toMatchObject({ subject: 'Change' });
+    expect((await service.view(shop.id)).places[0]!.live).toMatchObject({ subject: 'Change' });
 
     // The next one that works takes its place as if nothing had been.
     expect(await deploy(commit({ version: 'better', 'new.txt': null }))).toMatchObject({ state: 'live' });
@@ -362,13 +377,56 @@ describe('deploying to a server of the person', { timeout: 40_000 }, () => {
 
     const other = await h.gitProject('Other');
     await expect(
-      service.setTarget(other.id, {
-        target: { serverId: server.id, folder: '~/shop/', command: '', checkUrl: null },
+      service.setPlace(other.id, {
+        id: null,
+        place: { name: 'Live', serverId: server.id, folder: '~/shop/', command: '', checkUrl: null },
       }),
     ).rejects.toThrow('This folder belongs to another project: Shop web');
     service.removeServer(server.id);
-    expect(await service.view(shop.id)).toMatchObject({ target: null, servers: [] });
+    expect(await service.view(shop.id)).toMatchObject({
+      places: [],
+      servers: [],
+      elsewhere: [{ id, place: null }],
+    });
     expect(service.result(id)).toMatchObject({ serverName: 'Home' });
+  });
+
+  it('keeps several places apart, and brings what ran at one of them to another', async () => {
+    await trust();
+    const spot = { serverId: server.id, command: 'cat version', checkUrl: null };
+    // As it was stored before a project could have several.
+    writeProjectSettings(h.t.db, shop.id, { deploy: { ...spot, folder: '~/shop' } });
+    const [old] = (await service.view(shop.id)).places;
+    expect(old).toMatchObject({ name: 'Home', folder: '~/shop' });
+    await service.setPlace(shop.id, { id: old!.id, place: { ...spot, name: 'Live', folder: '~/shop' } });
+    const add = (name: string, folder: string) =>
+      service.setPlace(shop.id, { id: null, place: { ...spot, name, folder } });
+    await expect(add('live ', '~/test')).rejects.toThrow('has this name already');
+    await expect(add('Test', '~/shop')).rejects.toThrow('uses this folder already');
+    await add('Test', '~/test');
+    expect(service.servers()).toMatchObject([{ projects: ['Shop web'] }]);
+
+    const to = async (commitId: string, folder: string) =>
+      over((await service.deploy(shop.id, { commit: commitId, serverId: server.id, folder })).id);
+    const one = commit({ version: '1' });
+    expect(await to(one, '~/test')).toMatchObject({ state: 'live', place: 'Test' });
+    commit({ version: '2' });
+    // Not the newest any more, but it was tried on Test.
+    expect(await to(one, '~/shop')).toMatchObject({ state: 'live', place: 'Live' });
+    expect(read('version')).toBe('1');
+    const view = await service.view(shop.id);
+    expect(view.places.map((x) => [x.name, x.live?.commit, x.deployments.length])).toEqual([
+      ['Live', one, 1],
+      ['Test', one, 1],
+    ]);
+    expect(view.elsewhere).toEqual([]);
+
+    await service.setPlace(shop.id, { id: view.places[1]!.id, place: null });
+    expect(await service.view(shop.id)).toMatchObject({
+      places: [{ name: 'Live' }],
+      elsewhere: [{ place: null, serverName: 'Home' }],
+    });
+    await expect(service.setPlace(shop.id, { id: 'gone', place: null })).rejects.toThrow('has changed');
   });
 
   it('refuses folders and names that a shell could read as something else', async () => {
@@ -406,9 +464,15 @@ describe('deploying to a server of the person', { timeout: 40_000 }, () => {
       key: checked.hostKey!.key,
     });
     const token = `ghp_${'a1B2'.repeat(9)}`;
-    const target = { serverId: server.id, folder: '~/shop', command: `echo ${token}`, checkUrl: null };
-    const put = await h.api('PUT', `/api/projects/${shop.id}/deploy`, { target });
-    expect(put.json<DeployView>()).toMatchObject({ target });
+    const target = {
+      name: 'Live',
+      serverId: server.id,
+      folder: '~/shop',
+      command: `echo ${token}`,
+      checkUrl: null,
+    };
+    const put = await h.api('PUT', `/api/projects/${shop.id}/deploy`, { id: null, place: target });
+    expect(put.json<DeployView>()).toMatchObject({ places: [target] });
     const sha = commit({ 'a.txt': 'a' });
     const started = await h.api('POST', `/api/projects/${shop.id}/deployments`, {
       commit: sha,

@@ -116,9 +116,9 @@ Emberline can put a project on a server of yours over SSH, such as a TrueNAS, a 
 
 The server needs `sh`, GNU `tar`, `gzip`, `awk`, `find` and `sort`, and `curl` or `wget` if it should ask an address. **Check** names what is missing.
 
-**Set the project's place** on **Git → Deploy**: the server, a folder there (`/srv/shop` or `~/shop`), the command that starts a new version, and, if you like, an address that must answer afterwards. The server itself asks that address, so `http://localhost:3000` is right for an app that runs there.
+**Set the project's place** on **Git → Deploy**: a name such as Live, the server, a folder there (`/srv/shop` or `~/shop`), the command that starts a new version, and, if you like, an address that must answer afterwards. The server itself asks that address, so `http://localhost:3000` is right for an app that runs there. **Add another place** gives the project one more, such as Test, with a folder of its own. What you tried there goes on to the other with **Deploy the version from Test**.
 
-**Deploy** sends the newest commit of the working branch and runs the command in that folder. The page shows how far it is and what the server printed. Good to know:
+**Deploy the newest version** sends the newest commit of the working branch and runs the command in that folder. The page shows how far it is and what the server printed. Good to know:
 
 - Only committed files are sent. Files in Git LFS and submodules are not.
 - What earlier deploys brought and the new commit no longer has is removed. Everything else in the folder stays, so keep `.env`, uploads and databases there, and not in the repository. The first deploy replaces files of the same name.

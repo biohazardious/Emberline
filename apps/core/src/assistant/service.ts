@@ -321,10 +321,12 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     const name = asked && db.select().from(projects).where(eq(projects.id, projectId)).get()?.name;
     if (!name) return;
     const live = state === 'live';
+    const place = this.deps.deploy.result(id)?.place;
+    const where = place && place !== serverName ? `${place} (${serverName})` : serverName;
     this.deps.notify?.(`deployment:${id}`, {
       event: live ? 'run_finished' : 'waiting_input',
       title: live ? `Deployed: ${name}` : `Could not deploy: ${name}`,
-      body: error ?? `The new version runs on ${serverName}.`,
+      body: error ?? `The new version runs on ${where}.`,
       priority: live ? 'default' : 'high',
       tags: [live ? 'white_check_mark' : 'x', 'emberline'],
       path: `/projects/${encodeURIComponent(projectId)}/git#deploy`,
@@ -343,7 +345,8 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   /** News of a request, as a message of its chat. */
   private report(request: RequestRow, report: AssistantReport, next: NextProposal | null): void {
     const { db } = this.deps;
-    const { projectId, merge, hold, pushTo, deploy } = request;
+    const { projectId, merge, hold, pushTo, deploy, deployPlace } = request;
+    const at = deployPlace ? { place: deployPlace } : {};
     const chat = requestChat(request);
     const about = report.ticket?.projectId ?? projectId;
     const row = db
@@ -359,7 +362,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
           ? {
               proposal:
                 next === 'deploy'
-                  ? { kind: 'deploy' as const, projectId }
+                  ? { kind: 'deploy' as const, projectId, ...at }
                   : {
                       kind: 'tasks' as const,
                       projectId,
@@ -367,7 +370,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
                       ...(merge ? { merge } : {}),
                       ...(hold ? { review: true } : {}),
                       ...(pushTo ? { push: true } : {}),
-                      ...(deploy ? { deploy } : {}),
+                      ...(deploy ? { deploy, ...at } : {}),
                     },
               decision: 'open' as const,
             }
@@ -649,6 +652,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
           hold: false,
           pushTo: null,
           deploy: false,
+          deployPlace: null,
         });
         return this.shown(
           this.change(row, {
@@ -690,7 +694,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       const pushTo = body.push ? pushTargetOf(this.deps.db, proposal.projectId) : null;
       if (body.push && !pushTo)
         throw conflict('Connect a repository first, or start without the push.', 'no_remote');
-      if (body.deploy && this.deps.deploy.serverName(proposal.projectId) === null)
+      if (body.deploy && this.deps.deploy.places(proposal.projectId).length === 0)
         throw conflict('Choose a server for this project first.', 'deploy_no_target');
       const merge = body.merge ?? (proposal.review ? false : undefined);
       const yes = {
@@ -698,6 +702,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         hold: merge === false,
         pushTo,
         deploy: body.deploy === true,
+        deployPlace: proposal.place ?? null,
       };
       // Not before all of the above: what is refused leaves no project behind.
       const newProject = proposal.newProject && (await this.createProject(row, proposal, body.projectName));
@@ -853,7 +858,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     if (body.push && ![...pushTo.values()].some(Boolean))
       throw conflict('Connect a repository first, or start without the push.', 'no_remote');
     const deployIn = (body.deployIn ?? []).filter((id) => projectIds.includes(id));
-    if (deployIn.some((id) => deploy.serverName(id) === null))
+    if (deployIn.some((id) => deploy.places(id).length === 0))
       throw conflict('Choose a server for this project first.', 'deploy_no_target');
     const merge = body.merge ?? (proposal.review ? false : undefined);
     // Not before all of the above: what is refused leaves no project behind.
@@ -876,6 +881,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
             hold: merge === false,
             pushTo: pushTo.get(projectId) ?? null,
             deploy: deployIn.includes(projectId),
+            deployPlace: proposal.place ?? null,
           });
           requests.set(projectId, id);
         }
@@ -1482,9 +1488,11 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
           : null;
       case 'deploy': {
         if (!full) return null;
-        const { target, next } = await this.deps.deploy.view(proposal.projectId);
-        if (!target || !next) return null;
-        const { serverId, folder, command } = target;
+        // With several places and none named, only the person knows which one.
+        const place = this.deps.deploy.meant(proposal.projectId, proposal.place);
+        const { next } = await this.deps.deploy.view(proposal.projectId);
+        if (!place || !next) return null;
+        const { serverId, folder, command } = place;
         return { seen: { commit: next.commit, serverId, folder, command } };
       }
       case 'group_tasks': {
@@ -1494,7 +1502,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         }));
         const { push, deploy = [], mergeFor = 'request', review } = proposal;
         const merge = review ? false : proposal.merge;
-        const deployIn = after.filter((p) => deploy.includes(p.id) && p.deployTo).map((p) => p.id);
+        const deployIn = after.filter((p) => deploy.includes(p.id) && p.deployTo.length > 0).map((p) => p.id);
         return {
           ...(merge !== undefined && (after.some((p) => merge !== p.merges) || mergeFor === 'all' || review)
             ? { merge, ...(mergeFor === 'request' ? {} : { mergeFor }) }
@@ -1513,7 +1521,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
             : {}),
           ...(push && pushTo && !pushes ? { push } : {}),
           // The server itself is asked about once the work is merged, or not at all in Full auto.
-          ...(deploy && deployTo ? { deploy } : {}),
+          ...(deploy && deployTo.length > 0 ? { deploy } : {}),
         };
       }
     }
@@ -1608,7 +1616,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         failures.push(`${name} is at its usage limit or not ready`);
         continue;
       }
-      const scope = assistantScope(db, chat, cloud, (id) => this.deps.deploy.serverName(id));
+      const scope = assistantScope(db, chat, cloud, (id) => this.deps.deploy.placeNames(id));
       const told = this.told(row, cloud);
       const known = this.filesOf(told);
       const contents = await this.files.contents(known, seesPictures(db, route));
@@ -2026,7 +2034,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       merges: mergeWhenChecksPass,
       pushes: readRepositorySettings(this.deps.db, projectId).keepMainPushed,
       pushTo: pushTargetOf(this.deps.db, projectId),
-      deployTo: this.deps.deploy.serverName(projectId),
+      deployTo: this.deps.deploy.places(projectId).map((place) => place.name),
     };
   }
 }
@@ -2127,7 +2135,7 @@ function outcome({ proposal, decision, refused, report }: Row, gone: boolean, na
           ? 'to go on in the chat of the group'
           : proposal.kind === 'group_plan'
             ? 'a plan for the group'
-            : `the deploy${inProject(proposal.projectId)}`;
+            : `the deploy${inProject(proposal.projectId)}${proposal.place ? ` to ${JSON.stringify(proposal.place)}` : ''}`;
   return `\n(${report ? 'Emberline' : 'You'} proposed: ${what}. ${gone ? 'never decided, and what it was for was deleted since' : became[decision ?? 'open']}.)`;
 }
 

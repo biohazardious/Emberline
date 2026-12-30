@@ -14,6 +14,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **A second step at sign-in**, if you want one: a code from an authenticator app on your phone, under Settings → General. Recovery codes help when the phone is not at hand, and `reset-password` turns the step off.
 - **Costs by project**: Settings → Usage limits shows what each project cost this month, and a project can have a monthly limit of its own, in its settings under Usage. At the limit, only the work of that project on API keys waits.
 - **Agents of this project**: a project can have other agents for a persona than all the others, in its settings under Agents.
+- **Several places for one project**: name them on the Deploy page, such as Test and Live, and bring the version you tried on one of them to another. The assistant deploys to the one you name, and asks when you name none.
 - **Feedback on pull requests from GitLab, Gitea and Forgejo**: failed checks and review comments go back to the agent as they do from GitHub, with one press or by themselves.
 - An MCP server can be given to some projects only.
 - **Upload a backup** on the same page, for example after moving to a new server. The file is checked, then listed for restoring.

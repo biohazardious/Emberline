@@ -75,7 +75,7 @@ const message = (patch: Partial<AssistantMessage> = {}): AssistantMessage => ({
 });
 const proposal = message({
   decision: 'open',
-  aftermath: { merges: true, pushes: false, pushTo: null, deployTo: null },
+  aftermath: { merges: true, pushes: false, pushTo: null, deployTo: [] },
   doneBy: ['Claude Opus', null],
   proposal: {
     kind: 'tasks',
@@ -425,7 +425,9 @@ describe('the assistant', () => {
     const box = () => document.querySelector<HTMLInputElement>('.assistant-card input[type="checkbox"]');
     await waitFor(() => expect(box()?.checked).toBe(true));
     expect(text()).not.toContain('waits for your review');
-    answer({ [CHAT]: [{ ...proposal, aftermath: { merges: false, pushes: false, pushTo: null } }] });
+    answer({
+      [CHAT]: [{ ...proposal, aftermath: { merges: false, pushes: false, pushTo: null, deployTo: [] } }],
+    });
     await waitFor(() => expect(box()?.checked).toBe(false), 5_000);
     expect(text()).toContain('Finished work waits for your review');
   });
@@ -623,7 +625,7 @@ describe('the assistant', () => {
     const pushTo = { url: 'https://github.com/me/shop.git', branch: 'main' };
     const asked = message({
       ...proposal,
-      aftermath: { merges: false, pushes: false, pushTo, deployTo: 'Home' },
+      aftermath: { merges: false, pushes: false, pushTo, deployTo: ['Home'] },
       proposal: { ...proposal.proposal!, merge: true } as AssistantMessage['proposal'],
     });
     answer({ [CHAT]: [asked], 'POST /api/assistant/messages/2/start': asked });
@@ -649,6 +651,7 @@ describe('the assistant', () => {
       id: 7,
       projectId: 'p1',
       serverName: 'Home',
+      place: 'Live',
       commit,
       subject: 'Add a theme',
       state: 'failed' as const,
@@ -660,23 +663,38 @@ describe('the assistant', () => {
       finishedAt: '2026-12-24T08:01:00.000Z',
     };
     const command = 'docker compose up -d';
-    const target = { serverId: 's1', folder: '/srv/shop', command, checkUrl: null };
+    const live = {
+      id: 'l',
+      name: 'Live',
+      serverId: 's1',
+      folder: '/srv/shop',
+      command,
+      checkUrl: null,
+      live: null,
+      deployments: [],
+    };
+    const test = { ...live, id: 't', name: 'Test', folder: '/srv/test' };
     answer({
       [CHAT]: [asked],
       'GET /api/projects/p1/deploy': {
         servers: [{ id: 's1', name: 'Home' }],
-        target,
+        places: [test, live],
         suggestedCommand: '',
         branch: 'main',
         next: { commit, subject: 'Add a theme' },
-        live: null,
-        deployments: [],
+        elsewhere: [],
       },
       'POST /api/assistant/messages/2/start': { ...asked, decision: 'started', deployment },
     });
     await show();
     await open();
-    await waitFor(() => expect(document.body.textContent).toContain('Goes to Home, into /srv/shop.'));
+    // Nobody said where, so nothing goes anywhere before the person chooses.
+    await waitFor(() => expect(document.body.textContent).toContain('Where to'));
+    expect(getButton('Deploy').disabled).toBe(true);
+    await act(async () =>
+      choose(document.querySelector<HTMLButtonElement>('.assistant-card .ui-select')!, 'l'),
+    );
+    await waitFor(() => expect(document.body.textContent).toContain('Goes to Live (Home), into /srv/shop.'));
     expect(document.querySelector('.assistant-card')!.textContent).toContain('a1b2c3d4 Add a theme');
     expect(document.querySelector('.assistant-card pre')!.textContent).toBe(command);
     expect(sent()).toEqual([]);

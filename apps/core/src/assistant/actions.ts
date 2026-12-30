@@ -751,31 +751,33 @@ export class Actions {
         ].join('\n');
       }
       case 'deploy': {
-        const { target, live, next, deployments } = await call<DeployView>('GET', `${base}/deploy`);
-        const server = target && serverRow(this.s.db, target.serverId);
+        const { places, next } = await call<DeployView>('GET', `${base}/deploy`);
+        const servers = places.map((place) => serverRow(this.s.db, place.serverId));
         // Where it goes and how Emberline signs in there is never told to a model.
         const hide = (words: string) =>
-          [target?.checkUrl, target?.folder, server?.host, server?.user]
+          [
+            ...places.flatMap((place) => [place.checkUrl, place.folder]),
+            ...servers.flatMap((server) => [server.host, server.user]),
+          ]
             .flatMap((secret) => secret || [])
             .reduce((all, secret) => all.replaceAll(secret, '***'), words);
         const version = (v: { commit: string; subject: string }) =>
           `${v.commit.slice(0, 8)} ${oneLine(v.subject, 160)}`;
         return [
-          server ? `Its server: ${oneLine(server.name, 80)}` : 'It has no server to deploy to yet.',
-          live ? `Live since ${live.finishedAt}: ${version(live)}` : 'Nothing of it is live there yet.',
-          ...(next
-            ? [
-                next.commit === live?.commit
-                  ? 'That is the newest version.'
-                  : `Newest version: ${version(next)}`,
-              ]
-            : []),
-          ...deployments
-            .slice(0, 5)
-            .map(
-              (d) =>
-                `- ${d.createdAt} ${version(d)}: ${d.state}${d.phase ? ` (${d.phase})` : ''}${d.left ? `, on the server now: ${d.left}` : ''}${d.error ? `, why: ${hide(oneLine(d.error, 400))}` : ''}`,
-            ),
+          ...(next ? [`Newest version: ${version(next)}`] : []),
+          ...(places.length === 0 ? ['It has no server to deploy to yet.'] : []),
+          ...places.flatMap(({ name, live, deployments }, i) => [
+            `Its place ${JSON.stringify(oneLine(name, 80))} on the server ${JSON.stringify(oneLine(servers[i]!.name, 80))}:`,
+            live
+              ? `Live since ${live.finishedAt}: ${version(live)}${next?.commit === live.commit ? ', the newest version' : ''}`
+              : 'Nothing of it is live there yet.',
+            ...deployments
+              .slice(0, 5)
+              .map(
+                (d) =>
+                  `- ${d.createdAt} ${version(d)}: ${d.state}${d.phase ? ` (${d.phase})` : ''}${d.left ? `, on the server now: ${d.left}` : ''}${d.error ? `, why: ${hide(oneLine(d.error, 400))}` : ''}`,
+              ),
+          ]),
         ].join('\n');
       }
       case 'files': {
